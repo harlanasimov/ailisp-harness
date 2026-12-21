@@ -2309,3 +2309,55 @@ requiring approval, filtered by Profile v2 `:web` and
   commands spawned inside `/bin/sh`, curl downloads are byte-bounded after
   transfer, and only Tavily search is built in. Interactive approval/TUI
   presentation remains M21 work; concurrent agents share one runtime hook.
+
+## ADR-0070: Live control events, streaming CLI/TUI, approvals, and human commands
+
+**Status:** Accepted (M21)
+
+**Context:** M16 built a UI-neutral cursor-follow control host and M20 added
+built-in tools, but the CLI still waited for a final message and printed only
+text, had no interactive approval/question flow, and could not expose streaming
+or slash-command UX without coupling CLI rendering into the agent loop or
+putting presentation logic into the kernel/tool pipeline. Non-interactive runs
+also risked hanging on approval/question waits.
+
+**Decision:** Add a narrow observation seam to the agent (`:tool-event` hook and
+`agent-compact-context` generic) and bridge it in the control host into additive
+protocol-v1 events (`assistant.delta`, `assistant.tool-call-delta`,
+`assistant.usage`, `assistant.stream-finished`, `assistant.block`,
+`turn.started/finished`, `step.started/finished`,
+`tool.requested/started/finished/denied/failed`, run status). Events reuse the
+bounded sequence ring, cursor follow, resync, and safe wire-data conversion; no
+protocol-version bump is required because new event types/features are additive.
+The control host gains a UI-neutral `<human-command-registry>` and dispatch API
+that emits lifecycle events and appends `:human-command` extension events to the
+target session without touching model messages; `/compact` calls the
+provider-neutral context generic.
+
+The CLI splits rendering/input into `<cli-event-renderer>` and a `<cli-tui>`
+subclass sharing one event renderer and an async run loop: assistants stream
+text, tool cards/progress/results and usage/status lines render from events;
+approval and question requests are answered through the existing control-host
+roundtrips; non-interactive runs auto-deny approvals and auto-answer questions
+with a clear notice instead of blocking; SBCL SIGINT sets a cooperative cancel
+flag consumed by the loop; streaming defaults to TTY/`--stream` and non-TTY
+falls back to final text unless requested. `--permission-mode`,
+`--approval-policy`, and `--add-dir` rebuild a validated `<runtime-config>`
+while preserving profile/session/provider setup. The TUI facade uses ANSI
+alternate-screen redraw with scrollback/status bar/tool cards and line-oriented
+input; history and slash completion helpers are exposed for tests/embedding.
+
+**Consequences:**
+
+- Users can run real tool-driven sessions interactively: streaming output,
+  approvals with arguments/risk, questions, Ctrl-C cancellation, permission
+  presets, `/resume` session switching, and slash commands work in both line
+  and TUI modes, while non-interactive automation fails closed rather than
+  hanging.
+- Control clients keep protocol-v1 compatibility and gain live events by
+  subscribing/following new event types; the in-memory bounded ring still
+  requires resync on overflow.
+- The TUI is a text facade over the same event stream, not a raw-terminal
+  ncurses UI: input editing/history navigation and markdown/image rendering are
+  intentionally bounded limitations, and Ctrl-C cancellation is cooperative
+  and SBCL-specific.

@@ -1212,7 +1212,7 @@ failures), 6 Emacs ERT tests, CLI smoke, benchmark gate, coverage
 23023/36147 lines (63.7%, minimum 40%), and reproducible release/executable
 smoke checks.
 
-### M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (next, P0)
+### M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (complete, P0)
 
 Type: Interaction/UX. Depends on M19 and M20. Priority: P0.
 
@@ -1256,7 +1256,43 @@ continues; cancellation stops an active tool/run; permission presets and
 additional directories change enforcement as selected; slash commands work in
 both TUI and non-TUI modes; no hangs in headless/non-interactive execution.
 
-### M22 — Headless automation, session lifecycle UX, and context visibility (P0/P1)
+M21 delivered:
+
+- **M21.1 Live events:** control-host hooks now bridge `assistant.delta`,
+  `assistant.tool-call-delta`, `assistant.usage`, `assistant.stream-finished`,
+  `assistant.block`, `turn.started/finished`, `step.started/finished`,
+  `tool.requested/started/finished/denied/failed`, and run status events; run
+  summaries include usage; capabilities advertise the additive live/interactive
+  features without breaking protocol v1.
+- **M21.2 Streaming client:** `run`/`chat` use an async event loop that renders
+  streamed assistant text, tool cards/progress/results, usage/step/turn/status
+  lines, errors, and cancellation; SBCL SIGINT sets a cooperative cancel flag;
+  operations fail-safe non-interactively; `--stream`/`--no-stream` and
+  `--session` resume work.
+- **M21.3 Approvals/permissions:** terminal approve/deny prompts show tool,
+  arguments, risk, and permission context; questions prompt for answers;
+  `--permission-mode`, `--approval-policy`, and repeatable `--add-dir` rebuild
+  validated runtime config; non-interactive approval auto-denies, questions
+  auto-answer with a notice, and host timeouts fail closed.
+- **M21.4 Human commands:** plugin-extensible registry in the control plane;
+  default `/help`, `/session`, `/resume`, `/model`, `/permissions`, `/skills`,
+  `/compact`, and `/quit` commands; dispatch emits lifecycle events and appends
+  durable `:human-command` extension events without adding model messages.
+- **M21.5 TUI facade:** full-screen ANSI alternate-screen facade with
+  scrollback, status bar, tool cards, history/completion helpers, selectors via
+  slash commands, and approval/question prompts; line-oriented streaming REPL
+  remains for non-TTY/minimal terminals.
+- **M21.6 Tests:** `:lisp-harness.cli.m21` suite (139 checks) covers live event
+  ordering/usage/tool lifecycle, cancellation, approvals allow/deny/timeout,
+  non-interactive fail-safe, permission/add-dir enforcement, slash-command
+  persistence and `/resume`, registry extension, and TUI snapshots/completion.
+
+M21 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 4703 FiveAM checks (4701 passed, 2 opt-in live-provider skips, 0
+failures), 6 Emacs ERT tests, CLI smoke checks, benchmark gate, coverage gate,
+and reproducible release/executable smoke checks.
+
+### M22 — Headless automation, session lifecycle UX, and context visibility (next, P0/P1)
 
 Type: Productization and automation. Depends on M19 and M21. Priority: P0/P1.
 

@@ -260,6 +260,7 @@
                                session-handle
                                system-prompt
                                (max-turns 8)
+                               (streaming-p nil)
                                hooks)
   "Create an <AGENT> assembled from RUNTIME's tools, context, and managers.
 
@@ -288,6 +289,7 @@ session creation/checkpointing remains host-owned."
                      :tool-registry (runtime-tool-registry runtime)
                      :tool-executor (runtime-tool-executor runtime)
                      :context-controller governor
+                     :streaming-p streaming-p
                      :max-turns max-turns)))
     (when session-handle
       (setf args (append args
@@ -314,6 +316,7 @@ session creation/checkpointing remains host-owned."
      :session-handle (getf info :session-handle)
      :system-prompt (getf info :system-prompt)
      :max-turns (or (getf info :max-turns) 8)
+     :streaming-p (not (null (getf info :streaming-p)))
      :hooks (getf info :hooks))))
 
 (defun runtime-close (runtime)

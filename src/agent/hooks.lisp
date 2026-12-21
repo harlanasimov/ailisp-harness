@@ -24,6 +24,9 @@
    (assistant-stream :initarg :assistant-stream
                      :initform nil
                      :reader agent-hooks-assistant-stream)
+   (tool-event :initarg :tool-event
+               :initform nil
+               :reader agent-hooks-tool-event)
    (turn-stopping :initarg :turn-stopping
                   :initform nil
                   :reader agent-hooks-turn-stopping))
@@ -34,13 +37,14 @@ return a replacement <COMPLETION-REQUEST>; returning NIL keeps the current
 request. Other hook return values are ignored."))
 
 (defun make-agent-hooks (&key pre-step prepare-request request-error
-                              assistant-stream turn-stopping)
+                              assistant-stream tool-event turn-stopping)
   "Create an <AGENT-HOOKS> object from optional function designators."
   (make-instance '<agent-hooks>
                  :pre-step (%normalize-agent-hook "Pre-step" pre-step)
                  :prepare-request (%normalize-agent-hook "Prepare-request" prepare-request)
                  :request-error (%normalize-agent-hook "Request-error" request-error)
                  :assistant-stream (%normalize-agent-hook "Assistant-stream" assistant-stream)
+                 :tool-event (%normalize-agent-hook "Tool-event" tool-event)
                  :turn-stopping (%normalize-agent-hook "Turn-stopping" turn-stopping)))
 
 (defun %agent-hook-function (hooks name)
@@ -49,6 +53,7 @@ request. Other hook return values are ignored."))
     (:prepare-request (agent-hooks-prepare-request hooks))
     (:request-error (agent-hooks-request-error hooks))
     (:assistant-stream (agent-hooks-assistant-stream hooks))
+    (:tool-event (agent-hooks-tool-event hooks))
     (:turn-stopping (agent-hooks-turn-stopping hooks))))
 
 (defun %call-agent-hook (hooks name info)

@@ -23,6 +23,9 @@ Bind or install it explicitly; core modules never read it.")
    (final-message :initarg :final-message :initform nil :accessor control-run-final-message)
    (condition-text :initarg :condition-text :initform nil :accessor control-run-condition-text)
    (condition-type :initarg :condition-type :initform nil :accessor control-run-condition-type)
+   (usage-prompt-tokens :initform nil :accessor %control-run-usage-prompt-tokens)
+   (usage-completion-tokens :initform nil :accessor %control-run-usage-completion-tokens)
+   (usage-total-tokens :initform nil :accessor %control-run-usage-total-tokens)
    (token :initarg :token :reader control-run-token)
    (thread :initarg :thread :initform nil :accessor control-run-thread)))
 
@@ -82,6 +85,10 @@ Bind or install it explicitly; core modules never read it.")
    (question-order :initform '() :accessor %host-question-order)
    (agent-sessions :initform (make-hash-table :test #'equal) :reader %host-agent-sessions)
    (agent-handles :initform (make-hash-table :test #'equal) :reader %host-agent-handles)
+   (agent-turns :initform (make-hash-table :test #'equal) :reader %host-agent-turns)
+   (human-commands :initarg :human-commands
+                   :initform (make-human-command-registry)
+                   :reader control-host-human-command-registry)
    (mutex :initarg :mutex :initform nil :reader %host-mutex))
   (:documentation "UI-neutral control host owning registries, durable sessions, async runs, approvals, questions, and an ordered bounded event ring."))
 
@@ -100,7 +107,8 @@ Bind or install it explicitly; core modules never read it.")
                                (question-timeout 300)
                                auth-token
                                (context (make-context))
-                               agent-factory)
+                               agent-factory
+                               (human-commands (make-human-command-registry)))
   "Create a <CONTROL-HOST>.
 
 AUTH-TOKEN defaults to a random token; a non-empty explicit token is allowed
@@ -118,6 +126,7 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
   (check-type plane <control-plane>)
   (check-type session-backend <session-backend>)
   (check-type context <context>)
+  (check-type human-commands <human-command-registry>)
   (let ((token (if auth-token
                    (%validate-control-auth-token auth-token)
                    (make-control-auth-token))))
@@ -126,6 +135,7 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
                    :session-backend session-backend
                    :context context
                    :agent-factory agent-factory
+                   :human-commands human-commands
                    :event-limit event-limit
                    :approval-timeout approval-timeout
                    :question-timeout question-timeout
@@ -326,7 +336,8 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
                     :subscriptions :approvals :questions :async-runs
                     :steering :local-auth :stdio :socket :sessions :agents
                     :session-projections :session-search :error-codes
-                    :diagnostics-report)
+                    :diagnostics-report
+                    :live-events :streaming :human-commands :interactive-control)
         :auth-required-p t
         :max-follow-limit +control-max-follow-limit+
         :event-limit (control-host-event-limit host)
@@ -405,7 +416,13 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
         :turns (control-run-turns run)
         :final-message (control-run-final-message run)
         :condition (control-run-condition-text run)
-        :condition-type (control-run-condition-type run)))
+        :condition-type (control-run-condition-type run)
+        :usage (when (or (%control-run-usage-prompt-tokens run)
+                         (%control-run-usage-completion-tokens run)
+                         (%control-run-usage-total-tokens run))
+                 (list :prompt-tokens (%control-run-usage-prompt-tokens run)
+                       :completion-tokens (%control-run-usage-completion-tokens run)
+                       :total-tokens (%control-run-usage-total-tokens run)))))
 
 (defun control-host-snapshot (host)
   "Return a full UI-neutral snapshot plus the current event cursor."
@@ -627,39 +644,249 @@ projections are returned."
 
 ;;; Agent lifecycle, prompt, steering, followup, and cancellation
 
+(defun %control-bounded-text (value &optional (limit 2048))
+  (let ((text (cond
+                ((stringp value) value)
+                ((null value) "")
+                (t (princ-to-string value)))))
+    (if (> (length text) limit)
+        (concatenate 'string (subseq text 0 limit) "...[truncated]")
+        text)))
+
+(defun %control-usage-data (usage)
+  (when usage
+    (list :prompt-tokens (token-usage-prompt-tokens usage)
+          :completion-tokens (token-usage-completion-tokens usage)
+          :total-tokens (token-usage-total-tokens usage))))
+
+(defun %host-note-usage-locked (run usage)
+  (when (and run usage)
+    (let ((prompt (token-usage-prompt-tokens usage))
+          (completion (token-usage-completion-tokens usage))
+          (total (token-usage-total-tokens usage)))
+      (when prompt (setf (%control-run-usage-prompt-tokens run) prompt))
+      (when completion (setf (%control-run-usage-completion-tokens run) completion))
+      (when total (setf (%control-run-usage-total-tokens run) total)))))
+
+(defun %control-tool-call-data (call)
+  (when call
+    (list :id (tool-call-id call)
+          :name (tool-call-name call)
+          :arguments (copy-tree (tool-call-arguments call)))))
+
 (defun %control-agent-pre-step-hook (host agent-id info)
-  (let ((run *control-current-run*))
+  (let* ((run *control-current-run*)
+         (run-id (and run (control-run-id run)))
+         (turn (getf info :turn))
+         (step (getf info :step))
+         (kind (getf info :kind))
+         (tool-call (getf info :tool-call)))
+    (when turn
+      (let ((new-turn-p nil))
+        (%with-host-lock (host)
+          (let ((previous (gethash agent-id (%host-agent-turns host))))
+            (unless (eql previous turn)
+              (setf (gethash agent-id (%host-agent-turns host)) turn
+                    new-turn-p t)
+              (when new-turn-p
+                (%host-emit-locked host :turn.started
+                                   (list :agent-id agent-id
+                                         :run-id run-id
+                                         :turn turn))))))))
     (control-host-emit
      host :agent.pre-step
      (list :agent-id agent-id
-           :run-id (and run (control-run-id run))
+           :run-id run-id
            :phase (getf info :phase)
-           :turn (getf info :turn)
-           :step (getf info :step)
-           :kind (getf info :kind)
-           :tool-call (let ((call (getf info :tool-call)))
-                        (when call
-                          (list :id (tool-call-id call)
-                                :name (tool-call-name call)
-                                :arguments (copy-tree (tool-call-arguments call)))))))))
+           :turn turn
+           :step step
+           :kind kind
+           :tool-call (%control-tool-call-data tool-call)))
+    (control-host-emit
+     host :step.started
+     (list :agent-id agent-id
+           :run-id run-id
+           :turn turn
+           :step step
+           :kind kind
+           :tool-call (%control-tool-call-data tool-call)))
+    (when (and tool-call (eq kind :tool))
+      (control-host-emit
+       host :tool.requested
+       (list :agent-id agent-id
+             :run-id run-id
+             :turn turn
+             :step step
+             :tool-call-id (tool-call-id tool-call)
+             :tool-id (tool-call-name tool-call)
+             :arguments (copy-tree (tool-call-arguments tool-call)))))))
 
 (defun %control-agent-turn-stopping-hook (host agent-id info)
-  (let ((run *control-current-run*)
-        (condition (getf info :condition)))
-    (control-host-emit
-     host :agent.turn-stopping
-     (list :agent-id agent-id
-           :run-id (and run (control-run-id run))
-           :phase (getf info :phase)
-           :turn (getf info :turn)
-           :step (getf info :step)
-           :stop-reason (getf info :stop-reason)
-           :condition (%condition-text condition)
-           :condition-type (%condition-type condition)))))
+  (let* ((run *control-current-run*)
+        (condition (getf info :condition))
+        (data (list :agent-id agent-id
+                    :run-id (and run (control-run-id run))
+                    :phase (getf info :phase)
+                    :turn (getf info :turn)
+                    :step (getf info :step)
+                    :stop-reason (getf info :stop-reason)
+                    :condition (%condition-text condition)
+                    :condition-type (%condition-type condition))))
+    (control-host-emit host :agent.turn-stopping data)
+    (control-host-emit host :turn.finished
+                       (list :agent-id agent-id
+                             :run-id (and run (control-run-id run))
+                             :turn (getf info :turn)
+                             :stop-reason (getf info :stop-reason)
+                             :condition (%condition-text condition)
+                             :condition-type (%condition-type condition)))))
+
+(defun %control-agent-tool-event-hook (host agent-id info)
+  (let* ((run *control-current-run*)
+         (run-id (and run (control-run-id run)))
+         (phase (getf info :phase))
+         (tool-call (getf info :tool-call))
+         (tool-call-id (or (getf info :tool-call-id)
+                           (and tool-call (tool-call-id tool-call))))
+         (tool-id (or (getf info :tool-id)
+                      (and tool-call (tool-call-name tool-call))))
+         (status (getf info :status))
+         (outcome (getf info :outcome))
+         (condition (getf info :condition))
+         (turn (getf info :turn))
+         (step (getf info :step)))
+    (case phase
+      (:started
+       (control-host-emit
+        host :tool.started
+        (list :agent-id agent-id
+              :run-id run-id
+              :turn turn
+              :step step
+              :tool-call-id tool-call-id
+              :tool-id tool-id
+              :arguments (and tool-call (copy-tree (tool-call-arguments tool-call))))))
+      (:finished
+       (let* ((event-type (cond
+                            ((eq outcome :denied) :tool.denied)
+                            ((or (eq status :cancelled)
+                                 (eq status :error)
+                                 (eq status :unknown))
+                             :tool.failed)
+                            (t :tool.finished)))
+              (data (list :agent-id agent-id
+                          :run-id run-id
+                          :turn turn
+                          :step step
+                          :tool-call-id tool-call-id
+                          :tool-id tool-id
+                          :status status
+                          :outcome outcome
+                          :condition (%condition-text condition)
+                          :condition-type (%condition-type condition)
+                          :output-preview (%control-bounded-text
+                                           (getf info :observation) 512))))
+         (control-host-emit host event-type data)
+         (control-host-emit
+          host :step.finished
+          (list :agent-id agent-id
+                :run-id run-id
+                :turn turn
+                :step step
+                :kind :tool
+                :status status
+                :outcome outcome))))
+      (t nil))))
+
+(defun %control-agent-assistant-stream-hook (host agent-id info)
+  (let* ((run *control-current-run*)
+         (run-id (and run (control-run-id run)))
+         (event (getf info :stream-event))
+         (turn (getf info :turn))
+         (step (getf info :step))
+         (attempt (getf info :attempt))
+         (kind (stream-event-kind event))
+         (base (list :agent-id agent-id
+                     :run-id run-id
+                     :turn turn
+                     :step step
+                     :attempt attempt)))
+    (handler-case
+        (cond
+          ((typep event '<text-delta>)
+           (control-host-emit host :assistant.delta
+                              (append base
+                                      (list :kind :text-delta
+                                            :text (text-delta-text event)
+                                            :block-index (text-delta-block-index event)
+                                            :index (stream-event-index event)
+                                            :elapsed-seconds (stream-event-elapsed-seconds event)))))
+          ((typep event '<reasoning-delta>)
+           (control-host-emit host :assistant.delta
+                              (append base
+                                      (list :kind :reasoning-delta
+                                            :text (reasoning-delta-text event)
+                                            :block-index (reasoning-delta-block-index event)
+                                            :index (stream-event-index event)
+                                            :elapsed-seconds (stream-event-elapsed-seconds event)))))
+          ((typep event '<tool-call-delta>)
+           (control-host-emit host :assistant.tool-call-delta
+                              (append base
+                                      (list :block-index (tool-call-delta-block-index event)
+                                            :tool-call-id (tool-call-delta-tool-call-id event)
+                                            :tool-call-name (tool-call-delta-tool-call-name event)
+                                            :arguments-delta (copy-tree (tool-call-delta-arguments-delta event))
+                                            :index (stream-event-index event)
+                                            :elapsed-seconds (stream-event-elapsed-seconds event)))))
+          ((typep event '<usage-event>)
+           (let* ((usage (usage-event-usage event))
+                  (usage-data (%control-usage-data usage)))
+             (when run
+               (%with-host-lock (host)
+                 (%host-note-usage-locked run usage)))
+             (control-host-emit host :assistant.usage
+                                (append base (list :usage usage-data)))))
+          ((typep event '<stream-finish>)
+           (let* ((usage (stream-finish-usage event))
+                  (usage-data (%control-usage-data usage))
+                  (error (stream-finish-error event)))
+             (when usage
+               (when run
+                 (%with-host-lock (host)
+                   (%host-note-usage-locked run usage)))
+               (control-host-emit host :assistant.usage
+                                  (append base (list :usage usage-data))))
+             (control-host-emit host :assistant.stream-finished
+                                (append base
+                                        (list :finish-reason (stream-finish-finish-reason event)
+                                              :usage usage-data
+                                              :error (and error (%condition-text error))
+                                              :error-type (and error (%condition-type error)))))
+             (control-host-emit host :step.finished
+                                (append base (list :kind :model
+                                                   :finish-reason (stream-finish-finish-reason event))))))
+          ((typep event '<block-start>)
+           (control-host-emit host :assistant.block
+                              (append base (list :phase :start
+                                                 :block-index (block-start-block-index event)
+                                                 :block-type (block-start-block-type event)))))
+          ((typep event '<block-end>)
+           (control-host-emit host :assistant.block
+                              (append base (list :phase :end
+                                                 :block-index (block-end-block-index event)
+                                                 :block-type (block-end-block-type event)))))
+          (t
+           (control-host-emit host :assistant.stream
+                              (append base (list :stream-kind kind)))))
+      (error () nil))))
 
 (defun %control-agent-hooks (host agent-id)
   (make-agent-hooks
    :pre-step (lambda (info) (%control-agent-pre-step-hook host agent-id info))
+   :assistant-stream (lambda (info)
+                       (%control-agent-assistant-stream-hook host agent-id info))
+   :tool-event (lambda (info)
+                 (%control-agent-tool-event-hook host agent-id info))
    :turn-stopping (lambda (info)
                     (%control-agent-turn-stopping-hook host agent-id info))))
 
@@ -725,7 +952,8 @@ requests. SESSION-ID records optional session association for diagnostics."
             (if handle (session-handle-log handle) (make-session-log)))))
 
 (defun control-host-create-agent (host &key id provider-id model session-id
-                                       system-prompt (max-turns 8))
+                                       system-prompt (max-turns 8)
+                                       (streaming-p nil))
   "Create and register a control-host agent, optionally bound to a durable session.
 
 When HOST has an agent factory it is called with a creation plist and must
@@ -750,6 +978,9 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
   (when (and system-prompt (not (stringp system-prompt)))
     (error 'invalid-control-request
            :reason "Agent :SYSTEM-PROMPT must be NIL or a string."))
+  (unless (member streaming-p '(t nil) :test #'eq)
+    (error 'invalid-control-request
+           :reason "Agent :STREAMING-P must be T or NIL."))
   (let ((factory (control-host-agent-factory host)))
     (multiple-value-bind (handle created-session-p log)
         (%host-prepare-agent-session host id session-id)
@@ -765,6 +996,7 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
                                       :session-id session-id
                                       :system-prompt system-prompt
                                       :max-turns max-turns
+                                      :streaming-p streaming-p
                                       :context (control-host-context host)
                                       :event-log log
                                       :session-handle handle
@@ -783,6 +1015,7 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
                           :tool-registry (make-tool-registry)
                           :tool-executor (make-tool-executor)
                           :hooks hooks
+                          :streaming-p streaming-p
                           :checkpoint-function (and handle
                                                     (make-session-checkpoint-function handle))
                           :max-turns max-turns)))))
@@ -890,6 +1123,7 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
           (setf (%host-run-order host)
                 (append (%host-run-order host) (list run-id)))
           (setf (gethash actual-id (%host-active-runs host)) run)
+          (remhash actual-id (%host-agent-turns host))
           (let ((started-summary (control-host-run-summary host run)))
             (%host-emit-locked host :run.started started-summary)
             (setf (control-run-thread run)
@@ -999,6 +1233,7 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
           (remhash actual-id (%host-agent-handles host))))
       (remhash actual-id (%host-agent-sessions host))
       (remhash actual-id (%host-active-runs host))
+      (remhash actual-id (%host-agent-turns host))
       (control-agent-remove (control-host-plane host) actual-id)
       (%host-emit-locked host :agent.removed (list :id actual-id))
       t)))
@@ -1289,6 +1524,96 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
          (error 'tool-question-error
                 :tool-id tool-id
                 :reason (format nil "Unexpected question status ~S." outcome)))))))
+
+;;; Human commands and manual compaction
+
+(defun %host-append-extension-event (host agent-id kind data)
+  (let ((agent (ignore-errors
+                 (control-agent-find (control-host-plane host) agent-id))))
+    (when agent
+      (session-log-append (agent-event-log agent)
+                          (make-extension-event
+                           :kind kind
+                           :data (%control-data data)
+                           :source "control-human-command"))
+      (%host-flush-agent-handle host agent-id))))
+
+(defun control-host-register-human-command (host name &key description usage handler source)
+  "Register a plugin/CLI human command on HOST's command registry."
+  (check-type host <control-host>)
+  (register-human-command (control-host-human-command-registry host)
+                          name
+                          :description description
+                          :usage usage
+                          :handler handler
+                          :source source))
+
+(defun control-host-dispatch-human-command (host name arguments &key agent-id context)
+  "Dispatch slash command NAME with ARGUMENTS on HOST without touching model messages.
+
+Emits :HUMAN-COMMAND.STARTED/:HUMAN-COMMAND.FINISHED/:HUMAN-COMMAND.FAILED
+events and records matching extension events in the attached agent session log."
+  (check-type host <control-host>)
+  (unless (and (stringp name) (plusp (length name)))
+    (error 'invalid-control-request
+           :reason "Human command name must be a non-empty string."))
+  (unless (or (null arguments) (stringp arguments))
+    (error 'invalid-control-request
+           :reason "Human command arguments must be a string or NIL."))
+  (unless (or (null context) (control-message-safe-p context))
+    (error 'invalid-control-request
+           :reason "Human command context must be safe wire data."))
+  (let* ((command-name (string-downcase (string-left-trim "/" name)))
+         (arguments (or arguments ""))
+         (base (list :command command-name
+                     :arguments arguments
+                     :agent-id agent-id)))
+    (control-host-emit host :human-command.started base)
+    (%host-append-extension-event host agent-id :human-command
+                                  (append (list :phase :started) base))
+    (handler-case
+        (let* ((result
+                 (dispatch-human-command
+                  (control-host-human-command-registry host)
+                  command-name
+                  arguments
+                  (append (list :host host
+                                :agent-id agent-id)
+                          (copy-list context))))
+               (output (getf result :output))
+               (finished (append base
+                                 (list :ok-p t
+                                       :action (getf result :action)
+                                       :output (and output (%control-bounded-text output 4096))))))
+          (control-host-emit host :human-command.finished finished)
+          (%host-append-extension-event host agent-id :human-command
+                                        (append (list :phase :finished) finished))
+          result)
+      (error (condition)
+        (let ((failed (append base
+                              (list :ok-p nil
+                                    :condition (%condition-text condition)
+                                    :condition-type (%condition-type condition)))))
+          (control-host-emit host :human-command.failed failed)
+          (%host-append-extension-event host agent-id :human-command
+                                        (append (list :phase :failed) failed))
+          (error condition))))))
+
+(defun control-host-compact-agent (host agent-id &key (reason "Manual context compaction."))
+  "Request on-demand context compaction for AGENT-ID and return a safe result plist."
+  (check-type host <control-host>)
+  (multiple-value-bind (agent actual-id)
+      (%lookup-control-entry (control-host-plane host) :agent agent-id)
+    (let ((controller (agent-context-controller agent)))
+      (if (null controller)
+          (list :compacted-p nil
+                :agent-id actual-id
+                :reason "Agent has no context controller.")
+          (let* ((result (agent-compact-context controller agent :reason reason))
+                 (safe (%control-data (or result (list :compacted-p nil)))))
+            (control-host-emit host :agent.compacted
+                               (append (list :agent-id actual-id) safe))
+            (append (list :agent-id actual-id) safe))))))
 
 ;;; Diagnostics
 

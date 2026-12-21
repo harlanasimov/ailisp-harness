@@ -587,6 +587,17 @@
       :kind :tool
       :status status
       :condition condition))
+    (let ((hooks (agent-run-state-hooks state)))
+      (%call-agent-hook
+       hooks :tool-event
+       (append (list :phase :finished
+                     :tool-call-id tool-call-id
+                     :tool-id tool-id
+                     :status status
+                     :outcome outcome
+                     :condition condition
+                     :observation projected-observation)
+               (%run-state-hook-info state))))
     observation))
 
 (defun %maybe-signal-tool-cancellation (condition)
@@ -621,6 +632,13 @@
     (%append-state-event
      state
      (make-tool-call-event :turn turn :step step :tool-call tool-call))
+    (%call-agent-hook
+     hooks :tool-event
+     (append (list :phase :started
+                   :tool-call tool-call
+                   :tool-call-id tool-call-id
+                   :tool-id tool-id)
+             (%run-state-hook-info state)))
     (handler-case
         (progn
           (%signal-if-cancelled state)
@@ -749,7 +767,14 @@
          (make-step-start-event :turn turn :step step :kind :tool))
         (%append-state-event
          state
-         (make-tool-call-event :turn turn :step step :tool-call tool-call))))
+         (make-tool-call-event :turn turn :step step :tool-call tool-call))
+        (%call-agent-hook
+         hooks :tool-event
+         (append (list :phase :started
+                       :tool-call tool-call
+                       :tool-call-id (tool-call-id tool-call)
+                       :tool-id (tool-call-name tool-call))
+                 (%run-state-hook-info state)))))
     #+sb-thread
     (%run-tool-step-batch state infos)
     #-sb-thread

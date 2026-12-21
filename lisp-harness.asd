@@ -175,6 +175,7 @@
                (:file "errors")
                (:file "plane")
                (:file "inspect")
+               (:file "human-command")
                (:file "host")
                (:file "transport")))
 
@@ -237,6 +238,8 @@
   :serial t
   :components ((:file "package")
                (:file "profile")
+               (:file "interactive")
+               (:file "commands")
                (:file "cli")))
 
 (asdf:defsystem "lisp-harness/observability"

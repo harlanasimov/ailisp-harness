@@ -131,6 +131,10 @@
   :in :lisp-harness
   :description "M20 built-in filesystem, shell, web, interaction, artifact, and quant reference tests.")
 
+(def-suite :lisp-harness.cli.m21
+  :in :lisp-harness
+  :description "M21 interactive CLI/TUI, live events, cancellation, approvals, and human commands tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

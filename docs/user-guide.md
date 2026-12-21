@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M20 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M21 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -13,7 +13,7 @@
 ./scripts/lisp-harness version
 ```
 
-输出示例：`lisp-harness 0.1.0 (control protocol v1, release M20)`。
+输出示例：`lisp-harness 0.1.0 (control protocol v1, release M21)`。
 
 ### 1.2 最小 profile
 
@@ -61,7 +61,9 @@ export DEEPSEEK_API_KEY="sk-..."
 ./scripts/lisp-harness --profile profile-deepseek.sexp chat --session chat-1
 ```
 
-`chat` 中输入 `:quit`、`:exit` 或 `quit` 退出。OpenAI 兼容服务可用 `:kind :openai-compatible`，并设置 `:base-url`/`:endpoint`（默认凭据环境变量为 `OPENAI_API_KEY`）。
+`chat` 中输入 `/quit`、`:quit`、`:exit` 或 `quit` 退出。OpenAI 兼容服务可用 `:kind :openai-compatible`，并设置 `:base-url`/`:endpoint`（默认凭据环境变量为 `OPENAI_API_KEY`）。
+
+终端中 `run`/`chat` 默认流式显示助手增量文本、工具进度/结果、状态/token 用量与错误；非 TTY 或 `--no-stream` 时回退为只输出最终回答。`chat` 在 TTY 上默认使用全屏 TUI 外壳，`--plain` 切换为行式流式 REPL。交互模式下审批/问题会提示终端输入；非交互运行会自动拒绝审批、自动回答并给出说明，不会挂起。
 
 ### 1.4 构建独立可执行文件
 
@@ -85,7 +87,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排 | Skill 分层目录和懒加载、任务 DAG、todo/plan 模式/goal、后台 job/schedule、顺序 workflow、workflow 结构化输出/取消/审批/恢复、同步/持久化/fork subagent、managed subagent provider、团队消息和取消 |
-| 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、完整 CLI 命令和导出码 |
+| 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、实时助手/工具/步骤事件桥、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、流式 CLI/TUI、交互式审批/问题、权限 preset、slash/human 命令、完整 CLI 命令和导出码 |
 | Emacs | 只读检查 buffer、snapshot/events/approval buffer、审批提示、legacy SLY/SLIME 兼容命令、可注入 transport |
 | 外部集成 | MCP stdio/HTTP 客户端与管理器（工具/资源/指令/过滤/懒加载）、LSP stdio 导航工具（定义/引用/文档符号/工作区符号/诊断），统一走权限/审批/审计/spill 管线 |
 | 观测与运维 | session projection/search、结构化错误码参考、diagnostics report、OTLP/HTTP JSON 日志导出、版本/运行时元数据 |
@@ -114,6 +116,11 @@ export DEEPSEEK_API_KEY="sk-..."
 | `--model MODEL` | 覆盖 profile 的模型 |
 | `--system-prompt TEXT` | 覆盖系统提示 |
 | `--max-turns N` | 覆盖最大 turn 数 |
+| `--stream` / `--no-stream` | 强制开启/关闭流式事件输出（非 TTY 默认关闭） |
+| `--tui` / `--plain` | `chat` 使用全屏 TUI 外壳或行式流式 REPL（仅 TTY 可用） |
+| `--permission-mode MODE` | 权限 preset：`read-only`、`workspace-write`、`danger-full-access` |
+| `--approval-policy POLICY` | 审批策略：`ask`、`never`（`never` 失败关闭不询问） |
+| `--add-dir DIR` | 追加只读根目录，可重复 |
 | `--endpoint URL` | OTLP/HTTP 日志端点 |
 | `--header K=V` | OTLP HTTP header，可重复 |
 | `--max-records N` | 每次 OTLP 导出的最大事件数 |
@@ -148,9 +155,11 @@ lisp-harness --profile profile.sexp schema dump
 lisp-harness --profile profile.sexp diagnostics
 lisp-harness --profile profile.sexp diagnostics report
 
-# 运行
-lisp-harness --profile profile.sexp run [--session ID] PROMPT...
-lisp-harness --profile profile.sexp chat [--session ID]
+# 运行（流式终端输出/审批/权限/slash 命令）
+lisp-harness --profile profile.sexp run [--session ID] [--stream|--no-stream] PROMPT...
+lisp-harness --profile profile.sexp chat [--session ID] [--tui|--plain] [--stream|--no-stream]
+lisp-harness --profile profile.sexp --permission-mode read-only --approval-policy never --add-dir /data run "检查文件"
+lisp-harness --profile profile.sexp --stream run "hello"
 
 # 长期控制服务（stdio，需要 token）
 lisp-harness --profile profile.sexp --auth-token "$TOKEN" serve
@@ -176,6 +185,35 @@ lisp-harness --profile profile.sexp export otlp SESSION-ID \
 - `run`/`chat` 需要 profile 或命令行提供 provider id 和 model；provider 需要可用凭据环境变量。
 - `direct`（未加载 profile）默认没有 kernel/控制平面，`diagnostics report`、`config/schema dump` 等建议始终带 `--profile`。
 - CLI 每次调用是独立进程；`snapshot/follow/approvals/questions` 只能看到该进程当前 host 状态。要长期交互请使用 `serve`（或 Emacs/SLY 桥）并保持同一进程。
+
+### 3.3 流式终端、审批、快捷键与 slash 命令
+
+- 流式输出：TTY 上 `run`/`chat` 默认开启流式；事件包含助手文本增量、工具
+  `requested/started/finished/denied/failed` 进度、结果预览、usage、step/turn
+  状态与错误。`--stream` 可在非 TTY 强制流式，`--no-stream` 关闭；关闭时只输出最终回答。
+- 审批与问题：高风险 `bash` 等调用会显示 `[approval] tool=... arguments=...`
+  并提示 `Approve tool call? [y/N]:`；`ask_user_question` 显示问题/选项并提示
+  `Answer:`。非交互运行自动拒绝审批（`auto-denied`）并以说明文本自动回答问题，
+  host 审批超时（默认 300s，可配置）失败关闭，不会挂起。
+- Ctrl-C：交互流式运行中按 Ctrl-C 会协作取消当前 run，保留会话；取消后 `chat`
+  可继续输入下一条消息。
+- 权限控制：`--permission-mode` 对应 `:sandbox-mode`，`--approval-policy` 对应
+  `:approval-policy`，`--add-dir` 追加 `:additional-roots`；这些 CLI 覆盖会重新
+  构建经过校验的 runtime config。（`--approval-policy never` 对需要审批的调用直接失败关闭。）
+- slash/human 命令（不进入模型消息，生命周期写入会话 `:human-command` extension 事件）：
+  | 命令 | 作用 |
+  | --- | --- |
+  | `/help` | 列出可用命令 |
+  | `/session` | 查看当前会话/模型/agent 摘要 |
+  | `/resume ID` | 切换到已有持久化会话 |
+  | `/model [MODEL]` | 查看或切换后续提示词使用的模型 |
+  | `/permissions` | 查看当前 sandbox/审批/网络/工作区/附加根目录 |
+  | `/skills` | 列出 runtime 发现的 skills |
+  | `/compact` | 立即请求上下文压缩（调用 `agent-compact-context`） |
+  | `/quit` | 退出 chat |
+- TUI：`chat --tui`（TTY 默认）使用 ANSI 备用屏幕、滚动历史、状态栏、工具卡片；
+  `--plain` 使用行式流式 REPL。TUI 输入为按行读取（提供历史/slash 补全辅助 API，
+  不提供 raw-mode 方向键编辑）。CTRL-C 取消由 SBCL 信号处理器协作完成。
 
 ## 4. Profile 配置参考（Profile v2）
 
@@ -386,7 +424,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 | `read_artifact` | `:locator`、`:offset`、`:max-bytes` | 读取 M10 spill 到 content store 的 artifact（如大型工具输出），有偏移/字节上限；低风险 |
 
 说明：
-- 高风险 `bash` 默认 `requires-approval-p t`。程序化运行可通过 `make-runtime :approval-hook` 注入审批 hook；通过控制 host 运行时由控制客户端审批（M21 将提供终端交互式审批提示）。`approval-policy :never` 会直接拒绝需要审批的调用。
+- 高风险 `bash` 默认 `requires-approval-p t`。程序化运行可通过 `make-runtime :approval-hook` 注入审批 hook；通过控制 host 或 CLI 终端运行时由控制客户端/终端提示审批（非交互运行自动拒绝并说明）。`approval-policy :never` 会直接拒绝需要审批的调用。
 - `ask_user_question` 依赖控制 host 安装的 question hook；直接 `runtime-create-agent` 无 hook 时会返回错误。控制 host 创建/注册 agent 时自动安装。
 - 测试/嵌入场景可用 `lisp-harness.builtins:make-function-web-transport` 注入 HTTP transport，`make-runtime :web-search-function` 注入搜索函数，`<allow-all-approver>` 等审批 hook 注入策略。
 - 大型文件/工具输出超过 `:context` 的 `:spill-max-inline-bytes` 时由上下文治理 spill 成 artifact，模型可用 `read_artifact` 取回。
@@ -545,11 +583,11 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M20 完成时）：`check.sh` 通过，零编译警告，4564 FiveAM checks（4562 pass，2 个 opt-in live provider skip，0 fail；M20 新增 `:lisp-harness.builtins.m20` 179 checks），6 个 Emacs ERT 测试，覆盖率 23023/36147 行（63.7%，阈值 40%），benchmark 与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M21 完成时）：`check.sh` 通过，零编译警告，4703 FiveAM checks（4701 pass，2 个 opt-in live provider skip，0 fail；M21 新增 `:lisp-harness.cli.m21` 139 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
-1. **内置工具已可用但仍有边界**：`read`/`write`/`edit`/`apply_patch`/`glob`/`grep`、`bash`、`web_fetch`/`web_search`、`ask_user_question`、`read_artifact` 已随 runtime 默认注册；但 `glob`/`grep` 跳过 symlink，`grep` 正则仅支持小型子集，shell 为一次性 `/bin/sh -c`（无持久 PTY/job control，不限制 shell 内部再启动的子命令，仅靠沙箱/权限），curl web 响应下载后再按字节上限截断，内置搜索仅支持 Tavily（环境变量凭据）或注入函数；`bash` 默认高风险需审批，无交互客户端时会等待/拒绝，M21 才提供终端审批界面。
+1. **内置工具已可用但仍有边界**：`read`/`write`/`edit`/`apply_patch`/`glob`/`grep`、`bash`、`web_fetch`/`web_search`、`ask_user_question`、`read_artifact` 已随 runtime 默认注册；但 `glob`/`grep` 跳过 symlink，`grep` 正则仅支持小型子集，shell 为一次性 `/bin/sh -c`（无持久 PTY/job control，不限制 shell 内部再启动的子命令，仅靠沙箱/权限），curl web 响应下载后再按字节上限截断，内置搜索仅支持 Tavily（环境变量凭据）或注入函数；`bash` 默认高风险需审批，终端交互下会提示审批，非交互运行自动拒绝。
 2. **MCP/LSP 现可通过 profile 配置自动启动**，但 MCP/LSP manager 是每个 CLI 进程独立启动并在退出时关闭；MCP 资源/工具会受 allow/deny 与全局 enabled/disabled 过滤。MCP 高级能力（prompt templates、elicitation、资源订阅、sampling、OAuth、roots）和 LSP 编辑能力仍不提供。
 3. **Provider 范围**：仅实现 DeepSeek Messages 与 OpenAI-compatible chat completions；HTTP 依赖外部 `curl`，无原生 TLS/HTTP 栈；请求为单次尝试，重试发生在 agent 步边界；不支持用户侧图片/文件请求块和 DeepSeek reasoning block 回放。
 4. **Profile 安全限制**：禁止 raw secret、只读安全 S-expression；插件加载仍会通过 ASDF 执行受信任的 Lisp 代码；没有通用设置文件/环境变量覆盖解析器或配置迁移。
@@ -569,4 +607,4 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - [可观测性](./observability.md)
 - [发布说明](./release-notes.md)
 - [路线图](./roadmap.md)
-11. **M19/M20 运行时限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；CLI 目前仍只输出最终回答，没有流式 token/工具进度、交互式审批、Ctrl-C 取消、slash commands 或权限 preset（M21）。`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。
+11. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

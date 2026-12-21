@@ -26,6 +26,12 @@ event."))
 (defgeneric agent-context-observe-response (controller state request response)
   (:documentation "Observe a successful RESPONSE to REQUEST for token calibration."))
 
+(defgeneric agent-compact-context (controller agent &key reason)
+  (:documentation "Request an explicit context compaction for AGENT.
+
+Returns NIL when the controller does not support on-demand compaction, or a
+compaction summary plist when compaction was attempted."))
+
 (defgeneric agent-context-project-tool-output (controller state tool-call-id
                                                tool-name observation)
   (:documentation "Project a tool OBSERVATION before it is logged.
@@ -47,6 +53,10 @@ optional :METADATA) that the agent records as a following <ARTIFACT-EVENT>."))
 (defmethod agent-context-observe-response ((controller <agent-context-controller>)
                                            state request response)
   (declare (ignore controller state request response))
+  nil)
+
+(defmethod agent-compact-context ((controller <agent-context-controller>) agent &key reason)
+  (declare (ignore controller agent reason))
   nil)
 
 (defmethod agent-context-project-tool-output ((controller <agent-context-controller>)

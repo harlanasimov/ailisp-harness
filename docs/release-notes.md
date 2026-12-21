@@ -1,5 +1,45 @@
 # Release Notes
 
+## 0.1.0 — M21: Interactive CLI/TUI, streaming events, cancellation, and approvals
+
+### Highlights
+
+- Control-host live event bridge from agent hooks: incremental assistant chunks
+  (`assistant.delta`), tool-call deltas, usage, stream-finished/block events,
+  turn/step transitions, tool lifecycle (`tool.requested`/`started`/`finished`/
+  `denied`/`failed`), run status, and run-summary token usage over the existing
+  bounded cursor/resync event ring; additive protocol-v1 capabilities
+  (`:live-events`, `:streaming`, `:human-commands`, `:interactive-control`).
+- Streaming `run`/`chat` terminal client: live assistant text, tool progress
+  and result previews, usage/step/turn/status lines, errors, cooperative Ctrl-C
+  cancellation, `--stream`/`--no-stream`, and non-TTY final-message fallback.
+- Interactive approval/question flows: terminal approve/deny prompts with tool
+  arguments/risk, question answer prompts, non-interactive fail-safe auto-deny/
+  auto-answer handling, and host approval timeout fail-closed behavior.
+- Permission controls: `--permission-mode` (`read-only`, `workspace-write`,
+  `danger-full-access`), `--approval-policy` (`ask`, `never`), and repeatable
+  `--add-dir` rebuild validated runtime configuration while preserving
+  profile/session/provider setup.
+- Plugin-extensible human/slash command registry with `/help`, `/session`,
+  `/resume`, `/model`, `/permissions`, `/skills`, `/compact`, and `/quit`;
+  commands dispatch outside model messages and persist `:human-command`
+  extension events in the session log.
+- Full-screen TUI facade (`chat --tui`, default on TTY, `--plain` for the line
+  REPL) with ANSI alternate-screen scrollback, status bar, tool cards, history/
+  completion helpers, selectors, and approval/question prompts.
+- New FiveAM suite `:lisp-harness.cli.m21` (139 checks) covering live event
+  ordering/usage/tool lifecycle, first-token timing, cancellation, approvals
+  allow/deny/timeout, non-interactive fail-safe, permission/add-dir enforcement,
+  slash-command persistence and `/resume`, registry extension, and TUI
+  snapshots/completion.
+
+### Verification (M21)
+
+`./scripts/check.sh` passes with zero compiler warnings, 4703 FiveAM checks
+(4701 passed, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage gate, and reproducible release
+archive/executable smoke checks.
+
 ## 0.1.0 — M20: Core built-in tools and guarded execution
 
 ### Highlights

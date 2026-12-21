@@ -29,6 +29,7 @@ around an LLM API.
 **M18 — Observability, quality gates, and distribution hardening (complete)**
 **M19 — Default runtime assembly, Profile v2, and MCP/tool wiring (complete)**
 **M20 — Core built-in tools and guarded execution (complete)**
+**M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (complete)**
 
 M1 delivers:
 
@@ -519,6 +520,44 @@ M20 delivers:
   mock web transport, shell calculation, durable session replay, and denial
   paths.
 
+
+M21 delivers:
+
+- Control-host live event bridging: agent assistant-stream chunks become
+  `assistant.delta` / `assistant.tool-call-delta` / `assistant.usage` /
+  `assistant.stream-finished` / `assistant.block` events; pre-step/tool-event
+  hooks add `turn.started`, `step.started`, `tool.requested`, `tool.started`,
+  `tool.finished`, `tool.denied`, `tool.failed`, `step.finished`, and
+  `turn.finished` over the same bounded ordered ring with cursor/resync
+  semantics; run summaries gain token usage; additive capabilities advertise
+  `:live-events`, `:streaming`, `:human-commands`, and `:interactive-control`.
+- Streaming terminal client for `run`/`chat`: incremental assistant text,
+  tool progress/result previews, usage/step/turn/status lines, error/cancel
+  reporting, cooperative Ctrl-C cancellation (SBCL signal handler), `--stream`/
+  `--no-stream` overrides, and non-TTY final-message fallback.
+- Interactive approval and question UI: tool/arguments/risk prompts with
+  approve/deny in a terminal, question answer prompts, and fail-safe
+  non-interactive behavior (auto-deny approvals, auto-answer questions with a
+  clear notice) plus host approval timeouts that fail closed without hanging.
+- CLI permission controls: `--permission-mode` (`read-only`,
+  `workspace-write`, `danger-full-access`), `--approval-policy` (`ask`,
+  `never`), and repeatable `--add-dir DIR`; overrides rebuild the runtime
+  configuration while preserving profile/session/provider setup.
+- Human/slash command registry in the control plane with
+  `control-host-register-human-command`/`control-host-dispatch-human-command`,
+  default `/help`, `/session`, `/resume`, `/model`, `/permissions`, `/skills`,
+  `/compact`, and `/quit` commands, durable `:human-command` extension events
+  in the target session, and model-message isolation.
+- Full-screen TUI facade (`chat --tui`, default on TTY, `--plain` for the
+  line REPL) with ANSI alternate-screen rendering, scrollback, status bar,
+  tool cards, input history/completion helpers, and approval/question prompts
+  over the same event stream.
+- New FiveAM suite `:lisp-harness.cli.m21` (139 checks) covering live event
+  ordering/usage/tool lifecycle, streaming first-token timing, mid-run
+  cancellation, approval allow/deny/timeout, non-interactive fail-safe,
+  permission presets/add-dir enforcement, slash-command persistence and
+  `/resume`, human-command registry extension, and TUI snapshots/completion.
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -585,7 +624,10 @@ Typical commands:
 ./scripts/lisp-harness --profile profile.sexp errors
 ./scripts/lisp-harness --profile profile.sexp export otlp s1 --endpoint http://127.0.0.1:4318/v1/logs
 ./scripts/lisp-harness --profile profile.sexp run "hello"
-./scripts/lisp-harness --profile profile.sexp chat
+./scripts/lisp-harness --profile profile.sexp --stream run "hello"
+./scripts/lisp-harness --profile profile.sexp --permission-mode workspace-write --approval-policy ask --add-dir /data chat
+./scripts/lisp-harness --profile profile.sexp chat --tui
+./scripts/lisp-harness --profile profile.sexp chat --plain
 ./scripts/lisp-harness --profile profile.sexp --auth-token "$TOKEN" serve
 ```
 
@@ -988,6 +1030,7 @@ lisp-harness/
 │   │   ├── errors.lisp             # Structured control/provider error-code reference
 │   │   ├── plane.lisp              # <control-plane> registries and default plane
 │   │   ├── inspect.lisp            # Kernel/plugin/config/service/transaction/session/agent data and renderers
+│   │   ├── human-command.lisp      # UI-neutral human/slash command registry
 │   │   ├── host.lisp               # UI-neutral host: sessions/agents/runs/events/approvals/questions
 │   │   └── transport.lisp          # Line-delimited stdio and loopback TCP transports
 │   ├── observability/
@@ -1002,6 +1045,8 @@ lisp-harness/
 │   ├── cli/
 │   │   ├── package.lisp            # Public CLI/profile API exports
 │   │   ├── profile.lisp            # Safe headless profile loader and validation
+│   │   ├── interactive.lisp        # Streaming renderer, TUI facade, approvals, event loop
+│   │   ├── commands.lisp           # Default slash commands wired to CLI state
 │   │   └── cli.lisp                # CLI parser/commands/exit codes and cli-main
 │   └── integrations/
 │       ├── package.lisp            # Public MCP/LSP integration API exports
@@ -1050,6 +1095,7 @@ lisp-harness/
 │   ├── integrations-m17-tests.lisp # MCP/LSP client, manager, pipeline and spill tests
 │   ├── mock-integration-server.lisp # Deterministic stdio MCP/LSP test server
 │   ├── m18-hardening-tests.lisp    # Replay/fault matrix, OTLP, projections, CLI gates
+│   ├── m21-cli-tests.lisp          # Live events, streaming CLI/TUI, approvals, slash commands
 │   ├── runtime-m19-tests.lisp      # Profile v2, runtime assembly, MCP/LSP, context tests
 │   ├── builtins-m20-tests.lisp     # Built-in tools, guarded shell/web/question, quant reference
 │   ├── fixtures/
@@ -1062,7 +1108,7 @@ lisp-harness/
     ├── user-guide.md             # 中文功能列表与使用指南
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
-    ├── release-notes.md          # 0.1.0/M18-M20 highlights, build/package, runtime dependencies
+    ├── release-notes.md          # 0.1.0/M18-M21 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1175,6 +1221,10 @@ lisp-harness/
   `lisp-harness/cli` plus `scripts/lisp-harness` provide safe headless
   profiles, session/config/schema/diagnostics commands, one-shot/interactive
   chat, and a stdio control server.
+- **Interactive CLI/TUI** — streaming assistant/tool events, Ctrl-C
+  cancellation, terminal approval/question prompts, permission presets,
+  `/help`/`/session`/`/resume`/`/model`/`/permissions`/`/skills`/`/compact`/
+  `/quit` commands, and a full-screen TUI facade over the same control events.
 - **External MCP and LSP integrations** — `lisp-harness/integrations` connects
   MCP stdio/Streamable HTTP servers and local LSP language servers as ordinary
   registered tools. MCP discovery validates schemas, filters allow/deny lists,
@@ -1235,15 +1285,16 @@ lisp-harness/
   plugin descriptors, provider configs, runtime workspace/sandbox/context/web
   settings, MCP/LSP servers, and tool filters; provider raw secrets are not
   accepted, effective config dumps redact environment/header values, and
-  plugin loading executes trusted ASDF code. M19/M20 wire the assembled runtime,
-  built-in filesystem/shell/web/interaction tools, and MCP/LSP tools into
-  `run`/`chat`/`serve`, but there is still no streaming output/tool cards or
-  interactive CLI approval UI (M21), and no daemonization/config migration.
-  Built-in `bash` is high risk and requires approval, so headless CLI callers
-  need an approval-capable control client or a programmatic runtime approval
-  hook; filesystem writes are workspace-contained and medium risk.
-  The CLI wrapper launches SBCL per invocation and expects the repository ASDF
-  systems to be available.
+  plugin loading executes trusted ASDF code. M19/M20/M21 wire the assembled
+  runtime, built-in filesystem/shell/web/interaction tools, MCP/LSP tools, and
+  streaming/approval/TUI flows into `run`/`chat`/`serve`; there is still no
+  daemonization/config migration. Built-in `bash` is high risk and requires
+  approval: interactive terminals prompt, non-interactive runs auto-deny, and
+  programmatic callers can inject a runtime approval hook. The TUI facade reads
+  input line-by-line inside an ANSI full-screen shell (history/slash completion
+  helpers are exposed; raw-mode key navigation is not implemented). Filesystem
+  writes are workspace-contained and medium risk. The CLI wrapper launches SBCL
+  per invocation and expects the repository ASDF systems to be available.
 - MCP integrations cover stdio and Streamable HTTP (JSON or SSE) with initialize
   protocol negotiation, paginated tool/resource discovery, tool calls, and
   server instructions. Prompt templates, elicitation, resource subscriptions,
@@ -1410,10 +1461,12 @@ lisp-harness/
   `:allow-tools`/`:deny-tools`. MCP env/header values are not echoed by
   effective config dumps, but profiles can still contain non-secret literal
   environment/header values and plugin ASDF code remains trusted.
-- M19 provides workspace instructions and context governance to assembled
-  agents; CLI output remains line-oriented final-answer text until M21, so
-  streaming token/tool progress, interactive approvals, Ctrl-C cancellation,
-  session picker, and permission presets are not available yet.
+- M19/M21 provide workspace instructions and context governance to assembled
+  agents; CLI/tui stream assistant/tool events, prompt for approvals/questions,
+  support cooperative Ctrl-C cancellation, stdin/SBCL SIGINT handling,
+  permission presets, and slash commands, but the TUI uses line input rather
+  than raw-mode key editing and the control event stream remains in-memory
+  cursor polling rather than push transport.
 - M20 built-in tools are deliberately bounded and workspace-oriented: `glob`/
   `grep` skip symlinks and cap traversal/results; `grep` regex is a small
   subset (`. * + ? ^ $`, escapes, character classes/ranges) rather than a full

@@ -558,6 +558,60 @@
                 :web (%runtime-value plist :web nil))))
     (apply #'make-runtime-config (append args context-args))))
 
+(defun runtime-config-with-permission-overrides (config &key
+                                                          (sandbox-mode nil sandbox-mode-p)
+                                                          (approval-policy nil approval-policy-p)
+                                                          (add-directories '())
+                                                          (allow-network-p nil allow-network-p-p))
+  "Return a new <RUNTIME-CONFIG> based on CONFIG with permission overrides.
+
+ADD-DIRECTORIES are appended to CONFIG's existing additional roots. Supplied
+mode and policy values are validated by MAKE-RUNTIME-CONFIG."
+  (check-type config <runtime-config>)
+  (unless (or (null add-directories) (listp add-directories))
+    (%runtime-invalid "Additional directories must be a list, got ~S." add-directories))
+  (apply #'make-runtime-config
+         (append
+          (list
+           :id (runtime-config-id config)
+           :workspace-root (runtime-config-workspace-root config)
+           :workspace-directory (runtime-config-workspace-directory config)
+           :instruction-filenames (copy-list (runtime-config-instruction-filenames config))
+           :instruction-max-file-bytes (runtime-config-instruction-max-file-bytes config)
+           :instruction-max-total-bytes (runtime-config-instruction-max-total-bytes config)
+           :additional-roots (append (copy-list (runtime-config-additional-roots config))
+                                     (copy-list add-directories))
+           :sandbox-mode (if sandbox-mode-p
+                             sandbox-mode
+                             (runtime-config-sandbox-mode config))
+           :approval-policy (if approval-policy-p
+                                 approval-policy
+                                 (runtime-config-approval-policy config))
+           :allow-network-p (if allow-network-p-p
+                                allow-network-p
+                                (runtime-config-allow-network-p config))
+           :mcp-servers (copy-list (runtime-config-mcp-servers config))
+           :lsp-servers (copy-list (runtime-config-lsp-servers config))
+           :skill-directories (copy-list (runtime-config-skill-directories config))
+           :enabled-tools (copy-list (runtime-config-enabled-tools config))
+           :disabled-tools (copy-list (runtime-config-disabled-tools config))
+           :web (runtime-config-web config)
+           :context-window (runtime-config-context-window config)
+           :output-reserve (runtime-config-output-reserve config)
+           :pressure-threshold (runtime-config-pressure-threshold config)
+           :critical-threshold (runtime-config-critical-threshold config)
+           :keep-recent-turns (runtime-config-keep-recent-turns config)
+           :keep-recent-events (runtime-config-keep-recent-events config)
+           :prune-tool-results-p (runtime-config-prune-tool-results-p config)
+           :keep-recent-tool-results (runtime-config-keep-recent-tool-results config)
+           :max-summary-chars (runtime-config-max-summary-chars config)
+           :spill-max-inline-bytes (runtime-config-spill-max-inline-bytes config)
+           :spill-preview-bytes (runtime-config-spill-preview-bytes config)
+           :spill-enabled-p (runtime-config-spill-enabled-p config)
+           :artifact-directory (runtime-config-artifact-directory config)
+           :base-directory (runtime-config-workspace-root config))
+          '())))
+
 (defun runtime-config-effective-plist (config)
   "Return a sanitized, deterministic plist describing CONFIG."
   (check-type config <runtime-config>)

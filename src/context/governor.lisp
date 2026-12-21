@@ -111,6 +111,23 @@ overflow recovery, and oversized tool-output spill storage."))
                                 request usage)))
   nil)
 
+(defmethod agent-compact-context ((governor <context-governor>) agent &key reason)
+  (let ((log (agent-event-log agent)))
+    (let ((result
+            (compact-now
+             log
+             :meter (context-governor-token-meter governor)
+             :policy (context-governor-compaction-policy governor)
+             :reason (or reason "Manual context compaction.")
+             :turn 0
+             :step 0)))
+      (list :compacted-p (compaction-result-compacted-p result)
+            :strategy (compaction-result-strategy result)
+            :reason (compaction-result-reason result)
+            :summary (compaction-result-summary result)
+            :tokens-before (compaction-result-tokens-before result)
+            :tokens-after (compaction-result-tokens-after result)))))
+
 (defmethod agent-context-project-tool-output ((governor <context-governor>)
                                               state tool-call-id tool-name observation)
   (declare (ignore state))

@@ -300,6 +300,7 @@
    #:agent-hooks-prepare-request
    #:agent-hooks-request-error
    #:agent-hooks-assistant-stream
+   #:agent-hooks-tool-event
    #:agent-hooks-turn-stopping
    ;; Cancellation and inbox controls
    #:<cancellation-token>
@@ -319,6 +320,7 @@
    #:agent-context-recover-request
    #:agent-context-observe-response
    #:agent-context-project-tool-output
+   #:agent-compact-context
    ;; Agent and loop
    #:<agent>
    #:make-agent

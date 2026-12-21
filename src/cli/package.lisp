@@ -32,6 +32,8 @@
                 #:make-runtime
                 #:make-runtime-config
                 #:runtime-config-from-profile-plist
+                #:runtime-config-with-permission-overrides
+                #:runtime-config
                 #:runtime-make-agent-factory
                 #:context-runtime
                 #:runtime-close
@@ -52,7 +54,22 @@
                 #:control-host-session-backend
                 #:control-host-capabilities
                 #:control-host-snapshot
+                #:control-host-current-cursor
                 #:control-host-follow
+                #:control-host-start-agent-prompt
+                #:control-host-cancel-agent
+                #:control-host-decide-approval
+                #:control-host-answer-question
+                #:control-host-register-human-command
+                #:control-host-dispatch-human-command
+                #:control-host-compact-agent
+                #:control-host-human-command-registry
+                #:parse-human-command
+                #:find-human-command
+                #:human-command-names
+                #:human-command-descriptions
+                #:control-resync-required
+                #:control-host-session-detail
                 #:control-host-session-summaries
                 #:control-host-session-create
                 #:control-host-session-resume
@@ -108,4 +125,32 @@
    #:cli-error-reason
    #:cli-error-exit-code
    #:invalid-cli-arguments
-   #:invalid-headless-profile))
+   #:invalid-headless-profile
+   ;; Interactive UI / streaming / human commands
+   #:<cli-cancel-state>
+   #:make-cli-cancel-state
+   #:request-cli-cancel
+   #:<cli-event-renderer>
+   #:make-cli-event-renderer
+   #:cli-render-event
+   #:run-cli-agent-prompt
+   #:<cli-tui>
+   #:make-cli-tui
+   #:cli-tui-enter
+   #:cli-tui-leave
+   #:cli-tui-add-line
+   #:cli-tui-snapshot
+   #:cli-tui-status-string
+   #:cli-tui-set-status
+   #:cli-tui-set-status-field
+   #:cli-tui-record-input
+   #:cli-tui-complete-input
+   #:cli-tui-active-p
+   #:cli-tui-input-history
+   #:cli-ui-write-text
+   #:cli-ui-write-line
+   #:cli-ui-prompt-line
+   #:cli-ui-present-final
+   #:<cli-command-state>
+   #:make-cli-command-state
+   #:install-cli-human-commands))

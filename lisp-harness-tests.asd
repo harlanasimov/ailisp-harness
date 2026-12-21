@@ -46,6 +46,7 @@
                (:file "m18-hardening-tests")
                (:file "runtime-m19-tests")
                (:file "builtins-m20-tests")
+               (:file "m21-cli-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

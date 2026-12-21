@@ -142,6 +142,7 @@
    #:<runtime-config>
    #:make-runtime-config
    #:runtime-config-from-profile-plist
+   #:runtime-config-with-permission-overrides
    #:runtime-config-schema
    #:runtime-config-effective-plist
    #:runtime-config-id

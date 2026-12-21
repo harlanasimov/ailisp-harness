@@ -88,6 +88,33 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
+                #:<stream-event>
+                #:stream-event-kind
+                #:stream-event-index
+                #:stream-event-elapsed-seconds
+                #:<text-delta>
+                #:text-delta-text
+                #:text-delta-block-index
+                #:<reasoning-delta>
+                #:reasoning-delta-text
+                #:reasoning-delta-block-index
+                #:<tool-call-delta>
+                #:tool-call-delta-block-index
+                #:tool-call-delta-tool-call-id
+                #:tool-call-delta-tool-call-name
+                #:tool-call-delta-arguments-delta
+                #:<usage-event>
+                #:usage-event-usage
+                #:<stream-finish>
+                #:stream-finish-finish-reason
+                #:stream-finish-usage
+                #:stream-finish-error
+                #:<block-start>
+                #:block-start-block-index
+                #:block-start-block-type
+                #:<block-end>
+                #:block-end-block-index
+                #:block-end-block-type
                 #:<token-usage>
                 #:token-usage-prompt-tokens
                 #:token-usage-completion-tokens
@@ -106,6 +133,9 @@
   (:import-from #:lisp-harness.agent
                 #:<agent>
                 #:make-agent
+                #:make-extension-event
+                #:agent-context-controller
+                #:agent-compact-context
                 #:agent-provider-id
                 #:agent-model
                 #:agent-running-p
@@ -268,6 +298,10 @@
    #:control-host-approval-timeout
    #:control-host-question-timeout
    #:control-host-capabilities
+   #:control-host-human-command-registry
+   #:control-host-register-human-command
+   #:control-host-dispatch-human-command
+   #:control-host-compact-agent
    #:control-host-snapshot
    #:control-host-current-cursor
    #:control-host-emit
@@ -313,6 +347,21 @@
    #:control-host-diagnostics-report
    #:make-control-approval-hook
    #:<control-approval-hook>
+   ;; Human command registry
+   #:<human-command>
+   #:make-human-command
+   #:human-command-name
+   #:human-command-description
+   #:human-command-usage
+   #:human-command-handler
+   #:<human-command-registry>
+   #:make-human-command-registry
+   #:register-human-command
+   #:find-human-command
+   #:human-command-names
+   #:human-command-descriptions
+   #:parse-human-command
+   #:dispatch-human-command
    #:<control-run>
    #:control-run-id
    #:control-run-agent-id
