@@ -1,0 +1,23 @@
+(asdf:defsystem "lisp-harness"
+  :description "A Lisp-native AI agent harness built around a minimal plugin kernel."
+  :version "0.1.0"
+  :serial t
+  :pathname "src"
+  :components ((:module "kernel"
+                :serial t
+                :components ((:file "package")
+                             (:file "protocol")
+                             (:file "conditions")
+                             (:file "context")
+                             (:file "plugin")
+                             (:file "kernel"))))
+  :in-order-to ((test-op (test-op "lisp-harness-tests"))))
+
+(asdf:defsystem "lisp-harness/plugin-example"
+  :description "Minimal example plugin demonstrating the lisp-harness plugin protocol."
+  :version "0.1.0"
+  :depends-on ("lisp-harness")
+  :pathname "plugins/example"
+  :serial t
+  :components ((:file "package")
+               (:file "example")))

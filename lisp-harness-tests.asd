@@ -1,0 +1,14 @@
+(asdf:defsystem "lisp-harness-tests"
+  :description "FiveAM test suite for lisp-harness."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/plugin-example" "fiveam")
+  :pathname "tests"
+  :serial t
+  :components ((:file "package")
+               (:file "suite")
+               (:file "context-tests")
+               (:file "kernel-tests")
+               (:file "example-plugin-tests"))
+  :perform (test-op (operation component)
+             (declare (ignore operation component))
+             (uiop:symbol-call :lisp-harness.tests :run-tests)))
