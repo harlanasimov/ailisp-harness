@@ -1,0 +1,237 @@
+(in-package #:lisp-harness.cli)
+
+(defparameter +cli-version+ "0.1.0")
+
+(define-condition cli-error (harness-error)
+  ((reason :initarg :reason :reader cli-error-reason)
+   (exit-code :initarg :exit-code :initform 1 :reader cli-error-exit-code))
+  (:report (lambda (condition stream)
+             (format stream "~A" (cli-error-reason condition))))
+  (:documentation "Base condition for CLI/profile failures."))
+
+(define-condition invalid-cli-arguments (cli-error)
+  ()
+  (:default-initargs :exit-code 2)
+  (:documentation "Signaled for malformed CLI arguments."))
+
+(define-condition invalid-headless-profile (cli-error)
+  ()
+  (:default-initargs :exit-code 4)
+  (:documentation "Signaled for invalid headless profile files or plugin/provider setup."))
+
+(defclass <headless-profile> ()
+  ((id :initarg :id :reader headless-profile-id)
+   (context :initarg :context :reader headless-profile-context)
+   (kernel :initarg :kernel :initform nil :reader headless-profile-kernel)
+   (plane :initarg :plane :reader headless-profile-plane)
+   (session-backend :initarg :session-backend :reader headless-profile-session-backend)
+   (auth-token :initarg :auth-token :initform nil :reader headless-profile-auth-token)
+   (provider-id :initarg :provider-id :initform nil :reader headless-profile-provider-id)
+   (model :initarg :model :initform nil :reader headless-profile-model)
+   (system-prompt :initarg :system-prompt :initform nil :reader headless-profile-system-prompt)
+   (max-turns :initarg :max-turns :initform 8 :reader headless-profile-max-turns)
+   (path :initarg :path :initform nil :reader headless-profile-path))
+  (:documentation "Immutable headless runtime profile assembled from Lisp values or a safe profile file."))
+
+(defun make-headless-profile (&key (id "default")
+                                   (context (make-context))
+                                   kernel
+                                   (plane (make-control-plane))
+                                   (session-backend (make-memory-session-backend))
+                                   auth-token
+                                   provider-id
+                                   model
+                                   system-prompt
+                                   (max-turns 8)
+                                   path)
+  "Create a validated <HEADLESS-PROFILE>."
+  (unless (and (stringp id) (plusp (length id)))
+    (error 'invalid-headless-profile
+           :reason "Headless profile id must be a non-empty string."))
+  (check-type context <context>)
+  (check-type plane <control-plane>)
+  (check-type session-backend <session-backend>)
+  (when kernel (check-type kernel <kernel>))
+  (when (and auth-token (not (stringp auth-token)))
+    (error 'invalid-headless-profile
+           :reason "Headless profile auth token must be NIL or a string."))
+  (when (and provider-id (not (symbolp provider-id)))
+    (error 'invalid-headless-profile
+           :reason "Headless profile provider id must be NIL or a symbol."))
+  (when (and model (not (and (stringp model) (plusp (length model)))))
+    (error 'invalid-headless-profile
+           :reason "Headless profile model must be NIL or a non-empty string."))
+  (when (and system-prompt (not (stringp system-prompt)))
+    (error 'invalid-headless-profile
+           :reason "Headless profile system prompt must be NIL or a string."))
+  (unless (and (integerp max-turns) (plusp max-turns))
+    (error 'invalid-headless-profile
+           :reason "Headless profile max-turns must be a positive integer."))
+  (when (and kernel (null (control-kernel-ids plane)))
+    (control-kernel-register plane :main kernel))
+  (make-instance '<headless-profile>
+                 :id id
+                 :context context
+                 :kernel kernel
+                 :plane plane
+                 :session-backend session-backend
+                 :auth-token auth-token
+                 :provider-id provider-id
+                 :model model
+                 :system-prompt system-prompt
+                 :max-turns max-turns
+                 :path path))
+
+(defparameter +profile-keys+
+  '(:id :session-directory :plugin-directory :start-plugins :providers
+    :provider-id :model :system-prompt :max-turns :auth-token))
+
+(defun %profile-safe-p (value &optional (depth 0))
+  (when (> depth 32) (return-from %profile-safe-p nil))
+  (cond
+    ((or (null value) (eq value t)) t)
+    ((keywordp value) t)
+    ((stringp value) (<= (length value) 1048576))
+    ((numberp value) (realp value))
+    ((pathnamep value) t)
+    ((consp value)
+     (let ((slow value) (fast value) (proper-p t))
+       (loop
+         (cond ((null fast) (return))
+               ((not (consp fast)) (setf proper-p nil) (return)))
+         (setf fast (cdr fast))
+         (cond ((null fast) (return))
+               ((not (consp fast)) (setf proper-p nil) (return)))
+         (setf fast (cdr fast) slow (cdr slow))
+         (when (eq slow fast) (setf proper-p nil) (return)))
+       (and proper-p
+            (loop for item in value always (%profile-safe-p item (1+ depth))))))
+    (t nil)))
+
+(defun %read-profile-sexp (pathname)
+  (handler-case
+      (with-open-file (stream pathname :direction :input :external-format :utf-8)
+        (with-standard-io-syntax
+          (let ((*read-eval* nil)
+                (*package* (find-package '#:keyword))
+                (*readtable* (copy-readtable nil))
+                (eof (gensym "EOF")))
+            (let ((form (read stream nil eof)))
+              (when (eq form eof)
+                (error 'invalid-headless-profile
+                       :reason "Headless profile file is empty."))
+              (unless (eq (read stream nil eof) eof)
+                (error 'invalid-headless-profile
+                       :reason "Headless profile file contains trailing data."))
+              form))))
+    (invalid-headless-profile (condition) (error condition))
+    (error (condition)
+      (error 'invalid-headless-profile
+             :reason (format nil "Could not read headless profile ~A: ~A"
+                             pathname condition)))))
+
+(defun %resolve-profile-directory (value base)
+  (unless (or (stringp value) (pathnamep value))
+    (error 'invalid-headless-profile
+           :reason (format nil "Profile directory must be a string or pathname, got ~S." value)))
+  (let* ((raw (if (pathnamep value) value (pathname value)))
+         (merged (if (eq :absolute (first (pathname-directory raw)))
+                     raw
+                     (merge-pathnames raw base))))
+    (handler-case
+        (uiop:ensure-directory-pathname merged)
+      (error (condition)
+        (error 'invalid-headless-profile
+               :reason (format nil "Invalid profile directory ~S: ~A" value condition))))))
+
+(defun %validate-profile-keys (form)
+  (unless (and (%profile-safe-p form)
+               (listp form)
+               (evenp (length form)))
+    (error 'invalid-headless-profile
+           :reason "Headless profile must be a safe property list."))
+  (let ((seen '()))
+    (loop for (key nil) on form by #'cddr
+          do (unless (keywordp key)
+               (error 'invalid-headless-profile
+                      :reason (format nil "Profile key ~S must be a keyword." key)))
+             (unless (member key +profile-keys+ :test #'eq)
+               (error 'invalid-headless-profile
+                      :reason (format nil "Unknown profile key ~S." key)))
+             (when (member key seen :test #'eq)
+               (error 'invalid-headless-profile
+                      :reason (format nil "Duplicate profile key ~S." key)))
+             (push key seen)))
+  form)
+
+(defun %profile-boolean (form key default)
+  (let ((value (getf form key default)))
+    (unless (member value '(t nil))
+      (error 'invalid-headless-profile
+             :reason (format nil "Profile ~S must be T or NIL." key)))
+    value))
+
+(defun load-headless-profile (pathname &key session-directory)
+  "Load and validate a safe headless profile from PATHNAME.
+
+The profile plist supports :ID, :SESSION-DIRECTORY, :PLUGIN-DIRECTORY,
+:START-PLUGINS, :PROVIDERS, :PROVIDER-ID, :MODEL, :SYSTEM-PROMPT, :MAX-TURNS,
+and :AUTH-TOKEN. Reading disables evaluation and rejects unknown/duplicate keys."
+  (let* ((source (merge-pathnames pathname))
+         (form (%validate-profile-keys (%read-profile-sexp source)))
+         (base (uiop:pathname-directory-pathname (truename source)))
+         (id (or (getf form :id) "default"))
+         (context (make-context))
+         (kernel (make-kernel :context context))
+         (plane (make-control-plane))
+         (session-dir (or session-directory (getf form :session-directory)))
+         (session-backend
+           (if session-dir
+               (make-file-session-backend
+                :directory (%resolve-profile-directory session-dir base))
+               (make-memory-session-backend)))
+         (providers (getf form :providers))
+         (provider-id (getf form :provider-id))
+         (model (getf form :model))
+         (system-prompt (getf form :system-prompt))
+         (max-turns (getf form :max-turns 8))
+         (auth-token (getf form :auth-token))
+         (plugin-directory (getf form :plugin-directory))
+         (start-plugins (%profile-boolean form :start-plugins nil))
+         (first-provider (and (listp providers) (first providers))))
+    (unless (or (null providers) (listp providers))
+      (error 'invalid-headless-profile
+             :reason "Profile :PROVIDERS must be a list of provider config plists."))
+    (handler-case
+        (progn
+          (dolist (config providers)
+            (install-provider-from-config context config))
+          (when first-provider
+            (setf provider-id (or provider-id (getf first-provider :id))
+                  model (or model (getf first-provider :model))))
+          (when plugin-directory
+            (let* ((directory (%resolve-profile-directory plugin-directory base))
+                   (descriptors (discover-plugin-descriptors directory))
+                   (catalog (make-plugin-catalog)))
+              (dolist (descriptor descriptors)
+                (catalog-register-descriptor catalog descriptor))
+              (dolist (descriptor descriptors)
+                (catalog-load-plugin catalog (plugin-descriptor-id descriptor)
+                                     :kernel kernel))
+              (when start-plugins
+                (kernel-start kernel)))))
+      (invalid-headless-profile (condition) (error condition))
+      (error (condition)
+        (error 'invalid-headless-profile
+               :reason (format nil "Could not initialize headless profile: ~A" condition))))
+    (make-headless-profile :id id
+                           :context context
+                           :kernel kernel
+                           :plane plane
+                           :session-backend session-backend
+                           :auth-token auth-token
+                           :provider-id provider-id
+                           :model model
+                           :system-prompt system-prompt
+                           :max-turns max-turns
+                           :path (truename source))))

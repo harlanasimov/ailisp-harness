@@ -2,7 +2,7 @@
   (:use #:cl #:fiveam #:lisp-harness.kernel #:lisp-harness.tools
         #:lisp-harness.llm #:lisp-harness.agent #:lisp-harness.session
         #:lisp-harness.context #:lisp-harness.orchestration #:lisp-harness.control
-        #:lisp-harness.providers)
+        #:lisp-harness.providers #:lisp-harness.cli)
   (:import-from #:lisp-harness.plugin.example
                 #:+greeting-service-key+
                 #:<example-plugin>

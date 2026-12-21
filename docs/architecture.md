@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M15) and the
+This document describes the current architecture of Lisp Harness (M16) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M15)
+## Current scope (M16)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -319,12 +319,35 @@ event model/session codec:
   structured output parsers, cancellation tokens, approval boundaries, and
   `resume-workflow` from the projected next unfinished step.
 
+M16 added a UI-neutral control protocol, headless CLI/profile launcher, and a
+protocol-backed Emacs adapter:
+
+- versioned S-expression control envelopes with safe wire data validation,
+  reader-eval disabled decoding, local bearer-token auth, structured error
+  responses, capability discovery, and request/response validation
+  (`protocol.lisp`);
+- `<control-host>` hosting control-plane registries, a durable session backend,
+  context, async agent runs, ordered bounded event ring with cursor
+  follow/reconnect/resync, polling subscriptions, snapshots, session lifecycle,
+  agent lifecycle/prompt/steer/followup/cancel, approval/questions roundtrips,
+  diagnostics, and protocol dispatch (`host.lisp`);
+- line-delimited stdio and loopback TCP (`127.0.0.1`) transports with local auth
+  and malformed-request handling (`transport.lisp`);
+- protocol-backed Emacs snapshot/events/approval buffers and prompt flow while
+  retaining legacy SLY/SLIME inspection commands as a compatibility adapter;
+- separate `lisp-harness/cli` system with safe headless profile files, plugin/
+  provider/session setup, one-shot/interactive runs, session/config/schema/
+  diagnostics commands, exit codes, stdio `serve` mode, and executable wrapper
+  `scripts/lisp-harness`.
+
 ## Layered view
 
 ```text
   ┌─────────────────────────────────────────────┐
-  │ Emacs-native interface (implemented M7)     │
-  │  SLY/SLIME control plane · read-only buffers│
+  │ Control protocol, CLI, Emacs (M7, M16)      │
+  │  versioned host · cursor events · snapshots │
+  │  approvals/questions · stdio/socket · CLI   │
+  │  protocol-backed/legacy Emacs buffers       │
   ├─────────────────────────────────────────────┤
   │ Orchestration (implemented M6, M15)         │
   │  catalog · tasks · planning/jobs · workflows│
@@ -382,10 +405,12 @@ plugins), never inside the kernel.
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
-| `lisp-harness/control` | `src/control/` | Control-plane registries and read-only Emacs/SLY inspection |
+| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, approval/question roundtrips, stdio/loopback transports, legacy inspection |
+| `lisp-harness/cli` | `src/cli/` | Headless safe profile loader, session/config/schema/diagnostics commands, one-shot/interactive runs, stdio serve, exit codes |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, agent, session, context, orchestration, control, and example plugin |
-| `emacs/lisp-harness.el` | `emacs/` | Emacs Lisp inspection buffers/commands (separate, not an ASDF system) |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, agent, session, context, orchestration, control, CLI, and example plugin |
+| `emacs/lisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
+| `scripts/lisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `lisp-harness.cli:cli-main` |
 
 Load order inside the core system is serial:
 
@@ -528,10 +553,20 @@ Load order inside `lisp-harness/orchestration` is serial:
 
 Load order inside `lisp-harness/control` is serial:
 
-1. `package.lisp` — exports the public control API.
-2. `conditions.lisp` — control-plane condition hierarchy.
-3. `plane.lisp` — `<control-plane>`, registries, default plane, id lookup.
-4. `inspect.lisp` — data conversion and formatted render functions.
+1. `package.lisp` — exports the public control, protocol, host, and transport API.
+2. `conditions.lisp` — control-plane and protocol/approval/host condition hierarchy.
+3. `protocol.lisp` — versioned envelopes, safe wire data, codec, auth tokens.
+4. `plane.lisp` — `<control-plane>`, registries, default plane, id lookup.
+5. `inspect.lisp` — data conversion and formatted render functions.
+6. `host.lisp` — `<control-host>`, event ring/subscriptions, sessions, agents,
+   runs, approvals, questions, diagnostics, dispatch/bridge.
+7. `transport.lisp` — line-delimited stdio and loopback TCP transports.
+
+Load order inside `lisp-harness/cli` is serial:
+
+1. `package.lisp` — exports CLI/profile API and exit-code constants.
+2. `profile.lisp` — safe S-expression headless profile loader and validation.
+3. `cli.lisp` — argument parsing, commands, output, exit codes, `cli-main`.
 
 The Emacs Lisp interface lives outside ASDF in `emacs/lisp-harness.el` with
 tests in `emacs/lisp-harness-test.el`.
@@ -550,7 +585,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
 | `lisp-harness.orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
 | `lisp-harness.context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
-| `lisp-harness.control` | Control-plane registries and kernel/plugin/config/service/transaction/session/agent inspection data and renderers |
+| `lisp-harness.control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
+| `lisp-harness.cli` | Headless profile loader, CLI commands, one-shot/interactive runs, stdio control server, exit codes |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -2221,6 +2257,108 @@ restores prior successful step results/outputs/structured outputs, appends a
 `run-resumed` event, and continues from the projected next step without
 rerunning completed steps.
 
+## Control protocol, headless CLI, and protocol-backed Emacs (M16)
+
+### Versioned control protocol
+
+`lisp-harness/control` keeps the legacy M7 `<control-plane>` registries and
+inspection functions, and adds a versioned, UI-neutral protocol on top of
+`protocol.lisp` and `host.lisp`.
+
+- Envelopes are property lists tagged `:lisp-harness-control t` with a version
+  (`+control-protocol-version+` = 1), request id, optional local bearer token,
+  method keyword, and safe wire params; responses carry `:ok t` + `:result` or
+  `:ok nil` + `:error` (`:code`, `:message`, `:details`). Allowed wire data is
+  bounded NIL/T/keywords/strings/finite reals/proper lists; decoding uses
+  `*read-eval* nil`, a keyword read package, and rejects trailing forms or
+  non-wire symbols.
+- `<control-host>` owns a control plane, durable `<session-backend>`, context,
+  ordered bounded event ring (`:event-limit`), monotonic sequence cursor,
+  async run/approval/question tables, and a mutex. `control-host-follow` returns
+  events after a cursor in bounded batches with `:more-p` and `:latest-cursor`;
+  cursors older than retained events signal `control-resync-required` and ahead
+  cursors signal `invalid-control-cursor`. `control-host-subscribe` provides a
+  polling cursor subscription. Events are emitted for session/agent/run/approval/
+  question lifecycle plus agent pre-step/turn-stopping hooks.
+- Methods: `:ping`, `:capabilities`, `:snapshot`, `:follow`, `:diagnostics`,
+  session create/list/get/resume/query/delete over the durable backend,
+  agent create/list/get/remove/prompt/steer/followup/cancel, approval
+  list/decide, question ask/list/answer, and `:inspect/*` compatibility methods
+  for kernel/plugins/config/schema/services/transactions/store sessions/agents/
+  traces. `control-host-dispatch` validates envelope/version/auth and converts
+  conditions into structured error codes; `control-host-request/call/result`
+  are trusted in-process helpers, and `*control-host*` +
+  `control-default-call` provide the optional SLY/Emacs bridge.
+- `:agent/prompt` injects the prompt and runs the agent on an SBCL thread with
+  the agent's refreshed cooperative cancellation token; `:wait t` blocks for
+  settlement. `:agent/steer`/`:agent/followup` enqueue inbox messages (agent
+  inbox operations are mutex-protected when threads are available);
+  `:agent/cancel` cooperatively cancels and blocks approval waits, with tool
+  pipeline cancellation/process cleanup inherited from M11. Runs record
+  `:run.started`/`:run.finished` with status, stop reason, turns, final message,
+  and condition summary; durable session handles are flushed at completion.
+- Approval interception uses `<control-approval-hook>` on the agent executor:
+  `:approval.requested` is emitted with safe tool/permission/arguments data and
+  the worker blocks polling until `:approval/decide` (or timeout/run
+  cancellation), then emits `:approval.decided` and returns the decision to the
+  tool pipeline. Questions follow the same ask/list/answer/event pattern with
+  answer waits and timeout errors.
+- Local transports in `transport.lisp` are line-delimited S-expression requests
+  over stdio (`control-stdio-loop`/`control-serve-stream`) and loopback TCP
+  (`start-control-socket-server` binding `127.0.0.1` only, 0.0.0.0 rejected),
+  enforcing the host's local bearer token and returning structured
+  `:invalid-request` responses for malformed lines.
+
+### Headless CLI and profiles
+
+`lisp-harness/cli` provides a separate headless entry point:
+
+- `<headless-profile>`/`load-headless-profile` read one safe S-expression plist
+  from a file (`*read-eval* nil`, allowed keys only, duplicate key rejection)
+  supporting `:id`, `:session-directory`, `:plugin-directory`,
+  `:start-plugins`, `:providers`, `:provider-id`, `:model`, `:system-prompt`,
+  `:max-turns`, and `:auth-token`. Profiles assemble context, kernel, control
+  plane, file or memory session backend, load plugin descriptors/catalog and
+  register providers through safe config (no raw secrets), and optionally start
+  plugins. They never modify user Emacs/SBCL configuration.
+- `run-cli` parses options/commands and returns documented exit codes (`0` ok,
+  `1` runtime error, `2` usage, `3` not found, `4` profile/config error) without
+  quitting the process; `cli-main` runs process args and exits.
+- Commands: `help`, `version`, `snapshot`, `capabilities`, `follow`, `approvals`,
+  `questions`, `sessions list/create/resume/query/delete`, `config dump`,
+  `schema dump`, `diagnostics`, `serve` (stdio control protocol, token
+  required), `run` one-shot headless agent, and `chat` interactive line loop.
+  One-shot/interactive runs create/attach a durable session-bound agent through
+  the control host, inject the prompt, wait for completion, print the final
+  message, and flush/close the session handle on unregister.
+- `scripts/lisp-harness` is the executable wrapper loading `lisp-harness/cli`
+  through ASDF and invoking `cli-main`; compilation output is sent to stderr so
+  protocol/stdout output remains clean. `scripts/check.sh` compiles the CLI
+  system and runs version/help smoke checks.
+
+### Protocol-backed Emacs adapter
+
+`emacs/lisp-harness.el` now supports both modes:
+
+- When `lisp-harness-protocol-transport-function` is set (tests/custom clients),
+  requests are sent as protocol plists and responses checked for `:ok`/`:error`;
+  when nil, the default bridge evaluates
+  `lisp-harness.control:control-default-call` through SLY/SLIME or an injected
+  `lisp-harness-eval-function`. The legacy inspection commands
+  (`lisp-harness-kernel/plugins/sessions/session/agents/agent-trace`) consume
+  protocol `:inspect/*`/`:session/*` methods when a transport is configured and
+  otherwise preserve the original render-form compatibility path.
+- New `lisp-harness-snapshot` displays protocol snapshots and stores its cursor;
+  `lisp-harness-events`/`lisp-harness-follow-events` append cursor-followed
+  events without duplicates; `lisp-harness-approvals` renders pending approvals
+  in `lisp-harness-approval-mode` (`a` approve, `d` deny, `g` refresh, `q`
+  quit); `lisp-harness-prompt-pending-approvals` prompts via
+  `lisp-harness-read-approval-function` (default `y-or-n-p`) and sends
+  `:approval/decide` decisions; `lisp-harness-prompt` sends `:agent/prompt`.
+- ERT tests cover injected protocol snapshot/events/cursor reconnect, protocol
+  inspection commands, approval buffer/prompt decisions, and legacy form
+  compatibility without a live SLY/SLIME server.
+
 ## Emacs-native interface (M7)
 
 The `lisp-harness/control` system provides a read-only control plane and
@@ -2436,11 +2574,27 @@ harness-error
 │       ├── invalid-subagent
 │       ├── invalid-subagent-execution
 │       └── subagent-budget-exceeded
-└── control-plane-error
-    ├── invalid-control-id
-    ├── duplicate-control-entry
-    ├── unknown-control-entry
-    └── control-plane-missing
+├── control-plane-error
+│   ├── invalid-control-id
+│   ├── duplicate-control-entry
+│   ├── unknown-control-entry
+│   ├── control-plane-missing
+│   └── control-host-missing
+└── control-protocol-error
+    ├── invalid-control-request
+    ├── invalid-control-message
+    ├── unsupported-control-version
+    ├── unauthorized-control-request
+    ├── unknown-control-method
+    ├── invalid-control-cursor
+    ├── control-resync-required
+    ├── unknown-approval-request
+    ├── approval-already-decided
+    ├── unknown-question-request
+    ├── question-already-answered
+    ├── control-wait-timeout
+    ├── control-agent-busy
+    └── control-transport-unavailable
 ```
 
 Conditions carry reader accessors for programmatic inspection. Replayed trace
@@ -2452,10 +2606,10 @@ for provider errors).
 ## Boundaries and non-goals
 
 - Dependency direction is one-way: `kernel ← tools ← llm ← agent`, with
-  `context`, `session`, `orchestration`, and `control` as separate consumers
-  above the agent runtime (control also depends on session). The kernel must
-  not depend on tools, LLM, agent, session, context, orchestration, or control
-  modules.
+  `context`, `session`, `orchestration`, `control`, and `cli` as separate
+  consumers above the agent runtime (control depends on session; CLI depends on
+  control/session/providers). The kernel must not depend on tools, LLM, agent,
+  session, context, orchestration, control, or CLI modules.
 - Tool definitions contain no executable code; execution lives in
   `<tool-executor>` and always traverses the centralized pipeline with explicit
   permission declarations, deny-only guards, approval, sandbox policy, and
@@ -2503,9 +2657,10 @@ for provider errors).
 - Version strings are numeric dotted components; semver pre-release/build
   metadata is not supported.
 - Layered configuration is programmatic/in-memory with schema/effective dumps;
-  there is no external settings file/environment loader, profile discovery, or
-  marketplace/module HMR. Plugin-level config remains validated through plugin
-  initargs/factories.
+  M16 adds a safe headless CLI profile file for plugin/provider/session setup,
+  but there is no general kernel/plugin settings loader, environment override
+  resolver, profile discovery, or marketplace/module HMR. Plugin-level config
+  remains validated through plugin initargs/factories.
 - M14 scopes/disposers are in-process, single-threaded lifetimes; transactional
   plugin rollback restores registry/context/scope state and restarts the old
   plugin, but cannot undo arbitrary external side effects or guarantee recovery
@@ -2557,9 +2712,20 @@ for provider errors).
   registries; tools/diagnostics/permissions/services must be configured
   explicitly. Background jobs execute synchronously in the caller/host tick, and
   job output rings are bounded in-memory rather than fully durable per line.
-- Emacs inspection buffers are synchronous plain text rendered from control
-  commands; there are no live push updates, structured widgets, completion
-  lists, or approval UI. Emacs commands use the optional default control plane
-  unless callers invoke control functions explicitly with a plane.
-- Elisp ERT checks use an injected evaluation function and byte compilation;
-  they do not start a live SLY/SLIME server integration test.
+- Control protocol event history is a bounded in-memory ring and delivery is
+  cursor-polled; clients behind retained events must resync from a snapshot.
+  Host runs/approvals/questions and subscription cursors are process-local and
+  not rehydrated after restart; durable sessions remain on the session backend.
+  Local auth is a per-request bearer token with no TLS or multi-user
+  authorization, the socket transport is loopback-only, and ACP/Web Remote/SDK
+  compatibility adapters are deferred to protocol-client work.
+- Emacs snapshot/events/approval buffers are plain read-only text refreshed by
+  commands, with no live push watcher, structured widgets, or completion UI.
+  Legacy commands use the optional default control plane; protocol commands use
+  an injected transport or the default host bridge. Elisp ERT checks use
+  injected transports and byte compilation; they do not start a live SLY/SLIME
+  server integration test.
+- Headless CLI profiles load trusted plugin ASDF systems and provider config
+  references (no raw secrets); the CLI has no daemonization, config migration,
+  or interactive approval UI, and the executable wrapper starts SBCL per
+  invocation from the repository ASDF systems.

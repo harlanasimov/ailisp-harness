@@ -837,7 +837,7 @@ existing orchestration and plugin lifecycle suites pass. All checks pass via
 `./scripts/check.sh` (zero compiler warnings, 3790 FiveAM checks with 2 opt-in
 skips, and 3 Emacs ERT tests).
 
-## M16 — UI-neutral control protocol, CLI/headless profiles, and Emacs adapter (next)
+## M16 — UI-neutral control protocol, CLI/headless profiles, and Emacs adapter (complete)
 
 Type: Refactor M7. Depends on M8/M9 (and M14/M15 for full orchestration controls).
 Priority: P1.
@@ -846,28 +846,51 @@ Goal: replace live-object SLY-only control with a versioned protocol that can
 drive agents/sessions asynchronously and support SLY/Emacs, CLI and future
 clients.
 
-Scope:
+Delivered:
 
-- Versioned control protocol with snapshot + cursor follow/reconnect:
-  sessions/agents lifecycle, prompt/steer/followup/cancel, approval and
-  question requests/decisions, introspection, capability discovery, backpressure
-  and bounded event delivery; local socket/stdio transport with local auth.
-- UI-neutral host services/event subscriptions; SLY/Emacs adapter consumes
-  snapshots/events instead of reaching into live CLOS objects; preserve existing
-  inspection commands as a compatibility adapter.
-- Headless CLI/profile launcher (one-shot and interactive), session
-  create/list/resume/query, config/schema dump, plugin diagnostics and exit
-  codes; executable/system packaging strategy.
-- Defer ACP/Web Remote/SDK compatibility adapters until this protocol is stable;
-  design them as protocol clients/adapters, not protocol owners.
+- Versioned protocol envelopes (`+control-protocol-version+` = 1) with safe
+  bounded wire data, reader-eval-disabled S-expression codec, request/response
+  validation, capability discovery, structured error codes, and local bearer-token
+  auth (`protocol.lisp`).
+- `<control-host>` (`host.lisp`): control plane + durable session backend +
+  context + mutex; bounded ordered event ring with monotonic cursor follow,
+  bounded batches, reconnect/resync-required, and polling subscriptions;
+  snapshots; session create/list/get/resume/query/delete; agent create/register/
+  remove/prompt/steer/followup/cancel; async SBCL runs with session-handle
+  flushing and run lifecycle events; protocol inspection compatibility methods;
+  diagnostics; dispatch and in-process/default bridge helpers.
+- Approval and question roundtrips: host approval hook emits `approval.requested`
+  and blocks tool execution until `approval/decide`, timeout, or run
+  cancellation, then emits `approval.decided`; questions support ask/list/
+  answer/wait/events. Agent inbox queue operations are mutex-protected for
+  concurrent steering.
+- Local line-delimited stdio and loopback-only TCP (`127.0.0.1`) transports
+  enforcing local auth and returning structured invalid-request responses.
+- Protocol-backed Emacs adapter: injected transport or SLY bridge, snapshot
+  buffer with cursor, event follow buffer without duplicates, approval buffer
+  mode/commands and prompt flow, while existing inspection commands preserve
+  legacy render-form compatibility when no transport is configured.
+- Separate `lisp-harness/cli` system: safe S-expression headless profile loader
+  (plugins/providers/session directory/start/auth), one-shot `run` and
+  interactive `chat`, session CRUD/query/resume, config/schema dumps,
+  diagnostics, `serve` stdio server, documented exit codes (0/1/2/3/4), and
+  executable `scripts/lisp-harness` wrapper.
+- New FiveAM suites `:lisp-harness.control.m16` and `:lisp-harness.cli`, new
+  Emacs ERT protocol/approval tests, and CLI smoke checks in `scripts/check.sh`.
 
 Acceptance verification: reconnect resumes from cursor without duplicate/lost
-events; approval roundtrip blocks tool execution until decision; cancel aborts
-run and closes processes; multiple clients observe consistent event ordering;
-Emacs ERT tests cover protocol-backed buffers and approval prompts; CLI
-headless smoke tests pass.
+events and bounded ring overflow returns `resync-required`; approval roundtrip
+blocks tool execution until decision and emits ordered request/decision/run
+events; cancel aborts an active run and cooperatively closes process tools via
+the M11 pipeline cancellation token; multiple clients observe identical ordered
+event batches; Emacs ERT tests cover protocol-backed buffers and approval
+prompts (6 ERT tests); CLI headless smoke tests cover profile sessions, config/
+schema/diagnostics/stdio serve, one-shot run, interactive chat, exit codes, and
+the executable wrapper. All checks pass via `./scripts/check.sh` (zero compiler
+warnings, 3989 FiveAM checks with 2 opt-in skips, 6 Emacs ERT tests, and CLI
+smoke checks).
 
-## M17 — External integrations: MCP and LSP tools
+## M17 — External integrations: MCP and LSP tools (next)
 
 Type: New integration capability. Depends on M11/M12/M14. Priority: P1/P2.
 

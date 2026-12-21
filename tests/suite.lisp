@@ -107,6 +107,14 @@
   :in :lisp-harness
   :description "Emacs/SLY control plane and inspection tests.")
 
+(def-suite :lisp-harness.control.m16
+  :in :lisp-harness.control
+  :description "M16 versioned control protocol, host, approvals, and local transports tests.")
+
+(def-suite :lisp-harness.cli
+  :in :lisp-harness
+  :description "M16 headless CLI and profile launcher tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

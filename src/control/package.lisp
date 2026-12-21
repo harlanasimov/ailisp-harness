@@ -2,6 +2,8 @@
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error
+                #:<context>
+                #:make-context
                 #:<kernel>
                 #:<plugin-info>
                 #:kernel-snapshot
@@ -44,9 +46,31 @@
                 #:tool-call-name
                 #:tool-call-arguments
                 #:<tool-definition>
-                #:tool-definition-id)
+                #:tool-definition-id
+                #:<tool-registry>
+                #:make-tool-registry
+                #:<tool-executor>
+                #:make-tool-executor
+                #:tool-executor-set-approval-hook
+                #:<tool-permission>
+                #:tool-permission-tool-id
+                #:tool-permission-filesystem-read-roots
+                #:tool-permission-filesystem-write-roots
+                #:tool-permission-process-executables
+                #:tool-permission-process-working-directories
+                #:tool-permission-risk-level
+                #:tool-permission-requires-approval-p
+                #:<approval-request>
+                #:approval-request-tool-call
+                #:approval-request-definition
+                #:approval-request-permission
+                #:approval-request-arguments
+                #:approval-request-execution-context
+                #:<approval-hook>
+                #:request-tool-approval)
   (:import-from #:lisp-harness.llm
                 #:<message>
+                #:make-system-message
                 #:message-role
                 #:message-content
                 #:message-tool-calls
@@ -69,11 +93,37 @@
                 #:completion-response-usage)
   (:import-from #:lisp-harness.agent
                 #:<agent>
+                #:make-agent
                 #:agent-provider-id
                 #:agent-model
                 #:agent-running-p
                 #:agent-conversation
                 #:agent-trace
+                #:agent-tool-executor
+                #:agent-event-log
+                #:agent-cancellation-token
+                #:agent-already-running
+                #:agent-cancel
+                #:agent-reset-cancellation
+                #:agent-inject-message
+                #:agent-steer-message
+                #:agent-followup-message
+                #:agent-last-run-state
+                #:agent-run-state-turns
+                #:<agent-run-result>
+                #:agent-run-result-final-message
+                #:agent-run-result-stop-reason
+                #:agent-run-result-turns
+                #:<cancellation-token>
+                #:cancellation-token-cancelled-p
+                #:cancellation-token-reason
+                #:run-agent
+                #:make-agent-hooks
+                #:<session-log>
+                #:make-session-log
+                #:session-log-length
+                #:session-log-append
+                #:make-message-event
                 #:conversation-messages
                 #:agent-trace-steps
                 #:agent-step-index
@@ -100,7 +150,21 @@
                 #:session-id
                 #:session-metadata
                 #:session-message-count
-                #:session-step-count)
+                #:session-step-count
+                #:<session-backend>
+                #:make-memory-session-backend
+                #:open-session-handle
+                #:session-backend-exists-p
+                #:session-backend-delete
+                #:session-backend-query
+                #:session-handle-metadata
+                #:session-handle-generation
+                #:session-handle-log
+                #:session-handle-closed-p
+                #:session-handle-flush
+                #:session-handle-close
+                #:make-session-checkpoint-function
+                #:project-session-handle)
   (:documentation "SLY/SLIME-friendly control plane and read-only inspection for Emacs.")
   (:export
    ;; Control plane
@@ -156,4 +220,121 @@
    #:unknown-control-entry
    #:unknown-control-entry-kind
    #:unknown-control-entry-id
-   #:control-plane-missing))
+   #:control-plane-missing
+   ;; Versioned protocol
+   #:+control-protocol-version+
+   #:+control-default-follow-limit+
+   #:+control-max-follow-limit+
+   #:make-control-request
+   #:control-success-response
+   #:control-error-response
+   #:validate-control-request
+   #:validate-control-response
+   #:condition->control-error
+   #:control-message-safe-p
+   #:encode-control-message
+   #:decode-control-message
+   #:control-read-message
+   #:control-write-message
+   #:make-control-auth-token
+   #:control-token-equal-p
+   ;; Control host
+   #:<control-host>
+   #:make-control-host
+   #:*control-host*
+   #:install-control-host
+   #:default-control-host
+   #:control-host-auth-token
+   #:control-host-plane
+   #:control-host-session-backend
+   #:control-host-context
+   #:control-host-event-limit
+   #:control-host-approval-timeout
+   #:control-host-question-timeout
+   #:control-host-capabilities
+   #:control-host-snapshot
+   #:control-host-current-cursor
+   #:control-host-emit
+   #:control-host-follow
+   #:control-host-subscribe
+   #:control-subscription-cursor
+   #:control-subscription-poll
+   #:control-subscription-close
+   #:control-host-dispatch
+   #:control-host-request
+   #:control-host-call
+   #:control-host-result
+   #:control-default-call
+   #:control-host-session-summaries
+   #:control-host-session-detail
+   #:control-host-session-create
+   #:control-host-session-resume
+   #:control-host-session-delete
+   #:control-host-session-query
+   #:control-host-register-agent
+   #:control-host-unregister-agent
+   #:control-host-create-agent
+   #:control-host-start-agent-prompt
+   #:control-host-prompt
+   #:control-host-wait-for-run
+   #:control-host-cancel-agent
+   #:control-host-steer-agent
+   #:control-host-followup-agent
+   #:control-host-run-summary
+   #:control-host-approvals
+   #:control-host-questions
+   #:control-host-request-approval
+   #:control-host-decide-approval
+   #:control-host-ask-question
+   #:control-host-answer-question
+   #:control-host-wait-for-question
+   #:control-host-diagnostics
+   #:make-control-approval-hook
+   #:<control-approval-hook>
+   #:<control-run>
+   #:control-run-id
+   #:control-run-agent-id
+   #:control-run-status
+   #:control-run-stop-reason
+   #:control-run-turns
+   #:control-run-final-message
+   ;; Transports
+   #:control-handle-line
+   #:control-serve-stream
+   #:control-stdio-loop
+   #:start-control-socket-server
+   #:stop-control-socket-server
+   #:control-socket-server-host
+   #:control-socket-server-port
+   #:control-socket-server-host-address
+   #:control-socket-server-running-p
+   ;; M16 conditions
+   #:control-protocol-error
+   #:control-protocol-error-reason
+   #:control-protocol-error-code
+   #:control-protocol-error-details
+   #:invalid-control-request
+   #:invalid-control-message
+   #:unsupported-control-version
+   #:unsupported-control-version-version
+   #:unauthorized-control-request
+   #:unknown-control-method
+   #:unknown-control-method-name
+   #:invalid-control-cursor
+   #:invalid-control-cursor-value
+   #:control-resync-required
+   #:control-resync-required-cursor
+   #:control-resync-required-earliest
+   #:unknown-approval-request
+   #:approval-already-decided
+   #:unknown-question-request
+   #:question-already-answered
+   #:control-wait-timeout
+   #:control-wait-timeout-kind
+   #:control-wait-timeout-id
+   #:control-agent-busy
+   #:control-agent-busy-agent-id
+   #:control-transport-unavailable
+   #:control-host-missing
+
+))

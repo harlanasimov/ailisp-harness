@@ -1942,3 +1942,134 @@ next unfinished step without rerunning completed steps.
   execution or a PTC engine; approval hooks are synchronous; resume requires the
   same workflow definition/log and prior reconstructed step results lack agent
   run objects; structured output parsers must return extension-safe values.
+
+## ADR-0059: Versioned UI-neutral control protocol with cursor event ring and local auth
+
+**Status:** Accepted (M16)
+
+**Context:** M7 control operations were synchronous live-object SLY calls with
+no versioned wire protocol, no reconnect/cursor semantics, no backpressure, and
+no transport for headless clients. ACP/Web/SDK compatibility is deferred, so the
+protocol must be stable and client-neutral without coupling to one UI.
+
+**Decision:** Define protocol version 1 using tagged S-expression envelopes
+(`:lisp-harness-control t`) with request id, bearer token, method keyword, and
+safe bounded wire params; success/error responses carry structured error
+code/message/details. Decoding disables reader evaluation, reads in the keyword
+package, validates recursively, and rejects trailing forms/unsafe symbols.
+`<control-host>` maintains a monotonic event sequence and bounded in-memory
+event ring. `control-host-follow` returns bounded ascending batches after a
+cursor with `:more-p` and `:latest-cursor`; stale cursors signal
+`control-resync-required` and ahead cursors `invalid-control-cursor`.
+`control-host-subscribe` is a polling cursor subscription. Local transports are
+line-delimited stdio and loopback-only (`127.0.0.1`) TCP with bearer-token auth
+on every request. ACP/Web Remote/SDK adapters remain future protocol clients.
+
+**Consequences:**
+
+- Any client can snapshot, follow/reconnect from a cursor, and handle bounded
+  backpressure without holding live Lisp objects; event history and run/approval
+  state are process-local and not durable across host restart.
+- Wire data is deliberately limited to NIL/T/keywords/strings/finite reals/
+  proper lists; transports are local-only with no TLS, multi-user auth, or
+  remote access policy.
+
+## ADR-0060: Control host lifecycle, async runs, approval/question roundtrips, and thread-safe controls
+
+**Status:** Accepted (M16)
+
+**Context:** Driving agents and durable sessions asynchronously from UI clients
+needs lifecycle operations, cancellation, approval handshakes that block tool
+execution, question waits, and consistent ordering across multiple clients.
+Existing agents are single-run state machines and the inbox was unsynchronized.
+
+**Decision:** `<control-host>` owns a control plane, durable session backend,
+context, mutex, run/approval/question tables, and event ring. It exposes session
+create/list/get/resume/query/delete over durable backends; agent
+create/register/remove and prompt/steer/followup/cancel; capability discovery,
+snapshots, diagnostics, and inspection compatibility methods. Prompts inject a
+user message, refresh the agent cancellation token, run `run-agent` on an SBCL
+thread, flush active session handles, and emit run.started/run.finished (plus
+pre-step/turn-stopping hook events). Agent inbox queue operations are
+mutex-serialized when threads are available, and cancellation flows through the
+existing M11 tool pipeline process cleanup.
+
+`<control-approval-hook>` routes `request-tool-approval` to the host: the host
+emits `approval.requested` with safe permission/arguments data and blocks
+polling until `approval/decide`, timeout, or active-run cancellation, then emits
+`approval.decided` and returns the decision to the pipeline. Questions use the
+same ask/list/answer/events pattern with wait timeouts. Dispatch validates
+version/auth/params and maps conditions to structured error codes.
+
+**Consequences:**
+
+- Approval UI clients can gate high-risk tools without changing tool
+  definitions; waiting is polling-based (no condition-variable wakeup) and
+  pending approvals/questions live in memory. Replacing an agent executor's
+  approval hook with the host hook is explicit on host registration.
+- Registered external agents retain their own tools/context; host-created
+  agents use an empty tool registry/executor in host context unless an agent
+  factory is supplied. Session handles are flushed at run completion and
+  unregister closes attached handles.
+
+## ADR-0061: Protocol-backed Emacs adapter with legacy compatibility path
+
+**Status:** Accepted (M16)
+
+**Context:** The M7 Emacs commands evaluated render forms directly and had no
+snapshot/events/approval UI. Existing users and tests still rely on legacy
+inspection forms.
+
+**Decision:** Add `lisp-harness-protocol-transport-function`; when set, Emacs
+commands send protocol request plists and validate `:ok`/`:error` responses.
+When nil, the default bridge evaluates `lisp-harness.control:control-default-call`
+through SLY/SLIME or the existing injected evaluator. Existing kernel/plugins/
+sessions/session/agents/agent-trace commands consume protocol
+`:inspect/*`/`:session/*` methods when a transport is configured and otherwise
+preserve the legacy render-form forms as a compatibility adapter. New commands
+provide snapshot display with cursor, cursor-follow events buffer without
+duplicate events, approval buffer (`a`/`d`/`g`/`q`) in
+`lisp-harness-approval-mode`, and prompt-based approvals using
+`lisp-harness-read-approval-function`. ERT tests inject both evaluator and
+protocol transports.
+
+**Consequences:**
+
+- UI code consumes protocol snapshots/events instead of reaching into live CLOS
+  objects; legacy SLY workflows and tests keep working unchanged.
+- Buffers remain synchronous plain text without live push updates; the SLY
+  bridge relies on `control-default-call` and an installed default host.
+
+## ADR-0062: Safe headless CLI profiles, one-shot/interactive modes, and exit codes
+
+**Status:** Accepted (M16)
+
+**Context:** Headless operation needs a stable launcher for sessions, config/
+schema dumps, plugin diagnostics, and control serving without evaluating
+arbitrary profile code or embedding raw provider secrets.
+
+**Decision:** Add a separate `lisp-harness/cli` system depending on control,
+session, and providers. `load-headless-profile` reads exactly one safe
+S-expression plist with reader eval disabled, allowed/duplicate-key validation,
+and supported keys for id, session directory, plugin directory/start, provider
+configs, provider/model overrides, system prompt, max turns, and auth token.
+Profiles assemble context/kernel/plane/session backend, load discovered plugin
+descriptors via the safe catalog loader, and install providers through M13
+config/reference resolution only. `run-cli` returns documented exit codes
+(0 ok, 1 runtime, 2 usage, 3 not found, 4 profile/config) without quitting;
+`cli-main` handles process exit and strips SBCL's leading `--`. Commands cover
+snapshots/capabilities/follow/approvals/questions, durable session CRUD/resume/
+query, config/schema dumps, diagnostics, stdio `serve` (token required), and
+one-shot `run`/interactive `chat` over session-bound control agents. Provider
+ids/models can come from profile or CLI overrides. `scripts/lisp-harness`
+wraps ASDF load + `cli-main` while keeping stdout clean by sending load output
+to stderr.
+
+**Consequences:**
+
+- Profiles can configure runtime surfaces without arbitrary code evaluation or
+  raw secrets, but plugin loading still executes trusted ASDF code; there is no
+  general settings loader, daemon mode, config migration, or interactive CLI
+  approval flow.
+- The CLI wrapper launches SBCL per invocation and expects repository ASDF
+  systems; packaged standalone executables remain an M18 distribution task.

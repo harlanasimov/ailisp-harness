@@ -13,6 +13,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "lisp-harness/session" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/orchestration" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/control" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/cli" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/providers" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/plugin-example" :force t)' \
   --eval '(asdf:compile-system "lisp-harness-tests" :force t)' 2>&1)"
@@ -31,3 +32,7 @@ if command -v emacs >/dev/null 2>&1; then
 else
   echo "Emacs not found; skipping Emacs interface checks."
 fi
+
+./scripts/lisp-harness version >/dev/null
+./scripts/lisp-harness help >/dev/null
+echo "CLI smoke checks passed."

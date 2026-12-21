@@ -40,15 +40,31 @@
   ((steer :initform '()
           :accessor %inbox-steer)
    (followup :initform '()
-             :accessor %inbox-followup))
+             :accessor %inbox-followup)
+   (mutex :initarg :mutex
+          :initform nil
+          :reader %inbox-mutex))
   (:documentation "Queue of steer and followup user messages for an agent run.
 
 Message lists are stored oldest-first. INJECT messages are logged immediately
-by AGENT-INJECT-MESSAGE instead of waiting in the inbox."))
+by AGENT-INJECT-MESSAGE instead of waiting in the inbox. Queue operations are
+serialized when SBCL threads are available."))
+
+#+sb-thread
+(defmacro %with-inbox-lock ((inbox) &body body)
+  `(let ((mutex (%inbox-mutex ,inbox)))
+     (if mutex
+         (sb-thread:with-mutex (mutex) ,@body)
+         (progn ,@body))))
+
+#-sb-thread
+(defmacro %with-inbox-lock ((inbox) &body body)
+  `(progn ,inbox ,@body))
 
 (defun make-agent-inbox ()
   "Create an empty <AGENT-INBOX>."
-  (make-instance '<agent-inbox>))
+  (make-instance '<agent-inbox>
+                 :mutex #+sb-thread (sb-thread:make-mutex :name "agent-inbox")))
 
 (defun %inbox-queue-slot (delivery)
   (ecase delivery
@@ -73,26 +89,30 @@ by AGENT-INJECT-MESSAGE instead of waiting in the inbox."))
     (error 'invalid-agent-configuration
            :reason (format nil "Inbox delivery must be :STEER or :FOLLOWUP, got ~S."
                            delivery)))
-  (%set-inbox-queue inbox delivery
-                    (append (%inbox-queue inbox delivery) (list message)))
+  (%with-inbox-lock (inbox)
+    (%set-inbox-queue inbox delivery
+                      (append (%inbox-queue inbox delivery) (list message))))
   message)
 
 (defun agent-inbox-drain (inbox delivery)
   "Remove and return queued messages for DELIVERY in chronological order."
   (check-type inbox <agent-inbox>)
-  (let ((messages (%inbox-queue inbox delivery)))
-    (%set-inbox-queue inbox delivery '())
-    messages))
+  (%with-inbox-lock (inbox)
+    (let ((messages (%inbox-queue inbox delivery)))
+      (%set-inbox-queue inbox delivery '())
+      messages)))
 
 (defun agent-inbox-pending-messages (inbox delivery)
   "Return a fresh chronological list of queued messages for DELIVERY."
   (check-type inbox <agent-inbox>)
-  (copy-list (%inbox-queue inbox delivery)))
+  (%with-inbox-lock (inbox)
+    (copy-list (%inbox-queue inbox delivery))))
 
 (defun agent-inbox-pending-count (inbox delivery)
   "Return the number of queued messages for DELIVERY."
   (check-type inbox <agent-inbox>)
-  (length (%inbox-queue inbox delivery)))
+  (%with-inbox-lock (inbox)
+    (length (%inbox-queue inbox delivery))))
 
 
 (defmethod tool-cancellation-requested-p ((token <cancellation-token>))
