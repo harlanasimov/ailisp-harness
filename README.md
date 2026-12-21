@@ -729,8 +729,8 @@ Individual gates:
 ```
 
 Coverage minimum can be overridden with `LISP_HARNESS_COVERAGE_MIN` (set it to
-`0` only for diagnostics). Benchmark options accept `--turns`, `--iterations`,
-and `--projection-iterations`.
+`0` only for diagnostics). Benchmark accepts optional positional integers
+`TURNS` and `ITERATIONS` (defaults 40 and 2), e.g. `./scripts/bench.sh 80 3`.
 
 Or invoke ASDF directly:
 
@@ -946,6 +946,7 @@ lisp-harness/
 └── docs/
     ├── architecture.md
     ├── architecture-decisions.md
+    ├── user-guide.md             # 中文功能列表与使用指南
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
     ├── release-notes.md          # 0.1.0/M18 highlights, build/package, runtime dependencies
@@ -1077,6 +1078,7 @@ lisp-harness/
 
 - [Architecture](docs/architecture.md)
 - [Architecture decisions](docs/architecture-decisions.md)
+- [User guide (中文)](docs/user-guide.md)
 - [Error codes](docs/error-codes.md)
 - [Observability](docs/observability.md)
 - [Release notes](docs/release-notes.md)

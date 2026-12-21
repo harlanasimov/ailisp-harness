@@ -85,7 +85,7 @@ is outbound; failures never alter the durable session log.
 - `scripts/benchmark.lisp` — deterministic synthetic event worklog (turns × 13
   events) with projection/search/tool-usage/token-usage timings and an encoded
   digest; the digest of a second independently generated log is asserted equal.
-  Run `./scripts/bench.sh [--turns N] [--iterations N] [--projection-iterations N]`.
+  Run `./scripts/bench.sh [TURNS [ITERATIONS]]` (defaults 40 and 2).
 
 ## Coverage and release gates
 
