@@ -1,0 +1,287 @@
+(in-package #:lisp-harness.context)
+
+(defun %invalid-prompt (reason)
+  (error 'invalid-prompt-section :reason reason))
+
+(defclass <prompt-section> ()
+  ((name :initarg :name
+         :reader prompt-section-name)
+   (content :initarg :content
+            :reader prompt-section-content)
+   (cacheable-p :initarg :cacheable-p
+                :initform t
+                :reader prompt-section-cacheable-p)
+   (metadata :initarg :metadata
+             :initform nil
+             :reader %prompt-section-metadata))
+  (:documentation "Ordered prompt contribution with a stable name and static or context-resolved text."))
+
+(defun %normalize-prompt-content (content)
+  (cond
+    ((stringp content) content)
+    ((functionp content) content)
+    ((and content (symbolp content) (fboundp content)) (symbol-function content))
+    (t nil)))
+
+(defmethod initialize-instance :after ((section <prompt-section>) &key)
+  (let ((name (prompt-section-name section))
+        (content (prompt-section-content section))
+        (cacheable (prompt-section-cacheable-p section))
+        (metadata (prompt-section-metadata section)))
+    (unless (and name (symbolp name))
+      (%invalid-prompt (format nil "Prompt section name must be a non-nil symbol, got ~S."
+                               name)))
+    (unless (%normalize-prompt-content content)
+      (%invalid-prompt (format nil "Prompt section content must be a string, function, or fbound symbol, got ~S."
+                               content)))
+    (unless (member cacheable '(t nil))
+      (%invalid-prompt (format nil "Prompt section cacheable flag must be T or NIL, got ~S."
+                               cacheable)))
+    (unless (%plist-p metadata)
+      (%invalid-prompt (format nil "Prompt section metadata must be a property list, got ~S."
+                               metadata)))
+    (setf (slot-value section 'content) (%normalize-prompt-content content)
+          (slot-value section 'metadata) (copy-list metadata))))
+
+(defun make-prompt-section (&key name content (cacheable-p t) metadata)
+  "Create a validated <PROMPT-SECTION>."
+  (make-instance '<prompt-section>
+                 :name name
+                 :content content
+                 :cacheable-p cacheable-p
+                 :metadata metadata))
+
+(defun prompt-section-metadata (section)
+  "Return a fresh copy of SECTION's metadata plist."
+  (check-type section <prompt-section>)
+  (copy-list (%prompt-section-metadata section)))
+
+(defun prompt-section-resolve-text (section &optional context)
+  "Resolve SECTION's text for CONTEXT, returning a string or NIL."
+  (check-type section <prompt-section>)
+  (let ((content (prompt-section-content section)))
+    (cond
+      ((stringp content) content)
+      ((functionp content)
+       (let ((value (funcall content context)))
+         (unless (or (null value) (stringp value))
+           (%invalid-prompt
+            (format nil "Prompt section ~S resolver returned ~S, expected a string or NIL."
+                    (prompt-section-name section) value)))
+         value))
+      (t
+       (%invalid-prompt
+        (format nil "Prompt section ~S has unresolved content." (prompt-section-name section)))))))
+
+(defun %prompt-section-source-digest (section)
+  (let ((content (prompt-section-content section)))
+    (%context-digest
+     (list :section (prompt-section-name section)
+           :content (if (stringp content) content :dynamic)
+           :cacheable-p (prompt-section-cacheable-p section)))))
+
+(defclass <prompt-section-registry> ()
+  ((sections :initform '()
+             :accessor %prompt-registry-sections)
+   (notices :initform '()
+            :accessor %prompt-registry-notices-slot))
+  (:documentation "Ordered registry of prompt sections plus replacement/retirement notices."))
+
+(defun %prompt-section-index (registry name)
+  (position name (%prompt-registry-sections registry)
+            :key #'prompt-section-name :test #'eq))
+
+(defun make-prompt-section-registry (&key sections)
+  "Create a <PROMPT-SECTION-REGISTRY> from optional ordered SECTIONS."
+  (unless (%proper-list-p sections)
+    (error 'invalid-prompt-registry
+           :reason (format nil "Sections must be a proper list, got ~S." sections)))
+  (let ((registry (make-instance '<prompt-section-registry>)))
+    (dolist (section sections registry)
+      (prompt-registry-register registry section))))
+
+(defun prompt-registry-sections (registry)
+  "Return REGISTRY's sections in order as a fresh list."
+  (check-type registry <prompt-section-registry>)
+  (copy-list (%prompt-registry-sections registry)))
+
+(defun prompt-registry-notices (registry)
+  "Return REGISTRY's section notices in chronological order as a fresh list."
+  (check-type registry <prompt-section-registry>)
+  (mapcar #'copy-list (%prompt-registry-notices-slot registry)))
+
+(defun prompt-registry-clear-notices (registry)
+  "Clear REGISTRY's notices and return REGISTRY."
+  (check-type registry <prompt-section-registry>)
+  (setf (%prompt-registry-notices-slot registry) '())
+  registry)
+
+(defun %record-prompt-notice (registry notice)
+  (setf (%prompt-registry-notices-slot registry)
+        (append (%prompt-registry-notices-slot registry) (list notice))))
+
+(defun prompt-registry-register (registry section)
+  "Append SECTION to REGISTRY and return SECTION.
+
+Signals DUPLICATE-PROMPT-SECTION when the name is already registered."
+  (check-type registry <prompt-section-registry>)
+  (check-type section <prompt-section>)
+  (when (%prompt-section-index registry (prompt-section-name section))
+    (error 'duplicate-prompt-section :name (prompt-section-name section)))
+  (setf (%prompt-registry-sections registry)
+        (append (%prompt-registry-sections registry) (list section)))
+  section)
+
+(defun prompt-registry-replace (registry section &key reason)
+  "Replace an existing section with SECTION, preserving its order.
+
+Records a :REPLACED notice. Signals UNKNOWN-PROMPT-SECTION when absent."
+  (check-type registry <prompt-section-registry>)
+  (check-type section <prompt-section>)
+  (let* ((sections (%prompt-registry-sections registry))
+         (index (%prompt-section-index registry (prompt-section-name section))))
+    (unless index
+      (error 'unknown-prompt-section :name (prompt-section-name section)))
+    (let* ((old-section (nth index sections))
+           (old-digest (%prompt-section-source-digest old-section))
+           (new-digest (%prompt-section-source-digest section))
+           (updated (copy-list sections)))
+      (setf (nth index updated) section
+            (%prompt-registry-sections registry) updated)
+      (%record-prompt-notice
+       registry
+       (list :action :replaced
+             :name (prompt-section-name section)
+             :old-digest old-digest
+             :new-digest new-digest
+             :reason reason))
+      section)))
+
+(defun prompt-registry-retire (registry name &key reason)
+  "Remove and return the section named NAME, recording a :RETIRED notice."
+  (check-type registry <prompt-section-registry>)
+  (let* ((sections (%prompt-registry-sections registry))
+         (index (%prompt-section-index registry name)))
+    (unless index
+      (error 'unknown-prompt-section :name name))
+    (let ((section (nth index sections)))
+      (setf (%prompt-registry-sections registry)
+            (append (subseq sections 0 index) (subseq sections (1+ index))))
+      (%record-prompt-notice
+       registry
+       (list :action :retired
+             :name name
+             :previous-digest (%prompt-section-source-digest section)
+             :reason reason))
+      section)))
+
+(defun prompt-registry-find (registry name)
+  "Return the section named NAME, or NIL when absent."
+  (check-type registry <prompt-section-registry>)
+  (let ((index (%prompt-section-index registry name)))
+    (and index (nth index (%prompt-registry-sections registry)))))
+
+(defclass <prompt-snapshot> ()
+  ((sections :initarg :sections
+             :reader %prompt-snapshot-sections)
+   (text :initarg :text
+         :reader prompt-snapshot-text)
+   (digest :initarg :digest
+           :reader prompt-snapshot-digest)
+   (notices :initarg :notices
+            :reader %prompt-snapshot-notices))
+  (:documentation "Immutable cache-safe prompt assembly snapshot.
+
+The digest covers ordered section names, resolved texts, cacheability flags,
+section metadata, and notices so dynamic content changes invalidate caches."))
+
+(defun prompt-snapshot-sections (snapshot)
+  "Return SNAPSHOT's section records as fresh plists."
+  (check-type snapshot <prompt-snapshot>)
+  (mapcar (lambda (entry)
+            (let ((copy (copy-list entry)))
+              (when (getf copy :metadata)
+                (setf (getf copy :metadata)
+                      (copy-list (getf copy :metadata))))
+              copy))
+          (%prompt-snapshot-sections snapshot)))
+
+(defun prompt-snapshot-notices (snapshot)
+  "Return SNAPSHOT's notices as fresh plists."
+  (check-type snapshot <prompt-snapshot>)
+  (mapcar #'copy-list (%prompt-snapshot-notices snapshot)))
+
+(defun render-prompt-snapshot (registry &optional context)
+  "Resolve REGISTRY for CONTEXT and return an immutable <PROMPT-SNAPSHOT>."
+  (check-type registry <prompt-section-registry>)
+  (let ((sections '())
+        (texts '()))
+    (dolist (section (%prompt-registry-sections registry))
+      (let ((text (prompt-section-resolve-text section context)))
+        (when (and text (plusp (length text)))
+          (let ((entry
+                  (list :name (prompt-section-name section)
+                        :text text
+                        :digest (%context-digest
+                                 (list :name (prompt-section-name section)
+                                       :text text
+                                       :cacheable-p (prompt-section-cacheable-p section)))
+                        :cacheable-p (prompt-section-cacheable-p section)
+                        :metadata (copy-list (prompt-section-metadata section)))))
+            (setf sections (append sections (list entry)))
+            (setf texts (append texts (list text)))))))
+    (let* ((text (with-output-to-string (stream)
+                   (loop for item in texts
+                         for index from 0
+                         do (when (plusp index)
+                              (write-string (string #\Newline) stream)
+                              (write-string (string #\Newline) stream))
+                            (write-string item stream))))
+           (notices (mapcar #'copy-list (%prompt-registry-notices-slot registry)))
+           (digest (%context-digest
+                    (list :sections (mapcar (lambda (entry)
+                                              (list :name (getf entry :name)
+                                                    :text (getf entry :text)
+                                                    :cacheable-p (getf entry :cacheable-p)
+                                                    :metadata (getf entry :metadata)))
+                                            sections)
+                          :notices notices))))
+      (make-instance '<prompt-snapshot>
+                     :sections sections
+                     :text text
+                     :digest digest
+                     :notices notices))))
+
+(defun assemble-prompt (registry &optional context)
+  "Render REGISTRY into a <PROMPT-SNAPSHOT> for CONTEXT."
+  (render-prompt-snapshot registry context))
+
+(defun prompt-snapshot-message (snapshot &key (role :system))
+  "Build a <MESSAGE> carrying SNAPSHOT's assembled text, or NIL when empty."
+  (check-type snapshot <prompt-snapshot>)
+  (unless (member role '(:system :developer :user) :test #'eq)
+    (error 'invalid-prompt-registry
+           :reason (format nil "Prompt message role must be :SYSTEM, :DEVELOPER, or :USER, got ~S."
+                           role)))
+  (let ((text (prompt-snapshot-text snapshot)))
+    (when (plusp (length text))
+      (make-message role text))))
+
+(defconstant +prompt-registry-context-key+ :prompt-registry
+  "Context key for the default <PROMPT-SECTION-REGISTRY>.")
+
+(defun install-prompt-registry (context registry)
+  "Install REGISTRY in CONTEXT under +PROMPT-REGISTRY-CONTEXT-KEY+ and return REGISTRY."
+  (check-type context <context>)
+  (check-type registry <prompt-section-registry>)
+  (context-set context +prompt-registry-context-key+ registry))
+
+(defun context-prompt-registry (context)
+  "Return the prompt registry installed in CONTEXT."
+  (check-type context <context>)
+  (let ((registry (context-get context +prompt-registry-context-key+)))
+    (unless (typep registry '<prompt-section-registry>)
+      (error 'invalid-prompt-registry
+             :reason (format nil "Context entry ~S is ~S, not a <PROMPT-SECTION-REGISTRY>."
+                             +prompt-registry-context-key+ registry)))
+    registry))

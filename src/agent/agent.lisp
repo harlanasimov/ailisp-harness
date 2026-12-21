@@ -40,6 +40,12 @@
    (checkpoint-function :initarg :checkpoint-function
                         :initform nil
                         :reader agent-checkpoint-function)
+   (context-controller :initarg :context-controller
+                       :initform nil
+                       :reader agent-context-controller)
+   (max-context-recoveries :initarg :max-context-recoveries
+                           :initform 2
+                           :reader agent-max-context-recoveries)
    (cancellation-token :initarg :cancellation-token
                        :initform nil
                        :reader %agent-cancellation-token-slot)
@@ -80,6 +86,8 @@
           (streaming-p (agent-streaming-p agent))
           (sleep-function (agent-sleep-function agent))
           (checkpoint-function (agent-checkpoint-function agent))
+          (context-controller (agent-context-controller agent))
+          (max-context-recoveries (agent-max-context-recoveries agent))
           (cancellation-token (%agent-cancellation-token-slot agent))
           (max-turns (agent-max-turns agent))
           (temperature (agent-temperature agent))
@@ -114,6 +122,14 @@
                   (functionp checkpoint-function))
         (invalid (format nil "Checkpoint function must be NIL or a function, got ~S."
                          checkpoint-function)))
+      (unless (or (null context-controller)
+                  (typep context-controller '<agent-context-controller>))
+        (invalid (format nil "Context controller must be NIL or an <AGENT-CONTEXT-CONTROLLER>, got ~S."
+                         context-controller)))
+      (unless (and (integerp max-context-recoveries)
+                   (>= max-context-recoveries 0))
+        (invalid (format nil "Max context recoveries must be a non-negative integer, got ~S."
+                         max-context-recoveries)))
       (unless (typep cancellation-token '<cancellation-token>)
         (invalid (format nil "Cancellation token must be a <CANCELLATION-TOKEN>, got ~S."
                          cancellation-token)))
@@ -171,6 +187,8 @@
                         (streaming-p nil)
                         (sleep-function #'sleep)
                         checkpoint-function
+                        context-controller
+                        (max-context-recoveries 2)
                         cancellation-token
                         (max-turns 8) temperature max-tokens
                         (retry-policy (make-retry-policy)) timeout)
@@ -187,7 +205,10 @@ an existing non-empty conversation must match the log's derived messages.
 INBOX, HOOKS, STREAMING-P, SLEEP-FUNCTION, CHECKPOINT-FUNCTION, and
 CANCELLATION-TOKEN configure runtime controls. CHECKPOINT-FUNCTION, when
 non-NIL, is called with checkpoint info plists before model requests and tool
-side effects."
+side effects. CONTEXT-CONTROLLER, when non-NIL, is an
+<AGENT-CONTEXT-CONTROLLER> consulted before model requests, after model
+responses, for context-overflow recovery, and before logging tool outputs.
+MAX-CONTEXT-RECOVERIES bounds context-overflow recovery retries per run."
   (when (and conversation system-prompt)
     (error 'invalid-agent-configuration
            :reason "Specify either :CONVERSATION or :SYSTEM-PROMPT, not both."))
@@ -221,6 +242,8 @@ side effects."
                    :streaming-p streaming-p
                    :sleep-function sleep-function
                    :checkpoint-function checkpoint-function
+                   :context-controller context-controller
+                   :max-context-recoveries max-context-recoveries
                    :cancellation-token (or cancellation-token
                                            (make-cancellation-token))
                    :max-turns max-turns

@@ -199,6 +199,34 @@
    #:closer-event-target
    #:closer-event-status
    #:closer-event-reason
+   #:<compaction-event>
+   #:make-compaction-event
+   #:compaction-event-strategy
+   #:compaction-event-reason
+   #:compaction-event-start-sequence
+   #:compaction-event-end-sequence
+   #:compaction-event-summary
+   #:compaction-event-pruned-sequences
+   #:compaction-event-artifact-references
+   #:compaction-event-metadata
+   #:<artifact-event>
+   #:make-artifact-event
+   #:artifact-event-artifact-id
+   #:artifact-event-kind
+   #:artifact-event-locator
+   #:artifact-event-media-type
+   #:artifact-event-size
+   #:artifact-event-digest
+   #:artifact-event-source-sequence
+   #:artifact-event-metadata
+   #:<instruction-event>
+   #:make-instruction-event
+   #:instruction-event-source
+   #:instruction-event-digest
+   #:instruction-event-message
+   #:instruction-event-truncated-p
+   #:instruction-event-supersedes
+   #:instruction-event-metadata
    ;; Session log and projections
    #:<session-log>
    #:make-session-log
@@ -239,6 +267,12 @@
    #:agent-inbox-drain
    #:agent-inbox-pending-messages
    #:agent-inbox-pending-count
+   ;; Context governance seam
+   #:<agent-context-controller>
+   #:agent-context-prepare-request
+   #:agent-context-recover-request
+   #:agent-context-observe-response
+   #:agent-context-project-tool-output
    ;; Agent and loop
    #:<agent>
    #:make-agent
@@ -255,6 +289,8 @@
    #:agent-streaming-p
    #:agent-sleep-function
    #:agent-checkpoint-function
+   #:agent-context-controller
+   #:agent-max-context-recoveries
    #:agent-cancellation-token
    #:agent-cancel
    #:agent-reset-cancellation

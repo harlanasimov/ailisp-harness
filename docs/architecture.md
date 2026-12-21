@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M9) and the
+This document describes the current architecture of Lisp Harness (M10) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M9)
+## Current scope (M10)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -168,9 +168,33 @@ replay:
   `<recording-provider>`/`<replay-provider>` wrappers for credential-free
   complete and streaming replay tests.
 
+M10 added context governance, prompt assembly, compaction, and artifacts:
+
+- ordered `<prompt-section-registry>` with static/context-resolved sections,
+  replacement/retirement notices, and deterministic cache-safe
+  `<prompt-snapshot>` values;
+- bounded workspace instruction chain loading (`AGENTS.md` and configurable
+  equivalents), refreshable loader with edit detection, and sourced durable
+  `<instruction-event>` messages with superseding/retirement support;
+- `<context-budget>` per-model budgets, `<context-budget-registry>`, and a
+  conservative `<token-meter>` calibrated by provider usage anchors with
+  normal/elevated/critical pressure thresholds;
+- log-only `<compaction-event>` records, deterministic region summaries,
+  tool-result pruning, `compact-region`, `compact-now`, `compact-if-needed`,
+  projection-aware history derivation, and context-overflow classification and
+  recovery;
+- immutable content-addressed `<artifact>` values in `<memory-content-store>`
+  and `<file-content-store>`, `artifact://` locators and retrieval guidance,
+  spill policies for oversized tool output, and durable `<artifact-event>`
+  references;
+- agent `<agent-context-controller>` seams and `<context-governor>`
+  integration around model request preparation, response observation,
+  overflow recovery, and tool-output projection.
+
 It intentionally does **not** yet implement concrete LLM HTTP provider adapters,
-OS-level sandboxing, context compaction, SQLite/FTS storage, compression, or
-cross-process file locking/concurrency.
+OS-level sandboxing, SQLite/FTS storage, compression, cross-process file
+locking/concurrency, LLM-based compaction summarization, or artifact garbage
+collection/encryption.
 
 ## Layered view
 
@@ -181,6 +205,10 @@ cross-process file locking/concurrency.
   ├─────────────────────────────────────────────┤
   │ Orchestration (implemented M6)              │
   │  skills · workflows · isolated subagents    │
+  ├─────────────────────────────────────────────┤
+  │ Context governance (implemented M10)         │
+  │  prompt sections · instructions · token meter│
+  │  compaction · artifacts/spill · governor     │
   ├─────────────────────────────────────────────┤
   │ Session persistence & replay (implemented M5,  │
   │  extended M8–M9)                                │
@@ -209,9 +237,10 @@ cross-process file locking/concurrency.
 
 The kernel is the foundation: it must remain independent of any specific
 capability. Dependency direction is strictly one-way:
-`kernel ← tools ← llm ← agent`, with `session`, `orchestration`, and `control`
-as separate consumers above the agent runtime (control also depends on session
-for inspection). Future interfaces build on top of these layers (or ship as
+`kernel ← tools ← llm ← agent`, with `context`, `session`, `orchestration`, and
+`control` as separate consumers above the agent runtime (control also depends
+on session for inspection; context integrates through agent controller
+seams rather than agent depending on context). Future interfaces build on top of these layers (or ship as
 plugins), never inside the kernel.
 
 ## Source layout and ASDF systems
@@ -223,10 +252,11 @@ plugins), never inside the kernel.
 | `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
+| `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness/orchestration` | `src/orchestration/` | Skills, workflows, isolated budgeted subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries and read-only Emacs/SLY inspection |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, session, orchestration, control, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, session, context, orchestration, control, and example plugin |
 | `emacs/lisp-harness.el` | `emacs/` | Emacs Lisp inspection buffers/commands (separate, not an ASDF system) |
 
 Load order inside the core system is serial:
@@ -288,9 +318,10 @@ Load order inside `lisp-harness/agent` is serial:
 6. `trace.lisp` — steps, event-to-trace projection, `<agent-trace>`, log replay.
 7. `controls.lisp` — cancellation tokens and inbox queues.
 8. `hooks.lisp` — `<agent-hooks>` and callback validation.
-9. `agent.lisp` — `<agent>`, `make-agent`, control helpers, `<agent-run-result>`.
-10. `state.lisp` — explicit `<agent-run-state>` phases and transitions.
-11. `loop.lisp` — `run-agent`, model/tool steps, retry and hook orchestration.
+9. `context-controller.lisp` — `<agent-context-controller>` seam and generics.
+10. `agent.lisp` — `<agent>`, `make-agent`, control helpers, `<agent-run-result>`.
+11. `state.lisp` — explicit `<agent-run-state>` phases and transitions.
+12. `loop.lisp` — `run-agent`, model/tool steps, retry/hook/controller orchestration.
 
 Load order inside `lisp-harness/session` is serial:
 
@@ -309,6 +340,18 @@ Load order inside `lisp-harness/session` is serial:
 13. `memory-backend.lisp` — in-memory durable backend.
 14. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
 15. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
+
+Load order inside `lisp-harness/context` is serial:
+
+1. `package.lisp` — exports the public context governance API.
+2. `conditions.lisp` — context governance condition hierarchy.
+3. `util.lisp` — canonical digests and UTF-8 length/truncation helpers.
+4. `prompt.lisp` — `<prompt-section>`, registry, notices, `<prompt-snapshot>`.
+5. `instructions.lisp` — workspace instruction chain loading, refresh, and sync.
+6. `token-meter.lisp` — `<context-budget>`, budgets registry, `<token-meter>`.
+7. `artifacts.lisp` — `<artifact>`, content stores, spill policy and guidance.
+8. `compaction.lisp` — compaction policy/result, summaries, region/prune ops.
+9. `governor.lisp` — overflow classification and `<context-governor>`.
 
 Load order inside `lisp-harness/orchestration` is serial:
 
@@ -932,13 +975,20 @@ readers are `session-event-type`, `session-event-sequence`,
 - tool pipeline: `<tool-call-event>`, `<permission-event>`,
   `<approval-event>`, `<tool-intent-event>`, `<tool-result-event>`;
 - retry/interruption/closing: `<retry-event>`, `<interruption-event>`,
-  `<closer-event>`.
+  `<closer-event>`;
+- context governance: `<compaction-event>` (log-only summary ranges and pruned
+  tool-result sequence lists), `<artifact-event>` (opaque locator, digest,
+  size, kind, optional source sequence), and `<instruction-event>` (sourced
+  developer/system instruction message with superseded instruction sequences).
 
-Attempt/retry/interruption/tool-pipeline events are not model-visible messages.
-Only `<message-event>`s and `<tool-result-event>` observations project into
-model history. Successful assistant attempts additionally append a
-`<message-event>` carrying the assistant message; failed or cancelled attempts
-never do.
+Attempt/retry/interruption/tool-pipeline/compaction/artifact events are not
+model-visible messages directly. `<message-event>`s, active
+`<instruction-event>` messages, and `<tool-result-event>` observations project
+into model history; compaction events replace a recorded event range with their
+summary message at the range start, and pruned tool results project bounded
+placeholder observations while original facts remain in the log. Successful
+assistant attempts additionally append a `<message-event>` carrying the
+assistant message; failed or cancelled attempts never do.
 
 ### Session log and projections
 
@@ -948,7 +998,8 @@ validation before rejecting later appends with `session-log-frozen`.
 `session-log-events` returns a fresh chronological list.
 
 - `session-log-model-messages` derives chronological `<message>` history from
-  message events and tool results.
+  message/instruction events and tool results, applying compaction summaries,
+  superseded instruction filtering, and pruned tool-result placeholders.
 - `session-log-conversation` returns a fresh standalone conversation view.
 - `session-log-project-trace` projects model/tool steps into a fresh
   `<agent-trace>`; `session-log-recover` closes unmatched tools, steps, and
@@ -958,8 +1009,11 @@ validation before rejecting later appends with `session-log-frozen`.
   conversation and trace views.
 - `encode-session-event`/`decode-session-event` and
   `encode-session-log`/`decode-session-log` in `lisp-harness/session` provide
-  safe S-expression round trips; decoded conditions become
-  `session-replayed-condition` metadata.
+  safe S-expression round trips for all runtime and context events; decoded
+  conditions become `session-replayed-condition` metadata.
+- `session-log-compaction-state` derives compaction count, active summary, and
+  pruned tool-result count from compaction events (or preserves explicit
+  `:compaction-state` metadata for compatibility).
 
 ### Agent configuration
 
@@ -976,9 +1030,14 @@ validation before rejecting later appends with `session-log-frozen`.
 - `inbox` (`<agent-inbox>`) — steer/followup control queues;
 - `hooks` (`<agent-hooks>`) — pre-step, prepare-request, request-error,
   assistant-stream, and turn-stopping callbacks;
+- `checkpoint-function` — durable flush callback before model requests and tool
+  side effects;
+- `context-controller` (`<agent-context-controller>`) — optional context
+  governance seam for request preparation, overflow recovery, response
+  observation, and tool-output projection;
 - `streaming-p`, `sleep-function`, and `cancellation-token` — run controls;
-- `max-turns` (default 8), `temperature`, `max-tokens`, `retry-policy`, and
-  `timeout` — run settings;
+- `max-turns` (default 8), `max-context-recoveries` (default 2), `temperature`,
+  `max-tokens`, `retry-policy`, and `timeout` — run settings;
 - `last-run-state` — the most recent `<agent-run-state>`.
 
 Invalid settings signal `invalid-agent-configuration`. Resuming with an
@@ -1189,6 +1248,116 @@ runtime and does not alter the agent loop or provider protocol.
   datums, replays complete responses/errors or stream events, and signals
   canonical mismatch/exhaustion conditions when the script diverges.
 
+## Context governance, prompt assembly, compaction, and artifacts (M10)
+
+The `lisp-harness/context` system depends on kernel, tools, LLM, and agent. It
+implements context governance without making the agent runtime depend on it:
+the agent exposes `<agent-context-controller>` generic seams, and
+`<context-governor>` specializes them.
+
+### Prompt assembly
+
+- `<prompt-section>` holds a non-nil symbol `name`, static string or
+  context-resolved function content, a `cacheable-p` flag, and metadata.
+- `<prompt-section-registry>` preserves registration order and supports
+  `prompt-registry-register` (duplicate -> `duplicate-prompt-section`),
+  `prompt-registry-replace`, `prompt-registry-retire`, lookup, enumeration, and
+  chronological `:replaced`/`:retired` notices.
+- `render-prompt-snapshot` / `assemble-prompt` resolve enabled non-empty
+  sections for a context into an immutable `<prompt-snapshot>` carrying ordered
+  section records, combined text, notices, and a deterministic digest over
+  ordered names, texts, cacheability, metadata, and notices. Changing dynamic
+  context content changes the digest; identical inputs produce identical
+  cache-safe snapshots. `prompt-snapshot-message` converts snapshot text into a
+  system/developer/user message.
+- Registries can be installed in a context under `+prompt-registry-context-key+`
+  with `install-prompt-registry` and retrieved with `context-prompt-registry`.
+
+### Workspace instruction chains
+
+- `load-workspace-instruction-chain` walks root-to-target directories within a
+  workspace root, reading configured filenames (default `AGENTS.md`,
+  `AGENTS.txt`, `AGENTS.lisp`) in deterministic order. Canonical paths and
+  symlink targets must remain inside the root; simple filenames are validated
+  against traversal.
+- Reads are bounded per file and across the chain; truncated content and chains
+  are marked. Each `<workspace-instruction>` records canonical path, name,
+  content, digest, size, truncation, and metadata.
+- `workspace-instruction-message` creates a sourced `:developer` (or
+  configurable) message; `record-instruction-chain` appends durable
+  `<instruction-event>` records. `<workspace-instruction-loader>` reloads on
+  `refresh-workspace-instructions` with digest-based change detection, and
+  `sync-workspace-instructions` appends only changed sources with `supersedes`
+  links to prior active events plus retirement messages for removed files.
+  Projection skips superseded instructions while retaining full log history.
+
+### Token budgets and metering
+
+- `<context-budget>` defines a per-model context window, output reserve, and
+  pressure/critical thresholds; `<context-budget-registry>` maps model strings
+  to budgets with a default.
+- `<token-meter>` combines conservative character/message/tool overhead
+  heuristics (or a custom estimator) with provider usage anchors recorded by
+  `token-meter-record-usage`. Calibration ratios are clamped to at least 1.0
+  so anchors never make estimates less conservative, and anchors are bounded.
+- `estimate-text-tokens`, `estimate-message-tokens`,
+  `estimate-tool-definition-tokens`, and `estimate-request-tokens` produce
+  deterministic estimates. `token-meter-pressure` /
+  `context-budget-pressure` return `:normal`, `:elevated`, or `:critical`
+  levels with ratio, estimated tokens, available tokens, and thresholds.
+
+### Artifacts, content stores, and spill policy
+
+- `<artifact>` is immutable metadata with an opaque `artifact://<id>` locator,
+  kind, media type, capacity, digest, and metadata. `content-store-put` /
+  `content-store-attach` are content-addressed and deterministic; duplicate
+  content returns the same artifact in a memory store.
+- `<content-store>` has in-memory and file-backed implementations with
+  `content-store-get`, `content-store-exists-p`, and `content-store-delete`.
+  File stores write content-addressed files atomically under their directory.
+- `<spill-policy>` controls oversized-content spilling. `spill-content` and
+  `spill-tool-output` return an artifact plus retrieval guidance with a
+  bounded preview when content exceeds the inline limit; small content stays
+  inline. `artifact-retrieval-guidance` documents the opaque locator and
+  `content-store-get` retrieval path.
+- Artifact payloads live in the content store; durable `<artifact-event>`
+  records carry locator/digest/size/kind and optional source sequence so
+  references survive replay and file persistence.
+
+### Log-only compaction and overflow recovery
+
+- `<compaction-event>` records either a region compaction (`start-sequence`/
+  `end-sequence`, summary message) or pruning of tool-result sequences
+  (`pruned-sequences`), plus strategy (`:region`, `:prune`, `:overflow`,
+  `:manual`), reason, artifact references, and metadata. Prior log events are
+  never altered; `session-log-append` validates sequence references, tool-result
+  pruning targets, and non-overlapping ranges.
+- `<compaction-policy>` controls retention (`keep-recent-turns`,
+  `keep-recent-events`, `keep-recent-tool-results`), pruning enablement,
+  summary limits/prefix, and an optional summarizer.
+  `summarize-compaction-region` is a generic capability seam with a
+  deterministic extractive default that includes message, instruction, tool
+  call, tool result, and previous summary lines.
+- `compact-region` explicitly compacts a sequence range into a summary message;
+  `prune-tool-results` appends a pruning event; `compact-now` forces pruning and
+  automatic old-region compaction; `compact-if-needed` acts only on non-normal
+  token pressure, pruning first and compacting an old region if pressure
+  remains. `request-with-log-messages` rebuilds a request from projected log
+  history.
+- Context overflow is classified by `context-overflow-kind` /
+  `context-overflow-condition-p` for `provider-context-overflow-error`, HTTP 413
+  mappings, and message patterns (`context length`, `context window`,
+  `context_length_exceeded`, token-limit phrases). Provider errors map
+  `:context-overflow` and status 413 to `provider-context-overflow-error`.
+- `<context-governor>` integrates metering, compaction, and spill storage:
+  before model requests it runs `compact-if-needed`; after successful responses
+  it records token usage anchors; on context overflow it forces `compact-now`
+  with `:overflow` strategy and returns a replacement request when history was
+  reduced; before logging a tool result it spills oversized observations and
+  returns artifact metadata for the agent to append an `<artifact-event>`.
+  Agent runs bound overflow recovery retries with `max-context-recoveries` and
+  record zero-delay `<retry-event>`s for successful context recovery.
+
 ## Skills, workflows, and subagents (M6)
 
 The `lisp-harness/orchestration` system depends on kernel, tools, LLM, and
@@ -1397,6 +1566,7 @@ harness-error
 │       ├── provider-transient-error
 │       ├── provider-authentication-error
 │       ├── provider-invalid-request-error
+│       │   └── provider-context-overflow-error
 │       ├── provider-response-error
 │       └── provider-unexpected-error
 ├── tool-error
@@ -1441,6 +1611,18 @@ harness-error
 │   ├── invalid-session-migration
 │   ├── invalid-session-query
 │   └── invalid-session-fixture
+├── context-governance-error
+│   ├── invalid-prompt-section
+│   ├── duplicate-prompt-section
+│   ├── unknown-prompt-section
+│   ├── invalid-prompt-registry
+│   ├── invalid-context-budget
+│   ├── invalid-token-meter
+│   ├── invalid-workspace-instructions
+│   ├── invalid-compaction
+│   ├── invalid-content-store
+│   ├── invalid-artifact
+│   └── artifact-not-found
 ├── orchestration-error
 │   ├── skill-error
 │   │   ├── invalid-skill
@@ -1475,9 +1657,10 @@ the original condition type name and report message.
 ## Boundaries and non-goals
 
 - Dependency direction is one-way: `kernel ← tools ← llm ← agent`, with
-  `session`, `orchestration`, and `control` as separate consumers above the
-  agent runtime (control also depends on session). The kernel must not depend
-  on tools, LLM, agent, session, orchestration, or control modules.
+  `context`, `session`, `orchestration`, and `control` as separate consumers
+  above the agent runtime (control also depends on session). The kernel must
+  not depend on tools, LLM, agent, session, context, orchestration, or control
+  modules.
 - Tool definitions contain no executable code; execution lives in
   `<tool-executor>` with explicit permission declarations, approval hooks, and
   boundary helpers. Security is application-layer: handlers that bypass the
@@ -1490,6 +1673,14 @@ the original condition type name and report message.
   generations, journaled appends, checksums, torn-tail recovery, and
   projections, but writer locking is in-process only and there is no
   cross-process coordination, compression, or SQLite/FTS backend.
+- Token metering is a conservative heuristic calibrated by usage anchors, not a
+  model tokenizer. Compaction summaries default to deterministic extractive
+  summaries; custom summarizers can be supplied, but LLM-based summarization is
+  not built in. Prompt registries and workspace instruction loaders are
+  explicit components that callers wire into agent conversations.
+- Context artifact content stores are content-addressed and immutable but have
+  no garbage collection, compression, or encryption; artifact payload bytes are
+  stored separately from durable `<artifact-event>` references.
 - Agent/provider/tool operations are single-threaded; cooperative cancellation
   tokens are not thread-safe locks and provide no preemption guarantees.
 - Kernel lifecycle operations are single-threaded; no concurrency guarantees.

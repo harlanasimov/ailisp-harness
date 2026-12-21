@@ -49,6 +49,48 @@ When FROZEN is true the populated log is validated and frozen."
   (check-type log <session-log>)
   (%session-log-frozen-p log))
 
+(defun %event-at-sequence (events sequence)
+  (when (and (integerp sequence) (<= 1 sequence (length events)))
+    (aref events (1- sequence))))
+
+(defun %validate-compaction-append (events event)
+  (let ((start (compaction-event-start-sequence event))
+        (end (compaction-event-end-sequence event))
+        (pruned (compaction-event-pruned-sequences event))
+        (total (length events)))
+    (when (and start end)
+      (unless (<= end total)
+        (%invalid-log
+         (format nil "Compaction range ~D..~D references sequences beyond log length ~D."
+                 start end total)))
+      (loop for existing across events
+            when (and (typep existing '<compaction-event>)
+                      (compaction-event-start-sequence existing)
+                      (not (or (< end (compaction-event-start-sequence existing))
+                               (> start (compaction-event-end-sequence existing)))))
+              do (%invalid-log "Compaction ranges must not overlap.")))
+    (dolist (sequence pruned)
+      (let ((referenced (%event-at-sequence events sequence)))
+        (unless (typep referenced '<tool-result-event>)
+          (%invalid-log
+           (format nil "Compaction pruned sequence ~D must reference a tool result event." sequence)))))))
+
+(defun %validate-instruction-append (events event)
+  (dolist (sequence (instruction-event-supersedes event))
+    (let ((referenced (%event-at-sequence events sequence)))
+      (unless (typep referenced '<instruction-event>)
+        (%invalid-log
+         (format nil "Instruction supersedes sequence ~D must reference an instruction event."
+                 sequence))))))
+
+(defun %validate-before-append (events event)
+  (cond
+    ((typep event '<compaction-event>)
+     (%validate-compaction-append events event))
+    ((typep event '<instruction-event>)
+     (%validate-instruction-append events event)))
+  event)
+
 (defun session-log-append (log event)
   "Append EVENT to LOG, assign its 1-based sequence, and return EVENT."
   (check-type log <session-log>)
@@ -57,12 +99,14 @@ When FROZEN is true the populated log is validated and frozen."
                           event)))
   (when (%session-log-frozen-p log)
     (error 'session-log-frozen :operation "append"))
-  (let* ((expected (1+ (length (%session-log-events log))))
+  (let* ((existing (%session-log-events log))
+         (expected (1+ (length existing)))
          (sequence (session-event-sequence event)))
     (unless (or (zerop sequence) (= sequence expected))
       (%invalid-log
        (format nil "Event sequence ~S does not match expected sequence ~D."
                sequence expected)))
+    (%validate-before-append existing event)
     (setf (session-event-sequence event) expected)
     (vector-push-extend event (%session-log-events log))
     event))
@@ -102,23 +146,75 @@ Signals INVALID-SESSION-LOG on structural problems."
   (setf (%session-log-frozen-p log) t)
   log)
 
+(defun %pruned-tool-result-observation (event artifact)
+  (let ((sequence (session-event-sequence event)))
+    (if artifact
+        (format nil
+                "[Tool result pruned to save context; original observation retained at session event ~D. Artifact ~A (~D units, ~A) locator ~A. Retrieve the artifact content by locator.]"
+                sequence
+                (artifact-event-artifact-id artifact)
+                (artifact-event-size artifact)
+                (artifact-event-media-type artifact)
+                (artifact-event-locator artifact))
+        (format nil
+                "[Tool result pruned to save context; original observation retained at session event ~D.]"
+                sequence))))
+
 (defun session-log-model-messages (log)
   "Derive the chronological model-visible <MESSAGE> history from LOG.
 
-Message events contribute their message. Tool result events contribute a :tool
-observation message. Assistant attempts, retries, stream chunks, permissions,
-approvals, interruptions, and closers never contribute messages directly."
+Message and instruction events contribute their message. Tool result events
+contribute a :tool observation message. Compaction events are log-only: a
+range compaction replaces its events with the recorded summary message at the
+range start, and pruned tool-result sequences project bounded placeholder
+observations while the original facts remain in the log. Artifact, attempt,
+retry, stream, permission, approval, interruption, and closer events never
+contribute messages directly."
   (check-type log <session-log>)
-  (let ((messages '()))
-    (dolist (event (session-log-events log) (nreverse messages))
+  (let ((events (session-log-events log))
+        (superseded '())
+        (pruned '())
+        (regions (make-hash-table :test #'eql))
+        (artifacts (make-hash-table :test #'eql))
+        (messages '())
+        (skip-until 0))
+    (dolist (event events)
       (cond
-        ((typep event '<message-event>)
-         (push (message-event-message event) messages))
-        ((typep event '<tool-result-event>)
-         (push (make-tool-message (tool-result-event-observation event)
-                                  :tool-call-id (tool-result-event-tool-call-id event)
-                                  :tool-name (tool-result-event-tool-name event))
-               messages))))))
+        ((typep event '<instruction-event>)
+         (setf superseded (append superseded (instruction-event-supersedes event))))
+        ((typep event '<compaction-event>)
+         (setf pruned (append pruned (compaction-event-pruned-sequences event)))
+         (when (compaction-event-start-sequence event)
+           (setf (gethash (compaction-event-start-sequence event) regions) event)))
+        ((typep event '<artifact-event>)
+         (when (artifact-event-source-sequence event)
+           (setf (gethash (artifact-event-source-sequence event) artifacts) event)))))
+    (dolist (event events (nreverse messages))
+      (let ((sequence (session-event-sequence event)))
+        (cond
+          ((member sequence superseded :test #'=) nil)
+          ((and (> skip-until 0) (<= sequence skip-until)) nil)
+          ((gethash sequence regions)
+           (let* ((compaction (gethash sequence regions))
+                  (summary (compaction-event-summary compaction)))
+             (when summary
+               (push summary messages))
+             (setf skip-until (compaction-event-end-sequence compaction))))
+          ((typep event '<compaction-event>) nil)
+          ((typep event '<artifact-event>) nil)
+          ((typep event '<instruction-event>)
+           (push (instruction-event-message event) messages))
+          ((typep event '<message-event>)
+           (push (message-event-message event) messages))
+          ((typep event '<tool-result-event>)
+           (push (make-tool-message
+                  (if (member sequence pruned :test #'=)
+                      (%pruned-tool-result-observation
+                       event (gethash sequence artifacts))
+                      (tool-result-event-observation event))
+                  :tool-call-id (tool-result-event-tool-call-id event)
+                  :tool-name (tool-result-event-tool-name event))
+                 messages)))))))
 
 (defun session-log-conversation (log)
   "Return a fresh <CONVERSATION> containing LOG's derived model messages."

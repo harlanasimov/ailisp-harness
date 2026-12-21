@@ -7,6 +7,10 @@
   :in :lisp-harness
   :description "Context dependency-injection container tests.")
 
+(def-suite :lisp-harness.context.governance
+  :in :lisp-harness.context
+  :description "Prompt assembly, workspace instructions, token budgets, compaction, and artifacts tests.")
+
 (def-suite :lisp-harness.kernel
   :in :lisp-harness
   :description "Plugin kernel registry and lifecycle tests.")

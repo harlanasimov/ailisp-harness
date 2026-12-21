@@ -157,6 +157,59 @@
               (format nil "Prepare-request hook returned ~S, not a <COMPLETION-REQUEST>."
                       prepared))))))
 
+(defun %agent-context-controller-for-state (state)
+  (agent-context-controller (agent-run-state-agent state)))
+
+(defun %prepare-context-request (state request)
+  (let ((controller (%agent-context-controller-for-state state)))
+    (if (null controller)
+        request
+        (let ((prepared (agent-context-prepare-request controller state request)))
+          (unless (typep prepared '<completion-request>)
+            (error 'invalid-agent-configuration
+                   :reason
+                   (format nil "Context controller returned ~S from prepare-request, not a <COMPLETION-REQUEST>."
+                           prepared)))
+          prepared))))
+
+(defun %recover-context-request (state request condition attempt)
+  (let ((controller (%agent-context-controller-for-state state)))
+    (when controller
+      (let ((replacement
+              (agent-context-recover-request controller state request condition
+                                             :attempt attempt)))
+        (when replacement
+          (unless (typep replacement '<completion-request>)
+            (error 'invalid-agent-configuration
+                   :reason
+                   (format nil "Context controller returned ~S from recover-request, not a <COMPLETION-REQUEST>."
+                           replacement)))
+          replacement)))))
+
+(defun %observe-context-response (state request response)
+  (let ((controller (%agent-context-controller-for-state state)))
+    (when controller
+      (agent-context-observe-response controller state request response)))
+  response)
+
+(defun %make-projected-artifact-event (result-event artifact)
+  (unless (and (listp artifact) (evenp (length artifact)))
+    (error 'invalid-agent-configuration
+           :reason
+           (format nil "Context controller tool artifact must be a property list, got ~S."
+                   artifact)))
+  (make-artifact-event
+   :turn (session-event-turn result-event)
+   :step (session-event-step result-event)
+   :artifact-id (getf artifact :id)
+   :kind (getf artifact :kind :artifact)
+   :locator (getf artifact :locator)
+   :media-type (getf artifact :media-type "text/plain")
+   :size (getf artifact :size)
+   :digest (getf artifact :digest)
+   :source-sequence (session-event-sequence result-event)
+   :metadata (getf artifact :metadata)))
+
 (defun %emit-stream-event (state attempt stream-event)
   (let* ((turn (agent-run-state-current-turn state))
          (step (agent-run-state-current-step state)))
@@ -248,6 +301,7 @@
          (turn (agent-run-state-current-turn state))
          (step (1+ (agent-run-state-current-step state)))
          (attempt 0)
+         (context-recoveries 0)
          (request nil)
          (step-open nil)
          (attempt-open nil)
@@ -258,7 +312,8 @@
           (%call-agent-hook hooks :pre-step
                             (%run-state-hook-info state :kind :model))
           (%signal-if-cancelled state)
-          (setf request (%prepare-request state (%build-completion-request agent)))
+          (setf request (%prepare-request state (%build-completion-request agent))
+                request (%prepare-context-request state request))
           (%append-state-event
            state
            (make-tool-schema-snapshot-event
@@ -287,6 +342,7 @@
             (handler-case
                 (let ((response (%call-model-once state request attempt)))
                   (%signal-if-cancelled state)
+                  (%observe-context-response state request response)
                   (%append-state-event
                    state
                    (make-assistant-attempt-end-event
@@ -325,8 +381,16 @@
                   :condition condition))
                 (setf attempt-open nil)
                 (let* ((retryable (retryable-error-p condition))
-                       (will-retry (and retryable (< attempt max-attempts)))
-                       (delay (when will-retry (%retry-delay agent condition attempt))))
+                       (provider-will-retry (and retryable (< attempt max-attempts)))
+                       (provider-delay (when provider-will-retry
+                                         (%retry-delay agent condition attempt)))
+                       (context-replacement
+                         (when (< context-recoveries
+                                  (agent-max-context-recoveries agent))
+                           (%recover-context-request state request condition attempt)))
+                       (context-recovery-p (not (null context-replacement)))
+                       (will-retry (and (not context-recovery-p) provider-will-retry))
+                       (delay (if context-recovery-p 0 provider-delay)))
                   (%call-agent-hook
                    hooks :request-error
                    (%run-state-hook-info
@@ -334,33 +398,46 @@
                     :attempt attempt
                     :condition condition
                     :retryable-p retryable
-                    :will-retry-p will-retry
+                    :will-retry-p (or will-retry context-recovery-p)
+                    :context-recovery-p context-recovery-p
                     :delay delay))
                   (%signal-if-cancelled state)
-                  (if will-retry
-                      (progn
-                        (%append-state-event
-                         state
-                         (make-retry-event
-                          :turn turn
-                          :step step
-                          :attempt attempt
-                          :delay delay
-                          :condition condition))
-                        (when (and delay (plusp delay))
-                          (funcall (agent-sleep-function agent) delay))
-                        nil)
-                      (progn
-                        (%append-state-event
-                         state
-                         (make-step-end-event
-                          :turn turn
-                          :step step
-                          :kind :model
-                          :status :error
-                          :condition condition))
-                        (setf step-open nil)
-                        (error condition))))))))
+                  (cond
+                    (context-recovery-p
+                     (incf context-recoveries)
+                     (setf request context-replacement)
+                     (%append-state-event
+                      state
+                      (make-retry-event
+                       :turn turn
+                       :step step
+                       :attempt attempt
+                       :delay 0
+                       :condition condition))
+                     nil)
+                    (will-retry
+                     (%append-state-event
+                      state
+                      (make-retry-event
+                       :turn turn
+                       :step step
+                       :attempt attempt
+                       :delay delay
+                       :condition condition))
+                     (when (and delay (plusp delay))
+                       (funcall (agent-sleep-function agent) delay))
+                     nil)
+                    (t
+                     (%append-state-event
+                      state
+                      (make-step-end-event
+                       :turn turn
+                       :step step
+                       :kind :model
+                       :status :error
+                       :condition condition))
+                     (setf step-open nil)
+                     (error condition))))))))
       (agent-cancelled (condition)
         (when attempt-open
           (%append-state-event
@@ -457,17 +534,29 @@
               outcome (%tool-outcome-for-condition c)
               condition c
               observation (format nil "Tool error: ~A" c))))
-    (%append-state-event
-     state
-     (make-tool-result-event
-      :turn turn
-      :step step
-      :tool-call-id tool-call-id
-      :tool-name tool-id
-      :observation observation
-      :status status
-      :outcome outcome
-      :condition condition))
+    (let* ((controller (%agent-context-controller-for-state state))
+           (projection
+             (if controller
+                 (agent-context-project-tool-output controller state
+                                                    tool-call-id tool-id observation)
+                 (list :observation observation :artifact nil)))
+           (projected-observation (or (getf projection :observation) observation))
+           (artifact (getf projection :artifact))
+           (result-event
+             (make-tool-result-event
+              :turn turn
+              :step step
+              :tool-call-id tool-call-id
+              :tool-name tool-id
+              :observation projected-observation
+              :status status
+              :outcome outcome
+              :condition condition)))
+      (setf observation projected-observation)
+      (%append-state-event state result-event)
+      (when artifact
+        (%append-state-event state
+                             (%make-projected-artifact-event result-event artifact))))
     (%append-state-event
      state
      (make-step-end-event

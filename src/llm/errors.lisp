@@ -20,7 +20,7 @@
   "Create and return a provider error condition of KIND for PROVIDER-ID.
 
 KIND is one of :TIMEOUT, :RATE-LIMIT, :TRANSIENT, :AUTHENTICATION,
-:INVALID-REQUEST, :RESPONSE, or :UNEXPECTED. Any other keyword produces a
+:INVALID-REQUEST, :CONTEXT-OVERFLOW, :RESPONSE, or :UNEXPECTED. Any other keyword produces a
 generic PROVIDER-ERROR."
   (check-type provider-id (and symbol (not null)))
   (let ((message (or message
@@ -58,6 +58,12 @@ generic PROVIDER-ERROR."
                        :message message
                        :cause cause
                        :status-code status-code))
+      (:context-overflow
+       (make-condition 'provider-context-overflow-error
+                       :provider-id provider-id
+                       :message message
+                       :cause cause
+                       :status-code status-code))
       (:response
        (make-condition 'provider-response-error
                        :provider-id provider-id
@@ -81,8 +87,9 @@ generic PROVIDER-ERROR."
   "Map HTTP-style STATUS-CODE for PROVIDER-ID to a canonical provider condition.
 
 The returned condition is not signaled. 408 and 504 map to timeout, 429 to
-rate limit, other 5xx to transient, 401/403 to authentication, other 4xx to
-invalid request, and remaining codes to a generic provider error."
+rate limit, other 5xx to transient, 401/403 to authentication, 413 to context
+overflow, other 4xx to invalid request, and remaining codes to a generic
+provider error."
   (check-type provider-id (and symbol (not null)))
   (check-type status-code integer)
   (let ((message (or message
@@ -101,6 +108,9 @@ invalid request, and remaining codes to a generic provider error."
                             :message message :cause cause :status-code status-code))
       ((member status-code '(401 403))
        (make-provider-error :authentication provider-id
+                            :message message :cause cause :status-code status-code))
+      ((= status-code 413)
+       (make-provider-error :context-overflow provider-id
                             :message message :cause cause :status-code status-code))
       ((<= 400 status-code 499)
        (make-provider-error :invalid-request provider-id

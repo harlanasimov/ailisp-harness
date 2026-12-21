@@ -18,6 +18,7 @@ around an LLM API.
 **M7 — Emacs-native interface (complete)**
 **M8 — Event-sourced runtime foundation (complete)**
 **M9 — Durable persistence, recovery, projections, query, and replay (complete)**
+**M10 — Context governance, prompt assembly, compaction, and artifacts (complete)**
 
 M1 delivers:
 
@@ -181,6 +182,31 @@ M9 delivers:
   locks, batching and checkpoints, torn-tail/crash recovery, immutable
   generations, migration/legacy import, projections, query/search/fork,
   fixtures, and recorded provider replay.
+
+M10 delivers:
+
+- `lisp-harness/context` system with an ordered `<prompt-section-registry>`,
+  static/context-resolved prompt sections, replacement/retirement notices, and
+  deterministic cache-safe `<prompt-snapshot>` values.
+- Bounded workspace instruction chain loading (`AGENTS.md` and configurable
+  equivalents), refreshable loader with file-edit detection, and sourced
+  `<instruction-event>` durable messages with superseding/retirement behavior.
+- Per-model `<context-budget>` and `<context-budget-registry>`, conservative
+  `<token-meter>` heuristics calibrated by provider usage anchors, and
+  normal/elevated/critical pressure classification.
+- Log-only `<compaction-event>` records for region summaries and tool-result
+  pruning, deterministic summary generation, `compact-region`, `compact-now`,
+  `compact-if-needed`, and provider context-overflow classification/recovery.
+- Immutable content-addressed artifacts in memory/file stores with opaque
+  `artifact://` locators, retrieval guidance, spill policies for oversized tool
+  outputs, durable `<artifact-event>` references, and safe event serialization.
+- Agent context-controller seam before model requests, around responses, for
+  overflow recovery, and before logging tool observations; `<context-governor>`
+  wires metering, compaction, and spill storage into the agent loop.
+- New `:lisp-harness.context.governance` FiveAM suite covering prompt snapshots,
+  instruction loading/refresh/budgets, token budgets/anchors, artifacts/spill
+  persistence, compaction projection/determinism, pressure compaction, overflow
+  recovery, and agent tool-output spill replay.
 
 Concrete LLM provider adapters are outside the current milestone scope. See
 [docs/roadmap.md](docs/roadmap.md).
@@ -443,6 +469,16 @@ lisp-harness/
 │   │   ├── skill.lisp              # Skills, registry, selection, loading
 │   │   ├── workflow.lisp           # Workflow definitions, templates, execution
 │   │   └── subagent.lisp           # Subagent specs, isolation, budgets, results
+│   ├── context/
+│   │   ├── package.lisp            # Public context governance API exports
+│   │   ├── conditions.lisp         # Context governance conditions
+│   │   ├── util.lisp               # Canonical digests and UTF-8 helpers
+│   │   ├── prompt.lisp             # Prompt sections, registry, snapshots
+│   │   ├── instructions.lisp       # Workspace instruction chain loader/sync
+│   │   ├── token-meter.lisp        # Context budgets, meter, pressure
+│   │   ├── artifacts.lisp          # Artifacts, content stores, spill policy
+│   │   ├── compaction.lisp         # Log compaction/pruning operations
+│   │   └── governor.lisp           # Agent context controller and overflow recovery
 │   └── control/
 │       ├── package.lisp            # Public control API exports
 │       ├── conditions.lisp         # Control-plane conditions
@@ -475,6 +511,7 @@ lisp-harness/
 │   ├── agent-event-tests.lisp
 │   ├── session-tests.lisp
 │   ├── session-m9-tests.lisp
+│   ├── context-governance-tests.lisp
 │   ├── orchestration-tests.lisp
 │   ├── control-tests.lisp
 │   └── example-plugin-tests.lisp
@@ -526,6 +563,10 @@ lisp-harness/
 - **Bounded agent loop** — `lisp-harness/agent` owns conversation, provider
   resolution through context, model → tool call → observation turns, max-turn
   protection, and structured model/tool step traces.
+- **Context governance** — `lisp-harness/context` assembles ordered prompt
+  sections, loads bounded workspace instruction chains, meters context pressure,
+  compacts durable event history with log-only events, and spills oversized tool
+  output into immutable artifact references.
 - **Session snapshots and replay** — `lisp-harness/session` captures agent
   conversation and trace snapshots behind a pluggable store protocol, with
   context-resolved stores, safe S-expression file persistence, and replay into
@@ -621,6 +662,15 @@ lisp-harness/
   and journals; there is no compression, SQLite/FTS backend, or cross-process
   file locking yet. Writer ownership is enforced within one Lisp process, and
   fsync support uses SBCL `sb-posix`.
+- M10 token estimates are conservative heuristics calibrated by provider usage
+  anchors; they are not exact model tokenizers. Default compaction summaries are
+  deterministic extractive summaries and can be replaced through the
+  `summarize-compaction-region` seam or a policy summarizer; no LLM-based
+  summarization is built in.
+- Prompt registries and workspace instruction loaders are explicit context
+  components; callers wire assembled prompt messages and loaded instruction
+  chains into agents. Artifact content stores are content-addressed and have no
+  compression, garbage collection, or encrypted-at-rest storage yet.
 - Session migrations support adjacent format edges (v1 snapshots to v2 event
   generations); arbitrary version jumps or multi-step migrations are rejected.
 - File session stores use readable Lisp values for metadata and tool arguments;

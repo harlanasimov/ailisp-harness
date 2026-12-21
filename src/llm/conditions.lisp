@@ -109,6 +109,10 @@
   ()
   (:documentation "Signaled when a provider rejects the request as invalid."))
 
+(define-condition provider-context-overflow-error (provider-invalid-request-error)
+  ()
+  (:documentation "Signaled when a provider rejects a request because the model context window is exceeded."))
+
 (define-condition provider-response-error (provider-error)
   ()
   (:documentation "Signaled when a provider returns a malformed or invalid response."))

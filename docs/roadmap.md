@@ -469,7 +469,7 @@ replay from fixtures pass; existing M5 store APIs remain available as
 compatibility wrappers. SQLite/FTS, compression, and cross-process locking are
 deferred.
 
-## M10 — Context governance, prompt assembly, compaction, and artifacts (next)
+## M10 — Context governance, prompt assembly, compaction, and artifacts (complete)
 
 Type: New core capability. Depends on M8/M9. Priority: P1.
 
@@ -491,12 +491,48 @@ Scope:
   outputs/session references with opaque locators and retrieval guidance;
   optional deliverable/workspace-diff events.
 
+Delivered:
+
+1. **Prompt assembly** — ordered `<prompt-section-registry>` with static and
+   context-resolved sections, replacement/retirement notices, and deterministic
+   cache-safe `<prompt-snapshot>` values (`prompt.lisp`).
+2. **Workspace instructions** — bounded root-to-target instruction chain loaded
+   from `AGENTS.md` and equivalents with path containment, truncation markers,
+   refreshable loader, digest change detection, and durable sourced
+   `<instruction-event>` messages with superseding/retirement behavior
+   (`instructions.lisp`).
+3. **Token governance** — per-model `<context-budget>` and budget registry,
+   conservative `<token-meter>` heuristics calibrated by provider usage
+   anchors, and normal/elevated/critical pressure classification
+   (`token-meter.lisp`).
+4. **Compaction** — log-only `<compaction-event>` records for region summaries
+   and tool-result pruning, deterministic default summarizer plus
+   `summarize-compaction-region` seam, `compact-region`, `compact-now`,
+   `compact-if-needed`, projection-aware history, and context-overflow
+   classification/recovery (`compaction.lisp`, `governor.lisp`).
+5. **Artifacts and spill** — immutable content-addressed `<artifact>` records,
+   memory/file content stores with opaque `artifact://` locators, retrieval
+   guidance, spill policies for oversized tool output, and durable
+   `<artifact-event>` references (`artifacts.lisp`).
+6. **Agent integration** — `<agent-context-controller>` seams and
+   `<context-governor>` before model requests, around responses, for overflow
+   recovery, and before logging tool outputs, bounded by
+   `max-context-recoveries`.
+7. **Tests** — `:lisp-harness.context.governance` suite covering prompt
+   snapshots/notices, workspace instruction budgets/refresh, token meter/budgets
+   and anchor calibration, artifact/content-store/spill persistence,
+   deterministic compaction and pruning projections, pressure compaction,
+   overflow classification/recovery, and agent spill replay through durable
+   file sessions.
+
 Acceptance verification: long-history compaction preserves event log facts and
 deterministic replay; token pressure triggers pruning/compaction; context
 overflow classifies and recovers; attachment/spill references survive replay and
-file persistence.
+file persistence. Default summaries are deterministic extractive summaries;
+custom summarizers are pluggable, while LLM-based summarization and artifact
+garbage collection/encryption remain future work.
 
-## M11 — Centralized tool execution pipeline, sandbox backend, and concurrency
+## M11 — Centralized tool execution pipeline, sandbox backend, and concurrency (next)
 
 Type: Refactor M3/M4. Depends on M8/M9. Priority: P0.
 

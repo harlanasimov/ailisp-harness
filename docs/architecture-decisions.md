@@ -1192,3 +1192,114 @@ untrusted model interactions as serializable data.
   provider options intentionally invalidate older scripts and require refresh.
 - Provider fixture data is data, not executable code; decoding still follows
   the safe S-expression discipline.
+
+
+## ADR-0039: Ordered prompt sections, instruction chains, and anchor-calibrated token budgets
+
+**Status:** Accepted (M10)
+
+**Context:** Agent conversations previously accepted one static system prompt
+string and had no way to compose ordered prompt contributions, load workspace
+instructions safely, measure context pressure, or refresh instructions after
+edits without mutating prior history.
+
+**Decision:**
+
+- Add `<prompt-section>` and `<prompt-section-registry>` with stable symbol
+  names, static or context-resolved content, cacheability metadata, ordered
+  rendering, replacement/retirement notices, and immutable `<prompt-snapshot>`
+  values whose deterministic digest covers resolved text and notices.
+- Add bounded workspace instruction chain loading from root to target directory
+  (default `AGENTS.md`, `AGENTS.txt`, `AGENTS.lisp`), with canonical path/symlink
+  containment, per-file and total budgets, refreshable loaders, and durable
+  `<instruction-event>` records that supersede prior instruction events and
+  retire removed sources.
+- Add `<context-budget>`, `<context-budget-registry>`, and `<token-meter>`
+  using conservative message/tool/character heuristics plus provider usage
+  anchors. Calibration ratios are clamped to >= 1.0 and anchors bounded, and
+  pressure is classified as `:normal`, `:elevated`, or `:critical`.
+
+**Consequences:**
+
+- Prompt assembly and instruction loading stay explicit components above the
+  kernel; callers compose snapshots/instruction messages into agents without
+  global mutable prompt state.
+- Instruction refreshes retain all historical events while projections only see
+  the latest active sourced messages for each file.
+- Token estimates are conservative approximations rather than exact model
+  tokenizers; provider anchors improve calibration as runs proceed.
+
+## ADR-0040: Log-only compaction events with deterministic projection and overflow recovery
+
+**Status:** Accepted (M10)
+
+**Context:** Context windows require reducing model-visible history, but M8
+established the append-only session log as the source of truth. Removing or
+rewriting events would destroy replay and audit facts, and provider context
+overflow must be recoverable without losing the reason for compaction.
+
+**Decision:**
+
+- Add `<compaction-event>` records carrying strategy (`:region`, `:prune`,
+  `:overflow`, `:manual`), reason, optional summary range, summary message,
+  pruned tool-result sequences, artifact references, and metadata. Append
+  validation enforces valid sequence references, tool-result prune targets, and
+  non-overlapping ranges.
+- Extend `session-log-model-messages` projection to apply compaction ranges
+  (emit summary at range start and hide covered events), skip superseded
+  instruction events, and substitute bounded placeholder tool messages for
+  pruned tool results while preserving tool call correlation and artifact
+  locators. Original events and trace projections remain untouched.
+- Add `<compaction-policy>`, deterministic extractive summarizer, generic
+  `summarize-compaction-region` seam, `compact-region`, `prune-tool-results`,
+  `compact-now`, and `compact-if-needed`.
+- Add `provider-context-overflow-error` and `:context-overflow` provider error
+  mapping/status-413 mapping; classify overflow conditions and let the agent
+  context controller force overflow compaction and return a replacement request
+  within `max-context-recoveries`, logging a zero-delay retry event.
+
+**Consequences:**
+
+- Compaction is reversible in the sense that all original facts remain in the
+  log and can be inspected or replayed; derived model history is deterministic
+  and serializable.
+- Summaries default to deterministic extractive text so tests and offline
+  replay are stable; custom summarizers can be injected without changing event
+  semantics.
+- Region selection keeps recent turns/events and avoids overlapping ranges;
+  a single pressure response may leave context elevated if no further
+  compactions are possible.
+
+## ADR-0041: Immutable content-addressed artifacts with explicit spill references
+
+**Status:** Accepted (M10)
+
+**Context:** Oversized tool output and session references can overwhelm model
+context but must remain retrievable, replayable, and durable without embedding
+large payloads in every model message or event.
+
+**Decision:**
+
+- Add immutable `<artifact>` metadata with deterministic content-addressed
+  `artifact://<id>` locators, kind, media type, size, digest, and metadata.
+- Define a `<content-store>` protocol with memory and atomic file-backed
+  implementations; content payloads live in the store while durable
+  `<artifact-event>` records hold locator/digest/size/kind and optional source
+  event sequence.
+- Add `<spill-policy>` and `spill-content`/`spill-tool-output`: content above
+  the inline budget is stored as an artifact and replaced with bounded retrieval
+  guidance plus a preview; inline content is returned unchanged.
+- Agent context-controller tool-output projection may return a replacement
+  observation and artifact payload; the agent appends the tool-result event and
+  a following `<artifact-event>` linked by source sequence, preserving both
+  through serialization, replay, and durable file sessions.
+
+**Consequences:**
+
+- Model context stays bounded while oversized observations remain retrievable
+  by opaque locator from the attached content store.
+- Artifact references survive event-log replay and file persistence; pruned
+  tool-result placeholders can include the artifact locator.
+- Content stores currently provide no garbage collection, compression, or
+  encryption, and artifact payload bytes are not automatically bundled into
+  session fixtures.

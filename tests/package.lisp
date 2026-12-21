@@ -1,7 +1,7 @@
 (defpackage #:lisp-harness.tests
   (:use #:cl #:fiveam #:lisp-harness.kernel #:lisp-harness.tools
         #:lisp-harness.llm #:lisp-harness.agent #:lisp-harness.session
-        #:lisp-harness.orchestration #:lisp-harness.control)
+        #:lisp-harness.context #:lisp-harness.orchestration #:lisp-harness.control)
   (:import-from #:lisp-harness.plugin.example
                 #:+greeting-service-key+
                 #:<example-plugin>

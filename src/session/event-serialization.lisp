@@ -117,6 +117,35 @@
            :target (closer-event-target event)
            :status (closer-event-status event)
            :reason (closer-event-reason event)))
+    ((typep event '<compaction-event>)
+     (list :compaction
+           :strategy (compaction-event-strategy event)
+           :reason (compaction-event-reason event)
+           :start-sequence (compaction-event-start-sequence event)
+           :end-sequence (compaction-event-end-sequence event)
+           :summary (when (compaction-event-summary event)
+                      (%encode-message (compaction-event-summary event)))
+           :pruned-sequences (copy-list (compaction-event-pruned-sequences event))
+           :artifact-references (copy-list (compaction-event-artifact-references event))
+           :metadata (copy-list (compaction-event-metadata event))))
+    ((typep event '<artifact-event>)
+     (list :artifact
+           :artifact-id (artifact-event-artifact-id event)
+           :kind (artifact-event-kind event)
+           :locator (artifact-event-locator event)
+           :media-type (artifact-event-media-type event)
+           :size (artifact-event-size event)
+           :digest (artifact-event-digest event)
+           :source-sequence (artifact-event-source-sequence event)
+           :metadata (copy-list (artifact-event-metadata event))))
+    ((typep event '<instruction-event>)
+     (list :instruction
+           :source (instruction-event-source event)
+           :digest (instruction-event-digest event)
+           :message (%encode-message (instruction-event-message event))
+           :truncated-p (instruction-event-truncated-p event)
+           :supersedes (copy-list (instruction-event-supersedes event))
+           :metadata (copy-list (instruction-event-metadata event))))
     (t
      (%invalid-data (format nil "Unsupported session event ~S." event)))))
 
@@ -273,6 +302,47 @@
         :target (getf plist :target :log)
         :status (getf plist :status)
         :reason (getf plist :reason))))
+    (:compaction
+     (let ((plist (%require-tag form :compaction "compaction event")))
+       (make-compaction-event
+        :sequence sequence
+        :turn turn
+        :step step
+        :strategy (getf plist :strategy :region)
+        :reason (getf plist :reason)
+        :start-sequence (getf plist :start-sequence)
+        :end-sequence (getf plist :end-sequence)
+        :summary (when (getf plist :summary)
+                      (%decode-message (getf plist :summary)))
+        :pruned-sequences (getf plist :pruned-sequences nil)
+        :artifact-references (getf plist :artifact-references nil)
+        :metadata (getf plist :metadata nil))))
+    (:artifact
+     (let ((plist (%require-tag form :artifact "artifact event")))
+       (make-artifact-event
+        :sequence sequence
+        :turn turn
+        :step step
+        :artifact-id (getf plist :artifact-id)
+        :kind (getf plist :kind :artifact)
+        :locator (getf plist :locator)
+        :media-type (getf plist :media-type "text/plain")
+        :size (getf plist :size)
+        :digest (getf plist :digest)
+        :source-sequence (getf plist :source-sequence)
+        :metadata (getf plist :metadata nil))))
+    (:instruction
+     (let ((plist (%require-tag form :instruction "instruction event")))
+       (make-instruction-event
+        :sequence sequence
+        :turn turn
+        :step step
+        :source (getf plist :source)
+        :digest (getf plist :digest)
+        :message (%decode-message (getf plist :message))
+        :truncated-p (getf plist :truncated-p nil)
+        :supersedes (getf plist :supersedes nil)
+        :metadata (getf plist :metadata nil))))
     (otherwise
      (%invalid-data (format nil "Unknown session event payload type ~S." (first form))))))
 

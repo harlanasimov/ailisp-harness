@@ -3,6 +3,7 @@
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session"
+               "lisp-harness/context"
                "lisp-harness/orchestration" "lisp-harness/control"
                "lisp-harness/plugin-example" "fiveam")
   :pathname "tests"
@@ -28,6 +29,7 @@
                (:file "tools-security-tests")
                (:file "session-tests")
                (:file "session-m9-tests")
+               (:file "context-governance-tests")
                (:file "orchestration-tests")
                (:file "control-tests")
                (:file "example-plugin-tests"))

@@ -98,20 +98,52 @@
           :responses-with-usage with-usage
           :responses-without-usage without-usage)))
 
+(defun %compaction-event-summary-content (event)
+  (let ((summary (compaction-event-summary event)))
+    (and summary (message-content summary))))
+
+(defun %compaction-event-detail (event)
+  (list :strategy (compaction-event-strategy event)
+        :reason (compaction-event-reason event)
+        :start-sequence (compaction-event-start-sequence event)
+        :end-sequence (compaction-event-end-sequence event)
+        :summary (%compaction-event-summary-content event)
+        :pruned-sequences (copy-list (compaction-event-pruned-sequences event))
+        :artifact-references (copy-list (compaction-event-artifact-references event))
+        :metadata (copy-list (compaction-event-metadata event))))
+
 (defun session-log-compaction-state (log &key metadata)
   "Project compaction state from LOG and optional session METADATA.
 
-M10 will add compaction events; M9 exposes deterministic defaults and preserves
-an optional :COMPACTION-STATE plist stored in session metadata."
+When METADATA contains :COMPACTION-STATE, that explicit state plist is
+preserved for compatibility with external writers. Otherwise state is derived
+from <COMPACTION-EVENT> records in LOG: the last summary message, compaction
+count, total pruned tool-result count, and per-event details."
   (check-type log <session-log>)
   (let ((state (and metadata (getf metadata +compaction-state-metadata-key+))))
     (unless (or (null state) (and (%proper-list-p state) (evenp (length state))))
       (error 'invalid-session
              :reason "Compaction state metadata must be a property list."))
-    (list :active-summary (getf state :active-summary)
-          :compaction-count (or (getf state :compaction-count) 0)
-          :pruned-tool-results (or (getf state :pruned-tool-results) 0)
-          :details (copy-list state))))
+    (if state
+        (list :active-summary (getf state :active-summary)
+              :compaction-count (or (getf state :compaction-count) 0)
+              :pruned-tool-results (or (getf state :pruned-tool-results) 0)
+              :details (copy-list state))
+        (let ((events '()))
+          (dolist (event (session-log-events log))
+            (when (typep event '<compaction-event>)
+              (setf events (append events (list event)))))
+          (let* ((last-event (and events (car (last events))))
+                 (pruned-count
+                   (reduce #'+ events
+                           :key (lambda (event)
+                                  (length (compaction-event-pruned-sequences event)))
+                           :initial-value 0)))
+            (list :active-summary
+                  (and last-event (%compaction-event-summary-content last-event))
+                  :compaction-count (length events)
+                  :pruned-tool-results pruned-count
+                  :details (mapcar #'%compaction-event-detail events)))))))
 
 (defun project-session-log (log &key metadata)
   "Return deterministic projections for LOG and optional METADATA."

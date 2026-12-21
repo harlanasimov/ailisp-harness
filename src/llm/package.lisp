@@ -150,6 +150,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-transient-error
    #:provider-authentication-error
    #:provider-invalid-request-error
+   #:provider-context-overflow-error
    #:provider-response-error
    #:provider-unexpected-error
    #:invalid-recorded-fixture
