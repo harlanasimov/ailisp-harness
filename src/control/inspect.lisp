@@ -118,6 +118,59 @@ NIL. Selecting an unknown kernel signals UNKNOWN-CONTROL-ENTRY."
   "Return the plugin inspection plists for a registered kernel."
   (copy-list (getf (kernel-data plane kernel-id) :plugins)))
 
+;;; Configuration, service, and transaction data (M14)
+
+(defun kernel-config-data (&optional plane kernel-id)
+  "Return layered configuration data for a registered kernel.
+
+The result contains :KERNEL-ID, :LAYERS (lowest to highest precedence),
+:EFFECTIVE resolved values, and :SCHEMA metadata. Selecting an unknown kernel
+signals UNKNOWN-CONTROL-ENTRY; invalid effective configuration signals the
+layered configuration condition."
+  (let ((plane (%ensure-control-plane plane)))
+    (multiple-value-bind (kernel actual-id)
+        (%lookup-control-entry plane :kernel kernel-id)
+      (append (list :kernel-id actual-id)
+              (layered-config-dump (kernel-config kernel))))))
+
+(defun kernel-config-schema-data (&optional plane kernel-id)
+  "Return only the schema description for a registered kernel's configuration."
+  (copy-list (getf (kernel-config-data plane kernel-id) :schema)))
+
+(defun kernel-services-data (&optional plane kernel-id)
+  "Return service definition plists for a registered kernel in registration order."
+  (let ((plane (%ensure-control-plane plane)))
+    (multiple-value-bind (kernel actual-id)
+        (%lookup-control-entry plane :kernel kernel-id)
+      (declare (ignore actual-id))
+      (let ((registry (kernel-service-registry kernel)))
+        (mapcar (lambda (id)
+                  (let ((definition (service-registry-find registry id)))
+                    (list :id (service-definition-id definition)
+                          :dependencies (copy-list
+                                         (service-definition-dependencies definition))
+                          :inject (copy-list (service-definition-inject definition))
+                          :scope (service-definition-scope definition)
+                          :owner (service-definition-owner definition)
+                          :value-supplied-p
+                          (service-definition-value-supplied-p definition))))
+                (service-registry-ids registry))))))
+
+(defun kernel-transactions-data (&optional plane kernel-id)
+  "Return plugin transaction audit records for a registered kernel."
+  (let ((plane (%ensure-control-plane plane)))
+    (multiple-value-bind (kernel actual-id)
+        (%lookup-control-entry plane :kernel kernel-id)
+      (declare (ignore actual-id))
+      (mapcar (lambda (transaction)
+                (list :operation (plugin-transaction-operation transaction)
+                      :plugin-id (plugin-transaction-plugin-id transaction)
+                      :status (plugin-transaction-status transaction)
+                      :condition (plugin-transaction-condition transaction)
+                      :rollback-errors
+                      (copy-list (plugin-transaction-rollback-errors transaction))))
+              (kernel-transactions kernel)))))
+
 ;;; Session data
 
 (defun sessions-data (&optional plane store-id)
@@ -287,6 +340,61 @@ When AGENT-ID is NIL the first registered agent is selected."
                     (getf plugin :optional-dependencies)
                     (getf plugin :version-requirements)
                     (getf plugin :config)))))))
+
+(defun render-kernel-config (&optional plane kernel-id)
+  "Render a readable layered configuration summary for a registered kernel."
+  (let ((plane (%ensure-control-plane plane)))
+    (multiple-value-bind (kernel actual-id)
+        (%lookup-control-entry plane :kernel kernel-id)
+      (let ((config (kernel-config kernel)))
+        (with-output-to-string (stream)
+          (format stream "Configuration for kernel ~S~%" actual-id)
+          (write-string (render-effective-config config) stream)
+          (format stream "Schema:~%")
+          (write-string (render-config-schema config) stream))))))
+
+(defun render-kernel-config-schema (&optional plane kernel-id)
+  "Render a readable configuration schema summary for a registered kernel."
+  (let ((plane (%ensure-control-plane plane)))
+    (multiple-value-bind (kernel actual-id)
+        (%lookup-control-entry plane :kernel kernel-id)
+      (declare (ignore actual-id))
+      (render-config-schema (kernel-config kernel)))))
+
+(defun render-kernel-services (&optional plane kernel-id)
+  "Render a readable service registry summary for a registered kernel."
+  (let* ((plane (%ensure-control-plane plane))
+         (data (kernel-services-data plane kernel-id)))
+    (with-output-to-string (stream)
+      (format stream "Services (~D):~%" (length data))
+      (if (null data)
+          (format stream "  (none)~%")
+          (dolist (service data)
+            (format stream "  ~S scope=~S owner=~S dependencies=~{~S~^, ~} inject=~S value=~S~%"
+                    (getf service :id)
+                    (getf service :scope)
+                    (getf service :owner)
+                    (getf service :dependencies)
+                    (getf service :inject)
+                    (getf service :value-supplied-p)))))))
+
+(defun render-kernel-transactions (&optional plane kernel-id)
+  "Render plugin transaction audit records for a registered kernel."
+  (let* ((plane (%ensure-control-plane plane))
+         (data (kernel-transactions-data plane kernel-id)))
+    (with-output-to-string (stream)
+      (format stream "Plugin transactions (~D):~%" (length data))
+      (if (null data)
+          (format stream "  (none)~%")
+          (dolist (transaction data)
+            (format stream "  ~S ~S status=~S condition=~S rollback-errors=~D~%"
+                    (getf transaction :operation)
+                    (getf transaction :plugin-id)
+                    (getf transaction :status)
+                    (if (getf transaction :condition)
+                        (princ-to-string (getf transaction :condition))
+                        :none)
+                    (length (getf transaction :rollback-errors))))))))
 
 (defun render-sessions (&optional plane store-id)
   "Render a readable session list string for Emacs buffers."

@@ -22,6 +22,7 @@ around an LLM API.
 **M11 — Centralized tool execution pipeline, sandbox backend, and concurrency (complete)**
 **M12 — LLM streaming protocol v2, cancellation, and fault/replay test support (complete)**
 **M13 — Concrete provider adapters and external credential resolution (complete)**
+**M14 — Plugin kernel 2.0: services, effects, scopes, and layered configuration (complete)**
 
 M1 delivers:
 
@@ -310,6 +311,38 @@ M13 delivers:
   diagnostics. Live DeepSeek/OpenAI-compatible E2E tests are opt-in via
   `LISP_HARNESS_LIVE_E2E=1` plus provider API keys and self-skip when keyless.
 
+M14 delivers:
+
+- Reversible `<effect>` disposers with idempotent disposal, failure capture,
+  and deterministic reverse-order aggregation (`dispose-effects`).
+- Hierarchical `<scope>` objects with inherited/overridden contributions,
+  LIFO disposal, child cascade cleanup, isolation between sibling scopes, and
+  dynamic plugin lifecycle bindings.
+- Named `<service-registry>` definitions with explicit dependencies, inject
+  mappings, factory/value definitions, singleton/transient lifetimes, cycle
+  detection, cached resolution, and reversible registration effects.
+- Typed event registry and `<runtime-event>`/`<event-context>` with `:emit`,
+  `:waterfall`, `:parallel`, `:serial`, and `:bail` dispatch modes, listener
+  priorities, once listeners, scoped eligibility, isolated errors, and
+  kernel-level helpers.
+- Scoped tool, provider, skill, and prompt registries; agents and subagents
+  accept live scopes and create scoped default tool registries; subagent runs
+  create and dispose a fresh child run scope.
+- Plugin lifecycle helpers for reversible effects, scoped contributions,
+  services, and event listeners that are automatically disposed on stop,
+  unload, or failed start.
+- Transactional plugin unload and replacement with validation before mutation,
+  context snapshot rollback, old-plugin restart on replacement failure,
+  rollback diagnostics, and audit records in `kernel-transactions`.
+- Layered configuration (`defaults < bundle < profile < project < local`) with
+  schema/type validation, defaults/required keys, effective-config and schema
+  dumps/renderers, and kernel startup diagnostics.
+- Control-plane introspection for layered config, service definitions, and
+  transaction records (`kernel-config-data`, `kernel-services-data`,
+  `kernel-transactions-data`, and renderers).
+
+M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
+registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
 `lisp-harness/providers` (M13). See [docs/roadmap.md](docs/roadmap.md) for the
 next milestones.
@@ -530,12 +563,18 @@ lisp-harness/
 │   │   ├── conditions.lisp         # Condition hierarchy
 │   │   ├── context.lisp            # Dependency-injection context
 │   │   ├── diagnostics.lisp        # Context-injected diagnostics sinks
+│   │   ├── effects.lisp            # Reversible <effect> disposers
+│   │   ├── scopes.lisp             # Hierarchical <scope> contributions/lifetimes
 │   │   ├── events.lisp             # Lifecycle events and recording observer
 │   │   ├── config.lisp             # Plugin configuration validation
+│   │   ├── layered-config.lisp     # Layered config, schema, effective config
+│   │   ├── services.lisp           # Named injectable service registry
+│   │   ├── typed-events.lisp       # Typed events and dispatch modes
 │   │   ├── versions.lisp           # Version parsing and requirement checks
 │   │   ├── plugin.lisp             # <plugin> base class
-│   │   ├── kernel.lisp             # <kernel> registry, lifecycle, observers
-│   │   ├── dynamic.lisp            # Dynamic start/stop/unload/replace
+│   │   ├── kernel.lisp             # <kernel>, lifecycle, scopes, services, config
+│   │   ├── kernel-events.lisp      # Kernel typed-event helpers
+│   │   ├── dynamic.lisp            # Transactional start/stop/unload/replace
 │   │   ├── introspection.lisp      # Snapshots and describe functions
 │   │   └── loader.lisp             # Descriptors, catalog, and ASDF loading
 │   ├── tools/
@@ -627,7 +666,7 @@ lisp-harness/
 │       ├── package.lisp            # Public control API exports
 │       ├── conditions.lisp         # Control-plane conditions
 │       ├── plane.lisp              # <control-plane> registries and default plane
-│       └── inspect.lisp            # Kernel/plugin/session/agent data and renderers
+│       └── inspect.lisp            # Kernel/plugin/config/service/transaction/session/agent data and renderers
 ├── plugins/
 │   └── example/
 │       ├── package.lisp
@@ -660,7 +699,8 @@ lisp-harness/
 │   ├── context-governance-tests.lisp
 │   ├── orchestration-tests.lisp
 │   ├── control-tests.lisp
-│   └── example-plugin-tests.lisp
+│   ├── example-plugin-tests.lisp
+│   └── kernel-v2-tests.lisp
 └── docs/
     ├── architecture.md
     ├── architecture-decisions.md
@@ -681,6 +721,16 @@ lisp-harness/
 - **Context injection** — plugins receive a `<context>` explicitly; services
   and the optional diagnostics sink are resolved from it by key. Core modules
   use no global mutable state.
+- **Scopes, effects, and services** — reversible effects are owned by
+  hierarchical scopes; named services declare dependencies/injection; scoped
+  registries isolate per-agent/subagent contributions; plugin stop/unload/failed
+  start disposes every contribution in LIFO order.
+- **Typed events and layered config** — kernel events support emit, waterfall,
+  parallel, serial, and bail modes with priorities/scopes; layered configuration
+  validates schema, composes by priority, and exports effective config/schema.
+- **Transactional plugin operations** — replacement/unload validate before
+  mutation, restore context snapshots and restart the old plugin on failure, and
+  record audit transactions with explicit rollback classification.
 - **Structured events** — observers receive `<lifecycle-event>` objects for
   transitions and failures; observer errors are isolated and recorded.
 - **Manifest-driven loading** — `plugins/*/plugin.sexp` descriptors map plugin
@@ -844,10 +894,16 @@ lisp-harness/
   pre-release and build metadata are not supported.
 - Plugin manifests are local trusted files, and loading a plugin system executes
   its Lisp code through ASDF.
-- Plugin replacement is not transactional: if the new plugin fails to start,
-  the old plugin is already unregistered and the new one remains `:failed`.
-- Configuration is supplied programmatically or through plugin factories; there
-  is no environment/file configuration loader yet.
+- Plugin replacement/unload is transactional for plugin registry state, context
+  snapshots, plugin scopes/contributions, and old-plugin restart, but rollback
+  cannot undo arbitrary side effects performed by plugin code or failed
+  old-plugin restart; such cases are reported as `:rollback-failed` with
+  rollback errors. Plugin root-scope lifetimes are not persisted across kernel
+  restarts (kernels cannot restart).
+- Layered configuration is programmatic/in-memory (defaults/bundle/profile/
+  project/local layers, schema validation, dumps, renderers, and startup
+  diagnostics); there is no external settings file/environment loader or
+  profile resolver, and marketplace/module HMR remains deferred.
 - Permission roots and process allowlists are canonicalized at declaration time;
   changing filesystem symlinks concurrently between authorization and I/O is a
   residual TOCTOU risk inherent to path-based checks in-process.

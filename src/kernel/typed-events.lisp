@@ -1,0 +1,363 @@
+(in-package #:lisp-harness.kernel)
+
+(defparameter +event-dispatch-modes+ '(:emit :waterfall :parallel :serial :bail)
+  "Closed set of typed event dispatch modes.")
+
+(defparameter *event-value-unset* (gensym "EVENT-VALUE-UNSET")
+  "Sentinel distinguishing an omitted :VALUE from an explicit NIL.")
+
+(defclass <runtime-event> ()
+  ((type :initarg :type
+         :reader runtime-event-type)
+   (data :initarg :data
+         :initform nil
+         :reader %runtime-event-data)
+   (source :initarg :source
+           :initform nil
+           :reader runtime-event-source)
+   (kernel :initarg :kernel
+           :initform nil
+           :reader runtime-event-kernel))
+  (:documentation "A typed runtime event carrying a keyword/symbol type and property-list payload."))
+
+(defun make-runtime-event (type &key data source kernel)
+  "Create a validated <RUNTIME-EVENT> of TYPE with DATA plist."
+  (unless (and type (symbolp type))
+    (error 'invalid-event
+           :reason (format nil "Event type must be a non-nil symbol, got ~S." type)))
+  (unless (or (null data) (and (listp data) (evenp (length data))))
+    (error 'invalid-event
+           :reason (format nil "Event data must be NIL or an even-length property list, got ~S."
+                           data)))
+  (make-instance '<runtime-event>
+                 :type type
+                 :data (copy-list data)
+                 :source source
+                 :kernel kernel))
+
+(defun runtime-event-data (event)
+  "Return a fresh copy of EVENT's payload plist."
+  (check-type event <runtime-event>)
+  (copy-list (%runtime-event-data event)))
+
+(defclass <event-context> ()
+  ((event :initarg :event
+          :reader event-context-event)
+   (value :initarg :value
+          :accessor event-context-value)
+   (results :initform '()
+            :accessor %event-context-results)
+   (errors :initform '()
+            :accessor %event-context-errors)
+   (stopped-p :initform nil
+              :accessor %event-context-stopped-p)
+   (mode :initarg :mode
+         :reader event-context-mode)
+   (kernel :initarg :kernel
+           :initform nil
+           :reader event-context-kernel)
+   (scope :initarg :scope
+          :initform nil
+          :reader event-context-scope)
+   (diagnostics-context :initarg :diagnostics-context
+                        :initform nil
+                        :reader %event-context-diagnostics-context))
+  (:documentation "Mutable dispatch context passed to event handlers.
+
+Handlers may inspect EVENT, read/set VALUE, and call EVENT-CONTEXT-STOP.
+RESULTS and ERRORS collect deterministic handler outcomes."))
+
+(defun event-context-results (context)
+  "Return handler return values collected by CONTEXT in invocation order."
+  (check-type context <event-context>)
+  (copy-list (%event-context-results context)))
+
+(defun event-context-errors (context)
+  "Return handler failures collected by CONTEXT as plists (:LISTENER :CONDITION)."
+  (check-type context <event-context>)
+  (copy-list (%event-context-errors context)))
+
+(defun event-context-stopped-p (context)
+  "Return true when a handler or dispatch mode stopped CONTEXT."
+  (check-type context <event-context>)
+  (%event-context-stopped-p context))
+
+(defun event-context-stop (context &optional (value nil value-supplied-p))
+  "Request that sequential dispatch stop after the current handler.
+
+When VALUE is supplied it also becomes the context value. Returns CONTEXT."
+  (check-type context <event-context>)
+  (setf (%event-context-stopped-p context) t)
+  (when value-supplied-p
+    (setf (event-context-value context) value))
+  context)
+
+(defclass <event-listener> ()
+  ((type :initarg :type
+         :reader event-listener-type)
+   (handler :initarg :handler
+            :reader event-listener-handler)
+   (priority :initarg :priority
+             :initform 0
+             :reader event-listener-priority)
+   (once-p :initarg :once-p
+           :initform nil
+           :reader event-listener-once-p)
+   (scope :initarg :scope
+          :initform nil
+          :reader event-listener-scope)
+   (owner :initarg :owner
+          :initform nil
+          :reader event-listener-owner)
+   (sequence :initarg :sequence
+             :reader %event-listener-sequence)
+   (effect :initarg :effect
+           :initform nil
+           :accessor %event-listener-effect)
+   (disposed-p :initform nil
+               :accessor %event-listener-disposed-p))
+  (:documentation "Registered typed event handler with priority, once, scope, and owner metadata."))
+
+(defclass <event-registry> ()
+  ((listeners :initform '()
+              :accessor %event-registry-listeners)
+   (next-sequence :initform 0
+                  :accessor %event-registry-next-sequence))
+  (:documentation "Registry of typed event listeners; instances are owned by a kernel or caller."))
+
+(defun make-event-registry ()
+  "Create an empty <EVENT-REGISTRY>."
+  (make-instance '<event-registry>))
+
+(defun %normalize-event-handler (handler)
+  (cond
+    ((functionp handler) handler)
+    ((and handler (symbolp handler) (fboundp handler)) (symbol-function handler))
+    (t nil)))
+
+(defun %remove-event-listener (registry listener)
+  (unless (%event-listener-disposed-p listener)
+    (setf (%event-listener-disposed-p listener) t)
+    (setf (%event-registry-listeners registry)
+          (remove listener (%event-registry-listeners registry) :test #'eq))
+    t))
+
+(defun event-registry-register (registry type handler &key (priority 0) once-p
+                                                          scope owner)
+  "Register HANDLER for event TYPE in REGISTRY and return an <EFFECT>.
+
+PRIORITY defaults to 0; higher priority listeners run first (ties retain
+registration order). ONCE-P removes the listener after its first invocation.
+When SCOPE is supplied the listener is only active when dispatching within
+SCOPE or its descendants, and the returned effect is attached to SCOPE."
+  (check-type registry <event-registry>)
+  (unless (and type (symbolp type))
+    (error 'invalid-event
+           :reason (format nil "Event type must be a non-nil symbol, got ~S." type)))
+  (let ((normalized (%normalize-event-handler handler)))
+    (unless normalized
+      (error 'invalid-event-handler
+             :reason (format nil "Event handler must be a function or fbound symbol, got ~S."
+                             handler)))
+    (unless (integerp priority)
+      (error 'invalid-event-handler
+             :reason (format nil "Event listener priority must be an integer, got ~S."
+                             priority)))
+    (unless (member once-p '(t nil))
+      (error 'invalid-event-handler
+             :reason (format nil "Event listener :ONCE-P must be T or NIL, got ~S."
+                             once-p)))
+    (when scope
+      (check-type scope <scope>)
+      (%require-live-scope scope 'event-registry-register))
+    (let* ((listener (make-instance '<event-listener>
+                                    :type type
+                                    :handler normalized
+                                    :priority priority
+                                    :once-p once-p
+                                    :scope scope
+                                    :owner owner
+                                    :sequence (incf (%event-registry-next-sequence registry))))
+           (effect (make-effect
+                    (lambda ()
+                      (%remove-event-listener registry listener))
+                    :description (format nil "event listener ~S" type)
+                    :owner owner)))
+      (setf (%event-listener-effect listener) effect)
+      (setf (%event-registry-listeners registry)
+            (append (%event-registry-listeners registry) (list listener)))
+      (when scope
+        (scope-add-effect scope effect))
+      effect)))
+
+(defun %listener-sort-key< (left right)
+  (or (> (event-listener-priority left) (event-listener-priority right))
+      (and (= (event-listener-priority left) (event-listener-priority right))
+           (< (%event-listener-sequence left) (%event-listener-sequence right)))))
+
+(defun event-registry-listeners (registry &key type scope)
+  "Return eligible listeners for TYPE/SCOPE sorted by priority then registration order.
+
+Listeners with no scope are always eligible. Scoped listeners are eligible only
+when SCOPE is supplied and the listener scope is SCOPE or an ancestor; NIL
+SCOPE selects only unscoped listeners."
+  (check-type registry <event-registry>)
+  (let ((eligible
+          (remove-if-not
+           (lambda (listener)
+             (and (not (%event-listener-disposed-p listener))
+                  (or (null type) (eq (event-listener-type listener) type))
+                  (let ((listener-scope (event-listener-scope listener)))
+                    (or (null listener-scope)
+                        (and scope (scope-ancestor-p listener-scope scope))))))
+           (%event-registry-listeners registry))))
+    (sort (copy-list eligible) #'%listener-sort-key<)))
+
+(defun event-registry-listener-count (registry)
+  "Return the number of live listeners in REGISTRY."
+  (check-type registry <event-registry>)
+  (count-if-not #'%event-listener-disposed-p (%event-registry-listeners registry)))
+
+(defun %record-event-error (context listener condition)
+  (setf (%event-context-errors context)
+        (append (%event-context-errors context)
+                (list (list :listener listener :condition condition))))
+  (let ((diagnostics-context (%event-context-diagnostics-context context)))
+    (when diagnostics-context
+      (handler-case
+          (diagnostics-emit
+           diagnostics-context :warn
+           (format nil "Event ~S listener failed: ~A"
+                   (runtime-event-type (event-context-event context)) condition)
+           :data (list :event-type (runtime-event-type (event-context-event context))
+                       :listener listener
+                       :condition condition))
+        (error () nil))))
+  nil)
+
+(defun %invoke-event-listener (listener context)
+  "Invoke LISTENER with CONTEXT, recording result/error; return (values result error)."
+  (let ((result nil)
+        (failure nil))
+    (handler-case
+        (setf result (funcall (event-listener-handler listener) context))
+      (error (condition)
+        (setf failure condition)))
+    (setf (%event-context-results context)
+          (append (%event-context-results context) (list result)))
+    (when failure
+      (%record-event-error context listener failure))
+    (when (event-listener-once-p listener)
+      (let ((effect (%event-listener-effect listener)))
+        (when effect
+          (ignore-errors (effect-dispose effect)))))
+    (values result failure)))
+
+(defun %dispatch-sequential (listeners context)
+  (let ((mode (event-context-mode context)))
+    (dolist (listener listeners)
+      (multiple-value-bind (result failure)
+          (%invoke-event-listener listener context)
+        (cond
+          (failure
+           (when (member mode '(:serial :bail :waterfall) :test #'eq)
+             (setf (%event-context-stopped-p context) t)
+             (return)))
+          ((and (member mode '(:waterfall :serial :bail) :test #'eq)
+                (%event-context-stopped-p context))
+           (return))
+          ((and result (eq mode :waterfall))
+           (setf (event-context-value context) result))
+          ((and result (eq mode :serial))
+           (setf (event-context-value context) result))
+          ((and result (eq mode :bail))
+           (setf (event-context-value context) result)
+           (setf (%event-context-stopped-p context) t)
+           (return)))))
+    context))
+
+(defun %make-child-event-context (context value)
+  (let ((diagnostics-context (%event-context-diagnostics-context context)))
+    (make-instance '<event-context>
+                   :event (event-context-event context)
+                   :value value
+                   :mode (event-context-mode context)
+                   :kernel (event-context-kernel context)
+                   :scope (event-context-scope context)
+                   :diagnostics-context diagnostics-context)))
+
+(defun %dispatch-parallel (listeners context)
+  #+sbcl
+  (let* ((children
+           (mapcar (lambda (listener)
+                     (let ((child (%make-child-event-context
+                                   context (event-context-value context))))
+                       (list listener child
+                             (sb-thread:make-thread
+                              (lambda ()
+                                (%invoke-event-listener listener child))
+                              :name "event-dispatch"))))
+                   listeners)))
+    (let ((results '())
+          (errors '())
+          (stopped-p nil))
+      (dolist (entry children)
+        (let* ((listener (first entry))
+               (child (second entry))
+               (thread (third entry)))
+          (handler-case
+              (sb-thread:join-thread thread)
+            (error (condition)
+              (%record-event-error context listener condition)))
+          (setf results (append results (copy-list (%event-context-results child)))
+                errors (append errors (copy-list (%event-context-errors child)))
+                stopped-p (or stopped-p (%event-context-stopped-p child)))))
+      (setf (%event-context-results context)
+            (append (%event-context-results context) results)
+            (%event-context-errors context)
+            (append (%event-context-errors context) errors)
+            (%event-context-stopped-p context)
+            stopped-p)))
+  #-sbcl
+  (dolist (listener listeners)
+    (%invoke-event-listener listener context))
+  context)
+
+(defun dispatch-event (registry event &key (mode :emit) (value *event-value-unset*)
+                                          scope kernel diagnostics-context)
+  "Dispatch EVENT through REGISTRY using MODE and return an <EVENT-CONTEXT>.
+
+Modes:
+- :EMIT invokes all eligible listeners; errors are isolated/recorded.
+- :WATERFALL invokes listeners in order; non-NIL returns replace VALUE; stops on
+  EVENT-CONTEXT-STOP or first error.
+- :SERIAL invokes all listeners in order; non-NIL returns update VALUE and
+  dispatch stops only on EVENT-CONTEXT-STOP or error.
+- :BAIL stops on first non-NIL return, stop request, or error.
+- :PARALLEL runs all eligible listeners concurrently and merges results/errors in
+  listener order deterministically."
+  (check-type registry <event-registry>)
+  (check-type event <runtime-event>)
+  (unless (member mode +event-dispatch-modes+ :test #'eq)
+    (error 'invalid-event
+           :reason (format nil "Unknown event dispatch mode ~S (expected one of ~S)."
+                           mode +event-dispatch-modes+)))
+  (when scope
+    (check-type scope <scope>))
+  (let* ((listeners (event-registry-listeners registry
+                                              :type (runtime-event-type event)
+                                              :scope scope))
+         (initial-value (if (eq value *event-value-unset*)
+                            (runtime-event-data event)
+                            value))
+         (context (make-instance '<event-context>
+                                 :event event
+                                 :value initial-value
+                                 :mode mode
+                                 :kernel kernel
+                                 :scope scope
+                                 :diagnostics-context diagnostics-context)))
+    (if (eq mode :parallel)
+        (%dispatch-parallel listeners context)
+        (%dispatch-sequential listeners context))
+    context))

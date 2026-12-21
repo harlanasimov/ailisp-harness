@@ -19,54 +19,123 @@ non-nil symbols, with keywords recommended."))
   ((providers :initform (make-hash-table :test #'eq)
               :reader %provider-registry-providers)
    (order :initform '()
-          :accessor %provider-registry-order))
-  (:documentation "Registry mapping provider ids to provider instances in registration order."))
+          :accessor %provider-registry-order)
+   (scope :initarg :scope
+          :initform nil
+          :accessor %provider-registry-scope-slot))
+  (:documentation "Registry mapping provider ids to provider instances in registration order.
 
-(defun make-provider-registry (&key providers)
-  "Create a provider registry and register PROVIDERS in order."
+An optional <scope> layers :PROVIDER contributions over local registrations."))
+
+(defun provider-registry-scope (registry)
+  "Return REGISTRY's attached <SCOPE>, or NIL."
+  (check-type registry <provider-registry>)
+  (%provider-registry-scope-slot registry))
+
+(defun provider-registry-attach-scope (registry scope)
+  "Attach SCOPE to REGISTRY (when still unattached) and return REGISTRY."
+  (check-type registry <provider-registry>)
+  (check-type scope <scope>)
+  (when (provider-registry-scope registry)
+    (error 'provider-error
+           :message "Provider registry already has an attached scope."
+           :kind :unexpected
+           :code :registry-scope-attached))
+  (setf (%provider-registry-scope-slot registry) scope)
+  registry)
+
+(defun make-provider-registry (&key providers scope)
+  "Create a provider registry and register PROVIDERS in order.
+
+SCOPE, when supplied, layers :PROVIDER contributions over local providers."
   (check-type providers list)
-  (let ((registry (make-instance '<provider-registry>)))
+  (when (and scope (not (typep scope '<scope>)))
+    (error 'provider-error
+           :message (format nil "Provider registry scope must be NIL or a <SCOPE>, got ~S."
+                            scope)
+           :kind :unexpected
+           :code :invalid-registry-scope))
+  (let ((registry (make-instance '<provider-registry> :scope scope)))
     (dolist (provider providers registry)
       (provider-registry-register registry provider))))
 
-(defun provider-registry-register (registry provider)
+(defun provider-registry-register (registry provider &key scope)
   "Register PROVIDER in REGISTRY under PROVIDER-ID and return PROVIDER.
 
-Signals DUPLICATE-PROVIDER when the id is already registered."
+With :SCOPE supplied, register a reversible :PROVIDER contribution in that
+scope and return its <EFFECT> instead. Signals DUPLICATE-PROVIDER when a local
+id is already registered."
   (check-type registry <provider-registry>)
   (let ((id (provider-id provider)))
     (check-type id (and symbol (not null)))
-    (when (nth-value 1 (gethash id (%provider-registry-providers registry)))
-      (error 'duplicate-provider :provider-id id))
-    (setf (gethash id (%provider-registry-providers registry)) provider)
-    (setf (%provider-registry-order registry)
-          (append (%provider-registry-order registry) (list provider)))
-    provider))
+    (if scope
+        (progn
+          (check-type scope <scope>)
+          (scope-register scope :provider id provider))
+        (progn
+          (when (nth-value 1 (gethash id (%provider-registry-providers registry)))
+            (error 'duplicate-provider :provider-id id))
+          (setf (gethash id (%provider-registry-providers registry)) provider)
+          (setf (%provider-registry-order registry)
+                (append (%provider-registry-order registry) (list provider)))
+          provider))))
+
+(defun %scoped-provider (value provider-id)
+  (unless (typep value '<llm-provider>)
+    (error 'provider-error
+           :message (format nil "Scoped :PROVIDER contribution ~S is not an <LLM-PROVIDER>."
+                            provider-id)
+           :kind :unexpected
+           :code :invalid-scoped-provider))
+  value)
 
 (defun provider-registry-find (registry provider-id)
-  "Return the provider registered in REGISTRY with PROVIDER-ID, or NIL."
+  "Return the provider registered in REGISTRY with PROVIDER-ID, or NIL.
+
+Scoped :PROVIDER contributions override local providers."
   (check-type registry <provider-registry>)
-  (gethash provider-id (%provider-registry-providers registry)))
+  (let ((scope (provider-registry-scope registry)))
+    (if scope
+        (multiple-value-bind (value found-p)
+            (scope-find scope :provider provider-id)
+          (if found-p
+              (%scoped-provider value provider-id)
+              (gethash provider-id (%provider-registry-providers registry))))
+        (gethash provider-id (%provider-registry-providers registry)))))
 
 (defun provider-registry-remove (registry provider-id)
-  "Remove PROVIDER-ID from REGISTRY.
+  "Remove PROVIDER-ID from REGISTRY's local registrations.
 
 Return true when a provider was removed, NIL otherwise."
   (check-type registry <provider-registry>)
-  (let ((provider (provider-registry-find registry provider-id)))
+  (let ((provider (gethash provider-id (%provider-registry-providers registry))))
     (when provider
       (remhash provider-id (%provider-registry-providers registry))
       (setf (%provider-registry-order registry)
             (remove provider (%provider-registry-order registry) :test #'eq))
       t)))
 
+(defun %merge-providers-with-scope (registry)
+  (let ((providers (copy-list (%provider-registry-order registry)))
+        (scope (provider-registry-scope registry)))
+    (when scope
+      (dolist (entry (scope-effective-entries scope :provider) providers)
+        (let* ((id (car entry))
+               (provider (%scoped-provider (cdr entry) id))
+               (existing (find id providers
+                               :key #'provider-id :test #'equal)))
+          (if existing
+              (setf (nth (position existing providers :test #'eq) providers) provider)
+              (setf providers (append providers (list provider)))))))
+    providers))
+
 (defun provider-registry-providers (registry)
-  "Return REGISTRY's providers in registration order."
+  "Return REGISTRY's effective providers in registration order."
   (check-type registry <provider-registry>)
-  (copy-list (%provider-registry-order registry)))
+  (%merge-providers-with-scope registry))
 
 (defun provider-registry-ids (registry)
-  "Return REGISTRY's provider ids in registration order."
+  "Return REGISTRY's effective provider ids in registration order."
   (mapcar #'provider-id (provider-registry-providers registry)))
 
 (defun context-provider-registry (context)

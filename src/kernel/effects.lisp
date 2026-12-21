@@ -1,0 +1,85 @@
+(in-package #:lisp-harness.kernel)
+
+(defclass <effect> ()
+  ((function :initarg :function
+             :reader %effect-function)
+   (description :initarg :description
+                :initform nil
+                :reader effect-description)
+   (owner :initarg :owner
+          :initform nil
+          :reader effect-owner)
+   (disposed-p :initform nil
+               :accessor %effect-disposed-p)
+   (failed-p :initform nil
+             :accessor %effect-failed-p)
+   (condition :initarg :condition
+              :initform nil
+              :accessor effect-condition))
+  (:documentation "Reversible side effect executed at most once when disposed.
+
+Disposal marks the effect disposed before invoking its thunk so recursive or
+repeated disposal is idempotent. A failing disposer records its condition and
+re-signals it; aggregators such as scope disposal collect failures."))
+
+(defun make-effect (function &key description owner)
+  "Create an <EFFECT> from FUNCTION.
+
+FUNCTION must be a function or fbound symbol. DESCRIPTION is optional
+human-readable metadata and OWNER is an optional symbol/string identifying the
+contributor."
+  (let ((fn (cond
+              ((functionp function) function)
+              ((and function (symbolp function) (fboundp function))
+               (symbol-function function))
+              (t nil))))
+    (unless fn
+      (error 'invalid-effect
+             :reason (format nil "Effect function must be a function or fbound symbol, got ~S."
+                             function)))
+    (unless (or (null description) (stringp description))
+      (error 'invalid-effect
+             :reason "Effect description must be NIL or a string."))
+    (make-instance '<effect>
+                   :function fn
+                   :description description
+                   :owner owner)))
+
+(defun effect-disposed-p (effect)
+  "Return true when EFFECT has already been disposed or failed during disposal."
+  (check-type effect <effect>)
+  (%effect-disposed-p effect))
+
+(defun effect-failed-p (effect)
+  "Return true when EFFECT's disposer signaled an error."
+  (check-type effect <effect>)
+  (%effect-failed-p effect))
+
+(defun effect-dispose (effect)
+  "Run EFFECT's disposer once and return its values.
+
+Signals INVALID-EFFECT for non-effects. Repeated calls are no-ops returning NIL.
+If the disposer signals, the error is recorded and re-signaled after marking
+the effect disposed and failed."
+  (check-type effect <effect>)
+  (when (%effect-disposed-p effect)
+    (return-from effect-dispose nil))
+  (setf (%effect-disposed-p effect) t)
+  (handler-case
+      (funcall (%effect-function effect))
+    (error (condition)
+      (setf (%effect-failed-p effect) t
+            (effect-condition effect) condition)
+      (error condition))))
+
+(defun dispose-effects (effects)
+  "Attempt to dispose EFFECTS in reverse order and return collected errors.
+
+Each error entry is a plist (:EFFECT effect :CONDITION condition). Disposal
+continues after failures so every disposer is attempted."
+  (let ((errors '()))
+    (dolist (effect (reverse (copy-list effects)) (nreverse errors))
+      (handler-case
+          (effect-dispose effect)
+        (error (condition)
+          (push (list :effect effect :condition condition) errors))))))

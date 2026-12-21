@@ -13,6 +13,9 @@
    (conversation :initarg :conversation
                  :initform nil
                  :reader agent-conversation)
+   (scope :initarg :scope
+          :initform nil
+          :reader agent-scope)
    (tool-registry :initarg :tool-registry
                   :initform nil
                   :reader agent-tool-registry)
@@ -80,6 +83,7 @@
           (provider-id (agent-provider-id agent))
           (model (agent-model agent))
           (conversation (agent-conversation agent))
+          (scope (agent-scope agent))
           (tool-registry (agent-tool-registry agent))
           (tool-executor (agent-tool-executor agent))
           (trace (agent-trace agent))
@@ -106,6 +110,9 @@
         (invalid (format nil "Model must be a non-empty string, got ~S." model)))
       (unless (typep conversation '<conversation>)
         (invalid (format nil "Conversation must be a <CONVERSATION>, got ~S." conversation)))
+      (when scope
+        (unless (and (typep scope '<scope>) (not (scope-disposed-p scope)))
+          (invalid (format nil "Scope must be a live <SCOPE>, got ~S." scope))))
       (unless (typep tool-registry '<tool-registry>)
         (invalid (format nil "Tool registry must be a <TOOL-REGISTRY>, got ~S." tool-registry)))
       (unless (typep tool-executor '<tool-executor>)
@@ -186,7 +193,8 @@
               left right)))
 
 (defun make-agent (&key context provider-id model conversation system-prompt
-                        (tool-registry (make-tool-registry))
+                        scope
+                        (tool-registry nil tool-registry-supplied-p)
                         (tool-executor (make-tool-executor))
                         event-log
                         (inbox (make-agent-inbox))
@@ -223,7 +231,15 @@ always run sequentially."
   (when (and conversation system-prompt)
     (error 'invalid-agent-configuration
            :reason "Specify either :CONVERSATION or :SYSTEM-PROMPT, not both."))
-  (let* ((log (or event-log (make-session-log)))
+  (when scope
+    (unless (and (typep scope '<scope>) (not (scope-disposed-p scope)))
+      (error 'invalid-agent-configuration
+             :reason (format nil "Scope must be a live <SCOPE>, got ~S." scope))))
+  (let* ((effective-tool-registry
+           (if tool-registry-supplied-p
+               tool-registry
+               (make-tool-registry :scope scope)))
+         (log (or event-log (make-session-log)))
          (effective-conversation
            (or conversation (make-conversation :system-prompt system-prompt)))
          (conversation-messages (conversation-messages effective-conversation))
@@ -244,7 +260,8 @@ always run sequentially."
                    :provider-id provider-id
                    :model model
                    :conversation effective-conversation
-                   :tool-registry tool-registry
+                   :scope scope
+                   :tool-registry effective-tool-registry
                    :tool-executor tool-executor
                    :trace (make-agent-trace :event-log log)
                    :event-log log

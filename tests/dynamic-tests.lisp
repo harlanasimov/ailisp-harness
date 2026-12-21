@@ -233,14 +233,38 @@
       (kernel-replace-plugin kernel :provider (make-recording-plugin :provider)))
     (is (eq old (kernel-find-plugin kernel :provider)))))
 
-(test replace-start-failure-leaves-new-plugin-failed
-  (let* ((kernel (make-kernel))
-         (old (make-recording-plugin :alpha))
-         (new (make-recording-plugin :alpha :fail-on :start)))
+(test replace-start-failure-rolls-back-to-old-plugin
+  (let* ((context (make-context))
+         (events (make-event-log))
+         (kernel (make-kernel :context context))
+         (old (make-recording-plugin :alpha
+                                     :events events
+                                     :published-key :alpha-token))
+         (new (make-recording-plugin :alpha
+                                     :fail-on :start)))
     (kernel-register-plugin kernel old)
     (kernel-start kernel)
-    (signals error (kernel-replace-plugin kernel :alpha new))
+    (is (eq :started (context-get context :alpha-token)))
+    (handler-case
+        (progn
+          (kernel-replace-plugin kernel :alpha new)
+          (fail "Expected PLUGIN-REPLACE-ERROR to be signaled."))
+      (plugin-replace-error (condition)
+        (is (eq :replace (plugin-transaction-error-operation condition)))
+        (is (eq :alpha (plugin-transaction-error-plugin-id condition)))
+        (is (typep (plugin-transaction-error-cause condition) 'error))
+        (is (null (plugin-transaction-error-rollback-errors condition)))))
     (is (kernel-running-p kernel))
-    (is (eq :unregistered (plugin-status old)))
+    (is (eq :started (plugin-status old)))
     (is (eq :failed (plugin-status new)))
-    (is (eq new (kernel-find-plugin kernel :alpha)))))
+    (is (eq old (kernel-find-plugin kernel :alpha)))
+    (is (not (member new (kernel-plugins kernel) :test #'eq)))
+    (is (eq :started (context-get context :alpha-token)))
+    (is (equal '(:initialize :start :stop :initialize :start)
+               (loop for entry across events
+                     when (eq :alpha (car entry)) collect (cdr entry))))
+    (let ((transaction (car (last (kernel-transactions kernel)))))
+      (is (eq :replace (plugin-transaction-operation transaction)))
+      (is (eq :rolled-back (plugin-transaction-status transaction)))
+      (is (eq :alpha (plugin-transaction-plugin-id transaction)))
+      (is (typep (plugin-transaction-condition transaction) 'error)))))

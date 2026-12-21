@@ -5,7 +5,14 @@
                 #:<context>
                 #:make-context
                 #:context-get
-                #:context-set)
+                #:context-set
+                #:<scope>
+                #:scope-find
+                #:scope-effective-entries
+                #:scope-register
+                #:scope-child
+                #:scope-disposed-p
+                #:scope-dispose)
   (:import-from #:lisp-harness.tools
                 #:<tool-executor>
                 #:make-tool-executor
@@ -13,6 +20,8 @@
                 #:make-tool-registry
                 #:<tool-call>
                 #:tool-call-name
+                #:tool-registry-definitions
+                #:tool-registry-scope
                 #:execute-tool-call)
   (:import-from #:lisp-harness.llm
                 #:<message>
@@ -53,6 +62,8 @@
    #:skill-registry-remove
    #:skill-registry-skills
    #:skill-registry-ids
+   #:skill-registry-scope
+   #:skill-registry-attach-scope
    #:resolve-skill
    #:select-skill
    #:select-skills
@@ -113,6 +124,7 @@
    #:subagent-model
    #:subagent-system-prompt
    #:subagent-tool-registry
+   #:subagent-scope
    #:subagent-tool-executor
    #:subagent-max-turns
    #:subagent-max-tool-calls

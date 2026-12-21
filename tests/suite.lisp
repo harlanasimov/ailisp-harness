@@ -15,6 +15,10 @@
   :in :lisp-harness
   :description "Plugin kernel registry and lifecycle tests.")
 
+(def-suite :lisp-harness.kernel.v2
+  :in :lisp-harness.kernel
+  :description "Plugin kernel 2.0 scopes, effects, services, typed events, layered config, and transactions tests.")
+
 (def-suite :lisp-harness.config
   :in :lisp-harness
   :description "Plugin configuration contract tests.")

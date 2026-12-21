@@ -301,3 +301,228 @@
                      (invalid-plugin-instance-plugin-id condition)
                      (invalid-plugin-instance-value condition))))
   (:documentation "Signaled when a plugin factory does not return a <PLUGIN> instance."))
+
+;;; M14: effects, scopes, services, typed events, layered configuration, and transactions
+
+(define-condition kernel-v2-error (kernel-error)
+  ()
+  (:documentation "Base condition for M14 kernel 2.0 facilities."))
+
+(define-condition invalid-effect (kernel-v2-error)
+  ((reason :initarg :reason
+           :reader invalid-effect-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid effect: ~A"
+                     (invalid-effect-reason condition))))
+  (:documentation "Signaled when an effect/disposer is malformed."))
+
+(define-condition scope-error (kernel-v2-error)
+  ()
+  (:documentation "Base condition for scope operations."))
+
+(define-condition invalid-scope (scope-error)
+  ((reason :initarg :reason
+           :reader invalid-scope-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid scope: ~A" (invalid-scope-reason condition))))
+  (:documentation "Signaled when a scope name, parent, or argument is invalid."))
+
+(define-condition scope-disposed (scope-error)
+  ((scope :initarg :scope
+          :reader scope-disposed-scope)
+   (operation :initarg :operation
+              :reader scope-disposed-operation))
+  (:report (lambda (condition stream)
+             (format stream "Cannot perform ~S on disposed scope ~S."
+                     (scope-disposed-operation condition)
+                     (scope-name (scope-disposed-scope condition)))))
+  (:documentation "Signaled when an operation targets a disposed scope."))
+
+(define-condition duplicate-scope-contribution (scope-error)
+  ((namespace :initarg :namespace
+              :reader duplicate-scope-contribution-namespace)
+   (id :initarg :id
+       :reader duplicate-scope-contribution-id))
+  (:report (lambda (condition stream)
+             (format stream "Scope already contains contribution ~S in namespace ~S."
+                     (duplicate-scope-contribution-id condition)
+                     (duplicate-scope-contribution-namespace condition))))
+  (:documentation "Signaled when a scope already contains the same contribution id."))
+
+(define-condition missing-scope-contribution (scope-error)
+  ((namespace :initarg :namespace
+              :reader missing-scope-contribution-namespace)
+   (id :initarg :id
+       :reader missing-scope-contribution-id))
+  (:report (lambda (condition stream)
+             (format stream "No scope contribution ~S exists in namespace ~S."
+                     (missing-scope-contribution-id condition)
+                     (missing-scope-contribution-namespace condition))))
+  (:documentation "Signaled when a scoped lookup misses and no default was supplied."))
+
+(define-condition scope-disposal-error (scope-error)
+  ((scope :initarg :scope
+          :reader scope-disposal-error-scope)
+   (errors :initarg :errors
+           :reader scope-disposal-error-errors))
+  (:report (lambda (condition stream)
+             (format stream "Scope ~S disposal reported ~D error~:P: ~{~A~^; ~}."
+                     (scope-name (scope-disposal-error-scope condition))
+                     (length (scope-disposal-error-errors condition))
+                     (scope-disposal-error-errors condition))))
+  (:documentation "Signaled after all scope disposers are attempted when errors occurred."))
+
+(define-condition service-error (kernel-v2-error)
+  ()
+  (:documentation "Base condition for named service registry operations."))
+
+(define-condition invalid-service-definition (service-error)
+  ((reason :initarg :reason
+           :reader invalid-service-definition-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid service definition: ~A"
+                     (invalid-service-definition-reason condition))))
+  (:documentation "Signaled when a service declaration is malformed."))
+
+(define-condition duplicate-service (service-error)
+  ((service-id :initarg :service-id
+               :reader duplicate-service-id))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S is already registered." (duplicate-service-id condition))))
+  (:documentation "Signaled when registering an already present service id."))
+
+(define-condition unknown-service (service-error)
+  ((service-id :initarg :service-id
+               :reader unknown-service-id))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S is not registered." (unknown-service-id condition))))
+  (:documentation "Signaled when resolving or inspecting an unknown service."))
+
+(define-condition missing-service-dependency (service-error)
+  ((service-id :initarg :service-id
+               :reader missing-service-dependency-service-id)
+   (dependency :initarg :dependency
+               :reader missing-service-dependency-dependency))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S depends on unregistered service ~S."
+                     (missing-service-dependency-service-id condition)
+                     (missing-service-dependency-dependency condition))))
+  (:documentation "Signaled when a service dependency cannot be resolved."))
+
+(define-condition service-dependency-cycle (service-error)
+  ((service-ids :initarg :service-ids
+                :reader service-dependency-cycle-service-ids))
+  (:report (lambda (condition stream)
+             (format stream "Service dependency cycle detected among ~{~S~^, ~}."
+                     (service-dependency-cycle-service-ids condition))))
+  (:documentation "Signaled when service dependencies form a cycle."))
+
+(define-condition service-factory-error (service-error)
+  ((service-id :initarg :service-id
+               :reader service-factory-error-service-id)
+   (cause :initarg :cause
+          :reader service-factory-error-cause))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S factory failed: ~A"
+                     (service-factory-error-service-id condition)
+                     (service-factory-error-cause condition))))
+  (:documentation "Signaled when a service factory signals an error."))
+
+(define-condition event-error (kernel-v2-error)
+  ()
+  (:documentation "Base condition for typed event listener and dispatch errors."))
+
+(define-condition invalid-event (event-error)
+  ((reason :initarg :reason
+           :reader invalid-event-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid event: ~A" (invalid-event-reason condition))))
+  (:documentation "Signaled when an event type, payload, or dispatch mode is invalid."))
+
+(define-condition invalid-event-handler (event-error)
+  ((reason :initarg :reason
+           :reader invalid-event-handler-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid event handler: ~A"
+                     (invalid-event-handler-reason condition))))
+  (:documentation "Signaled when an event listener handler is malformed."))
+
+(define-condition layered-config-error (kernel-v2-error)
+  ()
+  (:documentation "Base condition for layered configuration operations."))
+
+(define-condition invalid-config-layer (layered-config-error)
+  ((reason :initarg :reason
+           :reader invalid-config-layer-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid configuration layer: ~A"
+                     (invalid-config-layer-reason condition))))
+  (:documentation "Signaled when a configuration layer is malformed."))
+
+(define-condition invalid-config-schema (layered-config-error)
+  ((spec :initarg :spec
+         :reader invalid-config-schema-spec)
+   (reason :initarg :reason
+           :reader invalid-config-schema-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid configuration schema entry ~S: ~A"
+                     (invalid-config-schema-spec condition)
+                     (invalid-config-schema-reason condition))))
+  (:documentation "Signaled when a layered configuration schema entry is malformed."))
+
+(define-condition config-validation-error (layered-config-error)
+  ((key :initarg :key
+        :reader config-validation-error-key)
+   (reason :initarg :reason
+           :reader config-validation-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Configuration validation failed~@[ for key ~S~]: ~A"
+                     (config-validation-error-key condition)
+                     (config-validation-error-reason condition))))
+  (:documentation "Base condition for layered configuration validation failures."))
+
+(define-condition unknown-config-key (config-validation-error)
+  ()
+  (:documentation "Signaled when a config layer contains a key absent from the schema."))
+
+(define-condition missing-config-key (config-validation-error)
+  ()
+  (:documentation "Signaled when the effective config is missing a required key."))
+
+(define-condition invalid-config-value (config-validation-error)
+  ((value :initarg :value
+          :reader invalid-config-value-value)
+   (expected-type :initarg :expected-type
+                  :reader invalid-config-value-expected-type))
+  (:report (lambda (condition stream)
+             (format stream "Invalid value ~S for configuration key ~S (expected type ~S)."
+                     (invalid-config-value-value condition)
+                     (config-validation-error-key condition)
+                     (invalid-config-value-expected-type condition))))
+  (:documentation "Signaled when a configuration value does not satisfy its schema type."))
+
+(define-condition plugin-transaction-error (kernel-v2-error)
+  ((operation :initarg :operation
+              :reader plugin-transaction-error-operation)
+   (plugin-id :initarg :plugin-id
+              :reader plugin-transaction-error-plugin-id)
+   (cause :initarg :cause
+          :reader plugin-transaction-error-cause)
+   (rollback-errors :initarg :rollback-errors
+                    :initform nil
+                    :reader plugin-transaction-error-rollback-errors))
+  (:report (lambda (condition stream)
+             (format stream "Plugin transaction ~S for ~S failed: ~A~@[ (rollback errors: ~{~A~^; ~})~]."
+                     (plugin-transaction-error-operation condition)
+                     (plugin-transaction-error-plugin-id condition)
+                     (plugin-transaction-error-cause condition)
+                     (plugin-transaction-error-rollback-errors condition))))
+  (:documentation "Signaled when a transactional plugin operation fails and is rolled back."))
+
+(define-condition plugin-replace-error (plugin-transaction-error)
+  ()
+  (:documentation "Signaled when transactional plugin replacement fails."))
+
+(define-condition plugin-unload-error (plugin-transaction-error)
+  ()
+  (:documentation "Signaled when transactional plugin unload fails."))

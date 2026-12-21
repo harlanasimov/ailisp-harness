@@ -296,7 +296,7 @@ its type and id, and optionally registers it with a kernel without starting it.
 
 ## ADR-0014: Dynamic plugin operations with dependency checks
 
-**Status:** Accepted (M1)
+**Status:** Accepted (M1); transactional unload/replace semantics superseded by ADR-0053 (M14)
 
 **Context:** Real applications need to add, stop, remove, or replace plugins
 after a kernel is running without restarting the process or rebuilding the
@@ -316,8 +316,10 @@ unsupported.
 
 - Kernels support bounded dynamic composition with explicit lifecycle states.
 - Dependency safety is enforced before mutations except where noted.
-- Replacement is not transactional: if the new plugin fails to start, the old
-  plugin remains unregistered and the new one remains `:failed`.
+- Replacement was originally not transactional: if the new plugin failed to
+  start, the old plugin remained unregistered and the new one remained
+  `:failed`. M14 supersedes this with the rollback behavior recorded in
+  ADR-0053.
 - Kernel shutdown remains terminal; callers needing a fresh lifecycle create a
   new kernel.
 
@@ -1659,3 +1661,134 @@ mock coverage and opt-in live verification.
 - Only DeepSeek Messages and OpenAI-compatible chat completions are implemented;
   image/file user content blocks, provider signatures for reasoning replay, and
   non-chat endpoints remain future work.
+
+## ADR-0050: Explicit effect disposers and hierarchical scopes for plugin contributions
+
+**Status:** Accepted (M14)
+
+**Context:** Plugin registrations previously had no ownership or cleanup model:
+stopping or unloading a plugin could leave services, listeners, or registry
+entries behind, and per-agent/per-subagent contributions needed isolation
+without introducing global mutable registries. A package-manager/HMR system
+would be disproportionate for the kernel.
+
+**Decision:** Model every reversible registration as an `<effect>` wrapping an
+idempotent disposer. `<scope>` objects own effects and namespaced contributions,
+inherit from a parent scope with child overrides applied in place, keep sibling
+scopes isolated, and dispose children in reverse creation order then effects in
+reverse registration order. Disposal aggregates failures and optionally signals
+`scope-disposal-error` after running every disposer. The kernel owns a `:kernel`
+root scope and gives each plugin lifecycle a per-plugin child scope bound
+dynamically (`*current-kernel*`, `*current-plugin-id*`,
+`*current-plugin-scope*`). Plugin helpers attach effects/services/listeners to
+the active scope and are rejected outside a lifecycle. Tool, provider, skill,
+and prompt registries accept an optional scope and merge scoped contributions
+over local registrations; agents and subagents validate live scopes and create
+scoped default tool registries, and subagent runs create/dispose a fresh child
+run scope. Scope names accept symbols, non-empty strings, or non-empty lists of
+symbols (used for plugin and run names).
+
+**Consequences:**
+
+- Stop/unload/failed-start disposes plugin contributions in a deterministic
+  LIFO order; failed disposers do not prevent remaining cleanup.
+- Callers that need historical unscoped behavior keep local registries;
+  scoped registrations return `<effect>` objects so disposal is explicit.
+- Contributions only flow down a scope chain (children see ancestors); a plugin
+  scope's contributions are not automatically visible to registries attached to
+  the kernel root unless the contributor registers into the desired scope or
+  exposes a service. Marketplace/HMR and cross-process scope persistence remain
+  out of scope.
+
+## ADR-0051: Named injectable service registry with explicit dependency resolution
+
+**Status:** Accepted (M14)
+
+**Context:** The kernel context is an untyped key/value bag; plugins previously
+published services by writing keys directly into context. That made dependency
+declarations, lifetimes, caching, and cleanup implicit and untestable.
+
+**Decision:** Add `<service-registry>` owned by each kernel. A definition
+declares an id, dependency ids, optional `:inject` key→service mapping, and
+exactly one of `:factory` or `:value`, plus `:singleton` (default) or
+`:transient` lifetime. Factories receive the injected dependency plist and
+resolution context. Resolution validates unknown services, missing dependencies,
+dependency cycles, and factory failures with typed conditions, caches singleton
+values on the definition, and can be reset. Registration returns an `<effect>`
+so plugin-provided services are disposed with the plugin scope; `service-inject`
+resolves a list of ids to a plist. No global service locator is introduced.
+
+**Consequences:**
+
+- Service dependencies are explicit, declarative, testable, and reversible;
+  plugin helpers (`plugin-provide-service`) tie registration to plugin lifetime.
+- Cached singletons must be invalidated explicitly via
+  `service-registry-reset-cache` after dependency mutation; transient services
+  recompute on each resolution. Service definitions are synchronous and
+  in-process.
+
+## ADR-0052: Typed event registry with closed dispatch modes and scoped listeners
+
+**Status:** Accepted (M14)
+
+**Context:** Lifecycle observers are a fixed kernel protocol; plugins and
+future orchestration need extensible typed events with deterministic ordering,
+short-circuiting, concurrent fan-out, and scoped visibility without global
+hooks.
+
+**Decision:** Introduce `<runtime-event>`, `<event-context>`,
+`<event-listener>`, and `<event-registry>` with a closed set of dispatch modes:
+`:emit` (isolated errors, all listeners), `:waterfall` (non-NIL return
+transforms value), `:serial` (all in order, non-NIL updates value, stops on
+explicit stop/error), `:bail` (stops on first non-NIL/stop/error), and
+`:parallel` (SBCL threads with deterministic merge in listener order). Listeners
+sort by priority descending then registration sequence, support `:once-p` and
+`:scope`, and registration returns an effect attached to the scope. Scoped
+listeners are eligible only within their scope subtree. Kernel helpers emit
+failures through diagnostics; parallel listener results/errors are merged
+deterministically.
+
+**Consequences:**
+
+- Typed events have a small, testable dispatch contract with deterministic
+  ordering and no global event bus.
+- `:parallel` relies on SBCL threads and handler contexts are per-listener
+  copies; handlers must synchronize their own shared state. Ordering,
+  short-circuit, and scope eligibility tests cover each mode.
+
+## ADR-0053: Layered configuration and transactional plugin replacement
+
+**Status:** Accepted (M14)
+
+**Context:** M14 requires deterministic configuration composition with schema
+validation and a safe way to replace/unload plugins without corrupting kernel
+state or leaving partial contributions on failure.
+
+**Decision:**
+
+- Implement `<layered-config>` with named `<config-layer>` overlays ordered by
+  integer priority (defaults < bundle < profile < project < local), schema
+  entries with types/defaults/required flags, validation on layer insertion and
+  effective resolution, and deterministic dump/render functions. `kernel-start`
+  validates effective config before lifecycle, emits error diagnostics without
+  mutating kernel state on failure, and logs layer names/effective keys on
+  success. Control-plane helpers expose config, service, and transaction data
+  and renderers.
+- Implement transactional unload/replace with `<plugin-transaction>` audit
+  records stored on the kernel. Validate replacement before mutation; snapshot
+  context, plugin registry, and start order; on active replacement stop/dispose
+  old, register/start new, and commit; on failure dispose/remove new, restore
+  snapshots, reinitialize/restart old, and record `:rolled-back` or
+  `:rollback-failed` with diagnostics and typed cause/rollback error conditions.
+- Keep external settings-file loaders, profiles, marketplace/HMR, and
+  cross-process persistence deferred.
+
+**Consequences:**
+
+- Configuration precedence and validation are deterministic and inspectable;
+  rollback covers registry/context/scope state and old-plugin restart, but
+  cannot revert arbitrary external side effects performed by plugin code.
+- Transaction status and rollback errors are auditable through
+  `kernel-transactions` and the control plane; failed old-plugin restart is
+  explicitly reported as `:rollback-failed` rather than silently claimed as
+  success.

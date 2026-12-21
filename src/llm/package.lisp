@@ -5,7 +5,11 @@
                 #:<context>
                 #:context-get
                 #:context-set
-                #:diagnostics-emit)
+                #:diagnostics-emit
+                #:<scope>
+                #:scope-find
+                #:scope-effective-entries
+                #:scope-register)
   (:import-from #:lisp-harness.tools
                 #:<tool-call>
                 #:make-tool-call
@@ -183,6 +187,8 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-registry-remove
    #:provider-registry-providers
    #:provider-registry-ids
+   #:provider-registry-scope
+   #:provider-registry-attach-scope
    #:context-provider-registry
    #:install-provider-registry
    #:resolve-provider

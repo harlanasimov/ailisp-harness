@@ -2,7 +2,11 @@
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error
-                #:<context>)
+                #:<context>
+                #:<scope>
+                #:scope-find
+                #:scope-effective-entries
+                #:scope-register)
   (:documentation "Tool calls, tool definitions, definition registry, and executor.
 
 Tool definitions are descriptive metadata registered in a <TOOL-REGISTRY>.
@@ -49,6 +53,8 @@ tool definitions.")
    #:tool-registry-remove
    #:tool-registry-definitions
    #:tool-registry-ids
+   #:tool-registry-scope
+   #:tool-registry-attach-scope
    ;; Permissions
    #:<tool-permission>
    #:make-tool-permission

@@ -4,54 +4,121 @@
   ((definitions :initform (make-hash-table :test #'eq)
                 :reader %tool-registry-definitions)
    (order :initform '()
-          :accessor %tool-registry-order))
+          :accessor %tool-registry-order)
+   (scope :initarg :scope
+          :initform nil
+          :accessor %tool-registry-scope-slot))
   (:documentation "Registry of <TOOL-DEFINITION> metadata keyed by tool id.
 
-The registry is descriptive only; it does not execute tools."))
+The registry is descriptive only; it does not execute tools. An optional
+<scope> layers :TOOL contributions over local definitions."))
 
-(defun make-tool-registry (&key definitions)
-  "Create a tool registry and register DEFINITIONS in order."
+(defun tool-registry-scope (registry)
+  "Return REGISTRY's attached <SCOPE>, or NIL."
+  (check-type registry <tool-registry>)
+  (%tool-registry-scope-slot registry))
+
+(defun tool-registry-attach-scope (registry scope)
+  "Attach SCOPE to REGISTRY (when still unattached) and return REGISTRY."
+  (check-type registry <tool-registry>)
+  (check-type scope <scope>)
+  (when (tool-registry-scope registry)
+    (error 'invalid-tool-definition
+           :reason "Tool registry already has an attached scope."))
+  (setf (%tool-registry-scope-slot registry) scope)
+  registry)
+
+(defun %validate-tool-registry-scope (scope)
+  (when scope
+    (unless (typep scope '<scope>)
+      (error 'invalid-tool-definition
+             :reason (format nil "Tool registry scope must be NIL or a <SCOPE>, got ~S."
+                             scope))))
+  scope)
+
+(defun make-tool-registry (&key definitions scope)
+  "Create a tool registry and register DEFINITIONS in order.
+
+SCOPE, when supplied, layers :TOOL contributions over local definitions."
   (check-type definitions list)
-  (let ((registry (make-instance '<tool-registry>)))
+  (%validate-tool-registry-scope scope)
+  (let ((registry (make-instance '<tool-registry> :scope scope)))
     (dolist (definition definitions registry)
       (tool-registry-register registry definition))))
 
-(defun tool-registry-register (registry definition)
+(defun %scoped-tool-definition (value tool-id)
+  (unless (typep value '<tool-definition>)
+    (error 'invalid-tool-definition
+           :reason (format nil "Scoped :TOOL contribution ~S is not a <TOOL-DEFINITION>."
+                           tool-id)))
+  value)
+
+(defun tool-registry-register (registry definition &key scope)
   "Register DEFINITION in REGISTRY and return DEFINITION.
 
-Signals DUPLICATE-TOOL when the definition id is already registered."
+With :SCOPE supplied, register a reversible :TOOL contribution in that scope
+and return its <EFFECT> instead. Signals DUPLICATE-TOOL when a local id is
+already registered."
   (check-type registry <tool-registry>)
   (check-type definition <tool-definition>)
-  (let ((id (tool-definition-id definition)))
-    (when (nth-value 1 (gethash id (%tool-registry-definitions registry)))
-      (error 'duplicate-tool :tool-id id))
-    (setf (gethash id (%tool-registry-definitions registry)) definition)
-    (setf (%tool-registry-order registry)
-          (append (%tool-registry-order registry) (list definition)))
-    definition))
+  (if scope
+      (progn
+        (check-type scope <scope>)
+        (scope-register scope :tool (tool-definition-id definition) definition))
+      (let ((id (tool-definition-id definition)))
+        (when (nth-value 1 (gethash id (%tool-registry-definitions registry)))
+          (error 'duplicate-tool :tool-id id))
+        (setf (gethash id (%tool-registry-definitions registry)) definition)
+        (setf (%tool-registry-order registry)
+              (append (%tool-registry-order registry) (list definition)))
+        definition)))
 
 (defun tool-registry-find (registry tool-id)
-  "Return the definition for TOOL-ID in REGISTRY, or NIL."
+  "Return the definition for TOOL-ID in REGISTRY, or NIL.
+
+Scoped :TOOL contributions override local definitions."
   (check-type registry <tool-registry>)
-  (gethash tool-id (%tool-registry-definitions registry)))
+  (let ((scope (tool-registry-scope registry)))
+    (if scope
+        (multiple-value-bind (value found-p)
+            (scope-find scope :tool tool-id)
+          (if found-p
+              (%scoped-tool-definition value tool-id)
+              (gethash tool-id (%tool-registry-definitions registry))))
+        (gethash tool-id (%tool-registry-definitions registry)))))
 
 (defun tool-registry-remove (registry tool-id)
-  "Remove TOOL-ID from REGISTRY.
+  "Remove TOOL-ID from REGISTRY's local definitions.
 
 Return true when a definition was removed, NIL otherwise."
   (check-type registry <tool-registry>)
-  (let ((definition (tool-registry-find registry tool-id)))
+  (let ((definition (gethash tool-id (%tool-registry-definitions registry))))
     (when definition
       (remhash tool-id (%tool-registry-definitions registry))
       (setf (%tool-registry-order registry)
             (remove definition (%tool-registry-order registry) :test #'eq))
       t)))
 
+(defun %merge-tool-definitions-with-scope (registry)
+  (let ((definitions (copy-list (%tool-registry-order registry)))
+        (scope (tool-registry-scope registry)))
+    (when scope
+      (dolist (entry (scope-effective-entries scope :tool) definitions)
+        (let* ((id (car entry))
+               (definition (%scoped-tool-definition (cdr entry) id))
+               (existing (find id definitions
+                               :key #'tool-definition-id :test #'equal)))
+          (if existing
+              (setf (nth (position existing definitions :test #'eq) definitions)
+                    definition)
+              (setf definitions (append definitions (list definition)))))))
+    definitions))
+
 (defun tool-registry-definitions (registry)
-  "Return REGISTRY's definitions in registration order."
+  "Return REGISTRY's effective definitions in deterministic order."
   (check-type registry <tool-registry>)
-  (copy-list (%tool-registry-order registry)))
+  (%merge-tool-definitions-with-scope registry))
 
 (defun tool-registry-ids (registry)
-  "Return REGISTRY's tool ids in registration order."
+  "Return REGISTRY's effective tool ids in deterministic order."
   (mapcar #'tool-definition-id (tool-registry-definitions registry)))

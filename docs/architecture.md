@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M13) and the
+This document describes the current architecture of Lisp Harness (M14) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M13)
+## Current scope (M14)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -268,6 +268,33 @@ M13 added concrete provider adapters and external credential resolution in
 - mock-server HTTP/SSE tests and key-gated live E2E tests that self-skip
   without credentials.
 
+M14 evolved the plugin kernel into a service/scope/effect kernel:
+
+- reversible `<effect>` disposers with idempotent disposal, failure capture,
+  and reverse-order aggregation (`effects.lisp`);
+- hierarchical `<scope>` contributions with inheritance/overrides, sibling
+  isolation, LIFO child/effect disposal, and dynamic plugin bindings
+  (`scopes.lisp`);
+- named `<service-registry>` definitions with explicit dependencies, inject
+  maps, factory/value definitions, singleton/transient resolution, cycles, and
+  reversible registration (`services.lisp`);
+- typed `<runtime-event>`/`<event-context>` and `<event-registry>` with
+  `:emit`/`:waterfall`/`:parallel`/`:serial`/`:bail` modes, priorities, once
+  listeners, scoped eligibility, and isolated errors (`typed-events.lisp`,
+  `kernel-events.lisp`);
+- scoped tool/provider/skill/prompt registries and scoped agent/subagent tool
+  registries, with fresh per-subagent-run child scopes;
+- per-plugin scopes with lifecycle helpers (`plugin-register-effect`,
+  `plugin-contribute`, `plugin-provide-service`, `plugin-listen-event`) that
+  auto-dispose on stop/unload/failed start;
+- transactional unload/replace with validation before mutation, context
+  snapshot restoration, old-plugin restart rollback, diagnostics, and
+  `<plugin-transaction>` audit records (`kernel.lisp`, `dynamic.lisp`);
+- layered configuration (`layered-config.lisp`) with priorities, schema/type
+  validation, defaults/required keys, effective/schema dumps/renderers, and
+  kernel startup diagnostics;
+- control-plane config, service, and transaction introspection (`control`).
+
 ## Layered view
 
 ```text
@@ -301,10 +328,11 @@ M13 added concrete provider adapters and external credential resolution in
   │  provider protocol · registry · retry · fake│
   │  structured errors · cancellation · replay  │
   ├─────────────────────────────────────────────┤
-  │ Plugin Kernel (implemented M0–M1)           │
+  │ Plugin Kernel (implemented M0–M1, M14)       │
   │  registry · lifecycle · config · events     │
-  │  diagnostics · introspection · loader       │
-  │  <kernel> · <plugin> · <context>            │
+  │  effects · scopes · services · typed events │
+  │  layered config · transactions · loader     │
+  │  diagnostics · introspection · <context>    │
   └─────────────────────────────────────────────┘
         Plugins extend the kernel and future layers
 ```
@@ -321,7 +349,7 @@ plugins), never inside the kernel.
 
 | System | Path | Responsibility |
 | --- | --- | --- |
-| `lisp-harness` | `src/kernel/` | Core plugin kernel |
+| `lisp-harness` | `src/kernel/` | Core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
 | `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries |
 | `lisp-harness/llm` | `src/llm/` | LLM model/content blocks, v2 streaming assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters, curl HTTP transport, JSON codec, credential references/providers, provider configuration, capabilities, diagnostics |
@@ -338,18 +366,25 @@ Load order inside the core system is serial:
 
 1. `package.lisp` — exports the public kernel API.
 2. `protocol.lisp` — generic functions for plugins, observers, and config.
-3. `conditions.lisp` — condition hierarchy.
+3. `conditions.lisp` — condition hierarchy (including M14 conditions).
 4. `context.lisp` — `<context>` and accessor functions.
 5. `diagnostics.lisp` — context-injected diagnostics sinks.
-6. `events.lisp` — `<lifecycle-event>` and `<recording-observer>`.
-7. `config.lisp` — plugin configuration specs and validation.
-8. `versions.lisp` — version parsing, comparison, and requirement validation.
-9. `plugin.lisp` — `<plugin>` base class and initialization validation.
-10. `kernel.lisp` — `<kernel>`, registry, dependency resolution, bulk lifecycle,
-    event emission, and diagnostics integration.
-11. `dynamic.lisp` — single-plugin start/stop, unload, and replace.
-12. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
-13. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
+6. `effects.lisp` — `<effect>` reversible disposers.
+7. `scopes.lisp` — `<scope>` contributions, lifetimes, plugin bindings.
+8. `events.lisp` — `<lifecycle-event>` and `<recording-observer>`.
+9. `config.lisp` — plugin configuration specs and validation.
+10. `layered-config.lisp` — layered configuration, schema, effective config,
+    dumps and renderers.
+11. `services.lisp` — `<service-registry>` definitions and resolution.
+12. `typed-events.lisp` — typed event registry, context, and dispatch modes.
+13. `versions.lisp` — version parsing, comparison, and requirement validation.
+14. `plugin.lisp` — `<plugin>` base class and initialization validation.
+15. `kernel.lisp` — `<kernel>`, root scope, services, events, config,
+    registry, dependency resolution, lifecycle, and transactions.
+16. `kernel-events.lisp` — kernel typed-event registration/dispatch helpers.
+17. `dynamic.lisp` — transactional single-plugin start/stop, unload, replace.
+18. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
+19. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
 
 Load order inside `lisp-harness/tools` is serial:
 
@@ -471,14 +506,15 @@ The project uses explicit package definitions and avoids accidental exports.
 
 | Package | Purpose |
 | --- | --- |
-| `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, introspection, loader, conditions |
-| `lisp-harness.tools` | Tool calls, definitions, validation, registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
-| `lisp-harness.llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
+| `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions |
+| `lisp-harness.tools` | Tool calls, definitions, validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
+| `lisp-harness.llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness.providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, curl transport, JSON codec, credential references/providers, provider config/factory, capabilities, diagnostics |
-| `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
+| `lisp-harness.agent` | Conversation, scoped agent configuration, bounded loop, step trace |
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
-| `lisp-harness.orchestration` | Skills/loading/selection, workflow definitions/execution, isolated budgeted subagents |
-| `lisp-harness.control` | Control-plane registries and kernel/plugin/session/agent inspection data and renderers |
+| `lisp-harness.orchestration` | Skills/loading/selection, scope-aware skill registry, workflow definitions/execution, scoped isolated budgeted subagents |
+| `lisp-harness.context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
+| `lisp-harness.control` | Control-plane registries and kernel/plugin/config/service/transaction/session/agent inspection data and renderers |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -494,22 +530,28 @@ and remain unexported.
 - `observer-errors` — recorded `(observer . condition)` failures;
 - `plugins` — registered plugins in registration order;
 - `start-order` — resolved dependency order used for reverse-order shutdown;
-- `state` — `:created`, `:running`, or `:stopped`.
+- `state` — `:created`, `:running`, or `:stopped`;
+- root `<scope>` (`kernel-root-scope`) with per-plugin child scopes;
+- `<service-registry>` (`kernel-service-registry`);
+- `<event-registry>` (`kernel-event-registry`);
+- layered `<layered-config>` (`kernel-config`);
+- `<plugin-transaction>` audit records (`kernel-transactions`).
 
 Public operations:
 
 | Function | Allowed kernel state | Behavior |
 | --- | --- | --- |
-| `make-kernel` | — | Creates kernel, context, and initial observers |
+| `make-kernel` | — | Creates kernel, context, root scope, service/event registries, layered config, and initial observers |
 | `kernel-register-plugin` | `:created`, `:running` | Registers fresh plugin as `:registered`; never auto-starts |
 | `kernel-start` | `:created` | Validates dependencies, initializes and starts all plugins, state → `:running` |
 | `kernel-stop` | `:created`, `:running` | Stops started plugins in reverse start order, state → `:stopped` |
 | `kernel-start-plugin` | `:running` | Starts one `:registered` or `:stopped` plugin |
 | `kernel-stop-plugin` | `:running` | Stops one active plugin, leaving it registered as `:stopped` |
-| `kernel-unload-plugin` | `:created`, `:running` | Stops if active, removes plugin, status → `:unregistered` |
-| `kernel-replace-plugin` | `:created`, `:running` | Unregisters old plugin and registers (and starts when active) a fresh replacement |
+| `kernel-unload-plugin` | `:created`, `:running` | Transactionally stops if active, disposes plugin scope/contributions, removes plugin, status → `:unregistered`; restores context snapshot on stop failure |
+| `kernel-replace-plugin` | `:created`, `:running` | Transactionally replaces old plugin; validates before mutation, commits new, or rolls back/restarts old on failure |
 | `kernel-add-observer`, `kernel-remove-observer`, `kernel-observers`, `kernel-observer-errors` | any | Observer management and error introspection |
 | `kernel-find-plugin`, `kernel-plugins`, `kernel-running-p` | any | Lookup and basic inspection |
+| `kernel-root-scope`, `kernel-plugin-scope`, `kernel-service-registry`, `kernel-event-registry`, `kernel-config`, `kernel-effective-config`, `kernel-transactions` | any | M14 kernel facilities and introspection accessors |
 
 Invalid operations signal `invalid-kernel-state` or `unknown-plugin`.
 
@@ -576,11 +618,13 @@ Rules:
 - `plugin-stop` may be called after `:initialized` or `:started`. This allows
   rollback to release resources when a later plugin fails to start.
 - A plugin whose initialize or start method signals an error transitions to
-  `:failed`. The plugin must clean up partial resources acquired by the failing
-  method itself; rollback only stops plugins that reached `:initialized` or
-  `:started`.
-- A failed `plugin-stop` leaves the plugin status unchanged, emits a `:failed`
-  event, and is re-signaled.
+  `:failed`; its plugin scope and all M14 contributions/effects are disposed
+  automatically. Rollback still stops other plugins that reached
+  `:initialized` or `:started`.
+- A successful `plugin-stop` transitions to `:stopped` and disposes the plugin
+  scope after emitting `:stopped`; a failed `plugin-stop` leaves the plugin
+  status unchanged, emits a `:failed` event, is re-signaled, and leaves the
+  plugin scope intact so unload/replace can restore the context snapshot.
 - In a running kernel, `kernel-stop-plugin` leaves the plugin registered in
   status `:stopped`; `kernel-start-plugin` re-initializes and starts it.
 - `kernel-unload-plugin` and `kernel-replace-plugin` end the old plugin's
@@ -706,14 +750,23 @@ Loading pipeline:
 - `kernel-stop-plugin` stops one active plugin. Started or initialized required
   dependents block stopping with `plugin-has-dependents`.
 - `kernel-unload-plugin` checks all required dependents (registered, regardless
-  of status), stops the plugin when active, removes it from registry and start
-  order, sets status `:unregistered`, and emits `:unregistered`. Optional
-  dependents do not block unload.
-- `kernel-replace-plugin` requires a fresh plugin with the same id, blocks when
-  required dependents exist, stops and unregisters the old plugin, registers the
-  new plugin, and starts it when the old plugin was active in a running kernel.
-  Replacement is not transactional: if the new plugin fails to start, the old
-  plugin stays `:unregistered` and the new one remains registered as `:failed`.
+  of status), records a `<plugin-transaction>`, snapshots context, stops the
+  plugin when active, disposes its scope/contributions, removes it from registry
+  and start order, sets status `:unregistered`, and emits `:unregistered`.
+  Optional dependents do not block unload. If stopping fails, the context
+  snapshot is restored, the plugin remains registered in its prior active
+  status, the transaction is recorded `:failed`, diagnostics are emitted, and
+  `plugin-unload-error` is signaled with the cause.
+- `kernel-replace-plugin` validates the replacement (id, `:new` status,
+  dependents, required dependency registration/start, version requirements)
+  before mutation. It records a `<plugin-transaction>`, snapshots context and
+  registry/start order, then for active replacements stops/disposes the old
+  plugin, unregisters it, registers/starts the new plugin, and commits the
+  transaction. If the new plugin fails, its scope/contributions are disposed and
+  removed, the context/registry/start order snapshot is restored, the old plugin
+  is reinitialized and restarted, and the transaction ends `:rolled-back` or
+  `:rollback-failed`. `plugin-replace-error` carries the cause and rollback
+  errors; diagnostics report the failed/restored state.
 
 ## Dependency ordering and versions
 
@@ -756,7 +809,99 @@ lifecycle method and is accessible through `kernel-context`.
 Keys must be non-nil symbols; other values signal a type error.
 
 This design keeps the kernel free of global registries and extends naturally to
-diagnostics sinks and future services.
+diagnostics sinks, scoped registries, and the M14 service/event registries.
+
+## Plugin kernel 2.0: effects, scopes, services, typed events, and layered config (M14)
+
+### Reversible effects and scopes
+
+`make-effect` wraps a disposer function with `effect-dispose` (idempotent;
+marks disposed before calling; records condition/failed flag on error),
+`effect-disposed-p`, `effect-failed-p`, `effect-condition`, `effect-description`,
+`effect-owner`, and `dispose-effects` (reverse-order, continues after errors,
+returns `(:effect effect :condition condition)` plists).
+
+`<scope>` objects carry a name, parent/children, namespaced contributions
+(`scope-register`, `scope-find`, `scope-get`, `scope-remove`, `scope-keys`,
+`scope-effective-entries`), effects (`scope-effect`, `scope-add-effect`), and
+disposal state. Effective entries merge ancestor chains root→leaf with later
+contributions overriding in place; sibling scopes are isolated. `scope-dispose`
+disposes children in reverse creation order then effects in reverse registration
+order, clears contributions, removes itself from its parent, is idempotent, and
+optionally signals `scope-disposal-error` after collecting all failures.
+`with-scope` disposes a temporary scope on unwind. `make-scope :name` accepts a
+non-nil symbol, non-empty string, or non-empty list of symbols.
+
+The kernel root scope is `:kernel`; each plugin lifecycle receives a dynamic
+binding to its per-plugin child scope via `*current-kernel*`,
+`*current-plugin-id*`, and `*current-plugin-scope*` (`current-kernel`,
+`current-plugin-id`, `current-plugin-scope`). Plugin helpers
+`plugin-register-effect`, `plugin-contribute`, `plugin-provide-service`, and
+`plugin-listen-event` register disposers/contributions owned by the active
+plugin scope and are rejected outside a lifecycle scope.
+
+### Named service registry
+
+`<service-registry>` definitions (`service-registry-register`, `find`, `ids`,
+`unregister`, `resolve`, `service-inject`, `reset-cache`) declare a service id,
+explicit dependency ids, optional `:inject` key→service mapping, exactly one of
+`:factory` (called with `(dependency-plist context)`) or `:value`, and
+`:singleton`/`:transient` scope. Resolution detects unknown/missing/cycle/factory
+failures with typed conditions, caches singleton values on the definition, and
+returns an `<effect>` for reversible registration. Kernels own one registry via
+`kernel-service-registry`.
+
+### Typed events and dispatch
+
+`<runtime-event>` carries a symbol type, copied plist payload, source, and
+kernel; `<event-context>` carries the event, mutable value, results, errors,
+stopped flag, mode, kernel, scope, and optional diagnostics context.
+`event-registry-register` registers handlers with priority (higher first, ties
+registration order), `:once-p`, `:scope`, and `:owner`, returning an `<effect>`
+(also attached to the scope so disposal removes the listener). Dispatch modes:
+
+- `:emit` — invoke all eligible listeners; errors isolated/recorded; result
+  values recorded in invocation order.
+- `:waterfall` — invoke in order; non-NIL returns replace context value; stops on
+  explicit stop, error, or once removed after invocation.
+- `:serial` — invoke all in order; non-NIL returns update value; stop only on
+  explicit stop or error.
+- `:bail` — stop on first non-NIL return, explicit stop, or error.
+- `:parallel` — invoke eligible listeners concurrently on SBCL threads, then
+  merge results/errors/stopped state deterministically in listener order.
+
+Scoped listeners are eligible only when dispatch scope is their scope or a
+descendant; `kernel-listen-event`, `kernel-dispatch-event`, and
+`kernel-emit-event` wrap the kernel event registry and emit handler failures
+through kernel diagnostics.
+
+### Layered configuration
+
+`<layered-config>` composes named `<config-layer>` overlays by integer priority
+(standard priorities: `:defaults` 0, `:bundle` 10, `:profile` 20, `:project`
+30, `:local` 40; unknown names 100; equal priorities keep insertion order, later
+wins). Schema entries declare `:key`, optional `:type`, `:default`, and
+`:required-p`; unknown layer keys, type mismatches, missing required keys, and
+malformed schema/layers signal typed config conditions. `effective-config`
+applies schema defaults and layers in ascending precedence and validates the
+result. `layered-config-dump`, `layered-config-schema-dump`,
+`render-effective-config`, and `render-config-schema` provide deterministic
+introspection; `kernel-start` resolves/validates config before plugin lifecycle
+and emits error/success diagnostics with layer names and effective keys.
+
+### Transactional plugin operations and control introspection
+
+`<plugin-transaction>` records operation (`:unload`/`:replace`), plugin id,
+old/new plugin, status (`:pending`, `:committed`, `:committed-with-errors`,
+`:failed`, `:rolled-back`, `:rollback-failed`), condition, and rollback errors
+via `kernel-transactions`. `dynamic.lisp` snapshots/restores context and
+registry/start order and reinitializes/restarts the old plugin on rollback
+failure paths.
+
+The M7 control plane exposes read-only helpers: `kernel-config-data`,
+`kernel-config-schema-data`, `kernel-services-data`, `kernel-transactions-data`,
+`render-kernel-config`, `render-kernel-config-schema`, `render-kernel-services`,
+and `render-kernel-transactions`.
 
 ## LLM provider abstraction (M2, refactored M12)
 
@@ -1938,6 +2083,11 @@ that SLY/SLIME can marshal as simple values:
 
 - Kernel/plugins: `kernel-data` (id, state, start order, context keys, plugin
   plists), `plugins-data`, `render-kernel`, `render-plugins`.
+- Kernel M14 facilities: `kernel-config-data` (layers, effective values,
+  schema), `kernel-config-schema-data`, `kernel-services-data` (definition
+  ids/dependencies/inject/scope/owner/value flag), `kernel-transactions-data`
+  (operation/plugin/status/condition/rollback errors), and their
+  `render-kernel-*` renderers.
 - Sessions: `sessions-data` (summary plists with `:store-id`),
   `session-data` (summary plus message and step plists),
   `render-sessions`, `render-session`. Session id NIL selects the first stored
@@ -2182,8 +2332,14 @@ for provider errors).
   Lisp code through ASDF.
 - Version strings are numeric dotted components; semver pre-release/build
   metadata is not supported.
-- No environment/file configuration loader yet; configuration is programmatic
-  through plugin initargs and factories.
+- Layered configuration is programmatic/in-memory with schema/effective dumps;
+  there is no external settings file/environment loader, profile discovery, or
+  marketplace/module HMR. Plugin-level config remains validated through plugin
+  initargs/factories.
+- M14 scopes/disposers are in-process, single-threaded lifetimes; transactional
+  plugin rollback restores registry/context/scope state and restarts the old
+  plugin, but cannot undo arbitrary external side effects or guarantee recovery
+  when old-plugin restart itself fails (`:rollback-failed`).
 - Concrete adapters exist for DeepSeek Messages and OpenAI-compatible chat
   completions only; requests remain single-attempt and model capability
   catalogs are advisory. Credentials are resolved only through environment or

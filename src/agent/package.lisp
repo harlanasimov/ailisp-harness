@@ -3,7 +3,9 @@
   (:import-from #:lisp-harness.kernel
                 #:harness-error
                 #:<context>
-                #:diagnostics-emit)
+                #:diagnostics-emit
+                #:<scope>
+                #:scope-disposed-p)
   (:import-from #:lisp-harness.tools
                 #:<tool-call>
                 #:make-tool-call
@@ -319,6 +321,7 @@
    #:agent-provider-id
    #:agent-model
    #:agent-conversation
+   #:agent-scope
    #:agent-tool-registry
    #:agent-tool-executor
    #:agent-trace

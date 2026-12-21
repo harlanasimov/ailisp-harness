@@ -84,26 +84,73 @@
   ((sections :initform '()
              :accessor %prompt-registry-sections)
    (notices :initform '()
-            :accessor %prompt-registry-notices-slot))
-  (:documentation "Ordered registry of prompt sections plus replacement/retirement notices."))
+            :accessor %prompt-registry-notices-slot)
+   (scope :initarg :scope
+          :initform nil
+          :accessor %prompt-registry-scope-slot))
+  (:documentation "Ordered registry of prompt sections plus replacement/retirement notices.
+
+An optional <scope> layers :PROMPT contributions over local sections."))
+
+(defun prompt-registry-scope (registry)
+  "Return REGISTRY's attached <SCOPE>, or NIL."
+  (check-type registry <prompt-section-registry>)
+  (%prompt-registry-scope-slot registry))
+
+(defun prompt-registry-attach-scope (registry scope)
+  "Attach SCOPE to REGISTRY (when still unattached) and return REGISTRY."
+  (check-type registry <prompt-section-registry>)
+  (check-type scope <scope>)
+  (when (prompt-registry-scope registry)
+    (error 'invalid-prompt-registry
+           :reason "Prompt registry already has an attached scope."))
+  (setf (%prompt-registry-scope-slot registry) scope)
+  registry)
 
 (defun %prompt-section-index (registry name)
   (position name (%prompt-registry-sections registry)
             :key #'prompt-section-name :test #'eq))
 
-(defun make-prompt-section-registry (&key sections)
-  "Create a <PROMPT-SECTION-REGISTRY> from optional ordered SECTIONS."
+(defun make-prompt-section-registry (&key sections scope)
+  "Create a <PROMPT-SECTION-REGISTRY> from optional ordered SECTIONS.
+
+SCOPE, when supplied, layers :PROMPT contributions over local sections."
   (unless (%proper-list-p sections)
     (error 'invalid-prompt-registry
            :reason (format nil "Sections must be a proper list, got ~S." sections)))
-  (let ((registry (make-instance '<prompt-section-registry>)))
+  (when (and scope (not (typep scope '<scope>)))
+    (error 'invalid-prompt-registry
+           :reason (format nil "Prompt registry scope must be NIL or a <SCOPE>, got ~S."
+                           scope)))
+  (let ((registry (make-instance '<prompt-section-registry> :scope scope)))
     (dolist (section sections registry)
       (prompt-registry-register registry section))))
 
+(defun %scoped-prompt-section (value name)
+  (unless (typep value '<prompt-section>)
+    (error 'invalid-prompt-registry
+           :reason (format nil "Scoped :PROMPT contribution ~S is not a <PROMPT-SECTION>."
+                           name)))
+  value)
+
 (defun prompt-registry-sections (registry)
-  "Return REGISTRY's sections in order as a fresh list."
+  "Return REGISTRY's effective sections in order as a fresh list.
+
+Scoped :PROMPT contributions override sections with the same name in place and
+append new sections in registration order."
   (check-type registry <prompt-section-registry>)
-  (copy-list (%prompt-registry-sections registry)))
+  (let ((sections (copy-list (%prompt-registry-sections registry)))
+        (scope (prompt-registry-scope registry)))
+    (when scope
+      (dolist (entry (scope-effective-entries scope :prompt) sections)
+        (let* ((name (car entry))
+               (section (%scoped-prompt-section (cdr entry) name))
+               (index (position name sections
+                                :key #'prompt-section-name :test #'equal)))
+          (if index
+              (setf (nth index sections) section)
+              (setf sections (append sections (list section)))))))
+    sections))
 
 (defun prompt-registry-notices (registry)
   "Return REGISTRY's section notices in chronological order as a fresh list."
@@ -120,17 +167,24 @@
   (setf (%prompt-registry-notices-slot registry)
         (append (%prompt-registry-notices-slot registry) (list notice))))
 
-(defun prompt-registry-register (registry section)
+(defun prompt-registry-register (registry section &key scope)
   "Append SECTION to REGISTRY and return SECTION.
 
-Signals DUPLICATE-PROMPT-SECTION when the name is already registered."
+With :SCOPE supplied register a reversible :PROMPT contribution in that scope
+and return its <EFFECT> instead. Signals DUPLICATE-PROMPT-SECTION when the
+local name is already registered."
   (check-type registry <prompt-section-registry>)
   (check-type section <prompt-section>)
-  (when (%prompt-section-index registry (prompt-section-name section))
-    (error 'duplicate-prompt-section :name (prompt-section-name section)))
-  (setf (%prompt-registry-sections registry)
-        (append (%prompt-registry-sections registry) (list section)))
-  section)
+  (if scope
+      (progn
+        (check-type scope <scope>)
+        (scope-register scope :prompt (prompt-section-name section) section))
+      (progn
+        (when (%prompt-section-index registry (prompt-section-name section))
+          (error 'duplicate-prompt-section :name (prompt-section-name section)))
+        (setf (%prompt-registry-sections registry)
+              (append (%prompt-registry-sections registry) (list section)))
+        section)))
 
 (defun prompt-registry-replace (registry section &key reason)
   "Replace an existing section with SECTION, preserving its order.
@@ -176,10 +230,20 @@ Records a :REPLACED notice. Signals UNKNOWN-PROMPT-SECTION when absent."
       section)))
 
 (defun prompt-registry-find (registry name)
-  "Return the section named NAME, or NIL when absent."
+  "Return the section named NAME, or NIL when absent.
+
+Scoped :PROMPT contributions override local sections."
   (check-type registry <prompt-section-registry>)
-  (let ((index (%prompt-section-index registry name)))
-    (and index (nth index (%prompt-registry-sections registry)))))
+  (let ((scope (prompt-registry-scope registry)))
+    (if scope
+        (multiple-value-bind (value found-p)
+            (scope-find scope :prompt name)
+          (if found-p
+              (%scoped-prompt-section value name)
+              (let ((index (%prompt-section-index registry name)))
+                (and index (nth index (%prompt-registry-sections registry))))))
+        (let ((index (%prompt-section-index registry name)))
+          (and index (nth index (%prompt-registry-sections registry)))))))
 
 (defclass <prompt-snapshot> ()
   ((sections :initarg :sections

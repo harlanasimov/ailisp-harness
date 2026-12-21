@@ -64,37 +64,86 @@
   ((skills :initform (make-hash-table :test #'eq)
            :reader %skill-registry-table)
    (order :initform '()
-          :accessor %skill-registry-order))
-  (:documentation "Registry of skills keyed by skill id in registration order."))
+          :accessor %skill-registry-order)
+   (scope :initarg :scope
+          :initform nil
+          :accessor %skill-registry-scope-slot))
+  (:documentation "Registry of skills keyed by skill id in registration order.
 
-(defun make-skill-registry (&key skills)
-  "Create a skill registry and register SKILLS in order."
+An optional <scope> layers :SKILL contributions over local skills."))
+
+(defun skill-registry-scope (registry)
+  "Return REGISTRY's attached <SCOPE>, or NIL."
+  (check-type registry <skill-registry>)
+  (%skill-registry-scope-slot registry))
+
+(defun skill-registry-attach-scope (registry scope)
+  "Attach SCOPE to REGISTRY (when still unattached) and return REGISTRY."
+  (check-type registry <skill-registry>)
+  (check-type scope <scope>)
+  (when (skill-registry-scope registry)
+    (error 'invalid-skill
+           :reason "Skill registry already has an attached scope."))
+  (setf (%skill-registry-scope-slot registry) scope)
+  registry)
+
+(defun make-skill-registry (&key skills scope)
+  "Create a skill registry and register SKILLS in order.
+
+SCOPE, when supplied, layers :SKILL contributions over local skills."
   (check-type skills list)
-  (let ((registry (make-instance '<skill-registry>)))
+  (when (and scope (not (typep scope '<scope>)))
+    (error 'invalid-skill
+           :reason (format nil "Skill registry scope must be NIL or a <SCOPE>, got ~S."
+                           scope)))
+  (let ((registry (make-instance '<skill-registry> :scope scope)))
     (dolist (skill skills registry)
       (skill-registry-register registry skill))))
 
-(defun skill-registry-register (registry skill)
+(defun skill-registry-register (registry skill &key scope)
   "Register SKILL in REGISTRY and return SKILL.
 
-Signal DUPLICATE-SKILL when the id is already registered."
+With :SCOPE supplied register a reversible :SKILL contribution in that scope
+and return its <EFFECT> instead. Signal DUPLICATE-SKILL when the local id is
+already registered."
   (check-type registry <skill-registry>)
   (check-type skill <skill>)
   (let ((id (skill-id skill)))
-    (when (nth-value 1 (gethash id (%skill-registry-table registry)))
-      (error 'duplicate-skill :skill-id id))
-    (setf (gethash id (%skill-registry-table registry)) skill)
-    (setf (%skill-registry-order registry)
-          (append (%skill-registry-order registry) (list skill)))
-    skill))
+    (if scope
+        (progn
+          (check-type scope <scope>)
+          (scope-register scope :skill id skill))
+        (progn
+          (when (nth-value 1 (gethash id (%skill-registry-table registry)))
+            (error 'duplicate-skill :skill-id id))
+          (setf (gethash id (%skill-registry-table registry)) skill)
+          (setf (%skill-registry-order registry)
+                (append (%skill-registry-order registry) (list skill)))
+          skill))))
+
+(defun %scoped-skill (value skill-id)
+  (unless (typep value '<skill>)
+    (error 'invalid-skill
+           :reason (format nil "Scoped :SKILL contribution ~S is not a <SKILL>."
+                           skill-id)))
+  value)
 
 (defun skill-registry-find (registry skill-id)
-  "Return the skill with SKILL-ID in REGISTRY, or NIL."
+  "Return the skill with SKILL-ID in REGISTRY, or NIL.
+
+Scoped :SKILL contributions override local skills."
   (check-type registry <skill-registry>)
-  (gethash skill-id (%skill-registry-table registry)))
+  (let ((scope (skill-registry-scope registry)))
+    (if scope
+        (multiple-value-bind (value found-p)
+            (scope-find scope :skill skill-id)
+          (if found-p
+              (%scoped-skill value skill-id)
+              (gethash skill-id (%skill-registry-table registry))))
+        (gethash skill-id (%skill-registry-table registry)))))
 
 (defun skill-registry-remove (registry skill-id)
-  "Remove SKILL-ID from REGISTRY.
+  "Remove SKILL-ID from REGISTRY's local skills.
 
 Return true when a skill was removed, NIL otherwise."
   (check-type registry <skill-registry>)
@@ -105,15 +154,27 @@ Return true when a skill was removed, NIL otherwise."
                      (%skill-registry-order registry)))
     t))
 
+(defun %merge-skills-with-scope (registry)
+  (let ((skills (copy-list (%skill-registry-order registry)))
+        (scope (skill-registry-scope registry)))
+    (when scope
+      (dolist (entry (scope-effective-entries scope :skill) skills)
+        (let* ((id (car entry))
+               (skill (%scoped-skill (cdr entry) id))
+               (existing (find id skills :key #'skill-id :test #'equal)))
+          (if existing
+              (setf (nth (position existing skills :test #'eq) skills) skill)
+              (setf skills (append skills (list skill)))))))
+    skills))
+
 (defun skill-registry-skills (registry)
-  "Return REGISTRY's skills in registration order as a fresh list."
+  "Return REGISTRY's effective skills in deterministic order as a fresh list."
   (check-type registry <skill-registry>)
-  (copy-list (%skill-registry-order registry)))
+  (%merge-skills-with-scope registry))
 
 (defun skill-registry-ids (registry)
-  "Return REGISTRY's skill ids in registration order."
-  (check-type registry <skill-registry>)
-  (mapcar #'skill-id (%skill-registry-order registry)))
+  "Return REGISTRY's effective skill ids in deterministic order."
+  (mapcar #'skill-id (skill-registry-skills registry)))
 
 (defun resolve-skill (registry skill-id)
   "Return the skill named SKILL-ID in REGISTRY.

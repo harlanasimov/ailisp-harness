@@ -13,20 +13,62 @@
    (start-order :initform '()
                  :accessor %kernel-start-order)
    (state :initform :created
-          :accessor kernel-state))
+          :accessor kernel-state)
+   (scope :initarg :scope
+          :reader %kernel-root-scope)
+   (service-registry :initarg :service-registry
+                     :reader kernel-service-registry)
+   (event-registry :initarg :event-registry
+                   :reader kernel-event-registry)
+   (plugin-scopes :initform (make-hash-table :test #'eq)
+                  :reader %kernel-plugin-scopes)
+   (config :initarg :config
+           :reader kernel-config)
+   (transactions :initform '()
+                 :accessor %kernel-transactions))
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
-(defun make-kernel (&key context observers)
+(defun make-kernel (&key context observers config)
   "Create and return a kernel in state :CREATED.
 
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
 kernel's dependency-injection container. OBSERVERS is an optional list of
-lifecycle observers invoked in order."
+lifecycle observers invoked in order. CONFIG is an optional <LAYERED-CONFIG>;
+a fresh empty layered config is created when omitted."
   (check-type context (or null <context>))
   (check-type observers list)
-  (make-instance '<kernel>
-                 :context (or context (make-context))
-                 :observers (copy-list observers)))
+  (unless (or (null config) (typep config '<layered-config>))
+    (error 'invalid-config-layer
+           :reason (format nil "Kernel :CONFIG must be NIL or a <LAYERED-CONFIG>, got ~S."
+                           config)))
+  (let ((effective-config (or config (make-layered-config))))
+    (make-instance '<kernel>
+                   :context (or context (make-context))
+                   :observers (copy-list observers)
+                   :scope (make-scope :name :kernel)
+                   :service-registry (make-service-registry)
+                   :event-registry (make-event-registry)
+                   :config effective-config)))
+
+(defun kernel-root-scope (kernel)
+  "Return KERNEL's root <SCOPE>."
+  (check-type kernel <kernel>)
+  (%kernel-root-scope kernel))
+
+(defun kernel-scope (kernel)
+  "Return KERNEL's root <SCOPE>."
+  (check-type kernel <kernel>)
+  (kernel-root-scope kernel))
+
+(defun kernel-effective-config (kernel)
+  "Resolve and return KERNEL's effective configuration plist."
+  (check-type kernel <kernel>)
+  (effective-config (kernel-config kernel)))
+
+(defun kernel-transactions (kernel)
+  "Return KERNEL's transaction records in chronological order."
+  (check-type kernel <kernel>)
+  (copy-list (%kernel-transactions kernel)))
 
 (defun kernel-running-p (kernel)
   "Return true when KERNEL is in state :RUNNING."
@@ -228,39 +270,140 @@ method runs."
                :plugin-ids (mapcar #'plugin-id unresolved))))
     (nreverse ordered)))
 
+(defun kernel-plugin-scope (kernel plugin-id)
+  "Return the active <SCOPE> for PLUGIN-ID in KERNEL, or NIL."
+  (check-type kernel <kernel>)
+  (gethash plugin-id (%kernel-plugin-scopes kernel)))
+
+(defun %ensure-plugin-scope (kernel plugin)
+  (let* ((plugin-id (plugin-id plugin))
+         (existing (gethash plugin-id (%kernel-plugin-scopes kernel))))
+    (if (and existing (not (scope-disposed-p existing)))
+        existing
+        (let ((scope (make-scope :parent (kernel-root-scope kernel)
+                                 :name (list :plugin plugin-id))))
+          (setf (gethash plugin-id (%kernel-plugin-scopes kernel)) scope)
+          scope))))
+
+(defun %dispose-plugin-scope (kernel plugin-id)
+  (let ((scope (gethash plugin-id (%kernel-plugin-scopes kernel))))
+    (when scope
+      (remhash plugin-id (%kernel-plugin-scopes kernel))
+      (scope-dispose scope :signal-errors nil))))
+
+(defmacro %with-plugin-lifecycle ((kernel plugin) &body body)
+  `(let ((*current-kernel* ,kernel)
+         (*current-plugin-id* (plugin-id ,plugin))
+         (*current-plugin-scope* (or (kernel-plugin-scope ,kernel (plugin-id ,plugin))
+                                     (%ensure-plugin-scope ,kernel ,plugin))))
+     ,@body))
+
+(defun %require-plugin-scope (operation)
+  (or *current-plugin-scope*
+      (error 'invalid-scope
+             :reason (format nil "~A requires an active plugin scope." operation))))
+
+(defun plugin-register-effect (function &key description)
+  "Create an effect and attach it to the current plugin scope.
+
+Plugins call this during initialize/start to register reversible
+contributions; stopping, unloading, or failed start disposes them."
+  (let ((scope (%require-plugin-scope 'plugin-register-effect))
+        (owner *current-plugin-id*))
+    (scope-add-effect scope
+                      (make-effect function
+                                   :description description
+                                   :owner owner))))
+
+(defun plugin-contribute (namespace id value &key replace)
+  "Register a scoped contribution in the current plugin scope and return its effect."
+  (let ((scope (%require-plugin-scope 'plugin-contribute)))
+    (scope-register scope namespace id value
+                    :owner *current-plugin-id*
+                    :replace replace)))
+
+(defun plugin-provide-service (id &key dependencies inject factory
+                                         (value nil value-supplied-p)
+                                         (scope :singleton))
+  "Register service ID in the current kernel and attach its disposer to the
+current plugin scope. Returns the <SERVICE-DEFINITION>."
+  (let ((kernel (or *current-kernel*
+                    (error 'invalid-service-definition
+                           :reason "plugin-provide-service requires an active kernel.")))
+        (plugin-scope (%require-plugin-scope 'plugin-provide-service)))
+    (let ((effect (apply #'service-registry-register
+                         (kernel-service-registry kernel)
+                         id
+                         (append (list :dependencies dependencies
+                                       :inject inject
+                                       :factory factory
+                                       :scope scope
+                                       :owner *current-plugin-id*)
+                                 (when value-supplied-p (list :value value))))))
+      (scope-add-effect plugin-scope effect)
+      (service-registry-find (kernel-service-registry kernel) id))))
+
+(defun plugin-listen-event (type handler &key (priority 0) once-p)
+  "Register a global typed event listener whose disposer is owned by the current
+plugin scope. Returns the listener <EFFECT>."
+  (let ((kernel (or *current-kernel*
+                    (error 'invalid-event-handler
+                           :reason "plugin-listen-event requires an active kernel.")))
+        (plugin-scope (%require-plugin-scope 'plugin-listen-event)))
+    (let ((effect (event-registry-register (kernel-event-registry kernel)
+                                           type handler
+                                           :priority priority
+                                           :once-p once-p
+                                           :owner *current-plugin-id*)))
+      (scope-add-effect plugin-scope effect)
+      effect)))
+
 (defun %call-plugin-initialize (kernel plugin)
   (%ensure-plugin-status plugin '(:registered :stopped) 'plugin-initialize)
-  (handler-case
-      (plugin-initialize plugin (kernel-context kernel))
-    (error (condition)
-      (setf (plugin-status plugin) :failed)
-      (%emit-event kernel :failed plugin :condition condition)
-      (error condition)))
+  (%with-plugin-lifecycle (kernel plugin)
+    (handler-case
+        (plugin-initialize plugin (kernel-context kernel))
+      (error (condition)
+        (%dispose-plugin-scope kernel (plugin-id plugin))
+        (setf (plugin-status plugin) :failed)
+        (%emit-event kernel :failed plugin :condition condition)
+        (error condition))))
   (setf (plugin-status plugin) :initialized)
   (%emit-event kernel :initialized plugin)
   plugin)
 
 (defun %call-plugin-start (kernel plugin)
   (%ensure-plugin-status plugin '(:initialized) 'plugin-start)
-  (handler-case
-      (plugin-start plugin (kernel-context kernel))
-    (error (condition)
-      (setf (plugin-status plugin) :failed)
-      (%emit-event kernel :failed plugin :condition condition)
-      (error condition)))
+  (%with-plugin-lifecycle (kernel plugin)
+    (handler-case
+        (plugin-start plugin (kernel-context kernel))
+      (error (condition)
+        (%dispose-plugin-scope kernel (plugin-id plugin))
+        (setf (plugin-status plugin) :failed)
+        (%emit-event kernel :failed plugin :condition condition)
+        (error condition))))
   (setf (plugin-status plugin) :started)
   (%emit-event kernel :started plugin)
   plugin)
 
 (defun %call-plugin-stop (kernel plugin)
   (%ensure-plugin-status plugin '(:initialized :started) 'plugin-stop)
-  (handler-case
-      (plugin-stop plugin (kernel-context kernel))
-    (error (condition)
-      (%emit-event kernel :failed plugin :condition condition)
-      (error condition)))
+  (%with-plugin-lifecycle (kernel plugin)
+    (handler-case
+        (plugin-stop plugin (kernel-context kernel))
+      (error (condition)
+        (%emit-event kernel :failed plugin :condition condition)
+        (error condition))))
   (setf (plugin-status plugin) :stopped)
   (%emit-event kernel :stopped plugin)
+  (let ((disposal-errors (%dispose-plugin-scope kernel (plugin-id plugin))))
+    (when disposal-errors
+      (diagnostics-emit (kernel-context kernel)
+                        :error
+                        (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                                (plugin-id plugin) (length disposal-errors))
+                        :data (list :plugin-id (plugin-id plugin)
+                                    :errors disposal-errors))))
   plugin)
 
 (defun %stop-plugins (kernel plugins)
@@ -294,9 +437,18 @@ plugins that were initialized during this call (best effort) and put KERNEL
 into state :STOPPED before re-signaling the original condition."
   (check-type kernel <kernel>)
   (%ensure-kernel-state kernel '(:created) 'kernel-start)
-  (let ((order (%resolve-start-order kernel))
-        (context (kernel-context kernel))
-        (attempted '()))
+  (let* ((context (kernel-context kernel))
+         (effective-config
+           (handler-case
+               (effective-config (kernel-config kernel))
+             (config-validation-error (condition)
+               (diagnostics-emit context :error
+                                 (format nil "Kernel configuration validation failed: ~A"
+                                         condition)
+                                 :data (list :condition condition))
+               (error condition))))
+         (order (%resolve-start-order kernel))
+         (attempted '()))
     (handler-case
         (progn
           (dolist (plugin order)
@@ -305,6 +457,15 @@ into state :STOPPED before re-signaling the original condition."
             (%call-plugin-start kernel plugin))
           (setf (%kernel-start-order kernel) order)
           (setf (kernel-state kernel) :running)
+          (diagnostics-emit context
+                            :info
+                            (format nil "Kernel configuration resolved (~D layer~:P, ~D key~:P)."
+                                    (length (layered-config-layers (kernel-config kernel)))
+                                    (floor (length effective-config) 2))
+                            :data (list :layer-names (mapcar #'config-layer-name
+                                                             (layered-config-layers (kernel-config kernel)))
+                                        :effective-keys (loop for (key nil) on effective-config
+                                                              by #'cddr collect key)))
           (diagnostics-emit context
                             :info
                             (format nil "Kernel started with ~D plugin~:P."
@@ -343,3 +504,54 @@ signaled with the collected conditions."
         (progn
           (diagnostics-emit (kernel-context kernel) :info "Kernel stopped.")
           kernel))))
+
+;;; Plugin transactions
+
+(defclass <plugin-transaction> ()
+  ((operation :initarg :operation
+              :reader plugin-transaction-operation)
+   (plugin-id :initarg :plugin-id
+              :reader plugin-transaction-plugin-id)
+   (status :initarg :status
+           :initform :pending
+           :accessor plugin-transaction-status)
+   (plugin :initarg :plugin
+           :initform nil
+           :reader plugin-transaction-plugin)
+   (new-plugin :initarg :new-plugin
+               :initform nil
+               :reader plugin-transaction-new-plugin)
+   (condition :initarg :condition
+              :initform nil
+              :accessor plugin-transaction-condition)
+   (rollback-errors :initarg :rollback-errors
+                    :initform nil
+                    :accessor plugin-transaction-rollback-errors))
+  (:documentation "Audit record for a transactional plugin replace/unload operation."))
+
+(defun %begin-plugin-transaction (kernel operation plugin-id &key plugin new-plugin)
+  (let ((transaction (make-instance '<plugin-transaction>
+                                    :operation operation
+                                    :plugin-id plugin-id
+                                    :plugin plugin
+                                    :new-plugin new-plugin)))
+    (setf (%kernel-transactions kernel)
+          (append (%kernel-transactions kernel) (list transaction)))
+    transaction))
+
+(defun %finish-plugin-transaction (transaction status &key condition rollback-errors)
+  (setf (plugin-transaction-status transaction) status
+        (plugin-transaction-condition transaction) condition
+        (plugin-transaction-rollback-errors transaction) rollback-errors)
+  transaction)
+
+(defun %snapshot-context (context)
+  (loop for key in (context-keys context)
+        collect (cons key (context-get context key nil))))
+
+(defun %restore-context (context snapshot)
+  (dolist (key (context-keys context))
+    (context-remove context key))
+  (dolist (entry snapshot)
+    (context-set context (car entry) (cdr entry)))
+  context)

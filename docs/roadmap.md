@@ -716,7 +716,7 @@ API e2e tests are opt-in and deterministic when keyless. All checks pass via
 `./scripts/check.sh` (zero compiler warnings, 3105 FiveAM checks with 2 opt-in
 skips, and 3 Emacs ERT tests).
 
-## M14 — Plugin kernel 2.0: services, effects, scopes, and layered configuration (next)
+## M14 — Plugin kernel 2.0: services, effects, scopes, and layered configuration (complete)
 
 Type: Refactor M0/M1. Depends on M8–M11 (can run in parallel after M8).
 Priority: P0/P1.
@@ -724,30 +724,61 @@ Priority: P0/P1.
 Goal: evolve the kernel into a service/scope/effect kernel while keeping it
 small and Lisp-native; avoid copying package-manager/HMR complexity.
 
-Scope:
+Delivered:
 
-- Named service registry with explicit dependency declarations (`inject`-style),
-  typed events with dispatch modes (`emit`/`waterfall`/`parallel`/`serial`/
-  `bail`), and reversible registrations via disposers/effects.
-- Per-agent/per-subagent scopes with isolated contributions and shared
-  lifetimes; refactor tool, skill, prompt and provider registries to honor
-  scopes without global mutable state.
-- Transactional plugin replacement/unload: dispose old contributions only after
-  new plugin validation/start succeeds or roll back to a known safe state;
-  explicit failure classification and diagnostics.
-- Layered configuration/profile composition (defaults < bundle/profile < project
-  < local overrides) with schema validation, effective-config and schema dump
-  commands, and startup diagnostics. Keep marketplace/HMR/module hot-swap
-  deferred.
-- Config/settings introspection APIs exposed through M7 control plane and M16
-  protocol.
+- Reversible `<effect>` disposers (`effects.lisp`): idempotent
+  `effect-dispose`, disposed/failed flags, captured condition, metadata, and
+  reverse-order error-aggregating `dispose-effects`.
+- Hierarchical `<scope>` model (`scopes.lisp`): parent/child lifetimes,
+  namespaced contributions with inheritance and in-place overrides, sibling
+  isolation, `scope-register/find/get/remove/keys/effective-entries`, LIFO
+  child/effect disposal, disposal error aggregation, `with-scope`, kernel root
+  scope, per-plugin child scopes, and dynamic lifecycle bindings.
+- Named `<service-registry>` (`services.lisp`): explicit dependencies,
+  injection maps, factory/value definitions, singleton/transient lifetimes,
+  cycle/missing/factory error conditions, cache reset, `service-inject`, and
+  reversible registration effects.
+- Typed events (`typed-events.lisp`, `kernel-events.lisp`): `<runtime-event>`,
+  `<event-context>`, `<event-listener>`, `<event-registry>`, priorities, once
+  listeners, scoped eligibility, `:emit`/`:waterfall`/`:parallel`/`:serial`/
+  `:bail` dispatch modes, isolated handler errors, deterministic parallel merge,
+  and kernel event helpers.
+- Scoped registries: tool, provider, skill, and prompt registries accept an
+  optional scope and layer scoped contributions over local entries; agents and
+  subagents validate live scopes, create scoped default tool registries, and
+  subagent runs create/dispose a fresh child run scope.
+- Plugin lifecycle helpers (`plugin-register-effect`, `plugin-contribute`,
+  `plugin-provide-service`, `plugin-listen-event`) attached to the active plugin
+  scope and disposed on stop/unload/failed start; failed plugin scopes are
+  disposed before rollback.
+- Transactional unload/replace (`kernel.lisp`, `dynamic.lisp`): validation
+  before mutation, context/registry/start-order snapshots, old-scope disposal,
+  new-plugin rollback and old-plugin reinitialize/restart, `:rolled-back`/
+  `:rollback-failed` audit records, diagnostics, and `plugin-unload-error` /
+  `plugin-replace-error` with cause and rollback errors.
+- Layered configuration (`layered-config.lisp`): named priority-ordered layers
+  (defaults < bundle < profile < project < local), schema/type/default/required
+  validation, unknown-key rejection, deterministic effective config, schema and
+  effective dumps/renderers, and kernel startup configuration diagnostics.
+- Control-plane M14 introspection: `kernel-config-data`,
+  `kernel-config-schema-data`, `kernel-services-data`,
+  `kernel-transactions-data`, and matching `render-kernel-*` renderers.
+- FiveAM suite `:lisp-harness.kernel.v2` (`tests/kernel-v2-tests.lisp`) and
+  updated dynamic rollback tests covering effects/scopes, services, events,
+  scoped registries/agents/subagents, plugin lifecycle disposal, transactional
+  unload/replace/rollback-failure, layered config validation/precedence/startup
+  diagnostics, and control-plane data/renderers.
 
-Acceptance verification: unloading a plugin disposes every contribution; scoped
-tools/skills/prompts differ per agent; event dispatch short-circuit/ordering
-tests pass; config composition/dump tests show precedence and validation; no
-regressions in existing plugin lifecycle/manifest suites.
+Acceptance verification: unloading/stopping/failed-start disposes every
+plugin contribution; scoped tools/skills/prompts/providers differ per agent and
+sibling scope; event dispatch ordering/short-circuit/parallel/scope tests pass;
+config composition/dump/validation/precedence tests pass; transactional replace
+success/rollback/rollback-failed and unload failure restore tests pass; no
+regressions in plugin lifecycle/manifest suites. All checks pass via
+`./scripts/check.sh` (zero compiler warnings, 3583 FiveAM checks with 2 opt-in
+skips, and 3 Emacs ERT tests).
 
-## M15 — Orchestration 2.0: skills catalog, durable subagents, teams, planning
+## M15 — Orchestration 2.0: skills catalog, durable subagents, teams, planning (next)
 
 Type: Refactor/extend M6. Depends on M8, M9, M14. Priority: P1.
 

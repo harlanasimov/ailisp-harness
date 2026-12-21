@@ -17,7 +17,27 @@
                 #:plugin-info-optional-dependencies
                 #:plugin-info-version-requirements
                 #:plugin-info-config
-                #:plugin-info-class-name)
+                #:plugin-info-class-name
+                #:kernel-config
+                #:kernel-effective-config
+                #:kernel-service-registry
+                #:kernel-transactions
+                #:layered-config-dump
+                #:render-effective-config
+                #:render-config-schema
+                #:service-registry-ids
+                #:service-registry-find
+                #:service-definition-id
+                #:service-definition-dependencies
+                #:service-definition-inject
+                #:service-definition-scope
+                #:service-definition-owner
+                #:service-definition-value-supplied-p
+                #:plugin-transaction-operation
+                #:plugin-transaction-plugin-id
+                #:plugin-transaction-status
+                #:plugin-transaction-condition
+                #:plugin-transaction-rollback-errors)
   (:import-from #:lisp-harness.tools
                 #:<tool-call>
                 #:tool-call-id
@@ -107,6 +127,15 @@
    #:plugins-data
    #:render-kernel
    #:render-plugins
+   ;; Configuration, services, and transaction inspection
+   #:kernel-config-data
+   #:kernel-config-schema-data
+   #:kernel-services-data
+   #:kernel-transactions-data
+   #:render-kernel-config
+   #:render-kernel-config-schema
+   #:render-kernel-services
+   #:render-kernel-transactions
    ;; Session inspection
    #:sessions-data
    #:session-data

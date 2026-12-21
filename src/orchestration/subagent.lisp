@@ -12,8 +12,11 @@
    (system-prompt :initarg :system-prompt
                   :initform nil
                   :reader subagent-system-prompt)
+   (scope :initarg :scope
+          :initform nil
+          :reader subagent-scope)
    (tool-registry :initarg :tool-registry
-                  :initform (make-tool-registry)
+                  :initform nil
                   :reader subagent-tool-registry)
    (tool-executor :initarg :tool-executor
                   :initform (make-tool-executor)
@@ -45,6 +48,7 @@
           (provider-id (subagent-provider-id subagent))
           (model (subagent-model subagent))
           (system-prompt (subagent-system-prompt subagent))
+          (scope (subagent-scope subagent))
           (tool-registry (subagent-tool-registry subagent))
           (tool-executor (subagent-tool-executor subagent))
           (max-turns (subagent-max-turns subagent))
@@ -61,6 +65,9 @@
         (invalid (format nil "Model must be a non-empty string, got ~S." model)))
       (unless (or (null system-prompt) (stringp system-prompt))
         (invalid (format nil "System prompt must be NIL or a string, got ~S." system-prompt)))
+      (when scope
+        (unless (and (typep scope '<scope>) (not (scope-disposed-p scope)))
+          (invalid (format nil "Scope must be a live <SCOPE>, got ~S." scope))))
       (unless (typep tool-registry '<tool-registry>)
         (invalid (format nil "Tool registry must be a <TOOL-REGISTRY>, got ~S."
                          tool-registry)))
@@ -89,7 +96,8 @@
         (invalid (format nil "Timeout must be NIL or a positive real, got ~S." timeout))))))
 
 (defun make-subagent (&key id provider-id model system-prompt
-                           (tool-registry (make-tool-registry))
+                           scope
+                           (tool-registry nil tool-registry-supplied-p)
                            (tool-executor (make-tool-executor))
                            (max-turns 4)
                            (max-tool-calls 8)
@@ -98,20 +106,30 @@
   "Create and validate a <SUBAGENT> specification.
 
 MAX-TURNS bounds agent model calls (default 4). MAX-TOOL-CALLS bounds executed
-tool calls (default 8; NIL means unlimited)."
-  (make-instance '<subagent>
+tool calls (default 8; NIL means unlimited). SCOPE optionally scopes the
+subagent and its default tool registry."
+  (when scope
+    (unless (and (typep scope '<scope>) (not (scope-disposed-p scope)))
+      (error 'invalid-subagent
+             :reason (format nil "Scope must be a live <SCOPE>, got ~S." scope))))
+  (let ((effective-tool-registry
+          (if tool-registry-supplied-p
+              tool-registry
+              (make-tool-registry :scope scope))))
+    (make-instance '<subagent>
                  :id id
                  :provider-id provider-id
                  :model model
                  :system-prompt system-prompt
-                 :tool-registry tool-registry
+                 :scope scope
+                 :tool-registry effective-tool-registry
                  :tool-executor tool-executor
                  :max-turns max-turns
                  :max-tool-calls max-tool-calls
                  :temperature temperature
                  :max-tokens max-tokens
                  :retry-policy retry-policy
-                 :timeout timeout))
+                 :timeout timeout)))
 
 ;;; Isolated context and budgeted execution
 
@@ -214,23 +232,23 @@ copied, and mutations to the child do not affect the parent."
 (defun run-subagent (parent-context subagent task
                      &key (max-turns nil max-turns-supplied-p)
                           (max-tool-calls nil max-tool-calls-supplied-p)
-                          (context-factory nil context-factory-supplied-p))
+                          (context-factory nil context-factory-supplied-p)
+                          (scope nil scope-supplied-p))
   "Run SUBAGENT for TASK in a fresh isolated context and return a <SUBAGENT-RUN-RESULT>.
 
 PARENT-CONTEXT supplies providers for the default isolated context; the child
 context is fresh and mutations do not leak to the parent. MAX-TURNS defaults to
 SUBAGENT-MAX-TURNS and MAX-TOOL-CALLS defaults to SUBAGENT-MAX-TOOL-CALLS.
-Execution errors are captured in the returned result with status :ERROR rather
-than re-signaled."
+SCOPE optionally supplies a parent scope for a per-run child scope (disposed
+after the run); otherwise SUBAGENT-SCOPE is used. Execution errors are captured
+in the returned result with status :ERROR rather than re-signaled."
   (check-type parent-context <context>)
   (check-type subagent <subagent>)
   (unless (stringp task)
     (error 'invalid-subagent-execution
            :reason (format nil "Subagent task must be a string, got ~S." task)))
   (let* ((effective-max-turns
-           (if max-turns-supplied-p
-               max-turns
-               (subagent-max-turns subagent)))
+           (if max-turns-supplied-p max-turns (subagent-max-turns subagent)))
          (effective-max-tool-calls
            (if max-tool-calls-supplied-p
                max-tool-calls
@@ -238,7 +256,15 @@ than re-signaled."
          (resolved-context-factory
            (if (and context-factory-supplied-p context-factory)
                (%normalize-context-factory context-factory)
-               #'%default-subagent-context-factory)))
+               #'%default-subagent-context-factory))
+         (scope-parent (if scope-supplied-p scope (subagent-scope subagent)))
+         (run-scope (when scope-parent
+                      (unless (typep scope-parent '<scope>)
+                        (error 'invalid-subagent-execution
+                               :reason (format nil "Subagent scope must be NIL or a <SCOPE>, got ~S."
+                                               scope-parent)))
+                      (scope-child scope-parent
+                                   :name (list (subagent-id subagent) :run)))))
     (unless (and (integerp effective-max-turns) (plusp effective-max-turns))
       (error 'invalid-subagent-execution
              :reason (format nil "Max turns must be a positive integer, got ~S."
@@ -252,78 +278,90 @@ than re-signaled."
                      effective-max-tool-calls)))
     (let ((budgeted nil)
           (child-context nil))
-      (handler-case
-          (let* ((context (funcall resolved-context-factory parent-context subagent)))
-            (unless (typep context '<context>)
-              (error 'invalid-subagent-execution
-                     :reason (format nil "Context factory returned ~S, not a <CONTEXT>."
-                                     context)))
-            (setf child-context context
-                  budgeted (make-instance '<budgeted-tool-executor>
-                                          :inner (subagent-tool-executor subagent)
-                                          :max-tool-calls effective-max-tool-calls))
-            (let* ((agent
-                     (make-agent :context context
-                                 :provider-id (subagent-provider-id subagent)
-                                 :model (subagent-model subagent)
-                                 :system-prompt (subagent-system-prompt subagent)
-                                 :tool-registry (subagent-tool-registry subagent)
-                                 :tool-executor budgeted
-                                 :max-turns effective-max-turns
-                                 :temperature (subagent-temperature subagent)
-                                 :max-tokens (subagent-max-tokens subagent)
-                                 :retry-policy (subagent-retry-policy subagent)
-                                 :timeout (subagent-timeout subagent))))
-              (conversation-append-message (agent-conversation agent)
-                                           (make-user-message task))
-              (let* ((run-result (run-agent agent))
-                     (final-message (agent-run-result-final-message run-result))
-                     (output (if final-message
-                                 (message-content final-message)
-                                 ""))
-                     (stop-reason (agent-run-result-stop-reason run-result))
-                     (turns (agent-run-result-turns run-result))
-                     (tool-calls (%budgeted-tool-executor-used budgeted))
-                     (exceeded-p (or (%budgeted-tool-executor-exceeded-p budgeted)
-                                     (eq stop-reason :max-turns))))
-                (make-instance '<subagent-run-result>
-                               :subagent-id (subagent-id subagent)
-                               :task task
-                               :status :ok
-                               :condition nil
-                               :agent-run-result run-result
-                               :output output
-                               :stop-reason stop-reason
-                               :turns turns
-                               :tool-call-count tool-calls
-                               :budget-exceeded-p exceeded-p
-                               :agent agent
-                               :context context))))
-        (error (condition)
-          (make-instance '<subagent-run-result>
-                         :subagent-id (subagent-id subagent)
-                         :task task
-                         :status :error
-                         :condition condition
-                         :agent-run-result nil
-                         :output nil
-                         :stop-reason nil
-                         :turns 0
-                         :tool-call-count
-                         (if budgeted
-                             (%budgeted-tool-executor-used budgeted)
-                             0)
-                         :budget-exceeded-p
-                         (if budgeted
-                             (%budgeted-tool-executor-exceeded-p budgeted)
-                             nil)
-                         :agent nil
-                         :context child-context))))))
+      (unwind-protect
+           (handler-case
+               (let* ((context (funcall resolved-context-factory parent-context subagent)))
+                 (unless (typep context '<context>)
+                   (error 'invalid-subagent-execution
+                          :reason (format nil "Context factory returned ~S, not a <CONTEXT>."
+                                          context)))
+                 (setf child-context context
+                       budgeted (make-instance '<budgeted-tool-executor>
+                                               :inner (subagent-tool-executor subagent)
+                                               :max-tool-calls effective-max-tool-calls))
+                 (let* ((tool-registry
+                          (if run-scope
+                              (make-tool-registry
+                               :definitions (tool-registry-definitions
+                                             (subagent-tool-registry subagent))
+                               :scope run-scope)
+                              (subagent-tool-registry subagent)))
+                        (agent
+                          (make-agent :context context
+                                      :provider-id (subagent-provider-id subagent)
+                                      :model (subagent-model subagent)
+                                      :system-prompt (subagent-system-prompt subagent)
+                                      :scope run-scope
+                                      :tool-registry tool-registry
+                                      :tool-executor budgeted
+                                      :max-turns effective-max-turns
+                                      :temperature (subagent-temperature subagent)
+                                      :max-tokens (subagent-max-tokens subagent)
+                                      :retry-policy (subagent-retry-policy subagent)
+                                      :timeout (subagent-timeout subagent))))
+                   (conversation-append-message (agent-conversation agent)
+                                                (make-user-message task))
+                   (let* ((run-result (run-agent agent))
+                          (final-message (agent-run-result-final-message run-result))
+                          (output (if final-message
+                                      (message-content final-message)
+                                      ""))
+                          (stop-reason (agent-run-result-stop-reason run-result))
+                          (turns (agent-run-result-turns run-result))
+                          (tool-calls (%budgeted-tool-executor-used budgeted))
+                          (exceeded-p (or (%budgeted-tool-executor-exceeded-p budgeted)
+                                          (eq stop-reason :max-turns))))
+                     (make-instance '<subagent-run-result>
+                                    :subagent-id (subagent-id subagent)
+                                    :task task
+                                    :status :ok
+                                    :condition nil
+                                    :agent-run-result run-result
+                                    :output output
+                                    :stop-reason stop-reason
+                                    :turns turns
+                                    :tool-call-count tool-calls
+                                    :budget-exceeded-p exceeded-p
+                                    :agent agent
+                                    :context context))))
+             (error (condition)
+               (make-instance '<subagent-run-result>
+                              :subagent-id (subagent-id subagent)
+                              :task task
+                              :status :error
+                              :condition condition
+                              :agent-run-result nil
+                              :output nil
+                              :stop-reason nil
+                              :turns 0
+                              :tool-call-count
+                              (if budgeted
+                                  (%budgeted-tool-executor-used budgeted)
+                                  0)
+                              :budget-exceeded-p
+                              (if budgeted
+                                  (%budgeted-tool-executor-exceeded-p budgeted)
+                                  nil)
+                              :agent nil
+                              :context child-context)))
+        (when run-scope
+          (scope-dispose run-scope :signal-errors nil))))))
 
 (defun run-subagent-tasks (parent-context subagent tasks
                            &key (max-turns nil max-turns-supplied-p)
                                 (max-tool-calls nil max-tool-calls-supplied-p)
-                                (context-factory nil context-factory-supplied-p))
+                                (context-factory nil context-factory-supplied-p)
+                                (scope nil scope-supplied-p))
   "Run TASKS sequentially as separate isolated subagent executions.
 
 Each task receives a fresh isolated context and fresh budgets. Return the list
@@ -337,7 +375,8 @@ of <SUBAGENT-RUN-RESULT> objects in task order."
           (append (when max-turns-supplied-p (list :max-turns max-turns))
                   (when max-tool-calls-supplied-p (list :max-tool-calls max-tool-calls))
                   (when context-factory-supplied-p
-                    (list :context-factory context-factory))))
+                    (list :context-factory context-factory))
+                  (when scope-supplied-p (list :scope scope))))
         (results '()))
     (dolist (task tasks (nreverse results))
       (push (apply #'run-subagent parent-context subagent task arguments) results))))

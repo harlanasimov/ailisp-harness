@@ -4,7 +4,11 @@
                 #:harness-error
                 #:<context>
                 #:context-get
-                #:context-set)
+                #:context-set
+                #:<scope>
+                #:scope-find
+                #:scope-effective-entries
+                #:scope-register)
   (:import-from #:lisp-harness.tools
                 #:<tool-definition>
                 #:tool-definition-id
@@ -153,6 +157,8 @@
    #:prompt-registry-retire
    #:prompt-registry-find
    #:prompt-registry-sections
+   #:prompt-registry-scope
+   #:prompt-registry-attach-scope
    #:prompt-registry-notices
    #:prompt-registry-clear-notices
    #:<prompt-snapshot>
