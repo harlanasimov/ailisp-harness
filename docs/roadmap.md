@@ -260,15 +260,457 @@ Delivered:
 compiler warnings, all FiveAM checks, warning-free Emacs byte compilation, and
 all ERT tests; no user global Emacs/SBCL configuration is modified.
 
-## Next extension candidates
+## DeepSeek Harness comparison and post-M7 plan
 
-- Concrete LLM HTTP provider adapters with external credential resolution.
-- Optional session persistence hooks and workflow result persistence.
-- Parallel subagent execution and richer budget/approval policies.
-- Richer Emacs UI (structured widgets, live refresh, interactive approvals).
+Reference baseline researched on 2026-12-21:
+
+- Official repository: `https://github.com/deepseek-ai/deepseek-harness`
+  (MIT, TypeScript, developer preview, commit `9e7a0955611d0ce6ad198b8b750cbb90ee1d120b`,
+  version `0.3.0-rc.4`, 2026-12-17).
+- Official documentation: `https://deepseek-harness.github.io/deepseek-harness/`.
+- Official package: `https://www.npmjs.com/package/@deepseek-ai/dsh`.
+- DeepSeek Harness is an experimental developer preview and explicitly warns
+  about compatibility-breaking changes and that sandbox/approval controls are
+  mitigations, not a security boundary.
+
+Verified architectural findings from official docs and source:
+
+1. **Plugin kernel** — vendored Cordis gives named services, `inject`
+   dependencies, typed events with `emit`/`waterfall`/`parallel`/`serial`/`bail`
+   dispatch, reversible effects/disposers, scoped registrations, profiles,
+   bundles, layered patches, config schema/dump, diagnostics and runtime
+   inspection.
+2. **Event-sourced agent runtime** — an append-only `SessionEvent` log is the
+   single source of truth; model history is derived from the log
+   (“model-visible means logged”). Turns contain steps (one model request plus
+   its tool calls), failed/retried attempts are recorded without entering model
+   history, and retries execute at durable agent-step boundaries.
+3. **Guarded tool pipeline** — one centralized pipeline logs tool calls, runs
+   pre-execute hooks, enforces monotonic deny-only guards, performs fail-closed
+   one-shot approval (`ask`/`never`), freezes arguments before approval, runs
+   execute/post-execute wrappers, and records durable result events. Tools have
+   schemas, output contracts, timeout metadata, concurrency classification and
+   optional projectors. Sandbox policy is per-call and fail-closed when no
+   backend is usable.
+4. **Provider-neutral LLM streaming** — closed stream chunk protocol with
+   content blocks (text, reasoning, image, file, tool-call), block assembly,
+   usage/finish/error/abort terminal states, structured failure codes, idle
+   timeouts, adapter-owned raw tool-call JSON, and replay/fault-injection test
+   support.
+5. **Durable sessions and context governance** — single-writer persistence
+   handles, write-behind batching, checkpoint policy before model calls/top-level
+   tool side effects, crash-recovery closers, projections, fork/query/search,
+   versioned format migrations, prompt section assembly, workspace instruction
+   loading, token metering, compaction, tool-result pruning, attachments/spill.
+6. **Skills and multi-agent** — layered skill registries with a durable
+   model-facing catalog and lazy loader; subagent provider registry with local
+   spawn/fork, durable child sessions, capacity/depth limits, messaging,
+   interruption; Agent Teams task DAG; todo, plan mode, goals, schedules and
+   background jobs. There is no first-class workflow engine in the current
+   DeepSeek Harness tree (an older dynamic-workflow design is archived).
+7. **External surfaces** — ACP server, JSON-RPC SDKs, Web Remote API and runtime
+   inspection; there is no official Emacs/SLY integration. DeepSeek Harness does
+   not ship an owned long-term vector memory store, an evaluation harness, OTel
+   trace spans or container packaging.
+
+### What Lisp Harness should preserve
+
+- CLOS/generic-function protocols, explicit context dependency injection, small
+  plugin kernel and one-way ASDF dependency layering.
+- Plugin lifecycle, config contract, events, diagnostics, introspection and
+  manifest loader (evolve, do not discard).
+- Provider-neutral fake provider, canonical error taxonomy, timeout/retry layer
+  and deterministic test discipline.
+- Tool definition vs execution separation, explicit permission declarations,
+  approval hook protocol and application-level filesystem/process boundaries.
+- Structured conversation/trace snapshots, safe S-expression persistence,
+  replay isolation, control-plane inspection and project-local Emacs buffers —
+  Emacs integration is ahead of DeepSeek Harness and should remain a first-class
+  adapter.
+- Zero-warning forced compilation, FiveAM suites, Emacs ERT checks and ADR/
+  architecture documentation.
+
+### P0 — must refactor before adding broad capabilities
+
+| Area | Current M0–M7 state | Required change |
+| --- | --- | --- |
+| Agent/session source of truth | Conversation and trace are separate mutable agent objects; session persistence stores a whole snapshot | Introduce append-only session event log; derive model-visible messages and trace projections from events; explicit turn/step state machine and durable attempt/retry records |
+| Tool security pipeline | Permission/approval checks live inside executor method; trace records raw model arguments; no pre/post pipeline, audit events, monotonic guards, cancellation or concurrency classification | Centralize execution pipeline; freeze arguments before approval; record exact normalized/executed arguments and approval decisions as durable events; deny-only guards; sandbox policy seam |
+| LLM stream/error/retry contract | Stream supports only text delta + finish; retry wraps provider call at client helper; no cancellation, reasoning/content blocks, structured failure code, durable retry events | Streaming v2 with content blocks and terminal error/abort; structured error codes; cancellation; retry moved to durable agent-step boundary |
+| Kernel services/scopes | Context is a simple key/value service bag; plugin registrations lack disposers/effects and per-agent scoping; replacement not transactional | Service injection/declarations, typed event dispatch modes, reversible effects/disposers, scoped registries, transactional plugin replacement and layered config introspection |
+| Control plane | Emacs/SLY calls read live Lisp objects and render strings synchronously | Define UI-neutral versioned protocol with snapshots/cursors/reconnect and lifecycle/prompt/cancel/approval RPC; make SLY/Emacs one adapter |
+| Orchestration durability | Workflows/subagents are in-memory with no durable child sessions, fork, cancellation, capacity or structured run persistence | Durable subagent sessions/providers and workflow run state; structured outputs; cancellation; task DAG/planning primitives |
+
+### P1 — missing core capabilities
+
+- Durable session handles, checkpoints, crash recovery, projections, queries,
+  fork and format migrations; recorded-session replay provider and snapshot
+  fixtures.
+- Context governance: ordered system-prompt sections, cache-safe dynamic prompt
+  context, workspace instruction chains (`AGENTS.md` etc.), token meter,
+  compaction and tool-result pruning, attachment/spill abstractions.
+- Concrete DeepSeek and OpenAI-compatible HTTP/SSE providers with credential
+  references resolved externally and key-gated e2e tests; no hardcoded secrets.
+- OS-level sandbox backend protocol (best-effort Linux bwrap/Landlock, macOS
+  Seatbelt, Windows restricted token) with per-call policy, fail-closed
+  availability and explicit full/partial enforcement reporting.
+- Layered skills catalog/lazy `skill` tool; durable subagent sessions, fork,
+  capacity/depth, messaging/cancel; task DAG, todo/plan/goals, schedules/jobs.
+- MCP client/manager/resources exposed through the guarded tool pipeline;
+  LSP-backed code navigation tools.
+- Headless CLI/profile launcher, config dump/introspection, and versioned
+  external control protocol.
+- Adversarial fault-injection fake/mock provider, replay/record/refresh
+  snapshot tests, performance/coverage gates and structured error-code docs.
+
+### Explicitly deferred / do not blindly copy
+
+- Full module HMR, plugin marketplace, package-manager UI and version-exemption
+  workflows (large edge-case surface; keep loader/profiles minimal first).
+- Web/Desktop UI, multi-user server deployment and remote multi-client UI.
+- Owned long-term vector memory store (DeepSeek Harness does not ship one;
+  use durable sessions/query/session references and optional MCP memory first).
+- A scripted first-class workflow engine (DeepSeek Harness archived its dynamic
+  workflow design; keep declarative workflows but add durability, cancellation
+  and structured outputs only when required).
+- Tool execution protocol PTC/`run_code`, Office skills, image pricing/product
+  telemetry and full Windows sandbox parity.
+- OTel distributed trace spans and model-quality evaluation harness (neither is
+  shipped by DeepSeek Harness; keep event-log observability first).
+- ACP/Web Remote compatibility adapters before the Lisp/Emacs-native protocol
+  is stable (`ACP`/SDK adapters can be added later as protocol clients).
+
+## M8 — Event-sourced runtime foundation (next)
+
+Type: Refactor M3/M5 foundation. Depends on M0–M7. Priority: P0.
+
+Goal: make durable, append-only session events the single source of truth for
+model-visible history and runtime state, and replace the implicit loop with an
+explicit turn/step state machine.
+
+Scope:
+
+- Define serializable `<session-event>` types for turn/step boundaries, user/
+  developer/system/assistant messages, assistant attempts/streams, tool calls/
+  results, approvals/permissions, retries, interruption and closers.
+- Add an append-only session log with validation/freeze/derived message history
+  and trace projections; keep compatibility views for existing conversation and
+  trace callers during migration.
+- Refactor `run-agent` into an explicit turn/step state machine with hooks
+  (`pre-step`, request preparation, request error, assistant stream, turn
+  stopping), per-step tool-schema snapshots, inbox/steer/inject/followup/cancel
+  controls and cancellation tokens.
+- Move retry execution from provider client helpers to durable agent-step
+  boundaries; record attempt/retry events and failed/cancelled attempts without
+  adding them to model history.
+- Record permission/approval/tool-side-effect intent before execution and record
+  recovered/unknown outcomes instead of blindly retrying.
+
+Acceptance verification: replaying events reproduces identical model history,
+conversation views and trace; interruption/cancel/retry attempts are visible in
+events but excluded from model messages; tool schema snapshots remain stable
+within a step; all existing suites and new event/state-machine tests pass.
+
+## M9 — Durable persistence, recovery, projections, query, and replay
+
+Type: Extend/refactor M5. Depends on M8. Priority: P0.
+
+Goal: replace snapshot-only persistence with durable append-oriented session
+handles and deterministic replay/query infrastructure.
+
+Scope:
+
+- Persistence capability seam with per-session read/append/flush/close handles,
+  single-writer ownership, bounded write-behind batching, and checkpoint policy
+  before model requests and top-level tool side effects.
+- Backends: append-only S-expression event log with atomic materialization,
+  optional compression/checksums and torn-tail truncation; retain memory and
+  snapshot import compatibility. Keep SQLite/FTS optional/deferred.
+- Crash recovery: preserve interrupted turns by appending synthetic closers for
+  missing tool errors, step end and turn interrupted under write ownership.
+- Versioned session format with adjacent migration edges and immutable
+  generations; projections for messages, trace, tool usage, token usage and
+  compaction state.
+- Session query: id/metadata filters, bounded exact-event reads, lineage/fork
+  cut, full-text search over events; session fork with balanced closers.
+- Recorded replay provider and session snapshot fixtures for replay/record/
+  refresh tests without live model credentials.
+
+Acceptance verification: torn-tail/crash recovery tests, checkpoint/fsync
+ordering tests, migration tests, fork/query tests and byte-for-byte deterministic
+replay from fixtures pass; existing M5 store APIs remain or are migrated with
+documented compatibility wrappers.
+
+## M10 — Context governance, prompt assembly, compaction, and artifacts
+
+Type: New core capability. Depends on M8/M9. Priority: P1.
+
+Goal: control what the model sees and keep context within provider limits
+without losing durable facts.
+
+Scope:
+
+- Ordered prompt-section registry with stable names, static/context-resolved
+  text, replacement/retirement notices and cache-safe dynamic prompt snapshots.
+- Workspace instruction chain loader (`AGENTS.md` and equivalent) with budgets
+  and refresh after edits, recorded as sourced durable messages.
+- Token meter using provider usage anchors plus conservative heuristics;
+  per-model context budget and pressure thresholds.
+- Compaction capability seam (`compact-if-needed`, `compact-now`, region
+  compaction) with log-only compaction events, summary replacement messages,
+  tool-result pruning and context-overflow handling.
+- Attachable immutable content store and spill storage for oversized tool
+  outputs/session references with opaque locators and retrieval guidance;
+  optional deliverable/workspace-diff events.
+
+Acceptance verification: long-history compaction preserves event log facts and
+deterministic replay; token pressure triggers pruning/compaction; context
+overflow classifies and recovers; attachment/spill references survive replay and
+file persistence.
+
+## M11 — Centralized tool execution pipeline, sandbox backend, and concurrency
+
+Type: Refactor M3/M4. Depends on M8/M9. Priority: P0.
+
+Goal: make one guarded execution pipeline the only path from model tool call to
+side effect, with immutable arguments, auditability, cancellation and
+fail-closed sandbox policy.
+
+Scope:
+
+- Pipeline: durable `tool/call` event → pre-execute waterfall hooks → monotonic
+  deny-only guards → fail-closed one-shot approval (`ask`/`never`) → argument
+  snapshot/freeze → execute wrappers (timeout/retry/metrics/cancellation) →
+  post-execute/content projection → durable `tool/result` event.
+- Never allow pre-execute hooks or approval callbacks to rewrite arguments after
+  approval; record exact normalized/executed arguments, permission outcome,
+  approval decision and denial reason in trace/events.
+- Extend tool definitions (without breaking M3/M4 metadata) with output schema/
+  validation, optional content projectors, timeout metadata, host mode and
+  concurrency-safety classification; support parallel-safe vs exclusive tool
+  scheduling in the agent loop.
+- Sandbox backend protocol: per-call read-only/workspace-write/danger-full-access
+  policy, workspace/additional roots, fail-closed `sandbox-unavailable`, full/
+  partial enforcement reporting, and best-effort OS backends (macOS Seatbelt,
+  Linux bwrap/Landlock, Windows restricted token) plus process-tree cleanup and
+  cancellation.
+- Audit/observability events for approval asked/decided and sandbox policy;
+  explicit unknown-outcome semantics for tools whose side effect status cannot
+  be proven.
+
+Acceptance verification: adversarial tests prove denial cannot be re-allowed,
+arguments cannot mutate after approval, denied calls never invoke handlers,
+cancel kills child processes, unavailable sandbox fails closed, and exact
+executed arguments/audit events replay deterministically.
+
+## M12 — LLM streaming protocol v2, cancellation, and fault/replay test support
+
+Type: Refactor M2. Depends on M8/M9. Priority: P0.
+
+Goal: provide a complete provider-neutral streaming and failure contract that
+supports reasoning/content blocks, tool-call deltas, cancellation, structured
+errors and adversarial testing.
+
+Scope:
+
+- Closed stream chunk protocol: block start/end, text delta, reasoning delta,
+  tool-call delta, usage, and terminal finish with stop/tool-calls/max-tokens/
+  error/aborted reasons; content blocks for text, reasoning, images, files and
+  tool calls.
+- Block assembler and assistant-stream accumulator preserving exact stream
+  boundaries/timing data for durable attempts and replay.
+- Structured provider failure codes with message/status/retry-after/request-id/
+  kind; cancellation propagation through provider and stream; prepare-call
+  immutability and adapter-owned replay state.
+- Keep adapters single-attempt (library retries disabled); integrate durable
+  retry scheduling with M8/M9 rather than hiding retries in stream providers.
+- Extend fake/mock provider with partial disconnect, stream stall, empty
+  response, malformed data, context overflow, rate limit, tool-call delta and
+  cancellation scenarios; add replay provider for recorded sessions.
+
+Acceptance verification: all stream terminal states and mid-stream failures are
+covered; cancellation closes streams and leaves durable attempt records;
+replaying recorded streams yields identical assembled messages and events;
+existing providers/tests remain compatible through adapter wrappers.
+
+## M13 — Concrete provider adapters and external credential resolution
+
+Type: New core capability. Depends on M12. Priority: P1.
+
+Goal: connect Lisp Harness to real models without embedding credentials or
+leaking provider details into the agent loop.
+
+Scope:
+
+- DeepSeek Messages adapters over HTTP/SSE (streaming and non-streaming
+  compatibility) with model capability metadata, app attribution headers,
+  idle/total timeouts, retry-after parsing and context-overflow classification.
+- OpenAI-compatible HTTP/SSE adapter for gateways and self-hosted endpoints with
+  configurable base URL, headers and model ids; model catalog is advisory.
+- Credential reference abstraction: config stores env/credential references, not
+  values; resolution from environment or explicit local credential provider;
+  no hardcoded secrets, no logging/persisting secret values.
+- Provider selection via context registry/config; provider diagnostics and
+  key-gated e2e tests that self-skip without credentials; no global state.
+
+Acceptance verification: mock-server HTTP/SSE tests cover success, streaming,
+tool calls, rate limit, timeout, context overflow, malformed responses and
+cancellation; credential values never appear in logs/config dumps/errors; real
+API e2e tests are opt-in and deterministic when keyless.
+
+## M14 — Plugin kernel 2.0: services, effects, scopes, and layered configuration
+
+Type: Refactor M0/M1. Depends on M8–M11 (can run in parallel after M8).
+Priority: P0/P1.
+
+Goal: evolve the kernel into a service/scope/effect kernel while keeping it
+small and Lisp-native; avoid copying package-manager/HMR complexity.
+
+Scope:
+
+- Named service registry with explicit dependency declarations (`inject`-style),
+  typed events with dispatch modes (`emit`/`waterfall`/`parallel`/`serial`/
+  `bail`), and reversible registrations via disposers/effects.
+- Per-agent/per-subagent scopes with isolated contributions and shared
+  lifetimes; refactor tool, skill, prompt and provider registries to honor
+  scopes without global mutable state.
+- Transactional plugin replacement/unload: dispose old contributions only after
+  new plugin validation/start succeeds or roll back to a known safe state;
+  explicit failure classification and diagnostics.
+- Layered configuration/profile composition (defaults < bundle/profile < project
+  < local overrides) with schema validation, effective-config and schema dump
+  commands, and startup diagnostics. Keep marketplace/HMR/module hot-swap
+  deferred.
+- Config/settings introspection APIs exposed through M7 control plane and M16
+  protocol.
+
+Acceptance verification: unloading a plugin disposes every contribution; scoped
+tools/skills/prompts differ per agent; event dispatch short-circuit/ordering
+tests pass; config composition/dump tests show precedence and validation; no
+regressions in existing plugin lifecycle/manifest suites.
+
+## M15 — Orchestration 2.0: skills catalog, durable subagents, teams, planning
+
+Type: Refactor/extend M6. Depends on M8, M9, M14. Priority: P1.
+
+Goal: turn skills/workflows/subagents from in-memory helpers into durable,
+scoped, cancellable orchestration primitives.
+
+Scope:
+
+- Skills: layered discovery priority (project/local/user/bundled), scoped
+  registries, durable model-facing skill catalog injected as a logged message,
+  lazy `skill` loader tool and visibility invalidation; keep deterministic
+  selection as an auxiliary helper.
+- Subagents: named provider registry with local spawn/fork providers (fork
+  inherits/copies parent history), durable child session ownership, capacity and
+  depth limits (`maxActiveSubagents`/`maxDepth`), names vs session ids,
+  messaging/interrupt/wait/cancel and structured child results. External
+  ACP/Codex/Claude/DSH SDK providers are optional adapter interfaces.
+- Agent Teams/task DAG: durable task records with status, `blockedBy` edges,
+  owner ids, advisory write scopes, compare-and-set revisions and projections;
+  model tools to create/update/query tasks.
+- Planning/background: todo write event/tool, soft plan mode/exit-plan tool,
+  same-session goals with continuation, host schedules and background job
+  lifecycle (`registered`/`settled`, output ring, job tools).
+- Workflows: keep declarative sequential workflows, but add durable run/step
+  events, structured outputs, cancellation and approval boundaries; do not build
+  a scripted PTC workflow engine unless a future requirement proves it necessary.
+
+Acceptance verification: layered skill priority and lazy loading tested; forked
+subagent has independent session and inherited history; capacity/depth and
+cancellation tested; task DAG dependencies/revisions/projections replay
+deterministically; workflow cancellation and durable resumption tests pass.
+
+## M16 — UI-neutral control protocol, CLI/headless profiles, and Emacs adapter
+
+Type: Refactor M7. Depends on M8/M9 (and M14/M15 for full orchestration controls).
+Priority: P1.
+
+Goal: replace live-object SLY-only control with a versioned protocol that can
+drive agents/sessions asynchronously and support SLY/Emacs, CLI and future
+clients.
+
+Scope:
+
+- Versioned control protocol with snapshot + cursor follow/reconnect:
+  sessions/agents lifecycle, prompt/steer/followup/cancel, approval and
+  question requests/decisions, introspection, capability discovery, backpressure
+  and bounded event delivery; local socket/stdio transport with local auth.
+- UI-neutral host services/event subscriptions; SLY/Emacs adapter consumes
+  snapshots/events instead of reaching into live CLOS objects; preserve existing
+  inspection commands as a compatibility adapter.
+- Headless CLI/profile launcher (one-shot and interactive), session
+  create/list/resume/query, config/schema dump, plugin diagnostics and exit
+  codes; executable/system packaging strategy.
+- Defer ACP/Web Remote/SDK compatibility adapters until this protocol is stable;
+  design them as protocol clients/adapters, not protocol owners.
+
+Acceptance verification: reconnect resumes from cursor without duplicate/lost
+events; approval roundtrip blocks tool execution until decision; cancel aborts
+run and closes processes; multiple clients observe consistent event ordering;
+Emacs ERT tests cover protocol-backed buffers and approval prompts; CLI
+headless smoke tests pass.
+
+## M17 — External integrations: MCP and LSP tools
+
+Type: New integration capability. Depends on M11/M12/M14. Priority: P1/P2.
+
+Goal: expose external tool and code-intelligence ecosystems through the single
+guarded tool pipeline without bypassing permissions, audit or cancellation.
+
+Scope:
+
+- MCP client for stdio and Streamable HTTP with initialization/negotiation,
+  tool discovery, schema validation, cancellation, timeouts, structured errors,
+  resource tools and server-instruction prompt sections; MCP tools become normal
+  registered scoped tools subject to guards/approval/audit/sandbox policy.
+- MCP manager with settings-driven servers, tool allow/deny restrictions, lazy
+  or on-demand loading policy and diagnostics; limits documented (no prompt
+  templates/elicitation/resource subscriptions initially).
+- LSP client/tool integration for code navigation (definitions, references,
+  symbols, diagnostics) with configured language servers, workspace roots,
+  per-call policy and cancellation.
+- All external tool arguments/results validated as untrusted input, logged as
+  durable events and bounded in size with spill support from M10.
+
+Acceptance verification: mock MCP stdio/HTTP servers exercise discovery, tool
+calls, cancellation, denial and malformed input; MCP tools cannot bypass
+permission/approval pipeline; LSP tests run against deterministic mock server;
+spill/pruning tests preserve replay.
+
+## M18 — Observability, quality gates, and distribution hardening
+
+Type: Cross-cutting hardening. Depends on M8–M17 (incremental). Priority: P2.
+
+Goal: make the runtime measurable, testable and distributable without copying
+DeepSeek Harness’s non-core surfaces.
+
+Scope:
+
+- Session query/projection inspection in control plane/CLI; structured
+  error-code reference and diagnostics reports; optional OTLP/HTTP log/event
+  exporter (keep session log primary; no distributed trace-span requirement).
+- Recorded-session snapshot suites (`replay`/`record`/`refresh`), mock provider
+  fault suite, coverage reporting gate, performance benchmarks with synthetic
+  inputs, and regression checks in `scripts/check.sh`/CI.
+- Build/package a reproducible SBCL executable or ASDF distribution recipe,
+  version metadata and release notes; document external dependencies and
+  runtime requirements.
+- Keep model-quality evaluation harness out of scope unless a separate task
+  requires it; DeepSeek Harness has no shipped eval framework to mirror.
+
+Acceptance verification: documented quality gates run from one command; replay
+fixtures and benchmarks are deterministic; packaged CLI starts and passes
+smoke tests; error-code/observability documentation is complete.
 
 ## Out of scope for now
 
-- Web UI.
+- Web UI and Desktop UI.
 - Multi-user server deployment.
 - Non-SBCL runtime support guarantees.
+- Plugin marketplace, module HMR and package-manager UI (deferred until after
+  M14/M16).
+- Owned vector/long-term memory store, scripted PTC workflow engine, OTel trace
+  spans and model-quality eval harness unless a future requirement explicitly
+  prioritizes them.
