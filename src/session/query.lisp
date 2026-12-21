@@ -89,7 +89,9 @@ session metadata. LIMIT bounds the number of summaries."
                (let ((stored (session-handle-metadata handle)))
                  (when (or (null metadata) (%metadata-matches-p stored metadata))
                    (push (list :id session-id
+                               :title (getf stored :title)
                                :metadata stored
+                               :lineage (session-lineage stored)
                                :generation (session-handle-generation handle)
                                :event-count (session-log-length
                                              (session-handle-log handle)))

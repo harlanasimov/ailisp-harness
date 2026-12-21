@@ -124,6 +124,7 @@
                (:file "persistence")
                (:file "projections")
                (:file "query")
+               (:file "export")
                (:file "memory-backend")
                (:file "file-backend")
                (:file "fixture")))
@@ -238,6 +239,8 @@
   :serial t
   :components ((:file "package")
                (:file "profile")
+               (:file "json")
+               (:file "attachments")
                (:file "interactive")
                (:file "commands")
                (:file "cli")))

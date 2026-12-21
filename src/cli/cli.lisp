@@ -10,6 +10,8 @@
 (defvar *cli-interactive-p* nil)
 (defvar *cli-tty-p* nil)
 (defvar *cli-on-event* nil)
+(defvar *cli-workspace-root* nil)
+(defvar *cli-json-mode-p* nil)
 
 (defun %track-owned-runtime (profile)
   (when (and *cli-track-runtimes-p* profile)
@@ -39,18 +41,25 @@ Usage:
   lisp-harness [--profile FILE] [--session-dir DIR] approvals [--pending-only]
   lisp-harness [--profile FILE] [--session-dir DIR] questions [--pending-only]
   lisp-harness [--profile FILE] [--session-dir DIR] sessions list [--metadata k=v]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions create [ID] [--metadata k=v]
+  lisp-harness [--profile FILE] [--session-dir DIR] sessions create [ID] [--metadata k=v] [--title TITLE]
   lisp-harness [--profile FILE] [--session-dir DIR] sessions resume ID
+  lisp-harness [--profile FILE] [--session-dir DIR] sessions update ID [--title TITLE] [--metadata k=v]
+  lisp-harness [--profile FILE] [--session-dir DIR] sessions fork SOURCE-ID NEW-ID [--title TITLE] [--cut-sequence N]
+  lisp-harness [--profile FILE] [--session-dir DIR] sessions export ID [--format json|markdown] [--cut-sequence N] [--output FILE]
+  lisp-harness [--profile FILE] [--session-dir DIR] sessions replay ID
+  lisp-harness [--profile FILE] [--session-dir DIR] sessions pick
   lisp-harness [--profile FILE] [--session-dir DIR] sessions query [--id ID] [--metadata k=v] [--limit N]
   lisp-harness [--profile FILE] [--session-dir DIR] sessions projection ID [--with-messages] [--with-trace]
   lisp-harness [--profile FILE] [--session-dir DIR] sessions search ID TEXT [--case-sensitive] [--limit N]
   lisp-harness [--profile FILE] [--session-dir DIR] sessions delete ID
+  lisp-harness [--profile FILE] context [SESSION-ID] [--with-prompt] [--with-instructions]
+  lisp-harness [--profile FILE] model [PROVIDER-ID]
   lisp-harness [--profile FILE] config dump
   lisp-harness [--profile FILE] schema dump
   lisp-harness [--profile FILE] diagnostics [report]
   lisp-harness errors
-  lisp-harness [--profile FILE] run [--session ID] [--stream|--no-stream] PROMPT...
-  lisp-harness [--profile FILE] chat [--session ID] [--tui|--plain] [--stream|--no-stream]
+  lisp-harness [--profile FILE] run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--stream|--no-stream] PROMPT...|-
+  lisp-harness [--profile FILE] chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--tui|--plain] [--stream|--no-stream]
   lisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--header K=V] [--max-records N]
 
 Options:
@@ -58,6 +67,10 @@ Options:
   --session-dir DIR    Override durable session directory (file backend).
   --auth-token TOKEN   Local control token (or LISP_HARNESS_CONTROL_TOKEN).
   --session ID         Session id for run/chat (default generated).
+  --session-id ID      Alias for --session.
+  --json               Emit versioned NDJSON run events (schema lisp-harness.run.event v1).
+  --compact            Compact the session context before the first prompt.
+  --attach FILE        Repeatable bounded text file attachment (max 4 files, 64 KiB each, 128 KiB total).
   --metadata KEY=VALUE Repeatable session metadata filter/value.
   --limit N            Bound query/follow results.
   --after N            Event cursor for follow.
@@ -76,6 +89,13 @@ Options:
   --permission-mode MODE  read-only | workspace-write | danger-full-access.
   --approval-policy POLICY  ask | never (never fails closed without asking).
   --add-dir DIR        Repeatable additional filesystem root for read/search tools.
+  --pick-session       Prompt interactively to choose an existing session for chat.
+  --title TITLE        Title for a created/updated/forked session.
+  --format FORMAT      Export format: json or markdown.
+  --cut-sequence N     Export/fork cut at event sequence N (0-based count).
+  --output FILE        Write exported transcript to FILE instead of stdout.
+  --with-prompt        Include assembled prompt text in context output.
+  --with-instructions  Include workspace instruction content in context output.
   --endpoint URL       OTLP/HTTP log endpoint for export otlp.
   --header K=V         Repeatable OTLP HTTP header.
   --max-records N      Maximum OTLP log records per export request.
@@ -149,12 +169,18 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                  ((string= arg "--no-stream") (setf (getf options :no-stream) t))
                  ((string= arg "--tui") (setf (getf options :tui) t))
                  ((string= arg "--plain") (setf (getf options :plain) t))
+                 ((string= arg "--json") (setf (getf options :json) t))
+                 ((string= arg "--compact") (setf (getf options :compact) t))
+                 ((string= arg "--pick-session") (setf (getf options :pick-session) t))
+                 ((string= arg "--with-prompt") (setf (getf options :with-prompt) t))
+                 ((string= arg "--with-instructions") (setf (getf options :with-instructions) t))
                  ((member arg '("--profile" "--session-dir" "--auth-token"
-                                "--session" "--metadata" "--limit" "--after"
+                                "--session" "--session-id" "--metadata" "--limit" "--after"
                                 "--id" "--provider-id" "--model" "--system-prompt"
                                 "--max-turns" "--request-id" "--endpoint"
                                 "--header" "--max-records" "--permission-mode"
-                                "--approval-policy" "--add-dir")
+                                "--approval-policy" "--add-dir" "--attach"
+                                "--title" "--format" "--cut-sequence" "--output")
                           :test #'string=)
                   (unless rest
                     (%usage-error (format nil "Option ~A requires a value." arg)))
@@ -189,17 +215,36 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                       ((string= arg "--add-dir")
                        (setf (getf options :add-dir)
                              (append (getf options :add-dir) (list value))))
+                      ((string= arg "--attach")
+                       (when (zerop (length value))
+                         (%usage-error "--attach requires a non-empty file path."))
+                       (setf (getf options :attach)
+                             (append (getf options :attach) (list value))))
+                      ((string= arg "--session-id")
+                       (setf (getf options :session) value))
+                      ((string= arg "--cut-sequence")
+                       (setf (getf options :cut-sequence)
+                             (%parse-nonnegative-int value "--cut-sequence")))
                       (t
                        (setf (getf options
                                    (intern (string-upcase (subseq arg 2)) :keyword))
                              value)))))
-                 ((and (plusp (length arg)) (char= (char arg 0) #\-))
+                 ((and (plusp (length arg)) (char= (char arg 0) #\-)
+                       (not (string= arg "-")))
                   (%usage-error (format nil "Unknown CLI option ~A." arg)))
                  (t (push arg positional)))))
     (when (and (getf options :stream) (getf options :no-stream))
       (%usage-error "Options --stream and --no-stream cannot be combined."))
     (when (and (getf options :tui) (getf options :plain))
       (%usage-error "Options --tui and --plain cannot be combined."))
+    (when (and (getf options :json) (getf options :tui))
+      (%usage-error "Options --json and --tui cannot be combined."))
+    (when (and (getf options :format)
+               (not (member (string-downcase (getf options :format))
+                            '("json" "markdown" "md") :test #'string=)))
+      (%usage-error "Option --format must be json or markdown."))
+    (when (and (getf options :pick-session) (getf options :session))
+      (%usage-error "Options --pick-session and --session cannot be combined."))
     (values (nreverse positional) options)))
 
 (defun %symbol-from-option (value)
@@ -391,25 +436,69 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (%print-text *cli-output* output))))
 
 (defun %make-cli-renderer (streaming-p &key tui command-names)
-  (if tui
-      (make-cli-tui :input *cli-input*
-                    :output *cli-output*
-                    :error-output *cli-error-output*
-                    :streaming-p streaming-p
-                    :interactive-p *cli-interactive-p*
-                    :tty-p *cli-tty-p*
-                    :on-event *cli-on-event*
-                    :command-names command-names)
-      (make-cli-event-renderer
-       :input *cli-input*
-       :output *cli-output*
-       :error-output *cli-error-output*
-       :streaming-p streaming-p
-       :interactive-p *cli-interactive-p*
-       :tty-p *cli-tty-p*
-       :on-event *cli-on-event*)))
+  (cond
+    (*cli-json-mode-p*
+     (make-cli-json-renderer :input *cli-input*
+                             :output *cli-output*
+                             :error-output *cli-error-output*
+                             :on-event *cli-on-event*))
+    (tui
+     (make-cli-tui :input *cli-input*
+                   :output *cli-output*
+                   :error-output *cli-error-output*
+                   :streaming-p streaming-p
+                   :interactive-p *cli-interactive-p*
+                   :tty-p *cli-tty-p*
+                   :workspace-root *cli-workspace-root*
+                   :on-event *cli-on-event*
+                   :command-names command-names))
+    (t
+     (make-cli-event-renderer
+      :input *cli-input*
+      :output *cli-output*
+      :error-output *cli-error-output*
+      :streaming-p streaming-p
+      :interactive-p *cli-interactive-p*
+      :tty-p *cli-tty-p*
+      :on-event *cli-on-event*))))
 
-(defun %run-prompt (profile host session-id prompt)
+(defun %cli-read-stdin-all (stream &key (limit 1048576))
+  (let ((output (make-string-output-stream))
+        (count 0))
+    (loop for character = (read-char stream nil :eof)
+          until (eq character :eof)
+          do (incf count)
+             (when (> count limit)
+               (%usage-error (format nil "Standard input prompt exceeds the ~D-character limit." limit)))
+             (write-char character output))
+    (let ((text (string-trim '(#\Space #\Tab #\Newline #\Return)
+                             (get-output-stream-string output))))
+      (when (zerop (length text))
+        (%usage-error "Standard input prompt is empty."))
+      text)))
+
+(defun %cli-cursor-before (host)
+  (control-host-current-cursor host))
+
+(defun %cli-render-pending-events (host renderer after)
+  (let ((batch (control-host-follow host :after after :limit 128)))
+    (dolist (event (getf batch :events))
+      (%process-cli-event renderer host nil event))))
+
+(defun %cli-emit-attachment-events (host renderer attachments)
+  (dolist (attachment attachments)
+    (let ((event (control-host-emit
+                  host :attachment.ingested
+                  (append (list :run-id nil)
+                          (first (cli-attachment-event-data (list attachment)))))))
+      (cli-render-event renderer event))))
+
+(defun %cli-compact-with-events (host agent-id renderer reason)
+  (let ((before (%cli-cursor-before host)))
+    (control-host-compact-agent host agent-id :reason reason)
+    (%cli-render-pending-events host renderer before)))
+
+(defun %run-prompt (profile host session-id prompt &key attachments)
   (let ((provider-id (or (%symbol-from-option (getf *cli-options* :provider-id))
                          (headless-profile-provider-id profile)))
         (model (or (getf *cli-options* :model)
@@ -437,9 +526,14 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                  :provider-id provider-id
                                  :model model
                                  :session-id effective-session-id
+                                 :title (getf *cli-options* :title)
                                  :system-prompt system-prompt
                                  :max-turns max-turns
                                  :streaming-p streaming-p)
+      (when attachments
+        (%cli-emit-attachment-events host renderer attachments))
+      (when (getf *cli-options* :compact)
+        (%cli-compact-with-events host agent-id renderer "CLI --compact option."))
       (unwind-protect
            (call-with-cli-sigint-handler
             (lambda ()
@@ -467,12 +561,13 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (ignore-errors (control-host-unregister-agent host agent-id))))))
 
 (defun %create-chat-agent (host agent-id provider-id model session-id
-                          system-prompt max-turns streaming-p)
+                          system-prompt max-turns streaming-p &key title)
   (control-host-create-agent host
                              :id agent-id
                              :provider-id provider-id
                              :model model
                              :session-id session-id
+                             :title title
                              :system-prompt system-prompt
                              :max-turns max-turns
                              :streaming-p streaming-p))
@@ -560,6 +655,41 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                     (getf summary :status)))
                 :exit-code +exit-error+))))))
 
+(defun %cli-pick-session (host)
+  "Prompt for a session by number or id from HOST's durable summaries."
+  (let ((summaries (control-host-session-summaries host :limit 50)))
+    (when (null summaries)
+      (error 'cli-error
+             :reason "No sessions are available to pick."
+             :exit-code +exit-not-found+))
+    (loop for summary in summaries
+          for index from 1
+          do (format *cli-output* "~D) ~A~@[ — ~A~] (events=~D)~%"
+                     index
+                     (getf summary :id)
+                     (getf summary :title)
+                     (or (getf summary :event-count) 0)))
+    (write-string "Select session [number or id]: " *cli-output*)
+    (finish-output *cli-output*)
+    (let ((line (read-line *cli-input* nil :eof)))
+      (when (eq line :eof)
+        (%usage-error "Session picker requires a selection."))
+      (let ((trimmed (string-trim '(#\Space #\Tab #\Return) line)))
+        (cond
+          ((zerop (length trimmed))
+           (%usage-error "Session picker selection is empty."))
+          ((every #'digit-char-p trimmed)
+           (let ((index (parse-integer trimmed)))
+             (unless (<= 1 index (length summaries))
+               (%usage-error (format nil "Session selection ~D is out of range." index)))
+             (nth (1- index) summaries)))
+          (t
+           (or (find trimmed summaries :key (lambda (summary) (getf summary :id))
+                     :test #'string=)
+               (let ((found (control-host-session-summaries host :id trimmed :limit 1)))
+                 (or (first found)
+                     (error 'unknown-session :session-id trimmed))))))))))
+
 (defun %handle-chat (profile)
   (let* ((host (%cli-host profile))
          (session-id (getf *cli-options* :session))
@@ -574,10 +704,9 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
          (streaming-p (%cli-streaming-enabled-p *cli-options*))
          (tui-p (%cli-tui-enabled-p *cli-options*))
          (agent-id "cli-agent")
-         (effective-session-id (or session-id
-                                   (format nil "cli-~D-~D" (get-universal-time)
-                                           (random 1000000))))
+         (effective-session-id nil)
          (cancel-state (make-cli-cancel-state))
+         (picker-used-p (not (null (getf *cli-options* :pick-session))))
          (state nil)
          (renderer nil))
     (unless provider-id
@@ -586,17 +715,29 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
     (unless (and model (stringp model) (plusp (length model)))
       (error 'invalid-headless-profile
              :reason "Profile or --model must specify a model for chat."))
+    (when picker-used-p
+      (setf session-id (getf (%cli-pick-session host) :id)))
+    (setf effective-session-id
+          (or session-id
+              (format nil "cli-~D-~D" (get-universal-time)
+                      (random 1000000))))
     (setf state (make-cli-command-state
                  :host host :profile profile :agent-id agent-id
                  :session-id effective-session-id
                  :provider-id provider-id :model model
                  :permission-mode (getf *cli-options* :permission-mode)
-                 :approval-policy (getf *cli-options* :approval-policy)))
+                 :approval-policy (getf *cli-options* :approval-policy)
+                 :attachments (getf *cli-options* :attach)))
     (install-cli-human-commands host state)
     (%create-chat-agent host agent-id provider-id model effective-session-id
-                        system-prompt max-turns streaming-p)
+                        system-prompt max-turns streaming-p
+                        :title (getf *cli-options* :title))
     (let* ((runtime (headless-profile-runtime profile))
            (effective (and runtime (runtime-effective-config runtime))))
+      (when runtime
+        (setf *cli-workspace-root*
+              (namestring (runtime-config-workspace-root
+                           (runtime-config runtime)))))
       (setf renderer
             (%make-cli-renderer
              streaming-p
@@ -612,7 +753,9 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (cli-tui-set-status-field renderer :approval-policy
                                   (or (getf *cli-options* :approval-policy)
                                       (and effective (getf effective :approval-policy))))
-        (cli-tui-enter renderer)))
+        (cli-tui-enter renderer))
+      (when (getf *cli-options* :compact)
+        (%cli-compact-with-events host agent-id renderer "CLI --compact option.")))
     (unwind-protect
          (call-with-cli-sigint-handler
           (lambda ()
@@ -638,18 +781,69 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                :quit)
                        (return-from chat-loop nil)))
                     (t
-                     (%handle-chat-prompt host agent-id renderer
-                                          trimmed max-turns cancel-state)))))))
+                     (handler-case
+                         (let ((config (runtime-config (headless-profile-runtime profile))))
+                           (multiple-value-bind (annotated attachments)
+                               (cli-ingest-attachments
+                                trimmed
+                                (cli-command-state-attachments state)
+                                config)
+                             (setf (cli-command-state-attachments state) nil)
+                             (when attachments
+                               (%cli-emit-attachment-events host renderer attachments))
+                             (%handle-chat-prompt host agent-id renderer
+                                                  annotated max-turns cancel-state)))
+                       (invalid-cli-arguments (condition)
+                         (cli-ui-write-line
+                          renderer
+                          (format nil "[error] ~A" (cli-error-reason condition))
+                          :kind :error)
+                         (when *cli-json-mode-p*
+                           (%cli-json-write *cli-output*
+                                            (cli-json-error-envelope condition :code :usage)))))))))))
           :enabled *cli-tty-p*)
       (when renderer
         (cli-ui-stop renderer))
       (ignore-errors (control-host-unregister-agent host agent-id)))))
 
+(defun %cli-option-present-p (options key)
+  (loop for (candidate nil) on options by #'cddr
+        thereis (eq candidate key)))
+
+(defun %cli-parse-export-format (value)
+  (let ((normalized (string-downcase (or value "json"))))
+    (cond
+      ((member normalized '("json") :test #'string=) :json)
+      ((member normalized '("markdown" "md") :test #'string=) :markdown)
+      (t (%usage-error (format nil "Unsupported export format ~S; expected json or markdown." value))))))
+
+(defun %cli-export-text (result format)
+  (if (eq format :json)
+      (concatenate 'string (cli-json-encode (getf result :data)) (string #\Newline))
+      (let ((markdown (or (getf result :markdown) "")))
+        (if (and (plusp (length markdown))
+                 (char= (char markdown (1- (length markdown))) #\Newline))
+            markdown
+            (concatenate 'string markdown (string #\Newline))))))
+
+(defun %cli-write-file-text (path text)
+  (let* ((target (merge-pathnames path))
+         (parent (uiop:pathname-directory-pathname target)))
+    (when parent
+      (ensure-directories-exist parent))
+    (with-open-file (stream target
+                            :direction :output
+                            :if-exists :supersede
+                            :if-does-not-exist :create
+                            :external-format :utf-8)
+      (write-string text stream))
+    (namestring (truename target))))
+
 (defun %handle-sessions (profile options positional)
   (let* ((args (cdr positional))
          (subcommand (first args)))
     (unless subcommand
-      (%usage-error "sessions requires a subcommand: list, create, resume, query, delete."))
+      (%usage-error "sessions requires a subcommand: list, create, resume, update, fork, export, replay, pick, query, projection, search, delete."))
     (let ((host (%cli-host profile)))
       (cond
         ((string= subcommand "list")
@@ -664,12 +858,68 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                         (control-host-session-create
                          host
                          :id id
-                         :metadata (getf options :metadata)))))
+                         :metadata (getf options :metadata)
+                         :title (getf options :title)))))
         ((string= subcommand "resume")
          (let ((id (second args)))
            (unless id (%usage-error "sessions resume requires an id."))
            (%print-data *cli-output*
                         (control-host-session-resume host id))))
+        ((string= subcommand "update")
+         (let ((id (second args)))
+           (unless id (%usage-error "sessions update requires an id."))
+           (unless (or (%cli-option-present-p options :title)
+                       (getf options :metadata))
+             (%usage-error "sessions update requires --title or --metadata."))
+           (%print-data
+            *cli-output*
+            (apply #'control-host-session-update host id
+                   (append
+                    (when (getf options :metadata)
+                      (list :metadata (getf options :metadata)))
+                    (when (%cli-option-present-p options :title)
+                      (list :title (getf options :title))))))))
+        ((string= subcommand "fork")
+         (let ((source-id (second args))
+               (new-id (third args)))
+           (unless (and source-id new-id)
+             (%usage-error "sessions fork requires SOURCE-ID and NEW-ID."))
+           (%print-data
+            *cli-output*
+            (apply #'control-host-session-fork host source-id new-id
+                   (append
+                    (when (%cli-option-present-p options :cut-sequence)
+                      (list :cut-sequence (getf options :cut-sequence)))
+                    (when (getf options :metadata)
+                      (list :metadata (getf options :metadata)))
+                    (when (%cli-option-present-p options :title)
+                      (list :title (getf options :title))))))))
+        ((string= subcommand "export")
+         (let ((id (second args)))
+           (unless id (%usage-error "sessions export requires an id."))
+           (let* ((format (%cli-parse-export-format (getf options :format)))
+                  (result (apply #'control-host-session-export host id
+                                 (append
+                                  (list :format format)
+                                  (when (%cli-option-present-p options :cut-sequence)
+                                    (list :cut-sequence (getf options :cut-sequence))))))
+                  (text (%cli-export-text result format)))
+             (if (getf options :output)
+                 (let ((written (%cli-write-file-text (getf options :output) text)))
+                   (%print-data *cli-output*
+                                (list :id id
+                                      :format format
+                                      :output written
+                                      :bytes (length text))))
+                 (progn
+                   (write-string text *cli-output*)
+                   (finish-output *cli-output*))))))
+        ((string= subcommand "replay")
+         (let ((id (second args)))
+           (unless id (%usage-error "sessions replay requires an id."))
+           (%print-data *cli-output* (control-host-session-replay host id))))
+        ((string= subcommand "pick")
+         (%print-data *cli-output* (%cli-pick-session host)))
         ((string= subcommand "query")
          (let ((data (control-host-session-query
                       host
@@ -726,13 +976,108 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (session-handle-close handle)))))
 
 (defun %handle-run (profile positional)
-  (let ((prompt (format nil "~{~A~^ ~}" (cdr positional))))
-    (when (zerop (length prompt))
-      (%usage-error "run requires a prompt."))
-    (let* ((host (%cli-host profile))
-           (session-id (getf *cli-options* :session)))
-      (%run-prompt profile host session-id prompt)
-      nil)))
+  (let* ((args (cdr positional))
+         (prompt-text
+           (cond
+             ((and args (null (cdr args)) (string= (first args) "-"))
+              (%cli-read-stdin-all *cli-input*))
+             (t (format nil "~{~A~^ ~}" args)))))
+    (when (zerop (length prompt-text))
+      (%usage-error "run requires a prompt (or - to read from standard input)."))
+    (let* ((runtime (headless-profile-runtime profile))
+           (config (runtime-config runtime)))
+      (multiple-value-bind (prompt attachments)
+          (cli-ingest-attachments prompt-text (getf *cli-options* :attach) config)
+        (let* ((host (%cli-host profile))
+               (session-id (getf *cli-options* :session)))
+          (%run-prompt profile host session-id prompt
+                       :attachments attachments)))))
+  nil)
+
+(defun %handle-context (profile positional)
+  (let* ((runtime (headless-profile-runtime profile))
+         (provider-id (or (%symbol-from-option (getf *cli-options* :provider-id))
+                          (headless-profile-provider-id profile)))
+         (model (or (getf *cli-options* :model)
+                    (headless-profile-model profile)))
+         (model-report (runtime-model-report runtime
+                                             :provider-id provider-id
+                                             :model model))
+         (prompt-report (runtime-prompt-report
+                         runtime
+                         :include-prompt (not (null (getf *cli-options* :with-prompt)))
+                         :include-instructions (not (null (getf *cli-options* :with-instructions)))
+                         :refresh t))
+         (session-id (or (second positional) (getf *cli-options* :session)))
+         (session-report nil))
+    (when (getf *cli-options* :compact)
+      (%usage-error "--compact is only supported for run and chat."))
+    (when session-id
+      (let ((host (%cli-host profile)))
+        (let* ((summaries (control-host-session-summaries host :id session-id :limit 1))
+               (summary (first summaries)))
+          (unless summary
+            (error 'unknown-session :session-id session-id))
+          (let* ((projection (control-host-session-projection host session-id))
+                 (handle (open-session-handle
+                          (control-host-session-backend host) session-id :mode :read))
+                 (estimated nil)
+                 (pressure nil))
+            (unwind-protect
+                 (let* ((full (project-session-handle handle
+                                                       :include-messages t
+                                                       :include-trace nil))
+                        (messages (getf full :messages))
+                        (meter (make-token-meter-for-model
+                                (runtime-budget-registry runtime)
+                                (or model "default")))
+                        (request (make-completion-request
+                                  :model (or model "default")
+                                  :messages messages)))
+                   (setf estimated (estimate-request-tokens meter request)
+                         pressure (context-budget-pressure
+                                   (token-meter-budget meter) estimated)))
+              (session-handle-close handle))
+            (setf session-report
+                  (list :id session-id
+                        :title (getf summary :title)
+                        :lineage (getf summary :lineage)
+                        :metadata (getf summary :metadata)
+                        :event-count (getf projection :event-count)
+                        :message-count (getf projection :message-count)
+                        :trace-length (getf projection :trace-length)
+                        :token-usage (getf projection :token-usage)
+                        :compaction-state (getf projection :compaction-state)
+                        :estimated-tokens estimated
+                        :pressure pressure))))))
+    (if *cli-json-mode-p*
+        (%cli-json-write
+         *cli-output*
+         (cli-json-value (list :model model-report
+                               :prompt prompt-report
+                               :session session-report)))
+        (%print-text
+         *cli-output*
+         (cli-format-context-report nil
+                                    :model-report model-report
+                                    :prompt-report prompt-report
+                                    :session-report session-report)))
+    nil))
+
+(defun %handle-model (profile positional)
+  (let* ((runtime (headless-profile-runtime profile))
+         (provider-id (or (%symbol-from-option (second positional))
+                          (%symbol-from-option (getf *cli-options* :provider-id))
+                          (headless-profile-provider-id profile)))
+         (model (or (getf *cli-options* :model)
+                    (headless-profile-model profile)))
+         (report (runtime-model-report runtime
+                                       :provider-id provider-id
+                                       :model model)))
+    (if *cli-json-mode-p*
+        (%cli-json-write *cli-output* (cli-json-value report))
+        (%print-text *cli-output* (cli-format-model-report report)))
+    nil))
 
 (defun %cli-append-runtime-config (profile data)
   (let ((runtime (and profile (headless-profile-runtime profile))))
@@ -858,6 +1203,14 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         ((string= command "errors")
          (%print-data *cli-output* (control-error-code-reference))
          +exit-ok+)
+        ((string= command "context")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-context profile positional))
+         +exit-ok+)
+        ((string= command "model")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-model profile positional))
+         +exit-ok+)
         ((string= command "run")
          (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
            (%handle-run profile positional))
@@ -883,6 +1236,11 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (*cli-profile-override* profile)
         (*cli-owned-runtimes* nil)
         (*cli-track-runtimes-p* t)
+        (*cli-workspace-root* nil)
+        (*cli-json-mode-p*
+          (and (listp arguments)
+               (member "--json" arguments :test #'string=)
+               t))
         (*cli-interactive-p*
           (if interactive-p-supplied-p
               (not (null interactive-p))
@@ -895,26 +1253,38 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                  (%parse-cli-arguments arguments)
                (%dispatch-cli-command positional options))
            (invalid-cli-arguments (condition)
+             (when *cli-json-mode-p*
+               (%cli-json-write output (cli-json-error-envelope condition :code :usage)))
              (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
              (finish-output error-output)
              (cli-error-exit-code condition))
            (invalid-headless-profile (condition)
+             (when *cli-json-mode-p*
+               (%cli-json-write output (cli-json-error-envelope condition :code :config)))
              (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
              (finish-output error-output)
              (cli-error-exit-code condition))
            (cli-error (condition)
+             (when *cli-json-mode-p*
+               (%cli-json-write output (cli-json-error-envelope condition :code :error)))
              (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
              (finish-output error-output)
              (cli-error-exit-code condition))
            (unknown-session (condition)
+             (when *cli-json-mode-p*
+               (%cli-json-write output (cli-json-error-envelope condition :code :not-found)))
              (format error-output "lisp-harness: ~A~%" condition)
              (finish-output error-output)
              +exit-not-found+)
            (harness-error (condition)
+             (when *cli-json-mode-p*
+               (%cli-json-write output (cli-json-error-envelope condition :code :error)))
              (format error-output "lisp-harness: ~A~%" condition)
              (finish-output error-output)
              +exit-error+)
            (error (condition)
+             (when *cli-json-mode-p*
+               (%cli-json-write output (cli-json-error-envelope condition :code :error)))
              (format error-output "lisp-harness: unexpected error: ~A~%" condition)
              (finish-output error-output)
              +exit-error+))

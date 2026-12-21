@@ -30,6 +30,7 @@ around an LLM API.
 **M19 — Default runtime assembly, Profile v2, and MCP/tool wiring (complete)**
 **M20 — Core built-in tools and guarded execution (complete)**
 **M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (complete)**
+**M22 — Headless automation, session lifecycle UX, and context visibility (complete)**
 
 M1 delivers:
 
@@ -558,6 +559,42 @@ M21 delivers:
   permission presets/add-dir enforcement, slash-command persistence and
   `/resume`, human-command registry extension, and TUI snapshots/completion.
 
+M22 delivers:
+
+- Versioned NDJSON headless mode: `run --json` emits
+  `lisp-harness.run.event` v1 envelopes for streaming deltas, usage, tool
+  lifecycle, run finish (including final message), attachments, and
+  `cli.error`; `run -` reads bounded stdin prompts; `--session-id` aliases
+  `--session`; documented exit codes and schema in
+  [docs/json-events.md](docs/json-events.md).
+- Session lifecycle UX: titles/lineage in summaries/detail; `sessions
+  update`, `fork` (cut sequence + lineage metadata), `export` (JSON schema
+  `lisp-harness.session.transcript` v1 or Markdown with event-log provenance,
+  optional `--output`), `replay`, and a numbered `sessions pick`/`chat
+  --pick-session` resume picker; metadata merges preserve events.
+- Context/usage visibility: `context [SESSION-ID]` CLI command and `/context`
+  slash command show provider/model diagnostics, context budget/pressure,
+  estimated tokens, token usage, compaction state/policy/count, prompt
+  sections/digest, and workspace instruction sources (optionally with prompt
+  text/instruction content); `--compact` compacts before the first prompt and
+  emits `agent.compacted`.
+- Provider/model UX: `model [PROVIDER-ID]` command and enhanced `/model`
+  output surface safe provider summaries, credential availability, model
+  capability catalogs/context limits, and reasoning-effort health;
+  declarative `:model-capabilities` plists/strings normalize to
+  `<model-capability>`; OpenAI-compatible providers accept validated
+  `:reasoning-effort` (`:low`/`:medium`/`:high`) in config, request body, and
+  summary, while DeepSeek rejects it with a clear config error.
+- Bounded text attachments and workspace completion: repeatable `--attach` and
+  inline `@path` ingestion (max 4 files, 64 KiB each, 128 KiB total, UTF-8,
+  NUL/binary rejection, canonical workspace/additional-root containment),
+  annotated prompt blocks, `attachment.ingested` events, and deterministic
+  `@` file completion in the TUI/helper; binary/image attachments remain M25.
+- New FiveAM suite `:lisp-harness.cli.m22` (133 checks) covering NDJSON
+  streaming/stdin/errors, session id resume/replay, fork/export/update/picker,
+  context/model visibility, reasoning-effort/config validation, control
+  methods/agent context, and attachment bounds/completion/events.
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -625,6 +662,19 @@ Typical commands:
 ./scripts/lisp-harness --profile profile.sexp export otlp s1 --endpoint http://127.0.0.1:4318/v1/logs
 ./scripts/lisp-harness --profile profile.sexp run "hello"
 ./scripts/lisp-harness --profile profile.sexp --stream run "hello"
+./scripts/lisp-harness --profile profile.sexp run --json --stream --session-id s1 "hello"
+./scripts/lisp-harness --profile profile.sexp run --json - < task.txt
+./scripts/lisp-harness --profile profile.sexp run --attach notes.txt "summarize @notes.txt"
+./scripts/lisp-harness --profile profile.sexp sessions update s1 --title "Renamed"
+./scripts/lisp-harness --profile profile.sexp sessions fork s1 s2 --title "Fork"
+./scripts/lisp-harness --profile profile.sexp sessions export s1 --format markdown --output s1.md
+./scripts/lisp-harness --profile profile.sexp sessions export s1 --format json
+./scripts/lisp-harness --profile profile.sexp sessions replay s1
+./scripts/lisp-harness --profile profile.sexp sessions pick
+./scripts/lisp-harness --profile profile.sexp chat --pick-session
+./scripts/lisp-harness --profile profile.sexp context s1 --with-instructions
+./scripts/lisp-harness --profile profile.sexp model
+./scripts/lisp-harness --profile profile.sexp run --compact --json "hello"
 ./scripts/lisp-harness --profile profile.sexp --permission-mode workspace-write --approval-policy ask --add-dir /data chat
 ./scripts/lisp-harness --profile profile.sexp chat --tui
 ./scripts/lisp-harness --profile profile.sexp chat --plain
@@ -1045,7 +1095,9 @@ lisp-harness/
 │   ├── cli/
 │   │   ├── package.lisp            # Public CLI/profile API exports
 │   │   ├── profile.lisp            # Safe headless profile loader and validation
-│   │   ├── interactive.lisp        # Streaming renderer, TUI facade, approvals, event loop
+│   │   ├── json.lisp               # Versioned NDJSON event and JSON conversion helpers
+│   │   ├── attachments.lisp        # Bounded @file/--attach ingestion and @ completion
+│   │   ├── interactive.lisp        # Streaming/NDJSON renderers, TUI facade, approvals, event loop
 │   │   ├── commands.lisp           # Default slash commands wired to CLI state
 │   │   └── cli.lisp                # CLI parser/commands/exit codes and cli-main
 │   └── integrations/
@@ -1108,7 +1160,8 @@ lisp-harness/
     ├── user-guide.md             # 中文功能列表与使用指南
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
-    ├── release-notes.md          # 0.1.0/M18-M21 highlights, build/package, runtime dependencies
+    ├── json-events.md            # Headless NDJSON event schema, errors, exit codes
+    ├── release-notes.md          # 0.1.0/M18-M22 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1461,6 +1514,16 @@ lisp-harness/
   `:allow-tools`/`:deny-tools`. MCP env/header values are not echoed by
   effective config dumps, but profiles can still contain non-secret literal
   environment/header values and plugin ASDF code remains trusted.
+- M22 headless NDJSON is line-oriented stdout output (streaming chunks only
+  when streaming is enabled; `--json` is not a full bidirectional protocol);
+  attachments are bounded UTF-8 text only (no images/binary/PDF, no markdown
+  file reference parsing beyond whitespace `@path` tokens), and `--attach`
+  paths resolve relative to the workspace directory (absolute paths and
+  workspace/additional-root containment are enforced). Session metadata
+  updates require the session not be held by a live agent write handle, and
+  context/model diagnostics are read-only snapshots. Reasoning effort is sent
+  only by the OpenAI-compatible adapter; DeepSeek rejects it. The TUI `@`
+  completion helper is not yet wired to raw-mode key completion.
 - M19/M21 provide workspace instructions and context governance to assembled
   agents; CLI/tui stream assistant/tool events, prompt for approvals/questions,
   support cooperative Ctrl-C cancellation, stdin/SBCL SIGINT handling,

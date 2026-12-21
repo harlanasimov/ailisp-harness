@@ -3,17 +3,28 @@
 (defclass <openai-compatible-provider> (<http-llm-provider>)
   ((include-stream-usage-p :initarg :include-stream-usage-p
                            :initform t
-                           :reader %openai-provider-include-stream-usage-p))
+                           :reader %openai-provider-include-stream-usage-p)
+   (reasoning-effort :initarg :reasoning-effort
+                     :initform nil
+                     :reader %openai-provider-reasoning-effort))
   (:documentation "OpenAI-compatible chat completions HTTP/SSE provider adapter."))
 
 (defmethod initialize-instance :after ((provider <openai-compatible-provider>) &key)
   (unless (member (%openai-provider-include-stream-usage-p provider) '(t nil))
     (error 'invalid-provider-config
-           :reason "OpenAI-compatible include-stream-usage must be T or NIL.")))
+           :reason "OpenAI-compatible include-stream-usage must be T or NIL."))
+  (let ((effort (%normalize-reasoning-effort (%openai-provider-reasoning-effort provider))))
+    (setf (slot-value provider 'reasoning-effort) effort)))
 
 (defmethod %provider-kind ((provider <openai-compatible-provider>))
   (declare (ignore provider))
   :openai-compatible)
+
+(defmethod provider-config-summary ((provider <openai-compatible-provider>))
+  (let ((effort (%openai-provider-reasoning-effort provider)))
+    (append (call-next-method)
+            (list :reasoning-effort (when effort
+                                      (intern (string-upcase effort) :keyword))))))
 
 (defun make-openai-compatible-provider (&key
                                           (id :openai-compatible)
@@ -35,7 +46,8 @@
                                           (auth-header-name "Authorization")
                                           (auth-prefix "Bearer ")
                                           (default-max-tokens 4096)
-                                          (include-stream-usage t))
+                                          (include-stream-usage t)
+                                          (reasoning-effort nil))
   "Create an OpenAI-compatible chat completions provider adapter.
 
 BASE-URL, ENDPOINT, and MODEL are explicit configuration. Credentials are
@@ -57,7 +69,8 @@ always resolved from a credential reference, never from raw secret strings."
                  :auth-header-name auth-header-name
                  :auth-prefix auth-prefix
                  :default-max-tokens default-max-tokens
-                 :include-stream-usage-p include-stream-usage))
+                 :include-stream-usage-p include-stream-usage
+                 :reasoning-effort reasoning-effort))
 
 ;;; Request encoding
 
@@ -147,6 +160,8 @@ always resolved from a credential reference, never from raw secret strings."
       (push (cons "temperature" (completion-request-temperature request)) entries))
     (when (completion-request-max-tokens request)
       (push (cons "max_tokens" (completion-request-max-tokens request)) entries))
+    (when (%openai-provider-reasoning-effort provider)
+      (push (cons "reasoning_effort" (%openai-provider-reasoning-effort provider)) entries))
     (let ((tools (%openai-tools-json request)))
       (when tools
         (push (cons "tools" tools) entries)))

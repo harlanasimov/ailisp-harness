@@ -423,3 +423,151 @@ session creation/checkpointing remains host-owned."
           :mcp mcp
           :lsp lsp
           :issues issues)))
+
+(defun %runtime-model-capability-data (capability)
+  (when capability
+    (list :model (model-capability-model capability)
+          :context-window (model-capability-context-window capability)
+          :max-output-tokens (model-capability-max-output-tokens capability)
+          :supports-streaming-p (model-capability-supports-streaming-p capability)
+          :supports-tools-p (model-capability-supports-tools-p capability)
+          :supports-reasoning-p (model-capability-supports-reasoning-p capability)
+          :supports-images-p (model-capability-supports-images-p capability)
+          :supports-files-p (model-capability-supports-files-p capability)
+          :metadata (copy-list (model-capability-metadata capability)))))
+
+(defun runtime-model-report (runtime &key provider-id model)
+  "Return a safe, deterministic provider/model diagnostics plist for RUNTIME.
+
+PROVIDER-ID defaults to the first registered provider. MODEL defaults to the
+provider's configured model when discoverable. No credential material is
+included; only availability is reported."
+  (check-type runtime <runtime>)
+  (let ((registered '())
+        (registry nil))
+    (handler-case
+        (setf registry (context-provider-registry (runtime-context runtime)))
+      (provider-registry-missing () nil))
+    (when registry
+      (setf registered (copy-list (provider-registry-ids registry))))
+    (let* ((selected-id (or provider-id (first registered)))
+           (provider (when (and registry selected-id)
+                       (provider-registry-find registry selected-id)))
+           (summary (when provider (provider-config-summary provider)))
+           (configured-model (or model
+                                 (and provider
+                                      (handler-case (getf summary :model)
+                                        (error () nil)))))
+           (capabilities (when provider
+                           (mapcar #'%runtime-model-capability-data
+                                   (provider-model-capabilities provider))))
+           (selected-capability nil)
+           (selected-data nil))
+      (when (and provider (stringp configured-model))
+        (handler-case
+            (setf selected-capability
+                  (provider-model-capability provider configured-model))
+          (error () nil)))
+      (setf selected-data (%runtime-model-capability-data selected-capability))
+      (let* ((config (runtime-config runtime))
+             (cap-window (and selected-data (getf selected-data :context-window)))
+             (effective-window (or cap-window (runtime-config-context-window config))))
+        (list
+         :provider-id selected-id
+         :registered-providers registered
+         :provider-found-p (not (null provider))
+         :model configured-model
+         :summary summary
+         :credential-available-p (and provider
+                                      (provider-credential-available-p provider))
+         :capabilities capabilities
+         :model-capability selected-data
+         :reasoning-supported-p
+         (and selected-data (getf selected-data :supports-reasoning-p))
+         :reasoning-effort (and summary (getf summary :reasoning-effort))
+         :context
+         (list :configured-window (runtime-config-context-window config)
+               :model-context-window cap-window
+               :effective-window effective-window
+               :output-reserve (runtime-config-output-reserve config)
+               :pressure-threshold (runtime-config-pressure-threshold config)
+               :critical-threshold (runtime-config-critical-threshold config)
+               :keep-recent-turns (runtime-config-keep-recent-turns config)
+               :keep-recent-events (runtime-config-keep-recent-events config)
+               :prune-tool-results-p (runtime-config-prune-tool-results-p config)
+               :max-summary-chars (runtime-config-max-summary-chars config))
+         :available-models (mapcar (lambda (entry) (getf entry :model))
+                                   capabilities))))))
+
+(defun %runtime-prompt-section-data (entry include-prompt)
+  (append
+   (list :name (getf entry :name)
+         :digest (getf entry :digest)
+         :cacheable-p (getf entry :cacheable-p)
+         :char-count (length (or (getf entry :text) ""))
+         :metadata (copy-list (getf entry :metadata)))
+   (when include-prompt
+     (list :text (getf entry :text)))))
+
+(defun %runtime-instruction-data (instruction include-content)
+  (append
+   (list :path (workspace-instruction-path instruction)
+         :name (workspace-instruction-name instruction)
+         :digest (workspace-instruction-digest instruction)
+         :size (workspace-instruction-size instruction)
+         :truncated-p (workspace-instruction-truncated-p instruction)
+         :metadata (copy-list (workspace-instruction-metadata instruction)))
+   (when include-content
+     (list :content (workspace-instruction-content instruction)))))
+
+(defun runtime-prompt-report (runtime &key include-prompt include-instructions refresh)
+  "Return a safe report of assembled prompt sections and instruction sources.
+
+When REFRESH is true, workspace instruction files are reloaded before reporting."
+  (check-type runtime <runtime>)
+  (let* ((config (runtime-config runtime))
+         (snapshot (assemble-prompt (runtime-prompt-registry runtime)
+                                    (runtime-context runtime)))
+         (loader (runtime-workspace-instruction-loader runtime))
+         (chain nil)
+         (error-message nil))
+    (when loader
+      (handler-case
+          (progn
+            (when refresh
+              (setf chain (refresh-workspace-instructions loader)))
+            (setf chain (or chain
+                            (workspace-instruction-loader-last-chain loader)))
+            (unless chain
+              (setf chain (refresh-workspace-instructions loader))))
+        (error (condition)
+          (setf error-message (princ-to-string condition)))))
+    (let ((instructions (when chain
+                          (workspace-instruction-chain-instructions chain))))
+      (append
+       (list
+        :digest (prompt-snapshot-digest snapshot)
+        :section-count (length (prompt-snapshot-sections snapshot))
+        :sections (mapcar (lambda (entry)
+                            (%runtime-prompt-section-data entry include-prompt))
+                          (prompt-snapshot-sections snapshot))
+        :notices (prompt-snapshot-notices snapshot)
+        :workspace-root (namestring (runtime-config-workspace-root config))
+        :workspace-directory (namestring (runtime-config-workspace-directory config))
+        :instruction-filenames (copy-list (runtime-config-instruction-filenames config))
+        :instruction-max-file-bytes (runtime-config-instruction-max-file-bytes config)
+        :instruction-max-total-bytes (runtime-config-instruction-max-total-bytes config)
+        :instruction-chain
+        (when chain
+          (list :root (namestring (workspace-instruction-chain-root chain))
+                :directory (namestring (workspace-instruction-chain-directory chain))
+                :digest (workspace-instruction-chain-digest chain)
+                :truncated-p (workspace-instruction-chain-truncated-p chain)
+                :instruction-count (length instructions)
+                :instructions (mapcar (lambda (instruction)
+                                        (%runtime-instruction-data
+                                         instruction include-instructions))
+                                      instructions)))
+        :instruction-error error-message)
+       (when include-prompt
+         (list :prompt-text (prompt-snapshot-text snapshot)))))))

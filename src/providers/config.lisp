@@ -5,7 +5,8 @@
     :credential-env :credential-name :credential-provider :transport
     :timeout :idle-timeout :headers :attribution-headers :app-name :app-url
     :model-capabilities :diagnostics :auth-header-name :auth-prefix
-    :default-max-tokens :api-version :include-stream-usage)
+    :default-max-tokens :api-version :include-stream-usage
+    :reasoning-effort)
   "Allowed keys for declarative provider configuration plists.")
 
 (defun %config-plist-p (config)
@@ -45,7 +46,13 @@
            :reason "Provider option :include-stream-usage is only valid for :openai-compatible."))
   (when (and (eq kind :openai-compatible) (%config-has-key-p config :api-version))
     (error 'invalid-provider-config
-           :reason "Provider option :api-version is only valid for :deepseek.")))
+           :reason "Provider option :api-version is only valid for :deepseek."))
+  (when (and (eq kind :deepseek) (%config-has-key-p config :reasoning-effort))
+    (error 'invalid-provider-config
+           :reason "Provider option :reasoning-effort is only valid for :openai-compatible."))
+  (when (and (%config-has-key-p config :reasoning-effort)
+             (getf config :reasoning-effort))
+    (%normalize-reasoning-effort (getf config :reasoning-effort))))
 
 (defun %credential-reference-from-config (config kind)
   (let ((has-ref (%config-has-key-p config :credential-reference))
@@ -102,6 +109,39 @@
              :reason "Provider :attribution-headers must be an alist."))
     (append app-headers explicit)))
 
+(defparameter +model-capability-config-keys+
+  '(:model :context-window :max-output-tokens :supports-streaming-p
+    :supports-tools-p :supports-reasoning-p :supports-images-p
+    :supports-files-p :metadata))
+
+(defun %normalize-model-capability-entry (entry)
+  (cond
+    ((typep entry '<model-capability>) entry)
+    ((stringp entry) (make-model-capability :model entry))
+    ((and (listp entry) (evenp (length entry)) (or (null entry) (keywordp (car entry))))
+     (dolist (key (loop for (key nil) on entry by #'cddr collect key))
+       (unless (member key +model-capability-config-keys+ :test #'eq)
+         (error 'invalid-provider-config
+                :reason (format nil "Unknown model capability key ~S." key))))
+     (unless (getf entry :model)
+       (error 'invalid-provider-config
+              :reason "Model capability plists require a :model string."))
+     (apply #'make-model-capability
+            (loop for (key value) on entry by #'cddr
+                  append (list key value))))
+    (t
+     (error 'invalid-provider-config
+            :reason "Provider :model-capabilities must contain <MODEL-CAPABILITY> instances, plists, or model strings."))))
+
+(defun %normalize-model-capabilities (value)
+  (if (null value)
+      nil
+      (progn
+        (unless (listp value)
+          (error 'invalid-provider-config
+                 :reason "Provider :model-capabilities must be a list."))
+        (mapcar #'%normalize-model-capability-entry value))))
+
 (defun make-provider-from-config (config &key
                                          (credential-provider nil credential-provider-supplied-p)
                                          (transport nil transport-supplied-p)
@@ -157,7 +197,8 @@ raw secret values are rejected without echoing them."
                                         (%config-attribution-headers config))))
     (when (%config-has-key-p config :model-capabilities)
       (setf args (%append-config-option args :model-capabilities
-                                        (getf config :model-capabilities))))
+                                        (%normalize-model-capabilities
+                                         (getf config :model-capabilities)))))
     (let ((diagnostics
             (cond
               (diagnostics-supplied-p diagnostics)
@@ -176,6 +217,9 @@ raw secret values are rejected without echoing them."
        (when (%config-has-key-p config :include-stream-usage)
          (setf args (%append-config-option args :include-stream-usage
                                            (getf config :include-stream-usage))))
+       (when (%config-has-key-p config :reasoning-effort)
+         (setf args (%append-config-option args :reasoning-effort
+                                           (getf config :reasoning-effort))))
        (apply #'make-openai-compatible-provider args)))))
 
 (defun %replace-config-key (config key value)

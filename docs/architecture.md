@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M21) and the
+This document describes the current architecture of Lisp Harness (M22) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M21)
+## Current scope (M22)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -444,11 +444,29 @@ the existing runtime, tools, control host, and session model:
 - UI-neutral human-command registry (`src/control/human-command.lisp`) with
   durable `:human-command` extension events in the target session.
 
+M22 added headless automation, session lifecycle UX, context/model visibility,
+and bounded text attachments:
+
+- versioned NDJSON renderer (`<cli-json-renderer>` and `src/cli/json.lisp`)
+  emitting `lisp-harness.run.event` v1 envelopes and `cli.error` events;
+- session metadata update/export/fork/replay control methods, titles/lineage in
+  summaries/detail, `src/session/export.lisp` transcript JSON/Markdown with
+  event-log provenance, and `sessions` update/fork/export/replay/pick CLI plus
+  `chat --pick-session`;
+- `agent-context-report` generic and `runtime-model-report` /
+  `runtime-prompt-report` diagnostics driving `context`/`model` CLI commands
+  and `/context`/`/model` slash commands;
+- provider model-capability config normalization, generic-provider default
+  methods, and OpenAI-compatible `:reasoning-effort` validation/request/summary;
+- bounded UTF-8 `@path`/`--attach` ingestion, `attachment.ingested` events,
+  annotated prompt blocks, and deterministic `@` file completion
+  (`src/cli/attachments.lisp`).
+
 ## Layered view
 
 ```text
   ┌─────────────────────────────────────────────┐
-  │ Control protocol, CLI/TUI, Emacs (M7/M16/M21)│
+  │ Control protocol, CLI/TUI, Emacs (M7/M16/M22)│
   │  versioned host · cursor events · snapshots │
   │  live stream/tool events · human commands   │
   │  projections/search · error codes/diagnostics│
@@ -2853,6 +2871,57 @@ events are bounded in-memory cursor polling (slow clients resync from a
 snapshot); non-interactive questions receive a placeholder answer rather than
 being interactively resolved; rendering is plain text without markdown/images.
 
+## Headless NDJSON, session visibility, and attachments (M22)
+
+M22 exposes the existing control/session/context/provider machinery to scripts
+and terminal users without adding a second runtime:
+
+- **NDJSON renderer:** `<cli-json-renderer>` subclasses the event renderer and
+  emits one versioned envelope per control event
+  (`{"schema":"lisp-harness.run.event","version":1,"type":...,
+  "sequence":...,"run_id":...,"data":...}`). `cli-json-value` normalizes Lisp
+  plists/keywords/t as snake_case objects/strings/booleans; errors become
+  `cli.error` envelopes and preserve exit codes. `run -` reads bounded stdin;
+  `--session-id` aliases `--session`. Schema documented in
+  `docs/json-events.md`.
+- **Session lifecycle:** `session-handle-update-metadata` merges metadata/title
+  and rematerializes while preserving events; `session-handle-export-data`
+  (`lisp-harness.session.transcript` v1) and
+  `session-handle-export-markdown` preserve event-log provenance and support
+  cut sequences. Control host adds `:session/update`, `:session/fork`,
+  `:session/export`, `:session/replay`, `:agent/context`, and `:agent/compact`
+  methods with additive capabilities; session summaries include title/lineage.
+  CLI adds `sessions update/fork/export/replay/pick`, `--title/--format/
+  --cut-sequence/--output`, `chat --pick-session`, and `--compact`.
+- **Context/model visibility:** `agent-context-report` reports estimated
+  tokens, pressure, budget, usage anchors, compaction policy/count/last event;
+  `runtime-model-report` reports redacted provider summary, credential
+  availability, capability catalog/context limits, and reasoning effort;
+  `runtime-prompt-report` reports prompt digest/sections and workspace
+  instruction-chain sources/content. CLI `context`/`model` and slash
+  `/context`/`/model` render these; `context SESSION-ID` also estimates session
+  message tokens/pressure using the runtime budget registry.
+- **Provider/model config:** profile/provider `:model-capabilities` accepts
+  capability instances, plists, or model strings and normalizes them;
+  `<llm-provider>` gains safe default capability/summary/credential methods.
+  Only `<openai-compatible-provider>` accepts `:reasoning-effort`
+  (`:low`/`:medium`/`:high`), sends `reasoning_effort` in the request body, and
+  exposes it in its summary; DeepSeek rejects it with a config error.
+- **Attachments:** `cli-ingest-attachments` resolves explicit `--attach` paths
+  and whitespace `@path` tokens relative to the workspace directory, enforces
+  canonical workspace/additional-root containment, rejects directories, NUL/
+  binary data, invalid UTF-8, and files over 64 KiB, caps at 4 files / 128 KiB
+  total, deduplicates by canonical path, appends bounded text blocks to the
+  prompt, and emits `attachment.ingested` control events.
+  `cli-attachment-complete` provides bounded, hidden-filtered `@` completion
+  under the workspace root (wired into `cli-tui-complete-input`).
+
+Known M22 limits: NDJSON is stdout line output rather than a bidirectional
+protocol; binary/image/PDF attachments and markdown-link syntax are deferred to
+M25; attachment paths resolve relative to workspace directory; `--json` force
+disables interactive approvals/questions; live session write handles prevent
+concurrent metadata updates; reasoning effort is adapter-specific.
+
 ## Emacs-native interface (M7)
 
 The `lisp-harness/control` system provides a read-only control plane and
@@ -3274,6 +3343,13 @@ for provider errors).
 - Benchmarks use deterministic synthetic fixtures and assert only the digest;
   timings are informational with no memory/profiling harness, history, or SLO
   gate. Quality gates run via `scripts/check.sh`; no CI workflow is shipped.
+- M22 headless NDJSON covers run events and errors only (no interactive
+  reverse channel); attachments are UTF-8 text bounded to 4 files/64 KiB each/
+  128 KiB total with workspace-root containment, not binary/image/markdown
+  embeddings; `--compact` applies to `run`/`chat` before the first prompt, not
+  to `context`. Session metadata update cannot run while a live agent holds the
+  session write handle. Reasoning effort is supported only by the
+  OpenAI-compatible adapter.
 - M19/M20/M21 default runtime assembly shares one tool registry/executor,
   approval hook, and question hook across agents in a runtime. CLI `run`/`chat`
   stream events and prompt interactively on a TTY; non-interactive runs fail

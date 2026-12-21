@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M21 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M22 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -13,7 +13,7 @@
 ./scripts/lisp-harness version
 ```
 
-输出示例：`lisp-harness 0.1.0 (control protocol v1, release M21)`。
+输出示例：`lisp-harness 0.1.0 (control protocol v1, release M22)`。
 
 ### 1.2 最小 profile
 
@@ -34,6 +34,12 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 ./scripts/lisp-harness --profile profile.sexp sessions create demo --metadata owner=me
 ./scripts/lisp-harness --profile profile.sexp sessions list
 ./scripts/lisp-harness --profile profile.sexp sessions projection demo --with-messages --with-trace
+./scripts/lisp-harness --profile profile.sexp sessions update demo --title "量化分析"
+./scripts/lisp-harness --profile profile.sexp sessions fork demo demo-fork --title "分支"
+./scripts/lisp-harness --profile profile.sexp sessions export demo --format markdown --output demo.md
+./scripts/lisp-harness --profile profile.sexp sessions export demo --format json
+./scripts/lisp-harness --profile profile.sexp sessions replay demo
+./scripts/lisp-harness --profile profile.sexp sessions pick
 ```
 
 ### 1.3 配置 LLM provider 并运行
@@ -59,6 +65,11 @@ Provider 凭据只能通过环境变量或命名引用提供，不能写进 prof
 export DEEPSEEK_API_KEY="sk-..."
 ./scripts/lisp-harness --profile profile-deepseek.sexp run "你好，介绍一下你自己"
 ./scripts/lisp-harness --profile profile-deepseek.sexp chat --session chat-1
+./scripts/lisp-harness --profile profile-deepseek.sexp run --json --stream --session-id chat-1 "继续分析"
+./scripts/lisp-harness --profile profile-deepseek.sexp run --json - < task.txt
+./scripts/lisp-harness --profile profile-deepseek.sexp run --attach notes.txt "分析 @notes.txt"
+./scripts/lisp-harness --profile profile-deepseek.sexp context chat-1 --with-instructions
+./scripts/lisp-harness --profile profile-deepseek.sexp model
 ```
 
 `chat` 中输入 `/quit`、`:quit`、`:exit` 或 `quit` 退出。OpenAI 兼容服务可用 `:kind :openai-compatible`，并设置 `:base-url`/`:endpoint`（默认凭据环境变量为 `OPENAI_API_KEY`）。
@@ -87,7 +98,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排 | Skill 分层目录和懒加载、任务 DAG、todo/plan 模式/goal、后台 job/schedule、顺序 workflow、workflow 结构化输出/取消/审批/恢复、同步/持久化/fork subagent、managed subagent provider、团队消息和取消 |
-| 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、实时助手/工具/步骤事件桥、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、流式 CLI/TUI、交互式审批/问题、权限 preset、slash/human 命令、完整 CLI 命令和导出码 |
+| 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、实时助手/工具/步骤事件桥、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、流式 CLI/TUI、交互式审批/问题、权限 preset、slash/human 命令、NDJSON `run --json`、会话标题/fork/导出/回放/选择器、context/model 可见性、`@file`/`--attach` 文本附件、完整 CLI 命令和导出码 |
 | Emacs | 只读检查 buffer、snapshot/events/approval buffer、审批提示、legacy SLY/SLIME 兼容命令、可注入 transport |
 | 外部集成 | MCP stdio/HTTP 客户端与管理器（工具/资源/指令/过滤/懒加载）、LSP stdio 导航工具（定义/引用/文档符号/工作区符号/诊断），统一走权限/审批/审计/spill 管线 |
 | 观测与运维 | session projection/search、结构化错误码参考、diagnostics report、OTLP/HTTP JSON 日志导出、版本/运行时元数据 |
@@ -104,7 +115,16 @@ export DEEPSEEK_API_KEY="sk-..."
 | `--profile FILE` | 加载安全 S-expression profile |
 | `--session-dir DIR` | 覆盖持久化 session 目录（file backend） |
 | `--auth-token TOKEN` | 控制协议本地 token（也可用 `LISP_HARNESS_CONTROL_TOKEN`） |
-| `--session ID` | `run`/`chat` 使用的会话 ID，缺省自动生成 |
+| `--session ID` / `--session-id ID` | `run`/`chat` 使用的会话 ID，缺省自动生成 |
+| `--json` | 以版本化 NDJSON（`lisp-harness.run.event` v1）输出 `run` 事件；错误为 `cli.error` |
+| `--compact` | `run`/`chat` 首条消息前压缩当前上下文并发出 `agent.compacted` 事件 |
+| `--attach FILE` | 追加有界 UTF-8 文本附件，可重复（最多 4 文件/64 KiB 每文件/128 KiB 总大小） |
+| `--pick-session` | `chat` 启动时以编号列表交互选择已有会话 |
+| `--title TITLE` | 创建/更新/fork 会话的标题 |
+| `--format json\|markdown` | `sessions export` 导出格式（默认 json） |
+| `--cut-sequence N` | `sessions export`/`fork` 按事件序列截断 |
+| `--output FILE` | 将导出的 transcript 写入文件 |
+| `--with-prompt` / `--with-instructions` | `context` 输出包含完整 prompt 文本/工作区指令内容 |
 | `--metadata KEY=VALUE` | 会话元数据/过滤条件，可重复 |
 | `--limit N` | 限制查询/follow/search 结果数量 |
 | `--after N` | `follow` 的事件游标 |
@@ -142,22 +162,29 @@ lisp-harness --profile profile.sexp questions [--pending-only]
 
 # 会话（有 profile/session-dir 时持久化；否则为内存 backend，进程退出即丢）
 lisp-harness --profile profile.sexp sessions list [--metadata k=v] [--limit N]
-lisp-harness --profile profile.sexp sessions create [ID] [--metadata k=v]
+lisp-harness --profile profile.sexp sessions create [ID] [--title TITLE] [--metadata k=v]
+lisp-harness --profile profile.sexp sessions update ID [--title TITLE] [--metadata k=v]
+lisp-harness --profile profile.sexp sessions fork SOURCE-ID NEW-ID [--title TITLE] [--cut-sequence N]
+lisp-harness --profile profile.sexp sessions export ID [--format json|markdown] [--cut-sequence N] [--output FILE]
+lisp-harness --profile profile.sexp sessions replay ID
+lisp-harness --profile profile.sexp sessions pick
 lisp-harness --profile profile.sexp sessions resume ID
 lisp-harness --profile profile.sexp sessions query [--id ID] [--metadata k=v] [--limit N]
 lisp-harness --profile profile.sexp sessions projection ID [--with-messages] [--with-trace]
 lisp-harness --profile profile.sexp sessions search ID TEXT [--case-sensitive] [--limit N]
 lisp-harness --profile profile.sexp sessions delete ID
 
-# 配置/诊断
+# 配置/诊断/上下文/模型
+lisp-harness --profile profile.sexp context [SESSION-ID] [--with-prompt] [--with-instructions]
+lisp-harness --profile profile.sexp model [PROVIDER-ID]
 lisp-harness --profile profile.sexp config dump
 lisp-harness --profile profile.sexp schema dump
 lisp-harness --profile profile.sexp diagnostics
 lisp-harness --profile profile.sexp diagnostics report
 
 # 运行（流式终端输出/审批/权限/slash 命令）
-lisp-harness --profile profile.sexp run [--session ID] [--stream|--no-stream] PROMPT...
-lisp-harness --profile profile.sexp chat [--session ID] [--tui|--plain] [--stream|--no-stream]
+lisp-harness --profile profile.sexp run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--stream|--no-stream] PROMPT...|-
+lisp-harness --profile profile.sexp chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--tui|--plain] [--stream|--no-stream]
 lisp-harness --profile profile.sexp --permission-mode read-only --approval-policy never --add-dir /data run "检查文件"
 lisp-harness --profile profile.sexp --stream run "hello"
 
@@ -206,14 +233,35 @@ lisp-harness --profile profile.sexp export otlp SESSION-ID \
   | `/help` | 列出可用命令 |
   | `/session` | 查看当前会话/模型/agent 摘要 |
   | `/resume ID` | 切换到已有持久化会话 |
-  | `/model [MODEL]` | 查看或切换后续提示词使用的模型 |
+  | `/model [MODEL]` | 查看模型/provider 诊断（无参数）或切换后续提示词模型 |
+  | `/context` | 查看估算 token、上下文压力、压缩状态、prompt sections 与指令来源 |
   | `/permissions` | 查看当前 sandbox/审批/网络/工作区/附加根目录 |
   | `/skills` | 列出 runtime 发现的 skills |
   | `/compact` | 立即请求上下文压缩（调用 `agent-compact-context`） |
   | `/quit` | 退出 chat |
 - TUI：`chat --tui`（TTY 默认）使用 ANSI 备用屏幕、滚动历史、状态栏、工具卡片；
-  `--plain` 使用行式流式 REPL。TUI 输入为按行读取（提供历史/slash 补全辅助 API，
+  `--plain` 使用行式流式 REPL。TUI 输入为按行读取（提供历史/slash/`@` 文件补全辅助 API，
   不提供 raw-mode 方向键编辑）。CTRL-C 取消由 SBCL 信号处理器协作完成。
+- NDJSON headless：`run --json` 每行输出一个版本化事件信封
+  `{"schema":"lisp-harness.run.event","version":1,"type":...,"sequence":...,"run_id":...,"data":{...}}`；
+  覆盖 assistant 增量/usage、turn/step/tool 生命周期、usage、`attachment.ingested`、
+  `agent.compacted`、`run.finished`（含 final_message/usage）；错误输出 `cli.error`
+  并保持退出码一致。`--json` 模式强制非交互（审批自动拒绝、问题占位回答）。完整 schema
+  见 [json-events.md](./json-events.md)。`run -` 从 stdin 读取任务（上限 1 MiB）。
+- 会话生命周期：`sessions list/detail` 摘要包含标题与 fork lineage；`sessions update`
+  合并元数据/标题并保留事件；`sessions fork` 支持 `--cut-sequence` 与标题；`sessions
+  export` 输出 `lisp-harness.session.transcript` v1 JSON 或带事件日志 provenance 的
+  Markdown；`sessions replay` 重放校验；`sessions pick` 与 `chat --pick-session`
+  提供编号选择器（可按编号或 id）。
+- 上下文/模型可见性：`context [SESSION-ID]` 和 `/context` 展示 provider/model 摘要、
+  凭据可用性（不显示密钥）、context 预算/压力、估算 token、历史 token 用量、压缩策略/
+  状态/次数、prompt sections/digest、工作区指令链来源；`--with-prompt`/
+  `--with-instructions` 可包含完整文本/指令内容。`model [PROVIDER-ID]` 与 `/model`
+  展示能力目录/上下文上限/reasoning effort 等。
+- 文本附件：`--attach FILE`（可重复）与提示词中的 `@path` 会读取工作区允许根目录内
+  的有界 UTF-8 文本（4 文件、64 KiB/文件、128 KiB 总量；拒绝目录/二进制/NUL/非法
+  UTF-8/越界/超限），去重后以 `--- file: ... ---` 块追加到 prompt，并发出
+  `attachment.ingested` 事件；二进制/图片附件仍留待 M25。
 
 ## 4. Profile 配置参考（Profile v2）
 
@@ -223,7 +271,7 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 
 `:id`、`:session-directory`、`:plugin-directory`、`:start-plugins`、`:providers`、`:provider-id`、`:model`、`:system-prompt`、`:max-turns`、`:auth-token`。
 
-- `:providers` 是 provider 配置 plist 列表，支持 `:kind`（`:deepseek` 或 `:openai-compatible`）、`:id`、`:model`、`:base-url`、`:endpoint`、`:credential-env`/`:credential-name`、`:timeout`、`:headers`、`:app-name`/`:app-url`、`:auth-header-name`/`:auth-prefix`、`:default-max-tokens`、`:api-version`（DeepSeek）、`:include-stream-usage`（OpenAI-compatible）等。
+- `:providers` 是 provider 配置 plist 列表，支持 `:kind`（`:deepseek` 或 `:openai-compatible`）、`:id`、`:model`、`:base-url`、`:endpoint`、`:credential-env`/`:credential-name`、`:timeout`、`:headers`、`:app-name`/`:app-url`、`:auth-header-name`/`:auth-prefix`、`:default-max-tokens`、`:api-version`（DeepSeek）、`:include-stream-usage`（OpenAI-compatible）、`:reasoning-effort`（仅 OpenAI-compatible：`:low`/`:medium`/`:high`）以及 `:model-capabilities`（`<model-capability>` 或 plist/模型字符串列表，用于诊断/上下文上限）等。
 - 不接受 raw API key；`credential-reference`/`credential-provider`/`transport`/`diagnostics` 对象需在 Lisp 中直接传构造器。
 - 相对路径（会话/插件/工作区/指令/技能/MCP/LSP 路径）相对于 profile 文件所在目录解析。
 - `:start-plugins t` 在 runtime 创建并安装 context keys 之后调用 `kernel-start`，插件可通过 runtime context keys 贡献工具。
@@ -583,7 +631,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M21 完成时）：`check.sh` 通过，零编译警告，4703 FiveAM checks（4701 pass，2 个 opt-in live provider skip，0 fail；M21 新增 `:lisp-harness.cli.m21` 139 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M22 完成时）：`check.sh` 通过，零编译警告，4836 FiveAM checks（4834 pass，2 个 opt-in live provider skip，0 fail；M22 新增 `:lisp-harness.cli.m22` 133 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
@@ -607,4 +655,5 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - [可观测性](./observability.md)
 - [发布说明](./release-notes.md)
 - [路线图](./roadmap.md)
-11. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。
+11. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；附件仅支持有界 UTF-8 文本，`@path` 按空白分词，`--attach` 相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不支持图片/二进制/PDF 或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
+12. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

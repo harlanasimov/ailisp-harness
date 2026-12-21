@@ -1040,7 +1040,7 @@ M19
 | M19 — Default runtime assembly, profile v2, MCP/tool wiring | P0 | M14, M16, M17, M18 | `run`/`chat` uses a fully assembled agent with configured tools/MCP/context |
 | M20 — Core built-in tools and guarded execution | P0 | M19, M11 | Filesystem, shell/process, web, and ask-user tools work under permissions/sandbox |
 | M21 — Interactive CLI/TUI streams, cancellation, approvals | P0 | M19, M20 | Streaming terminal chat with tool progress, cancel, approval prompts, slash commands |
-| M22 — Headless automation, sessions, and context visibility | P0/P1 | M19, M21 | JSON run events, session resume/fork/export, usage/compaction visibility, model UX |
+| M22 — Headless automation, sessions, and context visibility (complete) | P0/P1 | M19, M21 | JSON run events, session resume/fork/export, usage/compaction visibility, model UX |
 | M23 — Orchestration productization | P1 | M19, M20, M21 | Skills, plan/todo/goal, tasks, jobs, subagents/teams, workflows exposed to users |
 | M24 — Plugin/profile management and distribution UX | P1 | M14, M19 | Layered profiles/bundles/patches, local plugin management, shipped default bundles |
 | M25 — External protocols, attachments, advanced execution | P2 | M21, M22 | ACP/SDK adapters, multimodal attachments, persistent terminal/PTC/browser, advanced LSP/MCP |
@@ -1292,7 +1292,7 @@ warnings, 4703 FiveAM checks (4701 passed, 2 opt-in live-provider skips, 0
 failures), 6 Emacs ERT tests, CLI smoke checks, benchmark gate, coverage gate,
 and reproducible release/executable smoke checks.
 
-### M22 — Headless automation, session lifecycle UX, and context visibility (next, P0/P1)
+### M22 — Headless automation, session lifecycle UX, and context visibility (complete, P0/P1)
 
 Type: Productization and automation. Depends on M19 and M21. Priority: P0/P1.
 
@@ -1330,7 +1330,52 @@ events; `/compact` and context pressure produce observable events and replay;
 model switching takes effect on the next model request; existing CLI commands
 and exit codes remain compatible.
 
-### M23 — Orchestration productization (P1)
+M22 delivered:
+
+- **M22.1 NDJSON headless mode:** `run --json` emits
+  `lisp-harness.run.event` v1 envelopes (`schema`, `version`, `type`,
+  `sequence`, `run_id`, snake_case `data`) for assistant deltas/usage, turn/
+  step/tool lifecycle, approvals, `attachment.ingested`, `agent.compacted`,
+  and `run.finished` (final message + usage); `cli.error` envelopes preserve
+  exit codes; `run -` reads bounded stdin; `--session-id` aliases `--session`;
+  schema/exit codes documented in `docs/json-events.md`.
+- **M22.2 Session lifecycle UX:** session summaries/detail include title and
+  lineage; `sessions update`, `fork` (cut sequence + lineage), `export`
+  (`lisp-harness.session.transcript` v1 JSON or Markdown with event-log
+  provenance and optional `--output`), `replay`, and numbered `sessions pick`/
+  `chat --pick-session`; metadata merge/rematerialization preserves events;
+  control protocol adds `:session/update`, `:session/fork`,
+  `:session/export`, `:session/replay` and additive capabilities.
+- **M22.3 Context/usage visibility:** `agent-context-report` generic and
+  `context [SESSION-ID]`/`/context` show model/context budget, estimated
+  tokens, pressure, usage anchors, compaction policy/state/count, prompt
+  sections/digest, and workspace instruction sources with optional prompt/
+  instruction content; `--compact` and `/compact` emit `agent.compacted` while
+  preserving log-only compaction events/replay; automatic compaction unchanged.
+- **M22.4 Provider/model UX:** `model [PROVIDER-ID]` and `/model` output safe
+  provider summaries, credential availability, capability catalog/context
+  limits, and reasoning effort; profile/provider `:model-capabilities`
+  normalizes plists/strings to `<model-capability>`; OpenAI-compatible accepts
+  validated `:reasoning-effort` (`:low`/`:medium`/`:high`) in config, request
+  body, and summary while DeepSeek rejects it with a clear config error;
+  generic providers get safe default report methods.
+- **M22.5 Text attachments and completion:** repeatable `--attach` and inline
+  `@path` bounded UTF-8 ingestion (max 4 files, 64 KiB each, 128 KiB total,
+  canonical workspace/additional-root containment, binary/NUL/invalid-UTF-8
+  rejection, deduplication), annotated prompt blocks, `attachment.ingested`
+  events, and deterministic hidden-filtered `@` completion wired into TUI
+  completion helpers.
+- **Tests:** `:lisp-harness.cli.m22` (133 checks) covers NDJSON
+  streaming/stdin/errors, session-id resume/replay, fork/export/update/picker,
+  context/model/slash visibility, reasoning-effort/config validation, control
+  methods/agent context, and attachment bounds/completion/events.
+
+M22 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 4836 FiveAM checks (4834 passed, 2 opt-in live-provider skips, 0
+failures), 6 Emacs ERT tests, CLI smoke checks, benchmark gate, coverage gate,
+and reproducible release/executable smoke checks.
+
+### M23 — Orchestration productization (P1, next)
 
 Type: Capability/UX. Depends on M19, M20, and M21. Priority: P1.
 

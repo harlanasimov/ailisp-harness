@@ -18,7 +18,8 @@
                 #:tool-parameter-name
                 #:tool-parameter-type
                 #:tool-parameter-description
-                #:tool-parameter-required-p)
+                #:tool-parameter-required-p
+                #:tool-registry-definitions)
   (:import-from #:lisp-harness.llm
                 #:<message>
                 #:make-message
@@ -108,6 +109,14 @@
                 #:session-log-frozen-p
                 #:session-log-model-messages
                 #:agent-event-log
+                #:agent-model
+                #:agent-conversation
+                #:agent-tool-registry
+                #:agent-temperature
+                #:agent-max-tokens
+                #:conversation-messages
+                #:agent-context-report
+                #:agent-compact-context
                 #:<agent-context-controller>
                 #:agent-context-prepare-request
                 #:agent-context-recover-request

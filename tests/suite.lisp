@@ -135,6 +135,10 @@
   :in :lisp-harness
   :description "M21 interactive CLI/TUI, live events, cancellation, approvals, and human commands tests.")
 
+(def-suite :lisp-harness.cli.m22
+  :in :lisp-harness
+  :description "M22 headless NDJSON, session lifecycle UX, context/model visibility, and attachments tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

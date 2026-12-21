@@ -111,6 +111,50 @@ overflow recovery, and oversized tool-output spill storage."))
                                 request usage)))
   nil)
 
+(defmethod agent-context-report ((governor <context-governor>) agent &key request)
+  (let* ((meter (context-governor-token-meter governor))
+         (budget (token-meter-budget meter))
+         (effective-request
+           (or request
+               (make-completion-request
+                :model (agent-model agent)
+                :messages (conversation-messages (agent-conversation agent))
+                :temperature (agent-temperature agent)
+                :max-tokens (agent-max-tokens agent)
+                :tools (tool-registry-definitions (agent-tool-registry agent)))))
+         (estimated (estimate-request-tokens meter effective-request))
+         (pressure (context-budget-pressure
+                    budget estimated
+                    :request-max-tokens (completion-request-max-tokens effective-request)))
+         (log (agent-event-log agent))
+         (compaction-events
+           (loop for event in (session-log-events log)
+                 when (typep event '<compaction-event>)
+                   collect event))
+         (last-compaction (and compaction-events (car (last compaction-events))))
+         (policy (context-governor-compaction-policy governor)))
+    (list :estimated-tokens estimated
+          :pressure pressure
+          :budget (list :name (context-budget-name budget)
+                        :context-window (context-budget-context-window budget)
+                        :output-reserve (context-budget-output-reserve budget)
+                        :pressure-threshold (context-budget-pressure-threshold budget)
+                        :critical-threshold (context-budget-critical-threshold budget))
+          :usage-anchors (token-meter-anchors meter)
+          :compaction-policy (list :keep-recent-turns (compaction-policy-keep-recent-turns policy)
+                                   :keep-recent-events (compaction-policy-keep-recent-events policy)
+                                   :prune-tool-results-p (compaction-policy-prune-tool-results-p policy)
+                                   :keep-recent-tool-results (compaction-policy-keep-recent-tool-results policy)
+                                   :max-summary-chars (compaction-policy-max-summary-chars policy))
+          :compaction-count (length compaction-events)
+          :last-compaction (when last-compaction
+                             (list :sequence (session-event-sequence last-compaction)
+                                   :strategy (compaction-event-strategy last-compaction)
+                                   :reason (compaction-event-reason last-compaction)
+                                   :start-sequence (compaction-event-start-sequence last-compaction)
+                                   :end-sequence (compaction-event-end-sequence last-compaction)
+                                   :pruned-count (length (compaction-event-pruned-sequences last-compaction)))))))
+
 (defmethod agent-compact-context ((governor <context-governor>) agent &key reason)
   (let ((log (agent-event-log agent)))
     (let ((result

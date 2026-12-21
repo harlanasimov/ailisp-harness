@@ -20,7 +20,12 @@
   (:import-from #:lisp-harness.llm
                 #:make-system-message
                 #:message-role
-                #:message-content)
+                #:message-content
+                #:context-provider-registry
+                #:provider-registry-find
+                #:provider-registry-ids
+                #:provider-registry-missing
+                #:unknown-provider)
   (:import-from #:lisp-harness.agent
                 #:<agent>
                 #:make-agent
@@ -47,6 +52,9 @@
                 #:prompt-section-name
                 #:assemble-prompt
                 #:prompt-snapshot-text
+                #:prompt-snapshot-sections
+                #:prompt-snapshot-digest
+                #:prompt-snapshot-notices
                 #:install-prompt-registry
                 #:<workspace-instruction-loader>
                 #:make-workspace-instruction-loader
@@ -54,7 +62,17 @@
                 #:sync-workspace-instructions
                 #:workspace-instruction-chain-instructions
                 #:workspace-instruction-path
+                #:workspace-instruction-name
+                #:workspace-instruction-content
                 #:workspace-instruction-digest
+                #:workspace-instruction-size
+                #:workspace-instruction-truncated-p
+                #:workspace-instruction-metadata
+                #:workspace-instruction-chain-root
+                #:workspace-instruction-chain-directory
+                #:workspace-instruction-chain-digest
+                #:workspace-instruction-chain-truncated-p
+                #:refresh-workspace-instructions
                 #:<context-budget>
                 #:make-context-budget
                 #:<context-budget-registry>
@@ -75,6 +93,20 @@
                 #:load-skill-registry
                 #:install-skill-registry
                 #:skill-registry-ids)
+  (:import-from #:lisp-harness.providers
+                #:provider-model-capabilities
+                #:provider-model-capability
+                #:provider-config-summary
+                #:provider-credential-available-p
+                #:model-capability-model
+                #:model-capability-context-window
+                #:model-capability-max-output-tokens
+                #:model-capability-supports-streaming-p
+                #:model-capability-supports-tools-p
+                #:model-capability-supports-reasoning-p
+                #:model-capability-supports-images-p
+                #:model-capability-supports-files-p
+                #:model-capability-metadata)
   (:import-from #:lisp-harness.integrations
                 #:integration-error
                 #:invalid-integration-config
@@ -201,4 +233,6 @@
    #:runtime-create-agent
    #:runtime-close
    #:runtime-effective-config
-   #:runtime-diagnostics))
+   #:runtime-diagnostics
+   #:runtime-model-report
+   #:runtime-prompt-report))

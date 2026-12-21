@@ -205,6 +205,22 @@ must not contain credentials or control characters."
 
 ;;; Shared HTTP provider base
 
+(defparameter +supported-reasoning-efforts+ '("low" "medium" "high")
+  "Supported OpenAI-compatible reasoning_effort values.")
+
+(defun %normalize-reasoning-effort (value)
+  (let ((normalized (cond
+                      ((null value) nil)
+                      ((keywordp value) (string-downcase (symbol-name value)))
+                      ((stringp value) (string-downcase value))
+                      (t (error 'invalid-provider-config
+                                :reason "Provider :reasoning-effort must be one of :low, :medium, or :high.")))))
+    (when (and normalized (not (member normalized +supported-reasoning-efforts+ :test #'string=)))
+      (error 'invalid-provider-config
+             :reason (format nil "Provider :reasoning-effort ~S is not supported (expected :low, :medium, or :high)."
+                             value)))
+    normalized))
+
 (defclass <http-llm-provider> (<llm-provider>)
   ((base-url :initarg :base-url
              :reader http-provider-base-url)
@@ -314,10 +330,20 @@ injected collaborators, never resolved secret values."))
 (defmethod provider-model-capabilities ((provider <http-llm-provider>))
   (copy-list (http-provider-model-capabilities provider)))
 
+(defmethod provider-model-capabilities ((provider <llm-provider>))
+  (declare (ignore provider))
+  nil)
+
 (defgeneric provider-model-capability (provider model)
   (:documentation "Return advisory capability metadata for MODEL under PROVIDER, or NIL."))
 
 (defmethod provider-model-capability ((provider <http-llm-provider>) model)
+  (check-type model string)
+  (find model (provider-model-capabilities provider)
+        :key #'model-capability-model
+        :test #'string=))
+
+(defmethod provider-model-capability ((provider <llm-provider>) model)
   (check-type model string)
   (find model (provider-model-capabilities provider)
         :key #'model-capability-model
@@ -332,6 +358,10 @@ injected collaborators, never resolved secret values."))
 (defmethod %provider-kind ((provider <http-llm-provider>))
   (declare (ignore provider))
   :http-llm)
+
+(defmethod %provider-kind ((provider <llm-provider>))
+  (declare (ignore provider))
+  :llm)
 
 (defmethod provider-config-summary ((provider <http-llm-provider>))
   (list :kind (%provider-kind provider)
@@ -348,6 +378,10 @@ injected collaborators, never resolved secret values."))
         :model-capabilities (mapcar #'model-capability-model
                                     (provider-model-capabilities provider))))
 
+(defmethod provider-config-summary ((provider <llm-provider>))
+  (list :kind (%provider-kind provider)
+        :provider-id (provider-id provider)))
+
 (defgeneric provider-credential-available-p (provider)
   (:documentation "Return true when PROVIDER's credential reference resolves to a non-empty secret.
 
@@ -360,6 +394,10 @@ Never returns or exposes the secret and never signals resolution errors."))
                                         :provider-id (provider-id provider))))
         (and (stringp secret) (plusp (length secret))))
     (error () nil)))
+
+(defmethod provider-credential-available-p ((provider <llm-provider>))
+  (declare (ignore provider))
+  nil)
 
 (defgeneric provider-diagnostics (provider level message &key data)
   (:documentation "Emit a provider diagnostic MESSAGE through PROVIDER's optional sink.

@@ -2361,3 +2361,65 @@ input; history and slash completion helpers are exposed for tests/embedding.
   ncurses UI: input editing/history navigation and markdown/image rendering are
   intentionally bounded limitations, and Ctrl-C cancellation is cooperative
   and SBCL-specific.
+
+## ADR-0071: Versioned NDJSON run events, session transcript export, and bounded text attachments
+
+**Status:** Accepted (M22)
+
+**Context:** M16/M21 provided a UI-neutral control protocol and streaming
+CLI/TUI, but scripts had no stable machine-readable run stream, durable
+sessions lacked title/fork/export/replay UX and provenance-preserving
+transcripts, context/compaction/provider state was only visible through Lisp
+objects, and prompts could not reference workspace files. Adding a second
+headless runtime or provider-specific branches in the CLI would duplicate
+control host behavior and risk coupling.
+
+**Decision:** Reuse the existing control event stream, session handles, context
+governor, runtime assembly, and providers package:
+
+- Add `<cli-json-renderer>` to render every control event as one versioned
+  `lisp-harness.run.event` v1 envelope (`schema`, `version`, `type`,
+  `sequence`, `run_id`, snake_case `data`). Errors become `cli.error`
+  envelopes with matching exit codes; `run -` reads bounded stdin and
+  `--session-id` aliases `--session`. Envelope schema is documented in
+  `docs/json-events.md`. Interactive approvals/questions remain fail-closed in
+  JSON mode.
+- Add session metadata update and transcript export (`session-handle-update-
+  metadata`, `session-handle-export-data`, `session-handle-export-markdown`)
+  that rematerialize/export from the event log rather than mutating projections,
+  preserving generation/lineage/cut-sequence provenance and encoded events.
+  Extend control-host summaries/detail with title/lineage and add additive
+  protocol methods/capabilities for `:session/update`, `:session/fork`,
+  `:session/export`, `:session/replay`, `:agent/context`, `:agent/compact`.
+  CLI `sessions update/fork/export/replay/pick` and `chat --pick-session` are
+  thin adapters; titles on agent creation prepare session metadata through the
+  same session handle.
+- Add `agent-context-report` and `runtime-model-report`/`runtime-prompt-report`
+  as read-only diagnostics built from context governor, provider capabilities/
+  safe summaries, prompt snapshot, and instruction chain. CLI `context`/`model`
+  and slash `/context`/`/model` only format these reports. Provider config
+  normalizes declarative `:model-capabilities` plists/strings into
+  `<model-capability>` and supports `:reasoning-effort` only on the
+  OpenAI-compatible adapter (request body + safe summary); DeepSeek rejects it
+  at config validation. Generic `<llm-provider>` defaults keep fake/custom
+  providers safe.
+- Add bounded text attachments (`src/cli/attachments.lisp`): explicit
+  `--attach` and whitespace `@path` tokens resolve relative to the workspace
+  directory, require canonical containment in workspace/additional roots,
+  enforce 4 files/64 KiB each/128 KiB total, reject directories/NUL/binary/
+  invalid UTF-8/oversize, deduplicate by canonical path, annotate the prompt
+  with bounded text blocks, and emit `attachment.ingested` control events.
+  Completion is bounded and hidden-filtered, wired into TUI `@` completion.
+
+**Consequences:**
+
+- Scripts can consume a stable NDJSON stream and resume by session id while
+  existing CLI commands/exit codes and protocol-v1 compatibility remain intact.
+- Session fork/export/replay/update preserve event-log provenance; exporting
+  JSON uses a versioned transcript schema instead of leaking Lisp print syntax.
+- Context/model/compaction visibility is observable from ordinary CLI/slash
+  usage without exposing secrets; `/compact`, `--compact`, and automatic
+  compaction still produce log/control events and replayable logs.
+- Attachments remain deliberately narrow: text-only, bounded, workspace-root
+  contained; binary/image/PDF and rich file-reference syntax wait for M25, and
+  NDJSON is one-way stdout rather than a bidirectional protocol.

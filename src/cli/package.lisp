@@ -13,18 +13,31 @@
                 #:catalog-load-plugin
                 #:plugin-descriptor-id
                 #:+lisp-harness-release+)
+  (:import-from #:lisp-harness.llm
+                #:make-completion-request)
+  (:import-from #:lisp-harness.context
+                #:make-token-meter-for-model
+                #:token-meter-budget
+                #:estimate-request-tokens
+                #:context-budget-pressure)
   (:import-from #:lisp-harness.session
                 #:<session-backend>
                 #:make-memory-session-backend
                 #:make-file-session-backend
                 #:open-session-handle
                 #:session-handle-close
+                #:project-session-handle
                 #:unknown-session)
   (:import-from #:lisp-harness.observability
                 #:make-otlp-exporter
                 #:otlp-export-session-handle)
   (:import-from #:lisp-harness.providers
-                #:install-provider-from-config)
+                #:install-provider-from-config
+                #:json-encode
+                #:make-json-object
+                #:make-json-array
+                #:json-object-p
+                #:json-array-p)
   (:import-from #:lisp-harness.runtime
                 #:+runtime-profile-keys+
                 #:<runtime>
@@ -34,11 +47,17 @@
                 #:runtime-config-from-profile-plist
                 #:runtime-config-with-permission-overrides
                 #:runtime-config
+                #:runtime-config-workspace-root
+                #:runtime-config-workspace-directory
+                #:runtime-config-additional-roots
+                #:runtime-budget-registry
                 #:runtime-make-agent-factory
                 #:context-runtime
                 #:runtime-close
                 #:runtime-effective-config
                 #:runtime-diagnostics
+                #:runtime-model-report
+                #:runtime-prompt-report
                 #:runtime-config-schema
                 #:runtime-error
                 #:invalid-runtime-config
@@ -63,6 +82,12 @@
                 #:control-host-register-human-command
                 #:control-host-dispatch-human-command
                 #:control-host-compact-agent
+                #:control-host-emit
+                #:control-host-agent-context
+                #:control-host-session-update
+                #:control-host-session-fork
+                #:control-host-session-export
+                #:control-host-session-replay
                 #:control-host-human-command-registry
                 #:parse-human-command
                 #:find-human-command
@@ -136,10 +161,13 @@
    #:run-cli-agent-prompt
    #:<cli-tui>
    #:make-cli-tui
+   #:<cli-json-renderer>
+   #:make-cli-json-renderer
    #:cli-tui-enter
    #:cli-tui-leave
    #:cli-tui-add-line
    #:cli-tui-snapshot
+   #:cli-tui-workspace-root
    #:cli-tui-status-string
    #:cli-tui-set-status
    #:cli-tui-set-status-field
@@ -153,4 +181,17 @@
    #:cli-ui-present-final
    #:<cli-command-state>
    #:make-cli-command-state
-   #:install-cli-human-commands))
+   #:install-cli-human-commands
+   ;; M22 JSON/attachments/context
+   #:cli-json-value
+   #:cli-json-encode
+   #:cli-json-event-envelope
+   #:cli-json-error-envelope
+   #:cli-ingest-attachments
+   #:cli-annotate-prompt-with-attachments
+   #:cli-attachment-complete
+   #:cli-attachment-roots
+   #:cli-attachment-event-data
+   #:+cli-attachment-max-files+
+   #:+cli-attachment-max-bytes-per-file+
+   #:+cli-attachment-max-total-bytes+))

@@ -319,6 +319,7 @@
    #:agent-context-prepare-request
    #:agent-context-recover-request
    #:agent-context-observe-response
+   #:agent-context-report
    #:agent-context-project-tool-output
    #:agent-compact-context
    ;; Agent and loop

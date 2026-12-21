@@ -6,6 +6,7 @@
 (defvar *cli-active-agent-id* nil)
 (defvar *cli-active-run-id* nil)
 (defvar *cli-active-cancel-state* nil)
+(defvar *cli-json-mode-p* nil)
 
 (defclass <cli-cancel-state> ()
   ((requested-p :initform nil :accessor cli-cancel-state-requested-p)
@@ -53,6 +54,8 @@
   (:documentation "Present the final assistant message when streaming did not already do so."))
 (defgeneric cli-ui-stop (renderer)
   (:documentation "Release UI resources on exit."))
+(defgeneric cli-render-event (renderer event)
+  (:documentation "Render one control protocol EVENT into RENDERER."))
 
 (defun %ui-write-text (stream text)
   (when (and (stringp text) (plusp (length text)))
@@ -132,11 +135,14 @@
    (command-names :initarg :command-names :initform nil :accessor cli-tui-command-names)
    (active-p :initform nil :accessor cli-tui-active-p)
    (ansi-p :initarg :ansi-p :initform nil :reader cli-tui-ansi-p)
-   (visible-lines :initarg :visible-lines :initform 24 :reader cli-tui-visible-lines)))
+   (visible-lines :initarg :visible-lines :initform 24 :reader cli-tui-visible-lines)
+   (workspace-root :initarg :workspace-root :initform nil
+                   :reader cli-tui-workspace-root)))
 
 (defun make-cli-tui (&key input output error-output
                          streaming-p interactive-p tty-p
                          on-event command-names
+                         workspace-root
                          (ansi-p tty-p)
                          (visible-lines 24))
   (make-instance '<cli-tui>
@@ -150,6 +156,7 @@
                  :tool-cards-p t
                  :on-event on-event
                  :command-names (copy-list command-names)
+                 :workspace-root workspace-root
                  :ansi-p (not (null ansi-p))
                  :visible-lines visible-lines))
 
@@ -203,19 +210,25 @@
   tui)
 
 (defun cli-tui-complete-input (tui input &key (commands nil))
-  "Return slash-command completions for INPUT in deterministic order."
+  "Return slash-command or @file completions for INPUT in deterministic order."
   (check-type tui <cli-tui>)
   (let ((effective (or commands (cli-tui-command-names tui)))
         (text (or input "")))
-    (if (and (plusp (length text))
-             (char= (char text 0) #\/)
-             (not (find #\Space text)))
-        (let ((prefix (string-downcase text)))
-          (remove-if-not (lambda (name)
-                           (uiop:string-prefix-p prefix
-                                                 (concatenate 'string "/" (string-downcase name))))
-                         effective))
-        nil)))
+    (cond
+      ((and (plusp (length text))
+            (char= (char text 0) #\/)
+            (not (find #\Space text)))
+       (let ((prefix (string-downcase text)))
+         (remove-if-not (lambda (name)
+                          (uiop:string-prefix-p prefix
+                                                (concatenate 'string "/" (string-downcase name))))
+                        effective)))
+      ((and (plusp (length text))
+            (char= (char text 0) #\@)
+            (not (find #\Space text))
+            (cli-tui-workspace-root tui))
+       (cli-attachment-complete text :workspace-root (cli-tui-workspace-root tui)))
+      (t nil))))
 
 (defun cli-tui-status-string (tui)
   (let* ((fields (cli-tui-status-fields tui))
@@ -362,6 +375,49 @@
 (defmethod cli-ui-stop ((tui <cli-tui>))
   (cli-tui-leave tui))
 
+;;; NDJSON renderer
+
+(defclass <cli-json-renderer> (<cli-event-renderer>)
+  ()
+  (:documentation "Line-delimited JSON renderer emitting versioned control event envelopes."))
+
+(defmethod cli-ui-write-text ((renderer <cli-json-renderer>) text)
+  (when (and (stringp text) (plusp (length text)))
+    (setf (cli-renderer-saw-text-p renderer) t)
+    (write-string text (%cli-renderer-streamed-stream renderer))))
+
+(defmethod cli-ui-write-line ((renderer <cli-json-renderer>) text &key kind)
+  (declare (ignore renderer text kind))
+  nil)
+
+(defmethod cli-ui-present-final ((renderer <cli-json-renderer>) final-message)
+  (declare (ignore renderer final-message))
+  nil)
+
+(defmethod cli-ui-prompt-line ((renderer <cli-json-renderer>) prompt)
+  (declare (ignore prompt))
+  :eof)
+
+(defmethod cli-render-event ((renderer <cli-json-renderer>) event)
+  (setf (cli-renderer-last-event renderer) event)
+  (when (eq (getf event :type) :assistant.usage)
+    (setf (cli-renderer-last-usage renderer) (getf (getf event :data) :usage)))
+  (%cli-json-write (cli-renderer-output renderer)
+                   (cli-json-event-envelope event))
+  event)
+
+(defun make-cli-json-renderer (&key input output error-output on-event)
+  (make-instance '<cli-json-renderer>
+                 :input input
+                 :output output
+                 :error-output error-output
+                 :streaming-p nil
+                 :interactive-p nil
+                 :tty-p nil
+                 :status-p nil
+                 :tool-cards-p nil
+                 :on-event on-event))
+
 ;;; Event rendering
 
 (defun %status-line (renderer text &key kind)
@@ -384,8 +440,7 @@
                                    (getf usage :total-tokens))))
       (t nil))))
 
-(defun cli-render-event (renderer event)
-  "Render one control protocol EVENT into RENDERER."
+(defmethod cli-render-event ((renderer <cli-event-renderer>) event)
   (let* ((type (getf event :type))
          (data (getf event :data)))
     (setf (cli-renderer-last-event renderer) event)
@@ -490,6 +545,22 @@
                      (format nil "[command] /~A failed: ~A"
                              (getf data :command) (getf data :condition))
                      :kind :command))
+      (:attachment.ingested
+       (%status-line renderer
+                     (format nil "[attach] ~A (~A bytes, ~A)"
+                             (or (getf data :path) (getf data :name))
+                             (or (getf data :bytes) 0)
+                             (getf data :source))
+                     :kind :attachment))
+      (:agent.compacted
+       (%status-line renderer
+                     (format nil "[compact] compacted=~A strategy=~A tokens=~A->~A~@[ reason=~A~]"
+                             (getf data :compacted-p)
+                             (getf data :strategy)
+                             (getf data :tokens-before)
+                             (getf data :tokens-after)
+                             (getf data :reason))
+                     :kind :compact))
       (t nil)))
   event)
 

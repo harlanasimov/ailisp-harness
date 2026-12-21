@@ -426,6 +426,9 @@ with in-memory and S-expression file implementations.")
    #:session-log-search
    #:session-handle-search
    #:session-handle-projection
+   #:session-handle-update-metadata
+   #:session-handle-export-data
+   #:session-handle-export-markdown
    #:+compaction-state-metadata-key+
    ;; Replay fixtures
    #:<session-fixture>

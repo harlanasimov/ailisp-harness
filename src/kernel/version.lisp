@@ -3,7 +3,7 @@
 (defparameter +lisp-harness-version+ "0.1.0"
   "Public Lisp Harness version string shared by runtime, control, and CLI.")
 
-(defparameter +lisp-harness-release+ "M21"
+(defparameter +lisp-harness-release+ "M22"
   "Current documentation milestone/release identifier.")
 
 (defun lisp-harness-version-string ()

@@ -135,9 +135,13 @@
                 #:make-agent
                 #:make-extension-event
                 #:agent-context-controller
+                #:agent-context-report
                 #:agent-compact-context
+                #:replay-session-log
+                #:session-log-replay-conversation
                 #:agent-provider-id
                 #:agent-model
+                #:agent-streaming-p
                 #:agent-running-p
                 #:agent-conversation
                 #:agent-trace
@@ -164,6 +168,7 @@
                 #:<session-log>
                 #:make-session-log
                 #:session-log-length
+                #:session-log-project-trace
                 #:session-log-append
                 #:make-message-event
                 #:conversation-messages
@@ -208,7 +213,12 @@
                 #:session-handle-flush
                 #:session-handle-close
                 #:make-session-checkpoint-function
-                #:project-session-handle)
+                #:project-session-handle
+                #:session-fork
+                #:session-lineage
+                #:session-handle-update-metadata
+                #:session-handle-export-data
+                #:session-handle-export-markdown)
   (:documentation "SLY/SLIME-friendly control plane and read-only inspection for Emacs.")
   (:export
    ;; Control plane
@@ -302,6 +312,7 @@
    #:control-host-register-human-command
    #:control-host-dispatch-human-command
    #:control-host-compact-agent
+   #:control-host-agent-context
    #:control-host-snapshot
    #:control-host-current-cursor
    #:control-host-emit
@@ -320,6 +331,10 @@
    #:control-host-session-projection
    #:control-host-session-search
    #:control-host-session-create
+   #:control-host-session-update
+   #:control-host-session-fork
+   #:control-host-session-export
+   #:control-host-session-replay
    #:control-host-session-resume
    #:control-host-session-delete
    #:control-host-session-query

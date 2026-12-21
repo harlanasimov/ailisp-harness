@@ -1,5 +1,56 @@
 # Release Notes
 
+## 0.1.0 — M22: Headless automation, session lifecycle UX, and context visibility
+
+### Highlights
+
+- Versioned NDJSON headless run mode (`run --json`): one
+  `lisp-harness.run.event` v1 envelope per control event (streaming deltas,
+  usage, turn/step/tool lifecycle, approvals, `attachment.ingested`,
+  `agent.compacted`, `run.finished` with final message/usage), `cli.error`
+  envelopes preserving exit codes, bounded `run -` stdin prompts,
+  `--session-id` alias, and documented schema/exit codes in
+  `docs/json-events.md`.
+- Session lifecycle UX: titles and fork lineage in summaries/detail;
+  metadata-update rematerialization preserving events; `sessions update`,
+  `sessions fork` (with cut sequence), `sessions export` (versioned
+  `lisp-harness.session.transcript` JSON or Markdown transcript with event-log
+  provenance and `--output`), `sessions replay`, numbered `sessions pick`, and
+  `chat --pick-session`; control protocol adds `:session/update`,
+  `:session/fork`, `:session/export`, `:session/replay`, `:agent/context`, and
+  `:agent/compact` with additive capabilities.
+- Context/usage visibility: `agent-context-report` plus `context [SESSION-ID]`
+  and `/context` show model/context budget, estimated tokens, pressure, usage
+  anchors, compaction policy/state/count, prompt sections/digest, and workspace
+  instruction sources (optional prompt text/instruction content); `--compact`
+  compacts before the first prompt and emits `agent.compacted` while preserving
+  log-only compaction events and replay; `context SESSION-ID` estimates session
+  token use/pressure via the runtime budget registry.
+- Provider/model UX: `model [PROVIDER-ID]` and enhanced `/model` show safe
+  provider summaries, credential availability, capability catalogs/context
+  limits, and reasoning-effort health; declarative `:model-capabilities`
+  plists/strings normalize to `<model-capability>`; OpenAI-compatible accepts
+  validated `:reasoning-effort` (`:low`/`:medium`/`:high`) in config, request
+  body, and summary while DeepSeek rejects it with a clear profile/config
+  error; generic `<llm-provider>` gains safe default report methods.
+- Bounded text attachments and workspace completion: repeatable `--attach` and
+  inline `@path` ingestion (max 4 files, 64 KiB each, 128 KiB total, UTF-8
+  only, NUL/binary/invalid-UTF-8/outside-root/oversize rejection, canonical
+  deduplication), annotated prompt blocks, `attachment.ingested` events, and
+  deterministic hidden-filtered `@` completion wired into TUI completion
+  helpers; binary/image attachments remain M25.
+- New FiveAM suite `:lisp-harness.cli.m22` (133 checks) covering NDJSON
+  streaming/stdin/errors, session-id resume/replay, fork/export/update/picker,
+  context/model visibility, reasoning-effort/config validation, control
+  methods/agent context, and attachment bounds/completion/events.
+
+### Verification (M22)
+
+`./scripts/check.sh` passes with zero compiler warnings, 4836 FiveAM checks
+(4834 passed, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage gate, and reproducible release
+archive/executable smoke checks.
+
 ## 0.1.0 — M21: Interactive CLI/TUI, streaming events, cancellation, and approvals
 
 ### Highlights

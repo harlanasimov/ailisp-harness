@@ -317,9 +317,10 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
   '(:ping :capabilities :snapshot :follow :diagnostics
     :session/create :session/list :session/get :session/resume :session/query
     :session/projection :session/search :session/delete
+    :session/update :session/fork :session/export :session/replay
     :errors :inspect/error-codes :diagnostics/report
     :agent/create :agent/list :agent/get :agent/remove :agent/prompt
-    :agent/steer :agent/followup :agent/cancel
+    :agent/steer :agent/followup :agent/cancel :agent/context :agent/compact
     :approval/list :approval/decide
     :question/ask :question/list :question/answer
     :inspect/kernel :inspect/plugins :inspect/kernel-config
@@ -337,7 +338,9 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
                     :steering :local-auth :stdio :socket :sessions :agents
                     :session-projections :session-search :error-codes
                     :diagnostics-report
-                    :live-events :streaming :human-commands :interactive-control)
+                    :live-events :streaming :human-commands :interactive-control
+                    :session-update :session-fork :session-export :session-replay
+                    :context-reports :agent-compaction)
         :auth-required-p t
         :max-follow-limit +control-max-follow-limit+
         :event-limit (control-host-event-limit host)
@@ -484,10 +487,13 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
   (let ((handle (open-session-handle (control-host-session-backend host)
                                      session-id :mode :read)))
     (unwind-protect
-         (list :id session-id
-               :metadata (session-handle-metadata handle)
-               :generation (session-handle-generation handle)
-               :event-count (session-log-length (session-handle-log handle)))
+         (let ((metadata (session-handle-metadata handle)))
+           (list :id session-id
+                 :title (getf metadata :title)
+                 :metadata metadata
+                 :lineage (session-lineage metadata)
+                 :generation (session-handle-generation handle)
+                 :event-count (session-log-length (session-handle-log handle))))
       (session-handle-close handle))))
 
 (defun %host-session-detail-locked (host session-id)
@@ -498,9 +504,12 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
                                                     :include-messages t
                                                     :include-trace t))
                 (messages (getf projection :messages))
-                (trace (getf projection :trace)))
+                (trace (getf projection :trace))
+                (metadata (session-handle-metadata handle)))
            (list :id session-id
-                 :metadata (session-handle-metadata handle)
+                 :title (getf metadata :title)
+                 :metadata metadata
+                 :lineage (session-lineage metadata)
                  :generation (session-handle-generation handle)
                  :event-count (session-log-length (session-handle-log handle))
                  :messages (mapcar #'%message-data messages)
@@ -593,7 +602,7 @@ projections are returned."
       (unless (session-backend-exists-p (control-host-session-backend host) candidate)
         (return candidate)))))
 
-(defun control-host-session-create (host &key id metadata)
+(defun control-host-session-create (host &key id metadata title)
   "Create a durable session record and emit :SESSION.CREATED."
   (check-type host <control-host>)
   (%with-host-lock (host)
@@ -605,13 +614,112 @@ projections are returned."
       (when (session-backend-exists-p backend session-id)
         (error 'invalid-control-request
                :reason (format nil "Session ~S already exists." session-id)))
-      (let ((handle (open-session-handle backend session-id
+      (when (and title (not (stringp title)))
+        (error 'invalid-control-request
+               :reason "Session :TITLE must be NIL or a string."))
+      (let* ((effective-metadata (if (and (stringp title) (plusp (length title)))
+                                     (append (copy-list metadata) (list :title title))
+                                     metadata))
+             (handle (open-session-handle backend session-id
                                           :mode :write
-                                          :metadata metadata)))
+                                          :metadata effective-metadata)))
         (session-handle-close handle))
       (let ((summary (%host-session-summary host session-id)))
         (%host-emit-locked host :session.created summary)
         summary))))
+
+(defun control-host-session-update (host session-id &key
+                                                 (metadata nil metadata-supplied-p)
+                                                 (title nil title-supplied-p))
+  "Update durable SESSION-ID metadata/title and emit :SESSION.UPDATED."
+  (check-type host <control-host>)
+  (%with-host-lock (host)
+    (let ((handle (open-session-handle (control-host-session-backend host)
+                                       session-id :mode :write)))
+      (unwind-protect
+           (progn
+             (apply #'session-handle-update-metadata handle
+                    (append (when metadata-supplied-p (list :metadata metadata))
+                            (when title-supplied-p (list :title title))))
+             (let ((summary (%host-session-summary host session-id)))
+               (%host-emit-locked host :session.updated summary)
+               summary))
+        (ignore-errors (session-handle-close handle))))))
+
+(defun control-host-session-fork (host source-id new-id &key cut-sequence metadata title)
+  "Fork durable SOURCE-ID into NEW-ID and emit :SESSION.FORKED."
+  (check-type host <control-host>)
+  (unless (and (stringp new-id) (plusp (length new-id)))
+    (error 'invalid-control-request
+           :reason "Fork :NEW-ID must be a non-empty string."))
+  (when (and title (not (stringp title)))
+    (error 'invalid-control-request
+           :reason "Fork :TITLE must be NIL or a string."))
+  (%with-host-lock (host)
+    (let* ((effective-metadata
+             (if (and (stringp title) (plusp (length title)))
+                 (append (copy-list metadata) (list :title title))
+                 metadata))
+           (handle (session-fork (control-host-session-backend host)
+                                 source-id new-id
+                                 :cut-sequence cut-sequence
+                                 :metadata effective-metadata)))
+      (unwind-protect
+           (let ((summary (%host-session-summary host new-id)))
+             (let ((result (append summary
+                                   (list :source-id source-id
+                                         :cut-sequence cut-sequence))))
+               (%host-emit-locked host :session.forked result)
+               result))
+        (ignore-errors (session-handle-close handle))))))
+
+(defun control-host-session-export (host session-id &key (format :json) cut-sequence)
+  "Export durable SESSION-ID transcript as safe data or Markdown."
+  (check-type host <control-host>)
+  (%with-host-lock (host)
+    (let ((handle (open-session-handle (control-host-session-backend host)
+                                       session-id :mode :read)))
+      (unwind-protect
+           (let ((normalized (cond
+                               ((member format '(:json :data) :test #'eq) :json)
+                               ((member format '(:markdown :md) :test #'eq) :markdown)
+                               (t (error 'invalid-control-request
+                                         :reason (format nil "Export format must be :JSON or :MARKDOWN, got ~S."
+                                                         format))))))
+             (if (eq normalized :json)
+                 (list :id session-id
+                       :format :json
+                       :data (session-handle-export-data handle :cut-sequence cut-sequence))
+                 (list :id session-id
+                       :format :markdown
+                       :markdown (session-handle-export-markdown handle :cut-sequence cut-sequence))))
+        (session-handle-close handle)))))
+
+(defun control-host-session-replay (host session-id)
+  "Reconstruct durable SESSION-ID event log for replay/inspection and emit :SESSION.REPLAYED."
+  (check-type host <control-host>)
+  (%with-host-lock (host)
+    (let ((handle (open-session-handle (control-host-session-backend host)
+                                       session-id :mode :read)))
+      (unwind-protect
+           (let* ((log (session-handle-log handle))
+                  (replay (replay-session-log log))
+                  (conversation (session-log-replay-conversation replay))
+                  (trace (session-log-project-trace log))
+                  (projection (project-session-handle handle
+                                                      :include-messages nil
+                                                      :include-trace nil)))
+             (list :id session-id
+                   :replayed-p t
+                   :metadata (session-handle-metadata handle)
+                   :lineage (session-lineage (session-handle-metadata handle))
+                   :generation (session-handle-generation handle)
+                   :event-count (session-log-length log)
+                   :message-count (length (conversation-messages conversation))
+                   :trace-length (length (agent-trace-steps trace))
+                   :token-usage (getf projection :token-usage)
+                   :compaction-state (getf projection :compaction-state)))
+        (session-handle-close handle)))))
 
 (defun control-host-session-resume (host session-id)
   "Resume/read durable SESSION-ID and emit :SESSION.RESUMED."
@@ -929,7 +1037,7 @@ requests. SESSION-ID records optional session association for diagnostics."
                                              :delivery :normal))
      nil)))
 
-(defun %host-prepare-agent-session (host id session-id)
+(defun %host-prepare-agent-session (host id session-id &key title)
   (let ((handle nil)
         (created-session-p nil))
     (when session-id
@@ -947,13 +1055,19 @@ requests. SESSION-ID records optional session association for diagnostics."
           (setf handle (open-session-handle backend session-id
                                             :mode :write
                                             :metadata (when created-session-p
-                                                        (list :control-agent id)))))))
+                                                        (append (list :control-agent id)
+                                                                (when (and (stringp title)
+                                                                           (plusp (length title)))
+                                                                  (list :title title))))))
+          (when (and handle (not created-session-p)
+                     (stringp title) (plusp (length title)))
+            (session-handle-update-metadata handle :title title)))))
     (values handle created-session-p
             (if handle (session-handle-log handle) (make-session-log)))))
 
 (defun control-host-create-agent (host &key id provider-id model session-id
                                        system-prompt (max-turns 8)
-                                       (streaming-p nil))
+                                       (streaming-p nil) title)
   "Create and register a control-host agent, optionally bound to a durable session.
 
 When HOST has an agent factory it is called with a creation plist and must
@@ -981,9 +1095,12 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
   (unless (member streaming-p '(t nil) :test #'eq)
     (error 'invalid-control-request
            :reason "Agent :STREAMING-P must be T or NIL."))
+  (when (and title (not (stringp title)))
+    (error 'invalid-control-request
+           :reason "Agent :TITLE must be NIL or a string."))
   (let ((factory (control-host-agent-factory host)))
     (multiple-value-bind (handle created-session-p log)
-        (%host-prepare-agent-session host id session-id)
+        (%host-prepare-agent-session host id session-id :title title)
       (handler-case
           (let* ((hooks (%control-agent-hooks host id))
                  (agent
@@ -1615,6 +1732,46 @@ events and records matching extension events in the attached agent session log."
                                (append (list :agent-id actual-id) safe))
             (append (list :agent-id actual-id) safe))))))
 
+(defun control-host-agent-context (host agent-id)
+  "Return a safe context/usage/compaction report for AGENT-ID and its session."
+  (check-type host <control-host>)
+  (multiple-value-bind (agent actual-id)
+      (%lookup-control-entry (control-host-plane host) :agent agent-id)
+    (let* ((controller (agent-context-controller agent))
+           (agent-report (when controller
+                           (agent-context-report controller agent)))
+           (session-id (%with-host-lock (host)
+                         (gethash actual-id (%host-agent-sessions host))))
+           (session-report nil))
+      (when session-id
+        (let ((handle (open-session-handle (control-host-session-backend host)
+                                           session-id :mode :read)))
+          (unwind-protect
+               (let* ((metadata (session-handle-metadata handle))
+                      (projection (project-session-handle handle
+                                                          :include-messages nil
+                                                          :include-trace nil)))
+                 (setf session-report
+                       (list :id session-id
+                             :title (getf metadata :title)
+                             :metadata metadata
+                             :lineage (session-lineage metadata)
+                             :generation (session-handle-generation handle)
+                             :event-count (session-log-length (session-handle-log handle))
+                             :token-usage (getf projection :token-usage)
+                             :compaction-state (getf projection :compaction-state))))
+            (session-handle-close handle))))
+      (list :agent-id actual-id
+            :provider-id (agent-provider-id agent)
+            :model (agent-model agent)
+            :streaming-p (agent-streaming-p agent)
+            :session-id session-id
+            :session session-report
+            :context-report agent-report
+            :token-usage (and session-report (getf session-report :token-usage))
+            :compaction-state (and session-report
+                                   (getf session-report :compaction-state))))))
+
 ;;; Diagnostics
 
 (defun control-host-diagnostics (host &key kernel-id)
@@ -1680,7 +1837,8 @@ events and records matching extension events in the attached agent session log."
     (:session/create
      (control-host-session-create host
                                   :id (%param params :id nil)
-                                  :metadata (%param params :metadata nil)))
+                                  :metadata (%param params :metadata nil)
+                                  :title (%param params :title nil)))
     (:session/list
      (control-host-session-summaries host
                                      :id (%param params :id nil)
@@ -1707,6 +1865,27 @@ events and records matching extension events in the attached agent session log."
       :limit (%param params :limit nil)))
     (:session/delete
      (control-host-session-delete host (%require-string params :id)))
+    (:session/update
+     (apply #'control-host-session-update host (%require-string params :id)
+            (append
+             (when (%has-param-p params :metadata)
+               (list :metadata (%param params :metadata nil)))
+             (when (%has-param-p params :title)
+               (list :title (%param params :title nil))))))
+    (:session/fork
+     (control-host-session-fork
+      host (%require-string params :source-id)
+      (%require-string params :new-id)
+      :cut-sequence (%param params :cut-sequence nil)
+      :metadata (%param params :metadata nil)
+      :title (%param params :title nil)))
+    (:session/export
+     (control-host-session-export
+      host (%require-string params :id)
+      :format (%param params :format :json)
+      :cut-sequence (%param params :cut-sequence nil)))
+    (:session/replay
+     (control-host-session-replay host (%require-string params :id)))
     ;; Agents
     (:agent/create
      (control-host-create-agent
@@ -1715,6 +1894,7 @@ events and records matching extension events in the attached agent session log."
       :provider-id (%param params :provider-id nil)
       :model (%param params :model nil)
       :session-id (%param params :session-id nil)
+      :title (%param params :title nil)
       :system-prompt (%param params :system-prompt nil)
       :max-turns (%param params :max-turns 8))
      (agent-summary-data (control-host-plane host) (%param params :id nil)))
@@ -1738,6 +1918,11 @@ events and records matching extension events in the attached agent session log."
     (:agent/cancel
      (control-host-cancel-agent host (%agent-id-param params)
                                 :reason (%param params :reason nil)))
+    (:agent/context
+     (control-host-agent-context host (%agent-id-param params)))
+    (:agent/compact
+     (control-host-compact-agent host (%agent-id-param params)
+                                 :reason (%param params :reason "Manual context compaction.")))
     ;; Approvals
     (:approval/list
      (control-host-approvals host

@@ -26,6 +26,13 @@ event."))
 (defgeneric agent-context-observe-response (controller state request response)
   (:documentation "Observe a successful RESPONSE to REQUEST for token calibration."))
 
+(defgeneric agent-context-report (controller agent &key request)
+  (:documentation "Return a safe report plist describing context usage, pressure,
+compaction policy/state, and usage anchors for AGENT, or NIL when unsupported.
+
+The optional REQUEST may be supplied by callers that already built one; otherwise
+the controller estimates from AGENT's current conversation and tool registry."))
+
 (defgeneric agent-compact-context (controller agent &key reason)
   (:documentation "Request an explicit context compaction for AGENT.
 
@@ -53,6 +60,10 @@ optional :METADATA) that the agent records as a following <ARTIFACT-EVENT>."))
 (defmethod agent-context-observe-response ((controller <agent-context-controller>)
                                            state request response)
   (declare (ignore controller state request response))
+  nil)
+
+(defmethod agent-context-report ((controller <agent-context-controller>) agent &key request)
+  (declare (ignore controller agent request))
   nil)
 
 (defmethod agent-compact-context ((controller <agent-context-controller>) agent &key reason)
