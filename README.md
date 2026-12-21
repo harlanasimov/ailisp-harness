@@ -12,6 +12,7 @@ around an LLM API.
 **M1 — Plugin Kernel (complete)**
 **M2 — LLM Provider abstraction (complete)**
 **M3 — Agent Runtime loop (complete)**
+**M4 — Tool execution and permissions (complete)**
 
 M1 delivers:
 
@@ -48,9 +49,29 @@ M3 delivers:
 - Tool failures converted to error observations so the loop can continue;
   provider failures recorded as errored model steps and re-signaled.
 
-Concrete LLM provider adapters, hardened tool execution (permissions, approval,
-sandboxing), session persistence, skills/workflows, subagents, and Emacs
-integration are planned for later milestones. See
+M4 delivers:
+
+- Explicit `<tool-permission>` declarations registered on the executor,
+  covering allowed filesystem read/write roots, process executables, process
+  working directories, risk level, and approval requirements.
+- Approval request model and hook protocol (`request-tool-approval`),
+  including allow-all, deny-all, and function hooks; high-risk tools require
+  approval before their handler runs.
+- Filesystem boundary helpers (`authorize-tool-path`, `read-tool-file`,
+  `write-tool-file`) with canonical-path containment, symlink resolution, and
+  untrusted input checks.
+- Process boundary helper (`run-tool-process`) with executable allowlists,
+  working-directory containment, no shell invocation, explicit arguments, and
+  a clean non-inherited environment.
+- Executor enforcement order: unknown handler → argument validation → active
+  permission binding → approval gate → handler invocation, with permission
+  context restored on success or failure.
+- New FiveAM security suite covering permission declarations, approvals,
+  filesystem escapes/traversal/symlinks, process allowlists/environment, and
+  agent integration for denied tool steps.
+
+Concrete LLM provider adapters, session persistence, skills/workflows,
+subagents, and Emacs integration are planned for later milestones. See
 [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
@@ -200,12 +221,15 @@ lisp-harness/
 │   │   └── loader.lisp             # Descriptors, catalog, and ASDF loading
 │   ├── tools/
 │   │   ├── package.lisp            # Public tools API exports
-│   │   ├── protocol.lisp           # execute-tool-call generic
+│   │   ├── protocol.lisp           # Execution and approval generics
 │   │   ├── conditions.lisp         # Tool condition hierarchy
 │   │   ├── tool-call.lisp          # <tool-call> model
 │   │   ├── definition.lisp         # Parameters, definitions, validation
 │   │   ├── registry.lisp           # <tool-registry> definitions only
-│   │   └── executor.lisp           # <tool-executor>, execution context
+│   │   ├── permissions.lisp        # <tool-permission> declarations
+│   │   ├── approval.lisp           # Approval requests and hooks
+│   │   ├── executor.lisp           # <tool-executor>, permission enforcement
+│   │   └── boundaries.lisp         # Filesystem and process boundary helpers
 │   ├── llm/
 │   │   ├── package.lisp            # Public LLM API exports
 │   │   ├── protocol.lisp           # Provider and stream generics
@@ -245,6 +269,7 @@ lisp-harness/
 │   ├── llm-provider-tests.lisp
 │   ├── llm-retry-tests.lisp
 │   ├── tools-tests.lisp
+│   ├── tools-security-tests.lisp
 │   ├── agent-tests.lisp
 │   └── example-plugin-tests.lisp
 └── docs/
@@ -284,6 +309,14 @@ lisp-harness/
   `<tool-definition>` metadata in a registry separate from handler execution in
   `<tool-executor>`; `execute-tool-call` validates untrusted arguments against
   the schema before invoking a handler.
+- **Explicit permissions and approval** — `<tool-permission>` declarations bind
+  filesystem roots, process allowlists, risk level, and approval requirements
+  to tool ids; approval hooks are consulted after argument validation and
+  before high-risk handlers run.
+- **Boundary helpers** — `authorize-tool-path`, `read-tool-file`,
+  `write-tool-file`, and `run-tool-process` enforce canonical path containment,
+  symlink-safe checks, executable allowlists, no shell, explicit arguments, and
+  a clean environment; denials signal typed conditions.
 - **Bounded agent loop** — `lisp-harness/agent` owns conversation, provider
   resolution through context, model → tool call → observation turns, max-turn
   protection, and structured model/tool step traces.
@@ -302,8 +335,10 @@ lisp-harness/
 
 - No concrete LLM HTTP provider adapters, memory/session persistence,
   workflows, subagents, or Emacs interface yet.
-- Tool execution has no permission model, approval gate, or sandbox yet (M4);
-  handlers run in-process with validated argument plists.
+- Tool permissions and boundaries are application-layer policy enforced by the
+  executor and boundary helpers; there is no OS-level sandbox, container, or
+  privilege separation, and a handler that bypasses the helpers still runs
+  in-process with whatever privileges SBCL has.
 - The agent turn loop uses non-streaming `provider-complete`; streaming agent
   loop integration is not implemented yet.
 - Agent/provider/tool operations are single-threaded; no concurrency guarantees.
@@ -323,3 +358,12 @@ lisp-harness/
   the old plugin is already unregistered and the new one remains `:failed`.
 - Configuration is supplied programmatically or through plugin factories; there
   is no environment/file configuration loader yet.
+- Permission roots and process allowlists are canonicalized at declaration time;
+  changing filesystem symlinks concurrently between authorization and I/O is a
+  residual TOCTOU risk inherent to path-based checks in-process.
+- Approval hooks are synchronous and receive the model-suggested call,
+  normalized arguments, and permission declaration; there is no persistent
+  approval policy store or human-in-the-loop UI yet.
+- Process execution uses UIOP/SBCL subprocess launching with an explicit
+  environment and no shell; resource limits (CPU/memory/file descriptors) and
+  output-size limits are not enforced.

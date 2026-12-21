@@ -85,3 +85,69 @@
              (format stream "No handler is registered for tool ~S."
                      (unknown-tool-handler-id condition))))
   (:documentation "Signaled when executing a tool that has no registered handler."))
+
+(define-condition invalid-tool-permission (tool-error)
+  ((reason :initarg :reason
+           :reader invalid-tool-permission-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid tool permission: ~A"
+                     (invalid-tool-permission-reason condition))))
+  (:documentation "Signaled when a tool permission declaration is malformed."))
+
+(define-condition duplicate-tool-permission (tool-error)
+  ((tool-id :initarg :tool-id
+            :reader duplicate-tool-permission-id))
+  (:report (lambda (condition stream)
+             (format stream "A permission declaration for tool ~S is already registered."
+                     (duplicate-tool-permission-id condition))))
+  (:documentation "Signaled when registering a permission for an already-permissioned tool."))
+
+(define-condition invalid-tool-approval-hook (tool-error)
+  ((reason :initarg :reason
+           :reader invalid-tool-approval-hook-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid tool approval hook: ~A"
+                     (invalid-tool-approval-hook-reason condition))))
+  (:documentation "Signaled when an approval hook is not callable."))
+
+(define-condition tool-approval-denied (tool-error)
+  ((tool-id :initarg :tool-id
+            :reader tool-approval-denied-tool-id)
+   (reason :initarg :reason
+           :reader tool-approval-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Approval denied for tool ~S: ~A"
+                     (tool-approval-denied-tool-id condition)
+                     (tool-approval-denied-reason condition))))
+  (:documentation "Signaled when a high-risk tool call is not approved."))
+
+(define-condition tool-permission-denied (tool-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader tool-permission-denied-tool-id)
+   (operation :initarg :operation
+              :reader tool-permission-denied-operation)
+   (target :initarg :target
+           :initform nil
+           :reader tool-permission-denied-target)
+   (reason :initarg :reason
+           :reader tool-permission-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Permission denied for tool ~S operation ~S~@[ on ~S~]: ~A"
+                     (tool-permission-denied-tool-id condition)
+                     (tool-permission-denied-operation condition)
+                     (tool-permission-denied-target condition)
+                     (tool-permission-denied-reason condition))))
+  (:documentation "Signaled when a filesystem or process boundary is violated."))
+
+(define-condition tool-process-error (tool-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader tool-process-error-tool-id)
+   (reason :initarg :reason
+           :reader tool-process-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Tool process error~@[ for ~S~]: ~A"
+                     (tool-process-error-tool-id condition)
+                     (tool-process-error-reason condition))))
+  (:documentation "Signaled when a permitted process request is malformed or fails to launch."))

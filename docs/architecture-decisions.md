@@ -609,3 +609,107 @@ support and default finish reason `:tool-calls` when calls are present.
   optional keyword arguments and NIL defaults.
 - Provider adapters must serialize `<tool-definition>` metadata to wire formats
   when implemented.
+
+## ADR-0025: Explicit tool permissions and approval hooks
+
+**Status:** Accepted (M4)
+
+**Context:** M3 separates tool definitions from execution, but an executor that
+invokes any registered handler with model-suggested arguments has no policy
+boundary. Filesystem roots, executable allowlists, and approval requirements
+must be declared explicitly and enforced by the execution layer without changing
+model-facing `<tool-definition>` metadata or the LLM protocol.
+
+**Decision:**
+
+- Add `<tool-permission>` declarations keyed by tool id. A declaration carries
+  canonical absolute filesystem read roots, filesystem write roots, process
+  executable paths, process working directories, a `risk-level`
+  (`:low`/`:medium`/`:high`), and `requires-approval-p`. `:high` risk always
+  requires approval. Invalid declarations signal `invalid-tool-permission`; all
+  roots/executables are validated and canonicalized at construction.
+- Store permissions on `<tool-executor>` in a separate registry
+  (`tool-executor-register-permission`, `tool-executor-find-permission`,
+  `tool-executor-remove-permission`, `tool-executor-permissions`). Duplicate
+  declarations signal `duplicate-tool-permission`.
+- Model approvals with `<approval-request>` (tool call, definition, permission,
+  normalized arguments, execution context), an extensible `<approval-hook>` base
+  class, and the `request-tool-approval` generic function. Provide
+  `<function-approval-hook>`, `<allow-all-approver>`, and `<deny-all-approver>`.
+  Hooks return true to approve or `(values nil reason)` to deny.
+- Extend `<tool-executor>` with an approval hook (`tool-executor-approval-hook`,
+  `tool-executor-set-approval-hook`) and bind the active declaration into
+  `<tool-execution-context>` for the duration of each handler call using
+  `unwind-protect`, restoring the previous value on success or error.
+- Enforce order in `execute-tool-call`: resolve handler → validate untrusted
+  arguments against the definition → bind permission → if the permission
+  requires approval, require an approval hook and consult it → invoke handler.
+  Missing hooks and denials signal `tool-approval-denied`; handlers never run
+  when validation, permission binding, or approval fails.
+
+**Consequences:**
+
+- Tool definitions remain pure metadata and the LLM protocol is unchanged.
+- High-risk tools fail closed when no approval hook is configured.
+- Approval hooks are synchronous functions/classes; a UI or policy store can be
+  injected later without changing executor callers.
+- Handlers without permission declarations keep the M3 behavior for backward
+  compatibility; security-sensitive handlers must have declarations and use the
+  boundary helpers.
+- `make-tool-executor` remains backward compatible: `:permissions` and
+  `:approval-hook` are optional.
+
+## ADR-0026: Application-layer filesystem and process boundaries
+
+**Status:** Accepted (M4)
+
+**Context:** Model-suggested tool arguments are untrusted. Even with schema
+validation and permissions, path traversal, symlink escapes, shell
+metacharacters, inherited secrets, and non-allowlisted programs must be denied
+before I/O or process launch. The runtime is still a single in-process SBCL
+image, so boundaries must be explicit helpers rather than implicit global
+policy.
+
+**Decision:**
+
+- Provide boundary helpers in `lisp-harness/tools` that read the active
+  permission from `<tool-execution-context>` and signal
+  `tool-permission-denied` with operation, target, reason, and tool id.
+- Filesystem authorization (`authorize-tool-path`):
+  - reject relative paths and NUL characters;
+  - canonicalize existing paths with `truename` (so symlinks resolve and
+    traversal via `..` is checked at the real target);
+  - for new write targets, require a file name and resolve the parent directory
+    via `truename`, then merge the target into that canonical parent;
+  - require the canonical target to be under at least one canonical read/write
+    root by directory-component prefix; missing or relative roots are denied.
+- `read-tool-file` and `write-tool-file` authorize first, require a regular file
+  target, use UTF-8, and never follow an escaping symlink; writes default to
+  `:if-exists :error`.
+- Process execution (`run-tool-process`):
+  - require an active permission and an absolute program path whose canonical
+    `truename` exactly matches an allowed `process-executables` entry;
+  - require an explicit absolute working directory existing under a permitted
+    `process-working-directories` root, canonicalized with `truename`;
+  - require arguments as a list of strings without NUL, invoking UIOP with a
+    command list and `:force-shell nil`;
+  - never inherit the parent environment: default to `((:lang . "C"))`, and
+    validate any caller-supplied environment as `(keyword . string)` pairs
+    without NUL;
+  - return `<tool-process-result>` with exit code, stdout, and stderr, and wrap
+    launch failures in `tool-process-error`.
+
+**Consequences:**
+
+- Path and process checks fail closed and produce typed, inspectable
+  conditions; denied operations become tool error observations in the agent
+  loop.
+- Boundaries are only effective when handlers use the boundary helpers; a
+  custom handler can still access the host process directly.
+- Path checks are inherently subject to a residual TOCTOU window between
+  canonicalization and I/O; stronger isolation requires OS-level sandboxing
+  outside this milestone.
+- Process environment strips parent variables by default, which may require
+  explicit environment entries for tools that need locale or tool-specific
+  variables.
+- No resource limits (CPU/memory/output size) are enforced yet.

@@ -40,18 +40,59 @@ tool definitions.")
    #:tool-registry-remove
    #:tool-registry-definitions
    #:tool-registry-ids
+   ;; Permissions
+   #:<tool-permission>
+   #:make-tool-permission
+   #:tool-permission-tool-id
+   #:tool-permission-filesystem-read-roots
+   #:tool-permission-filesystem-write-roots
+   #:tool-permission-process-executables
+   #:tool-permission-process-working-directories
+   #:tool-permission-risk-level
+   #:tool-permission-requires-approval-p
+   ;; Approval hooks
+   #:<approval-request>
+   #:make-approval-request
+   #:approval-request-tool-call
+   #:approval-request-definition
+   #:approval-request-permission
+   #:approval-request-arguments
+   #:approval-request-execution-context
+   #:<approval-hook>
+   #:request-tool-approval
+   #:<function-approval-hook>
+   #:make-function-approval-hook
+   #:function-approval-hook-function
+   #:<allow-all-approver>
+   #:<deny-all-approver>
    ;; Execution
    #:<tool-execution-context>
    #:make-tool-execution-context
    #:tool-execution-context-context
    #:tool-execution-context-definition
+   #:tool-execution-context-permission
    #:<tool-executor>
    #:make-tool-executor
    #:tool-executor-register
    #:tool-executor-unregister
    #:tool-executor-find
    #:tool-executor-ids
+   #:tool-executor-register-permission
+   #:tool-executor-find-permission
+   #:tool-executor-remove-permission
+   #:tool-executor-permissions
+   #:tool-executor-approval-hook
+   #:tool-executor-set-approval-hook
    #:execute-tool-call
+   ;; Filesystem and process boundaries
+   #:authorize-tool-path
+   #:read-tool-file
+   #:write-tool-file
+   #:<tool-process-result>
+   #:tool-process-result-exit-code
+   #:tool-process-result-stdout
+   #:tool-process-result-stderr
+   #:run-tool-process
    ;; Conditions
    #:tool-error
    #:invalid-tool-call
@@ -74,4 +115,21 @@ tool definitions.")
    #:duplicate-tool-handler
    #:duplicate-tool-handler-id
    #:unknown-tool-handler
-   #:unknown-tool-handler-id))
+   #:unknown-tool-handler-id
+   #:invalid-tool-permission
+   #:invalid-tool-permission-reason
+   #:duplicate-tool-permission
+   #:duplicate-tool-permission-id
+   #:invalid-tool-approval-hook
+   #:invalid-tool-approval-hook-reason
+   #:tool-approval-denied
+   #:tool-approval-denied-tool-id
+   #:tool-approval-denied-reason
+   #:tool-permission-denied
+   #:tool-permission-denied-tool-id
+   #:tool-permission-denied-operation
+   #:tool-permission-denied-target
+   #:tool-permission-denied-reason
+   #:tool-process-error
+   #:tool-process-error-tool-id
+   #:tool-process-error-reason))

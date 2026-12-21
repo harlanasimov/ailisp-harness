@@ -22,6 +22,7 @@
                (:file "llm-retry-tests")
                (:file "tools-tests")
                (:file "agent-tests")
+               (:file "tools-security-tests")
                (:file "example-plugin-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

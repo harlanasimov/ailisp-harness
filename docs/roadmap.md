@@ -108,16 +108,49 @@ Delivered:
 warnings and all checks passing; dependency direction remains one-way
 (`kernel ← tools ← llm ← agent`).
 
-## M4 — Tool execution and permissions
+## M4 — Tool execution and permissions (complete)
 
-- Tool execution layer with explicit permission declarations.
-- Approval hooks for high-risk actions.
-- Filesystem and process boundaries.
-- All model-suggested arguments validated as untrusted input.
-- Harden the M3 `<tool-executor>`/`execute-tool-call` path with policy wrappers
-  without changing tool definitions.
+Goal: harden the M3 execution path with explicit permissions, approval gates,
+and filesystem/process boundaries without changing tool definitions or the LLM
+protocol.
 
-## M5 — Session persistence and replay
+Delivered:
+
+1. **Permission declarations** — `<tool-permission>` with tool id, canonical
+   filesystem read/write roots, process executable allowlist, process working
+   directories, risk level (`:low`/`:medium`/`:high`), and approval
+   requirement; invalid declarations signal `invalid-tool-permission`.
+2. **Executor permission registry** — register/find/remove/list permissions on
+   `<tool-executor>`; duplicate registrations signal
+   `duplicate-tool-permission`.
+3. **Approval hooks** — `<approval-request>`, `<approval-hook>`,
+   `request-tool-approval`, `<function-approval-hook>`,
+   `make-function-approval-hook`, `<allow-all-approver>`, and
+   `<deny-all-approver>`; high-risk or explicitly flagged tools require
+   approval and denials signal `tool-approval-denied` with a reason.
+4. **Execution enforcement** — `execute-tool-call` validates arguments, binds
+   the active permission into `<tool-execution-context>` with `unwind-protect`,
+   consults the approval hook only for approval-requiring tools after argument
+   validation, and restores the previous permission on success or error.
+5. **Filesystem boundary** — `authorize-tool-path`, `read-tool-file`, and
+   `write-tool-file` reject relative/missing/NUL paths, canonicalize symlinks
+   and parent directories, enforce canonical root containment, and signal
+   `tool-permission-denied` with operation/target/reason.
+6. **Process boundary** — `run-tool-process` requires an active permission,
+   allowlisted canonical executable, permitted working directory, explicit
+   string arguments, and an explicit clean environment (default `LANG=C`, no
+   parent environment inheritance), prohibits shell invocation, and returns a
+   `<tool-process-result>` with exit code/stdout/stderr.
+7. **Security tests** — new `:lisp-harness.tools.security` FiveAM suite covering
+   declarations, approval hooks, executor enforcement/restoration, filesystem
+   containment/traversal/symlinks, process allowlists/environment, and agent
+   integration for denied tool steps.
+
+**Acceptance verification:** `./scripts/check.sh` passes with zero compiler
+warnings and all checks passing; `<tool-definition>`/`<tool-parameter>` and the
+LLM protocol are unchanged.
+
+## M5 — Session persistence and replay (next)
 
 - Pluggable session store interface.
 - Persist conversation events and agent steps.

@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M3) and the
+This document describes the current architecture of Lisp Harness (M4) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M3)
+## Current scope (M4)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -40,7 +40,7 @@ M2 added a provider-independent LLM layer in `lisp-harness/llm`:
   with exponential backoff, and per-attempt timeout handling;
 - context diagnostics integration for retry warnings.
 
-M3 adds tools and the agent runtime in separate systems:
+M3 added tools and the agent runtime in separate systems:
 
 - `lisp-harness/tools`: `<tool-call>`, `<tool-parameter>`,
   `<tool-definition>`, argument schema validation, definition registry, and a
@@ -49,9 +49,27 @@ M3 adds tools and the agent runtime in separate systems:
   `<agent-run-result>`, structured `<model-step>`/`<tool-step>` trace, and a
   bounded model → tool call → observation turn loop with max-turn protection.
 
+M4 hardened tool execution without changing tool definitions or the LLM
+protocol:
+
+- `<tool-permission>` declarations with canonical filesystem read/write roots,
+  process executable allowlists, process working directories, risk level, and
+  approval requirements (`permissions.lisp`);
+- `<approval-request>`, `<approval-hook>`, `request-tool-approval`, function and
+  allow/deny approvers, and executor approval enforcement (`approval.lisp`,
+  `executor.lisp`);
+- executor permission registry, active-permission binding/restoration, and
+  enforcement order in `execute-tool-call`;
+- filesystem/process boundary helpers (`boundaries.lisp`): canonical path
+  containment and symlink-safe reads/writes, allowlisted canonical executables,
+  permitted working directories, explicit arguments, no shell, and a clean
+  non-inherited process environment;
+- the `:lisp-harness.tools.security` FiveAM suite, including agent-loop
+  integration for denied tool steps.
+
 It intentionally does **not** implement concrete LLM HTTP provider adapters,
-hardened tool execution (permissions, approval, sandboxing), memory, sessions,
-workflows, subagents, or the Emacs interface.
+OS-level sandboxing, memory, sessions, workflows, subagents, or the Emacs
+interface.
 
 ## Layered view
 
@@ -65,9 +83,9 @@ workflows, subagents, or the Emacs interface.
   │ Agent Runtime (implemented M3)              │
   │  conversation · bounded turn loop · trace   │
   ├─────────────────────────────────────────────┤
-  │ Tools (implemented M3)                      │
+  │ Tools (implemented M3–M4)                   │
   │  definitions · registry · executor          │
-  │  (permissions / approval / sandbox: M4)     │
+  │  permissions · approval · boundaries        │
   ├─────────────────────────────────────────────┤
   │ LLM Provider abstraction (implemented M2)   │
   │  messages · requests · responses · streams  │
@@ -92,7 +110,7 @@ kernel.
 | System | Path | Responsibility |
 | --- | --- | --- |
 | `lisp-harness` | `src/kernel/` | Core plugin kernel |
-| `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, executor |
+| `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, executor, boundaries |
 | `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
 | `lisp-harness/agent` | `src/agent/` | Conversation, bounded turn loop, step trace |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
@@ -118,12 +136,16 @@ Load order inside the core system is serial:
 Load order inside `lisp-harness/tools` is serial:
 
 1. `package.lisp` — exports the public tools API.
-2. `protocol.lisp` — `execute-tool-call` generic.
+2. `protocol.lisp` — `execute-tool-call` and `request-tool-approval` generics.
 3. `conditions.lisp` — tool condition hierarchy.
 4. `tool-call.lisp` — `<tool-call>`.
 5. `definition.lisp` — parameters, definitions, `validate-tool-arguments`.
 6. `registry.lisp` — `<tool-registry>`.
-7. `executor.lisp` — `<tool-execution-context>`, `<tool-executor>`, execution method.
+7. `permissions.lisp` — `<tool-permission>`, validation, canonicalization.
+8. `approval.lisp` — `<approval-request>`, `<approval-hook>`, approvers.
+9. `executor.lisp` — `<tool-execution-context>`, `<tool-executor>`, permission
+   registry, approval hook, enforced `execute-tool-call`.
+10. `boundaries.lisp` — filesystem and process boundary helpers.
 
 Load order inside `lisp-harness/llm` is serial:
 
@@ -154,7 +176,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | Package | Purpose |
 | --- | --- |
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, introspection, loader, conditions |
-| `lisp-harness.tools` | Tool calls, definitions, validation, registry, executor |
+| `lisp-harness.tools` | Tool calls, definitions, validation, registry, permissions, approval hooks, executor, filesystem/process boundaries |
 | `lisp-harness.llm` | LLM model (including tool-call metadata), provider protocol/registry, retry/errors, fake provider |
 | `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
@@ -550,11 +572,12 @@ adapters introduced later must resolve credentials from environment variables or
 external configuration, never from source literals, and must not log or persist
 secrets. The fake provider needs no credentials.
 
-## Tools and separated execution (M3)
+## Tools and separated execution (M3–M4)
 
 The `lisp-harness/tools` system separates descriptive tool definitions from
-execution so policy, approval, and sandboxing can be added in M4 without
-changing tool metadata or model-facing schemas.
+execution, and layers explicit permissions, approval hooks, and
+filesystem/process boundaries on top of execution without changing tool
+metadata or model-facing schemas.
 
 ### Tool calls
 
@@ -592,25 +615,111 @@ executes tools.
 
 ### Execution layer
 
-- `<tool-execution-context>` carries an optional kernel `context` and the
-  `<tool-definition>` used for per-call validation.
+- `<tool-execution-context>` carries an optional kernel `context`, the
+  `<tool-definition>` used for per-call validation, and the active
+  `<tool-permission>` bound by the executor for the duration of a call.
 - `<tool-executor>` maps tool ids to handler functions independently of the
   definition registry (`make-tool-executor`, `tool-executor-register`,
   `tool-executor-find`, `tool-executor-unregister`, `tool-executor-ids`).
   `make-tool-executor :handlers` accepts a plist of ids to function designators.
   Duplicate handlers signal `duplicate-tool-handler`; malformed or non-callable
   handlers signal `invalid-tool-handler`.
+- `<tool-executor>` also owns a permission registry
+  (`tool-executor-register-permission`, `tool-executor-find-permission`,
+  `tool-executor-remove-permission`, `tool-executor-permissions`) and an
+  approval hook (`make-tool-executor :permissions`, `:approval-hook`;
+  `tool-executor-approval-hook`, `tool-executor-set-approval-hook`). Duplicate
+  permissions signal `duplicate-tool-permission`; invalid hooks signal
+  `invalid-tool-approval-hook`.
 - `execute-tool-call (executor tool-call execution-context)` is the stable
-  execution entry point:
+  execution entry point and enforces this order:
   1. looks up the handler for `tool-call-name`; missing handlers signal
      `unknown-tool-handler`;
   2. when the execution context carries a definition, validates and normalizes
-     arguments with `validate-tool-arguments`;
-  3. invokes the handler as `(arguments execution-context)` and returns its
+     untrusted arguments with `validate-tool-arguments`;
+  3. looks up the tool id's permission and binds it into the execution context
+     for the call, restoring the previous value with `unwind-protect` on
+     success or error;
+  4. when the permission requires approval, calls the configured approval hook
+     (if any) with an `<approval-request>`; a missing hook or denial signals
+     `tool-approval-denied` and prevents handler execution. Approval is not
+     consulted for low-risk tools or before argument validation succeeds;
+  5. invokes the handler as `(arguments execution-context)` and returns its
      result. Handler errors propagate to the caller.
 
-M4 will wrap or specialize this execution layer with permissions, approval
-hooks, and filesystem/process boundaries.
+### Tool permissions
+
+`<tool-permission>` is an explicit capability declaration keyed by tool id,
+constructed with `make-tool-permission`:
+
+- `filesystem-read-roots` and `filesystem-write-roots` — lists of existing
+  absolute directories, canonicalized with `truename`;
+- `process-executables` — list of existing absolute non-directory paths whose
+  canonical names form the executable allowlist;
+- `process-working-directories` — list of existing absolute canonical
+  directories allowed as process working directories;
+- `risk-level` — `:low` (default), `:medium`, or `:high`;
+- `requires-approval-p` — explicit approval flag; effective approval is true
+  when the flag is true or `risk-level` is `:high`.
+
+Invalid ids, risk levels, flags, relative/missing roots, missing executables,
+or directory-as-executable declarations signal `invalid-tool-permission`.
+Empty capability lists deny the corresponding capability.
+
+### Approval hooks
+
+`<approval-request>` carries the `<tool-call>`, optional `<tool-definition>`,
+`<tool-permission>`, validated argument plist, and `<tool-execution-context>`.
+`<approval-hook>` defines the `request-tool-approval (hook request)` generic
+protocol. Built-in implementations are `<function-approval-hook>` (wrapping a
+function or fbound symbol via `make-function-approval-hook`),
+`<allow-all-approver>`, and `<deny-all-approver>`. A hook returns true to
+approve, or `(values nil reason)` to deny; the denial reason is attached to
+`tool-approval-denied`. External policy stores or UIs can subclass
+`<approval-hook>` without changing executor callers.
+
+### Filesystem boundary
+
+`boundaries.lisp` provides helpers that use the execution context's active
+permission and signal `tool-permission-denied` with tool id, operation,
+target, and reason when authorization fails:
+
+- `authorize-tool-path (execution-context path mode)` supports `:read` and
+  `:write`. It rejects missing active permissions, non-string/non-pathname
+  values, NUL characters, and relative paths. Existing targets resolve through
+  `truename` so symlinks and `..` traversal are checked at their canonical
+  destination. For new write targets the file name and an existing canonical
+  parent directory are required, and the target is merged into the canonical
+  parent. The canonical target must be under a canonical root from the
+  matching read/write roots by directory-component prefix.
+- `read-tool-file` authorizes `:read`, requires the target to name a regular
+  file, and returns UTF-8 content.
+- `write-tool-file` authorizes `:write`, validates string content and
+  `:if-exists` (`:error` default, `:supersede`, `:append`), requires a file
+  name, writes UTF-8, and returns the canonical pathname.
+
+### Process boundary
+
+`run-tool-process (execution-context program arguments &key directory
+environment)`:
+
+- requires an active permission and an absolute `program` whose canonical
+  `truename` is a regular file exactly matching a `process-executables` entry;
+- requires an absolute existing `directory` whose canonical `truename` is under
+  a permitted `process-working-directories` root (there is no implicit current
+  directory);
+- requires `arguments` to be a list of strings without NUL, and runs the
+  program directly via UIOP with a command list and `:force-shell nil` (no
+  shell interpretation);
+- never inherits the parent environment. When `environment` is omitted or NIL,
+  only `((:lang . "C"))` is passed; caller-supplied environments must be
+  `(keyword . string)` pairs without NUL;
+- returns `<tool-process-result>` with exit code, stdout, and stderr; launch
+  failures or malformed process requests signal `tool-process-error`.
+  Nonzero exit codes are returned in the result rather than raised.
+
+These are application-layer policies: handlers must call the helpers for
+enforcement, and there is no OS-level sandbox or resource limiting yet.
 
 ## Agent runtime loop (M3)
 
@@ -767,7 +876,13 @@ harness-error
 │   ├── duplicate-tool
 │   ├── unknown-tool
 │   ├── duplicate-tool-handler
-│   └── unknown-tool-handler
+│   ├── unknown-tool-handler
+│   ├── invalid-tool-permission
+│   ├── duplicate-tool-permission
+│   ├── invalid-tool-approval-hook
+│   ├── tool-approval-denied
+│   ├── tool-permission-denied
+│   └── tool-process-error
 └── agent-error
     ├── invalid-agent-configuration
     └── agent-already-running
@@ -780,7 +895,10 @@ Conditions carry reader accessors for programmatic inspection.
 - Dependency direction is one-way: `kernel ← tools ← llm ← agent`. The kernel
   must not depend on tools, LLM, agent, or session modules.
 - Tool definitions contain no executable code; execution lives in
-  `<tool-executor>` so M4 can add permission, approval, and sandbox layers.
+  `<tool-executor>` with explicit permission declarations, approval hooks, and
+  boundary helpers. Security is application-layer: handlers that bypass the
+  boundary helpers still run in-process, and no OS-level sandbox, privilege
+  separation, or resource limits are enforced.
 - The agent loop currently uses non-streaming `provider-complete`; streaming
   agent loop integration is deferred.
 - Agent/provider/tool operations are single-threaded; no concurrency guarantees.
@@ -796,6 +914,7 @@ Conditions carry reader accessors for programmatic inspection.
   environment/configuration by future adapters and never hardcoded.
 - Timeout enforcement is SBCL-specific (`sb-ext:with-timeout`); retries do not
   replay mid-stream failures; backoff has no jitter.
-- LLM output and model-suggested tool arguments are untrusted; argument schema
-  validation exists, but M4 must enforce permissions, approval, and
-  filesystem/process boundaries before arbitrary tool execution.
+- LLM output and model-suggested tool arguments are untrusted; schema
+  validation, permission declarations, approval hooks, and boundary helpers are
+  enforced before tool execution, but path-based checks retain a residual
+  TOCTOU window and resource limits are not implemented.

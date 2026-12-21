@@ -32,7 +32,10 @@
                (:file "tool-call")
                (:file "definition")
                (:file "registry")
-               (:file "executor")))
+               (:file "permissions")
+               (:file "approval")
+               (:file "executor")
+               (:file "boundaries")))
 
 (asdf:defsystem "lisp-harness/llm"
   :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, retries, timeouts, error mapping, and a deterministic fake provider."
