@@ -2,56 +2,6 @@
 
 (in-suite :lisp-harness.kernel)
 
-(defclass <recording-plugin> (<plugin>)
-  ((events :initarg :events
-           :initform nil
-           :reader recording-plugin-events)
-   (fail-on :initarg :fail-on
-            :initform nil
-            :reader recording-plugin-fail-on)
-   (published-key :initarg :published-key
-                  :initform nil
-                  :reader recording-plugin-published-key)))
-
-(defun make-recording-plugin (id &key depends-on events fail-on published-key)
-  (make-instance '<recording-plugin>
-                 :id id
-                 :depends-on depends-on
-                 :events events
-                 :fail-on fail-on
-                 :published-key published-key))
-
-(defun make-event-log ()
-  (make-array 0 :adjustable t :fill-pointer 0))
-
-(defun record-event (plugin event)
-  (let ((events (recording-plugin-events plugin)))
-    (unless (null events)
-      (vector-push-extend (cons (plugin-id plugin) event) events))))
-
-(defmethod plugin-initialize ((plugin <recording-plugin>) context)
-  (declare (ignore context))
-  (record-event plugin :initialize)
-  (when (eq (recording-plugin-fail-on plugin) :initialize)
-    (error "Synthetic initialize failure for ~S." (plugin-id plugin)))
-  plugin)
-
-(defmethod plugin-start ((plugin <recording-plugin>) context)
-  (record-event plugin :start)
-  (when (eq (recording-plugin-fail-on plugin) :start)
-    (error "Synthetic start failure for ~S." (plugin-id plugin)))
-  (when (recording-plugin-published-key plugin)
-    (context-set context (recording-plugin-published-key plugin) :started))
-  plugin)
-
-(defmethod plugin-stop ((plugin <recording-plugin>) context)
-  (record-event plugin :stop)
-  (when (recording-plugin-published-key plugin)
-    (context-remove context (recording-plugin-published-key plugin)))
-  (when (eq (recording-plugin-fail-on plugin) :stop)
-    (error "Synthetic stop failure for ~S." (plugin-id plugin)))
-  plugin)
-
 (test registration-preserves-order-and-defaults
   (let* ((kernel (make-kernel))
          (alpha (make-recording-plugin :alpha))
@@ -125,18 +75,106 @@
     (is (equal '((:consumer . :stop) (:provider . :stop))
                (coerce events 'list)))))
 
-(test missing-dependency-is-rejected-without-state-change
+(test missing-dependencies-are-reported-together
   (let* ((kernel (make-kernel))
-         (plugin (make-recording-plugin :consumer :depends-on '(:missing))))
+         (plugin (make-recording-plugin :consumer
+                                        :depends-on '(:missing-a :missing-b))))
     (kernel-register-plugin kernel plugin)
     (handler-case
         (progn
           (kernel-start kernel)
           (fail "Expected PLUGIN-DEPENDENCY-ERROR to be signaled."))
       (plugin-dependency-error (condition)
-        (is (eq :missing (plugin-dependency-error-dependency condition)))
+        (is (equal '(:missing-a :missing-b)
+                   (plugin-dependency-error-dependencies condition)))
+        (is (eq :missing-a (plugin-dependency-error-dependency condition)))
         (is (eq :created (kernel-state kernel)))
         (is (eq :registered (plugin-status plugin)))))))
+
+(test missing-optional-dependency-does-not-block-start
+  (let* ((kernel (make-kernel))
+         (plugin (make-recording-plugin :alpha
+                                        :optional-dependencies '(:optional))))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (is (eq :started (plugin-status plugin)))))
+
+(test registered-optional-dependencies-start-first
+  (let* ((kernel (make-kernel))
+         (events (make-event-log))
+         (consumer (make-recording-plugin :consumer
+                                          :optional-dependencies '(:provider)
+                                          :events events))
+         (provider (make-recording-plugin :provider :events events)))
+    (kernel-register-plugin kernel consumer)
+    (kernel-register-plugin kernel provider)
+    (kernel-start kernel)
+    (is (equal '((:provider . :initialize)
+                 (:provider . :start)
+                 (:consumer . :initialize)
+                 (:consumer . :start))
+               (coerce events 'list)))))
+
+(test version-requirements-are-enforced
+  (let* ((kernel (make-kernel))
+         (provider (make-recording-plugin :provider :version "1.2.0"))
+         (consumer (make-recording-plugin
+                    :consumer
+                    :depends-on '(:provider)
+                    :version-requirements
+                    '((:id :provider :min-version "1.0.0" :max-version "1.9.0")))))
+    (kernel-register-plugin kernel consumer)
+    (kernel-register-plugin kernel provider)
+    (kernel-start kernel)
+    (is (eq :started (plugin-status consumer))))
+
+  (let* ((kernel (make-kernel))
+         (provider (make-recording-plugin :provider :version "0.9.0"))
+         (consumer (make-recording-plugin
+                    :consumer
+                    :depends-on '(:provider)
+                    :version-requirements
+                    '((:id :provider :min-version "1.0.0")))))
+    (kernel-register-plugin kernel consumer)
+    (kernel-register-plugin kernel provider)
+    (handler-case
+        (progn
+          (kernel-start kernel)
+          (fail "Expected PLUGIN-VERSION-MISMATCH to be signaled."))
+      (plugin-version-mismatch (condition)
+        (is (eq :provider (plugin-version-mismatch-dependency condition)))
+        (is (string= "0.9.0" (plugin-version-mismatch-actual-version condition)))
+        (is (string= "1.0.0" (plugin-version-mismatch-min-version condition)))
+        (is (null (plugin-version-mismatch-max-version condition)))
+        (is (eq :created (kernel-state kernel))))))
+
+  (let* ((kernel (make-kernel))
+         (provider (make-recording-plugin :provider :version "2.0.0"))
+         (consumer (make-recording-plugin
+                    :consumer
+                    :depends-on '(:provider)
+                    :version-requirements
+                    '((:id :provider :max-version "1.9.0")))))
+    (kernel-register-plugin kernel consumer)
+    (kernel-register-plugin kernel provider)
+    (handler-case
+        (progn
+          (kernel-start kernel)
+          (fail "Expected PLUGIN-VERSION-MISMATCH to be signaled."))
+      (plugin-version-mismatch (condition)
+        (is (string= "2.0.0" (plugin-version-mismatch-actual-version condition)))
+        (is (null (plugin-version-mismatch-min-version condition)))
+        (is (string= "1.9.0" (plugin-version-mismatch-max-version condition))))))
+
+  (let* ((kernel (make-kernel))
+         (consumer (make-recording-plugin
+                    :consumer
+                    :optional-dependencies '(:optional)
+                    :version-requirements
+                    '((:id :optional :min-version "9.0.0")))))
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (is (eq :started (plugin-status consumer)))))
 
 (test dependency-cycle-is-rejected
   (let ((kernel (make-kernel)))
@@ -205,8 +243,6 @@
          (plugin (make-recording-plugin :alpha)))
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
-    (signals invalid-kernel-state
-      (kernel-register-plugin kernel (make-recording-plugin :beta)))
     (signals invalid-kernel-state (kernel-start kernel))
     (kernel-stop kernel)
     (signals invalid-kernel-state (kernel-stop kernel))

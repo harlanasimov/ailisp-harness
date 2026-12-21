@@ -9,12 +9,21 @@ around an LLM API.
 ## Status
 
 **M0 — Engineering bootstrap (complete)**
+**M1 — Plugin Kernel (complete)**
 
-- Minimal plugin kernel: plugin registry, explicit lifecycle, dependency
-  ordering, context-based dependency injection.
-- Example plugin published as a separate ASDF system.
-- FiveAM test suite.
-- Architecture, decision, and roadmap documentation.
+M1 delivers:
+
+- Declarative plugin configuration with defaults, required keys, and type
+  validation.
+- Structured lifecycle events and isolated observers, including a built-in
+  recording observer.
+- Context-injected diagnostics with null, stream, and recording sinks.
+- Read-only kernel/plugin snapshots and human-readable descriptions.
+- Plugin descriptor manifests (`plugin.sexp`), discovery, catalog, and ASDF
+  loading without automatic start.
+- Dynamic start, stop, unload, and replace operations with dependency checks.
+- Optional dependencies, minimum/maximum version requirements, and aggregated
+  missing-dependency reporting.
 
 The Agent Runtime, LLM provider abstraction, tool execution, session
 persistence, skills/workflows, subagents, and Emacs integration are planned for
@@ -41,22 +50,33 @@ sbcl --noinform --non-interactive \
   --eval '(asdf:load-system "lisp-harness")'
 ```
 
-Run the example plugin interactively:
+Run the example plugin through the manifest loader:
 
 ```lisp
-(asdf:load-system "lisp-harness/plugin-example")
-(let* ((kernel (lisp-harness.kernel:make-kernel))
-       (plugin (lisp-harness.plugin.example:make-example-plugin)))
-  (lisp-harness.kernel:kernel-register-plugin kernel plugin)
+(let* ((catalog (lisp-harness.kernel:make-plugin-catalog
+                 :descriptors
+                 (lisp-harness.kernel:discover-plugin-descriptors #P"plugins/")))
+       (kernel (lisp-harness.kernel:make-kernel)))
+  (lisp-harness.kernel:catalog-load-plugin catalog :example :kernel kernel)
   (lisp-harness.kernel:kernel-start kernel)
-  (context-get (lisp-harness.kernel:kernel-context kernel)
-               lisp-harness.plugin.example:+greeting-service-key+))
+  (lisp-harness.kernel:context-get
+   (lisp-harness.kernel:kernel-context kernel)
+   lisp-harness.plugin.example:+greeting-service-key+))
 ```
 
-## Running tests
+## Running tests and checks
+
+Run the test suite:
 
 ```sh
 ./scripts/run-tests.sh
+```
+
+Run a clean forced recompilation that fails on any compiler warning, followed
+by the test suite:
+
+```sh
+./scripts/check.sh
 ```
 
 Or invoke ASDF directly:
@@ -78,24 +98,40 @@ lisp-harness/
 ├── lisp-harness.asd                # Core kernel + example plugin systems
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── scripts/
-│   └── run-tests.sh
+│   ├── run-tests.sh                # Run the FiveAM suite through ASDF
+│   └── check.sh                    # Clean compile (zero warnings) + tests
 ├── src/
 │   └── kernel/
 │       ├── package.lisp            # Public kernel API exports
-│       ├── protocol.lisp           # Plugin generic functions
+│       ├── protocol.lisp           # Plugin, observer, and config generics
 │       ├── conditions.lisp         # Condition hierarchy
 │       ├── context.lisp            # Dependency-injection context
+│       ├── diagnostics.lisp        # Context-injected diagnostics sinks
+│       ├── events.lisp             # Lifecycle events and recording observer
+│       ├── config.lisp             # Plugin configuration validation
+│       ├── versions.lisp           # Version parsing and requirement checks
 │       ├── plugin.lisp             # <plugin> base class
-│       └── kernel.lisp             # <kernel> registry and lifecycle
+│       ├── kernel.lisp             # <kernel> registry, lifecycle, observers
+│       ├── dynamic.lisp            # Dynamic start/stop/unload/replace
+│       ├── introspection.lisp      # Snapshots and describe functions
+│       └── loader.lisp             # Descriptors, catalog, and ASDF loading
 ├── plugins/
 │   └── example/
 │       ├── package.lisp
-│       └── example.lisp            # Example plugin (separate ASDF system)
+│       ├── example.lisp            # Example plugin (separate ASDF system)
+│       └── plugin.sexp             # Plugin descriptor manifest
 ├── tests/
 │   ├── package.lisp
 │   ├── suite.lisp
+│   ├── test-plugin.lisp            # Shared test plugin helper
 │   ├── context-tests.lisp
+│   ├── config-tests.lisp
+│   ├── events-tests.lisp
+│   ├── diagnostics-tests.lisp
 │   ├── kernel-tests.lisp
+│   ├── dynamic-tests.lisp
+│   ├── introspection-tests.lisp
+│   ├── loader-tests.lisp
 │   └── example-plugin-tests.lisp
 └── docs/
     ├── architecture.md
@@ -105,18 +141,23 @@ lisp-harness/
 
 ## Design at a glance
 
-- **Minimal kernel** — `lisp-harness.kernel` knows about plugins, their
-  lifecycle, dependency ordering, and a context. It has no knowledge of agents,
-  LLMs, tools, or sessions.
+- **Minimal kernel** — `lisp-harness.kernel` knows about plugins, lifecycle,
+  dependencies, configuration, events, diagnostics, introspection, and
+  manifest loading. It has no knowledge of agents, LLMs, tools, or sessions.
 - **CLOS + generic functions** — capabilities extend the system by subclassing
-  `<plugin>` and specializing `plugin-initialize`, `plugin-start`, and
-  `plugin-stop`.
+  `<plugin>` and specializing `plugin-config-spec`, `plugin-initialize`,
+  `plugin-start`, and `plugin-stop`.
 - **Explicit lifecycle** — plugins move through `:new → :registered →
-  :initialized → :started → :stopped` (or `:failed`). Invalid transitions signal
-  conditions.
-- **Context injection** — plugins receive a `<context>` explicitly; services are
-  published and looked up by symbol keys. Core modules use no global mutable
-  state.
+  :initialized → :started → :stopped → :unregistered` (with `:failed` on
+  lifecycle errors); stopped plugins may be started again in a running kernel.
+- **Context injection** — plugins receive a `<context>` explicitly; services
+  and the optional diagnostics sink are resolved from it by key. Core modules
+  use no global mutable state.
+- **Structured events** — observers receive `<lifecycle-event>` objects for
+  transitions and failures; observer errors are isolated and recorded.
+- **Manifest-driven loading** — `plugins/*/plugin.sexp` descriptors map plugin
+  ids to ASDF systems and factories; loading never starts a plugin
+  automatically.
 - **Separated systems** — the example plugin and tests are separate ASDF
   systems that depend on the core, demonstrating the intended decoupling.
 
@@ -131,9 +172,13 @@ lisp-harness/
 
 - No Agent Runtime, LLM provider, tool system, memory, sessions, workflows, or
   Emacs interface yet.
-- Kernels cannot be restarted or reconfigured after shutdown; create a new
-  kernel instance.
-- Plugin discovery/loading is manual (instantiate and register); there is no
-  manifest format or dynamic unload yet.
-- Plugin dependency constraints are limited to existence and acyclic ordering;
-  version constraints are not supported.
+- Kernels cannot be restarted after shutdown; create a new kernel instance.
+- Version strings are numeric dotted components (for example `1.2.3`); semver
+  pre-release and build metadata are not supported.
+- Kernel lifecycle operations are single-threaded; no concurrency guarantees.
+- Plugin manifests are local trusted files, and loading a plugin system executes
+  its Lisp code through ASDF.
+- Plugin replacement is not transactional: if the new plugin fails to start,
+  the old plugin is already unregistered and the new one remains `:failed`.
+- Configuration is supplied programmatically or through plugin factories; there
+  is no environment/file configuration loader yet.

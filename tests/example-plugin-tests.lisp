@@ -8,6 +8,7 @@
     (is (typep plugin '<example-plugin>))
     (is (eq :example (plugin-id plugin)))
     (is (string= "Hello, harness." (example-plugin-greeting plugin)))
+    (is (equal '(:greeting "Hello, harness.") (plugin-config plugin)))
     (kernel-register-plugin kernel plugin)
     (is (eq :registered (plugin-status plugin)))
     (kernel-start kernel)

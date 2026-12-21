@@ -9,13 +9,17 @@
   (:documentation "Trivial service published into the kernel context by the example plugin."))
 
 (defclass <example-plugin> (<plugin>)
-  ((greeting :initarg :greeting
-             :initform "Hello from the example plugin."
-             :reader example-plugin-greeting))
+  ()
   (:documentation "Example plugin that publishes a greeting service while started.
 
-It demonstrates context injection and explicit lifecycle methods without
-coupling the kernel to any concrete capability."))
+It demonstrates declarative configuration, context injection, and explicit
+lifecycle methods without coupling the kernel to any concrete capability."))
+
+(defmethod plugin-config-spec ((plugin <example-plugin>))
+  (declare (ignore plugin))
+  (list (make-config-spec :greeting
+                          :type 'string
+                          :default "Hello from the example plugin.")))
 
 (defun make-example-plugin (&key (id :example) greeting)
   "Create an example plugin with the given plugin ID and optional greeting."
@@ -23,7 +27,12 @@ coupling the kernel to any concrete capability."))
                  :id id
                  :name "Example Plugin"
                  :version "0.1.0"
-                 :greeting (or greeting "Hello from the example plugin.")))
+                 :config (when greeting
+                           (list :greeting greeting))))
+
+(defun example-plugin-greeting (plugin)
+  "Return the configured greeting message of example PLUGIN."
+  (plugin-config-value plugin :greeting))
 
 (defmethod plugin-start ((plugin <example-plugin>) context)
   (context-set context

@@ -1,6 +1,7 @@
 (defpackage #:lisp-harness.kernel
   (:use #:cl)
-  (:documentation "Minimal plugin kernel: kernel registry, plugin protocol, and context.")
+  (:documentation "Plugin kernel: registry, lifecycle, configuration, events,
+introspection, diagnostics, and plugin loading.")
   (:export
    ;; Kernel
    #:<kernel>
@@ -13,16 +14,31 @@
    #:kernel-plugins
    #:kernel-start
    #:kernel-stop
+   #:kernel-start-plugin
+   #:kernel-stop-plugin
+   #:kernel-unload-plugin
+   #:kernel-replace-plugin
+   #:kernel-add-observer
+   #:kernel-remove-observer
+   #:kernel-observers
+   #:kernel-observer-errors
    ;; Plugin protocol
    #:<plugin>
    #:plugin-id
    #:plugin-name
    #:plugin-version
    #:plugin-depends-on
+   #:plugin-optional-dependencies
+   #:plugin-version-requirements
    #:plugin-status
+   #:plugin-config
+   #:plugin-config-value
+   #:plugin-config-spec
    #:plugin-initialize
    #:plugin-start
    #:plugin-stop
+   ;; Plugin configuration
+   #:make-config-spec
    ;; Context
    #:<context>
    #:make-context
@@ -31,6 +47,71 @@
    #:context-remove
    #:context-has-p
    #:context-keys
+   ;; Versions
+   #:compare-versions
+   ;; Lifecycle events
+   #:<lifecycle-event>
+   #:lifecycle-event-type
+   #:lifecycle-event-kernel
+   #:lifecycle-event-plugin
+   #:lifecycle-event-plugin-id
+   #:lifecycle-event-condition
+   #:observe-lifecycle-event
+   #:<recording-observer>
+   #:make-recording-observer
+   #:recording-observer-events
+   #:recording-observer-clear
+   ;; Diagnostics
+   #:+diagnostics-context-key+
+   #:<diagnostics-sink>
+   #:diagnostics-write
+   #:<null-diagnostics>
+   #:<stream-diagnostics>
+   #:diagnostics-stream
+   #:<recording-diagnostics>
+   #:make-recording-diagnostics
+   #:recording-diagnostics-entries
+   #:recording-diagnostics-clear
+   #:diagnostics-emit
+   ;; Introspection
+   #:<plugin-info>
+   #:plugin-info
+   #:plugin-info-id
+   #:plugin-info-name
+   #:plugin-info-version
+   #:plugin-info-status
+   #:plugin-info-dependencies
+   #:plugin-info-optional-dependencies
+   #:plugin-info-version-requirements
+   #:plugin-info-config
+   #:plugin-info-class-name
+   #:<kernel-snapshot>
+   #:kernel-snapshot
+   #:kernel-snapshot-state
+   #:kernel-snapshot-plugins
+   #:kernel-snapshot-start-order
+   #:kernel-snapshot-context-keys
+   #:describe-plugin
+   #:describe-kernel
+   ;; Plugin descriptors, catalog, and loader
+   #:<plugin-descriptor>
+   #:make-plugin-descriptor
+   #:plugin-descriptor-id
+   #:plugin-descriptor-system
+   #:plugin-descriptor-factory
+   #:plugin-descriptor-description
+   #:plugin-descriptor-source
+   #:load-plugin-descriptor
+   #:discover-plugin-descriptors
+   #:<plugin-catalog>
+   #:make-plugin-catalog
+   #:catalog-register-descriptor
+   #:catalog-find-descriptor
+   #:catalog-descriptors
+   #:catalog-plugin-ids
+   #:load-plugin-system
+   #:catalog-load-plugin-system
+   #:catalog-load-plugin
    ;; Conditions
    #:harness-error
    #:context-error
@@ -43,6 +124,10 @@
    #:invalid-kernel-state-state
    #:duplicate-plugin
    #:duplicate-plugin-id
+   #:unknown-plugin
+   #:unknown-plugin-id
+   #:kernel-stop-error
+   #:kernel-stop-error-errors
    #:plugin-error
    #:plugin-error-plugin
    #:invalid-plugin-status
@@ -51,7 +136,51 @@
    #:invalid-plugin-status-expected
    #:plugin-dependency-error
    #:plugin-dependency-error-dependency
+   #:plugin-dependency-error-dependencies
+   #:plugin-dependency-not-started
+   #:plugin-dependency-not-started-dependencies
    #:plugin-dependency-cycle
    #:plugin-dependency-cycle-plugin-ids
-   #:kernel-stop-error
-   #:kernel-stop-error-errors))
+   #:plugin-has-dependents
+   #:plugin-has-dependents-dependent-ids
+   #:plugin-id-mismatch
+   #:plugin-id-mismatch-expected-id
+   #:invalid-version-string
+   #:invalid-version-string-version
+   #:plugin-version-mismatch
+   #:plugin-version-mismatch-dependency
+   #:plugin-version-mismatch-actual-version
+   #:plugin-version-mismatch-min-version
+   #:plugin-version-mismatch-max-version
+   #:invalid-plugin-version-requirement
+   #:invalid-plugin-version-requirement-requirement
+   #:invalid-plugin-version-requirement-reason
+   #:invalid-plugin-configuration
+   #:invalid-plugin-configuration-configuration
+   #:invalid-plugin-configuration-reason
+   #:unknown-plugin-config-key
+   #:unknown-plugin-config-key-key
+   #:missing-plugin-config-key
+   #:missing-plugin-config-key-key
+   #:invalid-plugin-config-value
+   #:invalid-plugin-config-value-key
+   #:invalid-plugin-config-value-value
+   #:invalid-plugin-config-value-expected-type
+   #:invalid-plugin-config-spec
+   #:invalid-plugin-config-spec-spec
+   #:invalid-plugin-config-spec-reason
+   #:plugin-descriptor-error
+   #:invalid-plugin-descriptor
+   #:invalid-plugin-descriptor-source
+   #:invalid-plugin-descriptor-reason
+   #:duplicate-plugin-descriptor
+   #:duplicate-plugin-descriptor-id
+   #:unknown-plugin-descriptor
+   #:unknown-plugin-descriptor-id
+   #:plugin-load-error
+   #:plugin-load-error-plugin-id
+   #:plugin-load-error-system
+   #:plugin-load-error-cause
+   #:invalid-plugin-instance
+   #:invalid-plugin-instance-plugin-id
+   #:invalid-plugin-instance-value))

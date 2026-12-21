@@ -11,6 +11,30 @@
   :in :lisp-harness
   :description "Plugin kernel registry and lifecycle tests.")
 
+(def-suite :lisp-harness.config
+  :in :lisp-harness
+  :description "Plugin configuration contract tests.")
+
+(def-suite :lisp-harness.events
+  :in :lisp-harness
+  :description "Structured lifecycle event and observer tests.")
+
+(def-suite :lisp-harness.diagnostics
+  :in :lisp-harness
+  :description "Context-injected diagnostics tests.")
+
+(def-suite :lisp-harness.dynamic
+  :in :lisp-harness
+  :description "Dynamic plugin start, stop, unload, and replace tests.")
+
+(def-suite :lisp-harness.introspection
+  :in :lisp-harness
+  :description "Kernel and plugin introspection tests.")
+
+(def-suite :lisp-harness.loader
+  :in :lisp-harness
+  :description "Plugin descriptor, catalog, and loader tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

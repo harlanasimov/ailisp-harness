@@ -1,0 +1,246 @@
+(in-package #:lisp-harness.tests)
+
+(in-suite :lisp-harness.dynamic)
+
+(test register-during-running-does-not-auto-start
+  (let* ((kernel (make-kernel))
+         (alpha (make-recording-plugin :alpha))
+         (beta (make-recording-plugin :beta)))
+    (kernel-register-plugin kernel alpha)
+    (kernel-start kernel)
+    (is (eq beta (kernel-register-plugin kernel beta)))
+    (is (kernel-running-p kernel))
+    (is (eq :registered (plugin-status beta)))
+    (is (equal '(:alpha) (kernel-snapshot-start-order (kernel-snapshot kernel))))
+    (is (eq beta (kernel-start-plugin kernel :beta)))
+    (is (eq :started (plugin-status beta)))
+    (is (equal '(:alpha :beta)
+               (kernel-snapshot-start-order (kernel-snapshot kernel))))))
+
+(test start-plugin-requires-dependencies-started
+  (let* ((kernel (make-kernel))
+         (provider (make-recording-plugin :provider))
+         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+    (kernel-register-plugin kernel (make-recording-plugin :seed))
+    (kernel-start kernel)
+    (kernel-register-plugin kernel provider)
+    (kernel-register-plugin kernel consumer)
+    (handler-case
+        (progn
+          (kernel-start-plugin kernel :consumer)
+          (fail "Expected PLUGIN-DEPENDENCY-NOT-STARTED to be signaled."))
+      (plugin-dependency-not-started (condition)
+        (is (equal '(:provider)
+                   (plugin-dependency-not-started-dependencies condition)))
+        (is (eq :registered (plugin-status consumer)))))
+    (kernel-start-plugin kernel :provider)
+    (is (eq consumer (kernel-start-plugin kernel :consumer)))
+    (is (eq :started (plugin-status consumer)))))
+
+(test start-plugin-rejects-missing-dependency
+  (let* ((kernel (make-kernel))
+         (consumer (make-recording-plugin :consumer :depends-on '(:missing))))
+    (kernel-register-plugin kernel (make-recording-plugin :seed))
+    (kernel-start kernel)
+    (kernel-register-plugin kernel consumer)
+    (handler-case
+        (progn
+          (kernel-start-plugin kernel :consumer)
+          (fail "Expected PLUGIN-DEPENDENCY-ERROR to be signaled."))
+      (plugin-dependency-error (condition)
+        (is (equal '(:missing)
+                   (plugin-dependency-error-dependencies condition)))
+        (is (eq :registered (plugin-status consumer)))))))
+
+(test stop-plugin-rejects-active-dependents
+  (let* ((kernel (make-kernel))
+         (provider (make-recording-plugin :provider))
+         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+    (kernel-register-plugin kernel provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (handler-case
+        (progn
+          (kernel-stop-plugin kernel :provider)
+          (fail "Expected PLUGIN-HAS-DEPENDENTS to be signaled."))
+      (plugin-has-dependents (condition)
+        (is (equal '(:consumer)
+                   (plugin-has-dependents-dependent-ids condition)))
+        (is (eq :started (plugin-status provider)))))
+    (is (eq consumer (kernel-stop-plugin kernel :consumer)))
+    (is (eq provider (kernel-stop-plugin kernel :provider)))
+    (is (eq :stopped (plugin-status provider)))
+    (is (null (kernel-snapshot-start-order (kernel-snapshot kernel))))
+    (is (eq provider (kernel-start-plugin kernel :provider)))
+    (is (eq :started (plugin-status provider)))))
+
+(test dynamic-operations-validate-state-and-status
+  (let* ((kernel (make-kernel))
+         (alpha (make-recording-plugin :alpha))
+         (beta (make-recording-plugin :beta)))
+    (signals invalid-kernel-state (kernel-start-plugin kernel :alpha))
+    (signals invalid-kernel-state (kernel-stop-plugin kernel :alpha))
+    (kernel-register-plugin kernel alpha)
+    (signals invalid-kernel-state (kernel-start-plugin kernel :alpha))
+    (kernel-start kernel)
+    (kernel-register-plugin kernel beta)
+    (signals invalid-plugin-status (kernel-stop-plugin kernel :beta))
+    (signals unknown-plugin (kernel-start-plugin kernel :missing))
+    (signals unknown-plugin (kernel-stop-plugin kernel :missing))
+    (signals unknown-plugin (kernel-unload-plugin kernel :missing))
+    (kernel-stop kernel)
+    (signals invalid-kernel-state (kernel-start-plugin kernel :alpha))
+    (signals invalid-kernel-state (kernel-unload-plugin kernel :alpha))))
+
+(test unload-registered-plugin-marks-unregistered
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (plugin (make-recording-plugin :alpha)))
+    (kernel-register-plugin kernel plugin)
+    (is (eq plugin (kernel-unload-plugin kernel :alpha)))
+    (is (eq :unregistered (plugin-status plugin)))
+    (is (null (kernel-find-plugin kernel :alpha)))
+    (is (equal '(:registered :unregistered)
+               (mapcar #'lifecycle-event-type
+                       (recording-observer-events observer))))
+    (signals invalid-plugin-status
+      (kernel-register-plugin (make-kernel) plugin))))
+
+(test unload-started-plugin-stops-then-removes
+  (let* ((kernel (make-kernel))
+         (plugin (make-recording-plugin :alpha
+                                        :published-key :alpha/service)))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (is (eq plugin (kernel-unload-plugin kernel :alpha)))
+    (is (eq :unregistered (plugin-status plugin)))
+    (is (kernel-running-p kernel))
+    (is (not (context-has-p (kernel-context kernel) :alpha/service)))
+    (is (null (kernel-snapshot-start-order (kernel-snapshot kernel))))
+    (is (null (kernel-plugins kernel)))))
+
+(test unload-rejects-required-dependents
+  (let* ((kernel (make-kernel))
+         (provider (make-recording-plugin :provider))
+         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+    (kernel-register-plugin kernel provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (handler-case
+        (progn
+          (kernel-unload-plugin kernel :provider)
+          (fail "Expected PLUGIN-HAS-DEPENDENTS to be signaled."))
+      (plugin-has-dependents (condition)
+        (is (equal '(:consumer)
+                   (plugin-has-dependents-dependent-ids condition)))
+        (is (eq :started (plugin-status provider)))))
+    (kernel-unload-plugin kernel :consumer)
+    (kernel-unload-plugin kernel :provider)
+    (is (null (kernel-plugins kernel)))))
+
+(test optional-dependents-do-not-block-unload
+  (let* ((kernel (make-kernel))
+         (provider (make-recording-plugin :provider))
+         (consumer (make-recording-plugin :consumer
+                                          :optional-dependencies '(:provider))))
+    (kernel-register-plugin kernel provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-unload-plugin kernel :provider)
+    (is (null (kernel-find-plugin kernel :provider)))
+    (is (eq :registered (plugin-status consumer)))))
+
+(test unload-keeps-plugin-when-stop-fails
+  (let* ((kernel (make-kernel))
+         (plugin (make-recording-plugin :alpha :fail-on :stop)))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (signals error (kernel-unload-plugin kernel :alpha))
+    (is (eq plugin (kernel-find-plugin kernel :alpha)))
+    (is (eq :started (plugin-status plugin)))))
+
+(test replace-registered-plugin-in-created-kernel
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (old (make-recording-plugin :alpha))
+         (new (make-recording-plugin :alpha)))
+    (kernel-register-plugin kernel old)
+    (is (eq new (kernel-replace-plugin kernel :alpha new)))
+    (is (eq :unregistered (plugin-status old)))
+    (is (eq :registered (plugin-status new)))
+    (is (eq new (kernel-find-plugin kernel :alpha)))
+    (is (eq :created (kernel-state kernel)))
+    (is (equal '(:registered :unregistered :registered)
+               (mapcar #'lifecycle-event-type
+                       (recording-observer-events observer))))))
+
+(test replace-active-plugin-in-running-kernel-restarts-new-instance
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (old (make-recording-plugin :alpha :published-key :alpha/service))
+         (new (make-recording-plugin :alpha :published-key :alpha/service)))
+    (kernel-register-plugin kernel old)
+    (kernel-start kernel)
+    (is (eq new (kernel-replace-plugin kernel :alpha new)))
+    (is (eq :unregistered (plugin-status old)))
+    (is (eq :started (plugin-status new)))
+    (is (kernel-running-p kernel))
+    (is (eq new (kernel-find-plugin kernel :alpha)))
+    (is (equal '(:alpha)
+               (kernel-snapshot-start-order (kernel-snapshot kernel))))
+    (is (eq :started (context-get (kernel-context kernel) :alpha/service)))
+    (is (equal '(:registered :initialized :started
+                 :stopped :unregistered
+                 :registered :initialized :started)
+               (mapcar #'lifecycle-event-type
+                       (recording-observer-events observer))))))
+
+(test replace-registered-plugin-in-running-kernel-keeps-new-inactive
+  (let* ((kernel (make-kernel))
+         (old (make-recording-plugin :alpha))
+         (new (make-recording-plugin :alpha)))
+    (kernel-register-plugin kernel (make-recording-plugin :seed))
+    (kernel-start kernel)
+    (kernel-register-plugin kernel old)
+    (kernel-replace-plugin kernel :alpha new)
+    (is (eq :unregistered (plugin-status old)))
+    (is (eq :registered (plugin-status new)))
+    (is (not (member :alpha
+                     (kernel-snapshot-start-order (kernel-snapshot kernel)))))))
+
+(test replace-validates-new-plugin
+  (let* ((kernel (make-kernel))
+         (old (make-recording-plugin :alpha))
+         (wrong-id (make-recording-plugin :beta))
+         (used (make-recording-plugin :alpha)))
+    (kernel-register-plugin kernel old)
+    (kernel-register-plugin (make-kernel) used)
+    (signals plugin-id-mismatch
+      (kernel-replace-plugin kernel :alpha wrong-id))
+    (signals invalid-plugin-status
+      (kernel-replace-plugin kernel :alpha used))
+    (signals unknown-plugin
+      (kernel-replace-plugin kernel :missing (make-recording-plugin :missing)))
+    (is (eq old (kernel-find-plugin kernel :alpha)))
+    (is (eq :registered (plugin-status old)))))
+
+(test replace-rejects-dependents
+  (let* ((kernel (make-kernel))
+         (old (make-recording-plugin :provider))
+         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+    (kernel-register-plugin kernel old)
+    (kernel-register-plugin kernel consumer)
+    (signals plugin-has-dependents
+      (kernel-replace-plugin kernel :provider (make-recording-plugin :provider)))
+    (is (eq old (kernel-find-plugin kernel :provider)))))
+
+(test replace-start-failure-leaves-new-plugin-failed
+  (let* ((kernel (make-kernel))
+         (old (make-recording-plugin :alpha))
+         (new (make-recording-plugin :alpha :fail-on :start)))
+    (kernel-register-plugin kernel old)
+    (kernel-start kernel)
+    (signals error (kernel-replace-plugin kernel :alpha new))
+    (is (kernel-running-p kernel))
+    (is (eq :unregistered (plugin-status old)))
+    (is (eq :failed (plugin-status new)))
+    (is (eq new (kernel-find-plugin kernel :alpha)))))

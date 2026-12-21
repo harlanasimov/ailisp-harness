@@ -9,8 +9,15 @@
                              (:file "protocol")
                              (:file "conditions")
                              (:file "context")
+                             (:file "diagnostics")
+                             (:file "events")
+                             (:file "config")
+                             (:file "versions")
                              (:file "plugin")
-                             (:file "kernel"))))
+                             (:file "kernel")
+                             (:file "dynamic")
+                             (:file "introspection")
+                             (:file "loader"))))
   :in-order-to ((test-op (test-op "lisp-harness-tests"))))
 
 (asdf:defsystem "lisp-harness/plugin-example"

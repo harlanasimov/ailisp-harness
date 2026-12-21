@@ -3,21 +3,30 @@
 (defclass <kernel> ()
   ((context :initarg :context
             :reader kernel-context)
+   (observers :initarg :observers
+              :initform '()
+              :accessor %kernel-observers)
+   (observer-errors :initform '()
+                    :accessor %kernel-observer-errors)
    (plugins :initform '()
              :accessor %kernel-plugins)
    (start-order :initform '()
                  :accessor %kernel-start-order)
    (state :initform :created
           :accessor kernel-state))
-  (:documentation "Minimal plugin kernel owning a plugin registry, a context, and a lifecycle."))
+  (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
-(defun make-kernel (&key context)
+(defun make-kernel (&key context observers)
   "Create and return a kernel in state :CREATED.
 
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
-kernel's dependency-injection container."
+kernel's dependency-injection container. OBSERVERS is an optional list of
+lifecycle observers invoked in order."
   (check-type context (or null <context>))
-  (make-instance '<kernel> :context (or context (make-context))))
+  (check-type observers list)
+  (make-instance '<kernel>
+                 :context (or context (make-context))
+                 :observers (copy-list observers)))
 
 (defun kernel-running-p (kernel)
   "Return true when KERNEL is in state :RUNNING."
@@ -36,6 +45,35 @@ kernel's dependency-injection container."
         :key #'plugin-id
         :test #'eq))
 
+(defun kernel-observers (kernel)
+  "Return a copy of KERNEL's lifecycle observers in invocation order."
+  (check-type kernel <kernel>)
+  (copy-list (%kernel-observers kernel)))
+
+(defun kernel-add-observer (kernel observer)
+  "Append OBSERVER to KERNEL's observer list and return OBSERVER."
+  (check-type kernel <kernel>)
+  (setf (%kernel-observers kernel)
+        (append (%kernel-observers kernel) (list observer)))
+  observer)
+
+(defun kernel-remove-observer (kernel observer)
+  "Remove all occurrences of OBSERVER from KERNEL.
+
+Return true when at least one observer was removed, NIL otherwise."
+  (check-type kernel <kernel>)
+  (let ((before (%kernel-observers kernel)))
+    (setf (%kernel-observers kernel)
+          (remove observer before :test #'eq))
+    (/= (length before) (length (%kernel-observers kernel)))))
+
+(defun kernel-observer-errors (kernel)
+  "Return observer failures recorded by KERNEL as (OBSERVER . CONDITION) pairs.
+
+Pairs are returned in chronological order."
+  (check-type kernel <kernel>)
+  (copy-list (%kernel-observer-errors kernel)))
+
 (defun %ensure-kernel-state (kernel allowed-states operation)
   (unless (member (kernel-state kernel) allowed-states)
     (error 'invalid-kernel-state
@@ -51,35 +89,122 @@ kernel's dependency-injection container."
            :operation operation
            :expected expected-statuses)))
 
+(defun %require-plugin (kernel plugin-id)
+  (or (kernel-find-plugin kernel plugin-id)
+      (error 'unknown-plugin :plugin-id plugin-id)))
+
+(defun %emit-event (kernel type plugin &key condition)
+  "Emit a lifecycle EVENT to observers and diagnostics for KERNEL.
+
+Observer errors are isolated, recorded in KERNEL, and reported through
+diagnostics; they never interrupt kernel lifecycle operations."
+  (let* ((plugin-id (plugin-id plugin))
+         (event (make-instance '<lifecycle-event>
+                               :type type
+                               :kernel kernel
+                               :plugin plugin
+                               :plugin-id plugin-id
+                               :condition condition)))
+    (dolist (observer (copy-list (%kernel-observers kernel)))
+      (handler-case
+          (observe-lifecycle-event observer event)
+        (error (observer-error)
+          (setf (%kernel-observer-errors kernel)
+                (append (%kernel-observer-errors kernel)
+                        (list (cons observer observer-error))))
+          (diagnostics-emit (kernel-context kernel)
+                            :warn
+                            (format nil "Lifecycle observer ~S failed: ~A"
+                                    observer observer-error)
+                            :data (list :event-type type
+                                        :plugin-id plugin-id
+                                        :condition observer-error)))))
+    (diagnostics-emit (kernel-context kernel)
+                      (if (eq type :failed) :error :info)
+                      (format nil "Plugin ~S lifecycle event ~S." plugin-id type)
+                      :data (list :event-type type
+                                  :plugin-id plugin-id
+                                  :condition condition))
+    event))
+
 (defun kernel-register-plugin (kernel plugin)
   "Register PLUGIN with KERNEL and return PLUGIN.
 
-Registration requires KERNEL in state :CREATED and PLUGIN in status :NEW."
+Registration requires KERNEL in state :CREATED or :RUNNING and PLUGIN in
+status :NEW. A plugin registered in a running kernel stays :REGISTERED until
+started explicitly with KERNEL-START-PLUGIN."
   (check-type kernel <kernel>)
   (check-type plugin <plugin>)
-  (%ensure-kernel-state kernel '(:created) 'kernel-register-plugin)
+  (%ensure-kernel-state kernel '(:created :running) 'kernel-register-plugin)
   (%ensure-plugin-status plugin '(:new) 'kernel-register-plugin)
   (when (kernel-find-plugin kernel (plugin-id plugin))
     (error 'duplicate-plugin :plugin-id (plugin-id plugin)))
   (setf (plugin-status plugin) :registered)
   (setf (%kernel-plugins kernel)
         (append (%kernel-plugins kernel) (list plugin)))
+  (%emit-event kernel :registered plugin)
   plugin)
+
+(defun %missing-required-dependencies (kernel plugin)
+  (remove-if (lambda (dependency)
+               (kernel-find-plugin kernel dependency))
+             (plugin-depends-on plugin)))
+
+(defun %ensure-required-dependencies-registered (kernel plugin)
+  (let ((missing (%missing-required-dependencies kernel plugin)))
+    (when missing
+      (error 'plugin-dependency-error
+             :plugin plugin
+             :dependency (first missing)
+             :dependencies missing))))
+
+(defun %registered-optional-dependencies (kernel plugin)
+  (remove-if-not (lambda (dependency)
+                   (kernel-find-plugin kernel dependency))
+                 (plugin-optional-dependencies plugin)))
+
+(defun %check-version-requirements (kernel plugin)
+  (dolist (requirement (plugin-version-requirements plugin))
+    (let* ((dependency-id (getf requirement :id))
+           (dependency (kernel-find-plugin kernel dependency-id)))
+      (when dependency
+        (let ((actual-version (plugin-version dependency)))
+          (unless (%version-satisfies-p actual-version requirement)
+            (error 'plugin-version-mismatch
+                   :plugin plugin
+                   :dependency dependency-id
+                   :actual-version actual-version
+                   :min-version (getf requirement :min-version)
+                   :max-version (getf requirement :max-version))))))))
+
+(defun %started-p (plugin)
+  (eq (plugin-status plugin) :started))
+
+(defun %ensure-required-dependencies-started (kernel plugin)
+  (let ((unstarted
+          (remove-if (lambda (dependency-id)
+                       (let ((dependency (kernel-find-plugin kernel dependency-id)))
+                         (and dependency (%started-p dependency))))
+                     (plugin-depends-on plugin))))
+    (when unstarted
+      (error 'plugin-dependency-not-started
+             :plugin plugin
+             :dependencies unstarted))))
 
 (defun %resolve-start-order (kernel)
   "Return KERNEL's plugins ordered so dependencies start before dependents.
 
-Ties are broken by registration order. Signals PLUGIN-DEPENDENCY-ERROR for
-missing dependencies and PLUGIN-DEPENDENCY-CYCLE when a cycle exists."
+Required dependencies must be registered and satisfy version requirements.
+Registered optional dependencies participate in ordering. Ties are broken by
+registration order. Signals PLUGIN-DEPENDENCY-ERROR,
+PLUGIN-VERSION-MISMATCH, or PLUGIN-DEPENDENCY-CYCLE before any lifecycle
+method runs."
   (let ((plugins (%kernel-plugins kernel))
         (resolved '())
         (ordered '()))
     (dolist (plugin plugins)
-      (dolist (dependency (plugin-depends-on plugin))
-        (unless (kernel-find-plugin kernel dependency)
-          (error 'plugin-dependency-error
-                 :plugin plugin
-                 :dependency dependency))))
+      (%ensure-required-dependencies-registered kernel plugin)
+      (%check-version-requirements kernel plugin))
     (loop
       (let ((ready (find-if (lambda (plugin)
                               (and (not (member plugin resolved :test #'eq))
@@ -87,7 +212,8 @@ missing dependencies and PLUGIN-DEPENDENCY-CYCLE when a cycle exists."
                                             (member dependency resolved
                                                     :key #'plugin-id
                                                     :test #'eq))
-                                          (plugin-depends-on plugin))))
+                                          (append (plugin-depends-on plugin)
+                                                  (%registered-optional-dependencies kernel plugin)))))
                             plugins)))
         (unless ready
           (return))
@@ -102,41 +228,47 @@ missing dependencies and PLUGIN-DEPENDENCY-CYCLE when a cycle exists."
                :plugin-ids (mapcar #'plugin-id unresolved))))
     (nreverse ordered)))
 
-(defun %call-plugin-initialize (plugin context)
-  (%ensure-plugin-status plugin '(:registered) 'plugin-initialize)
+(defun %call-plugin-initialize (kernel plugin)
+  (%ensure-plugin-status plugin '(:registered :stopped) 'plugin-initialize)
   (handler-case
-      (progn
-        (plugin-initialize plugin context)
-        (setf (plugin-status plugin) :initialized)
-        plugin)
+      (plugin-initialize plugin (kernel-context kernel))
     (error (condition)
       (setf (plugin-status plugin) :failed)
-      (error condition))))
+      (%emit-event kernel :failed plugin :condition condition)
+      (error condition)))
+  (setf (plugin-status plugin) :initialized)
+  (%emit-event kernel :initialized plugin)
+  plugin)
 
-(defun %call-plugin-start (plugin context)
+(defun %call-plugin-start (kernel plugin)
   (%ensure-plugin-status plugin '(:initialized) 'plugin-start)
   (handler-case
-      (progn
-        (plugin-start plugin context)
-        (setf (plugin-status plugin) :started)
-        plugin)
+      (plugin-start plugin (kernel-context kernel))
     (error (condition)
       (setf (plugin-status plugin) :failed)
-      (error condition))))
+      (%emit-event kernel :failed plugin :condition condition)
+      (error condition)))
+  (setf (plugin-status plugin) :started)
+  (%emit-event kernel :started plugin)
+  plugin)
 
-(defun %call-plugin-stop (plugin context)
+(defun %call-plugin-stop (kernel plugin)
   (%ensure-plugin-status plugin '(:initialized :started) 'plugin-stop)
-  (plugin-stop plugin context)
+  (handler-case
+      (plugin-stop plugin (kernel-context kernel))
+    (error (condition)
+      (%emit-event kernel :failed plugin :condition condition)
+      (error condition)))
   (setf (plugin-status plugin) :stopped)
+  (%emit-event kernel :stopped plugin)
   plugin)
 
 (defun %stop-plugins (kernel plugins)
   "Attempt to stop PLUGINS in the given order and return all errors as a list."
-  (let ((context (kernel-context kernel))
-        (errors '()))
+  (let ((errors '()))
     (dolist (plugin plugins)
       (handler-case
-          (%call-plugin-stop plugin context)
+          (%call-plugin-stop kernel plugin)
         (error (condition)
           (push condition errors))))
     (nreverse errors)))
@@ -145,12 +277,11 @@ missing dependencies and PLUGIN-DEPENDENCY-CYCLE when a cycle exists."
   "Best-effort stop of initialized or started PLUGINS in reverse start order.
 
 PLUGINS must be ordered newest-first. Return the list of stop errors."
-  (let ((context (kernel-context kernel))
-        (errors '()))
+  (let ((errors '()))
     (dolist (plugin plugins)
       (when (member (plugin-status plugin) '(:initialized :started))
         (handler-case
-            (%call-plugin-stop plugin context)
+            (%call-plugin-stop kernel plugin)
           (error (condition)
             (push condition errors)))))
     (nreverse errors)))
@@ -170,15 +301,25 @@ into state :STOPPED before re-signaling the original condition."
         (progn
           (dolist (plugin order)
             (push plugin attempted)
-            (%call-plugin-initialize plugin context)
-            (%call-plugin-start plugin context))
+            (%call-plugin-initialize kernel plugin)
+            (%call-plugin-start kernel plugin))
           (setf (%kernel-start-order kernel) order)
           (setf (kernel-state kernel) :running)
+          (diagnostics-emit context
+                            :info
+                            (format nil "Kernel started with ~D plugin~:P."
+                                    (length order))
+                            :data (list :plugin-ids (mapcar #'plugin-id order)))
           kernel)
       (error (condition)
         (setf (%kernel-start-order kernel) '())
         (%rollback-started-plugins kernel attempted)
         (setf (kernel-state kernel) :stopped)
+        (diagnostics-emit context
+                          :error
+                          (format nil "Kernel start failed and was rolled back: ~A"
+                                  condition)
+                          :data (list :condition condition))
         (error condition)))))
 
 (defun kernel-stop (kernel)
@@ -191,6 +332,14 @@ signaled with the collected conditions."
   (%ensure-kernel-state kernel '(:created :running) 'kernel-stop)
   (let ((errors (%stop-plugins kernel (reverse (%kernel-start-order kernel)))))
     (setf (kernel-state kernel) :stopped)
-    (when errors
-      (error 'kernel-stop-error :errors errors))
-    kernel))
+    (if errors
+        (progn
+          (diagnostics-emit (kernel-context kernel)
+                            :error
+                            (format nil "Kernel stopped with ~D plugin stop error~:P."
+                                    (length errors))
+                            :data (list :errors errors))
+          (error 'kernel-stop-error :errors errors))
+        (progn
+          (diagnostics-emit (kernel-context kernel) :info "Kernel stopped.")
+          kernel))))

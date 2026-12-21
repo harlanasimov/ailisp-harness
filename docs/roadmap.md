@@ -13,56 +13,43 @@ be planned, implemented, tested, and reviewed independently.
 - FiveAM test suite and runner script.
 - Architecture, decisions, and roadmap documentation.
 
-## M1 — Plugin Kernel (next)
+## M1 — Plugin Kernel (complete)
 
 Goal: turn the minimal kernel into a production-ready extension foundation
 without adding agent or LLM dependencies.
 
-Planned tasks, in suggested order:
+Delivered:
 
-1. **Plugin configuration contract**
-   - Define how plugins receive validated configuration (for example a
-     `<plugin-config>` object or initarg validation helpers).
-   - Keep configuration explicit and testable; no global config variables.
+1. **Plugin configuration contract** — `plugin-config-spec`,
+   `make-config-spec`, defaults, required keys, type checks, normalized
+   `plugin-config`, `plugin-config-value`, and structured config conditions.
+2. **Structured lifecycle events** — `<lifecycle-event>` for `:registered`,
+   `:initialized`, `:started`, `:stopped`, `:failed`, and `:unregistered`;
+   per-kernel observers; isolated observer errors; `<recording-observer>`.
+3. **Kernel introspection** — `<plugin-info>`, `<kernel-snapshot>`,
+   `plugin-info`, `kernel-snapshot`, `describe-plugin`, `describe-kernel`.
+4. **Plugin discovery and loading** — `plugin.sexp` manifests,
+   `load-plugin-descriptor`, `discover-plugin-descriptors`,
+   `<plugin-catalog>`, `catalog-load-plugin` (load/instantiate/register without
+   auto-start), wrapped ASDF errors.
+5. **Dynamic plugin operations** — registration while running,
+   `kernel-start-plugin`, `kernel-stop-plugin`, `kernel-unload-plugin`,
+   `kernel-replace-plugin`, dependency checks, and `:unregistered` status.
+   Kernel restart remains unsupported; create a new kernel.
+6. **Dependency enhancements** — `plugin-optional-dependencies`,
+   `plugin-version-requirements` with inclusive numeric dotted version bounds,
+   `compare-versions`, aggregated missing-dependency reporting, and
+   dependency-not-started checks for single-plugin start.
+7. **Diagnostics boundary** — context-injected `<diagnostics-sink>` with null,
+   stream, and recording implementations; best-effort `diagnostics-emit`; kernel
+   lifecycle/start/stop/observer diagnostics.
+8. **Test and CI hardening** — expanded FiveAM suites covering all M1 features
+   plus `scripts/check.sh` for forced clean compilation with zero warnings
+   followed by tests.
 
-2. **Structured lifecycle events**
-   - Add an observer/hook interface (generic function or context-provided sink)
-     notified of register, initialize, start, stop, and failure transitions.
-   - Support a built-in recording observer used by tests and future
-     introspection.
-
-3. **Kernel introspection**
-   - Provide read-only snapshot/describe functions for kernel state, plugins,
-     lifecycle statuses, and declared dependencies.
-   - Foundation for the future Emacs interface.
-
-4. **Plugin discovery and loading**
-   - Define a manifest/descriptor convention and a loader that maps plugin ids
-     to ASDF systems.
-   - Support loading without automatically starting.
-
-5. **Dynamic unload and reload semantics**
-   - Allow stopping and removing a plugin, or replacing it, with clear
-     dependency checks.
-   - Decide whether kernels can restart or whether a new kernel is always
-     created.
-
-6. **Dependency enhancements**
-   - Optional dependencies and/or version constraints if needed.
-   - Clear error reporting for multiple missing dependencies at once.
-
-7. **Diagnostics and logging boundary**
-   - Define a minimal logging/diagnostics facility injected through the context
-     rather than hardwired into the kernel.
-
-8. **Test and CI hardening**
-   - Expand unit tests for each new kernel feature.
-   - Add a script or CI job to verify clean compilation with zero warnings and
-     passing tests.
-
-**Acceptance criteria for M1:** kernel still has no agent/LLM/tool dependencies,
-all new interfaces are documented, and `./scripts/run-tests.sh` passes with zero
-compiler warnings from a clean build.
+**Acceptance verification:** kernel has no agent/LLM/tool dependencies, all new
+interfaces are documented, and `./scripts/check.sh` passes with zero compiler
+warnings and all checks passing.
 
 ## M2 — LLM Provider abstraction
 

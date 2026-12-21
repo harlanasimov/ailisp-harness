@@ -132,7 +132,7 @@ same representation is used for keys in `plugin-depends-on`.
 
 ## ADR-0007: Dependency ordering at start with cycle detection
 
-**Status:** Accepted (M0)
+**Status:** Accepted (M0); extended by ADR-0015
 
 **Context:** Plugins declaring dependencies must not start before those
 dependencies, and misconfigured dependency graphs should fail before side
@@ -190,3 +190,164 @@ LLM-generated code.
 - File and process boundaries must be enforceable per tool.
 - Secrets must never be hardcoded and must not leak into model prompts by
   default.
+
+## ADR-0010: Declarative plugin configuration validated at instantiation
+
+**Status:** Accepted (M1)
+
+**Context:** Plugins need configuration without introducing global variables or
+ad hoc validation in each plugin. Misconfiguration should fail early and
+identically across plugins.
+
+**Decision:** Plugins declare accepted keys through `plugin-config-spec`, using
+`make-config-spec` entries with optional type, default, and required flags.
+Before `initialize-instance :after` completes, `<plugin>` validates the `:config`
+initarg, applies defaults, rejects unknown or duplicate keys, and stores a
+normalized plist. `plugin-config` returns a copy; `plugin-config-value` performs
+lookups with an optional default.
+
+**Consequences:**
+
+- Configuration is explicit, testable, and scoped to each plugin instance.
+- Plugins fail at construction time with structured conditions
+  (`missing-plugin-config-key`, `unknown-plugin-config-key`,
+  `invalid-plugin-config-value`, `invalid-plugin-configuration`,
+  `invalid-plugin-config-spec`).
+- Static config-only plugins do not need a custom `make-*` helper, though
+  factories can still supply initargs.
+- Specs and configuration use property lists; deeply nested schemas and
+  environment/file loaders are deferred.
+
+## ADR-0011: Structured lifecycle events with isolated observers
+
+**Status:** Accepted (M1)
+
+**Context:** Introspection, logging, tests, and the future Emacs interface need
+visibility into lifecycle transitions. Hardwiring callbacks into the kernel
+would couple it to specific consumers.
+
+**Decision:** The kernel emits `<lifecycle-event>` objects with type, kernel,
+plugin, plugin id, and optional failure condition. Observers are arbitrary
+objects implementing the `observe-lifecycle-event` generic function and are
+registered per kernel, either at construction or via `kernel-add-observer`.
+Observer errors are isolated: they are recorded in `kernel-observer-errors`,
+reported through diagnostics, and never interrupt lifecycle operations. A
+built-in `<recording-observer>` supports tests and introspection.
+
+**Consequences:**
+
+- Event consumers are decoupled from the kernel and from each other.
+- A faulty observer cannot corrupt kernel state or prevent plugin startup.
+- Observer errors are observable through kernel introspection and diagnostics.
+- There is no global observer bus; observers are explicit per-kernel state.
+
+## ADR-0012: Diagnostics injected through the context
+
+**Status:** Accepted (M1)
+
+**Context:** The kernel needs to report operational information and failure
+context, but logging must not be hardwired into the kernel or use global streams.
+
+**Decision:** Define a minimal diagnostics protocol (`diagnostics-write`) with
+null, stream, and recording sinks. `diagnostics-emit` looks up an optional sink
+in the kernel context under `+diagnostics-context-key+`. Diagnostics are
+best-effort: missing or failing sinks never interrupt kernel operations. The
+kernel emits diagnostics for lifecycle events, kernel start/stop outcomes, and
+observer failures.
+
+**Consequences:**
+
+- Applications choose their logging backend by publishing a sink in the context.
+- Tests can capture diagnostics deterministically with
+  `<recording-diagnostics>`.
+- Diagnostics failures are swallowed by design; richer error reporting must use
+  lifecycle events or conditions instead.
+- Structured logging libraries can be integrated later by implementing a sink.
+
+## ADR-0013: Manifest-based plugin discovery and loading
+
+**Status:** Accepted (M1)
+
+**Context:** Plugins should be loadable by id without hardcoding package details
+into callers, while keeping the loader decoupled and safe against code execution
+during manifest parsing.
+
+**Decision:** Each plugin directory provides a `plugin.sexp` property-list
+manifest with `:id`, `:system`, `:factory`, and optional `:description`.
+`load-plugin-descriptor` reads exactly one form using `*read-eval*` NIL and
+standard IO syntax, validates its structure, and returns a
+`<plugin-descriptor>`. `discover-plugin-descriptors` scans immediate
+subdirectories of a plugins directory. A `<plugin-catalog>` maps ids to
+descriptors. `catalog-load-plugin` loads the ASDF system (skipping systems
+already loaded in the image), resolves the factory (function, symbol, or
+package-qualified string read after loading), instantiates the plugin, validates
+its type and id, and optionally registers it with a kernel without starting it.
+
+**Consequences:**
+
+- Plugin loading is explicit and id-based; callers do not need to know plugin
+  package names.
+- Manifest parsing never evaluates code, but loading the referenced ASDF system
+  executes trusted local Lisp code and is therefore a trust boundary.
+- ASDF load failures are wrapped in `plugin-load-error` with plugin id, system,
+  and cause.
+- Versioned catalogs, remote manifests, and signature verification are out of
+  scope.
+
+## ADR-0014: Dynamic plugin operations with dependency checks
+
+**Status:** Accepted (M1)
+
+**Context:** Real applications need to add, stop, remove, or replace plugins
+after a kernel is running without restarting the process or rebuilding the
+kernel.
+
+**Decision:** Allow registration while the kernel is `:created` or `:running`,
+but never auto-start a plugin registered in a running kernel. Add
+`kernel-start-plugin`, `kernel-stop-plugin`, `kernel-unload-plugin`, and
+`kernel-replace-plugin`. Stopping or replacing blocks on started/initialized
+required dependents; unloading blocks on any registered required dependent.
+Optional dependents never block. Stopped plugins remain registered and may be
+re-initialized by `kernel-start-plugin`. Unloaded/replaced plugins end in status
+`:unregistered` and cannot be reused. Kernel restart after `:stopped` remains
+unsupported.
+
+**Consequences:**
+
+- Kernels support bounded dynamic composition with explicit lifecycle states.
+- Dependency safety is enforced before mutations except where noted.
+- Replacement is not transactional: if the new plugin fails to start, the old
+  plugin remains unregistered and the new one remains `:failed`.
+- Kernel shutdown remains terminal; callers needing a fresh lifecycle create a
+  new kernel.
+
+## ADR-0015: Optional dependencies, version requirements, and aggregated errors
+
+**Status:** Accepted (M1)
+
+**Context:** M0 only checked that required dependency ids existed and ordered
+plugins acyclically. Plugins also need soft dependencies and compatibility
+bounds, and hidden partial failures in dependency declarations are hard to
+diagnose.
+
+**Decision:** Add `plugin-optional-dependencies` for ordering-only dependencies
+that never block startup when absent. Add `plugin-version-requirements` with
+plists `(:id ID :min-version STRING :max-version STRING)` using inclusive
+numeric dotted version comparisons (`compare-versions`). Missing required
+dependencies for a plugin are reported together via
+`plugin-dependency-error-dependencies`. Version violations signal
+`plugin-version-mismatch`. Invalid declarations fail at plugin instantiation
+with `invalid-plugin-version-requirement`. Single-plugin start additionally
+checks required dependencies are already started, signaling
+`plugin-dependency-not-started`.
+
+**Consequences:**
+
+- Optional integrations can participate in deterministic ordering without
+  becoming mandatory.
+- Numeric dotted versions (for example `1.2.3`) are validated at construction;
+  semver pre-release/build metadata is not supported.
+- Dependency validation remains side-effect free and reports complete missing
+  sets per plugin.
+- Future version models can extend `compare-versions` without changing the
+  requirement schema.

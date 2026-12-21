@@ -4,9 +4,12 @@
                 #:<plugin>
                 #:context-remove
                 #:context-set
+                #:make-config-spec
+                #:plugin-config-spec
+                #:plugin-config-value
                 #:plugin-start
                 #:plugin-stop)
-  (:documentation "Minimal example plugin for lisp-harness.")
+  (:documentation "Example plugin for lisp-harness.")
   (:export
    #:+greeting-service-key+
    #:<example-plugin>

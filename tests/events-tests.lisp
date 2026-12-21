@@ -1,0 +1,87 @@
+(in-package #:lisp-harness.tests)
+
+(in-suite :lisp-harness.events)
+
+(defclass <failing-observer> ()
+  ((calls :initform 0
+          :accessor failing-observer-calls)))
+
+(defmethod observe-lifecycle-event ((observer <failing-observer>) event)
+  (declare (ignore event))
+  (incf (failing-observer-calls observer))
+  (error "Synthetic observer failure."))
+
+(test recorder-captures-lifecycle-events
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (plugin (make-recording-plugin :alpha)))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (kernel-stop kernel)
+    (let ((events (recording-observer-events observer)))
+      (is (equal '(:registered :initialized :started :stopped)
+                 (mapcar #'lifecycle-event-type events)))
+      (is (every (lambda (event)
+                   (and (eq kernel (lifecycle-event-kernel event))
+                        (eq plugin (lifecycle-event-plugin event))
+                        (eq :alpha (lifecycle-event-plugin-id event))
+                        (null (lifecycle-event-condition event))))
+                 events)))))
+
+(test failed-transitions-emit-failed-event-with-condition
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (plugin (make-recording-plugin :alpha :fail-on :initialize)))
+    (kernel-register-plugin kernel plugin)
+    (signals error (kernel-start kernel))
+    (let ((events (recording-observer-events observer)))
+      (is (equal '(:registered :failed)
+                 (mapcar #'lifecycle-event-type events)))
+      (is (typep (lifecycle-event-condition (second events)) 'error)))))
+
+(test rollback-emits-stop-events-in-reverse-order
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (alpha (make-recording-plugin :alpha))
+         (beta (make-recording-plugin :beta :fail-on :start)))
+    (kernel-register-plugin kernel alpha)
+    (kernel-register-plugin kernel beta)
+    (signals error (kernel-start kernel))
+    (let ((events (recording-observer-events observer)))
+      (is (equal '(:registered :registered
+                   :initialized :started :initialized :failed :stopped)
+                 (mapcar #'lifecycle-event-type events)))
+      (is (equal '(:alpha :beta :alpha :alpha :beta :beta :alpha)
+                 (mapcar #'lifecycle-event-plugin-id events))))))
+
+(test observers-can-be-added-and-removed
+  (let* ((kernel (make-kernel))
+         (observer (make-recording-observer))
+         (plugin (make-recording-plugin :alpha)))
+    (is (eq observer (kernel-add-observer kernel observer)))
+    (is (equal (list observer) (kernel-observers kernel)))
+    (kernel-register-plugin kernel plugin)
+    (is (= 1 (length (recording-observer-events observer))))
+    (is (kernel-remove-observer kernel observer))
+    (is (not (kernel-remove-observer kernel observer)))
+    (kernel-start kernel)
+    (is (= 1 (length (recording-observer-events observer))))
+    (is (null (kernel-observers kernel)))))
+
+(test observer-errors-are-isolated-and-recorded
+  (let* ((bad (make-instance '<failing-observer>))
+         (good (make-recording-observer))
+         (kernel (make-kernel :observers (list bad good)))
+         (plugin (make-recording-plugin :alpha)))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (kernel-stop kernel)
+    (is (= 4 (failing-observer-calls bad)))
+    (is (equal '(:registered :initialized :started :stopped)
+               (mapcar #'lifecycle-event-type
+                       (recording-observer-events good))))
+    (is (= 4 (length (kernel-observer-errors kernel))))
+    (is (every (lambda (pair)
+                 (and (eq bad (car pair))
+                      (typep (cdr pair) 'error)))
+               (kernel-observer-errors kernel)))))

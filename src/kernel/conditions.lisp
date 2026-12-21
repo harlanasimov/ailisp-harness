@@ -41,6 +41,31 @@
                      (duplicate-plugin-id condition))))
   (:documentation "Signaled when registering a plugin whose id is already taken."))
 
+(define-condition unknown-plugin (kernel-error)
+  ((plugin-id :initarg :plugin-id
+              :reader unknown-plugin-id))
+  (:report (lambda (condition stream)
+             (format stream "No plugin with id ~S is registered in the kernel."
+                     (unknown-plugin-id condition))))
+  (:documentation "Signaled when a kernel operation references an unregistered plugin id."))
+
+(define-condition kernel-stop-error (kernel-error)
+  ((errors :initarg :errors
+           :reader kernel-stop-error-errors))
+  (:report (lambda (condition stream)
+             (format stream "~D plugin~:P failed to stop: ~{~A~^; ~}."
+                     (length (kernel-stop-error-errors condition))
+                     (kernel-stop-error-errors condition))))
+  (:documentation "Signaled after all stop attempts finish when one or more plugins fail to stop."))
+
+(define-condition invalid-version-string (harness-error)
+  ((version :initarg :version
+            :reader invalid-version-string-version))
+  (:report (lambda (condition stream)
+             (format stream "Invalid version string ~S (expected dotted non-negative integers)."
+                     (invalid-version-string-version condition))))
+  (:documentation "Signaled when a version string cannot be parsed."))
+
 (define-condition plugin-error (harness-error)
   ((plugin :initarg :plugin
            :reader plugin-error-plugin))
@@ -67,12 +92,35 @@
 
 (define-condition plugin-dependency-error (plugin-error)
   ((dependency :initarg :dependency
-               :reader plugin-dependency-error-dependency))
+               :initform nil
+               :reader %plugin-dependency-error-dependency)
+   (dependencies :initarg :dependencies
+                 :initform nil
+                 :reader plugin-dependency-error-dependencies))
   (:report (lambda (condition stream)
-             (format stream "Plugin ~S depends on ~S, which is not registered."
+             (let ((dependencies (plugin-dependency-error-dependencies condition)))
+               (unless dependencies
+                 (setf dependencies
+                       (list (plugin-dependency-error-dependency condition))))
+               (format stream "Plugin ~S has missing required dependencies: ~{~S~^, ~}."
+                       (plugin-id (plugin-error-plugin condition))
+                       dependencies))))
+  (:documentation "Signaled when a plugin requires unregistered plugin ids."))
+
+(defun plugin-dependency-error-dependency (condition)
+  "Return the first missing dependency reported by CONDITION."
+  (or (%plugin-dependency-error-dependency condition)
+      (first (plugin-dependency-error-dependencies condition))))
+
+(define-condition plugin-dependency-not-started (plugin-error)
+  ((dependencies :initarg :dependencies
+                 :reader plugin-dependency-not-started-dependencies))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Plugin ~S requires dependencies to be started first: ~{~S~^, ~}."
                      (plugin-id (plugin-error-plugin condition))
-                     (plugin-dependency-error-dependency condition))))
-  (:documentation "Signaled when a plugin depends on an unregistered plugin id."))
+                     (plugin-dependency-not-started-dependencies condition))))
+  (:documentation "Signaled when a single plugin is started before its required dependencies."))
 
 (define-condition plugin-dependency-cycle (plugin-error)
   ((plugin-ids :initarg :plugin-ids
@@ -82,11 +130,174 @@
                      (plugin-dependency-cycle-plugin-ids condition))))
   (:documentation "Signaled when registered plugins form a dependency cycle."))
 
-(define-condition kernel-stop-error (kernel-error)
-  ((errors :initarg :errors
-           :reader kernel-stop-error-errors))
+(define-condition plugin-has-dependents (plugin-error)
+  ((dependent-ids :initarg :dependent-ids
+                  :reader plugin-has-dependents-dependent-ids))
   (:report (lambda (condition stream)
-             (format stream "~D plugin~:P failed to stop: ~{~A~^; ~}."
-                     (length (kernel-stop-error-errors condition))
-                     (kernel-stop-error-errors condition))))
-  (:documentation "Signaled after all stop attempts finish when one or more plugins fail to stop."))
+             (format stream
+                     "Plugin ~S cannot be stopped, removed, or replaced while plugins depend on it: ~{~S~^, ~}."
+                     (plugin-id (plugin-error-plugin condition))
+                     (plugin-has-dependents-dependent-ids condition))))
+  (:documentation "Signaled when other registered plugins depend on the target plugin."))
+
+(define-condition plugin-id-mismatch (plugin-error)
+  ((expected-id :initarg :expected-id
+                :reader plugin-id-mismatch-expected-id))
+  (:report (lambda (condition stream)
+             (format stream "Plugin ~S does not match the expected plugin id ~S."
+                     (plugin-id (plugin-error-plugin condition))
+                     (plugin-id-mismatch-expected-id condition))))
+  (:documentation "Signaled when an instantiated plugin id differs from its descriptor id."))
+
+(define-condition plugin-version-mismatch (plugin-error)
+  ((dependency :initarg :dependency
+               :reader plugin-version-mismatch-dependency)
+   (actual-version :initarg :actual-version
+                   :reader plugin-version-mismatch-actual-version)
+   (min-version :initarg :min-version
+                :initform nil
+                :reader plugin-version-mismatch-min-version)
+   (max-version :initarg :max-version
+                :initform nil
+                :reader plugin-version-mismatch-max-version))
+  (:report (lambda (condition stream)
+             (let ((min (plugin-version-mismatch-min-version condition))
+                   (max (plugin-version-mismatch-max-version condition)))
+               (format stream
+                       "Plugin ~S requires ~S version ~A, but version ~A is registered."
+                       (plugin-id (plugin-error-plugin condition))
+                       (plugin-version-mismatch-dependency condition)
+                       (cond ((and min max)
+                              (format nil "between ~A and ~A (inclusive)" min max))
+                             (min (format nil ">= ~A" min))
+                             (max (format nil "<= ~A" max))
+                             (t "any"))
+                       (plugin-version-mismatch-actual-version condition)))))
+  (:documentation "Signaled when a registered dependency does not satisfy a version requirement."))
+
+(define-condition invalid-plugin-version-requirement (plugin-error)
+  ((requirement :initarg :requirement
+                :reader invalid-plugin-version-requirement-requirement)
+   (reason :initarg :reason
+           :reader invalid-plugin-version-requirement-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid version requirement ~S for plugin ~S: ~A"
+                     (invalid-plugin-version-requirement-requirement condition)
+                     (plugin-id (plugin-error-plugin condition))
+                     (invalid-plugin-version-requirement-reason condition))))
+  (:documentation "Signaled when a plugin declares a malformed version requirement."))
+
+(define-condition invalid-plugin-configuration (plugin-error)
+  ((configuration :initarg :configuration
+                  :reader invalid-plugin-configuration-configuration)
+   (reason :initarg :reason
+           :reader invalid-plugin-configuration-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid configuration ~S for plugin ~S: ~A"
+                     (invalid-plugin-configuration-configuration condition)
+                     (plugin-id (plugin-error-plugin condition))
+                     (invalid-plugin-configuration-reason condition))))
+  (:documentation "Signaled when a plugin configuration is not a valid property list."))
+
+(define-condition unknown-plugin-config-key (plugin-error)
+  ((key :initarg :key
+        :reader unknown-plugin-config-key-key))
+  (:report (lambda (condition stream)
+             (format stream "Plugin ~S does not accept configuration key ~S."
+                     (plugin-id (plugin-error-plugin condition))
+                     (unknown-plugin-config-key-key condition))))
+  (:documentation "Signaled when configuration contains a key absent from the plugin spec."))
+
+(define-condition missing-plugin-config-key (plugin-error)
+  ((key :initarg :key
+        :reader missing-plugin-config-key-key))
+  (:report (lambda (condition stream)
+             (format stream "Plugin ~S is missing required configuration key ~S."
+                     (plugin-id (plugin-error-plugin condition))
+                     (missing-plugin-config-key-key condition))))
+  (:documentation "Signaled when a required configuration key has no value or default."))
+
+(define-condition invalid-plugin-config-value (plugin-error)
+  ((key :initarg :key
+        :reader invalid-plugin-config-value-key)
+   (value :initarg :value
+          :reader invalid-plugin-config-value-value)
+   (expected-type :initarg :expected-type
+                  :reader invalid-plugin-config-value-expected-type))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Invalid value ~S for configuration key ~S of plugin ~S (expected type ~S)."
+                     (invalid-plugin-config-value-value condition)
+                     (invalid-plugin-config-value-key condition)
+                     (plugin-id (plugin-error-plugin condition))
+                     (invalid-plugin-config-value-expected-type condition))))
+  (:documentation "Signaled when a configuration value does not match its declared type."))
+
+(define-condition invalid-plugin-config-spec (plugin-error)
+  ((spec :initarg :spec
+         :reader invalid-plugin-config-spec-spec)
+   (reason :initarg :reason
+           :reader invalid-plugin-config-spec-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid configuration spec ~S for plugin ~S: ~A"
+                     (invalid-plugin-config-spec-spec condition)
+                     (plugin-id (plugin-error-plugin condition))
+                     (invalid-plugin-config-spec-reason condition))))
+  (:documentation "Signaled when PLUGIN-CONFIG-SPEC returns a malformed entry."))
+
+(define-condition plugin-descriptor-error (harness-error)
+  ()
+  (:documentation "Base condition for plugin descriptor, catalog, and loading errors."))
+
+(define-condition invalid-plugin-descriptor (plugin-descriptor-error)
+  ((source :initarg :source
+           :initform nil
+           :reader invalid-plugin-descriptor-source)
+   (reason :initarg :reason
+           :reader invalid-plugin-descriptor-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid plugin descriptor~@[ at ~A~]: ~A"
+                     (invalid-plugin-descriptor-source condition)
+                     (invalid-plugin-descriptor-reason condition))))
+  (:documentation "Signaled when a plugin descriptor is malformed or invalid."))
+
+(define-condition duplicate-plugin-descriptor (plugin-descriptor-error)
+  ((plugin-id :initarg :plugin-id
+              :reader duplicate-plugin-descriptor-id))
+  (:report (lambda (condition stream)
+             (format stream "A descriptor for plugin ~S is already registered."
+                     (duplicate-plugin-descriptor-id condition))))
+  (:documentation "Signaled when registering a descriptor whose id is already present."))
+
+(define-condition unknown-plugin-descriptor (plugin-descriptor-error)
+  ((plugin-id :initarg :plugin-id
+              :reader unknown-plugin-descriptor-id))
+  (:report (lambda (condition stream)
+             (format stream "No plugin descriptor found for id ~S."
+                     (unknown-plugin-descriptor-id condition))))
+  (:documentation "Signaled when a catalog lookup cannot find a plugin descriptor."))
+
+(define-condition plugin-load-error (plugin-descriptor-error)
+  ((plugin-id :initarg :plugin-id
+              :reader plugin-load-error-plugin-id)
+   (system :initarg :system
+           :reader plugin-load-error-system)
+   (cause :initarg :cause
+          :reader plugin-load-error-cause))
+  (:report (lambda (condition stream)
+             (format stream "Failed to load ASDF system ~A for plugin ~S: ~A"
+                     (plugin-load-error-system condition)
+                     (plugin-load-error-plugin-id condition)
+                     (plugin-load-error-cause condition))))
+  (:documentation "Signaled when loading a plugin's ASDF system fails."))
+
+(define-condition invalid-plugin-instance (plugin-descriptor-error)
+  ((plugin-id :initarg :plugin-id
+              :reader invalid-plugin-instance-plugin-id)
+   (value :initarg :value
+          :reader invalid-plugin-instance-value))
+  (:report (lambda (condition stream)
+             (format stream "Factory for plugin ~S returned ~S, which is not a plugin instance."
+                     (invalid-plugin-instance-plugin-id condition)
+                     (invalid-plugin-instance-value condition))))
+  (:documentation "Signaled when a plugin factory does not return a <PLUGIN> instance."))

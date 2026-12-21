@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+output="$(sbcl --noinform --non-interactive \
+  --eval '(require :asdf)' \
+  --eval '(asdf:load-asd (truename "lisp-harness.asd"))' \
+  --eval '(asdf:load-asd (truename "lisp-harness-tests.asd"))' \
+  --eval '(asdf:compile-system "lisp-harness" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/plugin-example" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness-tests" :force t)' 2>&1)"
+
+if grep -Eqi 'warning' <<<"$output"; then
+  echo "$output"
+  echo "ERROR: compiler warnings detected." >&2
+  exit 1
+fi
+
+echo "Clean compilation: no warnings."
+./scripts/run-tests.sh
