@@ -594,7 +594,7 @@ cancel kills child processes, unavailable sandbox fails closed, and exact
 executed arguments/audit events replay deterministically. All checks pass via
 `./scripts/check.sh` (zero compiler warnings, FiveAM and Emacs ERT suites).
 
-## M12 — LLM streaming protocol v2, cancellation, and fault/replay test support (next)
+## M12 — LLM streaming protocol v2, cancellation, and fault/replay test support (complete)
 
 Type: Refactor M2. Depends on M8/M9. Priority: P0.
 
@@ -619,12 +619,43 @@ Scope:
   response, malformed data, context overflow, rate limit, tool-call delta and
   cancellation scenarios; add replay provider for recorded sessions.
 
+Delivered:
+
+- Provider-neutral content blocks (`<text-block>`, `<reasoning-block>`,
+  `<image-block>`, `<file-block>`, `<tool-call-block>`) with message derivation,
+  copying, session serialization, and recorded/replay parity.
+- Closed v2 stream chunks: block start/end, text/reasoning/tool-call deltas,
+  usage events, terminal finish reasons (`:stop`, `:tool-calls`, `:max-tokens`,
+  legacy `:length`, `:error`, `:aborted`) with optional terminal error and
+  event index/elapsed timing metadata.
+- `<stream-block-assembler>` and `<assistant-stream-accumulator>` assembling
+  blocks, merged tool-call argument deltas, usage, timings, raw events, and
+  response/message construction with fail-closed malformed-sequence validation.
+- Legacy-to-v2 adapter (`provider-stream-v2`, `<legacy-stream-v2-adapter>`),
+  cooperative cancellation (`llm-stream-cancel`, `llm-cancellation-requested-p`,
+  `<cancellable-llm-stream>`), and agent streaming integration with durable
+  cancelled/error/retry attempts.
+- Structured provider failures (`kind`, `code`, `request-id`, `message`,
+  `status-code`, `retry-after`), `llm-stream-cancelled`, request freezing/digest
+  helpers, single-attempt `stream-v2-once-with-context`, and durable session
+  condition metadata retention.
+- Extended fake provider scenarios (partial disconnect, stall, empty response,
+  malformed data, context overflow/rate limit, tool-call deltas, cancel-after,
+  content blocks) and lossless recording/replay of v2 events, blocks, timings,
+  structured errors, and partial stream failures.
+- New `:lisp-harness.llm.stream` FiveAM suite covering the v2 model, assembler/
+  accumulator, adapters, cancellation/stalls, structured faults, freezing,
+  recorded/replay parity, and agent streaming/retry/cancellation/session-log
+  replay.
+
 Acceptance verification: all stream terminal states and mid-stream failures are
 covered; cancellation closes streams and leaves durable attempt records;
 replaying recorded streams yields identical assembled messages and events;
-existing providers/tests remain compatible through adapter wrappers.
+existing providers/tests remain compatible through adapter wrappers. All checks
+pass via `./scripts/check.sh` (zero compiler warnings, FiveAM and Emacs ERT
+suites).
 
-## M13 — Concrete provider adapters and external credential resolution
+## M13 — Concrete provider adapters and external credential resolution (next)
 
 Type: New core capability. Depends on M12. Priority: P1.
 

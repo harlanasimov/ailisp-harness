@@ -20,6 +20,7 @@ around an LLM API.
 **M9 — Durable persistence, recovery, projections, query, and replay (complete)**
 **M10 — Context governance, prompt assembly, compaction, and artifacts (complete)**
 **M11 — Centralized tool execution pipeline, sandbox backend, and concurrency (complete)**
+**M12 — LLM streaming protocol v2, cancellation, and fault/replay test support (complete)**
 
 M1 delivers:
 
@@ -236,6 +237,39 @@ M11 delivers:
   immutability, denial/approval invariants, sandbox fail-closed behavior,
   process cancellation/timeout/tree cleanup, audit replay, unknown outcomes,
   deterministic parallel scheduling, and agent cancellation integration.
+
+M12 delivers:
+
+- Provider-neutral content blocks (`<text-block>`, `<reasoning-block>`,
+  `<image-block>`, `<file-block>`, `<tool-call-block>`) on assistant messages
+  with derived text content and tool calls, plus safe session/recorded
+  serialization.
+- Closed streaming protocol v2: block start/end, text/reasoning/tool-call deltas,
+  usage events, closed terminal finish reasons (`:stop`, `:tool-calls`,
+  `:max-tokens`, `:error`, `:aborted`, legacy `:length`), optional timing
+  metadata, and terminal error conditions.
+- `<stream-block-assembler>` and `<assistant-stream-accumulator>` for ordered
+  block assembly, merged tool-call argument deltas, usage, timing, raw events,
+  and response/message construction with fail-closed malformed-sequence checks.
+- Legacy-to-v2 stream adapter (`provider-stream-v2`,
+  `<legacy-stream-v2-adapter>`), cooperative cancellation propagation
+  (`<cancellable-llm-stream>`, `llm-stream-cancel`,
+  `llm-cancellation-requested-p`), and agent integration converting stream
+  cancellation/aborts into durable cancelled attempts.
+- Structured provider failures (`kind`, `code`, `request-id`, `message`,
+  `status-code`, `retry-after`), `llm-stream-cancelled`, request freezing/digest
+  helpers, and single-attempt `stream-v2-once-with-context`; durable replayed
+  conditions retain provider failure metadata.
+- Extended fake provider scenarios: partial disconnect, stream stall, empty
+  response, malformed data, context overflow/rate limit, tool-call deltas,
+  cancel-after, and completion content blocks.
+- Lossless recording/replay of v2 events, blocks, timings, structured errors,
+  and partial stream faults, with deterministic assembled message/event
+  equality across replay.
+- New `:lisp-harness.llm.stream` FiveAM suite covering blocks/messages, event
+  validation, assembler/accumulator, adapters, cancellation/stall handling,
+  structured faults, request freezing, recorded/replay parity, and agent v2
+  streaming/retry/cancellation/durable log replay.
 
 Concrete LLM provider adapters are outside the current milestone scope. See
 [docs/roadmap.md](docs/roadmap.md).
@@ -457,13 +491,16 @@ lisp-harness/
 │   │   └── boundaries.lisp         # Filesystem and process boundary helpers
 │   ├── llm/
 │   │   ├── package.lisp            # Public LLM API exports
-│   │   ├── protocol.lisp           # Provider and stream generics
-│   │   ├── conditions.lisp         # LLM and provider condition hierarchy
-│   │   ├── model.lisp              # Messages, tool calls, requests, streams
-│   │   ├── errors.lisp             # Status mapping and retry classification
+│   │   ├── protocol.lisp           # Provider, stream, v2, and cancellation generics
+│   │   ├── conditions.lisp         # LLM/provider/cancellation conditions
+│   │   ├── blocks.lisp             # Text/reasoning/image/file/tool-call blocks
+│   │   ├── model.lisp              # Messages, requests, responses, stream base
+│   │   ├── stream-events.lisp      # V2 block/delta/usage/finish stream events
+│   │   ├── errors.lisp             # Structured errors, status mapping, retryability
 │   │   ├── provider.lisp           # Provider base class and registry
+│   │   ├── stream.lisp             # Assembler, accumulator, adapter, cancellation
 │   │   ├── retry.lisp              # Retry policy, backoff, and timeouts
-│   │   ├── fake.lisp               # Deterministic scripted fake provider
+│   │   ├── fake.lisp               # Deterministic fake/fault-injecting provider
 │   │   ├── recorded.lisp           # Recording and replay providers
 │   │   └── client.lisp             # Single-attempt and context completion helpers
 │   ├── agent/
@@ -537,6 +574,7 @@ lisp-harness/
 │   ├── llm-model-tests.lisp
 │   ├── llm-provider-tests.lisp
 │   ├── llm-retry-tests.lisp
+│   ├── llm-stream-tests.lisp
 │   ├── tools-tests.lisp
 │   ├── tools-security-tests.lisp
 │   ├── tools-pipeline-tests.lisp
@@ -576,11 +614,16 @@ lisp-harness/
 - **LLM provider abstraction** — `lisp-harness/llm` defines provider,
   completion, and streaming protocols, resolved through a context-owned
   registry; it does not depend on any concrete LLM API.
-- **Deterministic fake provider** — scripted completion/stream behaviors,
-  error injection, call recording, and stream iteration for tests.
-- **Resilience layer** — canonical provider error hierarchy, HTTP-style status
-  mapping, retry policy with exponential backoff, `retry-after` support,
-  per-attempt timeouts, and diagnostics reporting.
+- **Streaming protocol v2** — content blocks (text, reasoning, image, file,
+  tool-call), closed block/delta/usage/finish chunks with timing metadata,
+  block assembler/assistant-stream accumulator, and legacy adapters.
+- **Deterministic fake and recorded providers** — scripted completion/stream
+  behaviors, partial disconnect/stall/cancel/malformed fault injection, call
+  recording, and lossless replay of v2 blocks/events/timings/structured errors.
+- **Resilience layer** — structured provider error kind/code/request-id,
+  HTTP-style status mapping, retry policy with exponential backoff,
+  `retry-after` support, cooperative stream cancellation, per-attempt timeouts,
+  and diagnostics reporting.
 - **Tool definitions vs execution** — `lisp-harness/tools` keeps descriptive
   `<tool-definition>` metadata in a registry separate from handler execution in
   `<tool-executor>`; `execute-tool-call` validates untrusted arguments against
@@ -679,18 +722,22 @@ lisp-harness/
   parallel-safe tool batches (SBCL threads); the session event log is not a
   general-purpose thread-safe store, so concurrently running handlers must not
   append to shared logs directly.
-- Agent runs use `provider-complete` by default and optional legacy
-  `provider-stream` when `streaming-p` is enabled; rich streaming protocol v2
-  (content blocks, reasoning/tool-call deltas, structured terminal states,
-  mid-stream cancellation) is deferred to M12.
+- Streaming protocol v2 is complete at the provider/agent boundary, but
+  concrete HTTP/SSE adapters (M13) are not implemented yet. Cancellation is
+  cooperative at chunk boundaries or via `llm-stream-cancel`; blocking transport
+  calls that ignore cancellation cannot be preempted. Stream retries restart the
+  model step rather than resuming mid-stream, and image/file chunks arrive as
+  complete blocks at block end rather than incremental payloads.
 - Real provider adapters must resolve API credentials from environment or
   external configuration; no credentials belong in source or the abstraction.
 - Timeout enforcement uses SBCL's `sb-ext:with-timeout`; other implementations
   currently fall back to no timeout.
 - Agent retries execute at durable step boundaries using single-attempt LLM
-  helpers; standalone `complete-with-context`/`stream-with-context` still retry
-  completion calls and stream establishment only, and rich mid-stream replay is
-  deferred to M12.
+  helpers (`complete-once-with-context`, `stream-once-with-context`,
+  `stream-v2-once-with-context`); standalone
+  `complete-with-context`/`stream-with-context` retain legacy retry behavior for
+  completion calls and stream establishment only. Recorded mid-stream faults
+  replay as partial event streams followed by the recorded error.
 - Stream backoff uses deterministic exponential delays without jitter.
 - Kernels cannot be restarted after shutdown; create a new kernel instance.
 - Version strings are numeric dotted components (for example `1.2.3`); semver
@@ -731,6 +778,7 @@ lisp-harness/
   atomic replacement protects individual saves, and journal truncation protects
   torn tails, but concurrent writers across OS processes are not coordinated.
 - Replayed trace conditions are reconstructed as `session-replayed-condition`
-  preserving the original type name and report text, not the original condition
+  preserving the original type name, report text, and provider failure metadata
+  (kind/code/request-id/status-code/retry-after), not the original condition
   instance; replay reconstructs conversation/trace state and does not re-execute
   model or tool calls.

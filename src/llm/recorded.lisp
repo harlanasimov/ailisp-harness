@@ -23,9 +23,35 @@
         :name (tool-call-name call)
         :arguments (copy-list (tool-call-arguments call))))
 
+(defun %recorded-content-block->datum (block)
+  (append
+   (list (content-block-kind block))
+   (cond
+     ((typep block '<text-block>)
+      (list :text (text-block-text block)))
+     ((typep block '<reasoning-block>)
+      (list :text (reasoning-block-text block)))
+     ((typep block '<image-block>)
+      (list :uri (image-block-uri block)
+            :media-type (image-block-media-type block)
+            :alt-text (image-block-alt-text block)))
+     ((typep block '<file-block>)
+      (list :uri (file-block-uri block)
+            :media-type (file-block-media-type block)
+            :name (file-block-name block)
+            :size (file-block-size block)
+            :digest (file-block-digest block)))
+     ((typep block '<tool-call-block>)
+      (list :tool-call (%recorded-tool-call->datum
+                        (tool-call-block-tool-call block))))
+     (t
+      (%recorded-invalid (format nil "Unsupported content block ~S." block))))))
+
 (defun %recorded-message->datum (message)
   (list :role (message-role message)
         :content (message-content message)
+        :content-blocks (mapcar #'%recorded-content-block->datum
+                                (message-content-blocks message))
         :tool-calls (mapcar #'%recorded-tool-call->datum
                             (message-tool-calls message))
         :tool-call-id (message-tool-call-id message)
@@ -66,17 +92,6 @@
         :model (completion-response-model response)
         :usage (%recorded-token-usage->datum (completion-response-usage response))))
 
-(defun %recorded-stream-event->datum (event)
-  (cond
-    ((typep event '<text-delta>)
-     (list :text-delta :text (text-delta-text event)))
-    ((typep event '<stream-finish>)
-     (list :stream-finish
-           :finish-reason (stream-finish-finish-reason event)
-           :usage (%recorded-token-usage->datum (stream-finish-usage event))))
-    (t
-     (%recorded-invalid (format nil "Unsupported stream event ~S." event)))))
-
 (defun %recorded-error-kind (condition)
   (cond
     ((typep condition 'provider-timeout-error) :timeout)
@@ -89,20 +104,115 @@
     (t :generic)))
 
 (defun %recorded-error->datum (condition)
-  (list :kind (%recorded-error-kind condition)
-        :message (provider-error-message condition)
-        :status-code (provider-error-status-code condition)
-        :retry-after (and (typep condition 'provider-rate-limit-error)
-                          (provider-rate-limit-error-retry-after condition))))
+  (if (typep condition 'provider-error)
+      (list :kind (or (ignore-errors (provider-error-kind condition))
+                      (%recorded-error-kind condition))
+            :code (ignore-errors (provider-error-code condition))
+            :request-id (ignore-errors (provider-error-request-id condition))
+            :message (provider-error-message condition)
+            :status-code (provider-error-status-code condition)
+            :retry-after (and (typep condition 'provider-rate-limit-error)
+                              (provider-rate-limit-error-retry-after condition)))
+      (list :kind :unexpected
+            :message (princ-to-string condition))))
+
+(defun %recorded-error-from-datum (datum provider-id)
+  (make-provider-error
+   (or (getf datum :kind) :generic)
+   (or provider-id :recorded)
+   :message (or (getf datum :message) "Recorded provider error.")
+   :status-code (getf datum :status-code)
+   :retry-after (getf datum :retry-after)
+   :code (getf datum :code)
+   :request-id (getf datum :request-id)))
+
+(defun %recorded-stream-event-timing (event)
+  (append
+   (when (stream-event-index event)
+     (list :index (stream-event-index event)))
+   (when (stream-event-elapsed-seconds event)
+     (list :elapsed-seconds (stream-event-elapsed-seconds event)))))
+
+(defun %recorded-stream-event->datum (event)
+  (append
+   (cond
+     ((typep event '<block-start>)
+      (list :block-start
+            :block-index (block-start-block-index event)
+            :block-type (block-start-block-type event)
+            :metadata (block-start-metadata event)))
+     ((typep event '<block-end>)
+      (list :block-end
+            :block-index (block-end-block-index event)
+            :block-type (block-end-block-type event)
+            :content-block (let ((block (block-end-content-block event)))
+                             (and block
+                                  (%recorded-content-block->datum block)))))
+     ((typep event '<text-delta>)
+      (append (list :text-delta :text (text-delta-text event))
+              (when (text-delta-block-index event)
+                (list :block-index (text-delta-block-index event)))))
+     ((typep event '<reasoning-delta>)
+      (list :reasoning-delta
+            :text (reasoning-delta-text event)
+            :block-index (reasoning-delta-block-index event)))
+     ((typep event '<tool-call-delta>)
+      (list :tool-call-delta
+            :block-index (tool-call-delta-block-index event)
+            :tool-call-id (tool-call-delta-tool-call-id event)
+            :tool-call-name (tool-call-delta-tool-call-name event)
+            :arguments-delta (copy-list
+                              (tool-call-delta-arguments-delta event))))
+     ((typep event '<usage-event>)
+      (list :usage-event
+            :usage (%recorded-token-usage->datum (usage-event-usage event))))
+     ((typep event '<stream-finish>)
+      (append
+       (list :stream-finish
+             :finish-reason (stream-finish-finish-reason event)
+             :usage (%recorded-token-usage->datum (stream-finish-usage event)))
+       (when (stream-finish-error event)
+         (list :error (%recorded-error->datum (stream-finish-error event))))))
+     (t
+      (%recorded-invalid (format nil "Unsupported stream event ~S." event))))
+   (%recorded-stream-event-timing event)))
 
 (defun %recorded-tool-call-from-datum (datum)
   (make-tool-call :id (getf datum :id)
                   :name (getf datum :name)
                   :arguments (getf datum :arguments nil)))
 
+(defun %recorded-content-block-from-datum (datum)
+  (unless (and (listp datum) datum)
+    (%recorded-invalid (format nil "Recorded content block must be a non-empty list, got ~S."
+                               datum)))
+  (let ((tag (first datum))
+        (plist (rest datum)))
+    (unless (and (listp plist) (evenp (length plist)))
+      (%recorded-invalid (format nil "Recorded content block body must be a plist, got ~S."
+                                 datum)))
+    (case tag
+      (:text (make-text-block (getf plist :text)))
+      (:reasoning (make-reasoning-block (getf plist :text)))
+      (:image (make-image-block (getf plist :uri)
+                                :media-type (getf plist :media-type)
+                                :alt-text (getf plist :alt-text)))
+      (:file (make-file-block (getf plist :uri)
+                              :media-type (getf plist :media-type)
+                              :name (getf plist :name)
+                              :size (getf plist :size)
+                              :digest (getf plist :digest)))
+      (:tool-call
+       (make-tool-call-block
+        :tool-call (%recorded-tool-call-from-datum (getf plist :tool-call))))
+      (otherwise
+       (%recorded-invalid (format nil "Unknown recorded content block ~S." datum))))))
+
 (defun %recorded-message-from-datum (datum)
   (make-message (getf datum :role)
                 (getf datum :content)
+                :content-blocks (mapcar #'%recorded-content-block-from-datum
+                                        (getf datum :content-blocks nil))
                 :tool-calls (mapcar #'%recorded-tool-call-from-datum
                                     (getf datum :tool-calls nil))
                 :tool-call-id (getf datum :tool-call-id)
@@ -143,24 +253,65 @@
    :usage (%recorded-token-usage-from-datum (getf datum :usage))))
 
 (defun %recorded-stream-event-from-datum (datum)
-  (case (first datum)
-    (:text-delta
-     (make-text-delta (getf (rest datum) :text)))
-    (:stream-finish
-     (let ((plist (rest datum)))
-       (make-stream-finish
-        :finish-reason (getf plist :finish-reason :stop)
-        :usage (%recorded-token-usage-from-datum (getf plist :usage)))))
-    (otherwise
-     (%recorded-invalid (format nil "Unknown recorded stream event ~S." datum)))))
-
-(defun %recorded-error-from-datum (datum provider-id)
-  (make-provider-error
-   (or (getf datum :kind) :generic)
-   provider-id
-   :message (or (getf datum :message) "Recorded provider error.")
-   :status-code (getf datum :status-code)
-   :retry-after (getf datum :retry-after)))
+  (unless (and (listp datum) datum)
+    (%recorded-invalid (format nil "Recorded stream event must be a non-empty list, got ~S."
+                               datum)))
+  (let* ((tag (first datum))
+         (plist (rest datum))
+         (timing (list :index (getf plist :index)
+                       :elapsed-seconds (getf plist :elapsed-seconds))))
+    (unless (and (listp plist) (evenp (length plist)))
+      (%recorded-invalid (format nil "Recorded stream event body must be a plist, got ~S."
+                                 datum)))
+    (case tag
+      (:block-start
+       (apply #'make-block-start
+              (getf plist :block-index)
+              (getf plist :block-type)
+              (append (list :metadata (getf plist :metadata)) timing)))
+      (:block-end
+       (apply #'make-block-end
+              (getf plist :block-index)
+              (getf plist :block-type)
+              (append
+               (list :content-block
+                     (let ((block (getf plist :content-block)))
+                       (and block (%recorded-content-block-from-datum block))))
+               timing)))
+      (:text-delta
+       (apply #'make-text-delta
+              (getf plist :text)
+              (append (when (getf plist :block-index)
+                        (list :block-index (getf plist :block-index)))
+                      timing)))
+      (:reasoning-delta
+       (apply #'make-reasoning-delta
+              (getf plist :text)
+              (append (list :block-index (getf plist :block-index 0)) timing)))
+      (:tool-call-delta
+       (apply #'make-tool-call-delta
+              (append
+               (list :block-index (getf plist :block-index 0)
+                     :tool-call-id (getf plist :tool-call-id)
+                     :tool-call-name (getf plist :tool-call-name)
+                     :arguments-delta (getf plist :arguments-delta))
+               timing)))
+      (:usage-event
+       (apply #'make-usage-event
+              (%recorded-token-usage-from-datum (getf plist :usage))
+              timing))
+      (:stream-finish
+       (apply #'make-stream-finish
+              (append
+               (list :finish-reason (getf plist :finish-reason :stop)
+                     :usage (%recorded-token-usage-from-datum (getf plist :usage))
+                     :error (let ((error-datum (getf plist :error)))
+                              (and error-datum
+                                   (%recorded-error-from-datum
+                                    error-datum nil))))
+               timing)))
+      (otherwise
+       (%recorded-invalid (format nil "Unknown recorded stream event ~S." datum))))))
 
 ;;; Recording provider
 
@@ -178,6 +329,9 @@
    (error-datum :initarg :error-datum
                 :initform nil
                 :accessor %recording-call-error-datum)
+   (error-phase :initarg :error-phase
+                :initform nil
+                :accessor %recording-call-error-phase)
    (stream-events :initform '()
                   :accessor %recording-call-stream-events))
   (:documentation "Mutable recorded interaction used while capturing provider calls."))
@@ -195,7 +349,15 @@
           (t
            (append plist
                    (list :response (%recording-call-response-datum call)))))
-        (append plist (list :error (%recording-call-error-datum call))))))
+        (let ((error-plist (list :error (%recording-call-error-datum call))))
+          (if (and (eq (recording-call-operation call) :stream)
+                   (eq (%recording-call-error-phase call) :stream))
+              (append plist
+                      (list :events (mapcar #'copy-list
+                                            (reverse (%recording-call-stream-events call))))
+                      (list :error-phase :stream)
+                      error-plist)
+              (append plist error-plist))))))
 
 (defclass <recording-provider> (<llm-provider>)
   ((inner :initarg :inner
@@ -271,6 +433,7 @@
         event)
     (provider-error (condition)
       (setf (%recording-call-status (recording-stream-call stream)) :error
+            (%recording-call-error-phase (recording-stream-call stream)) :stream
             (%recording-call-error-datum (recording-stream-call stream))
             (%recorded-error->datum condition))
       (error condition))))
@@ -292,6 +455,7 @@
           (make-instance '<recording-stream> :inner stream :call call))
       (provider-error (condition)
         (setf (%recording-call-status call) :error
+              (%recording-call-error-phase call) :setup
               (%recording-call-error-datum call)
               (%recorded-error->datum condition))
         (error condition)))))
@@ -331,6 +495,9 @@
            :reader replay-stream-events)
    (position :initform 0
              :accessor %replay-stream-position)
+   (mid-error :initarg :mid-error
+              :initform nil
+              :accessor %replay-stream-mid-error)
    (closed-p :initform nil
              :accessor %replay-stream-closed-p)))
 
@@ -342,7 +509,12 @@
     (if (< position (length events))
         (prog1 (nth position events)
           (setf (%replay-stream-position stream) (1+ position)))
-        nil)))
+        (let ((mid-error (%replay-stream-mid-error stream)))
+          (when mid-error
+            (setf (%replay-stream-mid-error stream) nil
+                  (%replay-stream-position stream) (1+ position))
+            (error mid-error))
+          nil))))
 
 (defmethod llm-stream-close ((stream <replay-stream>))
   (setf (%replay-stream-closed-p stream) t)
@@ -415,8 +587,15 @@
   (check-type request <completion-request>)
   (let ((call (%replay-provider-next provider :stream request)))
     (ecase (getf call :status)
-      (:error (error (%recorded-error-from-datum (getf call :error)
-                                                 (provider-id provider))))
+      (:error
+       (let ((condition (%recorded-error-from-datum (getf call :error)
+                                                    (provider-id provider))))
+         (if (eq (getf call :error-phase) :stream)
+             (make-instance '<replay-stream>
+                            :events (mapcar #'%recorded-stream-event-from-datum
+                                            (getf call :events nil))
+                            :mid-error condition)
+             (error condition))))
       (:ok
        (make-instance '<replay-stream>
                       :events (mapcar #'%recorded-stream-event-from-datum

@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M11) and the
+This document describes the current architecture of Lisp Harness (M12) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M11)
+## Current scope (M12)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -217,6 +217,34 @@ M11 centralized tool execution and added sandbox/concurrency controls:
   consecutive `:parallel-safe` tool calls with deterministic event/result order
   and a `parallel-tool-execution-p` control.
 
+M12 upgraded the LLM streaming and failure contract:
+
+- provider-neutral content blocks (`<text-block>`, `<reasoning-block>`,
+  `<image-block>`, `<file-block>`, `<tool-call-block>`) carried on assistant
+  messages with derived text content and tool calls;
+- closed v2 stream chunks (`<block-start>`, `<block-end>`, `<text-delta>` with
+  block index, `<reasoning-delta>`, `<tool-call-delta>`, `<usage-event>`, and
+  terminal `<stream-finish>` with closed finish reasons plus optional error) and
+  optional boundary/timing metadata (`stream-event-index`,
+  `stream-event-elapsed-seconds`);
+- `<stream-block-assembler>` and `<assistant-stream-accumulator>` assembling
+  blocks, tool-call argument deltas, usage, terminal state, raw events, and
+  timing deterministically; `collect-llm-stream-accumulator` and compatible
+  `collect-llm-stream`;
+- legacy-to-v2 stream adapter (`<legacy-stream-v2-adapter>`,
+  `provider-stream-v2`) plus `<cancellable-llm-stream>`, `llm-stream-cancel`,
+  and `llm-cancellation-requested-p` cancellation propagation;
+- structured provider failures with `kind`, `code`, `request-id`, `message`,
+  `status-code`, and `retry-after`, plus `llm-stream-cancelled`; durable
+  session condition metadata retains provider failure fields;
+- request freezing/digesting (`freeze-completion-request`,
+  `completion-request-digest`) and single-attempt v2 streaming helper
+  (`stream-v2-once-with-context`);
+- extended fake provider scenarios (partial disconnect, stall, empty response,
+  malformed data, structured overflow/rate-limit errors, tool-call deltas,
+  cancel-after) and lossless recorded/replay support for v2 blocks/events,
+  timings, structured errors, and partial stream faults.
+
 It intentionally does **not** yet implement concrete LLM HTTP provider adapters,
 production OS sandboxing beyond best-effort process wrappers, SQLite/FTS
 storage, compression, cross-process file locking/concurrency, LLM-based
@@ -250,9 +278,10 @@ compaction summarization, or artifact garbage collection/encryption.
   │  pipeline · hooks · guards · sandbox        │
   │  permissions · approval · boundaries        │
   ├─────────────────────────────────────────────┤
-  │ LLM Provider abstraction (implemented M2)   │
-  │  messages · requests · responses · streams  │
+  │ LLM Provider abstraction (M2, refactored M12)│
+  │  messages/blocks · v2 streams · accumulator │
   │  provider protocol · registry · retry · fake│
+  │  structured errors · cancellation · replay  │
   ├─────────────────────────────────────────────┤
   │ Plugin Kernel (implemented M0–M1)           │
   │  registry · lifecycle · config · events     │
@@ -276,7 +305,7 @@ plugins), never inside the kernel.
 | --- | --- | --- |
 | `lisp-harness` | `src/kernel/` | Core plugin kernel |
 | `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries |
-| `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
+| `lisp-harness/llm` | `src/llm/` | LLM model/content blocks, v2 streaming assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
@@ -326,19 +355,28 @@ Load order inside `lisp-harness/tools` is serial:
 Load order inside `lisp-harness/llm` is serial:
 
 1. `package.lisp` — exports the public LLM API.
-2. `protocol.lisp` — provider, stream, and retryability generics.
-3. `conditions.lisp` — LLM and provider condition hierarchy.
-4. `model.lisp` — messages, tool-call metadata, token usage, requests, responses,
-   stream events.
-5. `errors.lisp` — status-code mapping and retryable error classification.
-6. `provider.lisp` — `<llm-provider>` base class and `<provider-registry>`.
-7. `retry.lisp` — retry policy, timeout helper, and `call-with-retry`.
-8. `fake.lisp` — deterministic `<fake-provider>` and `<fake-stream>`.
-9. `client.lisp` — single-attempt helpers (`complete-once-with-context`,
-   `stream-once-with-context`) and legacy retry helpers (`complete-with-context`,
-   `stream-with-context`).
-10. `recorded.lisp` — `<recording-provider>`, `<replay-provider>`, and stream
-    wrappers for deterministic recorded replay.
+2. `protocol.lisp` — provider, stream, cancellation, v2 adapter, and
+   retryability generics.
+3. `conditions.lisp` — LLM/provider/cancellation condition hierarchy.
+4. `blocks.lisp` — text/reasoning/image/file/tool-call content blocks.
+5. `model.lisp` — messages/content blocks, token usage, requests, responses,
+   base stream events, request freezing/digests.
+6. `stream-events.lisp` — block start/end, reasoning/tool-call deltas, usage
+   events, finish validation, event kinds.
+7. `errors.lisp` — structured failure codes, status mapping, retryability.
+8. `provider.lisp` — `<llm-provider>` base class and `<provider-registry>`.
+9. `stream.lisp` — block assembler, assistant-stream accumulator,
+   legacy-to-v2 adapter, cancellable stream, collectors, default
+   `provider-stream-v2`.
+10. `retry.lisp` — retry policy, timeout helper, and `call-with-retry`.
+11. `fake.lisp` — deterministic `<fake-provider>` and fault-injecting
+    `<fake-stream>`.
+12. `client.lisp` — single-attempt helpers (`complete-once-with-context`,
+    `stream-once-with-context`, `stream-v2-once-with-context`) and legacy retry
+    helpers (`complete-with-context`, `stream-with-context`).
+13. `recorded.lisp` — `<recording-provider>`, `<replay-provider>`, and stream
+    wrappers for deterministic recorded replay including partial stream faults
+    and structured provider metadata.
 
 Load order inside `lisp-harness/agent` is serial:
 
@@ -416,7 +454,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | --- | --- |
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, introspection, loader, conditions |
 | `lisp-harness.tools` | Tool calls, definitions, validation, registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
-| `lisp-harness.llm` | LLM model (including tool-call metadata), provider protocol/registry, retry/errors, fake provider |
+| `lisp-harness.llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
 | `lisp-harness.orchestration` | Skills/loading/selection, workflow definitions/execution, isolated budgeted subagents |
@@ -700,26 +738,39 @@ Keys must be non-nil symbols; other values signal a type error.
 This design keeps the kernel free of global registries and extends naturally to
 diagnostics sinks and future services.
 
-## LLM provider abstraction (M2)
+## LLM provider abstraction (M2, refactored M12)
 
 The `lisp-harness/llm` system is provider-independent: it defines value objects,
-protocols, resolution, and resilience behavior, but does not depend on any
-concrete LLM HTTP API.
+content blocks, streaming protocol v2, protocols, resolution, resilience, and
+fault/replay test support, but does not depend on any concrete LLM HTTP API.
 
-### Message, request, and response model
+### Message, content blocks, request, and response model
 
-- `<message>` carries a `:role` (`:system`, `:user`, `:assistant`, or `:tool`)
-  and string `:content`. Assistant messages may carry a list of `<tool-call>`
-  objects (`message-tool-calls`); tool messages may carry correlation metadata
-  `tool-call-id` and `tool-name`. Constructors: `make-message`,
+- `<message>` carries a `:role` (`:system`, `:developer`, `:user`, `:assistant`,
+  or `:tool`) and string `:content`. Assistant messages may carry a list of
+  `<tool-call>` objects (`message-tool-calls`) and ordered `<content-block>`
+  objects (`message-content-blocks`); tool messages may carry correlation
+  metadata `tool-call-id` and `tool-name`. Constructors: `make-message`,
   `make-system-message`, `make-user-message`, `make-assistant-message`,
-  `make-tool-message`.
+  `make-assistant-message-from-blocks`, `make-tool-message`. Supplying
+  `content-blocks` with `content` NIL derives content from text blocks and
+  derives tool calls from tool-call blocks.
+- Content blocks implement `content-block-kind` and `content-block-text`:
+  `<text-block>` (`text-block-text`), `<reasoning-block>`
+  (`reasoning-block-text`), `<image-block>` (`uri`, optional `media-type`,
+  `alt-text`), `<file-block>` (`uri`, optional `media-type`, `name`, `size`,
+  `digest`), and `<tool-call-block>` (`tool-call`). `copy-content-block` copies
+  a block; malformed blocks signal `invalid-llm-message`.
 - `<token-usage>` carries optional `prompt-tokens`, `completion-tokens`, and
   computed or explicit `total-tokens`. Constructed with `make-token-usage`.
 - `<completion-request>` carries `model` (non-empty string), non-empty
   `messages` list, optional non-negative `temperature`, optional positive
   `max-tokens`, and optional `tools` list of `<tool-definition>` objects.
-  Constructed with `make-completion-request`.
+  Constructed with `make-completion-request`. `freeze-completion-request`
+  returns a deep-copied request (messages, blocks, tool calls, tool definitions,
+  and parameters) suitable for immutable provider preparation;
+  `completion-request-digest` returns a deterministic FNV-1a digest over model,
+  sampling settings, messages/blocks/tool calls, and tool ids.
 - `<completion-response>` carries an `:assistant` `<message>`,
   `finish-reason`, `model`, and optional `<token-usage>`. Constructed with
   `make-completion-response`.
@@ -728,21 +779,61 @@ All constructors validate their inputs and signal `invalid-llm-message`,
 `invalid-completion-request`, `invalid-completion-response`, or
 `invalid-stream-event` with a reason string.
 
-### Streaming protocol
+### Streaming protocol v2
 
-- `<stream-event>` subclasses: `<text-delta>` (`text-delta-text`) and
-  `<stream-finish>` (`stream-finish-finish-reason`, `stream-finish-usage`).
+- `<stream-event>` is the base class for stream chunks and carries optional
+  timing metadata `stream-event-index` and `stream-event-elapsed-seconds`.
+  `stream-event-kind` returns a stable keyword per chunk type.
+- Closed chunk protocol:
+  - `<block-start>` (`block-index`, `block-type`, optional `metadata`) opens a
+    numbered block of type `:text`, `:reasoning`, `:image`, `:file`, or
+    `:tool-call`;
+  - `<block-end>` (`block-index`, `block-type`, optional `content-block`) closes
+    it and supplies complete content for image/file blocks (or overrides built
+    content);
+  - `<text-delta>` (`text`, optional `block-index`), `<reasoning-delta>`
+    (`text`, `block-index`), `<tool-call-delta>` (`block-index`, optional
+    `tool-call-id`/`tool-call-name`/`arguments-delta` plist fragment), and
+    `<usage-event>` (`usage`) carry incremental content;
+  - legacy-compatible `<stream-finish>` carries a closed finish reason
+    (`:stop`, `:tool-calls`, `:max-tokens`, legacy `:length`, `:error`,
+    `:aborted`), optional `usage`, and optional terminal `error` valid only
+    with `:error`.
+- `<stream-block-assembler>` (`make-stream-block-assembler`,
+  `stream-block-assembler-feed`, `stream-block-assembler-finish`) validates
+  block ordering and assembles ordered content blocks, merged tool-call
+  arguments, usage, finish reason/error, event count, and timing entries
+  (`(:ordinal :kind :index :elapsed-seconds)`). Duplicate starts, unknown or
+  mismatched ends, deltas targeting unopened/closed/wrong-type blocks,
+  conflicting tool-call ids, unclosed explicit blocks at finish, missing
+  tool-call id/name or image/file content, and events after finish signal
+  `invalid-stream-event` fail-closed. Legacy bare text deltas use an implicit
+  block 0 compatible with M2 streams; legacy implicit blocks auto-close at
+  finish.
+- `<assistant-stream-accumulator>` (`make-assistant-stream-accumulator`,
+  `assistant-stream-accumulate`, `assistant-stream-accumulator-events`/`timing`/
+  `blocks`/`terminal-p`/`finish-reason`/`usage`/`finish-error`/`finish`/
+  `message`/`response`) records raw chunks with timing and produces either an
+  assembled assistant `<message>` or `<completion-response>`. `:error` finishes
+  signal their embedded error condition (or `provider-response-error` with code
+  `:stream-finish-error`); `:aborted` finishes signal `llm-stream-cancelled`.
 - `<llm-stream>` is consumed with `llm-stream-next` returning the next event or
-  NIL, and closed with `llm-stream-close`.
-- `collect-llm-stream` drains a stream and returns `(values text
-  finish-reason usage events)`, closing the stream in an `unwind-protect` unless
-  `:close nil` is supplied.
+  NIL, closed with `llm-stream-close`, and cooperatively cancelled with
+  `llm-stream-cancel` (default delegates to close). `provider-stream-v2` is the
+  v2 provider generic; its default method wraps `provider-stream` with
+  `<legacy-stream-v2-adapter>`, which passes native v2 events through and
+  upgrades legacy text/finish streams with block boundaries and usage events.
+- `collect-llm-stream` remains compatible and returns `(values text
+  finish-reason usage events)`; `collect-llm-stream-accumulator` drains a stream
+  into an accumulator (without requiring a terminal finish).
 
-### Provider protocol and context registry
+### Provider protocol, registry, and cancellation
 
 - `<llm-provider>` has a non-nil symbol `provider-id` and subclasses implement
   `provider-complete (provider request)` and `provider-stream (provider
-  request)`.
+  request)`. `provider-stream-v2` defaults to the legacy adapter; providers may
+  specialize it for native v2 streams. Provider primitives are single-attempt;
+  they do not retry internally.
 - `<provider-registry>` maps provider ids to provider instances in registration
   order (`make-provider-registry`, `provider-registry-register`,
   `provider-registry-find`, `provider-registry-remove`,
@@ -752,46 +843,55 @@ All constructors validate their inputs and signal `invalid-llm-message`,
   `resolve-provider` looks up a provider id from that context and signals
   `provider-registry-missing` or `unknown-provider` as appropriate.
 - No global provider registry or provider state is used.
+- Cooperative cancellation is exposed through `llm-cancellation-requested-p`
+  (`NIL`/function tokens; agent cancellation tokens specialize it) and
+  `<cancellable-llm-stream>` (`make-cancellable-llm-stream`). The wrapper checks
+  its token before/after each `llm-stream-next`, cancels the inner stream, and
+  signals `llm-stream-cancelled` with reason/provider id; `llm-stream-cancel`
+  unblocks stalled streams cooperatively. `stream-once-with-context`,
+  `stream-with-context`, and `stream-v2-once-with-context` accept
+  `:cancellation-token`.
 
-### Errors, retries, and timeouts
+### Errors, retries, timeouts, and single-attempt helpers
 
 LLM conditions derive from `llm-error`, which derives from the kernel's
 `harness-error`. Provider failures share a canonical `provider-error` base with
-`provider-id`, `message`, `cause`, and optional `status-code` slots:
+`provider-id`, `message`, `cause`, optional `status-code`, structured `kind`,
+`code`, and `request-id` slots (readers default kind/code from the condition
+class when constructed directly):
 
 - retryable: `provider-timeout-error`, `provider-rate-limit-error` (optional
   `retry-after`), `provider-transient-error`;
 - non-retryable: `provider-authentication-error`,
-  `provider-invalid-request-error`, `provider-response-error`,
-  `provider-unexpected-error`.
+  `provider-invalid-request-error` (with subclass
+  `provider-context-overflow-error`), `provider-response-error`,
+  `provider-unexpected-error`;
+- stream cancellation: `llm-stream-cancelled` (`reason`, `provider-id`), not a
+  provider retry class.
 
 `retryable-error-p` classifies conditions. `map-provider-status` maps HTTP-style
 status codes (408/504 timeout, 429 rate limit, 5xx transient, 401/403
-authentication, 4xx invalid request). `make-provider-error` constructs canonical
-conditions by kind.
+authentication, 413 context overflow, 4xx invalid request) and defaults code to
+`:HTTP-<status>` unless an explicit code is supplied. `make-provider-error`
+constructs canonical conditions by kind with optional code/request-id. Session
+condition serialization preserves provider failure metadata in
+`session-replayed-condition-metadata`.
 
 `<retry-policy>` (`make-retry-policy`) defines `max-attempts`, `base-delay`,
 `max-delay`, and `multiplier`. `retry-policy-delay` computes capped exponential
-backoff per failed attempt. `call-with-retry` runs an operation with:
+backoff per failed attempt. `call-with-retry` runs an operation with per-attempt
+timeout (SBCL `sb-ext:with-timeout` mapped to `provider-timeout-error` with code
+`:timeout`), retries only for retryable errors up to `max-attempts`, honors
+rate-limit `retry-after`, uses caller-supplied `sleep-function`, and maps
+non-provider errors into `provider-unexpected-error`.
 
-- per-attempt timeout (on SBCL via `sb-ext:with-timeout`, mapped to
-  `provider-timeout-error`; other implementations currently fall back to no
-  timeout);
-- retries only for retryable errors up to `max-attempts`, using a caller-supplied
-  `sleep-function` (injectable for deterministic tests);
-- rate-limit delays extended to at least `retry-after`;
-- mapping of non-provider errors into `provider-unexpected-error` with cause.
-
-`complete-with-context` and `stream-with-context` resolve a provider through the
-context, apply the retry policy and timeout, validate response/stream types, and
-report retries through context diagnostics at `:warn`. Retries apply to
-completion calls and stream establishment; mid-stream iteration errors are
-surfaced without automatic replay. When `stream-with-context` is given a
-timeout, each `llm-stream-next` call is also bounded by that timeout.
-M8 adds single-attempt `complete-once-with-context` and
-`stream-once-with-context`, which validate responses/streams and apply timeout
-and error mapping without retry scheduling; the agent runtime uses these so
-attempt/retry records are durable step events.
+`complete-with-context` and `stream-with-context` are compatibility helpers
+that retry completion/stream establishment; mid-stream errors are surfaced
+without automatic replay. Single-attempt helpers are `complete-once-with-context`,
+`stream-once-with-context`, and `stream-v2-once-with-context`; they validate
+response/stream types and apply timeout/error mapping without retry scheduling.
+The agent runtime uses single-attempt helpers so durable attempt/retry records
+remain the source of truth.
 
 ### Deterministic fake provider
 
@@ -799,17 +899,35 @@ attempt/retry records are durable step events.
 access:
 
 - Completion behaviors: success strings, prebuilt `<completion-response>`
-  objects, condition objects, or plists with `:content`, `:finish-reason`,
-  `:usage`, `:model`, `:delay`, `:tool-calls` (list of `<tool-call>` objects or
-  `(:id ... :name ... :arguments ...)` plists), and error keys (`:error`,
-  `:kind`, `:status`, `:message`, `:cause`, `:retry-after`). When tool calls are
-  present without an explicit finish reason, `:tool-calls` is used.
-- Stream behaviors: strings, condition objects, or plists with `:deltas` or
-  explicit `:events`, `:finish-reason`, `:usage`, `:delay`, `:chunk-delay`,
-  setup error keys, and optional `:mid-error` after `:after` events.
+  objects, condition objects, or plists with `:content`, `:content-blocks`,
+  `:finish-reason`, `:usage`, `:model`, `:delay`, `:tool-calls`, `:empty-response`,
+  `:malformed-data`, and error keys (`:error`, `:kind`, `:status`, `:message`,
+  `:cause`, `:retry-after`, `:code`, `:request-id`). When tool calls are present
+  without an explicit finish reason, `:tool-calls` is used.
+- Stream behaviors: strings, condition objects, or plists with `:deltas`,
+  explicit `:events` (tagged plists or `<stream-event>` objects), `:timings`,
+  `:tool-call-deltas`, `:empty-response`, `:finish-reason`, `:usage`, `:delay`,
+  `:chunk-delay`, setup error keys, optional `:mid-error` after `:after` events,
+  `:partial-disconnect` (T with `:after` or event count), `:malformed-data`,
+  `:cancel-after` (signals `llm-stream-cancelled` after N events),
+  `:stream-stall`/`:stall-after`/`:stall-delay`, and `:request-id`.
 - The last scripted behavior repeats after the script is exhausted.
 - `fake-provider-calls` returns chronological call records
   (`:operation`/`:request`); `fake-provider-clear-calls` resets the log.
+
+### Recording and replay providers
+
+- `<recording-provider>` wraps a provider and records complete/stream calls as
+  serializable data: operation, request (including content blocks),
+  response/error, stream events (including v2 blocks, timing metadata, and
+  finish errors), and structured provider error metadata. Mid-stream failures
+  record their partial event list and `:error-phase :stream` so replay can
+  reproduce the failure at the same position.
+- `<replay-provider>` (`make-replay-provider` from fixture/calls, rewind/remaining)
+  replays recorded calls after exact request-data comparison, reconstructs
+  v2 events/blocks/usage/timings, and surfaces setup or mid-stream errors with
+  preserved kind/code/request-id/status/retry-after metadata. Replay state is
+  owned by the provider instance; no global state is used.
 
 ### Credential policy
 
@@ -1113,7 +1231,9 @@ readers are `session-event-type`, `session-event-sequence`,
   `:assistant`, and `:tool` roles);
 - per-step tool schema: `<tool-schema-snapshot-event>`;
 - assistant attempts and streams: `<assistant-attempt-start-event>`,
-  `<assistant-attempt-end-event>`, `<assistant-stream-event>`;
+  `<assistant-attempt-end-event>`, `<assistant-stream-event>` (raw stream
+  chunks may be legacy text/finish events or v2 block/delta/usage/finish events
+  with timing metadata);
 - tool pipeline: `<tool-call-event>`, `<permission-event>` (with `outcome`
   `:allowed`/`:denied`), `<tool-guard-event>` (guard, allowed-p, reason,
   frozen arguments), `<sandbox-event>` (mode, backend, enforcement, allowed-p,
@@ -1215,8 +1335,13 @@ Each bounded turn:
    events, or schedules `<retry-event>` with backoff delay, `retryable-error-p`,
    rate-limit `retry-after`, diagnostics, and the `request-error` hook.
 4. On success logs the assistant `<message-event>` and model `<step-end-event>`.
-   For streaming agents, actual stream events are logged and passed to the
-   `assistant-stream` hook; for completion agents one text delta and finish are
+   For streaming agents, actual stream events (legacy or v2 block/delta/usage/
+   finish chunks) are logged and passed to the `assistant-stream` hook, then
+   assembled by `<assistant-stream-accumulator>` into blocks, tool calls, usage,
+   and the assistant response; incomplete streams signal `invalid-stream-event`,
+   terminal `:error`/provider errors become durable failed attempts that can be
+   retried, and `:aborted`/cancellation ends the run with cancelled attempt/
+   step/turn records. For completion agents one text delta and finish are
    projected into equivalent stream events.
 5. Executes each tool call as its own tool step. The tool-call event is logged
    before execution; executor observer callbacks append permission outcome,
@@ -1714,6 +1839,7 @@ harness-error
 │   ├── provider-registry-missing
 │   ├── unknown-provider
 │   ├── duplicate-provider
+│   ├── llm-stream-cancelled
 │   └── provider-error
 │       ├── provider-timeout-error
 │       ├── provider-rate-limit-error
@@ -1816,7 +1942,9 @@ harness-error
 
 Conditions carry reader accessors for programmatic inspection. Replayed trace
 conditions use `session-replayed-condition`, a direct `error` subclass carrying
-the original condition type name and report message.
+the original condition type name, report message, and optional metadata plist
+(including structured provider failure kind/code/request-id/status/retry-after
+for provider errors).
 
 ## Boundaries and non-goals
 
@@ -1834,8 +1962,14 @@ the original condition type name and report message.
   backends fail closed, and no privilege separation or resource limits are
   enforced.
 - The agent loop supports non-streaming completion steps and an optional
-  streaming step (`streaming-p`); the full streaming protocol v2, rich content
-  blocks, and durable retry integration are deferred to M12.
+  streaming step (`streaming-p`) consuming legacy or v2 streams through the
+  assistant-stream accumulator; streaming protocol v2 covers text, reasoning,
+  image, file, and tool-call blocks with block/delta/usage/terminal chunks.
+  Image and file chunks are delivered as complete blocks at block end rather
+  than incremental byte fragments.
+- Provider failures expose structured kind/code/request-id/status/retry-after
+  metadata, and durable session replays retain that metadata on replayed
+  conditions; transport-level HTTP/SSE mapping remains in M13 adapters.
 - Event logs are durable through M9 session handles/backends with immutable
   generations, journaled appends, checksums, torn-tail recovery, and
   projections, but writer locking is in-process only and there is no
@@ -1867,8 +2001,10 @@ the original condition type name and report message.
   environment/configuration by future adapters and never hardcoded.
 - Tool handler timeout enforcement is SBCL-specific
   (`sb-ext:with-timeout`); process timeout/cancellation and process-tree cleanup
-  use SBCL subprocess APIs. Retries do not replay mid-stream failures; backoff
-  has no jitter.
+  use SBCL subprocess APIs. Streaming is cooperative: cancellation is checked at
+  chunk boundaries or via explicit `llm-stream-cancel`; blocking providers that
+  ignore cancellation cannot be preempted. Stream retries restart the whole
+  model step rather than resuming mid-stream; backoff has no jitter.
 - LLM output and model-suggested tool arguments are untrusted; schema
   validation, permission declarations, approval hooks, and boundary helpers are
   enforced before tool execution, but path-based checks retain a residual
@@ -1879,7 +2015,8 @@ the original condition type name and report message.
 - File session stores rely on readable Lisp values for metadata and arguments,
   have no file locking or cross-process concurrency control, and serialize only
   the currently supported model/tool step types; replayed conditions preserve
-  type name/report text rather than original condition objects.
+  type name/report text/provider metadata rather than original condition
+  objects.
 - Replay reconstructs conversation and trace state only; it does not re-execute
   model calls or tool handlers.
 - Skills are local property-list descriptors with inline or bare-filename

@@ -58,6 +58,7 @@ On SBCL, expiry is mapped to PROVIDER-TIMEOUT-ERROR for PROVIDER-ID."
         (sb-ext:timeout ()
           (error 'provider-timeout-error
                  :provider-id provider-id
+                 :code :timeout
                  :message (format nil "Provider ~S timed out after ~A second~:P."
                                   provider-id timeout))))))
 
@@ -117,6 +118,7 @@ to PROVIDER-UNEXPECTED-ERROR."
           (error (make-provider-error
                   :unexpected
                   provider-id
+                  :code :unexpected
                   :message (format nil "Unexpected error from provider ~S: ~A"
                                    provider-id condition)
                   :cause condition)))))))

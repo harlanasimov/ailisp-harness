@@ -17,6 +17,13 @@
                 #:tool-definition-id
                 #:tool-definition-description
                 #:tool-definition-parameters
+                #:tool-definition-output-type
+                #:tool-definition-output-validator
+                #:tool-definition-content-projector
+                #:tool-definition-timeout
+                #:tool-definition-host-mode
+                #:tool-definition-concurrency-safety
+                #:tool-definition-side-effect-p
                 #:<tool-parameter>
                 #:make-tool-parameter
                 #:tool-parameter-name
@@ -38,9 +45,37 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:make-tool-message
    #:message-role
    #:message-content
+   #:message-content-blocks
    #:message-tool-calls
    #:message-tool-call-id
    #:message-tool-name
+   #:make-assistant-message-from-blocks
+   ;; Content blocks
+   #:<content-block>
+   #:content-block-kind
+   #:content-block-text
+   #:<text-block>
+   #:make-text-block
+   #:text-block-text
+   #:<reasoning-block>
+   #:make-reasoning-block
+   #:reasoning-block-text
+   #:<image-block>
+   #:make-image-block
+   #:image-block-uri
+   #:image-block-media-type
+   #:image-block-alt-text
+   #:<file-block>
+   #:make-file-block
+   #:file-block-uri
+   #:file-block-media-type
+   #:file-block-name
+   #:file-block-size
+   #:file-block-digest
+   #:<tool-call-block>
+   #:make-tool-call-block
+   #:tool-call-block-tool-call
+   #:copy-content-block
    #:<token-usage>
    #:make-token-usage
    #:token-usage-prompt-tokens
@@ -59,24 +94,87 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:completion-response-finish-reason
    #:completion-response-model
    #:completion-response-usage
+   #:freeze-message
+   #:freeze-completion-request
+   #:completion-request-digest
    ;; Streaming
    #:<stream-event>
+   #:stream-event-index
+   #:stream-event-elapsed-seconds
+   #:stream-event-kind
    #:<text-delta>
    #:make-text-delta
    #:text-delta-text
+   #:text-delta-block-index
+   #:<block-start>
+   #:make-block-start
+   #:block-start-block-index
+   #:block-start-block-type
+   #:block-start-metadata
+   #:<block-end>
+   #:make-block-end
+   #:block-end-block-index
+   #:block-end-block-type
+   #:block-end-content-block
+   #:<reasoning-delta>
+   #:make-reasoning-delta
+   #:reasoning-delta-text
+   #:reasoning-delta-block-index
+   #:<tool-call-delta>
+   #:make-tool-call-delta
+   #:tool-call-delta-block-index
+   #:tool-call-delta-tool-call-id
+   #:tool-call-delta-tool-call-name
+   #:tool-call-delta-arguments-delta
+   #:<usage-event>
+   #:make-usage-event
+   #:usage-event-usage
    #:<stream-finish>
    #:make-stream-finish
    #:stream-finish-finish-reason
    #:stream-finish-usage
+   #:stream-finish-error
    #:<llm-stream>
    #:llm-stream-next
    #:llm-stream-close
+   #:llm-stream-cancel
+   #:llm-cancellation-requested-p
    #:collect-llm-stream
+   #:collect-llm-stream-accumulator
+   #:<stream-block-assembler>
+   #:make-stream-block-assembler
+   #:stream-block-assembler-feed
+   #:stream-block-assembler-blocks
+   #:stream-block-assembler-finish
+   #:stream-block-assembler-finish-reason
+   #:stream-block-assembler-finish-error
+   #:stream-block-assembler-usage
+   #:stream-block-assembler-timing
+   #:stream-block-assembler-event-count
+   #:stream-block-assembler-terminal-p
+   #:<assistant-stream-accumulator>
+   #:make-assistant-stream-accumulator
+   #:assistant-stream-accumulate
+   #:assistant-stream-accumulator-events
+   #:assistant-stream-accumulator-timing
+   #:assistant-stream-accumulator-blocks
+   #:assistant-stream-accumulator-terminal-p
+   #:assistant-stream-accumulator-finish-reason
+   #:assistant-stream-accumulator-usage
+   #:assistant-stream-accumulator-finish-error
+   #:assistant-stream-accumulator-finish
+   #:assistant-stream-accumulator-message
+   #:assistant-stream-accumulator-response
+   #:<legacy-stream-v2-adapter>
+   #:make-legacy-stream-v2-adapter
+   #:<cancellable-llm-stream>
+   #:make-cancellable-llm-stream
    ;; Provider protocol and registry
    #:<llm-provider>
    #:provider-id
    #:provider-complete
    #:provider-stream
+   #:provider-stream-v2
    #:+provider-registry-context-key+
    #:<provider-registry>
    #:make-provider-registry
@@ -101,6 +199,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:complete-once-with-context
    #:stream-with-context
    #:stream-once-with-context
+   #:stream-v2-once-with-context
    ;; Error mapping
    #:retryable-error-p
    #:map-provider-status
@@ -144,6 +243,9 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-error-message
    #:provider-error-cause
    #:provider-error-status-code
+   #:provider-error-kind
+   #:provider-error-code
+   #:provider-error-request-id
    #:provider-timeout-error
    #:provider-rate-limit-error
    #:provider-rate-limit-error-retry-after
@@ -153,6 +255,9 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-context-overflow-error
    #:provider-response-error
    #:provider-unexpected-error
+   #:llm-stream-cancelled
+   #:llm-stream-cancelled-provider-id
+   #:llm-stream-cancelled-reason
    #:invalid-recorded-fixture
    #:invalid-recorded-fixture-reason
    #:recorded-replay-mismatch

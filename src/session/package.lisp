@@ -34,6 +34,7 @@
                 #:make-message
                 #:message-role
                 #:message-content
+                #:message-content-blocks
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
@@ -55,14 +56,72 @@
                 #:completion-response-finish-reason
                 #:completion-response-model
                 #:completion-response-usage
+                #:<content-block>
+                #:<text-block>
+                #:make-text-block
+                #:text-block-text
+                #:<reasoning-block>
+                #:make-reasoning-block
+                #:reasoning-block-text
+                #:<image-block>
+                #:make-image-block
+                #:image-block-uri
+                #:image-block-media-type
+                #:image-block-alt-text
+                #:<file-block>
+                #:make-file-block
+                #:file-block-uri
+                #:file-block-media-type
+                #:file-block-name
+                #:file-block-size
+                #:file-block-digest
+                #:<tool-call-block>
+                #:make-tool-call-block
+                #:tool-call-block-tool-call
+                #:content-block-kind
                 #:<stream-event>
+                #:stream-event-index
+                #:stream-event-elapsed-seconds
                 #:<text-delta>
                 #:make-text-delta
                 #:text-delta-text
+                #:text-delta-block-index
+                #:<block-start>
+                #:make-block-start
+                #:block-start-block-index
+                #:block-start-block-type
+                #:block-start-metadata
+                #:<block-end>
+                #:make-block-end
+                #:block-end-block-index
+                #:block-end-block-type
+                #:block-end-content-block
+                #:<reasoning-delta>
+                #:make-reasoning-delta
+                #:reasoning-delta-text
+                #:reasoning-delta-block-index
+                #:<tool-call-delta>
+                #:make-tool-call-delta
+                #:tool-call-delta-block-index
+                #:tool-call-delta-tool-call-id
+                #:tool-call-delta-tool-call-name
+                #:tool-call-delta-arguments-delta
+                #:<usage-event>
+                #:make-usage-event
+                #:usage-event-usage
                 #:<stream-finish>
                 #:make-stream-finish
                 #:stream-finish-finish-reason
                 #:stream-finish-usage
+                #:stream-finish-error
+                #:provider-error
+                #:provider-error-provider-id
+                #:provider-error-kind
+                #:provider-error-code
+                #:provider-error-request-id
+                #:provider-error-status-code
+                #:provider-rate-limit-error
+                #:provider-rate-limit-error-retry-after
                 #:make-replay-provider)
   (:import-from #:lisp-harness.agent
                 #:<conversation>
@@ -398,6 +457,7 @@ with in-memory and S-expression file implementations.")
    #:session-replayed-condition
    #:session-replayed-condition-type-name
    #:session-replayed-condition-message
+   #:session-replayed-condition-metadata
    #:make-session-replayed-condition
    #:invalid-session-mode
    #:invalid-session-mode-reason

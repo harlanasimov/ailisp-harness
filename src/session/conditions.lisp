@@ -63,7 +63,10 @@
   ((type-name :initarg :type-name
               :reader session-replayed-condition-type-name)
    (message :initarg :message
-            :reader session-replayed-condition-message))
+            :reader session-replayed-condition-message)
+   (metadata :initarg :metadata
+             :initform nil
+             :reader session-replayed-condition-metadata))
   (:report (lambda (condition stream)
              (format stream "[~A] ~A"
                      (session-replayed-condition-type-name condition)
@@ -73,8 +76,8 @@
 Serialized conditions retain their original condition type name and report text;
 the original condition object cannot be reconstructed portably."))
 
-(defun make-session-replayed-condition (type-name message)
-  "Create a SESSION-REPLAYED-CONDITION with TYPE-NAME and MESSAGE strings."
+(defun make-session-replayed-condition (type-name message &key metadata)
+  "Create a SESSION-REPLAYED-CONDITION with TYPE-NAME, MESSAGE, and optional METADATA."
   (unless (and (stringp type-name) (plusp (length type-name)))
     (error 'invalid-session-data
            :reason (format nil "Replayed condition type name must be a non-empty string, got ~S."
@@ -83,9 +86,15 @@ the original condition object cannot be reconstructed portably."))
     (error 'invalid-session-data
            :reason (format nil "Replayed condition message must be a string, got ~S."
                            message)))
+  (unless (or (null metadata)
+              (and (listp metadata) (evenp (length metadata))))
+    (error 'invalid-session-data
+           :reason (format nil "Replayed condition metadata must be NIL or a property list, got ~S."
+                           metadata)))
   (make-instance 'session-replayed-condition
                  :type-name type-name
-                 :message message))
+                 :message message
+                 :metadata (copy-list metadata)))
 
 (define-condition invalid-session-mode (session-error)
   ((reason :initarg :reason

@@ -1433,3 +1433,122 @@ log. Existing behavior and tests expect sequential ordering by default.
 - Audit events for a parallel batch appear after all workers join rather than
   in real-time interleaving order; deterministic call order is preferred over
   wall-clock interleaving.
+
+## ADR-0045: Closed v2 stream chunk protocol with content blocks and accumulator
+
+**Status:** Accepted (M12)
+
+**Context:** The M2 stream model exposed only text deltas and a finish event.
+Reasoning content, tool-call argument deltas, non-text content, usage chunks,
+structured terminal errors, and timing metadata could not be represented or
+replayed deterministically. Malformed stream sequences were not rejected, and
+legacy providers still had to remain compatible.
+
+**Decision:**
+
+- Add provider-neutral content blocks (`<text-block>`, `<reasoning-block>`,
+  `<image-block>`, `<file-block>`, `<tool-call-block>`) and carry ordered blocks
+  on assistant messages while keeping the legacy string `content` field
+  (derived from text blocks when omitted).
+- Define closed v2 stream chunks: numbered `<block-start>`/`<block-end>` pairs,
+  block-scoped text/reasoning/tool-call deltas, `<usage-event>`, and
+  `<stream-finish>` with a closed finish-reason set (including legacy `:length`
+  and optional terminal error valid only with `:error`). Events carry optional
+  index/elapsed timing metadata.
+- Implement `<stream-block-assembler>` and `<assistant-stream-accumulator>` to
+  validate sequencing fail-closed, merge tool-call argument fragments, collect
+  usage/timing/raw events, and build deterministic content blocks, messages, or
+  responses. Error finishes signal their condition or a structured response
+  error; aborted finishes signal `llm-stream-cancelled`.
+- Preserve legacy text/finish streams with an implicit block 0 and provide
+  `provider-stream-v2` whose default method wraps legacy streams in
+  `<legacy-stream-v2-adapter>` while passing native v2 chunks through. Keep
+  `collect-llm-stream` compatible and add
+  `collect-llm-stream-accumulator`.
+- Extend session and recorded-provider serialization to preserve content blocks,
+  v2 events, timing metadata, and finish errors.
+
+**Consequences:**
+
+- Providers and the agent can represent reasoning, tool-call streaming, usage
+  chunks, and non-text content without leaking provider APIs.
+- Malformed streams fail closed at assembly/finish instead of silently producing
+  partial messages; legacy streams remain compatible through the implicit block
+  and adapter.
+- Image and file attachments are delivered as complete blocks at block end
+  rather than incremental byte streams; an agent streaming step consumes legacy
+  and v2 events through the same accumulator.
+
+## ADR-0046: Structured provider failures, cooperative cancellation, and single-attempt adapters
+
+**Status:** Accepted (M12)
+
+**Context:** Provider errors carried message/status/cause but not stable codes or
+request ids, cancellation could only be checked by agent loop boundaries, and
+providers had no standard way to unblock stalled streams. Retrying inside
+providers or library helpers would hide attempts from the durable event log.
+
+**Decision:**
+
+- Extend `provider-error` with structured `kind`, `code`, and `request-id`
+  metadata (with class-derived kind/code defaults), map-provider-status default
+  codes (`:HTTP-<status>`), and preserve provider metadata in recorded fixtures
+  and `session-replayed-condition-metadata`.
+- Add `llm-stream-cancelled`, generic `llm-stream-cancel`, generic
+  `llm-cancellation-requested-p` (with agent cancellation-token specialization),
+  and `<cancellable-llm-stream>` wrapping stream setup helpers with timeout and
+  token checks before/after each chunk. Fake streams support cancel-after and
+  cancellable stalls; agent stream cancellation/aborts become durable cancelled
+  attempts/steps/turns.
+- Keep provider primitives and new `provider-stream-v2` /
+  `stream-v2-once-with-context` helpers single-attempt; the agent runtime owns
+  durable retry attempts. Retain M2 `complete-with-context`/`stream-with-context`
+  as compatibility retry helpers that only retry completion/stream setup.
+- Add `freeze-completion-request` (deep copies messages, blocks, tool calls, tool
+  definitions/parameters) and `completion-request-digest`; adapters such as
+  recording/replay own per-instance call/replay state rather than globals.
+
+**Consequences:**
+
+- Failures have stable machine-readable identity across in-memory conditions,
+  durable logs, and recorders; rich HTTP/SSE details remain M13 adapter work.
+- Cancellation is cooperative: token checks occur at chunk boundaries or via
+  explicit stream cancellation; blocking transports that ignore cancellation
+  cannot be preempted.
+- Retry/attempt accounting stays in the agent event log and replayed fixture
+  data rather than being duplicated inside provider implementations.
+
+## ADR-0047: Adversarial fake provider scenarios and lossless recorded replay
+
+**Status:** Accepted (M12)
+
+**Context:** M2 fake provider and M9 recorded/replay support handled successful
+streams and simple setup errors. Fault scenarios (partial disconnect, stall,
+empty response, malformed data, context overflow, rate limit, cancellation,
+tool-call deltas) and replay parity for v2 blocks/timings/structured errors were
+not covered, making transport adapters hard to test deterministically.
+
+**Decision:**
+
+- Extend `<fake-provider>` completion and stream behaviors with content-block
+  specs, tagged event plists, timings, `:tool-call-deltas`, `:empty-response`,
+  `:malformed-data`, `:partial-disconnect`, `:mid-error` structured fields,
+  `:cancel-after`, stall settings, and request ids.
+- Record stream events (including partial event lists for mid-stream failures and
+  an `:error-phase :stream` marker) and structured provider error metadata in
+  `<recording-provider>` fixtures; reconstruct v2 events/blocks/usage/timings and
+  mid-stream errors in `<replay-provider>` at the same stream position.
+- Keep recorded fixture version 1 and make new metadata optional so existing
+  fixtures and tests remain compatible.
+
+**Consequences:**
+
+- All stream terminal states and mid-stream faults can be exercised without
+  network access, and replaying recorded v2 streams yields identical assembled
+  messages, blocks, events, and timing metadata.
+- Recording a partial stream now retains the events observed before failure and
+  the exact error position, while setup failures continue to replay at stream
+  establishment.
+- Fixture size grows with stream event counts; compression/GC of fixtures remains
+  future work. Concrete HTTP/SSE adapters must translate transport failures into
+  these canonical structured scenarios in M13.

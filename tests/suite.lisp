@@ -55,6 +55,10 @@
   :in :lisp-harness.llm
   :description "Retry policy, timeout, error mapping, and client helper tests.")
 
+(def-suite :lisp-harness.llm.stream
+  :in :lisp-harness.llm
+  :description "Streaming protocol v2, blocks, accumulators, cancellation, fault, and replay tests.")
+
 (def-suite :lisp-harness.tools
   :in :lisp-harness
   :description "Tool call, definition, registry, and execution tests.")

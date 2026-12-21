@@ -3,32 +3,112 @@
 (defconstant +session-log-format-version+ 1
   "Version marker for serialized session event logs.")
 
+(defun %stream-event-timing-plist (event)
+  (append
+   (when (stream-event-index event)
+     (list :index (stream-event-index event)))
+   (when (stream-event-elapsed-seconds event)
+     (list :elapsed-seconds (stream-event-elapsed-seconds event)))))
+
 (defun %encode-stream-event (event)
-  (cond
-    ((typep event '<text-delta>)
-     (list :text-delta
-           :text (text-delta-text event)))
-    ((typep event '<stream-finish>)
-     (list :stream-finish
-           :finish-reason (stream-finish-finish-reason event)
-           :usage (%encode-token-usage (stream-finish-usage event))))
-    (t
-     (%invalid-data (format nil "Unsupported stream event ~S." event)))))
+  (append
+   (cond
+     ((typep event '<block-start>)
+      (list :block-start
+            :block-index (block-start-block-index event)
+            :block-type (block-start-block-type event)
+            :metadata (block-start-metadata event)))
+     ((typep event '<block-end>)
+      (list :block-end
+            :block-index (block-end-block-index event)
+            :block-type (block-end-block-type event)
+            :content-block (let ((block (block-end-content-block event)))
+                             (and block (%encode-content-block block)))))
+     ((typep event '<text-delta>)
+      (append (list :text-delta
+                    :text (text-delta-text event))
+              (when (text-delta-block-index event)
+                (list :block-index (text-delta-block-index event)))))
+     ((typep event '<reasoning-delta>)
+      (list :reasoning-delta
+            :text (reasoning-delta-text event)
+            :block-index (reasoning-delta-block-index event)))
+     ((typep event '<tool-call-delta>)
+      (list :tool-call-delta
+            :block-index (tool-call-delta-block-index event)
+            :tool-call-id (tool-call-delta-tool-call-id event)
+            :tool-call-name (tool-call-delta-tool-call-name event)
+            :arguments-delta (copy-list
+                              (tool-call-delta-arguments-delta event))))
+     ((typep event '<usage-event>)
+      (list :usage-event
+            :usage (%encode-token-usage (usage-event-usage event))))
+     ((typep event '<stream-finish>)
+      (append
+       (list :stream-finish
+             :finish-reason (stream-finish-finish-reason event)
+             :usage (%encode-token-usage (stream-finish-usage event)))
+       (when (stream-finish-error event)
+         (list :error (%encode-condition (stream-finish-error event))))))
+     (t
+      (%invalid-data (format nil "Unsupported stream event ~S." event))))
+   (%stream-event-timing-plist event)))
 
 (defun %decode-stream-event (form)
   (unless (and (%proper-list-p form) (not (null form)))
     (%invalid-data (format nil "Stream event must be a non-empty list, got ~S." form)))
-  (case (first form)
-    (:text-delta
-     (let ((plist (%require-tag form :text-delta "text delta")))
-       (make-text-delta (getf plist :text))))
-    (:stream-finish
-     (let ((plist (%require-tag form :stream-finish "stream finish")))
-       (make-stream-finish
-        :finish-reason (getf plist :finish-reason :stop)
-        :usage (%decode-token-usage (getf plist :usage)))))
-    (otherwise
-     (%invalid-data (format nil "Unknown stream event type ~S." (first form))))))
+  (let ((tag (first form))
+        (plist (rest form)))
+    (unless (%data-plist-p plist)
+      (%invalid-data (format nil "Stream event body must be a property list, got ~S." form)))
+    (let ((timing (list :index (getf plist :index)
+                        :elapsed-seconds (getf plist :elapsed-seconds))))
+      (case tag
+        (:block-start
+         (apply #'make-block-start
+                (getf plist :block-index)
+                (getf plist :block-type)
+                (append (list :metadata (getf plist :metadata)) timing)))
+        (:block-end
+         (apply #'make-block-end
+                (getf plist :block-index)
+                (getf plist :block-type)
+                (append
+                 (list :content-block
+                       (let ((block (getf plist :content-block)))
+                         (and block (%decode-content-block block))))
+                 timing)))
+        (:text-delta
+         (apply #'make-text-delta
+                (getf plist :text)
+                (append (when (getf plist :block-index)
+                          (list :block-index (getf plist :block-index)))
+                        timing)))
+        (:reasoning-delta
+         (apply #'make-reasoning-delta
+                (getf plist :text)
+                (append (list :block-index (getf plist :block-index 0)) timing)))
+        (:tool-call-delta
+         (apply #'make-tool-call-delta
+                (append
+                 (list :block-index (getf plist :block-index 0)
+                       :tool-call-id (getf plist :tool-call-id)
+                       :tool-call-name (getf plist :tool-call-name)
+                       :arguments-delta (getf plist :arguments-delta))
+                 timing)))
+        (:usage-event
+         (apply #'make-usage-event
+                (%decode-token-usage (getf plist :usage))
+                timing))
+        (:stream-finish
+         (apply #'make-stream-finish
+                (append
+                 (list :finish-reason (getf plist :finish-reason :stop)
+                       :usage (%decode-token-usage (getf plist :usage))
+                       :error (%decode-condition (getf plist :error)))
+                 timing)))
+        (otherwise
+         (%invalid-data (format nil "Unknown stream event type ~S." tag)))))))
 
 (defun %encode-event-payload (event)
   (cond

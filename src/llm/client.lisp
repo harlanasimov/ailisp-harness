@@ -17,6 +17,22 @@
 (defmethod llm-stream-close ((stream <timed-llm-stream>))
   (llm-stream-close (timed-llm-stream-inner stream)))
 
+(defmethod llm-stream-cancel ((stream <timed-llm-stream>))
+  (llm-stream-cancel (timed-llm-stream-inner stream)))
+
+(defun %wrap-stream-guards (stream timeout provider-id cancellation-token)
+  (let ((wrapped (if timeout
+                     (make-instance '<timed-llm-stream>
+                                    :inner stream
+                                    :timeout timeout
+                                    :provider-id provider-id)
+                     stream)))
+    (if cancellation-token
+        (make-cancellable-llm-stream :inner wrapped
+                                     :token cancellation-token
+                                     :provider-id provider-id)
+        wrapped)))
+
 (defun %retry-diagnostics-callback (context provider-id operation)
   (lambda (condition attempt delay)
     (diagnostics-emit
@@ -96,6 +112,7 @@ errors are normalized like CALL-WITH-RETRY."
 (defun stream-with-context (context provider-id request &key
                             (retry-policy (make-retry-policy))
                             timeout
+                            cancellation-token
                             (sleep-function #'sleep))
   "Resolve PROVIDER-ID from CONTEXT and start a stream for REQUEST.
 
@@ -121,14 +138,10 @@ non-NIL, each LLM-STREAM-NEXT call is also bounded by TIMEOUT. Returns an
             :timeout timeout
             :sleep-function sleep-function
             :on-retry (%retry-diagnostics-callback context resolved-id :stream))))
-    (if timeout
-        (make-instance '<timed-llm-stream>
-                       :inner stream
-                       :timeout timeout
-                       :provider-id resolved-id)
-        stream)))
+    (%wrap-stream-guards stream timeout resolved-id cancellation-token)))
 
-(defun stream-once-with-context (context provider-id request &key timeout)
+(defun stream-once-with-context (context provider-id request &key timeout
+                                                              cancellation-token)
   "Resolve PROVIDER-ID from CONTEXT and start one stream attempt for REQUEST.
 
 This helper performs no retry scheduling. TIMEOUT bounds stream setup and each
@@ -149,9 +162,30 @@ subsequent LLM-STREAM-NEXT call when non-NIL."
                                           resolved-id result)))
                 result))
             timeout)))
-    (if timeout
-        (make-instance '<timed-llm-stream>
-                       :inner stream
-                       :timeout timeout
-                       :provider-id resolved-id)
-        stream)))
+    (%wrap-stream-guards stream timeout resolved-id cancellation-token)))
+
+(defun stream-v2-once-with-context (context provider-id request &key timeout
+                                                                    cancellation-token)
+  "Resolve PROVIDER-ID and start one single-attempt v2 stream for REQUEST.
+
+Legacy providers are upgraded by the default PROVIDER-STREAM-V2 adapter. This
+helper performs no retry scheduling; TIMEOUT bounds setup and each LLM-STREAM-NEXT
+call, and CANCELLATION-TOKEN propagates cooperative cancellation to the stream."
+  (check-type context <context>)
+  (check-type request <completion-request>)
+  (let* ((provider (resolve-provider context provider-id))
+         (resolved-id (provider-id provider))
+         (stream
+           (%call-provider-operation-once
+            resolved-id
+            (lambda ()
+              (let ((result (provider-stream-v2 provider request)))
+                (unless (typep result '<llm-stream>)
+                  (error 'provider-response-error
+                         :provider-id resolved-id
+                         :code :invalid-stream
+                         :message (format nil "Provider ~S returned ~S, which is not an <LLM-STREAM>."
+                                          resolved-id result)))
+                result))
+            timeout)))
+    (%wrap-stream-guards stream timeout resolved-id cancellation-token)))

@@ -30,6 +30,7 @@
                (:file "tools-pipeline-tests")
                (:file "session-tests")
                (:file "session-m9-tests")
+               (:file "llm-stream-tests")
                (:file "context-governance-tests")
                (:file "orchestration-tests")
                (:file "control-tests")

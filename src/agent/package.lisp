@@ -80,6 +80,13 @@
                 #:<llm-stream>
                 #:llm-stream-next
                 #:llm-stream-close
+                #:llm-stream-cancel
+                #:llm-cancellation-requested-p
+                #:make-assistant-stream-accumulator
+                #:assistant-stream-accumulate
+                #:assistant-stream-accumulator-response
+                #:llm-stream-cancelled
+                #:llm-stream-cancelled-reason
                 #:complete-once-with-context
                 #:stream-once-with-context
                 #:<retry-policy>

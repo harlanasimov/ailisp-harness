@@ -97,3 +97,6 @@ by AGENT-INJECT-MESSAGE instead of waiting in the inbox."))
 
 (defmethod tool-cancellation-requested-p ((token <cancellation-token>))
   (cancellation-token-cancelled-p token))
+
+(defmethod llm-cancellation-requested-p ((token <cancellation-token>))
+  (cancellation-token-cancelled-p token))

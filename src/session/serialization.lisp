@@ -27,13 +27,40 @@
         :name (tool-call-name tool-call)
         :arguments (copy-list (tool-call-arguments tool-call))))
 
+(defun %encode-content-block (block)
+  (append
+   (list (content-block-kind block))
+   (cond
+     ((typep block '<text-block>)
+      (list :text (text-block-text block)))
+     ((typep block '<reasoning-block>)
+      (list :text (reasoning-block-text block)))
+     ((typep block '<image-block>)
+      (list :uri (image-block-uri block)
+            :media-type (image-block-media-type block)
+            :alt-text (image-block-alt-text block)))
+     ((typep block '<file-block>)
+      (list :uri (file-block-uri block)
+            :media-type (file-block-media-type block)
+            :name (file-block-name block)
+            :size (file-block-size block)
+            :digest (file-block-digest block)))
+     ((typep block '<tool-call-block>)
+      (list :tool-call (%encode-tool-call (tool-call-block-tool-call block))))
+     (t
+      (%invalid-data (format nil "Unsupported content block ~S." block))))))
+
 (defun %encode-message (message)
-  (list :message
-        :role (message-role message)
-        :content (message-content message)
-        :tool-calls (mapcar #'%encode-tool-call (message-tool-calls message))
-        :tool-call-id (message-tool-call-id message)
-        :tool-name (message-tool-name message)))
+  (let ((blocks (message-content-blocks message)))
+    (append
+     (list :message
+           :role (message-role message)
+           :content (message-content message)
+           :tool-calls (mapcar #'%encode-tool-call (message-tool-calls message))
+           :tool-call-id (message-tool-call-id message)
+           :tool-name (message-tool-name message))
+     (when blocks
+       (list :content-blocks (mapcar #'%encode-content-block blocks))))))
 
 (defun %encode-token-usage (usage)
   (when usage
@@ -82,9 +109,21 @@
 
 (defun %encode-condition (condition)
   (when condition
-    (list :condition
-          :type-name (prin1-to-string (type-of condition))
-          :message (princ-to-string condition))))
+    (let ((metadata
+            (when (typep condition 'provider-error)
+              (list :provider-id (provider-error-provider-id condition)
+                    :kind (provider-error-kind condition)
+                    :code (provider-error-code condition)
+                    :request-id (provider-error-request-id condition)
+                    :status-code (provider-error-status-code condition)
+                    :retry-after
+                    (and (typep condition 'provider-rate-limit-error)
+                         (provider-rate-limit-error-retry-after condition))))))
+      (append
+       (list :condition
+             :type-name (prin1-to-string (type-of condition))
+             :message (princ-to-string condition))
+       (when metadata (list :metadata metadata))))))
 
 (defun %encode-step (step)
   (cond
@@ -125,10 +164,36 @@
                     :name (getf plist :name)
                     :arguments (getf plist :arguments nil))))
 
+(defun %decode-content-block (form)
+  (unless (and (%proper-list-p form) (not (null form)))
+    (%invalid-data (format nil "Content block must be a non-empty list, got ~S." form)))
+  (let ((tag (first form))
+        (plist (rest form)))
+    (unless (%data-plist-p plist)
+      (%invalid-data (format nil "Content block body must be a property list, got ~S." form)))
+    (case tag
+      (:text (make-text-block (getf plist :text)))
+      (:reasoning (make-reasoning-block (getf plist :text)))
+      (:image (make-image-block (getf plist :uri)
+                                :media-type (getf plist :media-type)
+                                :alt-text (getf plist :alt-text)))
+      (:file (make-file-block (getf plist :uri)
+                              :media-type (getf plist :media-type)
+                              :name (getf plist :name)
+                              :size (getf plist :size)
+                              :digest (getf plist :digest)))
+      (:tool-call
+       (make-tool-call-block
+        :tool-call (%decode-tool-call (getf plist :tool-call))))
+      (otherwise
+       (%invalid-data (format nil "Unknown content block ~S." form))))))
+
 (defun %decode-message (form)
   (let ((plist (%require-tag form :message "message")))
     (make-message (getf plist :role)
                   (getf plist :content)
+                  :content-blocks (mapcar #'%decode-content-block
+                                          (getf plist :content-blocks nil))
                   :tool-calls (mapcar #'%decode-tool-call
                                       (getf plist :tool-calls))
                   :tool-call-id (getf plist :tool-call-id)
@@ -192,7 +257,8 @@
   (when form
     (let ((plist (%require-tag form :condition "condition")))
       (make-session-replayed-condition (getf plist :type-name)
-                                       (getf plist :message)))))
+                                       (getf plist :message)
+                                       :metadata (getf plist :metadata)))))
 
 (defun %decode-step-index (plist)
   (let ((index (getf plist :index)))

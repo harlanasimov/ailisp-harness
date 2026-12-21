@@ -282,47 +282,47 @@
 (defun %call-model-stream (state request attempt)
   (let* ((agent (agent-run-state-agent state))
          (provider-id (agent-provider-id agent))
+         (token (agent-run-state-cancellation-token state))
          (stream (stream-once-with-context
                   (agent-context agent)
                   provider-id
                   request
-                  :timeout (agent-timeout agent)))
-         (pieces '())
-         (finish-reason nil)
-         (usage nil))
+                  :timeout (agent-timeout agent)
+                  :cancellation-token token))
+         (accumulator (make-assistant-stream-accumulator)))
     (unwind-protect
-         (loop for event =
-                 (handler-case
-                     (llm-stream-next stream)
-                   (provider-error (condition)
-                     (error condition))
-                   (error (condition)
-                     (error (make-provider-error
-                             :unexpected
-                             provider-id
-                             :message (format nil "Unexpected stream error from provider ~S: ~A"
-                                              provider-id condition)
-                             :cause condition))))
-               while event
-               do (%signal-if-cancelled state)
-                  (%emit-stream-event state attempt event)
-                  (%signal-if-cancelled state)
-                  (cond
-                    ((typep event '<text-delta>)
-                     (push (text-delta-text event) pieces))
-                    ((typep event '<stream-finish>)
-                     (setf finish-reason (stream-finish-finish-reason event)
-                           usage (stream-finish-usage event)))))
-      (llm-stream-close stream))
-    (%signal-if-cancelled state)
-    (make-completion-response
-     :message (make-assistant-message
-               (with-output-to-string (output)
-                 (dolist (piece (nreverse pieces))
-                   (write-string piece output))))
-     :finish-reason (or finish-reason :stop)
-     :model (completion-request-model request)
-     :usage usage)))
+         (handler-case
+             (progn
+               (loop for event =
+                       (handler-case
+                           (llm-stream-next stream)
+                         (provider-error (condition)
+                           (error condition))
+                         (llm-stream-cancelled (condition)
+                           (error condition))
+                         (error (condition)
+                           (error (make-provider-error
+                                   :unexpected
+                                   provider-id
+                                   :code :unexpected
+                                   :message (format nil "Unexpected stream error from provider ~S: ~A"
+                                                    provider-id condition)
+                                   :cause condition))))
+                     while event
+                     do (%signal-if-cancelled state)
+                        (%emit-stream-event state attempt event)
+                        (%signal-if-cancelled state)
+                        (assistant-stream-accumulate accumulator event))
+               (%signal-if-cancelled state)
+               (assistant-stream-accumulator-response
+                accumulator request
+                :model (completion-request-model request)))
+           (llm-stream-cancelled (condition)
+             (error (make-condition
+                     'agent-cancelled
+                     :reason (or (llm-stream-cancelled-reason condition)
+                                 "Stream was cancelled.")))))
+      (llm-stream-close stream))))
 
 (defun %call-model-once (state request attempt)
   (let ((agent (agent-run-state-agent state)))
