@@ -778,40 +778,66 @@ regressions in plugin lifecycle/manifest suites. All checks pass via
 `./scripts/check.sh` (zero compiler warnings, 3583 FiveAM checks with 2 opt-in
 skips, and 3 Emacs ERT tests).
 
-## M15 — Orchestration 2.0: skills catalog, durable subagents, teams, planning (next)
+## M15 — Orchestration 2.0: skills catalog, durable subagents, teams, planning (complete)
 
 Type: Refactor/extend M6. Depends on M8, M9, M14. Priority: P1.
 
 Goal: turn skills/workflows/subagents from in-memory helpers into durable,
 scoped, cancellable orchestration primitives.
 
-Scope:
+Delivered:
 
-- Skills: layered discovery priority (project/local/user/bundled), scoped
-  registries, durable model-facing skill catalog injected as a logged message,
-  lazy `skill` loader tool and visibility invalidation; keep deterministic
-  selection as an auxiliary helper.
-- Subagents: named provider registry with local spawn/fork providers (fork
-  inherits/copies parent history), durable child session ownership, capacity and
-  depth limits (`maxActiveSubagents`/`maxDepth`), names vs session ids,
-  messaging/interrupt/wait/cancel and structured child results. External
-  ACP/Codex/Claude/DSH SDK providers are optional adapter interfaces.
-- Agent Teams/task DAG: durable task records with status, `blockedBy` edges,
-  owner ids, advisory write scopes, compare-and-set revisions and projections;
-  model tools to create/update/query tasks.
-- Planning/background: todo write event/tool, soft plan mode/exit-plan tool,
-  same-session goals with continuation, host schedules and background job
-  lifecycle (`registered`/`settled`, output ring, job tools).
-- Workflows: keep declarative sequential workflows, but add durable run/step
-  events, structured outputs, cancellation and approval boundaries; do not build
-  a scripted PTC workflow engine unless a future requirement proves it necessary.
+- Generic `<extension-event>` in the agent event model and session codec
+  (symbol kind, safe serializable data, source) for deterministic durable
+  orchestration projections without domain coupling.
+- Layered skill catalog (`skill-catalog.lisp`): `<skill-layer>` standard
+  priorities (`:bundled` 0, `:user` 10, `:local` 20, `:project` 30; unknown
+  100), duplicate detection per layer, higher-layer override, provenance,
+  id-sorted deterministic registry, scoped override support, monotonic
+  visibility revision, explicit reload/invalidation, metadata-only model-facing
+  catalog rendering, durable superseding `"skill-catalog"` instruction-event
+  injection, lazy `:skill` loader tool definition/handler/installer/executor,
+  and existing deterministic selection retained as auxiliary helper.
+- Durable task DAG (`task.lisp`): `<task-record>` statuses/blockedBy/owner/
+  advisory write scopes/metadata/revision, `<task-store>` over logs/handles,
+  creation validation (duplicates, unknown blockers, cycles), CAS updates with
+  `task-revision-conflict`, ready/status/owner queries, deterministic
+  projections and session-codec replay, and `:task_create`/`:task_update`/
+  `:task_query` model tools.
+- Planning/background (`planning.lisp`): durable todo write event/tool, soft
+  plan-mode events with `:exit_plan` tool, same-session goals with continuation
+  count/message/completion/cancellation, background job host with
+  registered/started/settled events, bounded output ring, one-shot and recurring
+  schedules via `run-due-jobs`, and `:job_list`/`:job_status`/`:job_run` tools.
+- Managed subagent runtime (`subagent-runtime.lisp`): named provider registry
+  with local spawn/fork providers and adapter generics
+  (`subagent-provider-open-session`/`run`), async `<managed-subagent>` handles,
+  durable child session ownership, fork history/lineage via `session-fork`,
+  `max-active-subagents`/`max-depth` limits, name/session-id lookup, durable
+  message delivery, interrupt/wait/cancel, and structured child results with
+  name/session-id/depth/fork metadata.
+- Durable workflows (`workflow.lisp`): optional step output parsers and
+  structured outputs/run ids, run/step extension events, deterministic
+  projections/replay, cancellation tokens, synchronous approval boundaries,
+  durable step/run error records, and `resume-workflow` from the projected next
+  unfinished step without rerunning completed steps.
+- New FiveAM suite `:lisp-harness.orchestration.m15`
+  (`tests/orchestration-m15-tests.lisp`) covering layered priority/duplicates/
+  scoped catalog/injection/invalidation/lazy loading, task DAG CAS/cycles/ready/
+  replay/tools, todos/plan-mode/goals/jobs/schedules/job tools, provider
+  registry/subagent spawn/fork/capacity/depth/cancel/interrupt/messaging/
+  durable sessions, and workflow structured outputs/cancellation/approval/
+  resume/replay.
 
-Acceptance verification: layered skill priority and lazy loading tested; forked
-subagent has independent session and inherited history; capacity/depth and
-cancellation tested; task DAG dependencies/revisions/projections replay
-deterministically; workflow cancellation and durable resumption tests pass.
+Acceptance verification: layered skill priority and lazy loading tested;
+forked subagent has independent session and inherited history; capacity/depth
+and cancellation tested; task DAG dependencies/revisions/projections replay
+deterministically; workflow cancellation and durable resumption tests pass; all
+existing orchestration and plugin lifecycle suites pass. All checks pass via
+`./scripts/check.sh` (zero compiler warnings, 3790 FiveAM checks with 2 opt-in
+skips, and 3 Emacs ERT tests).
 
-## M16 — UI-neutral control protocol, CLI/headless profiles, and Emacs adapter
+## M16 — UI-neutral control protocol, CLI/headless profiles, and Emacs adapter (next)
 
 Type: Refactor M7. Depends on M8/M9 (and M14/M15 for full orchestration controls).
 Priority: P1.

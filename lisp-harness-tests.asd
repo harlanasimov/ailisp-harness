@@ -33,6 +33,7 @@
                (:file "llm-stream-tests")
                (:file "context-governance-tests")
                (:file "orchestration-tests")
+               (:file "orchestration-m15-tests")
                (:file "providers-tests")
                (:file "control-tests")
                (:file "example-plugin-tests")

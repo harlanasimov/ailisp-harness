@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M14) and the
+This document describes the current architecture of Lisp Harness (M15) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M14)
+## Current scope (M15)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -295,6 +295,30 @@ M14 evolved the plugin kernel into a service/scope/effect kernel:
   kernel startup diagnostics;
 - control-plane config, service, and transaction introspection (`control`).
 
+M15 evolved orchestration in `lisp-harness/orchestration` (now depending on
+`lisp-harness/session`) and added generic durable extension events to the agent
+event model/session codec:
+
+- layered skill catalog (`skill-catalog.lisp`) with project/local/user/bundled
+  discovery priority, provenance, scoped resolution, durable superseding
+  catalog instruction messages, visibility invalidation, and lazy `:skill`
+  loader tool/executor;
+- durable task DAG (`task.lisp`) with statuses, `blockedBy` validation/cycles,
+  owner ids, advisory write scopes, compare-and-set revisions, deterministic
+  projections/replay, and `:task_create`/`:task_update`/`:task_query` tools;
+- planning/background primitives (`planning.lisp`): durable todo write
+  event/tool, soft plan mode and `:exit_plan` tool, same-session goals with
+  continuation, background job host with registered/settled lifecycle events,
+  bounded output ring, one-shot/recurring schedules, and job tools;
+- managed subagent runtime (`subagent-runtime.lisp`): named provider registry,
+  local spawn/fork providers and adapter generics, async handles, durable
+  child session ownership, fork history via `session-fork`, capacity/depth
+  limits, name/session-id lookup, messaging/interrupt/wait/cancel, structured
+  child results;
+- durable workflows (`workflow.lisp`): extension-event run/step records,
+  structured output parsers, cancellation tokens, approval boundaries, and
+  `resume-workflow` from the projected next unfinished step.
+
 ## Layered view
 
 ```text
@@ -302,8 +326,9 @@ M14 evolved the plugin kernel into a service/scope/effect kernel:
   │ Emacs-native interface (implemented M7)     │
   │  SLY/SLIME control plane · read-only buffers│
   ├─────────────────────────────────────────────┤
-  │ Orchestration (implemented M6)              │
-  │  skills · workflows · isolated subagents    │
+  │ Orchestration (implemented M6, M15)         │
+  │  catalog · tasks · planning/jobs · workflows│
+  │  managed/fork subagents · durable runs      │
   ├─────────────────────────────────────────────┤
   │ Context governance (implemented M10)         │
   │  prompt sections · instructions · token meter│
@@ -356,7 +381,7 @@ plugins), never inside the kernel.
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
-| `lisp-harness/orchestration` | `src/orchestration/` | Skills, workflows, isolated budgeted subagents |
+| `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries and read-only Emacs/SLY inspection |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
 | `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, agent, session, context, orchestration, control, and example plugin |
@@ -481,14 +506,25 @@ Load order inside `lisp-harness/context` is serial:
 Load order inside `lisp-harness/orchestration` is serial:
 
 1. `package.lisp` — exports the public orchestration API.
-2. `conditions.lisp` — skill, workflow, and subagent condition hierarchy.
-3. `util.lisp` — internal list/metadata/file validation helpers.
+2. `conditions.lisp` — skill/catalog/task/planning/workflow/subagent/runtime
+   condition hierarchy.
+3. `util.lisp` — list/metadata/file validation and durable extension-event
+   append/projection helpers for logs and handles.
 4. `skill.lisp` — `<skill>`, registry, selection, rendering, descriptor loading,
    context helpers.
-5. `workflow.lisp` — workflow steps/definitions/registry, templates, results,
-   `run-workflow`.
-6. `subagent.lisp` — `<subagent>`, isolated contexts, budgeted executor,
-   results, `run-subagent`, `run-subagent-tasks`.
+5. `skill-catalog.lisp` — layered discovery, provenance, catalog rendering,
+   durable superseding injection, visibility invalidation, lazy `:skill` tool.
+6. `task.lisp` — `<task-record>`, task DAG store, CAS updates, projections,
+   task model tools.
+7. `planning.lisp` — todo events/tools, soft plan mode/exit-plan tool,
+   same-session goals, background job host/schedules/tools.
+8. `workflow.lisp` — workflow definitions/registry/templates, durable run/step
+   events, projections, structured outputs, approval/cancellation, resume.
+9. `subagent.lisp` — `<subagent>`, isolated contexts, budgeted executor,
+   synchronous results, `run-subagent`, `run-subagent-tasks`.
+10. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
+    async `<managed-subagent>` handles, manager limits, durable sessions,
+    messaging/interrupt/wait/cancel.
 
 Load order inside `lisp-harness/control` is serial:
 
@@ -512,7 +548,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, curl transport, JSON codec, credential references/providers, provider config/factory, capabilities, diagnostics |
 | `lisp-harness.agent` | Conversation, scoped agent configuration, bounded loop, step trace |
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
-| `lisp-harness.orchestration` | Skills/loading/selection, scope-aware skill registry, workflow definitions/execution, scoped isolated budgeted subagents |
+| `lisp-harness.orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
 | `lisp-harness.context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness.control` | Control-plane registries and kernel/plugin/config/service/transaction/session/agent inspection data and renderers |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
@@ -1967,10 +2003,11 @@ the agent exposes `<agent-context-controller>` generic seams, and
 
 ## Skills, workflows, and subagents (M6)
 
-The `lisp-harness/orchestration` system depends on kernel, tools, LLM, and
-agent. It provides three related capabilities without modifying the agent loop:
-reusable skills, sequential workflows over agent-backed steps, and isolated
-budgeted subagents.
+The `lisp-harness/orchestration` system depends on kernel, tools, LLM, agent,
+and session (session dependency added in M15). It provides skills, workflows,
+subagents, task/planning/job primitives, and durable orchestration records
+without modifying the agent loop. The original M6 capabilities are extended by
+the M15 section below.
 
 ### Skills
 
@@ -2050,6 +2087,139 @@ budgeted subagents.
 - `run-subagent-tasks` runs a list of task strings sequentially as separate
   isolated invocations with fresh contexts and budgets, returning results in
   order.
+
+## Orchestration 2.0: catalog, durable records, managed subagents, workflows (M15)
+
+### Generic durable extension events
+
+`<extension-event>` (agent event model, encoded/decoded by session
+serialization) carries a non-nil symbol `kind`, safe serializable `data`
+(proper nested lists of symbols/strings/reals/NIL/T), and optional `source`.
+Extension events are log-only: they do not contribute model messages, are
+skipped by recovery/projections, round-trip deterministically through session
+logs/fixtures, and let orchestration subsystems project durable state without
+coupling the agent event model to domain classes.
+
+### Layered skill catalog and lazy loader
+
+`<skill-layer>` names a directory with priority (standard `:bundled` 0,
+`:user` 10, `:local` 20, `:project` 30; unknown 100, explicit override allowed).
+`make-skill-catalog` owns a scoped `<skill-registry>` and layer list;
+`skill-catalog-reload` scans layers low-to-high, rejects duplicate ids within a
+layer, higher layers override lower ones, records provenance per id, and builds
+a deterministic id-sorted local registry while preserving scoped overrides.
+`skill-catalog-add-layer`/`remove-layer`/`invalidate` bump a monotonic
+visibility revision; reload is explicit after layer edits.
+
+`render-skill-catalog` emits metadata-only model-facing text (id/name/
+description/keywords). `inject-skill-catalog` appends a superseding
+`<instruction-event>` sourced `"skill-catalog"` carrying revision/digest/ids
+metadata when missing/stale (or forced); `skill-catalog-injected-p` compares
+the latest catalog instruction metadata, and
+`invalidate-skill-catalog-visibility` bumps revision and injects a fresh
+superseding message. The lazy `:skill` tool validates a string id, resolves it
+case-insensitively from the catalog (including scoped overrides), and returns
+full skill instructions; `install-skill-loader` registers its definition and
+`make-skill-loader-executor` creates the handler executor.
+
+### Durable task DAG
+
+`<task-record>` stores a non-empty string id, title/description, status in
+`:pending`/`:in_progress`/`:completed`/`:blocked`/`:cancelled`, `blockedBy`
+task-id strings, optional owner, advisory write-scope strings, revision, and
+metadata. `<task-store>` targets a session log or write handle and appends
+`:task` extension events (`:created`/`:updated`) with flush through handles.
+
+`project-tasks`/`task-projection` fold the last record per id in creation
+order. `task-store-create` rejects duplicates, validates blocker existence and
+cycles; `task-store-update` requires `:expected-revision` (CAS; stale ->
+`task-revision-conflict`) and revalidates references/cycles/revision increment;
+`task-store-query` supports status/owner/`:ready-only` (all blockers completed).
+Model tools `:task_create`, `:task_update`, `:task_query` validate untrusted
+arguments through the tool pipeline and render/create/update/query task state;
+`make-task-tool-executor` bundles handlers.
+
+### Planning, goals, and background jobs
+
+- Todos: `write-todos` appends a durable `todo-write` extension event with
+  validated item plists; `project-todos` returns the latest copy. `:todo_write`
+  tool/handler wraps this.
+- Soft plan mode: `enter-plan-mode`/`exit-plan-mode` append `plan-mode` events;
+  `plan-mode-p` / `plan-mode-state` project the latest flag/reason/summary.
+  `:exit_plan` tool/handler exits with a summary. Mode is advisory.
+- Goals: `set-session-goal`, `continue-session-goal`,
+  `complete-session-goal`, `cancel-session-goal` append `goal` events;
+  `session-goal` projects current goal status/continuations/last reason/
+  summary; `goal-continuation-message` produces a continuation prompt. Goals
+  live in the same session log and reject continuation after completion.
+- Background jobs: `<job-manager>` over a log/handle registers jobs with
+  callable function, kind, metadata, and bounded output limit; lifecycle
+  extension events record `:registered`, `:started`, `:settled` (with error or
+  result summary). `<background-job>` stores status, result, condition, and a
+  bounded output ring fed by `job-emit-output`. `job-manager-run-job` runs a
+  registered job synchronously to settled state; `job-manager-schedule` adds a
+  `<job-schedule>` with due-at and optional interval; `job-manager-run-due-jobs`
+  fires due one-shot schedules and requeues recurring schedules (leaving the
+  job registered for the next occurrence). `:job_list`, `:job_status`,
+  `:job_run` tools expose host state.
+
+### Managed subagents: providers, durability, fork, and controls
+
+`<subagent-provider>`/`<local-subagent-provider>` expose named providers in a
+`<subagent-provider-registry>`; manager defaults register `:local` (spawn) and
+`:fork` (fork) providers. Adapter generics `subagent-provider-open-session`
+(prepares durable session state) and `subagent-provider-run` (executes handle)
+form the optional interface for external ACP/Codex/Claude/DSH-style adapters.
+`<subagent-manager>` owns the provider registry, a session backend (default
+memory), `max-active-subagents`, `max-depth`, default context/scope, and
+name/session-id handle maps.
+
+`subagent-manager-spawn` validates name/task/spec/provider, parent lookup,
+depth (`> max-depth` -> `subagent-depth-exceeded`), active capacity
+(`>= max-active-subagents` -> `subagent-capacity-exceeded`), identifier
+uniqueness, live scope, and opens the child session synchronously through the
+provider before starting an SBCL worker thread (synchronous fallback otherwise).
+Local spawn opens a new write session handle with subagent metadata; local fork
+requires a fork provider and source session id and uses `session-fork` to copy
+history/lineage into a new child session. Local runs build an agent on the
+session log (with system-prompt injection for forked history), checkpoint to the
+handle, run with the handle cancellation token, persist `:subagent`
+started/settled extension events, flush/close the handle, and return a
+`<subagent-run-result>` extended with name/session-id/depth/forked-p; cancelled
+runs settle with status `:cancelled` and `agent-cancelled` condition.
+
+Handles expose status/result/agent/session/scope/token/interrupted metadata;
+`subagent-wait` polls until settled and returns the result; `subagent-cancel`
+cancels the cooperative token; `subagent-interrupt` sets interrupted and
+cancels; `subagent-send-message` appends a durable `:steer`/`:inject`/
+`:followup`/`:normal` user message event to the active child log and flushes.
+`subagent-manager-find` resolves by name or session id; `subagent-manager-names`
+and `subagent-manager-session-ids` preserve spawn order; `subagent-lineage`
+exposes fork metadata.
+
+### Durable workflow runs, cancellation, approval, and resume
+
+`<workflow-step>` adds optional `output-parser`; `<workflow-step-result>` adds
+`structured-output`; `<workflow-run-result>` adds `run-id` and
+`structured-outputs` alist. `run-workflow` accepts optional `:event-log`
+(`<session-log>` or write `<session-handle>`), `:run-id`, `:cancellation-token`,
+and `:approval-hook`. Run/step lifecycle is recorded as `:workflow` extension
+events (`run-started`, `run-resumed`, `step-started`, `step-finished`,
+`run-finished`) with status/stop reason/next-step-index/condition text and
+structured outputs.
+
+`project-workflow-runs`/`project-workflow-run` deterministically fold events
+into run state (status, next unfinished step, step results, structured outputs,
+final output). Before each step the loop checks the cancellation token; a
+cancel before or during a step records step/run cancellation and returns
+`workflow-cancelled`. Approval hooks receive workflow/run/step/index/prompt/
+input context and may deny with a reason, producing status `:approval-denied`
+and `workflow-approval-denied`. Step errors preserve prior behavior (first
+error stops run) while recording durable error events. `resume-workflow`
+requires an event log and run id, rejects completed/unknown/mismatched runs,
+restores prior successful step results/outputs/structured outputs, appends a
+`run-resumed` event, and continues from the projected next step without
+rerunning completed steps.
 
 ## Emacs-native interface (M7)
 
@@ -2368,16 +2538,25 @@ for provider errors).
   objects.
 - Replay reconstructs conversation and trace state only; it does not re-execute
   model calls or tool handlers.
-- Skills are local property-list descriptors with inline or bare-filename
-  instruction text; there is no markdown front-matter parser or typed skill
-  parameter schema yet.
-- Workflows are sequential and single-factory; there is no branching,
-  concurrency, or automatic persistence of workflow results into sessions.
-- Subagent child contexts copy only parent provider registries; tools,
-  diagnostics, permissions, and other services must be configured explicitly on
-  the subagent spec. Batch orchestration is sequential, and tool-budget
-  exhaustion becomes an agent tool error observation rather than immediately
-  aborting the loop.
+- Skills remain local property-list `skill.sexp` descriptors with inline or
+  bare-filename instruction text; M15 adds layered discovery/catalog/lazy
+  loading but no markdown front-matter parser, typed skill parameter schema, or
+  automatic filesystem watcher (reload/invalidation is explicit).
+- Workflows remain sequential single-factory runs; M15 adds durable extension
+  events, structured outputs, cancellation/approval boundaries, and resume from
+  the next unfinished step, but not branching/parallel DAG execution, a scripted
+  PTC engine, or automatic scheduling of workflow runs. Approval hooks are
+  synchronous and structured output parsers must return safe serializable data
+  to persist.
+- Managed subagent runtimes use SBCL threads with cooperative cancellation and
+  polling wait; message delivery appends durable log events but the session log
+  is not a general-purpose multi-writer store. Manager handle/job-schedule maps
+  are in-memory and not automatically rehydrated after restart; external
+  provider adapters are an interface only (no ACP/Codex/Claude/DSH clients).
+  Synchronous `run-subagent` child contexts still copy only parent provider
+  registries; tools/diagnostics/permissions/services must be configured
+  explicitly. Background jobs execute synchronously in the caller/host tick, and
+  job output rings are bounded in-memory rather than fully durable per line.
 - Emacs inspection buffers are synchronous plain text rendered from control
   commands; there are no live push updates, structured widgets, completion
   lists, or approval UI. Emacs commands use the optional default control plane

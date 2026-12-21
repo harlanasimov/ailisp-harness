@@ -213,7 +213,19 @@ copied, and mutations to the child do not affect the parent."
           :reader subagent-run-result-agent)
    (context :initarg :context
             :initform nil
-            :reader subagent-run-result-context))
+            :reader subagent-run-result-context)
+   (name :initarg :name
+         :initform nil
+         :reader subagent-run-result-name)
+   (session-id :initarg :session-id
+               :initform nil
+               :reader subagent-run-result-session-id)
+   (depth :initarg :depth
+          :initform nil
+          :reader subagent-run-result-depth)
+   (forked-p :initarg :forked-p
+             :initform nil
+             :reader subagent-run-result-forked-p))
   (:documentation "Structured result of one isolated subagent execution."))
 
 (defun %normalize-context-factory (factory)

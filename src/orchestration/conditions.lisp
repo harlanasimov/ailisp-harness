@@ -161,3 +161,206 @@
                      (subagent-budget-exceeded-used condition)
                      (subagent-budget-exceeded-tool-id condition))))
   (:documentation "Signaled when a subagent exceeds an enforced resource budget."))
+
+;;; M15 skill catalog conditions
+
+(define-condition skill-catalog-error (skill-error)
+  ()
+  (:documentation "Base condition for skill catalog and layer errors."))
+
+(define-condition invalid-skill-layer (skill-catalog-error)
+  ((reason :initarg :reason
+           :reader invalid-skill-layer-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid skill layer: ~A"
+                     (invalid-skill-layer-reason condition))))
+  (:documentation "Signaled when a skill discovery layer is malformed."))
+
+;;; M15 workflow execution conditions
+
+(define-condition workflow-approval-denied (workflow-error)
+  ((step-id :initarg :step-id
+            :reader workflow-approval-denied-step-id)
+   (reason :initarg :reason
+           :reader workflow-approval-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Workflow step ~S approval denied: ~A"
+                     (workflow-approval-denied-step-id condition)
+                     (workflow-approval-denied-reason condition))))
+  (:documentation "Signaled/returned when a workflow approval boundary denies a step."))
+
+(define-condition workflow-cancelled (workflow-error)
+  ((reason :initarg :reason
+           :reader workflow-cancelled-reason))
+  (:report (lambda (condition stream)
+             (format stream "Workflow cancelled: ~A"
+                     (workflow-cancelled-reason condition))))
+  (:documentation "Recorded when a workflow run stops because of cancellation."))
+
+;;; M15 task DAG conditions
+
+(define-condition task-error (orchestration-error)
+  ()
+  (:documentation "Base condition for durable task DAG operations."))
+
+(define-condition invalid-task (task-error)
+  ((reason :initarg :reason
+           :reader invalid-task-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid task: ~A" (invalid-task-reason condition))))
+  (:documentation "Signaled when task input or status is malformed."))
+
+(define-condition unknown-task (task-error)
+  ((task-id :initarg :task-id
+            :reader unknown-task-id))
+  (:report (lambda (condition stream)
+             (format stream "No task with id ~S exists." (unknown-task-id condition))))
+  (:documentation "Signaled when a task id is not present in the projection."))
+
+(define-condition duplicate-task (task-error)
+  ((task-id :initarg :task-id
+            :reader duplicate-task-id))
+  (:report (lambda (condition stream)
+             (format stream "A task with id ~S already exists." (duplicate-task-id condition))))
+  (:documentation "Signaled when creating a task with an existing id."))
+
+(define-condition task-revision-conflict (task-error)
+  ((task-id :initarg :task-id
+            :reader task-revision-conflict-task-id)
+   (expected :initarg :expected
+             :reader task-revision-conflict-expected)
+   (current :initarg :current
+            :reader task-revision-conflict-current))
+  (:report (lambda (condition stream)
+             (format stream "Task ~S revision conflict: expected ~S, current ~S."
+                     (task-revision-conflict-task-id condition)
+                     (task-revision-conflict-expected condition)
+                     (task-revision-conflict-current condition))))
+  (:documentation "Signaled when compare-and-set task update sees a stale revision."))
+
+(define-condition task-dependency-cycle (task-error)
+  ((task-id :initarg :task-id
+            :reader task-dependency-cycle-task-id)
+   (task-ids :initarg :task-ids
+             :reader task-dependency-cycle-task-ids))
+  (:report (lambda (condition stream)
+             (format stream "Task dependency cycle involving ~S: ~S."
+                     (task-dependency-cycle-task-id condition)
+                     (task-dependency-cycle-task-ids condition))))
+  (:documentation "Signaled when blockedBy edges would form a cycle or self-dependency."))
+
+;;; M15 planning and background job conditions
+
+(define-condition planning-error (orchestration-error)
+  ()
+  (:documentation "Base condition for planning, todo, goal, and job operations."))
+
+(define-condition invalid-planning-state (planning-error)
+  ((reason :initarg :reason
+           :reader invalid-planning-state-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid planning state: ~A"
+                     (invalid-planning-state-reason condition))))
+  (:documentation "Signaled when todo/plan/goal input is malformed."))
+
+(define-condition background-job-error (planning-error)
+  ()
+  (:documentation "Base condition for background job host errors."))
+
+(define-condition invalid-job (background-job-error)
+  ((reason :initarg :reason
+           :reader invalid-job-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid background job: ~A" (invalid-job-reason condition))))
+  (:documentation "Signaled when a background job definition is malformed."))
+
+(define-condition unknown-job (background-job-error)
+  ((job-id :initarg :job-id
+           :reader unknown-job-id))
+  (:report (lambda (condition stream)
+             (format stream "No background job with id ~S exists." (unknown-job-id condition))))
+  (:documentation "Signaled when a job id is not registered."))
+
+(define-condition duplicate-job (background-job-error)
+  ((job-id :initarg :job-id
+           :reader duplicate-job-id))
+  (:report (lambda (condition stream)
+             (format stream "A background job with id ~S already exists." (duplicate-job-id condition))))
+  (:documentation "Signaled when registering a duplicate job id."))
+
+;;; M15 managed subagent runtime conditions
+
+(define-condition subagent-runtime-error (subagent-error)
+  ()
+  (:documentation "Base condition for named subagent providers and managed runs."))
+
+(define-condition invalid-subagent-provider (subagent-runtime-error)
+  ((reason :initarg :reason
+           :reader invalid-subagent-provider-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid subagent provider: ~A"
+                     (invalid-subagent-provider-reason condition))))
+  (:documentation "Signaled when a subagent provider is malformed."))
+
+(define-condition duplicate-subagent-provider (subagent-runtime-error)
+  ((provider-id :initarg :provider-id
+                :reader duplicate-subagent-provider-id))
+  (:report (lambda (condition stream)
+             (format stream "A subagent provider with id ~S is already registered."
+                     (duplicate-subagent-provider-id condition))))
+  (:documentation "Signaled when registering a duplicate provider id."))
+
+(define-condition unknown-subagent-provider (subagent-runtime-error)
+  ((provider-id :initarg :provider-id
+                :reader unknown-subagent-provider-id))
+  (:report (lambda (condition stream)
+             (format stream "No subagent provider with id ~S is registered."
+                     (unknown-subagent-provider-id condition))))
+  (:documentation "Signaled when resolving an unregistered provider id."))
+
+(define-condition subagent-capacity-exceeded (subagent-runtime-error)
+  ((limit :initarg :limit
+          :reader subagent-capacity-exceeded-limit)
+   (active :initarg :active
+           :reader subagent-capacity-exceeded-active))
+  (:report (lambda (condition stream)
+             (format stream "Subagent capacity exceeded (active ~D, limit ~D)."
+                     (subagent-capacity-exceeded-active condition)
+                     (subagent-capacity-exceeded-limit condition))))
+  (:documentation "Signaled when max active subagents would be exceeded."))
+
+(define-condition subagent-depth-exceeded (subagent-runtime-error)
+  ((depth :initarg :depth
+          :reader subagent-depth-exceeded-depth)
+   (limit :initarg :limit
+          :reader subagent-depth-exceeded-limit))
+  (:report (lambda (condition stream)
+             (format stream "Subagent depth ~D exceeds limit ~D."
+                     (subagent-depth-exceeded-depth condition)
+                     (subagent-depth-exceeded-limit condition))))
+  (:documentation "Signaled when subagent nesting depth would exceed max depth."))
+
+(define-condition unknown-managed-subagent (subagent-runtime-error)
+  ((identifier :initarg :identifier
+               :reader unknown-managed-subagent-identifier))
+  (:report (lambda (condition stream)
+             (format stream "No managed subagent matches ~S."
+                     (unknown-managed-subagent-identifier condition))))
+  (:documentation "Signaled when a managed subagent name/session id is unknown."))
+
+(define-condition duplicate-managed-subagent (subagent-runtime-error)
+  ((identifier :initarg :identifier
+               :reader duplicate-managed-subagent-identifier))
+  (:report (lambda (condition stream)
+             (format stream "A managed subagent already uses name/session id ~S."
+                     (duplicate-managed-subagent-identifier condition))))
+  (:documentation "Signaled when a managed subagent name or session id is already in use."))
+
+
+(define-condition invalid-orchestration-target (orchestration-error)
+  ((reason :initarg :reason
+           :reader invalid-orchestration-target-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid orchestration target: ~A"
+                     (invalid-orchestration-target-reason condition))))
+  (:documentation "Signaled when a durable log/handle target is malformed."))

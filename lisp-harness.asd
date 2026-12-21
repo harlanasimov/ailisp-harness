@@ -145,15 +145,20 @@
 (asdf:defsystem "lisp-harness/orchestration"
   :description "Skill loading/selection, sequential workflow definitions/execution, and isolated budgeted subagent orchestration."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent")
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
+               "lisp-harness/agent" "lisp-harness/session")
   :pathname "src/orchestration"
   :serial t
   :components ((:file "package")
                (:file "conditions")
                (:file "util")
                (:file "skill")
+               (:file "skill-catalog")
+               (:file "task")
+               (:file "planning")
                (:file "workflow")
-               (:file "subagent")))
+               (:file "subagent")
+               (:file "subagent-runtime")))
 
 (asdf:defsystem "lisp-harness/control"
   :description "SLY/SLIME-friendly control plane and read-only inspection for kernels, plugins, sessions, and agent traces."

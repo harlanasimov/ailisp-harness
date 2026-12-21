@@ -23,6 +23,7 @@ around an LLM API.
 **M12 — LLM streaming protocol v2, cancellation, and fault/replay test support (complete)**
 **M13 — Concrete provider adapters and external credential resolution (complete)**
 **M14 — Plugin kernel 2.0: services, effects, scopes, and layered configuration (complete)**
+**M15 — Orchestration 2.0: skills catalog, durable subagents, teams, planning (complete)**
 
 M1 delivers:
 
@@ -341,6 +342,42 @@ M14 delivers:
   transaction records (`kernel-config-data`, `kernel-services-data`,
   `kernel-transactions-data`, and renderers).
 
+M15 delivers:
+
+- Layered skill catalog (`<skill-catalog>`, `<skill-layer>`) with
+  `bundled < user < local < project` override priority, deterministic reload and
+  provenance, scoped skill resolution, revisioned visibility invalidation, and
+  durable model-facing catalog injection through superseding `instruction`
+  events.
+- Lazy `:skill` loader tool (`skill-loader-tool-definition`,
+  `skill-loader-handler`, `install-skill-loader`, `make-skill-loader-executor`)
+  that loads full instructions on demand while the catalog message contains
+  metadata only.
+- Durable task DAG (`<task-store>`, `<task-record>`): task statuses,
+  `blockedBy` edges with cycle/unknown checks, owner ids, advisory write scopes,
+  compare-and-set revisions, deterministic projections/replay, and model tools
+  (`:task_create`, `:task_update`, `:task_query`).
+- Planning and background primitives over durable extension events: todo write
+  event/tool, soft plan mode plus `:exit_plan` tool, same-session goals with
+  continuation counts/messages, background job host with `registered`/`settled`
+  lifecycle events, bounded output ring, one-shot/recurring schedules, and job
+  tools (`:job_list`, `:job_status`, `:job_run`).
+- Managed subagent runtime (`<subagent-manager>`, `<managed-subagent>`): named
+  provider registry with local spawn/fork providers, optional external adapter
+  interface generics, async handles, durable child session ownership through a
+  session backend, fork from parent session history via `session-fork`,
+  `max-active-subagents`/`max-depth` limits, name/session-id lookup, message
+  delivery, interrupt, wait, cancel, and structured child results with
+  name/session/depth/fork metadata.
+- Durable sequential workflows: extension-event run/step records, projection
+  and replay, structured step outputs through output parsers, cancellation
+  tokens, synchronous approval boundaries, and `resume-workflow` from the
+  projected next unfinished step without rerunning completed steps.
+- Generic safe `<extension-event>` added to the agent event model and session
+  serialization codec for deterministic orchestration domain records.
+- New FiveAM suite `:lisp-harness.orchestration.m15`
+  (`tests/orchestration-m15-tests.lisp`).
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -647,11 +684,15 @@ lisp-harness/
 │   │   └── fixture.lisp            # Session replay fixtures
 │   ├── orchestration/
 │   │   ├── package.lisp            # Public orchestration API exports
-│   │   ├── conditions.lisp         # Skill/workflow/subagent conditions
-│   │   ├── util.lisp               # Internal validation/reading helpers
-│   │   ├── skill.lisp              # Skills, registry, selection, loading
-│   │   ├── workflow.lisp           # Workflow definitions, templates, execution
-│   │   └── subagent.lisp           # Subagent specs, isolation, budgets, results
+│   │   ├── conditions.lisp         # Skill/catalog/task/planning/workflow/subagent conditions
+│   │   ├── util.lisp               # Validation, reading, durable extension helpers
+│   │   ├── skill.lisp              # Skills, registry, selection, descriptor loading
+│   │   ├── skill-catalog.lisp      # Layered catalog, injection, lazy :skill tool
+│   │   ├── task.lisp               # Durable task DAG, projections, task tools
+│   │   ├── planning.lisp           # Todos, plan mode, goals, background jobs/tools
+│   │   ├── workflow.lisp           # Workflow definitions, durable runs, resume
+│   │   ├── subagent.lisp           # Subagent specs, isolation, budgets, sync runs
+│   │   └── subagent-runtime.lisp   # Providers, async managers, fork, limits
 │   ├── context/
 │   │   ├── package.lisp            # Public context governance API exports
 │   │   ├── conditions.lisp         # Context governance conditions
@@ -698,6 +739,7 @@ lisp-harness/
 │   ├── session-m9-tests.lisp
 │   ├── context-governance-tests.lisp
 │   ├── orchestration-tests.lisp
+│   ├── orchestration-m15-tests.lisp
 │   ├── control-tests.lisp
 │   ├── example-plugin-tests.lisp
 │   └── kernel-v2-tests.lisp
@@ -731,6 +773,16 @@ lisp-harness/
 - **Transactional plugin operations** — replacement/unload validate before
   mutation, restore context snapshots and restart the old plugin on failure, and
   record audit transactions with explicit rollback classification.
+- **Layered skill catalog and lazy loading** — `bundled < user < local <
+  project` discovery with scoped registries, durable superseding catalog
+  messages, and an on-demand `:skill` loader tool.
+- **Durable orchestration records** — safe generic extension events project into
+  deterministic task DAGs, todo/plan/goal/job state, and durable workflow
+  runs/steps; compare-and-set task updates, bounded job output rings, and
+  workflow cancellation/approval/resumption are supported.
+- **Managed subagents** — named spawn/fork providers, durable child sessions,
+  fork history inheritance, capacity/depth limits, async wait/cancel/interrupt
+  and message delivery, with structured child results.
 - **Structured events** — observers receive `<lifecycle-event>` objects for
   transitions and failures; observer errors are isolated and recorded.
 - **Manifest-driven loading** — `plugins/*/plugin.sexp` descriptors map plugin
@@ -904,6 +956,17 @@ lisp-harness/
   project/local layers, schema validation, dumps, renderers, and startup
   diagnostics); there is no external settings file/environment loader or
   profile resolver, and marketplace/module HMR remains deferred.
+- M15 orchestration state is durable through session logs/handles and
+  extension events, but manager/runtime registries (subagent handles, job
+  schedules, resolver caches) are reconstructed only from stored sessions/events
+  by callers; there is no daemon that rehydrates active background jobs or
+  running subagents after restart. Job output rings are bounded in-memory and
+  job runs are synchronous when `run-due-jobs` or `job-manager-run-job` is
+  called (no OS timer thread); schedules are in-memory. Todo/plan/goal state is
+  same-session and advisory; workflows remain sequential with synchronous
+  approval hooks and no parallel/DAG or scripted PTC engine. Extension-event
+  data must be safe serializable values, and workflow structured output parsers
+  must return such values to persist.
 - Permission roots and process allowlists are canonicalized at declaration time;
   changing filesystem symlinks concurrently between authorization and I/O is a
   residual TOCTOU risk inherent to path-based checks in-process.

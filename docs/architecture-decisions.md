@@ -1792,3 +1792,153 @@ state or leaving partial contributions on failure.
   `kernel-transactions` and the control plane; failed old-plugin restart is
   explicitly reported as `:rollback-failed` rather than silently claimed as
   success.
+
+## ADR-0054: Generic durable extension events for orchestration state
+
+**Status:** Accepted (M15)
+
+**Context:** M15 needs durable, replayable records for skill-catalog injections,
+task DAGs, todo/plan/goal/background-job state, and workflow runs/steps, while
+keeping the agent event model independent of orchestration domain classes.
+Adding domain classes to the agent log would couple layers and require codec
+changes for every new feature.
+
+**Decision:** Add one generic `<extension-event>` session event carrying a
+symbol `kind`, safe recursively serializable data (symbols/strings/reals/NIL/T
+and proper lists), and optional source. Extension events are log-only for model
+projection, ignored by recovery, validated on encode/decode, and supported by
+session log/fixture persistence. Orchestration modules append extension events
+through shared log/handle helpers and build deterministic projections by
+folding events in sequence order. Session-backed task/planning/job/workflow
+stores flush durable handles at mutation boundaries.
+
+**Consequences:**
+
+- Orchestration durability reuses M8/M9 event logs, handles, backends, replay,
+  and fixtures without changing the agent loop or adding new dependencies.
+- Extension payloads are intentionally limited to safe serializable data;
+  arbitrary objects/conditions must be summarized to text/structured data.
+- Domain-specific validation/projection remains in orchestration modules, and
+  there is no global registry/schema for extension kinds.
+
+## ADR-0055: Layered skill catalog with durable superseding catalog messages and lazy loading
+
+**Status:** Accepted (M15)
+
+**Context:** Loading every skill's full instructions eagerly wastes context and
+made skill discovery flat. The harness needs deterministic layered precedence,
+scoped overrides, model-visible catalog state tracked durably in the session,
+and an on-demand loader tool without hiding the full skill registry API.
+
+**Decision:** Introduce `<skill-layer>`/`<skill-catalog>` with standard
+priorities (`:bundled` 0, `:user` 10, `:local` 20, `:project` 30, unknown 100,
+explicit override), id-sorted deterministic registries, duplicate detection per
+layer, higher-layer override, and per-id provenance. The catalog owns a scoped
+skill registry so M14 scoped contributions still override local entries.
+`skill-catalog-reload`/`add-layer`/`remove-layer`/`invalidate` manage a
+monotonic visibility revision. `inject-skill-catalog` renders metadata-only
+catalog text into a system `instruction` event sourced `"skill-catalog"` with
+revision/digest metadata and supersedes the previous catalog instruction when
+stale or forced; `skill-catalog-injected-p` checks freshness. A lazy `:skill`
+tool returns full instructions on demand (case-insensitive id resolution), with
+handlers/executor helpers and registry installation.
+
+**Consequences:**
+
+- Model context contains only skill metadata until the model calls `:skill`;
+  catalog updates supersede stale messages while preserving the full log.
+- Reload/invalidation is explicit (no filesystem watcher); catalog message
+  injection requires a session log/handle; `skill.sexp` remains the descriptor
+  format (no markdown front matter or typed skill parameter schema).
+
+## ADR-0056: Durable task DAG, planning state, and background job host
+
+**Status:** Accepted (M15)
+
+**Context:** Agents need durable coordination state across turns/restarts:
+tasks with dependencies and compare-and-set revisions, todos/plan/goals in the
+same session, and host-scheduled background jobs with observable output and
+settled lifecycle.
+
+**Decision:** Implement event-sourced projections over extension events:
+`<task-record>`/`<task-store>` with string ids, closed statuses, `blockedBy`
+reference and cycle validation, owner, advisory write scopes, metadata, and
+compare-and-set `:expected-revision` updates; `:task_create`/`:task_update`/
+`:task_query` model tools. Implement todo-list write events, advisory soft plan
+mode with an `:exit_plan` tool, same-session goal events with continuation/
+completion/cancellation and continuation message helper, and `<job-manager>`
+with registered/started/settled events, bounded in-memory output ring, one-shot
+and recurring schedules fired by `run-due-jobs`, and job tools. All mutations
+validate untrusted tool/input data and flush handles.
+
+**Consequences:**
+
+- Task DAG projections and replay are deterministic and CAS-safe for stale
+  writers; write scopes are advisory metadata, not enforced locks.
+- Jobs run synchronously in the host tick/thread; schedules and output rings
+  live in memory (schedules are not durable across restarts and output lines are
+  not individually durable). Plan mode is advisory, not a hard tool gate.
+
+## ADR-0057: Managed subagent providers with durable child sessions and fork history
+
+**Status:** Accepted (M15)
+
+**Context:** Synchronous `run-subagent` helpers had no naming/provider registry,
+no durable child session ownership, no fork history, no concurrency controls,
+and no wait/message/cancel lifecycle. External agent backends may later need an
+adapter seam.
+
+**Decision:** Add `<subagent-provider-registry>` and `<subagent-provider>` base
+with local spawn/fork providers (defaults `:local`/`:fork`) plus adapter
+generics `subagent-provider-open-session` and `subagent-provider-run`.
+`<subagent-manager>` owns providers, a session backend, `max-active-subagents`,
+`max-depth`, defaults, and name/session-id handle maps. Spawn validates
+provider/parent/depth/capacity/uniqueness/live scope, synchronously opens a
+durable child write session (new session for spawn or `session-fork` with
+inherited history/lineage for fork), then runs a local provider in an SBCL
+thread (synchronous fallback). Local runs create an agent backed by the child
+session log with checkpointing, persist `:subagent` lifecycle extension events,
+flush/close the handle, and return extended `<subagent-run-result>` metadata
+(name/session-id/depth/forked-p). Handles support polling wait, cooperative
+cancel, interrupt, and durable message-event delivery.
+
+**Consequences:**
+
+- Forked subagents have independent durable sessions inheriting parent history,
+  while names and session ids resolve through the same manager map; capacity
+  and depth limits are enforced before starting work.
+- Manager state is in-memory and not rehydrated after restart; wait polls rather
+  than using condition variables; concurrent message/log writes rely on caller
+  coordination because the session log is not a multi-writer store; external
+  ACP/Codex/Claude/DSH clients are not implemented, only the adapter interface.
+
+## ADR-0058: Durable workflow runs with structured outputs, approval, cancellation, and resume
+
+**Status:** Accepted (M15)
+
+**Context:** Sequential workflows returned in-memory results only, had no
+durable step trace, structured output channel, cancellation/approval boundaries,
+or ability to continue after interruption, while a scripted PTC workflow engine
+is explicitly out of scope.
+
+**Decision:** Extend `<workflow-step>` with an optional output parser and
+results/run results with structured outputs and run id. `run-workflow` accepts
+optional event log/handle, run id, cancellation token, and synchronous approval
+hook, and records `:workflow` extension events (`run-started`, `run-resumed`,
+`step-started`, `step-finished`, `run-finished`) including next-step-index,
+status/stop reason, condition text, outputs, and safe structured outputs.
+`project-workflow-runs`/`project-workflow-run` fold deterministic run state.
+Cancellation checks stop before/during steps with `workflow-cancelled`;
+approval denials stop with `workflow-approval-denied`; step errors keep the
+existing stop-on-first-error behavior while being persisted. `resume-workflow`
+restores prior successful results/outputs from projection and continues at the
+next unfinished step without rerunning completed steps.
+
+**Consequences:**
+
+- Workflow progress is replayable and resumable in the same durable session
+  log, with structured outputs and clear approval/cancellation outcomes.
+- Workflows remain sequential single-factory runs without branching/parallel
+  execution or a PTC engine; approval hooks are synchronous; resume requires the
+  same workflow definition/log and prior reconstructed step results lack agent
+  run objects; structured output parsers must return extension-safe values.

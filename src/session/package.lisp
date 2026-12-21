@@ -286,6 +286,11 @@
                 #:instruction-event-truncated-p
                 #:instruction-event-supersedes
                 #:instruction-event-metadata
+                #:<extension-event>
+                #:make-extension-event
+                #:extension-event-kind
+                #:extension-event-data
+                #:extension-event-source
                 #:<session-log>
                 #:make-session-log
                 #:session-log-events

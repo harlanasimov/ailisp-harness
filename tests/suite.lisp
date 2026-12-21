@@ -99,6 +99,10 @@
   :in :lisp-harness
   :description "Skills, workflows, and subagent orchestration tests.")
 
+(def-suite :lisp-harness.orchestration.m15
+  :in :lisp-harness.orchestration
+  :description "M15 layered skill catalog, durable tasks, planning, background jobs, managed subagents, and durable workflows.")
+
 (def-suite :lisp-harness.control
   :in :lisp-harness
   :description "Emacs/SLY control plane and inspection tests.")

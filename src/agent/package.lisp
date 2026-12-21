@@ -268,6 +268,11 @@
    #:instruction-event-truncated-p
    #:instruction-event-supersedes
    #:instruction-event-metadata
+   #:<extension-event>
+   #:make-extension-event
+   #:extension-event-kind
+   #:extension-event-data
+   #:extension-event-source
    ;; Session log and projections
    #:<session-log>
    #:make-session-log

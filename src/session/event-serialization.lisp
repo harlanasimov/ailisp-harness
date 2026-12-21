@@ -246,6 +246,11 @@
            :truncated-p (instruction-event-truncated-p event)
            :supersedes (copy-list (instruction-event-supersedes event))
            :metadata (copy-list (instruction-event-metadata event))))
+    ((typep event '<extension-event>)
+     (list :extension
+           :kind (extension-event-kind event)
+           :data (extension-event-data event)
+           :source (extension-event-source event)))
     (t
      (%invalid-data (format nil "Unsupported session event ~S." event)))))
 
@@ -471,6 +476,15 @@
         :truncated-p (getf plist :truncated-p nil)
         :supersedes (getf plist :supersedes nil)
         :metadata (getf plist :metadata nil))))
+    (:extension
+     (let ((plist (%require-tag form :extension "extension event")))
+       (make-extension-event
+        :sequence sequence
+        :turn turn
+        :step step
+        :kind (getf plist :kind)
+        :data (getf plist :data nil)
+        :source (getf plist :source nil))))
     (otherwise
      (%invalid-data (format nil "Unknown session event payload type ~S." (first form))))))
 

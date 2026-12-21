@@ -1079,3 +1079,68 @@ SUPERSEDES lists prior instruction-event sequences replaced after file edits."))
                  :truncated-p truncated-p
                  :supersedes supersedes
                  :metadata metadata))
+
+;;; Generic durable extension/domain events
+
+(defun %valid-extension-value-p (value &optional (depth 0))
+  (and (<= depth 32)
+       (cond
+         ((or (null value) (eq value t) (symbolp value)) t)
+         ((stringp value) t)
+         ((realp value) t)
+         ((consp value)
+          (and (listp (cdr (last value)))
+               (every (lambda (item) (%valid-extension-value-p item (1+ depth)))
+                      value)))
+         (t nil))))
+
+(defclass <extension-event> (<session-event>)
+  ((kind :initarg :kind
+         :reader extension-event-kind)
+   (data :initarg :data
+         :initform nil
+         :reader %extension-event-data)
+   (source :initarg :source
+           :initform nil
+           :reader extension-event-source))
+  (:documentation "Generic durable event carrying a namespaced extension KIND and safe data.
+
+Orchestration subsystems (skills catalog, tasks, planning, background jobs,
+workflows, subagent lifecycle) use extension events for deterministic durable
+projections without coupling the agent log to domain classes."))
+
+(defmethod session-event-type ((event <extension-event>))
+  (declare (ignore event))
+  :extension)
+
+(defmethod initialize-instance :after ((event <extension-event>) &key)
+  (let ((kind (extension-event-kind event))
+        (data (slot-value event 'data))
+        (source (extension-event-source event)))
+    (unless (and kind (symbolp kind))
+      (%invalid-event (format nil "Extension event kind must be a non-nil symbol, got ~S."
+                              kind)))
+    (unless (%valid-extension-value-p data)
+      (%invalid-event (format nil "Extension event data must be a safe serializable datum, got ~S."
+                              data)))
+    (unless (or (null source) (stringp source) (symbolp source))
+      (%invalid-event (format nil "Extension event source must be NIL, a string, or symbol, got ~S."
+                              source)))
+    (setf (slot-value event 'data) (copy-tree data)
+          (slot-value event 'source)
+          (if (stringp source) (copy-seq source) source))))
+
+(defun extension-event-data (event)
+  "Return a fresh copy of EVENT's safe data datum."
+  (check-type event <extension-event>)
+  (copy-tree (%extension-event-data event)))
+
+(defun make-extension-event (&key kind data source turn step (sequence 0))
+  "Create an <EXTENSION-EVENT>."
+  (make-instance '<extension-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :kind kind
+                 :data data
+                 :source source))
