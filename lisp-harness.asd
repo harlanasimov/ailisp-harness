@@ -20,6 +20,22 @@
                              (:file "loader"))))
   :in-order-to ((test-op (test-op "lisp-harness-tests"))))
 
+(asdf:defsystem "lisp-harness/llm"
+  :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, retries, timeouts, error mapping, and a deterministic fake provider."
+  :version "0.1.0"
+  :depends-on ("lisp-harness")
+  :pathname "src/llm"
+  :serial t
+  :components ((:file "package")
+               (:file "protocol")
+               (:file "conditions")
+               (:file "model")
+               (:file "errors")
+               (:file "provider")
+               (:file "retry")
+               (:file "fake")
+               (:file "client")))
+
 (asdf:defsystem "lisp-harness/plugin-example"
   :description "Minimal example plugin demonstrating the lisp-harness plugin protocol."
   :version "0.1.0"

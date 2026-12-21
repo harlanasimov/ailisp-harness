@@ -10,6 +10,7 @@ around an LLM API.
 
 **M0 — Engineering bootstrap (complete)**
 **M1 — Plugin Kernel (complete)**
+**M2 — LLM Provider abstraction (complete)**
 
 M1 delivers:
 
@@ -25,9 +26,20 @@ M1 delivers:
 - Optional dependencies, minimum/maximum version requirements, and aggregated
   missing-dependency reporting.
 
-The Agent Runtime, LLM provider abstraction, tool execution, session
-persistence, skills/workflows, subagents, and Emacs integration are planned for
-later milestones. See [docs/roadmap.md](docs/roadmap.md).
+M2 delivers:
+
+- Provider-independent message, request, response, token usage, and stream
+  event models with validation.
+- Generic-function protocol for completion and streaming plus `collect-llm-stream`.
+- Provider registry resolved through the kernel context.
+- Deterministic scripted fake provider for tests and local development.
+- Retry policy with exponential backoff, per-attempt timeout handling,
+  rate-limit `retry-after` support, and canonical provider error mapping.
+- Context diagnostics integration for retry warnings; no hardcoded credentials.
+
+The Agent Runtime, tool execution, session persistence, skills/workflows,
+subagents, and Emacs integration are planned for later milestones. See
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -64,6 +76,23 @@ Run the example plugin through the manifest loader:
    lisp-harness.plugin.example:+greeting-service-key+))
 ```
 
+Run the deterministic fake LLM provider through a context-resolved registry:
+
+```lisp
+(asdf:load-system "lisp-harness/llm")
+(let* ((context (lisp-harness.kernel:make-context))
+       (provider (lisp-harness.llm:make-fake-provider
+                  :id :fake
+                  :responses (list "hello from fake")))
+       (request (lisp-harness.llm:make-completion-request
+                 :model "fake-model"
+                 :messages (list (lisp-harness.llm:make-user-message "Hi")))))
+  (lisp-harness.llm:install-provider-registry
+   context
+   (lisp-harness.llm:make-provider-registry :providers (list provider)))
+  (lisp-harness.llm:complete-with-context context :fake request))
+```
+
 ## Running tests and checks
 
 Run the test suite:
@@ -95,26 +124,36 @@ sbcl --noinform --non-interactive \
 lisp-harness/
 ├── AGENTS.md                       # Development rules for coding agents
 ├── README.md
-├── lisp-harness.asd                # Core kernel + example plugin systems
+├── lisp-harness.asd                # Kernel, LLM, and example plugin systems
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
 │   └── check.sh                    # Clean compile (zero warnings) + tests
 ├── src/
-│   └── kernel/
-│       ├── package.lisp            # Public kernel API exports
-│       ├── protocol.lisp           # Plugin, observer, and config generics
-│       ├── conditions.lisp         # Condition hierarchy
-│       ├── context.lisp            # Dependency-injection context
-│       ├── diagnostics.lisp        # Context-injected diagnostics sinks
-│       ├── events.lisp             # Lifecycle events and recording observer
-│       ├── config.lisp             # Plugin configuration validation
-│       ├── versions.lisp           # Version parsing and requirement checks
-│       ├── plugin.lisp             # <plugin> base class
-│       ├── kernel.lisp             # <kernel> registry, lifecycle, observers
-│       ├── dynamic.lisp            # Dynamic start/stop/unload/replace
-│       ├── introspection.lisp      # Snapshots and describe functions
-│       └── loader.lisp             # Descriptors, catalog, and ASDF loading
+│   ├── kernel/
+│   │   ├── package.lisp            # Public kernel API exports
+│   │   ├── protocol.lisp           # Plugin, observer, and config generics
+│   │   ├── conditions.lisp         # Condition hierarchy
+│   │   ├── context.lisp            # Dependency-injection context
+│   │   ├── diagnostics.lisp        # Context-injected diagnostics sinks
+│   │   ├── events.lisp             # Lifecycle events and recording observer
+│   │   ├── config.lisp             # Plugin configuration validation
+│   │   ├── versions.lisp           # Version parsing and requirement checks
+│   │   ├── plugin.lisp             # <plugin> base class
+│   │   ├── kernel.lisp             # <kernel> registry, lifecycle, observers
+│   │   ├── dynamic.lisp            # Dynamic start/stop/unload/replace
+│   │   ├── introspection.lisp      # Snapshots and describe functions
+│   │   └── loader.lisp             # Descriptors, catalog, and ASDF loading
+│   └── llm/
+│       ├── package.lisp            # Public LLM API exports
+│       ├── protocol.lisp           # Provider and stream generics
+│       ├── conditions.lisp         # LLM and provider condition hierarchy
+│       ├── model.lisp              # Messages, requests, responses, streams
+│       ├── errors.lisp             # Status mapping and retry classification
+│       ├── provider.lisp           # Provider base class and registry
+│       ├── retry.lisp              # Retry policy, backoff, and timeouts
+│       ├── fake.lisp               # Deterministic scripted fake provider
+│       └── client.lisp             # Context-based completion/stream helpers
 ├── plugins/
 │   └── example/
 │       ├── package.lisp
@@ -132,6 +171,10 @@ lisp-harness/
 │   ├── dynamic-tests.lisp
 │   ├── introspection-tests.lisp
 │   ├── loader-tests.lisp
+│   ├── llm-test-helpers.lisp
+│   ├── llm-model-tests.lisp
+│   ├── llm-provider-tests.lisp
+│   ├── llm-retry-tests.lisp
 │   └── example-plugin-tests.lisp
 └── docs/
     ├── architecture.md
@@ -158,8 +201,16 @@ lisp-harness/
 - **Manifest-driven loading** — `plugins/*/plugin.sexp` descriptors map plugin
   ids to ASDF systems and factories; loading never starts a plugin
   automatically.
-- **Separated systems** — the example plugin and tests are separate ASDF
-  systems that depend on the core, demonstrating the intended decoupling.
+- **LLM provider abstraction** — `lisp-harness/llm` defines provider,
+  completion, and streaming protocols, resolved through a context-owned
+  registry; it does not depend on any concrete LLM API.
+- **Deterministic fake provider** — scripted completion/stream behaviors,
+  error injection, call recording, and stream iteration for tests.
+- **Resilience layer** — canonical provider error hierarchy, HTTP-style status
+  mapping, retry policy with exponential backoff, `retry-after` support,
+  per-attempt timeouts, and diagnostics reporting.
+- **Separated systems** — the LLM layer, example plugin, and tests are separate
+  ASDF systems that depend on the core, demonstrating the intended decoupling.
 
 ## Documentation
 
@@ -170,8 +221,15 @@ lisp-harness/
 
 ## Current limitations
 
-- No Agent Runtime, LLM provider, tool system, memory, sessions, workflows, or
-  Emacs interface yet.
+- No Agent Runtime, tool system, memory, sessions, workflows, or Emacs
+  interface yet; no concrete LLM HTTP provider adapters are implemented.
+- Real provider adapters must resolve API credentials from environment or
+  external configuration; no credentials belong in source or the abstraction.
+- Timeout enforcement uses SBCL's `sb-ext:with-timeout`; other implementations
+  currently fall back to no timeout.
+- Retries cover completion calls and stream establishment, not mid-stream
+  iteration failures.
+- Stream backoff uses deterministic exponential delays without jitter.
 - Kernels cannot be restarted after shutdown; create a new kernel instance.
 - Version strings are numeric dotted components (for example `1.2.3`); semver
   pre-release and build metadata are not supported.

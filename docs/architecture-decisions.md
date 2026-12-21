@@ -351,3 +351,139 @@ checks required dependencies are already started, signaling
   sets per plugin.
 - Future version models can extend `compare-versions` without changing the
   requirement schema.
+
+## ADR-0016: LLM provider abstraction as a separate system above the kernel
+
+**Status:** Accepted (M2)
+
+**Context:** The kernel must remain capability-free, while the agent runtime
+needs a provider-independent chat/completion and streaming interface. Concrete
+adapters will vary by API and transport and must not leak into kernel or agent
+logic.
+
+**Decision:** Implement the LLM abstraction in a separate ASDF system
+`lisp-harness/llm` (package `lisp-harness.llm`) that depends on `lisp-harness`
+for context and diagnostics. Model messages, token usage, completion requests,
+completion responses, and stream events as validated CLOS value objects.
+Expose generic functions `provider-complete` and `provider-stream` on
+`<llm-provider>` and a cursor-based stream protocol (`llm-stream-next`,
+`llm-stream-close`) with explicit `<text-delta>` and `<stream-finish>` events,
+plus `collect-llm-stream` for draining.
+
+**Consequences:**
+
+- The dependency direction is enforced by ASDF: kernel never depends on LLM.
+- Providers implement a small generic-function surface and return validated
+  value objects.
+- Streaming consumers can process chunks incrementally or drain deterministically.
+- Multimodal content, tool-call payloads, and richer finish metadata will extend
+  the model rather than change the transport layer.
+
+## ADR-0017: Provider registry resolved through the kernel context
+
+**Status:** Accepted (M2)
+
+**Context:** Provider selection must be explicit and testable, without global
+registries or provider instances baked into call sites.
+
+**Decision:** Provide `<provider-registry>` mapping non-nil symbol provider ids
+to provider instances and preserving registration order. Install a registry in
+a kernel `<context>` under `+provider-registry-context-key+` with
+`install-provider-registry`; resolve providers by id with `resolve-provider`,
+which signals `provider-registry-missing` or `unknown-provider`. Managed entry
+points `complete-with-context` and `stream-with-context` resolve through this
+context path.
+
+**Consequences:**
+
+- Tests and applications can create isolated contexts with distinct providers.
+- Provider lookup failures are explicit structured conditions.
+- Provider selection can later be driven by plugin configuration without
+  changing the LLM protocol.
+- Callers using raw `provider-complete`/`provider-stream` still need a provider
+  object; the context layer adds resolution, retries, and diagnostics.
+
+## ADR-0018: Deterministic scripted fake provider
+
+**Status:** Accepted (M2)
+
+**Context:** LLM-facing tests must be fast, deterministic, and free of network
+access, while still exercising retries, errors, streaming, mid-stream failures,
+and timeouts.
+
+**Decision:** Implement `<fake-provider>` with separate scripted queues for
+completion and stream behaviors. Behaviors may be strings, prebuilt response
+objects, condition instances, or plists describing content, finish reason,
+usage, delays, setup errors, mid-stream errors after an event count, chunk
+delays, and explicit events. The last behavior repeats after the queue is
+exhausted. Every call is recorded in chronological order and exposed through
+`fake-provider-calls` / `fake-provider-clear-calls`.
+
+**Consequences:**
+
+- Tests can assert request flow, retry attempt counts, and streaming behavior
+  without real timers or network calls.
+- Optional `:delay` / `:chunk-delay` behaviors allow real timeout tests with
+  short deadlines.
+- The fake provider is test tooling, not a production model implementation.
+
+## ADR-0019: Canonical errors, status mapping, retries, and timeouts
+
+**Status:** Accepted (M2)
+
+**Context:** Provider failures have heterogeneous shapes (timeouts, rate limits,
+auth failures, malformed responses, transport errors). Agent logic needs a
+uniform, inspectable classification and bounded retry behavior without leaking
+provider-specific details.
+
+**Decision:** Define `llm-error` (subclass of kernel `harness-error`) and a
+canonical `provider-error` hierarchy with retryable subclasses
+(`provider-timeout-error`, `provider-rate-limit-error` with `retry-after`,
+`provider-transient-error`) and non-retryable subclasses
+(`provider-authentication-error`, `provider-invalid-request-error`,
+`provider-response-error`, `provider-unexpected-error`). `map-provider-status`
+maps HTTP-style status codes to these conditions; `make-provider-error` builds
+conditions by kind; `retryable-error-p` classifies them.
+
+`<retry-policy>` defines `max-attempts`, `base-delay`, `max-delay`, and
+`multiplier`; `retry-policy-delay` computes capped exponential backoff.
+`call-with-retry` applies per-attempt timeout (`sb-ext:with-timeout` on SBCL,
+mapped to `provider-timeout-error`), retries only retryable errors up to the
+attempt limit, honors `retry-after` when larger than computed backoff, accepts an
+injectable `sleep-function`, invokes an optional `on-retry` callback, and maps
+non-provider errors to `provider-unexpected-error`. `complete-with-context` and
+`stream-with-context` integrate retries, timeout, response/stream type
+validation, and `:warn` diagnostics on retries.
+
+**Consequences:**
+
+- Agent and UI layers can classify provider failures uniformly and inspect
+  cause/status metadata.
+- Tests inject sleep functions for deterministic backoff assertions.
+- Retries cover completion calls and stream establishment; mid-stream errors are
+  surfaced rather than replaying partial output.
+- Timeout enforcement is SBCL-specific; other implementations currently call the
+  operation without a deadline.
+- Backoff is deterministic (no jitter); jitter can be added later as policy
+  configuration.
+
+## ADR-0020: Credential policy for LLM providers
+
+**Status:** Accepted (M2)
+
+**Context:** The harness must never ship hardcoded API keys or leak secrets into
+logs, prompts, or persisted configuration.
+
+**Decision:** The LLM abstraction carries no credentials. Future concrete
+provider adapters must resolve API keys and endpoints from environment variables
+or external configuration, must not define credential literals in source, and
+must not log or persist secret values. Diagnostics data must exclude secrets.
+The fake provider requires no credentials.
+
+**Consequences:**
+
+- No credentials exist in the repository or default runtime.
+- Provider adapter tasks must include configuration resolution and redaction in
+  their acceptance criteria.
+- Tests for real adapters will use fake transports or injected credential
+  providers rather than live secrets.

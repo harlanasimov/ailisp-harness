@@ -35,6 +35,22 @@
   :in :lisp-harness
   :description "Plugin descriptor, catalog, and loader tests.")
 
+(def-suite :lisp-harness.llm
+  :in :lisp-harness
+  :description "LLM provider abstraction tests.")
+
+(def-suite :lisp-harness.llm.model
+  :in :lisp-harness.llm
+  :description "LLM message, request, response, and stream model tests.")
+
+(def-suite :lisp-harness.llm.provider
+  :in :lisp-harness.llm
+  :description "Provider registry, context resolution, and fake provider tests.")
+
+(def-suite :lisp-harness.llm.retry
+  :in :lisp-harness.llm
+  :description "Retry policy, timeout, error mapping, and client helper tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

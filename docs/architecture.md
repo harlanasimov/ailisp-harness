@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M1) and the
+This document describes the current architecture of Lisp Harness (M2) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,9 +15,9 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M1)
+## Current scope (M2)
 
-M0 delivered the engineering foundation and minimal plugin kernel. M1 turns the
+M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
 
 - declarative plugin configuration with validation (`config.lisp`);
@@ -30,8 +30,20 @@ kernel into a production-ready extension foundation:
   reporting (`versions.lisp`, `kernel.lisp`);
 - expanded FiveAM suite and `scripts/check.sh` (clean compile + tests).
 
-It intentionally does **not** implement agents, LLM providers, tools, memory,
-sessions, workflows, subagents, or the Emacs interface.
+M2 adds a provider-independent LLM layer in the separate `lisp-harness/llm`
+system:
+
+- message, token usage, completion request/response, and stream event models;
+- generic-function completion and streaming protocols;
+- provider registry resolved through the kernel context;
+- deterministic scripted fake provider with call recording;
+- canonical provider error hierarchy, HTTP-style status mapping, retry policy
+  with exponential backoff, and per-attempt timeout handling;
+- context diagnostics integration for retry warnings.
+
+It intentionally does **not** implement the agent runtime, concrete LLM HTTP
+provider adapters, tools, memory, sessions, workflows, subagents, or the Emacs
+interface.
 
 ## Layered view
 
@@ -40,13 +52,15 @@ sessions, workflows, subagents, or the Emacs interface.
   ┌─────────────────────────────────────────────┐
   │ Emacs interface / introspection             │  M7
   ├─────────────────────────────────────────────┤
-  │ Agent Runtime                               │  M2–M6
+  │ Agent Runtime                               │  M3–M6
   │  agent loop · tools · sessions · skills     │
   │  workflows · subagents                      │
   ├─────────────────────────────────────────────┤
-  │ LLM Provider abstraction                    │  M2+
+  │ LLM Provider abstraction (implemented M2)   │
+  │  messages · requests · responses · streams  │
+  │  provider protocol · registry · retry · fake│
   ├─────────────────────────────────────────────┤
-  │ Plugin Kernel (implemented)                 │
+  │ Plugin Kernel (implemented M0–M1)           │
   │  registry · lifecycle · config · events     │
   │  diagnostics · introspection · loader       │
   │  <kernel> · <plugin> · <context>            │
@@ -55,16 +69,19 @@ sessions, workflows, subagents, or the Emacs interface.
 ```
 
 The kernel is the foundation: it must remain independent of any specific
-capability. Future agent, provider, tool, and session modules will be built on
-top of the kernel interfaces (or delivered as plugins), never inside it.
+capability. The LLM layer depends on the kernel for the context and diagnostics
+services; the kernel never depends on the LLM layer. Future agent, tool, and
+session modules will be built on top of these interfaces (or delivered as
+plugins), never inside the kernel.
 
 ## Source layout and ASDF systems
 
 | System | Path | Responsibility |
 | --- | --- | --- |
 | `lisp-harness` | `src/kernel/` | Core plugin kernel |
+| `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, LLM, and example plugin |
 
 Load order inside the core system is serial:
 
@@ -83,6 +100,18 @@ Load order inside the core system is serial:
 12. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
 13. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
 
+Load order inside `lisp-harness/llm` is serial:
+
+1. `package.lisp` — exports the public LLM API.
+2. `protocol.lisp` — provider, stream, and retryability generics.
+3. `conditions.lisp` — LLM and provider condition hierarchy.
+4. `model.lisp` — messages, token usage, requests, responses, stream events.
+5. `errors.lisp` — status-code mapping and retryable error classification.
+6. `provider.lisp` — `<llm-provider>` base class and `<provider-registry>`.
+7. `retry.lisp` — retry policy, timeout helper, and `call-with-retry`.
+8. `fake.lisp` — deterministic `<fake-provider>` and `<fake-stream>`.
+9. `client.lisp` — `complete-with-context` and `stream-with-context`.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -90,6 +119,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | Package | Purpose |
 | --- | --- |
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, introspection, loader, conditions |
+| `lisp-harness.llm` | LLM model, provider protocol/registry, retry/errors, fake provider |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -369,6 +399,115 @@ Keys must be non-nil symbols; other values signal a type error.
 This design keeps the kernel free of global registries and extends naturally to
 diagnostics sinks and future services.
 
+## LLM provider abstraction (M2)
+
+The `lisp-harness/llm` system is provider-independent: it defines value objects,
+protocols, resolution, and resilience behavior, but does not depend on any
+concrete LLM HTTP API.
+
+### Message, request, and response model
+
+- `<message>` carries a `:role` (`:system`, `:user`, `:assistant`, or `:tool`)
+  and string `:content`. Constructors: `make-message`,
+  `make-system-message`, `make-user-message`, `make-assistant-message`,
+  `make-tool-message`.
+- `<token-usage>` carries optional `prompt-tokens`, `completion-tokens`, and
+  computed or explicit `total-tokens`. Constructed with `make-token-usage`.
+- `<completion-request>` carries `model` (non-empty string), non-empty
+  `messages` list, optional non-negative `temperature`, and optional positive
+  `max-tokens`. Constructed with `make-completion-request`.
+- `<completion-response>` carries an `:assistant` `<message>`,
+  `finish-reason`, `model`, and optional `<token-usage>`. Constructed with
+  `make-completion-response`.
+
+All constructors validate their inputs and signal `invalid-llm-message`,
+`invalid-completion-request`, `invalid-completion-response`, or
+`invalid-stream-event` with a reason string.
+
+### Streaming protocol
+
+- `<stream-event>` subclasses: `<text-delta>` (`text-delta-text`) and
+  `<stream-finish>` (`stream-finish-finish-reason`, `stream-finish-usage`).
+- `<llm-stream>` is consumed with `llm-stream-next` returning the next event or
+  NIL, and closed with `llm-stream-close`.
+- `collect-llm-stream` drains a stream and returns `(values text
+  finish-reason usage events)`, closing the stream in an `unwind-protect` unless
+  `:close nil` is supplied.
+
+### Provider protocol and context registry
+
+- `<llm-provider>` has a non-nil symbol `provider-id` and subclasses implement
+  `provider-complete (provider request)` and `provider-stream (provider
+  request)`.
+- `<provider-registry>` maps provider ids to provider instances in registration
+  order (`make-provider-registry`, `provider-registry-register`,
+  `provider-registry-find`, `provider-registry-remove`,
+  `provider-registry-providers`, `provider-registry-ids`).
+- A registry is installed in a kernel context under
+  `+provider-registry-context-key+` via `install-provider-registry`.
+  `resolve-provider` looks up a provider id from that context and signals
+  `provider-registry-missing` or `unknown-provider` as appropriate.
+- No global provider registry or provider state is used.
+
+### Errors, retries, and timeouts
+
+LLM conditions derive from `llm-error`, which derives from the kernel's
+`harness-error`. Provider failures share a canonical `provider-error` base with
+`provider-id`, `message`, `cause`, and optional `status-code` slots:
+
+- retryable: `provider-timeout-error`, `provider-rate-limit-error` (optional
+  `retry-after`), `provider-transient-error`;
+- non-retryable: `provider-authentication-error`,
+  `provider-invalid-request-error`, `provider-response-error`,
+  `provider-unexpected-error`.
+
+`retryable-error-p` classifies conditions. `map-provider-status` maps HTTP-style
+status codes (408/504 timeout, 429 rate limit, 5xx transient, 401/403
+authentication, 4xx invalid request). `make-provider-error` constructs canonical
+conditions by kind.
+
+`<retry-policy>` (`make-retry-policy`) defines `max-attempts`, `base-delay`,
+`max-delay`, and `multiplier`. `retry-policy-delay` computes capped exponential
+backoff per failed attempt. `call-with-retry` runs an operation with:
+
+- per-attempt timeout (on SBCL via `sb-ext:with-timeout`, mapped to
+  `provider-timeout-error`; other implementations currently fall back to no
+  timeout);
+- retries only for retryable errors up to `max-attempts`, using a caller-supplied
+  `sleep-function` (injectable for deterministic tests);
+- rate-limit delays extended to at least `retry-after`;
+- mapping of non-provider errors into `provider-unexpected-error` with cause.
+
+`complete-with-context` and `stream-with-context` resolve a provider through the
+context, apply the retry policy and timeout, validate response/stream types, and
+report retries through context diagnostics at `:warn`. Retries apply to
+completion calls and stream establishment; mid-stream iteration errors are
+surfaced without automatic replay. When `stream-with-context` is given a
+timeout, each `llm-stream-next` call is also bounded by that timeout.
+
+### Deterministic fake provider
+
+`<fake-provider>` implements the protocol with scripted behaviors and no network
+access:
+
+- Completion behaviors: success strings, prebuilt `<completion-response>`
+  objects, condition objects, or plists with `:content`, `:finish-reason`,
+  `:usage`, `:model`, `:delay`, and error keys (`:error`, `:kind`, `:status`,
+  `:message`, `:cause`, `:retry-after`).
+- Stream behaviors: strings, condition objects, or plists with `:deltas` or
+  explicit `:events`, `:finish-reason`, `:usage`, `:delay`, `:chunk-delay`,
+  setup error keys, and optional `:mid-error` after `:after` events.
+- The last scripted behavior repeats after the script is exhausted.
+- `fake-provider-calls` returns chronological call records
+  (`:operation`/`:request`); `fake-provider-clear-calls` resets the log.
+
+### Credential policy
+
+The abstraction contains no credentials and no hardcoded API keys. Real provider
+adapters introduced later must resolve credentials from environment variables or
+external configuration, never from source literals, and must not log or persist
+secrets. The fake provider needs no credentials.
+
 ## Example plugin
 
 `lisp-harness/plugin-example` demonstrates the protocol:
@@ -410,12 +549,29 @@ harness-error
 │   ├── missing-plugin-config-key
 │   ├── invalid-plugin-config-value
 │   └── invalid-plugin-config-spec
-└── plugin-descriptor-error
-    ├── invalid-plugin-descriptor
-    ├── duplicate-plugin-descriptor
-    ├── unknown-plugin-descriptor
-    ├── plugin-load-error
-    └── invalid-plugin-instance
+├── plugin-descriptor-error
+│   ├── invalid-plugin-descriptor
+│   ├── duplicate-plugin-descriptor
+│   ├── unknown-plugin-descriptor
+│   ├── plugin-load-error
+│   └── invalid-plugin-instance
+└── llm-error
+    ├── invalid-llm-message
+    ├── invalid-completion-request
+    ├── invalid-completion-response
+    ├── invalid-stream-event
+    ├── invalid-retry-policy
+    ├── provider-registry-missing
+    ├── unknown-provider
+    ├── duplicate-provider
+    └── provider-error
+        ├── provider-timeout-error
+        ├── provider-rate-limit-error
+        ├── provider-transient-error
+        ├── provider-authentication-error
+        ├── provider-invalid-request-error
+        ├── provider-response-error
+        └── provider-unexpected-error
 ```
 
 Conditions carry reader accessors for programmatic inspection.
@@ -423,6 +579,7 @@ Conditions carry reader accessors for programmatic inspection.
 ## Boundaries and non-goals
 
 - The kernel must not depend on agent runtime, LLM, tool, or session modules.
+  The LLM layer depends on the kernel, never the reverse.
 - Kernel lifecycle operations are single-threaded; no concurrency guarantees.
 - Kernels are not restartable after `:stopped`.
 - Plugin manifests are local trusted files; loading a plugin system executes
@@ -431,5 +588,9 @@ Conditions carry reader accessors for programmatic inspection.
   metadata is not supported.
 - No environment/file configuration loader yet; configuration is programmatic
   through plugin initargs and factories.
+- No concrete LLM HTTP adapters yet; credentials must be resolved from
+  environment/configuration by future adapters and never hardcoded.
+- Timeout enforcement is SBCL-specific (`sb-ext:with-timeout`); retries do not
+  replay mid-stream failures; backoff has no jitter.
 - LLM output is untrusted by policy; future tool execution must enforce
   permissions and approval separately from tool definitions.

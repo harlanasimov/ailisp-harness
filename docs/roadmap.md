@@ -51,13 +51,34 @@ Delivered:
 interfaces are documented, and `./scripts/check.sh` passes with zero compiler
 warnings and all checks passing.
 
-## M2 — LLM Provider abstraction
+## M2 — LLM Provider abstraction (complete)
 
-- Generic-function protocol for chat/completion and streaming.
-- Provider registry resolved through the context.
-- Deterministic fake/mock provider for tests.
-- Explicit handling of retries, timeouts, and provider errors.
-- No API credentials in source; environment/config-based resolution only.
+Goal: define a provider-independent LLM interface with deterministic test
+support and explicit failure handling.
+
+Delivered:
+
+- Message, token usage, completion request/response, and stream event value
+  objects with validation (`model.lisp`).
+- Generic-function protocol for completion and streaming
+  (`provider-complete`, `provider-stream`, `llm-stream-next`,
+  `llm-stream-close`) plus `collect-llm-stream` (`protocol.lisp`, `model.lisp`).
+- Provider registry resolved through the kernel context
+  (`<provider-registry>`, `install-provider-registry`, `resolve-provider`).
+- Deterministic scripted `<fake-provider>` and `<fake-stream>` with call
+  recording, error injection, mid-stream errors, and configurable delays.
+- Canonical provider error hierarchy, `retryable-error-p`, `map-provider-status`,
+  and `make-provider-error` (`conditions.lisp`, `errors.lisp`).
+- `<retry-policy>` with capped exponential backoff, `call-with-retry`,
+  per-attempt SBCL timeout handling, rate-limit `retry-after` support, and
+  `complete-with-context` / `stream-with-context` integration (`retry.lisp`,
+  `client.lisp`).
+- Retry diagnostics through the kernel context; no hardcoded credentials.
+- New FiveAM suites for model, provider/registry/fake, and retry/timeout/error
+  mapping; `scripts/check.sh` updated to compile `lisp-harness/llm`.
+
+**Acceptance verification:** `./scripts/check.sh` passes with zero compiler
+warnings and all checks passing; no concrete API credentials appear in source.
 
 ## M3 — Agent Runtime loop
 
