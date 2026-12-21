@@ -385,8 +385,11 @@ carry an error condition and never enter model-visible message history."))
               :reader permission-event-arguments)
    (permission-summary :initarg :permission-summary
                        :initform nil
-                       :reader permission-event-permission-summary))
-  (:documentation "Records the declared permission and normalized arguments for a tool call."))
+                       :reader permission-event-permission-summary)
+   (outcome :initarg :outcome
+            :initform nil
+            :reader permission-event-outcome))
+  (:documentation "Records the declared permission, normalized arguments, and permission gate outcome for a tool call."))
 
 (defmethod session-event-type ((event <permission-event>))
   (declare (ignore event))
@@ -403,13 +406,17 @@ carry an error condition and never enter model-visible message history."))
     (%invalid-event "Permission event arguments must be a proper list."))
   (unless (%proper-list-value-p (permission-event-permission-summary event))
     (%invalid-event "Permission summary must be a proper list."))
+  (unless (member (permission-event-outcome event)
+                  '(nil :allowed :denied) :test #'eq)
+    (%invalid-event (format nil "Permission outcome must be NIL, :ALLOWED, or :DENIED, got ~S."
+                            (permission-event-outcome event))))
   (setf (slot-value event 'arguments)
         (copy-list (permission-event-arguments event))
         (slot-value event 'permission-summary)
         (copy-list (permission-event-permission-summary event))))
 
 (defun make-permission-event (&key turn step tool-call-id tool-id arguments
-                                  permission-summary (sequence 0))
+                                  permission-summary outcome (sequence 0))
   "Create a <PERMISSION-EVENT>."
   (make-instance '<permission-event>
                  :sequence sequence
@@ -418,7 +425,8 @@ carry an error condition and never enter model-visible message history."))
                  :tool-call-id tool-call-id
                  :tool-id tool-id
                  :arguments arguments
-                 :permission-summary permission-summary))
+                 :permission-summary permission-summary
+                 :outcome outcome))
 
 (defclass <approval-event> (<session-event>)
   ((tool-call-id :initarg :tool-call-id
@@ -680,6 +688,146 @@ carry an error condition and never enter model-visible message history."))
                  :target target
                  :status status
                  :reason reason))
+
+;;; Tool pipeline audit events
+
+(defclass <tool-guard-event> (<session-event>)
+  ((tool-call-id :initarg :tool-call-id
+                 :reader tool-guard-event-tool-call-id)
+   (tool-id :initarg :tool-id
+            :reader tool-guard-event-tool-id)
+   (guard :initarg :guard
+          :reader tool-guard-event-guard)
+   (allowed-p :initarg :allowed-p
+              :initform nil
+              :reader tool-guard-event-allowed-p)
+   (reason :initarg :reason
+           :initform nil
+           :reader tool-guard-event-reason)
+   (arguments :initarg :arguments
+              :initform nil
+              :reader tool-guard-event-arguments))
+  (:documentation "Records one monotonic deny-only guard decision for a tool call."))
+
+(defmethod session-event-type ((event <tool-guard-event>))
+  (declare (ignore event))
+  :tool-guard)
+
+(defmethod initialize-instance :after ((event <tool-guard-event>) &key)
+  (%require-event-turn-and-step event "Tool guard event")
+  (unless (%non-empty-string-p (tool-guard-event-tool-call-id event))
+    (%invalid-event "Tool guard event requires a non-empty tool call id."))
+  (unless (and (tool-guard-event-tool-id event)
+               (symbolp (tool-guard-event-tool-id event)))
+    (%invalid-event "Tool guard event requires a non-nil symbol tool id."))
+  (unless (and (tool-guard-event-guard event)
+               (or (symbolp (tool-guard-event-guard event))
+                   (stringp (tool-guard-event-guard event))))
+    (%invalid-event "Tool guard event requires a non-nil symbol or string guard."))
+  (unless (member (tool-guard-event-allowed-p event) '(t nil))
+    (%invalid-event "Tool guard allowed-p must be T or NIL."))
+  (unless (or (null (tool-guard-event-reason event))
+              (stringp (tool-guard-event-reason event)))
+    (%invalid-event "Tool guard reason must be NIL or a string."))
+  (unless (%proper-list-value-p (tool-guard-event-arguments event))
+    (%invalid-event "Tool guard event arguments must be a proper list."))
+  (setf (slot-value event 'arguments)
+        (copy-list (tool-guard-event-arguments event))))
+
+(defun make-tool-guard-event (&key turn step tool-call-id tool-id guard
+                                  (allowed-p nil) reason arguments (sequence 0))
+  "Create a <TOOL-GUARD-EVENT>."
+  (make-instance '<tool-guard-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :tool-call-id tool-call-id
+                 :tool-id tool-id
+                 :guard guard
+                 :allowed-p allowed-p
+                 :reason reason
+                 :arguments arguments))
+
+(defclass <sandbox-event> (<session-event>)
+  ((tool-call-id :initarg :tool-call-id
+                 :reader sandbox-event-tool-call-id)
+   (tool-id :initarg :tool-id
+            :reader sandbox-event-tool-id)
+   (mode :initarg :mode
+         :reader sandbox-event-mode)
+   (backend-name :initarg :backend-name
+                 :initform nil
+                 :reader sandbox-event-backend-name)
+   (enforcement :initarg :enforcement
+                :initform nil
+                :reader sandbox-event-enforcement)
+   (allowed-p :initarg :allowed-p
+              :initform nil
+              :reader sandbox-event-allowed-p)
+   (reason :initarg :reason
+           :initform nil
+           :reader sandbox-event-reason)
+   (policy-summary :initarg :policy-summary
+                   :initform nil
+                   :reader sandbox-event-policy-summary)
+   (arguments :initarg :arguments
+              :initform nil
+              :reader sandbox-event-arguments))
+  (:documentation "Records sandbox policy resolution and enforcement reporting for a tool call."))
+
+(defmethod session-event-type ((event <sandbox-event>))
+  (declare (ignore event))
+  :sandbox)
+
+(defmethod initialize-instance :after ((event <sandbox-event>) &key)
+  (%require-event-turn-and-step event "Sandbox event")
+  (unless (%non-empty-string-p (sandbox-event-tool-call-id event))
+    (%invalid-event "Sandbox event requires a non-empty tool call id."))
+  (unless (and (sandbox-event-tool-id event)
+               (symbolp (sandbox-event-tool-id event)))
+    (%invalid-event "Sandbox event requires a non-nil symbol tool id."))
+  (unless (and (sandbox-event-mode event)
+               (symbolp (sandbox-event-mode event)))
+    (%invalid-event "Sandbox event requires a non-nil symbol mode."))
+  (unless (or (null (sandbox-event-backend-name event))
+              (symbolp (sandbox-event-backend-name event))
+              (stringp (sandbox-event-backend-name event)))
+    (%invalid-event "Sandbox backend name must be NIL, a symbol, or a string."))
+  (unless (%proper-list-value-p (sandbox-event-enforcement event))
+    (%invalid-event "Sandbox enforcement must be a proper list."))
+  (unless (member (sandbox-event-allowed-p event) '(t nil))
+    (%invalid-event "Sandbox allowed-p must be T or NIL."))
+  (unless (or (null (sandbox-event-reason event))
+              (stringp (sandbox-event-reason event)))
+    (%invalid-event "Sandbox reason must be NIL or a string."))
+  (unless (%proper-list-value-p (sandbox-event-policy-summary event))
+    (%invalid-event "Sandbox policy-summary must be a proper list."))
+  (unless (%proper-list-value-p (sandbox-event-arguments event))
+    (%invalid-event "Sandbox arguments must be a proper list."))
+  (setf (slot-value event 'enforcement)
+        (copy-list (sandbox-event-enforcement event))
+        (slot-value event 'policy-summary)
+        (copy-list (sandbox-event-policy-summary event))
+        (slot-value event 'arguments)
+        (copy-list (sandbox-event-arguments event))))
+
+(defun make-sandbox-event (&key turn step tool-call-id tool-id mode
+                               backend-name enforcement (allowed-p nil) reason
+                               policy-summary arguments (sequence 0))
+  "Create a <SANDBOX-EVENT>."
+  (make-instance '<sandbox-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :tool-call-id tool-call-id
+                 :tool-id tool-id
+                 :mode mode
+                 :backend-name backend-name
+                 :enforcement enforcement
+                 :allowed-p allowed-p
+                 :reason reason
+                 :policy-summary policy-summary
+                 :arguments arguments))
 
 ;;; Context governance events
 

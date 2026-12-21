@@ -1,5 +1,9 @@
 (in-package #:lisp-harness.tools)
 
+#+sbcl
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (require :sb-posix))
+
 (defun %boundary-tool-id (execution-context)
   (or (let ((permission (tool-execution-context-permission execution-context)))
         (and permission (tool-permission-tool-id permission)))
@@ -109,6 +113,10 @@ signal TOOL-PERMISSION-DENIED when denied."
         (%permission-denied
          execution-context operation path
          (format nil "Path is outside the permitted filesystem ~A roots." mode)))
+      (let ((sandbox-policy (tool-execution-context-sandbox-policy execution-context)))
+        (when sandbox-policy
+          (sandbox-authorize-path sandbox-policy canonical-target mode
+                                  :tool-id (%boundary-tool-id execution-context))))
       canonical-target)))
 
 (defun read-tool-file (execution-context path)
@@ -170,7 +178,135 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                                 entry))))
     normalized))
 
-(defun run-tool-process (execution-context program arguments &key directory environment)
+(defun %read-file-utf8 (path)
+  (handler-case
+      (with-open-file (stream path :direction :input :external-format :utf-8)
+        (with-output-to-string (output)
+          (loop for character = (read-char stream nil nil)
+                while character
+                do (write-char character output))))
+    (error () "")))
+
+(defun %unique-process-temp-path (prefix)
+  (loop for attempt from 0 below 1000
+        for name = (format nil "lisp-harness-tool-~A-~D-~D.tmp"
+                           prefix (get-universal-time) (random 1000000000))
+        for path = (merge-pathnames name (uiop:temporary-directory))
+        unless (probe-file path)
+          return path
+        finally (return (merge-pathnames name (uiop:temporary-directory)))))
+
+#+sbcl
+(defun %process-tree-pids (root-pid)
+  (handler-case
+      (let ((output (uiop:run-program (list "/bin/ps" "-A" "-o" "pid=,ppid=")
+                                      :force-shell nil :output :string
+                                      :ignore-error-status t))
+            (children (make-hash-table :test #'eql))
+            (result '())
+            (queue '()))
+        (dolist (line (uiop:split-string output :separator '(#\Newline)))
+          (let* ((trimmed (string-trim '(#\Space #\Tab #\Return) line))
+                 (tokens (remove "" (uiop:split-string trimmed :separator '(#\Space #\Tab))
+                                 :test #'string=)))
+            (when (>= (length tokens) 2)
+              (let ((child (parse-integer (first tokens) :junk-allowed t))
+                    (parent (parse-integer (second tokens) :junk-allowed t)))
+                (when (and child parent)
+                  (push child (gethash parent children)))))))
+        (setf queue (copy-list (gethash root-pid children)))
+        (loop while queue
+              for pid = (pop queue)
+              do (push pid result)
+                 (dolist (child (gethash pid children))
+                   (setf queue (append queue (list child)))))
+        (nreverse result))
+    (error () nil)))
+
+#+sbcl
+(defun %kill-process-tree (process)
+  (let ((root-pid (ignore-errors (sb-ext:process-pid process))))
+    (when root-pid
+      (dolist (pid (reverse (%process-tree-pids root-pid)))
+        (ignore-errors (sb-posix:kill pid 15)))
+      (ignore-errors (sb-ext:process-kill process 15))
+      (sleep 0.05)
+      (dolist (pid (reverse (%process-tree-pids root-pid)))
+        (ignore-errors (sb-posix:kill pid 9)))
+      (when (sb-ext:process-alive-p process)
+        (ignore-errors (sb-ext:process-kill process 9)))
+      (loop repeat 20
+            while (sb-ext:process-alive-p process)
+            do (sleep 0.01))))
+  process)
+
+#+sbcl
+(defun %run-program-sbcl (execution-context program arguments directory
+                          normalized-environment timeout)
+  (let ((out-path (%unique-process-temp-path "stdout"))
+        (err-path (%unique-process-temp-path "stderr"))
+        (process nil)
+        (stdout "")
+        (stderr "")
+        (exit-code nil)
+        (start (get-internal-real-time)))
+    (unwind-protect
+         (handler-case
+             (progn
+               (when (tool-execution-cancelled-p execution-context)
+                 (error 'tool-execution-cancelled
+                        :tool-id (%boundary-tool-id execution-context)
+                        :reason "Tool execution was cancelled before process launch."))
+               (setf process
+                     (sb-ext:run-program program arguments
+                                         :wait nil
+                                         :search nil
+                                         :output out-path
+                                         :error err-path
+                                         :directory (namestring directory)
+                                         :env normalized-environment))
+               (loop
+                 (when (tool-execution-cancelled-p execution-context)
+                   (%kill-process-tree process)
+                   (error 'tool-execution-cancelled
+                          :tool-id (%boundary-tool-id execution-context)
+                          :reason "Tool process execution was cancelled."))
+                 (when (and timeout
+                            (> (/ (float (- (get-internal-real-time) start))
+                                  internal-time-units-per-second)
+                               timeout))
+                   (%kill-process-tree process)
+                   (error 'tool-timeout-error
+                          :tool-id (%boundary-tool-id execution-context)
+                          :timeout timeout
+                          :reason "Tool process execution exceeded its timeout."))
+                 (unless (sb-ext:process-alive-p process)
+                   (setf exit-code (or (sb-ext:process-exit-code process) -1)
+                         stdout (%read-file-utf8 out-path)
+                         stderr (%read-file-utf8 err-path))
+                   (return))
+                 (sleep 0.01))
+               (make-instance '<tool-process-result>
+                              :exit-code exit-code
+                              :stdout stdout
+                              :stderr stderr))
+           (tool-execution-cancelled (condition) (error condition))
+           (tool-timeout-error (condition) (error condition))
+           (tool-process-error (condition) (error condition))
+           (error (condition)
+             (when process
+               (%kill-process-tree process))
+             (%process-error execution-context
+                             (format nil "Failed to execute program ~S: ~A"
+                                     program condition))))
+      (when process
+        (when (sb-ext:process-alive-p process)
+          (%kill-process-tree process))
+        (ignore-errors (sb-ext:process-close process)))
+      (when (probe-file out-path) (ignore-errors (delete-file out-path)))
+      (when (probe-file err-path) (ignore-errors (delete-file err-path))))))
+
+(defun run-tool-process (execution-context program arguments &key directory environment timeout)
   "Run an allowlisted executable with explicit arguments in a permitted directory.
 
 PROGRAM must be an absolute executable path allowed by the active permission's
@@ -231,21 +367,53 @@ never inherited. Return a <TOOL-PROCESS-RESULT>."
           (%permission-denied execution-context :process directory
                               "Working directory is outside the permitted process working directories."))
         (let ((normalized-environment
-                (%normalize-process-environment execution-context environment)))
-          (handler-case
-              (multiple-value-bind (stdout stderr exit-code)
-                  (uiop:run-program (cons (namestring true-program) arguments)
-                                    :force-shell nil
-                                    :output :string
-                                    :error-output :string
-                                    :ignore-error-status t
-                                    :directory true-directory
-                                    :env normalized-environment)
-                (make-instance '<tool-process-result>
-                               :exit-code exit-code
-                               :stdout (or stdout "")
-                               :stderr (or stderr "")))
-            (error (condition)
-              (%process-error execution-context
-                              (format nil "Failed to execute program ~S: ~A"
-                                      program condition)))))))))
+                (%normalize-process-environment execution-context environment))
+              (sandbox-policy (tool-execution-context-sandbox-policy execution-context))
+              (sandbox-backend (tool-execution-context-sandbox-backend execution-context))
+              (effective-timeout (or timeout
+                                     (tool-execution-context-timeout execution-context)))
+              (effective-program (namestring true-program))
+              (effective-arguments arguments))
+          (when (and effective-timeout
+                     (not (and (realp effective-timeout) (plusp effective-timeout))))
+            (error 'invalid-tool-pipeline
+                   :reason (format nil "Process timeout must be NIL or a positive real, got ~S."
+                                   effective-timeout)))
+          (when sandbox-policy
+            (unless (eq (sandbox-policy-mode sandbox-policy) :danger-full-access)
+              (sandbox-authorize-path sandbox-policy true-directory :read
+                                      :tool-id (%boundary-tool-id execution-context))
+              (unless (and sandbox-backend
+                           (sandbox-backend-available-p sandbox-backend))
+                (error 'sandbox-unavailable
+                       :backend-name (and sandbox-backend
+                                          (sandbox-backend-name sandbox-backend))
+                       :reason "A sandbox policy is active but no available sandbox backend can enforce it."))
+              (multiple-value-setq (effective-program effective-arguments)
+                (sandbox-backend-wrap-command
+                 sandbox-backend sandbox-policy
+                 (namestring true-program) arguments true-directory))))
+          (let ((result
+                  #+sbcl
+                  (%run-program-sbcl execution-context effective-program
+                                     effective-arguments true-directory
+                                     normalized-environment effective-timeout)
+                  #-sbcl
+                  (handler-case
+                      (multiple-value-bind (stdout stderr exit-code)
+                          (uiop:run-program (cons effective-program effective-arguments)
+                                            :force-shell nil
+                                            :output :string
+                                            :error-output :string
+                                            :ignore-error-status t
+                                            :directory true-directory
+                                            :env normalized-environment)
+                        (make-instance '<tool-process-result>
+                                       :exit-code exit-code
+                                       :stdout (or stdout "")
+                                       :stderr (or stderr "")))
+                    (error (condition)
+                      (%process-error execution-context
+                                      (format nil "Failed to execute program ~S: ~A"
+                                              program condition))))))
+            result))))))

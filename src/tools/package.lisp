@@ -30,8 +30,17 @@ tool definitions.")
    #:tool-definition-id
    #:tool-definition-description
    #:tool-definition-parameters
+   #:tool-definition-output-type
+   #:tool-definition-output-validator
+   #:tool-definition-content-projector
+   #:tool-definition-timeout
+   #:tool-definition-host-mode
+   #:tool-definition-concurrency-safety
+   #:tool-definition-side-effect-p
    #:tool-definition-find-parameter
    #:validate-tool-arguments
+   #:validate-tool-output
+   #:project-tool-output
    ;; Definition registry
    #:<tool-registry>
    #:make-tool-registry
@@ -72,6 +81,13 @@ tool definitions.")
    #:tool-execution-context-definition
    #:tool-execution-context-permission
    #:tool-execution-context-observer
+   #:tool-execution-context-sandbox-policy
+   #:tool-execution-context-sandbox-backend
+   #:tool-execution-context-sandbox-enforcement
+   #:tool-execution-context-cancellation-token
+   #:tool-execution-context-timeout
+   #:tool-cancellation-requested-p
+   #:tool-execution-cancelled-p
    #:<tool-executor>
    #:make-tool-executor
    #:tool-executor-register
@@ -84,7 +100,49 @@ tool definitions.")
    #:tool-executor-permissions
    #:tool-executor-approval-hook
    #:tool-executor-set-approval-hook
+   #:tool-executor-approval-policy
+   #:tool-executor-set-approval-policy
+   #:tool-executor-pre-execute-hooks
+   #:tool-executor-set-pre-execute-hooks
+   #:tool-executor-guards
+   #:tool-executor-set-guards
+   #:tool-executor-sandbox-policy
+   #:tool-executor-sandbox-backend
+   #:tool-executor-set-sandbox
+   #:tool-executor-timeout
+   #:tool-executor-max-attempts
+   #:tool-executor-retry-p
+   #:tool-executor-metrics
+   #:tool-executor-reset-metrics
+   #:execute-tool-pipeline
    #:execute-tool-call
+   #:freeze-tool-arguments
+   #:tool-arguments-digest
+   ;; Sandbox policy and backends
+   #:<sandbox-policy>
+   #:make-sandbox-policy
+   #:sandbox-policy-mode
+   #:sandbox-policy-workspace-roots
+   #:sandbox-policy-additional-roots
+   #:sandbox-policy-allow-network-p
+   #:sandbox-policy-summary
+   #:sandbox-authorize-path
+   #:<sandbox-backend>
+   #:sandbox-backend-name
+   #:sandbox-backend-available-p
+   #:sandbox-backend-enforcement
+   #:sandbox-backend-wrap-command
+   #:<unavailable-sandbox-backend>
+   #:make-unavailable-sandbox-backend
+   #:<macos-seatbelt-sandbox-backend>
+   #:make-macos-seatbelt-sandbox-backend
+   #:<linux-bwrap-sandbox-backend>
+   #:make-linux-bwrap-sandbox-backend
+   #:<linux-landlock-sandbox-backend>
+   #:make-linux-landlock-sandbox-backend
+   #:<windows-restricted-token-sandbox-backend>
+   #:make-windows-restricted-token-sandbox-backend
+   #:make-platform-sandbox-backend
    ;; Filesystem and process boundaries
    #:authorize-tool-path
    #:read-tool-file
@@ -133,4 +191,38 @@ tool definitions.")
    #:tool-permission-denied-reason
    #:tool-process-error
    #:tool-process-error-tool-id
-   #:tool-process-error-reason))
+   #:tool-process-error-reason
+   #:invalid-tool-output
+   #:invalid-tool-output-tool-id
+   #:invalid-tool-output-result
+   #:invalid-tool-output-reason
+   #:invalid-tool-pipeline
+   #:invalid-tool-pipeline-reason
+   #:tool-guard-denied
+   #:tool-guard-denied-tool-id
+   #:tool-guard-denied-guard
+   #:tool-guard-denied-reason
+   #:tool-timeout-error
+   #:tool-timeout-error-tool-id
+   #:tool-timeout-error-timeout
+   #:tool-timeout-error-reason
+   #:tool-execution-cancelled
+   #:tool-execution-cancelled-tool-id
+   #:tool-execution-cancelled-reason
+   #:tool-outcome-unknown
+   #:tool-outcome-unknown-tool-id
+   #:tool-outcome-unknown-cause
+   #:tool-outcome-unknown-reason
+   #:invalid-sandbox-policy
+   #:invalid-sandbox-policy-reason
+   #:invalid-sandbox-backend
+   #:invalid-sandbox-backend-reason
+   #:sandbox-unavailable
+   #:sandbox-unavailable-backend-name
+   #:sandbox-unavailable-reason
+   #:sandbox-denied
+   #:sandbox-denied-tool-id
+   #:sandbox-denied-operation
+   #:sandbox-denied-target
+   #:sandbox-denied-mode
+   #:sandbox-denied-reason))

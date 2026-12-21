@@ -69,8 +69,12 @@
 (defun %tool-outcome-for-condition (condition)
   (cond
     ((or (typep condition 'tool-approval-denied)
-         (typep condition 'tool-permission-denied))
+         (typep condition 'tool-permission-denied)
+         (typep condition 'tool-guard-denied)
+         (typep condition 'sandbox-denied))
      :denied)
+    ((typep condition 'tool-outcome-unknown)
+     :unknown)
     (t :error)))
 
 (defun %tool-execution-observer (state turn step)
@@ -91,7 +95,45 @@
              :tool-call-id (tool-call-id tool-call)
              :tool-id tool-id
              :arguments arguments
-             :permission-summary (%permission-summary permission))))
+             :permission-summary (%permission-summary permission)
+             :outcome :allowed)))
+          (:guard
+           (let ((reason (getf event :reason)))
+             (session-log-append
+              log
+              (make-tool-guard-event
+               :turn turn
+               :step step
+               :tool-call-id (tool-call-id tool-call)
+               :tool-id tool-id
+               :guard (getf event :guard)
+               :allowed-p (and (getf event :allowed-p) t)
+               :reason (cond ((null reason) nil)
+                             ((stringp reason) reason)
+                             (t (princ-to-string reason)))
+               :arguments arguments))))
+          (:sandbox
+           (let* ((enforcement (getf event :enforcement))
+                  (policy-summary (getf event :policy-summary))
+                  (reason (getf event :reason)))
+             (session-log-append
+              log
+              (make-sandbox-event
+               :turn turn
+               :step step
+               :tool-call-id (tool-call-id tool-call)
+               :tool-id tool-id
+               :mode (or (getf event :mode)
+                         (and policy-summary (getf policy-summary :mode))
+                         :unknown)
+               :backend-name (getf event :backend-name)
+               :enforcement (copy-list enforcement)
+               :allowed-p (and (getf event :allowed-p) t)
+               :reason (cond ((null reason) nil)
+                             ((stringp reason) reason)
+                             (t (princ-to-string reason)))
+               :policy-summary (copy-list policy-summary)
+               :arguments arguments))))
           (:approval-request
            (session-log-append
             log
@@ -483,6 +525,80 @@
           (setf step-open nil))
         (error condition)))))
 
+(defun %tool-outcome-values (condition)
+  (cond
+    ((null condition)
+     (values :ok :completed nil))
+    ((typep condition 'agent-cancelled)
+     (values :cancelled :cancelled condition))
+    ((typep condition 'tool-execution-cancelled)
+     (values :cancelled :cancelled condition))
+    ((typep condition 'tool-outcome-unknown)
+     (values :unknown :unknown condition))
+    (t
+     (values :error (%tool-outcome-for-condition condition) condition))))
+
+(defun %tool-observation-for (status condition result)
+  (cond
+    ((eq status :ok)
+     (if (stringp result) result (format nil "~A" result)))
+    ((eq status :cancelled)
+     (format nil "Tool call cancelled: ~A"
+             (if (typep condition 'agent-cancelled)
+                 (agent-cancelled-reason condition)
+                 (if (typep condition 'tool-execution-cancelled)
+                     (tool-execution-cancelled-reason condition)
+                     condition))))
+    ((eq status :unknown)
+     (format nil "Tool outcome unknown: ~A" condition))
+    (t
+     (format nil "Tool error: ~A" condition))))
+
+(defun %finalize-tool-step (state turn step tool-call-id tool-id
+                            status outcome condition observation)
+  (let* ((controller (%agent-context-controller-for-state state))
+         (projection
+           (if controller
+               (agent-context-project-tool-output controller state
+                                                  tool-call-id tool-id observation)
+               (list :observation observation :artifact nil)))
+         (projected-observation (or (getf projection :observation) observation))
+         (artifact (getf projection :artifact))
+         (result-event
+           (make-tool-result-event
+            :turn turn
+            :step step
+            :tool-call-id tool-call-id
+            :tool-name tool-id
+            :observation projected-observation
+            :status status
+            :outcome outcome
+            :condition condition)))
+    (setf observation projected-observation)
+    (%append-state-event state result-event)
+    (when artifact
+      (%append-state-event state
+                           (%make-projected-artifact-event result-event artifact)))
+    (%append-state-event
+     state
+     (make-step-end-event
+      :turn turn
+      :step step
+      :kind :tool
+      :status status
+      :condition condition))
+    observation))
+
+(defun %maybe-signal-tool-cancellation (condition)
+  (when condition
+    (cond
+      ((typep condition 'agent-cancelled)
+       (error condition))
+      ((typep condition 'tool-execution-cancelled)
+       (error (make-condition 'agent-cancelled
+                              :reason (tool-execution-cancelled-reason condition))))))
+  nil)
+
 (defun %run-tool-step (state tool-call)
   (let* ((agent (agent-run-state-agent state))
          (hooks (agent-run-state-hooks state))
@@ -493,7 +609,7 @@
          (status :ok)
          (outcome :completed)
          (condition nil)
-         (observation nil))
+         (result nil))
     (%transition-run-state state :tool-step :step step :kind :tool)
     (%call-agent-hook hooks :pre-step
                       (%run-state-hook-info state
@@ -508,66 +624,177 @@
     (handler-case
         (progn
           (%signal-if-cancelled state)
-          (let* ((definition (tool-registry-find (agent-tool-registry agent) tool-id))
-                 (result
-                   (if definition
-                       (let ((execution-context
-                               (make-tool-execution-context
-                                :context (agent-context agent)
-                                :definition definition
-                                :observer (%tool-execution-observer state turn step))))
-                         (execute-tool-call (agent-tool-executor agent)
-                                            tool-call
-                                            execution-context))
-                       (error 'unknown-tool :tool-id tool-id))))
-            (setf observation (if (stringp result)
-                                  result
-                                  (format nil "~A" result)))))
+          (let* ((definition (tool-registry-find (agent-tool-registry agent) tool-id)))
+            (if definition
+                (let ((execution-context
+                        (make-tool-execution-context
+                         :context (agent-context agent)
+                         :definition definition
+                         :cancellation-token (agent-run-state-cancellation-token state)
+                         :observer (%tool-execution-observer state turn step))))
+                  (setf result
+                        (execute-tool-call (agent-tool-executor agent)
+                                           tool-call
+                                           execution-context)))
+                (error 'unknown-tool :tool-id tool-id))))
       (agent-cancelled (cancelled)
-        (setf status :cancelled
-              outcome :cancelled
-              condition cancelled
-              observation (format nil "Tool call cancelled: ~A"
-                                  (agent-cancelled-reason cancelled))))
+        (setf condition cancelled)
+        (multiple-value-setq (status outcome) (%tool-outcome-values cancelled)))
       (error (c)
-        (setf status :error
-              outcome (%tool-outcome-for-condition c)
-              condition c
-              observation (format nil "Tool error: ~A" c))))
-    (let* ((controller (%agent-context-controller-for-state state))
-           (projection
-             (if controller
-                 (agent-context-project-tool-output controller state
-                                                    tool-call-id tool-id observation)
-                 (list :observation observation :artifact nil)))
-           (projected-observation (or (getf projection :observation) observation))
-           (artifact (getf projection :artifact))
-           (result-event
-             (make-tool-result-event
-              :turn turn
-              :step step
-              :tool-call-id tool-call-id
-              :tool-name tool-id
-              :observation projected-observation
-              :status status
-              :outcome outcome
-              :condition condition)))
-      (setf observation projected-observation)
-      (%append-state-event state result-event)
-      (when artifact
-        (%append-state-event state
-                             (%make-projected-artifact-event result-event artifact))))
-    (%append-state-event
-     state
-     (make-step-end-event
-      :turn turn
-      :step step
-      :kind :tool
-      :status status
-      :condition condition))
-    (when (eq status :cancelled)
-      (error condition))
-    observation))
+        (setf condition c)
+        (multiple-value-setq (status outcome) (%tool-outcome-values c))))
+    (let ((observation
+            (%finalize-tool-step state turn step tool-call-id tool-id
+                                 status outcome condition
+                                 (%tool-observation-for status condition result))))
+      (when (eq status :cancelled)
+        (%maybe-signal-tool-cancellation condition))
+      observation)))
+
+#+sb-thread
+(defun %parallel-tool-worker (agent tool-call definition cancellation-token)
+  (let* ((events (make-array 0 :adjustable t :fill-pointer 0))
+         (observer (lambda (event)
+                     (vector-push-extend event events)))
+         (execution-context
+           (make-tool-execution-context
+            :context (agent-context agent)
+            :definition definition
+            :cancellation-token cancellation-token
+            :observer observer)))
+    (handler-case
+        (list :ok-p t
+              :result (execute-tool-call (agent-tool-executor agent)
+                                         tool-call
+                                         execution-context)
+              :condition nil
+              :events (coerce events 'list))
+      (error (condition)
+        (list :ok-p nil
+              :result nil
+              :condition condition
+              :events (coerce events 'list))))))
+
+#+sb-thread
+(defun %run-tool-step-batch (state infos)
+  (let ((threads '()))
+    (dolist (info infos)
+      (let* ((agent (agent-run-state-agent state))
+             (tool-call (getf info :tool-call))
+             (definition (getf info :definition))
+             (token (agent-run-state-cancellation-token state)))
+        (setf threads
+              (append threads
+                      (list
+                       (sb-thread:make-thread
+                        (lambda ()
+                          (%parallel-tool-worker agent tool-call definition
+                                                 token))))))))
+    (let* ((workers (mapcar #'sb-thread:join-thread threads))
+           (cancellation nil))
+      (loop for info in infos
+            for worker in workers
+            for tool-call = (getf info :tool-call)
+            for turn = (getf info :turn)
+            for step = (getf info :step)
+            for tool-id = (tool-call-name tool-call)
+            for tool-call-id = (tool-call-id tool-call)
+            for condition = (getf worker :condition)
+            for result = (getf worker :result)
+            do (let ((observer (%tool-execution-observer state turn step)))
+                 (dolist (event (getf worker :events))
+                   (funcall observer event)))
+               (multiple-value-bind (status outcome)
+                   (if (getf worker :ok-p)
+                       (values :ok :completed)
+                       (%tool-outcome-values condition))
+                 (when (eq status :cancelled)
+                   (setf cancellation (or cancellation condition)))
+                 (%finalize-tool-step
+                  state turn step tool-call-id tool-id
+                  status outcome condition
+                  (%tool-observation-for status condition result))))
+      (when cancellation
+        (%maybe-signal-tool-cancellation cancellation))
+      nil)))
+
+(defun %parallel-safe-tool-call-p (agent tool-call)
+  (let ((definition (tool-registry-find (agent-tool-registry agent)
+                                        (tool-call-name tool-call))))
+    (and definition
+         (eq (tool-definition-concurrency-safety definition) :parallel-safe))))
+
+(defun %parallel-batch-eligible-p (agent calls)
+  (and #+sb-thread t
+       #-sb-thread nil
+       (agent-parallel-tool-execution-p agent)
+       (> (length calls) 1)
+       (every (lambda (call) (%parallel-safe-tool-call-p agent call)) calls)))
+
+(defun %run-tool-step-batch-with-logging (state infos)
+  (let* ((hooks (agent-run-state-hooks state))
+         (turn (agent-run-state-current-turn state)))
+    (dolist (info infos)
+      (let* ((tool-call (getf info :tool-call))
+             (definition (getf info :definition))
+             (step (getf info :step)))
+        (declare (ignore definition))
+        (%transition-run-state state :tool-step :step step :kind :tool)
+        (%call-agent-hook hooks :pre-step
+                          (%run-state-hook-info state
+                                                :kind :tool
+                                                :tool-call tool-call))
+        (%append-state-event
+         state
+         (make-step-start-event :turn turn :step step :kind :tool))
+        (%append-state-event
+         state
+         (make-tool-call-event :turn turn :step step :tool-call tool-call))))
+    #+sb-thread
+    (%run-tool-step-batch state infos)
+    #-sb-thread
+    (dolist (info infos)
+      (declare (ignore info)))
+    nil))
+
+(defun %run-tool-calls (state tool-calls)
+  (let ((remaining tool-calls))
+    (loop while remaining
+          do (let* ((agent (agent-run-state-agent state))
+                    (first (car remaining)))
+               (if (%parallel-safe-tool-call-p agent first)
+                   (let ((batch '())
+                         (tail remaining))
+                     (loop while (and tail
+                                      (%parallel-safe-tool-call-p agent (car tail)))
+                           do (setf batch (append batch (list (car tail)))
+                                    tail (cdr tail)))
+                     (if (%parallel-batch-eligible-p agent batch)
+                         (progn
+                           (let ((infos '())
+                                 (step (agent-run-state-current-step state)))
+                             (dolist (call batch)
+                               (incf step)
+                               (setf (agent-run-state-current-step state) step)
+                               (let ((definition
+                                       (tool-registry-find
+                                        (agent-tool-registry agent)
+                                        (tool-call-name call))))
+                                 (setf infos
+                                       (append infos
+                                               (list (list :tool-call call
+                                                           :definition definition
+                                                           :turn (agent-run-state-current-turn state)
+                                                           :step step))))))
+                             (%run-tool-step-batch-with-logging state infos))
+                           (setf remaining tail))
+                         (progn
+                           (%run-tool-step state first)
+                           (setf remaining (cdr remaining)))))
+                   (progn
+                     (%run-tool-step state first)
+                     (setf remaining (cdr remaining))))))
+    nil))
 
 (defun %drain-steer-messages (state turn)
   (let* ((agent (agent-run-state-agent state))
@@ -627,8 +854,7 @@
               (incf (agent-run-state-turns state))
               (cond
                 (tool-calls
-                 (dolist (tool-call tool-calls)
-                   (%run-tool-step state tool-call))
+                 (%run-tool-calls state tool-calls)
                  (if (>= turn (agent-run-state-max-turns state))
                      (progn
                        (end-turn :ok :max-turns nil)

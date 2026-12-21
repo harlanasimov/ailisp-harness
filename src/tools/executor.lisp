@@ -1,44 +1,25 @@
 (in-package #:lisp-harness.tools)
 
-(defclass <tool-execution-context> ()
-  ((context :initarg :context
-            :initform nil
-            :reader tool-execution-context-context)
-   (definition :initarg :definition
-               :initform nil
-               :reader tool-execution-context-definition)
-   (permission :initarg :permission
-               :initform nil
-               :reader tool-execution-context-permission)
-   (observer :initarg :observer
-             :initform nil
-             :reader tool-execution-context-observer))
-  (:documentation "Per-call execution context passed to tool handlers.
+(defun %normalize-pipeline-callback (value description)
+  (cond
+    ((null value) nil)
+    ((functionp value) value)
+    ((and (symbolp value) (fboundp value)) (symbol-function value))
+    (t
+     (error 'invalid-tool-pipeline
+            :reason (format nil "~A must be NIL, a function, or an fbound symbol, got ~S."
+                            description value)))))
 
-CONTEXT is an optional kernel context (for services and diagnostics).
-DEFINITION is the registered <TOOL-DEFINITION> used to validate arguments.
-PERMISSION is the active permission declaration bound by the executor for the
-duration of the call; boundary helpers read it to authorize capabilities.
-OBSERVER, when non-NIL, is called with event plists before approval and before
-handler execution so runtimes can record durable intents."))
-
-(defmethod initialize-instance :after ((execution-context <tool-execution-context>) &key)
-  (let ((context (tool-execution-context-context execution-context))
-        (definition (tool-execution-context-definition execution-context))
-        (permission (tool-execution-context-permission execution-context))
-        (observer (tool-execution-context-observer execution-context)))
-    (check-type context (or null <context>))
-    (check-type definition (or null <tool-definition>))
-    (check-type permission (or null <tool-permission>))
-    (check-type observer (or null function))))
-
-(defun make-tool-execution-context (&key context definition permission observer)
-  "Create a <TOOL-EXECUTION-CONTEXT>."
-  (make-instance '<tool-execution-context>
-                 :context context
-                 :definition definition
-                 :permission permission
-                 :observer observer))
+(defun %normalize-pipeline-callback-list (value description)
+  (unless (listp value)
+    (error 'invalid-tool-pipeline
+           :reason (format nil "~A must be a list, got ~S." description value)))
+  (mapcar (lambda (item)
+            (or (%normalize-pipeline-callback item description)
+                (error 'invalid-tool-pipeline
+                       :reason (format nil "~A entries must be callable, got NIL."
+                                       description))))
+          value))
 
 (defclass <tool-executor> ()
   ((handlers :initform (make-hash-table :test #'eq)
@@ -51,14 +32,53 @@ handler execution so runtimes can record durable intents."))
                      :accessor %tool-executor-permission-order)
    (approval-hook :initarg :approval-hook
                   :initform nil
-                  :accessor %tool-executor-approval-hook))
+                  :accessor %tool-executor-approval-hook)
+   (approval-policy :initarg :approval-policy
+                    :initform :ask
+                    :accessor %tool-executor-approval-policy)
+   (pre-execute-hooks :initarg :pre-execute-hooks
+                      :initform '()
+                      :accessor %tool-executor-pre-execute-hooks)
+   (guards :initarg :guards
+           :initform '()
+           :accessor %tool-executor-guards)
+   (sandbox-policy :initarg :sandbox-policy
+                   :initform nil
+                   :accessor %tool-executor-sandbox-policy)
+   (sandbox-backend :initarg :sandbox-backend
+                    :initform nil
+                    :accessor %tool-executor-sandbox-backend)
+   (timeout :initarg :timeout
+            :initform nil
+            :accessor %tool-executor-timeout)
+   (max-attempts :initarg :max-attempts
+                 :initform 1
+                 :accessor %tool-executor-max-attempts)
+   (retry-p :initarg :retry-p
+            :initform nil
+            :accessor %tool-executor-retry-p)
+   (execution-count :initform 0
+                    :accessor %tool-executor-execution-count)
+   (success-count :initform 0
+                  :accessor %tool-executor-success-count)
+   (error-count :initform 0
+                :accessor %tool-executor-error-count)
+   (denied-count :initform 0
+                 :accessor %tool-executor-denied-count)
+   (cancelled-count :initform 0
+                    :accessor %tool-executor-cancelled-count)
+   (timeout-count :initform 0
+                  :accessor %tool-executor-timeout-count)
+   (unknown-count :initform 0
+                  :accessor %tool-executor-unknown-count)
+   (retry-count :initform 0
+                :accessor %tool-executor-retry-count))
   (:documentation "Execution layer mapping tool ids to handler functions.
 
 Handlers are registered independently of <TOOL-REGISTRY> definitions. A handler
-is called with (arguments execution-context), where ARGUMENTS is the validated
-and normalized property list. Optional permission declarations govern
-filesystem/process capabilities and approval requirements; execution is always
-routed through EXECUTE-TOOL-CALL."))
+is called with (arguments execution-context), where ARGUMENTS is the validated,
+frozen, and copied property list. Execution is always routed through
+EXECUTE-TOOL-CALL and the centralized execution pipeline."))
 
 (defun %ensure-tool-handler (tool-id handler)
   (cond
@@ -70,22 +90,63 @@ routed through EXECUTE-TOOL-CALL."))
             :reason (format nil "Handler must be a function or fbound symbol, got ~S."
                             handler)))))
 
-(defun make-tool-executor (&key handlers permissions approval-hook)
-  "Create a tool executor and register HANDLERS, PERMISSIONS, and APPROVAL-HOOK.
+(defun make-tool-executor (&key handlers permissions approval-hook
+                                (approval-policy :ask)
+                                pre-execute-hooks guards
+                                sandbox-policy sandbox-backend
+                                timeout (max-attempts 1) retry-p)
+  "Create a tool executor and configure its centralized execution pipeline.
 
 HANDLERS is a property list of tool ids to handler functions or fbound symbols.
 PERMISSIONS is a list of <TOOL-PERMISSION> declarations. APPROVAL-HOOK may be
-NIL, an <APPROVAL-HOOK>, or a function designator accepting an approval request."
+NIL, an <APPROVAL-HOOK>, or a function designator accepting an approval request.
+APPROVAL-POLICY is :ASK (one-shot callback) or :NEVER (fail-closed without
+asking). PRE-EXECUTE-HOOKS run in a waterfall before guards/approval and may
+return NIL or a plist with replacement :ARGUMENTS. GUARDS are monotonic
+deny-only functions receiving a pipeline info plist; returning NIL or signaling
+denies the call. SANDBOX-POLICY/SANDBOX-BACKEND configure fail-closed sandbox
+enforcement. TIMEOUT bounds handler/process execution. MAX-ATTEMPTS and
+RETRY-P configure handler retry wrappers (default single attempt)."
   (unless (and (listp handlers) (evenp (length handlers)))
     (error 'invalid-tool-handler
            :reason "Handlers must be a property list of tool ids to handlers."))
   (check-type permissions list)
-  (let ((executor (make-instance '<tool-executor>
-                                 :approval-hook (%normalize-approval-hook approval-hook))))
-    (loop for (tool-id handler) on handlers by #'cddr
-          do (tool-executor-register executor tool-id handler))
-    (dolist (permission permissions executor)
-      (tool-executor-register-permission executor permission))))
+  (unless (member approval-policy '(:ask :never) :test #'eq)
+    (error 'invalid-tool-pipeline
+           :reason (format nil "Approval policy must be :ASK or :NEVER, got ~S."
+                           approval-policy)))
+  (unless (or (null sandbox-policy) (typep sandbox-policy '<sandbox-policy>))
+    (error 'invalid-sandbox-policy
+           :reason (format nil "Sandbox policy must be NIL or a <SANDBOX-POLICY>, got ~S."
+                           sandbox-policy)))
+  (let ((backend (%normalize-sandbox-backend sandbox-backend)))
+    (when (and sandbox-policy (null backend))
+      (setf backend (make-platform-sandbox-backend)))
+    (unless (or (null timeout) (and (realp timeout) (plusp timeout)))
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Tool timeout must be NIL or a positive real, got ~S."
+                             timeout)))
+    (unless (and (integerp max-attempts) (plusp max-attempts))
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Max attempts must be a positive integer, got ~S."
+                             max-attempts)))
+    (let ((executor
+            (make-instance '<tool-executor>
+                           :approval-hook (%normalize-approval-hook approval-hook)
+                           :approval-policy approval-policy
+                           :pre-execute-hooks
+                           (%normalize-pipeline-callback-list
+                            pre-execute-hooks "Pre-execute hooks")
+                           :guards (%normalize-pipeline-callback-list guards "Guards")
+                           :sandbox-policy sandbox-policy
+                           :sandbox-backend backend
+                           :timeout timeout
+                           :max-attempts max-attempts
+                           :retry-p (%normalize-pipeline-callback retry-p "Retry predicate"))))
+      (loop for (tool-id handler) on handlers by #'cddr
+            do (tool-executor-register executor tool-id handler))
+      (dolist (permission permissions executor)
+        (tool-executor-register-permission executor permission)))))
 
 (defun tool-executor-register (executor tool-id handler)
   "Register HANDLER for TOOL-ID in EXECUTOR and return the handler function.
@@ -174,80 +235,116 @@ Return true when a declaration was removed, NIL otherwise."
   (setf (%tool-executor-approval-hook executor)
         (%normalize-approval-hook approval-hook)))
 
-(defun %notify-tool-observer (execution-context &rest event)
-  (let ((observer (tool-execution-context-observer execution-context)))
-    (when observer
-      (funcall observer event)))
+(defun tool-executor-pre-execute-hooks (executor)
+  "Return EXECUTOR's pre-execute waterfall hooks in order."
+  (check-type executor <tool-executor>)
+  (copy-list (%tool-executor-pre-execute-hooks executor)))
+
+(defun tool-executor-guards (executor)
+  "Return EXECUTOR's monotonic deny-only guards in order."
+  (check-type executor <tool-executor>)
+  (copy-list (%tool-executor-guards executor)))
+
+(defun tool-executor-approval-policy (executor)
+  "Return EXECUTOR's approval policy (:ASK or :NEVER)."
+  (check-type executor <tool-executor>)
+  (%tool-executor-approval-policy executor))
+
+(defun tool-executor-sandbox-policy (executor)
+  "Return EXECUTOR's sandbox policy, or NIL."
+  (check-type executor <tool-executor>)
+  (%tool-executor-sandbox-policy executor))
+
+(defun tool-executor-sandbox-backend (executor)
+  "Return EXECUTOR's sandbox backend, or NIL."
+  (check-type executor <tool-executor>)
+  (%tool-executor-sandbox-backend executor))
+
+(defun tool-executor-timeout (executor)
+  "Return EXECUTOR's execution timeout, or NIL."
+  (check-type executor <tool-executor>)
+  (%tool-executor-timeout executor))
+
+(defun tool-executor-max-attempts (executor)
+  "Return EXECUTOR's maximum handler attempts."
+  (check-type executor <tool-executor>)
+  (%tool-executor-max-attempts executor))
+
+(defun tool-executor-retry-p (executor)
+  "Return EXECUTOR's retry predicate, or NIL."
+  (check-type executor <tool-executor>)
+  (%tool-executor-retry-p executor))
+
+(defun tool-executor-set-pre-execute-hooks (executor hooks)
+  "Replace EXECUTOR's pre-execute hooks and return the normalized list."
+  (check-type executor <tool-executor>)
+  (setf (%tool-executor-pre-execute-hooks executor)
+        (%normalize-pipeline-callback-list hooks "Pre-execute hooks")))
+
+(defun tool-executor-set-guards (executor guards)
+  "Replace EXECUTOR's guards and return the normalized list."
+  (check-type executor <tool-executor>)
+  (setf (%tool-executor-guards executor)
+        (%normalize-pipeline-callback-list guards "Guards")))
+
+(defun tool-executor-set-approval-policy (executor policy)
+  "Set EXECUTOR's approval policy (:ASK or :NEVER) and return it."
+  (check-type executor <tool-executor>)
+  (unless (member policy '(:ask :never) :test #'eq)
+    (error 'invalid-tool-pipeline
+           :reason (format nil "Approval policy must be :ASK or :NEVER, got ~S." policy)))
+  (setf (%tool-executor-approval-policy executor) policy))
+
+(defun tool-executor-set-sandbox (executor policy backend)
+  "Set EXECUTOR's sandbox POLICY and BACKEND and return the backend."
+  (check-type executor <tool-executor>)
+  (unless (or (null policy) (typep policy '<sandbox-policy>))
+    (error 'invalid-sandbox-policy
+           :reason (format nil "Sandbox policy must be NIL or a <SANDBOX-POLICY>, got ~S."
+                           policy)))
+  (let ((normalized-backend (%normalize-sandbox-backend backend)))
+    (when (and policy (null normalized-backend))
+      (setf normalized-backend (make-platform-sandbox-backend)))
+    (setf (%tool-executor-sandbox-policy executor) policy
+          (%tool-executor-sandbox-backend executor) normalized-backend)))
+
+(defun tool-executor-reset-metrics (executor)
+  "Reset EXECUTOR's execution metrics and return EXECUTOR."
+  (check-type executor <tool-executor>)
+  (setf (%tool-executor-execution-count executor) 0
+        (%tool-executor-success-count executor) 0
+        (%tool-executor-error-count executor) 0
+        (%tool-executor-denied-count executor) 0
+        (%tool-executor-cancelled-count executor) 0
+        (%tool-executor-timeout-count executor) 0
+        (%tool-executor-unknown-count executor) 0
+        (%tool-executor-retry-count executor) 0)
+  executor)
+
+(defun tool-executor-metrics (executor)
+  "Return EXECUTOR's deterministic execution metrics plist."
+  (check-type executor <tool-executor>)
+  (list :executions (%tool-executor-execution-count executor)
+        :successes (%tool-executor-success-count executor)
+        :errors (%tool-executor-error-count executor)
+        :denials (%tool-executor-denied-count executor)
+        :cancellations (%tool-executor-cancelled-count executor)
+        :timeouts (%tool-executor-timeout-count executor)
+        :unknown-outcomes (%tool-executor-unknown-count executor)
+        :retries (%tool-executor-retry-count executor)))
+
+(defun %tool-executor-record-metric (executor metric)
+  (check-type executor <tool-executor>)
+  (case metric
+    (:execution (incf (%tool-executor-execution-count executor)))
+    (:success (incf (%tool-executor-success-count executor)))
+    (:error (incf (%tool-executor-error-count executor)))
+    (:denied (incf (%tool-executor-denied-count executor)))
+    (:cancelled (incf (%tool-executor-cancelled-count executor)))
+    (:timeout (incf (%tool-executor-timeout-count executor)))
+    (:unknown (incf (%tool-executor-unknown-count executor)))
+    (:retry (incf (%tool-executor-retry-count executor)))
+    (otherwise
+     (error 'invalid-tool-pipeline
+            :reason (format nil "Unknown executor metric ~S." metric))))
   nil)
-
-(defun %require-tool-approval (executor tool-call definition permission arguments
-                               execution-context)
-  (let ((hook (tool-executor-approval-hook executor)))
-    (%notify-tool-observer execution-context
-                           :event :approval-request
-                           :tool-call tool-call
-                           :tool-id (tool-call-name tool-call)
-                           :permission permission
-                           :arguments (copy-list arguments))
-    (unless hook
-      (let ((reason "Tool call requires approval but no approval hook is configured."))
-        (%notify-tool-observer execution-context
-                               :event :approval-decision
-                               :tool-call tool-call
-                               :tool-id (tool-call-name tool-call)
-                               :approved-p nil
-                               :reason reason
-                               :arguments (copy-list arguments))
-        (error 'tool-approval-denied
-               :tool-id (tool-call-name tool-call)
-               :reason reason)))
-    (let ((request (make-approval-request :tool-call tool-call
-                                          :definition definition
-                                          :permission permission
-                                          :arguments arguments
-                                          :execution-context execution-context)))
-      (multiple-value-bind (approved reason)
-          (request-tool-approval hook request)
-        (%notify-tool-observer execution-context
-                               :event :approval-decision
-                               :tool-call tool-call
-                               :tool-id (tool-call-name tool-call)
-                               :approved-p (and approved t)
-                               :reason reason
-                               :arguments (copy-list arguments))
-        (unless approved
-          (error 'tool-approval-denied
-                 :tool-id (tool-call-name tool-call)
-                 :reason (or reason "Approval hook denied the tool call.")))))))
-
-(defmethod execute-tool-call ((executor <tool-executor>) tool-call execution-context)
-  (check-type tool-call <tool-call>)
-  (check-type execution-context <tool-execution-context>)
-  (let* ((tool-id (tool-call-name tool-call))
-         (handler (or (tool-executor-find executor tool-id)
-                      (error 'unknown-tool-handler :tool-id tool-id)))
-         (definition (tool-execution-context-definition execution-context))
-         (arguments (if definition
-                        (validate-tool-arguments definition (tool-call-arguments tool-call))
-                        (tool-call-arguments tool-call)))
-         (permission (tool-executor-find-permission executor tool-id)))
-    (let ((previous-permission (tool-execution-context-permission execution-context)))
-      (unwind-protect
-           (progn
-             (setf (slot-value execution-context 'permission) permission)
-             (%notify-tool-observer execution-context
-                                    :event :permission
-                                    :tool-call tool-call
-                                    :tool-id tool-id
-                                    :permission permission
-                                    :arguments (copy-list arguments))
-             (when (and permission (tool-permission-requires-approval-p permission))
-               (%require-tool-approval executor tool-call definition permission
-                                       arguments execution-context))
-             (%notify-tool-observer execution-context
-                                    :event :side-effect-intent
-                                    :tool-call tool-call
-                                    :tool-id tool-id
-                                    :arguments (copy-list arguments))
-             (funcall handler arguments execution-context))
-        (setf (slot-value execution-context 'permission) previous-permission)))))

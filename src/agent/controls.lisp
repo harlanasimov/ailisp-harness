@@ -93,3 +93,7 @@ by AGENT-INJECT-MESSAGE instead of waiting in the inbox."))
   "Return the number of queued messages for DELIVERY."
   (check-type inbox <agent-inbox>)
   (length (%inbox-queue inbox delivery)))
+
+
+(defmethod tool-cancellation-requested-p ((token <cancellation-token>))
+  (cancellation-token-cancelled-p token))

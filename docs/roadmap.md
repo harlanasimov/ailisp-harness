@@ -532,7 +532,7 @@ file persistence. Default summaries are deterministic extractive summaries;
 custom summarizers are pluggable, while LLM-based summarization and artifact
 garbage collection/encryption remain future work.
 
-## M11 — Centralized tool execution pipeline, sandbox backend, and concurrency (next)
+## M11 — Centralized tool execution pipeline, sandbox backend, and concurrency (complete)
 
 Type: Refactor M3/M4. Depends on M8/M9. Priority: P0.
 
@@ -562,12 +562,39 @@ Scope:
   explicit unknown-outcome semantics for tools whose side effect status cannot
   be proven.
 
+Delivered:
+
+- Centralized `execute-tool-call` pipeline (`pipeline.lisp`) covering pre-execute
+  waterfall hooks, monotonic deny-only guards, one-shot `:ask`/`:never` approval,
+  deep-copied frozen argument snapshots/digests, fail-closed sandbox resolution,
+  timeout/retry/cancellation wrappers, output validation/content projection, and
+  deterministic executor metrics.
+- Extended `<tool-definition>` metadata: output type/validator/projector,
+  timeout, host mode, concurrency safety (`:parallel-safe`/`:exclusive`), and
+  side-effect classification, with persisted schema-snapshot metadata.
+- `<sandbox-policy>` with canonical workspace/additional roots and
+  `<sandbox-backend>` protocol; best-effort macOS Seatbelt, Linux bwrap/Landlock,
+  and Windows restricted-token backends with explicit `:full`/`:partial`/`:none`
+  enforcement and fail-closed `sandbox-unavailable` behavior.
+- Cancellable, timeout-bounded process execution with process-tree cleanup,
+  sandbox command wrapping, and `tool-outcome-unknown` semantics for ambiguous
+  side-effecting handler failures.
+- Durable `<tool-guard-event>`, `<sandbox-event>`, and permission outcome audit
+  fields with safe replay serialization; cooperative tool cancellation from
+  agent tokens; deterministic parallel-safe tool batches controlled by
+  `parallel-tool-execution-p` with buffered audit events replayed in call order.
+- New `:lisp-harness.tools.pipeline` FiveAM suite covering adversarial argument
+  immutability, denial/approval invariants, sandbox policy/backends, process
+  cancellation/timeout/tree cleanup, audit replay, unknown outcomes, parallel
+  scheduling, and agent cancellation integration.
+
 Acceptance verification: adversarial tests prove denial cannot be re-allowed,
 arguments cannot mutate after approval, denied calls never invoke handlers,
 cancel kills child processes, unavailable sandbox fails closed, and exact
-executed arguments/audit events replay deterministically.
+executed arguments/audit events replay deterministically. All checks pass via
+`./scripts/check.sh` (zero compiler warnings, FiveAM and Emacs ERT suites).
 
-## M12 — LLM streaming protocol v2, cancellation, and fault/replay test support
+## M12 — LLM streaming protocol v2, cancellation, and fault/replay test support (next)
 
 Type: Refactor M2. Depends on M8/M9. Priority: P0.
 

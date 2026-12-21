@@ -46,6 +46,9 @@
    (max-context-recoveries :initarg :max-context-recoveries
                            :initform 2
                            :reader agent-max-context-recoveries)
+   (parallel-tool-execution-p :initarg :parallel-tool-execution-p
+                              :initform t
+                              :reader agent-parallel-tool-execution-p)
    (cancellation-token :initarg :cancellation-token
                        :initform nil
                        :reader %agent-cancellation-token-slot)
@@ -88,6 +91,7 @@
           (checkpoint-function (agent-checkpoint-function agent))
           (context-controller (agent-context-controller agent))
           (max-context-recoveries (agent-max-context-recoveries agent))
+          (parallel-tool-execution-p (agent-parallel-tool-execution-p agent))
           (cancellation-token (%agent-cancellation-token-slot agent))
           (max-turns (agent-max-turns agent))
           (temperature (agent-temperature agent))
@@ -130,6 +134,9 @@
                    (>= max-context-recoveries 0))
         (invalid (format nil "Max context recoveries must be a non-negative integer, got ~S."
                          max-context-recoveries)))
+      (unless (member parallel-tool-execution-p '(t nil))
+        (invalid (format nil "Parallel tool execution flag must be T or NIL, got ~S."
+                         parallel-tool-execution-p)))
       (unless (typep cancellation-token '<cancellation-token>)
         (invalid (format nil "Cancellation token must be a <CANCELLATION-TOKEN>, got ~S."
                          cancellation-token)))
@@ -189,6 +196,7 @@
                         checkpoint-function
                         context-controller
                         (max-context-recoveries 2)
+                        (parallel-tool-execution-p t)
                         cancellation-token
                         (max-turns 8) temperature max-tokens
                         (retry-policy (make-retry-policy)) timeout)
@@ -208,7 +216,10 @@ non-NIL, is called with checkpoint info plists before model requests and tool
 side effects. CONTEXT-CONTROLLER, when non-NIL, is an
 <AGENT-CONTEXT-CONTROLLER> consulted before model requests, after model
 responses, for context-overflow recovery, and before logging tool outputs.
-MAX-CONTEXT-RECOVERIES bounds context-overflow recovery retries per run."
+MAX-CONTEXT-RECOVERIES bounds context-overflow recovery retries per run.
+PARALLEL-TOOL-EXECUTION-P schedules consecutive :PARALLEL-SAFE tool calls
+concurrently while keeping deterministic event/result order; :EXCLUSIVE tools
+always run sequentially."
   (when (and conversation system-prompt)
     (error 'invalid-agent-configuration
            :reason "Specify either :CONVERSATION or :SYSTEM-PROMPT, not both."))
@@ -244,6 +255,7 @@ MAX-CONTEXT-RECOVERIES bounds context-overflow recovery retries per run."
                    :checkpoint-function checkpoint-function
                    :context-controller context-controller
                    :max-context-recoveries max-context-recoveries
+                   :parallel-tool-execution-p parallel-tool-execution-p
                    :cancellation-token (or cancellation-token
                                            (make-cancellation-token))
                    :max-turns max-turns

@@ -57,6 +57,16 @@
                  :default default
                  :default-supplied-p default-supplied-p))
 
+(defun %normalize-definition-callback (value description)
+  (cond
+    ((null value) nil)
+    ((functionp value) value)
+    ((and (symbolp value) (fboundp value)) (symbol-function value))
+    (t
+     (error 'invalid-tool-definition
+            :reason (format nil "~A must be NIL, a function, or an fbound symbol, got ~S."
+                            description value)))))
+
 (defclass <tool-definition> ()
   ((id :initarg :id
        :reader tool-definition-id)
@@ -65,18 +75,46 @@
                 :reader tool-definition-description)
    (parameters :initarg :parameters
                :initform nil
-               :reader tool-definition-parameters))
+               :reader tool-definition-parameters)
+   (output-type :initarg :output-type
+                :initform t
+                :reader tool-definition-output-type)
+   (output-validator :initarg :output-validator
+                     :initform nil
+                     :reader tool-definition-output-validator)
+   (content-projector :initarg :content-projector
+                      :initform nil
+                      :reader tool-definition-content-projector)
+   (timeout :initarg :timeout
+            :initform nil
+            :reader tool-definition-timeout)
+   (host-mode :initarg :host-mode
+              :initform :in-process
+              :reader tool-definition-host-mode)
+   (concurrency-safety :initarg :concurrency-safety
+                       :initform :exclusive
+                       :reader tool-definition-concurrency-safety)
+   (side-effect-p :initarg :side-effect-p
+                  :initform nil
+                  :reader tool-definition-side-effect-p))
   (:documentation "Provider-independent metadata describing a tool.
 
 A definition contains no executable code; execution is handled separately by a
-<TOOL-EXECUTOR>."))
+<TOOL-EXECUTOR>. Optional output schema/projector, timeout, host mode,
+concurrency safety, and side-effect classification remain descriptive metadata
+used by the M11 execution pipeline."))
 
 (defmethod initialize-instance :after ((definition <tool-definition>) &key)
   (flet ((invalid (reason)
            (error 'invalid-tool-definition :reason reason)))
     (let ((id (tool-definition-id definition))
           (description (tool-definition-description definition))
-          (parameters (tool-definition-parameters definition)))
+          (parameters (tool-definition-parameters definition))
+          (output-type (tool-definition-output-type definition))
+          (timeout (tool-definition-timeout definition))
+          (host-mode (tool-definition-host-mode definition))
+          (concurrency (tool-definition-concurrency-safety definition))
+          (side-effect-p (tool-definition-side-effect-p definition)))
       (unless (and id (symbolp id))
         (invalid (format nil "Tool id must be a non-nil symbol, got ~S." id)))
       (unless (stringp description)
@@ -90,16 +128,49 @@ A definition contains no executable code; execution is handled separately by a
           (let ((name (tool-parameter-name parameter)))
             (when (member name seen :test #'eq)
               (invalid (format nil "Duplicate parameter name ~S." name)))
-            (push name seen)))))
+            (push name seen))))
+      (unless (or (symbolp output-type) (consp output-type))
+        (invalid (format nil "Tool output type must be a type specifier, got ~S."
+                         output-type)))
+      (unless (or (null timeout) (and (realp timeout) (plusp timeout)))
+        (invalid (format nil "Tool timeout must be NIL or a positive real, got ~S."
+                         timeout)))
+      (unless (member host-mode '(:in-process :process :remote) :test #'eq)
+        (invalid (format nil "Tool host mode must be :IN-PROCESS, :PROCESS, or :REMOTE, got ~S."
+                         host-mode)))
+      (unless (member concurrency '(:exclusive :parallel-safe) :test #'eq)
+        (invalid (format nil "Tool concurrency safety must be :EXCLUSIVE or :PARALLEL-SAFE, got ~S."
+                         concurrency)))
+      (unless (member side-effect-p '(t nil))
+        (invalid (format nil "Tool side-effect flag must be T or NIL, got ~S."
+                         side-effect-p))))
     (setf (slot-value definition 'parameters)
-          (copy-list (tool-definition-parameters definition)))))
+          (copy-list (tool-definition-parameters definition))
+          (slot-value definition 'output-validator)
+          (%normalize-definition-callback
+           (tool-definition-output-validator definition) "Output validator")
+          (slot-value definition 'content-projector)
+          (%normalize-definition-callback
+           (tool-definition-content-projector definition) "Content projector"))))
 
-(defun make-tool-definition (&key id (description "") (parameters nil))
+(defun make-tool-definition (&key id (description "") (parameters nil)
+                                  (output-type t) output-validator
+                                  content-projector timeout
+                                  (host-mode :in-process)
+                                  (concurrency-safety :exclusive)
+                                  (side-effect-p nil))
   "Create and validate a <TOOL-DEFINITION>."
   (make-instance '<tool-definition>
                  :id id
                  :description description
-                 :parameters parameters))
+                 :parameters parameters
+                 :output-type output-type
+                 :output-validator output-validator
+                 :content-projector content-projector
+                 :timeout timeout
+                 :host-mode host-mode
+                 :concurrency-safety concurrency-safety
+                 :side-effect-p side-effect-p))
 
 (defun tool-definition-find-parameter (definition name)
   "Return the <TOOL-PARAMETER> named NAME in DEFINITION, or NIL."
@@ -150,3 +221,60 @@ result is ordered by the definition's parameter order."
             ((tool-parameter-required-p parameter)
              (invalid (format nil "Missing required argument ~S." name)))
             (t nil)))))))
+
+
+(defun validate-tool-output (definition result &optional execution-context)
+  "Validate RESULT against DEFINITION's output type and optional validator.
+
+Returns RESULT when valid; signals INVALID-TOOL-OUTPUT fail-closed when the
+type check fails or the validator returns NIL or signals an error."
+  (check-type definition <tool-definition>)
+  (flet ((invalid (reason)
+           (error 'invalid-tool-output
+                  :tool-id (tool-definition-id definition)
+                  :result result
+                  :reason reason)))
+    (handler-case
+        (unless (typep result (tool-definition-output-type definition))
+          (invalid (format nil "Result ~S does not satisfy output type ~S."
+                           result (tool-definition-output-type definition))))
+      (invalid-tool-output (condition) (error condition))
+      (error (condition)
+        (invalid (format nil "Output type check failed: ~A" condition))))
+    (let ((validator (tool-definition-output-validator definition)))
+      (when validator
+        (handler-case
+            (let ((valid (funcall validator result execution-context)))
+              (unless valid
+                (invalid "Output validator rejected the result.")))
+          (invalid-tool-output (condition) (error condition))
+          (error (condition)
+            (invalid (format nil "Output validator failed: ~A" condition))))))
+    result))
+
+(defun project-tool-output (definition result &optional execution-context)
+  "Validate RESULT and return model-visible content using DEFINITION's projector.
+
+Defaults to returning strings unchanged and formatting other values with ~A."
+  (check-type definition <tool-definition>)
+  (validate-tool-output definition result execution-context)
+  (let ((projector (tool-definition-content-projector definition)))
+    (if projector
+        (handler-case
+            (let ((content (funcall projector result execution-context)))
+              (unless (stringp content)
+                (error 'invalid-tool-output
+                       :tool-id (tool-definition-id definition)
+                       :result result
+                       :reason (format nil "Content projector returned ~S, expected a string."
+                                       content)))
+              content)
+          (invalid-tool-output (condition) (error condition))
+          (error (condition)
+            (error 'invalid-tool-output
+                   :tool-id (tool-definition-id definition)
+                   :result result
+                   :reason (format nil "Content projector failed: ~A" condition))))
+        (if (stringp result)
+            result
+            (format nil "~A" result)))))

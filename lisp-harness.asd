@@ -21,7 +21,7 @@
   :in-order-to ((test-op (test-op "lisp-harness-tests"))))
 
 (asdf:defsystem "lisp-harness/tools"
-  :description "Tool calls, descriptive tool definitions, definition registry, and separated tool execution."
+  :description "Tool calls, definitions, permissions, sandbox policy, and centralized guarded execution pipeline."
   :version "0.1.0"
   :depends-on ("lisp-harness")
   :pathname "src/tools"
@@ -34,8 +34,11 @@
                (:file "registry")
                (:file "permissions")
                (:file "approval")
+               (:file "execution-context")
+               (:file "sandbox")
+               (:file "boundaries")
                (:file "executor")
-               (:file "boundaries")))
+               (:file "pipeline")))
 
 (asdf:defsystem "lisp-harness/llm"
   :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, retries, timeouts, error mapping, and a deterministic fake provider."

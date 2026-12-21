@@ -12,6 +12,10 @@
                 #:tool-call-arguments
                 #:<tool-definition>
                 #:tool-definition-id
+                #:tool-definition-concurrency-safety
+                #:tool-definition-side-effect-p
+                #:tool-definition-timeout
+                #:tool-definition-host-mode
                 #:<tool-registry>
                 #:make-tool-registry
                 #:tool-registry-find
@@ -31,7 +35,15 @@
                 #:tool-permission-requires-approval-p
                 #:unknown-tool
                 #:tool-approval-denied
-                #:tool-permission-denied)
+                #:tool-permission-denied
+                #:sandbox-denied
+                #:sandbox-unavailable
+                #:tool-guard-denied
+                #:tool-timeout-error
+                #:tool-execution-cancelled
+                #:tool-execution-cancelled-reason
+                #:tool-outcome-unknown
+                #:tool-cancellation-requested-p)
   (:import-from #:lisp-harness.llm
                 #:<message>
                 #:make-message
@@ -163,6 +175,7 @@
    #:permission-event-tool-id
    #:permission-event-arguments
    #:permission-event-permission-summary
+   #:permission-event-outcome
    #:<approval-event>
    #:make-approval-event
    #:approval-event-tool-call-id
@@ -199,6 +212,25 @@
    #:closer-event-target
    #:closer-event-status
    #:closer-event-reason
+   #:<tool-guard-event>
+   #:make-tool-guard-event
+   #:tool-guard-event-tool-call-id
+   #:tool-guard-event-tool-id
+   #:tool-guard-event-guard
+   #:tool-guard-event-allowed-p
+   #:tool-guard-event-reason
+   #:tool-guard-event-arguments
+   #:<sandbox-event>
+   #:make-sandbox-event
+   #:sandbox-event-tool-call-id
+   #:sandbox-event-tool-id
+   #:sandbox-event-mode
+   #:sandbox-event-backend-name
+   #:sandbox-event-enforcement
+   #:sandbox-event-allowed-p
+   #:sandbox-event-reason
+   #:sandbox-event-policy-summary
+   #:sandbox-event-arguments
    #:<compaction-event>
    #:make-compaction-event
    #:compaction-event-strategy
@@ -291,6 +323,7 @@
    #:agent-checkpoint-function
    #:agent-context-controller
    #:agent-max-context-recoveries
+   #:agent-parallel-tool-execution-p
    #:agent-cancellation-token
    #:agent-cancel
    #:agent-reset-cancellation

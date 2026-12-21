@@ -16,6 +16,11 @@
                 #:tool-definition-id
                 #:tool-definition-description
                 #:tool-definition-parameters
+                #:tool-definition-output-type
+                #:tool-definition-timeout
+                #:tool-definition-host-mode
+                #:tool-definition-concurrency-safety
+                #:tool-definition-side-effect-p
                 #:<tool-parameter>
                 #:make-tool-parameter
                 #:tool-parameter-name
@@ -138,6 +143,7 @@
                 #:permission-event-tool-id
                 #:permission-event-arguments
                 #:permission-event-permission-summary
+                #:permission-event-outcome
                 #:<approval-event>
                 #:make-approval-event
                 #:approval-event-tool-call-id
@@ -174,6 +180,25 @@
                 #:closer-event-target
                 #:closer-event-status
                 #:closer-event-reason
+                #:<tool-guard-event>
+                #:make-tool-guard-event
+                #:tool-guard-event-tool-call-id
+                #:tool-guard-event-tool-id
+                #:tool-guard-event-guard
+                #:tool-guard-event-allowed-p
+                #:tool-guard-event-reason
+                #:tool-guard-event-arguments
+                #:<sandbox-event>
+                #:make-sandbox-event
+                #:sandbox-event-tool-call-id
+                #:sandbox-event-tool-id
+                #:sandbox-event-mode
+                #:sandbox-event-backend-name
+                #:sandbox-event-enforcement
+                #:sandbox-event-allowed-p
+                #:sandbox-event-reason
+                #:sandbox-event-policy-summary
+                #:sandbox-event-arguments
                 #:<compaction-event>
                 #:make-compaction-event
                 #:compaction-event-strategy

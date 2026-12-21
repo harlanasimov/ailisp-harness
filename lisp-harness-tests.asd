@@ -27,6 +27,7 @@
                (:file "agent-tests")
                (:file "agent-event-tests")
                (:file "tools-security-tests")
+               (:file "tools-pipeline-tests")
                (:file "session-tests")
                (:file "session-m9-tests")
                (:file "context-governance-tests")

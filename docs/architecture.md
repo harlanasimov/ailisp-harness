@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M10) and the
+This document describes the current architecture of Lisp Harness (M11) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M10)
+## Current scope (M11)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -191,10 +191,36 @@ M10 added context governance, prompt assembly, compaction, and artifacts:
   integration around model request preparation, response observation,
   overflow recovery, and tool-output projection.
 
+M11 centralized tool execution and added sandbox/concurrency controls:
+
+- one guarded execution pipeline (`pipeline.lisp`) for every `execute-tool-call`:
+  pre-execute waterfall hooks, monotonic deny-only guards, fail-closed sandbox
+  resolution, one-shot approval (`:ask`/`:never`), deep-copied frozen argument
+  snapshots with deterministic digests, timeout/retry/cancellation wrappers,
+  output validation/content projection, and deterministic metrics;
+- extended `<tool-definition>` metadata: output type/validator, content
+  projector, timeout, host mode, concurrency safety, and side-effect flag, with
+  schema metadata persisted in tool-schema snapshots;
+- `<sandbox-policy>` (`:read-only`, `:workspace-write`, `:danger-full-access`)
+  with canonical workspace/additional roots and a `<sandbox-backend>` protocol;
+  best-effort macOS Seatbelt, Linux bwrap/Landlock, and Windows restricted-token
+  backends that report `:full`/`:partial`/`:none` enforcement and fail closed
+  when unavailable;
+- `<tool-execution-context>` moved to `execution-context.lisp` with sandbox
+  policy/backend/enforcement, cancellation token, and timeout fields; a
+  `tool-cancellation-requested-p` generic bridges agent cancellation tokens;
+- cancellable/timeout-bounded process execution with process-tree cleanup and
+  sandbox command wrapping in `boundaries.lisp`, plus explicit
+  `tool-outcome-unknown` semantics when side-effecting handlers fail;
+- durable `<tool-guard-event>`, `<sandbox-event>`, and permission `outcome`
+  audit fields with safe serialization; agent loop parallel scheduling of
+  consecutive `:parallel-safe` tool calls with deterministic event/result order
+  and a `parallel-tool-execution-p` control.
+
 It intentionally does **not** yet implement concrete LLM HTTP provider adapters,
-OS-level sandboxing, SQLite/FTS storage, compression, cross-process file
-locking/concurrency, LLM-based compaction summarization, or artifact garbage
-collection/encryption.
+production OS sandboxing beyond best-effort process wrappers, SQLite/FTS
+storage, compression, cross-process file locking/concurrency, LLM-based
+compaction summarization, or artifact garbage collection/encryption.
 
 ## Layered view
 
@@ -219,8 +245,9 @@ collection/encryption.
   │  event log · state machine · hooks · controls│
   │  conversations · trace projections · retries │
   ├─────────────────────────────────────────────┤
-  │ Tools (implemented M3–M4)                   │
+  │ Tools (implemented M3–M4, refactored M11)    │
   │  definitions · registry · executor          │
+  │  pipeline · hooks · guards · sandbox        │
   │  permissions · approval · boundaries        │
   ├─────────────────────────────────────────────┤
   │ LLM Provider abstraction (implemented M2)   │
@@ -248,7 +275,7 @@ plugins), never inside the kernel.
 | System | Path | Responsibility |
 | --- | --- | --- |
 | `lisp-harness` | `src/kernel/` | Core plugin kernel |
-| `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, executor, boundaries |
+| `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries |
 | `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
@@ -286,9 +313,15 @@ Load order inside `lisp-harness/tools` is serial:
 6. `registry.lisp` — `<tool-registry>`.
 7. `permissions.lisp` — `<tool-permission>`, validation, canonicalization.
 8. `approval.lisp` — `<approval-request>`, `<approval-hook>`, approvers.
-9. `executor.lisp` — `<tool-execution-context>`, `<tool-executor>`, permission
-   registry, approval hook, enforced `execute-tool-call`.
-10. `boundaries.lisp` — filesystem and process boundary helpers.
+9. `execution-context.lisp` — `<tool-execution-context>`, sandbox/cancellation/
+   timeout fields, `tool-cancellation-requested-p`.
+10. `sandbox.lisp` — `<sandbox-policy>`, authorization, backend protocol and
+    best-effort OS backends.
+11. `executor.lisp` — `<tool-executor>`, pipeline configuration/accessors,
+    permission/approval registries, metrics, enforced `execute-tool-call`.
+12. `pipeline.lisp` — centralized guarded execution pipeline.
+13. `boundaries.lisp` — filesystem and process boundary helpers with sandbox,
+    cancellation, timeout, and process-tree cleanup.
 
 Load order inside `lisp-harness/llm` is serial:
 
@@ -382,7 +415,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | Package | Purpose |
 | --- | --- |
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, introspection, loader, conditions |
-| `lisp-harness.tools` | Tool calls, definitions, validation, registry, permissions, approval hooks, executor, filesystem/process boundaries |
+| `lisp-harness.tools` | Tool calls, definitions, validation, registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
 | `lisp-harness.llm` | LLM model (including tool-call metadata), provider protocol/registry, retry/errors, fake provider |
 | `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
@@ -785,12 +818,12 @@ adapters introduced later must resolve credentials from environment variables or
 external configuration, never from source literals, and must not log or persist
 secrets. The fake provider needs no credentials.
 
-## Tools and separated execution (M3–M4)
+## Tools and separated execution (M3–M4, refactored M11)
 
 The `lisp-harness/tools` system separates descriptive tool definitions from
-execution, and layers explicit permissions, approval hooks, and
-filesystem/process boundaries on top of execution without changing tool
-metadata or model-facing schemas.
+execution, and routes every call through one centralized guarded pipeline.
+Permissions, hooks, guards, sandbox policy, approval, cancellation, timeout, and
+output projection are layered without changing the model-facing call protocol.
 
 ### Tool calls
 
@@ -809,14 +842,22 @@ Invalid values signal `invalid-tool-call`.
   `default-supplied-p`. Invalid declarations signal
   `invalid-tool-parameter`; a default that fails its declared type is rejected.
 - `<tool-definition>` holds `id`, `description`, and a list of unique
-  `<tool-parameter>` objects. Definitions contain **no executable code** and
-  signal `invalid-tool-definition` when malformed.
+  `<tool-parameter>` objects. M11 extends it with `output-type` (default `T`),
+  `output-validator`, `content-projector`, `timeout` (NIL or positive real),
+  `host-mode` (`:in-process`, `:process`, or `:remote`), `concurrency-safety`
+  (`:exclusive` default or `:parallel-safe`), and `side-effect-p`. Definitions
+  contain **no executable code** and signal `invalid-tool-definition` when
+  malformed.
 - `tool-definition-find-parameter` looks up a parameter by name.
 - `validate-tool-arguments` checks that arguments form a proper property list,
   rejects non-symbol/duplicate/unknown keys, enforces required parameters and
   parameter types, applies defaults, and returns a normalized plist ordered by
   the definition's parameters. Failures signal `invalid-tool-arguments` with
   tool id, original arguments, and reason.
+- `validate-tool-output` enforces `output-type` and calls the optional output
+  validator; failures signal `invalid-tool-output` fail-closed.
+  `project-tool-output` validates then applies `content-projector` to produce
+  model-visible string content (strings pass through unchanged by default).
 
 ### Definition registry
 
@@ -826,39 +867,96 @@ Invalid values signal `invalid-tool-call`.
 Registering a duplicate id signals `duplicate-tool`. The registry never
 executes tools.
 
-### Execution layer
+### Execution context and executor
 
-- `<tool-execution-context>` carries an optional kernel `context`, the
-  `<tool-definition>` used for per-call validation, and the active
-  `<tool-permission>` bound by the executor for the duration of a call.
+- `<tool-execution-context>` (in `execution-context.lisp`) carries an optional
+  kernel `context`, the `<tool-definition>` used for per-call validation, the
+  active `<tool-permission>` bound by the pipeline, an optional observer, and
+  M11 fields `sandbox-policy`, `sandbox-backend`, `sandbox-enforcement`,
+  `cancellation-token`, and `timeout`. `tool-cancellation-requested-p` is the
+  cooperative cancellation generic (`NIL`, a function token, or the agent's
+  `<cancellation-token>` specialized method); `tool-execution-cancelled-p`
+  evaluates it fail-closed.
 - `<tool-executor>` maps tool ids to handler functions independently of the
   definition registry (`make-tool-executor`, `tool-executor-register`,
   `tool-executor-find`, `tool-executor-unregister`, `tool-executor-ids`).
   `make-tool-executor :handlers` accepts a plist of ids to function designators.
   Duplicate handlers signal `duplicate-tool-handler`; malformed or non-callable
   handlers signal `invalid-tool-handler`.
-- `<tool-executor>` also owns a permission registry
+- `<tool-executor>` configures the centralized pipeline with `:pre-execute-hooks`,
+  `:guards`, `:approval-hook`, `:approval-policy` (`:ask` default or `:never`),
+  `:sandbox-policy`, `:sandbox-backend`, `:timeout`, `:max-attempts` (default
+  1), and `:retry-p`. Setter/accessor functions are exported for hooks, guards,
+  approval policy, sandbox pair, timeout, max attempts, retry predicate, and
+  deterministic metrics (`tool-executor-metrics`,
+  `tool-executor-reset-metrics`). When a sandbox policy is configured without a
+  backend, `make-platform-sandbox-backend` selects a host backend.
+- The permission registry and approval hook API are unchanged
   (`tool-executor-register-permission`, `tool-executor-find-permission`,
-  `tool-executor-remove-permission`, `tool-executor-permissions`) and an
-  approval hook (`make-tool-executor :permissions`, `:approval-hook`;
+  `tool-executor-remove-permission`, `tool-executor-permissions`,
   `tool-executor-approval-hook`, `tool-executor-set-approval-hook`). Duplicate
   permissions signal `duplicate-tool-permission`; invalid hooks signal
   `invalid-tool-approval-hook`.
 - `execute-tool-call (executor tool-call execution-context)` is the stable
-  execution entry point and enforces this order:
-  1. looks up the handler for `tool-call-name`; missing handlers signal
-     `unknown-tool-handler`;
-  2. when the execution context carries a definition, validates and normalizes
-     untrusted arguments with `validate-tool-arguments`;
-  3. looks up the tool id's permission and binds it into the execution context
-     for the call, restoring the previous value with `unwind-protect` on
-     success or error;
-  4. when the permission requires approval, calls the configured approval hook
-     (if any) with an `<approval-request>`; a missing hook or denial signals
-     `tool-approval-denied` and prevents handler execution. Approval is not
-     consulted for low-risk tools or before argument validation succeeds;
-  5. invokes the handler as `(arguments execution-context)` and returns its
-     result. Handler errors propagate to the caller.
+  execution entry point and delegates to `execute-tool-pipeline`, recording
+  deterministic metrics for executions, successes, errors, denials,
+  cancellations, timeouts, unknown outcomes, and retries.
+- `freeze-tool-arguments` deep-copies/freezes property-list arguments (including
+  nested lists, strings, and vectors), and `tool-arguments-digest` returns a
+  deterministic FNV-1a digest over their readable representation.
+
+### Centralized execution pipeline
+
+`execute-tool-pipeline` enforces this order for every tool call:
+
+1. Resolves the handler for `tool-call-name` (missing signals
+   `unknown-tool-handler`) and validates/normalizes arguments against the
+   execution-context definition when present.
+2. Saves the execution-context permission/sandbox/timeout slots and binds the
+   call's permission for the duration of execution, restoring prior values with
+   `unwind-protect` on success or error.
+3. Runs pre-execute waterfall hooks with an info plist (`:tool-call`,
+   `:definition`, `:permission`, `:arguments`, `:execution-context`,
+   `:hook-index`). A hook returns NIL to continue or a plist with replacement
+   `:arguments` (revalidated and re-frozen before the next hook/approval) or
+   `:deny` plus optional `:reason` to emit a guard audit event and signal
+   `tool-guard-denied`. Hook failures/invalid returns signal
+   `invalid-tool-pipeline` fail-closed.
+4. Emits the permission audit observer event with the final normalized frozen
+   arguments.
+5. Runs monotonic deny-only guards in order. Each receives frozen arguments and
+   attempts; returning NIL, returning `(values nil reason)`, or signaling denies
+   with `tool-guard-denied` and emits a guard observer event. A later guard can
+   never re-allow a denied call; guards/approval/handler are skipped on denial.
+6. Resolves the active sandbox policy/backend. With no policy, no sandbox event
+   is emitted; `:danger-full-access` reports `:level :none`; an available
+   backend emits an allowed sandbox event with its enforcement plist; a missing
+   or unavailable backend emits an allowed-p NIL sandbox event and signals
+   `sandbox-unavailable` before approval or handler execution.
+7. Performs one-shot approval for permissions with `requires-approval-p`.
+   `:ask` emits `approval-request`, invokes the hook at most once with frozen
+   arguments, and emits `approval-decision`; a missing hook, denial, or `:never`
+   policy signals `tool-approval-denied` without invoking the handler. Approval
+   is never retried with handler attempts.
+8. Emits the side-effect intent observer event with frozen arguments, then
+   invokes the handler with a fresh deep copy so later handler mutations cannot
+   affect audit facts or approval decisions.
+9. Wraps handler execution with cooperative cancellation checks, effective
+   timeout (`min` of executor, definition, and execution-context timeouts,
+   enforced with `sb-ext:with-timeout`), retries (`max-attempts` plus
+   `retry-p`), and unknown-outcome semantics. Security conditions
+   (`tool-approval-denied`, `tool-permission-denied`, `tool-guard-denied`,
+   `sandbox-denied`, `sandbox-unavailable`, `tool-outcome-unknown`) are
+   re-signaled directly; other failures after a side-effecting definition,
+   medium/high-risk permission, or process host mode signal
+   `tool-outcome-unknown` carrying the original cause.
+10. Validates/projects the output through the definition when present, or
+    formats non-string results; returns model-visible string content.
+
+Observer events are ordered `:permission` → `:guard` → `:sandbox` →
+`:approval-request` → `:approval-decision` → `:side-effect-intent`; the agent
+maps them to durable session events. Audit/event arguments are always deep
+copies of the frozen executed arguments.
 
 ### Tool permissions
 
@@ -882,20 +980,51 @@ Empty capability lists deny the corresponding capability.
 ### Approval hooks
 
 `<approval-request>` carries the `<tool-call>`, optional `<tool-definition>`,
-`<tool-permission>`, validated argument plist, and `<tool-execution-context>`.
-`<approval-hook>` defines the `request-tool-approval (hook request)` generic
-protocol. Built-in implementations are `<function-approval-hook>` (wrapping a
-function or fbound symbol via `make-function-approval-hook`),
-`<allow-all-approver>`, and `<deny-all-approver>`. A hook returns true to
-approve, or `(values nil reason)` to deny; the denial reason is attached to
-`tool-approval-denied`. External policy stores or UIs can subclass
-`<approval-hook>` without changing executor callers.
+`<tool-permission>`, validated frozen argument plist, and
+`<tool-execution-context>`. `<approval-hook>` defines the
+`request-tool-approval (hook request)` generic protocol. Built-in
+implementations are `<function-approval-hook>` (wrapping a function or fbound
+symbol via `make-function-approval-hook`), `<allow-all-approver>`, and
+`<deny-all-approver>`. A hook returns true to approve, or `(values nil reason)`
+to deny; the denial reason is attached to `tool-approval-denied`. External
+policy stores or UIs can subclass `<approval-hook>` without changing executor
+callers. M11 adds `:ask` (callback at most once) and `:never` (fail closed
+without asking) approval policies.
+
+### Sandbox policy and backends
+
+- `<sandbox-policy>` (constructed with `make-sandbox-policy`) carries `mode`
+  (`:read-only`, `:workspace-write`, or `:danger-full-access`), canonical
+  existing absolute `workspace-roots` and read-only `additional-roots`, and
+  `allow-network-p`. `sandbox-policy-summary` yields a deterministic serializable
+  plist.
+- `sandbox-authorize-path` enforces `:read` under workspace+additional roots
+  and `:write` under workspace roots in `:workspace-write` mode, denies writes
+  in `:read-only`, and bypasses root checks in `:danger-full-access`; denials
+  signal `sandbox-denied`. Boundary path authorization applies both the
+  permission roots and the active sandbox policy.
+- `<sandbox-backend>` defines generics `sandbox-backend-name`,
+  `sandbox-backend-available-p`, `sandbox-backend-enforcement`, and
+  `sandbox-backend-wrap-command`, which returns
+  `(values wrapped-program wrapped-arguments enforcement)`. Enforcement plists
+  report `:level` (`:full`, `:partial`, or `:none`), `:mechanism`, and
+  `:available-p`.
+- Built-in backends: `<unavailable-sandbox-backend>` (always fails closed),
+  `<macos-seatbelt-sandbox-backend>` (wraps commands with `sandbox-exec -p`
+  profiles), `<linux-bwrap-sandbox-backend>` (binds roots in bubblewrap),
+  `<linux-landlock-sandbox-backend>` (requires an external helper executable),
+  and `<windows-restricted-token-sandbox-backend>` (currently unavailable
+  stub). `make-platform-sandbox-backend` selects Seatbelt on `:darwin`, bwrap or
+  Landlock on `:linux`, the Windows stub on `:windows`, or an unavailable
+  backend elsewhere. Unavailable mechanisms always report `:none` and fail
+  closed.
 
 ### Filesystem boundary
 
 `boundaries.lisp` provides helpers that use the execution context's active
-permission and signal `tool-permission-denied` with tool id, operation,
-target, and reason when authorization fails:
+permission and sandbox policy and signal `tool-permission-denied`,
+`sandbox-denied`, or `sandbox-unavailable` with structured readers when
+authorization fails:
 
 - `authorize-tool-path (execution-context path mode)` supports `:read` and
   `:write`. It rejects missing active permissions, non-string/non-pathname
@@ -904,7 +1033,8 @@ target, and reason when authorization fails:
   destination. For new write targets the file name and an existing canonical
   parent directory are required, and the target is merged into the canonical
   parent. The canonical target must be under a canonical root from the
-  matching read/write roots by directory-component prefix.
+  matching read/write roots by directory-component prefix and must satisfy the
+  active sandbox policy when present.
 - `read-tool-file` authorizes `:read`, requires the target to name a regular
   file, and returns UTF-8 content.
 - `write-tool-file` authorizes `:write`, validates string content and
@@ -914,7 +1044,7 @@ target, and reason when authorization fails:
 ### Process boundary
 
 `run-tool-process (execution-context program arguments &key directory
-environment)`:
+environment timeout)`:
 
 - requires an active permission and an absolute `program` whose canonical
   `truename` is a regular file exactly matching a `process-executables` entry;
@@ -922,17 +1052,29 @@ environment)`:
   a permitted `process-working-directories` root (there is no implicit current
   directory);
 - requires `arguments` to be a list of strings without NUL, and runs the
-  program directly via UIOP with a command list and `:force-shell nil` (no
-  shell interpretation);
+  program directly with a command list and no shell interpretation;
 - never inherits the parent environment. When `environment` is omitted or NIL,
   only `((:lang . "C"))` is passed; caller-supplied environments must be
   `(keyword . string)` pairs without NUL;
+- when a sandbox policy is active and not `:danger-full-access`, requires the
+  working directory to be readable under the policy, requires an available
+  backend (otherwise signals `sandbox-unavailable` fail-closed), and wraps the
+  command through `sandbox-backend-wrap-command`;
+- enforces effective timeout (`timeout` argument or execution-context timeout)
+  and cooperative cancellation. On SBCL, the child is launched with
+  `sb-ext:run-program :wait nil`, output is captured through private temporary
+  files, cancellation/timeout kills descendants and the child process tree
+  (best-effort `/bin/ps` discovery via `sb-posix:kill` TERM then KILL), and
+  temporary files are cleaned up. Non-SBCL builds use the UIOP fallback without
+  cancellation/timeout process wrappers;
 - returns `<tool-process-result>` with exit code, stdout, and stderr; launch
   failures or malformed process requests signal `tool-process-error`.
   Nonzero exit codes are returned in the result rather than raised.
 
-These are application-layer policies: handlers must call the helpers for
-enforcement, and there is no OS-level sandbox or resource limiting yet.
+These are still application-layer policies for in-process handlers: handlers
+must call the helpers for filesystem/process enforcement, OS sandbox backends
+cover only wrapped child processes, and no CPU/memory/file-descriptor/output
+resource limits are enforced.
 
 ## Agent runtime and event log (M3, refactored M8)
 
@@ -972,8 +1114,12 @@ readers are `session-event-type`, `session-event-sequence`,
 - per-step tool schema: `<tool-schema-snapshot-event>`;
 - assistant attempts and streams: `<assistant-attempt-start-event>`,
   `<assistant-attempt-end-event>`, `<assistant-stream-event>`;
-- tool pipeline: `<tool-call-event>`, `<permission-event>`,
-  `<approval-event>`, `<tool-intent-event>`, `<tool-result-event>`;
+- tool pipeline: `<tool-call-event>`, `<permission-event>` (with `outcome`
+  `:allowed`/`:denied`), `<tool-guard-event>` (guard, allowed-p, reason,
+  frozen arguments), `<sandbox-event>` (mode, backend, enforcement, allowed-p,
+  reason, policy summary, arguments), `<approval-event>`,
+  `<tool-intent-event>`, `<tool-result-event>` (with outcome `:completed`,
+  `:error`, `:denied`, `:cancelled`, or `:unknown`);
 - retry/interruption/closing: `<retry-event>`, `<interruption-event>`,
   `<closer-event>`;
 - context governance: `<compaction-event>` (log-only summary ranges and pruned
@@ -1036,6 +1182,9 @@ validation before rejecting later appends with `session-log-frozen`.
   governance seam for request preparation, overflow recovery, response
   observation, and tool-output projection;
 - `streaming-p`, `sleep-function`, and `cancellation-token` — run controls;
+- `parallel-tool-execution-p` (default true) — schedule consecutive
+  `:parallel-safe` tool calls concurrently on SBCL threads while keeping
+  deterministic event/result order; `:exclusive` tools always run sequentially;
 - `max-turns` (default 8), `max-context-recoveries` (default 2), `temperature`,
   `max-tokens`, `retry-policy`, and `timeout` — run settings;
 - `last-run-state` — the most recent `<agent-run-state>`.
@@ -1070,9 +1219,14 @@ Each bounded turn:
    `assistant-stream` hook; for completion agents one text delta and finish are
    projected into equivalent stream events.
 5. Executes each tool call as its own tool step. The tool-call event is logged
-   before execution; executor observer callbacks append permission, approval
-   request/decision, and frozen-argument side-effect intent events before the
-   handler runs. Success/error/cancelled results and `<step-end-event>` follow.
+   before execution; executor observer callbacks append permission outcome,
+   guard, sandbox, approval request/decision, and frozen-argument side-effect
+   intent events before the handler runs. Consecutive `:parallel-safe` calls
+   (when enabled) execute in a SBCL thread batch with buffered audit events
+   replayed in deterministic call order; `:exclusive` calls run sequentially.
+   Success/error/denied/cancelled/unknown results and `<step-end-event>` follow;
+   tool-execution cancellation is translated into `agent-cancelled` after the
+   cancelled tool result and step events are durable.
 6. Drains `:followup` messages after a no-tool turn when budget remains and
    continues; otherwise logs `<turn-end-event>` and calls `turn-stopping`.
 7. Stops with `:completed`, `:max-turns`, or `:cancelled`; cancellation checks
@@ -1574,7 +1728,9 @@ harness-error
 │   ├── invalid-tool-parameter
 │   ├── invalid-tool-definition
 │   ├── invalid-tool-arguments
+│   ├── invalid-tool-output
 │   ├── invalid-tool-handler
+│   ├── invalid-tool-pipeline
 │   ├── duplicate-tool
 │   ├── unknown-tool
 │   ├── duplicate-tool-handler
@@ -1584,6 +1740,14 @@ harness-error
 │   ├── invalid-tool-approval-hook
 │   ├── tool-approval-denied
 │   ├── tool-permission-denied
+│   ├── tool-guard-denied
+│   ├── tool-timeout-error
+│   ├── tool-execution-cancelled
+│   ├── tool-outcome-unknown
+│   ├── invalid-sandbox-policy
+│   ├── invalid-sandbox-backend
+│   ├── sandbox-unavailable
+│   ├── sandbox-denied
 │   └── tool-process-error
 ├── agent-error
 │   ├── invalid-agent-configuration
@@ -1662,10 +1826,13 @@ the original condition type name and report message.
   not depend on tools, LLM, agent, session, context, orchestration, or control
   modules.
 - Tool definitions contain no executable code; execution lives in
-  `<tool-executor>` with explicit permission declarations, approval hooks, and
-  boundary helpers. Security is application-layer: handlers that bypass the
-  boundary helpers still run in-process, and no OS-level sandbox, privilege
-  separation, or resource limits are enforced.
+  `<tool-executor>` and always traverses the centralized pipeline with explicit
+  permission declarations, deny-only guards, approval, sandbox policy, and
+  boundary helpers. Security remains application-layer for in-process handlers:
+  handlers that bypass the boundary helpers run with host Lisp privileges;
+  best-effort OS sandbox backends only wrap child processes, unavailable
+  backends fail closed, and no privilege separation or resource limits are
+  enforced.
 - The agent loop supports non-streaming completion steps and an optional
   streaming step (`streaming-p`); the full streaming protocol v2, rich content
   blocks, and durable retry integration are deferred to M12.
@@ -1681,8 +1848,13 @@ the original condition type name and report message.
 - Context artifact content stores are content-addressed and immutable but have
   no garbage collection, compression, or encryption; artifact payload bytes are
   stored separately from durable `<artifact-event>` references.
-- Agent/provider/tool operations are single-threaded; cooperative cancellation
-  tokens are not thread-safe locks and provide no preemption guarantees.
+- Agent/provider/tool scheduling is single-threaded except for optional
+  `:parallel-safe` tool batches on SBCL threads. Parallel handlers must be
+  explicitly classified and self-synchronize; their audit events are buffered
+  per worker and logged in call order after join, and the session log is not a
+  general-purpose thread-safe store. Cooperative cancellation tokens are not
+  thread-safe locks and provide no preemption guarantees beyond handler/process
+  polling.
 - Kernel lifecycle operations are single-threaded; no concurrency guarantees.
 - Kernels are not restartable after `:stopped`.
 - Plugin manifests are local trusted files; loading a plugin system executes
@@ -1693,8 +1865,10 @@ the original condition type name and report message.
   through plugin initargs and factories.
 - No concrete LLM HTTP adapters yet; credentials must be resolved from
   environment/configuration by future adapters and never hardcoded.
-- Timeout enforcement is SBCL-specific (`sb-ext:with-timeout`); retries do not
-  replay mid-stream failures; backoff has no jitter.
+- Tool handler timeout enforcement is SBCL-specific
+  (`sb-ext:with-timeout`); process timeout/cancellation and process-tree cleanup
+  use SBCL subprocess APIs. Retries do not replay mid-stream failures; backoff
+  has no jitter.
 - LLM output and model-suggested tool arguments are untrusted; schema
   validation, permission declarations, approval hooks, and boundary helpers are
   enforced before tool execution, but path-based checks retain a residual

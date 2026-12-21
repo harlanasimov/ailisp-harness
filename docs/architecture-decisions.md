@@ -1303,3 +1303,133 @@ large payloads in every model message or event.
 - Content stores currently provide no garbage collection, compression, or
   encryption, and artifact payload bytes are not automatically bundled into
   session fixtures.
+
+## ADR-0042: One centralized tool pipeline with immutable audit arguments
+
+**Status:** Accepted (M11)
+
+**Context:** M3/M4 spread argument validation, permissions, approval, and
+handler invocation across the executor, while M8 observer callbacks recorded
+audit events during execution. Hooks or approval callbacks could still hand
+different argument objects to different stages, pre-execute logic had no
+monotonic denial point, and there was no durable way to prove which exact
+arguments were executed. Retries and timeouts also had no unified semantics.
+
+**Decision:**
+
+- Make `execute-tool-call` delegate to a single `execute-tool-pipeline` whose
+  order is: handler resolution and schema validation → pre-execute waterfall
+  hooks (argument replacement or denial) → permission audit → monotonic
+  deny-only guards → fail-closed sandbox resolution → one-shot approval
+  (`:ask`/`:never`) → frozen side-effect intent → timeout/retry/cancellation
+  wrappers → output validation/content projection.
+- Deep-copy and freeze arguments before every audit event and handler call
+  (`freeze-tool-arguments`, `tool-arguments-digest`). Hook replacement arguments
+  are revalidated; approval mutates only its own copy; handler mutations cannot
+  change recorded permission/guard/sandbox/approval/intent facts.
+- Emit observer events in deterministic order and require guards to be
+  monotonic deny-only: any denial or guard error stops later guards, approval,
+  and the handler, and cannot be re-allowed.
+- Run approval once per call before handler retries; `:never` fails closed
+  without invoking hooks. Handler errors after a side-effecting definition,
+  medium/high-risk permission, or process host mode signal
+  `tool-outcome-unknown`; known security denials are re-signaled directly.
+- Extend `<tool-definition>` with output schema/validator/projector, timeout,
+  host mode, concurrency safety, and side-effect metadata, and record
+  deterministic executor metrics.
+
+**Consequences:**
+
+- Every tool call has a single auditable path and immutable argument facts that
+  survive event log replay and serialization.
+- Security denial conditions remain structured and cannot be downgraded to an
+  ambiguous outcome by the wrapper layer.
+- Handlers must accept that they receive fresh argument copies and that
+  side-effect ambiguity is explicit rather than silently reported as a normal
+  error.
+- Output validators/projectors and scheduler metadata are runtime callbacks or
+  metadata; persisted tool-schema snapshots preserve descriptive metadata but
+  not callback function objects.
+
+## ADR-0043: Fail-closed sandbox protocol with best-effort OS backends and process cancellation
+
+**Status:** Accepted (M11)
+
+**Context:** Permission roots and process allowlists constrained where
+boundary helpers may act, but there was no per-call policy for limiting
+filesystem writes or network access of child processes, no way to clean up
+child process trees on cancellation, and no explicit distinction between an
+enforced sandbox and one that is unavailable on the host. Silently running
+without enforcement would violate fail-closed expectations.
+
+**Decision:**
+
+- Introduce `<sandbox-policy>` with `:read-only`, `:workspace-write`, and
+  `:danger-full-access` modes, canonical workspace and read-only additional
+  roots, and `allow-network-p`. `sandbox-authorize-path` enforces read/write
+  rules in boundary helpers.
+- Define `<sandbox-backend>` generics for name, availability, enforcement plist
+  (`:level` `:full`/`:partial`/`:none`, `:mechanism`, `:available-p`), and
+  command wrapping. Provide `<unavailable-sandbox-backend>`, macOS Seatbelt,
+  Linux bwrap/Landlock, and Windows restricted-token backends; platform
+  selection still reports availability explicitly.
+- Fail closed: an active policy without an available backend signals
+  `sandbox-unavailable` before approval or handler execution and records a
+  denied sandbox audit event. Process execution requires readable working
+  directories under policy and wraps commands through the backend.
+- Move `<tool-execution-context>` to its own file with sandbox, cancellation,
+  timeout fields and a `tool-cancellation-requested-p` generic so agent tokens
+  can drive cooperative tool cancellation without tools depending on agent.
+- Enforce handler timeouts (`sb-ext:with-timeout`), cancellable process polling,
+  effective timeout = minimum of executor/definition/context values, and
+  best-effort process-tree termination (`/bin/ps` discovery plus `sb-posix:kill`
+  TERM then KILL) with temporary-file cleanup on SBCL.
+
+**Consequences:**
+
+- Hosts without an enforced backend never silently execute under a sandbox
+  policy; callers can inspect `:level`/`:mechanism` enforcement reporting.
+- macOS Seatbelt and Linux bwrap are best-effort wrappers and Landlock requires
+  an external helper; Windows is currently an unavailable stub. Backends wrap
+  child processes only, not in-process Lisp handlers.
+- Process-tree cleanup depends on `/bin/ps` and SBCL process APIs; non-SBCL
+  fallbacks retain UIOP execution without process timeout/cancellation.
+- Sandbox policy enforces path containment at boundary calls but cannot prevent
+  an in-process handler from using arbitrary Lisp I/O directly.
+
+## ADR-0044: Deterministic parallel-safe tool scheduling with buffered audit logging
+
+**Status:** Accepted (M11)
+
+**Context:** Tool calls within a model turn were always sequential even when
+handlers are side-effect free and independent, and concurrency must not make
+durable event logs nondeterministic or introduce data races inside the session
+log. Existing behavior and tests expect sequential ordering by default.
+
+**Decision:**
+
+- Classify tool definitions with `:concurrency-safety` (`:exclusive` default,
+  `:parallel-safe` opt-in). Add agent setting `parallel-tool-execution-p`
+  (default true) and only batch consecutive `:parallel-safe` calls within one
+  model turn when SBCL threads are available.
+- Run each parallel-safe call in its own worker with a worker-local observer
+  buffer. Join workers, then replay buffered audit events through the agent's
+  event observer and finalize tool results/trace steps in original call order.
+- Keep `:exclusive` calls and unknown-tool definitions sequential, and keep all
+  pre-step hooks, step-start/tool-call events, and state transitions ordered on
+  the main thread. Translate tool cancellation into the existing
+  `agent-cancelled` flow after durable cancelled results are recorded.
+- Verify overlap with a handler barrier and verify deterministic message,
+  trace, and event ordering in tests; leave the session log single-threaded and
+  document that handlers must not append to it concurrently.
+
+**Consequences:**
+
+- Independent safe tools can overlap while event logs, messages, and trace
+  projections remain deterministic and replayable.
+- Parallel handlers are responsible for their own thread synchronization and
+  must be explicitly marked parallel-safe; mutations to shared executor/session
+  state are not magically isolated.
+- Audit events for a parallel batch appear after all workers join rather than
+  in real-time interleaving order; deterministic call order is preferred over
+  wall-clock interleaving.

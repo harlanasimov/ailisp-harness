@@ -63,6 +63,10 @@
   :in :lisp-harness.tools
   :description "Tool permissions, approval hooks, and filesystem/process boundary tests.")
 
+(def-suite :lisp-harness.tools.pipeline
+  :in :lisp-harness.tools
+  :description "Centralized tool pipeline, sandbox backend, and concurrency tests.")
+
 (def-suite :lisp-harness.agent
   :in :lisp-harness
   :description "Agent conversation, trace, and bounded turn loop tests.")

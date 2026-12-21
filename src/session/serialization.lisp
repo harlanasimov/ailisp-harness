@@ -56,7 +56,12 @@
         :id (tool-definition-id definition)
         :description (tool-definition-description definition)
         :parameters (mapcar #'%encode-tool-parameter
-                            (tool-definition-parameters definition))))
+                            (tool-definition-parameters definition))
+        :output-type (tool-definition-output-type definition)
+        :timeout (tool-definition-timeout definition)
+        :host-mode (tool-definition-host-mode definition)
+        :concurrency-safety (tool-definition-concurrency-safety definition)
+        :side-effect-p (tool-definition-side-effect-p definition)))
 
 (defun %encode-completion-request (request)
   (when request
@@ -157,7 +162,12 @@
      :id (getf plist :id)
      :description (getf plist :description "")
      :parameters (mapcar #'%decode-tool-parameter
-                         (getf plist :parameters)))))
+                         (getf plist :parameters))
+     :output-type (getf plist :output-type t)
+     :timeout (getf plist :timeout)
+     :host-mode (getf plist :host-mode :in-process)
+     :concurrency-safety (getf plist :concurrency-safety :exclusive)
+     :side-effect-p (getf plist :side-effect-p nil))))
 
 (defun %decode-completion-request (form)
   (when form

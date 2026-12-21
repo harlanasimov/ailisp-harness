@@ -151,3 +151,136 @@
                      (tool-process-error-tool-id condition)
                      (tool-process-error-reason condition))))
   (:documentation "Signaled when a permitted process request is malformed or fails to launch."))
+
+
+(define-condition invalid-tool-output (tool-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader invalid-tool-output-tool-id)
+   (result :initarg :result
+           :initform nil
+           :reader invalid-tool-output-result)
+   (reason :initarg :reason
+           :reader invalid-tool-output-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid output for tool ~S: ~A"
+                     (invalid-tool-output-tool-id condition)
+                     (invalid-tool-output-reason condition))))
+  (:documentation "Signaled when a tool result fails output schema or validator checks."))
+
+(define-condition invalid-tool-pipeline (tool-error)
+  ((reason :initarg :reason
+           :reader invalid-tool-pipeline-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid tool execution pipeline: ~A"
+                     (invalid-tool-pipeline-reason condition))))
+  (:documentation "Signaled when pipeline hooks, guards, or configuration are invalid."))
+
+(define-condition tool-guard-denied (tool-error)
+  ((tool-id :initarg :tool-id
+            :reader tool-guard-denied-tool-id)
+   (guard :initarg :guard
+          :initform nil
+          :reader tool-guard-denied-guard)
+   (reason :initarg :reason
+           :reader tool-guard-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Guard ~S denied tool ~S: ~A"
+                     (tool-guard-denied-guard condition)
+                     (tool-guard-denied-tool-id condition)
+                     (tool-guard-denied-reason condition))))
+  (:documentation "Signaled when a monotonic deny-only pipeline guard rejects a call."))
+
+(define-condition tool-timeout-error (tool-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader tool-timeout-error-tool-id)
+   (timeout :initarg :timeout
+            :initform nil
+            :reader tool-timeout-error-timeout)
+   (reason :initarg :reason
+           :reader tool-timeout-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Tool ~S timed out~@[ after ~,3Fs~]: ~A"
+                     (tool-timeout-error-tool-id condition)
+                     (tool-timeout-error-timeout condition)
+                     (tool-timeout-error-reason condition))))
+  (:documentation "Signaled when a tool handler exceeds its execution timeout."))
+
+(define-condition tool-execution-cancelled (tool-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader tool-execution-cancelled-tool-id)
+   (reason :initarg :reason
+           :reader tool-execution-cancelled-reason))
+  (:report (lambda (condition stream)
+             (format stream "Tool ~S execution cancelled: ~A"
+                     (tool-execution-cancelled-tool-id condition)
+                     (tool-execution-cancelled-reason condition))))
+  (:documentation "Signaled when cooperative cancellation stops a tool execution."))
+
+(define-condition tool-outcome-unknown (tool-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader tool-outcome-unknown-tool-id)
+   (cause :initarg :cause
+          :initform nil
+          :reader tool-outcome-unknown-cause)
+   (reason :initarg :reason
+           :reader tool-outcome-unknown-reason))
+  (:report (lambda (condition stream)
+             (format stream "Tool ~S side-effect outcome cannot be proven: ~A"
+                     (tool-outcome-unknown-tool-id condition)
+                     (tool-outcome-unknown-reason condition))))
+  (:documentation "Signaled when a side-effecting handler fails after invocation, making its side-effect status unprovable."))
+
+(define-condition invalid-sandbox-policy (tool-error)
+  ((reason :initarg :reason
+           :reader invalid-sandbox-policy-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid sandbox policy: ~A"
+                     (invalid-sandbox-policy-reason condition))))
+  (:documentation "Signaled when a sandbox policy is malformed."))
+
+(define-condition invalid-sandbox-backend (tool-error)
+  ((reason :initarg :reason
+           :reader invalid-sandbox-backend-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid sandbox backend: ~A"
+                     (invalid-sandbox-backend-reason condition))))
+  (:documentation "Signaled when a sandbox backend is malformed or misconfigured."))
+
+(define-condition sandbox-unavailable (tool-error)
+  ((backend-name :initarg :backend-name
+                 :initform nil
+                 :reader sandbox-unavailable-backend-name)
+   (reason :initarg :reason
+           :reader sandbox-unavailable-reason))
+  (:report (lambda (condition stream)
+             (format stream "Sandbox backend ~S is unavailable: ~A"
+                     (sandbox-unavailable-backend-name condition)
+                     (sandbox-unavailable-reason condition))))
+  (:documentation "Signaled fail-closed when a required sandbox backend cannot enforce policy."))
+
+(define-condition sandbox-denied (tool-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader sandbox-denied-tool-id)
+   (operation :initarg :operation
+              :reader sandbox-denied-operation)
+   (target :initarg :target
+           :initform nil
+           :reader sandbox-denied-target)
+   (mode :initarg :mode
+         :initform nil
+         :reader sandbox-denied-mode)
+   (reason :initarg :reason
+           :reader sandbox-denied-reason))
+  (:report (lambda (condition stream)
+             (format stream "Sandbox denied tool ~S operation ~S~@[ on ~S~] under mode ~S: ~A"
+                     (sandbox-denied-tool-id condition)
+                     (sandbox-denied-operation condition)
+                     (sandbox-denied-target condition)
+                     (sandbox-denied-mode condition)
+                     (sandbox-denied-reason condition))))
+  (:documentation "Signaled when a sandbox policy forbids a required capability."))

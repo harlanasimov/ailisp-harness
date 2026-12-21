@@ -19,6 +19,7 @@ around an LLM API.
 **M8 — Event-sourced runtime foundation (complete)**
 **M9 — Durable persistence, recovery, projections, query, and replay (complete)**
 **M10 — Context governance, prompt assembly, compaction, and artifacts (complete)**
+**M11 — Centralized tool execution pipeline, sandbox backend, and concurrency (complete)**
 
 M1 delivers:
 
@@ -207,6 +208,34 @@ M10 delivers:
   instruction loading/refresh/budgets, token budgets/anchors, artifacts/spill
   persistence, compaction projection/determinism, pressure compaction, overflow
   recovery, and agent tool-output spill replay.
+
+M11 delivers:
+
+- Centralized `execute-tool-call` pipeline with pre-execute waterfall hooks,
+  monotonic deny-only guards, one-shot `:ask`/`:never` approval, deep-copied
+  frozen argument snapshots, deterministic argument digests, timeout/retry/
+  cancellation wrappers, output validation/content projection, and deterministic
+  executor metrics.
+- Extended `<tool-definition>` metadata: output type/validator, content
+  projector, timeout, host mode, concurrency safety (`:parallel-safe` or
+  `:exclusive`), and side-effect classification, persisted in tool-schema
+  snapshots.
+- Fail-closed `<sandbox-policy>` (`:read-only`, `:workspace-write`,
+  `:danger-full-access`) with canonical workspace/additional roots and a
+  `<sandbox-backend>` protocol reporting `:full`/`:partial`/`:none` enforcement;
+  best-effort macOS Seatbelt, Linux bwrap/Landlock, and Windows restricted-token
+  backend implementations (unavailable hosts fail closed).
+- Cancellable, timeout-bounded process execution with process-tree cleanup,
+  sandbox command wrapping, and explicit unknown-outcome semantics
+  (`tool-outcome-unknown`) when side-effecting handlers fail ambiguously.
+- Durable `<tool-guard-event>`, `<sandbox-event>`, and permission outcome audit
+  events with safe replay serialization; cooperative tool cancellation propagated
+  from agent cancellation tokens; parallel-safe tool batches with deterministic
+  event/result ordering and an agent-level `parallel-tool-execution-p` switch.
+- New `:lisp-harness.tools.pipeline` FiveAM suite covering adversarial argument
+  immutability, denial/approval invariants, sandbox fail-closed behavior,
+  process cancellation/timeout/tree cleanup, audit replay, unknown outcomes,
+  deterministic parallel scheduling, and agent cancellation integration.
 
 Concrete LLM provider adapters are outside the current milestone scope. See
 [docs/roadmap.md](docs/roadmap.md).
@@ -421,7 +450,10 @@ lisp-harness/
 │   │   ├── registry.lisp           # <tool-registry> definitions only
 │   │   ├── permissions.lisp        # <tool-permission> declarations
 │   │   ├── approval.lisp           # Approval requests and hooks
-│   │   ├── executor.lisp           # <tool-executor>, permission enforcement
+│   │   ├── execution-context.lisp  # <tool-execution-context>, cancellation
+│   │   ├── sandbox.lisp            # Sandbox policies and OS backend protocol
+│   │   ├── executor.lisp           # <tool-executor>, pipeline config, metrics
+│   │   ├── pipeline.lisp           # Centralized guarded execution pipeline
 │   │   └── boundaries.lisp         # Filesystem and process boundary helpers
 │   ├── llm/
 │   │   ├── package.lisp            # Public LLM API exports
@@ -507,6 +539,7 @@ lisp-harness/
 │   ├── llm-retry-tests.lisp
 │   ├── tools-tests.lisp
 │   ├── tools-security-tests.lisp
+│   ├── tools-pipeline-tests.lisp
 │   ├── agent-tests.lisp
 │   ├── agent-event-tests.lisp
 │   ├── session-tests.lisp
@@ -556,8 +589,13 @@ lisp-harness/
   filesystem roots, process allowlists, risk level, and approval requirements
   to tool ids; approval hooks are consulted after argument validation and
   before high-risk handlers run.
-- **Boundary helpers** — `authorize-tool-path`, `read-tool-file`,
-  `write-tool-file`, and `run-tool-process` enforce canonical path containment,
+- **Centralized execution pipeline** — every tool call goes through hooks,
+  deny-only guards, fail-closed sandbox resolution, one-shot approval, frozen
+  argument intent, timeout/retry/cancellation wrappers, and output projection;
+  `:parallel-safe` tool calls can run concurrently with deterministic ordering.
+- **Boundary helpers and sandbox policy** — `authorize-tool-path`,
+  `read-tool-file`, `write-tool-file`, and `run-tool-process` enforce canonical
+  path containment,
   symlink-safe checks, executable allowlists, no shell, explicit arguments, and
   a clean environment; denials signal typed conditions.
 - **Bounded agent loop** — `lisp-harness/agent` owns conversation, provider
@@ -621,15 +659,30 @@ lisp-harness/
   exhaustion is surfaced as agent tool-error observations plus
   `budget-exceeded-p`/trace conditions rather than aborting the agent loop
   immediately.
-- Tool permissions and boundaries are application-layer policy enforced by the
-  executor and boundary helpers; there is no OS-level sandbox, container, or
-  privilege separation, and a handler that bypasses the helpers still runs
-  in-process with whatever privileges SBCL has.
+- Tool permissions, guards, sandbox policy, and boundaries are enforced by the
+  centralized executor pipeline and boundary helpers. In-process handlers that
+  bypass the helpers still run with the host Lisp privileges; OS sandbox
+  backends only apply to wrapped child processes, are best-effort
+  (`sandbox-exec` on macOS, `bwrap`/external Landlock helper on Linux), and the
+  Windows restricted-token backend currently reports unavailable and fails
+  closed.
+- Sandbox and process execution are SBCL-specific for process-tree cleanup and
+  cancellation (best-effort `/bin/ps` descendant discovery); non-SBCL fallbacks
+  have no timeout/cancellation process wrapper. There are no CPU/memory/file
+  descriptor or output-size resource limits.
+- Tool handler timeouts use `sb-ext:with-timeout`; side-effecting handlers that
+  fail after invocation surface `tool-outcome-unknown` rather than claiming the
+  side effect did not occur. Handlers must be explicitly classified
+  `:parallel-safe` to run concurrently, and parallel batch audit events are
+  collected per worker and logged in deterministic call order after join.
+- Agent/provider/tool scheduling is single-threaded except for optional
+  parallel-safe tool batches (SBCL threads); the session event log is not a
+  general-purpose thread-safe store, so concurrently running handlers must not
+  append to shared logs directly.
 - Agent runs use `provider-complete` by default and optional legacy
   `provider-stream` when `streaming-p` is enabled; rich streaming protocol v2
   (content blocks, reasoning/tool-call deltas, structured terminal states,
   mid-stream cancellation) is deferred to M12.
-- Agent/provider/tool operations are single-threaded; no concurrency guarantees.
 - Real provider adapters must resolve API credentials from environment or
   external configuration; no credentials belong in source or the abstraction.
 - Timeout enforcement uses SBCL's `sb-ext:with-timeout`; other implementations
@@ -654,9 +707,10 @@ lisp-harness/
 - Approval hooks are synchronous and receive the model-suggested call,
   normalized arguments, and permission declaration; there is no persistent
   approval policy store or human-in-the-loop UI yet.
-- Process execution uses UIOP/SBCL subprocess launching with an explicit
-  environment and no shell; resource limits (CPU/memory/file descriptors) and
-  output-size limits are not enforced.
+- Process execution uses SBCL subprocess launching (UIOP fallback on other
+  implementations) with an explicit environment, no shell, cancellable polling,
+  timeout enforcement, and process-tree cleanup; resource limits (CPU/memory/
+  file descriptors) and output-size limits are not enforced.
 - M5 snapshot stores remain available as compatibility APIs. M9 durable event
   sessions use per-session directories with readable S-expression generations
   and journals; there is no compression, SQLite/FTS backend, or cross-process

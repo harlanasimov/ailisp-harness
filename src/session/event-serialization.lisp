@@ -80,7 +80,8 @@
            :tool-call-id (permission-event-tool-call-id event)
            :tool-id (permission-event-tool-id event)
            :arguments (copy-list (permission-event-arguments event))
-           :permission-summary (copy-list (permission-event-permission-summary event))))
+           :permission-summary (copy-list (permission-event-permission-summary event))
+           :outcome (permission-event-outcome event)))
     ((typep event '<approval-event>)
      (list :approval
            :tool-call-id (approval-event-tool-call-id event)
@@ -117,6 +118,25 @@
            :target (closer-event-target event)
            :status (closer-event-status event)
            :reason (closer-event-reason event)))
+    ((typep event '<tool-guard-event>)
+     (list :tool-guard
+           :tool-call-id (tool-guard-event-tool-call-id event)
+           :tool-id (tool-guard-event-tool-id event)
+           :guard (tool-guard-event-guard event)
+           :allowed-p (tool-guard-event-allowed-p event)
+           :reason (tool-guard-event-reason event)
+           :arguments (copy-list (tool-guard-event-arguments event))))
+    ((typep event '<sandbox-event>)
+     (list :sandbox
+           :tool-call-id (sandbox-event-tool-call-id event)
+           :tool-id (sandbox-event-tool-id event)
+           :mode (sandbox-event-mode event)
+           :backend-name (sandbox-event-backend-name event)
+           :enforcement (copy-list (sandbox-event-enforcement event))
+           :allowed-p (sandbox-event-allowed-p event)
+           :reason (sandbox-event-reason event)
+           :policy-summary (copy-list (sandbox-event-policy-summary event))
+           :arguments (copy-list (sandbox-event-arguments event))))
     ((typep event '<compaction-event>)
      (list :compaction
            :strategy (compaction-event-strategy event)
@@ -241,7 +261,8 @@
         :tool-call-id (getf plist :tool-call-id)
         :tool-id (getf plist :tool-id)
         :arguments (getf plist :arguments nil)
-        :permission-summary (getf plist :permission-summary nil))))
+        :permission-summary (getf plist :permission-summary nil)
+        :outcome (getf plist :outcome nil))))
     (:approval
      (let ((plist (%require-tag form :approval "approval event")))
        (make-approval-event
@@ -302,6 +323,33 @@
         :target (getf plist :target :log)
         :status (getf plist :status)
         :reason (getf plist :reason))))
+    (:tool-guard
+     (let ((plist (%require-tag form :tool-guard "tool guard event")))
+       (make-tool-guard-event
+        :sequence sequence
+        :turn turn
+        :step step
+        :tool-call-id (getf plist :tool-call-id)
+        :tool-id (getf plist :tool-id)
+        :guard (getf plist :guard)
+        :allowed-p (getf plist :allowed-p nil)
+        :reason (getf plist :reason)
+        :arguments (getf plist :arguments nil))))
+    (:sandbox
+     (let ((plist (%require-tag form :sandbox "sandbox event")))
+       (make-sandbox-event
+        :sequence sequence
+        :turn turn
+        :step step
+        :tool-call-id (getf plist :tool-call-id)
+        :tool-id (getf plist :tool-id)
+        :mode (getf plist :mode)
+        :backend-name (getf plist :backend-name)
+        :enforcement (getf plist :enforcement nil)
+        :allowed-p (getf plist :allowed-p nil)
+        :reason (getf plist :reason)
+        :policy-summary (getf plist :policy-summary nil)
+        :arguments (getf plist :arguments nil))))
     (:compaction
      (let ((plist (%require-tag form :compaction "compaction event")))
        (make-compaction-event
