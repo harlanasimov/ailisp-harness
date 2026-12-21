@@ -115,6 +115,10 @@
   :in :lisp-harness
   :description "M16 headless CLI and profile launcher tests.")
 
+(def-suite :lisp-harness.integrations
+  :in :lisp-harness
+  :description "MCP and LSP external integration client, manager, and tool pipeline tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

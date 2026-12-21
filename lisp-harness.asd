@@ -175,6 +175,22 @@
                (:file "host")
                (:file "transport")))
 
+(asdf:defsystem "lisp-harness/integrations"
+  :description "External integrations: MCP stdio/HTTP clients and manager plus LSP code-navigation tools over the guarded tool pipeline."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/context"
+               "lisp-harness/providers")
+  :pathname "src/integrations"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "util")
+               (:file "process")
+               (:file "mcp-client")
+               (:file "mcp-manager")
+               (:file "lsp-client")
+               (:file "lsp-manager")))
+
 (asdf:defsystem "lisp-harness/cli"
   :description "Headless CLI, safe profile loader, one-shot/interactive runs, and control server entry points."
   :version "0.1.0"

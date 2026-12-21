@@ -890,34 +890,55 @@ the executable wrapper. All checks pass via `./scripts/check.sh` (zero compiler
 warnings, 3989 FiveAM checks with 2 opt-in skips, 6 Emacs ERT tests, and CLI
 smoke checks).
 
-## M17 — External integrations: MCP and LSP tools (next)
+## M17 — External integrations: MCP and LSP tools (complete)
 
 Type: New integration capability. Depends on M11/M12/M14. Priority: P1/P2.
 
 Goal: expose external tool and code-intelligence ecosystems through the single
 guarded tool pipeline without bypassing permissions, audit or cancellation.
 
-Scope:
+Delivered:
 
-- MCP client for stdio and Streamable HTTP with initialization/negotiation,
-  tool discovery, schema validation, cancellation, timeouts, structured errors,
-  resource tools and server-instruction prompt sections; MCP tools become normal
-  registered scoped tools subject to guards/approval/audit/sandbox policy.
-- MCP manager with settings-driven servers, tool allow/deny restrictions, lazy
-  or on-demand loading policy and diagnostics; limits documented (no prompt
-  templates/elicitation/resource subscriptions initially).
-- LSP client/tool integration for code navigation (definitions, references,
-  symbols, diagnostics) with configured language servers, workspace roots,
-  per-call policy and cancellation.
-- All external tool arguments/results validated as untrusted input, logged as
-  durable events and bounded in size with spill support from M10.
+- Separate `lisp-harness/integrations` ASDF system with typed integration/MCP/
+  LSP conditions, JSON Schema subset validation and value conversion, UTF-8 URI/
+  path/config helpers, and deterministic deadline/cancellation utilities.
+- Interactive SBCL subprocess layer with explicit no-shell launches, private
+  stderr capture, byte line framing for MCP stdio, `Content-Length` framing for
+  LSP, bounded frames, polling cancellation/timeouts, and cleanup.
+- MCP stdio and Streamable HTTP (JSON/SSE) client: initialize negotiation
+  (`2025-03-26` with `2024-11-05` accepted), `notifications/initialized`,
+  paginated tool/resource discovery, schema validation, tool-call content
+  projection, resources list/read, 4 MiB bounds, cancellation notifications,
+  per-request timeout on stdio/HTTP, and typed protocol/transport/JSON-RPC/tool
+  errors.
+- MCP manager with settings-driven `<mcp-server-config>` (stdio or HTTP, allow/
+  deny filters with trailing `*`, eager/lazy tool loading, approval defaults),
+  normal scoped tool registration through registry/executor, resource tools,
+  server-instruction prompt sections, lazy loader tool, and deterministic
+  per-server diagnostics with isolated startup errors.
+- LSP Content-Length JSON-RPC client and manager with initialize/capabilities,
+  server request/notification handling while waiting, timeout/cancellation with
+  `$/cancelRequest`, result normalization/validation for locations, document/
+  workspace symbols, and pull diagnostics, plus five guarded navigation tools
+  (`:lsp_definition`, `:lsp_references`, `:lsp_document_symbols`,
+  `:lsp_workspace_symbols`, `:lsp_diagnostics`) confined to workspace roots and
+  M11 path authorization.
+- Deterministic mock SBCL MCP/LSP server and FiveAM suite
+  `:lisp-harness.integrations` (`tests/integrations-m17-tests.lisp`) covering
+  stdio/HTTP/SSE discovery, calls, pagination, filtering, lazy loading,
+  instructions, pipeline approval/guards/observer events, path denial, unknown
+  server, timeout/cancellation, malformed input, and MCP agent output spill with
+  durable session replay/pruning.
 
 Acceptance verification: mock MCP stdio/HTTP servers exercise discovery, tool
 calls, cancellation, denial and malformed input; MCP tools cannot bypass
-permission/approval pipeline; LSP tests run against deterministic mock server;
-spill/pruning tests preserve replay.
+permission/approval/guard pipeline; LSP tests run against a deterministic mock
+server with workspace-root denial before requests; spill/pruning tests preserve
+durable artifact locators and replay. All checks pass via `./scripts/check.sh`
+(zero compiler warnings, 4125 FiveAM checks with 2 opt-in skips, 6 Emacs ERT
+tests, and CLI smoke checks).
 
-## M18 — Observability, quality gates, and distribution hardening
+## M18 — Observability, quality gates, and distribution hardening (next)
 
 Type: Cross-cutting hardening. Depends on M8–M17 (incremental). Priority: P2.
 

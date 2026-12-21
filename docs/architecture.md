@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M16) and the
+This document describes the current architecture of Lisp Harness (M17) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M16)
+## Current scope (M17)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -340,6 +340,21 @@ protocol-backed Emacs adapter:
   diagnostics commands, exit codes, stdio `serve` mode, and executable wrapper
   `scripts/lisp-harness`.
 
+M17 added external integration support in `lisp-harness/integrations`:
+
+- MCP stdio and Streamable HTTP (JSON/SSE) clients with initialize version
+  negotiation, paginated tool/resource discovery, JSON Schema subset validation,
+  cancelled/timed-out requests, bounded result sizes, and typed conditions;
+- MCP manager configurations with tool allow/deny filters, eager/lazy loading,
+  resource tools, server-instruction prompt sections, pipeline-installed tools,
+  and deterministic per-server diagnostics;
+- LSP stdio Content-Length clients and a manager exposing definition,
+  references, document/workspace symbols, and pull diagnostics as guarded
+  navigation tools with workspace-root path containment;
+- deterministic mock MCP/LSP server and FiveAM integration tests covering
+  stdio/HTTP/SSE, filtering/lazy loading, path denial, approval/guards,
+  timeout/cancellation, and durable M10 spill replay.
+
 ## Layered view
 
 ```text
@@ -352,6 +367,11 @@ protocol-backed Emacs adapter:
   │ Orchestration (implemented M6, M15)         │
   │  catalog · tasks · planning/jobs · workflows│
   │  managed/fork subagents · durable runs      │
+  ├─────────────────────────────────────────────┤
+  │ External integrations (implemented M17)      │
+  │  MCP stdio/HTTP client · manager · filters  │
+  │  LSP navigation client · guarded tools      │
+  │  resources/instructions · bounded payloads  │
   ├─────────────────────────────────────────────┤
   │ Context governance (implemented M10)         │
   │  prompt sections · instructions · token meter│
@@ -407,8 +427,9 @@ plugins), never inside the kernel.
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, approval/question roundtrips, stdio/loopback transports, legacy inspection |
 | `lisp-harness/cli` | `src/cli/` | Headless safe profile loader, session/config/schema/diagnostics commands, one-shot/interactive runs, stdio serve, exit codes |
+| `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP Content-Length client/manager, guarded navigation tools, schema/URI/process helpers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, agent, session, context, orchestration, control, CLI, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, agent, session, context, orchestration, control, CLI, and example plugin |
 | `emacs/lisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
 | `scripts/lisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `lisp-harness.cli:cli-main` |
 
@@ -567,6 +588,23 @@ Load order inside `lisp-harness/cli` is serial:
 1. `package.lisp` — exports CLI/profile API and exit-code constants.
 2. `profile.lisp` — safe S-expression headless profile loader and validation.
 3. `cli.lisp` — argument parsing, commands, output, exit codes, `cli-main`.
+
+Load order inside `lisp-harness/integrations` is serial:
+
+1. `package.lisp` — exports MCP/LSP configuration, client, manager, and tool API.
+2. `conditions.lisp` — integration, MCP, and LSP condition hierarchy.
+3. `util.lisp` — JSON Schema subset validation, Lisp/JSON conversion, URI/path
+   helpers, configuration validation, cancellation/timeout helpers.
+4. `process.lisp` — interactive SBCL subprocess wrapper with byte line framing,
+   Content-Length framing, bounded output, stderr capture, and cleanup.
+5. `mcp-client.lisp` — MCP config, remote-tool parsing, stdio/HTTP JSON-RPC
+   requests, initialization, discovery, tool calls, and resources.
+6. `mcp-manager.lisp` — MCP server manager, allow/deny filters, lazy/eager tool
+   installation, resource tools, instruction prompt sections, diagnostics.
+7. `lsp-client.lisp` — LSP config, Content-Length JSON-RPC client, request
+   normalization, navigation/diagnostic methods, timeout/cancellation.
+8. `lsp-manager.lisp` — LSP server manager, navigation tool definitions,
+   pipeline handlers, workspace-root path checks, diagnostics.
 
 The Emacs Lisp interface lives outside ASDF in `emacs/lisp-harness.el` with
 tests in `emacs/lisp-harness-test.el`.
@@ -2359,6 +2397,86 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   inspection commands, approval buffer/prompt decisions, and legacy form
   compatibility without a live SLY/SLIME server.
 
+## External integrations: MCP and LSP tools (M17)
+
+`lisp-harness/integrations` is a separate ASDF system depending on
+`lisp-harness`, `lisp-harness/tools`, `lisp-harness/context`, and
+`lisp-harness/providers`. It never executes external tool results directly and
+exposes every external capability through normal `<tool-definition>` /
+`<tool-executor>` registrations so the M11 pipeline (permission, guards,
+approval, sandbox, audit observers, timeout/cancellation) and M10 spill
+services remain authoritative.
+
+### MCP client and manager
+
+`<mcp-server-config>` supports `:stdio` (absolute existing command, explicit
+arguments, canonical working directory, explicit environment) or `:http`
+(absolute `http(s)` URL, validated headers). Stdio uses newline-delimited JSON
+over an interactive SBCL subprocess; HTTP uses the provider curl transport with
+`Content-Type: application/json`, `Accept: application/json, text/event-stream`,
+and `MCP-Protocol-Version`. Initialization sends client info/capabilities and
+negotiates `+mcp-protocol-version+` (`2025-03-26`; also accepts `2024-11-05`),
+then sends `notifications/initialized`. Requests have cooperative cancellation
+and per-call timeout; cancelled/timed-out stdio requests send
+`notifications/cancelled`. Results are validated as untrusted JSON with a
+bounded 4 MiB result ceiling and mapped to typed `mcp-*` conditions (transport,
+protocol, negotiation, JSON-RPC error, tool error, payload too large, timeout,
+cancelled). Tool discovery paginates up to 32 pages/1000 tools and validates
+input schemas against the supported JSON Schema subset. Tool calls project
+text/resource/resource-link/image/audio content into bounded strings; resources
+support paginated list/read.
+
+`<mcp-manager>` owns settings-driven server configurations and active clients.
+Configurations control allow/deny tool filters (exact names or trailing `*`),
+eager or lazy loading, read-only auto-approval, and write approval requirements.
+Eager servers install discovered tools at start; lazy servers install a
+`mcp__<server>__load_tools` tool that loads tools on demand. Servers advertising
+resources also install `list_resources`/`read_resource` tools. Tool ids are
+`MCP__<SERVER>__<TOOL>` keywords with normal parameter definitions, remote host
+mode, timeout, and permissions derived from read-only/destructive annotations
+(high-risk/destructive writes require approval by default). Server instructions
+become cacheable prompt sections (`:MCP-INSTRUCTIONS-<SERVER>`) when a prompt
+registry is supplied. Manager startup isolates per-server failures into
+diagnostics (`:registered`, `:loading`, `:ready`, `:lazy`, `:error`) without
+hiding conditions from direct `mcp-manager-load-server` callers. Resource and
+tool outputs that exceed M10 spill thresholds flow through the existing agent
+loop/governor as artifact references and durable events.
+
+### LSP client and manager
+
+`<lsp-server-config>` validates an absolute existing language-server command,
+explicit arguments/environment/working directory, language id, timeout, and
+canonical workspace roots (defaulting to the working directory).
+`<lsp-client>` frames JSON-RPC with `Content-Length` headers over a local
+subprocess, sends initialize with workspace folders and navigation capabilities,
+handles server requests/notifications while waiting for matching responses, and
+sends `$/cancelRequest` on timeout/cancellation. Results for definition,
+references, document symbols, workspace symbols, and pull diagnostics are
+validated and normalized (Location/LocationLink, DocumentSymbol/SymbolInformation,
+Diagnostic) into JSON strings with bounded size.
+
+`<lsp-manager>` starts configured servers (recording per-server diagnostics and
+errors) and `install-lsp-tools` registers five read-only remote tools:
+`:lsp_definition`, `:lsp_references`, `:lsp_document_symbols`,
+`:lsp_workspace_symbols`, and `:lsp_diagnostics`. Path-based tools call
+`authorize-tool-path` using the active permission's canonical filesystem-read
+roots and additionally require the target to be inside the selected server's
+workspace roots; violations signal `tool-permission-denied` before any server
+request. Unknown server ids signal `lsp-unknown-server`. Each handler forwards
+the execution context's cancellation token and timeout, and starts/initializes
+a configured client lazily if needed.
+
+### Security and limits
+
+External MCP/LSP servers and their output are treated as untrusted data:
+schemas and protocol envelopes are validated, payloads are bounded, process
+launching avoids shells and inherits only explicit environments, and fail-closed
+permission/approval/sandbox behavior applies to registered tools. Out of scope:
+MCP prompt templates, elicitation, resource subscriptions, sampling, OAuth/
+remote auth, MCP roots, LSP document synchronization/edit actions (rename,
+completion, formatting, code actions), push diagnostics, and non-stdio LSP
+transports.
+
 ## Emacs-native interface (M7)
 
 The `lisp-harness/control` system provides a read-only control plane and
@@ -2606,10 +2724,11 @@ for provider errors).
 ## Boundaries and non-goals
 
 - Dependency direction is one-way: `kernel ← tools ← llm ← agent`, with
-  `context`, `session`, `orchestration`, `control`, and `cli` as separate
-  consumers above the agent runtime (control depends on session; CLI depends on
-  control/session/providers). The kernel must not depend on tools, LLM, agent,
-  session, context, orchestration, control, or CLI modules.
+  `context`, `session`, `orchestration`, `control`, `cli`, and `integrations`
+  as separate consumers above the agent runtime (control depends on session;
+  CLI depends on control/session/providers; integrations depend on tools/
+  context/providers). The kernel must not depend on tools, LLM, agent, session,
+  context, orchestration, control, CLI, or integrations modules.
 - Tool definitions contain no executable code; execution lives in
   `<tool-executor>` and always traverses the centralized pipeline with explicit
   permission declarations, deny-only guards, approval, sandbox policy, and
@@ -2729,3 +2848,17 @@ for provider errors).
   references (no raw secrets); the CLI has no daemonization, config migration,
   or interactive approval UI, and the executable wrapper starts SBCL per
   invocation from the repository ASDF systems.
+- MCP integrations cover stdio and Streamable HTTP (JSON/SSE), initialize
+  protocol negotiation, paginated tool/resource discovery, tool calls, and
+  server instructions. Prompt templates, elicitation, resource subscriptions,
+  sampling, OAuth/remote auth, and MCP roots are not implemented; stdio
+  subprocesses require absolute existing commands/directories and explicit
+  environments. Manager filtering/lazy loading is explicit, eager server
+  failures are surfaced only in diagnostics, and MCP tools depend on being
+  installed by a manager (no implicit auto-discovery outside it).
+- LSP integrations are stdio-only with five read-only navigation/pull-diagnostic
+  tools; they do not synchronize document text (`didOpen`/`didChange`), expose
+  rename/completion/formatting/code actions, consume push diagnostics, or use
+  non-stdio LSP transports. Tool paths must be existing files inside the
+  selected server's canonical workspace roots, and language-server executables
+  are trusted configured commands.

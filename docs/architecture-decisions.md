@@ -2073,3 +2073,68 @@ to stderr.
   approval flow.
 - The CLI wrapper launches SBCL per invocation and expects repository ASDF
   systems; packaged standalone executables remain an M18 distribution task.
+
+## ADR-0063: MCP clients and manager over the guarded tool pipeline
+
+**Status:** Accepted (M17)
+
+**Context:** External MCP servers add tool and resource ecosystems, but their
+processes, protocols, and model-visible outputs are untrusted and must not bypass
+the M11 permission/approval/sandbox/audit boundaries or M10 output-size limits.
+
+**Decision:** Add a separate `lisp-harness/integrations` ASDF system with
+`<mcp-server-config>` (stdio or Streamable HTTP), `<mcp-client>`, and
+`<mcp-manager>`. Stdio uses newline-delimited JSON over an interactive SBCL
+subprocess with explicit arguments/environment and no shell; HTTP reuses the
+provider curl transport with JSON/SSE response parsing. Initialize negotiates
+`2025-03-26` (also returning `2024-11-05` accepted), validates schemas/results,
+bounds frames/results at 4 MiB, and maps failures to typed `mcp-*` conditions.
+The manager validates allow/deny patterns (exact or trailing `*`), supports
+eager or lazy (`mcp__<server>__load_tools`) loading, installs resource tools
+when capabilities advertise resources, and turns server instructions into
+prompt sections. Every discovered tool is registered as a normal
+`<tool-definition>`/executor handler/permission with remote host mode, schema
+parameter projection, timeout, and approval defaults derived from annotations
+(read-only low-risk auto-approved by default; destructive/high-risk writes
+require approval). Outputs flow through standard pipeline and M10 spill.
+
+**Consequences:**
+
+- MCP tools cannot bypass guards, approval hooks, observers, sandbox policy, or
+  cancellation; they remain ordinary scoped tools once installed.
+- MCP integrations do not implement prompt templates, elicitation, resource
+  subscriptions, sampling, OAuth, or MCP roots. Stdio commands/directories must
+  be absolute and existing; eager startup errors are isolated into diagnostics.
+- HTTP transport requires the external curl executable, and MCP transport
+  timeouts/cancellation are cooperative around the curl subprocess.
+
+## ADR-0064: LSP navigation tools as workspace-confined read-only tools
+
+**Status:** Accepted (M17)
+
+**Context:** Code-navigation LSP servers add valuable agent capabilities, but
+language servers are long-lived subprocesses and file-position requests must be
+bounded by explicit workspace policy rather than implicit filesystem access.
+
+**Decision:** Add `<lsp-server-config>` (absolute command, explicit args/env/
+working directory, language id, timeout, canonical workspace roots),
+`<lsp-client>` with `Content-Length` framed JSON-RPC over stdio, and
+`<lsp-manager>` installing five read-only remote tools: `:lsp_definition`,
+`:lsp_references`, `:lsp_document_symbols`, `:lsp_workspace_symbols`, and
+`:lsp_diagnostics`. Clients send `initialize`/`initialized`, answer server
+requests while waiting for matching responses, normalize/validate
+Location/LocationLink/DocumentSymbol/SymbolInformation/Diagnostic data into
+bounded JSON strings, and send `$/cancelRequest` on timeout/cancellation.
+Path tools call `authorize-tool-path` with the active permission's canonical
+read roots and additionally require containment in the selected server's
+workspace roots; unknown servers signal `lsp-unknown-server`.
+
+**Consequences:**
+
+- Navigation tools are normal pipeline tools with explicit read-only low-risk
+  permissions, timeout/cancellation, and audit events; path escapes are denied
+  before any LSP request.
+- LSP support is stdio-only and intentionally read-only/navigation-focused: no
+  document synchronization, edits/rename/completion/formatting/code actions,
+  push diagnostics, or non-stdio transports. Language-server executables are
+  trusted configured commands.

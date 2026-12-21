@@ -25,6 +25,7 @@ around an LLM API.
 **M14 — Plugin kernel 2.0: services, effects, scopes, and layered configuration (complete)**
 **M15 — Orchestration 2.0: skills catalog, durable subagents, teams, planning (complete)**
 **M16 — UI-neutral control protocol, CLI/headless profiles, and Emacs adapter (complete)**
+**M17 — External integrations: MCP and LSP tools (complete)**
 
 M1 delivers:
 
@@ -409,6 +410,31 @@ M16 delivers:
   exit codes, and executable wrapper `scripts/lisp-harness`.
 - New FiveAM suites `:lisp-harness.control.m16` and `:lisp-harness.cli`, plus
   protocol/approval ERT coverage and CLI smoke checks in `scripts/check.sh`.
+
+M17 delivers:
+
+- Separate `lisp-harness/integrations` system with MCP stdio and Streamable
+  HTTP (JSON/SSE) clients, initialize protocol negotiation, paginated tool and
+  resource discovery, JSON Schema subset validation, tool-call result
+  projection, bounded payload/result sizes, structured MCP conditions, and
+  cooperative timeout/cancellation handling.
+- MCP manager with settings-driven server configurations, eager/lazy tool
+  loading, allow/deny tool filters (exact and trailing `*`), resource tools,
+  server-instruction prompt sections, pipeline-registered scoped tools, and
+  per-server diagnostics.
+- LSP Content-Length JSON-RPC client for local language servers plus an LSP
+  manager/tool installer for definition, references, document symbols,
+  workspace symbols, and pull diagnostics. Tools are normal read-only remote
+  tool definitions whose paths pass the M11 permission/sandbox boundary and are
+  confined to the selected server's canonical workspace roots.
+- Untrusted external arguments/results are schema-validated and normalized;
+  MCP tools run through the existing approval/guard/observer/pipeline path;
+  large MCP outputs flow through M10 spill/artifact persistence and replay.
+- Deterministic mock SBCL MCP/LSP server (`tests/mock-integration-server.lisp`)
+  and FiveAM suite `:lisp-harness.integrations`
+  (`tests/integrations-m17-tests.lisp`) covering stdio/HTTP/SSE transports,
+  pagination, filtering, lazy loading, path denial, timeout/cancellation,
+  malformed payloads, pipeline approval/guards, and durable spill replay.
 
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
@@ -818,10 +844,19 @@ lisp-harness/
 │   │   ├── inspect.lisp            # Kernel/plugin/config/service/transaction/session/agent data and renderers
 │   │   ├── host.lisp               # UI-neutral host: sessions/agents/runs/events/approvals/questions
 │   │   └── transport.lisp          # Line-delimited stdio and loopback TCP transports
-│   └── cli/
+│   ├── cli/
 │       ├── package.lisp            # Public CLI/profile API exports
 │       ├── profile.lisp            # Safe headless profile loader and validation
 │       └── cli.lisp                # CLI parser/commands/exit codes and cli-main
+│   └── integrations/
+│       ├── package.lisp            # Public MCP/LSP integration API exports
+│       ├── conditions.lisp         # Integration/MCP/LSP conditions
+│       ├── util.lisp               # JSON schema subset, URI, config, deadline helpers
+│       ├── process.lisp            # Interactive subprocess with line/Content-Length framing
+│       ├── mcp-client.lisp         # MCP stdio/HTTP JSON-RPC client and config
+│       ├── mcp-manager.lisp        # MCP server manager, filters, lazy loading, tools
+│       ├── lsp-client.lisp         # LSP Content-Length JSON-RPC client and config
+│       └── lsp-manager.lisp        # LSP manager and guarded navigation tools
 ├── plugins/
 │   └── example/
 │       ├── package.lisp
@@ -857,6 +892,8 @@ lisp-harness/
 │   ├── control-tests.lisp
 │   ├── control-m16-tests.lisp
 │   ├── cli-tests.lisp
+│   ├── integrations-m17-tests.lisp # MCP/LSP client, manager, pipeline and spill tests
+│   ├── mock-integration-server.lisp # Deterministic stdio MCP/LSP test server
 │   ├── example-plugin-tests.lisp
 │   └── kernel-v2-tests.lisp
 └── docs/
@@ -974,10 +1011,17 @@ lisp-harness/
   `lisp-harness/cli` plus `scripts/lisp-harness` provide safe headless
   profiles, session/config/schema/diagnostics commands, one-shot/interactive
   chat, and a stdio control server.
+- **External MCP and LSP integrations** — `lisp-harness/integrations` connects
+  MCP stdio/Streamable HTTP servers and local LSP language servers as ordinary
+  registered tools. MCP discovery validates schemas, filters allow/deny lists,
+  supports lazy loading, resources and instruction prompt sections; LSP adds
+  definition/reference/symbol/diagnostic tools with workspace-root path
+  authorization. External arguments/results are untrusted, bounded, cancellable
+  and audited through the M11 pipeline and M10 spill/artifact services.
 - **Separated systems** — the tools, LLM, providers, agent, session,
-  orchestration, control, example plugin, and tests are separate ASDF systems
-  with a one-way dependency chain from kernel upward, demonstrating the intended
-  decoupling.
+  orchestration, control, integrations, example plugin, and tests are separate
+  ASDF systems with a one-way dependency chain from kernel upward, demonstrating
+  the intended decoupling.
 
 ## Documentation
 
@@ -1025,6 +1069,22 @@ lisp-harness/
   daemonization, config migration, or interactive approval UI yet. The CLI
   wrapper launches SBCL per invocation and expects the repository ASDF systems
   to be available.
+- MCP integrations cover stdio and Streamable HTTP (JSON or SSE) with initialize
+  protocol negotiation, paginated tool/resource discovery, tool calls, and
+  server instructions. Prompt templates, elicitation, resource subscriptions,
+  sampling, OAuth/remote authorization, and arbitrary MCP roots are not
+  implemented; external processes require absolute existing commands/working
+  directories and receive explicit environments. MCP tools are only exposed
+  through manager registration and remain subject to the guarded pipeline;
+  eager servers record startup failures in diagnostics rather than aborting
+  other servers, and lazy servers install a loader tool on demand.
+- LSP integrations are stdio-only and cover definition, references, document
+  symbols, workspace symbols, and pull diagnostics with Content-Length JSON-RPC
+  framing and cooperative cancellation. They do not open/close documents
+  (`didOpen`/`didChange`), publish push diagnostics, or expose rename,
+  completion, formatting, or code-action edits; tool paths must be existing
+  files under the selected server's canonical workspace roots, and external
+  language server processes are trusted configured executables.
 - Skills are local property-list descriptors (`skill.sexp` with inline or
   bare-filename instruction files); there is no markdown front-matter parser or
   skill parameter schema yet.
