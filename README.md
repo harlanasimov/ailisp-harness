@@ -17,6 +17,7 @@ around an LLM API.
 **M6 — Skills, workflows, and subagents (complete)**
 **M7 — Emacs-native interface (complete)**
 **M8 — Event-sourced runtime foundation (complete)**
+**M9 — Durable persistence, recovery, projections, query, and replay (complete)**
 
 M1 delivers:
 
@@ -154,6 +155,32 @@ M8 delivers:
 - New `:lisp-harness.agent.events` FiveAM coverage for event validation,
   freeze/projections, retries, cancellation, hooks, snapshots, inbox controls,
   approval/intent ordering, recovery, streaming, log resume, and serialization.
+
+M9 delivers:
+
+- Durable `<session-backend>` and `<session-handle>` APIs with `:read`/`:write`
+  modes, single-writer ownership, bounded write-behind batching, checkpoints,
+  metadata, bounded event reads, materialization, fork/lineage, and backend
+  query/import/delete operations.
+- In-memory and file event backends. The file backend stores immutable
+  `genN.sexp` generations plus an append-only checksummed `journal.sexp` per
+  session directory, truncates torn tails on recovery, atomically materializes
+  new generations with fsync, and imports legacy M5 snapshot files.
+- Versioned storage format 2, canonical checksums, immutable
+  `<session-generation>` values, and adjacent v1 snapshot to v2 event migration
+  (`migrate-session-data`, `session-log-from-snapshot`).
+- Agent checkpoint seam before model requests and top-level tool side effects,
+  plus session helper `make-session-checkpoint-function`.
+- Session projections for tool usage, token usage, trace/conversation view, and
+  compaction state; event search, metadata/id queries, and balanced session
+  forks.
+- Deterministic `<session-fixture>` save/load/refresh/replay and LLM
+  `<recording-provider>`/`<replay-provider>` wrappers for credential-free
+  complete/streaming replay tests.
+- New `:lisp-harness.session.m9` FiveAM suite covering handle lifecycle/writer
+  locks, batching and checkpoints, torn-tail/crash recovery, immutable
+  generations, migration/legacy import, projections, query/search/fork,
+  fixtures, and recorded provider replay.
 
 Concrete LLM provider adapters are outside the current milestone scope. See
 [docs/roadmap.md](docs/roadmap.md).
@@ -379,21 +406,36 @@ lisp-harness/
 │   │   ├── provider.lisp           # Provider base class and registry
 │   │   ├── retry.lisp              # Retry policy, backoff, and timeouts
 │   │   ├── fake.lisp               # Deterministic scripted fake provider
-│   │   └── client.lisp             # Context-based completion/stream helpers
+│   │   ├── recorded.lisp           # Recording and replay providers
+│   │   └── client.lisp             # Single-attempt and context completion helpers
 │   ├── agent/
 │   │   ├── package.lisp            # Public agent API exports
 │   │   ├── conditions.lisp         # Agent condition hierarchy
-│   │   ├── conversation.lisp       # <conversation> message history
-│   │   ├── trace.lisp              # Model/tool steps and <agent-trace>
+│   │   ├── event.lisp              # Serializable <session-event> classes
+│   │   ├── log.lisp                # Append-only <session-log> and projections
+│   │   ├── conversation.lisp       # Event-backed <conversation> view
+│   │   ├── trace.lisp              # Event-backed steps and <agent-trace>
+│   │   ├── controls.lisp           # Cancellation tokens and inbox controls
+│   │   ├── hooks.lisp              # Agent hook callbacks
+│   │   ├── state.lisp              # Explicit turn/step state machine
 │   │   ├── agent.lisp              # <agent>, make-agent, run result
 │   │   └── loop.lisp               # Bounded model/tool turn loop
 │   ├── session/
 │   │   ├── package.lisp            # Public session API exports
 │   │   ├── conditions.lisp         # Session/store/condition-replay conditions
 │   │   ├── model.lisp              # <session> snapshot model
+│   │   ├── checksum.lisp           # Canonical S-expression checksums
 │   │   ├── serialization.lisp      # Safe S-expression encoding/decoding
+│   │   ├── event-serialization.lisp # Event and session-log codecs
 │   │   ├── replay.lisp             # Snapshot, replay, and inspection helpers
-│   │   └── store.lisp              # Store protocol, memory/file stores, context
+│   │   ├── store.lisp              # Store protocol, memory/file stores, context
+│   │   ├── migration.lisp          # Versioned generations and v1->v2 migration
+│   │   ├── persistence.lisp        # Backend seam and durable session handles
+│   │   ├── projections.lisp        # Tool/token/compaction projections
+│   │   ├── query.lisp              # Event search and backend queries
+│   │   ├── memory-backend.lisp     # In-memory durable backend
+│   │   ├── file-backend.lisp       # Journal + immutable generation backend
+│   │   └── fixture.lisp            # Session replay fixtures
 │   ├── orchestration/
 │   │   ├── package.lisp            # Public orchestration API exports
 │   │   ├── conditions.lisp         # Skill/workflow/subagent conditions
@@ -430,7 +472,9 @@ lisp-harness/
 │   ├── tools-tests.lisp
 │   ├── tools-security-tests.lisp
 │   ├── agent-tests.lisp
+│   ├── agent-event-tests.lisp
 │   ├── session-tests.lisp
+│   ├── session-m9-tests.lisp
 │   ├── orchestration-tests.lisp
 │   ├── control-tests.lisp
 │   └── example-plugin-tests.lisp
@@ -572,14 +616,16 @@ lisp-harness/
 - Process execution uses UIOP/SBCL subprocess launching with an explicit
   environment and no shell; resource limits (CPU/memory/file descriptors) and
   output-size limits are not enforced.
-- Sessions are still whole-snapshot captures for the M5 store API; M8 adds an
-  append-only in-memory event log with safe serialization, projections, and
-  replay, but there is no durable on-disk event session, crash recovery,
-  checkpoint policy, compression, or schema migration beyond version checks
-  yet (planned for M9).
-- File session stores use readable Lisp values for metadata and tool arguments
-  and have no file locking or cross-process concurrency control; atomic
-  replacement protects individual saves within one writer.
+- M5 snapshot stores remain available as compatibility APIs. M9 durable event
+  sessions use per-session directories with readable S-expression generations
+  and journals; there is no compression, SQLite/FTS backend, or cross-process
+  file locking yet. Writer ownership is enforced within one Lisp process, and
+  fsync support uses SBCL `sb-posix`.
+- Session migrations support adjacent format edges (v1 snapshots to v2 event
+  generations); arbitrary version jumps or multi-step migrations are rejected.
+- File session stores use readable Lisp values for metadata and tool arguments;
+  atomic replacement protects individual saves, and journal truncation protects
+  torn tails, but concurrent writers across OS processes are not coordinated.
 - Replayed trace conditions are reconstructed as `session-replayed-condition`
   preserving the original type name and report text, not the original condition
   instance; replay reconstructs conversation/trace state and does not re-execute

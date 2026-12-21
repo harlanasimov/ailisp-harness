@@ -14,6 +14,13 @@
   (let ((step (agent-run-state-current-step state)))
     (and (plusp step) step)))
 
+(defun %call-agent-checkpoint (state reason &rest info)
+  (let ((function (agent-checkpoint-function (agent-run-state-agent state))))
+    (when function
+      (funcall function
+               (append (%run-state-hook-info state :reason reason) info))))
+  nil)
+
 (defun %signal-if-cancelled (state)
   (let ((token (agent-run-state-cancellation-token state)))
     (when (cancellation-token-cancelled-p token)
@@ -121,7 +128,11 @@
              :tool-call-id (tool-call-id tool-call)
              :tool-id tool-id
              :arguments arguments
-             :side-effect-p t))))))))
+             :side-effect-p t))
+           (%call-agent-checkpoint
+            state :tool-side-effect
+            :tool-call-id (tool-call-id tool-call)
+            :tool-id tool-id)))))))
 
 (defun %build-completion-request (agent)
   (make-completion-request
@@ -272,6 +283,7 @@
               :step step
               :attempt attempt))
             (setf attempt-open t)
+            (%call-agent-checkpoint state :model-request :attempt attempt)
             (handler-case
                 (let ((response (%call-model-once state request attempt)))
                   (%signal-if-cancelled state)

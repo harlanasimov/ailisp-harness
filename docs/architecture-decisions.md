@@ -1087,3 +1087,108 @@ durable attempt events.
 - Streaming support at this stage records existing `<text-delta>`/`<stream-finish>`
   events and projects completion responses into equivalent stream summaries;
   rich streaming protocol v2 is deferred to M12.
+
+
+## ADR-0036: Explicit session handles and backends with single-writer ownership
+
+**Status:** Accepted (M9)
+
+**Context:** M5 exposed whole-snapshot save/load stores, while M8 made the
+append-only session log the runtime source of truth. Durable operation needs
+bounded appends, checkpointing, crash recovery, and isolation between read
+views and writers without coupling the agent loop to a specific store.
+
+**Decision:**
+
+- Introduce `<session-backend>` as the persistence capability seam with
+  low-level load/append/sync/materialize operations plus session listing,
+  existence/delete/query/import operations. Backends track active write owners
+  and reject a second writer with `session-write-locked`.
+- Introduce `<session-handle>` as the per-session durable interface with
+  `:read` and `:write` modes, shared `<session-log>`, generation metadata,
+  bounded pending write batching, auto-flush, and explicit
+  `session-handle-flush`/`session-handle-checkpoint`/
+  `session-handle-materialize`/`session-handle-close` operations.
+- Add an agent `checkpoint-function` seam invoked before model attempts and
+  before top-level tool side effects; `make-session-checkpoint-function` adapts
+  a handle to flush at those boundaries.
+- Recovery runs under write ownership using `session-log-recover` and appends
+  synthetic closers for unmatched tool results/steps/turns rather than
+  re-executing side effects.
+
+**Consequences:**
+
+- Callers can choose memory or file durability, inspect bounded event ranges,
+  materialize immutable generations, and fork balanced sessions through one
+  protocol. Existing M5 snapshot stores remain separate compatibility APIs.
+- Writer ownership is in-process only; cross-process locking is not provided.
+- Checkpoints are cooperative callbacks from the single-threaded agent loop,
+  not preemptive durability guarantees.
+
+## ADR-0037: Generation plus journal file format with canonical checksums
+
+**Status:** Accepted (M9)
+
+**Context:** A single snapshot file cannot support durable append or torn-tail
+recovery, while rewriting the full session on every checkpoint is unsafe and
+inefficient. Stored data must also remain inspectable and tamper-evident enough
+for deterministic replay.
+
+**Decision:**
+
+- Store each file-backed session under `<directory>/<session-id>/` as immutable
+  `genN.sexp` generations plus an append-only `journal.sexp` of checksummed
+  records tied to a base generation.
+- Use storage format version 2 for `<session-generation>` values
+  (`:lisp-harness-session :version 2 ...`) with deterministic canonical
+  S-expression printing and FNV-1a 64 checksums; allow checksum omission only
+  where explicitly requested.
+- Write new generations via a temporary file plus atomic rename and fsync on
+  SBCL; flush journal appends with fsync. On read, validate records and ignore
+  an invalid torn tail; on write open, truncate the torn tail and rewrite valid
+  journal records before appending.
+- Detect legacy M5 `<id>.sexp` snapshot files and migrate them into
+  `<id>/gen1.sexp` plus a journal on first write. `migrate-session-data`
+  supports adjacent v1 snapshot to v2 event-generation migration; arbitrary
+  jumps are rejected.
+
+**Consequences:**
+
+- Prior generations remain byte-for-byte immutable and can be inspected or
+  recovered; journal truncation prevents a crash from poisoning future opens.
+- Storage remains readable Lisp S-expressions, trading compactness and
+  cryptographic integrity for auditability and zero dependencies. Compression,
+  SQLite/FTS, and stronger hashes are deferred.
+- SBCL-specific fsync hooks are used; other implementations would need a
+  backend-specific sync strategy.
+
+## ADR-0038: Deterministic replay fixtures and recorded LLM providers
+
+**Status:** Accepted (M9)
+
+**Context:** Tests and offline debugging need deterministic replay of complete
+and streaming agent runs without live provider credentials, while keeping
+untrusted model interactions as serializable data.
+
+**Decision:**
+
+- Add `<session-fixture>` values capturing a session id/metadata/log and an
+  optional provider fixture, with deterministic encode/write/save/load/refresh
+  and replay helpers.
+- Add `<recording-provider>` and `<replay-provider>` (and stream wrappers) in
+  `lisp-harness/llm`. Recording serializes requests, complete responses,
+  errors, and stream events as datums; replay matches request datums exactly
+  and reconstructs responses, errors, or stream events through the standard
+  provider protocol.
+- Signal canonical mismatch/exhaustion/invalid-fixture conditions when replay
+  diverges from the recorded script.
+
+**Consequences:**
+
+- Agent and workflow tests can replay deterministic sessions and streams
+  without network access or credentials, and fixtures can be refreshed
+  explicitly.
+- Replay matches request datums exactly; changes to request serialization or
+  provider options intentionally invalidate older scripts and require refresh.
+- Provider fixture data is data, not executable code; decoding still follows
+  the safe S-expression discipline.

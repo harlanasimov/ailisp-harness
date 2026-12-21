@@ -8,8 +8,23 @@
                 #:diagnostics-emit)
   (:import-from #:lisp-harness.tools
                 #:<tool-call>
+                #:make-tool-call
+                #:tool-call-id
+                #:tool-call-name
+                #:tool-call-arguments
                 #:<tool-definition>
-                #:make-tool-call)
+                #:make-tool-definition
+                #:tool-definition-id
+                #:tool-definition-description
+                #:tool-definition-parameters
+                #:<tool-parameter>
+                #:make-tool-parameter
+                #:tool-parameter-name
+                #:tool-parameter-type
+                #:tool-parameter-description
+                #:tool-parameter-required-p
+                #:tool-parameter-default
+                #:tool-parameter-default-supplied-p)
   (:documentation "LLM provider abstraction: message/request/response model,
 streaming protocol, provider registry, retry/timeout handling, and fake provider.")
   (:export
@@ -95,6 +110,18 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:make-fake-provider
    #:fake-provider-calls
    #:fake-provider-clear-calls
+   ;; Recording and recorded replay providers
+   #:<recording-provider>
+   #:make-recording-provider
+   #:recording-provider-inner
+   #:recording-provider-calls
+   #:recording-provider-fixture
+   #:recording-provider-reset
+   #:<replay-provider>
+   #:make-replay-provider
+   #:replay-provider-fixture
+   #:replay-provider-remaining
+   #:replay-provider-rewind
    ;; Conditions
    #:llm-error
    #:invalid-llm-message
@@ -124,4 +151,10 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-authentication-error
    #:provider-invalid-request-error
    #:provider-response-error
-   #:provider-unexpected-error))
+   #:provider-unexpected-error
+   #:invalid-recorded-fixture
+   #:invalid-recorded-fixture-reason
+   #:recorded-replay-mismatch
+   #:recorded-replay-mismatch-reason
+   #:recorded-replay-exhausted
+   #:recorded-replay-exhausted-reason))

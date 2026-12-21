@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M8) and the
+This document describes the current architecture of Lisp Harness (M9) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M8)
+## Current scope (M9)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -142,9 +142,35 @@ M8 refactored the agent runtime around append-only session events:
   outcomes rather than re-running side effects;
 - safe S-expression encoding/decoding for individual events and complete logs.
 
+M9 added durable session persistence, recovery, projections, query, and
+replay:
+
+- `<session-backend>` and `<session-handle>` capability seam with `:read` and
+  `:write` modes, per-session single-writer ownership in the backend, bounded
+  write-behind batching, checkpoint callbacks, metadata, bounded event reads,
+  materialization, fork/lineage, import, and backend query/delete operations;
+- `<memory-session-backend>` and `<file-session-backend>`: the file backend
+  stores immutable `genN.sexp` generations and an append-only checksummed
+  `journal.sexp` per `<session-id>/` directory, truncates torn tails when
+  opened for write, atomically materializes new generations with fsync, and
+  imports legacy M5 `<id>.sexp` snapshot files;
+- versioned storage format 2 (`+session-storage-format-version+`), canonical
+  FNV-1a checksums, `<session-generation>` encode/decode, adjacent v1 snapshot
+  to v2 event-log migration (`migrate-session-data`,
+  `session-log-from-snapshot`);
+- agent checkpoint seam before model requests and top-level tool side effects
+  (`agent-checkpoint-function`, `make-session-checkpoint-function`);
+- projections for tool usage, token usage, trace/conversation views, and
+  compaction state (`project-session-log`, `project-session-handle`);
+- event search, metadata/id backend queries, and balanced session forks
+  (`session-fork`, `session-handle-fork`, `session-lineage`);
+- deterministic `<session-fixture>` save/load/refresh/replay helpers and LLM
+  `<recording-provider>`/`<replay-provider>` wrappers for credential-free
+  complete and streaming replay tests.
+
 It intentionally does **not** yet implement concrete LLM HTTP provider adapters,
-OS-level sandboxing, durable on-disk event logs with crash recovery, context
-compaction, or concurrency.
+OS-level sandboxing, context compaction, SQLite/FTS storage, compression, or
+cross-process file locking/concurrency.
 
 ## Layered view
 
@@ -156,8 +182,10 @@ compaction, or concurrency.
   │ Orchestration (implemented M6)              │
   │  skills · workflows · isolated subagents    │
   ├─────────────────────────────────────────────┤
-  │ Session persistence & replay (implemented M5)│
-  │  M8 event codec · snapshots · stores · replay │
+  │ Session persistence & replay (implemented M5,  │
+  │  extended M8–M9)                                │
+  │  durable handles · generations · journal        │
+  │  projections · query · fixtures · replay        │
   ├─────────────────────────────────────────────┤
   │ Agent Runtime (implemented M3, refactored M8)│
   │  event log · state machine · hooks · controls│
@@ -194,7 +222,7 @@ plugins), never inside the kernel.
 | `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, executor, boundaries |
 | `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
-| `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, replay, inspection |
+| `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/orchestration` | `src/orchestration/` | Skills, workflows, isolated budgeted subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries and read-only Emacs/SLY inspection |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
@@ -246,6 +274,8 @@ Load order inside `lisp-harness/llm` is serial:
 9. `client.lisp` — single-attempt helpers (`complete-once-with-context`,
    `stream-once-with-context`) and legacy retry helpers (`complete-with-context`,
    `stream-with-context`).
+10. `recorded.lisp` — `<recording-provider>`, `<replay-provider>`, and stream
+    wrappers for deterministic recorded replay.
 
 Load order inside `lisp-harness/agent` is serial:
 
@@ -265,12 +295,20 @@ Load order inside `lisp-harness/agent` is serial:
 Load order inside `lisp-harness/session` is serial:
 
 1. `package.lisp` — exports the public session API.
-2. `conditions.lisp` — session/store conditions and replayed-condition type.
+2. `conditions.lisp` — session/store/handle/migration/query/condition conditions.
 3. `model.lisp` — `<session>`, id/metadata validation, accessors.
-4. `serialization.lisp` — safe S-expression encoding and decoding.
-5. `event-serialization.lisp` — event and session-log S-expression codecs.
-6. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
-7. `store.lisp` — store generics, memory/file stores, context helpers.
+4. `checksum.lisp` — canonical S-expression printing and checksum helpers.
+5. `serialization.lisp` — safe S-expression encoding and decoding.
+6. `event-serialization.lisp` — event and session-log S-expression codecs.
+7. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
+8. `store.lisp` — store generics, memory/file stores, context helpers.
+9. `migration.lisp` — storage format versions, `<session-generation>`, migration.
+10. `persistence.lisp` — backend seam, `<session-handle>`, fork/import helpers.
+11. `projections.lisp` — tool usage, token usage, compaction projections.
+12. `query.lisp` — event search and backend metadata/id queries.
+13. `memory-backend.lisp` — in-memory durable backend.
+14. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
+15. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
 
 Load order inside `lisp-harness/orchestration` is serial:
 
@@ -1054,7 +1092,7 @@ runtime and does not alter the agent loop or provider protocol.
   `encode-session-log`/`decode-session-log` for the agent event model and
   complete logs (including frozen state), using the same safe S-expression
   discipline. Session snapshots remain version 1 message/step snapshots;
-  durable on-disk event sessions are planned for M9.
+  M9 adds version 2 durable event sessions while preserving snapshot stores.
 
 ### Replay and inspection
 
@@ -1070,6 +1108,86 @@ runtime and does not alter the agent loop or provider protocol.
 - `save-session-with-context`, `load-session-with-context`,
   `persist-agent-session`, and `persist-agent-session-with-context` provide
   convenience integration without coupling the agent loop to persistence.
+
+### Durable session handles and backends (M9)
+
+- `<session-backend>` is the persistence capability seam. Backends provide
+  session ids, existence/delete, query, snapshot import, and low-level
+  load/append/sync/materialize operations. A backend tracks active writers so
+  only one write handle may own a session at a time; a read handle loads the
+  materialized generation (plus valid journal records) into a `<session-log>`.
+- `<session-handle>` is the per-session durable interface. `open-session-handle`
+  accepts `:mode` (`:read` or `:write`), `:metadata`, `:max-pending-events`,
+  `:auto-flush`, and `:recover`. Write handles append events in memory and flush
+  bounded batches; `session-handle-flush` writes and syncs pending events,
+  `session-handle-checkpoint` flushes at a named boundary, and
+  `session-handle-materialize` flushes and atomically writes a new immutable
+  generation while updating metadata.
+- Bounded inspection is available through `session-handle-read-events`
+  (`:from`/`:to`/`:after`/`:limit`) and `session-handle-read-event-at`;
+  `session-backend-query` filters by session id and metadata, while
+  `session-log-search`/`session-handle-search` scan canonical event text.
+- `session-fork`/`session-handle-fork` copy events through a cut sequence, run
+  `session-log-recover` so incomplete turn/step/tool facts receive synthetic
+  closers, record `:forked-from`/`:fork-sequence` lineage, and leave the source
+  unchanged. `session-lineage` reads that lineage metadata.
+- `make-session-checkpoint-function` adapts a handle into the agent
+  `checkpoint-function` callback. The agent calls it before each model attempt
+  and before a top-level tool side-effect handler, prompting a durable flush.
+
+### File and memory event storage (M9)
+
+- `<memory-session-backend>` keeps per-session event generations and metadata
+  in memory and supports snapshot import; it is useful for tests and embedded
+  runs without filesystem state.
+- `<file-session-backend>` stores each session in `<directory>/<session-id>/`:
+  immutable `genN.sexp` files hold checked generation snapshots, and
+  `journal.sexp` appends checksummed event records after the base generation.
+  Materialization writes a temporary file and renames it atomically, syncs
+  file/directory state on SBCL, and never rewrites prior generation files.
+- Journal loading validates checksums and ignores an invalid/torn tail when
+  reading. Opening a corrupt session for write truncates the torn tail and
+  rewrites valid journal records so subsequent appends continue from a clean
+  log. Recovery appends synthetic closers for unmatched tool results, steps,
+  and turns rather than re-executing side effects.
+- Legacy M5 file stores (`<id>.sexp` snapshots) are detected and migrated on
+  first write into a `<id>/gen1.sexp` plus journal, while preserving the legacy
+  file for compatibility. `session-backend-import-session` imports snapshot
+  sessions into a backend with duplicate/overwrite semantics.
+
+### Versioned generations and migrations (M9)
+
+- `+session-storage-format-version+` is 2. `encode-session-generation` and
+  `decode-session-generation` serialize `<session-generation>` values as
+  `(:lisp-harness-session :version 2 :id ... :metadata ... :generation ...
+  :events (...) [:checksum "..."])`; checksums use deterministic canonical
+  printing and FNV-1a 64 over the payload.
+- `migrate-session-data` performs adjacent migrations: version 1 snapshots are
+  decoded, converted with `session-log-from-snapshot` (interleaving messages
+  and model/tool steps into runtime events), and encoded as version 2
+  generations. Unsupported versions and non-adjacent jumps signal
+  `unsupported-session-version`.
+
+### Projections, queries, and fixtures (M9)
+
+- `session-log-tool-usage` summarizes tool calls/results by tool, including
+  ok/error/denied/cancelled/unknown/unresolved counts; `session-log-token-usage`
+  sums successful attempt response usage; `session-log-compaction-state` reads
+  the reserved compaction metadata key; `project-session-log` and
+  `project-session-handle` bundle messages, trace, and usage projections.
+- `session-log-search` returns matching event sequence numbers/types/events by
+  scanning canonical event encoding; `session-backend-query` returns sorted
+  session summaries filtered by id/metadata.
+- `<session-fixture>` captures a session log and optional provider fixture,
+  serializes deterministically, and supports `save-session-fixture`,
+  `load-session-fixture`, `refresh-session-fixture`, and
+  `session-fixture-replay`. `make-fixture-replay-provider` builds an LLM replay
+  provider from a fixture.
+- `lisp-harness/llm` adds `<recording-provider>`/`<replay-provider>` and their
+  stream counterparts. Recording captures complete/stream requests, responses,
+  errors, and stream events as serializable datums; replay validates request
+  datums, replays complete responses/errors or stream events, and signals
+  canonical mismatch/exhaustion conditions when the script diverges.
 
 ## Skills, workflows, and subagents (M6)
 
@@ -1313,7 +1431,16 @@ harness-error
 │   ├── invalid-session-store
 │   ├── session-store-missing
 │   ├── unknown-session
-│   └── session-persistence-error
+│   ├── session-persistence-error
+│   ├── invalid-session-mode
+│   ├── session-not-writable
+│   ├── session-handle-closed
+│   ├── session-write-locked
+│   ├── session-already-exists
+│   ├── unsupported-session-version
+│   ├── invalid-session-migration
+│   ├── invalid-session-query
+│   └── invalid-session-fixture
 ├── orchestration-error
 │   ├── skill-error
 │   │   ├── invalid-skill
@@ -1359,9 +1486,10 @@ the original condition type name and report message.
 - The agent loop supports non-streaming completion steps and an optional
   streaming step (`streaming-p`); the full streaming protocol v2, rich content
   blocks, and durable retry integration are deferred to M12.
-- Event logs are append-only in memory and serializable, but not yet persisted
-  on disk as authoritative session files with crash recovery/projections;
-  durable session handling is planned for M9.
+- Event logs are durable through M9 session handles/backends with immutable
+  generations, journaled appends, checksums, torn-tail recovery, and
+  projections, but writer locking is in-process only and there is no
+  cross-process coordination, compression, or SQLite/FTS backend.
 - Agent/provider/tool operations are single-threaded; cooperative cancellation
   tokens are not thread-safe locks and provide no preemption guarantees.
 - Kernel lifecycle operations are single-threaded; no concurrency guarantees.

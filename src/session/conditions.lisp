@@ -86,3 +86,75 @@ the original condition object cannot be reconstructed portably."))
   (make-instance 'session-replayed-condition
                  :type-name type-name
                  :message message))
+
+(define-condition invalid-session-mode (session-error)
+  ((reason :initarg :reason
+           :reader invalid-session-mode-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid session mode: ~A"
+                     (invalid-session-mode-reason condition))))
+  (:documentation "Signaled when a session handle is opened with an unsupported mode."))
+
+(define-condition session-not-writable (session-error)
+  ((session-id :initarg :session-id
+               :reader session-not-writable-session-id))
+  (:report (lambda (condition stream)
+             (format stream "Session ~S is not open for writing."
+                     (session-not-writable-session-id condition))))
+  (:documentation "Signaled when a mutation is attempted through a read-only handle."))
+
+(define-condition session-handle-closed (session-error)
+  ((session-id :initarg :session-id
+               :reader session-handle-closed-session-id))
+  (:report (lambda (condition stream)
+             (format stream "Session handle for ~S is closed."
+                     (session-handle-closed-session-id condition))))
+  (:documentation "Signaled when an operation is attempted on a closed session handle."))
+
+(define-condition session-write-locked (session-error)
+  ((session-id :initarg :session-id
+               :reader session-write-locked-session-id))
+  (:report (lambda (condition stream)
+             (format stream "Session ~S already has an active write handle."
+                     (session-write-locked-session-id condition))))
+  (:documentation "Signaled when a second writer is opened for the same session."))
+
+(define-condition session-already-exists (session-error)
+  ((session-id :initarg :session-id
+               :reader session-already-exists-session-id))
+  (:report (lambda (condition stream)
+             (format stream "Session ~S already exists."
+                     (session-already-exists-session-id condition))))
+  (:documentation "Signaled when creating or importing over an existing session without overwrite."))
+
+(define-condition unsupported-session-version (session-error)
+  ((reason :initarg :reason
+           :reader unsupported-session-version-reason))
+  (:report (lambda (condition stream)
+             (format stream "Unsupported session format version: ~A"
+                     (unsupported-session-version-reason condition))))
+  (:documentation "Signaled when no adjacent migration path reaches the requested version."))
+
+(define-condition invalid-session-migration (session-error)
+  ((reason :initarg :reason
+           :reader invalid-session-migration-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid session migration: ~A"
+                     (invalid-session-migration-reason condition))))
+  (:documentation "Signaled when session data cannot be migrated through adjacent edges."))
+
+(define-condition invalid-session-query (session-error)
+  ((reason :initarg :reason
+           :reader invalid-session-query-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid session query: ~A"
+                     (invalid-session-query-reason condition))))
+  (:documentation "Signaled when session query bounds or filters are invalid."))
+
+(define-condition invalid-session-fixture (session-error)
+  ((reason :initarg :reason
+           :reader invalid-session-fixture-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid session fixture: ~A"
+                     (invalid-session-fixture-reason condition))))
+  (:documentation "Signaled when a replay fixture is malformed or unsupported."))

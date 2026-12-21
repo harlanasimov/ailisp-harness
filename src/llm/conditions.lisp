@@ -116,3 +116,27 @@
 (define-condition provider-unexpected-error (provider-error)
   ()
   (:documentation "Signaled when a provider operation fails with a non-provider error."))
+
+(define-condition invalid-recorded-fixture (llm-error)
+  ((reason :initarg :reason
+           :reader invalid-recorded-fixture-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid recorded provider fixture: ~A"
+                     (invalid-recorded-fixture-reason condition))))
+  (:documentation "Signaled when a recorded provider fixture is malformed or unsupported."))
+
+(define-condition recorded-replay-mismatch (llm-error)
+  ((reason :initarg :reason
+           :reader recorded-replay-mismatch-reason))
+  (:report (lambda (condition stream)
+             (format stream "Recorded provider replay mismatch: ~A"
+                     (recorded-replay-mismatch-reason condition))))
+  (:documentation "Signaled when a replay provider receives a different request or operation than recorded."))
+
+(define-condition recorded-replay-exhausted (llm-error)
+  ((reason :initarg :reason
+           :reader recorded-replay-exhausted-reason))
+  (:report (lambda (condition stream)
+             (format stream "Recorded provider replay exhausted: ~A"
+                     (recorded-replay-exhausted-reason condition))))
+  (:documentation "Signaled when a replay provider has no remaining recorded calls."))

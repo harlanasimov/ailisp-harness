@@ -37,6 +37,9 @@
    (sleep-function :initarg :sleep-function
                    :initform #'sleep
                    :reader agent-sleep-function)
+   (checkpoint-function :initarg :checkpoint-function
+                        :initform nil
+                        :reader agent-checkpoint-function)
    (cancellation-token :initarg :cancellation-token
                        :initform nil
                        :reader %agent-cancellation-token-slot)
@@ -76,6 +79,7 @@
           (hooks (agent-hooks agent))
           (streaming-p (agent-streaming-p agent))
           (sleep-function (agent-sleep-function agent))
+          (checkpoint-function (agent-checkpoint-function agent))
           (cancellation-token (%agent-cancellation-token-slot agent))
           (max-turns (agent-max-turns agent))
           (temperature (agent-temperature agent))
@@ -106,6 +110,10 @@
         (invalid (format nil "Streaming flag must be T or NIL, got ~S." streaming-p)))
       (unless (functionp sleep-function)
         (invalid (format nil "Sleep function must be a function, got ~S." sleep-function)))
+      (unless (or (null checkpoint-function)
+                  (functionp checkpoint-function))
+        (invalid (format nil "Checkpoint function must be NIL or a function, got ~S."
+                         checkpoint-function)))
       (unless (typep cancellation-token '<cancellation-token>)
         (invalid (format nil "Cancellation token must be a <CANCELLATION-TOKEN>, got ~S."
                          cancellation-token)))
@@ -162,6 +170,7 @@
                         (hooks (make-agent-hooks))
                         (streaming-p nil)
                         (sleep-function #'sleep)
+                        checkpoint-function
                         cancellation-token
                         (max-turns 8) temperature max-tokens
                         (retry-policy (make-retry-policy)) timeout)
@@ -175,8 +184,10 @@ INVALID-AGENT-CONFIGURATION.
 EVENT-LOG, when supplied, resumes an existing append-only event log. A fresh
 conversation is attached to the log and its messages are derived from events;
 an existing non-empty conversation must match the log's derived messages.
-INBOX, HOOKS, STREAMING-P, SLEEP-FUNCTION, and CANCELLATION-TOKEN configure M8
-runtime controls."
+INBOX, HOOKS, STREAMING-P, SLEEP-FUNCTION, CHECKPOINT-FUNCTION, and
+CANCELLATION-TOKEN configure runtime controls. CHECKPOINT-FUNCTION, when
+non-NIL, is called with checkpoint info plists before model requests and tool
+side effects."
   (when (and conversation system-prompt)
     (error 'invalid-agent-configuration
            :reason "Specify either :CONVERSATION or :SYSTEM-PROMPT, not both."))
@@ -209,6 +220,7 @@ runtime controls."
                    :hooks hooks
                    :streaming-p streaming-p
                    :sleep-function sleep-function
+                   :checkpoint-function checkpoint-function
                    :cancellation-token (or cancellation-token
                                            (make-cancellation-token))
                    :max-turns max-turns

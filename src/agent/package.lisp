@@ -254,6 +254,7 @@
    #:agent-hooks
    #:agent-streaming-p
    #:agent-sleep-function
+   #:agent-checkpoint-function
    #:agent-cancellation-token
    #:agent-cancel
    #:agent-reset-cancellation

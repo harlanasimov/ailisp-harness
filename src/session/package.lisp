@@ -57,7 +57,8 @@
                 #:<stream-finish>
                 #:make-stream-finish
                 #:stream-finish-finish-reason
-                #:stream-finish-usage)
+                #:stream-finish-usage
+                #:make-replay-provider)
   (:import-from #:lisp-harness.agent
                 #:<conversation>
                 #:make-conversation
@@ -65,6 +66,8 @@
                 #:<agent>
                 #:agent-conversation
                 #:agent-trace
+                #:agent-event-log
+                #:replay-session-log
                 #:<agent-step>
                 #:agent-step-index
                 #:agent-step-turn
@@ -178,7 +181,11 @@
                 #:session-log-append
                 #:session-log-frozen-p
                 #:session-log-validate
-                #:session-log-freeze)
+                #:session-log-freeze
+                #:session-log-model-messages
+                #:session-log-conversation
+                #:session-log-recover
+                #:session-log-project-trace)
   (:documentation "Session snapshots, serialization, pluggable stores, and replay.
 
 Sessions are immutable snapshots of an agent's conversation messages and
@@ -230,6 +237,96 @@ with in-memory and S-expression file implementations.")
    #:decode-session-event
    #:encode-session-log
    #:decode-session-log
+   ;; Durable backends and handles
+   #:<session-backend>
+   #:open-session-handle
+   #:session-backend-ids
+   #:session-backend-exists-p
+   #:session-backend-delete
+   #:session-backend-query
+   #:session-backend-import-session
+   #:session-backend-sync-count
+   #:session-backend-append-count
+   #:session-backend-materialization-count
+   #:<session-handle>
+   #:session-handle-backend
+   #:session-handle-id
+   #:session-handle-mode
+   #:session-handle-metadata
+   #:session-handle-log
+   #:session-handle-generation
+   #:session-handle-flushed-sequence
+   #:session-handle-pending-count
+   #:session-handle-max-pending-events
+   #:session-handle-auto-flush-p
+   #:session-handle-closed-p
+   #:session-handle-writable-p
+   #:session-handle-torn-tail-p
+   #:session-handle-recovered-p
+   #:session-handle-legacy-imported-p
+   #:session-handle-flush-count
+   #:session-handle-checkpoint-count
+   #:session-handle-last-checkpoint-reason
+   #:session-handle-materialization-count
+   #:session-handle-append-event
+   #:session-handle-append-events
+   #:session-handle-flush
+   #:session-handle-checkpoint
+   #:make-session-checkpoint-function
+   #:session-handle-materialize
+   #:session-handle-close
+   #:session-handle-read-events
+   #:session-handle-read-event-at
+   #:session-handle-fork
+   #:session-fork
+   #:session-lineage
+   #:<memory-session-backend>
+   #:make-memory-session-backend
+   #:<file-session-backend>
+   #:make-file-session-backend
+   #:file-session-backend-directory
+   #:file-session-backend-checksum-p
+   ;; Versioned format and migrations
+   #:+session-storage-format-version+
+   #:encode-session-snapshot
+   #:decode-session-snapshot
+   #:<session-generation>
+   #:make-session-generation
+   #:session-generation-id
+   #:session-generation-metadata
+   #:session-generation-number
+   #:session-generation-log
+   #:encode-session-generation
+   #:decode-session-generation
+   #:session-log-from-snapshot
+   #:migrate-session-data
+   ;; Projections and queries
+   #:session-log-tool-usage
+   #:session-log-token-usage
+   #:session-log-compaction-state
+   #:project-session-log
+   #:project-session-handle
+   #:session-log-search
+   #:session-handle-search
+   #:session-handle-projection
+   #:+compaction-state-metadata-key+
+   ;; Replay fixtures
+   #:<session-fixture>
+   #:make-session-fixture
+   #:session-fixture-id
+   #:session-fixture-metadata
+   #:session-fixture-log
+   #:session-fixture-provider-fixture
+   #:capture-session-fixture
+   #:capture-agent-session-fixture
+   #:encode-session-fixture
+   #:decode-session-fixture
+   #:write-session-fixture
+   #:save-session-fixture
+   #:load-session-fixture
+   #:refresh-session-fixture
+   #:session-fixture-replay
+   #:make-fixture-replay-provider
    ;; Conditions
    #:session-error
    #:invalid-session-id
@@ -248,4 +345,22 @@ with in-memory and S-expression file implementations.")
    #:session-replayed-condition
    #:session-replayed-condition-type-name
    #:session-replayed-condition-message
-   #:make-session-replayed-condition))
+   #:make-session-replayed-condition
+   #:invalid-session-mode
+   #:invalid-session-mode-reason
+   #:session-not-writable
+   #:session-not-writable-session-id
+   #:session-handle-closed
+   #:session-handle-closed-session-id
+   #:session-write-locked
+   #:session-write-locked-session-id
+   #:session-already-exists
+   #:session-already-exists-session-id
+   #:unsupported-session-version
+   #:unsupported-session-version-reason
+   #:invalid-session-migration
+   #:invalid-session-migration-reason
+   #:invalid-session-query
+   #:invalid-session-query-reason
+   #:invalid-session-fixture
+   #:invalid-session-fixture-reason))

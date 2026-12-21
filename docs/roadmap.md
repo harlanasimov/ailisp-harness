@@ -411,7 +411,7 @@ conversation views and trace; interruption/cancel/retry attempts are visible in
 events but excluded from model messages; tool schema snapshots remain stable
 within a step; all existing suites and new event/state-machine tests pass.
 
-## M9 — Durable persistence, recovery, projections, query, and replay (next)
+## M9 — Durable persistence, recovery, projections, query, and replay (complete)
 
 Type: Extend/refactor M5. Depends on M8. Priority: P0.
 
@@ -436,12 +436,40 @@ Scope:
 - Recorded replay provider and session snapshot fixtures for replay/record/
   refresh tests without live model credentials.
 
+Delivered:
+
+1. **Durable handle seam** — `<session-backend>`, `<session-handle>` read/write
+   modes, single-writer ownership, bounded batching, checkpoints, bounded
+   event reads, materialization, import, query, and fork/lineage
+   (`persistence.lisp`).
+2. **Backends** — in-memory event backend and file backend with immutable
+   `genN.sexp` generations, checksummed append-only `journal.sexp`, torn-tail
+   truncation, atomic fsync-backed materialization, and legacy snapshot import
+   (`memory-backend.lisp`, `file-backend.lisp`).
+3. **Recovery and checkpoints** — agent `checkpoint-function` seams before
+   model requests and tool side effects, `make-session-checkpoint-function`,
+   and `session-log-recover`-based crash recovery on write open.
+4. **Versioned format and migrations** — storage format version 2, canonical
+   checksums, `<session-generation>` codecs, and adjacent v1 snapshot to v2
+   event migration (`checksum.lisp`, `migration.lisp`).
+5. **Projections and query** — tool/token/compaction projections, event
+   search, metadata/id backend queries, and balanced session forks
+   (`projections.lisp`, `query.lisp`).
+6. **Replay fixtures** — deterministic session fixtures and LLM recording/replay
+   providers for credential-free complete/stream replay tests
+   (`fixture.lisp`, `llm/recorded.lisp`).
+7. **Tests** — `:lisp-harness.session.m9` suite covering handle lifecycle,
+   writer locks, batching/checkpoints, torn-tail/crash recovery, immutable
+   generations, migrations/legacy import, projections, query/search/fork,
+   fixtures, and recorded provider replay.
+
 Acceptance verification: torn-tail/crash recovery tests, checkpoint/fsync
 ordering tests, migration tests, fork/query tests and byte-for-byte deterministic
-replay from fixtures pass; existing M5 store APIs remain or are migrated with
-documented compatibility wrappers.
+replay from fixtures pass; existing M5 store APIs remain available as
+compatibility wrappers. SQLite/FTS, compression, and cross-process locking are
+deferred.
 
-## M10 — Context governance, prompt assembly, compaction, and artifacts
+## M10 — Context governance, prompt assembly, compaction, and artifacts (next)
 
 Type: New core capability. Depends on M8/M9. Priority: P1.
 

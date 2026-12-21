@@ -51,7 +51,8 @@
                (:file "provider")
                (:file "retry")
                (:file "fake")
-               (:file "client")))
+               (:file "client")
+               (:file "recorded")))
 
 (asdf:defsystem "lisp-harness/agent"
   :description "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded model/tool loop."
@@ -80,10 +81,18 @@
   :components ((:file "package")
                (:file "conditions")
                (:file "model")
+               (:file "checksum")
                (:file "serialization")
                (:file "event-serialization")
                (:file "replay")
-               (:file "store")))
+               (:file "store")
+               (:file "migration")
+               (:file "persistence")
+               (:file "projections")
+               (:file "query")
+               (:file "memory-backend")
+               (:file "file-backend")
+               (:file "fixture")))
 
 (asdf:defsystem "lisp-harness/orchestration"
   :description "Skill loading/selection, sequential workflow definitions/execution, and isolated budgeted subagent orchestration."

@@ -27,6 +27,7 @@
                (:file "agent-event-tests")
                (:file "tools-security-tests")
                (:file "session-tests")
+               (:file "session-m9-tests")
                (:file "orchestration-tests")
                (:file "control-tests")
                (:file "example-plugin-tests"))

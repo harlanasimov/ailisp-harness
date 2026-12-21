@@ -71,6 +71,10 @@
   :in :lisp-harness
   :description "Session snapshots, stores, serialization, and replay tests.")
 
+(def-suite :lisp-harness.session.m9
+  :in :lisp-harness.session
+  :description "Durable session handles, recovery, migrations, queries, forks, and fixtures tests.")
+
 (def-suite :lisp-harness.orchestration
   :in :lisp-harness
   :description "Skills, workflows, and subagent orchestration tests.")
