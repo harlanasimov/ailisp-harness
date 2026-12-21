@@ -21,6 +21,7 @@ around an LLM API.
 **M10 — Context governance, prompt assembly, compaction, and artifacts (complete)**
 **M11 — Centralized tool execution pipeline, sandbox backend, and concurrency (complete)**
 **M12 — LLM streaming protocol v2, cancellation, and fault/replay test support (complete)**
+**M13 — Concrete provider adapters and external credential resolution (complete)**
 
 M1 delivers:
 
@@ -271,8 +272,47 @@ M12 delivers:
   structured faults, request freezing, recorded/replay parity, and agent v2
   streaming/retry/cancellation/durable log replay.
 
-Concrete LLM provider adapters are outside the current milestone scope. See
-[docs/roadmap.md](docs/roadmap.md).
+M13 delivers:
+
+- New separate `lisp-harness/providers` system with concrete DeepSeek Messages
+  (Anthropic-compatible) and OpenAI-compatible chat-completions HTTP/SSE
+  adapters. Both adapters translate provider wire formats to/from the
+  provider-independent completion/request and v2 streaming protocols.
+- Credential-reference abstraction (`:credential-reference`,
+  `:credential-env`, `:credential-name`) with environment and explicit local
+  memory credential providers. Raw secret values are rejected, resolved secrets
+  are held only transiently per operation, and config summaries, diagnostics,
+  errors, and logs never include secret values.
+- Isolated curl-backed HTTP transport: request headers/config are passed through
+  curl stdin config, request/response bodies use a private temporary directory,
+  timeouts are enforced as idle/total wall-clock limits, cooperative stream
+  cancellation terminates the subprocess, and curl/HTTPS failures map to the
+  canonical structured provider error hierarchy with redacted messages.
+- DeepSeek Messages support: model capability catalog (advisory),
+  attribution/user-agent headers, app `X-Title`/`HTTP-Referer` headers,
+  message/tool schema conversion, tool-result grouping, non-stream/stream
+  parsing, tool-call JSON argument assembly, structured SSE errors, incomplete
+  stream detection, `retry-after` parsing (seconds and HTTP-date), and
+  context-overflow classification.
+- OpenAI-compatible support: configurable base URL/endpoint/model/custom
+  headers, optional `stream_options.include_usage`, chat message/tool schema
+  conversion, reasoning/content/tool-call delta assembly (including multiple
+  tool calls), `[DONE]` handling, and structured failure mapping.
+- Declarative provider factory/config (`make-provider-from-config`,
+  `install-provider-from-config`), context credential-provider and diagnostics
+  injection, provider registry installation/resolution, safe
+  `provider-config-summary`, `provider-credential-available-p`, and redacted
+  provider diagnostics.
+- Mock-server (`sb-bsd-sockets`) FiveAM suite `:lisp-harness.providers` covering
+  JSON, credentials/redaction, config/context selection, wire payloads,
+  non-stream and SSE success, tool calls, rate limits/retry-after, context
+  overflow, malformed/incomplete streams, idle/total timeout, cancellation, and
+  diagnostics. Live DeepSeek/OpenAI-compatible E2E tests are opt-in via
+  `LISP_HARNESS_LIVE_E2E=1` plus provider API keys and self-skip when keyless.
+
+Concrete LLM provider adapters and credential resolution are delivered in
+`lisp-harness/providers` (M13). See [docs/roadmap.md](docs/roadmap.md) for the
+next milestones.
 
 ## Requirements
 
@@ -280,6 +320,8 @@ Concrete LLM provider adapters are outside the current milestone scope. See
 - ASDF (bundled with SBCL; tested with 3.3.1)
 - [Quicklisp](https://www.quicklisp.org/beta/) for FiveAM (tested with 1.4.3)
 - Git
+- `curl` (default `/usr/bin/curl`) for the M13 HTTP/HTTPS transport; tests use
+  local mock servers and do not require network access
 
 The project is not installed into Quicklisp's local projects; systems are loaded
 directly from the repository's `.asd` files as shown below.
@@ -324,6 +366,27 @@ Run the deterministic fake LLM provider through a context-resolved registry:
    context
    (lisp-harness.llm:make-provider-registry :providers (list provider)))
   (lisp-harness.llm:complete-with-context context :fake request))
+```
+
+Configure a concrete provider from a declarative plist and install it in a
+context (credentials are resolved from the referenced environment variable):
+
+```lisp
+(asdf:load-system "lisp-harness/providers")
+(let ((context (lisp-harness.kernel:make-context)))
+  (lisp-harness.providers:install-provider-from-config
+   context
+   (list :kind :deepseek
+         :id :deepseek
+         :model "deepseek-chat"
+         :credential-env "DEEPSEEK_API_KEY"
+         :app-name "my-agent"
+         :app-url "https://example.invalid/my-agent"))
+  (lisp-harness.llm:complete-with-context
+   context :deepseek
+   (lisp-harness.llm:make-completion-request
+    :model "deepseek-chat"
+    :messages (list (lisp-harness.llm:make-user-message "Hello")))))
 ```
 
 Run a bounded agent turn with a tool call:
@@ -503,6 +566,18 @@ lisp-harness/
 │   │   ├── fake.lisp               # Deterministic fake/fault-injecting provider
 │   │   ├── recorded.lisp           # Recording and replay providers
 │   │   └── client.lisp             # Single-attempt and context completion helpers
+│   ├── providers/
+│   │   ├── package.lisp            # Public provider/credential API exports
+│   │   ├── conditions.lisp         # Provider adapter/credential/JSON/transport conditions
+│   │   ├── json.lisp               # JSON parser/encoder with depth and error checks
+│   │   ├── credentials.lisp        # Credential references, env/memory providers, redaction
+│   │   ├── transport.lisp          # HTTP transport protocol and curl subprocess backend
+│   │   ├── provider-base.lisp      # Shared HTTP provider, capabilities, errors, diagnostics
+│   │   ├── adapter-util.lisp       # JSON/schema/message conversion helpers
+│   │   ├── sse-stream.lisp         # Shared SSE v2 HTTP stream and cancellation
+│   │   ├── deepseek.lisp           # DeepSeek Messages HTTP/SSE adapter
+│   │   ├── openai-compatible.lisp  # OpenAI-compatible HTTP/SSE adapter
+│   │   └── config.lisp             # Declarative provider factory and context installation
 │   ├── agent/
 │   │   ├── package.lisp            # Public agent API exports
 │   │   ├── conditions.lisp         # Agent condition hierarchy
@@ -620,6 +695,15 @@ lisp-harness/
 - **Deterministic fake and recorded providers** — scripted completion/stream
   behaviors, partial disconnect/stall/cancel/malformed fault injection, call
   recording, and lossless replay of v2 blocks/events/timings/structured errors.
+- **Concrete provider adapters** — `lisp-harness/providers` adds DeepSeek
+  Messages and OpenAI-compatible HTTP/SSE adapters, a curl-subprocess transport
+  with idle/total timeout and cancellation, JSON schema/message conversion,
+  advisory model capability metadata, retry-after/context-overflow mapping,
+  redacted diagnostics, and declarative context/config provider installation.
+- **Credential references** — providers accept only credential references
+  (environment variable or named local credential provider), resolve secrets
+  transiently per operation, and reject raw secret strings in configuration;
+  summaries, diagnostics, and provider errors are secret-redacted.
 - **Resilience layer** — structured provider error kind/code/request-id,
   HTTP-style status mapping, retry policy with exponential backoff,
   `retry-after` support, cooperative stream cancellation, per-attempt timeouts,
@@ -667,9 +751,10 @@ lisp-harness/
   plugins, sessions, and agent traces; the project-local
   `emacs/lisp-harness.el` renders them in refreshable read-only buffers through
   SLY/SLIME or an injected evaluator.
-- **Separated systems** — the tools, LLM, agent, session, orchestration,
-  control, example plugin, and tests are separate ASDF systems with a one-way
-  dependency chain from kernel upward, demonstrating the intended decoupling.
+- **Separated systems** — the tools, LLM, providers, agent, session,
+  orchestration, control, example plugin, and tests are separate ASDF systems
+  with a one-way dependency chain from kernel upward, demonstrating the intended
+  decoupling.
 
 ## Documentation
 
@@ -680,7 +765,22 @@ lisp-harness/
 
 ## Current limitations
 
-- No concrete LLM HTTP provider adapters yet.
+- Concrete provider adapters require an external `curl` executable (default
+  `/usr/bin/curl`); there is no native Lisp HTTP/TLS stack or proxy
+  configuration beyond curl's environment, and streaming uses HTTP/1.1.
+- DeepSeek Messages and OpenAI-compatible chat completions are the only
+  concrete wire adapters. Provider requests are single-attempt; retry policy and
+  durable attempt accounting remain in the LLM/agent layers. Model capability
+  catalogs are advisory and do not alter wire payloads.
+- Provider configuration is programmatic plists or direct constructors; there is
+  no file/environment settings loader or OS keychain/secret-manager credential
+  provider yet. Resolved secrets are held transiently in memory for a request or
+  stream and redacted from errors/diagnostics; arbitrary custom headers that look
+  like auth headers are rejected.
+- LLM message content blocks remain restricted to assistant messages in the
+  core model, so user-side image/file request blocks are not yet supported by
+  the wire adapters. DeepSeek reasoning blocks are not replayed back to the API
+  because provider signatures are not modeled.
 - Emacs inspection requires a live SLY or SLIME connection (or an injected
   `lisp-harness-eval-function` for tests); buffers render plain text
   synchronously and do not provide live push updates, structured widgets, or
@@ -722,14 +822,14 @@ lisp-harness/
   parallel-safe tool batches (SBCL threads); the session event log is not a
   general-purpose thread-safe store, so concurrently running handlers must not
   append to shared logs directly.
-- Streaming protocol v2 is complete at the provider/agent boundary, but
-  concrete HTTP/SSE adapters (M13) are not implemented yet. Cancellation is
-  cooperative at chunk boundaries or via `llm-stream-cancel`; blocking transport
-  calls that ignore cancellation cannot be preempted. Stream retries restart the
-  model step rather than resuming mid-stream, and image/file chunks arrive as
-  complete blocks at block end rather than incremental payloads.
-- Real provider adapters must resolve API credentials from environment or
-  external configuration; no credentials belong in source or the abstraction.
+- Streaming protocol v2 is implemented by the concrete DeepSeek and
+  OpenAI-compatible HTTP/SSE adapters as well as fake/recorded providers.
+  Cancellation is cooperative at chunk boundaries or via `llm-stream-cancel`
+  (which terminates the curl subprocess); blocking calls that ignore cancellation
+  cannot be preempted. Stream retries restart the model step rather than
+  resuming mid-stream, and image/file chunks arrive as complete blocks at block
+  end rather than incremental payloads. Live provider E2E tests self-skip
+  unless `LISP_HARNESS_LIVE_E2E=1` and the corresponding API key are set.
 - Timeout enforcement uses SBCL's `sb-ext:with-timeout`; other implementations
   currently fall back to no timeout.
 - Agent retries execute at durable step boundaries using single-attempt LLM

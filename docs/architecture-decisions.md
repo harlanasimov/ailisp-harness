@@ -1552,3 +1552,110 @@ not covered, making transport adapters hard to test deterministically.
 - Fixture size grows with stream event counts; compression/GC of fixtures remains
   future work. Concrete HTTP/SSE adapters must translate transport failures into
   these canonical structured scenarios in M13.
+
+## ADR-0048: Credential references, curl-isolated HTTP transport, and redacted provider diagnostics
+
+**Status:** Accepted (M13)
+
+**Context:** Concrete LLM providers need real network access without putting
+secrets in source, environment dumps, command lines, logs, or error messages.
+The project has no native HTTP/TLS stack, must remain usable on SBCL/macOS with
+standard tools, and needs cooperative cancellation/timeout behavior consistent
+with the M12 stream protocol without adding global state.
+
+**Decision:**
+
+- Add a separate `lisp-harness/providers` system depending on kernel/tools/llm
+  (not agent) containing concrete adapters, transport, JSON codec, credential
+  resolution, capabilities, and declarative config/factory.
+- Model credentials as `<credential-reference>` objects
+  (`<environment-credential-reference>`, `<named-credential-reference>`),
+  resolved through an injected `<credential-provider>`
+  (`<environment-credential-provider>` with injectable getenv function or
+  `<memory-credential-provider>`). Configuration rejects raw secret strings and
+  invalid environment variable names without echoing values; missing/empty
+  credentials signal `credential-not-found`, an authentication provider error
+  carrying only the safe reference label. Context installation and credential
+  provider key allow explicit local injection without globals.
+- Implement `<curl-http-transport>` invoking a configurable curl executable as
+  an isolated subprocess. Pass method/URL/headers/body through stdin curl config
+  (`--config -`) instead of argv; create a private `0700` temporary directory
+  per request for body/stderr files (body `0600`); parse HTTP status/headers/body
+  or SSE lines through a background reader thread; enforce idle/total wall-clock
+  timeouts and cooperative cancellation by terminating curl; map exit codes and
+  protocol failures to structured `http-transport-error` kinds, then to
+  canonical provider errors.
+- Resolve the secret once per operation, hold it only transiently in request/
+  stream state, clear it on close/cancel, and redact it from response/transport
+  error messages and truncation. Reject custom headers with auth/cookie/token/
+  secret/api-key names; attribution headers are generated only from validated
+  app name/URL. Provider config summaries expose only credential-reference
+  descriptions and header names; diagnostics emit safe structured events and
+  never fail provider operation.
+
+**Consequences:**
+
+- Secrets never appear in process arguments, configuration summaries,
+  diagnostics, or provider errors; HTTP transport failures become canonical
+  structured provider conditions with request-id/retry-after/code metadata.
+- Curl is an external runtime dependency (default `/usr/bin/curl`); streaming is
+  HTTP/1.1, proxy behavior follows curl's environment, and blocking curl calls
+  are cancellable only through subprocess termination. No native HTTP/TLS or
+  OS keychain/secret-manager provider is introduced yet.
+- A timeout/cancel path may terminate curl mid-transfer; completed events are
+  preserved by the stream/agent layers while incomplete transfers fail closed.
+
+## ADR-0049: Protocol-specific wire adapters with native v2 streaming and advisory model capabilities
+
+**Status:** Accepted (M13)
+
+**Context:** DeepSeek Messages (Anthropic-compatible) and OpenAI-compatible
+chat completions differ substantially in message/tool schema, SSE event shapes,
+tool-call argument streaming, error bodies, and usage fields. The agent loop
+and LLM model must stay provider-neutral, while real adapters need deterministic
+mock coverage and opt-in live verification.
+
+**Decision:**
+
+- Implement `<deepseek-provider>` and `<openai-compatible-provider>` as
+  protocol-specific subclasses of a shared `<http-llm-provider>` in
+  `lisp-harness/providers`. Shared code handles validation, headers/attribution,
+  timeouts, credential resolution, error mapping/redaction, model capabilities,
+  diagnostics, and declarative config; subclasses own request encoding, response
+  decoding, SSE event translation, and wire tool schema conversion.
+- Translate SSE directly into native M12 v2 stream events (`block-start`/`end`,
+  text/reasoning/tool-call deltas, usage, stream-finish), accumulating streamed
+  JSON argument fragments and finalizing tool-call blocks at block/stream close.
+  Malformed JSON, unknown event/finish/stop types, open blocks at stop, and
+  incomplete streams fail closed with structured provider error codes
+  (`:malformed-stream`, `:malformed-tool-arguments`, `:malformed-response`,
+  `:incomplete-stream`).
+- Keep model capabilities advisory (`<model-capability>` catalog, fresh copies,
+  lookup helper; DeepSeek default catalog) and never send capability metadata
+  on the wire. Convert tool definitions to provider JSON Schema using lowercase
+  wire names and map incoming tool names/argument keys back to the request's
+  tool-definition symbols (falling back to uppercase keywords).
+- Extract request-id and retry-after headers, parse numeric and HTTP-date
+  `retry-after`, extract structured error message/code safely, and classify
+  context overflow from HTTP 413 or code/message patterns in addition to general
+  status mapping.
+- Provide declarative config/factory and context registry installation with
+  fail-closed validation of unknown keys, unsupported per-kind options, raw
+  credentials, and sensitive headers. Keep provider primitives single-attempt;
+  durability/retry remains in the agent/LLM layers.
+- Test adapters with deterministic local mock HTTP/SSE servers (no network) and
+  key-gated live E2E tests that skip unless `LISP_HARNESS_LIVE_E2E=1` and the
+  corresponding API key are configured.
+
+**Consequences:**
+
+- Provider-specific wire complexity stays out of the agent loop and LLM model;
+  new protocols can be added as adapter subclasses/config kinds without changing
+  tool definitions or the v2 stream protocol.
+- Adapter correctness is covered deterministically for success, streaming, tool
+  calls, rate limit, timeout, context overflow, malformed/incomplete responses,
+  cancellation, and redaction; live API validation remains opt-in so keyless
+  runs stay deterministic.
+- Only DeepSeek Messages and OpenAI-compatible chat completions are implemented;
+  image/file user content blocks, provider signatures for reasoning replay, and
+  non-chat endpoints remain future work.

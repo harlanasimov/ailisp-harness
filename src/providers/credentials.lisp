@@ -1,0 +1,219 @@
+(in-package #:lisp-harness.providers)
+
+(defclass <credential-reference> ()
+  ()
+  (:documentation "Opaque reference to a credential, never a secret value."))
+
+(defgeneric credential-reference-description (reference)
+  (:documentation "Return a safe configuration plist describing REFERENCE without any secret value."))
+
+(defgeneric credential-reference-label (reference)
+  (:documentation "Return a safe human-readable label for REFERENCE."))
+
+(defclass <environment-credential-reference> (<credential-reference>)
+  ((variable :initarg :variable
+             :reader environment-credential-reference-variable))
+  (:documentation "Reference to the credential stored in an environment variable."))
+
+(defun make-environment-credential-reference (&key variable)
+  "Create a credential reference to environment VARIABLE."
+  (unless (and (stringp variable)
+               (plusp (length variable))
+               (every (lambda (char)
+                        (or (alphanumericp char)
+                            (char= char #\_)))
+                      variable))
+    (error 'invalid-credential-reference
+           :reason "Environment credential variable must be a non-empty environment variable name."))
+  (make-instance '<environment-credential-reference> :variable variable))
+
+(defmethod credential-reference-description ((reference <environment-credential-reference>))
+  (list :kind :environment
+        :variable (environment-credential-reference-variable reference)))
+
+(defmethod credential-reference-label ((reference <environment-credential-reference>))
+  (format nil "env:~A" (environment-credential-reference-variable reference)))
+
+(defclass <named-credential-reference> (<credential-reference>)
+  ((name :initarg :name
+         :reader named-credential-reference-name))
+  (:documentation "Reference to a named credential owned by a local credential provider."))
+
+(defun make-named-credential-reference (&key name)
+  "Create a named credential reference."
+  (let ((name (cond ((stringp name) name)
+                    ((and name (symbolp name)) (symbol-name name))
+                    (t nil))))
+    (unless (and name (plusp (length name)))
+      (error 'invalid-credential-reference
+             :reason "Named credential reference requires a non-empty string or symbol name."))
+    (make-instance '<named-credential-reference> :name name)))
+
+(defmethod credential-reference-description ((reference <named-credential-reference>))
+  (list :kind :named
+        :name (named-credential-reference-name reference)))
+
+(defmethod credential-reference-label ((reference <named-credential-reference>))
+  (format nil "credential:~A" (named-credential-reference-name reference)))
+
+(defun credential-reference-p (value)
+  (typep value '<credential-reference>))
+
+(defclass <credential-provider> ()
+  ()
+  (:documentation "Protocol for resolving credential references to secret values."))
+
+(defgeneric credential-provider-resolve (provider reference)
+  (:documentation "Return the secret string for REFERENCE, or NIL when unavailable.
+
+Implementations must not signal errors that contain secret values and must not
+write secrets to logs or diagnostics."))
+
+(defun redact-secret (text secret)
+  "Return TEXT with every occurrence of SECRET replaced by [REDACTED]."
+  (cond
+    ((not (stringp text)) text)
+    ((or (null secret) (zerop (length secret))) text)
+    (t
+     (let ((redacted (with-output-to-string (output)
+                       (let ((start 0)
+                             (length (length text))
+                             (secret-length (length secret)))
+                         (loop
+                           (let ((found (search secret text :start2 start)))
+                             (if (null found)
+                                 (progn
+                                   (write-string text output :start start :end length)
+                                   (return))
+                                 (progn
+                                   (write-string text output :start start :end found)
+                                   (write-string "[REDACTED]" output)
+                                   (setf start (+ found secret-length))))))))))
+       redacted))))
+
+(defun redact-secrets (text secrets)
+  (let ((result text))
+    (dolist (secret secrets result)
+      (when secret
+        (setf result (redact-secret result secret))))))
+
+(defun %default-getenv (name)
+  #+sbcl
+  (sb-ext:posix-getenv name)
+  #-sbcl
+  (uiop:getenv name))
+
+(defclass <environment-credential-provider> (<credential-provider>)
+  ((getenv-function :initarg :getenv-function
+                    :initform #'%default-getenv
+                    :reader environment-credential-provider-getenv))
+  (:documentation "Credential provider resolving environment credential references.
+
+GETENV-FUNCTION is injectable for deterministic tests and local policy hooks."))
+
+(defun make-environment-credential-provider (&key (getenv-function #'%default-getenv))
+  "Create an environment credential provider using GETENV-FUNCTION."
+  (unless (functionp getenv-function)
+    (error 'invalid-credential-reference
+           :reason "Environment credential getenv function must be a function."))
+  (make-instance '<environment-credential-provider>
+                 :getenv-function getenv-function))
+
+(defmethod credential-provider-resolve ((provider <environment-credential-provider>)
+                                        (reference <environment-credential-reference>))
+  (funcall (environment-credential-provider-getenv provider)
+           (environment-credential-reference-variable reference)))
+
+(defmethod credential-provider-resolve ((provider <environment-credential-provider>)
+                                        (reference <credential-reference>))
+  (declare (ignore provider reference))
+  nil)
+
+(defclass <memory-credential-provider> (<credential-provider>)
+  ((credentials :initarg :credentials
+                :reader %memory-credential-provider-credentials))
+  (:documentation "Explicit local credential provider backed by in-memory references."))
+
+(defun make-memory-credential-provider (&key credentials)
+  "Create a memory credential provider from CREDENTIALS alist entries.
+
+Each entry key may be a <CREDENTIAL-REFERENCE> (stored by its safe label), a
+string label/key, or a symbol name. Values are secret strings kept in memory
+and never included in descriptions or errors."
+  (check-type credentials list)
+  (let ((normalized '()))
+    (dolist (entry credentials)
+      (unless (and (consp entry) (car entry) (stringp (cdr entry))
+                   (plusp (length (cdr entry))))
+        (error 'invalid-credential-reference
+               :reason "Memory credentials must be (reference-or-name . non-empty-secret) pairs."))
+      (let* ((key (car entry))
+             (label (cond
+                      ((credential-reference-p key) (credential-reference-label key))
+                      ((stringp key) key)
+                      ((and key (symbolp key)) (symbol-name key))
+                      (t (error 'invalid-credential-reference
+                                :reason "Memory credential key must be a reference, string, or symbol.")))))
+        (push (cons label (cdr entry)) normalized)))
+    (make-instance '<memory-credential-provider>
+                   :credentials (nreverse normalized))))
+
+(defmethod credential-provider-resolve ((provider <memory-credential-provider>)
+                                        (reference <credential-reference>))
+  (let* ((entries (%memory-credential-provider-credentials provider))
+         (label (credential-reference-label reference))
+         (entry (or (assoc label entries :test #'string=)
+                    (typecase reference
+                      (<environment-credential-reference>
+                       (assoc (environment-credential-reference-variable reference)
+                              entries :test #'string=))
+                      (<named-credential-reference>
+                       (assoc (named-credential-reference-name reference)
+                              entries :test #'string=))))))
+    (cdr entry)))
+
+
+(defun resolve-credential (provider reference &key provider-id)
+  "Resolve REFERENCE through PROVIDER to a non-empty secret string.
+
+Signals CREDENTIAL-NOT-FOUND (a PROVIDER-AUTHENTICATION-ERROR subclass) when
+the provider returns NIL/empty. Error messages contain only the safe reference
+label and never a secret value."
+  (check-type provider <credential-provider>)
+  (unless (credential-reference-p reference)
+    (error 'invalid-credential-reference
+           :reason "Credential configuration must use a <CREDENTIAL-REFERENCE>, not a raw secret value."))
+  (let* ((label (credential-reference-label reference))
+         (value (handler-case (credential-provider-resolve provider reference)
+                  (credential-not-found (condition) (error condition))
+                  (error (condition)
+                    (error 'credential-provider-unavailable
+                           :reason (format nil "Credential provider failed to resolve ~A: ~A"
+                                           label (princ-to-string condition)))))))
+    (cond
+      ((and (stringp value) (plusp (length value))) value)
+      ((or (null value)
+           (and (stringp value) (zerop (length value))))
+       (error 'credential-not-found
+              :provider-id provider-id
+              :code :missing-credential
+              :reference-label label
+              :message (format nil "Credential reference ~A is not configured." label)))
+      (t
+       (error 'credential-provider-unavailable
+              :reason (format nil "Credential provider returned an invalid secret type for ~A."
+                              label))))))
+
+(defconstant +credential-provider-context-key+ :lisp-harness.providers/credential-provider
+  "Context key under which a <CREDENTIAL-PROVIDER> is installed.")
+
+(defun install-credential-provider (context provider)
+  "Install credential PROVIDER in CONTEXT and return PROVIDER."
+  (check-type context <context>)
+  (check-type provider <credential-provider>)
+  (context-set context +credential-provider-context-key+ provider))
+
+(defun context-credential-provider (context)
+  "Return the credential provider installed in CONTEXT, or NIL when absent."
+  (check-type context <context>)
+  (context-get context +credential-provider-context-key+ nil))

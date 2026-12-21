@@ -60,6 +60,25 @@
                (:file "client")
                (:file "recorded")))
 
+
+(asdf:defsystem "lisp-harness/providers"
+  :description "Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE providers, credential-reference resolution, and provider configuration."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm")
+  :pathname "src/providers"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "json")
+               (:file "credentials")
+               (:file "transport")
+               (:file "provider-base")
+               (:file "adapter-util")
+               (:file "sse-stream")
+               (:file "deepseek")
+               (:file "openai-compatible")
+               (:file "config")))
+
 (asdf:defsystem "lisp-harness/agent"
   :description "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded model/tool loop."
   :version "0.1.0"

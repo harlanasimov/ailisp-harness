@@ -43,6 +43,10 @@
   :in :lisp-harness
   :description "LLM provider abstraction tests.")
 
+(def-suite :lisp-harness.providers
+  :in :lisp-harness
+  :description "Concrete provider adapters, HTTP transport, credentials, and configuration tests.")
+
 (def-suite :lisp-harness.llm.model
   :in :lisp-harness.llm
   :description "LLM message, request, response, and stream model tests.")

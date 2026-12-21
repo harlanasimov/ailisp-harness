@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M12) and the
+This document describes the current architecture of Lisp Harness (M13) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M12)
+## Current scope (M13)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -250,6 +250,24 @@ production OS sandboxing beyond best-effort process wrappers, SQLite/FTS
 storage, compression, cross-process file locking/concurrency, LLM-based
 compaction summarization, or artifact garbage collection/encryption.
 
+M13 added concrete provider adapters and external credential resolution in
+`lisp-harness/providers`:
+
+- DeepSeek Messages (Anthropic-compatible) and OpenAI-compatible chat
+  completions HTTP/SSE adapters translating wire payloads to/from the
+  provider-neutral completion and v2 streaming protocols;
+- credential references and environment/memory credential providers with
+  per-operation resolution, secret redaction, raw-secret rejection, and safe
+  config summaries/diagnostics;
+- an isolated curl-subprocess HTTP transport with stdin config, private temp
+  directory, idle/total timeouts, cooperative cancellation, and structured
+  transport error mapping;
+- declarative provider configuration and context installation/selection via the
+  provider registry, advisory model capability catalogs, attribution headers,
+  and redacted provider diagnostics;
+- mock-server HTTP/SSE tests and key-gated live E2E tests that self-skip
+  without credentials.
+
 ## Layered view
 
 ```text
@@ -306,13 +324,14 @@ plugins), never inside the kernel.
 | `lisp-harness` | `src/kernel/` | Core plugin kernel |
 | `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries |
 | `lisp-harness/llm` | `src/llm/` | LLM model/content blocks, v2 streaming assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
+| `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters, curl HTTP transport, JSON codec, credential references/providers, provider configuration, capabilities, diagnostics |
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness/orchestration` | `src/orchestration/` | Skills, workflows, isolated budgeted subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries and read-only Emacs/SLY inspection |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, session, context, orchestration, control, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, agent, session, context, orchestration, control, and example plugin |
 | `emacs/lisp-harness.el` | `emacs/` | Emacs Lisp inspection buffers/commands (separate, not an ASDF system) |
 
 Load order inside the core system is serial:
@@ -455,6 +474,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, introspection, loader, conditions |
 | `lisp-harness.tools` | Tool calls, definitions, validation, registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
 | `lisp-harness.llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
+| `lisp-harness.providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, curl transport, JSON codec, credential references/providers, provider config/factory, capabilities, diagnostics |
 | `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
 | `lisp-harness.orchestration` | Skills/loading/selection, workflow definitions/execution, isolated budgeted subagents |
@@ -931,10 +951,173 @@ access:
 
 ### Credential policy
 
-The abstraction contains no credentials and no hardcoded API keys. Real provider
-adapters introduced later must resolve credentials from environment variables or
-external configuration, never from source literals, and must not log or persist
-secrets. The fake provider needs no credentials.
+The LLM abstraction contains no credentials and no hardcoded API keys. M13
+concrete providers accept only `<credential-reference>` objects in
+configuration:
+
+- `<environment-credential-reference>` names an environment variable;
+- `<named-credential-reference>` addresses an explicit local credential
+  provider entry;
+- `resolve-credential` resolves the reference through an injected
+  `<credential-provider>` (`<environment-credential-provider>` with injectable
+  `getenv-function`, or `<memory-credential-provider>` for tests/applications)
+  and returns a non-empty string or signals `credential-not-found` (an
+  authentication provider error with only the safe reference label);
+- raw secret strings in `:credential-reference` are rejected without echoing the
+  value, and environment reference variable names are validated.
+
+Secrets are resolved per operation, held only transiently in the request/stream
+(cleared on close/cancel), passed to curl through stdin config rather than argv,
+and never included in `provider-config-summary`, provider diagnostics, condition
+messages, or logs. Response/transport error text is redacted against the
+resolved secret before it becomes a provider error; custom auth-like headers
+(`Authorization`, `Cookie`, API-key/token/secret names) are rejected in favor
+of credential references. The fake provider needs no credentials.
+
+## Concrete providers and credential resolution (M13)
+
+`lisp-harness/providers` depends on the kernel, tools, and LLM systems but is
+independent of the agent runtime. `lisp-harness/agent` does not depend on
+concrete providers; applications install providers in a context registry and
+the agent resolves them by id, preserving the provider-agnostic agent loop.
+
+### HTTP transport
+
+`<http-transport>` exposes `http-transport-send` (buffered) and
+`http-transport-open-stream` (headers parsed before body lines are consumed).
+The default `<curl-http-transport>` invokes a configured curl executable
+(default `/usr/bin/curl`) as an isolated subprocess:
+
+- request method/URL/headers/body are passed through curl's stdin config
+  (`--config -`), avoiding credentials in process arguments; headers reject
+  control characters and invalid URLs/methods fail closed;
+- request bodies and stderr live in a private `0700` temporary directory
+  created per request and removed on close/error; body files are created `0600`;
+- a reader thread turns curl stdout lines into a mutex-protected queue; status
+  line, headers, `1xx` interim responses, and body lines are parsed fail-closed;
+- wall-clock idle and total timeouts terminate the curl process and map to
+  `provider-timeout-error` with `:idle-timeout`/`:total-timeout` codes;
+  `llm-stream-cancel` terminates curl and unblocks pending reads;
+- curl exit codes map to structured HTTP transport kinds (timeout, connection,
+  TLS, protocol/empty-reply, partial transfer, invalid URL, curl error), and
+  provider adapters map them to canonical provider conditions:
+  timeout → `provider-timeout-error`, protocol/malformed empty response →
+  `provider-response-error` (`:malformed-response`), connection/partial
+  transfer → `provider-transient-error`, invalid URL →
+  `provider-invalid-request-error`, TLS/unavailable transport →
+  `provider-unexpected-error`.
+
+`http-transport-error` carries kind/exit-code/url/message; provider error
+messages are redacted/truncated before reaching callers.
+
+### Declarative configuration and provider selection
+
+`make-provider-from-config` accepts an even-length plist whose `:kind` is
+`:deepseek` (also aliases `:deepseek-messages`) or `:openai-compatible` (also
+`:openai`/`:openai-chat`). Unknown keys and unsupported per-kind options fail
+closed. Configuration supports `:id`, `:base-url`, `:endpoint`, `:model`,
+credential selection (`:credential-reference`, `:credential-env`, or
+`:credential-name`), injected `:credential-provider`/`:transport`/
+`:diagnostics`, `:headers`, attribution headers (`:attribution-headers` or
+`:app-name`/`:app-url`), `:timeout`/`:idle-timeout`, advisory
+`:model-capabilities`, `:auth-header-name`/`:auth-prefix`, and
+`:default-max-tokens`; OpenAI-compatible also accepts
+`:include-stream-usage`, DeepSeek accepts `:api-version`.
+
+`install-provider-from-config` installs a provider into the context provider
+registry (`lisp-harness.llm`), using the context's credential provider and
+diagnostics sink unless overridden; subsequent `resolve-provider` /
+`complete-with-context` / `stream-with-context` calls select the provider by
+id with no global state. Provider summaries and diagnostics expose only the
+credential reference description, header names, model id, timeout, and
+availability boolean.
+
+### DeepSeek Messages adapter
+
+`<deepseek-provider>` targets DeepSeek's Anthropic-compatible Messages API
+(default base URL `https://api.deepseek.com/anthropic`, endpoint
+`/v1/messages`, model `deepseek-chat`, `x-api-key` auth, and
+`anthropic-version: 2023-06-01`; overridable through config). It:
+
+- encodes system/developer messages into the top-level `system` string,
+  user/assistant turns plus grouped `tool_result` blocks for consecutive tool
+  messages, and `<tool-definition>` metadata as Anthropic `tools` with
+  `input_schema` JSON Schema generated from parameters (lowercase wire names,
+  types, descriptions, defaults, required list);
+- decodes non-stream responses into assistant content blocks (`text`,
+  `thinking`/reasoning, `tool_use` with validated JSON object arguments mapped
+  to parameter-symbol property lists), validates stop reasons
+  (`end_turn`/`stop_sequence`/`refusal`/`pause_turn` → `:stop`, `tool_use` →
+  `:tool-calls`, `max_tokens` → `:max-tokens`, unknown → malformed response),
+  and maps usage;
+- translates SSE events (`message_start`, `content_block_start/delta/stop`,
+  `message_delta`, `message_stop`, `ping`, `error`) into native v2 block/text/
+  reasoning/tool-call-delta/usage/finish events, assembling streamed
+  `input_json_delta` tool arguments at block stop and failing closed on
+  malformed JSON/tool arguments, open blocks at stop, unknown event/stop
+  reasons, incomplete streams (transient `:incomplete-stream`), and structured
+  SSE error events;
+- emits ordinary HTTP errors through the shared status/error mapper with
+  request-id extraction, numeric/HTTP-date `retry-after` parsing, body error
+  message/code extraction, 413 and message/code-pattern context-overflow
+  classification, and redacted messages.
+
+### OpenAI-compatible adapter
+
+`<openai-compatible-provider>` targets chat-completions gateways and
+self-hosted endpoints (configurable base URL/endpoint/model/auth/custom headers;
+default `https://api.openai.com/v1`, `/chat/completions`, `gpt-4o-mini`,
+`Authorization: Bearer`). It:
+
+- converts system/developer/user/assistant/tool messages, assistant tool calls
+  with JSON-encoded arguments, and tools as
+  `{"type":"function","function":{name,description,parameters}}`;
+- optionally sends `stream_options: {"include_usage": true}` for streaming
+  (configurable via `:include-stream-usage`);
+- decodes non-stream responses including `content` strings/parts,
+  `reasoning_content`/`reasoning`, multiple `tool_calls` with JSON argument
+  validation, finish reason mapping (`stop`, `tool_calls`/`function_call`,
+  `length`, `content_filter`, null derivation), and usage;
+- translates SSE chunks (`delta.content`, `delta.reasoning_content`,
+  indexed `delta.tool_calls` fragments, finish-reason chunks, usage chunks,
+  `[DONE]`, and error objects) into native v2 events, closing content blocks
+  before tool blocks, finalizing all tool calls in creation order, supporting
+  multiple indexed tool calls, and failing closed on malformed chunks/
+  arguments, incomplete streams without `[DONE]`, or provider errors.
+
+### Capabilities, attribution, and diagnostics
+
+`<model-capability>` records advisory model/context/output/streaming/tools/
+reasoning/images/files metadata and optional metadata plist.
+`deepseek-default-model-capabilities` provides an advisory catalog;
+`provider-model-capabilities` returns a fresh list and
+`provider-model-capability` looks up by model id. Capabilities never change
+wire payloads.
+
+`make-attribution-headers` produces safe `X-Title`/`HTTP-Referer` headers from
+app name/URL; explicit attribution/custom headers are validated and auth-like
+names rejected. Every provider request includes a default `User-Agent`,
+provider API-version headers, auth header derived from the resolved secret, and
+`Accept` (`application/json` or `text/event-stream`).
+
+`provider-diagnostics` emits structured events to an injected diagnostics sink
+(debug request/model/endpoint, info HTTP response status, warn HTTP/transport/
+stream errors with status/code/request-id and redacted message) without
+blocking or leaking secrets. `provider-config-summary` returns a safe plist,
+and `provider-credential-available-p` checks resolvability without returning or
+logging the secret.
+
+### Adapter tests and live E2E policy
+
+The `:lisp-harness.providers` FiveAM suite runs deterministic local tests with
+an `sb-bsd-sockets` mock HTTP/SSE server (`127.0.0.1:0`) covering JSON codec,
+credential providers/redaction, config/context selection, diagnostics, wire
+payloads, tool calls, rate limit/retry-after, context overflow, malformed/
+incomplete streams, idle/total timeouts, cancellation, and transport failures.
+Live DeepSeek and OpenAI-compatible E2E tests are skipped unless both
+`LISP_HARNESS_LIVE_E2E=1` and the corresponding provider API key
+(`DEEPSEEK_API_KEY`/`OPENAI_API_KEY`) are present; keyless runs are
+deterministic and make no external requests.
 
 ## Tools and separated execution (M3–M4, refactored M11)
 
@@ -1969,7 +2152,11 @@ for provider errors).
   than incremental byte fragments.
 - Provider failures expose structured kind/code/request-id/status/retry-after
   metadata, and durable session replays retain that metadata on replayed
-  conditions; transport-level HTTP/SSE mapping remains in M13 adapters.
+  conditions; concrete M13 adapters map HTTP/SSE/transport failures into those
+  canonical conditions and redact resolved secrets from messages and
+  diagnostics. Concrete providers require an external curl executable and use
+  HTTP/1.1; there is no native Lisp HTTP/TLS stack or proxy configuration
+  beyond curl's environment.
 - Event logs are durable through M9 session handles/backends with immutable
   generations, journaled appends, checksums, torn-tail recovery, and
   projections, but writer locking is in-process only and there is no
@@ -1997,8 +2184,14 @@ for provider errors).
   metadata is not supported.
 - No environment/file configuration loader yet; configuration is programmatic
   through plugin initargs and factories.
-- No concrete LLM HTTP adapters yet; credentials must be resolved from
-  environment/configuration by future adapters and never hardcoded.
+- Concrete adapters exist for DeepSeek Messages and OpenAI-compatible chat
+  completions only; requests remain single-attempt and model capability
+  catalogs are advisory. Credentials are resolved only through environment or
+  in-memory credential providers (no file/keychain/secret-manager provider or
+  settings loader yet). Resolved secrets are transient in memory and redacted
+  from errors/diagnostics. User-side image/file content blocks are not yet
+  supported by the core message model, and DeepSeek reasoning blocks are not
+  replayed back to the API without provider signatures.
 - Tool handler timeout enforcement is SBCL-specific
   (`sb-ext:with-timeout`); process timeout/cancellation and process-tree cleanup
   use SBCL subprocess APIs. Streaming is cooperative: cancellation is checked at

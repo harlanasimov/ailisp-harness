@@ -655,7 +655,7 @@ existing providers/tests remain compatible through adapter wrappers. All checks
 pass via `./scripts/check.sh` (zero compiler warnings, FiveAM and Emacs ERT
 suites).
 
-## M13 — Concrete provider adapters and external credential resolution (next)
+## M13 — Concrete provider adapters and external credential resolution (complete)
 
 Type: New core capability. Depends on M12. Priority: P1.
 
@@ -675,12 +675,48 @@ Scope:
 - Provider selection via context registry/config; provider diagnostics and
   key-gated e2e tests that self-skip without credentials; no global state.
 
+Delivered:
+
+- New `lisp-harness/providers` ASDF system (depends on kernel/tools/llm, not
+  agent) with DeepSeek Messages and OpenAI-compatible chat-completions HTTP/SSE
+  adapters, native v2 stream translation, and declarative config/factory.
+- Credential reference model (`<environment-credential-reference>`,
+  `<named-credential-reference>`), environment/memory credential providers,
+  context credential-provider injection, raw-secret rejection, per-operation
+  resolution, secret clearing, and redaction across config summaries,
+  diagnostics, and errors.
+- Isolated curl HTTP transport with stdin config, private `0700` temp directory,
+  HTTP status/header/body or SSE line streaming, idle/total timeouts, cooperative
+  cancellation via subprocess termination, and curl exit-code mapping to
+  canonical provider conditions.
+- DeepSeek adapter: system/user/assistant/tool message and tool schema
+  conversion, grouped tool results, thinking/text/tool_use non-stream parsing,
+  native v2 SSE blocks/deltas/usage/finish, streamed JSON argument assembly,
+  stop-reason/usage handling, structured SSE errors, incomplete-stream failures,
+  request-id/retry-after parsing (seconds and HTTP-date), and context-overflow
+  classification.
+- OpenAI-compatible adapter: configurable base URL/endpoint/model/custom headers,
+  chat message/tool conversion, reasoning/content/indexed tool-call delta
+  assembly (including multiple tool calls), finish/usage handling, optional
+  `stream_options.include_usage`, `[DONE]` termination, and structured failures.
+- Advisory model capability metadata with DeepSeek default catalog,
+  attribution (`X-Title`/`HTTP-Referer`) and custom header validation,
+  redacted provider diagnostics, safe `provider-config-summary` and
+  `provider-credential-available-p`.
+- Mock-server FiveAM suite `:lisp-harness.providers` (JSON codec, credentials/
+  redaction, config/context selection, diagnostics, wire payloads, non-stream/
+  SSE success, tool calls, rate limits/retry-after, context overflow, malformed
+  and incomplete streams, idle/total timeout, cancellation, transport failures)
+  and key-gated live E2E tests that self-skip without opt-in credentials.
+
 Acceptance verification: mock-server HTTP/SSE tests cover success, streaming,
 tool calls, rate limit, timeout, context overflow, malformed responses and
 cancellation; credential values never appear in logs/config dumps/errors; real
-API e2e tests are opt-in and deterministic when keyless.
+API e2e tests are opt-in and deterministic when keyless. All checks pass via
+`./scripts/check.sh` (zero compiler warnings, 3105 FiveAM checks with 2 opt-in
+skips, and 3 Emacs ERT tests).
 
-## M14 — Plugin kernel 2.0: services, effects, scopes, and layered configuration
+## M14 — Plugin kernel 2.0: services, effects, scopes, and layered configuration (next)
 
 Type: Refactor M0/M1. Depends on M8–M11 (can run in parallel after M8).
 Priority: P0/P1.

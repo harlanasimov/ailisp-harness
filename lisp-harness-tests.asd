@@ -5,7 +5,7 @@
                "lisp-harness/agent" "lisp-harness/session"
                "lisp-harness/context"
                "lisp-harness/orchestration" "lisp-harness/control"
-               "lisp-harness/plugin-example" "fiveam")
+               "lisp-harness/plugin-example" "lisp-harness/providers" "fiveam")
   :pathname "tests"
   :serial t
   :components ((:file "package")
@@ -33,6 +33,7 @@
                (:file "llm-stream-tests")
                (:file "context-governance-tests")
                (:file "orchestration-tests")
+               (:file "providers-tests")
                (:file "control-tests")
                (:file "example-plugin-tests"))
   :perform (test-op (operation component)
