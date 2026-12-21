@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M19 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M20 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -13,7 +13,7 @@
 ./scripts/lisp-harness version
 ```
 
-输出示例：`lisp-harness 0.1.0 (control protocol v1, release M19)`。
+输出示例：`lisp-harness 0.1.0 (control protocol v1, release M20)`。
 
 ### 1.2 最小 profile
 
@@ -81,6 +81,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | LLM Provider | Provider 抽象、消息/工具调用/用量模型、同步补全和流式协议 v2、内容块、取消、重试/超时/错误分类、脚本 fake provider、录制/回放 provider、DeepSeek Messages 和 OpenAI-compatible HTTP/SSE 适配器、环境/内存凭据解析和脱敏 |
 | Agent Runtime | 事件日志源真、显式 turn/step 状态机、hook、steer/followup 收件箱、协作取消、步级重试、模型/工具步骤 trace、会话投影 |
 | 工具与安全 | 工具定义/注册表/执行器、参数 schema 校验、权限声明、审批 hook/策略、预执行 hook、guard、失败关闭沙箱协议和平台后端、路径/进程边界、超时/取消、并行安全工具批次、审计事件和指标 |
+| 内置工具（M20） | `read`/`write`/`edit`/`apply_patch`/`glob`/`grep` 文件系统工具、`bash` 一次性受控 shell、`web_fetch`/`web_search` 网页与搜索（域名/沙箱/重定向/大小限制、curl 回退与可注入 transport）、`ask_user_question` 控制 host 问答、`read_artifact` 大输出 artifact 读取；统一经过权限/审批/沙箱/审计/指标管线 |
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排 | Skill 分层目录和懒加载、任务 DAG、todo/plan 模式/goal、后台 job/schedule、顺序 workflow、workflow 结构化输出/取消/审批/恢复、同步/持久化/fork subagent、managed subagent provider、团队消息和取消 |
@@ -205,11 +206,29 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 | `:lsp-servers` | LSP server 配置 plist 列表（见下） |
 | `:skill-directories` | `skill.sexp` 所在目录列表 |
 | `:enabled-tools` / `:disabled-tools` | 运行时工具白名单/黑名单（名字不区分大小写） |
+| `:web` | Web 工具策略与搜索后端配置 plist（见下） |
 | `:context` | 上下文预算/压缩/spill/artifact 配置 plist |
 
 `:context` 键：
 
 `:context-window`（默认 8192）、`:output-reserve`（0）、`:pressure-threshold`（0.75）、`:critical-threshold`（0.9）、`:keep-recent-turns`（1）、`:keep-recent-events`（4）、`:prune-tool-results`（`t`）、`:keep-recent-tool-results`（2）、`:max-summary-chars`（4000）、`:spill-max-inline-bytes`（2048）、`:spill-preview-bytes`（256）、`:spill-enabled`（`t`）、`:artifact-directory`（`nil`；指定时用文件 artifact store，否则内存 store）。
+
+`:web` 键：
+
+| 键 | 说明 |
+| --- | --- |
+| `:enabled` | 是否启用 `web_fetch`/`web_search`，默认 `t` |
+| `:allowed-domains` | 允许访问的域名列表（匹配域名及子域，默认空表示不限） |
+| `:denied-domains` | 拒绝访问的域名列表（优先于允许列表） |
+| `:max-redirects` | 最大重定向次数，0–10，默认 3 |
+| `:max-bytes` | 单次响应体上限，1–10485760，默认 65536 |
+| `:timeout` | 请求超时秒数，0–300，默认 15 |
+| `:search-backend` | `:none`（默认）或 `:tavily` |
+| `:search-endpoint` | 搜索后端 HTTP(S) 端点；`:tavily` 必填 |
+| `:search-api-key-env` | 搜索凭据的环境变量名（只保存名字，不保存 key）；`:tavily` 必填 |
+| `:allow-private-network-p` | 是否允许访问 localhost/私网地址，默认 `nil`（拒绝） |
+
+Web 工具还需要 sandbox 网络许可：profile 设置 `:allow-network-p t`（或 `:sandbox-mode :danger-full-access`）才允许出站网络；否则返回 `sandbox-denied`。
 
 ### 4.3 MCP/LSP 配置示例
 
@@ -219,7 +238,17 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
  :workspace-root "/Users/me/quant-workspace"
  :sandbox-mode :workspace-write
  :approval-policy :ask
+ :allow-network-p t
  :instruction-files ("AGENTS.md")
+ :web (:enabled t
+       :allowed-domains ("research.example.com")
+       :denied-domains ("internal.example.com")
+       :max-redirects 3
+       :max-bytes 65536
+       :timeout 15
+       :search-backend :tavily
+       :search-endpoint "https://api.tavily.com/search"
+       :search-api-key-env "TAVILY_API_KEY")
  :mcp-servers
  ((:id "market-data"
    :transport :stdio
@@ -282,10 +311,10 @@ MCP server 键：`:id`、`:transport`（`:stdio`/`:http`）、`:command`、`:arg
     (lisp-harness.runtime:runtime-close runtime)))
 ```
 
-- `make-runtime` 创建并安装 prompt registry、工作区指令 loader、token 预算/压缩/spill 策略、artifact store、skill registry、工具 registry/executor（含 sandbox/approval policy）；自动启动配置的 MCP/LSP manager 并安装工具。
-- `runtime-make-agent-factory` / `runtime-create-agent` 创建带上下文治理、工作区指令同步、`<context-governor>` 和 runtime 工具的 Agent；控制 host 的 `:agent-factory` 会收到 host 准备好的 `:event-log`/`:session-handle`/`:hooks`。
+- `make-runtime` 创建并安装 prompt registry、工作区指令 loader、token 预算/压缩/spill 策略、artifact store、skill registry、工具 registry/executor（含 sandbox/approval policy）；注册 M20 内置工具、自动启动配置的 MCP/LSP manager 并安装工具。可注入 `:approval-hook`、`:question-hook`、`:web-transport`、`:web-search-function`（测试/嵌入时使用）。
+- `runtime-make-agent-factory` / `runtime-create-agent` 创建带上下文治理、工作区指令同步、`<context-governor>` 和 runtime 内置/MCP/LSP 工具的 Agent；控制 host 的 `:agent-factory` 会收到 host 准备好的 `:event-log`/`:session-handle`/`:hooks`。
 - Runtime context keys 可让插件贡献工具：`context-runtime`、`context-runtime-tool-registry`、`context-runtime-tool-executor`。
-- `runtime-effective-config`/`runtime-diagnostics` 输出安全有效的配置和 MCP/LSP 状态；`runtime-close` 幂等关闭 manager。
+- `runtime-effective-config`/`runtime-diagnostics` 输出安全有效的配置、内置工具、MCP/LSP 和 `:web` 状态；`runtime-close` 幂等关闭 manager。
 - CLI `config dump`/`schema dump`/`diagnostics` 分别追加 `:runtime`、`:runtime-schema`、`:runtime`（report 为 `:runtime-assembly`）数据。
 
 ### 5.1 Provider 与补全
@@ -337,6 +366,30 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - 审批：`make-approval-request`、allow-all/deny-all/函数审批 hook，或控制 host 的 `<control-approval-hook>`。
 - 边界辅助：`authorize-tool-path`、`read-tool-file`、`write-tool-file`、`run-tool-process`（路径包含、symlink 检查、无 shell、显式参数和环境变量）。
 - 沙箱策略：`make-sandbox-policy`、`make-platform-sandbox-backend`（macOS seatbelt、Linux bwrap/Landlock、不可用则 fail-closed）。
+
+### 5.2.1 内置工具（M20）
+
+运行时装配（`make-runtime`）默认注册以下工具；其定义与执行分离，并统一经过权限/审批/guard/sandbox/超时/取消/审计事件/指标与 M10 spill 管线：
+
+| 工具 | 参数（常用） | 说明与权限 |
+| --- | --- | --- |
+| `read` | `:path`、`:start-line`、`:max-lines`、`:max-bytes` | 读取工作区/额外只读根内 UTF-8 文件；行/字节上限（默认 2000 行、200000 字节，最大 1MiB）；低风险无需审批 |
+| `write` | `:path`、`:content`、`:create-directories`（默认 `t`） | 写入 workspace 根内文件；可在授权根内创建父目录；symlink 逃逸被拒绝；medium 风险 |
+| `edit` | `:path`、`:old-text`、`:new-text`、`:replace-all` | 精确文本替换；歧义/未找到失败；medium 风险 |
+| `apply_patch` | `:path`、`:edits`（`(:old-text ... :new-text ... :replace-all ...)` 列表） | 校验全部替换后一次写回；medium 风险 |
+| `glob` | `:pattern`、`:path`、`:max-results` | `*`/`?`/`**` 匹配普通文件；不跟随/不返回 symlink；结果相对搜索基点；低风险 |
+| `grep` | `:pattern`、`:path`、`:include`、`:fixed-strings`（默认 `t`）、`:ignore-case`、`:max-matches`、`:max-line-chars` | 默认字面子串；`:fixed-strings nil` 启用小型正则（`.` `*` `+` `?` `^` `$`、转义、字符类/范围）；`include` 无 `/` 时按文件名匹配；跳过 symlink/二进制文件；低风险 |
+| `bash` | `:command`、`:working-directory`、`:timeout`、`:environment`、`:max-output-bytes` | `/bin/sh -c` 一次性命令；工作目录必须位于 workspace 根内；干净显式环境变量（默认仅 `LANG=C`）；超时/协作取消/进程树清理/沙箱包装；输出按流截断；高风险，默认需要审批 |
+| `web_fetch` | `:url`、`:timeout`、`:max-bytes` | 受 `:web` 域名/私网/重定向/字节/超时与 sandbox 网络策略约束；输出包裹为不可信外部内容；可注入 `<web-transport>`，默认 curl 回退；低风险 |
+| `web_search` | `:query`、`:limit` | 需配置搜索后端（`:tavily` + 环境变量凭据）或 `:web-search-function`；结果标记为不可信；低风险 |
+| `ask_user_question` | `:prompt`、`:options`、`:context` | 通过控制 host 的问题往返阻塞等待回答；支持超时/运行取消；未配置 question hook 时失败关闭；低风险 |
+| `read_artifact` | `:locator`、`:offset`、`:max-bytes` | 读取 M10 spill 到 content store 的 artifact（如大型工具输出），有偏移/字节上限；低风险 |
+
+说明：
+- 高风险 `bash` 默认 `requires-approval-p t`。程序化运行可通过 `make-runtime :approval-hook` 注入审批 hook；通过控制 host 运行时由控制客户端审批（M21 将提供终端交互式审批提示）。`approval-policy :never` 会直接拒绝需要审批的调用。
+- `ask_user_question` 依赖控制 host 安装的 question hook；直接 `runtime-create-agent` 无 hook 时会返回错误。控制 host 创建/注册 agent 时自动安装。
+- 测试/嵌入场景可用 `lisp-harness.builtins:make-function-web-transport` 注入 HTTP transport，`make-runtime :web-search-function` 注入搜索函数，`<allow-all-approver>` 等审批 hook 注入策略。
+- 大型文件/工具输出超过 `:context` 的 `:spill-max-inline-bytes` 时由上下文治理 spill 成 artifact，模型可用 `read_artifact` 取回。
 
 ### 5.3 会话持久化、回放与投影
 
@@ -492,11 +545,11 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M19 完成时）：`check.sh` 通过，零编译警告，4385 FiveAM checks（4383 pass，2 个 opt-in live provider skip，0 fail；M19 新增 `:lisp-harness.runtime.m19` 97 checks），6 个 Emacs ERT 测试，覆盖率 22822/35825 行（63.7%，阈值 40%），benchmark 与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M20 完成时）：`check.sh` 通过，零编译警告，4564 FiveAM checks（4562 pass，2 个 opt-in live provider skip，0 fail；M20 新增 `:lisp-harness.builtins.m20` 179 checks），6 个 Emacs ERT 测试，覆盖率 23023/36147 行（63.7%，阈值 40%），benchmark 与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
-1. **CLI 默认 Agent 仍没有内置文件/shell/web 工具**：M19 已将 runtime 装配、profile 配置的 MCP/LSP 工具、工作区指令和上下文治理接入 `run`/`chat`/`serve`，但 `read`/`write`/`edit`/`glob`/`grep`、`bash`、`web_search`/`web_fetch` 等内置工具属于 M20，目前尚未提供。
+1. **内置工具已可用但仍有边界**：`read`/`write`/`edit`/`apply_patch`/`glob`/`grep`、`bash`、`web_fetch`/`web_search`、`ask_user_question`、`read_artifact` 已随 runtime 默认注册；但 `glob`/`grep` 跳过 symlink，`grep` 正则仅支持小型子集，shell 为一次性 `/bin/sh -c`（无持久 PTY/job control，不限制 shell 内部再启动的子命令，仅靠沙箱/权限），curl web 响应下载后再按字节上限截断，内置搜索仅支持 Tavily（环境变量凭据）或注入函数；`bash` 默认高风险需审批，无交互客户端时会等待/拒绝，M21 才提供终端审批界面。
 2. **MCP/LSP 现可通过 profile 配置自动启动**，但 MCP/LSP manager 是每个 CLI 进程独立启动并在退出时关闭；MCP 资源/工具会受 allow/deny 与全局 enabled/disabled 过滤。MCP 高级能力（prompt templates、elicitation、资源订阅、sampling、OAuth、roots）和 LSP 编辑能力仍不提供。
 3. **Provider 范围**：仅实现 DeepSeek Messages 与 OpenAI-compatible chat completions；HTTP 依赖外部 `curl`，无原生 TLS/HTTP 栈；请求为单次尝试，重试发生在 agent 步边界；不支持用户侧图片/文件请求块和 DeepSeek reasoning block 回放。
 4. **Profile 安全限制**：禁止 raw secret、只读安全 S-expression；插件加载仍会通过 ASDF 执行受信任的 Lisp 代码；没有通用设置文件/环境变量覆盖解析器或配置迁移。
@@ -516,4 +569,4 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - [可观测性](./observability.md)
 - [发布说明](./release-notes.md)
 - [路线图](./roadmap.md)
-11. **M19 运行时限制**：runtime 内多个 Agent 共享同一 tool executor/registry 及 approval hook；CLI 目前仍只输出最终回答，没有流式 token/工具进度、交互式审批、Ctrl-C 取消、slash commands 或权限 preset（M21）。`:enabled-tools`/`:disabled-tools` 主要过滤初始安装工具，懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定。
+11. **M19/M20 运行时限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；CLI 目前仍只输出最终回答，没有流式 token/工具进度、交互式审批、Ctrl-C 取消、slash commands 或权限 preset（M21）。`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。

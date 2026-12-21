@@ -160,8 +160,37 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
            :reader tool-process-result-stdout)
    (stderr :initarg :stderr
            :initform ""
-           :reader tool-process-result-stderr))
+           :reader tool-process-result-stderr)
+   (stdout-truncated-p :initarg :stdout-truncated-p
+                       :initform nil
+                       :reader tool-process-result-stdout-truncated-p)
+   (stderr-truncated-p :initarg :stderr-truncated-p
+                       :initform nil
+                       :reader tool-process-result-stderr-truncated-p))
   (:documentation "Result of a permitted child process execution."))
+
+(defun %utf8-char-width (character)
+  (let ((code (char-code character)))
+    (cond ((< code 128) 1)
+          ((< code 2048) 2)
+          ((< code 65536) 3)
+          (t 4))))
+
+(defun %truncate-utf8-string (text max-bytes)
+  "Return (values prefix truncated-p) bounded by MAX-BYTES of UTF-8."
+  (if (or (null max-bytes) (not (integerp max-bytes)) (minusp max-bytes)
+          (<= (loop for ch across text sum (%utf8-char-width ch)) max-bytes))
+      (values text nil)
+      (with-output-to-string (out)
+        (let ((used 0))
+          (loop for ch across text
+                for width = (%utf8-char-width ch)
+                do (if (> (+ used width) max-bytes)
+                       (return)
+                       (progn
+                         (write-char ch out)
+                         (incf used))))
+          (values (get-output-stream-string out) t)))))
 
 (defun %normalize-process-environment (execution-context environment)
   (let ((normalized (or environment (list (cons :lang "C")))))
@@ -178,14 +207,46 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                                 entry))))
     normalized))
 
-(defun %read-file-utf8 (path)
+#+sbcl
+(defun %decode-utf8-octets-prefix (octets count)
+  (loop for length from count downto 0
+        do (handler-case
+               (return (if (zerop length)
+                           ""
+                           (sb-ext:octets-to-string (subseq octets 0 length)
+                                                    :external-format :utf-8)))
+             (error () nil))
+        finally (return "")))
+
+#+sbcl
+(defun %read-file-utf8 (path &key max-bytes)
   (handler-case
-      (with-open-file (stream path :direction :input :external-format :utf-8)
-        (with-output-to-string (output)
-          (loop for character = (read-char stream nil nil)
-                while character
-                do (write-char character output))))
-    (error () "")))
+      (with-open-file (stream path :direction :input
+                                   :element-type '(unsigned-byte 8))
+        (let* ((total (or (file-length stream) 0))
+               (limit (if max-bytes (min total max-bytes) total))
+               (octets (make-array limit :element-type '(unsigned-byte 8)))
+               (count (if (plusp limit) (read-sequence octets stream) 0)))
+          (values (if (zerop count)
+                      ""
+                      (handler-case
+                          (sb-ext:octets-to-string (subseq octets 0 count)
+                                                   :external-format :utf-8)
+                        (error () (%decode-utf8-octets-prefix octets count))))
+                  (and max-bytes (> total max-bytes)))))
+    (error () (values "" nil))))
+
+#-sbcl
+(defun %read-file-utf8 (path &key max-bytes)
+  (handler-case
+      (let ((text
+              (with-open-file (stream path :direction :input :external-format :utf-8)
+                (with-output-to-string (output)
+                  (loop for character = (read-char stream nil nil)
+                        while character
+                        do (write-char character output))))))
+        (%truncate-utf8-string text max-bytes))
+    (error () (values "" nil))))
 
 (defun %unique-process-temp-path (prefix)
   (loop for attempt from 0 below 1000
@@ -242,12 +303,14 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
 
 #+sbcl
 (defun %run-program-sbcl (execution-context program arguments directory
-                          normalized-environment timeout)
+                          normalized-environment timeout max-output-bytes)
   (let ((out-path (%unique-process-temp-path "stdout"))
         (err-path (%unique-process-temp-path "stderr"))
         (process nil)
         (stdout "")
         (stderr "")
+        (stdout-truncated-p nil)
+        (stderr-truncated-p nil)
         (exit-code nil)
         (start (get-internal-real-time)))
     (unwind-protect
@@ -281,15 +344,19 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                           :timeout timeout
                           :reason "Tool process execution exceeded its timeout."))
                  (unless (sb-ext:process-alive-p process)
-                   (setf exit-code (or (sb-ext:process-exit-code process) -1)
-                         stdout (%read-file-utf8 out-path)
-                         stderr (%read-file-utf8 err-path))
+                   (multiple-value-setq (stdout stdout-truncated-p)
+                     (%read-file-utf8 out-path :max-bytes max-output-bytes))
+                   (multiple-value-setq (stderr stderr-truncated-p)
+                     (%read-file-utf8 err-path :max-bytes max-output-bytes))
+                   (setf exit-code (or (sb-ext:process-exit-code process) -1))
                    (return))
                  (sleep 0.01))
                (make-instance '<tool-process-result>
                               :exit-code exit-code
                               :stdout stdout
-                              :stderr stderr))
+                              :stderr stderr
+                              :stdout-truncated-p stdout-truncated-p
+                              :stderr-truncated-p stderr-truncated-p))
            (tool-execution-cancelled (condition) (error condition))
            (tool-timeout-error (condition) (error condition))
            (tool-process-error (condition) (error condition))
@@ -306,7 +373,7 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
       (when (probe-file out-path) (ignore-errors (delete-file out-path)))
       (when (probe-file err-path) (ignore-errors (delete-file err-path))))))
 
-(defun run-tool-process (execution-context program arguments &key directory environment timeout)
+(defun run-tool-process (execution-context program arguments &key directory environment timeout max-output-bytes)
   "Run an allowlisted executable with explicit arguments in a permitted directory.
 
 PROGRAM must be an absolute executable path allowed by the active permission's
@@ -379,6 +446,11 @@ never inherited. Return a <TOOL-PROCESS-RESULT>."
             (error 'invalid-tool-pipeline
                    :reason (format nil "Process timeout must be NIL or a positive real, got ~S."
                                    effective-timeout)))
+          (unless (or (null max-output-bytes)
+                      (and (integerp max-output-bytes) (plusp max-output-bytes)))
+            (error 'invalid-tool-pipeline
+                   :reason (format nil "Process max-output-bytes must be NIL or a positive integer, got ~S."
+                                   max-output-bytes)))
           (when sandbox-policy
             (unless (eq (sandbox-policy-mode sandbox-policy) :danger-full-access)
               (sandbox-authorize-path sandbox-policy true-directory :read
@@ -397,7 +469,8 @@ never inherited. Return a <TOOL-PROCESS-RESULT>."
                   #+sbcl
                   (%run-program-sbcl execution-context effective-program
                                      effective-arguments true-directory
-                                     normalized-environment effective-timeout)
+                                     normalized-environment effective-timeout
+                                     max-output-bytes)
                   #-sbcl
                   (handler-case
                       (multiple-value-bind (stdout stderr exit-code)
@@ -408,10 +481,16 @@ never inherited. Return a <TOOL-PROCESS-RESULT>."
                                             :ignore-error-status t
                                             :directory true-directory
                                             :env normalized-environment)
-                        (make-instance '<tool-process-result>
-                                       :exit-code exit-code
-                                       :stdout (or stdout "")
-                                       :stderr (or stderr "")))
+                        (multiple-value-bind (bounded-stdout stdout-truncated)
+                            (%truncate-utf8-string (or stdout "") max-output-bytes)
+                          (multiple-value-bind (bounded-stderr stderr-truncated)
+                              (%truncate-utf8-string (or stderr "") max-output-bytes)
+                            (make-instance '<tool-process-result>
+                                           :exit-code exit-code
+                                           :stdout bounded-stdout
+                                           :stderr bounded-stderr
+                                           :stdout-truncated-p stdout-truncated
+                                           :stderr-truncated-p stderr-truncated))))
                     (error (condition)
                       (%process-error execution-context
                                       (format nil "Failed to execute program ~S: ~A"

@@ -86,7 +86,11 @@
 (defun make-runtime (&key context
                           (config (make-runtime-config))
                           (start-managers t)
-                          mcp-http-transport)
+                          mcp-http-transport
+                          approval-hook
+                          question-hook
+                          web-transport
+                          web-search-function)
   "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
   (check-type context <context>)
   (check-type config <runtime-config>)
@@ -145,8 +149,16 @@
           (dolist (directory (runtime-config-skill-directories config))
             (load-skill-registry directory :registry skill-registry))
           (setf tool-registry (make-tool-registry))
+          (when (and web-search-function
+                     (not (or (functionp web-search-function)
+                              (and (symbolp web-search-function)
+                                   (fboundp web-search-function)))))
+            (%runtime-invalid "Web search function must be NIL, a function, or an fbound symbol, got ~S."
+                              web-search-function))
           (setf tool-executor
                 (make-tool-executor
+                 :approval-hook approval-hook
+                 :question-hook question-hook
                  :approval-policy (runtime-config-approval-policy config)
                  :sandbox-policy
                  (make-sandbox-policy
@@ -154,6 +166,15 @@
                   :workspace-roots (list (runtime-config-workspace-root config))
                   :additional-roots (runtime-config-additional-roots config)
                   :allow-network-p (runtime-config-allow-network-p config))))
+          (register-builtin-tools
+           tool-registry tool-executor
+           :workspace-root (runtime-config-workspace-root config)
+           :workspace-directory (runtime-config-workspace-directory config)
+           :additional-roots (runtime-config-additional-roots config)
+           :content-store content-store
+           :web-config (runtime-config-web config)
+           :web-transport web-transport
+           :web-search-function web-search-function)
           (when start-managers
             (when (runtime-config-mcp-servers config)
               (setf mcp-manager
@@ -395,6 +416,7 @@ session creation/checkpointing remains host-owned."
                                   (runtime-config-disabled-tools (runtime-config runtime))))
           :skills (mapcar #'%runtime-name-string
                           (skill-registry-ids (runtime-skill-registry runtime)))
+          :web (web-config-effective-plist (runtime-config-web (runtime-config runtime)))
           :mcp mcp
           :lsp lsp
           :issues issues)))

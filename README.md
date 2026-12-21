@@ -28,6 +28,7 @@ around an LLM API.
 **M17 — External integrations: MCP and LSP tools (complete)**
 **M18 — Observability, quality gates, and distribution hardening (complete)**
 **M19 — Default runtime assembly, Profile v2, and MCP/tool wiring (complete)**
+**M20 — Core built-in tools and guarded execution (complete)**
 
 M1 delivers:
 
@@ -484,6 +485,40 @@ M19 delivers:
   MCP server isolation, LSP tool installation, tool filters, and CLI profile
   file run/config/schema/diagnostics flows.
 
+M20 delivers:
+
+- A new `lisp-harness/builtins` ASDF system (`src/builtins/`) registering the
+  default tool catalog during runtime assembly: `read`, `write`, `edit`,
+  `apply_patch`, `glob`, `grep`, `bash`, `web_fetch`, `web_search`,
+  `ask_user_question`, and `read_artifact`. Definitions remain separate from
+  handlers, and all calls flow through the M11 centralized pipeline,
+  permissions, approval policy, sandbox, cancellation, metrics, and audit
+  events.
+- Filesystem tools with canonical workspace and additional-root containment,
+  symlink-safe authorization and traversal, bounded line/byte output, atomic
+  multi-edit patching, safe parent-directory creation, literal/simple-regex
+  grep with include filters, glob `**` matching, and artifact spill/retrieval
+  for large files.
+- One-shot guarded `bash` execution via `/bin/sh -c` with explicit clean
+  environment, working-directory containment, timeout, cooperative
+  cancellation, process-tree cleanup, sandbox wrapping, and bounded
+  stdout/stderr.
+- Injectable web transport seam plus curl fallback, bounded redirects/content/
+  timeout, allowed/denied domain and private-network policy, sandbox network
+  enforcement, untrusted external-content wrapping, and explicit search backend
+  configuration (`:tavily` via environment credential reference or injected
+  search function; no hardcoded credentials).
+- `ask_user_question` backed by the control host question roundtrip
+  (`question.requested`/`question.answered`, client answer, timeout, and run
+  cancellation), plus an artifact retrieval tool for spilled session content.
+- Profile v2 `:web` configuration, sanitized effective config/schema/
+  diagnostics, default risk/approval policy (`read` low, edits medium,
+  `bash` high requiring approval), enable/disable filters, and the
+  `:lisp-harness.builtins.m20` FiveAM suite (179 checks) including a
+  deterministic US-equity quant reference flow over mock MCP market/news tools,
+  mock web transport, shell calculation, durable session replay, and denial
+  paths.
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -511,7 +546,14 @@ servers (raw secrets are never stored in profiles):
  :workspace-root "/path/to/workspace"
  :sandbox-mode :workspace-write
  :approval-policy :ask
+ :allow-network-p t
  :instruction-files ("AGENTS.md" "AGENTS.txt")
+ :web (:enabled t
+       :allowed-domains ("research.example.com" "api.example.com")
+       :denied-domains ("internal.example.com")
+       :max-redirects 3
+       :max-bytes 65536
+       :timeout 15)
  :mcp-servers
  ((:id "market-data"
    :transport :stdio
@@ -854,6 +896,16 @@ lisp-harness/
 │   │   ├── executor.lisp           # <tool-executor>, pipeline config, metrics
 │   │   ├── pipeline.lisp           # Centralized guarded execution pipeline
 │   │   └── boundaries.lisp         # Filesystem and process boundary helpers
+│   ├── builtins/
+│   │   ├── package.lisp            # Public built-in tool/transport/config API exports
+│   │   ├── conditions.lisp         # Built-in tool operational errors
+│   │   ├── util.lisp               # Path/byte/regex/glob/safe-walk/env helpers
+│   │   ├── web-config.lisp         # Web policy and search backend configuration
+│   │   ├── filesystem.lisp         # read/write/edit/apply_patch/glob/grep tools
+│   │   ├── process.lisp            # Guarded one-shot bash tool
+│   │   ├── web.lisp                # web_fetch/web_search tools and transports
+│   │   ├── interaction.lisp        # ask_user_question and read_artifact tools
+│   │   └── catalog.lisp            # Default catalog registration and permissions
 │   ├── llm/
 │   │   ├── package.lisp            # Public LLM API exports
 │   │   ├── protocol.lisp           # Provider, stream, v2, and cancellation generics
@@ -999,6 +1051,7 @@ lisp-harness/
 │   ├── mock-integration-server.lisp # Deterministic stdio MCP/LSP test server
 │   ├── m18-hardening-tests.lisp    # Replay/fault matrix, OTLP, projections, CLI gates
 │   ├── runtime-m19-tests.lisp      # Profile v2, runtime assembly, MCP/LSP, context tests
+│   ├── builtins-m20-tests.lisp     # Built-in tools, guarded shell/web/question, quant reference
 │   ├── fixtures/
 │   │   └── m18-session.sexp        # Deterministic committed session fixture
 │   ├── example-plugin-tests.lisp
@@ -1009,7 +1062,7 @@ lisp-harness/
     ├── user-guide.md             # 中文功能列表与使用指南
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
-    ├── release-notes.md          # 0.1.0/M18-M19 highlights, build/package, runtime dependencies
+    ├── release-notes.md          # 0.1.0/M18-M20 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1179,13 +1232,16 @@ lisp-harness/
   `lisp-harness-protocol-transport-function`. Elisp ERT checks use injected
   transports and do not start a live SLY/SLIME server integration test.
 - Headless CLI profiles are safe S-expression files for session directory,
-  plugin descriptors, provider configs, runtime workspace/sandbox/context
+  plugin descriptors, provider configs, runtime workspace/sandbox/context/web
   settings, MCP/LSP servers, and tool filters; provider raw secrets are not
   accepted, effective config dumps redact environment/header values, and
-  plugin loading executes trusted ASDF code. M19 wires the assembled runtime
-  and MCP/LSP tools into `run`/`chat`/`serve`, but there are no built-in
-  filesystem/shell/web tools yet (M20), no streaming output/tool cards or
+  plugin loading executes trusted ASDF code. M19/M20 wire the assembled runtime,
+  built-in filesystem/shell/web/interaction tools, and MCP/LSP tools into
+  `run`/`chat`/`serve`, but there is still no streaming output/tool cards or
   interactive CLI approval UI (M21), and no daemonization/config migration.
+  Built-in `bash` is high risk and requires approval, so headless CLI callers
+  need an approval-capable control client or a programmatic runtime approval
+  hook; filesystem writes are workspace-contained and medium risk.
   The CLI wrapper launches SBCL per invocation and expects the repository ASDF
   systems to be available.
 - MCP integrations cover stdio and Streamable HTTP (JSON or SSE) with initialize
@@ -1358,3 +1414,14 @@ lisp-harness/
   agents; CLI output remains line-oriented final-answer text until M21, so
   streaming token/tool progress, interactive approvals, Ctrl-C cancellation,
   session picker, and permission presets are not available yet.
+- M20 built-in tools are deliberately bounded and workspace-oriented: `glob`/
+  `grep` skip symlinks and cap traversal/results; `grep` regex is a small
+  subset (`. * + ? ^ $`, escapes, character classes/ranges) rather than a full
+  PCRE engine; `read`/`write`/`edit` cap file sizes and output bytes; `bash` is
+  one-shot shell-only (no persistent PTY, job control, or per-child executable
+  allowlist beyond the `/bin/sh` permission); `web_fetch`/`web_search` use the
+  injectable transport or curl fallback with post-download byte bounding,
+  support only `:tavily` as a built-in search backend (API key via env var), and
+  deny private hosts unless explicitly allowed; `ask_user_question` requires a
+  question hook (installed by the control host) and otherwise fails; concurrent
+  agents in one runtime still share one tool executor/approval/question hook.

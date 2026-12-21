@@ -2264,3 +2264,48 @@ dumps include environment/header names only, never values.
   web tools are M20, and MCP/LSP servers are started/stopped per CLI process.
   Tool filters apply to installed tools; lazy MCP loading uses per-server
   allow/deny rules. Invalid runtime config is a profile/config error (exit 4).
+
+## ADR-0069: Built-in tool catalog over the guarded pipeline with injectable web transport
+
+**Status:** Accepted (M20)
+
+**Context:** M19 assembled a runtime with MCP/LSP and plugin tools, but a
+normal user still lacked basic filesystem, shell, web, interaction, and
+artifact tools. Adding tools directly inside the runtime, CLI, or pipeline
+would blur definition/execution separation and bypass permission, approval,
+sandbox, spill, and audit guarantees.
+
+**Decision:** Add `lisp-harness/builtins` as a separate capability system above
+tools/context/providers, depending on no CLI or control code. `make-runtime`
+calls `register-builtin-tools` with canonical workspace/additional roots, the
+runtime content store, web configuration, and optional approval/question hooks
+or injectable web transport/search function. Built-in definitions remain
+descriptive; handlers use the existing `authorize-tool-path`,
+`write-tool-file`, `run-tool-process`, `sandbox-authorize-path`, and pipeline
+paths. Filesystem tools normalize lexical paths, resolve symlinks through
+canonical authorization, read/write with explicit byte/line bounds, and walk
+directories with lstat symlink skipping for glob/grep. Shell execution is
+one-shot `/bin/sh -c` with a clean explicit environment, working-directory
+containment, timeout/cancellation, process-tree cleanup, and bounded output.
+Web tools validate URLs and enforce sandbox network access, domain allow/deny,
+private-host denial, bounded redirects/bytes/timeouts per hop, and wrap
+untrusted external content; `<web-transport>` is injectable for tests with a
+curl fallback, and search is explicit (`:none`, `:tavily` with an environment
+credential variable, or injected function) with no hardcoded credentials.
+`ask_user_question` uses a new generic `<question-hook>` bound by the control
+host (blocking roundtrip with answer/timeout/run-cancellation); `read_artifact`
+exposes M10 spilled content. Built-in permissions default to low-risk reads/
+web/interaction, medium-risk workspace writes/edits, and high-risk `bash`
+requiring approval, filtered by Profile v2 `:web` and
+`:enabled-tools`/`:disabled-tools`.
+
+**Consequences:**
+
+- The default runtime gains a dsh-like baseline toolset without weakening the
+  centralized pipeline, sandbox, approval, metrics, or audit event model;
+  non-runtime registries remain unaffected.
+- The tool surface is intentionally bounded: glob/grep skip symlinks and use a
+  small regex subset, shell is not a persistent terminal and does not mediate
+  commands spawned inside `/bin/sh`, curl downloads are byte-bounded after
+  transfer, and only Tavily search is built in. Interactive approval/TUI
+  presentation remains M21 work; concurrent agents share one runtime hook.

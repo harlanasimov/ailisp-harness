@@ -46,7 +46,9 @@ Bind or install it explicitly; core modules never read it.")
    (options :initarg :options :initform nil :reader control-question-options)
    (context :initarg :context :initform nil :reader control-question-context)
    (status :initarg :status :initform :pending :accessor control-question-status)
-   (answer :initarg :answer :initform nil :accessor control-question-answer)))
+   (answer :initarg :answer :initform nil :accessor control-question-answer)
+   (timed-out-p :initform nil :accessor control-question-timed-out-p)
+   (cancelled-p :initform nil :accessor control-question-cancelled-p)))
 
 (defclass <control-subscription> ()
   ((host :initarg :host :reader control-subscription-host)
@@ -361,7 +363,9 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
         :prompt (control-question-prompt question)
         :options (copy-list (control-question-options question))
         :context (copy-tree (control-question-context question))
-        :answer (control-question-answer question)))
+        :answer (control-question-answer question)
+        :timed-out-p (control-question-timed-out-p question)
+        :cancelled-p (control-question-cancelled-p question)))
 
 (defun control-host-approvals (host &key pending-only)
   "Return approval request summaries for HOST in creation order."
@@ -676,6 +680,8 @@ requests. SESSION-ID records optional session association for diagnostics."
     (when control-approvals
       (tool-executor-set-approval-hook (agent-tool-executor agent)
                                        (make-control-approval-hook host)))
+    (tool-executor-set-question-hook (agent-tool-executor agent)
+                                     (make-control-question-hook host))
     (when session-id
       (setf (gethash id (%host-agent-sessions host)) session-id))
     (%host-emit-locked host :agent.registered
@@ -791,6 +797,8 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
               (control-agent-register (control-host-plane host) id agent)
               (tool-executor-set-approval-hook (agent-tool-executor agent)
                                                (make-control-approval-hook host))
+              (tool-executor-set-question-hook (agent-tool-executor agent)
+                                               (make-control-question-hook host))
               (setf (gethash id (%host-agent-sessions host)) session-id)
               (when handle
                 (setf (gethash id (%host-agent-handles host)) handle))
@@ -1182,6 +1190,105 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
       (when (and deadline (>= (get-internal-real-time) deadline))
         (error 'control-wait-timeout :kind :question :id request-id))
       (sleep 0.005))))
+
+(defclass <control-question-hook> (<question-hook>)
+  ((host :initarg :host :reader control-question-hook-host))
+  (:documentation "Question hook that routes tool questions to a <CONTROL-HOST>."))
+
+(defun make-control-question-hook (host)
+  "Create a question hook bound to HOST."
+  (check-type host <control-host>)
+  (make-instance '<control-question-hook> :host host))
+
+(defmethod request-user-question ((hook <control-question-hook>) request)
+  (let ((definition (question-request-definition request)))
+    (control-host-request-question
+     (control-question-hook-host hook)
+     (question-request-prompt request)
+     :options (question-request-options request)
+     :context (question-request-context request)
+     :tool-id (and definition (tool-definition-id definition)))))
+
+(defun control-host-request-question (host prompt &key options context timeout tool-id)
+  "Create a pending question, emit it, and block until answered, cancelled, or timed out."
+  (check-type host <control-host>)
+  (unless (and (stringp prompt) (plusp (length prompt)))
+    (error 'invalid-control-request
+           :reason "Question prompt must be a non-empty string."))
+  (unless (or (null options) (control-message-safe-p options))
+    (error 'invalid-control-request
+           :reason "Question options must be safe wire data."))
+  (unless (or (null context) (control-message-safe-p context))
+    (error 'invalid-control-request
+           :reason "Question context must be safe wire data."))
+  (let* ((run *control-current-run*)
+         (request-id nil)
+         (effective-timeout (or timeout (control-host-question-timeout host))))
+    (%with-host-lock (host)
+      (setf request-id (format nil "question-~D" (incf (%host-question-counter host))))
+      (let ((question (make-instance '<control-question>
+                                     :request-id request-id
+                                     :prompt prompt
+                                     :options (copy-list options)
+                                     :context (copy-tree context))))
+        (setf (gethash request-id (%host-questions host)) question)
+        (setf (%host-question-order host)
+              (append (%host-question-order host) (list request-id)))
+        (%host-emit-locked host :question.requested
+                           (%host-question-snapshot question))))
+    (let ((deadline (when effective-timeout
+                      (+ (get-internal-real-time)
+                         (round (* effective-timeout
+                                   internal-time-units-per-second)))))
+          (outcome :pending)
+          (answer nil))
+      (loop
+        (let ((resolved nil))
+          (%with-host-lock (host)
+            (let ((question (gethash request-id (%host-questions host))))
+              (cond
+                ((eq (control-question-status question) :pending)
+                 (let ((run-token (and run (control-run-token run))))
+                   (when (and run-token
+                              (cancellation-token-cancelled-p run-token))
+                     (setf (control-question-status question) :cancelled
+                           (control-question-cancelled-p question) t
+                           (control-question-answer question) nil)
+                     (%host-emit-locked host :question.cancelled
+                                        (%host-question-snapshot question))
+                     (setf resolved t outcome :cancelled answer nil))))
+                (t
+                 (setf resolved t
+                       outcome (control-question-status question)
+                       answer (control-question-answer question))))))
+          (when resolved
+            (return)))
+        (when (and deadline (>= (get-internal-real-time) deadline))
+          (%with-host-lock (host)
+            (let ((question (gethash request-id (%host-questions host))))
+              (when (eq (control-question-status question) :pending)
+                (setf (control-question-status question) :timed-out
+                      (control-question-timed-out-p question) t
+                      (control-question-answer question) nil)
+                (%host-emit-locked host :question.timed-out
+                                   (%host-question-snapshot question)))))
+          (setf outcome :timed-out answer nil)
+          (return))
+        (sleep 0.005))
+      (case outcome
+        (:answered answer)
+        (:cancelled
+         (error 'tool-question-error
+                :tool-id tool-id
+                :reason "Run cancelled while awaiting user question."))
+        (:timed-out
+         (error 'tool-question-error
+                :tool-id tool-id
+                :reason "User question timed out."))
+        (t
+         (error 'tool-question-error
+                :tool-id tool-id
+                :reason (format nil "Unexpected question status ~S." outcome)))))))
 
 ;;; Diagnostics
 

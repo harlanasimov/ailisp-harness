@@ -110,6 +110,26 @@
                      (invalid-tool-approval-hook-reason condition))))
   (:documentation "Signaled when an approval hook is not callable."))
 
+(define-condition invalid-tool-question-hook (tool-error)
+  ((reason :initarg :reason
+           :reader invalid-tool-question-hook-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid tool question hook: ~A"
+                     (invalid-tool-question-hook-reason condition))))
+  (:documentation "Signaled when a question hook is not callable."))
+
+(define-condition tool-question-error (tool-error)
+  ((tool-id :initarg :tool-id
+            :initform nil
+            :reader tool-question-error-tool-id)
+   (reason :initarg :reason
+           :reader tool-question-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "User question failed~@[ for tool ~S~]: ~A"
+                     (tool-question-error-tool-id condition)
+                     (tool-question-error-reason condition))))
+  (:documentation "Signaled when a tool cannot obtain or complete a user question."))
+
 (define-condition tool-approval-denied (tool-error)
   ((tool-id :initarg :tool-id
             :reader tool-approval-denied-tool-id)

@@ -6,7 +6,7 @@
   '(:workspace-root :workspace-directory :additional-roots
     :sandbox-mode :approval-policy :allow-network-p
     :mcp-servers :lsp-servers :skill-directories
-    :enabled-tools :disabled-tools
+    :enabled-tools :disabled-tools :web
     :instruction-files :instruction-max-file-bytes :instruction-max-total-bytes
     :context)
   "Profile keys consumed by the default runtime assembly.")
@@ -27,6 +27,11 @@
 (defparameter +runtime-lsp-config-keys+
   '(:id :command :arguments :environment :working-directory
     :language-id :workspace-roots :timeout))
+
+(defparameter +runtime-web-config-keys+
+  '(:enabled :allowed-domains :denied-domains :max-redirects :max-bytes
+    :timeout :search-backend :search-endpoint :search-api-key-env
+    :allow-private-network-p))
 
 (defun %runtime-invalid (format-control &rest arguments)
   (error 'invalid-runtime-config
@@ -248,6 +253,35 @@
           (setf (gethash id ids) t))
         (push config configs)))))
 
+(defun %runtime-normalize-web-config (value)
+  (cond
+    ((null value) (make-web-config))
+    ((typep value '<web-config>) value)
+    ((listp value)
+     (%runtime-validate-plist-keys value +runtime-web-config-keys+ "Profile :WEB")
+     (let ((args '()))
+       (flet ((maybe (key target)
+                (when (%runtime-plist-key-p value key)
+                  (setf args (append args (list target (getf value key)))))))
+         (maybe :enabled :enabled-p)
+         (maybe :allowed-domains :allowed-domains)
+         (maybe :denied-domains :denied-domains)
+         (maybe :max-redirects :max-redirects)
+         (maybe :max-bytes :max-bytes)
+         (maybe :timeout :timeout)
+         (maybe :search-backend :search-backend)
+         (maybe :search-endpoint :search-endpoint)
+         (maybe :search-api-key-env :search-api-key-env)
+         (maybe :allow-private-network-p :allow-private-network-p))
+       (handler-case
+           (apply #'make-web-config args)
+         (builtin-tool-error (condition)
+           (%runtime-invalid "Invalid Profile :WEB configuration: ~A" condition))
+         (error (condition)
+           (%runtime-invalid "Invalid Profile :WEB configuration: ~A" condition)))))
+    (t
+     (%runtime-invalid "Profile :WEB must be a plist or <WEB-CONFIG>, got ~S." value))))
+
 (defclass <runtime-config> ()
   ((id :initarg :id :reader runtime-config-id)
    (workspace-root :initarg :workspace-root :reader runtime-config-workspace-root)
@@ -276,6 +310,8 @@
                   :reader runtime-config-enabled-tools)
    (disabled-tools :initarg :disabled-tools :initform nil
                    :reader runtime-config-disabled-tools)
+   (web :initarg :web :initform (make-web-config)
+        :reader runtime-config-web)
    (context-window :initarg :context-window :initform 8192
                    :reader runtime-config-context-window)
    (output-reserve :initarg :output-reserve :initform 0
@@ -336,6 +372,7 @@
                                  (skill-directories '())
                                  (enabled-tools nil)
                                  (disabled-tools nil)
+                                 web
                                  (context-window 8192)
                                  (output-reserve 0)
                                  (pressure-threshold 0.75)
@@ -388,6 +425,7 @@
                       skill-directories base ":SKILL-DIRECTORIES"))
          (enabled (%runtime-normalize-tool-names enabled-tools ":ENABLED-TOOLS"))
          (disabled (%runtime-normalize-tool-names disabled-tools ":DISABLED-TOOLS"))
+         (web-config (%runtime-normalize-web-config web))
          (context-window (%runtime-integer-option context-window "Context window" :minimum 1))
          (output-reserve (%runtime-integer-option output-reserve "Output reserve" :minimum 0))
          (pressure-threshold (%runtime-real-option pressure-threshold "Pressure threshold"))
@@ -448,6 +486,7 @@
                    :skill-directories skill-dirs
                    :enabled-tools enabled
                    :disabled-tools disabled
+                   :web web-config
                    :context-window context-window
                    :output-reserve output-reserve
                    :pressure-threshold pressure-threshold
@@ -515,7 +554,8 @@
                 :lsp-servers (%runtime-value plist :lsp-servers '())
                 :skill-directories (%runtime-value plist :skill-directories '())
                 :enabled-tools (%runtime-value plist :enabled-tools nil)
-                :disabled-tools (%runtime-value plist :disabled-tools nil))))
+                :disabled-tools (%runtime-value plist :disabled-tools nil)
+                :web (%runtime-value plist :web nil))))
     (apply #'make-runtime-config (append args context-args))))
 
 (defun runtime-config-effective-plist (config)
@@ -534,6 +574,7 @@
    :allow-network-p (runtime-config-allow-network-p config)
    :enabled-tools (copy-list (runtime-config-enabled-tools config))
    :disabled-tools (copy-list (runtime-config-disabled-tools config))
+   :web (web-config-effective-plist (runtime-config-web config))
    :skill-directories (mapcar #'namestring (runtime-config-skill-directories config))
    :context (list
              :context-window (runtime-config-context-window config)
@@ -623,6 +664,8 @@
           :description "When non-nil, only these tools remain registered.")
     (list :key :disabled-tools :type "list of tool names"
           :description "Tools removed after manager installation.")
+    (list :key :web :type "plist"
+          :description "Web fetch/search domain policy, bounds, and search backend settings.")
     (list :key :instruction-files :type "list of filenames"
           :description "Bound workspace instruction filenames; NIL disables loading.")
     (list :key :instruction-max-file-bytes :type "positive integer"
@@ -646,6 +689,19 @@
     (list :key :spill-preview-bytes :type "non-negative integer" :default 256)
     (list :key :spill-enabled :type "boolean" :default t)
     (list :key :artifact-directory :type "directory path or NIL" :default nil))
+   :web
+   (list
+    (list :key :enabled :type "boolean" :default t)
+    (list :key :allowed-domains :type "list of domain strings" :default '())
+    (list :key :denied-domains :type "list of domain strings" :default '())
+    (list :key :max-redirects :type "integer in [0,10]" :default 3)
+    (list :key :max-bytes :type "integer in [1,10485760]" :default 65536)
+    (list :key :timeout :type "real in (0,300]" :default 15)
+    (list :key :search-backend :type ":none | :tavily" :default :none)
+    (list :key :search-endpoint :type "http(s) URL or NIL" :default nil)
+    (list :key :search-api-key-env :type "environment variable name or NIL"
+          :default nil)
+    (list :key :allow-private-network-p :type "boolean" :default nil))
    :mcp-server
    (mapcar (lambda (key) (list :key key))
            +runtime-mcp-config-keys+)

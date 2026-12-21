@@ -22,6 +22,7 @@
                       "lisp-harness/control"
                       "lisp-harness/providers"
                       "lisp-harness/integrations"
+                      "lisp-harness/builtins"
                       "lisp-harness/runtime"
                       "lisp-harness/observability"
                       "lisp-harness/cli"

@@ -33,6 +33,9 @@
    (approval-hook :initarg :approval-hook
                   :initform nil
                   :accessor %tool-executor-approval-hook)
+   (question-hook :initarg :question-hook
+                  :initform nil
+                  :accessor %tool-executor-question-hook)
    (approval-policy :initarg :approval-policy
                     :initform :ask
                     :accessor %tool-executor-approval-policy)
@@ -91,7 +94,7 @@ EXECUTE-TOOL-CALL and the centralized execution pipeline."))
                             handler)))))
 
 (defun make-tool-executor (&key handlers permissions approval-hook
-                                (approval-policy :ask)
+                                question-hook (approval-policy :ask)
                                 pre-execute-hooks guards
                                 sandbox-policy sandbox-backend
                                 timeout (max-attempts 1) retry-p)
@@ -133,6 +136,7 @@ RETRY-P configure handler retry wrappers (default single attempt)."
     (let ((executor
             (make-instance '<tool-executor>
                            :approval-hook (%normalize-approval-hook approval-hook)
+                           :question-hook (%normalize-question-hook question-hook)
                            :approval-policy approval-policy
                            :pre-execute-hooks
                            (%normalize-pipeline-callback-list
@@ -234,6 +238,17 @@ Return true when a declaration was removed, NIL otherwise."
   (check-type executor <tool-executor>)
   (setf (%tool-executor-approval-hook executor)
         (%normalize-approval-hook approval-hook)))
+
+(defun tool-executor-question-hook (executor)
+  "Return EXECUTOR's question hook object, or NIL."
+  (check-type executor <tool-executor>)
+  (%tool-executor-question-hook executor))
+
+(defun tool-executor-set-question-hook (executor question-hook)
+  "Set EXECUTOR's question hook and return the normalized hook (or NIL)."
+  (check-type executor <tool-executor>)
+  (setf (%tool-executor-question-hook executor)
+        (%normalize-question-hook question-hook)))
 
 (defun tool-executor-pre-execute-hooks (executor)
   "Return EXECUTOR's pre-execute waterfall hooks in order."

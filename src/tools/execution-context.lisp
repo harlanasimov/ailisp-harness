@@ -38,6 +38,9 @@ cancellation tokens specialize this generic in the agent system."))
    (cancellation-token :initarg :cancellation-token
                        :initform nil
                        :reader tool-execution-context-cancellation-token)
+   (question-hook :initarg :question-hook
+                  :initform nil
+                  :reader tool-execution-context-question-hook)
    (timeout :initarg :timeout
             :initform nil
             :reader tool-execution-context-timeout))
@@ -71,7 +74,7 @@ execution and process wrappers."))
 (defun make-tool-execution-context (&key context definition permission observer
                                          sandbox-policy sandbox-backend
                                          sandbox-enforcement cancellation-token
-                                         timeout)
+                                         question-hook timeout)
   "Create a <TOOL-EXECUTION-CONTEXT>."
   (make-instance '<tool-execution-context>
                  :context context
@@ -82,6 +85,7 @@ execution and process wrappers."))
                  :sandbox-backend sandbox-backend
                  :sandbox-enforcement sandbox-enforcement
                  :cancellation-token cancellation-token
+                 :question-hook question-hook
                  :timeout timeout))
 
 (defun tool-execution-cancelled-p (execution-context)

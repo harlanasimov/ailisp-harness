@@ -70,7 +70,16 @@
                 #:approval-request-arguments
                 #:approval-request-execution-context
                 #:<approval-hook>
-                #:request-tool-approval)
+                #:request-tool-approval
+                #:<question-request>
+                #:question-request-definition
+                #:question-request-prompt
+                #:question-request-options
+                #:question-request-context
+                #:<question-hook>
+                #:request-user-question
+                #:tool-executor-set-question-hook
+                #:tool-question-error)
   (:import-from #:lisp-harness.llm
                 #:<message>
                 #:make-system-message
@@ -297,6 +306,9 @@
    #:control-host-ask-question
    #:control-host-answer-question
    #:control-host-wait-for-question
+   #:control-host-request-question
+   #:<control-question-hook>
+   #:make-control-question-hook
    #:control-host-diagnostics
    #:control-host-diagnostics-report
    #:make-control-approval-hook

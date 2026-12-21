@@ -127,6 +127,10 @@
   :in :lisp-harness
   :description "M19 default runtime assembly, profile v2, MCP/LSP wiring, and context governance tests.")
 
+(def-suite :lisp-harness.builtins.m20
+  :in :lisp-harness
+  :description "M20 built-in filesystem, shell, web, interaction, artifact, and quant reference tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

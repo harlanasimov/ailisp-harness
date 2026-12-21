@@ -41,6 +41,7 @@
                (:file "registry")
                (:file "permissions")
                (:file "approval")
+               (:file "question")
                (:file "execution-context")
                (:file "sandbox")
                (:file "boundaries")
@@ -193,13 +194,31 @@
                (:file "lsp-client")
                (:file "lsp-manager")))
 
+
+(asdf:defsystem "lisp-harness/builtins"
+  :description "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded tool pipeline."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/context"
+               "lisp-harness/providers")
+  :pathname "src/builtins"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "util")
+               (:file "web-config")
+               (:file "filesystem")
+               (:file "process")
+               (:file "web")
+               (:file "interaction")
+               (:file "catalog")))
+
 (asdf:defsystem "lisp-harness/runtime"
   :description "Default runtime assembly: profile v2 configuration, tool/context governance wiring, MCP/LSP managers, and agent factory."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/context"
                "lisp-harness/orchestration" "lisp-harness/integrations"
-               "lisp-harness/providers")
+               "lisp-harness/providers" "lisp-harness/builtins")
   :pathname "src/runtime"
   :serial t
   :components ((:file "package")

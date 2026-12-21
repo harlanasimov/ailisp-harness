@@ -4,7 +4,7 @@
         #:lisp-harness.context #:lisp-harness.orchestration #:lisp-harness.control
         #:lisp-harness.providers #:lisp-harness.cli
         #:lisp-harness.integrations #:lisp-harness.observability
-        #:lisp-harness.runtime)
+        #:lisp-harness.runtime #:lisp-harness.builtins)
   (:import-from #:lisp-harness.plugin.example
                 #:+greeting-service-key+
                 #:<example-plugin>

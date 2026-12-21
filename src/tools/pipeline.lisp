@@ -376,10 +376,14 @@ cancellation wrappers -> output validation/content projection."
             (tool-execution-context-sandbox-backend execution-context))
           (previous-sandbox-enforcement
             (tool-execution-context-sandbox-enforcement execution-context))
+          (previous-question-hook
+            (tool-execution-context-question-hook execution-context))
           (previous-timeout (tool-execution-context-timeout execution-context)))
       (unwind-protect
            (progn
-             (setf (slot-value execution-context 'permission) permission)
+             (setf (slot-value execution-context 'permission) permission
+                   (slot-value execution-context 'question-hook)
+                   (tool-executor-question-hook executor))
              (setf arguments
                    (%run-pre-execute-hooks executor tool-call definition permission
                                            arguments execution-context))
@@ -424,6 +428,7 @@ cancellation wrappers -> output validation/content projection."
               (slot-value execution-context 'sandbox-policy) previous-sandbox-policy
               (slot-value execution-context 'sandbox-backend) previous-sandbox-backend
               (slot-value execution-context 'sandbox-enforcement) previous-sandbox-enforcement
+              (slot-value execution-context 'question-hook) previous-question-hook
               (slot-value execution-context 'timeout) previous-timeout)))))
 
 (defmethod execute-tool-call ((executor <tool-executor>) tool-call execution-context)

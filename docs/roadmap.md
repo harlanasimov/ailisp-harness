@@ -1138,7 +1138,7 @@ failures), 6 Emacs ERT tests, benchmark gate, coverage 22822/35825 lines
 (63.7%, minimum 40%), and reproducible release archive/executable smoke checks
 passed.
 
-### M20 — Core built-in tools and guarded execution (next, P0)
+### M20 — Core built-in tools and guarded execution (complete, P0)
 
 Type: Capability. Depends on M19 and M11/M17. Priority: P0.
 
@@ -1179,7 +1179,40 @@ untrusted; `ask_user_question` blocks/resumes correctly; mock quant reference
 test completes with tool facts recorded in the session and replays
 deterministically; all existing suites pass.
 
-### M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (P0)
+M20 delivered:
+
+- `lisp-harness/builtins` system (`src/builtins/`) with `register-builtin-tools`
+  called only by `make-runtime`: `read`, `write`, `edit`, `apply_patch`,
+  `glob`, `grep`, `bash`, `web_fetch`, `web_search`, `ask_user_question`,
+  `read_artifact`, with permissions/risk defaults and enable/disable filters.
+- Filesystem containment via lexical normalization + canonical authorization,
+  symlink-safe lstat walking for glob/grep, bounded reads/writes/edits, safe
+  parent directory creation, single/multi-edit patching, and artifact spill/
+  retrieval for large files.
+- Guarded one-shot `/bin/sh -c` shell tool with clean explicit environment,
+  workspace directory containment, timeout/cancellation, process-tree cleanup,
+  sandbox wrapping, and bounded stdout/stderr.
+- Web policy/transport seam (`<web-transport>`, function transport, curl
+  fallback), URL/domain/private-host/sandbox checks, bounded redirects/bytes/
+  timeouts, untrusted-content wrapping, Profile v2 `:web` config, and explicit
+  Tavily env-credential or injected search backend.
+- Control-host question hook roundtrip for `ask_user_question` (answer,
+  timeout, cancellation) and `read_artifact` retrieval from the runtime content
+  store.
+- `:lisp-harness.builtins.m20` FiveAM suite (179 checks) covering FS escape/
+  symlink/edit/glob/grep/spill, shell policy/timeout/cancel/metrics/audit,
+  web config/policy/redirect/bounds/curl fallback/search, question roundtrip/
+  timeout/cancel, built-in filtering, and deterministic quant reference over
+  mock MCP market/news + web transport + shell calculation + durable replay/
+  denial paths.
+
+M20 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 4564 FiveAM checks (4562 passed, 2 opt-in live-provider skips, 0
+failures), 6 Emacs ERT tests, CLI smoke, benchmark gate, coverage
+23023/36147 lines (63.7%, minimum 40%), and reproducible release/executable
+smoke checks.
+
+### M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (next, P0)
 
 Type: Interaction/UX. Depends on M19 and M20. Priority: P0.
 

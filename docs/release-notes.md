@@ -1,5 +1,39 @@
 # Release Notes
 
+## 0.1.0 — M20: Core built-in tools and guarded execution
+
+### Highlights
+
+- New `lisp-harness/builtins` ASDF system (`src/builtins/`) registered by
+  `make-runtime` with the default tool catalog: `read`, `write`, `edit`,
+  `apply_patch`, `glob`, `grep`, `bash`, `web_fetch`, `web_search`,
+  `ask_user_question`, and `read_artifact`.
+- Filesystem tools with canonical workspace/additional-root containment,
+  symlink-safe checks and walkers, bounded output, safe nested directory
+  creation, exact/multi-edit patching, glob `**` matching, literal/simple-regex
+  grep, and M10 artifact spill/retrieval.
+- Guarded one-shot `bash` (`/bin/sh -c`) with clean explicit environments,
+  working-directory containment, timeouts, cooperative cancellation, process-
+  tree cleanup, sandbox wrapping, and bounded stdout/stderr.
+- Web tools with `<web-transport>` injection and curl fallback, Profile v2
+  `:web` domain/private-network/redirect/byte/timeout/search settings, sandbox
+  network enforcement, untrusted external-content wrapping, and explicit
+  Tavily search using an environment credential name (no hardcoded keys).
+- `ask_user_question` control-host question roundtrip with answer/timeout/run-
+  cancellation handling, plus `read_artifact` for spilled outputs.
+- Permissions/risk defaults, enable/disable filtering, audit events, executor
+  metrics, sanitized runtime diagnostics/schema/config for `:web`, and FiveAM
+  suite `:lisp-harness.builtins.m20` (179 checks) including a deterministic
+  mock-MCP/web/shell US-equity quant reference, durable replay, and denial
+  paths.
+
+### Verification (M20)
+
+`./scripts/check.sh` passes with zero compiler warnings, 4564 FiveAM checks
+(4562 passed, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage 23023/36147 lines (63.7%, minimum
+40%), and reproducible release archive/executable smoke checks.
+
 ## 0.1.0 — M19: Default runtime assembly, Profile v2, and MCP/tool wiring
 
 ### Highlights

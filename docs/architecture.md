@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M19) and the
+This document describes the current architecture of Lisp Harness (M20) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M19)
+## Current scope (M20)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -402,6 +402,36 @@ agents use configured tools, MCP/LSP integrations, and context governance:
   mock MCP tool loops, plugin-style tool contribution, workspace instructions,
   context policies, malformed server isolation, LSP tools, and tool filters.
 
+M20 added a default built-in tool pack and guarded execution surface on top of
+the runtime assembly:
+
+- new `lisp-harness/builtins` ASDF system (`src/builtins/`) with a catalog of
+  built-in tool definitions and handlers registered only by `make-runtime`:
+  filesystem (`read`, `write`, `edit`, `apply_patch`, `glob`, `grep`), process
+  (`bash`), web (`web_fetch`, `web_search`), interaction (`ask_user_question`),
+  and artifact retrieval (`read_artifact`);
+- filesystem containment and bounded-output helpers: lexical path normalization,
+  canonical permission/sandbox authorization, symlink-safe lstat directory
+  traversal, line/byte-bounded reads, safe parent-directory creation, literal
+  and small-subset regex search, and glob `**` matching;
+- guarded one-shot shell execution through the existing `run-tool-process`
+  boundary with clean explicit environments, working-directory containment,
+  timeout/cancellation, process-tree cleanup, sandbox wrapping, and bounded
+  stdout/stderr;
+- web configuration/policy and transport seam: Profile v2 `:web` options for
+  enabled/domain allow-deny/private-network/redirect/byte/timeout/search
+  backend settings, injectable `<web-transport>` for tests, curl fallback,
+  untrusted external-content wrapping, and Tavily search via environment
+  credential reference (no hardcoded keys);
+- control-host question hook roundtrip for `ask_user_question`
+  (`question.requested`/`question.answered`, timeout and run cancellation), and
+  an artifact retrieval tool for M10 spilled tool outputs;
+- tool risk/approval defaults (`read`/`web`/interaction low; edits medium;
+  `bash` high requiring approval), enable/disable filtering, permission/sandbox
+  audit events, executor metrics, and the `:lisp-harness.builtins.m20` FiveAM
+  suite including a deterministic MCP/web/shell quant reference and replay/
+  denial paths.
+
 ## Layered view
 
 ```text
@@ -416,6 +446,9 @@ agents use configured tools, MCP/LSP integrations, and context governance:
   │  profile v2 · runtime-config · agent factory │
   │  prompt/instructions · token/compaction/spill│
   │  tool registry/executor · MCP/LSP managers   │
+  ├─────────────────────────────────────────────┤
+  │ Built-in tool catalog (M20)                 │
+  │  fs · bash · web · ask/artifact · policy    │
   ├─────────────────────────────────────────────┤
   │ Observability & distribution (M18)          │
   │  OTLP/HTTP JSON log exporter · version info │
@@ -482,10 +515,11 @@ plugins), never inside the kernel.
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
+| `lisp-harness/builtins` | `src/builtins/` | Built-in filesystem/shell/web/interaction/artifact tools, web policy/transport seam, default catalog and permissions |
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, legacy inspection |
 | `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log exporter, payload batching, export conditions |
-| `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, context/tool/MCP/LSP assembly, default agent factory, effective config and diagnostics |
+| `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, effective config and diagnostics |
 | `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export commands, one-shot/interactive runs, stdio serve, exit codes |
 | `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP Content-Length client/manager, guarded navigation tools, schema/URI/process helpers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
@@ -654,6 +688,22 @@ Load order inside `lisp-harness/observability` is serial:
 3. `otlp.lisp` — endpoint/header validation, OTLP JSON payload construction,
    batching, HTTP POST via injected transport or curl, typed errors.
 
+Load order inside `lisp-harness/builtins` is serial:
+
+1. `package.lisp` — exports built-in tool, web config/transport, and catalog API.
+2. `conditions.lisp` — built-in tool operational conditions.
+3. `util.lisp` — path normalization, bounded read/output helpers, glob/regex
+   matching, environment normalization, and symlink-safe directory walking.
+4. `web-config.lisp` — validated web policy/search configuration and sanitized
+   effective plist.
+5. `filesystem.lisp` — definitions and handlers for `read`/`write`/`edit`/
+   `apply_patch`/`glob`/`grep`.
+6. `process.lisp` — guarded one-shot `bash` tool definition/handler.
+7. `web.lisp` — `<web-transport>`/request/response protocol, curl fallback,
+   URL policy, redirects, untrusted wrapping, and `web_fetch`/`web_search`.
+8. `interaction.lisp` — `ask_user_question` and `read_artifact` handlers.
+9. `catalog.lisp` — built-in catalog registration and per-tool permissions.
+
 Load order inside `lisp-harness/runtime` is serial:
 
 1. `package.lisp` — exports runtime conditions, config, assembly, context keys,
@@ -704,9 +754,10 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
 | `lisp-harness.orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
 | `lisp-harness.context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
+| `lisp-harness.builtins` | Built-in tool definitions/handlers, web config/policy/transport seam, catalog registration and permissions |
 | `lisp-harness.control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
 | `lisp-harness.observability` | OTLP/HTTP JSON log exporter, payload/batch construction, export conditions |
-| `lisp-harness.runtime` | Profile v2 runtime config/schema, runtime assembly, context/tool/MCP/LSP wiring, default agent factory, effective config/diagnostics |
+| `lisp-harness.runtime` | Profile v2 runtime config/schema, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
 | `lisp-harness.cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), one-shot/interactive runs, stdio control server, exit codes |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
@@ -2672,9 +2723,63 @@ agent runtime.
   `:artifact-directory`).
 
 Known M19 limits: the CLI still prints only the final answer (streaming/tool
-cards/approval UI arrive in M21); built-in filesystem/shell/web tools arrive in
-M20; a runtime shares one tool registry/executor and approval hook across its
-agents; MCP/LSP managers start per CLI process and are closed on teardown.
+cards/approval UI arrive in M21); a runtime shares one tool registry/executor
+and approval hook across its agents; MCP/LSP managers start per CLI process and
+are closed on teardown.
+
+## Built-in tools and guarded execution (M20)
+
+`lisp-harness/builtins` supplies the default baseline tool catalog while
+preserving the tool-definition/executor separation and the M11 guarded pipeline.
+`register-builtin-tools` is called by `make-runtime` after the runtime registry,
+executor, content store, and policies exist; plain tool registries remain
+unpopulated unless a caller explicitly registers tools.
+
+- **Definitions and permissions** — `builtin-tool-definitions` describes
+  `read`, `write`, `edit`, `apply_patch`, `glob`, `grep`, `bash`, `web_fetch`,
+  `web_search`, `ask_user_question`, and `read_artifact`. Runtime registration
+  installs handlers and `<tool-permission>` declarations bound to canonical
+  workspace/additional roots: read/glob/grep low risk read-only, write/edit/
+  apply_patch medium risk workspace-write, bash high risk requiring approval
+  and a shell executable/working-directory allowlist, web/interaction/artifact
+  low risk. `:enabled-tools`/`:disabled-tools` filter the installed catalog.
+- **Filesystem boundary** — relative paths resolve against the workspace
+  directory; lexical normalization rejects NUL/empty paths and canonical
+  authorization resolves symlinks before containment and sandbox checks.
+  `glob`/`grep` walk directories with lstat and skip symlinks and non-regular
+  files; reads/output are byte/line/result bounded; `write` optionally creates
+  missing parent directories only after authorizing the nearest existing
+  ancestor; edit/patch operate atomically after validating all replacements.
+- **Process boundary** — `bash` runs `/bin/sh -c` through `run-tool-process`
+  with an explicit clean environment (`LANG=C` unless supplied), workspace
+  working-directory containment, executor/tool/user timeout minimum,
+  cooperative cancellation, process-tree termination, sandbox backend wrapping,
+  and bounded stdout/stderr. Bytes beyond the cap are marked truncated.
+- **Web policy and transport** — `<web-config>` validates allowed/denied
+  domains, `:allow-private-network-p`, redirect/byte/timeout bounds, and search
+  backend settings (`:none` or `:tavily` with explicit endpoint and environment
+  credential name). `<web-transport>` is injectable (`function` transport for
+  tests) with a curl fallback; requests validate HTTP(S) URLs, reject
+  credentials/unsupported schemes, enforce sandbox network access and domain
+  policy per hop, follow bounded redirects, cap response bytes, and wrap output
+  in untrusted-external-content markers. No credentials are hardcoded.
+- **Interaction and artifacts** — `ask_user_question` uses a
+  `<question-hook>` bound by the control host, which creates a pending question,
+  emits events, blocks until an answer arrives, and handles timeout or run
+  cancellation with `tool-question-error`. Direct runtimes without a hook fail
+  closed. `read_artifact` retrieves bounded slices from the runtime content
+  store, making M10 spill artifacts available to agents.
+- **Observability** — built-ins reuse permission/sandbox/approval/side-effect
+  audit events, side-effect intent checkpoints, executor metrics, and context
+  governor spill. `runtime-diagnostics` includes sanitized `:web` policy and
+  registered tools; Profile v2 dumps include `:web` without environment/header
+  values.
+
+Known M20 limits: `grep` regex is a small subset, `glob`/`grep` skip symlinks,
+shell execution is one-shot without PTY/job control or per-child executable
+allowlisting inside the shell, curl/web responses are downloaded then bounded,
+only Tavily is built in as a search backend, and approval/question hooks are
+shared by agents in one runtime; interactive CLI approval UX arrives in M21.
 
 ## Emacs-native interface (M7)
 
@@ -2917,6 +3022,12 @@ harness-error
 M19 adds `runtime-error` with `invalid-runtime-config` (and reason accessor) for
 runtime/profile configuration failures.
 
+M20 adds `builtin-tool-error` (reason accessor) in `lisp-harness.builtins` for
+built-in tool operational/validation failures, and `tool-question-error` /
+`invalid-tool-question-hook` in `lisp-harness.tools` for question hook wiring
+and user-question roundtrip failures. Tool permission/sandbox/approval denials
+continue to use the existing M4/M11 condition hierarchy.
+
 M18 adds `observability-error` with `invalid-otlp-config` and
 `otlp-export-error` (carrying HTTP status and exported-record count) in
 `lisp-harness.observability`. The control error-code reference is documentation
@@ -3091,13 +3202,21 @@ for provider errors).
 - Benchmarks use deterministic synthetic fixtures and assert only the digest;
   timings are informational with no memory/profiling harness, history, or SLO
   gate. Quality gates run via `scripts/check.sh`; no CI workflow is shipped.
-- M19 default runtime assembly shares one tool registry/executor and approval
-  hook across agents in a runtime; CLI `run`/`chat` still emit final text only
-  (no streaming/tool-progress/interactive approval flow yet) and have no
-  built-in filesystem/shell/web tools yet. MCP/LSP servers start per CLI
-  invocation and are isolated into diagnostics on failure; `:enabled-tools`/
-  `:disabled-tools` filter tools installed at runtime creation/agent creation,
-  while lazy MCP loading should use per-server allow/deny filters. Effective
-  config dumps redact environment/HTTP header values, but profiles can still
-  contain literal non-secret environment/header values and plugin loading
-  remains trusted ASDF code.
+- M19/M20 default runtime assembly shares one tool registry/executor,
+  approval hook, and question hook across agents in a runtime; CLI `run`/`chat`
+  still emit final text only (no streaming/tool-progress/interactive approval
+  flow yet), so high-risk `bash` approval requires a control client or
+  programmatic approval hook. MCP/LSP servers start per CLI invocation and are
+  isolated into diagnostics on failure; `:enabled-tools`/`:disabled-tools`
+  filter tools installed at runtime creation/agent creation, while lazy MCP
+  loading should use per-server allow/deny filters. Effective config dumps
+  redact environment/HTTP header values, but profiles can still contain literal
+  non-secret environment/header values and plugin loading remains trusted ASDF
+  code.
+- M20 built-in tools are workspace-oriented: symlinks are skipped by `glob`/
+  `grep`; the regex matcher supports a small subset; shell is one-shot
+  `/bin/sh -c` with no PTY/job control and does not constrain commands spawned
+  inside the shell beyond sandbox policy; web curl fallback bounds after
+  download and supports only Tavily search (env credential) or injected
+  functions; direct runtimes without a question hook fail closed for
+  `ask_user_question`.

@@ -114,6 +114,22 @@
                 #:lsp-manager-start
                 #:lsp-manager-close
                 #:lsp-manager-diagnostics)
+  (:import-from #:lisp-harness.builtins
+                #:<web-config>
+                #:make-web-config
+                #:web-config-enabled-p
+                #:web-config-allowed-domains
+                #:web-config-denied-domains
+                #:web-config-max-redirects
+                #:web-config-max-bytes
+                #:web-config-timeout
+                #:web-config-search-backend
+                #:web-config-search-endpoint
+                #:web-config-search-api-key-env
+                #:web-config-allow-private-network-p
+                #:web-config-effective-plist
+                #:builtin-tool-error
+                #:register-builtin-tools)
   (:documentation "Default runtime assembly for profiles, agents, tools, context governance, and external integrations.")
   (:export
    ;; Conditions
@@ -143,6 +159,7 @@
    #:runtime-config-skill-directories
    #:runtime-config-enabled-tools
    #:runtime-config-disabled-tools
+   #:runtime-config-web
    #:runtime-config-context-window
    #:runtime-config-output-reserve
    #:runtime-config-pressure-threshold

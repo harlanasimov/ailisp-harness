@@ -80,6 +80,22 @@ tool definitions.")
    #:function-approval-hook-function
    #:<allow-all-approver>
    #:<deny-all-approver>
+   ;; Question hooks
+   #:<question-request>
+   #:make-question-request
+   #:question-request-tool-call
+   #:question-request-definition
+   #:question-request-permission
+   #:question-request-arguments
+   #:question-request-prompt
+   #:question-request-options
+   #:question-request-context
+   #:question-request-execution-context
+   #:<question-hook>
+   #:request-user-question
+   #:<function-question-hook>
+   #:make-function-question-hook
+   #:function-question-hook-function
    ;; Execution
    #:<tool-execution-context>
    #:make-tool-execution-context
@@ -91,6 +107,7 @@ tool definitions.")
    #:tool-execution-context-sandbox-backend
    #:tool-execution-context-sandbox-enforcement
    #:tool-execution-context-cancellation-token
+   #:tool-execution-context-question-hook
    #:tool-execution-context-timeout
    #:tool-cancellation-requested-p
    #:tool-execution-cancelled-p
@@ -106,6 +123,8 @@ tool definitions.")
    #:tool-executor-permissions
    #:tool-executor-approval-hook
    #:tool-executor-set-approval-hook
+   #:tool-executor-question-hook
+   #:tool-executor-set-question-hook
    #:tool-executor-approval-policy
    #:tool-executor-set-approval-policy
    #:tool-executor-pre-execute-hooks
@@ -157,6 +176,8 @@ tool definitions.")
    #:tool-process-result-exit-code
    #:tool-process-result-stdout
    #:tool-process-result-stderr
+   #:tool-process-result-stdout-truncated-p
+   #:tool-process-result-stderr-truncated-p
    #:run-tool-process
    ;; Conditions
    #:tool-error
@@ -187,6 +208,11 @@ tool definitions.")
    #:duplicate-tool-permission-id
    #:invalid-tool-approval-hook
    #:invalid-tool-approval-hook-reason
+   #:invalid-tool-question-hook
+   #:invalid-tool-question-hook-reason
+   #:tool-question-error
+   #:tool-question-error-tool-id
+   #:tool-question-error-reason
    #:tool-approval-denied
    #:tool-approval-denied-tool-id
    #:tool-approval-denied-reason
