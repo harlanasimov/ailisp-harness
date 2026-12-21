@@ -80,12 +80,33 @@ Delivered:
 **Acceptance verification:** `./scripts/check.sh` passes with zero compiler
 warnings and all checks passing; no concrete API credentials appear in source.
 
-## M3 — Agent Runtime loop
+## M3 — Agent Runtime loop (complete)
 
-- Message and conversation model.
-- Bounded agent turn loop: model call → tool calls → observations.
-- Tool registry and tool definition protocol, separate from execution.
-- Structured trace of agent steps.
+Goal: provide a bounded tool-calling agent loop over the LLM abstraction with
+explicit separation between tool definition, registration, and execution.
+
+Delivered:
+
+- `lisp-harness/tools` system: `<tool-call>`, `<tool-parameter>`,
+  `<tool-definition>`, `validate-tool-arguments`, `<tool-registry>`,
+  `<tool-execution-context>`, `<tool-executor>`, and `execute-tool-call`.
+- Definition registry and handler executor are separate; definitions contain no
+  executable code and handler lookup/validation happens in the execution layer.
+- LLM model extensions: assistant tool-call metadata, tool observation
+  correlation fields, request `tools` list, fake-provider `:tool-calls` scripting.
+- `lisp-harness/agent` system: `<conversation>`, `<agent>`, `<agent-run-result>`,
+  bounded model → tool call → observation loop with max-turn protection and
+  reentrancy guard.
+- Tool failures converted to error observations with errored tool steps;
+  provider failures recorded as errored model steps and re-signaled.
+- Structured `<model-step>`/`<tool-step>` trace with indexes, turns, statuses,
+  and conditions.
+- FiveAM suites for tools and agent; `scripts/check.sh` compiles tools, LLM,
+  agent, plugin, and tests.
+
+**Acceptance verification:** `./scripts/check.sh` passes with zero compiler
+warnings and all checks passing; dependency direction remains one-way
+(`kernel ← tools ← llm ← agent`).
 
 ## M4 — Tool execution and permissions
 
@@ -93,6 +114,8 @@ warnings and all checks passing; no concrete API credentials appear in source.
 - Approval hooks for high-risk actions.
 - Filesystem and process boundaries.
 - All model-suggested arguments validated as untrusted input.
+- Harden the M3 `<tool-executor>`/`execute-tool-call` path with policy wrappers
+  without changing tool definitions.
 
 ## M5 — Session persistence and replay
 

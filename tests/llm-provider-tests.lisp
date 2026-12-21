@@ -190,3 +190,31 @@
   (signals provider-response-error
     (provider-stream (make-fake-provider :stream-responses (list 123))
                      (make-test-request))))
+
+(test fake-provider-returns-scripted-tool-calls
+  (let* ((provider
+           (make-fake-provider
+            :id :fake
+            :responses (list (list :tool-calls
+                                   (list (list :id "call-1"
+                                               :name :echo
+                                               :arguments (list :text "hi")))))))
+         (response (provider-complete provider (make-test-request)))
+         (calls (message-tool-calls (completion-response-message response))))
+    (is (eq :tool-calls (completion-response-finish-reason response)))
+    (is (string= "" (message-content (completion-response-message response))))
+    (is (= 1 (length calls)))
+    (is (string= "call-1" (tool-call-id (first calls))))
+    (is (eq :echo (tool-call-name (first calls))))
+    (is (equal '(:text "hi") (tool-call-arguments (first calls)))))
+  (let* ((prebuilt (make-tool-call :id "call-2" :name :ping))
+         (provider
+           (make-fake-provider
+            :id :fake
+            :responses (list (list :content "calling"
+                                   :finish-reason :stop
+                                   :tool-calls (list prebuilt)))))
+         (response (provider-complete provider (make-test-request))))
+    (is (eq :stop (completion-response-finish-reason response)))
+    (is (string= "calling" (message-content (completion-response-message response))))
+    (is (eq prebuilt (first (message-tool-calls (completion-response-message response)))))))

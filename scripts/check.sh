@@ -7,7 +7,9 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:load-asd (truename "lisp-harness.asd"))' \
   --eval '(asdf:load-asd (truename "lisp-harness-tests.asd"))' \
   --eval '(asdf:compile-system "lisp-harness" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/tools" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/llm" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/agent" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/plugin-example" :force t)' \
   --eval '(asdf:compile-system "lisp-harness-tests" :force t)' 2>&1)"
 

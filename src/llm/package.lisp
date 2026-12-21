@@ -6,6 +6,10 @@
                 #:context-get
                 #:context-set
                 #:diagnostics-emit)
+  (:import-from #:lisp-harness.tools
+                #:<tool-call>
+                #:<tool-definition>
+                #:make-tool-call)
   (:documentation "LLM provider abstraction: message/request/response model,
 streaming protocol, provider registry, retry/timeout handling, and fake provider.")
   (:export
@@ -18,6 +22,9 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:make-tool-message
    #:message-role
    #:message-content
+   #:message-tool-calls
+   #:message-tool-call-id
+   #:message-tool-name
    #:<token-usage>
    #:make-token-usage
    #:token-usage-prompt-tokens
@@ -29,6 +36,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:completion-request-messages
    #:completion-request-temperature
    #:completion-request-max-tokens
+   #:completion-request-tools
    #:<completion-response>
    #:make-completion-response
    #:completion-response-message

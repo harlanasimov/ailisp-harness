@@ -1,7 +1,8 @@
 (asdf:defsystem "lisp-harness-tests"
   :description "FiveAM test suite for lisp-harness."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/llm" "lisp-harness/plugin-example" "fiveam")
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
+               "lisp-harness/agent" "lisp-harness/plugin-example" "fiveam")
   :pathname "tests"
   :serial t
   :components ((:file "package")
@@ -19,6 +20,8 @@
                (:file "llm-model-tests")
                (:file "llm-provider-tests")
                (:file "llm-retry-tests")
+               (:file "tools-tests")
+               (:file "agent-tests")
                (:file "example-plugin-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

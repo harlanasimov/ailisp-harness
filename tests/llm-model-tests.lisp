@@ -172,3 +172,50 @@
                  :error-after 1)))
     (signals error (collect-llm-stream stream))
     (is (list-llm-stream-closed-p stream))))
+
+(test assistant-tool-call-and-tool-observation-messages
+  (let* ((call (make-tool-call :id "call-1" :name :echo :arguments (list :text "hi")))
+         (assistant (make-assistant-message "" :tool-calls (list call)))
+         (tool (make-tool-message "echo:hi"
+                                  :tool-call-id "call-1"
+                                  :tool-name :echo)))
+    (is (equal (list call) (message-tool-calls assistant)))
+    (is (string= "" (message-content assistant)))
+    (is (null (message-tool-call-id assistant)))
+    (is (null (message-tool-name assistant)))
+    (is (string= "call-1" (message-tool-call-id tool)))
+    (is (eq :echo (message-tool-name tool)))
+    (is (null (message-tool-calls tool)))))
+
+(test message-tool-metadata-validation
+  (let ((call (make-tool-call :id "c1" :name :echo)))
+    (signals invalid-llm-message
+      (make-message :user "x" :tool-calls (list call)))
+    (signals invalid-llm-message
+      (make-message :assistant "x" :tool-calls (list "not-a-call")))
+    (signals invalid-llm-message
+      (make-message :assistant "x" :tool-call-id "c1"))
+    (signals invalid-llm-message
+      (make-message :assistant "x" :tool-name :echo))
+    (signals invalid-llm-message
+      (make-message :tool "x" :tool-call-id ""))
+    (signals invalid-llm-message
+      (make-message :tool "x" :tool-name "echo"))))
+
+(test completion-request-tools
+  (let* ((definition (make-tool-definition
+                      :id :echo
+                      :description "Echo text."
+                      :parameters (list (make-tool-parameter
+                                         :name :text
+                                         :type 'string
+                                         :required-p t))))
+         (request (make-completion-request
+                   :model "m"
+                   :messages (list (make-user-message "hi"))
+                   :tools (list definition))))
+    (is (equal (list definition) (completion-request-tools request))))
+  (signals invalid-completion-request
+    (make-completion-request :model "m"
+                             :messages (list (make-user-message "hi"))
+                             :tools (list :not-a-definition))))

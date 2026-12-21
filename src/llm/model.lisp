@@ -6,23 +6,61 @@
   ((role :initarg :role
          :reader message-role)
    (content :initarg :content
-            :reader message-content))
-  (:documentation "One chat message with a role keyword and string content."))
+            :reader message-content)
+   (tool-calls :initarg :tool-calls
+               :initform nil
+               :reader message-tool-calls)
+   (tool-call-id :initarg :tool-call-id
+                 :initform nil
+                 :reader message-tool-call-id)
+   (tool-name :initarg :tool-name
+              :initform nil
+              :reader message-tool-name))
+  (:documentation "One chat message with a role keyword and string content.
+
+Assistant messages may carry TOOL-CALLS. Tool result messages may carry
+TOOL-CALL-ID and TOOL-NAME correlating the observation with its invocation."))
 
 (defmethod initialize-instance :after ((message <message>) &key)
   (let ((role (message-role message))
-        (content (message-content message)))
+        (content (message-content message))
+        (tool-calls (message-tool-calls message))
+        (tool-call-id (message-tool-call-id message))
+        (tool-name (message-tool-name message)))
     (unless (member role '(:system :user :assistant :tool) :test #'eq)
       (error 'invalid-llm-message
              :reason (format nil "Invalid role ~S (expected :system, :user, :assistant, or :tool)."
                              role)))
     (unless (stringp content)
       (error 'invalid-llm-message
-             :reason (format nil "Content must be a string, got ~S." content)))))
+             :reason (format nil "Content must be a string, got ~S." content)))
+    (unless (and (listp tool-calls)
+                 (every (lambda (call) (typep call '<tool-call>)) tool-calls))
+      (error 'invalid-llm-message
+             :reason "Message tool calls must be a list of <TOOL-CALL> instances."))
+    (unless (or (null tool-calls) (eq role :assistant))
+      (error 'invalid-llm-message
+             :reason "Only :assistant messages may carry tool calls."))
+    (unless (or (null tool-call-id)
+                (and (eq role :tool)
+                     (stringp tool-call-id)
+                     (plusp (length tool-call-id))))
+      (error 'invalid-llm-message
+             :reason "Tool call id must be a non-empty string on a :tool message."))
+    (unless (or (null tool-name)
+                (and (eq role :tool) tool-name (symbolp tool-name)))
+      (error 'invalid-llm-message
+             :reason "Tool name must be a non-nil symbol on a :tool message."))
+    (setf (slot-value message 'tool-calls) (copy-list tool-calls))))
 
-(defun make-message (role content)
-  "Create a <MESSAGE> with ROLE and CONTENT."
-  (make-instance '<message> :role role :content content))
+(defun make-message (role content &key (tool-calls nil) (tool-call-id nil) (tool-name nil))
+  "Create a <MESSAGE> with ROLE, CONTENT, and optional tool metadata."
+  (make-instance '<message>
+                 :role role
+                 :content content
+                 :tool-calls tool-calls
+                 :tool-call-id tool-call-id
+                 :tool-name tool-name))
 
 (defun make-system-message (content)
   "Create a :system <MESSAGE> with CONTENT."
@@ -32,13 +70,13 @@
   "Create a :user <MESSAGE> with CONTENT."
   (make-message :user content))
 
-(defun make-assistant-message (content)
-  "Create an :assistant <MESSAGE> with CONTENT."
-  (make-message :assistant content))
+(defun make-assistant-message (content &key (tool-calls nil))
+  "Create an :assistant <MESSAGE> with CONTENT and optional TOOL-CALLS."
+  (make-message :assistant content :tool-calls tool-calls))
 
-(defun make-tool-message (content)
-  "Create a :tool <MESSAGE> with CONTENT."
-  (make-message :tool content))
+(defun make-tool-message (content &key (tool-call-id nil) (tool-name nil))
+  "Create a :tool <MESSAGE> with CONTENT and optional correlation metadata."
+  (make-message :tool content :tool-call-id tool-call-id :tool-name tool-name))
 
 ;;; Token usage
 
@@ -87,14 +125,21 @@ counts when both are known."
                 :reader completion-request-temperature)
    (max-tokens :initarg :max-tokens
                :initform nil
-               :reader completion-request-max-tokens))
-  (:documentation "Provider-independent chat completion request."))
+               :reader completion-request-max-tokens)
+   (tools :initarg :tools
+          :initform nil
+          :reader completion-request-tools))
+  (:documentation "Provider-independent chat completion request.
+
+TOOLS is an optional list of <TOOL-DEFINITION> metadata objects made available
+to the model."))
 
 (defmethod initialize-instance :after ((request <completion-request>) &key)
   (let ((model (completion-request-model request))
         (messages (completion-request-messages request))
         (temperature (completion-request-temperature request))
-        (max-tokens (completion-request-max-tokens request)))
+        (max-tokens (completion-request-max-tokens request))
+        (tools (completion-request-tools request)))
     (unless (and (stringp model) (plusp (length model)))
       (error 'invalid-completion-request
              :reason (format nil "Model must be a non-empty string, got ~S." model)))
@@ -113,15 +158,22 @@ counts when both are known."
       (error 'invalid-completion-request
              :reason (format nil "Max tokens must be NIL or a positive integer, got ~S."
                              max-tokens)))
-    (setf (slot-value request 'messages) (copy-list messages))))
+    (unless (and (listp tools)
+                 (every (lambda (tool) (typep tool '<tool-definition>)) tools))
+      (error 'invalid-completion-request
+             :reason "Tools must be a list of <TOOL-DEFINITION> instances."))
+    (setf (slot-value request 'messages) (copy-list messages)
+          (slot-value request 'tools) (copy-list tools))))
 
-(defun make-completion-request (&key model messages (temperature nil) (max-tokens nil))
+(defun make-completion-request (&key model messages (temperature nil) (max-tokens nil)
+                                     (tools nil))
   "Create a validated <COMPLETION-REQUEST>."
   (make-instance '<completion-request>
                  :model model
                  :messages messages
                  :temperature temperature
-                 :max-tokens max-tokens))
+                 :max-tokens max-tokens
+                 :tools tools))
 
 ;;; Responses
 

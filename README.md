@@ -11,6 +11,7 @@ around an LLM API.
 **M0 — Engineering bootstrap (complete)**
 **M1 — Plugin Kernel (complete)**
 **M2 — LLM Provider abstraction (complete)**
+**M3 — Agent Runtime loop (complete)**
 
 M1 delivers:
 
@@ -37,8 +38,19 @@ M2 delivers:
   rate-limit `retry-after` support, and canonical provider error mapping.
 - Context diagnostics integration for retry warnings; no hardcoded credentials.
 
-The Agent Runtime, tool execution, session persistence, skills/workflows,
-subagents, and Emacs integration are planned for later milestones. See
+M3 delivers:
+
+- Tool call, parameter, and definition models with argument schema validation.
+- Separate tool definition registry and tool executor (`execute-tool-call`).
+- Conversation model and agent state with explicit context/provider injection.
+- Bounded model → tool call → observation turn loop with max-turn protection.
+- Structured model-step and tool-step traces with statuses and conditions.
+- Tool failures converted to error observations so the loop can continue;
+  provider failures recorded as errored model steps and re-signaled.
+
+Concrete LLM provider adapters, hardened tool execution (permissions, approval,
+sandboxing), session persistence, skills/workflows, subagents, and Emacs
+integration are planned for later milestones. See
 [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
@@ -93,6 +105,48 @@ Run the deterministic fake LLM provider through a context-resolved registry:
   (lisp-harness.llm:complete-with-context context :fake request))
 ```
 
+Run a bounded agent turn with a tool call:
+
+```lisp
+(asdf:load-system "lisp-harness/agent")
+(let* ((provider
+         (lisp-harness.llm:make-fake-provider
+          :id :fake
+          :responses (list (list :tool-calls
+                                 (list (list :id "c1" :name :echo
+                                             :arguments (list :text "hi"))))
+                           "done")))
+       (context (lisp-harness.kernel:make-context))
+       (definition
+         (lisp-harness.tools:make-tool-definition
+          :id :echo
+          :description "Echo text."
+          :parameters (list (lisp-harness.tools:make-tool-parameter
+                             :name :text :type 'string :required-p t))))
+       (executor
+         (lisp-harness.tools:make-tool-executor
+          :handlers (list :echo
+                          (lambda (arguments execution-context)
+                            (declare (ignore execution-context))
+                            (format nil "echo:~A" (getf arguments :text))))))
+       (agent (lisp-harness.agent:make-agent
+               :context context
+               :provider-id :fake
+               :model "fake-model"
+               :system-prompt "You are helpful."
+               :tool-registry (lisp-harness.tools:make-tool-registry
+                               :definitions (list definition))
+               :tool-executor executor)))
+  (lisp-harness.llm:install-provider-registry
+   context
+   (lisp-harness.llm:make-provider-registry :providers (list provider)))
+  (lisp-harness.agent:conversation-append-message
+   (lisp-harness.agent:agent-conversation agent)
+   (lisp-harness.llm:make-user-message "say hi"))
+  (lisp-harness.agent:agent-run-result-final-message
+   (lisp-harness.agent:run-agent agent)))
+```
+
 ## Running tests and checks
 
 Run the test suite:
@@ -124,7 +178,7 @@ sbcl --noinform --non-interactive \
 lisp-harness/
 ├── AGENTS.md                       # Development rules for coding agents
 ├── README.md
-├── lisp-harness.asd                # Kernel, LLM, and example plugin systems
+├── lisp-harness.asd                # Kernel, tools, LLM, agent, example systems
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
@@ -144,16 +198,31 @@ lisp-harness/
 │   │   ├── dynamic.lisp            # Dynamic start/stop/unload/replace
 │   │   ├── introspection.lisp      # Snapshots and describe functions
 │   │   └── loader.lisp             # Descriptors, catalog, and ASDF loading
-│   └── llm/
-│       ├── package.lisp            # Public LLM API exports
-│       ├── protocol.lisp           # Provider and stream generics
-│       ├── conditions.lisp         # LLM and provider condition hierarchy
-│       ├── model.lisp              # Messages, requests, responses, streams
-│       ├── errors.lisp             # Status mapping and retry classification
-│       ├── provider.lisp           # Provider base class and registry
-│       ├── retry.lisp              # Retry policy, backoff, and timeouts
-│       ├── fake.lisp               # Deterministic scripted fake provider
-│       └── client.lisp             # Context-based completion/stream helpers
+│   ├── tools/
+│   │   ├── package.lisp            # Public tools API exports
+│   │   ├── protocol.lisp           # execute-tool-call generic
+│   │   ├── conditions.lisp         # Tool condition hierarchy
+│   │   ├── tool-call.lisp          # <tool-call> model
+│   │   ├── definition.lisp         # Parameters, definitions, validation
+│   │   ├── registry.lisp           # <tool-registry> definitions only
+│   │   └── executor.lisp           # <tool-executor>, execution context
+│   ├── llm/
+│   │   ├── package.lisp            # Public LLM API exports
+│   │   ├── protocol.lisp           # Provider and stream generics
+│   │   ├── conditions.lisp         # LLM and provider condition hierarchy
+│   │   ├── model.lisp              # Messages, tool calls, requests, streams
+│   │   ├── errors.lisp             # Status mapping and retry classification
+│   │   ├── provider.lisp           # Provider base class and registry
+│   │   ├── retry.lisp              # Retry policy, backoff, and timeouts
+│   │   ├── fake.lisp               # Deterministic scripted fake provider
+│   │   └── client.lisp             # Context-based completion/stream helpers
+│   └── agent/
+│       ├── package.lisp            # Public agent API exports
+│       ├── conditions.lisp         # Agent condition hierarchy
+│       ├── conversation.lisp       # <conversation> message history
+│       ├── trace.lisp              # Model/tool steps and <agent-trace>
+│       ├── agent.lisp              # <agent>, make-agent, run result
+│       └── loop.lisp               # Bounded model/tool turn loop
 ├── plugins/
 │   └── example/
 │       ├── package.lisp
@@ -175,6 +244,8 @@ lisp-harness/
 │   ├── llm-model-tests.lisp
 │   ├── llm-provider-tests.lisp
 │   ├── llm-retry-tests.lisp
+│   ├── tools-tests.lisp
+│   ├── agent-tests.lisp
 │   └── example-plugin-tests.lisp
 └── docs/
     ├── architecture.md
@@ -209,8 +280,16 @@ lisp-harness/
 - **Resilience layer** — canonical provider error hierarchy, HTTP-style status
   mapping, retry policy with exponential backoff, `retry-after` support,
   per-attempt timeouts, and diagnostics reporting.
-- **Separated systems** — the LLM layer, example plugin, and tests are separate
-  ASDF systems that depend on the core, demonstrating the intended decoupling.
+- **Tool definitions vs execution** — `lisp-harness/tools` keeps descriptive
+  `<tool-definition>` metadata in a registry separate from handler execution in
+  `<tool-executor>`; `execute-tool-call` validates untrusted arguments against
+  the schema before invoking a handler.
+- **Bounded agent loop** — `lisp-harness/agent` owns conversation, provider
+  resolution through context, model → tool call → observation turns, max-turn
+  protection, and structured model/tool step traces.
+- **Separated systems** — the tools layer, LLM layer, agent runtime, example
+  plugin, and tests are separate ASDF systems with a one-way dependency chain
+  from kernel upward, demonstrating the intended decoupling.
 
 ## Documentation
 
@@ -221,8 +300,13 @@ lisp-harness/
 
 ## Current limitations
 
-- No Agent Runtime, tool system, memory, sessions, workflows, or Emacs
-  interface yet; no concrete LLM HTTP provider adapters are implemented.
+- No concrete LLM HTTP provider adapters, memory/session persistence,
+  workflows, subagents, or Emacs interface yet.
+- Tool execution has no permission model, approval gate, or sandbox yet (M4);
+  handlers run in-process with validated argument plists.
+- The agent turn loop uses non-streaming `provider-complete`; streaming agent
+  loop integration is not implemented yet.
+- Agent/provider/tool operations are single-threaded; no concurrency guarantees.
 - Real provider adapters must resolve API credentials from environment or
   external configuration; no credentials belong in source or the abstraction.
 - Timeout enforcement uses SBCL's `sb-ext:with-timeout`; other implementations
@@ -233,7 +317,6 @@ lisp-harness/
 - Kernels cannot be restarted after shutdown; create a new kernel instance.
 - Version strings are numeric dotted components (for example `1.2.3`); semver
   pre-release and build metadata are not supported.
-- Kernel lifecycle operations are single-threaded; no concurrency guarantees.
 - Plugin manifests are local trusted files, and loading a plugin system executes
   its Lisp code through ASDF.
 - Plugin replacement is not transactional: if the new plugin fails to start,

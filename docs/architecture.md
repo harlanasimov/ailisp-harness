@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M2) and the
+This document describes the current architecture of Lisp Harness (M3) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M2)
+## Current scope (M3)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -30,8 +30,7 @@ kernel into a production-ready extension foundation:
   reporting (`versions.lisp`, `kernel.lisp`);
 - expanded FiveAM suite and `scripts/check.sh` (clean compile + tests).
 
-M2 adds a provider-independent LLM layer in the separate `lisp-harness/llm`
-system:
+M2 added a provider-independent LLM layer in `lisp-harness/llm`:
 
 - message, token usage, completion request/response, and stream event models;
 - generic-function completion and streaming protocols;
@@ -41,9 +40,18 @@ system:
   with exponential backoff, and per-attempt timeout handling;
 - context diagnostics integration for retry warnings.
 
-It intentionally does **not** implement the agent runtime, concrete LLM HTTP
-provider adapters, tools, memory, sessions, workflows, subagents, or the Emacs
-interface.
+M3 adds tools and the agent runtime in separate systems:
+
+- `lisp-harness/tools`: `<tool-call>`, `<tool-parameter>`,
+  `<tool-definition>`, argument schema validation, definition registry, and a
+  separate `<tool-executor>` behind `execute-tool-call`;
+- `lisp-harness/agent`: `<conversation>`, `<agent>`,
+  `<agent-run-result>`, structured `<model-step>`/`<tool-step>` trace, and a
+  bounded model → tool call → observation turn loop with max-turn protection.
+
+It intentionally does **not** implement concrete LLM HTTP provider adapters,
+hardened tool execution (permissions, approval, sandboxing), memory, sessions,
+workflows, subagents, or the Emacs interface.
 
 ## Layered view
 
@@ -52,9 +60,14 @@ interface.
   ┌─────────────────────────────────────────────┐
   │ Emacs interface / introspection             │  M7
   ├─────────────────────────────────────────────┤
-  │ Agent Runtime                               │  M3–M6
-  │  agent loop · tools · sessions · skills     │
-  │  workflows · subagents                      │
+  │ Sessions · Skills · Workflows · Subagents   │  M5–M6
+  ├─────────────────────────────────────────────┤
+  │ Agent Runtime (implemented M3)              │
+  │  conversation · bounded turn loop · trace   │
+  ├─────────────────────────────────────────────┤
+  │ Tools (implemented M3)                      │
+  │  definitions · registry · executor          │
+  │  (permissions / approval / sandbox: M4)     │
   ├─────────────────────────────────────────────┤
   │ LLM Provider abstraction (implemented M2)   │
   │  messages · requests · responses · streams  │
@@ -69,19 +82,21 @@ interface.
 ```
 
 The kernel is the foundation: it must remain independent of any specific
-capability. The LLM layer depends on the kernel for the context and diagnostics
-services; the kernel never depends on the LLM layer. Future agent, tool, and
-session modules will be built on top of these interfaces (or delivered as
-plugins), never inside the kernel.
+capability. Dependency direction is strictly one-way:
+`kernel ← tools ← llm ← agent`. Future session, skill, workflow, and subagent
+modules build on top of these interfaces (or ship as plugins), never inside the
+kernel.
 
 ## Source layout and ASDF systems
 
 | System | Path | Responsibility |
 | --- | --- | --- |
 | `lisp-harness` | `src/kernel/` | Core plugin kernel |
+| `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, executor |
 | `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
+| `lisp-harness/agent` | `src/agent/` | Conversation, bounded turn loop, step trace |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, LLM, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, and example plugin |
 
 Load order inside the core system is serial:
 
@@ -100,17 +115,37 @@ Load order inside the core system is serial:
 12. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
 13. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
 
+Load order inside `lisp-harness/tools` is serial:
+
+1. `package.lisp` — exports the public tools API.
+2. `protocol.lisp` — `execute-tool-call` generic.
+3. `conditions.lisp` — tool condition hierarchy.
+4. `tool-call.lisp` — `<tool-call>`.
+5. `definition.lisp` — parameters, definitions, `validate-tool-arguments`.
+6. `registry.lisp` — `<tool-registry>`.
+7. `executor.lisp` — `<tool-execution-context>`, `<tool-executor>`, execution method.
+
 Load order inside `lisp-harness/llm` is serial:
 
 1. `package.lisp` — exports the public LLM API.
 2. `protocol.lisp` — provider, stream, and retryability generics.
 3. `conditions.lisp` — LLM and provider condition hierarchy.
-4. `model.lisp` — messages, token usage, requests, responses, stream events.
+4. `model.lisp` — messages, tool-call metadata, token usage, requests, responses,
+   stream events.
 5. `errors.lisp` — status-code mapping and retryable error classification.
 6. `provider.lisp` — `<llm-provider>` base class and `<provider-registry>`.
 7. `retry.lisp` — retry policy, timeout helper, and `call-with-retry`.
 8. `fake.lisp` — deterministic `<fake-provider>` and `<fake-stream>`.
 9. `client.lisp` — `complete-with-context` and `stream-with-context`.
+
+Load order inside `lisp-harness/agent` is serial:
+
+1. `package.lisp` — exports the public agent API.
+2. `conditions.lisp` — agent condition hierarchy.
+3. `conversation.lisp` — `<conversation>`.
+4. `trace.lisp` — steps and `<agent-trace>`.
+5. `agent.lisp` — `<agent>`, `make-agent`, `<agent-run-result>`.
+6. `loop.lisp` — `run-agent` and the bounded turn loop.
 
 ## Packages
 
@@ -119,7 +154,9 @@ The project uses explicit package definitions and avoids accidental exports.
 | Package | Purpose |
 | --- | --- |
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, introspection, loader, conditions |
-| `lisp-harness.llm` | LLM model, provider protocol/registry, retry/errors, fake provider |
+| `lisp-harness.tools` | Tool calls, definitions, validation, registry, executor |
+| `lisp-harness.llm` | LLM model (including tool-call metadata), provider protocol/registry, retry/errors, fake provider |
+| `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -408,14 +445,17 @@ concrete LLM HTTP API.
 ### Message, request, and response model
 
 - `<message>` carries a `:role` (`:system`, `:user`, `:assistant`, or `:tool`)
-  and string `:content`. Constructors: `make-message`,
+  and string `:content`. Assistant messages may carry a list of `<tool-call>`
+  objects (`message-tool-calls`); tool messages may carry correlation metadata
+  `tool-call-id` and `tool-name`. Constructors: `make-message`,
   `make-system-message`, `make-user-message`, `make-assistant-message`,
   `make-tool-message`.
 - `<token-usage>` carries optional `prompt-tokens`, `completion-tokens`, and
   computed or explicit `total-tokens`. Constructed with `make-token-usage`.
 - `<completion-request>` carries `model` (non-empty string), non-empty
-  `messages` list, optional non-negative `temperature`, and optional positive
-  `max-tokens`. Constructed with `make-completion-request`.
+  `messages` list, optional non-negative `temperature`, optional positive
+  `max-tokens`, and optional `tools` list of `<tool-definition>` objects.
+  Constructed with `make-completion-request`.
 - `<completion-response>` carries an `:assistant` `<message>`,
   `finish-reason`, `model`, and optional `<token-usage>`. Constructed with
   `make-completion-response`.
@@ -492,8 +532,10 @@ access:
 
 - Completion behaviors: success strings, prebuilt `<completion-response>`
   objects, condition objects, or plists with `:content`, `:finish-reason`,
-  `:usage`, `:model`, `:delay`, and error keys (`:error`, `:kind`, `:status`,
-  `:message`, `:cause`, `:retry-after`).
+  `:usage`, `:model`, `:delay`, `:tool-calls` (list of `<tool-call>` objects or
+  `(:id ... :name ... :arguments ...)` plists), and error keys (`:error`,
+  `:kind`, `:status`, `:message`, `:cause`, `:retry-after`). When tool calls are
+  present without an explicit finish reason, `:tool-calls` is used.
 - Stream behaviors: strings, condition objects, or plists with `:deltas` or
   explicit `:events`, `:finish-reason`, `:usage`, `:delay`, `:chunk-delay`,
   setup error keys, and optional `:mid-error` after `:after` events.
@@ -507,6 +549,150 @@ The abstraction contains no credentials and no hardcoded API keys. Real provider
 adapters introduced later must resolve credentials from environment variables or
 external configuration, never from source literals, and must not log or persist
 secrets. The fake provider needs no credentials.
+
+## Tools and separated execution (M3)
+
+The `lisp-harness/tools` system separates descriptive tool definitions from
+execution so policy, approval, and sandboxing can be added in M4 without
+changing tool metadata or model-facing schemas.
+
+### Tool calls
+
+`<tool-call>` represents a model-requested invocation:
+
+- `tool-call-id`: non-empty correlation string;
+- `tool-call-name`: non-nil symbol identifying the tool;
+- `tool-call-arguments`: property list with non-nil symbol keys (copied).
+
+Invalid values signal `invalid-tool-call`.
+
+### Tool parameters and definitions
+
+- `<tool-parameter>` declares `name`, `type` (Common Lisp type specifier,
+  default `T`), `description`, `required-p`, and optional `default` with
+  `default-supplied-p`. Invalid declarations signal
+  `invalid-tool-parameter`; a default that fails its declared type is rejected.
+- `<tool-definition>` holds `id`, `description`, and a list of unique
+  `<tool-parameter>` objects. Definitions contain **no executable code** and
+  signal `invalid-tool-definition` when malformed.
+- `tool-definition-find-parameter` looks up a parameter by name.
+- `validate-tool-arguments` checks that arguments form a proper property list,
+  rejects non-symbol/duplicate/unknown keys, enforces required parameters and
+  parameter types, applies defaults, and returns a normalized plist ordered by
+  the definition's parameters. Failures signal `invalid-tool-arguments` with
+  tool id, original arguments, and reason.
+
+### Definition registry
+
+`<tool-registry>` stores definitions by id in registration order
+(`make-tool-registry`, `tool-registry-register`, `tool-registry-find`,
+`tool-registry-remove`, `tool-registry-definitions`, `tool-registry-ids`).
+Registering a duplicate id signals `duplicate-tool`. The registry never
+executes tools.
+
+### Execution layer
+
+- `<tool-execution-context>` carries an optional kernel `context` and the
+  `<tool-definition>` used for per-call validation.
+- `<tool-executor>` maps tool ids to handler functions independently of the
+  definition registry (`make-tool-executor`, `tool-executor-register`,
+  `tool-executor-find`, `tool-executor-unregister`, `tool-executor-ids`).
+  `make-tool-executor :handlers` accepts a plist of ids to function designators.
+  Duplicate handlers signal `duplicate-tool-handler`; malformed or non-callable
+  handlers signal `invalid-tool-handler`.
+- `execute-tool-call (executor tool-call execution-context)` is the stable
+  execution entry point:
+  1. looks up the handler for `tool-call-name`; missing handlers signal
+     `unknown-tool-handler`;
+  2. when the execution context carries a definition, validates and normalizes
+     arguments with `validate-tool-arguments`;
+  3. invokes the handler as `(arguments execution-context)` and returns its
+     result. Handler errors propagate to the caller.
+
+M4 will wrap or specialize this execution layer with permissions, approval
+hooks, and filesystem/process boundaries.
+
+## Agent runtime loop (M3)
+
+The `lisp-harness/agent` system implements a bounded, tool-calling agent loop
+on top of the LLM provider abstraction and tool protocol. Agent state is kept
+in the agent instance (conversation and trace); persistent session storage is
+deferred to M5.
+
+### Conversation
+
+`<conversation>` is an append-only message history owned by an agent:
+
+- `make-conversation` accepts initial `:messages` and an optional
+  `:system-prompt` prepended as a `:system` message;
+- `conversation-append-message` / `conversation-append-messages` append
+  validated `<message>` objects;
+- `conversation-messages` returns a fresh chronological list;
+  `conversation-length` and `conversation-last-message` inspect state.
+
+### Agent configuration
+
+`<agent>` (created with `make-agent`) holds:
+
+- `context` — kernel `<context>` used for provider resolution and tool
+  execution context;
+- `provider-id` and `model` — resolved through `complete-with-context` at run
+  time;
+- `conversation` — `<conversation>` (or a new one seeded with
+  `:system-prompt`);
+- `tool-registry` and `tool-executor` — tool definitions and execution handlers;
+- `trace` — `<agent-trace>`;
+- `max-turns` — positive turn budget (default 8);
+- `temperature`, `max-tokens` — optional request settings;
+- `retry-policy`, `timeout` — provider retry/timeout settings.
+
+Invalid settings signal `invalid-agent-configuration`.
+
+### Bounded turn loop
+
+`run-agent (agent &key max-turns)` enforces a reentrancy guard
+(`agent-already-running`) and resets the running flag in `unwind-protect`. Each
+turn:
+
+1. Builds a `<completion-request>` from the current conversation, model,
+   temperature/max-tokens, and the registry's tool definitions.
+2. Calls `complete-with-context` with the agent's context, provider id, retry
+   policy, and timeout.
+3. Records a `<model-step>` (request and response) and appends the assistant
+   message to the conversation.
+4. If the assistant message has `message-tool-calls`, executes them in order:
+   - looks up the `<tool-definition>` (missing definitions become `unknown-tool`
+     errors);
+   - creates a `<tool-execution-context>` with the kernel context and
+     definition and calls `execute-tool-call`;
+   - converts the handler result to text, appends a `:tool` `<message>` with
+     `tool-call-id`/`tool-name`, and records a `<tool-step>`;
+   - on any execution error, appends an observation beginning with
+     `"Tool error:"` and records an errored `<tool-step>` with the condition;
+   - continues to the next turn after all tool calls.
+5. If there are no tool calls, returns an `<agent-run-result>` with stop reason
+   `:completed`.
+
+If the turn budget is exhausted, the loop stops with stop reason `:max-turns`.
+Provider failures record an errored `<model-step>` and are re-signaled.
+
+### Structured step trace
+
+Every trace step is an `<agent-step>` with `index` (1-based, assigned by
+`agent-trace-add-step`), `turn`, `kind`, `status` (`:ok` or `:error`), and
+optional error `condition`:
+
+- `<model-step>` (`:model-call`) carries the request and optional response;
+- `<tool-step>` (`:tool-call`) carries the `<tool-call>`, raw arguments, and
+  observation result.
+
+`<agent-trace>` supports `agent-trace-add-step`, `agent-trace-steps` (fresh
+chronological list), `agent-trace-length`, and `agent-trace-clear`.
+
+### Run result
+
+`<agent-run-result>` exposes `final-message`, `stop-reason` (`:completed` or
+`:max-turns`), `turns` (model calls performed), and `last-response`.
 
 ## Example plugin
 
@@ -555,31 +741,49 @@ harness-error
 │   ├── unknown-plugin-descriptor
 │   ├── plugin-load-error
 │   └── invalid-plugin-instance
-└── llm-error
-    ├── invalid-llm-message
-    ├── invalid-completion-request
-    ├── invalid-completion-response
-    ├── invalid-stream-event
-    ├── invalid-retry-policy
-    ├── provider-registry-missing
-    ├── unknown-provider
-    ├── duplicate-provider
-    └── provider-error
-        ├── provider-timeout-error
-        ├── provider-rate-limit-error
-        ├── provider-transient-error
-        ├── provider-authentication-error
-        ├── provider-invalid-request-error
-        ├── provider-response-error
-        └── provider-unexpected-error
+├── llm-error
+│   ├── invalid-llm-message
+│   ├── invalid-completion-request
+│   ├── invalid-completion-response
+│   ├── invalid-stream-event
+│   ├── invalid-retry-policy
+│   ├── provider-registry-missing
+│   ├── unknown-provider
+│   ├── duplicate-provider
+│   └── provider-error
+│       ├── provider-timeout-error
+│       ├── provider-rate-limit-error
+│       ├── provider-transient-error
+│       ├── provider-authentication-error
+│       ├── provider-invalid-request-error
+│       ├── provider-response-error
+│       └── provider-unexpected-error
+├── tool-error
+│   ├── invalid-tool-call
+│   ├── invalid-tool-parameter
+│   ├── invalid-tool-definition
+│   ├── invalid-tool-arguments
+│   ├── invalid-tool-handler
+│   ├── duplicate-tool
+│   ├── unknown-tool
+│   ├── duplicate-tool-handler
+│   └── unknown-tool-handler
+└── agent-error
+    ├── invalid-agent-configuration
+    └── agent-already-running
 ```
 
 Conditions carry reader accessors for programmatic inspection.
 
 ## Boundaries and non-goals
 
-- The kernel must not depend on agent runtime, LLM, tool, or session modules.
-  The LLM layer depends on the kernel, never the reverse.
+- Dependency direction is one-way: `kernel ← tools ← llm ← agent`. The kernel
+  must not depend on tools, LLM, agent, or session modules.
+- Tool definitions contain no executable code; execution lives in
+  `<tool-executor>` so M4 can add permission, approval, and sandbox layers.
+- The agent loop currently uses non-streaming `provider-complete`; streaming
+  agent loop integration is deferred.
+- Agent/provider/tool operations are single-threaded; no concurrency guarantees.
 - Kernel lifecycle operations are single-threaded; no concurrency guarantees.
 - Kernels are not restartable after `:stopped`.
 - Plugin manifests are local trusted files; loading a plugin system executes
@@ -592,5 +796,6 @@ Conditions carry reader accessors for programmatic inspection.
   environment/configuration by future adapters and never hardcoded.
 - Timeout enforcement is SBCL-specific (`sb-ext:with-timeout`); retries do not
   replay mid-stream failures; backoff has no jitter.
-- LLM output is untrusted by policy; future tool execution must enforce
-  permissions and approval separately from tool definitions.
+- LLM output and model-suggested tool arguments are untrusted; argument schema
+  validation exists, but M4 must enforce permissions, approval, and
+  filesystem/process boundaries before arbitrary tool execution.

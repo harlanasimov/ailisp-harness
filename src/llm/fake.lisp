@@ -22,8 +22,10 @@ Completion behavior forms:
 - a string: successful assistant text response;
 - a <COMPLETION-RESPONSE>: returned as-is;
 - an error condition: signaled;
-- a plist: :CONTENT, :FINISH-REASON, :USAGE, :MODEL, :DELAY, and either
-  :ERROR (condition or error spec) or :KIND/:STATUS/:MESSAGE/:CAUSE/:RETRY-AFTER.
+- a plist: :CONTENT, :FINISH-REASON, :USAGE, :MODEL, :DELAY, :TOOL-CALLS
+  (list of <TOOL-CALL> objects or (:ID ... :NAME ... :ARGUMENTS ...) plists),
+  and either :ERROR (condition or error spec) or
+  :KIND/:STATUS/:MESSAGE/:CAUSE/:RETRY-AFTER.
 
 Stream behavior forms:
 - a string: one text delta followed by a :STOP finish;
@@ -148,6 +150,18 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
             :message (format nil "Invalid usage ~S for fake provider ~S."
                              usage (provider-id provider))))))
 
+(defun %normalize-fake-tool-call (provider spec)
+  (cond
+    ((typep spec '<tool-call>) spec)
+    ((and (listp spec) spec)
+     (make-tool-call :id (getf spec :id)
+                     :name (getf spec :name)
+                     :arguments (getf spec :arguments nil)))
+    (t
+     (error 'provider-response-error
+            :provider-id (provider-id provider)
+            :message (format nil "Invalid fake tool call ~S." spec)))))
+
 (defun %process-fake-complete-behavior (provider request behavior)
   (cond
     ((typep behavior 'error)
@@ -164,17 +178,29 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
      (let ((error-condition (%fake-behavior-error provider behavior)))
        (when error-condition
          (error error-condition)))
-     (let ((content (getf behavior :content ""))
-           (finish-reason (getf behavior :finish-reason :stop))
-           (usage (%normalize-usage provider (getf behavior :usage)))
-           (model (getf behavior :model (completion-request-model request))))
+     (let* ((has-tool-calls (%plist-has-key-p behavior :tool-calls))
+            (tool-call-specs (when has-tool-calls (getf behavior :tool-calls)))
+            (tool-calls
+              (progn
+                (when (and has-tool-calls (not (listp tool-call-specs)))
+                  (error 'provider-response-error
+                         :provider-id (provider-id provider)
+                         :message (format nil "Fake completion :TOOL-CALLS must be a list, got ~S."
+                                          tool-call-specs)))
+                (mapcar (lambda (spec) (%normalize-fake-tool-call provider spec))
+                        tool-call-specs)))
+            (content (getf behavior :content ""))
+            (finish-reason (getf behavior :finish-reason
+                                 (if tool-calls :tool-calls :stop)))
+            (usage (%normalize-usage provider (getf behavior :usage)))
+            (model (getf behavior :model (completion-request-model request))))
        (unless (stringp content)
          (error 'provider-response-error
                 :provider-id (provider-id provider)
                 :message (format nil "Fake completion :CONTENT must be a string, got ~S."
                                  content)))
        (make-completion-response
-        :message (make-assistant-message content)
+        :message (make-assistant-message content :tool-calls tool-calls)
         :finish-reason finish-reason
         :model model
         :usage usage)))

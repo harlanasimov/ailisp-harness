@@ -51,6 +51,14 @@
   :in :lisp-harness.llm
   :description "Retry policy, timeout, error mapping, and client helper tests.")
 
+(def-suite :lisp-harness.tools
+  :in :lisp-harness
+  :description "Tool call, definition, registry, and execution tests.")
+
+(def-suite :lisp-harness.agent
+  :in :lisp-harness
+  :description "Agent conversation, trace, and bounded turn loop tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

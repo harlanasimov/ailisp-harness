@@ -487,3 +487,125 @@ The fake provider requires no credentials.
   their acceptance criteria.
 - Tests for real adapters will use fake transports or injected credential
   providers rather than live secrets.
+
+## ADR-0021: Tool definitions separated from tool execution
+
+**Status:** Accepted (M3)
+
+**Context:** Tool descriptions are model-facing metadata, while execution must
+later enforce permissions, approvals, and filesystem/process boundaries. Mixing
+executable handlers into definitions would make policy insertion brittle and
+couple schemas to implementation details.
+
+**Decision:** Introduce a separate `lisp-harness/tools` system (below LLM and
+agent) with:
+
+- `<tool-call>` for model-requested invocations (id, symbol name, arguments
+  plist);
+- `<tool-parameter>` and `<tool-definition>` as pure metadata;
+- `validate-tool-arguments` for untrusted argument schema validation
+  (required/type/defaults/unknown/duplicate keys);
+- `<tool-registry>` storing definitions only;
+- `<tool-executor>` storing handler functions separately, accessed exclusively
+  through the `execute-tool-call` generic function with
+  `<tool-execution-context>`.
+
+Handlers receive `(normalized-arguments execution-context)`. Handler errors
+propagate to the caller (the agent loop converts them to observations).
+
+**Consequences:**
+
+- Definitions contain no code and can be rendered/transmitted by providers.
+- Execution can be wrapped or specialized in M4 without changing definitions or
+  the LLM protocol.
+- Definition registry and handler executor must be wired together explicitly by
+  the application/agent.
+- Argument validation is structural and type-based; permission checks remain a
+  separate M4 concern.
+
+## ADR-0022: Agent state and bounded turn loop
+
+**Status:** Accepted (M3)
+
+**Context:** The runtime needs a tool-calling loop over the LLM abstraction with
+explicit bounds, deterministic testability, and separation from persistent
+session state (M5).
+
+**Decision:** Introduce a separate `lisp-harness/agent` system depending on
+kernel, tools, and LLM. An `<agent>` owns its context, provider id, model,
+`<conversation>`, tool registry/executor, `<agent-trace>`, turn budget
+(`max-turns`, default 8), request options (temperature/max-tokens), and
+retry/timeout settings. `run-agent` enforces a reentrancy guard, resets it in
+`unwind-protect`, and runs up to `max-turns` turns:
+
+1. build a completion request from the conversation and registered tool
+   definitions;
+2. call `complete-with-context`;
+3. append the assistant message;
+4. execute each requested tool call, append a `:tool` observation message, and
+   continue;
+5. finish with `:completed` when no tool calls remain, or `:max-turns` when the
+   budget is exhausted.
+
+Provider failures record an errored `<model-step>` and are re-signaled. Tool
+execution failures are converted into `"Tool error: ..."` observations and
+errored `<tool-step>`s so the model can react and the loop continues.
+
+**Consequences:**
+
+- Agent state is in-memory and instance-scoped; no global state; sessions can
+  persist the conversation later.
+- Runs are deterministic with the fake provider and bounded even when the model
+  always requests tools.
+- Tool failures degrade gracefully into model-visible observations; model
+  failures remain fatal to the run.
+- The loop is synchronous and non-streaming; streaming integration is deferred.
+- Conversation is mutable and append-only across repeated runs; callers may seed
+  or extend it directly.
+
+## ADR-0023: Structured model and tool step trace
+
+**Status:** Accepted (M3)
+
+**Context:** Debugging and later Emacs introspection need a structured record
+of what the agent did, not free-form logs.
+
+**Decision:** Model the trace as `<agent-trace>` containing indexed
+`<agent-step>` subclasses: `<model-step>` (`:model-call`, request/response) and
+`<tool-step>` (`:tool-call`, tool-call, raw arguments, observation result).
+Each step carries 1-based `index`, `turn`, `status` (`:ok`/`:error`), and
+optional error `condition`. Trace operations return fresh step lists and support
+clearing.
+
+**Consequences:**
+
+- Tests and UIs can inspect every model and tool step with status and error
+  causes.
+- Trace accumulates across repeated runs on the same agent until cleared.
+- Full prompt/response payloads are retained in trace steps; future session or
+  logging layers must consider redaction/size limits.
+
+## ADR-0024: Tool-call protocol in the LLM message and request model
+
+**Status:** Accepted (M3)
+
+**Context:** Providers must advertise available tools and return assistant tool
+calls plus correlate tool observations with calls. The tool layer already owns
+tool definitions; duplicating schemas in the LLM system would be redundant.
+
+**Decision:** Keep the tools system below the LLM system
+(`kernel ← tools ← llm ← agent`). Extend LLM `<message>` with assistant
+`tool-calls` and tool message `tool-call-id`/`tool-name` metadata; extend
+`<completion-request>` with an optional `tools` list of `<tool-definition>`
+objects. Fake provider completion behaviors gain `:tool-calls` scripting
+support and default finish reason `:tool-calls` when calls are present.
+
+**Consequences:**
+
+- One canonical tool schema is shared between agent requests and provider
+  serialization.
+- LLM depends on tools; tools remain independent of LLM.
+- Existing M2 message/request constructors remain backward compatible through
+  optional keyword arguments and NIL defaults.
+- Provider adapters must serialize `<tool-definition>` metadata to wire formats
+  when implemented.

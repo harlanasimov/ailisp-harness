@@ -20,10 +20,24 @@
                              (:file "loader"))))
   :in-order-to ((test-op (test-op "lisp-harness-tests"))))
 
+(asdf:defsystem "lisp-harness/tools"
+  :description "Tool calls, descriptive tool definitions, definition registry, and separated tool execution."
+  :version "0.1.0"
+  :depends-on ("lisp-harness")
+  :pathname "src/tools"
+  :serial t
+  :components ((:file "package")
+               (:file "protocol")
+               (:file "conditions")
+               (:file "tool-call")
+               (:file "definition")
+               (:file "registry")
+               (:file "executor")))
+
 (asdf:defsystem "lisp-harness/llm"
   :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, retries, timeouts, error mapping, and a deterministic fake provider."
   :version "0.1.0"
-  :depends-on ("lisp-harness")
+  :depends-on ("lisp-harness" "lisp-harness/tools")
   :pathname "src/llm"
   :serial t
   :components ((:file "package")
@@ -35,6 +49,19 @@
                (:file "retry")
                (:file "fake")
                (:file "client")))
+
+(asdf:defsystem "lisp-harness/agent"
+  :description "Agent runtime: conversation model, bounded model/tool turn loop, and structured step trace."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm")
+  :pathname "src/agent"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "conversation")
+               (:file "trace")
+               (:file "agent")
+               (:file "loop")))
 
 (asdf:defsystem "lisp-harness/plugin-example"
   :description "Minimal example plugin demonstrating the lisp-harness plugin protocol."
