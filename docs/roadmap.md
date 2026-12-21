@@ -230,11 +230,42 @@ Delivered:
 warnings and all checks passing; dependency direction remains one-way with
 orchestration above kernel/tools/LLM/agent.
 
-## M7 — Emacs-native interface (next)
+## M7 — Emacs-native interface (complete)
 
-- Slime/Slynk-friendly control commands.
-- Runtime introspection in Emacs buffers.
-- Inspect kernel state, plugins, sessions, and agent traces.
+Goal: expose runtime introspection through SLY/SLIME-friendly control commands
+and render it in project-local Emacs buffers without modifying global Emacs
+configuration.
+
+Delivered:
+
+1. **Control plane** — `lisp-harness/control` system with `<control-plane>`
+   registries for kernels, agents, and session stores, explicit/default plane
+   selection, case-insensitive fallback lookup, and typed control conditions.
+2. **Slime/Slynk-friendly inspection commands** — deterministic data functions
+   (`kernel-data`, `plugins-data`, `sessions-data`, `session-data`,
+   `agents-data`, `agent-trace-data`) and readable render strings
+   (`render-kernel`, `render-plugins`, `render-sessions`, `render-session`,
+   `render-agents`, `render-agent-trace`) for kernel state/plugins, sessions,
+   and agent conversations/traces.
+3. **Emacs package** — project-local `emacs/lisp-harness.el` with read-only
+   `lisp-harness-mode` buffers, refresh (`g`)/quit (`q`) bindings, SLY/SLIME or
+   injected-evaluator transport, and commands for kernel, plugins, sessions,
+   session details, agents, and agent traces.
+4. **Tests and checks** — Lisp `:lisp-harness.control` FiveAM suite plus Emacs
+   ERT tests (`emacs/lisp-harness-test.el`) and `scripts/check-emacs.sh`
+   performing warning-as-error byte compilation and ERT execution in a
+   temporary directory; `scripts/check.sh` invokes it when Emacs is available.
+
+**Acceptance verification:** `./scripts/check.sh` passes with zero SBCL
+compiler warnings, all FiveAM checks, warning-free Emacs byte compilation, and
+all ERT tests; no user global Emacs/SBCL configuration is modified.
+
+## Next extension candidates
+
+- Concrete LLM HTTP provider adapters with external credential resolution.
+- Optional session persistence hooks and workflow result persistence.
+- Parallel subagent execution and richer budget/approval policies.
+- Richer Emacs UI (structured widgets, live refresh, interactive approvals).
 
 ## Out of scope for now
 

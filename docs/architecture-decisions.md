@@ -922,3 +922,85 @@ should be visible in structured results and agent traces.
   observes a tool error and continues until completion or turn budget.
 - Orchestration is sequential and single-threaded; parallel subagents and
   cross-context service copying policies are deferred.
+
+## ADR-0032: Explicit control plane with SLY/SLIME-friendly inspection commands
+
+**Status:** Accepted (M7)
+
+**Context:** Emacs commands need a stable way to inspect kernels, plugins,
+sessions, and agent traces from a connected Lisp image without coupling core
+modules to the Emacs interface or relying on global mutable state. SLY/SLIME
+eval transports reliably carry simple strings/lists, while arbitrary CLOS
+objects are awkward to marshal and unsafe to assume.
+
+**Decision:**
+
+- Add `lisp-harness/control` above kernel, tools, LLM, agent, and session,
+  providing an explicit `<control-plane>` with insertion-ordered registries for
+  kernels, agents, and session stores. Registration validates ids (non-nil
+  symbol or non-empty string) and object types; duplicates/unknown entries
+  signal typed control conditions.
+- Support explicit `plane` arguments on all inspection/registry operations and
+  an optional `*control-plane*` default used only when callers omit a plane;
+  `install-control-plane`/`default-control-plane` manage it and missing default
+  signals `control-plane-missing`. Core modules never read the default.
+- Expose paired deterministic data functions (plists of simple values) and
+  readable render functions (single strings) for kernel state/plugins, session
+  lists/details, agent lists, and agent conversation/trace details. Data
+  functions convert model/tool steps, messages, requests/responses, usage, and
+  error conditions (report text plus original condition type name) into plain
+  plists; render functions format the same information for Emacs buffers.
+- Session selection defaults to the first session and first store when ids are
+  NIL; agent/kernel selection defaults to the first registered entry. Lookup
+  supports case-insensitive symbol-name/string fallback for interactive input
+  while registration uses exact equality.
+
+**Consequences:**
+
+- Control commands are callable directly from a SLY/SLIME REPL or any external
+  evaluator and return marshal-friendly values.
+- Multiple kernels/agents/stores can coexist; callers can inject explicit planes
+  in tests or scripts, while Emacs has a single named default entry point.
+- The optional default plane is a control-layer convenience, not core global
+  runtime state; callers needing strict isolation should pass planes explicitly.
+- Inspection is read-only; control has no agent execution or mutating runtime
+  operations beyond registry management.
+
+## ADR-0033: Project-local Emacs read-only buffers with injectable transport
+
+**Status:** Accepted (M7)
+
+**Context:** Emacs integration must work with either SLY or SLIME and be
+testable without a live Lisp server, while leaving user global Emacs
+configuration untouched.
+
+**Decision:**
+
+- Provide `emacs/lisp-harness.el` as a standalone project-local package loaded
+  explicitly by users. It defines `lisp-harness-mode` derived from
+  `special-mode` with read-only buffers, `g` refresh, and `q` quit bindings.
+- Abstract evaluation through `lisp-harness--eval`, which uses
+  `lisp-harness-eval-function` when set, else `sly-eval` when available, else
+  `slime-eval`, else signals `user-error`. Commands build quoted Lisp forms
+  calling `lisp-harness.control:render-*` and display formatted results in
+  fixed named buffers; empty interactive prompts pass NIL to select first
+  entries.
+- Store each buffer's refresh closure in a buffer-local variable and set
+  `revert-buffer-function`; refresh re-evaluates the same form, and buffer
+  content is coerced with `format "%s"` for tolerance of non-string results.
+- Provide ERT tests using an injected evaluation function to assert exact forms,
+  read-only behavior, refresh, and coercion. `scripts/check-emacs.sh` copies
+  sources into a temporary directory, byte-compiles with
+  `byte-compile-error-on-warn` enabled, and runs ERT; `scripts/check.sh` invokes
+  it when Emacs is present.
+
+**Consequences:**
+
+- No global Emacs configuration or keybindings are modified; users explicitly
+  add load-path, require the package, and bind keys if desired.
+- The Elisp layer is deterministic and testable without SLY/SLIME; it relies on
+  SLY/SLIME being available in real use or an application-provided evaluator.
+- Buffers are synchronous read-only text snapshots with manual refresh; live
+  updates, structured widgets, and interactive UI flows remain future work.
+- Render command names and data shapes form the contract between Lisp control
+  and Emacs; changing them requires updating both sides and tests.

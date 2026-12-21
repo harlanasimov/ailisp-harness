@@ -71,6 +71,10 @@
   :in :lisp-harness
   :description "Skills, workflows, and subagent orchestration tests.")
 
+(def-suite :lisp-harness.control
+  :in :lisp-harness
+  :description "Emacs/SLY control plane and inspection tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

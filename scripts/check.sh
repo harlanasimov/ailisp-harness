@@ -12,6 +12,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "lisp-harness/agent" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/session" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/orchestration" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/control" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/plugin-example" :force t)' \
   --eval '(asdf:compile-system "lisp-harness-tests" :force t)' 2>&1)"
 
@@ -23,3 +24,9 @@ fi
 
 echo "Clean compilation: no warnings."
 ./scripts/run-tests.sh
+
+if command -v emacs >/dev/null 2>&1; then
+  ./scripts/check-emacs.sh
+else
+  echo "Emacs not found; skipping Emacs interface checks."
+fi

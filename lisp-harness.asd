@@ -92,6 +92,18 @@
                (:file "workflow")
                (:file "subagent")))
 
+(asdf:defsystem "lisp-harness/control"
+  :description "SLY/SLIME-friendly control plane and read-only inspection for kernels, plugins, sessions, and agent traces."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
+               "lisp-harness/agent" "lisp-harness/session")
+  :pathname "src/control"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "plane")
+               (:file "inspect")))
+
 (asdf:defsystem "lisp-harness/plugin-example"
   :description "Minimal example plugin demonstrating the lisp-harness plugin protocol."
   :version "0.1.0"

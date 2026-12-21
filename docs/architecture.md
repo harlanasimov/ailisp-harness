@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M6) and the
+This document describes the current architecture of Lisp Harness (M7) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M6)
+## Current scope (M7)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -103,15 +103,32 @@ M6 added skills, workflows, and subagents in `lisp-harness/orchestration`:
   loading/selection, templates, workflow success/error/budgets, isolation,
   subagent tool/turn budgets, provider failures, and task orchestration.
 
+M7 added Emacs-native inspection in `lisp-harness/control` and
+`emacs/lisp-harness.el`:
+
+- explicit `<control-plane>` registries for kernels, agents, and session stores
+  with duplicate/unknown/invalid-id conditions and an optional default plane
+  used by SLY/SLIME/Emacs entry points;
+- SLY/SLIME-friendly read-only control commands returning deterministic
+  inspection plists (`kernel-data`, `plugins-data`, `sessions-data`,
+  `session-data`, `agents-data`, `agent-trace-data`) and formatted render strings
+  (`render-kernel`, `render-plugins`, `render-sessions`, `render-session`,
+  `render-agents`, `render-agent-trace`);
+- project-local Emacs Lisp `emacs/lisp-harness.el` with `lisp-harness-mode`
+  read-only buffers, refresh/quit bindings, SLY/SLIME/injected-evaluator
+  transport, and inspection commands;
+- Lisp `:lisp-harness.control` FiveAM tests plus Emacs ERT tests and
+  `scripts/check-emacs.sh` byte-compilation with warnings as errors.
+
 It intentionally does **not** implement concrete LLM HTTP provider adapters,
-OS-level sandboxing, concurrency, or the Emacs interface.
+OS-level sandboxing, or concurrency.
 
 ## Layered view
 
 ```text
-        Future layers (not implemented yet)
   ┌─────────────────────────────────────────────┐
-  │ Emacs interface / introspection             │  M7
+  │ Emacs-native interface (implemented M7)     │
+  │  SLY/SLIME control plane · read-only buffers│
   ├─────────────────────────────────────────────┤
   │ Orchestration (implemented M6)              │
   │  skills · workflows · isolated subagents    │
@@ -140,9 +157,10 @@ OS-level sandboxing, concurrency, or the Emacs interface.
 
 The kernel is the foundation: it must remain independent of any specific
 capability. Dependency direction is strictly one-way:
-`kernel ← tools ← llm ← agent`, with `session` and `orchestration` as separate
-consumers above the agent runtime. Future interfaces build on top of these
-layers (or ship as plugins), never inside the kernel.
+`kernel ← tools ← llm ← agent`, with `session`, `orchestration`, and `control`
+as separate consumers above the agent runtime (control also depends on session
+for inspection). Future interfaces build on top of these layers (or ship as
+plugins), never inside the kernel.
 
 ## Source layout and ASDF systems
 
@@ -154,8 +172,10 @@ layers (or ship as plugins), never inside the kernel.
 | `lisp-harness/agent` | `src/agent/` | Conversation, bounded turn loop, step trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, serialization, stores, replay, inspection |
 | `lisp-harness/orchestration` | `src/orchestration/` | Skills, workflows, isolated budgeted subagents |
+| `lisp-harness/control` | `src/control/` | Control-plane registries and read-only Emacs/SLY inspection |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, session, orchestration, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, session, orchestration, control, and example plugin |
+| `emacs/lisp-harness.el` | `emacs/` | Emacs Lisp inspection buffers/commands (separate, not an ASDF system) |
 
 Load order inside the core system is serial:
 
@@ -231,6 +251,16 @@ Load order inside `lisp-harness/orchestration` is serial:
 6. `subagent.lisp` — `<subagent>`, isolated contexts, budgeted executor,
    results, `run-subagent`, `run-subagent-tasks`.
 
+Load order inside `lisp-harness/control` is serial:
+
+1. `package.lisp` — exports the public control API.
+2. `conditions.lisp` — control-plane condition hierarchy.
+3. `plane.lisp` — `<control-plane>`, registries, default plane, id lookup.
+4. `inspect.lisp` — data conversion and formatted render functions.
+
+The Emacs Lisp interface lives outside ASDF in `emacs/lisp-harness.el` with
+tests in `emacs/lisp-harness-test.el`.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -243,6 +273,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
 | `lisp-harness.orchestration` | Skills/loading/selection, workflow definitions/execution, isolated budgeted subagents |
+| `lisp-harness.control` | Control-plane registries and kernel/plugin/session/agent inspection data and renderers |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -1011,6 +1042,66 @@ budgeted subagents.
   isolated invocations with fresh contexts and budgets, returning results in
   order.
 
+## Emacs-native interface (M7)
+
+The `lisp-harness/control` system provides a read-only control plane and
+inspection commands designed to be called from SLY/SLIME or any external
+evaluator. The Emacs Lisp package `emacs/lisp-harness.el` renders their results
+in read-only buffers.
+
+### Control plane and registries
+
+- `<control-plane>` explicitly registers kernels, agents, and session stores
+  keyed by non-nil symbol or non-empty string ids, preserving registration
+  order. Operations: `control-kernel-register/find/remove/ids`,
+  `control-agent-register/find/remove/ids`, and
+  `control-store-register/find/remove/ids`. Duplicate ids signal
+  `duplicate-control-entry`; invalid ids signal `invalid-control-id`; lookup
+  failures signal `unknown-control-entry`.
+- `*control-plane*` is an optional default plane used only when command callers
+  omit an explicit `plane`; `install-control-plane`/`default-control-plane`
+  manage it and missing defaults signal `control-plane-missing`.
+- Lookup by omitting an id selects the first registered entry. Lookup by a
+  symbol/string differing only in case or symbol-name falls back to a
+  case-insensitive name match, which makes Emacs string prompts convenient while
+  preserving exact ids for registration.
+
+### Inspection data and Slime/Slynk-friendly commands
+
+All inspection functions accept an optional explicit `plane`; when omitted they
+use `*control-plane*`. They return deterministic plists or formatted strings
+that SLY/SLIME can marshal as simple values:
+
+- Kernel/plugins: `kernel-data` (id, state, start order, context keys, plugin
+  plists), `plugins-data`, `render-kernel`, `render-plugins`.
+- Sessions: `sessions-data` (summary plists with `:store-id`),
+  `session-data` (summary plus message and step plists),
+  `render-sessions`, `render-session`. Session id NIL selects the first stored
+  session; store id NIL selects the first store.
+- Agent traces: `agents-data` (id/provider/model/running/message and step
+  counts), `agent-trace-data` (conversation message plists and structured step
+  plists), `render-agents`, `render-agent-trace`. Agent id NIL selects the first
+  registered agent.
+- Message plists carry role/content/tool-call metadata. Model step plists carry
+  request model/message count/tool ids and response message/finish/model/usage
+  data; tool step plists carry call id/name/arguments/result; error conditions
+  are represented as report text plus original condition type name.
+
+### Emacs buffers and transport
+
+- `emacs/lisp-harness.el` evaluates Lisp control forms through `sly-eval`, then
+  `slime-eval`, or an injected `lisp-harness-eval-function` (used for tests and
+  custom transports); with none available it signals a user error.
+- Commands `lisp-harness-kernel`, `lisp-harness-plugins`,
+  `lisp-harness-sessions`, `lisp-harness-session`,
+  `lisp-harness-agents`, and `lisp-harness-agent-trace` evaluate the matching
+  render command and display the string in a read-only `lisp-harness-mode`
+  buffer (derived from `special-mode`). Session/agent prompts accept an empty
+  string to select the first entry.
+- `g` refreshes the buffer by re-evaluating its form, `q` quits the window, and
+  buffer refresh functions are buffer-local. Loading the package does not alter
+  global Emacs configuration or keybindings.
+
 ## Example plugin
 
 `lisp-harness/plugin-example` demonstrates the protocol:
@@ -1102,26 +1193,31 @@ harness-error
 │   ├── session-store-missing
 │   ├── unknown-session
 │   └── session-persistence-error
-└── orchestration-error
-    ├── skill-error
-    │   ├── invalid-skill
-    │   ├── duplicate-skill
-    │   ├── unknown-skill
-    │   ├── skill-registry-missing
-    │   ├── invalid-skill-descriptor
-    │   ├── skill-load-error
-    │   └── invalid-skill-selection
-    ├── workflow-error
-    │   ├── invalid-workflow
-    │   ├── invalid-workflow-step
-    │   ├── duplicate-workflow
-    │   ├── duplicate-workflow-step
-    │   ├── invalid-workflow-template
-    │   └── invalid-workflow-execution
-    └── subagent-error
-        ├── invalid-subagent
-        ├── invalid-subagent-execution
-        └── subagent-budget-exceeded
+├── orchestration-error
+│   ├── skill-error
+│   │   ├── invalid-skill
+│   │   ├── duplicate-skill
+│   │   ├── unknown-skill
+│   │   ├── skill-registry-missing
+│   │   ├── invalid-skill-descriptor
+│   │   ├── skill-load-error
+│   │   └── invalid-skill-selection
+│   ├── workflow-error
+│   │   ├── invalid-workflow
+│   │   ├── invalid-workflow-step
+│   │   ├── duplicate-workflow
+│   │   ├── duplicate-workflow-step
+│   │   ├── invalid-workflow-template
+│   │   └── invalid-workflow-execution
+│   └── subagent-error
+│       ├── invalid-subagent
+│       ├── invalid-subagent-execution
+│       └── subagent-budget-exceeded
+└── control-plane-error
+    ├── invalid-control-id
+    ├── duplicate-control-entry
+    ├── unknown-control-entry
+    └── control-plane-missing
 ```
 
 Conditions carry reader accessors for programmatic inspection. Replayed trace
@@ -1131,9 +1227,9 @@ the original condition type name and report message.
 ## Boundaries and non-goals
 
 - Dependency direction is one-way: `kernel ← tools ← llm ← agent`, with
-  `session` and `orchestration` as separate consumers above the agent runtime.
-  The kernel must not depend on tools, LLM, agent, session, or orchestration
-  modules.
+  `session`, `orchestration`, and `control` as separate consumers above the
+  agent runtime (control also depends on session). The kernel must not depend
+  on tools, LLM, agent, session, orchestration, or control modules.
 - Tool definitions contain no executable code; execution lives in
   `<tool-executor>` with explicit permission declarations, approval hooks, and
   boundary helpers. Security is application-layer: handlers that bypass the
@@ -1177,3 +1273,9 @@ the original condition type name and report message.
   the subagent spec. Batch orchestration is sequential, and tool-budget
   exhaustion becomes an agent tool error observation rather than immediately
   aborting the loop.
+- Emacs inspection buffers are synchronous plain text rendered from control
+  commands; there are no live push updates, structured widgets, completion
+  lists, or approval UI. Emacs commands use the optional default control plane
+  unless callers invoke control functions explicitly with a plane.
+- Elisp ERT checks use an injected evaluation function and byte compilation;
+  they do not start a live SLY/SLIME server integration test.

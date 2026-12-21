@@ -15,6 +15,7 @@ around an LLM API.
 **M4 — Tool execution and permissions (complete)**
 **M5 — Session persistence and replay (complete)**
 **M6 — Skills, workflows, and subagents (complete)**
+**M7 — Emacs-native interface (complete)**
 
 M1 delivers:
 
@@ -112,8 +113,26 @@ M6 delivers:
   loading/security, selection, workflows, templates, errors, max-turns budgets,
   subagent isolation, tool/turn budgets, and task orchestration.
 
-Concrete LLM provider adapters and Emacs integration are planned for later
-milestones. See [docs/roadmap.md](docs/roadmap.md).
+M7 delivers:
+
+- `lisp-harness/control` system with an explicit `<control-plane>` registry for
+  kernels, agents, and session stores, duplicate/unknown-id conditions, and an
+  optional default plane for SLY/SLIME/Emacs entry points.
+- SLY/SLIME-friendly read-only control commands returning deterministic
+  inspection plists or formatted strings for kernel state/plugins, session
+  lists/details, agent lists, and agent conversation/trace inspection.
+- Project-local Emacs package `emacs/lisp-harness.el` using `sly-eval`,
+  `slime-eval`, or an injected `lisp-harness-eval-function`, with read-only
+  `lisp-harness-mode` buffers, refresh (`g`), and commands:
+  `lisp-harness-kernel`, `lisp-harness-plugins`, `lisp-harness-sessions`,
+  `lisp-harness-session`, `lisp-harness-agents`, `lisp-harness-agent-trace`.
+- Emacs ERT tests (`emacs/lisp-harness-test.el`) and
+  `scripts/check-emacs.sh`, which byte-compiles with warnings as errors in a
+  temporary directory and runs the ERT suite; `scripts/check.sh` invokes it
+  when Emacs is available.
+
+Concrete LLM provider adapters are outside the current milestone scope. See
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -223,6 +242,37 @@ Persist an agent run (using `agent` from the previous example) and replay it:
            (lisp-harness.session:session-replay-trace replayed))))
 ```
 
+## Emacs interface
+
+In the Lisp image, load `lisp-harness/control` and install an explicit control
+plane (the optional default plane is the entry point Emacs commands use):
+
+```lisp
+(asdf:load-system "lisp-harness/control")
+(setf lisp-harness.control:*control-plane*
+      (let ((plane (lisp-harness.control:make-control-plane)))
+        (lisp-harness.control:control-kernel-register plane :main kernel)
+        (lisp-harness.control:control-store-register plane :default store)
+        (lisp-harness.control:control-agent-register plane :main agent)
+        plane))
+```
+
+In Emacs with a live SLY or SLIME connection, load the project-local package
+without modifying global configuration:
+
+```elisp
+(add-to-list 'load-path "/path/to/lisp-harness/emacs")
+(require 'lisp-harness)
+;; M-x lisp-harness-kernel / lisp-harness-plugins / lisp-harness-sessions
+;; M-x lisp-harness-session / lisp-harness-agents / lisp-harness-agent-trace
+```
+
+Inspection buffers use `lisp-harness-mode` (read-only `special-mode` derived);
+press `g` to refresh and `q` to quit the window. You can also call control
+commands directly in the REPL, for example
+`(lisp-harness.control:render-kernel)` or
+`(lisp-harness.control:agent-trace-data :main)`.
+
 ## Running tests and checks
 
 Run the test suite:
@@ -232,10 +282,17 @@ Run the test suite:
 ```
 
 Run a clean forced recompilation that fails on any compiler warning, followed
-by the test suite:
+by the test suite, then the Emacs byte-compile/ERT checks when Emacs is
+available:
 
 ```sh
 ./scripts/check.sh
+```
+
+Run the Emacs checks alone:
+
+```sh
+./scripts/check-emacs.sh
 ```
 
 Or invoke ASDF directly:
@@ -254,11 +311,15 @@ sbcl --noinform --non-interactive \
 lisp-harness/
 ├── AGENTS.md                       # Development rules for coding agents
 ├── README.md
-├── lisp-harness.asd                # Kernel, tools, LLM, agent, session, orchestration, example systems
+├── lisp-harness.asd                # Kernel, tools, LLM, agent, session, orchestration, control, example systems
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
-│   └── check.sh                    # Clean compile (zero warnings) + tests
+│   ├── check-emacs.sh              # Byte-compile Elisp (warnings as errors) + ERT
+│   └── check.sh                    # Clean compile (zero warnings) + Lisp tests + Emacs checks
+├── emacs/
+│   ├── lisp-harness.el             # SLY/SLIME inspection buffers and commands
+│   └── lisp-harness-test.el        # ERT tests with injected evaluation transport
 ├── src/
 │   ├── kernel/
 │   │   ├── package.lisp            # Public kernel API exports
@@ -309,13 +370,18 @@ lisp-harness/
 │   │   ├── serialization.lisp      # Safe S-expression encoding/decoding
 │   │   ├── replay.lisp             # Snapshot, replay, and inspection helpers
 │   │   └── store.lisp              # Store protocol, memory/file stores, context
-│   └── orchestration/
-│       ├── package.lisp            # Public orchestration API exports
-│       ├── conditions.lisp         # Skill/workflow/subagent conditions
-│       ├── util.lisp               # Internal validation/reading helpers
-│       ├── skill.lisp              # Skills, registry, selection, loading
-│       ├── workflow.lisp           # Workflow definitions, templates, execution
-│       └── subagent.lisp           # Subagent specs, isolation, budgets, results
+│   ├── orchestration/
+│   │   ├── package.lisp            # Public orchestration API exports
+│   │   ├── conditions.lisp         # Skill/workflow/subagent conditions
+│   │   ├── util.lisp               # Internal validation/reading helpers
+│   │   ├── skill.lisp              # Skills, registry, selection, loading
+│   │   ├── workflow.lisp           # Workflow definitions, templates, execution
+│   │   └── subagent.lisp           # Subagent specs, isolation, budgets, results
+│   └── control/
+│       ├── package.lisp            # Public control API exports
+│       ├── conditions.lisp         # Control-plane conditions
+│       ├── plane.lisp              # <control-plane> registries and default plane
+│       └── inspect.lisp            # Kernel/plugin/session/agent data and renderers
 ├── plugins/
 │   └── example/
 │       ├── package.lisp
@@ -342,6 +408,7 @@ lisp-harness/
 │   ├── agent-tests.lisp
 │   ├── session-tests.lisp
 │   ├── orchestration-tests.lisp
+│   ├── control-tests.lisp
 │   └── example-plugin-tests.lisp
 └── docs/
     ├── architecture.md
@@ -405,9 +472,14 @@ lisp-harness/
   cloned from parent provider registries, enforce turn/tool-call budgets, and
   return structured results/errors; batch orchestration resets context and
   budgets per task.
-- **Separated systems** — the tools, LLM, agent, session, orchestration, example
-  plugin, and tests are separate ASDF systems with a one-way dependency chain
-  from kernel upward, demonstrating the intended decoupling.
+- **Emacs-native inspection** — `lisp-harness/control` exposes explicit
+  control-plane registries and deterministic data/render commands for kernels,
+  plugins, sessions, and agent traces; the project-local
+  `emacs/lisp-harness.el` renders them in refreshable read-only buffers through
+  SLY/SLIME or an injected evaluator.
+- **Separated systems** — the tools, LLM, agent, session, orchestration,
+  control, example plugin, and tests are separate ASDF systems with a one-way
+  dependency chain from kernel upward, demonstrating the intended decoupling.
 
 ## Documentation
 
@@ -418,7 +490,16 @@ lisp-harness/
 
 ## Current limitations
 
-- No concrete LLM HTTP provider adapters or Emacs interface yet.
+- No concrete LLM HTTP provider adapters yet.
+- Emacs inspection requires a live SLY or SLIME connection (or an injected
+  `lisp-harness-eval-function` for tests); buffers render plain text
+  synchronously and do not provide live push updates, structured widgets, or
+  interactive session/agent completion lists beyond string prompts.
+- Emacs commands read the optional default Lisp control plane
+  `lisp-harness.control:*control-plane*`; explicit `plane` arguments and
+  registration calls must be set up in the Lisp image before use.
+- Elisp ERT checks use a stubbed evaluation transport and byte compilation;
+  they do not start a full SLY/SLIME server integration test.
 - Skills are local property-list descriptors (`skill.sexp` with inline or
   bare-filename instruction files); there is no markdown front-matter parser or
   skill parameter schema yet.
