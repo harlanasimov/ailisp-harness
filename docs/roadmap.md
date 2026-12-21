@@ -1012,13 +1012,324 @@ complete. Full run at completion: zero compiler warnings, 4288 FiveAM checks
 coverage 22695/35720 lines (63.5%, minimum 40%), deterministic benchmark gate,
 and reproducible release archive digest + executable smoke passed.
 
+## Post-M18 plan: dsh tui parity and productized runtime
+
+The M19–M25 plan closes the gap found in the post-M18 user-facing review. The
+underlying libraries for tools, MCP, context governance, skills, subagents,
+durable sessions, and the control protocol already exist; the main gap is that
+the default CLI/runtime path does not assemble them into an agent a normal user
+can operate. The order below is dependency-driven: M19 is the foundation, M20
+and M21 make the everyday tool-using workflow usable, and later milestones
+productize sessions, orchestration, plugins, and ecosystem adapters.
+
+Priority key: **P0** blocks the core “LLM + MCP tools” user journey; **P1** is
+needed for practical parity with DeepSeek Harness CLI/TUI workflows; **P2** is
+optional or ecosystem-facing and does not block ordinary use.
+
+### Dependency order
+
+```text
+M19
+├──> M20 ──> M21 ──> M22 ──> M25
+│              └────> M23 (also depends on M20)
+└──> M24 (can run in parallel after M19)
+```
+
+| Milestone | Priority | Depends on | Primary outcome |
+| --- | --- | --- | --- |
+| M19 — Default runtime assembly, profile v2, MCP/tool wiring | P0 | M14, M16, M17, M18 | `run`/`chat` uses a fully assembled agent with configured tools/MCP/context |
+| M20 — Core built-in tools and guarded execution | P0 | M19, M11 | Filesystem, shell/process, web, and ask-user tools work under permissions/sandbox |
+| M21 — Interactive CLI/TUI streams, cancellation, approvals | P0 | M19, M20 | Streaming terminal chat with tool progress, cancel, approval prompts, slash commands |
+| M22 — Headless automation, sessions, and context visibility | P0/P1 | M19, M21 | JSON run events, session resume/fork/export, usage/compaction visibility, model UX |
+| M23 — Orchestration productization | P1 | M19, M20, M21 | Skills, plan/todo/goal, tasks, jobs, subagents/teams, workflows exposed to users |
+| M24 — Plugin/profile management and distribution UX | P1 | M14, M19 | Layered profiles/bundles/patches, local plugin management, shipped default bundles |
+| M25 — External protocols, attachments, advanced execution | P2 | M21, M22 | ACP/SDK adapters, multimodal attachments, persistent terminal/PTC/browser, advanced LSP/MCP |
+
+### M19 — Default runtime assembly, profile v2, and MCP/tool wiring (next, P0)
+
+Type: Architecture/productization. Depends on M14/M16/M17/M18. Priority: P0.
+
+Goal: replace the bare `control-host-create-agent` default agent (empty tool
+registry/executor) with an explicit runtime assembly layer driven by the safe
+profile, so a normal `run`/`chat` session can use configured tools, MCP servers,
+prompt sections, workspace instructions, and context governance.
+
+Tasks:
+
+1. **M19.1 Profile v2 schema and validation** — extend the safe profile with
+   workspace roots, MCP/LSP server definitions, permission/approval/sandbox
+   settings, additional directories, skill directories, tool enable/disable
+   settings, and context/prompt budgets. Keep reader eval disabled, reject
+   unknown/duplicate keys, and never accept raw secrets. Update
+   `docs/user-guide.md`, `config dump`, `schema dump`, and config diagnostics.
+2. **M19.2 Runtime assembly system** — add a dedicated `lisp-harness/runtime`
+   ASDF system above the existing kernel/tools/llm/agent/context/session/
+   orchestration/control/integrations/providers systems. It builds the provider
+   registry, prompt registry and workspace instruction chain, token meter/budgets,
+   compaction policy/artifact stores, tool registry/executor, permission/sandbox
+   defaults, and manager lifecycle without putting capability knowledge into the
+   kernel.
+3. **M19.3 Default agent factory for control host/CLI** — wire `run`/`chat`,
+   `control-host-create-agent`, and the control host `:agent-factory` to the
+   assembled runtime. Agent creation must attach the profile’s tool
+   registry/executor, approval hook, context controller, hooks, checkpoints, and
+   session handle; plugin-contributed services/tools must be discoverable by the
+   assembled runtime.
+4. **M19.4 Context and prompt assembly wiring** — ensure every default agent
+   gets ordered system prompt sections, workspace `AGENTS.md`/instruction
+   loading, token metering/pressure, log compaction/pruning, and artifact/spill
+   handling. Expose effective prompt/context settings in diagnostics.
+5. **M19.5 MCP/LSP manager lifecycle and diagnostics** — auto-start configured
+   MCP servers (stdio/HTTP), install discovered tools/resources/instructions
+   through the guarded pipeline, expose per-server status/errors in diagnostics,
+   isolate startup failures, and close managers on exit. Support LSP server
+   configuration and tool installation through the same assembly lifecycle.
+6. **M19.6 Assembly tests and compatibility gate** — add deterministic profiles
+   using a mock MCP server and fake/recorded provider; assert `run`/`chat`
+   executes a tool call, records the tool event in the durable session, applies
+   workspace instructions/compaction, and preserves existing profile/config
+   exit codes and tests.
+
+Acceptance verification: a profile declaring a mock read-only MCP server lets a
+`chat`/`run` session invoke that tool and complete a multi-step model/tool loop;
+tool calls and results are replayable from the durable session; workspace
+instructions, token budgets, and compaction are active by default; startup
+failures are isolated per server and reported by diagnostics; existing M0–M18
+tests and `scripts/check.sh` remain green.
+
+### M20 — Core built-in tools and guarded execution (P0)
+
+Type: Capability. Depends on M19 and M11/M17. Priority: P0.
+
+Goal: ship the baseline tool set a user expects from an agent CLI (comparable to
+dsh’s default fs/shell/web/interaction tools), enforced through the existing
+centralized pipeline, permissions, approval, sandbox, cancellation, and audit
+events.
+
+Tasks:
+
+1. **M20.1 Filesystem tools** — `read`, `write`, `edit`/`apply_patch`, `glob`,
+   and `grep` with canonical workspace containment, symlink-safe checks,
+   permission declarations, bounded output, and artifact spill for large files.
+2. **M20.2 Process/shell tools** — one-shot `bash`/shell execution with explicit
+   arguments/environment, working-directory containment, timeout, cooperative
+   cancellation, process-tree cleanup, and sandbox policy. Persistent PTY
+   terminals are deferred to M25.
+3. **M20.3 Web tools** — `web_fetch` and `web_search` behind a provider/transport
+   seam (injectable HTTP transport for tests, curl fallback), with bounded
+   redirects/content/size, domain allow/deny policy, untrusted-content handling,
+   and explicit configuration for search backends; no hardcoded API credentials.
+4. **M20.4 Interaction and artifact tools** — `ask_user_question` backed by the
+   control host question roundtrip; tool output/artifact presentation helpers
+   where needed by CLI/TUI clients.
+5. **M20.5 Tool catalog, defaults, and policy** — default registration only in
+   the assembled runtime, enable/disable controls, risk/approval defaults,
+   additional-directory permissions, fail-closed sandbox checks, audit events,
+   and executor metrics.
+6. **M20.6 Deterministic quant-reference integration test** — mock market-data/
+   news MCP server + mock web transport + shell calculation + provider fixture
+   covering a prompt → tool calls → grounded answer → durable replay/denial
+   paths. This test proves the reference “US equity quant analysis” flow without
+   live vendor APIs or network access.
+
+Acceptance verification: filesystem escapes and symlink attacks are denied;
+shell runs under policy with timeout/cancel; web outputs are bounded and
+untrusted; `ask_user_question` blocks/resumes correctly; mock quant reference
+test completes with tool facts recorded in the session and replays
+deterministically; all existing suites pass.
+
+### M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (P0)
+
+Type: Interaction/UX. Depends on M19 and M20. Priority: P0.
+
+Goal: make the terminal experience usable for real tool-driven tasks: live
+model streaming, visible tool progress, cancellation, approval/question UI,
+permission presets, human slash commands, and a TUI/rich REPL facade over the
+same protocol/event stream.
+
+Tasks:
+
+1. **M21.1 Host/protocol live event stream** — extend the control host and
+   protocol with incremental assistant-stream chunks, tool lifecycle
+   (requested/started/finished/denied/failed), step/turn transitions, usage, and
+   status events. Keep bounded ordering/reconnect/resync semantics and a
+   versioned, backward-compatible wire contract.
+2. **M21.2 Streaming interactive terminal client** — stream assistant output and
+   tool progress as events arrive; render status, token/context usage, errors,
+   and tool results; support Ctrl-C cooperative cancellation, `--session`
+   resume, and non-TTY fallback.
+3. **M21.3 Approval, question, and permission controls** — interactive terminal
+   approve/deny/show-arguments flow for tool approvals; question answer prompts;
+   `--permission-mode` presets (such as `workspace-write` and
+   `danger-full-access`), `--approval-policy` (`ask`/`never`), and `--add-dir`.
+   Non-interactive runs must fail safely rather than hang.
+4. **M21.4 Human commands and slash commands** — plugin-extensible human-command
+   registry; initial `/help`, `/session`, `/resume`, `/model`, `/permissions`,
+   `/skills`, `/compact`, and `/quit` commands that dispatch without adding
+   model messages; persist command lifecycle events.
+5. **M21.5 TUI front door** — provide a full-screen TUI facade (input history/
+   completion, scrollback, status bar, tool cards, session/permission/model
+   selectors, approval prompts) over the same event stream, with the streaming
+   line-oriented REPL remaining available for minimal terminals and tests.
+6. **M21.6 UX and protocol tests** — fake/mock provider tests for first-token
+   streaming, mid-run cancel, approval allow/deny, timeout, reconnect/resync,
+   non-interactive policy failure, slash commands, and TUI rendering snapshots
+   where practical.
+
+Acceptance verification: `chat`/TUI shows streaming content before run
+completion; a tool-approval test blocks until a terminal decision and then
+continues; cancellation stops an active tool/run; permission presets and
+additional directories change enforcement as selected; slash commands work in
+both TUI and non-TUI modes; no hangs in headless/non-interactive execution.
+
+### M22 — Headless automation, session lifecycle UX, and context visibility (P0/P1)
+
+Type: Productization and automation. Depends on M19 and M21. Priority: P0/P1.
+
+Goal: give scripts and power users a stable machine-readable headless mode and
+make durable sessions, context usage, and model selection visible and
+controllable without reaching into Lisp objects.
+
+Tasks:
+
+1. **M22.1 Headless JSON/NDJSON event mode** — add a `--json` (or equivalent
+   versioned events) mode for `run` with stable event envelopes for turn/step,
+   assistant chunks/final message, tool calls/results, approvals, usage, and
+   finish; support stdin task (`-`), `--session-id` resume, permission/approval/
+   additional-directory flags, and documented exit codes.
+2. **M22.2 Session lifecycle UX** — session list/resume picker, fork, export
+   transcript (Markdown/JSON) preserving event-log provenance, delete, metadata,
+   and title selection; surface projection/search/replay results consistently in
+   CLI/TUI.
+3. **M22.3 Context and usage visibility** — show token usage/estimate, context
+   pressure, compaction state, effective prompt sections/workspace instruction
+   sources, and manual/automatic compaction controls (`/compact`, `--compact`);
+   keep log-only compaction events and replay behavior intact.
+4. **M22.4 Provider and model UX** — effective model/provider diagnostics
+   without secrets, runtime model selection/switch (`/model` and CLI flag),
+   capability/context-limit display, reasoning-effort fields only where
+   concrete adapters support them, and clear validation/error messages for
+   profile/config failures.
+5. **M22.5 File references and text attachments** — initial workspace file
+   reference completion and bounded text attachment ingestion in the terminal
+   client; binary/image attachments remain M25.
+
+Acceptance verification: a script can consume versioned NDJSON events and
+resume a session by id; a session can be forked/exported/replayed without losing
+events; `/compact` and context pressure produce observable events and replay;
+model switching takes effect on the next model request; existing CLI commands
+and exit codes remain compatible.
+
+### M23 — Orchestration productization (P1)
+
+Type: Capability/UX. Depends on M19, M20, and M21. Priority: P1.
+
+Goal: expose the already-built M6/M15 orchestration capabilities as ordinary
+model tools and user-visible controls instead of Lisp-only APIs.
+
+Tasks:
+
+1. **M23.1 Skills catalog and lazy loading** — layered skill discovery from
+   profile/workspace/user paths, durable catalog prompt injection, `skill` tool
+   lazy loading, `/skill` command, cache invalidation/reload.
+2. **M23.2 Planning, tasks, and goals** — expose `todo_write`, plan mode/
+   `exit_plan_mode`, session goals, task DAG tools (`task_create`,
+   `task_update`, `task_query`), and job list/status/run tools through the
+   assembled runtime with durable projections.
+3. **M23.3 Subagent and team tools** — expose local spawn/fork/managed subagent
+   tools, list/wait/message/interrupt controls, capacity/depth limits, durable
+   child sessions, and team task-board tools; surface status and cancellation in
+   CLI/TUI.
+4. **M23.4 Workflow productization** — expose workflow definitions/runs/resume
+   through profile/files/tools/CLI where appropriate, including structured
+   outputs, approval/cancellation, and durable run/step events; keep sequential
+   execution semantics explicit.
+5. **M23.5 Orchestration visibility and tests** — render active plan/todos/
+   tasks/jobs/subagents in TUI status and session projections; add deterministic
+   tests for skill selection, task dependencies/CAS, job runs, workflow resume,
+   subagent fork/messaging/cancel, and durable replay.
+
+Acceptance verification: in one `chat`/TUI session an agent can load a skill,
+update a plan/task DAG, spawn and wait for a bounded subagent, run a due job,
+and resume a durable workflow; all actions are visible in projections/events and
+replay deterministically; orchestration remains behind explicit tools/policies.
+
+### M24 — Plugin/profile management, bundles/patches, and distribution UX (P1)
+
+Type: Ecosystem/operations. Depends on M14 and M19. Priority: P1.
+
+Goal: bring the plugin-kernel capability to a user-installable workflow and
+make profile composition reproducible, inspectable, and shareable.
+
+Tasks:
+
+1. **M24.1 Layered profiles, bundles, and patches** — ordered safe layers
+   (shipped defaults, user profile, explicit patch overlay), `--dump-config`,
+   `--dump-config-schema`, `--dump-default-config`, and shipped `tui`/
+   `headless`/`serve` compositions. Keep S-expression safety and no raw secrets.
+2. **M24.2 Local plugin management CLI** — `plugin list/add/remove/why/doctor`
+   for local path/ASDF system plugins and profile directories, manifest and
+   dependency validation, activation/unload diagnostics, and clear errors when
+   a plugin cannot load. Package-manager integration is optional and isolated.
+3. **M24.3 Default pluggable bundles** — package built-in tools, MCP/LSP
+   managers, context/prompt services, skills, and UI adapters as default bundles
+   that can be disabled/replaced through profiles without putting capability
+   knowledge into the kernel.
+4. **M24.4 Reload and health diagnostics** — plugin/server health reporting,
+   manual reload/restart, and optional watched reload where safe; transactional
+   replacement semantics and rollback diagnostics remain authoritative.
+5. **M24.5 Distribution and CI hardening** — installation/upgrade instructions,
+   standalone executable/archive smoke tests, profile/config migration notes,
+   documented runtime dependencies, and a checked-in CI workflow mirroring
+   `scripts/check.sh`.
+
+Acceptance verification: a user can install/list/remove a local plugin through
+the CLI, compose a profile with an overlay patch, dump the effective config and
+schema, and see plugin/MCP/context contributions in diagnostics; bundled
+defaults can be disabled without breaking kernel isolation; CI and release
+checks pass reproducibly.
+
+### M25 — External protocols, attachments, and advanced execution (P2)
+
+Type: Ecosystem/multimodal. Depends on M21 and M22. Priority: P2.
+
+Goal: fill non-blocking parity capabilities after the terminal workflow is
+solid; keep the kernel and core agent loop independent of these adapters.
+
+Tasks:
+
+1. **M25.1 External protocol adapters** — ACP stdio server, SDK JSON-RPC stdio
+   endpoint, and optional Web Remote API built as clients/adapters over the M16
+   control protocol; add smoke tests against a minimal client.
+2. **M25.2 Multimodal attachments** — user-side image/file content blocks,
+   attachment storage/bounds, `read_image`, and provider adapter support where
+   the wire API permits it.
+3. **M25.3 Advanced execution** — persistent terminal/PTY tools, PTC-style
+   `run_code` in a sandboxed execution boundary, browser/computer-use adapters
+   and worktree enter/exit tools; all reuse M20 permissions/sandbox/audit.
+4. **M25.4 Advanced LSP/MCP capabilities** — LSP document synchronization and
+   edit/format/rename/code-action tools; MCP prompt templates, elicitation,
+   resource subscriptions, sampling, OAuth/remote authorization, and MCP roots
+   where the protocol and security model justify them.
+5. **M25.5 Provider/session ecosystem extensions** — model fallback/routing,
+   richer provider capability catalogs, single-user remote control clients (not
+   multi-user server deployment), and optional telemetry extensions beyond
+   log-only OTLP.
+
+Acceptance verification: each adapter is independently testable without
+changing the kernel or default TUI path; attachments and advanced tools remain
+subject to the same permission/approval/sandbox/audit pipeline; enabling none of
+M25 leaves M19–M24 functional and tested.
+
 ## Out of scope for now
 
-- Web UI and Desktop UI.
+- Web UI and Desktop UI (terminal/TUI and protocol adapters come first).
 - Multi-user server deployment.
 - Non-SBCL runtime support guarantees.
-- Plugin marketplace, module HMR and package-manager UI (deferred until after
-  M14/M16).
+- Full plugin marketplace/marketplace UI, module HMR and package-manager UI
+  (M24 covers local plugin/profile management; marketplace/HMR remain deferred).
 - Owned vector/long-term memory store, scripted PTC workflow engine, OTel trace
   spans and model-quality eval harness unless a future requirement explicitly
   prioritizes them.
+- Model-quality evaluation harness and hosted vendor market-data services;
+  M20 uses injectable transports/mock MCP servers for deterministic tests.
