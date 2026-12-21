@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M7) and the
+This document describes the current architecture of Lisp Harness (M8) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M7)
+## Current scope (M8)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -120,8 +120,31 @@ M7 added Emacs-native inspection in `lisp-harness/control` and
 - Lisp `:lisp-harness.control` FiveAM tests plus Emacs ERT tests and
   `scripts/check-emacs.sh` byte-compilation with warnings as errors.
 
-It intentionally does **not** implement concrete LLM HTTP provider adapters,
-OS-level sandboxing, or concurrency.
+M8 refactored the agent runtime around append-only session events:
+
+- serializable `<session-event>` classes for turn/step boundaries, messages,
+  tool-schema snapshots, assistant attempts and stream chunks, tool calls,
+  permissions, approvals, side-effect intents, results, retries, interruptions,
+  and synthetic closers;
+- `<session-log>` append/validate/freeze operations and derived model-message,
+  conversation, trace, and replay projections;
+- event-backed `<conversation>` and `<agent-trace>` compatibility views plus
+  optional resume from an existing event log;
+- explicit `<agent-run-state>` turn/step phase machine with `pre-step`,
+  request-preparation, request-error, assistant-stream, and turn-stopping hooks;
+- inbox/steer/inject/followup controls and cooperative cancellation tokens;
+- per-step tool-schema snapshots and agent-owned retry attempts using
+  single-attempt LLM helpers (`complete-once-with-context`,
+  `stream-once-with-context`);
+- executor observer events recording permission/approval/side-effect intent
+  before handler execution;
+- `session-log-recover` to close unmatched tools/steps/turns with unknown
+  outcomes rather than re-running side effects;
+- safe S-expression encoding/decoding for individual events and complete logs.
+
+It intentionally does **not** yet implement concrete LLM HTTP provider adapters,
+OS-level sandboxing, durable on-disk event logs with crash recovery, context
+compaction, or concurrency.
 
 ## Layered view
 
@@ -134,10 +157,11 @@ OS-level sandboxing, or concurrency.
   │  skills · workflows · isolated subagents    │
   ├─────────────────────────────────────────────┤
   │ Session persistence & replay (implemented M5)│
-  │  snapshots · stores · serialization · replay │
+  │  M8 event codec · snapshots · stores · replay │
   ├─────────────────────────────────────────────┤
-  │ Agent Runtime (implemented M3)              │
-  │  conversation · bounded turn loop · trace   │
+  │ Agent Runtime (implemented M3, refactored M8)│
+  │  event log · state machine · hooks · controls│
+  │  conversations · trace projections · retries │
   ├─────────────────────────────────────────────┤
   │ Tools (implemented M3–M4)                   │
   │  definitions · registry · executor          │
@@ -169,8 +193,8 @@ plugins), never inside the kernel.
 | `lisp-harness` | `src/kernel/` | Core plugin kernel |
 | `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, executor, boundaries |
 | `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
-| `lisp-harness/agent` | `src/agent/` | Conversation, bounded turn loop, step trace |
-| `lisp-harness/session` | `src/session/` | Session snapshots, serialization, stores, replay, inspection |
+| `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
+| `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, replay, inspection |
 | `lisp-harness/orchestration` | `src/orchestration/` | Skills, workflows, isolated budgeted subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries and read-only Emacs/SLY inspection |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
@@ -219,16 +243,24 @@ Load order inside `lisp-harness/llm` is serial:
 6. `provider.lisp` — `<llm-provider>` base class and `<provider-registry>`.
 7. `retry.lisp` — retry policy, timeout helper, and `call-with-retry`.
 8. `fake.lisp` — deterministic `<fake-provider>` and `<fake-stream>`.
-9. `client.lisp` — `complete-with-context` and `stream-with-context`.
+9. `client.lisp` — single-attempt helpers (`complete-once-with-context`,
+   `stream-once-with-context`) and legacy retry helpers (`complete-with-context`,
+   `stream-with-context`).
 
 Load order inside `lisp-harness/agent` is serial:
 
 1. `package.lisp` — exports the public agent API.
-2. `conditions.lisp` — agent condition hierarchy.
-3. `conversation.lisp` — `<conversation>`.
-4. `trace.lisp` — steps and `<agent-trace>`.
-5. `agent.lisp` — `<agent>`, `make-agent`, `<agent-run-result>`.
-6. `loop.lisp` — `run-agent` and the bounded turn loop.
+2. `conditions.lisp` — agent/event/log condition hierarchy.
+3. `event.lisp` — `<session-event>` classes, validation, constructors.
+4. `log.lisp` — `<session-log>`, append/freeze/validation, message projection,
+   recovery, and conversation projection.
+5. `conversation.lisp` — `<conversation>` (standalone or event-backed).
+6. `trace.lisp` — steps, event-to-trace projection, `<agent-trace>`, log replay.
+7. `controls.lisp` — cancellation tokens and inbox queues.
+8. `hooks.lisp` — `<agent-hooks>` and callback validation.
+9. `agent.lisp` — `<agent>`, `make-agent`, control helpers, `<agent-run-result>`.
+10. `state.lisp` — explicit `<agent-run-state>` phases and transitions.
+11. `loop.lisp` — `run-agent`, model/tool steps, retry and hook orchestration.
 
 Load order inside `lisp-harness/session` is serial:
 
@@ -236,8 +268,9 @@ Load order inside `lisp-harness/session` is serial:
 2. `conditions.lisp` — session/store conditions and replayed-condition type.
 3. `model.lisp` — `<session>`, id/metadata validation, accessors.
 4. `serialization.lisp` — safe S-expression encoding and decoding.
-5. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
-6. `store.lisp` — store generics, memory/file stores, context helpers.
+5. `event-serialization.lisp` — event and session-log S-expression codecs.
+6. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
+7. `store.lisp` — store generics, memory/file stores, context helpers.
 
 Load order inside `lisp-harness/orchestration` is serial:
 
@@ -641,6 +674,10 @@ report retries through context diagnostics at `:warn`. Retries apply to
 completion calls and stream establishment; mid-stream iteration errors are
 surfaced without automatic replay. When `stream-with-context` is given a
 timeout, each `llm-stream-next` call is also bounded by that timeout.
+M8 adds single-attempt `complete-once-with-context` and
+`stream-once-with-context`, which validate responses/streams and apply timeout
+and error mapping without retry scheduling; the agent runtime uses these so
+attempt/retry records are durable step events.
 
 ### Deterministic fake provider
 
@@ -816,14 +853,15 @@ environment)`:
 These are application-layer policies: handlers must call the helpers for
 enforcement, and there is no OS-level sandbox or resource limiting yet.
 
-## Agent runtime loop (M3)
+## Agent runtime and event log (M3, refactored M8)
 
-The `lisp-harness/agent` system implements a bounded, tool-calling agent loop
-on top of the LLM provider abstraction and tool protocol. Agent state is kept
-in the agent instance (conversation and trace); persistent session snapshots
-are captured and replayed by `lisp-harness/session` (M5).
+The `lisp-harness/agent` system implements a bounded, tool-calling agent runtime
+on top of the LLM provider abstraction and tool protocol. Since M8, an
+append-only `<session-log>` is the source of truth for model-visible history
+and trace state; `<conversation>` and `<agent-trace>` are compatibility views
+over the log.
 
-### Conversation
+### Conversation compatibility view
 
 `<conversation>` is an append-only message history owned by an agent:
 
@@ -834,69 +872,141 @@ are captured and replayed by `lisp-harness/session` (M5).
 - `conversation-messages` returns a fresh chronological list;
   `conversation-length` and `conversation-last-message` inspect state.
 
+Standalone conversations retain a local message cache. When an agent attaches
+a session log, the cache is cleared and `conversation-messages` derives from
+`session-log-model-messages`; appending to the conversation appends a
+`:message` event to the log.
+
+### Session event model
+
+`<session-event>` is the serializable base class for all runtime facts. Common
+readers are `session-event-type`, `session-event-sequence`,
+`session-event-turn`, and `session-event-step`. Concrete event types:
+
+- boundaries: `<turn-start-event>`, `<turn-end-event>`, `<step-start-event>`,
+  `<step-end-event>`;
+- model-visible messages: `<message-event>` with delivery `:normal`, `:inject`,
+  `:steer`, or `:followup` (messages support `:system`, `:developer`, `:user`,
+  `:assistant`, and `:tool` roles);
+- per-step tool schema: `<tool-schema-snapshot-event>`;
+- assistant attempts and streams: `<assistant-attempt-start-event>`,
+  `<assistant-attempt-end-event>`, `<assistant-stream-event>`;
+- tool pipeline: `<tool-call-event>`, `<permission-event>`,
+  `<approval-event>`, `<tool-intent-event>`, `<tool-result-event>`;
+- retry/interruption/closing: `<retry-event>`, `<interruption-event>`,
+  `<closer-event>`.
+
+Attempt/retry/interruption/tool-pipeline events are not model-visible messages.
+Only `<message-event>`s and `<tool-result-event>` observations project into
+model history. Successful assistant attempts additionally append a
+`<message-event>` carrying the assistant message; failed or cancelled attempts
+never do.
+
+### Session log and projections
+
+`<session-log>` stores events in order, assigns contiguous 1-based sequence
+numbers on append, and validates event boundaries. `session-log-freeze` runs
+validation before rejecting later appends with `session-log-frozen`.
+`session-log-events` returns a fresh chronological list.
+
+- `session-log-model-messages` derives chronological `<message>` history from
+  message events and tool results.
+- `session-log-conversation` returns a fresh standalone conversation view.
+- `session-log-project-trace` projects model/tool steps into a fresh
+  `<agent-trace>`; `session-log-recover` closes unmatched tools, steps, and
+  turns with `:unknown` results and closers instead of re-executing side
+  effects.
+- `replay-session-log` returns a `<session-log-replay>` containing derived
+  conversation and trace views.
+- `encode-session-event`/`decode-session-event` and
+  `encode-session-log`/`decode-session-log` in `lisp-harness/session` provide
+  safe S-expression round trips; decoded conditions become
+  `session-replayed-condition` metadata.
+
 ### Agent configuration
 
 `<agent>` (created with `make-agent`) holds:
 
-- `context` — kernel `<context>` used for provider resolution and tool
-  execution context;
-- `provider-id` and `model` — resolved through `complete-with-context` at run
-  time;
+- `context`, `provider-id`, and `model` — provider resolution and per-attempt
+  completion/streaming calls use `complete-once-with-context` or
+  `stream-once-with-context`;
 - `conversation` — `<conversation>` (or a new one seeded with
-  `:system-prompt`);
+  `:system-prompt`), attached to `event-log`;
+- `event-log` — `<session-log>` source of truth, optionally supplied to resume;
 - `tool-registry` and `tool-executor` — tool definitions and execution handlers;
-- `trace` — `<agent-trace>`;
-- `max-turns` — positive turn budget (default 8);
-- `temperature`, `max-tokens` — optional request settings;
-- `retry-policy`, `timeout` — provider retry/timeout settings.
+- `trace` — event-backed `<agent-trace>`;
+- `inbox` (`<agent-inbox>`) — steer/followup control queues;
+- `hooks` (`<agent-hooks>`) — pre-step, prepare-request, request-error,
+  assistant-stream, and turn-stopping callbacks;
+- `streaming-p`, `sleep-function`, and `cancellation-token` — run controls;
+- `max-turns` (default 8), `temperature`, `max-tokens`, `retry-policy`, and
+  `timeout` — run settings;
+- `last-run-state` — the most recent `<agent-run-state>`.
 
-Invalid settings signal `invalid-agent-configuration`.
+Invalid settings signal `invalid-agent-configuration`. Resuming with an
+existing event log and a non-empty conversation requires message equivalence.
+`agent-inject-message` logs an injected user message immediately;
+`agent-steer-message` and `agent-followup-message` enqueue messages;
+`agent-cancel` and `agent-reset-cancellation` manage cooperative cancellation.
 
-### Bounded turn loop
+### Explicit turn/step state machine
 
-`run-agent (agent &key max-turns)` enforces a reentrancy guard
-(`agent-already-running`) and resets the running flag in `unwind-protect`. Each
-turn:
+`run-agent (agent &key max-turns hooks cancellation-token)` enforces the
+reentrancy guard and drives an explicit `<agent-run-state>` through phases
+`:idle → :turn-start → :model-step → :tool-step → :turn-end` and terminal
+`:completed`, `:max-turns`, `:cancelled`, or `:error`.
 
-1. Builds a `<completion-request>` from the current conversation, model,
-   temperature/max-tokens, and the registry's tool definitions.
-2. Calls `complete-with-context` with the agent's context, provider id, retry
-   policy, and timeout.
-3. Records a `<model-step>` (request and response) and appends the assistant
-   message to the conversation.
-4. If the assistant message has `message-tool-calls`, executes them in order:
-   - looks up the `<tool-definition>` (missing definitions become `unknown-tool`
-     errors);
-   - creates a `<tool-execution-context>` with the kernel context and
-     definition and calls `execute-tool-call`;
-   - converts the handler result to text, appends a `:tool` `<message>` with
-     `tool-call-id`/`tool-name`, and records a `<tool-step>`;
-   - on any execution error, appends an observation beginning with
-     `"Tool error:"` and records an errored `<tool-step>` with the condition;
-   - continues to the next turn after all tool calls.
-5. If there are no tool calls, returns an `<agent-run-result>` with stop reason
-   `:completed`.
+Each bounded turn:
 
-If the turn budget is exhausted, the loop stops with stop reason `:max-turns`.
-Provider failures record an errored `<model-step>` and are re-signaled.
+1. Logs `<turn-start-event>` and drains queued `:steer` messages into message
+   events.
+2. Calls the `pre-step` hook, builds a request from derived conversation
+   history and current tool definitions, calls the `prepare-request` hook, and
+   logs a `<tool-schema-snapshot-event>` plus model `<step-start-event>`.
+3. Reuses that request and schema snapshot for every retry attempt in the step.
+   Each attempt logs `<assistant-attempt-start-event>` then either
+   `<assistant-attempt-end-event>` with response/error/cancellation and stream
+   events, or schedules `<retry-event>` with backoff delay, `retryable-error-p`,
+   rate-limit `retry-after`, diagnostics, and the `request-error` hook.
+4. On success logs the assistant `<message-event>` and model `<step-end-event>`.
+   For streaming agents, actual stream events are logged and passed to the
+   `assistant-stream` hook; for completion agents one text delta and finish are
+   projected into equivalent stream events.
+5. Executes each tool call as its own tool step. The tool-call event is logged
+   before execution; executor observer callbacks append permission, approval
+   request/decision, and frozen-argument side-effect intent events before the
+   handler runs. Success/error/cancelled results and `<step-end-event>` follow.
+6. Drains `:followup` messages after a no-tool turn when budget remains and
+   continues; otherwise logs `<turn-end-event>` and calls `turn-stopping`.
+7. Stops with `:completed`, `:max-turns`, or `:cancelled`; cancellation checks
+   occur at turn/attempt/stream boundaries and append `<interruption-event>`.
+   Provider failures are recorded and re-signaled; tool failures become error
+   observations so the model can continue.
 
-### Structured step trace
+`lisp-harness/llm` still exposes `complete-with-context` and
+`stream-with-context` as standalone retry conveniences, but the agent runtime
+owns retry scheduling so attempts are durable step events.
 
-Every trace step is an `<agent-step>` with `index` (1-based, assigned by
-`agent-trace-add-step`), `turn`, `kind`, `status` (`:ok` or `:error`), and
-optional error `condition`:
+### Structured step trace compatibility view
+
+Every trace step is an `<agent-step>` with `index` (1-based), `turn`, `kind`,
+`status` (`:ok`, `:error`, `:cancelled`, or `:unknown`), and optional error
+`condition`:
 
 - `<model-step>` (`:model-call`) carries the request and optional response;
 - `<tool-step>` (`:tool-call`) carries the `<tool-call>`, raw arguments, and
   observation result.
 
-`<agent-trace>` supports `agent-trace-add-step`, `agent-trace-steps` (fresh
-chronological list), `agent-trace-length`, and `agent-trace-clear`.
+Event-backed traces derive steps through `session-log-project-trace` on every
+read; `agent-trace-add-step` translates manual steps into events. Standalone
+traces retain the local vector and `agent-trace-clear` remains supported for
+them; event-backed traces are append-only.
 
 ### Run result
 
-`<agent-run-result>` exposes `final-message`, `stop-reason` (`:completed` or
-`:max-turns`), `turns` (model calls performed), and `last-response`.
+`<agent-run-result>` exposes `final-message`, `stop-reason` (`:completed`,
+`:max-turns`, or `:cancelled`), `turns` (completed model steps), and
+`last-response`.
 
 ## Session persistence and replay (M5)
 
@@ -940,6 +1050,11 @@ runtime and does not alter the agent loop or provider protocol.
 - Serialized conditions cannot be reconstructed as arbitrary condition classes;
   they become `session-replayed-condition` instances preserving the original
   type name and report text while remaining `error` conditions for trace steps.
+- M8 adds `encode-session-event`/`decode-session-event` and
+  `encode-session-log`/`decode-session-log` for the agent event model and
+  complete logs (including frozen state), using the same safe S-expression
+  discipline. Session snapshots remain version 1 message/step snapshots;
+  durable on-disk event sessions are planned for M9.
 
 ### Replay and inspection
 
@@ -1184,7 +1299,13 @@ harness-error
 │   └── tool-process-error
 ├── agent-error
 │   ├── invalid-agent-configuration
-│   └── agent-already-running
+│   ├── agent-already-running
+│   ├── agent-cancelled
+│   ├── invalid-agent-hook
+│   └── session-log-error
+│       ├── invalid-session-event
+│       ├── invalid-session-log
+│       └── session-log-frozen
 ├── session-error
 │   ├── invalid-session-id
 │   ├── invalid-session
@@ -1235,9 +1356,14 @@ the original condition type name and report message.
   boundary helpers. Security is application-layer: handlers that bypass the
   boundary helpers still run in-process, and no OS-level sandbox, privilege
   separation, or resource limits are enforced.
-- The agent loop currently uses non-streaming `provider-complete`; streaming
-  agent loop integration is deferred.
-- Agent/provider/tool operations are single-threaded; no concurrency guarantees.
+- The agent loop supports non-streaming completion steps and an optional
+  streaming step (`streaming-p`); the full streaming protocol v2, rich content
+  blocks, and durable retry integration are deferred to M12.
+- Event logs are append-only in memory and serializable, but not yet persisted
+  on disk as authoritative session files with crash recovery/projections;
+  durable session handling is planned for M9.
+- Agent/provider/tool operations are single-threaded; cooperative cancellation
+  tokens are not thread-safe locks and provide no preemption guarantees.
 - Kernel lifecycle operations are single-threaded; no concurrency guarantees.
 - Kernels are not restartable after `:stopped`.
 - Plugin manifests are local trusted files; loading a plugin system executes

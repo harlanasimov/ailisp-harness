@@ -16,6 +16,7 @@ around an LLM API.
 **M5 — Session persistence and replay (complete)**
 **M6 — Skills, workflows, and subagents (complete)**
 **M7 — Emacs-native interface (complete)**
+**M8 — Event-sourced runtime foundation (complete)**
 
 M1 delivers:
 
@@ -130,6 +131,29 @@ M7 delivers:
   `scripts/check-emacs.sh`, which byte-compiles with warnings as errors in a
   temporary directory and runs the ERT suite; `scripts/check.sh` invokes it
   when Emacs is available.
+
+M8 delivers:
+
+- Serializable `<session-event>` classes for turn/step boundaries, messages
+  (including `:developer`), tool-schema snapshots, assistant attempts/streams,
+  tool calls, permissions, approvals, side-effect intents, results, retries,
+  interruptions, and closers.
+- Append-only `<session-log>` with sequence assignment, validation, freezing,
+  derived model-message/conversation/trace projections, event-log replay, and
+  recovery of unmatched tools/steps/turns as `:unknown` outcomes.
+- Event-backed `<conversation>` and `<agent-trace>` compatibility views,
+  optional agent resume from an existing event log, and safe S-expression
+  event/log codecs in `lisp-harness/session`.
+- Explicit `<agent-run-state>` turn/step state machine, per-step tool-schema
+  snapshots, agent-owned durable retry attempts using single-attempt LLM
+  helpers, and hook points (`pre-step`, `prepare-request`, `request-error`,
+  `assistant-stream`, `turn-stopping`).
+- Cooperative cancellation tokens, inbox `steer`/`inject`/`followup` controls,
+  and tool executor observer events recording permission, approval, and frozen
+  argument intent before handler execution.
+- New `:lisp-harness.agent.events` FiveAM coverage for event validation,
+  freeze/projections, retries, cancellation, hooks, snapshots, inbox controls,
+  approval/intent ordering, recovery, streaming, log resume, and serialization.
 
 Concrete LLM provider adapters are outside the current milestone scope. See
 [docs/roadmap.md](docs/roadmap.md).
@@ -516,15 +540,19 @@ lisp-harness/
   executor and boundary helpers; there is no OS-level sandbox, container, or
   privilege separation, and a handler that bypasses the helpers still runs
   in-process with whatever privileges SBCL has.
-- The agent turn loop uses non-streaming `provider-complete`; streaming agent
-  loop integration is not implemented yet.
+- Agent runs use `provider-complete` by default and optional legacy
+  `provider-stream` when `streaming-p` is enabled; rich streaming protocol v2
+  (content blocks, reasoning/tool-call deltas, structured terminal states,
+  mid-stream cancellation) is deferred to M12.
 - Agent/provider/tool operations are single-threaded; no concurrency guarantees.
 - Real provider adapters must resolve API credentials from environment or
   external configuration; no credentials belong in source or the abstraction.
 - Timeout enforcement uses SBCL's `sb-ext:with-timeout`; other implementations
   currently fall back to no timeout.
-- Retries cover completion calls and stream establishment, not mid-stream
-  iteration failures.
+- Agent retries execute at durable step boundaries using single-attempt LLM
+  helpers; standalone `complete-with-context`/`stream-with-context` still retry
+  completion calls and stream establishment only, and rich mid-stream replay is
+  deferred to M12.
 - Stream backoff uses deterministic exponential delays without jitter.
 - Kernels cannot be restarted after shutdown; create a new kernel instance.
 - Version strings are numeric dotted components (for example `1.2.3`); semver
@@ -544,9 +572,11 @@ lisp-harness/
 - Process execution uses UIOP/SBCL subprocess launching with an explicit
   environment and no shell; resource limits (CPU/memory/file descriptors) and
   output-size limits are not enforced.
-- Sessions are whole-snapshot captures; there is no incremental event append,
-  compression, schema migration beyond a version check, or automatic hook in
-  `run-agent`—callers persist explicitly via the session helpers.
+- Sessions are still whole-snapshot captures for the M5 store API; M8 adds an
+  append-only in-memory event log with safe serialization, projections, and
+  replay, but there is no durable on-disk event session, crash recovery,
+  checkpoint policy, compression, or schema migration beyond version checks
+  yet (planned for M9).
 - File session stores use readable Lisp values for metadata and tool arguments
   and have no file locking or cross-process concurrency control; atomic
   replacement protects individual saves within one writer.

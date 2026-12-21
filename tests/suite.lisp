@@ -63,6 +63,10 @@
   :in :lisp-harness
   :description "Agent conversation, trace, and bounded turn loop tests.")
 
+(def-suite :lisp-harness.agent.events
+  :in :lisp-harness.agent
+  :description "Event-sourced runtime, state machine, hooks, controls, and recovery tests.")
+
 (def-suite :lisp-harness.session
   :in :lisp-harness
   :description "Session snapshots, stores, serialization, and replay tests.")

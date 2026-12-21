@@ -2,9 +2,11 @@
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error
-                #:<context>)
+                #:<context>
+                #:diagnostics-emit)
   (:import-from #:lisp-harness.tools
                 #:<tool-call>
+                #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
@@ -16,22 +18,69 @@
                 #:tool-registry-definitions
                 #:<tool-executor>
                 #:make-tool-executor
+                #:tool-executor-find-permission
                 #:execute-tool-call
                 #:make-tool-execution-context
-                #:unknown-tool)
+                #:<tool-permission>
+                #:tool-permission-tool-id
+                #:tool-permission-filesystem-read-roots
+                #:tool-permission-filesystem-write-roots
+                #:tool-permission-process-executables
+                #:tool-permission-process-working-directories
+                #:tool-permission-risk-level
+                #:tool-permission-requires-approval-p
+                #:unknown-tool
+                #:tool-approval-denied
+                #:tool-permission-denied)
   (:import-from #:lisp-harness.llm
                 #:<message>
+                #:make-message
                 #:make-system-message
+                #:make-user-message
+                #:make-assistant-message
                 #:make-tool-message
                 #:message-role
+                #:message-content
                 #:message-tool-calls
+                #:message-tool-call-id
+                #:message-tool-name
+                #:<completion-request>
                 #:make-completion-request
+                #:completion-request-model
+                #:completion-request-messages
+                #:completion-request-temperature
+                #:completion-request-max-tokens
+                #:completion-request-tools
                 #:<completion-response>
+                #:make-completion-response
                 #:completion-response-message
-                #:complete-with-context
+                #:completion-response-finish-reason
+                #:completion-response-model
+                #:completion-response-usage
+                #:<stream-event>
+                #:<text-delta>
+                #:make-text-delta
+                #:text-delta-text
+                #:<stream-finish>
+                #:make-stream-finish
+                #:stream-finish-finish-reason
+                #:stream-finish-usage
+                #:<llm-stream>
+                #:llm-stream-next
+                #:llm-stream-close
+                #:complete-once-with-context
+                #:stream-once-with-context
                 #:<retry-policy>
-                #:make-retry-policy)
-  (:documentation "Agent runtime: conversation state, bounded turn loop, and step trace.")
+                #:make-retry-policy
+                #:retry-policy-max-attempts
+                #:retry-policy-delay
+                #:retryable-error-p
+                #:provider-error
+                #:provider-unexpected-error
+                #:make-provider-error
+                #:provider-rate-limit-error
+                #:provider-rate-limit-error-retry-after)
+  (:documentation "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded tool loop.")
   (:export
    ;; Conversation
    #:<conversation>
@@ -63,6 +112,133 @@
    #:agent-trace-steps
    #:agent-trace-length
    #:agent-trace-clear
+   ;; Session events
+   #:<session-event>
+   #:session-event-type
+   #:session-event-sequence
+   #:session-event-turn
+   #:session-event-step
+   #:<message-event>
+   #:make-message-event
+   #:message-event-message
+   #:message-event-delivery
+   #:<turn-start-event>
+   #:make-turn-start-event
+   #:<turn-end-event>
+   #:make-turn-end-event
+   #:turn-end-event-status
+   #:turn-end-event-stop-reason
+   #:turn-end-event-condition
+   #:<step-start-event>
+   #:make-step-start-event
+   #:step-start-event-kind
+   #:step-start-event-request
+   #:<step-end-event>
+   #:make-step-end-event
+   #:step-end-event-kind
+   #:step-end-event-status
+   #:step-end-event-condition
+   #:<tool-schema-snapshot-event>
+   #:make-tool-schema-snapshot-event
+   #:tool-schema-snapshot-event-definitions
+   #:<assistant-attempt-start-event>
+   #:make-assistant-attempt-start-event
+   #:assistant-attempt-start-event-attempt
+   #:<assistant-attempt-end-event>
+   #:make-assistant-attempt-end-event
+   #:assistant-attempt-end-event-attempt
+   #:assistant-attempt-end-event-status
+   #:assistant-attempt-end-event-response
+   #:assistant-attempt-end-event-condition
+   #:<assistant-stream-event>
+   #:make-assistant-stream-event
+   #:assistant-stream-event-attempt
+   #:assistant-stream-event-stream-event
+   #:<tool-call-event>
+   #:make-tool-call-event
+   #:tool-call-event-tool-call
+   #:<permission-event>
+   #:make-permission-event
+   #:permission-event-tool-call-id
+   #:permission-event-tool-id
+   #:permission-event-arguments
+   #:permission-event-permission-summary
+   #:<approval-event>
+   #:make-approval-event
+   #:approval-event-tool-call-id
+   #:approval-event-tool-id
+   #:approval-event-phase
+   #:approval-event-approved-p
+   #:approval-event-reason
+   #:approval-event-arguments
+   #:<tool-intent-event>
+   #:make-tool-intent-event
+   #:tool-intent-event-tool-call-id
+   #:tool-intent-event-tool-id
+   #:tool-intent-event-arguments
+   #:tool-intent-event-side-effect-p
+   #:<tool-result-event>
+   #:make-tool-result-event
+   #:tool-result-event-tool-call-id
+   #:tool-result-event-tool-name
+   #:tool-result-event-observation
+   #:tool-result-event-status
+   #:tool-result-event-outcome
+   #:tool-result-event-condition
+   #:<retry-event>
+   #:make-retry-event
+   #:retry-event-attempt
+   #:retry-event-delay
+   #:retry-event-condition
+   #:<interruption-event>
+   #:make-interruption-event
+   #:interruption-event-kind
+   #:interruption-event-reason
+   #:<closer-event>
+   #:make-closer-event
+   #:closer-event-target
+   #:closer-event-status
+   #:closer-event-reason
+   ;; Session log and projections
+   #:<session-log>
+   #:make-session-log
+   #:session-log-length
+   #:session-log-events
+   #:session-log-last-event
+   #:session-log-frozen-p
+   #:session-log-append
+   #:session-log-append-many
+   #:session-log-validate
+   #:session-log-freeze
+   #:session-log-model-messages
+   #:session-log-conversation
+   #:session-log-recover
+   #:session-log-project-trace
+   #:<session-log-replay>
+   #:replay-session-log
+   #:session-log-replay-log
+   #:session-log-replay-conversation
+   #:session-log-replay-trace
+   ;; Hooks
+   #:<agent-hooks>
+   #:make-agent-hooks
+   #:agent-hooks-pre-step
+   #:agent-hooks-prepare-request
+   #:agent-hooks-request-error
+   #:agent-hooks-assistant-stream
+   #:agent-hooks-turn-stopping
+   ;; Cancellation and inbox controls
+   #:<cancellation-token>
+   #:make-cancellation-token
+   #:cancellation-token-cancelled-p
+   #:cancellation-token-reason
+   #:cancel-cancellation-token
+   #:<agent-inbox>
+   #:make-agent-inbox
+   #:agent-inbox-enqueue
+   #:agent-inbox-drain
+   #:agent-inbox-pending-messages
+   #:agent-inbox-pending-count
    ;; Agent and loop
    #:<agent>
    #:make-agent
@@ -73,12 +249,33 @@
    #:agent-tool-registry
    #:agent-tool-executor
    #:agent-trace
+   #:agent-event-log
+   #:agent-inbox
+   #:agent-hooks
+   #:agent-streaming-p
+   #:agent-sleep-function
+   #:agent-cancellation-token
+   #:agent-cancel
+   #:agent-reset-cancellation
+   #:agent-inject-message
+   #:agent-steer-message
+   #:agent-followup-message
    #:agent-max-turns
    #:agent-temperature
    #:agent-max-tokens
    #:agent-retry-policy
    #:agent-timeout
    #:agent-running-p
+   #:agent-last-run-state
+   #:<agent-run-state>
+   #:make-agent-run-state
+   #:agent-run-state-phase
+   #:agent-run-state-current-turn
+   #:agent-run-state-current-step
+   #:agent-run-state-current-kind
+   #:agent-run-state-turns
+   #:agent-run-state-stop-reason
+   #:agent-run-state-condition
    #:<agent-run-result>
    #:agent-run-result-final-message
    #:agent-run-result-stop-reason
@@ -89,4 +286,15 @@
    #:agent-error
    #:invalid-agent-configuration
    #:invalid-agent-configuration-reason
-   #:agent-already-running))
+   #:agent-already-running
+   #:agent-cancelled
+   #:agent-cancelled-reason
+   #:invalid-agent-hook
+   #:invalid-agent-hook-reason
+   #:session-log-error
+   #:invalid-session-event
+   #:invalid-session-event-reason
+   #:invalid-session-log
+   #:invalid-session-log-reason
+   #:session-log-frozen
+   #:session-log-frozen-operation))

@@ -9,28 +9,36 @@
                :reader tool-execution-context-definition)
    (permission :initarg :permission
                :initform nil
-               :reader tool-execution-context-permission))
+               :reader tool-execution-context-permission)
+   (observer :initarg :observer
+             :initform nil
+             :reader tool-execution-context-observer))
   (:documentation "Per-call execution context passed to tool handlers.
 
 CONTEXT is an optional kernel context (for services and diagnostics).
 DEFINITION is the registered <TOOL-DEFINITION> used to validate arguments.
 PERMISSION is the active permission declaration bound by the executor for the
-duration of the call; boundary helpers read it to authorize capabilities."))
+duration of the call; boundary helpers read it to authorize capabilities.
+OBSERVER, when non-NIL, is called with event plists before approval and before
+handler execution so runtimes can record durable intents."))
 
 (defmethod initialize-instance :after ((execution-context <tool-execution-context>) &key)
   (let ((context (tool-execution-context-context execution-context))
         (definition (tool-execution-context-definition execution-context))
-        (permission (tool-execution-context-permission execution-context)))
+        (permission (tool-execution-context-permission execution-context))
+        (observer (tool-execution-context-observer execution-context)))
     (check-type context (or null <context>))
     (check-type definition (or null <tool-definition>))
-    (check-type permission (or null <tool-permission>))))
+    (check-type permission (or null <tool-permission>))
+    (check-type observer (or null function))))
 
-(defun make-tool-execution-context (&key context definition permission)
+(defun make-tool-execution-context (&key context definition permission observer)
   "Create a <TOOL-EXECUTION-CONTEXT>."
   (make-instance '<tool-execution-context>
                  :context context
                  :definition definition
-                 :permission permission))
+                 :permission permission
+                 :observer observer))
 
 (defclass <tool-executor> ()
   ((handlers :initform (make-hash-table :test #'eq)
@@ -166,13 +174,33 @@ Return true when a declaration was removed, NIL otherwise."
   (setf (%tool-executor-approval-hook executor)
         (%normalize-approval-hook approval-hook)))
 
+(defun %notify-tool-observer (execution-context &rest event)
+  (let ((observer (tool-execution-context-observer execution-context)))
+    (when observer
+      (funcall observer event)))
+  nil)
+
 (defun %require-tool-approval (executor tool-call definition permission arguments
                                execution-context)
   (let ((hook (tool-executor-approval-hook executor)))
+    (%notify-tool-observer execution-context
+                           :event :approval-request
+                           :tool-call tool-call
+                           :tool-id (tool-call-name tool-call)
+                           :permission permission
+                           :arguments (copy-list arguments))
     (unless hook
-      (error 'tool-approval-denied
-             :tool-id (tool-call-name tool-call)
-             :reason "Tool call requires approval but no approval hook is configured."))
+      (let ((reason "Tool call requires approval but no approval hook is configured."))
+        (%notify-tool-observer execution-context
+                               :event :approval-decision
+                               :tool-call tool-call
+                               :tool-id (tool-call-name tool-call)
+                               :approved-p nil
+                               :reason reason
+                               :arguments (copy-list arguments))
+        (error 'tool-approval-denied
+               :tool-id (tool-call-name tool-call)
+               :reason reason)))
     (let ((request (make-approval-request :tool-call tool-call
                                           :definition definition
                                           :permission permission
@@ -180,6 +208,13 @@ Return true when a declaration was removed, NIL otherwise."
                                           :execution-context execution-context)))
       (multiple-value-bind (approved reason)
           (request-tool-approval hook request)
+        (%notify-tool-observer execution-context
+                               :event :approval-decision
+                               :tool-call tool-call
+                               :tool-id (tool-call-name tool-call)
+                               :approved-p (and approved t)
+                               :reason reason
+                               :arguments (copy-list arguments))
         (unless approved
           (error 'tool-approval-denied
                  :tool-id (tool-call-name tool-call)
@@ -200,8 +235,19 @@ Return true when a declaration was removed, NIL otherwise."
       (unwind-protect
            (progn
              (setf (slot-value execution-context 'permission) permission)
+             (%notify-tool-observer execution-context
+                                    :event :permission
+                                    :tool-call tool-call
+                                    :tool-id tool-id
+                                    :permission permission
+                                    :arguments (copy-list arguments))
              (when (and permission (tool-permission-requires-approval-p permission))
                (%require-tool-approval executor tool-call definition permission
                                        arguments execution-context))
+             (%notify-tool-observer execution-context
+                                    :event :side-effect-intent
+                                    :tool-call tool-call
+                                    :tool-id tool-id
+                                    :arguments (copy-list arguments))
              (funcall handler arguments execution-context))
         (setf (slot-value execution-context 'permission) previous-permission)))))

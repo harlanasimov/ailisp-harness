@@ -2,11 +2,22 @@
 
 (defclass <conversation> ()
   ((messages :initform '()
-             :accessor %conversation-messages))
+             :accessor %conversation-messages)
+   (event-log :initarg :event-log
+              :initform nil
+              :accessor %conversation-event-log))
   (:documentation "Mutable append-only message history owned by an agent.
 
-Messages are stored internally newest-first and returned chronologically as a
-fresh list."))
+When attached to a <SESSION-LOG>, the event log is the source of truth and
+CONVERSATION-MESSAGES derives model-visible history from its events. Standalone
+conversations retain the local newest-first message cache for compatibility."))
+
+(defun %attach-conversation-log (conversation log)
+  (check-type conversation <conversation>)
+  (check-type log <session-log>)
+  (setf (%conversation-event-log conversation) log
+        (%conversation-messages conversation) '())
+  conversation)
 
 (defun make-conversation (&key messages system-prompt)
   "Create a <CONVERSATION>.
@@ -25,10 +36,16 @@ MESSAGES."
       (conversation-append-message conversation message))))
 
 (defun conversation-append-message (conversation message)
-  "Append MESSAGE to CONVERSATION and return MESSAGE."
+  "Append MESSAGE to CONVERSATION and return MESSAGE.
+
+For an event-backed conversation this appends a normal <MESSAGE-EVENT> to the
+session log so model-visible history is always logged."
   (check-type conversation <conversation>)
   (check-type message <message>)
-  (push message (%conversation-messages conversation))
+  (let ((log (%conversation-event-log conversation)))
+    (if log
+        (session-log-append log (make-message-event :message message :delivery :normal))
+        (push message (%conversation-messages conversation))))
   message)
 
 (defun conversation-append-messages (conversation messages)
@@ -41,14 +58,19 @@ MESSAGES."
 (defun conversation-messages (conversation)
   "Return CONVERSATION's messages in chronological order as a fresh list."
   (check-type conversation <conversation>)
-  (reverse (%conversation-messages conversation)))
+  (let ((log (%conversation-event-log conversation)))
+    (if log
+        (session-log-model-messages log)
+        (reverse (%conversation-messages conversation)))))
 
 (defun conversation-length (conversation)
   "Return the number of messages in CONVERSATION."
   (check-type conversation <conversation>)
-  (length (%conversation-messages conversation)))
+  (length (conversation-messages conversation)))
 
 (defun conversation-last-message (conversation)
   "Return the most recently appended message in CONVERSATION, or NIL."
   (check-type conversation <conversation>)
-  (first (%conversation-messages conversation)))
+  (let ((messages (conversation-messages conversation)))
+    (when messages
+      (car (last messages)))))

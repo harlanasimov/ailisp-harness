@@ -71,6 +71,7 @@ tool definitions.")
    #:tool-execution-context-context
    #:tool-execution-context-definition
    #:tool-execution-context-permission
+   #:tool-execution-context-observer
    #:<tool-executor>
    #:make-tool-executor
    #:tool-executor-register

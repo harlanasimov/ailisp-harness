@@ -24,6 +24,7 @@
                (:file "llm-retry-tests")
                (:file "tools-tests")
                (:file "agent-tests")
+               (:file "agent-event-tests")
                (:file "tools-security-tests")
                (:file "session-tests")
                (:file "orchestration-tests")

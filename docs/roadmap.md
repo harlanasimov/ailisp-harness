@@ -380,7 +380,7 @@ Verified architectural findings from official docs and source:
 - ACP/Web Remote compatibility adapters before the Lisp/Emacs-native protocol
   is stable (`ACP`/SDK adapters can be added later as protocol clients).
 
-## M8 — Event-sourced runtime foundation (next)
+## M8 — Event-sourced runtime foundation (complete)
 
 Type: Refactor M3/M5 foundation. Depends on M0–M7. Priority: P0.
 
@@ -411,7 +411,7 @@ conversation views and trace; interruption/cancel/retry attempts are visible in
 events but excluded from model messages; tool schema snapshots remain stable
 within a step; all existing suites and new event/state-machine tests pass.
 
-## M9 — Durable persistence, recovery, projections, query, and replay
+## M9 — Durable persistence, recovery, projections, query, and replay (next)
 
 Type: Extend/refactor M5. Depends on M8. Priority: P0.
 

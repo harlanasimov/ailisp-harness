@@ -22,6 +22,26 @@
    (trace :initarg :trace
           :initform nil
           :reader agent-trace)
+   (event-log :initarg :event-log
+              :initform nil
+              :reader agent-event-log)
+   (inbox :initarg :inbox
+          :initform nil
+          :reader agent-inbox)
+   (hooks :initarg :hooks
+          :initform nil
+          :reader agent-hooks)
+   (streaming-p :initarg :streaming-p
+                :initform nil
+                :reader agent-streaming-p)
+   (sleep-function :initarg :sleep-function
+                   :initform #'sleep
+                   :reader agent-sleep-function)
+   (cancellation-token :initarg :cancellation-token
+                       :initform nil
+                       :reader %agent-cancellation-token-slot)
+   (last-run-state :initform nil
+                   :accessor agent-last-run-state)
    (max-turns :initarg :max-turns
               :initform 8
               :reader agent-max-turns)
@@ -51,6 +71,12 @@
           (tool-registry (agent-tool-registry agent))
           (tool-executor (agent-tool-executor agent))
           (trace (agent-trace agent))
+          (event-log (agent-event-log agent))
+          (inbox (agent-inbox agent))
+          (hooks (agent-hooks agent))
+          (streaming-p (agent-streaming-p agent))
+          (sleep-function (agent-sleep-function agent))
+          (cancellation-token (%agent-cancellation-token-slot agent))
           (max-turns (agent-max-turns agent))
           (temperature (agent-temperature agent))
           (max-tokens (agent-max-tokens agent))
@@ -70,6 +96,19 @@
         (invalid (format nil "Tool executor must be a <TOOL-EXECUTOR>, got ~S." tool-executor)))
       (unless (typep trace '<agent-trace>)
         (invalid (format nil "Trace must be an <AGENT-TRACE>, got ~S." trace)))
+      (unless (typep event-log '<session-log>)
+        (invalid (format nil "Event log must be a <SESSION-LOG>, got ~S." event-log)))
+      (unless (typep inbox '<agent-inbox>)
+        (invalid (format nil "Inbox must be an <AGENT-INBOX>, got ~S." inbox)))
+      (unless (typep hooks '<agent-hooks>)
+        (invalid (format nil "Hooks must be an <AGENT-HOOKS>, got ~S." hooks)))
+      (unless (member streaming-p '(t nil))
+        (invalid (format nil "Streaming flag must be T or NIL, got ~S." streaming-p)))
+      (unless (functionp sleep-function)
+        (invalid (format nil "Sleep function must be a function, got ~S." sleep-function)))
+      (unless (typep cancellation-token '<cancellation-token>)
+        (invalid (format nil "Cancellation token must be a <CANCELLATION-TOKEN>, got ~S."
+                         cancellation-token)))
       (unless (and (integerp max-turns) (plusp max-turns))
         (invalid (format nil "Max turns must be a positive integer, got ~S." max-turns)))
       (unless (or (null temperature)
@@ -86,9 +125,44 @@
                   (and (realp timeout) (plusp timeout)))
         (invalid (format nil "Timeout must be NIL or a positive real, got ~S." timeout))))))
 
+(defun %data-equal-p (left right)
+  (cond
+    ((and (stringp left) (stringp right)) (string= left right))
+    ((and (numberp left) (numberp right)) (= left right))
+    ((and (consp left) (consp right))
+     (and (%data-equal-p (car left) (car right))
+          (%data-equal-p (cdr left) (cdr right))))
+    (t (equal left right))))
+
+(defun %tool-calls-equivalent-p (left right)
+  (and (= (length left) (length right))
+       (every (lambda (first second)
+                (and (string= (tool-call-id first) (tool-call-id second))
+                     (eq (tool-call-name first) (tool-call-name second))
+                     (%data-equal-p (tool-call-arguments first)
+                                    (tool-call-arguments second))))
+              left right)))
+
+(defun %messages-equivalent-p (left right)
+  (and (= (length left) (length right))
+       (every (lambda (first second)
+                (and (eq (message-role first) (message-role second))
+                     (string= (message-content first) (message-content second))
+                     (%tool-calls-equivalent-p (message-tool-calls first)
+                                               (message-tool-calls second))
+                     (equal (message-tool-call-id first) (message-tool-call-id second))
+                     (eq (message-tool-name first) (message-tool-name second))))
+              left right)))
+
 (defun make-agent (&key context provider-id model conversation system-prompt
                         (tool-registry (make-tool-registry))
                         (tool-executor (make-tool-executor))
+                        event-log
+                        (inbox (make-agent-inbox))
+                        (hooks (make-agent-hooks))
+                        (streaming-p nil)
+                        (sleep-function #'sleep)
+                        cancellation-token
                         (max-turns 8) temperature max-tokens
                         (retry-policy (make-retry-policy)) timeout)
   "Create and validate an <AGENT>.
@@ -96,24 +170,104 @@
 CONTEXT and PROVIDER-ID resolve the LLM provider at run time. When CONVERSATION
 is NIL a new <CONVERSATION> is created, optionally seeded with SYSTEM-PROMPT.
 Supplying both CONVERSATION and SYSTEM-PROMPT signals
-INVALID-AGENT-CONFIGURATION."
+INVALID-AGENT-CONFIGURATION.
+
+EVENT-LOG, when supplied, resumes an existing append-only event log. A fresh
+conversation is attached to the log and its messages are derived from events;
+an existing non-empty conversation must match the log's derived messages.
+INBOX, HOOKS, STREAMING-P, SLEEP-FUNCTION, and CANCELLATION-TOKEN configure M8
+runtime controls."
   (when (and conversation system-prompt)
     (error 'invalid-agent-configuration
            :reason "Specify either :CONVERSATION or :SYSTEM-PROMPT, not both."))
-  (make-instance '<agent>
-                 :context context
-                 :provider-id provider-id
-                 :model model
-                 :conversation (or conversation
-                                   (make-conversation :system-prompt system-prompt))
-                 :tool-registry tool-registry
-                 :tool-executor tool-executor
-                 :trace (make-agent-trace)
-                 :max-turns max-turns
-                 :temperature temperature
-                 :max-tokens max-tokens
-                 :retry-policy retry-policy
-                 :timeout timeout))
+  (let* ((log (or event-log (make-session-log)))
+         (effective-conversation
+           (or conversation (make-conversation :system-prompt system-prompt)))
+         (conversation-messages (conversation-messages effective-conversation))
+         (log-messages (session-log-model-messages log)))
+    (cond
+      ((zerop (session-log-length log))
+       (dolist (message conversation-messages)
+         (session-log-append log
+                             (make-message-event :message message
+                                                 :delivery :normal))))
+      ((and conversation-messages
+            (not (%messages-equivalent-p conversation-messages log-messages)))
+       (error 'invalid-agent-configuration
+              :reason "Conversation messages do not match the supplied event log.")))
+    (%attach-conversation-log effective-conversation log)
+    (make-instance '<agent>
+                   :context context
+                   :provider-id provider-id
+                   :model model
+                   :conversation effective-conversation
+                   :tool-registry tool-registry
+                   :tool-executor tool-executor
+                   :trace (make-agent-trace :event-log log)
+                   :event-log log
+                   :inbox inbox
+                   :hooks hooks
+                   :streaming-p streaming-p
+                   :sleep-function sleep-function
+                   :cancellation-token (or cancellation-token
+                                           (make-cancellation-token))
+                   :max-turns max-turns
+                   :temperature temperature
+                   :max-tokens max-tokens
+                   :retry-policy retry-policy
+                   :timeout timeout)))
+
+(defun agent-cancellation-token (agent)
+  "Return AGENT's current cancellation token."
+  (check-type agent <agent>)
+  (%agent-cancellation-token-slot agent))
+
+(defun agent-cancel (agent &optional reason)
+  "Cancel AGENT's current run cooperatively and return its cancellation token."
+  (check-type agent <agent>)
+  (cancel-cancellation-token (agent-cancellation-token agent) reason))
+
+(defun agent-reset-cancellation (agent)
+  "Install a fresh uncancelled token on AGENT and return it."
+  (check-type agent <agent>)
+  (let ((token (make-cancellation-token)))
+    (setf (slot-value agent 'cancellation-token) token)
+    token))
+
+(defun %coerce-control-message (agent value)
+  (declare (ignore agent))
+  (cond
+    ((stringp value) (make-user-message value))
+    ((and (typep value '<message>)
+          (eq (message-role value) :user))
+     value)
+    (t
+     (error 'invalid-agent-configuration
+            :reason (format nil "Control message must be a user message or string, got ~S."
+                            value)))))
+
+(defun agent-inject-message (agent message)
+  "Immediately log MESSAGE as an injected user message and return it.
+
+MESSAGE may be a string or a :USER <MESSAGE>. The message is visible to the
+next model request and to conversation inspection immediately."
+  (check-type agent <agent>)
+  (let ((message (%coerce-control-message agent message)))
+    (session-log-append (agent-event-log agent)
+                        (make-message-event :message message :delivery :inject))
+    message))
+
+(defun agent-steer-message (agent message)
+  "Queue MESSAGE for delivery at the next model-step boundary and return it."
+  (check-type agent <agent>)
+  (let ((message (%coerce-control-message agent message)))
+    (agent-inbox-enqueue (agent-inbox agent) :steer message)))
+
+(defun agent-followup-message (agent message)
+  "Queue MESSAGE for delivery after the active turn completes and return it."
+  (check-type agent <agent>)
+  (let ((message (%coerce-control-message agent message)))
+    (agent-inbox-enqueue (agent-inbox agent) :followup message)))
 
 (defun agent-running-p (agent)
   "Return true when AGENT is currently executing RUN-AGENT."

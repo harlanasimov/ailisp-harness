@@ -525,7 +525,7 @@ propagate to the caller (the agent loop converts them to observations).
 
 ## ADR-0022: Agent state and bounded turn loop
 
-**Status:** Accepted (M3)
+**Status:** Accepted (M3); refactored by ADR-0034 and ADR-0035
 
 **Context:** The runtime needs a tool-calling loop over the LLM abstraction with
 explicit bounds, deterministic testability, and separation from persistent
@@ -565,7 +565,7 @@ errored `<tool-step>`s so the model can react and the loop continues.
 
 ## ADR-0023: Structured model and tool step trace
 
-**Status:** Accepted (M3)
+**Status:** Accepted (M3); extended by ADR-0034
 
 **Context:** Debugging and later Emacs introspection need a structured record
 of what the agent did, not free-form logs.
@@ -1004,3 +1004,86 @@ configuration untouched.
   updates, structured widgets, and interactive UI flows remain future work.
 - Render command names and data shapes form the contract between Lisp control
   and Emacs; changing them requires updating both sides and tests.
+
+## ADR-0034: Append-only session event log is the runtime source of truth
+
+**Status:** Accepted (M8)
+
+**Context:** M3 kept mutable conversation messages and trace steps as separate
+in-memory structures, while M5 captured snapshots. Retries, cancelled attempts,
+permissions, and tool side-effect intent could not be replayed or distinguished
+from model-visible messages, making crash recovery and faithful inspection
+ambiguous.
+
+**Decision:**
+
+- Add serializable `<session-event>` classes covering turn/step boundaries,
+  message events (including `:developer` role support), per-step tool-schema
+  snapshots, assistant attempt/stream events, tool calls, permissions,
+  approvals, side-effect intents, results, retries, interruptions, and closers.
+- Add an append-only `<session-log>` that assigns contiguous sequences,
+  validates events, and freezes against further mutation. Model history and
+  trace state are projections: only message events and tool result observations
+  enter model messages; attempts/retries/interruptions/closers never do.
+- Make `<conversation>` and `<agent-trace>` compatibility views over a log when
+  attached to an agent; standalone instances retain local storage. Manual trace
+  additions translate to events, and event-backed traces are not cleared.
+- Keep events and complete logs safely serializable as S-expressions in
+  `lisp-harness/session` (conditions become `session-replayed-condition`).
+- Provide `session-log-recover` to close unmatched tools/steps/turns with
+  `:unknown` outcomes and closer events instead of re-executing side effects.
+
+**Consequences:**
+
+- Replaying a log reproduces model history, conversation views, and trace
+  projections; tests can assert exact event facts alongside compatibility views.
+- Failed/cancelled attempts and retries are inspectable but cannot leak into
+  model prompts.
+- Session snapshots remain M5 compatibility artifacts; durable on-disk event
+  sessions, checkpoints, and projections are handled in M9.
+- Event payloads currently include full requests/responses and normalized tool
+  arguments; redaction/size/spill policy is deferred to later context/tool work.
+
+## ADR-0035: Explicit turn/step state machine with hooks, controls, and
+agent-owned retries
+
+**Status:** Accepted (M8)
+
+**Context:** The M3 loop was an implicit nested loop that delegated retries to
+the LLM client helper. M8 needs observable step boundaries, steer/inject/
+followup/cancel controls, stable tool schemas per step, and retries recorded as
+durable attempt events.
+
+**Decision:**
+
+- Introduce `<agent-run-state>` phases (`:idle`, `:turn-start`, `:model-step`,
+  `:tool-step`, `:turn-end`, terminal states) and drive `run-agent` explicitly
+  through them.
+- Add `<agent-hooks>` callbacks for `pre-step`, `prepare-request`,
+  `request-error`, `assistant-stream`, and `turn-stopping`; all receive an info
+  plist, and `prepare-request` may return a replacement request.
+- Add `<cancellation-token>` cooperative cancellation plus `<agent-inbox>`
+  queues: `agent-inject-message` logs immediately, steer drains before the next
+  model step, followup drains after a no-tool turn when budget remains.
+- Snapshot tool definitions after request preparation and reuse the same
+  request/schema snapshot for every retry attempt inside the step. Agent runs
+  call single-attempt `complete-once-with-context` /
+  `stream-once-with-context`; retry policy, backoff, diagnostics, attempt events,
+  and cancellation checks live at the agent step boundary.
+- Add executor observer callbacks on `<tool-execution-context>` so the agent logs
+  permission, approval request/decision, and frozen-argument side-effect intent
+  before handler execution; tool results record status/outcome/condition.
+- Keep `complete-with-context` and `stream-with-context` as standalone LLM retry
+  conveniences for callers outside the agent runtime.
+
+**Consequences:**
+
+- Retry attempts, tool intent, approvals, and cancellations are durable,
+  replayable event facts while existing conversation/trace APIs remain usable.
+- Request-preparation hooks can alter requests once per step but cannot change
+  the tool schema between retry attempts.
+- Hooks and cancellation tokens are single-threaded cooperative controls; no
+  preemptive cancellation or thread-safety guarantees are introduced.
+- Streaming support at this stage records existing `<text-delta>`/`<stream-finish>`
+  events and projects completion responses into equivalent stream summaries;
+  rich streaming protocol v2 is deferred to M12.

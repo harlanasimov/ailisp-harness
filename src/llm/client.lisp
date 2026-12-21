@@ -30,6 +30,19 @@
                  :delay delay
                  :condition condition))))
 
+(defun %call-provider-operation-once (provider-id operation timeout)
+  (handler-case
+      (call-with-timeout timeout operation provider-id)
+    (provider-error (condition)
+      (error condition))
+    (error (condition)
+      (error (make-provider-error
+              :unexpected
+              provider-id
+              :message (format nil "Unexpected error from provider ~S: ~A"
+                               provider-id condition)
+              :cause condition)))))
+
 (defun complete-with-context (context provider-id request &key
                               (retry-policy (make-retry-policy))
                               timeout
@@ -57,6 +70,28 @@ provider's <COMPLETION-RESPONSE> after validating its type."
      :timeout timeout
      :sleep-function sleep-function
      :on-retry (%retry-diagnostics-callback context provider-id :complete))))
+
+(defun complete-once-with-context (context provider-id request &key timeout)
+  "Resolve PROVIDER-ID from CONTEXT and perform one completion attempt.
+
+This helper performs no retry scheduling; callers such as the agent runtime
+own durable attempt boundaries. TIMEOUT bounds the single attempt and provider
+errors are normalized like CALL-WITH-RETRY."
+  (check-type context <context>)
+  (check-type request <completion-request>)
+  (let* ((provider (resolve-provider context provider-id))
+         (resolved-id (provider-id provider)))
+    (%call-provider-operation-once
+     resolved-id
+     (lambda ()
+       (let ((response (provider-complete provider request)))
+         (unless (typep response '<completion-response>)
+           (error 'provider-response-error
+                  :provider-id resolved-id
+                  :message (format nil "Provider ~S returned ~S, which is not a <COMPLETION-RESPONSE>."
+                                   resolved-id response)))
+         response))
+     timeout)))
 
 (defun stream-with-context (context provider-id request &key
                             (retry-policy (make-retry-policy))
@@ -86,6 +121,34 @@ non-NIL, each LLM-STREAM-NEXT call is also bounded by TIMEOUT. Returns an
             :timeout timeout
             :sleep-function sleep-function
             :on-retry (%retry-diagnostics-callback context resolved-id :stream))))
+    (if timeout
+        (make-instance '<timed-llm-stream>
+                       :inner stream
+                       :timeout timeout
+                       :provider-id resolved-id)
+        stream)))
+
+(defun stream-once-with-context (context provider-id request &key timeout)
+  "Resolve PROVIDER-ID from CONTEXT and start one stream attempt for REQUEST.
+
+This helper performs no retry scheduling. TIMEOUT bounds stream setup and each
+subsequent LLM-STREAM-NEXT call when non-NIL."
+  (check-type context <context>)
+  (check-type request <completion-request>)
+  (let* ((provider (resolve-provider context provider-id))
+         (resolved-id (provider-id provider))
+         (stream
+           (%call-provider-operation-once
+            resolved-id
+            (lambda ()
+              (let ((result (provider-stream provider request)))
+                (unless (typep result '<llm-stream>)
+                  (error 'provider-response-error
+                         :provider-id resolved-id
+                         :message (format nil "Provider ~S returned ~S, which is not an <LLM-STREAM>."
+                                          resolved-id result)))
+                result))
+            timeout)))
     (if timeout
         (make-instance '<timed-llm-stream>
                        :inner stream

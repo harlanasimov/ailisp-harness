@@ -18,3 +18,48 @@
              (declare (ignore condition))
              (format stream "Agent is already running.")))
   (:documentation "Signaled when RUN-AGENT is called on an agent that is already executing."))
+
+(define-condition agent-cancelled (agent-error)
+  ((reason :initarg :reason
+           :initform "Agent run was cancelled."
+           :reader agent-cancelled-reason))
+  (:report (lambda (condition stream)
+             (format stream "Agent run cancelled: ~A"
+                     (agent-cancelled-reason condition))))
+  (:documentation "Signaled internally when a cancellation token stops an agent run."))
+
+(define-condition invalid-agent-hook (agent-error)
+  ((reason :initarg :reason
+           :reader invalid-agent-hook-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid agent hook: ~A"
+                     (invalid-agent-hook-reason condition))))
+  (:documentation "Signaled when an agent hook returns or is configured with an invalid value."))
+
+(define-condition session-log-error (agent-error)
+  ()
+  (:documentation "Base condition for session event and session log errors."))
+
+(define-condition invalid-session-event (session-log-error)
+  ((reason :initarg :reason
+           :reader invalid-session-event-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid session event: ~A"
+                     (invalid-session-event-reason condition))))
+  (:documentation "Signaled when a session event is malformed."))
+
+(define-condition invalid-session-log (session-log-error)
+  ((reason :initarg :reason
+           :reader invalid-session-log-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid session log: ~A"
+                     (invalid-session-log-reason condition))))
+  (:documentation "Signaled when a session log fails structural validation."))
+
+(define-condition session-log-frozen (session-log-error)
+  ((operation :initarg :operation
+              :reader session-log-frozen-operation))
+  (:report (lambda (condition stream)
+             (format stream "Session log is frozen; cannot ~A."
+                     (session-log-frozen-operation condition))))
+  (:documentation "Signaled when mutation is attempted on a frozen session log."))

@@ -1,0 +1,682 @@
+(in-package #:lisp-harness.agent)
+
+(defun %invalid-event (reason)
+  (error 'invalid-session-event :reason reason))
+
+(defun %non-empty-string-p (value)
+  (and (stringp value) (plusp (length value))))
+
+(defun %proper-list-value-p (value)
+  (and (listp value)
+       (handler-case
+           (progn (length value) t)
+         (type-error () nil))))
+
+(defclass <session-event> ()
+  ((sequence :initarg :sequence
+             :initform 0
+             :accessor session-event-sequence)
+   (turn :initarg :turn
+         :initform nil
+         :reader session-event-turn)
+   (step :initarg :step
+         :initform nil
+         :reader session-event-step))
+  (:documentation "Base class for immutable, serializable session event records.
+
+SEQUENCE is assigned by a <SESSION-LOG> when the event is appended. TURN and
+STEP are optional positive indices; event subclasses that belong to a runtime
+step require them."))
+
+(defgeneric session-event-type (event)
+  (:documentation "Return the canonical keyword type of EVENT."))
+
+(defmethod initialize-instance :after ((event <session-event>) &key)
+  (let ((sequence (session-event-sequence event))
+        (turn (session-event-turn event))
+        (step (session-event-step event)))
+    (unless (and (integerp sequence) (>= sequence 0))
+      (%invalid-event (format nil "Event sequence must be a non-negative integer, got ~S."
+                              sequence)))
+    (unless (or (null turn) (and (integerp turn) (plusp turn)))
+      (%invalid-event (format nil "Event turn must be NIL or a positive integer, got ~S."
+                              turn)))
+    (unless (or (null step) (and (integerp step) (plusp step)))
+      (%invalid-event (format nil "Event step must be NIL or a positive integer, got ~S."
+                              step)))))
+
+(defun %require-event-turn-and-step (event name)
+  (unless (and (session-event-turn event) (session-event-step event))
+    (%invalid-event (format nil "~A requires both :TURN and :STEP." name)))
+  event)
+
+(defun %validate-event-condition (condition description)
+  (unless (or (null condition) (typep condition 'error))
+    (%invalid-event (format nil "~A must be NIL or an error condition, got ~S."
+                            description condition)))
+  condition)
+
+(defun %validate-event-status (status description &optional (allowed '(:ok :error :cancelled :unknown)))
+  (unless (member status allowed :test #'eq)
+    (%invalid-event (format nil "~A must be one of ~S, got ~S."
+                            description allowed status)))
+  status)
+
+;;; Message events
+
+(defclass <message-event> (<session-event>)
+  ((message :initarg :message
+            :reader message-event-message)
+   (delivery :initarg :delivery
+             :initform :normal
+             :reader message-event-delivery))
+  (:documentation "A model-visible message event.
+
+DELIVERY is :NORMAL, :INJECT, :STEER, or :FOLLOWUP and records how a user
+message entered the runtime."))
+
+(defmethod session-event-type ((event <message-event>))
+  (declare (ignore event))
+  :message)
+
+(defmethod initialize-instance :after ((event <message-event>) &key)
+  (let ((message (message-event-message event))
+        (delivery (message-event-delivery event)))
+    (unless (typep message '<message>)
+      (%invalid-event (format nil "Message event requires a <MESSAGE>, got ~S." message)))
+    (unless (member delivery '(:normal :inject :steer :followup) :test #'eq)
+      (%invalid-event (format nil "Invalid message delivery ~S." delivery)))))
+
+(defun make-message-event (&key message (delivery :normal) turn step (sequence 0))
+  "Create a <MESSAGE-EVENT>."
+  (make-instance '<message-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :message message
+                 :delivery delivery))
+
+;;; Turn and step boundaries
+
+(defclass <turn-start-event> (<session-event>)
+  ()
+  (:documentation "Marks the start of one bounded agent turn."))
+
+(defmethod session-event-type ((event <turn-start-event>))
+  (declare (ignore event))
+  :turn-start)
+
+(defmethod initialize-instance :after ((event <turn-start-event>) &key)
+  (unless (session-event-turn event)
+    (%invalid-event "Turn start event requires :TURN.")))
+
+(defun make-turn-start-event (&key turn (sequence 0))
+  "Create a <TURN-START-EVENT>."
+  (make-instance '<turn-start-event> :sequence sequence :turn turn))
+
+(defclass <turn-end-event> (<session-event>)
+  ((status :initarg :status
+           :initform :ok
+           :reader turn-end-event-status)
+   (stop-reason :initarg :stop-reason
+                :reader turn-end-event-stop-reason)
+   (condition :initarg :condition
+              :initform nil
+              :reader turn-end-event-condition))
+  (:documentation "Marks the end of a turn with status, stop reason, and optional error."))
+
+(defmethod session-event-type ((event <turn-end-event>))
+  (declare (ignore event))
+  :turn-end)
+
+(defmethod initialize-instance :after ((event <turn-end-event>) &key)
+  (unless (session-event-turn event)
+    (%invalid-event "Turn end event requires :TURN."))
+  (%validate-event-status (turn-end-event-status event) "Turn end status")
+  (let ((stop-reason (turn-end-event-stop-reason event)))
+    (unless (and stop-reason (symbolp stop-reason))
+      (%invalid-event (format nil "Turn stop reason must be a non-nil symbol, got ~S."
+                              stop-reason))))
+  (%validate-event-condition (turn-end-event-condition event) "Turn end condition"))
+
+(defun make-turn-end-event (&key turn (status :ok) stop-reason condition (sequence 0))
+  "Create a <TURN-END-EVENT>."
+  (make-instance '<turn-end-event>
+                 :sequence sequence
+                 :turn turn
+                 :status status
+                 :stop-reason stop-reason
+                 :condition condition))
+
+(defclass <step-start-event> (<session-event>)
+  ((kind :initarg :kind
+         :reader step-start-event-kind)
+   (request :initarg :request
+            :initform nil
+            :reader step-start-event-request))
+  (:documentation "Marks the start of one model or tool step within a turn."))
+
+(defmethod session-event-type ((event <step-start-event>))
+  (declare (ignore event))
+  :step-start)
+
+(defmethod initialize-instance :after ((event <step-start-event>) &key)
+  (%require-event-turn-and-step event "Step start event")
+  (unless (member (step-start-event-kind event) '(:model :tool) :test #'eq)
+    (%invalid-event (format nil "Step kind must be :MODEL or :TOOL, got ~S."
+                            (step-start-event-kind event))))
+  (unless (or (null (step-start-event-request event))
+              (typep (step-start-event-request event) '<completion-request>))
+    (%invalid-event
+     (format nil "Step request must be NIL or a <COMPLETION-REQUEST>, got ~S."
+             (step-start-event-request event)))))
+
+(defun make-step-start-event (&key turn step kind request (sequence 0))
+  "Create a <STEP-START-EVENT>."
+  (make-instance '<step-start-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :kind kind
+                 :request request))
+
+(defclass <step-end-event> (<session-event>)
+  ((kind :initarg :kind
+         :reader step-end-event-kind)
+   (status :initarg :status
+           :initform :ok
+           :reader step-end-event-status)
+   (condition :initarg :condition
+              :initform nil
+              :reader step-end-event-condition))
+  (:documentation "Marks the end of one model or tool step with its final status."))
+
+(defmethod session-event-type ((event <step-end-event>))
+  (declare (ignore event))
+  :step-end)
+
+(defmethod initialize-instance :after ((event <step-end-event>) &key)
+  (%require-event-turn-and-step event "Step end event")
+  (unless (member (step-end-event-kind event) '(:model :tool) :test #'eq)
+    (%invalid-event (format nil "Step kind must be :MODEL or :TOOL, got ~S."
+                            (step-end-event-kind event))))
+  (%validate-event-status (step-end-event-status event) "Step end status")
+  (%validate-event-condition (step-end-event-condition event) "Step end condition"))
+
+(defun make-step-end-event (&key turn step kind (status :ok) condition (sequence 0))
+  "Create a <STEP-END-EVENT>."
+  (make-instance '<step-end-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :kind kind
+                 :status status
+                 :condition condition))
+
+(defclass <tool-schema-snapshot-event> (<session-event>)
+  ((definitions :initarg :definitions
+                :initform nil
+                :reader tool-schema-snapshot-event-definitions))
+  (:documentation "Snapshot of the tool definitions visible to one model step."))
+
+(defmethod session-event-type ((event <tool-schema-snapshot-event>))
+  (declare (ignore event))
+  :tool-schema-snapshot)
+
+(defmethod initialize-instance :after ((event <tool-schema-snapshot-event>) &key)
+  (%require-event-turn-and-step event "Tool schema snapshot event")
+  (let ((definitions (tool-schema-snapshot-event-definitions event)))
+    (unless (and (%proper-list-value-p definitions)
+                 (every (lambda (definition) (typep definition '<tool-definition>))
+                        definitions))
+      (%invalid-event "Tool schema snapshot definitions must be a list of <TOOL-DEFINITION> instances."))
+    (setf (slot-value event 'definitions) (copy-list definitions))))
+
+(defun make-tool-schema-snapshot-event (&key turn step definitions (sequence 0))
+  "Create a <TOOL-SCHEMA-SNAPSHOT-EVENT>."
+  (make-instance '<tool-schema-snapshot-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :definitions definitions))
+
+;;; Assistant attempts and stream events
+
+(defclass <assistant-attempt-start-event> (<session-event>)
+  ((attempt :initarg :attempt
+            :reader assistant-attempt-start-event-attempt))
+  (:documentation "Marks the start of one assistant provider attempt within a model step."))
+
+(defmethod session-event-type ((event <assistant-attempt-start-event>))
+  (declare (ignore event))
+  :assistant-attempt-start)
+
+(defmethod initialize-instance :after ((event <assistant-attempt-start-event>) &key)
+  (%require-event-turn-and-step event "Assistant attempt start event")
+  (unless (and (integerp (assistant-attempt-start-event-attempt event))
+               (plusp (assistant-attempt-start-event-attempt event)))
+    (%invalid-event (format nil "Assistant attempt must be a positive integer, got ~S."
+                            (assistant-attempt-start-event-attempt event)))))
+
+(defun make-assistant-attempt-start-event (&key turn step attempt (sequence 0))
+  "Create an <ASSISTANT-ATTEMPT-START-EVENT>."
+  (make-instance '<assistant-attempt-start-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :attempt attempt))
+
+(defclass <assistant-attempt-end-event> (<session-event>)
+  ((attempt :initarg :attempt
+            :reader assistant-attempt-end-event-attempt)
+   (status :initarg :status
+           :initform :ok
+           :reader assistant-attempt-end-event-status)
+   (response :initarg :response
+             :initform nil
+             :reader assistant-attempt-end-event-response)
+   (condition :initarg :condition
+              :initform nil
+              :reader assistant-attempt-end-event-condition))
+  (:documentation "Marks the end of one assistant attempt.
+
+Successful attempts carry a <COMPLETION-RESPONSE>; failed or cancelled attempts
+carry an error condition and never enter model-visible message history."))
+
+(defmethod session-event-type ((event <assistant-attempt-end-event>))
+  (declare (ignore event))
+  :assistant-attempt-end)
+
+(defmethod initialize-instance :after ((event <assistant-attempt-end-event>) &key)
+  (%require-event-turn-and-step event "Assistant attempt end event")
+  (let ((attempt (assistant-attempt-end-event-attempt event))
+        (status (assistant-attempt-end-event-status event))
+        (response (assistant-attempt-end-event-response event))
+        (condition (assistant-attempt-end-event-condition event)))
+    (unless (and (integerp attempt) (plusp attempt))
+      (%invalid-event (format nil "Assistant attempt must be a positive integer, got ~S."
+                              attempt)))
+    (%validate-event-status status "Assistant attempt status" '(:ok :error :cancelled))
+    (unless (or (null response) (typep response '<completion-response>))
+      (%invalid-event (format nil "Assistant attempt response must be NIL or a <COMPLETION-RESPONSE>, got ~S."
+                              response)))
+    (%validate-event-condition condition "Assistant attempt condition")
+    (when (eq status :ok)
+      (unless response
+        (%invalid-event "Successful assistant attempt requires a response.")))
+    (when (eq status :error)
+      (unless condition
+        (%invalid-event "Failed assistant attempt requires an error condition.")))))
+
+(defun make-assistant-attempt-end-event (&key turn step attempt (status :ok) response
+                                              condition (sequence 0))
+  "Create an <ASSISTANT-ATTEMPT-END-EVENT>."
+  (make-instance '<assistant-attempt-end-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :attempt attempt
+                 :status status
+                 :response response
+                 :condition condition))
+
+(defclass <assistant-stream-event> (<session-event>)
+  ((attempt :initarg :attempt
+            :reader assistant-stream-event-attempt)
+   (stream-event :initarg :stream-event
+                 :reader assistant-stream-event-stream-event))
+  (:documentation "A stream chunk observed during an assistant attempt."))
+
+(defmethod session-event-type ((event <assistant-stream-event>))
+  (declare (ignore event))
+  :assistant-stream)
+
+(defmethod initialize-instance :after ((event <assistant-stream-event>) &key)
+  (%require-event-turn-and-step event "Assistant stream event")
+  (unless (and (integerp (assistant-stream-event-attempt event))
+               (plusp (assistant-stream-event-attempt event)))
+    (%invalid-event (format nil "Assistant stream attempt must be a positive integer, got ~S."
+                            (assistant-stream-event-attempt event))))
+  (unless (typep (assistant-stream-event-stream-event event) '<stream-event>)
+    (%invalid-event (format nil "Assistant stream event requires a <STREAM-EVENT>, got ~S."
+                            (assistant-stream-event-stream-event event)))))
+
+(defun make-assistant-stream-event (&key turn step attempt stream-event (sequence 0))
+  "Create an <ASSISTANT-STREAM-EVENT>."
+  (make-instance '<assistant-stream-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :attempt attempt
+                 :stream-event stream-event))
+
+;;; Tool execution events
+
+(defclass <tool-call-event> (<session-event>)
+  ((tool-call :initarg :tool-call
+              :reader tool-call-event-tool-call))
+  (:documentation "Records a model-requested tool call before execution."))
+
+(defmethod session-event-type ((event <tool-call-event>))
+  (declare (ignore event))
+  :tool-call)
+
+(defmethod initialize-instance :after ((event <tool-call-event>) &key)
+  (%require-event-turn-and-step event "Tool call event")
+  (unless (typep (tool-call-event-tool-call event) '<tool-call>)
+    (%invalid-event (format nil "Tool call event requires a <TOOL-CALL>, got ~S."
+                            (tool-call-event-tool-call event)))))
+
+(defun make-tool-call-event (&key turn step tool-call (sequence 0))
+  "Create a <TOOL-CALL-EVENT>."
+  (make-instance '<tool-call-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :tool-call tool-call))
+
+(defclass <permission-event> (<session-event>)
+  ((tool-call-id :initarg :tool-call-id
+                 :reader permission-event-tool-call-id)
+   (tool-id :initarg :tool-id
+            :reader permission-event-tool-id)
+   (arguments :initarg :arguments
+              :initform nil
+              :reader permission-event-arguments)
+   (permission-summary :initarg :permission-summary
+                       :initform nil
+                       :reader permission-event-permission-summary))
+  (:documentation "Records the declared permission and normalized arguments for a tool call."))
+
+(defmethod session-event-type ((event <permission-event>))
+  (declare (ignore event))
+  :permission)
+
+(defmethod initialize-instance :after ((event <permission-event>) &key)
+  (%require-event-turn-and-step event "Permission event")
+  (unless (%non-empty-string-p (permission-event-tool-call-id event))
+    (%invalid-event "Permission event requires a non-empty tool call id."))
+  (unless (and (permission-event-tool-id event)
+               (symbolp (permission-event-tool-id event)))
+    (%invalid-event "Permission event requires a non-nil symbol tool id."))
+  (unless (%proper-list-value-p (permission-event-arguments event))
+    (%invalid-event "Permission event arguments must be a proper list."))
+  (unless (%proper-list-value-p (permission-event-permission-summary event))
+    (%invalid-event "Permission summary must be a proper list."))
+  (setf (slot-value event 'arguments)
+        (copy-list (permission-event-arguments event))
+        (slot-value event 'permission-summary)
+        (copy-list (permission-event-permission-summary event))))
+
+(defun make-permission-event (&key turn step tool-call-id tool-id arguments
+                                  permission-summary (sequence 0))
+  "Create a <PERMISSION-EVENT>."
+  (make-instance '<permission-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :tool-call-id tool-call-id
+                 :tool-id tool-id
+                 :arguments arguments
+                 :permission-summary permission-summary))
+
+(defclass <approval-event> (<session-event>)
+  ((tool-call-id :initarg :tool-call-id
+                 :reader approval-event-tool-call-id)
+   (tool-id :initarg :tool-id
+            :reader approval-event-tool-id)
+   (phase :initarg :phase
+          :initform :requested
+          :reader approval-event-phase)
+   (approved-p :initarg :approved-p
+               :initform nil
+               :reader approval-event-approved-p)
+   (reason :initarg :reason
+           :initform nil
+           :reader approval-event-reason)
+   (arguments :initarg :arguments
+              :initform nil
+              :reader approval-event-arguments))
+  (:documentation "Records an approval request or decision before a tool handler runs."))
+
+(defmethod session-event-type ((event <approval-event>))
+  (declare (ignore event))
+  :approval)
+
+(defmethod initialize-instance :after ((event <approval-event>) &key)
+  (%require-event-turn-and-step event "Approval event")
+  (unless (%non-empty-string-p (approval-event-tool-call-id event))
+    (%invalid-event "Approval event requires a non-empty tool call id."))
+  (unless (and (approval-event-tool-id event)
+               (symbolp (approval-event-tool-id event)))
+    (%invalid-event "Approval event requires a non-nil symbol tool id."))
+  (unless (member (approval-event-phase event) '(:requested :decided) :test #'eq)
+    (%invalid-event (format nil "Approval phase must be :REQUESTED or :DECIDED, got ~S."
+                            (approval-event-phase event))))
+  (unless (member (approval-event-approved-p event) '(t nil))
+    (%invalid-event "Approval approved-p must be T or NIL."))
+  (unless (or (null (approval-event-reason event))
+              (stringp (approval-event-reason event)))
+    (%invalid-event "Approval reason must be NIL or a string."))
+  (unless (%proper-list-value-p (approval-event-arguments event))
+    (%invalid-event "Approval event arguments must be a proper list."))
+  (setf (slot-value event 'arguments) (copy-list (approval-event-arguments event))))
+
+(defun make-approval-event (&key turn step tool-call-id tool-id (phase :requested)
+                                 approved-p reason arguments (sequence 0))
+  "Create an <APPROVAL-EVENT>."
+  (make-instance '<approval-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :tool-call-id tool-call-id
+                 :tool-id tool-id
+                 :phase phase
+                 :approved-p approved-p
+                 :reason reason
+                 :arguments arguments))
+
+(defclass <tool-intent-event> (<session-event>)
+  ((tool-call-id :initarg :tool-call-id
+                 :reader tool-intent-event-tool-call-id)
+   (tool-id :initarg :tool-id
+            :reader tool-intent-event-tool-id)
+   (arguments :initarg :arguments
+              :initform nil
+              :reader tool-intent-event-arguments)
+   (side-effect-p :initarg :side-effect-p
+                  :initform t
+                  :reader tool-intent-event-side-effect-p))
+  (:documentation "Durable side-effect intent recorded with frozen arguments before handler execution."))
+
+(defmethod session-event-type ((event <tool-intent-event>))
+  (declare (ignore event))
+  :tool-intent)
+
+(defmethod initialize-instance :after ((event <tool-intent-event>) &key)
+  (%require-event-turn-and-step event "Tool intent event")
+  (unless (%non-empty-string-p (tool-intent-event-tool-call-id event))
+    (%invalid-event "Tool intent event requires a non-empty tool call id."))
+  (unless (and (tool-intent-event-tool-id event)
+               (symbolp (tool-intent-event-tool-id event)))
+    (%invalid-event "Tool intent event requires a non-nil symbol tool id."))
+  (unless (%proper-list-value-p (tool-intent-event-arguments event))
+    (%invalid-event "Tool intent arguments must be a proper list."))
+  (unless (member (tool-intent-event-side-effect-p event) '(t nil))
+    (%invalid-event "Tool intent side-effect-p must be T or NIL."))
+  (setf (slot-value event 'arguments) (copy-list (tool-intent-event-arguments event))))
+
+(defun make-tool-intent-event (&key turn step tool-call-id tool-id arguments
+                                    (side-effect-p t) (sequence 0))
+  "Create a <TOOL-INTENT-EVENT>."
+  (make-instance '<tool-intent-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :tool-call-id tool-call-id
+                 :tool-id tool-id
+                 :arguments arguments
+                 :side-effect-p side-effect-p))
+
+(defclass <tool-result-event> (<session-event>)
+  ((tool-call-id :initarg :tool-call-id
+                 :reader tool-result-event-tool-call-id)
+   (tool-name :initarg :tool-name
+              :reader tool-result-event-tool-name)
+   (observation :initarg :observation
+                :reader tool-result-event-observation)
+   (status :initarg :status
+           :initform :ok
+           :reader tool-result-event-status)
+   (outcome :initarg :outcome
+            :initform :completed
+            :reader tool-result-event-outcome)
+   (condition :initarg :condition
+              :initform nil
+              :reader tool-result-event-condition))
+  (:documentation "Records a tool observation, error, cancellation, or unknown recovery outcome."))
+
+(defmethod session-event-type ((event <tool-result-event>))
+  (declare (ignore event))
+  :tool-result)
+
+(defmethod initialize-instance :after ((event <tool-result-event>) &key)
+  (%require-event-turn-and-step event "Tool result event")
+  (unless (%non-empty-string-p (tool-result-event-tool-call-id event))
+    (%invalid-event "Tool result event requires a non-empty tool call id."))
+  (unless (and (tool-result-event-tool-name event)
+               (symbolp (tool-result-event-tool-name event)))
+    (%invalid-event "Tool result event requires a non-nil symbol tool name."))
+  (unless (stringp (tool-result-event-observation event))
+    (%invalid-event (format nil "Tool result observation must be a string, got ~S."
+                            (tool-result-event-observation event))))
+  (let ((status (tool-result-event-status event))
+        (outcome (tool-result-event-outcome event)))
+    (%validate-event-status status "Tool result status")
+    (unless (member outcome '(:completed :error :denied :cancelled :unknown) :test #'eq)
+      (%invalid-event (format nil "Invalid tool outcome ~S." outcome)))
+    (unless (or (and (eq status :ok) (eq outcome :completed))
+                (and (eq status :error) (member outcome '(:error :denied) :test #'eq))
+                (and (eq status :cancelled) (eq outcome :cancelled))
+                (and (eq status :unknown) (eq outcome :unknown)))
+      (%invalid-event
+       (format nil "Tool result status ~S is inconsistent with outcome ~S."
+               status outcome))))
+  (%validate-event-condition (tool-result-event-condition event) "Tool result condition"))
+
+(defun make-tool-result-event (&key turn step tool-call-id tool-name observation
+                                    (status :ok) (outcome :completed) condition
+                                    (sequence 0))
+  "Create a <TOOL-RESULT-EVENT>."
+  (make-instance '<tool-result-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :tool-call-id tool-call-id
+                 :tool-name tool-name
+                 :observation observation
+                 :status status
+                 :outcome outcome
+                 :condition condition))
+
+(defclass <retry-event> (<session-event>)
+  ((attempt :initarg :attempt
+            :reader retry-event-attempt)
+   (delay :initarg :delay
+          :reader retry-event-delay)
+   (condition :initarg :condition
+              :reader retry-event-condition))
+  (:documentation "Records a scheduled retry after a failed attempt at a durable step boundary."))
+
+(defmethod session-event-type ((event <retry-event>))
+  (declare (ignore event))
+  :retry)
+
+(defmethod initialize-instance :after ((event <retry-event>) &key)
+  (%require-event-turn-and-step event "Retry event")
+  (unless (and (integerp (retry-event-attempt event))
+               (plusp (retry-event-attempt event)))
+    (%invalid-event (format nil "Retry attempt must be a positive integer, got ~S."
+                            (retry-event-attempt event))))
+  (unless (and (realp (retry-event-delay event))
+               (>= (retry-event-delay event) 0))
+    (%invalid-event (format nil "Retry delay must be a non-negative real, got ~S."
+                            (retry-event-delay event))))
+  (unless (typep (retry-event-condition event) 'error)
+    (%invalid-event "Retry event requires an error condition.")))
+
+(defun make-retry-event (&key turn step attempt delay condition (sequence 0))
+  "Create a <RETRY-EVENT>."
+  (make-instance '<retry-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :attempt attempt
+                 :delay delay
+                 :condition condition))
+
+;;; Interruption and closer events
+
+(defclass <interruption-event> (<session-event>)
+  ((kind :initarg :kind
+         :initform :cancel
+         :reader interruption-event-kind)
+   (reason :initarg :reason
+           :reader interruption-event-reason))
+  (:documentation "Records an interruption or cancellation of an active run."))
+
+(defmethod session-event-type ((event <interruption-event>))
+  (declare (ignore event))
+  :interruption)
+
+(defmethod initialize-instance :after ((event <interruption-event>) &key)
+  (unless (member (interruption-event-kind event) '(:cancel :interrupt) :test #'eq)
+    (%invalid-event (format nil "Interruption kind must be :CANCEL or :INTERRUPT, got ~S."
+                            (interruption-event-kind event))))
+  (unless (stringp (interruption-event-reason event))
+    (%invalid-event (format nil "Interruption reason must be a string, got ~S."
+                            (interruption-event-reason event)))))
+
+(defun make-interruption-event (&key turn step (kind :cancel) reason (sequence 0))
+  "Create an <INTERRUPTION-EVENT>."
+  (make-instance '<interruption-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :kind kind
+                 :reason reason))
+
+(defclass <closer-event> (<session-event>)
+  ((target :initarg :target
+           :initform :log
+           :reader closer-event-target)
+   (status :initarg :status
+           :reader closer-event-status)
+   (reason :initarg :reason
+           :reader closer-event-reason))
+  (:documentation "Records a synthetic closer for an unfinished turn, step, tool, or log."))
+
+(defmethod session-event-type ((event <closer-event>))
+  (declare (ignore event))
+  :closer)
+
+(defmethod initialize-instance :after ((event <closer-event>) &key)
+  (unless (member (closer-event-target event) '(:log :turn :step :tool) :test #'eq)
+    (%invalid-event (format nil "Closer target must be :LOG, :TURN, :STEP, or :TOOL, got ~S."
+                            (closer-event-target event))))
+  (unless (member (closer-event-status event) '(:recovered :closed :unknown) :test #'eq)
+    (%invalid-event (format nil "Closer status must be :RECOVERED, :CLOSED, or :UNKNOWN, got ~S."
+                            (closer-event-status event))))
+  (unless (stringp (closer-event-reason event))
+    (%invalid-event (format nil "Closer reason must be a string, got ~S."
+                            (closer-event-reason event)))))
+
+(defun make-closer-event (&key turn step (target :log) status reason (sequence 0))
+  "Create a <CLOSER-EVENT>."
+  (make-instance '<closer-event>
+                 :sequence sequence
+                 :turn turn
+                 :step step
+                 :target target
+                 :status status
+                 :reason reason))

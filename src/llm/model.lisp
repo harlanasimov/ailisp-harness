@@ -27,9 +27,9 @@ TOOL-CALL-ID and TOOL-NAME correlating the observation with its invocation."))
         (tool-calls (message-tool-calls message))
         (tool-call-id (message-tool-call-id message))
         (tool-name (message-tool-name message)))
-    (unless (member role '(:system :user :assistant :tool) :test #'eq)
+    (unless (member role '(:system :developer :user :assistant :tool) :test #'eq)
       (error 'invalid-llm-message
-             :reason (format nil "Invalid role ~S (expected :system, :user, :assistant, or :tool)."
+             :reason (format nil "Invalid role ~S (expected :system, :developer, :user, :assistant, or :tool)."
                              role)))
     (unless (stringp content)
       (error 'invalid-llm-message
@@ -65,6 +65,10 @@ TOOL-CALL-ID and TOOL-NAME correlating the observation with its invocation."))
 (defun make-system-message (content)
   "Create a :system <MESSAGE> with CONTENT."
   (make-message :system content))
+
+(defun make-developer-message (content)
+  "Create a :developer <MESSAGE> with CONTENT."
+  (make-message :developer content))
 
 (defun make-user-message (content)
   "Create a :user <MESSAGE> with CONTENT."

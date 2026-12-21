@@ -49,7 +49,15 @@
                 #:completion-response-message
                 #:completion-response-finish-reason
                 #:completion-response-model
-                #:completion-response-usage)
+                #:completion-response-usage
+                #:<stream-event>
+                #:<text-delta>
+                #:make-text-delta
+                #:text-delta-text
+                #:<stream-finish>
+                #:make-stream-finish
+                #:stream-finish-finish-reason
+                #:stream-finish-usage)
   (:import-from #:lisp-harness.agent
                 #:<conversation>
                 #:make-conversation
@@ -75,7 +83,102 @@
                 #:<agent-trace>
                 #:make-agent-trace
                 #:agent-trace-add-step
-                #:agent-trace-steps)
+                #:agent-trace-steps
+                ;; M8 events and logs
+                #:<session-event>
+                #:session-event-type
+                #:session-event-sequence
+                #:session-event-turn
+                #:session-event-step
+                #:<message-event>
+                #:make-message-event
+                #:message-event-message
+                #:message-event-delivery
+                #:<turn-start-event>
+                #:make-turn-start-event
+                #:<turn-end-event>
+                #:make-turn-end-event
+                #:turn-end-event-status
+                #:turn-end-event-stop-reason
+                #:turn-end-event-condition
+                #:<step-start-event>
+                #:make-step-start-event
+                #:step-start-event-kind
+                #:step-start-event-request
+                #:<step-end-event>
+                #:make-step-end-event
+                #:step-end-event-kind
+                #:step-end-event-status
+                #:step-end-event-condition
+                #:<tool-schema-snapshot-event>
+                #:make-tool-schema-snapshot-event
+                #:tool-schema-snapshot-event-definitions
+                #:<assistant-attempt-start-event>
+                #:make-assistant-attempt-start-event
+                #:assistant-attempt-start-event-attempt
+                #:<assistant-attempt-end-event>
+                #:make-assistant-attempt-end-event
+                #:assistant-attempt-end-event-attempt
+                #:assistant-attempt-end-event-status
+                #:assistant-attempt-end-event-response
+                #:assistant-attempt-end-event-condition
+                #:<assistant-stream-event>
+                #:make-assistant-stream-event
+                #:assistant-stream-event-attempt
+                #:assistant-stream-event-stream-event
+                #:<tool-call-event>
+                #:make-tool-call-event
+                #:tool-call-event-tool-call
+                #:<permission-event>
+                #:make-permission-event
+                #:permission-event-tool-call-id
+                #:permission-event-tool-id
+                #:permission-event-arguments
+                #:permission-event-permission-summary
+                #:<approval-event>
+                #:make-approval-event
+                #:approval-event-tool-call-id
+                #:approval-event-tool-id
+                #:approval-event-phase
+                #:approval-event-approved-p
+                #:approval-event-reason
+                #:approval-event-arguments
+                #:<tool-intent-event>
+                #:make-tool-intent-event
+                #:tool-intent-event-tool-call-id
+                #:tool-intent-event-tool-id
+                #:tool-intent-event-arguments
+                #:tool-intent-event-side-effect-p
+                #:<tool-result-event>
+                #:make-tool-result-event
+                #:tool-result-event-tool-call-id
+                #:tool-result-event-tool-name
+                #:tool-result-event-observation
+                #:tool-result-event-status
+                #:tool-result-event-outcome
+                #:tool-result-event-condition
+                #:<retry-event>
+                #:make-retry-event
+                #:retry-event-attempt
+                #:retry-event-delay
+                #:retry-event-condition
+                #:<interruption-event>
+                #:make-interruption-event
+                #:interruption-event-kind
+                #:interruption-event-reason
+                #:<closer-event>
+                #:make-closer-event
+                #:closer-event-target
+                #:closer-event-status
+                #:closer-event-reason
+                #:<session-log>
+                #:make-session-log
+                #:session-log-events
+                #:session-log-length
+                #:session-log-append
+                #:session-log-frozen-p
+                #:session-log-validate
+                #:session-log-freeze)
   (:documentation "Session snapshots, serialization, pluggable stores, and replay.
 
 Sessions are immutable snapshots of an agent's conversation messages and
@@ -122,6 +225,11 @@ with in-memory and S-expression file implementations.")
    #:load-session-with-context
    #:persist-agent-session
    #:persist-agent-session-with-context
+   ;; Session event serialization
+   #:encode-session-event
+   #:decode-session-event
+   #:encode-session-log
+   #:decode-session-log
    ;; Conditions
    #:session-error
    #:invalid-session-id

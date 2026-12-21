@@ -17,6 +17,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:<message>
    #:make-message
    #:make-system-message
+   #:make-developer-message
    #:make-user-message
    #:make-assistant-message
    #:make-tool-message
@@ -82,7 +83,9 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:retry-policy-delay
    #:call-with-retry
    #:complete-with-context
+   #:complete-once-with-context
    #:stream-with-context
+   #:stream-once-with-context
    ;; Error mapping
    #:retryable-error-p
    #:map-provider-status
