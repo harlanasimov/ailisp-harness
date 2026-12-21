@@ -696,14 +696,38 @@ requests. SESSION-ID records optional session association for diagnostics."
                                              :delivery :normal))
      nil)))
 
+(defun %host-prepare-agent-session (host id session-id)
+  (let ((handle nil)
+        (created-session-p nil))
+    (when session-id
+      (%with-host-lock (host)
+        (unless (and (stringp session-id) (plusp (length session-id)))
+          (error 'invalid-control-request
+                 :reason "Agent :SESSION-ID must be a non-empty string."))
+        (when (%host-attached-session-p host session-id)
+          (error 'invalid-control-request
+                 :reason (format nil "Session ~S is already attached to a control agent."
+                                 session-id)))
+        (let ((backend (control-host-session-backend host)))
+          (unless (session-backend-exists-p backend session-id)
+            (setf created-session-p t))
+          (setf handle (open-session-handle backend session-id
+                                            :mode :write
+                                            :metadata (when created-session-p
+                                                        (list :control-agent id)))))))
+    (values handle created-session-p
+            (if handle (session-handle-log handle) (make-session-log)))))
+
 (defun control-host-create-agent (host &key id provider-id model session-id
                                        system-prompt (max-turns 8))
   "Create and register a control-host agent, optionally bound to a durable session.
 
 When HOST has an agent factory it is called with a creation plist and must
-return an <AGENT>. Otherwise a default agent is constructed in HOST's context
-with empty tool registry/executor, durable session event log when SESSION-ID
-is supplied, and host hooks/checkpointing."
+return an <AGENT>. The host prepares the durable event log/session handle and
+passes :EVENT-LOG, :SESSION-HANDLE, :HOOKS, and :SESSION-CREATED-P so assembled
+agents keep host-owned session persistence. Otherwise a default agent is
+constructed in HOST's context with empty tool registry/executor, durable
+session event log when SESSION-ID is supplied, and host hooks/checkpointing."
   (check-type host <control-host>)
   (unless (%valid-control-id-p id)
     (error 'invalid-control-request
@@ -721,71 +745,65 @@ is supplied, and host hooks/checkpointing."
     (error 'invalid-control-request
            :reason "Agent :SYSTEM-PROMPT must be NIL or a string."))
   (let ((factory (control-host-agent-factory host)))
-    (if factory
-        (let ((agent (funcall factory
-                              (list :host host
-                                    :id id
-                                    :provider-id provider-id
-                                    :model model
-                                    :session-id session-id
-                                    :system-prompt system-prompt
-                                    :max-turns max-turns
-                                    :context (control-host-context host)))))
-          (unless (typep agent '<agent>)
-            (error 'invalid-control-request
-                   :reason "Control host agent factory did not return an <AGENT>."))
-          (control-host-register-agent host id agent :session-id session-id))
-        (%with-host-lock (host)
-          (let* ((backend (control-host-session-backend host))
-                 (handle nil)
-                 (created-session-p nil))
-            (when session-id
-              (unless (and (stringp session-id) (plusp (length session-id)))
-                (error 'invalid-control-request
-                       :reason "Agent :SESSION-ID must be a non-empty string."))
-              (when (%host-attached-session-p host session-id)
+    (multiple-value-bind (handle created-session-p log)
+        (%host-prepare-agent-session host id session-id)
+      (handler-case
+          (let* ((hooks (%control-agent-hooks host id))
+                 (agent
+                   (if factory
+                       (funcall factory
+                                (list :host host
+                                      :id id
+                                      :provider-id provider-id
+                                      :model model
+                                      :session-id session-id
+                                      :system-prompt system-prompt
+                                      :max-turns max-turns
+                                      :context (control-host-context host)
+                                      :event-log log
+                                      :session-handle handle
+                                      :session-created-p created-session-p
+                                      :hooks hooks))
+                       (let* ((effective-system
+                                (if system-prompt
+                                    (%host-agent-system-prompt log system-prompt)
+                                    nil)))
+                         (make-agent
+                          :context (control-host-context host)
+                          :provider-id provider-id
+                          :model model
+                          :system-prompt effective-system
+                          :event-log log
+                          :tool-registry (make-tool-registry)
+                          :tool-executor (make-tool-executor)
+                          :hooks hooks
+                          :checkpoint-function (and handle
+                                                    (make-session-checkpoint-function handle))
+                          :max-turns max-turns)))))
+            (unless (typep agent '<agent>)
+              (error 'invalid-control-request
+                     :reason "Control host agent factory did not return an <AGENT>."))
+            (%with-host-lock (host)
+              (when (and session-id (%host-attached-session-p host session-id))
                 (error 'invalid-control-request
                        :reason (format nil "Session ~S is already attached to a control agent."
                                        session-id)))
-              (unless (session-backend-exists-p backend session-id)
-                (setf created-session-p t))
-              (setf handle (open-session-handle backend session-id
-                                                :mode :write
-                                                :metadata (when created-session-p
-                                                            (list :control-agent id)))))
-            (handler-case
-                (let* ((log (if handle (session-handle-log handle) (make-session-log)))
-                       (effective-system (if system-prompt
-                                             (%host-agent-system-prompt log system-prompt)
-                                             nil))
-                       (agent (make-agent
-                               :context (control-host-context host)
-                               :provider-id provider-id
-                               :model model
-                               :system-prompt effective-system
-                               :event-log log
-                               :tool-registry (make-tool-registry)
-                               :tool-executor (make-tool-executor)
-                               :hooks (%control-agent-hooks host id)
-                               :checkpoint-function (and handle
-                                                         (make-session-checkpoint-function handle))
-                               :max-turns max-turns)))
-                  (tool-executor-set-approval-hook (agent-tool-executor agent)
-                                                   (make-control-approval-hook host))
-                  (control-agent-register (control-host-plane host) id agent)
-                  (setf (gethash id (%host-agent-sessions host)) session-id)
-                  (when handle
-                    (setf (gethash id (%host-agent-handles host)) handle))
-                  (when created-session-p
-                    (%host-emit-locked host :session.created
-                                       (%host-session-summary host session-id)))
-                  (%host-emit-locked host :agent.registered
-                                     (%agent-summary-data (control-host-plane host) id))
-                  agent)
-              (error (condition)
-                (when handle
-                  (ignore-errors (session-handle-close handle)))
-                (error condition))))))))
+              (control-agent-register (control-host-plane host) id agent)
+              (tool-executor-set-approval-hook (agent-tool-executor agent)
+                                               (make-control-approval-hook host))
+              (setf (gethash id (%host-agent-sessions host)) session-id)
+              (when handle
+                (setf (gethash id (%host-agent-handles host)) handle))
+              (when created-session-p
+                (%host-emit-locked host :session.created
+                                   (%host-session-summary host session-id)))
+              (%host-emit-locked host :agent.registered
+                                 (%agent-summary-data (control-host-plane host) id)))
+            agent)
+        (error (condition)
+          (when handle
+            (ignore-errors (session-handle-close handle)))
+          (error condition))))))
 
 (defun %host-flush-agent-handle (host agent-id)
   (let ((handle (%with-host-lock (host)

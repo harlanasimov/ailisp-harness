@@ -5,6 +5,15 @@
 (defvar *cli-input* nil)
 (defvar *cli-output* nil)
 (defvar *cli-error-output* nil)
+(defvar *cli-owned-runtimes* nil)
+(defvar *cli-track-runtimes-p* nil)
+
+(defun %track-owned-runtime (profile)
+  (when (and *cli-track-runtimes-p* profile)
+    (let ((runtime (headless-profile-runtime profile)))
+      (when runtime
+        (pushnew runtime *cli-owned-runtimes* :test #'eq))))
+  profile)
 
 (defconstant +exit-ok+ 0)
 (defconstant +exit-error+ 1)
@@ -174,28 +183,31 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
       (profile-path
        (let ((profile (load-headless-profile profile-path
                                              :session-directory session-dir)))
-         (if (or provider-id model system-prompt max-turns auth-token)
-             (make-headless-profile
-              :id (headless-profile-id profile)
-              :context (headless-profile-context profile)
-              :kernel (headless-profile-kernel profile)
-              :plane (headless-profile-plane profile)
-              :session-backend (headless-profile-session-backend profile)
-              :auth-token (or auth-token (headless-profile-auth-token profile))
-              :provider-id (or provider-id (headless-profile-provider-id profile))
-              :model (or model (headless-profile-model profile))
-              :system-prompt (or system-prompt (headless-profile-system-prompt profile))
-              :max-turns (or max-turns (headless-profile-max-turns profile))
-              :path (headless-profile-path profile))
-             profile)))
+         (%track-owned-runtime
+          (if (or provider-id model system-prompt max-turns auth-token)
+              (make-headless-profile
+               :id (headless-profile-id profile)
+               :context (headless-profile-context profile)
+               :kernel (headless-profile-kernel profile)
+               :plane (headless-profile-plane profile)
+               :session-backend (headless-profile-session-backend profile)
+               :runtime (headless-profile-runtime profile)
+               :auth-token (or auth-token (headless-profile-auth-token profile))
+               :provider-id (or provider-id (headless-profile-provider-id profile))
+               :model (or model (headless-profile-model profile))
+               :system-prompt (or system-prompt (headless-profile-system-prompt profile))
+               :max-turns (or max-turns (headless-profile-max-turns profile))
+               :path (headless-profile-path profile))
+              profile))))
       (t
-       (make-headless-profile :id "cli"
-                              :session-backend (%resolve-cli-session-backend session-dir)
-                              :auth-token auth-token
-                              :provider-id provider-id
-                              :model model
-                              :system-prompt system-prompt
-                              :max-turns (or max-turns 8))))))
+       (%track-owned-runtime
+        (make-headless-profile :id "cli"
+                               :session-backend (%resolve-cli-session-backend session-dir)
+                               :auth-token auth-token
+                               :provider-id provider-id
+                               :model model
+                               :system-prompt system-prompt
+                               :max-turns (or max-turns 8)))))))
 
 (defun %cli-host (profile &key require-auth)
   (let ((token (or (getf *cli-options* :auth-token)
@@ -203,14 +215,18 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                    (headless-profile-auth-token profile))))
     (when (and require-auth (or (null token) (zerop (length token))))
       (%usage-error "serve requires --auth-token or LISP_HARNESS_CONTROL_TOKEN."))
-    (if token
-        (make-control-host :plane (headless-profile-plane profile)
-                           :session-backend (headless-profile-session-backend profile)
-                           :context (headless-profile-context profile)
-                           :auth-token token)
-        (make-control-host :plane (headless-profile-plane profile)
-                           :session-backend (headless-profile-session-backend profile)
-                           :context (headless-profile-context profile)))))
+    (let ((runtime (headless-profile-runtime profile)))
+      (let ((factory (and runtime (runtime-make-agent-factory runtime))))
+        (if token
+            (make-control-host :plane (headless-profile-plane profile)
+                               :session-backend (headless-profile-session-backend profile)
+                               :context (headless-profile-context profile)
+                               :agent-factory factory
+                               :auth-token token)
+            (make-control-host :plane (headless-profile-plane profile)
+                               :session-backend (headless-profile-session-backend profile)
+                               :context (headless-profile-context profile)
+                               :agent-factory factory))))))
 
 (defun %print-data (stream data)
   (with-standard-io-syntax
@@ -434,6 +450,28 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                :exit-code +exit-error+))))))))
       (ignore-errors (control-host-unregister-agent host agent-id)))))
 
+(defun %cli-append-runtime-config (profile data)
+  (let ((runtime (and profile (headless-profile-runtime profile))))
+    (if runtime
+        (append (copy-list data)
+                (list :runtime (runtime-effective-config runtime)))
+        data)))
+
+(defun %cli-append-runtime-schema (profile data)
+  (let ((runtime (and profile (headless-profile-runtime profile))))
+    (if runtime
+        (append (copy-list data)
+                (list :runtime-schema (runtime-config-schema)))
+        data)))
+
+(defun %cli-append-runtime-diagnostics (profile data &key report-p)
+  (let ((runtime (and profile (headless-profile-runtime profile))))
+    (if runtime
+        (append (copy-list data)
+                (list (if report-p :runtime-assembly :runtime)
+                      (runtime-diagnostics runtime)))
+        data)))
+
 (defun %dispatch-cli-command (positional options)
   (let ((*cli-options* options))
     (unless positional
@@ -506,7 +544,8 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                 (host (%cli-host profile))
                 (result (%cli-request host :inspect/kernel-config nil
                                       :error-exit +exit-config+)))
-           (%print-data *cli-output* result))
+           (%print-data *cli-output*
+                        (%cli-append-runtime-config profile result)))
          +exit-ok+)
         ((string= command "schema")
          (unless (and (second positional) (string= (second positional) "dump"))
@@ -515,7 +554,8 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                 (host (%cli-host profile))
                 (result (%cli-request host :inspect/kernel-config-schema nil
                                       :error-exit +exit-config+)))
-           (%print-data *cli-output* result))
+           (%print-data *cli-output*
+                        (%cli-append-runtime-schema profile result)))
          +exit-ok+)
         ((string= command "diagnostics")
          (let* ((profile (%resolve-cli-profile options *cli-profile-override*))
@@ -527,7 +567,9 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                                :diagnostics)
                                       nil
                                       :error-exit +exit-config+)))
-           (%print-data *cli-output* result))
+           (%print-data *cli-output*
+                        (%cli-append-runtime-diagnostics
+                         profile result :report-p report-p)))
          +exit-ok+)
         ((string= command "errors")
          (%print-data *cli-output* (control-error-code-reference))
@@ -552,35 +594,40 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
   (let ((*cli-input* input)
         (*cli-output* output)
         (*cli-error-output* error-output)
-        (*cli-profile-override* profile))
-    (handler-case
-        (multiple-value-bind (positional options)
-            (%parse-cli-arguments arguments)
-          (%dispatch-cli-command positional options))
-      (invalid-cli-arguments (condition)
-        (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
-        (finish-output error-output)
-        (cli-error-exit-code condition))
-      (invalid-headless-profile (condition)
-        (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
-        (finish-output error-output)
-        (cli-error-exit-code condition))
-      (cli-error (condition)
-        (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
-        (finish-output error-output)
-        (cli-error-exit-code condition))
-      (unknown-session (condition)
-        (format error-output "lisp-harness: ~A~%" condition)
-        (finish-output error-output)
-        +exit-not-found+)
-      (harness-error (condition)
-        (format error-output "lisp-harness: ~A~%" condition)
-        (finish-output error-output)
-        +exit-error+)
-      (error (condition)
-        (format error-output "lisp-harness: unexpected error: ~A~%" condition)
-        (finish-output error-output)
-        +exit-error+))))
+        (*cli-profile-override* profile)
+        (*cli-owned-runtimes* nil)
+        (*cli-track-runtimes-p* t))
+    (unwind-protect
+         (handler-case
+             (multiple-value-bind (positional options)
+                 (%parse-cli-arguments arguments)
+               (%dispatch-cli-command positional options))
+           (invalid-cli-arguments (condition)
+             (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
+             (finish-output error-output)
+             (cli-error-exit-code condition))
+           (invalid-headless-profile (condition)
+             (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
+             (finish-output error-output)
+             (cli-error-exit-code condition))
+           (cli-error (condition)
+             (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
+             (finish-output error-output)
+             (cli-error-exit-code condition))
+           (unknown-session (condition)
+             (format error-output "lisp-harness: ~A~%" condition)
+             (finish-output error-output)
+             +exit-not-found+)
+           (harness-error (condition)
+             (format error-output "lisp-harness: ~A~%" condition)
+             (finish-output error-output)
+             +exit-error+)
+           (error (condition)
+             (format error-output "lisp-harness: unexpected error: ~A~%" condition)
+             (finish-output error-output)
+             +exit-error+))
+      (dolist (runtime *cli-owned-runtimes*)
+        (ignore-errors (runtime-close runtime))))))
 
 (defun cli-main (&optional arguments)
   "Run the CLI with ARGUMENTS (defaulting to process command-line arguments)."

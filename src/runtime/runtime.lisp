@@ -1,0 +1,400 @@
+(in-package #:lisp-harness.runtime)
+
+;;; Runtime assembly: tools, context governance, MCP/LSP managers, agent factory
+
+(defparameter +runtime-context-key+ :lisp-harness.runtime/runtime)
+(defparameter +runtime-tool-registry-context-key+ :lisp-harness.runtime/tool-registry)
+(defparameter +runtime-tool-executor-context-key+ :lisp-harness.runtime/tool-executor)
+
+(defclass <runtime> ()
+  ((config :initarg :config :reader runtime-config)
+   (context :initarg :context :reader runtime-context)
+   (prompt-registry :initarg :prompt-registry :reader runtime-prompt-registry)
+   (workspace-instruction-loader :initarg :workspace-instruction-loader
+                                 :initform nil
+                                 :reader runtime-workspace-instruction-loader)
+   (budget-registry :initarg :budget-registry :reader runtime-budget-registry)
+   (compaction-policy :initarg :compaction-policy
+                      :reader runtime-compaction-policy)
+   (spill-policy :initarg :spill-policy :reader runtime-spill-policy)
+   (content-store :initarg :content-store :reader runtime-content-store)
+   (tool-registry :initarg :tool-registry :reader runtime-tool-registry)
+   (tool-executor :initarg :tool-executor :reader runtime-tool-executor)
+   (mcp-manager :initarg :mcp-manager :initform nil :reader runtime-mcp-manager)
+   (lsp-manager :initarg :lsp-manager :initform nil :reader runtime-lsp-manager)
+   (skill-registry :initarg :skill-registry :reader runtime-skill-registry)
+   (closed-p :initform nil :accessor %runtime-closed-p))
+  (:documentation "Assembled default runtime shared by CLI/control agents."))
+
+(defun runtime-closed-p (runtime)
+  (check-type runtime <runtime>)
+  (%runtime-closed-p runtime))
+
+(defun context-runtime (context)
+  "Return the <RUNTIME> installed in CONTEXT, or NIL."
+  (check-type context <context>)
+  (let ((runtime (context-get context +runtime-context-key+ nil)))
+    (and (typep runtime '<runtime>) runtime)))
+
+(defun context-runtime-tool-registry (context)
+  "Return the runtime tool registry installed in CONTEXT, or NIL."
+  (check-type context <context>)
+  (let ((registry (context-get context +runtime-tool-registry-context-key+ nil)))
+    (and (typep registry '<tool-registry>) registry)))
+
+(defun context-runtime-tool-executor (context)
+  "Return the runtime tool executor installed in CONTEXT, or NIL."
+  (check-type context <context>)
+  (let ((executor (context-get context +runtime-tool-executor-context-key+ nil)))
+    (and (typep executor '<tool-executor>) executor)))
+
+(defun %runtime-name-string (value)
+  (cond
+    ((stringp value) (string-upcase value))
+    ((symbolp value) (string-upcase (symbol-name value)))
+    (t (string-upcase (princ-to-string value)))))
+
+(defun %runtime-tool-allowed-p (tool-id config)
+  (let ((name (%runtime-name-string tool-id))
+        (enabled (runtime-config-enabled-tools config))
+        (disabled (runtime-config-disabled-tools config)))
+    (and (or (null enabled) (member name enabled :test #'string=))
+         (not (member name disabled :test #'string=)))))
+
+(defun %runtime-apply-tool-filter (runtime)
+  (let ((config (runtime-config runtime))
+        (registry (runtime-tool-registry runtime))
+        (executor (runtime-tool-executor runtime)))
+    (dolist (tool-id (tool-registry-ids registry))
+      (unless (%runtime-tool-allowed-p tool-id config)
+        (tool-registry-remove registry tool-id)
+        (ignore-errors (tool-executor-unregister executor tool-id))
+        (ignore-errors (tool-executor-remove-permission executor tool-id))))
+    runtime))
+
+(defun %runtime-install-context (runtime)
+  (let ((context (runtime-context runtime)))
+    (install-prompt-registry context (runtime-prompt-registry runtime))
+    (install-skill-registry context (runtime-skill-registry runtime))
+    (context-set context +runtime-tool-registry-context-key+
+                 (runtime-tool-registry runtime))
+    (context-set context +runtime-tool-executor-context-key+
+                 (runtime-tool-executor runtime))
+    (context-set context +runtime-context-key+ runtime))
+  runtime)
+
+(defun make-runtime (&key context
+                          (config (make-runtime-config))
+                          (start-managers t)
+                          mcp-http-transport)
+  "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
+  (check-type context <context>)
+  (check-type config <runtime-config>)
+  (unless (member start-managers '(t nil) :test #'eq)
+    (%runtime-invalid "Start-managers must be T or NIL, got ~S." start-managers))
+  (let ((prompt-registry nil)
+        (instruction-loader nil)
+        (budget-registry nil)
+        (compaction-policy nil)
+        (spill-policy nil)
+        (content-store nil)
+        (skill-registry nil)
+        (tool-registry nil)
+        (tool-executor nil)
+        (mcp-manager nil)
+        (lsp-manager nil))
+    (handler-case
+        (progn
+          (setf prompt-registry (make-prompt-section-registry))
+          (when (runtime-config-instruction-filenames config)
+            (setf instruction-loader
+                  (make-workspace-instruction-loader
+                   :root (runtime-config-workspace-root config)
+                   :directory (runtime-config-workspace-directory config)
+                   :filenames (runtime-config-instruction-filenames config)
+                   :max-file-bytes (runtime-config-instruction-max-file-bytes config)
+                   :max-total-bytes (runtime-config-instruction-max-total-bytes config)
+                   :role :developer)))
+          (setf content-store
+                (if (runtime-config-artifact-directory config)
+                    (make-file-content-store
+                     :directory (runtime-config-artifact-directory config))
+                    (make-memory-content-store)))
+          (setf budget-registry
+                (make-context-budget-registry
+                 :default-budget
+                 (make-context-budget
+                  :name (runtime-config-id config)
+                  :context-window (runtime-config-context-window config)
+                  :output-reserve (runtime-config-output-reserve config)
+                  :pressure-threshold (runtime-config-pressure-threshold config)
+                  :critical-threshold (runtime-config-critical-threshold config))))
+          (setf compaction-policy
+                (make-compaction-policy
+                 :keep-recent-turns (runtime-config-keep-recent-turns config)
+                 :keep-recent-events (runtime-config-keep-recent-events config)
+                 :prune-tool-results-p (runtime-config-prune-tool-results-p config)
+                 :keep-recent-tool-results (runtime-config-keep-recent-tool-results config)
+                 :max-summary-chars (runtime-config-max-summary-chars config)))
+          (setf spill-policy
+                (make-spill-policy
+                 :max-inline-bytes (runtime-config-spill-max-inline-bytes config)
+                 :preview-bytes (runtime-config-spill-preview-bytes config)
+                 :enabled-p (runtime-config-spill-enabled-p config)))
+          (setf skill-registry (make-skill-registry))
+          (dolist (directory (runtime-config-skill-directories config))
+            (load-skill-registry directory :registry skill-registry))
+          (setf tool-registry (make-tool-registry))
+          (setf tool-executor
+                (make-tool-executor
+                 :approval-policy (runtime-config-approval-policy config)
+                 :sandbox-policy
+                 (make-sandbox-policy
+                  :mode (runtime-config-sandbox-mode config)
+                  :workspace-roots (list (runtime-config-workspace-root config))
+                  :additional-roots (runtime-config-additional-roots config)
+                  :allow-network-p (runtime-config-allow-network-p config))))
+          (when start-managers
+            (when (runtime-config-mcp-servers config)
+              (setf mcp-manager
+                    (make-mcp-manager
+                     :servers (runtime-config-mcp-servers config)
+                     :http-transport mcp-http-transport
+                     :prompt-registry prompt-registry))
+              (mcp-manager-start mcp-manager
+                                 :registry tool-registry
+                                 :executor tool-executor))
+            (when (runtime-config-lsp-servers config)
+              (setf lsp-manager
+                    (make-lsp-manager :servers (runtime-config-lsp-servers config)))
+              (lsp-manager-start lsp-manager
+                                 :registry tool-registry
+                                 :executor tool-executor)))
+          (let ((runtime
+                  (make-instance '<runtime>
+                                 :config config
+                                 :context context
+                                 :prompt-registry prompt-registry
+                                 :workspace-instruction-loader instruction-loader
+                                 :budget-registry budget-registry
+                                 :compaction-policy compaction-policy
+                                 :spill-policy spill-policy
+                                 :content-store content-store
+                                 :tool-registry tool-registry
+                                 :tool-executor tool-executor
+                                 :mcp-manager mcp-manager
+                                 :lsp-manager lsp-manager
+                                 :skill-registry skill-registry)))
+            (%runtime-install-context runtime)
+            (%runtime-apply-tool-filter runtime)
+            runtime))
+      (invalid-runtime-config (condition)
+        (when mcp-manager (ignore-errors (mcp-manager-close mcp-manager)))
+        (when lsp-manager (ignore-errors (lsp-manager-close lsp-manager)))
+        (error condition))
+      (error (condition)
+        (when mcp-manager (ignore-errors (mcp-manager-close mcp-manager)))
+        (when lsp-manager (ignore-errors (lsp-manager-close lsp-manager)))
+        (%runtime-invalid "Could not initialize runtime: ~A" condition)))))
+
+(defun %runtime-combine-system-prompt (runtime system-prompt)
+  (let* ((snapshot (assemble-prompt (runtime-prompt-registry runtime)
+                                    (runtime-context runtime)))
+         (prompt-text (prompt-snapshot-text snapshot))
+         (has-system (and (stringp system-prompt) (plusp (length system-prompt))))
+         (has-prompt (and (stringp prompt-text) (plusp (length prompt-text)))))
+    (cond
+      ((and has-system has-prompt)
+       (concatenate 'string system-prompt (string #\Newline)
+                    (string #\Newline) prompt-text))
+      (has-system system-prompt)
+      (has-prompt prompt-text)
+      (t nil))))
+
+(defun %runtime-prepare-system-prompt (log prompt)
+  (cond
+    ((null prompt) nil)
+    ((zerop (session-log-length log)) prompt)
+    (t
+     (let ((existing
+             (find-if (lambda (message)
+                        (eq (message-role message) :system))
+                      (session-log-model-messages log))))
+       (if (and existing
+                (string= (or (message-content existing) "") prompt))
+           nil
+           (progn
+             (session-log-append
+              log
+              (make-message-event :message (make-system-message prompt)
+                                  :delivery :normal))
+             nil))))))
+
+(defun runtime-create-agent (runtime
+                             &key
+                               context
+                               provider-id
+                               model
+                               event-log
+                               session-handle
+                               system-prompt
+                               (max-turns 8)
+                               hooks)
+  "Create an <AGENT> assembled from RUNTIME's tools, context, and managers.
+
+EVENT-LOG and SESSION-HANDLE are supplied by the control host so durable
+session creation/checkpointing remains host-owned."
+  (check-type runtime <runtime>)
+  (when (%runtime-closed-p runtime)
+    (error 'runtime-error :reason "Runtime has been closed."))
+  (unless context
+    (setf context (runtime-context runtime)))
+  (check-type context <context>)
+  (let* ((log (or event-log (make-session-log)))
+         (effective-system (%runtime-combine-system-prompt runtime system-prompt))
+         (agent-system (%runtime-prepare-system-prompt log effective-system))
+         (meter (make-token-meter-for-model (runtime-budget-registry runtime) model))
+         (governor (make-context-governor
+                    :token-meter meter
+                    :compaction-policy (runtime-compaction-policy runtime)
+                    :spill-policy (runtime-spill-policy runtime)
+                    :content-store (runtime-content-store runtime)))
+         (args (list :context context
+                     :provider-id provider-id
+                     :model model
+                     :system-prompt agent-system
+                     :event-log log
+                     :tool-registry (runtime-tool-registry runtime)
+                     :tool-executor (runtime-tool-executor runtime)
+                     :context-controller governor
+                     :max-turns max-turns)))
+    (when session-handle
+      (setf args (append args
+                         (list :checkpoint-function
+                               (make-session-checkpoint-function session-handle)))))
+    (when hooks
+      (setf args (append args (list :hooks hooks))))
+    (let ((agent (apply #'make-agent args)))
+      (when (runtime-workspace-instruction-loader runtime)
+        (sync-workspace-instructions
+         (runtime-workspace-instruction-loader runtime) log))
+      agent)))
+
+(defun runtime-make-agent-factory (runtime)
+  "Return an agent factory closure suitable for MAKE-CONTROL-HOST :AGENT-FACTORY."
+  (check-type runtime <runtime>)
+  (lambda (info)
+    (runtime-create-agent
+     runtime
+     :context (getf info :context)
+     :provider-id (getf info :provider-id)
+     :model (getf info :model)
+     :event-log (getf info :event-log)
+     :session-handle (getf info :session-handle)
+     :system-prompt (getf info :system-prompt)
+     :max-turns (or (getf info :max-turns) 8)
+     :hooks (getf info :hooks))))
+
+(defun runtime-close (runtime)
+  "Close runtime managers and mark RUNTIME closed. Idempotent."
+  (check-type runtime <runtime>)
+  (unless (%runtime-closed-p runtime)
+    (when (runtime-mcp-manager runtime)
+      (ignore-errors (mcp-manager-close (runtime-mcp-manager runtime))))
+    (when (runtime-lsp-manager runtime)
+      (ignore-errors (lsp-manager-close (runtime-lsp-manager runtime))))
+    (setf (%runtime-closed-p runtime) t))
+  runtime)
+
+(defun %runtime-sanitize-mcp-diagnostics (manager)
+  (when manager
+    (mapcar
+     (lambda (entry)
+       (list :id (getf entry :id)
+             :transport (getf entry :transport)
+             :loading-policy (getf entry :loading-policy)
+             :status (getf entry :status)
+             :ready-p (not (null (getf entry :ready-p)))
+             :protocol-version (and (stringp (getf entry :protocol-version))
+                                    (getf entry :protocol-version))
+             :instructions-present-p
+             (not (null (getf entry :instructions-present-p)))
+             :tools (mapcar #'%runtime-name-string (getf entry :tools))
+             :discovered-tools
+             (mapcar #'%runtime-name-string (getf entry :discovered-tools))
+             :filtered-tools
+             (mapcar #'%runtime-name-string (getf entry :filtered-tools))
+             :last-error (getf entry :last-error)))
+     (mcp-manager-diagnostics manager))))
+
+(defun %runtime-sanitize-lsp-diagnostics (manager)
+  (when manager
+    (mapcar
+     (lambda (entry)
+       (list :id (getf entry :id)
+             :command (getf entry :command)
+             :language-id (getf entry :language-id)
+             :workspace-roots (copy-list (getf entry :workspace-roots))
+             :status (getf entry :status)
+             :ready-p (not (null (getf entry :ready-p)))
+             :last-error (getf entry :last-error)))
+     (lsp-manager-diagnostics manager))))
+
+(defun runtime-effective-config (runtime)
+  "Return the effective configuration and live wiring summary for RUNTIME."
+  (check-type runtime <runtime>)
+  (append
+   (runtime-config-effective-plist (runtime-config runtime))
+   (list
+    :closed-p (%runtime-closed-p runtime)
+    :prompt-sections (mapcar #'prompt-section-name
+                             (prompt-registry-sections
+                              (runtime-prompt-registry runtime)))
+    :registered-tools (mapcar #'%runtime-name-string
+                              (tool-registry-ids
+                               (runtime-tool-registry runtime)))
+    :skills (mapcar #'%runtime-name-string
+                    (skill-registry-ids (runtime-skill-registry runtime)))
+    :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
+    :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))))
+
+(defun runtime-diagnostics (runtime)
+  "Return deterministic, safe diagnostics for RUNTIME and its managers."
+  (check-type runtime <runtime>)
+  (let* ((mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime)))
+         (lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))
+         (issues
+           (append
+            (loop for entry in mcp
+                  when (eq (getf entry :status) :error)
+                    collect (list :kind :mcp
+                                  :id (getf entry :id)
+                                  :issue :startup-error
+                                  :message (getf entry :last-error)))
+            (loop for entry in lsp
+                  when (eq (getf entry :status) :error)
+                    collect (list :kind :lsp
+                                  :id (getf entry :id)
+                                  :issue :startup-error
+                                  :message (getf entry :last-error))))))
+    (list :ok (null issues)
+          :closed-p (%runtime-closed-p runtime)
+          :workspace-root (namestring (runtime-config-workspace-root
+                                       (runtime-config runtime)))
+          :workspace-directory (namestring (runtime-config-workspace-directory
+                                            (runtime-config runtime)))
+          :prompt-sections (mapcar #'prompt-section-name
+                                   (prompt-registry-sections
+                                    (runtime-prompt-registry runtime)))
+          :tools (list :registered
+                       (mapcar #'%runtime-name-string
+                               (tool-registry-ids (runtime-tool-registry runtime)))
+                       :enabled (copy-list
+                                 (runtime-config-enabled-tools (runtime-config runtime)))
+                       :disabled (copy-list
+                                  (runtime-config-disabled-tools (runtime-config runtime))))
+          :skills (mapcar #'%runtime-name-string
+                          (skill-registry-ids (runtime-skill-registry runtime)))
+          :mcp mcp
+          :lsp lsp
+          :issues issues)))

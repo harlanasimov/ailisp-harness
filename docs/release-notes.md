@@ -1,5 +1,32 @@
 # Release Notes
 
+## 0.1.0 — M19: Default runtime assembly, Profile v2, and MCP/tool wiring
+
+### Highlights
+
+- New `lisp-harness/runtime` ASDF system: validated `<runtime-config>`, runtime
+  assembly, context/tool/MCP/LSP wiring, default agent factory, effective
+  config/diagnostics.
+- Safe Profile v2 keys for workspace/instructions, additional roots,
+  sandbox/approval/network policy, MCP/LSP servers, skill/tool filters, and
+  nested context budget/compaction/spill/artifact settings; config/schema/
+  diagnostics dumps include runtime data while redacting environment/header
+  values.
+- Control-host factory handoff now carries durable session handles/event logs/
+  hooks; CLI `run`/`chat`/`serve` agents use the assembled runtime (MCP/LSP
+  tools and workspace instructions/context governance active by default).
+- FiveAM suite `:lisp-harness.runtime.m19` (97 checks) covers validation/
+  redaction, mock MCP tool loops, plugin-style tool contribution, context
+  policies, malformed server isolation, LSP tools, filters, and CLI profile
+  runs.
+
+### Verification (M19)
+
+`./scripts/check.sh` passes with zero compiler warnings, 4385 FiveAM checks
+(4383 passed, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests,
+benchmark gate, coverage 22822/35825 lines (63.7%, minimum 40%), and
+reproducible release archive/executable smoke checks.
+
 ## 0.1.0 — M18: Observability, quality gates, and distribution hardening
 
 ### Highlights

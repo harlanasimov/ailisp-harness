@@ -2224,3 +2224,43 @@ lives in the kernel and root `VERSION`.
 - Coverage is aggregate SBCL sb-cover line coverage, not per-file/branch
   policy; archive reproducibility depends on GNU `tar` (bsdtar fallback is
   best-effort), and the standalone executable is platform-specific and unsigned.
+
+## ADR-0068: Default runtime assembly and Profile v2 above existing capabilities
+
+**Status:** Accepted (M19)
+
+**Context:** The capability systems already provide guarded tools, MCP/LSP
+managers, prompt assembly, workspace instructions, token budgets/compaction,
+and durable sessions, but the default CLI `run`/`chat` path constructed agents
+with empty tool registry/executor and no context governance. Wiring capability
+knowledge directly into the kernel or CLI would violate the one-way dependency
+boundaries.
+
+**Decision:** Add `lisp-harness/runtime` as an assembly system above kernel,
+tools, LLM, agent, session, context, orchestration, integrations, and providers,
+with CLI depending on it. `<runtime-config>` parses and validates Profile v2
+runtime keys (workspace/instructions, additional roots, sandbox/approval/network,
+MCP/LSP configs, skill dirs, tool enable/disable, nested context budget/
+compaction/spill/artifact settings). `make-runtime` builds and wires prompt
+registry, instruction loader, budget registry, policies, content store, skill
+registry, tool registry/executor with sandbox policy, and starts MCP/LSP
+managers with per-server error isolation. Runtime context keys expose the
+runtime, tool registry, and executor for plugin contributions. `runtime-create-
+agent` constructs agents with the runtime registry/executor, a per-model token
+meter and `<context-governor>`, combined prompt sections, and synced workspace
+instructions. Control-host `:agent-factory` handling is extended so the host
+prepares durable session handles/logs/hooks and passes them to factories; CLI
+`run`/`chat`/`serve` use `runtime-make-agent-factory`. CLI config/schema/
+diagnostics append runtime effective config/schema/live diagnostics; effective
+dumps include environment/header names only, never values.
+
+**Consequences:**
+
+- Normal CLI/control sessions can call profile-configured MCP/LSP tools and get
+  default prompt/workspace/token/compaction/spill behavior without per-command
+  Lisp glue; existing kernel boundaries stay intact.
+- The runtime shares one tool executor/registry and approval hook among agents
+  in that runtime; CLI output remains final-text until M21, built-in fs/shell/
+  web tools are M20, and MCP/LSP servers are started/stopped per CLI process.
+  Tool filters apply to installed tools; lazy MCP loading uses per-server
+  allow/deny rules. Invalid runtime config is a profile/config error (exit 4).

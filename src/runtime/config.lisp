@@ -1,0 +1,654 @@
+(in-package #:lisp-harness.runtime)
+
+;;; Runtime configuration for profile v2 and programmatic assembly
+
+(defparameter +runtime-profile-keys+
+  '(:workspace-root :workspace-directory :additional-roots
+    :sandbox-mode :approval-policy :allow-network-p
+    :mcp-servers :lsp-servers :skill-directories
+    :enabled-tools :disabled-tools
+    :instruction-files :instruction-max-file-bytes :instruction-max-total-bytes
+    :context)
+  "Profile keys consumed by the default runtime assembly.")
+
+(defparameter +runtime-context-keys+
+  '(:context-window :output-reserve :pressure-threshold :critical-threshold
+    :keep-recent-turns :keep-recent-events :prune-tool-results
+    :keep-recent-tool-results :max-summary-chars
+    :spill-max-inline-bytes :spill-preview-bytes :spill-enabled
+    :artifact-directory)
+  "Allowed keys in the profile :CONTEXT runtime section.")
+
+(defparameter +runtime-mcp-config-keys+
+  '(:id :transport :command :arguments :environment :working-directory
+    :url :headers :timeout :allow-tools :deny-tools :tool-loading-policy
+    :auto-approve-read-only-p :require-approval-for-writes-p))
+
+(defparameter +runtime-lsp-config-keys+
+  '(:id :command :arguments :environment :working-directory
+    :language-id :workspace-roots :timeout))
+
+(defun %runtime-invalid (format-control &rest arguments)
+  (error 'invalid-runtime-config
+         :reason (apply #'format nil format-control arguments)))
+
+(defun %runtime-plist-key-p (plist key)
+  (loop for (candidate nil) on plist by #'cddr
+        thereis (eq candidate key)))
+
+(defun %runtime-value (plist key default)
+  (if (%runtime-plist-key-p plist key)
+      (getf plist key)
+      default))
+
+(defun %runtime-proper-list-p (value)
+  (handler-case
+      (progn (length value) t)
+    (error () nil)))
+
+(defun %runtime-proper-plist-p (value &key allow-nil)
+  (cond
+    ((null value) allow-nil)
+    ((not (listp value)) nil)
+    (t (handler-case
+           (progn (length value) t)
+         (error () nil)))))
+
+(defun %runtime-validate-plist-keys (plist allowed description)
+  (unless (and (%runtime-proper-plist-p plist :allow-nil t)
+               (evenp (length plist)))
+    (%runtime-invalid "~A must be a property list, got ~S." description plist))
+  (let ((seen '()))
+    (loop for (key nil) on plist by #'cddr
+          do (unless (keywordp key)
+               (%runtime-invalid "~A key ~S must be a keyword." description key))
+             (unless (member key allowed :test #'eq)
+               (%runtime-invalid "Unknown ~A key ~S." description key))
+             (when (member key seen :test #'eq)
+               (%runtime-invalid "Duplicate ~A key ~S." description key))
+             (push key seen))
+  plist))
+
+(defun %runtime-normalize-keyword (value description allowed &key allow-string)
+  (let ((keyword
+          (cond
+            ((keywordp value) value)
+            ((and allow-string (stringp value))
+             (intern (string-upcase value) :keyword))
+            ((and allow-string (symbolp value))
+             (intern (string-upcase (symbol-name value)) :keyword))
+            (t nil))))
+    (unless (and keyword (member keyword allowed :test #'eq))
+      (%runtime-invalid "~A must be one of ~{~S~^, ~}; got ~S."
+                        description allowed value))
+    keyword))
+
+(defun %runtime-boolean (value description)
+  (unless (member value '(t nil) :test #'eq)
+    (%runtime-invalid "~A must be T or NIL, got ~S." description value))
+  value)
+
+(defun %runtime-resolve-pathname (value base &key directory)
+  (unless (or (stringp value) (pathnamep value))
+    (%runtime-invalid "Path must be a string or pathname, got ~S." value))
+  (let* ((raw (if (pathnamep value) value (pathname value)))
+         (merged (if (eq :absolute (first (pathname-directory raw)))
+                     raw
+                     (merge-pathnames raw base))))
+    (if directory
+        (uiop:ensure-directory-pathname merged)
+        merged)))
+
+(defun %runtime-canonical-directory (value base description &key allow-nil)
+  (when (and (null value) allow-nil)
+    (return-from %runtime-canonical-directory nil))
+  (let ((directory (%runtime-resolve-pathname value base :directory t)))
+    (handler-case
+        (let ((true (truename directory)))
+          (when (pathname-name true)
+            (%runtime-invalid "~A must be a directory: ~S." description value))
+          (uiop:ensure-directory-pathname true))
+      (invalid-runtime-config (condition) (error condition))
+      (error (condition)
+        (%runtime-invalid "~A is not an existing directory ~S: ~A"
+                          description value condition)))))
+
+(defun %runtime-directory-inside-p (directory root)
+  (let ((target (pathname-directory directory))
+        (base (pathname-directory root)))
+    (and (listp target) (listp base)
+         (>= (length target) (length base))
+         (equal (subseq target 0 (length base)) base))))
+
+(defun %runtime-path-string (pathname)
+  (and pathname (namestring pathname)))
+
+(defun %runtime-normalize-tool-names (value description)
+  (unless (or (null value) (%runtime-proper-list-p value))
+    (%runtime-invalid "~A must be a list of tool names, got ~S." description value))
+  (let ((names '()))
+    (dolist (item value (nreverse names))
+      (let ((name (cond
+                    ((stringp item) (string-upcase item))
+                    ((symbolp item) (string-upcase (symbol-name item)))
+                    (t nil))))
+        (unless (and name (plusp (length name)))
+          (%runtime-invalid "~A entries must be non-empty strings or symbols, got ~S."
+                            description item))
+        (push name names)))))
+
+(defun %runtime-normalize-directory-list (value base description)
+  (unless (or (null value) (%runtime-proper-list-p value))
+    (%runtime-invalid "~A must be a list of directories, got ~S." description value))
+  (let ((directories '()))
+    (dolist (item value (nreverse directories))
+      (let ((directory (%runtime-canonical-directory item base description)))
+        (unless (member directory directories :test #'equal)
+          (push directory directories))))))
+
+(defun %runtime-normalize-command-path (value base description)
+  (unless (or (stringp value) (pathnamep value))
+    (%runtime-invalid "~A must be a string or pathname, got ~S." description value))
+  (let* ((resolved (%runtime-resolve-pathname value base)))
+    (namestring resolved)))
+
+(defun %runtime-normalize-instruction-filenames (value)
+  (when (null value)
+    (return-from %runtime-normalize-instruction-filenames nil))
+  (unless (%runtime-proper-list-p value)
+    (%runtime-invalid ":INSTRUCTION-FILES must be a list of filenames, got ~S." value))
+  (let ((filenames '()))
+    (dolist (item value (nreverse filenames))
+      (unless (and (stringp item)
+                   (plusp (length item))
+                   (not (find #\/ item))
+                   (not (find #\\ item))
+                   (not (string= item "."))
+                   (not (string= item "..")))
+        (%runtime-invalid "Invalid instruction filename ~S." item))
+      (push item filenames))))
+
+(defun %runtime-normalize-mcp-config-item (item base)
+  (cond
+    ((typep item '<mcp-server-config>) item)
+    ((not (listp item))
+     (%runtime-invalid "MCP server configuration must be a plist, got ~S." item))
+    (t
+     (%runtime-validate-plist-keys item +runtime-mcp-config-keys+ "MCP server configuration")
+     (let ((plist (copy-list item)))
+       (when (%runtime-plist-key-p plist :command)
+         (let ((command (getf plist :command)))
+           (when command
+             (setf (getf plist :command)
+                   (%runtime-normalize-command-path command base "MCP command")))))
+       (when (%runtime-plist-key-p plist :working-directory)
+         (let ((directory (getf plist :working-directory)))
+           (when directory
+             (setf (getf plist :working-directory)
+                   (namestring (%runtime-canonical-directory
+                                directory base "MCP working directory"))))))
+       (handler-case
+           (apply #'make-mcp-server-config plist)
+         (invalid-runtime-config (condition) (error condition))
+         (error (condition)
+           (if (typep condition 'integration-error)
+               (%runtime-invalid "Invalid MCP server configuration: ~A" condition)
+               (error condition))))))))
+
+(defun %runtime-normalize-lsp-config-item (item base)
+  (cond
+    ((typep item '<lsp-server-config>) item)
+    ((not (listp item))
+     (%runtime-invalid "LSP server configuration must be a plist, got ~S." item))
+    (t
+     (%runtime-validate-plist-keys item +runtime-lsp-config-keys+ "LSP server configuration")
+     (let ((plist (copy-list item)))
+       (when (%runtime-plist-key-p plist :command)
+         (let ((command (getf plist :command)))
+           (when command
+             (setf (getf plist :command)
+                   (%runtime-normalize-command-path command base "LSP command")))))
+       (when (%runtime-plist-key-p plist :working-directory)
+         (let ((directory (getf plist :working-directory)))
+           (when directory
+             (setf (getf plist :working-directory)
+                   (namestring (%runtime-canonical-directory
+                                directory base "LSP working directory"))))))
+       (when (%runtime-plist-key-p plist :workspace-roots)
+         (let ((roots (getf plist :workspace-roots)))
+           (when roots
+             (unless (%runtime-proper-list-p roots)
+               (%runtime-invalid "LSP workspace roots must be a list, got ~S." roots))
+             (setf (getf plist :workspace-roots)
+                   (mapcar (lambda (root)
+                             (namestring (%runtime-canonical-directory
+                                          root base "LSP workspace root")))
+                           roots)))))
+       (handler-case
+           (apply #'make-lsp-server-config plist)
+         (invalid-runtime-config (condition) (error condition))
+         (error (condition)
+           (if (typep condition 'integration-error)
+               (%runtime-invalid "Invalid LSP server configuration: ~A" condition)
+               (error condition))))))))
+
+(defun %runtime-normalize-server-list (value base constructor description)
+  (unless (or (null value) (%runtime-proper-list-p value))
+    (%runtime-invalid "~A must be a list of server configurations, got ~S."
+                      description value))
+  (let ((configs '())
+        (ids (make-hash-table :test #'equal)))
+    (dolist (item value (nreverse configs))
+      (let ((config (funcall constructor item base)))
+        (let ((id (if (typep config '<mcp-server-config>)
+                      (mcp-server-config-id config)
+                      (lsp-server-config-id config))))
+          (when (nth-value 1 (gethash id ids))
+            (%runtime-invalid "Duplicate ~A server id ~S." description id))
+          (setf (gethash id ids) t))
+        (push config configs)))))
+
+(defclass <runtime-config> ()
+  ((id :initarg :id :reader runtime-config-id)
+   (workspace-root :initarg :workspace-root :reader runtime-config-workspace-root)
+   (workspace-directory :initarg :workspace-directory
+                        :reader runtime-config-workspace-directory)
+   (instruction-filenames :initarg :instruction-filenames
+                          :reader runtime-config-instruction-filenames)
+   (instruction-max-file-bytes :initarg :instruction-max-file-bytes
+                               :reader runtime-config-instruction-max-file-bytes)
+   (instruction-max-total-bytes :initarg :instruction-max-total-bytes
+                                :reader runtime-config-instruction-max-total-bytes)
+   (additional-roots :initarg :additional-roots
+                     :reader runtime-config-additional-roots)
+   (sandbox-mode :initarg :sandbox-mode :reader runtime-config-sandbox-mode)
+   (approval-policy :initarg :approval-policy
+                    :reader runtime-config-approval-policy)
+   (allow-network-p :initarg :allow-network-p
+                    :reader runtime-config-allow-network-p)
+   (mcp-servers :initarg :mcp-servers :initform nil
+                :reader runtime-config-mcp-servers)
+   (lsp-servers :initarg :lsp-servers :initform nil
+                :reader runtime-config-lsp-servers)
+   (skill-directories :initarg :skill-directories :initform nil
+                      :reader runtime-config-skill-directories)
+   (enabled-tools :initarg :enabled-tools :initform nil
+                  :reader runtime-config-enabled-tools)
+   (disabled-tools :initarg :disabled-tools :initform nil
+                   :reader runtime-config-disabled-tools)
+   (context-window :initarg :context-window :initform 8192
+                   :reader runtime-config-context-window)
+   (output-reserve :initarg :output-reserve :initform 0
+                   :reader runtime-config-output-reserve)
+   (pressure-threshold :initarg :pressure-threshold :initform 0.75
+                       :reader runtime-config-pressure-threshold)
+   (critical-threshold :initarg :critical-threshold :initform 0.9
+                       :reader runtime-config-critical-threshold)
+   (keep-recent-turns :initarg :keep-recent-turns :initform 1
+                      :reader runtime-config-keep-recent-turns)
+   (keep-recent-events :initarg :keep-recent-events :initform 4
+                       :reader runtime-config-keep-recent-events)
+   (prune-tool-results-p :initarg :prune-tool-results-p :initform t
+                         :reader runtime-config-prune-tool-results-p)
+   (keep-recent-tool-results :initarg :keep-recent-tool-results :initform 2
+                             :reader runtime-config-keep-recent-tool-results)
+   (max-summary-chars :initarg :max-summary-chars :initform 4000
+                      :reader runtime-config-max-summary-chars)
+   (spill-max-inline-bytes :initarg :spill-max-inline-bytes :initform 2048
+                           :reader runtime-config-spill-max-inline-bytes)
+   (spill-preview-bytes :initarg :spill-preview-bytes :initform 256
+                        :reader runtime-config-spill-preview-bytes)
+   (spill-enabled-p :initarg :spill-enabled-p :initform t
+                    :reader runtime-config-spill-enabled-p)
+   (artifact-directory :initarg :artifact-directory :initform nil
+                       :reader runtime-config-artifact-directory))
+  (:documentation "Validated profile runtime configuration for assembly."))
+
+(defun %runtime-get-or (plist key default)
+  (if (%runtime-plist-key-p plist key) (getf plist key) default))
+
+(defun %runtime-integer-option (value description &key minimum)
+  (unless (and (integerp value)
+               (or (null minimum) (>= value minimum)))
+    (if minimum
+        (%runtime-invalid "~A must be an integer >= ~D, got ~S."
+                          description minimum value)
+        (%runtime-invalid "~A must be an integer, got ~S." description value)))
+  value)
+
+(defun %runtime-real-option (value description)
+  (unless (realp value)
+    (%runtime-invalid "~A must be a real number, got ~S." description value))
+  value)
+
+(defun make-runtime-config (&key (id "default")
+                                 workspace-root
+                                 workspace-directory
+                                 (instruction-filenames '("AGENTS.md" "AGENTS.txt" "AGENTS.lisp"))
+                                 (instruction-max-file-bytes 16384)
+                                 (instruction-max-total-bytes 65536)
+                                 (additional-roots '())
+                                 (sandbox-mode :workspace-write)
+                                 (approval-policy :ask)
+                                 (allow-network-p nil)
+                                 (mcp-servers '())
+                                 (lsp-servers '())
+                                 (skill-directories '())
+                                 (enabled-tools nil)
+                                 (disabled-tools nil)
+                                 (context-window 8192)
+                                 (output-reserve 0)
+                                 (pressure-threshold 0.75)
+                                 (critical-threshold 0.9)
+                                 (keep-recent-turns 1)
+                                 (keep-recent-events 4)
+                                 (prune-tool-results-p t)
+                                 (keep-recent-tool-results 2)
+                                 (max-summary-chars 4000)
+                                 (spill-max-inline-bytes 2048)
+                                 (spill-preview-bytes 256)
+                                 (spill-enabled-p t)
+                                 artifact-directory
+                                 (base-directory (uiop:getcwd)))
+  "Create and validate a <RUNTIME-CONFIG>."
+  (unless (and (stringp id) (plusp (length id)))
+    (%runtime-invalid "Runtime id must be a non-empty string, got ~S." id))
+  (let* ((base (or (and (pathnamep base-directory) base-directory)
+                   (uiop:ensure-directory-pathname
+                    (if (stringp base-directory) base-directory (uiop:getcwd)))))
+         (root (%runtime-canonical-directory
+                (or workspace-root (uiop:getcwd)) base "Workspace root"))
+         (directory (%runtime-canonical-directory
+                     (or workspace-directory root) base "Workspace directory"))
+         (normalized-filenames (%runtime-normalize-instruction-filenames
+                                 instruction-filenames))
+         (max-file (%runtime-integer-option
+                    instruction-max-file-bytes
+                    ":INSTRUCTION-MAX-FILE-BYTES" :minimum 1))
+         (max-total (%runtime-integer-option
+                     instruction-max-total-bytes
+                     ":INSTRUCTION-MAX-TOTAL-BYTES" :minimum 1))
+         (sandbox-mode (%runtime-normalize-keyword
+                        sandbox-mode "Sandbox mode"
+                        '(:read-only :workspace-write :danger-full-access)
+                        :allow-string t))
+         (approval-policy (%runtime-normalize-keyword
+                           approval-policy "Approval policy"
+                           '(:ask :never) :allow-string t))
+         (allow-network-p (%runtime-boolean allow-network-p ":ALLOW-NETWORK-P"))
+         (additional (%runtime-normalize-directory-list
+                      additional-roots base ":ADDITIONAL-ROOTS"))
+         (mcp-configs (%runtime-normalize-server-list
+                       mcp-servers base #'%runtime-normalize-mcp-config-item
+                       "MCP server"))
+         (lsp-configs (%runtime-normalize-server-list
+                       lsp-servers base #'%runtime-normalize-lsp-config-item
+                       "LSP server"))
+         (skill-dirs (%runtime-normalize-directory-list
+                      skill-directories base ":SKILL-DIRECTORIES"))
+         (enabled (%runtime-normalize-tool-names enabled-tools ":ENABLED-TOOLS"))
+         (disabled (%runtime-normalize-tool-names disabled-tools ":DISABLED-TOOLS"))
+         (context-window (%runtime-integer-option context-window "Context window" :minimum 1))
+         (output-reserve (%runtime-integer-option output-reserve "Output reserve" :minimum 0))
+         (pressure-threshold (%runtime-real-option pressure-threshold "Pressure threshold"))
+         (critical-threshold (%runtime-real-option critical-threshold "Critical threshold"))
+         (keep-recent-turns (%runtime-integer-option
+                             keep-recent-turns "Keep recent turns" :minimum 0))
+         (keep-recent-events (%runtime-integer-option
+                              keep-recent-events "Keep recent events" :minimum 0))
+         (prune-tool-results-p (%runtime-boolean
+                                prune-tool-results-p ":PRUNE-TOOL-RESULTS"))
+         (keep-recent-tool-results (%runtime-integer-option
+                                    keep-recent-tool-results
+                                    "Keep recent tool results" :minimum 0))
+         (max-summary-chars (%runtime-integer-option
+                             max-summary-chars "Max summary chars" :minimum 1))
+         (spill-max-inline-bytes (%runtime-integer-option
+                                  spill-max-inline-bytes
+                                  "Spill max inline bytes" :minimum 1))
+         (spill-preview-bytes (%runtime-integer-option
+                               spill-preview-bytes "Spill preview bytes" :minimum 0))
+         (spill-enabled-p (%runtime-boolean spill-enabled-p ":SPILL-ENABLED"))
+         (artifact-directory
+           (when artifact-directory
+             (%runtime-resolve-pathname artifact-directory base :directory t))))
+    (unless (%runtime-directory-inside-p directory root)
+      (%runtime-invalid "Workspace directory ~A must be inside workspace root ~A."
+                        (namestring directory) (namestring root)))
+    (handler-case
+        (progn
+          (make-context-budget :context-window context-window
+                               :output-reserve output-reserve
+                               :pressure-threshold pressure-threshold
+                               :critical-threshold critical-threshold)
+          (make-compaction-policy :keep-recent-turns keep-recent-turns
+                                  :keep-recent-events keep-recent-events
+                                  :prune-tool-results-p prune-tool-results-p
+                                  :keep-recent-tool-results keep-recent-tool-results
+                                  :max-summary-chars max-summary-chars)
+          (make-spill-policy :max-inline-bytes spill-max-inline-bytes
+                             :preview-bytes spill-preview-bytes
+                             :enabled-p spill-enabled-p))
+      (invalid-runtime-config (condition) (error condition))
+      (error (condition)
+        (%runtime-invalid "Invalid context budget/policy configuration: ~A" condition)))
+    (make-instance '<runtime-config>
+                   :id id
+                   :workspace-root root
+                   :workspace-directory directory
+                   :instruction-filenames normalized-filenames
+                   :instruction-max-file-bytes max-file
+                   :instruction-max-total-bytes max-total
+                   :additional-roots additional
+                   :sandbox-mode sandbox-mode
+                   :approval-policy approval-policy
+                   :allow-network-p allow-network-p
+                   :mcp-servers mcp-configs
+                   :lsp-servers lsp-configs
+                   :skill-directories skill-dirs
+                   :enabled-tools enabled
+                   :disabled-tools disabled
+                   :context-window context-window
+                   :output-reserve output-reserve
+                   :pressure-threshold pressure-threshold
+                   :critical-threshold critical-threshold
+                   :keep-recent-turns keep-recent-turns
+                   :keep-recent-events keep-recent-events
+                   :prune-tool-results-p prune-tool-results-p
+                   :keep-recent-tool-results keep-recent-tool-results
+                   :max-summary-chars max-summary-chars
+                   :spill-max-inline-bytes spill-max-inline-bytes
+                   :spill-preview-bytes spill-preview-bytes
+                   :spill-enabled-p spill-enabled-p
+                   :artifact-directory artifact-directory)))
+
+(defun %runtime-context-args-from-plist (context-plist)
+  (%runtime-validate-plist-keys context-plist +runtime-context-keys+
+                                "Profile :CONTEXT")
+  (let ((args '()))
+    (flet ((maybe (key target &optional transform)
+             (when (%runtime-plist-key-p context-plist key)
+               (let ((value (getf context-plist key)))
+                 (setf args (append args (list target (if transform
+                                                          (funcall transform value)
+                                                          value))))))))
+      (maybe :context-window :context-window)
+      (maybe :output-reserve :output-reserve)
+      (maybe :pressure-threshold :pressure-threshold)
+      (maybe :critical-threshold :critical-threshold)
+      (maybe :keep-recent-turns :keep-recent-turns)
+      (maybe :keep-recent-events :keep-recent-events)
+      (maybe :prune-tool-results :prune-tool-results-p)
+      (maybe :keep-recent-tool-results :keep-recent-tool-results)
+      (maybe :max-summary-chars :max-summary-chars)
+      (maybe :spill-max-inline-bytes :spill-max-inline-bytes)
+      (maybe :spill-preview-bytes :spill-preview-bytes)
+      (maybe :spill-enabled :spill-enabled-p)
+      (maybe :artifact-directory :artifact-directory))
+    args))
+
+(defun runtime-config-from-profile-plist (plist &key (base-directory (uiop:getcwd))
+                                                (id "default"))
+  "Parse runtime-related keys from a validated profile PLIST into a <RUNTIME-CONFIG>."
+  (unless (%runtime-proper-plist-p plist :allow-nil t)
+    (%runtime-invalid "Profile must be a property list."))
+  (let* ((context-plist (%runtime-value plist :context '()))
+         (context-args (%runtime-context-args-from-plist context-plist))
+         (base (%runtime-resolve-pathname base-directory base-directory :directory t))
+         (args (list
+                :id id
+                :base-directory base
+                :workspace-root (%runtime-value plist :workspace-root nil)
+                :workspace-directory (%runtime-value plist :workspace-directory nil)
+                :instruction-filenames
+                (%runtime-value plist :instruction-files
+                                '("AGENTS.md" "AGENTS.txt" "AGENTS.lisp"))
+                :instruction-max-file-bytes
+                (%runtime-value plist :instruction-max-file-bytes 16384)
+                :instruction-max-total-bytes
+                (%runtime-value plist :instruction-max-total-bytes 65536)
+                :additional-roots (%runtime-value plist :additional-roots '())
+                :sandbox-mode (%runtime-value plist :sandbox-mode :workspace-write)
+                :approval-policy (%runtime-value plist :approval-policy :ask)
+                :allow-network-p (%runtime-value plist :allow-network-p nil)
+                :mcp-servers (%runtime-value plist :mcp-servers '())
+                :lsp-servers (%runtime-value plist :lsp-servers '())
+                :skill-directories (%runtime-value plist :skill-directories '())
+                :enabled-tools (%runtime-value plist :enabled-tools nil)
+                :disabled-tools (%runtime-value plist :disabled-tools nil))))
+    (apply #'make-runtime-config (append args context-args))))
+
+(defun runtime-config-effective-plist (config)
+  "Return a sanitized, deterministic plist describing CONFIG."
+  (check-type config <runtime-config>)
+  (list
+   :id (runtime-config-id config)
+   :workspace-root (namestring (runtime-config-workspace-root config))
+   :workspace-directory (namestring (runtime-config-workspace-directory config))
+   :instruction-files (copy-list (runtime-config-instruction-filenames config))
+   :instruction-max-file-bytes (runtime-config-instruction-max-file-bytes config)
+   :instruction-max-total-bytes (runtime-config-instruction-max-total-bytes config)
+   :additional-roots (mapcar #'namestring (runtime-config-additional-roots config))
+   :sandbox-mode (runtime-config-sandbox-mode config)
+   :approval-policy (runtime-config-approval-policy config)
+   :allow-network-p (runtime-config-allow-network-p config)
+   :enabled-tools (copy-list (runtime-config-enabled-tools config))
+   :disabled-tools (copy-list (runtime-config-disabled-tools config))
+   :skill-directories (mapcar #'namestring (runtime-config-skill-directories config))
+   :context (list
+             :context-window (runtime-config-context-window config)
+             :output-reserve (runtime-config-output-reserve config)
+             :pressure-threshold (runtime-config-pressure-threshold config)
+             :critical-threshold (runtime-config-critical-threshold config)
+             :keep-recent-turns (runtime-config-keep-recent-turns config)
+             :keep-recent-events (runtime-config-keep-recent-events config)
+             :prune-tool-results (runtime-config-prune-tool-results-p config)
+             :keep-recent-tool-results (runtime-config-keep-recent-tool-results config)
+             :max-summary-chars (runtime-config-max-summary-chars config)
+             :spill-max-inline-bytes (runtime-config-spill-max-inline-bytes config)
+             :spill-preview-bytes (runtime-config-spill-preview-bytes config)
+             :spill-enabled (runtime-config-spill-enabled-p config)
+             :artifact-directory (and (runtime-config-artifact-directory config)
+                                      (namestring (runtime-config-artifact-directory config))))
+   :mcp-servers
+   (mapcar (lambda (server)
+             (list :id (mcp-server-config-id server)
+                   :transport (mcp-server-config-transport server)
+                   :command (mcp-server-config-command server)
+                   :arguments (copy-list (mcp-server-config-arguments server))
+                   :working-directory (and (mcp-server-config-working-directory server)
+                                           (namestring
+                                            (mcp-server-config-working-directory server)))
+                   :environment-keys
+                   (mapcar (lambda (entry)
+                             (if (symbolp (car entry))
+                                 (symbol-name (car entry))
+                                 (princ-to-string (car entry))))
+                           (mcp-server-config-environment server))
+                   :url (mcp-server-config-url server)
+                   :header-names (mapcar #'car (mcp-server-config-headers server))
+                   :timeout (mcp-server-config-timeout server)
+                   :allow-tools (copy-list (mcp-server-config-allow-tools server))
+                   :deny-tools (copy-list (mcp-server-config-deny-tools server))
+                   :tool-loading-policy (mcp-server-config-tool-loading-policy server)
+                   :auto-approve-read-only-p
+                   (mcp-server-config-auto-approve-read-only-p server)
+                   :require-approval-for-writes-p
+                   (mcp-server-config-require-approval-for-writes-p server)))
+           (runtime-config-mcp-servers config))
+   :lsp-servers
+   (mapcar (lambda (server)
+             (list :id (lsp-server-config-id server)
+                   :command (lsp-server-config-command server)
+                   :arguments (copy-list (lsp-server-config-arguments server))
+                   :environment-keys
+                   (mapcar (lambda (entry)
+                             (if (symbolp (car entry))
+                                 (symbol-name (car entry))
+                                 (princ-to-string (car entry))))
+                           (lsp-server-config-environment server))
+                   :working-directory (and (lsp-server-config-working-directory server)
+                                           (namestring
+                                            (lsp-server-config-working-directory server)))
+                   :language-id (lsp-server-config-language-id server)
+                   :workspace-roots
+                   (mapcar #'namestring (lsp-server-config-workspace-roots server))
+                   :timeout (lsp-server-config-timeout server)))
+           (runtime-config-lsp-servers config))))
+
+(defun runtime-config-schema ()
+  "Return a safe schema/description plist for profile runtime configuration."
+  (list
+   :top-level
+   (list
+    (list :key :workspace-root :type "directory path"
+          :description "Workspace root used for instructions, sandbox, and containment.")
+    (list :key :workspace-directory :type "directory path"
+          :description "Instruction/working directory below the workspace root.")
+    (list :key :additional-roots :type "list of directory paths"
+          :description "Additional read-only roots allowed by sandbox policy.")
+    (list :key :sandbox-mode :type ":read-only | :workspace-write | :danger-full-access"
+          :description "Sandbox capability mode for the runtime executor.")
+    (list :key :approval-policy :type ":ask | :never"
+          :description "Approval policy for tool permissions requiring approval.")
+    (list :key :allow-network-p :type "boolean"
+          :description "Whether sandboxed child processes may use the network.")
+    (list :key :mcp-servers :type "list of MCP server configuration plists"
+          :description "Auto-started MCP servers and their tool filters/loading policy.")
+    (list :key :lsp-servers :type "list of LSP server configuration plists"
+          :description "Auto-started LSP servers and navigation tool installation.")
+    (list :key :skill-directories :type "list of directory paths"
+          :description "Directories containing skill.sexp descriptors.")
+    (list :key :enabled-tools :type "list of tool names"
+          :description "When non-nil, only these tools remain registered.")
+    (list :key :disabled-tools :type "list of tool names"
+          :description "Tools removed after manager installation.")
+    (list :key :instruction-files :type "list of filenames"
+          :description "Bound workspace instruction filenames; NIL disables loading.")
+    (list :key :instruction-max-file-bytes :type "positive integer"
+          :description "Per-file workspace instruction byte bound.")
+    (list :key :instruction-max-total-bytes :type "positive integer"
+          :description "Total workspace instruction byte bound.")
+    (list :key :context :type "plist"
+          :description "Token budget, compaction, spill, and artifact settings."))
+   :context
+   (list
+    (list :key :context-window :type "positive integer" :default 8192)
+    (list :key :output-reserve :type "non-negative integer" :default 0)
+    (list :key :pressure-threshold :type "real in (0,1]" :default 0.75)
+    (list :key :critical-threshold :type "real in [pressure,1]" :default 0.9)
+    (list :key :keep-recent-turns :type "non-negative integer" :default 1)
+    (list :key :keep-recent-events :type "non-negative integer" :default 4)
+    (list :key :prune-tool-results :type "boolean" :default t)
+    (list :key :keep-recent-tool-results :type "non-negative integer" :default 2)
+    (list :key :max-summary-chars :type "positive integer" :default 4000)
+    (list :key :spill-max-inline-bytes :type "positive integer" :default 2048)
+    (list :key :spill-preview-bytes :type "non-negative integer" :default 256)
+    (list :key :spill-enabled :type "boolean" :default t)
+    (list :key :artifact-directory :type "directory path or NIL" :default nil))
+   :mcp-server
+   (mapcar (lambda (key) (list :key key))
+           +runtime-mcp-config-keys+)
+   :lsp-server
+   (mapcar (lambda (key) (list :key key))
+           +runtime-lsp-config-keys+)))

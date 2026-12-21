@@ -25,6 +25,7 @@
    (kernel :initarg :kernel :initform nil :reader headless-profile-kernel)
    (plane :initarg :plane :reader headless-profile-plane)
    (session-backend :initarg :session-backend :reader headless-profile-session-backend)
+   (runtime :initarg :runtime :reader headless-profile-runtime)
    (auth-token :initarg :auth-token :initform nil :reader headless-profile-auth-token)
    (provider-id :initarg :provider-id :initform nil :reader headless-profile-provider-id)
    (model :initarg :model :initform nil :reader headless-profile-model)
@@ -38,6 +39,8 @@
                                    kernel
                                    (plane (make-control-plane))
                                    (session-backend (make-memory-session-backend))
+                                   runtime
+                                   runtime-config
                                    auth-token
                                    provider-id
                                    model
@@ -69,45 +72,60 @@
            :reason "Headless profile max-turns must be a positive integer."))
   (when (and kernel (null (control-kernel-ids plane)))
     (control-kernel-register plane :main kernel))
-  (make-instance '<headless-profile>
-                 :id id
-                 :context context
-                 :kernel kernel
-                 :plane plane
-                 :session-backend session-backend
-                 :auth-token auth-token
-                 :provider-id provider-id
-                 :model model
-                 :system-prompt system-prompt
-                 :max-turns max-turns
-                 :path path))
+  (when (and runtime runtime-config)
+    (error 'invalid-headless-profile
+           :reason "Specify either :RUNTIME or :RUNTIME-CONFIG, not both."))
+  (let* ((effective-runtime
+           (or runtime
+               (and (null runtime-config) (context-runtime context))
+               (make-runtime :context context
+                             :config (or runtime-config
+                                         (make-runtime-config :id id))))))
+    (check-type effective-runtime <runtime>)
+    (make-instance '<headless-profile>
+                   :id id
+                   :context context
+                   :kernel kernel
+                   :plane plane
+                   :session-backend session-backend
+                   :runtime effective-runtime
+                   :auth-token auth-token
+                   :provider-id provider-id
+                   :model model
+                   :system-prompt system-prompt
+                   :max-turns max-turns
+                   :path path)))
 
 (defparameter +profile-keys+
-  '(:id :session-directory :plugin-directory :start-plugins :providers
-    :provider-id :model :system-prompt :max-turns :auth-token))
+  (append '(:id :session-directory :plugin-directory :start-plugins :providers
+            :provider-id :model :system-prompt :max-turns :auth-token)
+          +runtime-profile-keys+))
 
-(defun %profile-safe-p (value &optional (depth 0))
-  (when (> depth 32) (return-from %profile-safe-p nil))
-  (cond
-    ((or (null value) (eq value t)) t)
-    ((keywordp value) t)
-    ((stringp value) (<= (length value) 1048576))
-    ((numberp value) (realp value))
-    ((pathnamep value) t)
-    ((consp value)
-     (let ((slow value) (fast value) (proper-p t))
-       (loop
-         (cond ((null fast) (return))
-               ((not (consp fast)) (setf proper-p nil) (return)))
-         (setf fast (cdr fast))
-         (cond ((null fast) (return))
-               ((not (consp fast)) (setf proper-p nil) (return)))
-         (setf fast (cdr fast) slow (cdr slow))
-         (when (eq slow fast) (setf proper-p nil) (return)))
-       (and proper-p
-            (loop for item in value always (%profile-safe-p item (1+ depth))))))
-    (t nil)))
-
+(defun %profile-safe-p (value)
+  (let ((seen (make-hash-table :test #'eq)))
+    (labels ((walk (node depth)
+               (when (> depth 32) (return-from walk nil))
+               (cond
+                 ((or (null node) (eq node t)) t)
+                 ((keywordp node) t)
+                 ((stringp node) (<= (length node) 1048576))
+                 ((numberp node) (realp node))
+                 ((pathnamep node) t)
+                 ((consp node)
+                  (let ((current node))
+                    (loop
+                      (cond
+                        ((not (consp current))
+                         (return (walk current depth)))
+                        ((> depth 32) (return nil))
+                        ((gethash current seen) (return nil))
+                        (t
+                         (setf (gethash current seen) t)
+                         (unless (walk (car current) (1+ depth))
+                           (return nil))
+                         (setf current (cdr current)))))))
+                 (t nil))))
+      (walk value 0))))
 (defun %read-profile-sexp (pathname)
   (handler-case
       (with-open-file (stream pathname :direction :input :external-format :utf-8)
@@ -176,7 +194,8 @@
 
 The profile plist supports :ID, :SESSION-DIRECTORY, :PLUGIN-DIRECTORY,
 :START-PLUGINS, :PROVIDERS, :PROVIDER-ID, :MODEL, :SYSTEM-PROMPT, :MAX-TURNS,
-and :AUTH-TOKEN. Reading disables evaluation and rejects unknown/duplicate keys."
+:AUTH-TOKEN, and the runtime keys in +RUNTIME-PROFILE-KEYS+. Reading disables
+evaluation and rejects unknown/duplicate keys."
   (let* ((source (merge-pathnames pathname))
          (form (%validate-profile-keys (%read-profile-sexp source)))
          (base (uiop:pathname-directory-pathname (truename source)))
@@ -198,7 +217,8 @@ and :AUTH-TOKEN. Reading disables evaluation and rejects unknown/duplicate keys.
          (auth-token (getf form :auth-token))
          (plugin-directory (getf form :plugin-directory))
          (start-plugins (%profile-boolean form :start-plugins nil))
-         (first-provider (and (listp providers) (first providers))))
+         (first-provider (and (listp providers) (first providers)))
+         (runtime nil))
     (unless (or (null providers) (listp providers))
       (error 'invalid-headless-profile
              :reason "Profile :PROVIDERS must be a list of provider config plists."))
@@ -209,6 +229,11 @@ and :AUTH-TOKEN. Reading disables evaluation and rejects unknown/duplicate keys.
           (when first-provider
             (setf provider-id (or provider-id (getf first-provider :id))
                   model (or model (getf first-provider :model))))
+          (setf runtime
+                (make-runtime
+                 :context context
+                 :config (runtime-config-from-profile-plist
+                          form :base-directory base :id id)))
           (when plugin-directory
             (let* ((directory (%resolve-profile-directory plugin-directory base))
                    (descriptors (discover-plugin-descriptors directory))
@@ -219,19 +244,23 @@ and :AUTH-TOKEN. Reading disables evaluation and rejects unknown/duplicate keys.
                 (catalog-load-plugin catalog (plugin-descriptor-id descriptor)
                                      :kernel kernel))
               (when start-plugins
-                (kernel-start kernel)))))
-      (invalid-headless-profile (condition) (error condition))
+                (kernel-start kernel))))
+          (make-headless-profile :id id
+                                 :context context
+                                 :kernel kernel
+                                 :plane plane
+                                 :session-backend session-backend
+                                 :runtime runtime
+                                 :auth-token auth-token
+                                 :provider-id provider-id
+                                 :model model
+                                 :system-prompt system-prompt
+                                 :max-turns max-turns
+                                 :path (truename source)))
+      (invalid-headless-profile (condition)
+        (when runtime (ignore-errors (runtime-close runtime)))
+        (error condition))
       (error (condition)
+        (when runtime (ignore-errors (runtime-close runtime)))
         (error 'invalid-headless-profile
-               :reason (format nil "Could not initialize headless profile: ~A" condition))))
-    (make-headless-profile :id id
-                           :context context
-                           :kernel kernel
-                           :plane plane
-                           :session-backend session-backend
-                           :auth-token auth-token
-                           :provider-id provider-id
-                           :model model
-                           :system-prompt system-prompt
-                           :max-turns max-turns
-                           :path (truename source))))
+               :reason (format nil "Could not initialize headless profile: ~A" condition))))))

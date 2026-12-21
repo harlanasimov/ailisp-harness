@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M18 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M19 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -13,7 +13,7 @@
 ./scripts/lisp-harness version
 ```
 
-输出示例：`lisp-harness 0.1.0 (control protocol v1, release M18)`。
+输出示例：`lisp-harness 0.1.0 (control protocol v1, release M19)`。
 
 ### 1.2 最小 profile
 
@@ -176,16 +176,82 @@ lisp-harness --profile profile.sexp export otlp SESSION-ID \
 - `direct`（未加载 profile）默认没有 kernel/控制平面，`diagnostics report`、`config/schema dump` 等建议始终带 `--profile`。
 - CLI 每次调用是独立进程；`snapshot/follow/approvals/questions` 只能看到该进程当前 host 状态。要长期交互请使用 `serve`（或 Emacs/SLY 桥）并保持同一进程。
 
-## 4. Profile 配置参考
+## 4. Profile 配置参考（Profile v2）
 
-Profile 支持的键：
+Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未知/重复键；嵌套 `:context` 也会检查未知/重复键，禁止 raw provider secret）。
+
+### 4.1 基础与会话键
 
 `:id`、`:session-directory`、`:plugin-directory`、`:start-plugins`、`:providers`、`:provider-id`、`:model`、`:system-prompt`、`:max-turns`、`:auth-token`。
 
 - `:providers` 是 provider 配置 plist 列表，支持 `:kind`（`:deepseek` 或 `:openai-compatible`）、`:id`、`:model`、`:base-url`、`:endpoint`、`:credential-env`/`:credential-name`、`:timeout`、`:headers`、`:app-name`/`:app-url`、`:auth-header-name`/`:auth-prefix`、`:default-max-tokens`、`:api-version`（DeepSeek）、`:include-stream-usage`（OpenAI-compatible）等。
 - 不接受 raw API key；`credential-reference`/`credential-provider`/`transport`/`diagnostics` 对象需在 Lisp 中直接传构造器。
-- 相对目录相对于 profile 文件所在目录解析。
-- `:start-plugins t` 会在加载 `:plugin-directory` 发现插件后调用 `kernel-start`。
+- 相对路径（会话/插件/工作区/指令/技能/MCP/LSP 路径）相对于 profile 文件所在目录解析。
+- `:start-plugins t` 在 runtime 创建并安装 context keys 之后调用 `kernel-start`，插件可通过 runtime context keys 贡献工具。
+
+### 4.2 Runtime 键
+
+| 键 | 说明 |
+| --- | --- |
+| `:workspace-root` | 工作区根目录，默认当前工作目录 |
+| `:workspace-directory` | 指令/工作目录，必须在 workspace root 下 |
+| `:additional-roots` | 额外的只读目录列表 |
+| `:sandbox-mode` | `:read-only`、`:workspace-write`（默认）、`:danger-full-access` |
+| `:approval-policy` | `:ask`（默认）或 `:never` |
+| `:allow-network-p` | 沙箱子进程是否允许网络，默认 `nil` |
+| `:instruction-files` | 工作区指令文件名列表，默认 `("AGENTS.md" "AGENTS.txt" "AGENTS.lisp")`；设为 `nil` 可禁用 |
+| `:instruction-max-file-bytes` / `:instruction-max-total-bytes` | 指令文件/总大小限制（默认 16384 / 65536） |
+| `:mcp-servers` | MCP server 配置 plist 列表（见下） |
+| `:lsp-servers` | LSP server 配置 plist 列表（见下） |
+| `:skill-directories` | `skill.sexp` 所在目录列表 |
+| `:enabled-tools` / `:disabled-tools` | 运行时工具白名单/黑名单（名字不区分大小写） |
+| `:context` | 上下文预算/压缩/spill/artifact 配置 plist |
+
+`:context` 键：
+
+`:context-window`（默认 8192）、`:output-reserve`（0）、`:pressure-threshold`（0.75）、`:critical-threshold`（0.9）、`:keep-recent-turns`（1）、`:keep-recent-events`（4）、`:prune-tool-results`（`t`）、`:keep-recent-tool-results`（2）、`:max-summary-chars`（4000）、`:spill-max-inline-bytes`（2048）、`:spill-preview-bytes`（256）、`:spill-enabled`（`t`）、`:artifact-directory`（`nil`；指定时用文件 artifact store，否则内存 store）。
+
+### 4.3 MCP/LSP 配置示例
+
+```lisp
+(:id "quant-local"
+ :session-directory "/tmp/lisp-harness-sessions/"
+ :workspace-root "/Users/me/quant-workspace"
+ :sandbox-mode :workspace-write
+ :approval-policy :ask
+ :instruction-files ("AGENTS.md")
+ :mcp-servers
+ ((:id "market-data"
+   :transport :stdio
+   :command "/usr/local/bin/market-mcp"
+   :arguments ("--stdio")
+   :environment ((:API_MODE . "readonly"))
+   :working-directory "/Users/me/quant-workspace"
+   :timeout 10
+   :allow-tools ("quote" "fundamentals")
+   :deny-tools ("trade")
+   :tool-loading-policy :eager
+   :auto-approve-read-only-p t
+   :require-approval-for-writes-p t))
+ :lsp-servers
+ ((:id "python"
+   :command "/usr/local/bin/pyright-langserver"
+   :arguments ("--stdio")
+   :working-directory "/Users/me/quant-workspace"
+   :workspace-roots ("/Users/me/quant-workspace")
+   :language-id "python"
+   :timeout 10))
+ :context (:context-window 32768
+           :output-reserve 2048
+           :pressure-threshold 0.75
+           :critical-threshold 0.9
+           :spill-max-inline-bytes 4096)
+ :max-turns 8)
+```
+
+MCP server 键：`:id`、`:transport`（`:stdio`/`:http`）、`:command`、`:arguments`、`:environment`（`((:KEY . "VALUE"))`）、`:working-directory`、`:url`、`:headers`（`(("Name" . "value"))`）、`:timeout`、`:allow-tools`（支持尾部 `*`）、`:deny-tools`、`:tool-loading-policy`（`:eager`/`:lazy`）、`:auto-approve-read-only-p`、`:require-approval-for-writes-p`。LSP server 键：`:id`、`:command`、`:arguments`、`:environment`、`:working-directory`、`:language-id`、`:workspace-roots`、`:timeout`。
+
+安全性：`config dump`/诊断中的 effective config 只展示环境变量名和 header 名，不显示值；但 profile 中的字面环境/header 值仍可能包含敏感信息，请自行谨慎管理文件权限。MCP/LSP 启动失败会按 server 隔离记录到 diagnostics，不会中止其他 server。
 
 ## 5. 通过 Lisp API 使用
 
@@ -196,6 +262,31 @@ Profile 支持的键：
 (asdf:load-asd (truename "/Users/wyg/projects/lisp-harness/lisp-harness.asd"))
 (asdf:load-system "lisp-harness/agent")
 ```
+
+### 5.0 默认运行时装配 API
+
+```lisp
+(asdf:load-system "lisp-harness/runtime")
+(let* ((context (lisp-harness.kernel:make-context))
+       (config (lisp-harness.runtime:runtime-config-from-profile-plist
+                '(:workspace-root "/tmp/workspace"
+                  :mcp-servers ((:id "mock"
+                                 :transport :stdio
+                                 :command "/usr/bin/sbcl"
+                                 :arguments ("--script" "/path/to/mock.lisp"))))
+                :id "demo"))
+       (runtime (lisp-harness.runtime:make-runtime
+                 :context context :config config)))
+  (unwind-protect
+       (lisp-harness.runtime:runtime-diagnostics runtime)
+    (lisp-harness.runtime:runtime-close runtime)))
+```
+
+- `make-runtime` 创建并安装 prompt registry、工作区指令 loader、token 预算/压缩/spill 策略、artifact store、skill registry、工具 registry/executor（含 sandbox/approval policy）；自动启动配置的 MCP/LSP manager 并安装工具。
+- `runtime-make-agent-factory` / `runtime-create-agent` 创建带上下文治理、工作区指令同步、`<context-governor>` 和 runtime 工具的 Agent；控制 host 的 `:agent-factory` 会收到 host 准备好的 `:event-log`/`:session-handle`/`:hooks`。
+- Runtime context keys 可让插件贡献工具：`context-runtime`、`context-runtime-tool-registry`、`context-runtime-tool-executor`。
+- `runtime-effective-config`/`runtime-diagnostics` 输出安全有效的配置和 MCP/LSP 状态；`runtime-close` 幂等关闭 manager。
+- CLI `config dump`/`schema dump`/`diagnostics` 分别追加 `:runtime`、`:runtime-schema`、`:runtime`（report 为 `:runtime-assembly`）数据。
 
 ### 5.1 Provider 与补全
 
@@ -401,12 +492,12 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M18 完成时）：`check.sh` 通过，零编译警告，4288 FiveAM checks（2 个 opt-in live provider skip），6 个 Emacs ERT 测试，覆盖率约 63.5%（22695/35720 行，阈值 40%）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M19 完成时）：`check.sh` 通过，零编译警告，4385 FiveAM checks（4383 pass，2 个 opt-in live provider skip，0 fail；M19 新增 `:lisp-harness.runtime.m19` 97 checks），6 个 Emacs ERT 测试，覆盖率 22822/35825 行（63.7%，阈值 40%），benchmark 与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
-1. **CLI 默认 Agent 没有内置工具**：`run`/`chat`（以及 `control-host-create-agent` 默认路径）构造的是空 `tool-registry` 和空 `tool-executor`，因此 CLI 对话本身不会自动获得文件读写、shell 或 MCP/LSP 工具。需要工具时，通过 Lisp API 自定义 agent/executor，或向 control host 注入 `:agent-factory`，并把 MCP/LSP/任务/计划等工具安装到自己的 registry/executor。
-2. **MCP/LSP 目前通过 Lisp API 配置**：CLI profile 没有 MCP/LSP server 配置键，也没有隐式自动发现；需要在 Lisp 中创建 manager 并安装工具。
+1. **CLI 默认 Agent 仍没有内置文件/shell/web 工具**：M19 已将 runtime 装配、profile 配置的 MCP/LSP 工具、工作区指令和上下文治理接入 `run`/`chat`/`serve`，但 `read`/`write`/`edit`/`glob`/`grep`、`bash`、`web_search`/`web_fetch` 等内置工具属于 M20，目前尚未提供。
+2. **MCP/LSP 现可通过 profile 配置自动启动**，但 MCP/LSP manager 是每个 CLI 进程独立启动并在退出时关闭；MCP 资源/工具会受 allow/deny 与全局 enabled/disabled 过滤。MCP 高级能力（prompt templates、elicitation、资源订阅、sampling、OAuth、roots）和 LSP 编辑能力仍不提供。
 3. **Provider 范围**：仅实现 DeepSeek Messages 与 OpenAI-compatible chat completions；HTTP 依赖外部 `curl`，无原生 TLS/HTTP 栈；请求为单次尝试，重试发生在 agent 步边界；不支持用户侧图片/文件请求块和 DeepSeek reasoning block 回放。
 4. **Profile 安全限制**：禁止 raw secret、只读安全 S-expression；插件加载仍会通过 ASDF 执行受信任的 Lisp 代码；没有通用设置文件/环境变量覆盖解析器或配置迁移。
 5. **会话并发限制**：文件 backend 有 generation/journal/校验和/恢复，但 writer 所有权仅限单 Lisp 进程内，没有跨进程文件锁、压缩或 SQLite/FTS；搜索是线性扫描、无索引、不支持跨会话搜索。
@@ -425,3 +516,4 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - [可观测性](./observability.md)
 - [发布说明](./release-notes.md)
 - [路线图](./roadmap.md)
+11. **M19 运行时限制**：runtime 内多个 Agent 共享同一 tool executor/registry 及 approval hook；CLI 目前仍只输出最终回答，没有流式 token/工具进度、交互式审批、Ctrl-C 取消、slash commands 或权限 preset（M21）。`:enabled-tools`/`:disabled-tools` 主要过滤初始安装工具，懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定。

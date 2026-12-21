@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M18) and the
+This document describes the current architecture of Lisp Harness (M19) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M18)
+## Current scope (M19)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -377,6 +377,31 @@ creating a new runtime layer:
   coverage gate (`scripts/check-coverage.sh`) all invoked by
   `scripts/check.sh`.
 
+M19 added a default runtime assembly layer and Profile v2 so normal CLI/control
+agents use configured tools, MCP/LSP integrations, and context governance:
+
+- new `lisp-harness/runtime` ASDF system (`src/runtime/`) with validated
+  `<runtime-config>`, `runtime-config-from-profile-plist`,
+  `runtime-config-schema`, `runtime-config-effective-plist`, `<runtime>`,
+  `make-runtime`, `runtime-create-agent`, `runtime-make-agent-factory`,
+  `runtime-close`, `runtime-effective-config`, and `runtime-diagnostics`;
+- Profile v2 keys for workspace roots/directories/instructions, additional
+  read-only roots, sandbox mode/approval policy/network policy, MCP/LSP server
+  definitions, skill directories, enabled/disabled tools, and nested `:context`
+  token-budget/compaction/spill/artifact settings;
+- runtime context wiring: prompt registry, workspace instruction loader, token
+  meter budgets, compaction/spill policies, content store, tool registry/executor
+  with sandbox policy, skill registry, and auto-started MCP/LSP managers with
+  per-server startup error isolation and teardown;
+- control-host factory handoff for durable session handles/event logs/hooks,
+  and CLI `run`/`chat`/`serve` agents created from the assembled runtime instead
+  of empty tool registry/executor; runtime context keys expose the registry and
+  executor for plugin tool contributions;
+- effective config/schema/diagnostics CLI integration and the
+  `:lisp-harness.runtime.m19` FiveAM suite covering profile validation/redaction,
+  mock MCP tool loops, plugin-style tool contribution, workspace instructions,
+  context policies, malformed server isolation, LSP tools, and tool filters.
+
 ## Layered view
 
 ```text
@@ -386,6 +411,11 @@ creating a new runtime layer:
   │  projections/search · error codes/diagnostics│
   │  approvals/questions · stdio/socket · CLI   │
   │  protocol-backed/legacy Emacs buffers       │
+  ├─────────────────────────────────────────────┤
+  │ Default runtime assembly (M19)               │
+  │  profile v2 · runtime-config · agent factory │
+  │  prompt/instructions · token/compaction/spill│
+  │  tool registry/executor · MCP/LSP managers   │
   ├─────────────────────────────────────────────┤
   │ Observability & distribution (M18)          │
   │  OTLP/HTTP JSON log exporter · version info │
@@ -455,10 +485,11 @@ plugins), never inside the kernel.
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, legacy inspection |
 | `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log exporter, payload batching, export conditions |
-| `lisp-harness/cli` | `src/cli/` | Headless safe profile loader, session/config/schema/diagnostics/projection/search/export commands, one-shot/interactive runs, stdio serve, exit codes |
+| `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, context/tool/MCP/LSP assembly, default agent factory, effective config and diagnostics |
+| `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export commands, one-shot/interactive runs, stdio serve, exit codes |
 | `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP Content-Length client/manager, guarded navigation tools, schema/URI/process helpers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, agent, session, context, orchestration, control, CLI, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, runtime, agent, session, context, orchestration, control, CLI, and example plugin |
 | `emacs/lisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
 | `scripts/lisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `lisp-harness.cli:cli-main` |
 | `scripts/*` (M18) | `scripts/` | Benchmark, coverage gate, reproducible archive/executable builders, release smoke checks, and `check.sh` orchestration |
@@ -623,6 +654,16 @@ Load order inside `lisp-harness/observability` is serial:
 3. `otlp.lisp` — endpoint/header validation, OTLP JSON payload construction,
    batching, HTTP POST via injected transport or curl, typed errors.
 
+Load order inside `lisp-harness/runtime` is serial:
+
+1. `package.lisp` — exports runtime conditions, config, assembly, context keys,
+   and agent-factory API.
+2. `conditions.lisp` — `runtime-error`, `invalid-runtime-config`.
+3. `config.lisp` — Profile v2 runtime keys, path/config validation, MCP/LSP
+   configuration coercion, schema and sanitized effective config.
+4. `runtime.lisp` — `<runtime>` assembly, context/tool/manager wiring, tool
+   filters, prompt/workspace/governor agent creation, close, diagnostics.
+
 Load order inside `lisp-harness/cli` is serial:
 
 1. `package.lisp` — exports CLI/profile API and exit-code constants.
@@ -665,7 +706,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness.control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
 | `lisp-harness.observability` | OTLP/HTTP JSON log exporter, payload/batch construction, export conditions |
-| `lisp-harness.cli` | Headless profile loader, CLI commands (incl. projection/search/errors/diagnostics report/export otlp), one-shot/interactive runs, stdio control server, exit codes |
+| `lisp-harness.runtime` | Profile v2 runtime config/schema, runtime assembly, context/tool/MCP/LSP wiring, default agent factory, effective config/diagnostics |
+| `lisp-harness.cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), one-shot/interactive runs, stdio control server, exit codes |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -2545,7 +2587,7 @@ reference), and `:diagnostics/report` (runtime info, protocol version, health
 `:ok`, capabilities, diagnostics summary, and error codes). Capabilities
 advertise `:session-projections`, `:session-search`, `:error-codes`, and
 `:diagnostics-report`. The CLI exposes these as `sessions projection SESSION-ID
-[--with-messages] [--with-trace]`, `sessions search SESSION-ID --query TEXT
+[--with-messages] [--with-trace]`, `sessions search SESSION-ID TEXT
 [--case-sensitive]`, `errors`, and `diagnostics report`.
 
 ### OTLP/HTTP JSON log exporter
@@ -2580,6 +2622,59 @@ See [observability.md](observability.md).
 - `scripts/check.sh` runs clean compilation of every system (including
   observability), FiveAM tests, Emacs checks, CLI smoke tests, benchmark,
   coverage gate, and release checks from one command.
+
+## Default runtime assembly and Profile v2 (M19)
+
+`lisp-harness/runtime` sits above the capability systems and below the CLI. It
+does not add kernel knowledge: it composes existing prompt/context, tool
+pipeline, session, orchestration, and integrations systems into the default
+agent runtime.
+
+- `<runtime-config>` is built by `make-runtime-config` or
+  `runtime-config-from-profile-plist`. It resolves workspace roots/directories
+  and instruction files, additional read-only roots, sandbox/approval/network
+  settings, validated MCP/LSP server configs (with relative paths resolved
+  against the profile directory), skill directories, enabled/disabled tool
+  names, and context-window/compaction/spill/artifact options. Invalid values
+  signal `invalid-runtime-config`; CLI profile loading wraps these as exit-code
+  `4` profile errors.
+- `make-runtime` constructs the prompt section registry, workspace instruction
+  loader, budget registry, compaction/spill policies, content store (file store
+  when `:artifact-directory` is configured), skill registry, tool
+  registry/executor with sandbox policy and approval policy, and starts MCP/LSP
+  managers. Per-server manager errors are isolated and reported by
+  `runtime-diagnostics`; `runtime-close` closes managers idempotently.
+  MCP server instructions are registered into the shared prompt registry.
+- Runtime context keys expose the runtime, tool registry, and tool executor
+  (`context-runtime`, `context-runtime-tool-registry`,
+  `context-runtime-tool-executor`) so plugins loaded after runtime creation can
+  contribute tools/services. `:enabled-tools`/`:disabled-tools` filter installed
+  tools; MCP lazy loading should use per-server allow/deny filters.
+- `runtime-create-agent` creates an agent using the runtime registry/executor,
+  a per-model token meter and `<context-governor>`, system prompt combined with
+  assembled prompt sections, durable workspace instruction sync, and an
+  optional host-provided session handle/checkpoint function. The control host
+  prepares session handles/event logs/hooks and passes them to `:agent-factory`;
+  CLI `run`/`chat`/`serve` use `runtime-make-agent-factory`, eliminating the
+  old default empty tool executor path for assembled profiles.
+- `runtime-effective-config` returns sanitized configuration (environment entry
+  names and HTTP header names only, never header/env values) plus live prompt
+  sections, registered tools, skills, and manager diagnostics. CLI `config
+  dump`, `schema dump`, and `diagnostics` append runtime effective config,
+  schema, and live diagnostics respectively.
+- Profile v2 supports `:workspace-root`, `:workspace-directory`,
+  `:additional-roots`, `:sandbox-mode`, `:approval-policy`,
+  `:allow-network-p`, `:mcp-servers`, `:lsp-servers`, `:skill-directories`,
+  `:enabled-tools`, `:disabled-tools`, `:instruction-files`,
+  `:instruction-max-file-bytes`, `:instruction-max-total-bytes`, and
+  `:context` (`:context-window`, `:output-reserve`, `:pressure-threshold`,
+  `:critical-threshold`, compaction options, spill options,
+  `:artifact-directory`).
+
+Known M19 limits: the CLI still prints only the final answer (streaming/tool
+cards/approval UI arrive in M21); built-in filesystem/shell/web tools arrive in
+M20; a runtime shares one tool registry/executor and approval hook across its
+agents; MCP/LSP managers start per CLI process and are closed on teardown.
 
 ## Emacs-native interface (M7)
 
@@ -2819,6 +2914,9 @@ harness-error
     └── control-transport-unavailable
 ```
 
+M19 adds `runtime-error` with `invalid-runtime-config` (and reason accessor) for
+runtime/profile configuration failures.
+
 M18 adds `observability-error` with `invalid-otlp-config` and
 `otlp-export-error` (carrying HTTP status and exported-record count) in
 `lisp-harness.observability`. The control error-code reference is documentation
@@ -2993,3 +3091,13 @@ for provider errors).
 - Benchmarks use deterministic synthetic fixtures and assert only the digest;
   timings are informational with no memory/profiling harness, history, or SLO
   gate. Quality gates run via `scripts/check.sh`; no CI workflow is shipped.
+- M19 default runtime assembly shares one tool registry/executor and approval
+  hook across agents in a runtime; CLI `run`/`chat` still emit final text only
+  (no streaming/tool-progress/interactive approval flow yet) and have no
+  built-in filesystem/shell/web tools yet. MCP/LSP servers start per CLI
+  invocation and are isolated into diagnostics on failure; `:enabled-tools`/
+  `:disabled-tools` filter tools installed at runtime creation/agent creation,
+  while lazy MCP loading should use per-server allow/deny filters. Effective
+  config dumps redact environment/HTTP header values, but profiles can still
+  contain literal non-secret environment/header values and plugin loading
+  remains trusted ASDF code.

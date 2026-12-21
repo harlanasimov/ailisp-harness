@@ -1,0 +1,584 @@
+(in-package #:lisp-harness.tests)
+
+(in-suite :lisp-harness.runtime.m19)
+
+;;; Helpers
+
+(defun m19-repo-root ()
+  (asdf:system-source-directory "lisp-harness"))
+
+(defun m19-mock-script ()
+  (namestring (merge-pathnames "tests/mock-integration-server.lisp"
+                               (m19-repo-root))))
+
+(defun m19-sbcl-command ()
+  (let* ((argv (first sb-ext:*posix-argv*))
+         (probe (and argv (probe-file argv))))
+    (if probe
+        (namestring (truename probe))
+        (error "SBCL executable not found in *POSIX-ARGV*."))))
+
+(defun m19-environment (&key (mode "mcp") (behavior ""))
+  (append (list (cons :lang "C")
+                (cons :mock_mode mode)
+                (cons :mock_behavior behavior)
+                (cons :path "/usr/bin:/bin"))
+          (let ((home (sb-ext:posix-getenv "HOME")))
+            (when home (list (cons :home home))))
+          (let ((sbcl-home (sb-ext:posix-getenv "SBCL_HOME")))
+            (when sbcl-home (list (cons :sbcl_home sbcl-home))))))
+
+(defun m19-write-text (path text)
+  (ensure-directories-exist path)
+  (with-open-file (stream path
+                          :direction :output
+                          :if-exists :supersede
+                          :if-does-not-exist :create
+                          :external-format :utf-8)
+    (write-string text stream))
+  path)
+
+(defun m19-cli-run (arguments &key input profile)
+  (let ((output (make-string-output-stream))
+        (error-output (make-string-output-stream)))
+    (let ((code (lisp-harness.cli:run-cli
+                 arguments
+                 :input (or input (make-string-input-stream ""))
+                 :output output
+                 :error-output error-output
+                 :profile profile)))
+      (values code
+              (get-output-stream-string output)
+              (get-output-stream-string error-output)))))
+
+(defun m19-write-profile (pathname plist)
+  (with-open-file (stream pathname :direction :output
+                                   :if-exists :supersede
+                                   :if-does-not-exist :create
+                                   :external-format :utf-8)
+    (with-standard-io-syntax
+      (let ((*print-readably* t)
+            (*print-pretty* nil)
+            (*package* (find-package '#:keyword)))
+        (prin1 plist stream)
+        (terpri stream))))
+  pathname)
+
+(defun m19-mcp-config-plist (&key (id "mock") (behavior "") (timeout 5)
+                                  (allow-tools '("echo" "add"))
+                                  (deny-tools '("write"))
+                                  (loading-policy :eager))
+  (list :id id
+        :transport :stdio
+        :command (m19-sbcl-command)
+        :arguments (list "--script" (m19-mock-script))
+        :environment (m19-environment :mode "mcp" :behavior behavior)
+        :working-directory (namestring (m19-repo-root))
+        :timeout timeout
+        :allow-tools allow-tools
+        :deny-tools deny-tools
+        :tool-loading-policy loading-policy))
+
+(defun m19-lsp-config-plist (&key (id "mocklsp") workspace (behavior "") (timeout 5))
+  (list :id id
+        :command (m19-sbcl-command)
+        :arguments (list "--script" (m19-mock-script))
+        :environment (m19-environment :mode "lsp" :behavior behavior)
+        :working-directory (namestring (m19-repo-root))
+        :workspace-roots (list (namestring workspace))
+        :timeout timeout))
+
+(defun m19-provider-context (provider)
+  (let ((context (make-context)))
+    (install-provider-registry
+     context
+     (make-provider-registry :providers (list provider)))
+    context))
+
+(defun m19-tool-call-response (calls)
+  (list :content "" :tool-calls calls))
+
+;;; Runtime config and profile v2 validation
+
+(test m19-runtime-config-validation-schema-and-redaction
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (workspace-sub (merge-pathnames "sub/" workspace))
+           (outside (merge-pathnames "outside/" directory))
+           (artifact-dir (merge-pathnames "artifacts/" directory))
+           (skill-dir (merge-pathnames "skills/" directory)))
+      (ensure-directories-exist workspace)
+      (ensure-directories-exist workspace-sub)
+      (ensure-directories-exist outside)
+      (ensure-directories-exist artifact-dir)
+      (ensure-directories-exist skill-dir)
+      (m19-write-text (merge-pathnames "AGENTS.md" workspace) "workspace rules")
+      (let* ((config
+               (runtime-config-from-profile-plist
+                (list :id "m19"
+                      :workspace-root (namestring workspace)
+                      :workspace-directory (namestring workspace-sub)
+                      :additional-roots (list (namestring outside))
+                      :sandbox-mode :read-only
+                      :approval-policy :never
+                      :allow-network-p t
+                      :instruction-files '("AGENTS.md" "AGENTS.txt")
+                      :instruction-max-file-bytes 1024
+                      :instruction-max-total-bytes 2048
+                      :skill-directories (list (namestring skill-dir))
+                      :enabled-tools '("MCP__MOCK__ECHO" "plugin_echo")
+                      :disabled-tools '(:MCP__MOCK__ADD)
+                      :context
+                      (list :context-window 4096
+                            :output-reserve 128
+                            :pressure-threshold 0.6
+                            :critical-threshold 0.85
+                            :keep-recent-turns 2
+                            :keep-recent-events 3
+                            :prune-tool-results nil
+                            :keep-recent-tool-results 1
+                            :max-summary-chars 512
+                            :spill-max-inline-bytes 128
+                            :spill-preview-bytes 32
+                            :spill-enabled nil
+                            :artifact-directory (namestring artifact-dir))
+                      :mcp-servers
+                      (list (list :id "remote"
+                                  :transport :http
+                                  :url "http://127.0.0.1:9/mcp"
+                                  :headers '(("Authorization" . "Bearer super-secret")
+                                             ("X-Test" . "ok"))
+                                  :allow-tools '("echo")
+                                  :timeout 2))
+                      :lsp-servers
+                      (list (list :id "mocklsp"
+                                  :command (m19-sbcl-command)
+                                  :arguments (list "--script" (m19-mock-script))
+                                  :environment (m19-environment :mode "lsp")
+                                  :working-directory (namestring (m19-repo-root))
+                                  :workspace-roots (list (namestring workspace))
+                                  :timeout 2)))
+                :base-directory directory
+                :id "m19"))
+             (effective (runtime-config-effective-plist config))
+             (printed (with-standard-io-syntax
+                        (let ((*print-readably* t)
+                              (*package* (find-package '#:keyword)))
+                          (prin1-to-string effective)))))
+        (is (string= "m19" (runtime-config-id config)))
+        (is (string= (namestring (truename workspace))
+                     (namestring (runtime-config-workspace-root config))))
+        (is (string= (namestring (truename workspace-sub))
+                     (namestring (runtime-config-workspace-directory config))))
+        (is (equal '("AGENTS.md" "AGENTS.txt")
+                   (runtime-config-instruction-filenames config)))
+        (is (eq :read-only (runtime-config-sandbox-mode config)))
+        (is (eq :never (runtime-config-approval-policy config)))
+        (is (eq t (runtime-config-allow-network-p config)))
+        (is (equal '("MCP__MOCK__ECHO" "PLUGIN_ECHO")
+                   (runtime-config-enabled-tools config)))
+        (is (equal '("MCP__MOCK__ADD") (runtime-config-disabled-tools config)))
+        (is (= 4096 (runtime-config-context-window config)))
+        (is (= 128 (runtime-config-output-reserve config)))
+        (is (null (runtime-config-prune-tool-results-p config)))
+        (is (not (runtime-config-spill-enabled-p config)))
+        (is (string= (namestring (uiop:ensure-directory-pathname
+                                  (truename artifact-dir)))
+                     (namestring (runtime-config-artifact-directory config))))
+        (is (string= "remote" (mcp-server-config-id
+                               (first (runtime-config-mcp-servers config)))))
+        (is (string= "mocklsp" (lsp-server-config-id
+                                (first (runtime-config-lsp-servers config)))))
+        (is (search ":HEADER-NAMES (\"Authorization\" \"X-Test\")" printed))
+        (is (not (search "super-secret" printed)))
+        (is (search ":MCP-SERVERS" printed))
+        (is (search ":LSP-SERVERS" printed))
+        (let ((schema (runtime-config-schema)))
+          (is (find :workspace-root (getf schema :top-level)
+                    :key (lambda (entry) (getf entry :key))))
+          (is (find :context-window (getf schema :context)
+                    :key (lambda (entry) (getf entry :key))))
+          (is (find :mcp-servers (getf schema :top-level)
+                    :key (lambda (entry) (getf entry :key))))))
+      (flet ((invalid (plist)
+               (signals invalid-runtime-config
+                 (runtime-config-from-profile-plist
+                  plist :base-directory directory))))
+        (invalid (list :workspace-root (namestring workspace)
+                       :sandbox-mode :bogus))
+        (invalid (list :workspace-root (namestring workspace)
+                       :approval-policy :sometimes))
+        (invalid (list :workspace-root (namestring workspace)
+                       :allow-network-p :yes))
+        (invalid (list :workspace-root (namestring workspace)
+                       :workspace-directory (namestring outside)))
+        (invalid (list :workspace-root (namestring workspace)
+                       :instruction-files '("../AGENTS.md")))
+        (invalid (list :workspace-root (namestring workspace)
+                       :context '(:unknown 1)))
+        (invalid (list :workspace-root (namestring workspace)
+                       :context '(:context-window 0)))
+        (invalid (list :workspace-root (namestring workspace)
+                       :mcp-servers (list (list :id "bad" :transport :stdio))))
+        (invalid (list :workspace-root (namestring workspace)
+                       :mcp-servers (list (list :id "dup"
+                                                :transport :http
+                                                :url "http://127.0.0.1:9/mcp")
+                                          (list :id "dup"
+                                                :transport :http
+                                                :url "http://127.0.0.1:9/mcp"))))
+        (invalid (list :workspace-root (namestring workspace)
+                       :lsp-servers (list (list :id "bad"
+                                                :command "/definitely/missing/lsp"))))))))
+
+;;; Runtime assembly: MCP tool loop, plugin contribution, context governance
+
+(test m19-runtime-assembly-mcp-tools-context-and-agent-factory
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (workspace-sub (merge-pathnames "sub/" workspace))
+           (artifact-dir (merge-pathnames "artifacts/" directory))
+           (provider
+             (make-fake-provider
+              :id :fake
+              :responses
+              (list (m19-tool-call-response
+                     (list (list :id "call-mcp"
+                                 :name :MCP__MOCK__ECHO
+                                 :arguments (list :text "AAPL"))
+                           (list :id "call-plugin"
+                                 :name :plugin_echo
+                                 :arguments (list :text "market data"))))
+                    "AAPL analysis complete")))
+           (context (m19-provider-context provider))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (ensure-directories-exist workspace-sub)
+      (m19-write-text (merge-pathnames "AGENTS.md" workspace)
+                      "Always cite tool facts.")
+      (m19-write-text (merge-pathnames "sub/AGENTS.md" workspace)
+                      "Use concise quant language.")
+      (unwind-protect
+           (let* ((config
+                    (runtime-config-from-profile-plist
+                     (list :id "assemble"
+                           :workspace-root (namestring workspace)
+                           :workspace-directory (namestring workspace-sub)
+                           :instruction-files '("AGENTS.md")
+                           :instruction-max-file-bytes 1024
+                           :instruction-max-total-bytes 2048
+                           :sandbox-mode :workspace-write
+                           :approval-policy :ask
+                           :mcp-servers (list (m19-mcp-config-plist
+                                               :id "mock"
+                                               :allow-tools '("echo" "add")
+                                               :deny-tools '("write")))
+                           :disabled-tools '("MCP__MOCK__ADD")
+                           :context (list :context-window 4096
+                                          :output-reserve 128
+                                          :pressure-threshold 0.6
+                                          :critical-threshold 0.85
+                                          :keep-recent-turns 2
+                                          :keep-recent-events 3
+                                          :prune-tool-results nil
+                                          :keep-recent-tool-results 1
+                                          :max-summary-chars 512
+                                          :spill-max-inline-bytes 128
+                                          :spill-preview-bytes 32
+                                          :spill-enabled nil
+                                          :artifact-directory (namestring artifact-dir)))
+                     :base-directory directory
+                     :id "assemble"))
+                  (runtime (setf runtime (make-runtime :context context :config config)))
+                  (registry (context-runtime-tool-registry context))
+                  (executor (context-runtime-tool-executor context))
+                  (diagnostics (runtime-diagnostics runtime)))
+             (is (eq runtime (context-runtime context)))
+             (is (eq registry (runtime-tool-registry runtime)))
+             (is (eq executor (runtime-tool-executor runtime)))
+             (is (member :MCP__MOCK__ECHO (tool-registry-ids registry)))
+             (is (not (member :MCP__MOCK__ADD (tool-registry-ids registry))))
+             (is (not (member :MCP__MOCK__WRITE (tool-registry-ids registry))))
+             (is (getf diagnostics :ok))
+             (let* ((mcp-entry (first (getf diagnostics :mcp)))
+                    (prompt-names (getf diagnostics :prompt-sections)))
+               (is (string= "mock" (getf mcp-entry :id)))
+               (is (eq :ready (getf mcp-entry :status)))
+               (is (getf mcp-entry :ready-p))
+               (is (member :MCP-INSTRUCTIONS-MOCK prompt-names)))
+             (is (search "Use mock MCP tools carefully."
+                         (prompt-snapshot-text
+                          (assemble-prompt (runtime-prompt-registry runtime) context))))
+             ;; Simulate a plugin contribution through the runtime context keys.
+             (tool-registry-register
+              registry
+              (make-tool-definition
+               :id :plugin_echo
+               :description "Plugin echo."
+               :parameters (list (make-tool-parameter :name :text
+                                                      :type 'string
+                                                      :required-p t))))
+             (tool-executor-register
+              executor :plugin_echo
+              (lambda (arguments execution-context)
+                (declare (ignore execution-context))
+                (format nil "plugin: ~A" (getf arguments :text))))
+             (tool-executor-register-permission
+              executor
+              (make-tool-permission :tool-id :plugin_echo
+                                    :risk-level :low
+                                    :requires-approval-p nil))
+             (let* ((log (make-session-log))
+                    (agent (runtime-create-agent
+                            runtime
+                            :context context
+                            :provider-id :fake
+                            :model "test-model"
+                            :event-log log
+                            :system-prompt "Base system prompt."
+                            :max-turns 4))
+                    (result (run-agent agent :max-turns 4))
+                    (messages (conversation-messages (agent-conversation agent)))
+                    (system (find-if (lambda (message)
+                                       (eq (message-role message) :system))
+                                     messages))
+                    (tool-messages
+                      (remove-if-not (lambda (message)
+                                       (eq (message-role message) :tool))
+                                     messages))
+                    (instruction-events
+                      (remove-if-not (lambda (event)
+                                       (typep event '<instruction-event>))
+                                     (session-log-events log)))
+                    (controller (agent-context-controller agent))
+                    (meter (context-governor-token-meter controller))
+                    (budget (token-meter-budget meter)))
+               (is (eq :completed (agent-run-result-stop-reason result)))
+               (is (string= "AAPL analysis complete"
+                            (message-content
+                             (agent-run-result-final-message result))))
+               (is (search "Base system prompt." (message-content system)))
+               (is (search "Use mock MCP tools carefully."
+                           (message-content system)))
+               (is (some (lambda (message)
+                           (search "echo: AAPL" (message-content message)))
+                         tool-messages))
+               (is (some (lambda (message)
+                           (search "plugin: market data"
+                                   (message-content message)))
+                         tool-messages))
+               (is (some (lambda (event)
+                           (search "Always cite tool facts."
+                                   (message-content
+                                    (instruction-event-message event))))
+                         instruction-events))
+               (is (some (lambda (event)
+                           (search "Use concise quant language."
+                                   (message-content
+                                    (instruction-event-message event))))
+                         instruction-events))
+               (is (typep controller '<context-governor>))
+               (is (= 4096 (context-budget-context-window budget)))
+               (is (= 128 (context-budget-output-reserve budget)))
+               (is (null (compaction-policy-prune-tool-results-p
+                          (context-governor-compaction-policy controller))))
+               (is (not (spill-policy-enabled-p
+                         (context-governor-spill-policy controller))))
+               (is (string= (namestring
+                             (uiop:ensure-directory-pathname
+                              (truename artifact-dir)))
+                            (namestring
+                             (file-content-store-directory
+                              (runtime-content-store runtime))))))
+             (is (runtime-closed-p (runtime-close runtime)))
+             (is (runtime-closed-p (runtime-close runtime))))
+        (when runtime (ignore-errors (runtime-close runtime)))))))
+
+;;; Startup isolation, LSP tools, disabled tools, and profile file CLI path
+
+(test m19-runtime-startup-isolation-lsp-and-tool-filters
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (context (make-context))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (unwind-protect
+           (let* ((config
+                    (runtime-config-from-profile-plist
+                     (list :id "isolation"
+                           :workspace-root (namestring workspace)
+                           :mcp-servers
+                           (list (m19-mcp-config-plist :id "good")
+                                 (m19-mcp-config-plist :id "bad"
+                                                       :behavior "malformed_init"))
+                           :lsp-servers
+                           (list (m19-lsp-config-plist :id "mocklsp"
+                                                       :workspace workspace))
+                           :disabled-tools '("MCP__GOOD__ADD")
+                           :context '(:context-window 2048))
+                     :base-directory directory
+                     :id "isolation"))
+                  (runtime (setf runtime (make-runtime :context context :config config)))
+                  (diagnostics (runtime-diagnostics runtime))
+                  (tools (tool-registry-ids (runtime-tool-registry runtime)))
+                  (mcp-entries (getf diagnostics :mcp))
+                  (lsp-entries (getf diagnostics :lsp))
+                  (good (find "good" mcp-entries :key (lambda (entry)
+                                                        (getf entry :id))
+                              :test #'string=))
+                  (bad (find "bad" mcp-entries :key (lambda (entry)
+                                                      (getf entry :id))
+                             :test #'string=))
+                  (lsp (first lsp-entries)))
+             (is (not (getf diagnostics :ok)))
+             (is (eq :ready (getf good :status)))
+             (is (getf good :ready-p))
+             (is (eq :error (getf bad :status)))
+             (is (search "mcp server bad"
+                         (string-downcase (or (getf bad :last-error) ""))))
+             (is (find "bad" (getf diagnostics :issues)
+                       :key (lambda (issue) (getf issue :id))
+                       :test #'string=))
+             (is (member :MCP__GOOD__ECHO tools))
+             (is (not (member :MCP__GOOD__ADD tools)))
+             (is (eq :ready (getf lsp :status)))
+             (is (getf lsp :ready-p))
+             (dolist (tool-id '(:lsp_definition :lsp_references
+                                :lsp_document_symbols :lsp_workspace_symbols
+                                :lsp_diagnostics))
+               (is (member tool-id tools))))
+        (when runtime (ignore-errors (runtime-close runtime)))))))
+
+(test m19-profile-file-cli-run-mcp-context-and-diagnostics
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (session-dir (merge-pathnames "sessions/" directory))
+           (artifact-dir (merge-pathnames "artifacts/" directory))
+           (profile-file (merge-pathnames "profile.sexp" directory))
+           (loaded nil)
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (m19-write-text (merge-pathnames "AGENTS.md" workspace)
+                      "Profile workspace rule.")
+      (m19-write-profile
+       profile-file
+       (list :id "m19-profile"
+             :session-directory (namestring session-dir)
+             :workspace-root (namestring workspace)
+             :workspace-directory (namestring workspace)
+             :instruction-files '("AGENTS.md")
+             :sandbox-mode :workspace-write
+             :approval-policy :ask
+             :mcp-servers
+             (list (m19-mcp-config-plist :id "mock"
+                                         :allow-tools '("echo")
+                                         :deny-tools '("write")))
+             :disabled-tools '("MCP__MOCK__ADD")
+             :context (list :context-window 4096
+                            :output-reserve 128
+                            :pressure-threshold 0.6
+                            :critical-threshold 0.85
+                            :keep-recent-turns 2
+                            :keep-recent-events 3
+                            :prune-tool-results nil
+                            :keep-recent-tool-results 1
+                            :max-summary-chars 512
+                            :spill-max-inline-bytes 128
+                            :spill-preview-bytes 32
+                            :spill-enabled nil
+                            :artifact-directory (namestring artifact-dir))))
+      (unwind-protect
+           (progn
+             (setf loaded (load-headless-profile profile-file))
+             (setf runtime (headless-profile-runtime loaded))
+             (is (typep runtime 'lisp-harness.runtime:<runtime>))
+             (is (string= "m19-profile" (runtime-config-id (runtime-config runtime))))
+             (is (eq (runtime-tool-registry runtime)
+                     (context-runtime-tool-registry
+                      (headless-profile-context loaded))))
+             ;; Invalid runtime config in a profile file is a config (exit 4) error.
+             (let ((invalid-file (merge-pathnames "invalid.sexp" directory)))
+               (m19-write-profile
+                invalid-file
+                (list :id "bad" :workspace-root (namestring workspace)
+                      :context '(:unknown 1)))
+               (multiple-value-bind (code output error)
+                   (m19-cli-run (list "--profile" (namestring invalid-file)
+                                      "snapshot"))
+                 (declare (ignore output))
+                 (is (= lisp-harness.cli:+exit-config+ code))
+                 (is (search "Unknown Profile :CONTEXT key" error))))
+             ;; config/schema/diagnostics expose the effective runtime assembly.
+             (multiple-value-bind (code output error)
+                 (m19-cli-run (list "--profile" (namestring profile-file)
+                                    "config" "dump"))
+               (is (zerop code) "config dump failed: ~A" error)
+               (is (search ":KERNEL-ID" output))
+               (is (search ":RUNTIME" output))
+               (is (search ":MCP" output)))
+             (multiple-value-bind (code output error)
+                 (m19-cli-run (list "--profile" (namestring profile-file)
+                                    "schema" "dump"))
+               (is (zerop code) "schema dump failed: ~A" error)
+               (is (search ":RUNTIME-SCHEMA" output)))
+             (multiple-value-bind (code output error)
+                 (m19-cli-run (list "--profile" (namestring profile-file)
+                                    "diagnostics"))
+               (is (zerop code) "diagnostics failed: ~A" error)
+               (is (search ":RUNTIME" output))
+               (is (search ":MCP" output)))
+             ;; End-to-end CLI run through the assembled agent factory.
+             (let* ((context (headless-profile-context loaded))
+                    (provider
+                      (make-fake-provider
+                       :id :fake
+                       :responses
+                       (list (m19-tool-call-response
+                              (list (list :id "call-1"
+                                          :name :MCP__MOCK__ECHO
+                                          :arguments (list :text "hi"))))
+                             "profile analysis done")))
+                    (profile
+                      (progn
+                        (install-provider-registry
+                         context
+                         (make-provider-registry :providers (list provider)))
+                        (make-headless-profile
+                         :id "m19-profile"
+                         :context context
+                         :kernel (headless-profile-kernel loaded)
+                         :plane (headless-profile-plane loaded)
+                         :session-backend (headless-profile-session-backend loaded)
+                         :runtime runtime
+                         :provider-id :fake
+                         :model "test-model"
+                         :max-turns 4))))
+               (multiple-value-bind (code output error)
+                   (m19-cli-run '("run" "analyze") :profile profile)
+                 (is (zerop code) "run failed: ~A" error)
+                 (is (string= "profile analysis done"
+                              (string-trim '(#\Newline) output))))
+               (let* ((backend (headless-profile-session-backend loaded))
+                      (ids (session-backend-ids backend))
+                      (id (first ids))
+                      (handle (open-session-handle backend id :mode :read)))
+                 (is (= 1 (length ids)))
+                 (unwind-protect
+                      (let* ((events (session-log-events (session-handle-log handle)))
+                             (tool-result
+                               (find-if (lambda (event)
+                                          (typep event '<tool-result-event>))
+                                        events))
+                             (instruction
+                               (find-if (lambda (event)
+                                          (typep event '<instruction-event>))
+                                        events)))
+                        (is (typep tool-result '<tool-result-event>))
+                        (is (search "echo: hi"
+                                    (tool-result-event-observation tool-result)))
+                        (is (typep instruction '<instruction-event>))
+                        (is (search "Profile workspace rule."
+                                    (message-content
+                                     (instruction-event-message instruction)))))
+                   (session-handle-close handle)))))
+        (when runtime (ignore-errors (runtime-close runtime)))))))

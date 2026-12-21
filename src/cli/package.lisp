@@ -25,6 +25,22 @@
                 #:otlp-export-session-handle)
   (:import-from #:lisp-harness.providers
                 #:install-provider-from-config)
+  (:import-from #:lisp-harness.runtime
+                #:+runtime-profile-keys+
+                #:<runtime>
+                #:<runtime-config>
+                #:make-runtime
+                #:make-runtime-config
+                #:runtime-config-from-profile-plist
+                #:runtime-make-agent-factory
+                #:context-runtime
+                #:runtime-close
+                #:runtime-effective-config
+                #:runtime-diagnostics
+                #:runtime-config-schema
+                #:runtime-error
+                #:invalid-runtime-config
+                #:runtime-error-reason)
   (:import-from #:lisp-harness.control
                 #:<control-host>
                 #:<control-plane>
@@ -78,6 +94,7 @@
    #:headless-profile-kernel
    #:headless-profile-plane
    #:headless-profile-session-backend
+   #:headless-profile-runtime
    #:headless-profile-auth-token
    #:headless-profile-provider-id
    #:headless-profile-model

@@ -1045,7 +1045,7 @@ M19
 | M24 — Plugin/profile management and distribution UX | P1 | M14, M19 | Layered profiles/bundles/patches, local plugin management, shipped default bundles |
 | M25 — External protocols, attachments, advanced execution | P2 | M21, M22 | ACP/SDK adapters, multimodal attachments, persistent terminal/PTC/browser, advanced LSP/MCP |
 
-### M19 — Default runtime assembly, profile v2, and MCP/tool wiring (next, P0)
+### M19 — Default runtime assembly, profile v2, and MCP/tool wiring (complete, P0)
 
 Type: Architecture/productization. Depends on M14/M16/M17/M18. Priority: P0.
 
@@ -1090,14 +1090,55 @@ Tasks:
    workspace instructions/compaction, and preserves existing profile/config
    exit codes and tests.
 
+Delivered:
+
+- New `lisp-harness/runtime` ASDF system (`src/runtime/package.lisp`,
+  `conditions.lisp`, `config.lisp`, `runtime.lisp`) with `<runtime-config>`,
+  `make-runtime-config`, `runtime-config-from-profile-plist`,
+  `runtime-config-schema`, sanitized `runtime-config-effective-plist`,
+  `<runtime>`, `make-runtime`, `runtime-create-agent`,
+  `runtime-make-agent-factory`, `runtime-close`, `runtime-effective-config`,
+  and `runtime-diagnostics`; runtime context keys expose the runtime, tool
+  registry, and tool executor for plugin contributions.
+- Profile v2 validation for workspace/instruction settings, additional
+  read-only roots, sandbox/approval/network policy, MCP/LSP server configs
+  (relative path resolution and duplicate/path/schema validation), skill
+  directories, enabled/disabled tools, and nested context window/compaction/
+  spill/artifact settings. Invalid runtime config maps to CLI exit code `4`;
+  effective config dumps redact environment/header values.
+- Context/prompt assembly wiring: shared prompt section registry (MCP server
+  instructions included), workspace instruction sync (`AGENTS.md` chain),
+  per-model token meter/budget registry, compaction/spill policies, file or
+  memory artifact content store, and `<context-governor>` attached to agents.
+- Control-host `:agent-factory` handoff now passes host-prepared `:event-log`,
+  `:session-handle`, `:session-created-p`, and `:hooks`; CLI `run`/`chat`/
+  `serve` use the runtime factory and durable session handles instead of the
+  empty default tool executor. MCP/LSP managers auto-start with per-server
+  error isolation, diagnostics, tool filtering, and idempotent teardown.
+- CLI `config dump`/`schema dump`/`diagnostics` include effective runtime
+  config, runtime schema, and live runtime diagnostics; `headless-profile-
+  runtime` is exposed and CLI-owned runtimes are closed at command teardown.
+- New FiveAM suite `:lisp-harness.runtime.m19` (`tests/runtime-m19-tests.lisp`,
+  97 checks) covering config validation/schema/redaction, mock MCP tool loop,
+  plugin-style tool registration through context keys, workspace instructions,
+  token/compaction/spill/artifact policies, malformed MCP server isolation,
+  LSP tools, tool filters, and CLI profile-file run/config/schema/diagnostics.
+- Documentation updates: `README.md`, `docs/user-guide.md`,
+  `docs/architecture.md`, `docs/architecture-decisions.md` (ADR-0068),
+  `docs/release-notes.md`, and this roadmap.
+
 Acceptance verification: a profile declaring a mock read-only MCP server lets a
 `chat`/`run` session invoke that tool and complete a multi-step model/tool loop;
 tool calls and results are replayable from the durable session; workspace
 instructions, token budgets, and compaction are active by default; startup
 failures are isolated per server and reported by diagnostics; existing M0–M18
-tests and `scripts/check.sh` remain green.
+tests and `scripts/check.sh` remain green. Full completion run: zero compiler
+warnings, 4385 FiveAM checks (4383 passed, 2 opt-in live-provider skips, 0
+failures), 6 Emacs ERT tests, benchmark gate, coverage 22822/35825 lines
+(63.7%, minimum 40%), and reproducible release archive/executable smoke checks
+passed.
 
-### M20 — Core built-in tools and guarded execution (P0)
+### M20 — Core built-in tools and guarded execution (next, P0)
 
 Type: Capability. Depends on M19 and M11/M17. Priority: P0.
 
