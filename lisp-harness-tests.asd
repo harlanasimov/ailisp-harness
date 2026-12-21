@@ -3,6 +3,7 @@
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session"
+               "lisp-harness/orchestration"
                "lisp-harness/plugin-example" "fiveam")
   :pathname "tests"
   :serial t
@@ -25,6 +26,7 @@
                (:file "agent-tests")
                (:file "tools-security-tests")
                (:file "session-tests")
+               (:file "orchestration-tests")
                (:file "example-plugin-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

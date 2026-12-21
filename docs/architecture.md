@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M5) and the
+This document describes the current architecture of Lisp Harness (M6) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M5)
+## Current scope (M6)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -84,8 +84,27 @@ M5 added session persistence and replay in `lisp-harness/session`:
   memory/file stores, malformed/traversal/eval-injection files, replayed
   condition metadata, context integration, and replay isolation.
 
+M6 added skills, workflows, and subagents in `lisp-harness/orchestration`:
+
+- `<skill>`, `<skill-registry>`, deterministic selection
+  (`select-skill`/`select-skills`), prompt rendering, safe `skill.sexp`
+  descriptor loading (inline or bare-filename instruction file), and
+  context-resolved skill registries;
+- `<workflow-step>`/`<workflow>` definitions, `<workflow-registry>`, prompt
+  templates (`{{input}}`, `{{previous}}`, `{{step:ID}}`), skill-prefixed
+  prompts, sequential `run-workflow` over an injected agent factory with
+  step/workflow `max-turns` and structured results that stop on first error;
+- `<subagent>` specs, isolated child contexts cloned from parent provider
+  registries, `<budgeted-tool-executor>` enforcing `max-tool-calls` alongside
+  agent `max-turns`, structured `<subagent-run-result>` values capturing
+  errors/budget flags/agent/context, and `run-subagent-tasks` sequential
+  orchestration with fresh contexts and budgets per task;
+- the `:lisp-harness.orchestration` FiveAM suite covering model validation,
+  loading/selection, templates, workflow success/error/budgets, isolation,
+  subagent tool/turn budgets, provider failures, and task orchestration.
+
 It intentionally does **not** implement concrete LLM HTTP provider adapters,
-OS-level sandboxing, skills/workflows, subagents, or the Emacs interface.
+OS-level sandboxing, concurrency, or the Emacs interface.
 
 ## Layered view
 
@@ -94,7 +113,8 @@ OS-level sandboxing, skills/workflows, subagents, or the Emacs interface.
   ┌─────────────────────────────────────────────┐
   │ Emacs interface / introspection             │  M7
   ├─────────────────────────────────────────────┤
-  │ Skills · Workflows · Subagents              │  M6
+  │ Orchestration (implemented M6)              │
+  │  skills · workflows · isolated subagents    │
   ├─────────────────────────────────────────────┤
   │ Session persistence & replay (implemented M5)│
   │  snapshots · stores · serialization · replay │
@@ -120,9 +140,9 @@ OS-level sandboxing, skills/workflows, subagents, or the Emacs interface.
 
 The kernel is the foundation: it must remain independent of any specific
 capability. Dependency direction is strictly one-way:
-`kernel ← tools ← llm ← agent ← session`. Future skill, workflow, and subagent
-modules build on top of these interfaces (or ship as plugins), never inside the
-kernel.
+`kernel ← tools ← llm ← agent`, with `session` and `orchestration` as separate
+consumers above the agent runtime. Future interfaces build on top of these
+layers (or ship as plugins), never inside the kernel.
 
 ## Source layout and ASDF systems
 
@@ -133,8 +153,9 @@ kernel.
 | `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
 | `lisp-harness/agent` | `src/agent/` | Conversation, bounded turn loop, step trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, serialization, stores, replay, inspection |
+| `lisp-harness/orchestration` | `src/orchestration/` | Skills, workflows, isolated budgeted subagents |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, session, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, session, orchestration, and example plugin |
 
 Load order inside the core system is serial:
 
@@ -198,6 +219,18 @@ Load order inside `lisp-harness/session` is serial:
 5. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
 6. `store.lisp` — store generics, memory/file stores, context helpers.
 
+Load order inside `lisp-harness/orchestration` is serial:
+
+1. `package.lisp` — exports the public orchestration API.
+2. `conditions.lisp` — skill, workflow, and subagent condition hierarchy.
+3. `util.lisp` — internal list/metadata/file validation helpers.
+4. `skill.lisp` — `<skill>`, registry, selection, rendering, descriptor loading,
+   context helpers.
+5. `workflow.lisp` — workflow steps/definitions/registry, templates, results,
+   `run-workflow`.
+6. `subagent.lisp` — `<subagent>`, isolated contexts, budgeted executor,
+   results, `run-subagent`, `run-subagent-tasks`.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -209,6 +242,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.llm` | LLM model (including tool-call metadata), provider protocol/registry, retry/errors, fake provider |
 | `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
+| `lisp-harness.orchestration` | Skills/loading/selection, workflow definitions/execution, isolated budgeted subagents |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -891,6 +925,92 @@ runtime and does not alter the agent loop or provider protocol.
   `persist-agent-session`, and `persist-agent-session-with-context` provide
   convenience integration without coupling the agent loop to persistence.
 
+## Skills, workflows, and subagents (M6)
+
+The `lisp-harness/orchestration` system depends on kernel, tools, LLM, and
+agent. It provides three related capabilities without modifying the agent loop:
+reusable skills, sequential workflows over agent-backed steps, and isolated
+budgeted subagents.
+
+### Skills
+
+- `<skill>` holds a non-nil symbol `id`, non-empty `name` and `instructions`,
+  a `description`, keyword symbols, and metadata plist. `make-skill` validates
+  fields; `skill-keywords`/`skill-metadata` return fresh copies.
+- `<skill-registry>` stores skills by id in registration order with
+  `skill-registry-register` (duplicate -> `duplicate-skill`),
+  `skill-registry-find`, `skill-registry-remove`, `skill-registry-skills`,
+  `skill-registry-ids`, and `resolve-skill` (unknown -> `unknown-skill`).
+- Selection is deterministic: `select-skills` lowercases the prompt and scores
+  keyword substring matches (weight 2), id substring matches, and name
+  substring matches; ties preserve registration order. `select-skill` returns
+  the top match or NIL; optional `:limit` must be a positive integer.
+- `render-skill-prompt` prefixes a prompt with `Skill: <name>`, instructions,
+  and a blank line.
+- Loading: `load-skill-file` reads a property-list `skill.sexp` descriptor with
+  `*read-eval*` disabled and trailing-data rejection. Accepted keys are `:id`
+  (required), `:name`, `:description`, `:keywords`, `:metadata`, and exactly
+  one of `:instructions` or `:instructions-file`; instruction files must be
+  safe bare filenames resolved next to the descriptor. Malformed descriptors
+  signal `invalid-skill-descriptor`; I/O failures signal `skill-load-error`.
+  `discover-skill-files` finds immediate-subdirectory `skill.sexp` files sorted
+  by namestring; `load-skill-registry` loads and registers skills sorted by id.
+- Context helpers: `+skill-registry-context-key+`, `install-skill-registry`,
+  and `context-skill-registry` (missing -> `skill-registry-missing`).
+
+### Workflows
+
+- `<workflow-step>` holds `id`, `description`, `prompt` template, optional
+  `skill-id`, optional `max-turns`, and metadata. `<workflow>` holds `id`,
+  `description`, a non-empty list of unique steps, optional workflow
+  `max-turns`, and metadata; duplicate step ids signal
+  `duplicate-workflow-step`. `<workflow-registry>` supports register/find/
+  remove/lists with `duplicate-workflow` on duplicate ids.
+- `render-workflow-prompt` substitutes `{{input}}`, `{{previous}}`, and
+  `{{step:ID}}` (matching step-id symbol names case-insensitively) from an
+  outputs alist; empty/unknown/unclosed placeholders signal
+  `invalid-workflow-template`, while invalid argument types signal
+  `invalid-workflow-execution`.
+- `run-workflow` validates arguments, then runs steps sequentially. For each
+  step it renders the prompt, prefixes instructions from the resolved skill
+  (explicit `:skill-registry`, else `skill-registry-missing`), calls the
+  injected agent factory as `(factory step rendered-prompt)`, appends a `:user`
+  message with the rendered prompt, and runs the returned agent with effective
+  max-turns `(or step-max-turns workflow-max-turns)` (or agent default when
+  both NIL).
+- Each step produces a `<workflow-step-result>` (step, step-id, index, rendered
+  prompt, output, agent-run-result, status `:ok`/`:error`, condition). The
+  first error stops execution and returns a `<workflow-run-result>` with stop
+  reason `:error`, accumulated step results, previous final output, and the
+  error condition; all-success runs return `:completed` with final output.
+
+### Subagents
+
+- `<subagent>` specifies `id`, `provider-id`, `model`, optional `system-prompt`,
+  `tool-registry`, `tool-executor`, `max-turns` (default 4), `max-tool-calls`
+  (default 8; NIL unlimited), `temperature`, `max-tokens`, `retry-policy`, and
+  `timeout`; invalid settings signal `invalid-subagent`.
+- `make-isolated-subagent-context` creates a fresh `<context>` containing a new
+  provider registry populated with the parent's providers when present; other
+  parent entries are not copied and child mutations do not affect the parent.
+- `run-subagent` validates arguments, creates a fresh child context (default
+  isolated context or explicit `:context-factory (parent subagent)`), wraps the
+  subagent tool executor in an internal `<budgeted-tool-executor>`, creates an
+  `<agent>` with `max-turns`, appends a `:user` task message, and runs it.
+  The budgeted executor counts allowed tool calls and signals
+  `subagent-budget-exceeded` (kind/limit/used/tool-id) when `max-tool-calls` is
+  exceeded; the agent records that as a tool error observation and continues,
+  while the result reports `budget-exceeded-p` when tool budget is hit or
+  `run-agent` stops at `:max-turns`.
+- `<subagent-run-result>` exposes subagent id, task, status (`:ok`/`:error`),
+  condition, agent-run-result, output, stop-reason, turns, tool-call-count,
+  budget-exceeded-p, the created agent, and child context. Execution errors are
+  captured with status `:error`; invalid call arguments/context factories are
+  validated or captured as `invalid-subagent-execution`.
+- `run-subagent-tasks` runs a list of task strings sequentially as separate
+  isolated invocations with fresh contexts and budgets, returning results in
+  order.
+
 ## Example plugin
 
 `lisp-harness/plugin-example` demonstrates the protocol:
@@ -974,14 +1094,34 @@ harness-error
 ├── agent-error
 │   ├── invalid-agent-configuration
 │   └── agent-already-running
-└── session-error
-    ├── invalid-session-id
-    ├── invalid-session
-    ├── invalid-session-data
-    ├── invalid-session-store
-    ├── session-store-missing
-    ├── unknown-session
-    └── session-persistence-error
+├── session-error
+│   ├── invalid-session-id
+│   ├── invalid-session
+│   ├── invalid-session-data
+│   ├── invalid-session-store
+│   ├── session-store-missing
+│   ├── unknown-session
+│   └── session-persistence-error
+└── orchestration-error
+    ├── skill-error
+    │   ├── invalid-skill
+    │   ├── duplicate-skill
+    │   ├── unknown-skill
+    │   ├── skill-registry-missing
+    │   ├── invalid-skill-descriptor
+    │   ├── skill-load-error
+    │   └── invalid-skill-selection
+    ├── workflow-error
+    │   ├── invalid-workflow
+    │   ├── invalid-workflow-step
+    │   ├── duplicate-workflow
+    │   ├── duplicate-workflow-step
+    │   ├── invalid-workflow-template
+    │   └── invalid-workflow-execution
+    └── subagent-error
+        ├── invalid-subagent
+        ├── invalid-subagent-execution
+        └── subagent-budget-exceeded
 ```
 
 Conditions carry reader accessors for programmatic inspection. Replayed trace
@@ -990,8 +1130,10 @@ the original condition type name and report message.
 
 ## Boundaries and non-goals
 
-- Dependency direction is one-way: `kernel ← tools ← llm ← agent ← session`.
-  The kernel must not depend on tools, LLM, agent, or session modules.
+- Dependency direction is one-way: `kernel ← tools ← llm ← agent`, with
+  `session` and `orchestration` as separate consumers above the agent runtime.
+  The kernel must not depend on tools, LLM, agent, session, or orchestration
+  modules.
 - Tool definitions contain no executable code; execution lives in
   `<tool-executor>` with explicit permission declarations, approval hooks, and
   boundary helpers. Security is application-layer: handlers that bypass the
@@ -1025,3 +1167,13 @@ the original condition type name and report message.
   type name/report text rather than original condition objects.
 - Replay reconstructs conversation and trace state only; it does not re-execute
   model calls or tool handlers.
+- Skills are local property-list descriptors with inline or bare-filename
+  instruction text; there is no markdown front-matter parser or typed skill
+  parameter schema yet.
+- Workflows are sequential and single-factory; there is no branching,
+  concurrency, or automatic persistence of workflow results into sessions.
+- Subagent child contexts copy only parent provider registries; tools,
+  diagnostics, permissions, and other services must be configured explicitly on
+  the subagent spec. Batch orchestration is sequential, and tool-budget
+  exhaustion becomes an agent tool error observation rather than immediately
+  aborting the loop.

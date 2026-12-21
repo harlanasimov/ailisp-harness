@@ -808,3 +808,117 @@ trace state that callers can mutate without corrupting stored sessions.
   `session-replayed-condition-message`.
 - Format version checks allow future schema evolution but there is no automatic
   migration yet; older/newer unsupported versions are rejected.
+
+## ADR-0029: Deterministic skill descriptors, selection, and prompt rendering
+
+**Status:** Accepted (M6)
+
+**Context:** Agents and workflows need reusable instructions selected
+deterministically from local files without adding external parsing
+dependencies or allowing untrusted descriptor content to execute code.
+
+**Decision:**
+
+- Add `lisp-harness/orchestration` above the agent runtime and model `<skill>`
+  with non-nil symbol id, non-empty name/instructions, description, keyword
+  symbols, and metadata plist. Provide an insertion-ordered `<skill-registry>`
+  with duplicate/unknown conditions and context installation helpers.
+- Load skills from property-list `skill.sexp` descriptors read with
+  `*read-eval*` NIL, a copied readtable, trailing-data rejection, strict key
+  validation, and safe bare-filename `:instructions-file` resolution next to
+  the descriptor. Malformed descriptors signal `invalid-skill-descriptor`; I/O
+  and path errors signal `skill-load-error`.
+- Select skills deterministically from a prompt by scoring keyword substring
+  matches (weight 2), id substring matches, and name substring matches; ties
+  preserve registration order. `select-skills` supports a positive `:limit`,
+  and `render-skill-prompt` defines the standard prompt prefix format.
+- Discover immediate-subdirectory `skill.sexp` files sorted by namestring and
+  register loaded skills sorted by id.
+
+**Consequences:**
+
+- Skill loading is human-editable, local, and free of external dependencies or
+  reader-eval risks, while malformed descriptors fail closed.
+- Selection is predictable and testable; simple substring scoring can produce
+  false positives, and there is no semantic/embedding selection or typed skill
+  parameter schema yet.
+- Instruction files are intentionally restricted to bare filenames to avoid
+  path traversal; descriptors cannot reference subdirectories or absolute paths.
+
+## ADR-0030: Sequential workflow definitions over injected agent factories
+
+**Status:** Accepted (M6)
+
+**Context:** Multi-step agent flows need declarative definitions and
+deterministic prompt composition without coupling workflow execution to
+concrete providers, tool setups, or global agent state.
+
+**Decision:**
+
+- Model `<workflow-step>` (`id`, `description`, `prompt`, optional `skill-id`,
+  optional `max-turns`, metadata) and `<workflow>` (id, description, unique
+  non-empty steps, optional `max-turns`, metadata), plus an insertion-ordered
+  `<workflow-registry>` with duplicate-workflow detection.
+- Implement `render-workflow-prompt` for `{{input}}`, `{{previous}}`, and
+  `{{step:ID}}` placeholders using explicit trimming and fail-closed errors for
+  unknown/empty/unclosed placeholders.
+- Execute workflows sequentially in `run-workflow` with an injected
+  `agent-factory` called as `(factory step rendered-prompt)`. The runner
+  resolves optional step skills (explicit registry or `skill-registry-missing`),
+  prefixes instructions via `render-skill-prompt`, appends a `:user` message
+  with the rendered prompt, and runs the agent with effective
+  `max-turns = (or step workflow default)`.
+- Record each step as `<workflow-step-result>` and stop on the first error,
+  returning `<workflow-run-result>` with stop reason `:error`, prior output,
+  step results, and condition; successful runs return `:completed` with final
+  output.
+
+**Consequences:**
+
+- Workflow definitions are pure declarative data and remain independent of
+  provider/tool construction, which callers supply via the factory.
+- Prompt composition and failure behavior are deterministic and inspectable.
+- Execution is sequential only; branching, retries, parallel steps, and
+  automatic session persistence of workflow results are deferred.
+- Callers own agent-factory correctness; invalid factory results become
+  structured step errors rather than agent-level exceptions.
+
+## ADR-0031: Isolated subagent contexts with enforced turn and tool budgets
+
+**Status:** Accepted (M6)
+
+**Context:** Subagents must not mutate parent context state or run unbounded,
+but they still need access to the parent's LLM providers. Budget enforcement
+should be visible in structured results and agent traces.
+
+**Decision:**
+
+- Model `<subagent>` with provider/model/system-prompt configuration, tool
+  registry/executor, `max-turns` (default 4), `max-tool-calls` (default 8, NIL
+  unlimited), and agent request/retry options.
+- Provide `make-isolated-subagent-context` which creates a fresh `<context>`
+  and installs a new provider registry populated with the parent's providers
+  when present; no other parent entries are copied. `run-subagent` accepts an
+  optional `:context-factory (parent subagent)` override.
+- Wrap the subagent executor in an internal `<budgeted-tool-executor>` subclass
+  whose `execute-tool-call` method counts allowed calls and signals
+  `subagent-budget-exceeded` (kind, limit, used, tool-id) once the limit is
+  reached, delegating to the inner executor otherwise. Agent `max-turns` remains
+  the turn budget.
+- Return `<subagent-run-result>` with status (`:ok`/`:error`), condition,
+  agent-run-result, output, stop-reason, turns, tool-call-count,
+  budget-exceeded-p, the created agent, and child context. Execution errors are
+  captured in the result; invalid call arguments/factories fail validation.
+- Provide `run-subagent-tasks` to execute a list of task strings sequentially,
+  creating fresh isolated contexts and fresh budgets per task.
+
+**Consequences:**
+
+- Parent context mutations are isolated from subagent runs, while provider
+  registries are cloned per run; provider instances themselves are shared.
+- Budgets are explicit and observable, including an errored tool step in the
+  agent trace when tool budget is exceeded.
+- Tool-budget exhaustion does not abort the agent loop immediately; the agent
+  observes a tool error and continues until completion or turn budget.
+- Orchestration is sequential and single-threaded; parallel subagents and
+  cross-context service copying policies are deferred.

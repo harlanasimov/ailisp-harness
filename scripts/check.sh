@@ -11,6 +11,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "lisp-harness/llm" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/agent" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/session" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/orchestration" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/plugin-example" :force t)' \
   --eval '(asdf:compile-system "lisp-harness-tests" :force t)' 2>&1)"
 

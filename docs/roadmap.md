@@ -191,13 +191,46 @@ Delivered:
 warnings and all checks passing; dependency direction remains one-way
 (`kernel ← tools ← llm ← agent ← session`).
 
-## M6 — Skills, workflows, and subagents (next)
+## M6 — Skills, workflows, and subagents (complete)
 
-- Skill loading and selection.
-- Workflow definitions over agent steps.
-- Subagent orchestration with isolated contexts and budgets.
+Goal: add reusable skills, sequential workflow definitions over agent steps,
+and isolated budgeted subagents without coupling the agent loop to
+orchestration concerns.
 
-## M7 — Emacs-native interface
+Delivered:
+
+1. **Skills** — `<skill>` model, `<skill-registry>`, deterministic prompt
+   selection by keyword/id/name scoring with registration-order ties,
+   `render-skill-prompt`, safe `skill.sexp` descriptor loading (inline or safe
+   bare-filename instruction file), directory discovery, sorted registry
+   loading, and context-resolved skill registries.
+2. **Workflow definitions** — `<workflow-step>`, `<workflow>`,
+   `<workflow-registry>`, validation of unique steps and budgets, and
+   deterministic `{{input}}`/`{{previous}}`/`{{step:ID}}` prompt template
+   rendering with explicit template/execution error conditions.
+3. **Workflow execution** — sequential `run-workflow` over an injected agent
+   factory, skill prompt prefixing, per-step/workflow `max-turns`, structured
+   `<workflow-step-result>`/`<workflow-run-result>`, and stop-on-first-error
+   behavior with condition capture.
+4. **Isolated subagents** — `<subagent>` specs, fresh child contexts cloned
+   from parent provider registries, `run-subagent`, structured
+   `<subagent-run-result>` with agent/context/errors/budget flags, and
+   `run-subagent-tasks` sequential orchestration with fresh contexts/budgets
+   per task.
+5. **Budgets** — agent `max-turns` plus an internal budgeted tool executor
+   enforcing `max-tool-calls` and signaling `subagent-budget-exceeded` with
+   kind/limit/used/tool-id; budget exhaustion is visible in `budget-exceeded-p`
+   and agent trace tool errors.
+6. **Orchestration tests** — `:lisp-harness.orchestration` FiveAM suite covering
+   skill validation/registry/selection/loading/security/context, workflow
+   definitions/templates/success/error/max-turns, subagent config/isolation/
+   budgets/errors, and task orchestration.
+
+**Acceptance verification:** `./scripts/check.sh` passes with zero compiler
+warnings and all checks passing; dependency direction remains one-way with
+orchestration above kernel/tools/LLM/agent.
+
+## M7 — Emacs-native interface (next)
 
 - Slime/Slynk-friendly control commands.
 - Runtime introspection in Emacs buffers.

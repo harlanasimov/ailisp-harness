@@ -14,6 +14,7 @@ around an LLM API.
 **M3 — Agent Runtime loop (complete)**
 **M4 — Tool execution and permissions (complete)**
 **M5 — Session persistence and replay (complete)**
+**M6 — Skills, workflows, and subagents (complete)**
 
 M1 delivers:
 
@@ -90,9 +91,29 @@ M5 delivers:
   round trips, malformed/traversal/eval-injection file handling, condition
   replay, context resolution, and replay isolation.
 
-Concrete LLM provider adapters, skills/workflows, subagents, and Emacs
-integration are planned for later milestones. See
-[docs/roadmap.md](docs/roadmap.md).
+M6 delivers:
+
+- `lisp-harness/orchestration` system with reusable `<skill>` instruction
+  bundles, a `<skill-registry>`, deterministic keyword/id/name selection
+  (`select-skill`, `select-skills`), prompt rendering, descriptor loading from
+  `skill.sexp` files (inline or `instructions-file`), and context-resolved
+  skill registries.
+- `<workflow-step>`/`<workflow>` sequential definitions and
+  `<workflow-registry>`; prompt templates supporting `{{input}}`,
+  `{{previous}}`, and `{{step:ID}}`; skill-prefixed prompts; agent-factory
+  execution with per-step/workflow `max-turns`; structured step/run results
+  with first-error stopping.
+- Isolated bounded subagents: `<subagent>` specifications, fresh child contexts
+  cloned from parent provider registries, `<budgeted-tool-executor>` enforcing
+  `max-tool-calls`, agent `max-turns` budgets, structured
+  `<subagent-run-result>` with captured errors/budget flags/agent/context, and
+  sequential multi-task orchestration with fresh contexts/budgets per task.
+- New `:lisp-harness.orchestration` FiveAM suite covering skills, descriptor
+  loading/security, selection, workflows, templates, errors, max-turns budgets,
+  subagent isolation, tool/turn budgets, and task orchestration.
+
+Concrete LLM provider adapters and Emacs integration are planned for later
+milestones. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -233,7 +254,7 @@ sbcl --noinform --non-interactive \
 lisp-harness/
 ├── AGENTS.md                       # Development rules for coding agents
 ├── README.md
-├── lisp-harness.asd                # Kernel, tools, LLM, agent, session, example systems
+├── lisp-harness.asd                # Kernel, tools, LLM, agent, session, orchestration, example systems
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
@@ -281,13 +302,20 @@ lisp-harness/
 │   │   ├── trace.lisp              # Model/tool steps and <agent-trace>
 │   │   ├── agent.lisp              # <agent>, make-agent, run result
 │   │   └── loop.lisp               # Bounded model/tool turn loop
-│   └── session/
-│       ├── package.lisp            # Public session API exports
-│       ├── conditions.lisp         # Session/store/condition-replay conditions
-│       ├── model.lisp              # <session> snapshot model
-│       ├── serialization.lisp      # Safe S-expression encoding/decoding
-│       ├── replay.lisp             # Snapshot, replay, and inspection helpers
-│       └── store.lisp              # Store protocol, memory/file stores, context
+│   ├── session/
+│   │   ├── package.lisp            # Public session API exports
+│   │   ├── conditions.lisp         # Session/store/condition-replay conditions
+│   │   ├── model.lisp              # <session> snapshot model
+│   │   ├── serialization.lisp      # Safe S-expression encoding/decoding
+│   │   ├── replay.lisp             # Snapshot, replay, and inspection helpers
+│   │   └── store.lisp              # Store protocol, memory/file stores, context
+│   └── orchestration/
+│       ├── package.lisp            # Public orchestration API exports
+│       ├── conditions.lisp         # Skill/workflow/subagent conditions
+│       ├── util.lisp               # Internal validation/reading helpers
+│       ├── skill.lisp              # Skills, registry, selection, loading
+│       ├── workflow.lisp           # Workflow definitions, templates, execution
+│       └── subagent.lisp           # Subagent specs, isolation, budgets, results
 ├── plugins/
 │   └── example/
 │       ├── package.lisp
@@ -313,6 +341,7 @@ lisp-harness/
 │   ├── tools-security-tests.lisp
 │   ├── agent-tests.lisp
 │   ├── session-tests.lisp
+│   ├── orchestration-tests.lisp
 │   └── example-plugin-tests.lisp
 └── docs/
     ├── architecture.md
@@ -366,9 +395,19 @@ lisp-harness/
   conversation and trace snapshots behind a pluggable store protocol, with
   context-resolved stores, safe S-expression file persistence, and replay into
   fresh conversation/trace objects.
-- **Separated systems** — the tools, LLM, agent, session, example plugin, and
-  tests are separate ASDF systems with a one-way dependency chain from kernel
-  upward, demonstrating the intended decoupling.
+- **Skills and selection** — `lisp-harness/orchestration` loads skill
+  descriptors safely, scores keywords/id/name deterministically, and renders
+  skill instructions into workflow prompts.
+- **Sequential workflows** — workflow definitions compose agent-backed steps
+  with prompt templates, optional skills, per-step budgets, and structured
+  results that stop on first error.
+- **Isolated budgeted subagents** — subagent specs run in fresh child contexts
+  cloned from parent provider registries, enforce turn/tool-call budgets, and
+  return structured results/errors; batch orchestration resets context and
+  budgets per task.
+- **Separated systems** — the tools, LLM, agent, session, orchestration, example
+  plugin, and tests are separate ASDF systems with a one-way dependency chain
+  from kernel upward, demonstrating the intended decoupling.
 
 ## Documentation
 
@@ -379,8 +418,19 @@ lisp-harness/
 
 ## Current limitations
 
-- No concrete LLM HTTP provider adapters, skills/workflows, subagents, or
-  Emacs interface yet.
+- No concrete LLM HTTP provider adapters or Emacs interface yet.
+- Skills are local property-list descriptors (`skill.sexp` with inline or
+  bare-filename instruction files); there is no markdown front-matter parser or
+  skill parameter schema yet.
+- Workflow execution is sequential, single-agent-factory based, and does not
+  branch/parallelize; agent-factory callers must construct fresh agents, and
+  workflow state is not automatically persisted to a session store.
+- Subagent contexts copy only the parent provider registry; tools, diagnostics,
+  and other context services must be configured explicitly on subagent specs.
+- Subagent task orchestration is sequential (no concurrency), and tool budget
+  exhaustion is surfaced as agent tool-error observations plus
+  `budget-exceeded-p`/trace conditions rather than aborting the agent loop
+  immediately.
 - Tool permissions and boundaries are application-layer policy enforced by the
   executor and boundary helpers; there is no OS-level sandbox, container, or
   privilege separation, and a handler that bypasses the helpers still runs

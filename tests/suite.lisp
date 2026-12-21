@@ -67,6 +67,10 @@
   :in :lisp-harness
   :description "Session snapshots, stores, serialization, and replay tests.")
 
+(def-suite :lisp-harness.orchestration
+  :in :lisp-harness
+  :description "Skills, workflows, and subagent orchestration tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")
