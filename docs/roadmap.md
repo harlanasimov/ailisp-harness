@@ -938,7 +938,7 @@ durable artifact locators and replay. All checks pass via `./scripts/check.sh`
 (zero compiler warnings, 4125 FiveAM checks with 2 opt-in skips, 6 Emacs ERT
 tests, and CLI smoke checks).
 
-## M18 — Observability, quality gates, and distribution hardening (next)
+## M18 — Observability, quality gates, and distribution hardening (complete)
 
 Type: Cross-cutting hardening. Depends on M8–M17 (incremental). Priority: P2.
 
@@ -959,9 +959,58 @@ Scope:
 - Keep model-quality evaluation harness out of scope unless a separate task
   requires it; DeepSeek Harness has no shipped eval framework to mirror.
 
-Acceptance verification: documented quality gates run from one command; replay
-fixtures and benchmarks are deterministic; packaged CLI starts and passes
-smoke tests; error-code/observability documentation is complete.
+Delivered:
+
+- Kernel runtime version/release metadata (`src/kernel/version.lisp`) and root
+  `VERSION` (`0.1.0`); CLI version output reports release suffix.
+- Control error-code reference (`src/control/errors.lisp`,
+  `control-error-code-reference`, `control-error-code-find`) covering control
+  protocol codes and canonical provider kinds.
+- Control-host methods `:session/projection`, `:session/search`, `:errors`,
+  `:inspect/error-codes`, and `:diagnostics/report`, new capability features,
+  opt-in message/trace projection payloads, protocol version/runtime/health
+  diagnostics report, and safe error-code reference output.
+- CLI commands `sessions projection`, `sessions search`, `errors`,
+  `diagnostics report`, and `export otlp`, with options `--with-messages`,
+  `--with-trace`, `--case-sensitive`, `--endpoint`, `--header`,
+  `--max-records`.
+- New `lisp-harness/observability` ASDF system (`src/observability/`) with
+  `<otlp-exporter>`, validated OTLP/HTTP configuration, OTLP JSON log payloads
+  (resource/scope/attributes/optional timestamps), bounded batching, injected
+  transport or curl HTTP POST, and typed `observability-error`/
+  `invalid-otlp-config`/`otlp-export-error` conditions; CLI depends on it.
+- Deterministic committed fixture `tests/fixtures/m18-session.sexp` and new
+  FiveAM suite `:lisp-harness.hardening` (`tests/m18-hardening-tests.lisp`) with
+  163 checks covering fixture load/replay/refresh byte identity,
+  recorded-provider replay/rewind/exhaustion, mock provider fault matrix
+  (8 error kinds + mid-stream fault), control projections/search/capabilities/
+  error reference/diagnostics report, OTLP payload/batching/headers/timestamps/
+  errors, and CLI version/errors/projection/search/diagnostics/export OTLP
+  against a local mock HTTP server.
+- Quality gates: deterministic synthetic benchmark (`scripts/benchmark.lisp`,
+  `scripts/bench.sh`, digest-verified), SBCL `sb-cover` LCOV coverage runner
+  and threshold gate (`scripts/coverage-run.lisp`, `scripts/check-coverage.sh`),
+  and unified `scripts/check.sh` running clean compile (including observability),
+  tests, Emacs, CLI smoke, benchmark, coverage, and release checks.
+- Distribution tooling: standalone SBCL executable builder
+  (`scripts/build-executable.sh`), reproducible source archive builder
+  (`scripts/build-release.sh` with `BUILD-MANIFEST.sexp`, normalized mtimes/
+  ownership, `gzip -n`, `.sha256`), and reproducibility/packaged-smoke verifier
+  (`scripts/check-release.sh`).
+- Documentation: `docs/error-codes.md`, `docs/observability.md`,
+  `docs/release-notes.md`, M18 architecture/architecture-decision updates
+  (ADR-0065 to ADR-0067), README requirements/quality gates/limitations.
+
+Acceptance verification: `./scripts/check.sh` runs all documented quality gates
+from one command (clean warning-free compile, FiveAM suite, Emacs checks, CLI
+smoke, benchmark, coverage, release); replay fixtures and benchmarks are
+deterministic (fixture copy/refresh byte-identical, benchmark digest verified);
+packaged archive and standalone CLI start and pass version/help/errors/
+capabilities/sessions smoke tests; error-code and observability documentation is
+complete. Full run at completion: zero compiler warnings, 4288 FiveAM checks
+(4286 passed, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests,
+coverage 22695/35720 lines (63.5%, minimum 40%), deterministic benchmark gate,
+and reproducible release archive digest + executable smoke passed.
 
 ## Out of scope for now
 

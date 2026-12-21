@@ -1,0 +1,49 @@
+(defpackage #:lisp-harness.observability
+  (:use #:cl)
+  (:import-from #:lisp-harness.kernel
+                #:harness-error
+                #:+lisp-harness-version+)
+  (:import-from #:lisp-harness.session
+                #:<session-log>
+                #:<session-handle>
+                #:session-log-events
+                #:session-handle-log
+                #:session-handle-id
+                #:encode-session-event
+                #:session-event-type
+                #:session-event-sequence
+                #:session-event-turn
+                #:session-event-step)
+  (:import-from #:lisp-harness.providers
+                #:make-json-object
+                #:make-json-array
+                #:json-encode
+                #:<http-transport>
+                #:<curl-http-transport>
+                #:make-curl-http-transport
+                #:http-transport-send
+                #:make-http-request
+                #:<http-response>
+                #:http-response-status
+                #:http-response-body
+                #:http-transport-error)
+  (:documentation "Optional OTLP/HTTP log/event exporter; session logs remain the primary durable record.")
+  (:export
+   #:observability-error
+   #:observability-error-reason
+   #:invalid-otlp-config
+   #:otlp-export-error
+   #:otlp-export-error-status
+   #:<otlp-exporter>
+   #:make-otlp-exporter
+   #:otlp-exporter-endpoint
+   #:otlp-exporter-service-name
+   #:otlp-exporter-scope-name
+   #:otlp-exporter-service-version
+   #:otlp-exporter-timeout
+   #:otlp-exporter-max-records-per-request
+   #:otlp-exporter-transport
+   #:otlp-log-payload
+   #:otlp-export-events
+   #:otlp-export-session-log
+   #:otlp-export-session-handle))

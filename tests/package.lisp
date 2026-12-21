@@ -3,7 +3,7 @@
         #:lisp-harness.llm #:lisp-harness.agent #:lisp-harness.session
         #:lisp-harness.context #:lisp-harness.orchestration #:lisp-harness.control
         #:lisp-harness.providers #:lisp-harness.cli
-        #:lisp-harness.integrations)
+        #:lisp-harness.integrations #:lisp-harness.observability)
   (:import-from #:lisp-harness.plugin.example
                 #:+greeting-service-key+
                 #:<example-plugin>

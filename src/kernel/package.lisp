@@ -3,6 +3,11 @@
   (:documentation "Plugin kernel: registry, lifecycle, configuration, events,
 introspection, diagnostics, and plugin loading.")
   (:export
+   ;; Version metadata
+   #:+lisp-harness-version+
+   #:+lisp-harness-release+
+   #:lisp-harness-version-string
+   #:lisp-harness-runtime-info
    ;; Kernel
    #:<kernel>
    #:make-kernel

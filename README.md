@@ -26,6 +26,7 @@ around an LLM API.
 **M15 — Orchestration 2.0: skills catalog, durable subagents, teams, planning (complete)**
 **M16 — UI-neutral control protocol, CLI/headless profiles, and Emacs adapter (complete)**
 **M17 — External integrations: MCP and LSP tools (complete)**
+**M18 — Observability, quality gates, and distribution hardening (complete)**
 
 M1 delivers:
 
@@ -436,6 +437,16 @@ M17 delivers:
   pagination, filtering, lazy loading, path denial, timeout/cancellation,
   malformed payloads, pipeline approval/guards, and durable spill replay.
 
+M18 delivers:
+
+- Runtime version metadata (`lisp-harness-version-string`, `lisp-harness-runtime-info`), a root `VERSION` file (`0.1.0`), and release suffix reporting in the CLI.
+- Control-host and CLI session-inspection surfaces: `:session/projection`, `:session/search`, `:errors`, `:inspect/error-codes`, and `:diagnostics/report`, plus CLI `sessions projection`, `sessions search`, `errors`, and `diagnostics report`.
+- A structured control-protocol/provider error-code reference (`docs/error-codes.md`) and diagnostics report combining runtime info, protocol version, capabilities, session/backend diagnostics, and error codes.
+- Separate `lisp-harness/observability` ASDF system with an optional OTLP/HTTP JSON log exporter (injected transport or curl fallback, endpoint/header validation, batching, bounded records, typed errors) and CLI `export otlp SESSION-ID --endpoint URL [--header K=V] [--max-records N]`.
+- Deterministic session fixture (`tests/fixtures/m18-session.sexp`) and replay/fault matrix suite `:lisp-harness.hardening` covering fixture byte-identical refresh, recorded-provider replay/rewind/exhaustion, provider fault kinds and mid-stream faults, projections/search/diagnostics, OTLP payload/export, and CLI observability commands.
+- Quality-gate scripts: deterministic `scripts/bench.sh`, SBCL `sb-cover` LCOV coverage gate `scripts/check-coverage.sh`, reproducible source archive and standalone SBCL executable builders (`scripts/build-release.sh`, `scripts/build-executable.sh`, `scripts/check-release.sh`), all wired into `scripts/check.sh`.
+- Release documentation (`docs/release-notes.md`) and observability documentation (`docs/observability.md`).
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -472,6 +483,11 @@ Typical commands:
 ./scripts/lisp-harness --profile profile.sexp config dump
 ./scripts/lisp-harness --profile profile.sexp schema dump
 ./scripts/lisp-harness --profile profile.sexp diagnostics
+./scripts/lisp-harness --profile profile.sexp diagnostics report
+./scripts/lisp-harness --profile profile.sexp sessions projection s1 --with-messages --with-trace
+./scripts/lisp-harness --profile profile.sexp sessions search s1 fixture --limit 20
+./scripts/lisp-harness --profile profile.sexp errors
+./scripts/lisp-harness --profile profile.sexp export otlp s1 --endpoint http://127.0.0.1:4318/v1/logs
 ./scripts/lisp-harness --profile profile.sexp run "hello"
 ./scripts/lisp-harness --profile profile.sexp chat
 ./scripts/lisp-harness --profile profile.sexp --auth-token "$TOKEN" serve
@@ -498,8 +514,13 @@ protocol on stdio and requires a local auth token (`--auth-token` or
 - ASDF (bundled with SBCL; tested with 3.3.1)
 - [Quicklisp](https://www.quicklisp.org/beta/) for FiveAM (tested with 1.4.3)
 - Git
-- `curl` (default `/usr/bin/curl`) for the M13 HTTP/HTTPS transport; tests use
-  local mock servers and do not require network access
+- `curl` (default `/usr/bin/curl`) for the M13 HTTP/HTTPS transport and M18
+  OTLP export fallback; tests use local mock servers and do not require network
+  access
+- `git` (release archive construction), `shasum` or `sha256sum` (release
+  digests), and optionally GNU `tar` (`gtar`) for byte-reproducible archives;
+  the release script falls back to `bsdtar` with normalized mtimes
+- SBCL contrib `sb-cover` (bundled with SBCL) for the coverage gate
 
 The project is not installed into Quicklisp's local projects; systems are loaded
 directly from the repository's `.asd` files as shown below.
@@ -686,19 +707,30 @@ Run the test suite:
 ./scripts/run-tests.sh
 ```
 
-Run a clean forced recompilation that fails on any compiler warning, followed
-by the test suite, then the Emacs byte-compile/ERT checks when Emacs is
-available:
+Run the full quality gate from one command (clean forced recompilation that
+fails on any compiler warning, FiveAM tests, Emacs byte-compile/ERT checks when
+Emacs is available, CLI smoke tests, deterministic benchmark, coverage gate, and
+reproducible release/executable smoke tests):
 
 ```sh
 ./scripts/check.sh
 ```
 
-Run the Emacs checks alone:
+Individual gates:
 
 ```sh
-./scripts/check-emacs.sh
+./scripts/run-tests.sh          # FiveAM suite
+./scripts/check-emacs.sh        # Emacs byte-compile + ERT
+./scripts/bench.sh              # deterministic synthetic benchmark + digest
+./scripts/check-coverage.sh     # SBCL sb-cover LCOV gate (default minimum 40%)
+./scripts/check-release.sh      # reproducible archive + packaged CLI smoke
+./scripts/build-release.sh      # write dist archive + sha256 digest
+./scripts/build-executable.sh   # build standalone SBCL executable
 ```
+
+Coverage minimum can be overridden with `LISP_HARNESS_COVERAGE_MIN` (set it to
+`0` only for diagnostics). Benchmark options accept `--turns`, `--iterations`,
+and `--projection-iterations`.
 
 Or invoke ASDF directly:
 
@@ -718,17 +750,24 @@ lisp-harness/
 ├── README.md
 ├── lisp-harness.asd                # Kernel, tools, LLM, agent, session, orchestration, control, example systems
 ├── lisp-harness-tests.asd          # FiveAM test system
+├── VERSION                         # Release version metadata (0.1.0)
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
 │   ├── check-emacs.sh              # Byte-compile Elisp (warnings as errors) + ERT
 │   ├── lisp-harness                # Executable CLI wrapper (headless profile/control CLI)
-│   └── check.sh                    # Clean compile (zero warnings) + Lisp tests + Emacs + CLI smoke
+│   ├── check.sh                    # Full quality gate: compile + tests + Emacs + CLI + bench + coverage + release
+│   ├── bench.sh / benchmark.lisp   # Deterministic synthetic workload benchmark and digest
+│   ├── check-coverage.sh / coverage-run.lisp # SBCL sb-cover instrumentation and LCOV gate
+│   ├── build-executable.sh         # Standalone SBCL executable builder
+│   ├── build-release.sh            # Reproducible source archive + sha256 writer
+│   └── check-release.sh            # Reproducibility and packaged CLI smoke checks
 ├── emacs/
 │   ├── lisp-harness.el             # Protocol-backed + legacy SLY/SLIME inspection/approval buffers
 │   └── lisp-harness-test.el        # ERT tests with injected evaluation/protocol transports
 ├── src/
 │   ├── kernel/
 │   │   ├── package.lisp            # Public kernel API exports
+│   │   ├── version.lisp            # Runtime version/release metadata and runtime info
 │   │   ├── protocol.lisp           # Plugin, observer, and config generics
 │   │   ├── conditions.lisp         # Condition hierarchy
 │   │   ├── context.lisp            # Dependency-injection context
@@ -840,14 +879,19 @@ lisp-harness/
 │   │   ├── package.lisp            # Public control/protocol/host/transport API exports
 │   │   ├── conditions.lisp         # Control-plane and M16 protocol/approval/host conditions
 │   │   ├── protocol.lisp           # Versioned envelopes, safe wire data, codec, auth tokens
+│   │   ├── errors.lisp             # Structured control/provider error-code reference
 │   │   ├── plane.lisp              # <control-plane> registries and default plane
 │   │   ├── inspect.lisp            # Kernel/plugin/config/service/transaction/session/agent data and renderers
 │   │   ├── host.lisp               # UI-neutral host: sessions/agents/runs/events/approvals/questions
 │   │   └── transport.lisp          # Line-delimited stdio and loopback TCP transports
+│   ├── observability/
+│   │   ├── package.lisp            # Public observability exports
+│   │   ├── conditions.lisp         # OTLP configuration/export conditions
+│   │   └── otlp.lisp               # OTLP/HTTP JSON log payload, batching, export
 │   ├── cli/
-│       ├── package.lisp            # Public CLI/profile API exports
-│       ├── profile.lisp            # Safe headless profile loader and validation
-│       └── cli.lisp                # CLI parser/commands/exit codes and cli-main
+│   │   ├── package.lisp            # Public CLI/profile API exports
+│   │   ├── profile.lisp            # Safe headless profile loader and validation
+│   │   └── cli.lisp                # CLI parser/commands/exit codes and cli-main
 │   └── integrations/
 │       ├── package.lisp            # Public MCP/LSP integration API exports
 │       ├── conditions.lisp         # Integration/MCP/LSP conditions
@@ -894,11 +938,17 @@ lisp-harness/
 │   ├── cli-tests.lisp
 │   ├── integrations-m17-tests.lisp # MCP/LSP client, manager, pipeline and spill tests
 │   ├── mock-integration-server.lisp # Deterministic stdio MCP/LSP test server
+│   ├── m18-hardening-tests.lisp    # Replay/fault matrix, OTLP, projections, CLI gates
+│   ├── fixtures/
+│   │   └── m18-session.sexp        # Deterministic committed session fixture
 │   ├── example-plugin-tests.lisp
 │   └── kernel-v2-tests.lisp
 └── docs/
     ├── architecture.md
     ├── architecture-decisions.md
+    ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
+    ├── observability.md          # Projections, search, diagnostics report, OTLP export
+    ├── release-notes.md          # 0.1.0/M18 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1027,6 +1077,9 @@ lisp-harness/
 
 - [Architecture](docs/architecture.md)
 - [Architecture decisions](docs/architecture-decisions.md)
+- [Error codes](docs/error-codes.md)
+- [Observability](docs/observability.md)
+- [Release notes](docs/release-notes.md)
 - [Roadmap](docs/roadmap.md)
 - [Coding agent rules](AGENTS.md)
 
@@ -1196,3 +1249,33 @@ lisp-harness/
   (kind/code/request-id/status-code/retry-after), not the original condition
   instance; replay reconstructs conversation/trace state and does not re-execute
   model or tool calls.
+
+- M18 session projections/search/error-code/diagnostics methods read durable
+  sessions through the configured backend; CLI projection/search require a
+  profile with a session backend, and `diagnostics report` requires a profile
+  that installs a kernel/control plane. Projection output is bounded only by the
+  session contents (messages/trace are opt-in); search is a linear event scan
+  with no index, and there is no cross-session search endpoint.
+- OTLP export is log-only JSON over HTTP (no trace spans, metrics, protobuf,
+  gRPC, or retry/queue daemon); payloads are batched in memory, bounded by
+  `--max-records`, and POSTed synchronously. Endpoint validation requires an
+  absolute `http(s)` URL; headers are explicit key/value pairs, and the default
+  transport shells out to `curl`. Export failures are surfaced as typed
+  `otlp-export-error` conditions / CLI exit code 1 and are not retried.
+- `sb-cover` instrumentation is SBCL-specific and runs the full suite with
+  forced system loading (~20s); LCOV output covers `src/` systems only, and the
+  gate enforces aggregate line coverage rather than per-file/expression or
+  branch thresholds. Coverage numbers vary with opt-in skipped tests and are
+  not comparable across SBCL versions.
+- Release archives are reproducible source tarballs generated from Git-tracked
+  and non-ignored files (`git ls-files --cached --others --exclude-standard`),
+  with normalized mtimes/ownership and gzip `-n`; untracked build/coverage
+  outputs are excluded. Byte reproducibility depends on GNU `tar` (fallback
+  `bsdtar` is best-effort). The standalone executable is SBCL-saved with
+  `sb-ext:save-lisp-and-die`, is platform/architecture-specific, bundles no
+  Quicklisp/FiveAM, and has no code signing/notarization or installer.
+- M18 benchmarks are deterministic synthetic event/projection fixtures with
+  wall-clock timings reported for information; only the event/result digest is
+  asserted. There is no comparative benchmark history, profiling harness,
+  memory benchmark, or latency SLO gate, and no CI workflow file is checked in
+  beyond the single-command `scripts/check.sh` gate.

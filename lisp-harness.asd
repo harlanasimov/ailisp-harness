@@ -6,6 +6,7 @@
   :components ((:module "kernel"
                 :serial t
                 :components ((:file "package")
+                             (:file "version")
                              (:file "protocol")
                              (:file "conditions")
                              (:file "context")
@@ -170,6 +171,7 @@
   :components ((:file "package")
                (:file "conditions")
                (:file "protocol")
+               (:file "errors")
                (:file "plane")
                (:file "inspect")
                (:file "host")
@@ -196,12 +198,22 @@
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/control"
-               "lisp-harness/providers")
+               "lisp-harness/providers" "lisp-harness/observability")
   :pathname "src/cli"
   :serial t
   :components ((:file "package")
                (:file "profile")
                (:file "cli")))
+
+(asdf:defsystem "lisp-harness/observability"
+  :description "Optional OTLP/HTTP log/event exporter over session logs."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/session" "lisp-harness/providers")
+  :pathname "src/observability"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "otlp")))
 
 (asdf:defsystem "lisp-harness/plugin-example"
   :description "Minimal example plugin demonstrating the lisp-harness plugin protocol."

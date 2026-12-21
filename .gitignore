@@ -6,3 +6,5 @@
 *.dfsl
 .DS_Store
 *.log
+build/
+coverage/

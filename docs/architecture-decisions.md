@@ -2072,7 +2072,8 @@ to stderr.
   general settings loader, daemon mode, config migration, or interactive CLI
   approval flow.
 - The CLI wrapper launches SBCL per invocation and expects repository ASDF
-  systems; packaged standalone executables remain an M18 distribution task.
+  systems; M18 adds an optional standalone SBCL executable builder and
+  reproducible source archive (ADR-0067).
 
 ## ADR-0063: MCP clients and manager over the guarded tool pipeline
 
@@ -2138,3 +2139,88 @@ workspace roots; unknown servers signal `lsp-unknown-server`.
   document synchronization, edits/rename/completion/formatting/code actions,
   push diagnostics, or non-stdio transports. Language-server executables are
   trusted configured commands.
+
+## ADR-0065: Stable error-code reference, session projections/search, and diagnostics report
+
+**Status:** Accepted (M18)
+
+**Context:** Clients, CLI users, and operators need consistent failure codes and
+bounded ways to inspect durable sessions without reading internal objects or
+enabling unsafe wire data.
+
+**Decision:** Add a static error-code reference in `lisp-harness.control`
+covering control protocol codes, provider failure kinds, and CLI exit codes,
+with lookup by code; the reference returns fresh copies so callers cannot
+mutate shared state. Extend `<control-host>` with `:session/projection`,
+`:session/search`, `:errors`, `:inspect/error-codes`, and
+`:diagnostics/report`; projection message/trace payloads are included only when
+explicitly requested, search is a linear bounded event scan with optional case
+sensitivity, and the diagnostics report composes runtime metadata (M18 version
+metadata), protocol version, health `:ok`, capabilities, diagnostics, and the
+error-code reference. Capabilities advertise the new methods and CLI commands
+surface them with explicit flags.
+
+**Consequences:**
+
+- Error codes remain stable reference data; conditions still carry their
+  existing structured metadata and typed hierarchy.
+- Projection/search output is not indexed and is bounded only by session size;
+  diagnostics reports require a host/control plane (CLI profiles provide one).
+
+## ADR-0066: Optional OTLP/HTTP JSON log exporter with session log as source of truth
+
+**Status:** Accepted (M18)
+
+**Context:** Operators may want to ship runtime events to external telemetry
+without making observability a core dependency or weakening safe serialization
+and transport policies.
+
+**Decision:** Add a separate `lisp-harness/observability` ASDF system depending
+on kernel, session, and providers. `<otlp-exporter>` validates absolute
+`http(s)` endpoints, header names/values, service/scope metadata, positive
+batch limits/timeouts, and a transport. `otlp-log-payload` encodes each event
+as its canonical S-expression string body with event-type/sequence/session/
+turn/step attributes and optional timestamps into OTLP JSON `resourceLogs`;
+`otlp-export-events` batches bounded records and posts them through an injected
+`<http-transport>` or the default curl transport, requiring 2xx and mapping
+failures to typed `otlp-export-error` conditions. The session log stays the
+durable source of truth; export is synchronous and best-effort.
+
+**Consequences:**
+
+- Telemetry storage/transport failures never alter session durability or agent
+  behavior; callers decide whether to surface or retry export errors.
+- No trace spans, metrics, protobuf/gRPC, async queue, or cross-session batching
+  are implemented; external telemetry depends on curl unless a Lisp transport
+  is injected.
+
+## ADR-0067: One-command quality gates, deterministic benchmarks, and reproducible distribution
+
+**Status:** Accepted (M18)
+
+**Context:** Hardening requires repeatable evidence that builds are warning-
+free, tests and coverage stay healthy, replay/benchmark inputs are
+deterministic, and a distributable artifact starts without relying on a
+developer checkout.
+
+**Decision:** Add `scripts/benchmark.lisp`/`bench.sh` with a deterministic
+synthetic event/projection workload verifying a stable encoded digest;
+`scripts/coverage-run.lisp`/`check-coverage.sh` enabling SBCL `sb-cover`
+coverage logging before forced system loads, running the FiveAM suite, writing
+`coverage/lcov.info`, counting `src/` lines, and enforcing
+`LISP_HARNESS_COVERAGE_MIN` (default 40%). Add `build-executable.sh`
+(`save-lisp-and-die` with `cli-main` toplevel), `build-release.sh`
+(Git-visible file list + `BUILD-MANIFEST.sexp`, normalized metadata/mtimes and
+gzip `-n`, `.sha256` digest), and `check-release.sh` (two-build digest equality
+plus extracted CLI and standalone executable smoke tests). `scripts/check.sh`
+runs clean compilation of every system (including observability), tests, Emacs,
+CLI smoke, benchmark, coverage, and release checks. Runtime/version metadata
+lives in the kernel and root `VERSION`.
+
+**Consequences:**
+
+- Every milestone can be validated by one documented command; coverage and
+  release checks add ~25-30 seconds.
+- Coverage is aggregate SBCL sb-cover line coverage, not per-file/branch
+  policy; archive reproducibility depends on GNU `tar` (bsdtar fallback is
+  best-effort), and the standalone executable is platform-specific and unsigned.

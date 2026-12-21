@@ -39,7 +39,10 @@
                 #:plugin-transaction-plugin-id
                 #:plugin-transaction-status
                 #:plugin-transaction-condition
-                #:plugin-transaction-rollback-errors)
+                #:plugin-transaction-rollback-errors
+                #:+lisp-harness-version+
+                #:+lisp-harness-release+
+                #:lisp-harness-runtime-info)
   (:import-from #:lisp-harness.tools
                 #:<tool-call>
                 #:tool-call-id
@@ -161,6 +164,8 @@
                 #:session-handle-generation
                 #:session-handle-log
                 #:session-handle-closed-p
+                #:session-handle-search
+                #:encode-session-event
                 #:session-handle-flush
                 #:session-handle-close
                 #:make-session-checkpoint-function
@@ -231,6 +236,8 @@
    #:validate-control-request
    #:validate-control-response
    #:condition->control-error
+   #:control-error-code-reference
+   #:control-error-code-find
    #:control-message-safe-p
    #:encode-control-message
    #:decode-control-message
@@ -267,6 +274,8 @@
    #:control-default-call
    #:control-host-session-summaries
    #:control-host-session-detail
+   #:control-host-session-projection
+   #:control-host-session-search
    #:control-host-session-create
    #:control-host-session-resume
    #:control-host-session-delete
@@ -289,6 +298,7 @@
    #:control-host-answer-question
    #:control-host-wait-for-question
    #:control-host-diagnostics
+   #:control-host-diagnostics-report
    #:make-control-approval-hook
    #:<control-approval-hook>
    #:<control-run>

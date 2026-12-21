@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M17) and the
+This document describes the current architecture of Lisp Harness (M18) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M17)
+## Current scope (M18)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -355,14 +355,42 @@ M17 added external integration support in `lisp-harness/integrations`:
   stdio/HTTP/SSE, filtering/lazy loading, path denial, approval/guards,
   timeout/cancellation, and durable M10 spill replay.
 
+M18 added observability, quality gates, and distribution hardening without
+creating a new runtime layer:
+
+- runtime version metadata in the kernel (`version.lisp`) and a root `VERSION`
+  file;
+- a structured control/provider error-code reference (`errors.lisp`) and new
+  control-host inspection methods `:session/projection`, `:session/search`,
+  `:errors`, `:inspect/error-codes`, and `:diagnostics/report`;
+- CLI commands `sessions projection/search`, `errors`, `diagnostics report`, and
+  `export otlp`, with version output carrying the release suffix;
+- a separate `lisp-harness/observability` system with an optional OTLP/HTTP JSON
+  log exporter (`otlp.lisp`) using an injected HTTP transport or curl fallback;
+- deterministic committed session/recorded-provider fixtures and the
+  `:lisp-harness.hardening` FiveAM suite covering replay/fault matrices,
+  projections/search/diagnostics, OTLP payload/export, and CLI surfaced
+  commands;
+- reproducible build/release tooling (`scripts/build-executable.sh`,
+  `scripts/build-release.sh`, `scripts/check-release.sh`), a deterministic
+  synthetic benchmark (`scripts/bench.sh`), and an SBCL `sb-cover` LCOV
+  coverage gate (`scripts/check-coverage.sh`) all invoked by
+  `scripts/check.sh`.
+
 ## Layered view
 
 ```text
   ┌─────────────────────────────────────────────┐
-  │ Control protocol, CLI, Emacs (M7, M16)      │
+  │ Control protocol, CLI, Emacs (M7, M16, M18) │
   │  versioned host · cursor events · snapshots │
+  │  projections/search · error codes/diagnostics│
   │  approvals/questions · stdio/socket · CLI   │
   │  protocol-backed/legacy Emacs buffers       │
+  ├─────────────────────────────────────────────┤
+  │ Observability & distribution (M18)          │
+  │  OTLP/HTTP JSON log exporter · version info │
+  │  benchmarks · coverage gate · reproducible  │
+  │  archive and standalone SBCL executable     │
   ├─────────────────────────────────────────────┤
   │ Orchestration (implemented M6, M15)         │
   │  catalog · tasks · planning/jobs · workflows│
@@ -425,37 +453,41 @@ plugins), never inside the kernel.
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
-| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, approval/question roundtrips, stdio/loopback transports, legacy inspection |
-| `lisp-harness/cli` | `src/cli/` | Headless safe profile loader, session/config/schema/diagnostics commands, one-shot/interactive runs, stdio serve, exit codes |
+| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, legacy inspection |
+| `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log exporter, payload batching, export conditions |
+| `lisp-harness/cli` | `src/cli/` | Headless safe profile loader, session/config/schema/diagnostics/projection/search/export commands, one-shot/interactive runs, stdio serve, exit codes |
 | `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP Content-Length client/manager, guarded navigation tools, schema/URI/process helpers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, agent, session, context, orchestration, control, CLI, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, agent, session, context, orchestration, control, CLI, and example plugin |
 | `emacs/lisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
 | `scripts/lisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `lisp-harness.cli:cli-main` |
+| `scripts/*` (M18) | `scripts/` | Benchmark, coverage gate, reproducible archive/executable builders, release smoke checks, and `check.sh` orchestration |
 
 Load order inside the core system is serial:
 
 1. `package.lisp` — exports the public kernel API.
-2. `protocol.lisp` — generic functions for plugins, observers, and config.
-3. `conditions.lisp` — condition hierarchy (including M14 conditions).
-4. `context.lisp` — `<context>` and accessor functions.
-5. `diagnostics.lisp` — context-injected diagnostics sinks.
-6. `effects.lisp` — `<effect>` reversible disposers.
-7. `scopes.lisp` — `<scope>` contributions, lifetimes, plugin bindings.
-8. `events.lisp` — `<lifecycle-event>` and `<recording-observer>`.
-9. `config.lisp` — plugin configuration specs and validation.
-10. `layered-config.lisp` — layered configuration, schema, effective config,
+2. `version.lisp` — runtime version/release metadata and runtime info.
+3. `protocol.lisp` — generic functions for plugins, observers, and config.
+4. `conditions.lisp` — condition hierarchy (including M14 conditions).
+5. `context.lisp` — `<context>` and accessor functions.
+6. `diagnostics.lisp` — context-injected diagnostics sinks.
+7. `effects.lisp` — `<effect>` reversible disposers.
+8. `scopes.lisp` — `<scope>` contributions, lifetimes, plugin bindings.
+9. `events.lisp` — `<lifecycle-event>` and `<recording-observer>`.
+10. `config.lisp` — plugin configuration specs and validation.
+11. `layered-config.lisp` — layered configuration, schema, effective config,
     dumps and renderers.
-11. `services.lisp` — `<service-registry>` definitions and resolution.
-12. `typed-events.lisp` — typed event registry, context, and dispatch modes.
-13. `versions.lisp` — version parsing, comparison, and requirement validation.
-14. `plugin.lisp` — `<plugin>` base class and initialization validation.
-15. `kernel.lisp` — `<kernel>`, root scope, services, events, config,
+12. `services.lisp` — `<service-registry>` definitions and resolution.
+13. `typed-events.lisp` — typed event registry, context, and dispatch modes.
+14. `versions.lisp` — version parsing, comparison, and requirement validation.
+15. `plugin.lisp` — `<plugin>` base class and initialization validation.
+16. `kernel.lisp` — `<kernel>`, root scope, services, events, config,
     registry, dependency resolution, lifecycle, and transactions.
-16. `kernel-events.lisp` — kernel typed-event registration/dispatch helpers.
-17. `dynamic.lisp` — transactional single-plugin start/stop, unload, replace.
-18. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
-19. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
+17. `kernel-events.lisp` — kernel typed-event registration/dispatch helpers.
+18. `dynamic.lisp` — transactional single-plugin start/stop, unload, replace.
+19. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
+20. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
+
 
 Load order inside `lisp-harness/tools` is serial:
 
@@ -577,11 +609,19 @@ Load order inside `lisp-harness/control` is serial:
 1. `package.lisp` — exports the public control, protocol, host, and transport API.
 2. `conditions.lisp` — control-plane and protocol/approval/host condition hierarchy.
 3. `protocol.lisp` — versioned envelopes, safe wire data, codec, auth tokens.
-4. `plane.lisp` — `<control-plane>`, registries, default plane, id lookup.
-5. `inspect.lisp` — data conversion and formatted render functions.
-6. `host.lisp` — `<control-host>`, event ring/subscriptions, sessions, agents,
-   runs, approvals, questions, diagnostics, dispatch/bridge.
-7. `transport.lisp` — line-delimited stdio and loopback TCP transports.
+4. `errors.lisp` — structured control-provider error-code reference and lookup.
+5. `plane.lisp` — `<control-plane>`, registries, default plane, id lookup.
+6. `inspect.lisp` — data conversion and formatted render functions.
+7. `host.lisp` — `<control-host>`, event ring/subscriptions, sessions, agents,
+   runs, approvals, questions, projections/search/diagnostics, dispatch/bridge.
+8. `transport.lisp` — line-delimited stdio and loopback TCP transports.
+
+Load order inside `lisp-harness/observability` is serial:
+
+1. `package.lisp` — exports OTLP exporter classes/accessors and conditions.
+2. `conditions.lisp` — invalid OTLP configuration and export failure conditions.
+3. `otlp.lisp` — endpoint/header validation, OTLP JSON payload construction,
+   batching, HTTP POST via injected transport or curl, typed errors.
 
 Load order inside `lisp-harness/cli` is serial:
 
@@ -623,8 +663,9 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
 | `lisp-harness.orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
 | `lisp-harness.context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
-| `lisp-harness.control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
-| `lisp-harness.cli` | Headless profile loader, CLI commands, one-shot/interactive runs, stdio control server, exit codes |
+| `lisp-harness.control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
+| `lisp-harness.observability` | OTLP/HTTP JSON log exporter, payload/batch construction, export conditions |
+| `lisp-harness.cli` | Headless profile loader, CLI commands (incl. projection/search/errors/diagnostics report/export otlp), one-shot/interactive runs, stdio control server, exit codes |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -2477,6 +2518,69 @@ remote auth, MCP roots, LSP document synchronization/edit actions (rename,
 completion, formatting, code actions), push diagnostics, and non-stdio LSP
 transports.
 
+## Observability, quality gates, and distribution (M18)
+
+### Runtime metadata and error-code reference
+
+`lisp-harness.kernel` exposes `+lisp-harness-version+`/`+lisp-harness-release+`,
+`lisp-harness-version-string`, and `lisp-harness-runtime-info` (implementation,
+implementation version, version, release). The CLI version output includes the
+release suffix, and `VERSION` at the repository root records `0.1.0`.
+
+`lisp-harness.control` adds `control-error-code-reference` and
+`control-error-code-find` in `errors.lisp`, describing the stable control
+protocol codes (request/version/auth/cursor/approval/question/timeout/busy/
+transport/not-found/failed/internal), provider failure kinds, CLI exit codes,
+and retryability/notes. The reference is plain immutable-on-read data so clients
+and diagnostics can render consistent codes; see [error-codes.md](error-codes.md).
+
+### Control-host and CLI session inspection
+
+The control host adds five methods: `:session/projection` (durable session
+metadata, generation, event/message/trace counts, tool/token usage, compaction
+state, and opt-in projected messages/trace), `:session/search` (linear
+case-insensitive-by-default event search with sequence/type/event matches and
+case-sensitivity option), `:errors`/`:inspect/error-codes` (the error-code
+reference), and `:diagnostics/report` (runtime info, protocol version, health
+`:ok`, capabilities, diagnostics summary, and error codes). Capabilities
+advertise `:session-projections`, `:session-search`, `:error-codes`, and
+`:diagnostics-report`. The CLI exposes these as `sessions projection SESSION-ID
+[--with-messages] [--with-trace]`, `sessions search SESSION-ID --query TEXT
+[--case-sensitive]`, `errors`, and `diagnostics report`.
+
+### OTLP/HTTP JSON log exporter
+
+`lisp-harness/observability` is a separate ASDF system depending on the core
+kernel, session, and providers systems. `<otlp-exporter>` validates an absolute
+`http(s)` endpoint, explicit header alist, service/scope/version metadata,
+positive timeout, record batch limit, and transport. `otlp-log-payload` builds
+an OTLP JSON `resourceLogs` payload (canonical event S-expression bodies plus
+event-type/sequence/session/turn/step attributes and optional timestamps),
+`otlp-export-events` batches records within the limit, and `otlp-export-session-log`/
+`otlp-export-session-handle` read durable session logs and POST batches via an
+injected `<http-transport>` or the default curl transport, accepting 2xx and
+mapping transport/protocol failures to `otlp-export-error`. The session log
+remains the runtime source of truth; OTLP export is outbound and synchronous.
+See [observability.md](observability.md).
+
+### Quality gates, benchmarks, coverage, and packaging
+
+- `scripts/bench.sh` runs `scripts/benchmark.lisp` on a deterministic synthetic
+  event workload (default 40 turns × 13 events, 2 iterations) and verifies the
+  second log's encoded digest matches the first; timings are informational.
+- `scripts/check-coverage.sh` runs the full FiveAM suite under SBCL `sb-cover`
+  increment logging, emits `coverage/lcov.info`, counts only `src/` system
+  files, and fails below `LISP_HARNESS_COVERAGE_MIN` (default 40%).
+- `scripts/build-executable.sh` saves a standalone SBCL executable with
+  `cli-main` as toplevel. `scripts/build-release.sh` builds a reproducible
+  source tarball from Git-visible files plus `BUILD-MANIFEST.sexp`, normalizes
+  mtimes/ownership and gzip headers, and writes `.sha256`; `check-release.sh`
+  asserts two builds share a digest and smoke-tests the extracted CLI and
+  standalone executable.
+- `scripts/check.sh` runs clean compilation of every system (including
+  observability), FiveAM tests, Emacs checks, CLI smoke tests, benchmark,
+  coverage gate, and release checks from one command.
+
 ## Emacs-native interface (M7)
 
 The `lisp-harness/control` system provides a read-only control plane and
@@ -2715,6 +2819,11 @@ harness-error
     └── control-transport-unavailable
 ```
 
+M18 adds `observability-error` with `invalid-otlp-config` and
+`otlp-export-error` (carrying HTTP status and exported-record count) in
+`lisp-harness.observability`. The control error-code reference is documentation
+data, not a new condition hierarchy.
+
 Conditions carry reader accessors for programmatic inspection. Replayed trace
 conditions use `session-replayed-condition`, a direct `error` subclass carrying
 the original condition type name, report message, and optional metadata plist
@@ -2862,3 +2971,25 @@ for provider errors).
   non-stdio LSP transports. Tool paths must be existing files inside the
   selected server's canonical workspace roots, and language-server executables
   are trusted configured commands.
+
+- M18 control session projections/search and CLI `sessions projection/search`
+  require a configured durable session backend (CLI profiles include one);
+  `diagnostics report` requires a profile installing a kernel/control plane.
+  Projection message/trace payloads are opt-in and bounded only by session
+  contents; search is a linear event scan without an index or cross-session
+  endpoint.
+- OTLP export is log-only JSON over HTTP: no trace spans, metrics, protobuf,
+  gRPC, asynchronous queue/retry daemon, or batching across sessions. Requests
+  are synchronous and bounded by `--max-records`; endpoint must be absolute
+  `http(s)`, headers are explicit, default transport shells out to `curl`, and
+  export failures surface as typed errors without retry.
+- The coverage gate is SBCL/sb-cover-specific, runs the full suite with forced
+  loading (~20s), reports aggregate `src/` line coverage rather than per-file/
+  branch thresholds, and can vary with opt-in skipped tests and SBCL versions.
+- Reproducibility of source archives depends on Git file selection and GNU
+  `tar` (bsdtar fallback is best-effort); untracked build/coverage outputs are
+  excluded. The standalone executable is platform-specific, bundles no test
+  dependencies, and has no signing/notarization/installer.
+- Benchmarks use deterministic synthetic fixtures and assert only the digest;
+  timings are informational with no memory/profiling harness, history, or SLO
+  gate. Quality gates run via `scripts/check.sh`; no CI workflow is shipped.

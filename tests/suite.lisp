@@ -119,6 +119,10 @@
   :in :lisp-harness
   :description "MCP and LSP external integration client, manager, and tool pipeline tests.")
 
+(def-suite :lisp-harness.hardening
+  :in :lisp-harness
+  :description "M18 observability, replay/fault fixtures, error codes, OTLP export, and hardening tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

@@ -304,7 +304,8 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
 (defparameter +control-methods+
   '(:ping :capabilities :snapshot :follow :diagnostics
     :session/create :session/list :session/get :session/resume :session/query
-    :session/delete
+    :session/projection :session/search :session/delete
+    :errors :inspect/error-codes :diagnostics/report
     :agent/create :agent/list :agent/get :agent/remove :agent/prompt
     :agent/steer :agent/followup :agent/cancel
     :approval/list :approval/decide
@@ -321,7 +322,9 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
         :methods (copy-list +control-methods+)
         :features '(:snapshot :cursor-follow :reconnect :bounded-events
                     :subscriptions :approvals :questions :async-runs
-                    :steering :local-auth :stdio :socket :sessions :agents)
+                    :steering :local-auth :stdio :socket :sessions :agents
+                    :session-projections :session-search :error-codes
+                    :diagnostics-report)
         :auth-required-p t
         :max-follow-limit +control-max-follow-limit+
         :event-limit (control-host-event-limit host)
@@ -500,6 +503,68 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
            :reason "Session id must be a string."))
   (%with-host-lock (host)
     (%host-session-detail-locked host session-id)))
+
+(defun %host-session-projection-locked (host session-id include-messages include-trace)
+  (let ((handle (open-session-handle (control-host-session-backend host)
+                                     session-id :mode :read)))
+    (unwind-protect
+         (let ((projection (project-session-handle
+                            handle
+                            :include-messages include-messages
+                            :include-trace include-trace)))
+           (append
+            (list :id session-id
+                  :metadata (session-handle-metadata handle)
+                  :generation (session-handle-generation handle)
+                  :event-count (session-log-length (session-handle-log handle))
+                  :message-count (getf projection :message-count)
+                  :trace-length (getf projection :trace-length)
+                  :tool-usage (copy-tree (getf projection :tool-usage))
+                  :token-usage (copy-tree (getf projection :token-usage))
+                  :compaction-state (copy-tree (getf projection :compaction-state)))
+            (when include-messages
+              (list :messages (mapcar #'%message-data
+                                      (getf projection :messages))))
+            (when include-trace
+              (list :trace (mapcar #'%step-data (getf projection :trace))))))
+      (session-handle-close handle))))
+
+(defun control-host-session-projection (host session-id
+                                             &key include-messages include-trace)
+  "Return deterministic session projections for durable SESSION-ID.
+
+When INCLUDE-MESSAGES or INCLUDE-TRACE is true, the corresponding normalized
+message/trace data is included; otherwise only counts and usage/compaction
+projections are returned."
+  (check-type host <control-host>)
+  (unless (stringp session-id)
+    (error 'invalid-control-request
+           :reason "Session id must be a string."))
+  (%with-host-lock (host)
+    (%host-session-projection-locked host session-id
+                                     (not (null include-messages))
+                                     (not (null include-trace)))))
+
+(defun control-host-session-search (host session-id text
+                                         &key (case-sensitive nil) limit)
+  "Search durable SESSION-ID events for TEXT and return safe match plists."
+  (check-type host <control-host>)
+  (unless (stringp session-id)
+    (error 'invalid-control-request
+           :reason "Session id must be a string."))
+  (%with-host-lock (host)
+    (let ((handle (open-session-handle (control-host-session-backend host)
+                                       session-id :mode :read)))
+      (unwind-protect
+           (mapcar
+            (lambda (match)
+              (list :sequence (getf match :sequence)
+                    :type (getf match :type)
+                    :event (encode-session-event (getf match :event))))
+            (session-handle-search handle text
+                                   :case-sensitive case-sensitive
+                                   :limit limit))
+        (session-handle-close handle)))))
 
 (defun %host-generate-session-id (host)
   (loop
@@ -1126,6 +1191,20 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
             :issues issues
             :config config))))
 
+(defun control-host-diagnostics-report (host &key kernel-id)
+  "Return a structured diagnostics report: runtime, capabilities, health, and error codes."
+  (check-type host <control-host>)
+  (let* ((diagnostics (control-host-diagnostics host :kernel-id kernel-id))
+         (config (getf diagnostics :config))
+         (issues (getf diagnostics :issues))
+         (config-error (and (listp config) (getf config :error))))
+    (list :runtime (append (lisp-harness-runtime-info)
+                           (list :protocol-version +control-protocol-version+))
+          :ok (and (null issues) (null config-error))
+          :capabilities (control-host-capabilities host)
+          :diagnostics diagnostics
+          :error-codes (control-error-code-reference))))
+
 ;;; Method dispatch and in-process bridge
 
 (defun %dispatch-control-method (host method params)
@@ -1142,6 +1221,11 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
                           :limit (%param params :limit +control-default-follow-limit+)))
     (:diagnostics (control-host-diagnostics host
                                             :kernel-id (%param params :kernel-id nil)))
+    (:diagnostics/report
+     (control-host-diagnostics-report host
+                                      :kernel-id (%param params :kernel-id nil)))
+    (:errors (control-error-code-reference))
+    (:inspect/error-codes (control-error-code-reference))
     ;; Sessions
     (:session/create
      (control-host-session-create host
@@ -1161,6 +1245,16 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
                                  :id (%param params :id nil)
                                  :metadata (%param params :metadata nil)
                                  :limit (%param params :limit nil)))
+    (:session/projection
+     (control-host-session-projection
+      host (%require-string params :id)
+      :include-messages (%require-boolean params :include-messages :default nil)
+      :include-trace (%require-boolean params :include-trace :default nil)))
+    (:session/search
+     (control-host-session-search
+      host (%require-string params :id) (%require-string params :text)
+      :case-sensitive (%require-boolean params :case-sensitive :default nil)
+      :limit (%param params :limit nil)))
     (:session/delete
      (control-host-session-delete host (%require-string params :id)))
     ;; Agents

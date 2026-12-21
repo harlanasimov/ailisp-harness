@@ -7,7 +7,7 @@
                "lisp-harness/orchestration" "lisp-harness/control"
                "lisp-harness/cli"
                "lisp-harness/plugin-example" "lisp-harness/providers"
-               "lisp-harness/integrations" "fiveam")
+               "lisp-harness/integrations" "lisp-harness/observability" "fiveam")
   :pathname "tests"
   :serial t
   :components ((:file "package")
@@ -42,6 +42,7 @@
                (:file "cli-tests")
                (:file "example-plugin-tests")
                (:file "integrations-m17-tests")
+               (:file "m18-hardening-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

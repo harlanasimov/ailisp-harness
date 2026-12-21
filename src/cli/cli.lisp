@@ -30,12 +30,16 @@ Usage:
   lisp-harness [--profile FILE] [--session-dir DIR] sessions create [ID] [--metadata k=v]
   lisp-harness [--profile FILE] [--session-dir DIR] sessions resume ID
   lisp-harness [--profile FILE] [--session-dir DIR] sessions query [--id ID] [--metadata k=v] [--limit N]
+  lisp-harness [--profile FILE] [--session-dir DIR] sessions projection ID [--with-messages] [--with-trace]
+  lisp-harness [--profile FILE] [--session-dir DIR] sessions search ID TEXT [--case-sensitive] [--limit N]
   lisp-harness [--profile FILE] [--session-dir DIR] sessions delete ID
   lisp-harness [--profile FILE] config dump
   lisp-harness [--profile FILE] schema dump
-  lisp-harness [--profile FILE] diagnostics
+  lisp-harness [--profile FILE] diagnostics [report]
+  lisp-harness errors
   lisp-harness [--profile FILE] run [--session ID] PROMPT...
   lisp-harness [--profile FILE] chat [--session ID]
+  lisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--header K=V] [--max-records N]
 
 Options:
   --profile FILE       Load a safe S-expression headless profile.
@@ -46,10 +50,16 @@ Options:
   --limit N            Bound query/follow results.
   --after N            Event cursor for follow.
   --pending-only       Filter approvals/questions.
+  --with-messages      Include normalized messages in session projection output.
+  --with-trace         Include normalized trace steps in session projection output.
+  --case-sensitive     Make session event search case-sensitive.
   --provider-id ID     Override profile provider id for run/chat.
   --model MODEL        Override profile model for run/chat.
   --system-prompt TEXT Override profile system prompt for run/chat.
   --max-turns N        Override profile max turns for run/chat.
+  --endpoint URL       OTLP/HTTP log endpoint for export otlp.
+  --header K=V         Repeatable OTLP HTTP header.
+  --max-records N      Maximum OTLP log records per export request.
 
 Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error."))
 
@@ -79,6 +89,12 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
           (val (subseq value (1+ equals))))
       (list key val))))
 
+(defun %parse-header-option (value)
+  (let ((equals (position #\= value)))
+    (unless (and equals (plusp equals) (< (1+ equals) (length value)))
+      (%usage-error (format nil "--header must be KEY=VALUE, got ~S." value)))
+    (cons (subseq value 0 equals) (subseq value (1+ equals)))))
+
 (defun %parse-cli-arguments (arguments)
   (unless (listp arguments)
     (%usage-error "CLI arguments must be a list of strings."))
@@ -93,10 +109,14 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                  ((string= arg "--help") (setf (getf options :help) t))
                  ((string= arg "--pending-only") (setf (getf options :pending-only) t))
                  ((string= arg "--version") (setf (getf options :version) t))
+                 ((string= arg "--with-messages") (setf (getf options :with-messages) t))
+                 ((string= arg "--with-trace") (setf (getf options :with-trace) t))
+                 ((string= arg "--case-sensitive") (setf (getf options :case-sensitive) t))
                  ((member arg '("--profile" "--session-dir" "--auth-token"
                                 "--session" "--metadata" "--limit" "--after"
                                 "--id" "--provider-id" "--model" "--system-prompt"
-                                "--max-turns" "--request-id")
+                                "--max-turns" "--request-id" "--endpoint"
+                                "--header" "--max-records")
                           :test #'string=)
                   (unless rest
                     (%usage-error (format nil "Option ~A requires a value." arg)))
@@ -106,6 +126,13 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                        (setf (getf options :metadata)
                              (append (getf options :metadata)
                                      (%parse-metadata-option value))))
+                      ((string= arg "--header")
+                       (setf (getf options :headers)
+                             (append (getf options :headers)
+                                     (list (%parse-header-option value)))))
+                      ((string= arg "--max-records")
+                       (setf (getf options :max-records)
+                             (%parse-positive-int value "--max-records")))
                       ((string= arg "--limit")
                        (setf (getf options :limit)
                              (%parse-positive-int value "--limit")))
@@ -295,12 +322,53 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                       :metadata (getf options :metadata)
                       :limit (getf options :limit))))
            (dolist (summary data) (%print-data *cli-output* summary))))
+        ((string= subcommand "projection")
+         (let ((id (second args)))
+           (unless id (%usage-error "sessions projection requires an id."))
+           (%print-data
+            *cli-output*
+            (control-host-session-projection
+             host id
+             :include-messages (not (null (getf options :with-messages)))
+             :include-trace (not (null (getf options :with-trace)))))))
+        ((string= subcommand "search")
+         (let ((id (second args))
+               (text (third args)))
+           (unless (and id text)
+             (%usage-error "sessions search requires an id and search text."))
+           (let ((matches (control-host-session-search
+                           host id text
+                           :case-sensitive (not (null (getf options :case-sensitive)))
+                           :limit (getf options :limit))))
+             (dolist (match matches) (%print-data *cli-output* match)))))
         ((string= subcommand "delete")
          (let ((id (second args)))
            (unless id (%usage-error "sessions delete requires an id."))
            (%print-data *cli-output*
                         (control-host-session-delete host id))))
         (t (%usage-error (format nil "Unknown sessions subcommand ~A." subcommand)))))))
+
+(defun %handle-export (profile positional)
+  (unless (and (second positional)
+               (string= (second positional) "otlp"))
+    (%usage-error "export requires the `otlp` subcommand."))
+  (let ((session-id (third positional))
+        (endpoint (getf *cli-options* :endpoint))
+        (headers (getf *cli-options* :headers)))
+    (unless session-id
+      (%usage-error "export otlp requires a session id."))
+    (unless endpoint
+      (%usage-error "export otlp requires --endpoint URL."))
+    (let* ((backend (headless-profile-session-backend profile))
+           (handle (open-session-handle backend session-id :mode :read)))
+      (unwind-protect
+           (let ((exporter (make-otlp-exporter
+                            :endpoint endpoint
+                            :headers headers
+                            :max-records-per-request (or (getf *cli-options* :max-records) 100))))
+             (%print-data *cli-output*
+                          (otlp-export-session-handle exporter handle)))
+        (session-handle-close handle)))))
 
 (defun %handle-run (profile positional)
   (let ((prompt (format nil "~{~A~^ ~}" (cdr positional))))
@@ -374,7 +442,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (return-from %dispatch-cli-command +exit-ok+))
       (when (getf options :version)
         (%print-text *cli-output*
-                     (format nil "lisp-harness ~A (control protocol v1)" +cli-version+))
+                     (format nil "lisp-harness ~A (control protocol v1, release ~A)" +cli-version+ +lisp-harness-release+))
         (return-from %dispatch-cli-command +exit-ok+))
       (%usage-error "No command specified. Use `help` for usage."))
     (let ((command (first positional)))
@@ -384,7 +452,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
          +exit-ok+)
         ((or (string= command "version") (string= command "--version"))
          (%print-text *cli-output*
-                      (format nil "lisp-harness ~A (control protocol v1)" +cli-version+))
+                      (format nil "lisp-harness ~A (control protocol v1, release ~A)" +cli-version+ +lisp-harness-release+))
          +exit-ok+)
         ((string= command "serve")
          (let* ((profile (%resolve-cli-profile options *cli-profile-override*))
@@ -452,9 +520,17 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         ((string= command "diagnostics")
          (let* ((profile (%resolve-cli-profile options *cli-profile-override*))
                 (host (%cli-host profile))
-                (result (%cli-request host :diagnostics nil
+                (report-p (and (second positional)
+                               (string= (second positional) "report")))
+                (result (%cli-request host (if report-p
+                                               :diagnostics/report
+                                               :diagnostics)
+                                      nil
                                       :error-exit +exit-config+)))
            (%print-data *cli-output* result))
+         +exit-ok+)
+        ((string= command "errors")
+         (%print-data *cli-output* (control-error-code-reference))
          +exit-ok+)
         ((string= command "run")
          (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
@@ -463,6 +539,10 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         ((string= command "chat")
          (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
            (%handle-chat profile))
+         +exit-ok+)
+        ((string= command "export")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-export profile positional))
          +exit-ok+)
         (t (%usage-error (format nil "Unknown command ~A. Use `help` for usage." command)))))))
 

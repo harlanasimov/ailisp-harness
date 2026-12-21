@@ -11,12 +11,18 @@
                 #:make-plugin-catalog
                 #:catalog-register-descriptor
                 #:catalog-load-plugin
-                #:plugin-descriptor-id)
+                #:plugin-descriptor-id
+                #:+lisp-harness-release+)
   (:import-from #:lisp-harness.session
                 #:<session-backend>
                 #:make-memory-session-backend
                 #:make-file-session-backend
+                #:open-session-handle
+                #:session-handle-close
                 #:unknown-session)
+  (:import-from #:lisp-harness.observability
+                #:make-otlp-exporter
+                #:otlp-export-session-handle)
   (:import-from #:lisp-harness.providers
                 #:install-provider-from-config)
   (:import-from #:lisp-harness.control
@@ -36,6 +42,9 @@
                 #:control-host-session-resume
                 #:control-host-session-delete
                 #:control-host-session-query
+                #:control-host-session-projection
+                #:control-host-session-search
+                #:control-error-code-reference
                 #:control-host-create-agent
                 #:control-host-unregister-agent
                 #:control-host-prompt
