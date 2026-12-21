@@ -66,6 +66,19 @@
                (:file "agent")
                (:file "loop")))
 
+(asdf:defsystem "lisp-harness/session"
+  :description "Session snapshots, pluggable stores, S-expression persistence, inspection, and replay."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent")
+  :pathname "src/session"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "model")
+               (:file "serialization")
+               (:file "replay")
+               (:file "store")))
+
 (asdf:defsystem "lisp-harness/plugin-example"
   :description "Minimal example plugin demonstrating the lisp-harness plugin protocol."
   :version "0.1.0"

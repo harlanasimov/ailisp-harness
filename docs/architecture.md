@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M4) and the
+This document describes the current architecture of Lisp Harness (M5) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M4)
+## Current scope (M5)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -67,9 +67,25 @@ protocol:
 - the `:lisp-harness.tools.security` FiveAM suite, including agent-loop
   integration for denied tool steps.
 
+M5 added session persistence and replay in `lisp-harness/session`:
+
+- immutable `<session>` snapshots of conversation messages and model/tool trace
+  steps with validated safe ids and metadata;
+- pluggable `<session-store>` generic operations with context resolution,
+  an insertion-ordered memory store, and an S-expression file store with atomic
+  replacement;
+- safe serialization/deserialization of messages, tool calls, completion
+  requests/responses, token usage, tool definitions/parameters, trace steps,
+  and error condition metadata (`*read-eval*` disabled, strict validation);
+- replay/inspection helpers (`session-from-agent`,
+  `restore-session-conversation`, `restore-session-trace`, `replay-session`,
+  `session-summary`, `describe-session`) and agent persistence helpers;
+- the `:lisp-harness.session` FiveAM suite covering model validation, snapshots,
+  memory/file stores, malformed/traversal/eval-injection files, replayed
+  condition metadata, context integration, and replay isolation.
+
 It intentionally does **not** implement concrete LLM HTTP provider adapters,
-OS-level sandboxing, memory, sessions, workflows, subagents, or the Emacs
-interface.
+OS-level sandboxing, skills/workflows, subagents, or the Emacs interface.
 
 ## Layered view
 
@@ -78,7 +94,10 @@ interface.
   ┌─────────────────────────────────────────────┐
   │ Emacs interface / introspection             │  M7
   ├─────────────────────────────────────────────┤
-  │ Sessions · Skills · Workflows · Subagents   │  M5–M6
+  │ Skills · Workflows · Subagents              │  M6
+  ├─────────────────────────────────────────────┤
+  │ Session persistence & replay (implemented M5)│
+  │  snapshots · stores · serialization · replay │
   ├─────────────────────────────────────────────┤
   │ Agent Runtime (implemented M3)              │
   │  conversation · bounded turn loop · trace   │
@@ -101,7 +120,7 @@ interface.
 
 The kernel is the foundation: it must remain independent of any specific
 capability. Dependency direction is strictly one-way:
-`kernel ← tools ← llm ← agent`. Future session, skill, workflow, and subagent
+`kernel ← tools ← llm ← agent ← session`. Future skill, workflow, and subagent
 modules build on top of these interfaces (or ship as plugins), never inside the
 kernel.
 
@@ -113,8 +132,9 @@ kernel.
 | `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, executor, boundaries |
 | `lisp-harness/llm` | `src/llm/` | LLM provider abstraction and fake provider |
 | `lisp-harness/agent` | `src/agent/` | Conversation, bounded turn loop, step trace |
+| `lisp-harness/session` | `src/session/` | Session snapshots, serialization, stores, replay, inspection |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
-| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, and example plugin |
+| `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, agent, session, and example plugin |
 
 Load order inside the core system is serial:
 
@@ -169,6 +189,15 @@ Load order inside `lisp-harness/agent` is serial:
 5. `agent.lisp` — `<agent>`, `make-agent`, `<agent-run-result>`.
 6. `loop.lisp` — `run-agent` and the bounded turn loop.
 
+Load order inside `lisp-harness/session` is serial:
+
+1. `package.lisp` — exports the public session API.
+2. `conditions.lisp` — session/store conditions and replayed-condition type.
+3. `model.lisp` — `<session>`, id/metadata validation, accessors.
+4. `serialization.lisp` — safe S-expression encoding and decoding.
+5. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
+6. `store.lisp` — store generics, memory/file stores, context helpers.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -179,6 +208,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.tools` | Tool calls, definitions, validation, registry, permissions, approval hooks, executor, filesystem/process boundaries |
 | `lisp-harness.llm` | LLM model (including tool-call metadata), provider protocol/registry, retry/errors, fake provider |
 | `lisp-harness.agent` | Conversation, agent configuration, bounded loop, step trace |
+| `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
 | `lisp-harness.plugin.example` | Example plugin and its greeting service |
 | `lisp-harness.tests` | FiveAM test suites and runner |
 
@@ -725,8 +755,8 @@ enforcement, and there is no OS-level sandbox or resource limiting yet.
 
 The `lisp-harness/agent` system implements a bounded, tool-calling agent loop
 on top of the LLM provider abstraction and tool protocol. Agent state is kept
-in the agent instance (conversation and trace); persistent session storage is
-deferred to M5.
+in the agent instance (conversation and trace); persistent session snapshots
+are captured and replayed by `lisp-harness/session` (M5).
 
 ### Conversation
 
@@ -802,6 +832,64 @@ chronological list), `agent-trace-length`, and `agent-trace-clear`.
 
 `<agent-run-result>` exposes `final-message`, `stop-reason` (`:completed` or
 `:max-turns`), `turns` (model calls performed), and `last-response`.
+
+## Session persistence and replay (M5)
+
+The `lisp-harness/session` system captures agent state as immutable snapshots
+and persists them behind a pluggable store abstraction. It depends on the agent
+runtime and does not alter the agent loop or provider protocol.
+
+### Session model
+
+- `<session>` holds a validated safe `id` (non-empty string of at most 128
+  ASCII letters, digits, `-`, `_`, or `.`, excluding `.` and `..`), a metadata
+  property list, chronological `<message>` objects, and chronological
+  `<model-step>`/`<tool-step>` objects.
+- `make-session` validates all fields and copies top-level lists; readers
+  `session-metadata`, `session-messages`, and `session-steps` return fresh
+  lists. `session-message-count` and `session-step-count` report sizes.
+- `session-from-agent` snapshots `(agent-conversation agent)` messages and
+  `(agent-trace agent)` steps without modifying the agent; later agent activity
+  does not mutate the captured session.
+
+### Stores and serialization
+
+- `<session-store>` defines a generic protocol: `session-store-save` (upsert),
+  `session-store-load`, `session-store-delete`, `session-store-ids`, and
+  `session-store-contains-p`. Stores are resolved from `<context>` under
+  `+session-store-context-key+` via `install-session-store` and
+  `context-session-store`; missing stores signal `session-store-missing`.
+- `<memory-session-store>` stores snapshots by id in insertion order and
+  supports seeding via `make-memory-session-store :sessions`.
+- `<file-session-store>` stores one `<id>.sexp` file per session in an absolute
+  directory. Save validates ids, writes a temporary file, and atomically
+  replaces the target; listing returns sorted ids. File I/O failures are
+  wrapped in `session-persistence-error`, missing sessions signal
+  `unknown-session`, and malformed content signals `invalid-session-data`.
+- The S-expression format includes an explicit version marker and encodes
+  messages, tool calls, completion requests/responses, token usage, tool
+  definitions/parameters, trace steps, and error condition type/message
+  metadata. Reading binds `*read-eval*` to NIL, uses a copied standard
+  readtable, rejects empty/trailing data, validates ids/versions/shapes, and
+  rejects files whose stored id differs from the requested id.
+- Serialized conditions cannot be reconstructed as arbitrary condition classes;
+  they become `session-replayed-condition` instances preserving the original
+  type name and report text while remaining `error` conditions for trace steps.
+
+### Replay and inspection
+
+- `restore-session-conversation` returns a fresh `<conversation>` from session
+  messages; `restore-session-trace` clones steps into a fresh `<agent-trace>`
+  with chronological indexes.
+- `replay-session` returns a `<session-replay>` containing session id,
+  metadata, the restored conversation, and the restored trace. Repeated replays
+  are isolated from each other and from the session snapshot.
+- `session-summary` returns a deterministic plist of counts (messages, steps,
+  model steps, tool steps, error steps, metadata); `describe-session` writes a
+  human-readable summary to a stream and returns the session.
+- `save-session-with-context`, `load-session-with-context`,
+  `persist-agent-session`, and `persist-agent-session-with-context` provide
+  convenience integration without coupling the agent loop to persistence.
 
 ## Example plugin
 
@@ -883,17 +971,27 @@ harness-error
 │   ├── tool-approval-denied
 │   ├── tool-permission-denied
 │   └── tool-process-error
-└── agent-error
-    ├── invalid-agent-configuration
-    └── agent-already-running
+├── agent-error
+│   ├── invalid-agent-configuration
+│   └── agent-already-running
+└── session-error
+    ├── invalid-session-id
+    ├── invalid-session
+    ├── invalid-session-data
+    ├── invalid-session-store
+    ├── session-store-missing
+    ├── unknown-session
+    └── session-persistence-error
 ```
 
-Conditions carry reader accessors for programmatic inspection.
+Conditions carry reader accessors for programmatic inspection. Replayed trace
+conditions use `session-replayed-condition`, a direct `error` subclass carrying
+the original condition type name and report message.
 
 ## Boundaries and non-goals
 
-- Dependency direction is one-way: `kernel ← tools ← llm ← agent`. The kernel
-  must not depend on tools, LLM, agent, or session modules.
+- Dependency direction is one-way: `kernel ← tools ← llm ← agent ← session`.
+  The kernel must not depend on tools, LLM, agent, or session modules.
 - Tool definitions contain no executable code; execution lives in
   `<tool-executor>` with explicit permission declarations, approval hooks, and
   boundary helpers. Security is application-layer: handlers that bypass the
@@ -918,3 +1016,12 @@ Conditions carry reader accessors for programmatic inspection.
   validation, permission declarations, approval hooks, and boundary helpers are
   enforced before tool execution, but path-based checks retain a residual
   TOCTOU window and resource limits are not implemented.
+- Sessions are whole-snapshot captures with no incremental event append,
+  compaction, schema migration beyond a version check, or automatic persistence
+  hook in `run-agent`.
+- File session stores rely on readable Lisp values for metadata and arguments,
+  have no file locking or cross-process concurrency control, and serialize only
+  the currently supported model/tool step types; replayed conditions preserve
+  type name/report text rather than original condition objects.
+- Replay reconstructs conversation and trace state only; it does not re-execute
+  model calls or tool handlers.

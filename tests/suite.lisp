@@ -63,6 +63,10 @@
   :in :lisp-harness
   :description "Agent conversation, trace, and bounded turn loop tests.")
 
+(def-suite :lisp-harness.session
+  :in :lisp-harness
+  :description "Session snapshots, stores, serialization, and replay tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

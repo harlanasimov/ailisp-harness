@@ -713,3 +713,98 @@ policy.
   explicit environment entries for tools that need locale or tool-specific
   variables.
 - No resource limits (CPU/memory/output size) are enforced yet.
+
+## ADR-0027: Session snapshots and pluggable session stores
+
+**Status:** Accepted (M5)
+
+**Context:** Agent state is currently in-memory conversation and trace state.
+Future workflows, subagents, and the Emacs interface need durable inspection and
+replay without coupling the agent loop to a storage backend. Session state must
+remain separate from agent state, and persistence must not introduce global
+mutable state.
+
+**Decision:**
+
+- Introduce a separate `lisp-harness/session` system above the agent runtime
+  (`kernel ← tools ← llm ← agent ← session`), depending on agent, LLM, tools,
+  and kernel.
+- Model `<session>` as an immutable snapshot with a validated safe string id
+  (ASCII letters/digits/`-`/`_`/`.`, length at most 128, excluding `.`/`..`), a
+  metadata plist, chronological `<message>` objects, and chronological
+  `<model-step>`/`<tool-step>` objects. Readers return fresh top-level lists;
+  `session-from-agent` captures conversation and trace without mutating the
+  agent.
+- Define `<session-store>` and generic operations `session-store-save` (upsert),
+  `session-store-load`, `session-store-delete`, `session-store-ids`, and
+  `session-store-contains-p`. Resolve stores through the kernel context under
+  `+session-store-context-key+` (`install-session-store`,
+  `context-session-store`).
+- Provide `<memory-session-store>` with insertion-order ids and
+  `<file-session-store>` rooted at a validated absolute directory, one `<id>.sexp`
+  file per session, safe id-based filenames, atomic temp-file replacement using
+  UIOP's rename overwrite helper, sorted listing, `unknown-session` on missing
+  loads, and wrapped I/O failures (`session-persistence-error`).
+- Provide agent integration helpers (`persist-agent-session`,
+  `persist-agent-session-with-context`, `save-session-with-context`,
+  `load-session-with-context`) rather than hooking persistence into `run-agent`
+  automatically.
+
+**Consequences:**
+
+- Agent runtime remains storage-agnostic; callers decide when to snapshot.
+- Stores can be replaced by implementing subclasses/generics without changing
+  session or agent code.
+- Sessions are whole snapshots; incremental event append, compaction, and
+  automatic persistence are deferred.
+- File stores have no cross-process locking; atomic replacement protects
+  individual writes from partial files but not concurrent writers.
+- Session ids are deliberately restricted to ASCII filename-safe characters;
+  arbitrary external ids must be mapped by callers.
+
+## ADR-0028: Safe S-expression persistence and condition replay
+
+**Status:** Accepted (M5)
+
+**Context:** Session files must be human-readable and dependency-free while
+remaining safe against untrusted file content. Trace steps may contain error
+conditions from arbitrary condition classes, which cannot generally be
+reconstructed portably on load. Replay must return isolated conversation and
+trace state that callers can mutate without corrupting stored sessions.
+
+**Decision:**
+
+- Encode sessions as a versioned S-expression
+  `(:lisp-harness-session :version 1 :id ... :metadata ... :messages ... :steps ...)`
+  using explicit tagged forms for messages, tool calls, token usage, completion
+  requests/responses, tool parameters/definitions, model/tool steps, and
+  serialized condition metadata.
+- Read files with `*read-eval*` bound to NIL, a copied standard readtable, and a
+  fixed package; reject empty files and trailing forms; validate version, top
+  level shape, ids, and all nested constructors; reject files whose stored id
+  does not match the requested session id. Any malformed/decode failure becomes
+  `invalid-session-data` rather than a raw reader/constructor error.
+- Serialize an error condition's class name and report text and reconstruct it
+  as `session-replayed-condition`, an `error` subclass that satisfies
+  `<agent-step>` validation while preserving original type name and message.
+- `restore-session-conversation` creates a fresh `<conversation>`;
+  `restore-session-trace` clones steps into a fresh `<agent-trace>` with
+  chronological indexes; `replay-session` returns a `<session-replay>` holding
+  id, metadata, conversation, and trace. Each replay produces fresh state so
+  mutating one replay does not affect the session or other replays.
+- Provide deterministic inspection with `session-summary` (counts and metadata
+  plist) and `describe-session` (writes summary to a stream and returns the
+  session).
+
+**Consequences:**
+
+- Stored sessions are human-inspectable and require no external serialization
+  library, while reader-eval attacks and malformed files fail closed.
+- Metadata and tool argument values must be readable Lisp values for file
+  persistence; unserializable objects fail with a persistence error rather than
+  being silently dropped.
+- Replayed error conditions are wrappers, not original condition instances;
+  consumers must inspect `session-replayed-condition-type-name` and
+  `session-replayed-condition-message`.
+- Format version checks allow future schema evolution but there is no automatic
+  migration yet; older/newer unsupported versions are rejected.

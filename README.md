@@ -13,6 +13,7 @@ around an LLM API.
 **M2 — LLM Provider abstraction (complete)**
 **M3 — Agent Runtime loop (complete)**
 **M4 — Tool execution and permissions (complete)**
+**M5 — Session persistence and replay (complete)**
 
 M1 delivers:
 
@@ -70,8 +71,27 @@ M4 delivers:
   filesystem escapes/traversal/symlinks, process allowlists/environment, and
   agent integration for denied tool steps.
 
-Concrete LLM provider adapters, session persistence, skills/workflows,
-subagents, and Emacs integration are planned for later milestones. See
+M5 delivers:
+
+- `lisp-harness/session` system with immutable `<session>` snapshots capturing
+  chronological conversation messages and model/tool trace steps plus metadata.
+- Pluggable `<session-store>` generic protocol (`session-store-save`,
+  `session-store-load`, `session-store-delete`, `session-store-ids`,
+  `session-store-contains-p`) resolved through the kernel context.
+- In-memory store preserving insertion order and a file store writing one
+  safely read S-expression per session with atomic replacement.
+- Serialization for messages, tool calls, completion requests/responses, token
+  usage, tool definitions/parameters, trace steps, and error condition metadata;
+  stored files are read with `*read-eval*` disabled and validated strictly.
+- Replay and inspection utilities (`session-from-agent`,
+  `restore-session-conversation`, `restore-session-trace`, `replay-session`,
+  `session-summary`, `describe-session`) plus agent persistence helpers.
+- Session FiveAM suite covering validation, agent snapshots, memory/file store
+  round trips, malformed/traversal/eval-injection file handling, condition
+  replay, context resolution, and replay isolation.
+
+Concrete LLM provider adapters, skills/workflows, subagents, and Emacs
+integration are planned for later milestones. See
 [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
@@ -168,6 +188,20 @@ Run a bounded agent turn with a tool call:
    (lisp-harness.agent:run-agent agent)))
 ```
 
+Persist an agent run (using `agent` from the previous example) and replay it:
+
+```lisp
+(asdf:load-system "lisp-harness/session")
+(let* ((store (lisp-harness.session:make-memory-session-store))
+       (session (lisp-harness.session:persist-agent-session store "demo" agent))
+       (replayed (lisp-harness.session:replay-session session)))
+  (values (lisp-harness.session:session-message-count session)
+          (lisp-harness.agent:conversation-length
+           (lisp-harness.session:session-replay-conversation replayed))
+          (lisp-harness.agent:agent-trace-length
+           (lisp-harness.session:session-replay-trace replayed))))
+```
+
 ## Running tests and checks
 
 Run the test suite:
@@ -199,7 +233,7 @@ sbcl --noinform --non-interactive \
 lisp-harness/
 ├── AGENTS.md                       # Development rules for coding agents
 ├── README.md
-├── lisp-harness.asd                # Kernel, tools, LLM, agent, example systems
+├── lisp-harness.asd                # Kernel, tools, LLM, agent, session, example systems
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
@@ -240,13 +274,20 @@ lisp-harness/
 │   │   ├── retry.lisp              # Retry policy, backoff, and timeouts
 │   │   ├── fake.lisp               # Deterministic scripted fake provider
 │   │   └── client.lisp             # Context-based completion/stream helpers
-│   └── agent/
-│       ├── package.lisp            # Public agent API exports
-│       ├── conditions.lisp         # Agent condition hierarchy
-│       ├── conversation.lisp       # <conversation> message history
-│       ├── trace.lisp              # Model/tool steps and <agent-trace>
-│       ├── agent.lisp              # <agent>, make-agent, run result
-│       └── loop.lisp               # Bounded model/tool turn loop
+│   ├── agent/
+│   │   ├── package.lisp            # Public agent API exports
+│   │   ├── conditions.lisp         # Agent condition hierarchy
+│   │   ├── conversation.lisp       # <conversation> message history
+│   │   ├── trace.lisp              # Model/tool steps and <agent-trace>
+│   │   ├── agent.lisp              # <agent>, make-agent, run result
+│   │   └── loop.lisp               # Bounded model/tool turn loop
+│   └── session/
+│       ├── package.lisp            # Public session API exports
+│       ├── conditions.lisp         # Session/store/condition-replay conditions
+│       ├── model.lisp              # <session> snapshot model
+│       ├── serialization.lisp      # Safe S-expression encoding/decoding
+│       ├── replay.lisp             # Snapshot, replay, and inspection helpers
+│       └── store.lisp              # Store protocol, memory/file stores, context
 ├── plugins/
 │   └── example/
 │       ├── package.lisp
@@ -271,6 +312,7 @@ lisp-harness/
 │   ├── tools-tests.lisp
 │   ├── tools-security-tests.lisp
 │   ├── agent-tests.lisp
+│   ├── session-tests.lisp
 │   └── example-plugin-tests.lisp
 └── docs/
     ├── architecture.md
@@ -320,9 +362,13 @@ lisp-harness/
 - **Bounded agent loop** — `lisp-harness/agent` owns conversation, provider
   resolution through context, model → tool call → observation turns, max-turn
   protection, and structured model/tool step traces.
-- **Separated systems** — the tools layer, LLM layer, agent runtime, example
-  plugin, and tests are separate ASDF systems with a one-way dependency chain
-  from kernel upward, demonstrating the intended decoupling.
+- **Session snapshots and replay** — `lisp-harness/session` captures agent
+  conversation and trace snapshots behind a pluggable store protocol, with
+  context-resolved stores, safe S-expression file persistence, and replay into
+  fresh conversation/trace objects.
+- **Separated systems** — the tools, LLM, agent, session, example plugin, and
+  tests are separate ASDF systems with a one-way dependency chain from kernel
+  upward, demonstrating the intended decoupling.
 
 ## Documentation
 
@@ -333,8 +379,8 @@ lisp-harness/
 
 ## Current limitations
 
-- No concrete LLM HTTP provider adapters, memory/session persistence,
-  workflows, subagents, or Emacs interface yet.
+- No concrete LLM HTTP provider adapters, skills/workflows, subagents, or
+  Emacs interface yet.
 - Tool permissions and boundaries are application-layer policy enforced by the
   executor and boundary helpers; there is no OS-level sandbox, container, or
   privilege separation, and a handler that bypasses the helpers still runs
@@ -367,3 +413,13 @@ lisp-harness/
 - Process execution uses UIOP/SBCL subprocess launching with an explicit
   environment and no shell; resource limits (CPU/memory/file descriptors) and
   output-size limits are not enforced.
+- Sessions are whole-snapshot captures; there is no incremental event append,
+  compression, schema migration beyond a version check, or automatic hook in
+  `run-agent`—callers persist explicitly via the session helpers.
+- File session stores use readable Lisp values for metadata and tool arguments
+  and have no file locking or cross-process concurrency control; atomic
+  replacement protects individual saves within one writer.
+- Replayed trace conditions are reconstructed as `session-replayed-condition`
+  preserving the original type name and report text, not the original condition
+  instance; replay reconstructs conversation/trace state and does not re-execute
+  model or tool calls.

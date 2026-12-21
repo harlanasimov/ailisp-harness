@@ -150,13 +150,48 @@ Delivered:
 warnings and all checks passing; `<tool-definition>`/`<tool-parameter>` and the
 LLM protocol are unchanged.
 
-## M5 — Session persistence and replay (next)
+## M5 — Session persistence and replay (complete)
 
-- Pluggable session store interface.
-- Persist conversation events and agent steps.
-- Replay/inspection utilities and deterministic tests.
+Goal: persist agent conversation and trace state behind a pluggable store and
+provide deterministic replay/inspection without coupling the agent loop to
+storage.
 
-## M6 — Skills, workflows, and subagents
+Delivered:
+
+1. **Session snapshot model** — immutable `<session>` with validated safe id,
+   metadata plist, chronological `<message>` list, and chronological
+   `<model-step>`/`<tool-step>` list; `make-session`, readers, counts, and
+   `session-from-agent` snapshot capture.
+2. **Pluggable store protocol** — `<session-store>` and generic
+   `session-store-save`, `session-store-load`, `session-store-delete`,
+   `session-store-ids`, `session-store-contains-p`; context key
+   `+session-store-context-key+`, `install-session-store`,
+   `context-session-store`.
+3. **Memory and file stores** — insertion-ordered
+   `<memory-session-store>`; `<file-session-store>` with safe session-id
+   filenames, atomic temp-file replacement, deterministic sorted ids, unknown
+   session handling, wrapped I/O errors, and strict malformed-file rejection.
+4. **Safe serialization** — versioned S-expression format for messages, tool
+   calls, completion requests/responses, token usage, tool
+   definitions/parameters, trace steps, and condition metadata; files read with
+   `*read-eval*` NIL, copied standard readtable, trailing-data rejection, id
+   match checks, and size-safe id validation preventing traversal.
+5. **Replay and inspection** — `restore-session-conversation`,
+   `restore-session-trace`, `<session-replay>`/`replay-session`,
+   `session-summary`, `describe-session`; replayed conditions retain original
+   type name and message via `session-replayed-condition`.
+6. **Agent integration helpers** — `save-session-with-context`,
+   `load-session-with-context`, `persist-agent-session`,
+   `persist-agent-session-with-context`.
+7. **Session tests** — `:lisp-harness.session` FiveAM suite covering validation,
+   snapshots, summaries, memory/file round trips, malformed/eval-injection/
+   traversal files, condition replay, context resolution, and replay isolation.
+
+**Acceptance verification:** `./scripts/check.sh` passes with zero compiler
+warnings and all checks passing; dependency direction remains one-way
+(`kernel ← tools ← llm ← agent ← session`).
+
+## M6 — Skills, workflows, and subagents (next)
 
 - Skill loading and selection.
 - Workflow definitions over agent steps.
