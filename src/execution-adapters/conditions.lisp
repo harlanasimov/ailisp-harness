@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution-adapters)
+(in-package #:lisp-harness.execution.adapters)
 
 (define-condition execution-error (harness-error)
   ((reason :initarg :reason :reader execution-error-reason))

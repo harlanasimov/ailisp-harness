@@ -81,7 +81,7 @@ CLI `--image`/`--file` ingestion converts attachment failures into
 
 ## Advanced execution conditions (M25.3)
 
-`lisp-harness.execution-adapters` defines `execution-error` with:
+`lisp-harness.execution.adapters` defines `execution-error` with:
 
 - `invalid-execution-config` — invalid terminal/run_code/worktree config,
   missing executables, invalid language templates, or unsafe worktree directory.
@@ -139,7 +139,7 @@ responses to the server; HTTP server-initiated requests fail closed with
 
 ## Provider routing and remote client conditions (M25.5)
 
-`lisp-harness.providers` adds:
+`lisp-harness.llm.providers` adds:
 
 - `invalid-model-route` (subclass of `invalid-provider-config`) — invalid route
   id/targets/fallback kinds/feature requirements, self-targeting or nested

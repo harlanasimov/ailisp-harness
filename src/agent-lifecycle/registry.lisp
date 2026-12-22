@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent-lifecycle)
+(in-package #:lisp-harness.agent.lifecycle)
 
 (defparameter +agent-instance-states+
   '(:created :initializing :ready :running :waiting :pausing :paused

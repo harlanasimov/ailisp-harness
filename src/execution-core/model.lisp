@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution-core)
+(in-package #:lisp-harness.execution.core)
 
 (defun %execution-invalid-request (reason)
   (error 'invalid-execution-request :reason reason))

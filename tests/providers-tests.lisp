@@ -3,7 +3,7 @@
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-bsd-sockets))
 
-(in-suite :lisp-harness.providers)
+(in-suite :lisp-harness.llm.providers)
 
 ;;; Test utilities
 

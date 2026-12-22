@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.providers)
+(in-package #:lisp-harness.llm.providers)
 
 (defun make-http-request (&key (method :post) url headers body
                                (timeout 60) (idle-timeout 30)

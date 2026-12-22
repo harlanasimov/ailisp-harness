@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.providers)
+(in-package #:lisp-harness.llm.providers)
 
 ;;; Model capabilities
 

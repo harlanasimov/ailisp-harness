@@ -187,7 +187,7 @@
                 #:json-array-p
                 #:json-key->string
                 #:lisp-value->json)
-  (:import-from #:lisp-harness.event-registry
+  (:import-from #:lisp-harness.event.registry
                 #:current-event-registry
                 #:register-event-handler
                 #:call-event-handler)

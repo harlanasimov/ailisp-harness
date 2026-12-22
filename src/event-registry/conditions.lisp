@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.event-registry)
+(in-package #:lisp-harness.event.registry)
 
 (define-condition event-registry-error (harness-error)
   ((reason :initarg :reason

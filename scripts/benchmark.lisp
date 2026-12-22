@@ -2,14 +2,14 @@
 (require :asdf)
 (let* ((root (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*))))
   (asdf:load-asd (merge-pathnames "lisp-harness.asd" root))
-  (asdf:load-system "lisp-harness/runtime")
-  (asdf:load-system "lisp-harness/observability")
-  (asdf:load-system "lisp-harness/providers"))
+  (asdf:load-system "lisp-harness-runtime")
+  (asdf:load-system "lisp-harness-observability")
+  (asdf:load-system "lisp-harness-providers"))
 
 (defpackage #:lisp-harness-benchmark
   (:use #:cl #:lisp-harness.kernel #:lisp-harness.agent #:lisp-harness.session
         #:lisp-harness.llm #:lisp-harness.tools #:lisp-harness.runtime
-        #:lisp-harness.observability #:lisp-harness.providers))
+        #:lisp-harness.observability #:lisp-harness.llm.providers))
 
 (in-package #:lisp-harness-benchmark)
 

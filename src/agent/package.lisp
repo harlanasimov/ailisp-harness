@@ -122,7 +122,7 @@
                 #:platform-universal-time
                 #:platform-now
 )
-  (:import-from #:lisp-harness.event-registry
+  (:import-from #:lisp-harness.event.registry
                 #:current-event-registry
                 #:register-event-handler
                 #:dispatch-event-handlers

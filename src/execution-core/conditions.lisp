@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution-core)
+(in-package #:lisp-harness.execution.core)
 
 (define-condition execution-core-error (harness-error)
   ((reason :initarg :reason

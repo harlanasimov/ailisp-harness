@@ -8,8 +8,8 @@
        (root (uiop:pathname-parent-directory-pathname scripts-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "lisp-harness.asd" root))
-    (asdf:load-system "lisp-harness/management")
-    (asdf:load-system "lisp-harness/tools")))
+    (asdf:load-system "lisp-harness-management")
+    (asdf:load-system "lisp-harness-tools")))
 
 (defpackage #:lisp-harness-market-mcp-health
   (:use #:cl)
@@ -31,7 +31,7 @@
   (:import-from #:lisp-harness.integrations
                 #:mcp-server-config-id
                 #:mcp-tool-id)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.llm.providers
                 #:json-decode
                 #:json-object-p
                 #:json-object-entries

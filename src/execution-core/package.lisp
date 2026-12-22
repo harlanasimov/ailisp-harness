@@ -1,4 +1,4 @@
-(defpackage #:lisp-harness.execution-core
+(defpackage #:lisp-harness.execution.core
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error

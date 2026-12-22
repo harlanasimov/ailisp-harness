@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent-lifecycle)
+(in-package #:lisp-harness.agent.lifecycle)
 
 (define-condition agent-lifecycle-error (harness-error)
   ()

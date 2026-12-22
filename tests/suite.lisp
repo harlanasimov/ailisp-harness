@@ -47,7 +47,7 @@
   :in :lisp-harness
   :description "LLM provider abstraction tests.")
 
-(def-suite :lisp-harness.providers
+(def-suite :lisp-harness.llm.providers
   :in :lisp-harness
   :description "Concrete provider adapters, HTTP transport, credentials, and configuration tests.")
 
@@ -155,7 +155,7 @@
   :in :lisp-harness
   :description "M25.2 multimodal attachments, bounded store, read_image, and provider payload tests.")
 
-(def-suite :lisp-harness.execution-adapters.m25
+(def-suite :lisp-harness.execution.adapters.m25
   :in :lisp-harness
   :description "M25.3 persistent terminal/PTY, sandboxed run_code, browser/computer adapters, and worktree tests.")
 
@@ -203,7 +203,7 @@
   :in :lisp-harness
   :description "M30 injectable platform runtime primitives and deterministic fixtures tests.")
 
-(def-suite :lisp-harness.event-registry
+(def-suite :lisp-harness.event.registry
   :in :lisp-harness
   :description "M30 event descriptors, versioning/upcasting, and registered handler dispatch tests.")
 

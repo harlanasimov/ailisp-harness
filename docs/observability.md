@@ -48,7 +48,7 @@ without needing a control host roundtrip. The reference is immutable-on-read
 
 ## OTLP/HTTP JSON export
 
-`lisp-harness/observability` provides `<otlp-exporter>` and:
+`lisp-harness-observability` provides `<otlp-exporter>` and:
 
 - `otlp-log-payload` — builds an OTLP `resourceLogs` JSON structure with
   resource attributes (service name/version), scope metadata, and log records
@@ -109,7 +109,7 @@ session log.
 
 ## Generic telemetry collector and optional OTLP bridge (M31)
 
-`lisp-harness/telemetry` provides the internal instrumentation model:
+`lisp-harness-telemetry` provides the internal instrumentation model:
 
 - `<telemetry-context>` carries trace, span, parent span, correlation, session,
   agent, run, task, runtime, and request IDs; `telemetry-context-child` creates
@@ -129,7 +129,7 @@ session log.
   execution, MCP/LSP request, and execution facade operations record spans and
   metrics. Parallel tool workers inherit the captured context/collector.
 
-`lisp-harness/observability` keeps the existing session-log OTLP APIs and adds
+`lisp-harness-observability` keeps the existing session-log OTLP APIs and adds
 an optional bridge:
 
 - `<otlp-telemetry-exporter>` (`make-otlp-telemetry-exporter`) implements the
@@ -142,7 +142,7 @@ an optional bridge:
   derive `/v1/logs` from the base/logs endpoint; export failures surface as
   typed errors and are counted by the collector health/export summary.
 - OTLP remains optional: no OTLP/protobuf/gRPC/background exporter dependency is
-  added to `lisp-harness/telemetry`, model gateway, agents, tools, or providers.
+  added to `lisp-harness-telemetry`, model gateway, agents, tools, or providers.
 
 ## Deterministic replay and benchmark fixtures
 

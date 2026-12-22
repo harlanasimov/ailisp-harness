@@ -13,24 +13,24 @@
         (*compile-verbose* nil)
         (*load-verbose* nil))
     (dolist (system '("lisp-harness"
-                      "lisp-harness/security"
-                      "lisp-harness/execution-core"
-                      "lisp-harness/tools"
-                      "lisp-harness/llm"
-                      "lisp-harness/agent"
-                      "lisp-harness/session"
-                      "lisp-harness/context"
-                      "lisp-harness/persistence"
-                      "lisp-harness/agent-lifecycle"
-                      "lisp-harness/orchestration"
-                      "lisp-harness/control"
-                      "lisp-harness/providers"
-                      "lisp-harness/integrations"
-                      "lisp-harness/builtins"
-                      "lisp-harness/runtime"
-                      "lisp-harness/observability"
-                      "lisp-harness/cli"
-                      "lisp-harness/plugin-example"))
+                      "lisp-harness-security"
+                      "lisp-harness-execution-core"
+                      "lisp-harness-tools"
+                      "lisp-harness-llm"
+                      "lisp-harness-agent"
+                      "lisp-harness-session"
+                      "lisp-harness-context"
+                      "lisp-harness-persistence"
+                      "lisp-harness-agent-lifecycle"
+                      "lisp-harness-orchestration"
+                      "lisp-harness-control"
+                      "lisp-harness-providers"
+                      "lisp-harness-integrations"
+                      "lisp-harness-builtins"
+                      "lisp-harness-runtime"
+                      "lisp-harness-observability"
+                      "lisp-harness-cli"
+                      "lisp-harness-plugin-example"))
       (asdf:load-system system :force t))
     (asdf:load-system "lisp-harness-tests"))
   (let ((result (uiop:symbol-call :fiveam :run :lisp-harness)))

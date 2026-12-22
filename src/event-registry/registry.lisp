@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.event-registry)
+(in-package #:lisp-harness.event.registry)
 
 (defun %invalid-entry (type control &rest arguments)
   (error 'invalid-event-registry-entry

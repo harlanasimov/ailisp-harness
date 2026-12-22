@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.providers)
+(in-package #:lisp-harness.llm.providers)
 
 (defparameter +provider-config-keys+
   (config-schema-domain-keys (default-config-schema-registry) :provider)

@@ -252,7 +252,7 @@
          (request (make-completion-request
                    :model "oa-model"
                    :messages (list (make-message :user "hi"))))
-         (body (lisp-harness.providers::%openai-request-body provider request nil))
+         (body (lisp-harness.llm.providers::%openai-request-body provider request nil))
          (summary (provider-config-summary provider)))
     (is (search "\"reasoning_effort\":\"high\"" body))
     (is (eq :high (getf summary :reasoning-effort)))

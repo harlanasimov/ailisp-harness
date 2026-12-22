@@ -12,11 +12,11 @@ session-level chat**:
 - **Session is the sole business persistence core.** Messages, turns, tool
   calls, trace entries, token usage, compaction events, history projections,
   recovery, fork/export/replay, and fixtures are event-sourced in
-  `lisp-harness/session`.
+  `lisp-harness-session`.
 - **Context is an independent runtime capability.** Context assembly,
   workspace instructions, prompt sections, context governance, token budgets,
   compaction, artifacts, and context controller seams live in
-  `lisp-harness/context` and the agent runtime; they consume session history but
+  `lisp-harness-context` and the agent runtime; they consume session history but
   are not a second persistence business model.
 - **Current focus:** sessions, messages, recovery, and history management.
 - **Explicitly deferred to later RFCs (for example RFC-0007 / M36):**
@@ -135,10 +135,10 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 The latest full quality gate (`./scripts/check.sh`) recorded:
 
 - SBCL/ASDF compilation with zero compiler warnings.
-- 9614 FiveAM checks: 9612 passed, 2 opt-in live-provider skips, 0 failures.
+- 9760 FiveAM checks: 9758 passed, 2 opt-in live-provider skips, 0 failures.
 - M31 gateway suite: 278 checks; M32 security/execution suite: 682 checks;
   M33 persistence suite: 342 checks; M35 suite: 782 checks; architecture boundary
-  suite: 477 checks; 6 Emacs ERT tests.
+  suite: 623 checks; 6 Emacs ERT tests.
 - Documentation consistency check (16 headings, 11 code blocks, 62 relative
   links), release, CLI, benchmark/stability, and coverage (66.9%) checks passed.
 

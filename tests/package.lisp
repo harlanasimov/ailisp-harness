@@ -2,12 +2,12 @@
   (:use #:cl #:fiveam #:lisp-harness.kernel #:lisp-harness.json #:lisp-harness.config #:lisp-harness.tools
         #:lisp-harness.llm #:lisp-harness.agent #:lisp-harness.session
         #:lisp-harness.context #:lisp-harness.orchestration #:lisp-harness.control
-        #:lisp-harness.providers #:lisp-harness.cli
+        #:lisp-harness.llm.providers #:lisp-harness.cli
         #:lisp-harness.integrations #:lisp-harness.observability
         #:lisp-harness.runtime #:lisp-harness.builtins
         #:lisp-harness.management #:lisp-harness.protocols
-        #:lisp-harness.attachments #:lisp-harness.execution-adapters #:lisp-harness.persistence
-        #:lisp-harness.agent-lifecycle)
+        #:lisp-harness.attachments #:lisp-harness.execution.adapters #:lisp-harness.persistence
+        #:lisp-harness.agent.lifecycle)
   (:import-from #:lisp-harness.plugin.example
                 #:+greeting-service-key+
                 #:<example-plugin>
@@ -151,7 +151,7 @@
                 #:effective-capabilities
                 #:register-capability-revocation-listener
                 #:unregister-capability-revocation-listener)
-  (:import-from #:lisp-harness.execution-core
+  (:import-from #:lisp-harness.execution.core
                 #:<execution-profile>
                 #:make-execution-profile
                 #:execution-profile-id
@@ -436,7 +436,7 @@
                 #:execution-security-denied-decision
                 #:execution-security-denied-reason
                 #:execution-profile-denied)
-  (:import-from #:lisp-harness.event-registry
+  (:import-from #:lisp-harness.event.registry
                 #:<event-descriptor>
                 #:event-descriptor-type
                 #:event-descriptor-version

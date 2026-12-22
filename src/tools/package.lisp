@@ -59,7 +59,7 @@
                 #:policy-decision-constraint
                 #:policy-decision-data
                 #:context-security-manager)
-  (:import-from #:lisp-harness.execution-core
+  (:import-from #:lisp-harness.execution.core
                 #:<execution-service>
                 #:<execution-result>
                 #:make-execution-request

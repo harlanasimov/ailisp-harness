@@ -28,7 +28,7 @@
   (let* ((manifest (merge-pathnames "example/plugin.sexp" (plugins-directory)))
          (descriptor (load-plugin-descriptor manifest)))
     (is (eq :example (plugin-descriptor-id descriptor)))
-    (is (string= "lisp-harness/plugin-example"
+    (is (string= "lisp-harness-plugin-example"
                  (plugin-descriptor-system descriptor)))
     (is (string= "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                  (plugin-descriptor-factory descriptor)))
@@ -118,7 +118,7 @@
 (test load-plugin-system-wraps-asdf-errors
   (let* ((descriptor (make-plugin-descriptor
                       :id :missing
-                      :system "lisp-harness/definitely-missing-system"
+                      :system "lisp-harness-definitely-missing-system"
                       :factory "CL:IDENTITY"))
          (catalog (make-plugin-catalog :descriptors (list descriptor))))
     (handler-case
@@ -127,12 +127,12 @@
           (fail "Expected PLUGIN-LOAD-ERROR to be signaled."))
       (plugin-load-error (condition)
         (is (eq :missing (plugin-load-error-plugin-id condition)))
-        (is (string= "lisp-harness/definitely-missing-system"
+        (is (string= "lisp-harness-definitely-missing-system"
                      (plugin-load-error-system condition)))
         (is (typep (plugin-load-error-cause condition) 'error))))))
 
 (test catalog-load-validates-factory-and-instance
-  (let* ((system "lisp-harness/plugin-example")
+  (let* ((system "lisp-harness-plugin-example")
          (catalog
            (make-plugin-catalog
             :descriptors

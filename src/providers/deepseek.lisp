@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.providers)
+(in-package #:lisp-harness.llm.providers)
 
 (defclass <deepseek-provider> (<http-llm-provider>)
   ((api-version :initarg :api-version

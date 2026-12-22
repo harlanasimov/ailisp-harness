@@ -1,0 +1,45 @@
+(asdf:defsystem "lisp-harness-orchestration"
+  :description "Skill loading/selection, agent descriptors, task graphs, scheduling, handoffs, supervisors, versioned workflow graphs, and isolated budgeted subagent orchestration."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness-platform" "lisp-harness-security"
+               "lisp-harness-execution-core"
+               "lisp-harness-tools" "lisp-harness-llm" "lisp-harness-agent"
+               "lisp-harness-session")
+  :pathname "src/orchestration"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "util")
+               (:file "budget")
+               (:file "agent-registry")
+               (:file "message")
+               (:file "skill")
+               (:file "skill-catalog")
+               (:file "task")
+               (:file "planning")
+               (:file "scheduler")
+               (:file "handoff")
+               (:file "supervisor")
+               (:file "workflow-definition")
+               (:file "workflow-run")
+               (:file "workflow-version-definition")
+               (:file "workflow-version-events")
+               (:file "workflow-version-activity")
+               (:file "workflow-version-run")
+               (:file "result-aggregation")
+               (:file "blackboard")
+               (:file "selection")
+               (:file "coordination-run")
+               (:file "coordinator")
+               (:file "coordination-strategy")
+               (:file "coordination-strategies")
+               (:file "group")
+               (:file "subagent")
+               (:file "subagent-runtime")
+               (:file "projection")
+               (:file "product-runtime")
+               (:file "product-planning-tools")
+               (:file "product-subagent-tools")
+               (:file "product-workflow-tools")
+               (:file "product-job-task-tools")
+               (:file "product-tools")))

@@ -87,7 +87,7 @@
                 #:http-transport-error-message
                 #:http-transport-unavailable
                 #:transport-error-reason)
-  (:import-from #:lisp-harness.execution-adapters
+  (:import-from #:lisp-harness.execution.adapters
                 #:<advanced-execution>
                 #:make-advanced-execution
                 #:advanced-execution-workspace-for

@@ -7,8 +7,8 @@
        (root (uiop:pathname-parent-directory-pathname scripts-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "lisp-harness.asd" root))
-    (asdf:load-system "lisp-harness/management")
-    (asdf:load-system "lisp-harness/providers")))
+    (asdf:load-system "lisp-harness-management")
+    (asdf:load-system "lisp-harness-providers")))
 
 (defpackage #:lisp-harness-live-acceptance
   (:use #:cl)
@@ -22,7 +22,7 @@
                 #:runtime-config-workspace-root)
   (:import-from #:lisp-harness.integrations
                 #:mcp-server-config-id)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.llm.providers
                 #:make-provider-from-config
                 #:provider-config-summary
                 #:provider-credential-available-p

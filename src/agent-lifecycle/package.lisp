@@ -1,4 +1,4 @@
-(defpackage #:lisp-harness.agent-lifecycle
+(defpackage #:lisp-harness.agent.lifecycle
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error

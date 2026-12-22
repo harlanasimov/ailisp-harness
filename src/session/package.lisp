@@ -361,7 +361,7 @@
                 #:platform-sync-stream
                 #:platform-sync-directory
 )
-  (:import-from #:lisp-harness.event-registry
+  (:import-from #:lisp-harness.event.registry
                 #:current-event-registry
                 #:unknown-event-type
                 #:register-event-type

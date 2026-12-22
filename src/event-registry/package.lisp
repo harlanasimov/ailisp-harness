@@ -1,4 +1,4 @@
-(defpackage #:lisp-harness.event-registry
+(defpackage #:lisp-harness.event.registry
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error)

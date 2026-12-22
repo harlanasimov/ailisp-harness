@@ -1,16 +1,16 @@
 (asdf:defsystem "lisp-harness-tests"
   :description "FiveAM test suite for lisp-harness."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/platform" "lisp-harness/event-registry" "lisp-harness/config" "lisp-harness/json" "lisp-harness/transport"
-               "lisp-harness/ir" "lisp-harness/security" "lisp-harness/execution-core" "lisp-harness/tools" "lisp-harness/telemetry" "lisp-harness/llm"
-               "lisp-harness/agent" "lisp-harness/session"
-               "lisp-harness/context"
-               "lisp-harness/orchestration" "lisp-harness/control"
-               "lisp-harness/cli"
-               "lisp-harness/plugin-example" "lisp-harness/providers"
-               "lisp-harness/integrations" "lisp-harness/observability"
-               "lisp-harness/persistence" "lisp-harness/agent-lifecycle" "lisp-harness/runtime" "lisp-harness/builtins"
-               "lisp-harness/management" "lisp-harness/protocols" "lisp-harness/services" "lisp-harness/attachments" "lisp-harness/execution-adapters" "fiveam")
+  :depends-on ("lisp-harness" "lisp-harness-platform" "lisp-harness-event-registry" "lisp-harness-config" "lisp-harness-json" "lisp-harness-transport"
+               "lisp-harness-ir" "lisp-harness-security" "lisp-harness-execution-core" "lisp-harness-tools" "lisp-harness-telemetry" "lisp-harness-llm"
+               "lisp-harness-agent" "lisp-harness-session"
+               "lisp-harness-context"
+               "lisp-harness-orchestration" "lisp-harness-control"
+               "lisp-harness-cli"
+               "lisp-harness-plugin-example" "lisp-harness-providers"
+               "lisp-harness-integrations" "lisp-harness-observability"
+               "lisp-harness-persistence" "lisp-harness-agent-lifecycle" "lisp-harness-runtime" "lisp-harness-builtins"
+               "lisp-harness-management" "lisp-harness-protocols" "lisp-harness-services" "lisp-harness-attachments" "lisp-harness-execution-adapters" "fiveam")
   :pathname "tests"
   :serial t
   :components ((:file "package")

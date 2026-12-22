@@ -41,18 +41,33 @@
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
+### ASDF system and package naming standardization
+
+- Standardized every subsystem ASDF definition on RFC-aligned hyphenated names
+  (`lisp-harness-<component>`) and split each definition into its own
+  `lisp-harness-<component>.asd` file; `lisp-harness.asd` remains the primary
+  kernel system and loads sibling definitions for single-entry workflows.
+- Standardized package names on dot-separated hierarchy:
+  `lisp-harness.event.registry`, `lisp-harness.execution.core`,
+  `lisp-harness.execution.adapters`, `lisp-harness.agent.lifecycle`, and
+  `lisp-harness.llm.providers`; slash system names and hyphenated package
+  segments were removed as a hard switch.
+- Added an architecture convention test enforcing the naming scheme, and
+  synchronized build scripts, tests, plugin manifests, and documentation
+  (ADR-0094).
+
 ### Module naming alignment
 
-- Renamed `lisp-harness/agent-runtime` → `lisp-harness/agent-lifecycle`
-  (`src/agent-lifecycle/`, package `lisp-harness.agent-lifecycle`),
-  `lisp-harness/execution-protocol` → `lisp-harness/execution-core`
-  (`src/execution-core/`, package `lisp-harness.execution-core`), and
-  `lisp-harness/execution` → `lisp-harness/execution-adapters`
-  (`src/execution-adapters/`, package `lisp-harness.execution-adapters`) to
+- Renamed `lisp-harness-agent-runtime` → `lisp-harness-agent-lifecycle`
+  (`src/agent-lifecycle/`, package `lisp-harness.agent.lifecycle`),
+  `lisp-harness/execution-protocol` → `lisp-harness-execution-core`
+  (`src/execution-core/`, package `lisp-harness.execution.core`), and
+  `lisp-harness/execution` → `lisp-harness-execution-adapters`
+  (`src/execution-adapters/`, package `lisp-harness.execution.adapters`) to
   clarify core/adapters/lifecycle layering.
 - Renamed condition bases to `agent-lifecycle-error` /
   `execution-core-error`, internal lifecycle helpers to `agent-lifecycle-*`,
-  and the FiveAM suite to `:lisp-harness.execution-adapters.m25`. This is a
+  and the FiveAM suite to `:lisp-harness.execution.adapters.m25`. This is a
   hard switch with no legacy aliases; ASDF systems, packages, tests, scripts,
   and documentation were updated together (ADR-0093).
 
@@ -140,7 +155,7 @@
   `:execution-ledger` for automatic per-agent sync, and root budgets charge
   backend usage. M32 suite: 682 checks; M35 suite: 782 checks.
 - **Verification:** `./scripts/check.sh` passes with zero compiler warnings,
-  9614 FiveAM checks (9612 pass, 2 opt-in live-provider skips, 0 failures),
+  9760 FiveAM checks (9758 pass, 2 opt-in live-provider skips, 0 failures),
   6 Emacs ERT tests, coverage gate (66.9%), and reproducible release checks.
 
 ### RFC-0005 advanced selection and persistent collaboration follow-up
@@ -182,7 +197,7 @@ release smoke checks.
 
 ### Highlights
 
-- **Agent lifecycle:** new `lisp-harness/agent-lifecycle` system (main/platform/IR/
+- **Agent lifecycle:** new `lisp-harness-agent-lifecycle` system (main/platform/IR/
   LLM/agent/session/persistence only) splits immutable/versioned
   `<agent-definition>` records (normalized data, content hash, snapshot IDs)
   from `<agent-instance>` and `<agent-run>` state machines with explicit
@@ -208,7 +223,7 @@ release smoke checks.
   `kernel-upgrade-plugin`; service contracts carry dotted numeric versions.
   Management plugin store serialization/why/doctor and `plugin-store-upgrade`
   expose the extended metadata/operations.
-- **Runtime capability provider registration:** `lisp-harness/runtime` adds a
+- **Runtime capability provider registration:** `lisp-harness-runtime` adds a
   version-checked capability registry with context-injected providers and
   `<runtime-capability-plugin>` lifecycle registration/unregistration/health.
   `make-runtime` now resolves prompt registry, content/attachment stores,
@@ -233,7 +248,7 @@ release smoke checks.
 
 ### Highlights
 
-- **Persistence system:** new `lisp-harness/persistence` system (main/platform/
+- **Persistence system:** new `lisp-harness-persistence` system (main/platform/
   agent/session only) defines `<persistent-entity>`/`<persistent-record>`,
   `<state-repository>` generics with optimistic concurrency and transaction
   seams, memory/file state repositories, append-only `<event-store>` with
@@ -275,7 +290,7 @@ release smoke checks.
 
 ### Highlights
 
-- **Security Manager:** new `lisp-harness/security` system (main + platform
+- **Security Manager:** new `lisp-harness-security` system (main + platform
   only) defines `<security-principal>`, `<security-request>`,
   `<policy-decision>` (`:allow`/`:deny`/`:require-approval`/
   `:allow-with-constraints`, reason, matched rules, obligations, approval flag,
@@ -284,7 +299,7 @@ release smoke checks.
   using restrictive precedence, merges matched policy ids/obligations,
   `combine-policy-decisions`, `explain-policy-decision`, policy
   registration/removal/lookup, and context injection are available.
-- **Execution core and service:** new `lisp-harness/execution-core`
+- **Execution core and service:** new `lisp-harness-execution-core`
   system (main + platform + security) defines validated execution profiles
   (isolation `:L0`–`:L5`, allowed operations, filesystem/network/process/
   resource/secret/audit policies plus default/trusted/restricted-shell/
@@ -296,7 +311,7 @@ release smoke checks.
   selects/auto-starts backends, evaluates or combines security decisions
   against its manager, reports backend health, closes/disposes backends, and
   installs through the context.
-- **Tool pipeline migration:** `lisp-harness/tools` now depends on security and
+- **Tool pipeline migration:** `lisp-harness-tools` now depends on security and
   execution-core. Executors/execution contexts carry explicit security
   manager/decision/execution-service fields; `security-policy-denied` subclasses
   `tool-permission-denied`; the pipeline evaluates `:tool-call` policy decisions
@@ -306,7 +321,7 @@ release smoke checks.
   obligations, and `run-tool-process` executes through the `:local-process`
   function backend/service (with a fresh local service fallback) while
   preserving tool result/error shapes.
-- **Execution/runtime migration:** `lisp-harness/execution-adapters` registers
+- **Execution/runtime migration:** `lisp-harness-execution-adapters` registers
   `:terminal`, `:browser`, `:computer`, `:worktree`, and `:local-process`
   backends on a shared execution service; terminal/browser/computer/worktree
   facades keep their telemetry spans/metrics, evaluate Security Manager
@@ -337,14 +352,14 @@ release smoke checks.
 
 ### Highlights
 
-- **Telemetry foundation:** new `lisp-harness/telemetry` system provides
+- **Telemetry foundation:** new `lisp-harness-telemetry` system provides
   `<telemetry-context>` correlation (trace/span/parent/correlation/session/
   agent/run/task/runtime/request IDs), child overrides, `<telemetry-span>`,
   `<telemetry-metric>`, `<telemetry-log>`, a bounded thread-safe
   `<telemetry-collector>` with drop counters/health/flush/shutdown, dynamic
   context/collector binding helpers, and an optional exporter generic protocol.
   It depends only on the main system and platform.
-- **Model gateway:** `lisp-harness/llm` now owns model capability metadata,
+- **Model gateway:** `lisp-harness-llm` now owns model capability metadata,
   provider introspection, routing/fallback policy, `<model-request-context>`,
   and `<model-gateway>` with ordered middleware (deadline validation, token
   budgets, telemetry metadata), capability validation, request lifecycle,
@@ -381,7 +396,7 @@ smoke checks.
 
 ### Highlights
 
-- **Application service facade:** new `lisp-harness/services` system owns the
+- **Application service facade:** new `lisp-harness-services` system owns the
   safe `<headless-profile>` loader, CLI attachment policy, and
   `<application-service>` with session, agent, approval/question,
   orchestration, management, diagnostics, event, transport, and export
@@ -425,14 +440,14 @@ smoke checks.
 
 ### Highlights
 
-- **Platform primitives:** new dependency-free `lisp-harness/platform` system
+- **Platform primitives:** new dependency-free `lisp-harness-platform` system
   provides injectable clocks/deadlines/sleepers, thread-safe locks, atomics,
   cancellation tokens, workers/schedulers, process signaling, and file sync/
   metadata operations. Native SBCL/POSIX implementations are default; a fake
   platform/clock and manual FIFO scheduler provide deterministic tests. Core
   modules no longer call `sb-thread`, `sb-ext:with-timeout`, `sb-posix`,
   `get-internal-real-time`, `get-universal-time`, or bare `sleep` directly.
-- **Event registry:** new `lisp-harness/event-registry` system registers
+- **Event registry:** new `lisp-harness-event-registry` system registers
   descriptor metadata, versions, encoders/decoders, and ordered upcasters for
   all 23 built-in session events. v1 remains implicit in encoded envelopes for
   byte-compatible old logs/fixtures; missing versions decode as v1 and future/
@@ -443,7 +458,7 @@ smoke checks.
   NDJSON envelopes dispatch through registered handlers with priority/fallback
   semantics and dynamic registry overrides.
 - **Tests/docs:** new `:lisp-harness.platform` (64 checks) and
-  `:lisp-harness.event-registry` (136 checks) suites plus M30 architecture
+  `:lisp-harness.event.registry` (136 checks) suites plus M30 architecture
   boundary checks; ADR-0082 and architecture/roadmap/user-guide/README docs
   updated. No CLI or profile behavior changed.
 
@@ -459,7 +474,7 @@ release smoke checks.
 
 ### Highlights
 
-- **Schema registry:** new `lisp-harness/config` system with declarative
+- **Schema registry:** new `lisp-harness-config` system with declarative
   `<config-field>`/`<config-domain>`/`<config-schema-registry>` metadata,
   domain inheritance, defaults, type/range/enum/required/control/secret flags,
   nested child/item domain validation, built-in normalizers, and effective
@@ -492,14 +507,14 @@ release smoke checks.
 
 ### Highlights
 
-- **M26 shared model/tool IR:** introduced `lisp-harness/ir` and moved
+- **M26 shared model/tool IR:** introduced `lisp-harness-ir` and moved
   tool-call/tool-parameter/tool-definition classes, constructors, and base
-  validation conditions out of `lisp-harness/tools`. `llm` and `providers` now
+  validation conditions out of `lisp-harness-tools`. `llm` and `providers` now
   depend on `ir` instead of `tools`, with tools re-exporting the shared API for
   compatibility.
-- **M27 shared JSON and transport:** introduced `lisp-harness/json` (canonical
+- **M27 shared JSON and transport:** introduced `lisp-harness-json` (canonical
   JSON parser/encoder, key/value conversion, schema validation) and
-  `lisp-harness/transport` (shared JSON-RPC codec/client, line and
+  `lisp-harness-transport` (shared JSON-RPC codec/client, line and
   Content-Length framing, bounded cancellable process runner with process-tree
   cleanup, and shared curl HTTP transport). Providers, protocols, integrations,
   builtins, CLI, and observability now consume the shared primitives while
@@ -782,7 +797,7 @@ no protobuf/gRPC/async retry queue.
 - **Conditions/exports:** `mcp-authorization-error`, `mcp-capability-error`,
   `mcp-sampling-error`, `mcp-elicitation-error`, `lsp-capability-error`,
   `lsp-edit-error`; new client/manager/config/tool API exports in
-  `lisp-harness/integrations`, plus `%base64-encode-string`/`%form-urlencode`
+  `lisp-harness-integrations`, plus `%base64-encode-string`/`%form-urlencode`
   helpers.
 - **Tests/fixtures:** deterministic mock MCP (`advanced` behavior with prompts,
   subscriptions, server-initiated callbacks) and mock LSP (document store,
@@ -809,7 +824,7 @@ failures surface as `tool-outcome-unknown`.
 
 ### Highlights
 
-- New `lisp-harness/execution-adapters` ASDF system (`src/execution-adapters/`):
+- New `lisp-harness-execution-adapters` ASDF system (`src/execution-adapters/`):
   `<terminal-config>`/`<terminal-manager>` persistent PTY/pipe shell sessions
   with bounded pending buffers/output, cancellation-aware waits, limits, and
   runtime-owned cleanup; `<run-code-config>` external language allowlist
@@ -840,7 +855,7 @@ failures surface as `tool-outcome-unknown`.
   `/dev/null` writes required by git.
 - Browser network actions validate HTTP(S) URLs and require sandbox
   `:allow-network-p`; adapter results are JSON, with no raw graphics payloads.
-- New FiveAM suite `:lisp-harness.execution-adapters.m25` (173 checks) covers config/
+- New FiveAM suite `:lisp-harness.execution.adapters.m25` (173 checks) covers config/
   schema/wiring, persistent pipe/PTY terminal state/bounds/policy, run_code
   languages/bounds/approval/sandbox/timeout/cleanup, browser/computer adapters/
   network policy/audit, worktree create/enter/exit/remove/symlink rejection, and
@@ -853,7 +868,7 @@ failures surface as `tool-outcome-unknown`.
 
 `./scripts/check.sh` passes with zero compiler warnings, 5693 FiveAM checks
 (5691 passed, 2 opt-in live-provider skips, 0 failures), 173 checks in the new
-`:lisp-harness.execution-adapters.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+`:lisp-harness.execution.adapters.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
 benchmark gate, coverage gate, and reproducible release/executable smoke checks.
 Known M25.3 limits: terminal tools capture text without terminal emulation and
 share sessions per runtime; PTY is SBCL/POSIX-only; `run_code` has no live
@@ -867,7 +882,7 @@ hooks/instructions, and create/remove need high-risk approval.
 
 ### Highlights
 
-- New `lisp-harness/attachments` ASDF system (`src/attachments/`): base64
+- New `lisp-harness-attachments` ASDF system (`src/attachments/`): base64
   encode/decode, FNV-1a digest, PNG/JPEG/GIF/WebP media sniffing, immutable
   `<attachment>` records (`attachment://id` locators), and a bounded memory- or
   file-backed `<attachment-store>` (defaults: 8 files, 2 MiB/image, 1 MiB/file,
@@ -929,7 +944,7 @@ wire string bound.
 
 ### Highlights
 
-- New `lisp-harness/protocols` ASDF system (`src/protocols/`): JSON-RPC 2.0
+- New `lisp-harness-protocols` ASDF system (`src/protocols/`): JSON-RPC 2.0
   codec, standard error/control-code mapping, minimal line-oriented
   `<json-rpc-client>`, JSON/control wire conversion, and `<control-adapter>`
   authenticating internal calls through the M16 control host.
@@ -973,7 +988,7 @@ external authorization.
 
 ### Highlights
 
-- Layered safe profile composition in new `lisp-harness/management` system
+- Layered safe profile composition in new `lisp-harness-management` system
   (`src/management/profile.lisp`): shipped defaults, `headless`/`tui`/`serve`
   compositions (`--composition`), `:extends` inheritance chains, profile
   `:patches`, repeatable CLI `--patch FILE` overlays, ordered provenance layers,
@@ -1171,7 +1186,7 @@ archive/executable smoke checks.
 
 ### Highlights
 
-- New `lisp-harness/builtins` ASDF system (`src/builtins/`) registered by
+- New `lisp-harness-builtins` ASDF system (`src/builtins/`) registered by
   `make-runtime` with the default tool catalog: `read`, `write`, `edit`,
   `apply_patch`, `glob`, `grep`, `bash`, `web_fetch`, `web_search`,
   `ask_user_question`, and `read_artifact`.
@@ -1205,7 +1220,7 @@ CLI smoke checks, benchmark gate, coverage 23023/36147 lines (63.7%, minimum
 
 ### Highlights
 
-- New `lisp-harness/runtime` ASDF system: validated `<runtime-config>`, runtime
+- New `lisp-harness-runtime` ASDF system: validated `<runtime-config>`, runtime
   assembly, context/tool/MCP/LSP wiring, default agent factory, effective
   config/diagnostics.
 - Safe Profile v2 keys for workspace/instructions, additional roots,
@@ -1239,7 +1254,7 @@ reproducible release archive/executable smoke checks.
   `:session/search`, `:errors`, `:inspect/error-codes`, `:diagnostics/report`;
   CLI `sessions projection`, `sessions search`, `errors`, `diagnostics report`.
 - Structured error-code reference and documentation ([error-codes.md](error-codes.md)).
-- Optional OTLP/HTTP JSON log exporter in a separate `lisp-harness/observability`
+- Optional OTLP/HTTP JSON log exporter in a separate `lisp-harness-observability`
   system and CLI `export otlp` ([observability.md](observability.md)).
 - Deterministic session/recorded-provider fixture and `:lisp-harness.hardening`
   FiveAM suite (163 checks): byte-identical fixture refresh, recorded provider

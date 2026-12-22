@@ -21,7 +21,7 @@
                 #:context-provider-registry
                 #:provider-registry-find
                 #:provider-registry-missing)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.llm.providers
                 #:install-provider-from-config
                 #:install-model-routes-from-config
                 #:<routing-provider>

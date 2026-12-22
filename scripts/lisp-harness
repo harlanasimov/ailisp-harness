@@ -4,5 +4,5 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval "(asdf:load-asd (truename \"$root/lisp-harness.asd\"))" \
-  --eval '(let ((*standard-output* *error-output*)) (asdf:load-system "lisp-harness/cli"))' \
+  --eval '(let ((*standard-output* *error-output*)) (asdf:load-system "lisp-harness-cli"))' \
   --eval '(lisp-harness.cli:cli-main)' -- "$@"

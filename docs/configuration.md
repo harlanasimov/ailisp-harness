@@ -1,7 +1,7 @@
 # Configuration Schema and Precedence
 
 Lisp Harness validates application configuration through the declarative
-schema registry in `lisp-harness/config` (`src/config/`). The registry is the
+schema registry in `lisp-harness-config` (`src/config/`). The registry is the
 single source of truth for known domains, keys, types, defaults, normalizers,
 secret-reference markers, and safe schema dumps.
 

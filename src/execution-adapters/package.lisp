@@ -1,4 +1,4 @@
-(defpackage #:lisp-harness.execution-adapters
+(defpackage #:lisp-harness.execution.adapters
   (:use #:cl)
   (:import-from #:lisp-harness.config
                 #:config-schema-domain-keys
@@ -34,7 +34,7 @@
   (:import-from #:lisp-harness.security
                 #:<security-manager>
                 #:default-security-manager)
-  (:import-from #:lisp-harness.execution-core
+  (:import-from #:lisp-harness.execution.core
                 #:<execution-service>
                 #:make-execution-service
                 #:make-default-execution-profile

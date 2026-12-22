@@ -264,7 +264,7 @@
                 (plugin-descriptor-id (plugin-install store example-dir :force t))))
         (let ((why (plugin-why store :example)))
           (is (eq :example (getf why :id)))
-          (is (string= "lisp-harness/plugin-example" (getf why :system)))
+          (is (string= "lisp-harness-plugin-example" (getf why :system)))
           (is (getf why :system-available-p))
           (is (member (getf why :factory-status) '(:fbound :function) :test #'eq))
           (is (null (getf why :issues)))
@@ -311,7 +311,7 @@
       (let ((descriptor
               (plugin-install-system
                store :id :sysplug
-               :system "lisp-harness/plugin-example"
+               :system "lisp-harness-plugin-example"
                :factory "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                :description "System-backed plugin")))
         (is (eq :sysplug (plugin-descriptor-id descriptor)))
@@ -321,7 +321,7 @@
           (is (null (getf why :issues)))))
       (signals plugin-store-error
         (plugin-install-system store :id :sysplug
-                               :system "lisp-harness/plugin-example"
+                               :system "lisp-harness-plugin-example"
                                :factory "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"))
       (is (not (null (plugin-remove store :sysplug))))
       (signals plugin-store-error (plugin-remove store :sysplug))
@@ -342,7 +342,7 @@
         (declare (ignore error))
         (is (= 0 code))
         (is (search "EXAMPLE" output))
-        (is (search "system=lisp-harness/plugin-example" output)))
+        (is (search "system=lisp-harness-plugin-example" output)))
       (multiple-value-bind (code output error)
           (m21-cli-run (list "plugin" "why" "EXAMPLE"
                              "--plugin-dir" (namestring store-dir))
@@ -350,7 +350,7 @@
         (declare (ignore error))
         (is (= 0 code))
         (is (search "Plugin EXAMPLE" output))
-        (is (search "system: lisp-harness/plugin-example" output)))
+        (is (search "system: lisp-harness-plugin-example" output)))
       (multiple-value-bind (code output error)
           (m21-cli-run (list "plugin" "doctor"
                              "--plugin-dir" (namestring store-dir))
@@ -359,7 +359,7 @@
         (is (= 0 code))
         (is (search "EXAMPLE" output)))
       (multiple-value-bind (code output error)
-          (m21-cli-run (list "plugin" "add" "--system" "lisp-harness/plugin-example"
+          (m21-cli-run (list "plugin" "add" "--system" "lisp-harness-plugin-example"
                              "--id" "sysplug"
                              "--factory" "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                              "--plugin-dir" (namestring store-dir))

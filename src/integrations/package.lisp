@@ -118,7 +118,7 @@
                 #:transport-process-stderr
                 #:transport-process-alive-p
                 #:transport-process-close)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.llm.providers
                 #:<http-transport>
                 #:http-transport-send
                 #:<curl-http-transport>

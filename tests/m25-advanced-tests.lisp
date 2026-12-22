@@ -1,6 +1,6 @@
 (in-package #:lisp-harness.tests)
 
-(in-suite :lisp-harness.execution-adapters.m25)
+(in-suite :lisp-harness.execution.adapters.m25)
 
 (defun m253-make-runtime (context workspace
                           &key terminal run-code worktrees

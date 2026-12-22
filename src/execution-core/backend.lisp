@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution-core)
+(in-package #:lisp-harness.execution.core)
 
 (defclass <execution-backend> ()
   ((id :initarg :id

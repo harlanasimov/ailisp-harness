@@ -270,7 +270,7 @@
                 #:call-with-platform-timeout
                 #:platform-timeout
 )
-  (:import-from #:lisp-harness.event-registry
+  (:import-from #:lisp-harness.event.registry
                 #:current-event-registry
                 #:register-event-handler
                 #:call-event-handler

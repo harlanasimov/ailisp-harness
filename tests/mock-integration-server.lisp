@@ -7,11 +7,11 @@
        (root (uiop:pathname-parent-directory-pathname tests-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "lisp-harness.asd" root))
-    (asdf:load-system "lisp-harness/providers")))
+    (asdf:load-system "lisp-harness-providers")))
 
 (defpackage #:mock-integration-server
   (:use #:cl)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.llm.providers
                 #:make-json-object
                 #:json-object-p
                 #:json-object-get

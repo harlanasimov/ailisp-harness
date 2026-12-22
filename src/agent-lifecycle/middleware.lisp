@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent-lifecycle)
+(in-package #:lisp-harness.agent.lifecycle)
 
 (defclass <agent-middleware> ()
   ((name :initarg :name :reader agent-middleware-name)
