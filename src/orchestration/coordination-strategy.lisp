@@ -347,37 +347,51 @@
     (append (list key value) clean)))
 
 (defun %coordination-agent-load (agent-id context)
-  (let ((loads (getf context :agent-loads)))
-    (cond
-      ((null loads) 0)
-      ((%plist-p loads)
-       (let ((value (getf loads agent-id 0)))
-         (if (realp value) value 0)))
-      ((and (%proper-list-p loads)
-            (every #'consp loads))
-       (let ((entry (find agent-id loads :key #'car :test #'equal)))
-         (if (and entry (realp (cdr entry))) (cdr entry) 0)))
-      ((hash-table-p loads)
-       (multiple-value-bind (value found) (gethash agent-id loads)
-         (if (and found (realp value)) value 0)))
-      (t 0))))
+  (let* ((loads (getf context :agent-loads))
+         (base
+           (cond
+             ((null loads) 0)
+             ((%plist-p loads)
+              (let ((value (getf loads agent-id 0)))
+                (if (realp value) value 0)))
+             ((and (%proper-list-p loads)
+                   (every #'consp loads))
+              (let ((entry (find agent-id loads :key #'car :test #'equal)))
+                (if (and entry (realp (cdr entry))) (cdr entry) 0)))
+             ((hash-table-p loads)
+              (multiple-value-bind (value found) (gethash agent-id loads)
+                (if (and found (realp value)) value 0)))
+             (t 0)))
+         (feedback-load (%selection-agent-feedback-load context agent-id)))
+    (max base feedback-load)))
 
 (defun %coordination-agent-budget-exhausted-p (agent-id context)
-  (let ((budgets (getf context :agent-budgets)))
-    (cond
-      ((null budgets) nil)
-      ((%plist-p budgets)
-       (let ((budget (getf budgets agent-id)))
-         (cond
-           ((realp budget) (<= budget 0))
-           ((%plist-p budget)
-            (let ((remaining (getf budget :remaining)))
-              (and (realp remaining) (<= remaining 0))))
-           (t nil))))
-      ((and (%proper-list-p budgets) (every #'consp budgets))
-       (let ((entry (find agent-id budgets :key #'car :test #'equal)))
-         (and entry (realp (cdr entry)) (<= (cdr entry) 0))))
-      (t nil))))
+  (or
+   (%selection-agent-feedback-exhausted-p context agent-id)
+   (let ((budgets (getf context :agent-budgets)))
+     (cond
+       ((null budgets) nil)
+       ((%plist-p budgets)
+        (let ((budget (getf budgets agent-id)))
+          (cond
+            ((realp budget) (<= budget 0))
+            ((%plist-p budget)
+             (let ((remaining (getf budget :remaining)))
+               (and (realp remaining) (<= remaining 0))))
+            (t nil))))
+       ((and (%proper-list-p budgets) (every #'consp budgets))
+        (let ((entry (find agent-id budgets :key #'car :test #'equal)))
+          (and entry (realp (cdr entry)) (<= (cdr entry) 0))))
+       ((hash-table-p budgets)
+        (multiple-value-bind (budget found) (gethash agent-id budgets)
+          (cond
+            ((not found) nil)
+            ((realp budget) (<= budget 0))
+            ((%plist-p budget)
+             (let ((remaining (getf budget :remaining)))
+               (and (realp remaining) (<= remaining 0))))
+            (t nil))))
+       (t nil)))))
 
 (defun %coordination-member-assignable-p (member task context)
   (let* ((agent-id (getf member :agent-id))
@@ -426,7 +440,11 @@
 
 (defun %coordination-select-agent (strategy task members context)
   (declare (ignore strategy))
-  (let* ((explicit (or (getf task :agent-id) (getf task :assigned-agent-id))))
+  (%selection-assert-budget-available context)
+  (let* ((explicit (or (getf task :agent-id) (getf task :assigned-agent-id)))
+         (security-manager (%selection-context-security-manager context))
+         (principal (%selection-context-principal context))
+         (task-id (getf task :id)))
     (when explicit
       (%validate-coordination-id explicit "Coordination task agent-id")
       (when members
@@ -436,27 +454,81 @@
           (unless member
             (%coordination-invalid
              (format nil "Agent ~S is not a member of the coordination group." explicit)))
+          (when (%selection-agent-feedback-exhausted-p context explicit)
+            (error 'agent-selection-denied
+                   :reason (format nil "Agent ~S exhausted its execution budget feedback."
+                                   explicit)
+                   :agent-id explicit
+                   :task-id task-id
+                   :denied-agent-ids (list explicit)))
           (unless (%coordination-member-assignable-p member task context)
             (%coordination-invalid
              (format nil "Agent ~S is not allowed or capable for task ~S."
-                     explicit (getf task :id))))))
-      (return-from %coordination-select-agent explicit))
+                     explicit task-id)))))
+      (let ((decision (authorize-agent-selection
+                       explicit task
+                       :security-manager security-manager
+                       :principal principal
+                       :context context)))
+        (return-from %coordination-select-agent (values explicit decision))))
     (let ((candidates (remove-if-not (lambda (member)
                                        (%coordination-member-assignable-p
                                         member task context))
                                      members)))
       (unless candidates
-        (%coordination-invalid
-         (format nil "No capable agent found for task ~S." (getf task :id))))
-      (let ((best (first candidates))
-            (best-load (%coordination-agent-load (getf (first candidates) :agent-id)
-                                                 context)))
-        (dolist (candidate (rest candidates))
-          (let ((load (%coordination-agent-load (getf candidate :agent-id) context)))
-            (when (< load best-load)
-              (setf best candidate
-                    best-load load))))
-        (getf best :agent-id)))))
+        (if (and members
+                 (every (lambda (member)
+                          (%selection-agent-feedback-exhausted-p
+                           context (getf member :agent-id)))
+                        members))
+            (error 'agent-selection-denied
+                   :reason "All candidate agents exhausted their execution budgets."
+                   :task-id task-id
+                   :denied-agent-ids (mapcar (lambda (member)
+                                               (getf member :agent-id))
+                                             members))
+            (%coordination-invalid
+             (format nil "No capable agent found for task ~S." task-id))))
+      (let ((allowed '())
+            (denied '())
+            (denied-decision nil))
+        (dolist (candidate candidates)
+          (let ((agent-id (getf candidate :agent-id)))
+            (handler-case
+                (let ((decision (authorize-agent-selection
+                                 agent-id task
+                                 :security-manager security-manager
+                                 :principal principal
+                                 :context context)))
+                  (setf allowed (append allowed (list (cons candidate decision)))))
+              (agent-selection-denied (condition)
+                (setf denied (append denied (list agent-id)))
+                (unless denied-decision
+                  (setf denied-decision
+                        (agent-selection-denied-decision condition)))))))
+        (unless allowed
+          (if denied
+              (error 'agent-selection-denied
+                     :reason (or (and denied-decision
+                                      (policy-decision-reason denied-decision))
+                                 "Security policy denied all capable candidate agents.")
+                     :task-id task-id
+                     :decision denied-decision
+                     :denied-agent-ids denied)
+              (%coordination-invalid
+               (format nil "No eligible agent found for task ~S." task-id))))
+        (let* ((best-entry (first allowed))
+               (best (car best-entry))
+               (best-load (%coordination-agent-load
+                           (getf (car best-entry) :agent-id) context)))
+          (dolist (entry (rest allowed))
+            (let ((load (%coordination-agent-load
+                         (getf (car entry) :agent-id) context)))
+              (when (< load best-load)
+                (setf best-entry entry
+                      best (car entry)
+                      best-load load))))
+          (values (getf best :agent-id) (cdr best-entry)))))))
 
 (defun %coordination-build-assignments (strategy task context
                                         &key members members-supplied-p
@@ -466,26 +538,41 @@
          (effective-members (if members-supplied-p
                                 members
                                 (%coordination-member-list context)))
+         (base-feedback (%selection-context-feedback context))
+         (planning-context
+           (if base-feedback
+               (%coordination-context-put context :budget-feedback
+                                          (%selection-clone-feedback base-feedback))
+               context))
          (assignments '()))
     (loop for normalized-task in tasks
           for index from 1
-          do (let* ((task-id (getf normalized-task :id))
-                    (agent-id (%coordination-select-agent
-                               strategy normalized-task effective-members context))
-                    (assignment
-                      (list :assignment-id
-                            (format nil "~A-~D-~A" assignment-prefix index task-id)
-                            :task-id task-id
-                            :result-task-id task-id
-                            :agent-id agent-id
-                            :role (or (getf normalized-task :role) :worker)
-                            :phase (or (getf normalized-task :phase) phase)
-                            :priority (let ((priority (getf normalized-task :priority)))
-                                        (if (realp priority) priority 0))
-                            :depends-on (getf normalized-task :blocked-by)
-                            :parent-agent-id nil
-                            :task normalized-task)))
-               (setf assignments (append assignments (list assignment)))))
+          do (let ((task-id (getf normalized-task :id)))
+               (multiple-value-bind (agent-id security-decision)
+                   (%coordination-select-agent
+                    strategy normalized-task effective-members planning-context)
+                 (when base-feedback
+                   (coordination-budget-feedback-record-usage
+                    (%selection-context-feedback planning-context)
+                    agent-id (list :turns 1) :load-delta 1))
+                 (let ((assignment
+                         (append
+                        (list :assignment-id
+                              (format nil "~A-~D-~A" assignment-prefix index task-id)
+                              :task-id task-id
+                              :result-task-id task-id
+                              :agent-id agent-id
+                              :role (or (getf normalized-task :role) :worker)
+                              :phase (or (getf normalized-task :phase) phase)
+                              :priority (let ((priority (getf normalized-task :priority)))
+                                          (if (realp priority) priority 0))
+                              :depends-on (getf normalized-task :blocked-by)
+                              :parent-agent-id nil
+                              :task normalized-task)
+                          (when security-decision
+                            (list :security-decision
+                                  (policy-decision-data security-decision))))))
+                   (setf assignments (append assignments (list assignment)))))))
     assignments))
 
 (defun %coordination-plan (strategy kind assignments &key extra)
@@ -507,7 +594,7 @@
            :metadata nil)
      extra)))
 
-(defun %coordination-failed-result (assignment condition)
+(defun %coordination-failed-result (assignment condition &key budget-exceeded-p)
   (let ((task-id (getf assignment :result-task-id))
         (agent-id (getf assignment :agent-id)))
     (make-agent-result
@@ -517,12 +604,19 @@
      :output nil
      :provenance (list :source :coordination-executor
                        :assignment-id (getf assignment :assignment-id))
-     :metadata (list :coordination-assignment-id (getf assignment :assignment-id)
-                     :coordination-task-id task-id
-                     :coordination-phase (getf assignment :phase)
-                     :coordination-role (getf assignment :role)
-                     :error-type (type-of condition)
-                     :error-message (princ-to-string condition)))))
+     :metadata (append
+                (list :coordination-assignment-id (getf assignment :assignment-id)
+                      :coordination-task-id task-id
+                      :coordination-phase (getf assignment :phase)
+                      :coordination-role (getf assignment :role)
+                      :error-type (if budget-exceeded-p
+                                      :orchestration-budget-exceeded
+                                      (type-of condition))
+                      :error-message (princ-to-string condition))
+                (when budget-exceeded-p
+                  (list :budget-exceeded-p t
+                        :coordination-budget-exceeded t
+                        :orchestration-budget-exceeded t))))))
 
 (defun %coordination-result-plist-p (value)
   (and (%plist-p value)
@@ -607,6 +701,7 @@
          (agent-id (getf assignment :agent-id))
          (result-task-id (or (getf assignment :result-task-id)
                              (getf assignment :task-id)))
+         (budget (%selection-root-budget context))
          (execution-context
            (%coordination-context-put
             (%coordination-context-put
@@ -614,15 +709,35 @@
                                         :previous-results previous-results)
              :assignment assignment)
             :coordination-task-id result-task-id)))
+    (when budget
+      (handler-case
+          (progn
+            (%selection-assert-budget-available context)
+            (charge-budget budget :turns :amount 1))
+        (orchestration-budget-exceeded (condition)
+          (return-from %coordination-run-assignment
+            (%coordination-failed-result
+             assignment condition :budget-exceeded-p t)))))
     (multiple-value-bind (value failure)
         (handler-case
             (values (funcall executor agent-id task execution-context) nil)
           (error (condition)
             (values nil condition)))
-      (if failure
-          (%coordination-failed-result assignment failure)
-          (%coordination-agent-result-from-value
-           assignment result-task-id agent-id value)))))
+      (let* ((result
+               (if failure
+                   (%coordination-failed-result assignment failure)
+                   (%coordination-agent-result-from-value
+                    assignment result-task-id agent-id value)))
+             (usage (coordination-result-usage result)))
+        (%selection-record-result-feedback context agent-id result)
+        (when budget
+          (handler-case
+              (%selection-charge-result-usage budget usage :turn-already-charged 1)
+            (orchestration-budget-exceeded (condition)
+              (return-from %coordination-run-assignment
+                (%coordination-failed-result
+                 assignment condition :budget-exceeded-p t)))))
+        result))))
 
 (defun %coordination-status (results)
   (let ((completed (count-if #'agent-result-completed-p results))
@@ -643,10 +758,16 @@
           (append copy (list key value))))))
 
 (defun %coordination-plan-with-results (plan results &key skipped)
-  (let* ((updated (%coordination-set-plan-key (copy-list plan) :results results))
+  (let* ((budget-exceeded
+           (some #'coordination-result-budget-exceeded-p results))
+         (updated (%coordination-set-plan-key (copy-list plan) :results results))
          (updated (%coordination-set-plan-key updated :dispatched-p t))
-         (updated (%coordination-set-plan-key updated :status
-                                              (%coordination-status results))))
+         (updated (%coordination-set-plan-key updated :budget-exceeded-p budget-exceeded))
+         (updated (%coordination-set-plan-key
+                   updated :status
+                   (if budget-exceeded
+                       :budget-exceeded
+                       (%coordination-status results)))))
     (%coordination-set-plan-key updated :skipped-assignment-ids skipped)))
 
 (defun %coordination-stop-on-error-p (strategy context default)
@@ -669,7 +790,9 @@
                    (let ((result (%coordination-run-assignment
                                   assignment context (reverse results))))
                      (setf results (append results (list result)))
-                     (when (and stop-on-error (not (agent-result-completed-p result)))
+                     (when (or (and stop-on-error
+                                    (not (agent-result-completed-p result)))
+                               (coordination-result-budget-exceeded-p result))
                        (setf stopped t))))))
     (%coordination-plan-with-results plan results :skipped skipped)))
 
@@ -679,7 +802,8 @@
      (format nil "Parallel max-concurrency must be a positive integer, got ~S."
              max-concurrency)))
   (let ((assignments (copy-list (getf plan :assignments)))
-        (results '()))
+        (results '())
+        (skipped '()))
     (if (and (platform-threading-supported-p)
              (> max-concurrency 1)
              (> (length assignments) 1))
@@ -702,16 +826,33 @@
                                 :name "coordination-worker")))
                            chunk))
                         (chunk-results (mapcar #'join-thread threads)))
-                   (setf results (append results chunk-results))))
-        (setf results
-              (mapcar (lambda (assignment)
-                        (handler-case
-                            (%coordination-run-assignment
-                             assignment context (reverse results))
-                          (error (condition)
-                            (%coordination-failed-result assignment condition))))
-                      assignments)))
-    (%coordination-plan-with-results plan results :skipped nil)))
+                   (setf results (append results chunk-results))
+                   (when (some #'coordination-result-budget-exceeded-p
+                               chunk-results)
+                     (setf skipped
+                           (append skipped
+                                   (mapcar (lambda (assignment)
+                                             (getf assignment :assignment-id))
+                                           assignments)))
+                     (setf assignments nil))))
+        (loop while assignments
+              do (let ((assignment (pop assignments)))
+                   (let ((result
+                           (handler-case
+                               (%coordination-run-assignment
+                                assignment context (reverse results))
+                             (error (condition)
+                               (%coordination-failed-result
+                                assignment condition)))))
+                     (setf results (append results (list result)))
+                     (when (coordination-result-budget-exceeded-p result)
+                       (setf skipped
+                             (append skipped
+                                     (mapcar (lambda (remaining)
+                                               (getf remaining :assignment-id))
+                                             assignments)))
+                       (setf assignments nil))))))
+    (%coordination-plan-with-results plan results :skipped skipped)))
 
 (defun %coordination-max-concurrency (strategy context default)
   (let* ((policy (coordination-strategy-policy strategy))
@@ -774,705 +915,3 @@
         :kind (coordination-strategy-kind strategy)
         :policy (coordination-strategy-policy strategy)
         :status :finalized))
-
-;;; Sequential strategy
-
-(defmethod plan-coordination ((strategy <sequential-coordination-strategy>) task context)
-  (let ((assignments (%coordination-build-assignments
-                      strategy task context :phase :execute)))
-    (%coordination-plan strategy :sequential assignments)))
-
-(defmethod dispatch-coordination ((strategy <sequential-coordination-strategy>) plan context)
-  (%coordination-dispatch-sequential-plan
-   plan context
-   :stop-on-error (%coordination-stop-on-error-p strategy context t)))
-
-;;; Parallel strategy
-
-(defmethod plan-coordination ((strategy <parallel-coordination-strategy>) task context)
-  (let* ((assignments (%coordination-build-assignments
-                       strategy task context :phase :execute))
-         (max-concurrency (%coordination-max-concurrency
-                           strategy context 2)))
-    (%coordination-plan strategy :parallel assignments
-                        :extra (list :max-concurrency max-concurrency))))
-
-(defmethod dispatch-coordination ((strategy <parallel-coordination-strategy>) plan context)
-  (let ((max-concurrency (or (getf plan :max-concurrency)
-                             (%coordination-max-concurrency strategy context 2))))
-    (%coordination-dispatch-parallel-plan plan context max-concurrency)))
-
-;;; Hierarchical strategy
-
-(defun %coordination-hierarchy-parent-map (hierarchy)
-  (when hierarchy
-    (unless (%plist-p hierarchy)
-      (%coordination-invalid "Coordination :HIERARCHY must be a plist mapping leads to workers."))
-    (let ((map (make-hash-table :test #'equal)))
-      (loop for (lead workers) on hierarchy by #'cddr
-            do (%validate-coordination-id lead "Hierarchy lead id")
-               (unless (and (%proper-list-p workers)
-                            (every #'%coordination-id-p workers))
-                 (%coordination-invalid
-                  (format nil "Hierarchy workers for ~S must be a list of ids." lead)))
-               (dolist (worker workers)
-                 (setf (gethash worker map) lead)))
-      map)))
-
-(defun %coordination-sort-assignments (assignments key-function)
-  (stable-sort (copy-list assignments)
-               (lambda (left right)
-                 (< (funcall key-function left) (funcall key-function right)))))
-
-(defmethod plan-coordination ((strategy <hierarchical-coordination-strategy>) task context)
-  (let* ((assignments (%coordination-build-assignments
-                       strategy task context :phase :execute))
-         (hierarchy (getf context :hierarchy))
-         (parent-map (%coordination-hierarchy-parent-map hierarchy))
-         (coordinator (getf context :coordinator nil))
-         (enriched
-           (mapcar
-            (lambda (assignment)
-              (let ((agent-id (getf assignment :agent-id)))
-                (%coordination-plist-put
-                 (%coordination-plist-put
-                  assignment
-                  :parent-agent-id
-                  (or (gethash agent-id parent-map) coordinator))
-                 :level
-                 (cond
-                   ((equal agent-id coordinator) 0)
-                   ((or (eq (getf assignment :role) :coordinator)
-                        (eq (getf assignment :role) :lead))
-                    1)
-                   (t 2)))))
-            assignments))
-         (ordered (%coordination-sort-assignments
-                   enriched (lambda (assignment) (getf assignment :level)))))
-    (%coordination-plan strategy :hierarchical ordered
-                        :extra (list :hierarchy (and hierarchy (%copy-data hierarchy))
-                                     :coordinator coordinator))))
-
-(defmethod dispatch-coordination ((strategy <hierarchical-coordination-strategy>)
-                                  plan context)
-  (%coordination-dispatch-sequential-plan
-   plan context
-   :stop-on-error (%coordination-stop-on-error-p strategy context t)))
-
-;;; Supervisor-worker strategy
-
-(defun %coordination-worker-members (context)
-  (let* ((all (%coordination-member-list context))
-         (workers
-           (remove-if (lambda (member)
-                        (member (getf member :role)
-                                '(:supervisor :coordinator :reviewer :judge :lead)
-                                :test #'eq))
-                      all)))
-    (or workers all)))
-
-(defun %coordination-supervisor-id (context)
-  (or (getf context :supervisor)
-      (getf context :coordinator)
-      (let ((members (%coordination-member-list context)))
-        (loop for member in members
-              when (member (getf member :role)
-                           '(:supervisor :coordinator) :test #'eq)
-                return (getf member :agent-id)))))
-
-(defmethod plan-coordination ((strategy <supervisor-worker-coordination-strategy>)
-                              task context)
-  (let* ((workers (%coordination-worker-members context))
-         (assignments (%coordination-build-assignments
-                       strategy task context
-                       :members workers
-                       :members-supplied-p t
-                       :phase :execute
-                       :assignment-prefix "worker"))
-         (supervisor (%coordination-supervisor-id context)))
-    (%coordination-plan strategy :supervisor-worker assignments
-                        :extra (list :supervisor-id supervisor
-                                     :supervisor-decisions nil))))
-
-(defun %coordination-alternate-worker (assignment context)
-  (let* ((members (%coordination-worker-members context))
-         (task (getf assignment :task))
-         (current (getf assignment :agent-id)))
-    (loop for member in members
-          for agent-id = (getf member :agent-id)
-          when (and (not (equal agent-id current))
-                    (%coordination-member-assignable-p member task context))
-            return agent-id)))
-
-(defmethod dispatch-coordination ((strategy <supervisor-worker-coordination-strategy>)
-                                  plan context)
-  (let* ((policy (coordination-strategy-policy strategy))
-         (reassign (if (%plist-has-key-p policy :reassign-failed-p)
-                       (getf policy :reassign-failed-p)
-                       t))
-         (results '())
-         (decisions '())
-         (remaining (copy-list (getf plan :assignments)))
-         (skipped '()))
-    (loop while remaining
-          do (let* ((assignment (pop remaining))
-                    (result (%coordination-run-assignment assignment context (reverse results))))
-               (when (and reassign
-                          (not (agent-result-completed-p result)))
-                 (let ((alternate (%coordination-alternate-worker assignment context)))
-                   (when alternate
-                     (let* ((old-agent (getf assignment :agent-id))
-                            (retried-assignment
-                              (%coordination-plist-put assignment :agent-id alternate))
-                            (retry-result
-                              (%coordination-run-assignment
-                               retried-assignment context (reverse results))))
-                       (setf decisions
-                             (append decisions
-                                     (list (list :action :reassign
-                                                 :task-id (getf assignment :task-id)
-                                                 :from old-agent
-                                                 :to alternate
-                                                 :reason (getf (agent-result-metadata result)
-                                                               :error-type)))))
-                       (setf result retry-result)))))
-               (setf results (append results (list result)))))
-    (%coordination-plan-with-results
-     (%coordination-set-plan-key plan :supervisor-decisions decisions)
-     results :skipped skipped)))
-
-;;; Debate / review strategy
-
-(defun %coordination-reviewer-id (context members)
-  (or (getf context :reviewer-agent-id)
-      (loop for member in members
-            when (member (getf member :role) '(:reviewer :judge) :test #'eq)
-              return (getf member :agent-id))))
-
-(defmethod plan-coordination ((strategy <debate-review-coordination-strategy>)
-                              task context)
-  (let* ((tasks (%coordination-task-list task context))
-         (members (%coordination-member-list context))
-         (reviewer (%coordination-reviewer-id context members))
-         (proposers
-           (let ((explicit (getf context :proposer-agent-ids)))
-             (if explicit
-                 (mapcar #'coordination-member-data explicit)
-                 (remove-if (lambda (member)
-                              (or (member (getf member :role)
-                                          '(:reviewer :judge) :test #'eq)
-                                  (equal (getf member :agent-id) reviewer)))
-                            members))))
-         (proposer-members (if proposers proposers members))
-         (assignments '()))
-    (unless proposer-members
-      (%coordination-invalid "Debate/review coordination requires proposer agents."))
-    (dolist (normalized-task tasks)
-      (let ((base-id (getf normalized-task :id)))
-        (loop for member in proposer-members
-              for index from 1
-              do (let* ((agent-id (getf member :agent-id))
-                        (proposal-task
-                          (%coordination-plist-put
-                           (%coordination-plist-put
-                            normalized-task :role :proposer)
-                           :phase :proposal)))
-                   (setf assignments
-                         (append
-                          assignments
-                          (list (list :assignment-id
-                                      (format nil "debate-~A-proposal-~D-~A"
-                                              base-id index agent-id)
-                                      :task-id
-                                      (format nil "~A:proposal:~D:~A"
-                                              base-id index agent-id)
-                                      :result-task-id base-id
-                                      :agent-id agent-id
-                                      :role :proposer
-                                      :phase :proposal
-                                      :priority (if (realp (getf normalized-task :priority))
-                                                    (getf normalized-task :priority)
-                                                    0)
-                                      :depends-on (getf normalized-task :blocked-by)
-                                      :parent-agent-id reviewer
-                                      :task proposal-task))))))
-        (when reviewer
-          (let ((review-task
-                  (%coordination-plist-put
-                   (%coordination-plist-put normalized-task :role :reviewer)
-                   :phase :review)))
-            (setf assignments
-                  (append
-                   assignments
-                   (list (list :assignment-id (format nil "debate-~A-review" base-id)
-                               :task-id (format nil "~A:review" base-id)
-                               :result-task-id base-id
-                               :agent-id reviewer
-                               :role :reviewer
-                               :phase :review
-                               :priority 0
-                               :depends-on nil
-                               :parent-agent-id nil
-                               :task review-task))))))))
-    (%coordination-plan strategy :debate-review assignments
-                        :extra (list :reviewer-id reviewer
-                                     :proposer-agent-ids
-                                     (mapcar (lambda (member) (getf member :agent-id))
-                                             proposer-members)))))
-
-(defmethod dispatch-coordination ((strategy <debate-review-coordination-strategy>)
-                                  plan context)
-  (let* ((policy (coordination-strategy-policy strategy))
-         (parallel-proposals
-           (if (%plist-has-key-p context :parallel-proposals)
-               (getf context :parallel-proposals)
-               (getf policy :parallel-proposals t)))
-         (assignments (copy-list (getf plan :assignments)))
-         (proposals (remove-if-not (lambda (assignment)
-                                     (eq (getf assignment :phase) :proposal))
-                                   assignments))
-         (reviews (remove-if-not (lambda (assignment)
-                                   (eq (getf assignment :phase) :review))
-                                 assignments))
-         (results '()))
-    (let ((proposal-results
-            (if (and parallel-proposals
-                     (platform-threading-supported-p)
-                     (> (length proposals) 1))
-                (let* ((max-concurrency
-                         (%coordination-max-concurrency strategy context 2))
-                       (chunks
-                         (loop for remaining = proposals then (nthcdr max-concurrency remaining)
-                               while remaining
-                               collect (subseq remaining 0
-                                               (min max-concurrency (length remaining)))))
-                       (collected '()))
-                  (dolist (chunk chunks)
-                    (let* ((prior (reverse collected))
-                           (threads
-                             (mapcar
-                              (lambda (assignment)
-                                (let ((assignment assignment))
-                                  (spawn-thread
-                                   (lambda ()
-                                     (handler-case
-                                         (%coordination-run-assignment
-                                          assignment context prior)
-                                       (error (condition)
-                                         (%coordination-failed-result
-                                          assignment condition))))
-                                   :name "debate-proposer")))
-                              chunk)))
-                      (setf collected (append collected (mapcar #'join-thread threads)))))
-                  collected)
-                (mapcar (lambda (assignment)
-                          (%coordination-run-assignment
-                           assignment context (reverse results)))
-                        proposals))))
-      (setf results (append results proposal-results))
-      (dolist (review reviews)
-        (let* ((base-task-id (getf review :result-task-id))
-               (proposal-results-for-task
-                 (remove-if-not (lambda (result)
-                                  (equal (agent-result-task-id result) base-task-id))
-                                proposal-results))
-               (review-context
-                 (%coordination-context-put
-                  (%coordination-context-put context
-                                             :proposals proposal-results-for-task)
-                  :proposal-results proposal-results-for-task))
-               (result (%coordination-run-assignment review review-context
-                                                     (reverse results))))
-          (setf results (append results (list result))))))
-    (%coordination-plan-with-results plan results :skipped nil)))
-
-(defun %aggregate-status-from-review (selected-entries results)
-  (cond
-    ((null selected-entries) :failed)
-    ((every (lambda (entry) (member (getf entry :source) '(:reviewer :proposals)))
-            selected-entries)
-     (if (some (lambda (result) (not (agent-result-completed-p result))) results)
-         :partial
-         :completed))
-    (t :partial)))
-
-(defmethod aggregate-coordination-results ((strategy <debate-review-coordination-strategy>)
-                                          results context)
-  (let* ((plan (getf context :coordination-plan))
-         (reviewer-id (and (%plist-p plan) (getf plan :reviewer-id)))
-         (base-ids
-           (let ((seen '()) (ids '()))
-             (dolist (result results)
-               (let ((task-id (or (getf (agent-result-metadata result)
-                                        :coordination-task-id)
-                                  (agent-result-task-id result))))
-                 (unless (member task-id seen :test #'equal)
-                   (setf seen (append seen (list task-id)))
-                   (setf ids (append ids (list task-id))))))
-             ids))
-         (selected-entries '())
-         (unresolved nil))
-    (dolist (base-id base-ids)
-      (let* ((task-results
-               (remove-if-not
-                (lambda (result)
-                  (equal (or (getf (agent-result-metadata result)
-                                   :coordination-task-id)
-                             (agent-result-task-id result))
-                         base-id))
-                results))
-             (review-result
-               (find-if (lambda (result)
-                          (and (eq (getf (agent-result-metadata result)
-                                         :coordination-phase)
-                                   :review)
-                               (or (null reviewer-id)
-                                   (equal (agent-result-agent-id result) reviewer-id))))
-                        task-results))
-             (proposal-results
-               (remove-if (lambda (result)
-                            (eq (getf (agent-result-metadata result)
-                                      :coordination-phase)
-                                :review))
-                          task-results)))
-        (cond
-          ((and review-result (agent-result-completed-p review-result))
-           (setf selected-entries
-                 (append selected-entries
-                         (list (list :task-id base-id
-                                     :result-id (agent-result-id review-result)
-                                     :agent-id (agent-result-agent-id review-result)
-                                     :output (agent-result-output review-result)
-                                     :source :reviewer)))))
-          (review-result
-           (setf unresolved t))
-          (proposal-results
-           (let ((conflict-resolution
-                   (resolve-result-conflicts
-                    proposal-results
-                    :policy (or (getf context :conflict-policy)
-                                (getf (coordination-strategy-policy strategy)
-                                      :conflict-policy)
-                                :consensus)
-                    :context context)))
-             (if (eq (getf conflict-resolution :status) :resolved)
-                 (let ((selected (first (getf conflict-resolution :selected-results))))
-                   (when selected
-                     (setf selected-entries
-                           (append selected-entries
-                                   (list (list :task-id base-id
-                                               :result-id (agent-result-id selected)
-                                               :agent-id (agent-result-agent-id selected)
-                                               :output (agent-result-output selected)
-                                               :source :proposals))))))
-                 (setf unresolved t))))
-          (t (setf unresolved t)))))
-    (if unresolved
-        (make-agent-result
-         :task-id (if (= (length base-ids) 1) (first base-ids) :aggregate)
-         :agent-id :coordinator
-         :status :conflict
-         :output nil
-         :provenance (list :aggregation :debate-review
-                           :source-result-ids (mapcar #'agent-result-id results))
-         :metadata (list :reviewer-id reviewer-id
-                         :source-result-ids (mapcar #'agent-result-id results)
-                         :unresolved-p t))
-        (make-agent-result
-         :task-id (if (= (length base-ids) 1) (first base-ids) :aggregate)
-         :agent-id :coordinator
-         :status (%aggregate-status-from-review selected-entries results)
-         :output (if (= (length selected-entries) 1)
-                     (getf (first selected-entries) :output)
-                     (mapcar (lambda (entry) (getf entry :output)) selected-entries))
-         :artifacts (%union-artifacts (%completed-agent-results results))
-         :provenance (list :aggregation :debate-review
-                           :reviewer-id reviewer-id
-                           :source-result-ids (mapcar #'agent-result-id results))
-         :metadata (list :reviewer-id reviewer-id
-                         :task-outputs selected-entries
-                         :source-result-ids (mapcar #'agent-result-id results))))))
-
-
-
-;;; Blackboard strategy
-
-(defun %coordination-blackboard (strategy context plan)
-  (or (getf context :blackboard)
-      (getf plan :blackboard)
-      (%blackboard-strategy-blackboard strategy)
-      (create-shared-context
-       (or (getf context :group-id) (format nil "group-~A" (gensym "G-"))))))
-
-(defmethod plan-coordination ((strategy <blackboard-coordination-strategy>) task context)
-  (let* ((assignments (%coordination-build-assignments
-                       strategy task context :phase :execute
-                       :assignment-prefix "blackboard"))
-         (board (or (getf context :blackboard)
-                    (%blackboard-strategy-blackboard strategy)
-                    (create-shared-context
-                     (or (getf context :group-id)
-                         (format nil "group-~A" (gensym "G-")))))))
-    (%coordination-plan strategy :blackboard assignments
-                        :extra (list :blackboard board
-                                     :blackboard-id (blackboard-id board)
-                                     :blackboard-artifact-ids nil))))
-
-(defmethod dispatch-coordination ((strategy <blackboard-coordination-strategy>)
-                                  plan context)
-  (let* ((board (%coordination-blackboard strategy context plan))
-         (results '())
-         (artifact-ids '())
-         (remaining (copy-list (getf plan :assignments))))
-    (loop while remaining
-          do (let* ((assignment (pop remaining))
-                    (input-artifact
-                      (publish-task-artifact
-                       board
-                       (getf assignment :task-id)
-                       (list :assignment-id (getf assignment :assignment-id)
-                             :task (getf assignment :task))
-                       :owner "coordinator"))
-                    (execution-context
-                      (%coordination-context-put
-                       (%coordination-context-put
-                        (%coordination-context-put context
-                                                   :blackboard board)
-                        :blackboard-snapshot (blackboard-snapshot board))
-                       :assignment assignment))
-                    (result (%coordination-run-assignment
-                             assignment execution-context (reverse results))))
-               (setf artifact-ids
-                     (append artifact-ids
-                             (list (shared-artifact-id input-artifact))))
-               (let ((output-artifact
-                       (publish-task-artifact
-                        board
-                        (getf assignment :task-id)
-                        (list :result-id (agent-result-id result)
-                              :status (agent-result-status result)
-                              :output (agent-result-output result)
-                              :artifacts (agent-result-artifacts result))
-                        :owner (getf assignment :agent-id)
-                        :provenance (list :source-agent (getf assignment :agent-id)
-                                          :assignment-id
-                                          (getf assignment :assignment-id)
-                                          :trust-level :untrusted)
-                        :trust-level :untrusted)))
-                 (setf artifact-ids
-                       (append artifact-ids
-                               (list (shared-artifact-id output-artifact)))))
-               (setf results (append results (list result)))))
-    (%coordination-set-plan-key
-     (%coordination-set-plan-key
-      (%coordination-plan-with-results plan results :skipped nil)
-      :blackboard board)
-     :blackboard-artifact-ids artifact-ids)))
-
-;;; Dynamic collaboration strategy
-
-(defun %coordination-normalize-adjustments (adjustments)
-  (cond
-    ((null adjustments) nil)
-    ((and (%plist-p adjustments)
-          (%plist-has-key-p adjustments :action))
-     (list adjustments))
-    ((%proper-list-p adjustments) adjustments)
-    (t (%coordination-invalid
-        (format nil "Dynamic adjustments must be NIL, a plist, or a list of plists, got ~S."
-                adjustments)))))
-
-(defun %coordination-apply-adjustment (adjustment plan context remaining)
-  (unless (%plist-p adjustment)
-    (%coordination-invalid
-     (format nil "Dynamic adjustment must be a plist, got ~S." adjustment)))
-  (let ((action (getf adjustment :action)))
-    (unless (member action
-                    '(:add-agent :remove-agent :reassign-task :raise-priority
-                      :request-human-approval :change-aggregation-policy)
-                    :test #'eq)
-      (%coordination-invalid
-       (format nil "Unknown dynamic adjustment action ~S." action)))
-    (cond
-      ((eq action :add-agent)
-       (let ((agent-id (getf adjustment :agent-id)))
-         (%validate-coordination-id agent-id "Dynamic add-agent id")
-         (let ((agents (getf plan :dynamic-agents)))
-           (unless (member agent-id agents :test #'equal)
-             (setf plan (%coordination-set-plan-key
-                         plan :dynamic-agents
-                         (append (copy-list agents) (list agent-id))))))
-         (values plan remaining
-                 (list :action :add-agent :agent-id agent-id
-                       :reason (getf adjustment :reason)))))
-      ((eq action :remove-agent)
-       (let ((agent-id (getf adjustment :agent-id))
-             (removed '()))
-         (%validate-coordination-id agent-id "Dynamic remove-agent id")
-         (let ((kept '()))
-           (dolist (assignment remaining)
-             (if (equal (getf assignment :agent-id) agent-id)
-                 (setf removed (append removed
-                                       (list (getf assignment :assignment-id))))
-                 (setf kept (append kept (list assignment)))))
-           (values plan kept
-                   (list :action :remove-agent :agent-id agent-id
-                         :removed-assignment-ids removed
-                         :reason (getf adjustment :reason))))))
-      ((eq action :reassign-task)
-       (let ((task-id (getf adjustment :task-id))
-             (agent-id (getf adjustment :agent-id))
-             (found nil))
-         (%validate-coordination-id task-id "Dynamic reassign task-id")
-         (%validate-coordination-id agent-id "Dynamic reassign agent-id")
-         (dolist (assignment remaining)
-           (when (equal (getf assignment :task-id) task-id)
-             (setf found t)
-             (setf (getf assignment :agent-id) agent-id)))
-         (unless found
-           (%coordination-invalid
-            (format nil "Cannot reassign task ~S: no pending assignment." task-id)))
-         (values plan remaining
-                 (list :action :reassign-task :task-id task-id
-                       :agent-id agent-id :reason (getf adjustment :reason)))))
-      ((eq action :raise-priority)
-       (let ((task-id (getf adjustment :task-id))
-             (priority (getf adjustment :priority))
-             (found nil))
-         (%validate-coordination-id task-id "Dynamic raise-priority task-id")
-         (unless (realp priority)
-           (%coordination-invalid "Dynamic :RAISE-PRIORITY requires a numeric :PRIORITY."))
-         (dolist (assignment remaining)
-           (when (equal (getf assignment :task-id) task-id)
-             (setf found t)
-             (setf (getf assignment :priority) priority)))
-         (unless found
-           (%coordination-invalid
-            (format nil "Cannot raise priority for task ~S: no pending assignment."
-                    task-id)))
-         (values plan remaining
-                 (list :action :raise-priority :task-id task-id
-                       :priority priority :reason (getf adjustment :reason)))))
-      ((eq action :request-human-approval)
-       (let ((callback (or (getf context :human-approval)
-                           (getf context :human-approval-callback))))
-         (if (null callback)
-             (values (%coordination-set-plan-key plan :human-approval-requested t)
-                     remaining
-                     (list :action :request-human-approval
-                           :status :pending
-                           :reason (getf adjustment :reason)))
-             (let ((approved (funcall callback
-                                      (list :adjustment adjustment :plan plan)
-                                      context)))
-               (if approved
-                   (values plan remaining
-                           (list :action :request-human-approval
-                                 :status :approved
-                                 :reason (getf adjustment :reason)))
-                   (values (%coordination-set-plan-key plan :human-approval-requested t)
-                           remaining
-                           (list :action :request-human-approval
-                                 :status :rejected
-                                 :reason (getf adjustment :reason))))))))
-      ((eq action :change-aggregation-policy)
-       (let ((override (copy-list (or (getf plan :aggregation-override) '()))))
-         (when (getf adjustment :aggregator)
-           (setf override (%coordination-plist-put
-                           override :aggregator (getf adjustment :aggregator))))
-         (when (getf adjustment :conflict-policy)
-           (setf override (%coordination-plist-put
-                           override :conflict-policy
-                           (getf adjustment :conflict-policy))))
-         (values (%coordination-set-plan-key plan :aggregation-override override)
-                 remaining
-                 (list :action :change-aggregation-policy
-                       :aggregator (getf adjustment :aggregator)
-                       :conflict-policy (getf adjustment :conflict-policy)
-                       :reason (getf adjustment :reason)))))
-      (t
-       (%coordination-invalid
-        (format nil "Unhandled dynamic adjustment action ~S." action))))))
-
-(defmethod plan-coordination ((strategy <dynamic-coordination-strategy>) task context)
-  (let ((assignments (%coordination-build-assignments
-                      strategy task context :phase :execute
-                      :assignment-prefix "dynamic")))
-    (%coordination-plan strategy :dynamic assignments
-                        :extra (list :audit nil
-                                     :dynamic-agents
-                                     (mapcar (lambda (member) (getf member :agent-id))
-                                             (%coordination-member-list context))))))
-
-(defmethod dispatch-coordination ((strategy <dynamic-coordination-strategy>) plan context)
-  (let* ((planner (or (getf context :dynamic-planner)
-                      (getf context :adjust-plan)))
-         (results '())
-         (audit '())
-         (remaining (copy-list (getf plan :assignments)))
-         (waiting-for-approval nil))
-    (setf plan (%coordination-set-plan-key plan :dynamic-agents
-                                           (copy-list (getf plan :dynamic-agents))))
-    (loop while (and remaining (not waiting-for-approval))
-          do (let* ((assignment (pop remaining))
-                    (result (%coordination-run-assignment
-                             assignment context (reverse results))))
-               (setf results (append results (list result)))
-               (when planner
-                 (let* ((state (list :plan plan
-                                     :results results
-                                     :remaining remaining
-                                     :audit audit))
-                        (adjustments
-                          (%coordination-normalize-adjustments
-                           (funcall planner state context))))
-                   (dolist (adjustment adjustments)
-                     (multiple-value-bind (updated-plan updated-remaining entry)
-                         (%coordination-apply-adjustment
-                          adjustment plan context remaining)
-                       (setf plan updated-plan
-                             remaining updated-remaining
-                             audit (append audit (list entry)))
-                       (when (and (eq (getf entry :action) :request-human-approval)
-                                  (not (eq (getf entry :status) :approved)))
-                         (setf waiting-for-approval t))))))))
-    (let ((final
-            (%coordination-set-plan-key
-             (%coordination-plan-with-results
-              plan results :skipped
-              (mapcar (lambda (assignment) (getf assignment :assignment-id))
-                      remaining))
-             :audit audit)))
-      (if waiting-for-approval
-          (%coordination-set-plan-key final :status :waiting-approval)
-          final))))
-
-;;; High-level strategy execution
-
-(defun run-coordination-strategy (strategy task &optional context)
-  "Run all phases of STRATEGY for TASK and return a deterministic result plist."
-  (check-type strategy <coordination-strategy>)
-  (let* ((initial-context (initialize-coordination strategy context))
-         (plan (plan-coordination strategy task initial-context))
-         (dispatched (dispatch-coordination strategy plan initial-context))
-         (results (collect-coordination-results strategy dispatched initial-context))
-         (aggregation-context
-           (%coordination-context-put
-            (%coordination-context-put initial-context
-                                       :coordination-plan dispatched)
-            :coordination-results results))
-         (aggregated
-           (aggregate-coordination-results strategy results aggregation-context))
-         (finalized (finalize-coordination strategy aggregation-context)))
-    (list :strategy strategy
-          :name (coordination-strategy-name strategy)
-          :kind (coordination-strategy-kind strategy)
-          :plan dispatched
-          :results results
-          :aggregated aggregated
-          :finalized finalized
-          :status (if (eq (getf dispatched :status) :waiting-approval)
-                      :waiting-approval
-                      (if (typep aggregated '<agent-result>)
-                          (agent-result-status aggregated)
-                          :failed)))))

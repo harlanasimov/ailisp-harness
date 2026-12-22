@@ -666,6 +666,24 @@
   ()
   (:documentation "Base condition for agent group operations."))
 
+(define-condition agent-selection-denied (coordination-error)
+  ((reason :initarg :reason :reader agent-selection-denied-reason)
+   (agent-id :initarg :agent-id :initform nil
+             :reader agent-selection-denied-agent-id)
+   (task-id :initarg :task-id :initform nil
+            :reader agent-selection-denied-task-id)
+   (decision :initarg :decision :initform nil
+             :reader agent-selection-denied-decision)
+   (denied-agent-ids :initarg :denied-agent-ids :initform nil
+                     :reader agent-selection-denied-denied-agent-ids))
+  (:report (lambda (condition stream)
+             (format stream "Agent selection denied~@[ for ~S~]~@[ on task ~S~]: ~A"
+                     (agent-selection-denied-agent-id condition)
+                     (agent-selection-denied-task-id condition)
+                     (or (agent-selection-denied-reason condition)
+                         "security or budget policy rejected all candidates"))))
+  (:documentation "Signaled when Security Manager policy or execution budget feedback denies agent selection."))
+
 (define-condition invalid-agent-group (agent-group-error)
   ((reason :initarg :reason :reader invalid-agent-group-reason))
   (:report (lambda (condition stream)

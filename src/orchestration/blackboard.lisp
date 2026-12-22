@@ -134,6 +134,40 @@
   (check-type artifact <shared-artifact>)
   (%copy-data (%shared-artifact-metadata artifact)))
 
+(defun shared-artifact-to-plist (artifact)
+  "Serialize ARTIFACT to a portable safe plist for durable projection."
+  (check-type artifact <shared-artifact>)
+  (let ((schema (%shared-artifact-schema artifact)))
+    (list :id (shared-artifact-id artifact)
+          :version (shared-artifact-version artifact)
+          :owner (shared-artifact-owner artifact)
+          :access-policy (shared-artifact-access-policy artifact)
+          :schema (when (%safe-data-p schema) (%copy-data schema))
+          :provenance (shared-artifact-provenance artifact)
+          :trust-level (shared-artifact-trust-level artifact)
+          :created-at (shared-artifact-created-at artifact)
+          :updated-at (shared-artifact-updated-at artifact)
+          :content (shared-artifact-content artifact)
+          :metadata (shared-artifact-metadata artifact))))
+
+(defun shared-artifact-from-plist (plist)
+  "Restore a <SHARED-ARTIFACT> from a portable plist."
+  (unless (%plist-p plist)
+    (%blackboard-invalid
+     (format nil "Shared artifact data must be a plist, got ~S." plist)))
+  (make-shared-artifact
+   :id (getf plist :id)
+   :version (getf plist :version 1)
+   :owner (getf plist :owner)
+   :access-policy (getf plist :access-policy :group)
+   :schema (getf plist :schema nil)
+   :provenance (getf plist :provenance nil)
+   :trust-level (getf plist :trust-level :untrusted)
+   :created-at (getf plist :created-at nil)
+   :updated-at (getf plist :updated-at nil)
+   :content (getf plist :content nil)
+   :metadata (getf plist :metadata nil)))
+
 (defun %shared-artifact-read-allowed-p (artifact reader)
   (let ((policy (%shared-artifact-access-policy artifact))
         (owner (shared-artifact-owner artifact)))
@@ -169,22 +203,34 @@
    (history :initform (make-hash-table :test #'equal)
             :reader %blackboard-history-table)
    (order :initform '() :accessor %blackboard-order)
+   (target :initarg :target :initform nil :accessor %blackboard-target)
    (lock :initform (make-lock :name "blackboard")
          :reader %blackboard-lock))
   (:documentation "Thread-safe versioned shared workspace for RFC-0005 blackboard collaboration."))
 
-(defun make-blackboard (&key id (default-access-policy :group) metadata)
-  "Create an empty versioned <BLACKBOARD>."
-  (let ((effective-id (or id (format nil "blackboard-~A" (gensym "BB-")))))
-    (%validate-blackboard-id effective-id "Blackboard id")
-    (let ((policy (%validate-blackboard-access-policy default-access-policy)))
-      (%validate-metadata metadata (lambda (reason) (%blackboard-invalid reason)))
-      (%require-safe-data metadata "Blackboard metadata"
-                          (lambda (reason) (%blackboard-invalid reason)))
-      (make-instance '<blackboard>
-                     :id (%validate-blackboard-id effective-id "Blackboard id")
-                     :default-access-policy policy
-                     :metadata (%copy-data metadata)))))
+(defun make-blackboard (&key id (default-access-policy :group) metadata
+                             target log handle)
+  "Create an empty versioned <BLACKBOARD>, optionally auditing to a session target."
+  (when (and log handle)
+    (%blackboard-invalid "Specify at most one of :LOG or :HANDLE."))
+  (let ((effective-target (or target log handle)))
+    (when (and effective-target
+               (not (or (typep effective-target '<session-log>)
+                        (typep effective-target '<session-handle>))))
+      (%blackboard-invalid
+       (format nil "Blackboard target must be NIL, a <SESSION-LOG>, or <SESSION-HANDLE>, got ~S."
+               effective-target)))
+    (let ((effective-id (or id (format nil "blackboard-~A" (gensym "BB-")))))
+      (%validate-blackboard-id effective-id "Blackboard id")
+      (let ((policy (%validate-blackboard-access-policy default-access-policy)))
+        (%validate-metadata metadata (lambda (reason) (%blackboard-invalid reason)))
+        (%require-safe-data metadata "Blackboard metadata"
+                            (lambda (reason) (%blackboard-invalid reason)))
+        (make-instance '<blackboard>
+                       :id (%validate-blackboard-id effective-id "Blackboard id")
+                       :default-access-policy policy
+                       :metadata (%copy-data metadata)
+                       :target effective-target)))))
 
 (defun blackboard-default-access-policy (blackboard)
   (check-type blackboard <blackboard>)
@@ -247,6 +293,20 @@
   (with-lock ((%blackboard-lock board))
     (copy-list (gethash artifact-id (%blackboard-history-table board)))))
 
+(defun %blackboard-audit (board action artifact)
+  (let ((target (%blackboard-target board)))
+    (when target
+      (%append-extension
+       target :blackboard
+       (list :board-id (blackboard-id board)
+             :action action
+             :artifact (shared-artifact-to-plist artifact)
+             :board (list :id (blackboard-id board)
+                          :default-access-policy
+                          (blackboard-default-access-policy board)
+                          :metadata (blackboard-metadata board))))))
+  board)
+
 (defun blackboard-publish (board &key id owner content (access-policy nil access-policy-supplied-p)
                                      schema provenance (trust-level :untrusted) metadata)
   "Publish a new version-1 artifact to BOARD."
@@ -270,6 +330,7 @@
       (setf (gethash effective-id (%blackboard-history-table board)) (list artifact))
       (setf (%blackboard-order board)
             (append (%blackboard-order board) (list effective-id))))
+    (%blackboard-audit board :published artifact)
     artifact))
 
 (defun blackboard-update (board artifact-id &key expected-version content
@@ -316,15 +377,19 @@
                   (setf (gethash artifact-id (%blackboard-history-table board))
                         (append history (list next)))
                   next))))))
+    (%blackboard-audit board :updated artifact)
     artifact))
 
-(defgeneric create-shared-context (group-id &key default-access-policy metadata)
+(defgeneric create-shared-context (group-id &key default-access-policy metadata
+                                            target log handle)
   (:documentation "Create a shared blackboard context for GROUP-ID."))
 
-(defmethod create-shared-context (group-id &key (default-access-policy :group) metadata)
+(defmethod create-shared-context (group-id &key (default-access-policy :group) metadata
+                                            target log handle)
   (make-blackboard :id group-id
                    :default-access-policy default-access-policy
-                   :metadata metadata))
+                   :metadata metadata
+                   :target target :log log :handle handle))
 
 (defgeneric publish-task-artifact (store task-id artifact
                                    &key artifact-id owner schema provenance
@@ -444,3 +509,149 @@
       :trust-level trust-level
       :metadata metadata
       :content content))))
+
+;;; Durable projection and restore
+
+(defun blackboard-to-plist (board)
+  "Serialize BOARD into a portable plist including current artifacts and version history."
+  (check-type board <blackboard>)
+  (with-lock ((%blackboard-lock board))
+    (let ((artifacts
+            (mapcar (lambda (id)
+                      (shared-artifact-to-plist
+                       (gethash id (%blackboard-artifact-table board))))
+                    (%blackboard-order board)))
+          (history
+            (loop for id in (%blackboard-order board)
+                  append (mapcar #'shared-artifact-to-plist
+                                 (gethash id (%blackboard-history-table board))))))
+      (list :id (blackboard-id board)
+            :default-access-policy (%copy-data (%blackboard-default-access-policy board))
+            :metadata (%copy-data (%blackboard-metadata board))
+            :artifacts artifacts
+            :history history))))
+
+(defun blackboard-from-plist (plist &key target)
+  "Restore a <BLACKBOARD> from portable PLIST, preserving artifact version history."
+  (unless (%plist-p plist)
+    (%blackboard-invalid
+     (format nil "Blackboard data must be a plist, got ~S." plist)))
+  (let* ((board (make-blackboard
+                 :id (getf plist :id)
+                 :default-access-policy (getf plist :default-access-policy :group)
+                 :metadata (getf plist :metadata nil)
+                 :target target))
+         (history-data (or (getf plist :history)
+                           (getf plist :artifacts)
+                           nil))
+         (current-data (or (getf plist :artifacts) nil)))
+    (unless (%proper-list-p history-data)
+      (%blackboard-invalid "Blackboard data :history must be a proper list."))
+    (let ((history-table (make-hash-table :test #'equal))
+          (current-table (make-hash-table :test #'equal))
+          (order '()))
+      (dolist (artifact-plist history-data)
+        (let ((artifact (shared-artifact-from-plist artifact-plist))
+              (id (getf artifact-plist :id)))
+          (unless (member id order :test #'equal)
+            (setf order (append order (list id))))
+          (setf (gethash id history-table)
+                (append (gethash id history-table)
+                        (list artifact)))))
+      (dolist (history (loop for id in order
+                             collect (stable-sort (copy-list (gethash id history-table))
+                                                  #'< :key #'shared-artifact-version)))
+        (let ((id (shared-artifact-id (first history))))
+          (setf (gethash id history-table) history)
+          (setf (gethash id current-table) (first (last history)))))
+      (dolist (artifact-plist current-data)
+        (let* ((artifact (shared-artifact-from-plist artifact-plist))
+               (id (shared-artifact-id artifact)))
+          (unless (member id order :test #'equal)
+            (setf order (append order (list id))))
+          (setf (gethash id current-table) artifact)
+          (unless (gethash id history-table)
+            (setf (gethash id history-table) (list artifact)))))
+      (with-lock ((%blackboard-lock board))
+        (setf (slot-value board 'artifacts) current-table
+              (slot-value board 'history) history-table
+              (%blackboard-order board) order)))
+    board))
+
+(defun project-blackboards (target)
+  "Project durable blackboards and version histories from TARGET extension events."
+  (let ((boards (make-hash-table :test #'equal))
+        (board-order '()))
+    (dolist (event (%extension-events target :kind :blackboard))
+      (let* ((data (%copy-extension-data event))
+             (board-id (getf data :board-id))
+             (action (getf data :action))
+             (artifact-data (getf data :artifact))
+             (board-meta (getf data :board)))
+        (when board-id
+          (unless (nth-value 1 (gethash board-id boards))
+            (setf board-order (append board-order (list board-id)))
+            (setf (gethash board-id boards)
+                  (list :id board-id
+                        :default-access-policy
+                        (or (getf board-meta :default-access-policy) :group)
+                        :metadata (or (getf board-meta :metadata) nil)
+                        :artifact-order '()
+                        :artifacts (make-hash-table :test #'equal)
+                        :history '())))
+          (let ((state (gethash board-id boards)))
+            (when board-meta
+              (setf (getf state :default-access-policy)
+                    (or (getf board-meta :default-access-policy)
+                        (getf state :default-access-policy))
+                    (getf state :metadata)
+                    (or (getf board-meta :metadata)
+                        (getf state :metadata))))
+            (when (and (%plist-p artifact-data) (getf artifact-data :id))
+              (let* ((artifact-id (getf artifact-data :id))
+                     (snapshot (%copy-data artifact-data)))
+                (unless (member artifact-id (getf state :artifact-order)
+                                :test #'equal)
+                  (setf (getf state :artifact-order)
+                        (append (getf state :artifact-order)
+                                (list artifact-id))))
+                (setf (gethash artifact-id (getf state :artifacts)) snapshot)
+                (setf (getf state :history)
+                      (append (getf state :history) (list snapshot)))))
+            (when action
+              (setf (getf state :last-action) action))
+            (setf (gethash board-id boards) state)))))
+    (mapcar
+     (lambda (board-id)
+       (let* ((state (gethash board-id boards))
+              (artifacts
+                (mapcar (lambda (artifact-id)
+                          (gethash artifact-id (getf state :artifacts)))
+                        (getf state :artifact-order))))
+         (list :id board-id
+               :default-access-policy (getf state :default-access-policy)
+               :metadata (%copy-data (getf state :metadata))
+               :artifacts artifacts
+               :history (getf state :history))))
+     board-order)))
+
+(defun project-blackboard (target board-id)
+  "Project a durable blackboard plist for BOARD-ID, or NIL."
+  (%validate-blackboard-id board-id "Blackboard id")
+  (find board-id (project-blackboards target)
+        :key (lambda (board) (getf board :id))
+        :test #'equal))
+
+(defun restore-blackboard (target board-id)
+  "Restore BOARD-ID from TARGET extension events, retaining the audit target for future updates."
+  (let ((data (project-blackboard target board-id)))
+    (unless data
+      (%blackboard-invalid
+       (format nil "No durable blackboard data for ~S." board-id)))
+    (blackboard-from-plist data :target target)))
+
+(defun restore-blackboards (target)
+  "Restore all projected blackboards from TARGET."
+  (mapcar (lambda (data)
+            (blackboard-from-plist data :target target))
+          (project-blackboards target)))

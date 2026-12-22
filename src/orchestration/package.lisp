@@ -14,6 +14,19 @@
                 #:scope-child
                 #:scope-disposed-p
                 #:scope-dispose)
+  (:import-from #:lisp-harness.security
+                #:<security-manager>
+                #:<security-request>
+                #:<security-principal>
+                #:make-security-request
+                #:evaluate-policy
+                #:policy-decision-allowed-p
+                #:policy-decision-denied-p
+                #:policy-decision-approval-required-p
+                #:policy-decision-reason
+                #:policy-decision-data
+                #:policy-decision-constraint
+                #:security-manager-name)
   (:import-from #:lisp-harness.tools
                 #:<tool-executor>
                 #:make-tool-executor
@@ -819,6 +832,9 @@
    #:coordinator-message-router
    #:coordinator-supervisor
    #:coordinator-budget
+   #:coordinator-security-manager
+   #:coordinator-principal
+   #:coordinator-budget-feedback
    #:coordinator-cancellation-token
    #:coordinator-handoffs
    #:coordinator-submit-task
@@ -827,6 +843,7 @@
    #:coordinator-run-task-graph
    #:coordinator-cancel-task
    #:coordinator-cancel
+   #:coordinator-record-agent-usage
    #:coordinator-report
    ;; M35 conditions
    #:delegation-error
@@ -1014,6 +1031,38 @@
    #:agent-group-registry-groups
    #:agent-group-registry-ids
    #:unregister-agent-group
+   ;; RFC-0005 security-aware selection and execution budget feedback
+   #:<coordination-budget-feedback>
+   #:make-coordination-budget-feedback
+   #:coordination-budget-feedback-record-usage
+   #:coordination-budget-feedback-agent-usage
+   #:coordination-budget-feedback-agent-load
+   #:coordination-budget-feedback-exhausted-p
+   #:coordination-budget-feedback-snapshot
+   #:evaluate-agent-selection-security
+   #:authorize-agent-selection
+   #:coordination-result-usage
+   #:coordination-result-budget-exceeded-p
+   ;; RFC-0005 persistence projections and restore
+   #:agent-group-to-plist
+   #:agent-group-from-plist
+   #:project-agent-groups
+   #:project-agent-group
+   #:restore-agent-group
+   #:restore-agent-groups
+   #:shared-artifact-to-plist
+   #:shared-artifact-from-plist
+   #:blackboard-to-plist
+   #:blackboard-from-plist
+   #:project-blackboards
+   #:project-blackboard
+   #:restore-blackboard
+   #:restore-blackboards
+   #:coordination-run-extension-events
+   #:project-coordination-runs
+   #:project-coordination-run
+   #:restore-coordination-run
+   #:restore-coordination-runs
    ;; RFC-0005 conditions
    #:blackboard-error
    #:invalid-blackboard
@@ -1038,6 +1087,12 @@
    #:invalid-coordination-transition-id
    #:invalid-coordination-transition-from
    #:invalid-coordination-transition-to
+   #:agent-selection-denied
+   #:agent-selection-denied-reason
+   #:agent-selection-denied-agent-id
+   #:agent-selection-denied-task-id
+   #:agent-selection-denied-decision
+   #:agent-selection-denied-denied-agent-ids
    #:agent-group-error
    #:invalid-agent-group
    #:invalid-agent-group-reason

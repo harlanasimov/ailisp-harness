@@ -77,6 +77,9 @@
           :handoffs (project-handoffs target)
           :supervisors (project-supervisors target)
           :subagents (project-subagents target)
+          :agent-groups (project-agent-groups target)
+          :blackboards (project-blackboards target)
+          :coordination-runs (project-coordination-runs target)
           :skill-catalog (when skill-event
                            (list :sequence (session-event-sequence skill-event)
                                  :revision (getf skill-metadata :skill-catalog-revision)

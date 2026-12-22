@@ -2193,10 +2193,22 @@ RFC convergence follow-up (complete): RFC-0002 added extended multimodal
 content blocks and fail-closed provider mapping; RFC-0003 completed the full
 task state machine/result/error model and scheduler/recovery integration;
 RFC-0005 added agent groups (`group.lisp`), unified coordination strategies
-(`coordination-strategy.lisp`), result aggregation/conflict resolution
-(`result-aggregation.lisp`), and versioned shared blackboards
-(`blackboard.lisp`). The M35 suite now has 665 checks; full gate baseline is
-9033 FiveAM checks (9031 pass, 2 opt-in live-provider skips).
+(`coordination-strategy.lisp`, `coordination-strategies.lisp`), result
+aggregation/conflict resolution (`result-aggregation.lisp`), and versioned
+shared blackboards (`blackboard.lisp`).
+
+RFC-0005 advanced selection and persistent collaboration follow-up (complete):
+`selection.lisp` connects coordinator/strategy agent selection to Security
+Manager policy evaluation (`:agent-dispatch`) with principal/context metadata,
+per-agent `<coordination-budget-feedback>` limits/usage/load, root budget
+pre-charge/usage charging, and `agent-selection-denied`; `coordination-run.lisp`
+persists planned/dispatched/finalized run events and restores non-finalized
+runs as `:interrupted`/`:recoverable-p`; group snapshots and blackboard
+artifact/version histories persist through `:agent-group`/`:blackboard`
+extension events with projection/restore across log serialization; tests cover
+permission denial, budget/token exhaustion, feedback-driven selection, recovery,
+and crash recovery. The M35 suite now has 760 checks; full gate baseline is
+9142 FiveAM checks (9140 pass, 2 opt-in live-provider skips).
 
 ### M36 — Memory and knowledge subsystem (planned)
 
@@ -2291,10 +2303,10 @@ and data/execution recovery is verifiable without breaking single-node usage.
   on session-level chat and keeps Session as the sole business persistence core.
 - Advanced RFC-0001–RFC-0006 surface not yet implemented (for example
   per-request tool-choice control, incremental multimodal streaming deltas,
-  Anthropic/Gemini adapters, full Security Manager/execution-backend-aware
-  agent selection, durable/distributed coordination runs and blackboards,
-  capability delegation, container/remote-worker/GPU execution backends, and
-  mandatory SQLite/PostgreSQL persistence); see
+  Anthropic/Gemini adapters, distributed/multi-process coordination runs and
+  blackboards, execution-backend-level resource accounting beyond result usage
+  metadata, capability delegation, container/remote-worker/GPU execution
+  backends, and mandatory SQLite/PostgreSQL persistence); see
   [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
 - Web UI and Desktop UI (terminal/TUI and protocol adapters come first;
   workbench read models are scheduled in M38).

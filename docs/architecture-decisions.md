@@ -3589,3 +3589,51 @@ existing sequential workflow APIs and M23 product tool behavior compatible.
   compensation hooks run in-process and are trusted Lisp callbacks; durable
   approvals/signals/decisions are append-only extension events with latest-
   decision semantics.
+
+## ADR-0089: Security/budget-feedback agent selection and durable collaboration projection
+
+**Status:** Accepted (RFC-0005 follow-up)
+
+**Context:** RFC-0005 collaboration strategies and agent groups were
+process-local; agent selection used capability/role/load hints without Security
+Manager decisions, and strategy execution did not consume execution usage
+feedback or persist groups, blackboards, and coordination runs for recovery.
+
+**Decision:**
+
+- Add `selection.lisp` as the orchestration-side selection policy seam:
+  `evaluate-agent-selection-security` turns agent selection into a
+  `:agent-dispatch` `<security-request>` (agent id as resource, task/principal
+  metadata included) and `authorize-agent-selection` maps non-allowed policy
+  decisions to `agent-selection-denied` with the decision and denied ids.
+- Add thread-safe `<coordination-budget-feedback>` with per-agent limits
+  (`:turns`/`:tool-calls`/`:tokens`), recorded usage and load, exhaustion
+  checks, and portable snapshots. Coordinator and strategies filter exhausted
+  candidates, sort by load, and record policy decisions on plan assignments.
+- Strategy planning clones feedback to predict load distribution across
+  tasks; assignment execution pre-charges one turn, extracts normalized usage
+  from result metadata (`:usage`/`:coordination-usage` or provenance), records
+  feedback, and charges usage to the root budget with an all-resource pre-check
+  before mutation. Budget failures produce failed results tagged
+  `:budget-exceeded-p` and plan/run status `:budget-exceeded`.
+- Persist collaboration state through session extension events:
+  `:agent-group` events include full group snapshots; `:blackboard` events
+  include artifact/board snapshots and version history; `:coordination-run`
+  events record planned/dispatched/finalized phases. Add projection/restore
+  APIs and include groups, blackboards, and runs in
+  `project-orchestration-state`. Non-finalized runs restore as `:interrupted`
+  with `:interrupted-p`/`:recoverable-p`.
+- Split built-in strategy methods into `coordination-strategies.lisp` to keep
+  modules under the orchestration size boundary, and allow orchestration to
+  depend on `lisp-harness/security`.
+
+**Consequences:**
+
+- Selection is deterministic, auditable, and fails closed on policy denial or
+  exhausted feedback; budget/usage accounting is explicit and recoverable, but
+  still relies on executor-supplied usage metadata rather than execution-backend
+  billing, and state remains single-process (no distributed blackboard/run or
+  cross-process lease).
+- Existing strategy/group/blackboard APIs remain compatible; persistence is
+  opt-in through log/handle targets and older logs without snapshots still
+  project their original audit fields.

@@ -52,7 +52,7 @@ session-level chat**:
 | RFC-0002 Gateway/provider | **Core implemented, partial surface** | Provider-independent message/request/streaming v2 protocol, text/reasoning/image/file/audio/video/document/JSON/refusal/untrusted-text/tool-result/tool-call blocks, tool calling, retries/timeouts/cancellation, routing/fallback, capability catalog (including audio/video/documents), middleware, accounting/telemetry, DeepSeek Messages + OpenAI-compatible adapters with fail-closed unsupported-block handling | Per-request tool-choice control, Anthropic/Gemini adapters, model aliases, dedicated circuit breaker; DeepSeek native audio/video generation unsupported; no incremental multimodal stream deltas |
 | RFC-0003 Runtime/context | **Core implemented, partial selection/persistence** | Agent definitions/instances/runs, event-sourced loop/trace, tools, context governance/compaction, budgets, pause/resume, checkpoints/recovery, full RFC task lifecycle/transition table/results/errors, scheduler/recovery integration, handoff/delegation, middleware/scheduler | Advanced load/security/budget-aware selection; PostgreSQL persistence |
 | RFC-0004 Plugin lifecycle | **Core implemented, ecosystem partial** | Manifest/schema/compatibility/dependencies, explicit resolve/install/dispose/health/migrate/upgrade, transactional replacement, services/effects/scopes/events/config/secret refs, local plugin store/management | External plugin protocol/trust/signing/marketplace, plugin DSL (M37), persisted relational plugin registry |
-| RFC-0005 Orchestration | **Core and collaboration strategies implemented, advanced selection partial** | Versioned agent descriptors/registry, task DAG/store, scheduler, message router, handoffs, supervisor/restore, hierarchical budgets, coordinator/cancellation, sequential and versioned DAG workflows, durable projections, static/dynamic/hierarchical/peer agent groups with lifecycle/registry/audit, unified coordination strategy interface (sequential/parallel/hierarchical/supervisor-worker/debate-review/blackboard/dynamic), agent result aggregation and conflict resolution, versioned shared blackboard/shared context | Full Security Manager principal/policy-bound selection, persisted/distributed strategy runs and blackboard, execution-backend budget feedback, distributed scheduling |
+| RFC-0005 Orchestration | **Core and collaboration strategies implemented, local security/budget selection and durable collaboration** | Versioned agent descriptors/registry, task DAG/store, scheduler, message router, handoffs, supervisor/restore, hierarchical budgets, coordinator/cancellation, sequential and versioned DAG workflows, durable projections, static/dynamic/hierarchical/peer agent groups with lifecycle/registry/audit, unified coordination strategy interface (sequential/parallel/hierarchical/supervisor-worker/debate-review/blackboard/dynamic), agent result aggregation and conflict resolution, versioned shared blackboard/shared context, Security Manager policy-evaluated agent selection with execution-budget feedback, durable agent-group/blackboard/coordination-run extension events with projection/restore and crash interruption detection | Distributed scheduling and multi-process/runtime blackboard, execution-backend resource accounting beyond result usage metadata |
 | RFC-0006 Execution/security | **Local core implemented, advanced backends deferred** | Security manager/principals/policies/decisions/approvals, execution profile/request/result/service protocol, function/local-process backends and terminal/browser/computer/worktree facades, filesystem/process/network/secret boundaries, sandbox backends, audit/telemetry | Capability grant/delegation/revocation/expiry model, container/remote-worker/GPU backends, remote protocol/mTLS, image supply-chain/signature management, best-effort network isolation for arbitrary processes |
 
 The full per-capability audit, implementation file references, and known
@@ -3344,10 +3344,14 @@ the sequential `<workflow>` API and M23 product tools.
   tasks (automatic descriptor selection or explicit agent id), creates
   handoffs, runs task waves/graphs, propagates task cancellation transitively
   through dependents and handoffs, and cancels root tokens, tasks, handoffs,
-  and supervisor children.
+  and supervisor children. Optional Security Manager/principal and budget
+  feedback slots enforce policy on descriptor selection, skip feedback-exhausted
+  agents, and expose `coordinator-record-agent-usage` plus feedback snapshots in
+  `coordinator-report`.
 - `projection.lisp` owns durable projections (`project-jobs`,
   `project-subagents`, `project-orchestration-state`), including workflow
-  version runs, handoffs, and supervisors; M23 tools are split into focused
+  version runs, handoffs, supervisors, agent groups, blackboards, and
+  coordination runs; M23 tools are split into focused
   `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
   `product-workflow-tools.lisp`, `product-job-task-tools.lisp`, and a small
   combined `product-tools.lisp`.
@@ -3362,25 +3366,42 @@ the sequential `<workflow>` API and M23 product tools.
   and a thread-safe `<blackboard>` with optimistic concurrency
   (`blackboard-update`/`blackboard-version-conflict`), read/write access
   policies, provenance/trust levels (default `:untrusted`), bounded snapshots,
-  artifact history, and the RFC shared-context operations
-  `create-shared-context`, `publish-task-artifact`, `retrieve-task-artifact`,
-  `share-agent-context`, and `update-shared-context`.
+  artifact history, durable `:blackboard` extension events, projection/restore
+  (`project-blackboards`, `restore-blackboard`), and the RFC shared-context
+  operations `create-shared-context`, `publish-task-artifact`,
+  `retrieve-task-artifact`, `share-agent-context`, and
+  `update-shared-context`.
+- `selection.lisp` connects agent selection to Security Manager policy
+  evaluation and execution budget feedback: `evaluate-agent-selection-security`
+  builds an `:agent-dispatch` security request (default resource = agent id,
+  task/principal metadata included), `authorize-agent-selection` enforces
+  allow/deny decisions, and `<coordination-budget-feedback>` records per-agent
+  usage/load/limits with exhaustion and snapshot helpers. Budget helpers charge
+  result usage metadata (`:turns`, `:tool-calls`, `:tokens`) to the root
+  orchestration budget and mark budget-exceeded results.
+- `coordination-run.lisp` persists `:coordination-run` extension events at
+  planned/dispatched/finalized phases, projects runs (`project-coordination-runs`),
+  and restores them (`restore-coordination-run`), marking non-finalized runs
+  `:interrupted` / `:recoverable-p` for crash recovery.
 - `coordination-strategy.lisp` defines the unified
   `<coordination-strategy>` generic phases (`initialize-coordination`,
   `plan-coordination`, `dispatch-coordination`,
   `collect-coordination-results`, `aggregate-coordination-results`,
-  `finalize-coordination`), factory/constructors, member normalization, and
-  built-in sequential, parallel (bounded platform-thread batches),
-  hierarchical, supervisor-worker (single reassignment on worker failure),
-  debate/review, blackboard, and dynamic (auditable adjustments and human
-  approval pauses) strategies. `run-coordination-strategy` runs all phases and
-  returns plan/results/aggregated result/finalization data.
+  `finalize-coordination`), factory/constructors, member normalization,
+  Security Manager/budget-aware selection, usage feedback, and run persistence;
+  `coordination-strategies.lisp` implements the built-in sequential, parallel
+  (bounded platform-thread batches), hierarchical, supervisor-worker (single
+  reassignment on worker failure), debate/review, blackboard, and dynamic
+  (auditable adjustments and human approval pauses) strategies plus
+  `run-coordination-strategy` (plan/results/aggregated/finalization data and
+  budget-exceeded status propagation).
 - `group.lisp` defines immutable `<agent-group-member>` records and mutable
   `<agent-group>` lifecycle/membership with explicit transition validation,
   static/dynamic/hierarchical/peer types, registry, group strategy/policy,
-  optional durable `:agent-group` extension audit events, and
-  `coordinate-agent-group` (active-group coordination over group members and
-  strategy).
+  durable `:agent-group` extension audit/snapshot events with
+  `project-agent-groups`/`restore-agent-group`, and `coordinate-agent-group`
+  (active-group coordination over group members and strategy; forwards the
+  group log as the coordination event target).
 
 ### Versioned workflow activity graphs
 
@@ -3430,15 +3451,17 @@ the sequential `<workflow>` API and M23 product tools.
   no live worker owns them. Durable approvals/signals use append-only events
   with latest-decision/current-payload semantics.
 - Agent groups, strategy runs, and blackboards are process-local runtime
-  objects: group membership/lifecycle audit is durable only through the
-  optional `:agent-group` session extension events, while blackboard artifacts
-  are immutable in-memory versioned snapshots (no durable blackboard store or
-  distributed shared workspace). Strategy agent executors, dynamic planners,
-  reviewers, and human-approval callbacks are trusted in-process Lisp
-  callbacks; automatic selection uses capability/role/availability/load/budget
-  hints but is not yet bound to Security Manager principals or execution
-  backends. External agent messages/artifacts retain explicit provenance and
-  `:untrusted` trust level by default for the prompt-injection boundary.
+  objects whose snapshots/projections are durable through optional
+  `:agent-group`, `:blackboard`, and `:coordination-run` session extension
+  events (including version history and crash-interruption detection), but
+  there is no distributed/multi-process shared workspace or cross-process
+  lease. Strategy agent executors, dynamic planners, reviewers, and
+  human-approval callbacks are trusted in-process Lisp callbacks; selection
+  evaluates Security Manager policies and execution usage feedback from result
+  metadata, but execution-backend resource accounting and distributed
+  scheduling remain deferred. External agent messages/artifacts retain explicit
+  provenance and `:untrusted` trust level by default for the prompt-injection
+  boundary.
 
 ## Control protocol, headless CLI, and protocol-backed Emacs (M16)
 

@@ -1955,3 +1955,424 @@
       (is (equal :pending
                  (getf (first (getf (getf approval-run :plan) :audit))
                        :status))))))
+
+(test rfc0005-security-aware-selection-and-execution-budget-feedback
+  ;; Strategy selection evaluates Security Manager policy per candidate and records
+  ;; the decision on the plan assignment.
+  (let* ((manager
+           (make-security-manager
+            :name "rfc0005-selection-manager"
+            :policies
+            (list
+             (make-security-policy
+              :id :block-agent-selection :priority 10
+              :function
+              (lambda (manager request)
+                (declare (ignore manager))
+                (let* ((data (security-request-data request))
+                       (metadata (getf data :metadata)))
+                  (when (and (eq (getf data :action) :agent-dispatch)
+                             (or (eq (getf data :resource) :blocked)
+                                 (equal (getf metadata :task-id) "denied-task")))
+                    (make-policy-decision
+                     :decision :deny
+                     :reason "blocked agent selection"
+                     :matched-rules '(:block-agent-selection)))))))))
+         (principal (make-security-principal :id :tester :kind :agent))
+         (members
+           (list (make-agent-group-member :agent-id :blocked :role :worker)
+                 (make-agent-group-member :agent-id :allowed :role :worker)))
+         (strategy (make-sequential-coordination-strategy)))
+    (let* ((seen '())
+           (run
+             (run-coordination-strategy
+              strategy (list :id "s1" :input "one")
+              (list :members members :security-manager manager :principal principal
+                    :executor
+                    (lambda (agent task context)
+                      (declare (ignore context))
+                      (push (list (getf task :id) agent) seen)
+                      (list :output (list :agent agent))))))
+           (assignment (first (getf (getf run :plan) :assignments)))
+           (decision (getf assignment :security-decision)))
+      (is (eq :completed (getf run :status)))
+      (is (equal '(("s1" :allowed)) (reverse seen)))
+      (is (eq :allowed (getf assignment :agent-id)))
+      (is (member (getf decision :decision) '(:allow :allow-with-constraints)
+                  :test #'eq)))
+    ;; Explicit selection denied by policy surfaces AGENT-SELECTION-DENIED.
+    (handler-case
+        (progn
+          (run-coordination-strategy
+           strategy (list :id "s2" :agent-id :blocked :input "two")
+           (list :members members :security-manager manager :principal principal
+                 :executor (lambda (agent task context)
+                             (declare (ignore agent task context))
+                             (list :output :never))))
+          (is nil "expected policy denial"))
+      (agent-selection-denied (condition)
+        (is (eq :blocked (agent-selection-denied-agent-id condition)))
+        (is (equal "s2" (agent-selection-denied-task-id condition)))
+        (is (equal '(:blocked) (agent-selection-denied-denied-agent-ids condition)))
+        (is (typep (agent-selection-denied-decision condition) '<policy-decision>))
+        (is (search "blocked" (agent-selection-denied-reason condition)))))
+    ;; When every candidate is denied the failure lists all denied agents.
+    (handler-case
+        (progn
+          (run-coordination-strategy
+           strategy (list :id "s3" :input "three")
+           (list :members (list (make-agent-group-member
+                                 :agent-id :blocked :role :worker))
+                 :security-manager manager :principal principal
+                 :executor (lambda (agent task context)
+                             (declare (ignore agent task context))
+                             (list :output :never))))
+          (is nil "expected all-denied selection failure"))
+      (agent-selection-denied (condition)
+        (is (equal '(:blocked)
+                   (agent-selection-denied-denied-agent-ids condition)))))
+    ;; Policies can branch on the injected security principal.
+    (let ((principal-aware
+            (make-security-manager
+             :policies
+             (list
+              (make-security-policy
+               :id :deny-untrusted :priority 5
+               :function
+               (lambda (manager request)
+                 (declare (ignore manager))
+                 (let ((data (security-request-data request)))
+                   (when (and (eq (getf data :action) :agent-dispatch)
+                              (eq (getf (getf data :principal) :id) :untrusted))
+                     (make-policy-decision
+                      :decision :deny
+                      :reason "untrusted principal")))))))))
+      (handler-case
+          (progn
+            (run-coordination-strategy
+             strategy (list :id "p1" :input "principal")
+             (list :members (list (make-agent-group-member
+                                   :agent-id :allowed :role :worker))
+                   :security-manager principal-aware
+                   :principal (make-security-principal :id :untrusted :kind :agent)
+                   :executor (lambda (agent task context)
+                               (declare (ignore agent task context))
+                               (list :output :never))))
+            (is nil "expected principal-aware denial"))
+        (agent-selection-denied (condition)
+          (is (search "untrusted" (agent-selection-denied-reason condition)))))
+      (let ((run
+              (run-coordination-strategy
+               strategy (list :id "p2" :input "principal")
+               (list :members (list (make-agent-group-member
+                                     :agent-id :allowed :role :worker))
+                     :security-manager principal-aware
+                     :principal (make-security-principal :id :trusted :kind :agent)
+                     :executor (lambda (agent task context)
+                                 (declare (ignore agent task context))
+                                 (list :output :allowed))))))
+        (is (eq :completed (getf run :status)))))
+
+    ;; Coordinator selection applies Security Manager decisions and budget feedback.
+    (let* ((registry
+             (make-agent-descriptor-registry
+              :descriptors
+              (list (make-agent-descriptor :id :blocked :capabilities '(:work))
+                    (make-agent-descriptor :id :allowed :capabilities '(:work)))))
+           (coordinator
+             (make-orchestration-coordinator
+              :id :secure-coordinator :agent-registry registry
+              :security-manager manager :principal principal)))
+      (coordinator-submit-task coordinator :id "ct1" :title "Coordinator Task")
+      (let ((handoff (coordinator-dispatch-task
+                      coordinator "ct1" :required-capabilities '(:work))))
+        (is (eq :allowed (handoff-to-agent handoff))))
+      (coordinator-submit-task coordinator :id "ct2" :title "Denied Coordinator Task")
+      (handler-case
+          (progn
+            (coordinator-dispatch-task coordinator "ct2" :agent-id :blocked)
+            (is nil "expected coordinator denial"))
+        (agent-selection-denied (condition)
+          (is (eq :blocked (agent-selection-denied-agent-id condition)))
+          (is (equal "ct2" (agent-selection-denied-task-id condition)))
+          (is (typep (agent-selection-denied-decision condition) '<policy-decision>))))
+      (let ((report (coordinator-report coordinator)))
+        (is (equal "rfc0005-selection-manager"
+                   (getf report :security-manager)))
+        (is (listp (getf report :budget-feedback)))))
+
+    (let* ((registry
+             (make-agent-descriptor-registry
+              :descriptors
+              (list (make-agent-descriptor :id :a :capabilities '(:work))
+                    (make-agent-descriptor :id :b :capabilities '(:work)))))
+           (feedback (make-coordination-budget-feedback
+                      :limits '(:a (:turns 1) :b (:turns 1))))
+           (coordinator
+             (make-orchestration-coordinator
+              :id :feedback-coordinator :agent-registry registry
+              :principal principal :budget-feedback feedback)))
+      (coordinator-submit-task coordinator :id "fb1" :title "Feedback 1")
+      (is (eq :a (handoff-to-agent
+                  (coordinator-dispatch-task coordinator "fb1"
+                                             :required-capabilities '(:work)))))
+      (coordinator-record-agent-usage coordinator :a '(:turns 1 :tokens 10))
+      (coordinator-submit-task coordinator :id "fb2" :title "Feedback 2")
+      (is (eq :b (handoff-to-agent
+                  (coordinator-dispatch-task coordinator "fb2"
+                                             :required-capabilities '(:work)))))
+      (coordinator-record-agent-usage coordinator :b '(:turns 1 :tokens 20))
+      (coordinator-submit-task coordinator :id "fb3" :title "Feedback 3")
+      (handler-case
+          (progn
+            (coordinator-dispatch-task coordinator "fb3"
+                                       :required-capabilities '(:work))
+            (is nil "expected exhausted feedback denial"))
+        (agent-selection-denied (condition)
+          (is (equal '(:a :b)
+                     (sort (copy-list
+                            (agent-selection-denied-denied-agent-ids condition))
+                           #'string< :key #'symbol-name)))))
+      (let* ((snapshot (coordination-budget-feedback-snapshot feedback))
+             (a-entry (find :a snapshot
+                            :key (lambda (entry) (getf entry :agent-id))))
+             (b-entry (find :b snapshot
+                            :key (lambda (entry) (getf entry :agent-id)))))
+        (is (getf a-entry :exhausted-p))
+        (is (getf b-entry :exhausted-p))
+        (is (= 10 (getf (getf a-entry :used) :tokens)))
+        (is (= 20 (getf (getf b-entry :used) :tokens)))))
+    (let* ((budget (make-orchestration-budget :id :coord-budget :max-turns 0))
+           (registry
+             (make-agent-descriptor-registry
+              :descriptors
+              (list (make-agent-descriptor :id :a :capabilities '(:work)))))
+           (coordinator
+             (make-orchestration-coordinator
+              :id :exhausted-coordinator :agent-registry registry
+              :budget budget)))
+      (coordinator-submit-task coordinator :id "eb1" :title "Exhausted")
+      (signals orchestration-budget-exceeded
+        (coordinator-dispatch-task coordinator "eb1"
+                                   :required-capabilities '(:work)))))
+
+  ;; Strategy planning consumes budget feedback so sequential tasks spread over
+  ;; agents according to recorded load and limits.
+  (let* ((feedback (make-coordination-budget-feedback
+                    :limits '(:a (:turns 1) :b (:turns 2))))
+         (members
+           (list (make-agent-group-member :agent-id :a :role :worker)
+                 (make-agent-group-member :agent-id :b :role :worker)))
+         (seen '())
+         (strategy (make-sequential-coordination-strategy))
+         (run
+           (run-coordination-strategy
+            strategy
+            (list (list :id "f1") (list :id "f2"))
+            (list :members members :budget-feedback feedback
+                  :executor
+                  (lambda (agent task context)
+                    (declare (ignore context))
+                    (push (list agent (getf task :id)) seen)
+                    (list :output agent
+                          :metadata (list :usage '(:turns 1 :tokens 4
+                                                   :tool-calls 1))))))))
+    (is (eq :completed (getf run :status)))
+    (is (equal '((:a "f1") (:b "f2")) (reverse seen)))
+    (let* ((snapshot (coordination-budget-feedback-snapshot feedback))
+           (a-entry (find :a snapshot
+                          :key (lambda (entry) (getf entry :agent-id))))
+           (b-entry (find :b snapshot
+                          :key (lambda (entry) (getf entry :agent-id)))))
+      (is (getf a-entry :exhausted-p))
+      (is (= 4 (getf (getf a-entry :used) :tokens)))
+      (is (= 4 (getf (getf b-entry :used) :tokens)))
+      (is (not (getf b-entry :exhausted-p))))
+    (handler-case
+        (progn
+          (run-coordination-strategy
+           strategy (list :id "f3" :agent-id :a)
+           (list :members members :budget-feedback feedback
+                 :executor (lambda (agent task context)
+                             (declare (ignore agent task context))
+                             (list :output :never))))
+          (is nil "expected exhausted feedback denial"))
+      (agent-selection-denied (condition)
+        (is (equal '(:a) (agent-selection-denied-denied-agent-ids condition))))))
+
+  ;; Root orchestration budget stops execution and result usage is charged back.
+  (let* ((budget (make-orchestration-budget :id :root-turns :max-turns 1))
+         (members (list (make-agent-group-member :agent-id :a :role :worker)))
+         (seen '())
+         (run
+           (run-coordination-strategy
+            (make-sequential-coordination-strategy)
+            (list (list :id "b1") (list :id "b2"))
+            (list :members members :budget budget
+                  :executor
+                  (lambda (agent task context)
+                    (declare (ignore agent context))
+                    (push (getf task :id) seen)
+                    (list :output (list :task (getf task :id))))))))
+    (is (eq :budget-exceeded (getf (getf run :plan) :status)))
+    (is (eq :budget-exceeded (getf run :status)))
+    (is (equal '("b1") (reverse seen)))
+    (is (= 2 (length (getf run :results))))
+    (is (eq :completed (agent-result-status (first (getf run :results)))))
+    (let ((skipped-result (second (getf run :results))))
+      (is (eq :failed (agent-result-status skipped-result)))
+      (is (getf (agent-result-metadata skipped-result) :budget-exceeded-p)))
+    (is (= 1 (budget-used budget :turns))))
+  (let* ((budget (make-orchestration-budget :id :root-tokens
+                                            :max-turns 3 :max-tokens 5))
+         (feedback (make-coordination-budget-feedback))
+         (members (list (make-agent-group-member :agent-id :a :role :worker)))
+         (run
+           (run-coordination-strategy
+            (make-sequential-coordination-strategy)
+            (list (list :id "tok1" :agent-id :a)
+                  (list :id "tok2" :agent-id :a))
+            (list :members members :budget budget :budget-feedback feedback
+                  :executor
+                  (lambda (agent task context)
+                    (declare (ignore agent task context))
+                    (list :output :ok
+                          :metadata (list :usage
+                                          '(:tokens 4 :tool-calls 1))))))))
+    (is (eq :budget-exceeded (getf run :status)))
+    (is (= 2 (length (getf run :results))))
+    (let ((first-result (first (getf run :results)))
+          (second-result (second (getf run :results))))
+      (is (eq :completed (agent-result-status first-result)))
+      (is (eq :failed (agent-result-status second-result)))
+      (is (getf (agent-result-metadata second-result) :budget-exceeded-p))
+      (is (eq :orchestration-budget-exceeded
+              (getf (agent-result-metadata second-result) :error-type))))
+    (is (= 2 (budget-used budget :turns)))
+    (is (= 1 (budget-used budget :tool-calls)))
+    (is (= 4 (budget-used budget :tokens)))
+    (let* ((snapshot (coordination-budget-feedback-snapshot feedback))
+           (entry (first snapshot)))
+      (is (= 1 (length snapshot)))
+      (is (= 2 (getf (getf entry :used) :turns)))
+      (is (= 8 (getf (getf entry :used) :tokens)))
+      (is (= 2 (getf (getf entry :used) :tool-calls))))))
+
+(test rfc0005-durable-collaboration-projection-and-crash-recovery
+  ;; Agent group snapshots project and restore across log serialization, and
+  ;; restored groups keep appending durable audit events.
+  (let* ((log (make-session-log))
+         (group
+           (make-agent-group
+            :id :persist-team :name "Persisted Team" :type :dynamic
+            :members (list (make-agent-group-member :agent-id :a :role :worker))
+            :strategy :sequential :policy '(:access :group)
+            :metadata '(:team "persisted") :log log)))
+    (start-agent-group group)
+    (add-agent-to-group group :b :role :worker)
+    (let* ((decoded (decode-session-log (encode-session-log log)))
+           (projected (project-agent-group decoded :persist-team))
+           (restored (restore-agent-group decoded :persist-team)))
+      (is (eq :persist-team (getf projected :id)))
+      (is (equal '(:a :b)
+                 (mapcar (lambda (member) (getf member :agent-id))
+                         (getf projected :members))))
+      (is (eq :active (getf projected :state)))
+      (is (eq :active (agent-group-state restored)))
+      (is (equal '(:a :b) (agent-group-member-ids restored)))
+      (is (equal '(:access :group) (agent-group-policy restored)))
+      (is (equal '(:team "persisted") (agent-group-metadata restored)))
+      (add-agent-to-group restored :c :role :worker)
+      (let* ((decoded2 (decode-session-log (encode-session-log decoded)))
+             (restored2 (restore-agent-group decoded2 :persist-team)))
+        (is (equal '(:a :b :c) (agent-group-member-ids restored2)))
+        (is (>= (agent-group-revision restored2) 3))))
+    (let ((state (project-orchestration-state log)))
+      (is (some (lambda (entry) (eq :persist-team (getf entry :id)))
+                (getf state :agent-groups)))))
+
+  ;; Blackboard artifact snapshots and version history persist and continue after
+  ;; restore and log serialization.
+  (let* ((log (make-session-log))
+         (board (make-blackboard :id :persist-board :target log
+                                 :metadata '(:scope :group)))
+         (a1 (blackboard-publish board :id :a1 :owner :a
+                                 :content '(:v 1) :provenance '(:source :a)))
+         (a2 (blackboard-update board :a1 :expected-version 1
+                                :content '(:v 2) :writer :a)))
+    (is (= 1 (shared-artifact-version a1)))
+    (is (= 2 (shared-artifact-version a2)))
+    (let* ((decoded (decode-session-log (encode-session-log log)))
+           (restored (restore-blackboard decoded :persist-board)))
+      (is (= 2 (length (blackboard-artifact-history restored :a1))))
+      (is (= 2 (shared-artifact-version (blackboard-artifact restored :a1))))
+      (is (equal '(:v 1)
+                 (shared-artifact-content
+                  (blackboard-artifact restored :a1 :version 1))))
+      (let ((a3 (blackboard-update restored :a1 :expected-version 2
+                                   :content '(:v 3) :writer :a)))
+        (is (= 3 (shared-artifact-version a3))))
+      (let* ((decoded2 (decode-session-log (encode-session-log decoded)))
+             (restored2 (restore-blackboard decoded2 :persist-board)))
+        (is (= 3 (shared-artifact-version (blackboard-artifact restored2 :a1))))
+        (is (= 3 (length (blackboard-artifact-history restored2 :a1))))))
+    (let ((state (project-orchestration-state log)))
+      (is (some (lambda (entry) (eq :persist-board (getf entry :id)))
+                (getf state :blackboards)))))
+
+  ;; Coordination runs persist planned/dispatched/finalized events; normal runs
+  ;; restore their final status while crash-truncated runs are recoverable.
+  (let* ((log (make-session-log))
+         (members (list (make-agent-group-member :agent-id :a :role :worker)))
+         (run
+           (run-coordination-strategy
+            (make-sequential-coordination-strategy)
+            (list (list :id "r1" :input "durable"))
+            (list :members members :event-log log :run-id "run-durable"
+                  :executor
+                  (lambda (agent task context)
+                    (declare (ignore task context))
+                    (list :output (list :agent agent)))))))
+    (is (eq :completed (getf run :status)))
+    (is (equal "run-durable" (getf run :id)))
+    (let ((events (coordination-run-extension-events log :run-id "run-durable")))
+      (is (= 3 (length events)))
+      (is (equal '(:planned :dispatched :finalized)
+                 (mapcar (lambda (event)
+                           (getf (extension-event-data event) :action))
+                         events))))
+    (let* ((decoded (decode-session-log (encode-session-log log)))
+           (projected (project-coordination-run decoded "run-durable"))
+           (restored (restore-coordination-run decoded "run-durable")))
+      (is (equal "run-durable" (getf projected :run-id)))
+      (is (eq :completed (getf projected :status)))
+      (is (eq :finalized (getf projected :last-action)))
+      (is (= 3 (getf projected :event-count)))
+      (is (eq :completed (getf restored :status)))
+      (is (getf restored :restored-p))
+      (is (not (getf restored :interrupted-p)))
+      (is (not (getf restored :recoverable-p)))
+      (is (= 1 (length (getf restored :results)))))
+    (let ((crash-log (make-session-log)))
+      (dolist (event (coordination-run-extension-events log :run-id "run-durable"))
+        (unless (eq :finalized (getf (extension-event-data event) :action))
+          (session-log-append
+           crash-log
+           (make-extension-event
+            :kind :coordination-run
+            :data (copy-tree (extension-event-data event))))))
+      (let ((crashed (restore-coordination-run crash-log "run-durable")))
+        (is (eq :interrupted (getf crashed :status)))
+        (is (getf crashed :interrupted-p))
+        (is (getf crashed :recoverable-p))
+        (is (eq :dispatched (getf crashed :last-action)))
+        (is (= 2 (getf crashed :event-count)))
+        (is (= 1 (length (getf crashed :results))))))
+    (let* ((decoded (decode-session-log (encode-session-log log)))
+           (state (project-orchestration-state decoded))
+           (restored-runs (restore-coordination-runs decoded)))
+      (is (some (lambda (entry)
+                  (equal "run-durable" (getf entry :run-id)))
+                (getf state :coordination-runs)))
+      (is (= 1 (length restored-runs)))
+      (is (eq :completed (getf (first restored-runs) :status))))))

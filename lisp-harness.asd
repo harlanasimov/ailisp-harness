@@ -328,8 +328,9 @@
 (asdf:defsystem "lisp-harness/orchestration"
   :description "Skill loading/selection, agent descriptors, task graphs, scheduling, handoffs, supervisors, versioned workflow graphs, and isolated budgeted subagent orchestration."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/platform" "lisp-harness/tools"
-               "lisp-harness/llm" "lisp-harness/agent" "lisp-harness/session")
+  :depends-on ("lisp-harness" "lisp-harness/platform" "lisp-harness/security"
+               "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent"
+               "lisp-harness/session")
   :pathname "src/orchestration"
   :serial t
   :components ((:file "package")
@@ -351,10 +352,13 @@
                (:file "workflow-version-events")
                (:file "workflow-version-activity")
                (:file "workflow-version-run")
-               (:file "coordinator")
                (:file "result-aggregation")
                (:file "blackboard")
+               (:file "selection")
+               (:file "coordination-run")
+               (:file "coordinator")
                (:file "coordination-strategy")
+               (:file "coordination-strategies")
                (:file "group")
                (:file "subagent")
                (:file "subagent-runtime")

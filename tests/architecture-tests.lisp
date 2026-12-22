@@ -381,15 +381,15 @@
 
 (test m35-orchestration-runtime-and-workflow-boundaries
   (let ((orchestration-deps (%direct-system-dependencies "lisp-harness/orchestration")))
-    (dolist (required '("lisp-harness" "lisp-harness/platform" "lisp-harness/tools"
-                        "lisp-harness/llm" "lisp-harness/agent"
+    (dolist (required '("lisp-harness" "lisp-harness/platform" "lisp-harness/security"
+                        "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent"
                         "lisp-harness/session"))
       (is (member required orchestration-deps :test #'string=)))
     (dolist (forbidden '("lisp-harness/runtime" "lisp-harness/control"
                          "lisp-harness/services" "lisp-harness/management"
                          "lisp-harness/providers" "lisp-harness/integrations"
                          "lisp-harness/cli" "lisp-harness/persistence"
-                         "lisp-harness/execution" "lisp-harness/security"))
+                         "lisp-harness/execution"))
       (is (not (member forbidden orchestration-deps :test #'string=)))))
   (let ((modules
           '("src/orchestration/budget.lisp"
@@ -402,6 +402,13 @@
             "src/orchestration/workflow-version-events.lisp"
             "src/orchestration/workflow-version-activity.lisp"
             "src/orchestration/workflow-version-run.lisp"
+            "src/orchestration/result-aggregation.lisp"
+            "src/orchestration/blackboard.lisp"
+            "src/orchestration/selection.lisp"
+            "src/orchestration/coordination-run.lisp"
+            "src/orchestration/coordination-strategy.lisp"
+            "src/orchestration/coordination-strategies.lisp"
+            "src/orchestration/group.lisp"
             "src/orchestration/coordinator.lisp"
             "src/orchestration/projection.lisp"
             "src/orchestration/product-planning-tools.lisp"

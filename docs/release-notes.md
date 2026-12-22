@@ -41,6 +41,33 @@
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
+### RFC-0005 advanced selection and persistent collaboration follow-up
+
+- **Security and budget-aware selection:** `selection.lisp` evaluates Security
+  Manager `:agent-dispatch` policies with principals/task metadata for
+  coordinator and strategy selection, records decisions on plan assignments,
+  and signals `agent-selection-denied` with the policy decision/denied ids.
+  `<coordination-budget-feedback>` tracks per-agent limits/usage/load, filters
+  exhausted candidates, and feeds strategy planning; root budgets pre-charge
+  turns, charge normalized result usage, and propagate `:budget-exceeded`
+  statuses. Coordinator exposes `coordinator-record-agent-usage` and feedback
+  snapshots in reports.
+- **Durable collaboration projection:** `:agent-group` events now carry group
+  snapshots, `:blackboard` events carry artifact/version snapshots, and
+  `:coordination-run` events record planned/dispatched/finalized phases. Added
+  projection/restore APIs (`project-agent-groups`, `restore-agent-group`,
+  `project-blackboards`, `restore-blackboard`, `project-coordination-runs`,
+  `restore-coordination-run`) across log serialization; non-finalized runs
+  restore as `:interrupted`/`:recoverable-p` for crash recovery, and
+  `project-orchestration-state` includes groups, blackboards, and runs.
+- **Structure/tests:** built-in strategies moved to `coordination-strategies.lisp`
+  to keep modules within the M35 size boundary; focused M35 tests cover policy
+  denial, feedback selection, budget/token exhaustion, group/blackboard
+  persistence, and crash recovery (M35 suite: 760 checks).
+- **Verification:** `./scripts/check.sh` passes with zero compiler warnings,
+  9142 FiveAM checks (9140 pass, 2 opt-in live-provider skips, 0 failures),
+  6 Emacs ERT tests, coverage gate (66.9%), and reproducible release checks.
+
 ### Verification (M35)
 
 `./scripts/check.sh` passes with zero compiler warnings, 8647 FiveAM checks

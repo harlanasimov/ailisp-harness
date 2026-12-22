@@ -238,16 +238,89 @@ Supports both (valid-agent-group-transition-p group old new) and
     (:peer :parallel)
     (otherwise :sequential)))
 
+(defun agent-group-to-plist (group)
+  "Serialize GROUP into a portable safe plist including membership, state, revision, and strategy definition."
+  (check-type group <agent-group>)
+  (with-lock ((%agent-group-lock group))
+    (let* ((strategy (agent-group-strategy group))
+           (strategy-data
+             (when strategy
+               (let ((data (list :name (coordination-strategy-name strategy)
+                                 :kind (coordination-strategy-kind strategy)
+                                 :policy (coordination-strategy-policy strategy))))
+                 (when (typep strategy '<blackboard-coordination-strategy>)
+                   (let ((board (%blackboard-strategy-blackboard strategy)))
+                     (when board
+                       (setf data (append data
+                                          (list :blackboard-id (blackboard-id board)))))))
+                 data))))
+      (list :id (agent-group-id group)
+            :name (agent-group-name group)
+            :type (agent-group-type group)
+            :members (mapcar #'agent-group-member-to-plist
+                             (%agent-group-members group))
+            :coordinator (let ((coordinator (%agent-group-coordinator group)))
+                           (if (stringp coordinator)
+                               (copy-seq coordinator)
+                               coordinator))
+            :strategy strategy-data
+            :policy (%copy-data (%agent-group-policy group))
+            :metadata (%copy-data (%agent-group-metadata group))
+            :state (%agent-group-state group)
+            :revision (%agent-group-revision group)))))
+
+(defun agent-group-from-plist (plist &key target blackboard)
+  "Restore an <AGENT-GROUP> from a portable plist, preserving state and revision."
+  (unless (%plist-p plist)
+    (%agent-group-invalid
+     (format nil "Agent group data must be a plist, got ~S." plist)))
+  (let* ((state (or (getf plist :state) :created))
+         (revision (or (getf plist :revision) 1))
+         (strategy-data (getf plist :strategy))
+         (effective-strategy
+           (if (and blackboard (%plist-p strategy-data)
+                    (getf strategy-data :blackboard-id))
+               (append (list :blackboard blackboard) strategy-data)
+               strategy-data)))
+    (unless (member state +agent-group-states+ :test #'eq)
+      (%agent-group-invalid
+       (format nil "Agent group data state is invalid: ~S." state)))
+    (unless (and (integerp revision) (plusp revision))
+      (%agent-group-invalid
+       (format nil "Agent group data revision must be a positive integer, got ~S."
+               revision)))
+    (let* ((members (mapcar (lambda (member-data)
+                              (if (typep member-data '<agent-group-member>)
+                                  member-data
+                                  (agent-group-member-from-plist member-data)))
+                            (getf plist :members nil)))
+           (group (make-agent-group
+                   :id (getf plist :id)
+                   :name (getf plist :name)
+                   :type (getf plist :type :static)
+                   :members members
+                   :coordinator (getf plist :coordinator nil)
+                   :strategy effective-strategy
+                   :policy (getf plist :policy nil)
+                   :metadata (getf plist :metadata nil))))
+      (with-lock ((%agent-group-lock group))
+        (setf (%agent-group-state group) state
+              (%agent-group-revision group) revision
+              (slot-value group 'target) target))
+      group)))
+
 (defun %agent-group-audit (group event &optional data)
-  (let ((target (%agent-group-target group)))
+  (let* ((target (%agent-group-target group))
+         (snapshot (agent-group-to-plist group)))
     (when target
       (%append-extension
        target :agent-group
-       (list :group-id (agent-group-id group)
+       (list :group-id (getf snapshot :id)
              :event event
-             :state (agent-group-state group)
-             :revision (agent-group-revision group)
-             :data data))))
+             :state (getf snapshot :state)
+             :revision (getf snapshot :revision)
+             :data data
+             :group snapshot))))
   group)
 
 (defun make-agent-group (&key id name (type :static) members coordinator
@@ -707,6 +780,7 @@ definition plist itself when called with one argument."
      (format nil "Agent group ~S must be ACTIVE before coordination, current state is ~S."
              (agent-group-id group) (agent-group-state group))))
   (let* ((context (or context '()))
+         (target (%agent-group-target group))
          (effective-context
            (%coordination-context-put
             (%coordination-context-put
@@ -715,9 +789,59 @@ definition plist itself when called with one argument."
                                          :group-id (agent-group-id group))
               :group-policy (agent-group-policy group))
              :coordinator (agent-group-coordinator group))
-            :members (agent-group-members group)))
-         (run (run-coordination-strategy
-               (agent-group-strategy group) task effective-context)))
-    (append (list :group-id (agent-group-id group)
-                  :group-state (agent-group-state group))
-            run)))
+            :members (agent-group-members group))))
+    (when (and target (null (%coordination-event-target effective-context)))
+      (setf effective-context
+            (%coordination-context-put effective-context :event-log target)))
+    (let ((run (run-coordination-strategy
+                (agent-group-strategy group) task effective-context)))
+      (append (list :group-id (agent-group-id group)
+                    :group-state (agent-group-state group))
+              run))))
+
+;;; Durable projection and restore
+
+(defun project-agent-groups (target)
+  "Project durable agent-group snapshots from TARGET extension events in creation order."
+  (let ((by-id (make-hash-table :test #'equal))
+        (order '()))
+    (dolist (event (%extension-events target :kind :agent-group))
+      (let* ((data (%copy-extension-data event))
+             (snapshot (getf data :group))
+             (id (or (getf data :group-id)
+                     (and (%plist-p snapshot) (getf snapshot :id)))))
+        (when (and id (%plist-p snapshot))
+          (unless (nth-value 1 (gethash id by-id))
+            (setf order (append order (list id))))
+          (setf (gethash id by-id) (%copy-data snapshot)))))
+    (mapcar (lambda (id) (gethash id by-id)) order)))
+
+(defun project-agent-group (target group-id)
+  "Project a durable agent-group plist for GROUP-ID, or NIL."
+  (%validate-agent-group-id group-id "Agent group id")
+  (find group-id (project-agent-groups target)
+        :key (lambda (group) (getf group :id))
+        :test #'equal))
+
+(defun restore-agent-group (target group-id &key registry blackboard)
+  "Restore GROUP-ID from TARGET extension events, optionally registering it and binding BLACKBOARD."
+  (let ((data (project-agent-group target group-id)))
+    (unless data
+      (error 'unknown-agent-group :group-id group-id))
+    (let ((group (agent-group-from-plist data
+                                         :target target
+                                         :blackboard blackboard)))
+      (when registry
+        (register-agent-group registry group))
+      group)))
+
+(defun restore-agent-groups (target &key registry blackboard)
+  "Restore all projected agent groups from TARGET."
+  (mapcar (lambda (data)
+            (let ((group (agent-group-from-plist data
+                                                 :target target
+                                                 :blackboard blackboard)))
+              (when registry
+                (register-agent-group registry group))
+              group))
+          (project-agent-groups target)))

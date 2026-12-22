@@ -11,6 +11,12 @@
    (message-router :initarg :message-router :reader coordinator-message-router)
    (supervisor :initarg :supervisor :reader coordinator-supervisor)
    (budget :initarg :budget :initform nil :reader coordinator-budget)
+   (security-manager :initarg :security-manager :initform nil
+                     :reader coordinator-security-manager)
+   (principal :initarg :principal :initform nil
+              :reader coordinator-principal)
+   (budget-feedback :initarg :budget-feedback :initform nil
+                    :reader coordinator-budget-feedback)
    (cancellation-token :initarg :cancellation-token
                        :reader coordinator-cancellation-token)
    (handoffs :initform (make-hash-table :test #'equal))
@@ -24,6 +30,7 @@
 
 (defun make-orchestration-coordinator (&key id log handle agent-registry scheduler
                                             message-router supervisor budget max-depth
+                                            security-manager principal budget-feedback
                                             cancellation-token)
   "Create an <ORCHESTRATION-COORDINATOR> over LOG/HANDLE or a fresh session log."
   (when (and log handle)
@@ -55,6 +62,20 @@
       (%coordinator-invalid
        (format nil "Coordinator budget must be NIL or <ORCHESTRATION-BUDGET>, got ~S."
                budget)))
+    (when (and security-manager
+               (not (typep security-manager '<security-manager>)))
+      (%coordinator-invalid
+       (format nil "Coordinator security-manager must be NIL or <SECURITY-MANAGER>, got ~S."
+               security-manager)))
+    (when (and principal (not (typep principal '<security-principal>)))
+      (%coordinator-invalid
+       (format nil "Coordinator principal must be NIL or <SECURITY-PRINCIPAL>, got ~S."
+               principal)))
+    (when (and budget-feedback
+               (not (typep budget-feedback '<coordination-budget-feedback>)))
+      (%coordinator-invalid
+       (format nil "Coordinator budget-feedback must be NIL or <COORDINATION-BUDGET-FEEDBACK>, got ~S."
+               budget-feedback)))
     (when (and cancellation-token (not (typep cancellation-token '<cancellation-token>)))
       (%coordinator-invalid
        (format nil "Coordinator cancellation token must be NIL or <CANCELLATION-TOKEN>, got ~S."
@@ -85,6 +106,10 @@
                      :message-router router
                      :supervisor effective-supervisor
                      :budget budget
+                     :security-manager security-manager
+                     :principal principal
+                     :budget-feedback
+                     (or budget-feedback (make-coordination-budget-feedback))
                      :cancellation-token
                      (or cancellation-token
                          (supervisor-cancellation-token effective-supervisor))))))
@@ -125,12 +150,38 @@
                      :status (task-status record))))
     record))
 
+(defun %coordinator-descriptor-load (coordinator agent-id)
+  (coordination-budget-feedback-agent-load
+   (coordinator-budget-feedback coordinator) agent-id))
+
+(defun %coordinator-descriptor-exhausted-p (coordinator agent-id)
+  (coordination-budget-feedback-exhausted-p
+   (coordinator-budget-feedback coordinator) agent-id))
+
+(defun %coordinator-authorize-descriptor (coordinator task descriptor)
+  (authorize-agent-selection
+   (agent-descriptor-id descriptor) task
+   :security-manager (coordinator-security-manager coordinator)
+   :principal (coordinator-principal coordinator)
+   :context (list :coordinator-id (coordinator-id coordinator))))
+
 (defun %coordinator-select-descriptor (coordinator task agent-id
                                                   required-capabilities)
+  (%selection-assert-budget-available
+   (list :budget (coordinator-budget coordinator)))
   (let ((registry (coordinator-agent-registry coordinator)))
     (if agent-id
-        (or (find-agent-descriptor registry agent-id)
-            (error 'unknown-agent-descriptor :id agent-id))
+        (let ((descriptor (or (find-agent-descriptor registry agent-id)
+                              (error 'unknown-agent-descriptor :id agent-id))))
+          (when (%coordinator-descriptor-exhausted-p coordinator agent-id)
+            (error 'agent-selection-denied
+                   :reason (format nil "Descriptor ~S exhausted execution budget feedback."
+                                   agent-id)
+                   :agent-id agent-id
+                   :task-id (task-id task)
+                   :denied-agent-ids (list agent-id)))
+          (%coordinator-authorize-descriptor coordinator task descriptor)
+          descriptor)
         (let ((candidates
                 (discover-agent-descriptors
                  registry
@@ -139,7 +190,59 @@
           (unless candidates
             (error 'unknown-agent-descriptor
                    :id (or required-capabilities :auto)))
-          (first candidates)))))
+          (let ((allowed '())
+                (denied '())
+                (denied-decision nil)
+                (exhausted '()))
+            (dolist (descriptor candidates)
+              (let ((descriptor-id (agent-descriptor-id descriptor)))
+                (cond
+                  ((%coordinator-descriptor-exhausted-p coordinator descriptor-id)
+                   (setf exhausted (append exhausted (list descriptor-id))))
+                  (t
+                   (handler-case
+                       (progn
+                         (%coordinator-authorize-descriptor coordinator task descriptor)
+                         (setf allowed (append allowed (list descriptor))))
+                     (agent-selection-denied (condition)
+                       (setf denied (append denied (list descriptor-id)))
+                       (unless denied-decision
+                         (setf denied-decision
+                               (agent-selection-denied-decision condition)))))))))
+            (unless allowed
+              (cond
+                (denied
+                 (error 'agent-selection-denied
+                        :reason (or (and denied-decision
+                                         (policy-decision-reason denied-decision))
+                                    "Security policy denied all candidate agent descriptors.")
+                        :task-id (task-id task)
+                        :decision denied-decision
+                        :denied-agent-ids (append denied exhausted)))
+                (exhausted
+                 (error 'agent-selection-denied
+                        :reason "All candidate agents exhausted execution budget feedback."
+                        :task-id (task-id task)
+                        :denied-agent-ids exhausted))
+                (t
+                 (error 'unknown-agent-descriptor
+                        :id (or required-capabilities :auto)))))
+            (let ((best (first allowed))
+                  (best-load (%coordinator-descriptor-load
+                              coordinator (agent-descriptor-id (first allowed)))))
+              (dolist (descriptor (rest allowed))
+                (let ((load (%coordinator-descriptor-load
+                             coordinator (agent-descriptor-id descriptor))))
+                  (when (< load best-load)
+                    (setf best descriptor best-load load))))
+              best))))))
+
+(defun coordinator-record-agent-usage (coordinator agent-id usage &key (load-delta 1))
+  "Record execution usage feedback for AGENT-ID used by subsequent descriptor selection."
+  (check-type coordinator <orchestration-coordinator>)
+  (coordination-budget-feedback-record-usage
+   (coordinator-budget-feedback coordinator) agent-id usage
+   :load-delta load-delta))
 
 (defun coordinator-dispatch-task (coordinator task-id &key agent-id
                                                    required-capabilities
@@ -354,4 +457,10 @@
           :scheduler-history-count
           (length (scheduler-history (coordinator-scheduler coordinator)))
           :budget (and (coordinator-budget coordinator)
-                       (budget-data (coordinator-budget coordinator))))))
+                       (budget-data (coordinator-budget coordinator)))
+          :security-manager (and (coordinator-security-manager coordinator)
+                                 (security-manager-name
+                                  (coordinator-security-manager coordinator)))
+          :budget-feedback
+          (coordination-budget-feedback-snapshot
+           (coordinator-budget-feedback coordinator)))))
