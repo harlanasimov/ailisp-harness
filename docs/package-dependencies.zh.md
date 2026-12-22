@@ -19,14 +19,14 @@ package 级依赖基线。检查脚本读取生产源码 `src/**/package.lisp`�
 
 ## R0-02 基线
 
-R0-02 初始基线记录了 30 个 package、158 条边、无循环。R1-02 增加所属领域
-`ailh-agent-codec` package 后，当前生产图为 31 个 package、164 条边、无循环。
+R0-02 初始基线记录了 30 个 package、158 条边、无循环。R1-02 增加所属领域 `ailh-agent-codec`、R1-03 增加 `ailh-agent-protocol` package 后，当前生产图为 32 个 package、166 条边、无循环。
 
 ```text
-Package dependency graph: 31 packages, 164 edges
-  ailh-agent -> ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+Package dependency graph: 32 packages, 166 edges
+  ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
+  ailh-agent-protocol -> ailh-kernel
   ailh-attachments -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-builtins -> ailh-attachments, ailh-config, ailh-context, ailh-execution-adapters, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-cli -> ailh-control, ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-protocols, ailh-services

@@ -4379,3 +4379,58 @@ concrete event classes in addition to the public event protocol.
   edges, zero cycles); R2-02 removes the remaining persistence-to-agent
   implementation imports and session projection/migration concrete class
   references.
+
+## ADR-0104: Explicit agent runtime protocol with a concrete agent adapter
+
+**Status:** Accepted (R1-03)
+
+**Context:** Agent runtime concepts were spread across the concrete agent loop,
+`agent-run-state`, `context-controller`, event query helpers, tool dispatch
+helpers, and lifecycle callback code. `context` and other consumers had to
+import concrete `ailh-agent` implementation packages, and there was no
+implementation-neutral contract that a fake runtime could satisfy in tests.
+
+**Decision:**
+
+- Add the `ailh-agent-protocol` package under `src/agent/protocol/` as a module
+  of the existing `ailh-agent` ASDF system, loaded before `ailh-agent/package.lisp`.
+  The protocol package imports only `ailh-kernel` and has no concrete provider,
+  session, control, tool-registry, or agent-implementation dependency.
+- The protocol owns `agent-run-state` (phases, accessors, predicates, allowed
+  transition table, and `agent-runtime-transition-state`), protocol conditions
+  (`agent-runtime-error`, `invalid-agent-runtime-transition`),
+  `context-controller` and its `agent-context-*` hook generic functions,
+  runtime event query/accessors/filtering, tool definition lookup and guarded
+  dispatch generic functions, lifecycle observation, and runtime run entry.
+- Default protocol methods provide deterministic state-transition validation and
+  pass-through/empty context and event behavior. Implementations specialize the
+  generic functions; invalid phase transitions signal structured protocol
+  conditions.
+- Keep existing public `agent-run-state`/accessors and
+  `context-controller`/`agent-context-*` symbols importable from `ailh-agent`
+  through re-export, reducing consumer churn. Remove the old
+  `src/agent/context-controller.lisp`; `src/agent/state.lisp` keeps the concrete
+  run-state constructor and adapts protocol transition errors to the existing
+  `invalid-agent-configuration` contract.
+- The agent loop consumes protocol generic functions for context hooks,
+  lifecycle observations, and tool lookup/dispatch. Concrete methods on `agent`
+  and `session-event` live in `src/agent/runtime-protocol.lisp`; `run-agent`
+  implements `agent-runtime-run`.
+- Fake runtime conformance tests live in `t/agent/agent-protocol-tests.lisp`.
+  An architecture guard requires `ailh-agent-protocol` to declare only the
+  kernel import, and the package graph classifies it in the agent capability
+  layer.
+
+**Consequences:**
+
+- The agent runtime loop can be implemented and tested against a small protocol
+  without importing provider, session, or control implementations.
+- Existing state/context symbols and behavior remain compatible for current
+  consumers; R1-05 can move context specializations onto the protocol, and
+  later control/persistence tasks can consume it without importing the concrete
+  agent implementation.
+- Transition validation is centralized and structured, with terminal/active
+  phase rules covered by protocol tests and existing agent-loop tests.
+- The production package graph gains `ailh-agent-protocol` (32 packages, 166
+  edges, zero cycles). The public JSON/session wire and CLI/profile compatibility
+  surfaces are unchanged.

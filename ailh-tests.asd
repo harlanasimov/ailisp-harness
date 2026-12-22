@@ -69,7 +69,8 @@
     :components ((:file "context-tests")
                  (:file "context-governance-tests")
                  (:file "agent-tests")
-                 (:file "agent-event-tests")))
+                 (:file "agent-event-tests")
+                 (:file "agent-protocol-tests")))
    (:module "session"
     :pathname "session"
     :serial t

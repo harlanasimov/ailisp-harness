@@ -33,7 +33,6 @@
 
 (defun %run-turn-body (state turn)
   (let* ((agent (agent-run-state-agent state))
-         (hooks (agent-run-state-hooks state))
          (inbox (agent-inbox agent))
          (turn-ended-p nil))
     (%transition-run-state state :turn-start :turn turn :kind nil)
@@ -48,13 +47,14 @@
                 (make-turn-end-event :turn turn :status status
                                      :stop-reason stop-reason
                                      :condition condition))
-               (%call-agent-hook
-                hooks :turn-stopping
+               (agent-runtime-observe-lifecycle
+                agent :turn-stopping
                 (%run-state-hook-info
                  state
                  :stop-reason stop-reason
                  :condition condition
-                 :final-message (agent-run-state-last-assistant-message state)))
+                 :final-message (agent-run-state-last-assistant-message state))
+                :state state)
                (%transition-run-state
                 state :turn-end
                 :stop-reason stop-reason

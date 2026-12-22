@@ -167,7 +167,7 @@ R0 退出条件：
 | --- | --- | --- | --- | --- | --- | --- |
 | R1-01 | 在 foundation 协议层定义共享事件 envelope、descriptor、版本/upcaster 和注册表 API。 | P0 | M | R0-04 | 事件元数据/版本/升级 API 不导入 agent 或 session 类；注册、重复/版本冲突条件有测试。 | Done |
 | R1-02 | 将 session/agent/workflow 事件序列化迁移到已注册的 descriptor 和 codec。移除序列化器和持久化路径对 agent 事件类的直接导入。 | P0 | M | R1-01, R0-03 | 事件 codec 通过协议注册；序列化测试覆盖旧版和当前事件版本；保持现有 session 事件 JSON 兼容性。 | Done |
-| R1-03 | 定义 Agent 运行时协议：run 状态及转换、context hook、事件查询、工具分发和生命周期观测。Agent loop 实现该协议。 | P0 | M | R0-04 | 协议 package/模块不依赖具体 provider、session 或 control；fake runtime 一致性测试通过；调用方依赖协议。 | Planned |
+| R1-03 | 定义 Agent 运行时协议：run 状态及转换、context hook、事件查询、工具分发和生命周期观测。Agent loop 实现该协议。 | P0 | M | R0-04 | 协议 package/模块不依赖具体 provider、session 或 control；fake runtime 一致性测试通过；调用方依赖协议。 | Done |
 | R1-04 | 定义共享定义 descriptor 和注册表契约（标识、版本、schema、来源、所有者、状态、生命周期），并将 agent、tool、workflow、policy、skill 定义适配到该契约。 | P0 | M | R0-04 | 存在通用定义契约和校验测试；重复注册表语义被识别并映射或标记移除；版本化行为已文档化。 | Planned |
 | R1-05 | 将 `context` 与 Agent 实现解耦。纯 prompt/token 预算/压缩/artifact 逻辑只依赖协议；Agent 专用治理/事件集成保留在 Agent 桥接层。 | P0 | M | R1-03 | `ailh-context` 不再导入 `ailh-agent` 具体实现类；context 行为测试通过；架构测试保护该边界。 | Planned |
 | R1-06 | 为事件 codec、定义注册表和运行时协议增加协议一致性 fixture 与测试。更新新模块检查清单中的契约注册点。 | P0 | M | R1-01, R1-02, R1-03, R1-04, R1-05 | 一致性套件离线通过；示例模块端到端使用契约；零编译警告。 | Planned |

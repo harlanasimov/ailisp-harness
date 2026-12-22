@@ -197,14 +197,15 @@
    :messages (conversation-messages (agent-conversation agent))
    :temperature (agent-temperature agent)
    :max-tokens (agent-max-tokens agent)
-   :tools (tool-registry-definitions (agent-tool-registry agent))))
+   :tools (agent-runtime-tool-definitions agent)))
 
 (defun %prepare-request (state request)
-  (let ((prepared
-          (%call-agent-hook
-           (agent-run-state-hooks state)
-           :prepare-request
-           (%run-state-hook-info state :request request))))
+  (let* ((agent (agent-run-state-agent state))
+         (prepared
+           (agent-runtime-observe-lifecycle
+            agent :prepare-request
+            (%run-state-hook-info state :request request)
+            :state state)))
     (cond
       ((null prepared) request)
       ((typep prepared 'completion-request) prepared)
@@ -277,10 +278,10 @@
       :step step
       :attempt attempt
       :stream-event stream-event))
-    (%call-agent-hook
-     (agent-run-state-hooks state)
-     :assistant-stream
-     (%run-state-hook-info state :attempt attempt :stream-event stream-event)))
+    (agent-runtime-observe-lifecycle
+     (agent-run-state-agent state) :assistant-stream
+     (%run-state-hook-info state :attempt attempt :stream-event stream-event)
+     :state state))
   stream-event)
 
 (defun %emit-completion-stream-summary (state response attempt)
@@ -354,7 +355,6 @@
 
 (defun %run-model-step-body (state)
   (let* ((agent (agent-run-state-agent state))
-         (hooks (agent-run-state-hooks state))
          (turn (agent-run-state-current-turn state))
          (step (1+ (agent-run-state-current-step state)))
          (attempt 0)
@@ -366,8 +366,10 @@
     (%transition-run-state state :model-step :step step :kind :model)
     (handler-case
         (progn
-          (%call-agent-hook hooks :pre-step
-                            (%run-state-hook-info state :kind :model))
+          (agent-runtime-observe-lifecycle
+           agent :pre-step
+           (%run-state-hook-info state :kind :model)
+           :state state)
           (%signal-if-cancelled state)
           (setf request (%prepare-request state (%build-completion-request agent))
                 request (%prepare-context-request state request))
@@ -448,8 +450,8 @@
                        (context-recovery-p (not (null context-replacement)))
                        (will-retry (and (not context-recovery-p) provider-will-retry))
                        (delay (if context-recovery-p 0 provider-delay)))
-                  (%call-agent-hook
-                   hooks :request-error
+                  (agent-runtime-observe-lifecycle
+                   agent :request-error
                    (%run-state-hook-info
                     state
                     :attempt attempt
@@ -457,7 +459,8 @@
                     :retryable-p retryable
                     :will-retry-p (or will-retry context-recovery-p)
                     :context-recovery-p context-recovery-p
-                    :delay delay))
+                    :delay delay)
+                   :state state)
                   (%signal-if-cancelled state)
                   (cond
                     (context-recovery-p
@@ -616,17 +619,17 @@
       :kind :tool
       :status status
       :condition condition))
-    (let ((hooks (agent-run-state-hooks state)))
-      (%call-agent-hook
-       hooks :tool-event
-       (append (list :phase :finished
-                     :tool-call-id tool-call-id
-                     :tool-id tool-id
-                     :status status
-                     :outcome outcome
-                     :condition condition
-                     :observation projected-observation)
-               (%run-state-hook-info state))))
+    (agent-runtime-observe-lifecycle
+     (agent-run-state-agent state) :tool-event
+     (append (list :phase :finished
+                   :tool-call-id tool-call-id
+                   :tool-id tool-id
+                   :status status
+                   :outcome outcome
+                   :condition condition
+                   :observation projected-observation)
+             (%run-state-hook-info state))
+     :state state)
     observation))
 
 (defun %maybe-signal-tool-cancellation (condition)
@@ -641,7 +644,6 @@
 
 (defun %run-tool-step-body (state tool-call)
   (let* ((agent (agent-run-state-agent state))
-         (hooks (agent-run-state-hooks state))
          (turn (agent-run-state-current-turn state))
          (step (1+ (agent-run-state-current-step state)))
          (tool-id (tool-call-name tool-call))
@@ -651,39 +653,37 @@
          (condition nil)
          (result nil))
     (%transition-run-state state :tool-step :step step :kind :tool)
-    (%call-agent-hook hooks :pre-step
-                      (%run-state-hook-info state
-                                            :kind :tool
-                                            :tool-call tool-call))
+    (agent-runtime-observe-lifecycle
+     agent :pre-step
+     (%run-state-hook-info state
+                           :kind :tool
+                           :tool-call tool-call)
+     :state state)
     (%append-state-event
      state
      (make-step-start-event :turn turn :step step :kind :tool))
     (%append-state-event
      state
      (make-tool-call-event :turn turn :step step :tool-call tool-call))
-    (%call-agent-hook
-     hooks :tool-event
+    (agent-runtime-observe-lifecycle
+     agent :tool-event
      (append (list :phase :started
                    :tool-call tool-call
                    :tool-call-id tool-call-id
                    :tool-id tool-id)
-             (%run-state-hook-info state)))
+             (%run-state-hook-info state))
+     :state state)
     (handler-case
         (progn
           (%signal-if-cancelled state)
-          (let* ((definition (tool-registry-find (agent-tool-registry agent) tool-id)))
+          (let ((definition (agent-runtime-tool-definition agent tool-id)))
             (if definition
-                (let ((execution-context
-                        (make-tool-execution-context
-                         :context (agent-context agent)
-                         :definition definition
-                         :agent agent
-                         :cancellation-token (agent-run-state-cancellation-token state)
-                         :observer (%tool-execution-observer state turn step))))
-                  (setf result
-                        (execute-tool-call (agent-tool-executor agent)
-                                           tool-call
-                                           execution-context)))
+                (setf result
+                      (agent-runtime-dispatch-tool
+                       agent tool-call
+                       :state state
+                       :definition definition
+                       :observer (%tool-execution-observer state turn step)))
                 (error 'unknown-tool :tool-id tool-id))))
       (agent-cancelled (cancelled)
         (setf condition cancelled)
@@ -715,24 +715,19 @@
                   :tool.id (string-downcase (symbol-name tool-id))
                   :tool.call_id (or tool-call-id "")))))
 
-(defun %parallel-tool-worker (agent tool-call definition cancellation-token
+(defun %parallel-tool-worker (agent tool-call definition state
                               &key telemetry-context telemetry-collector)
   (flet ((run ()
            (let* ((events (make-array 0 :adjustable t :fill-pointer 0))
                   (observer (lambda (event)
-                              (vector-push-extend event events)))
-                  (execution-context
-                    (make-tool-execution-context
-                     :context (agent-context agent)
-                     :definition definition
-                     :agent agent
-                     :cancellation-token cancellation-token
-                     :observer observer)))
+                              (vector-push-extend event events))))
              (handler-case
                  (list :ok-p t
-                       :result (execute-tool-call (agent-tool-executor agent)
-                                                  tool-call
-                                                  execution-context)
+                       :result (agent-runtime-dispatch-tool
+                                agent tool-call
+                                :state state
+                                :definition definition
+                                :observer observer)
                        :condition nil
                        :events (coerce events 'list))
                (error (condition)
@@ -755,15 +750,14 @@
     (dolist (info infos)
       (let* ((agent (agent-run-state-agent state))
              (tool-call (getf info :tool-call))
-             (definition (getf info :definition))
-             (token (agent-run-state-cancellation-token state)))
+             (definition (getf info :definition)))
         (setf threads
               (append threads
                       (list
                        (spawn-thread
                         (lambda ()
                           (%parallel-tool-worker
-                           agent tool-call definition token
+                           agent tool-call definition state
                            :telemetry-context telemetry-context
                            :telemetry-collector telemetry-collector))
                         :name "agent-tool-worker"))))))
@@ -796,8 +790,8 @@
       nil)))
 
 (defun %parallel-safe-tool-call-p (agent tool-call)
-  (let ((definition (tool-registry-find (agent-tool-registry agent)
-                                        (tool-call-name tool-call))))
+  (let ((definition (agent-runtime-tool-definition agent
+                                                  (tool-call-name tool-call))))
     (and definition
          (eq (tool-definition-concurrency-safety definition) :parallel-safe))))
 
@@ -808,31 +802,33 @@
        (every (lambda (call) (%parallel-safe-tool-call-p agent call)) calls)))
 
 (defun %run-tool-step-batch-with-logging (state infos)
-  (let* ((hooks (agent-run-state-hooks state))
-         (turn (agent-run-state-current-turn state)))
+  (let ((turn (agent-run-state-current-turn state)))
     (dolist (info infos)
       (let* ((tool-call (getf info :tool-call))
              (definition (getf info :definition))
              (step (getf info :step)))
         (declare (ignore definition))
         (%transition-run-state state :tool-step :step step :kind :tool)
-        (%call-agent-hook hooks :pre-step
-                          (%run-state-hook-info state
-                                                :kind :tool
-                                                :tool-call tool-call))
+        (agent-runtime-observe-lifecycle
+         (agent-run-state-agent state) :pre-step
+         (%run-state-hook-info state
+                               :kind :tool
+                               :tool-call tool-call)
+         :state state)
         (%append-state-event
          state
          (make-step-start-event :turn turn :step step :kind :tool))
         (%append-state-event
          state
          (make-tool-call-event :turn turn :step step :tool-call tool-call))
-        (%call-agent-hook
-         hooks :tool-event
+        (agent-runtime-observe-lifecycle
+         (agent-run-state-agent state) :tool-event
          (append (list :phase :started
                        :tool-call tool-call
                        :tool-call-id (tool-call-id tool-call)
                        :tool-id (tool-call-name tool-call))
-                 (%run-state-hook-info state)))))
+                 (%run-state-hook-info state))
+         :state state)))
     (%run-tool-step-batch state infos)
     nil))
 
@@ -856,9 +852,8 @@
                                (incf step)
                                (setf (agent-run-state-current-step state) step)
                                (let ((definition
-                                       (tool-registry-find
-                                        (agent-tool-registry agent)
-                                        (tool-call-name call))))
+                                       (agent-runtime-tool-definition
+                                        agent (tool-call-name call))))
                                  (setf infos
                                        (append infos
                                                (list (list :tool-call call

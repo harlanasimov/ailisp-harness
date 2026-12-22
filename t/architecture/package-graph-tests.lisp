@@ -73,7 +73,7 @@
   '((:kernel "ailh-kernel" "ailh-platform")
     (:foundation "ailh-config" "ailh-event-registry" "ailh-ir"
                  "ailh-json" "ailh-telemetry" "ailh-transport")
-    (:capability "ailh-agent" "ailh-agent-codec" "ailh-agent-lifecycle" "ailh-attachments"
+    (:capability "ailh-agent" "ailh-agent-codec" "ailh-agent-protocol" "ailh-agent-lifecycle" "ailh-attachments"
                  "ailh-builtins" "ailh-context" "ailh-execution-adapters"
                  "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
@@ -255,3 +255,21 @@
                   actual
                   :test #'equal)
           "exception must match a current violation: ~S" exception))))
+
+(test agent-runtime-protocol-has-no-concrete-runtime-dependencies
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (dependencies (cdr (assoc "ailh-agent-protocol" graph :test #'string=)))
+         (allowed '("ailh-kernel" "ailh-platform" "ailh-foundation"
+                    "ailh-llm" "ailh-tools")))
+    (is (not (null dependencies)))
+    (is (member "ailh-kernel" dependencies :test #'string=))
+    (dolist (dependency dependencies)
+      (is (member dependency allowed :test #'string=)
+          "agent runtime protocol must not depend on ~A" dependency))
+    (dolist (forbidden '("ailh-agent" "ailh-llm-providers" "ailh-session"
+                         "ailh-persistence" "ailh-control" "ailh-runtime"
+                         "ailh-cli" "ailh-orchestration"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "agent runtime protocol imports concrete runtime dependency ~A"
+          forbidden))))

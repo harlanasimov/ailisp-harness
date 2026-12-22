@@ -22,14 +22,16 @@ project root can be supplied for fixture and seeded-cycle tests.
 ## R0-02 baseline
 
 The R0-02 initial baseline captured 30 packages, 158 edges, and no cycles.
-After R1-02 added the owner-domain `ailh-agent-codec` package, the current
-production graph has 31 packages, 164 edges, and no cycles.
+After R1-02 added the owner-domain `ailh-agent-codec` package and R1-03 added
+the `ailh-agent-protocol` package, the current production graph has 32 packages,
+166 edges, and no cycles.
 
 ```text
-Package dependency graph: 31 packages, 164 edges
-  ailh-agent -> ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+Package dependency graph: 32 packages, 166 edges
+  ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
+  ailh-agent-protocol -> ailh-kernel
   ailh-attachments -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-builtins -> ailh-attachments, ailh-config, ailh-context, ailh-execution-adapters, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-cli -> ailh-control, ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-protocols, ailh-services

@@ -1,13 +1,15 @@
-(in-package #:ailh-agent)
+(in-package #:ailh-agent-protocol)
+
+;;; Context hook protocol
 
 (defclass context-controller ()
   ()
-  (:documentation "Base protocol object for context governance integrated into the agent loop.
+  (:documentation "Provider- and persistence-independent context governance hook.
 
-Context systems subclass this controller and specialize AGENT-CONTEXT-* generic
-functions to compact logs before requests, recover from context overflow, record
-provider token anchors, and spill oversized tool outputs without making the agent
-runtime depend on a concrete context implementation."))
+Context systems subclass this controller and specialize AGENT-CONTEXT-*
+generic functions to compact logs before requests, recover from context
+overflow, record provider token anchors, and spill oversized tool outputs
+without making the agent runtime depend on a concrete context implementation."))
 
 (defgeneric agent-context-prepare-request (controller state request)
   (:documentation "Prepare or replace REQUEST before it is logged and sent.
@@ -31,7 +33,7 @@ event."))
 compaction policy/state, and usage anchors for AGENT, or NIL when unsupported.
 
 The optional REQUEST may be supplied by callers that already built one; otherwise
-the controller estimates from AGENT's current conversation and tool registry."))
+the controller estimates from AGENT's current runtime state."))
 
 (defgeneric agent-compact-context (controller agent &key reason)
   (:documentation "Request an explicit context compaction for AGENT.

@@ -4315,3 +4315,47 @@ descriptor 仍位于 `ailh-session`，且 `src/session/persistence/` 直接引�
 - 生产 package 图新增 `ailh-agent-codec`（31 个 package、164 条边、零循环）；
   R2-02 将移除剩余的 persistence 到 agent 实现导入以及 session 投影/迁移中的
   具体事件类引用。
+
+## ADR-0104：显式 Agent 运行时协议与具体 Agent 适配器
+
+**状态：** 已接受 (R1-03)
+
+**上下文：** Agent 运行时概念分散在具体 Agent loop、`agent-run-state`、
+`context-controller`、事件查询辅助、工具分发辅助和生命周期回调代码中。
+`context` 及其他消费者必须导入具体 `ailh-agent` 实现 package，并且缺少可供
+fake runtime 在测试中满足的实现无关契约。
+
+**决定：**
+
+- 在现有 `ailh-agent` ASDF 系统内新增 `src/agent/protocol/` 下的
+  `ailh-agent-protocol` package，位于 `ailh-agent/package.lisp` 之前加载。
+  协议 package 只导入 `ailh-kernel`，不依赖具体 provider、session、control、
+  tool-registry 或 agent 实现。
+- 协议拥有 `agent-run-state`（阶段、访问器、谓词、允许转换表和
+  `agent-runtime-transition-state`）、协议条件（`agent-runtime-error`、
+  `invalid-agent-runtime-transition`）、`context-controller` 及其
+  `agent-context-*` hook 泛型函数、运行时事件查询/访问器/过滤、工具定义查询
+  与受保护分发泛型函数、生命周期观测以及运行时运行入口。
+- 默认协议方法提供确定性的状态转换校验以及透传/空 context 与事件行为；
+  实现方特化泛型函数，非法阶段转换信号结构化协议条件。
+- 通过 `ailh-agent` 导入并重新导出既有公开的 `agent-run-state`/访问器与
+  `context-controller`/`agent-context-*` 符号，减少消费者改动。移除旧
+  `src/agent/context-controller.lisp`；`src/agent/state.lisp` 保留具体运行
+  状态构造器，并将协议转换错误适配到既有 `invalid-agent-configuration` 契约。
+- Agent loop 在 context hook、生命周期观测和工具查询/分发上消费协议泛型函数。
+  `agent` 与 `session-event` 的具体方法位于 `src/agent/runtime-protocol.lisp`；
+  `run-agent` 实现 `agent-runtime-run`。
+- Fake runtime 一致性测试位于 `t/agent/agent-protocol-tests.lisp`。架构守卫
+  要求 `ailh-agent-protocol` 只声明 kernel 导入，package 图将其归入 agent
+  能力层。
+
+**后果：**
+
+- Agent 运行时 loop 可以针对小规模协议实现和测试，无需导入 provider、session
+  或 control 实现。
+- 现有状态/context 符号与行为对当前消费者保持兼容；R1-05 可将 context 特化
+  迁移到协议，后续 control/persistence 任务也可消费协议而无需导入具体 agent
+  实现。
+- 转换校验集中且结构化，终止/活跃阶段规则由协议测试和既有 agent-loop 测试覆盖。
+- 生产 package 图新增 `ailh-agent-protocol`（32 个 package、166 条边、零循环）。
+  公开 JSON/session wire 与 CLI/profile 兼容面保持不变。

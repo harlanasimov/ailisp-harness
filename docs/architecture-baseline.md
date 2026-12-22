@@ -37,17 +37,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02 from the current production
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03 from the current production
 tree:
 
 | Metric | Baseline |
 | --- | --- |
-| Production packages | 31 |
-| Package dependency edges | 164 |
+| Production packages | 32 |
+| Package dependency edges | 166 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5227 |
-| Production Lisp source files | 313 |
-| Production Lisp source lines | 98370 |
+| Total exported symbols | 5272 |
+| Production Lisp source files | 320 |
+| Production Lisp source lines | 98740 |
 
 ## 3. Per-package export counts
 
@@ -79,9 +79,10 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-telemetry` | 91 |
 | `ailh-protocols` | 79 |
 | `ailh-config` | 67 |
+| `ailh-event-registry` | 64 |
 | `ailh-management` | 53 |
 | `ailh-attachments` | 50 |
-| `ailh-event-registry` | 64 |
+| `ailh-agent-protocol` | 45 |
 | `ailh-builtins` | 42 |
 | `ailh-json` | 39 |
 | `ailh-observability` | 38 |
@@ -110,7 +111,7 @@ Top 15 production Lisp files by line count at R0-05:
 | `src/foundation/config/schema.lisp` | 915 |
 | `src/control/services/application.lisp` | 896 |
 | `src/orchestration/result-aggregation.lisp` | 880 |
-| `src/agent/loop-steps.lisp` | 877 |
+| `src/agent/loop-steps.lisp` | 871 |
 | `src/orchestration/group.lisp` | 847 |
 | `src/agent/event.lisp` | 846 |
 | `src/llm/providers/deepseek.lisp` | 833 |
@@ -124,7 +125,7 @@ split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **31 packages, 164 edges, and 0 cycles**. R0-03
+The package dependency graph has **32 packages, 166 edges, and 0 cycles**. R0-03
 forbidden-dependency rules currently have **0 unlisted violations** and **2
 explicit temporary exceptions**:
 

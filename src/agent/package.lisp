@@ -6,6 +6,41 @@
                 #:diagnostics-emit
                 #:scope
                 #:scope-disposed-p)
+  (:import-from #:ailh-agent-protocol
+                #:invalid-agent-runtime-transition
+                #:agent-run-state
+                #:agent-run-state-agent
+                #:agent-run-state-max-turns
+                #:agent-run-state-hooks
+                #:agent-run-state-cancellation-token
+                #:agent-run-state-turn-limit
+                #:agent-run-state-phase
+                #:agent-run-state-current-turn
+                #:agent-run-state-current-step
+                #:agent-run-state-current-kind
+                #:agent-run-state-turns
+                #:agent-run-state-last-response
+                #:agent-run-state-last-assistant-message
+                #:agent-run-state-stop-reason
+                #:agent-run-state-condition
+                #:agent-run-state-telemetry-context
+                #:agent-runtime-transition-state
+                #:context-controller
+                #:agent-context-prepare-request
+                #:agent-context-recover-request
+                #:agent-context-observe-response
+                #:agent-context-report
+                #:agent-compact-context
+                #:agent-context-project-tool-output
+                #:agent-runtime-event-type
+                #:agent-runtime-event-sequence
+                #:agent-runtime-query-events
+                #:agent-runtime-filter-events
+                #:agent-runtime-tool-definition
+                #:agent-runtime-tool-definitions
+                #:agent-runtime-dispatch-tool
+                #:agent-runtime-observe-lifecycle
+                #:agent-runtime-run)
   (:import-from #:ailh-tools
                 #:tool-call
                 #:make-tool-call

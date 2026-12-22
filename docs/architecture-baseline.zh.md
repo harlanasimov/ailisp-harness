@@ -34,16 +34,16 @@
 
 ## 2. 基线摘要
 
-以下为 R0-05 捕获、并在 R1-01/R1-02 后刷新的当前生产源码树基线：
+以下为 R0-05 捕获、并在 R1-01/R1-02/R1-03 后刷新的当前生产源码树基线：
 
 | 指标 | 基线 |
 | --- | --- |
-| 生产 package 数量 | 31 |
-| Package 依赖边数量 | 164 |
+| 生产 package 数量 | 32 |
+| Package 依赖边数量 | 166 |
 | Package 依赖循环数量 | 0 |
-| 总导出符号数 | 5227 |
-| 生产 Lisp 源文件数量 | 313 |
-| 生产 Lisp 源码行数 | 98370 |
+| 总导出符号数 | 5272 |
+| 生产 Lisp 源文件数量 | 320 |
+| 生产 Lisp 源码行数 | 98740 |
 
 ## 3. 各 package 导出数量
 
@@ -75,9 +75,10 @@
 | `ailh-telemetry` | 91 |
 | `ailh-protocols` | 79 |
 | `ailh-config` | 67 |
+| `ailh-event-registry` | 64 |
 | `ailh-management` | 53 |
 | `ailh-attachments` | 50 |
-| `ailh-event-registry` | 64 |
+| `ailh-agent-protocol` | 45 |
 | `ailh-builtins` | 42 |
 | `ailh-json` | 39 |
 | `ailh-observability` | 38 |
@@ -104,7 +105,7 @@ R0-05 时按行数排序的前 15 个生产 Lisp 文件：
 | `src/foundation/config/schema.lisp` | 915 |
 | `src/control/services/application.lisp` | 896 |
 | `src/orchestration/result-aggregation.lisp` | 880 |
-| `src/agent/loop-steps.lisp` | 877 |
+| `src/agent/loop-steps.lisp` | 871 |
 | `src/orchestration/group.lisp` | 847 |
 | `src/agent/event.lisp` | 846 |
 | `src/llm/providers/deepseek.lisp` | 833 |
@@ -117,7 +118,7 @@ R2–R6 中安排按职责拆分；在拆分前不得继续增长，接近上限
 
 ## 5. 禁止依赖边基线
 
-Package 依赖图为 **31 个 package、164 条边、0 个循环**。R0-03 禁止依赖规则
+Package 依赖图为 **32 个 package、166 条边、0 个循环**。R0-03 禁止依赖规则
 当前有 **0 条未登记违规**和 **2 条显式临时例外**：
 
 | 规则 | 来源 | 目标 | 所有者 | 移除里程碑 |

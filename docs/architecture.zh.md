@@ -27,7 +27,7 @@ AILisp Harness 是由内聚的 ASDF system 组成的单一产品。系统名、�
 | `ailh-llm` | `src/llm/` | 与提供方无关的 LLM 网关和具体 provider |
 | `ailh-execution` | `src/execution/` | 安全管理器、能力、执行核心 |
 | `ailh-tools` | `src/tools/` | 工具契约、受保护执行管线和执行适配器 |
-| `ailh-agent` | `src/agent/` | Agent 运行时、hook、事件循环、所属领域事件 codec（`codec/`）和上下文治理 |
+| `ailh-agent` | `src/agent/` | Agent 运行时、共享运行时协议（`protocol/`）、hook、事件循环、所属领域事件 codec（`codec/`）和上下文治理 |
 | `ailh-session` | `src/session/` | 会话、附件、持久化和恢复 |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent 定义、生命周期和调度 |
 | `ailh-orchestration` | `src/orchestration/` | 任务、协作、handoff、workflow 和 subagent |
@@ -66,7 +66,7 @@ ADR-0101。
 | L2 能力域 | `persistence` | `src/session/persistence/`（`ailh-persistence`） | R2 抽到 `src/persistence/`；只依赖 codec/snapshot 协议 |
 | L2 能力域 | `session` | `src/session/`（`ailh-session`） | 保留 session 模型/日志/投影/replay；R2 移除持久化与附件实现 |
 | L2 能力域 | `content` | `src/session/attachments/`（`ailh-attachments`） | R2 抽出共享 artifact/attachment 契约 |
-| L2 能力域 | `agent` | `src/agent/`、`src/agent/codec/`、`src/agent/context/`（`ailh-agent`、`ailh-agent-codec`、`ailh-context`） | R1 通过运行时协议解耦 context；所属领域事件/payload codec 保留在 agent |
+| L2 能力域 | `agent` | `src/agent/`、`src/agent/protocol/`、`src/agent/codec/`、`src/agent/context/`（`ailh-agent`、`ailh-agent-protocol`、`ailh-agent-codec`、`ailh-context`） | R1 实现并消费运行时协议；通过协议解耦 context；所属领域事件/payload codec 保留在 agent |
 | L2 能力域 | `agent-lifecycle` | `src/agent-lifecycle/`（`ailh-agent-lifecycle`） | 保留定义/实例/运行生命周期与调度 |
 | L2 能力域 | `orchestration` | `src/orchestration/`（`ailh-orchestration`） | 精简为协调/任务核心；R4 移出产品胶水 |
 | L2 能力域 | `workflow` | 当前位于 `src/orchestration/` 内 | R4 抽到 `src/workflow/`，包含 workflow/planning/持久化执行 |
@@ -367,8 +367,8 @@ M10 添加了上下文治理、提示组装、压缩和工件：
   和 `file-content-store`、`artifact://` 定位器和检索指南，
   超大工具产量和耐用`artifact-event`的溢出政策
   参考文献；
-- 代理`context-controller`接缝和`context-governor`
-  围绕模型请求准备、响应观察进行集成，
+- 协议拥有的 `context-controller` 接缝（`ailh-agent-protocol`）和
+  `context-governor` 围绕模型请求准备、响应观察进行集成，
   溢出恢复和工具输出预测。
 
 M11 集中式工具执行并添加了沙箱/并发控制：
@@ -849,7 +849,8 @@ M25.3 在现有工具管道上添加了高级执行服务：
 | `ailh-llm` | `src/llm/` | 提供方无关的模型网关、内容块、流式、路由、重试和具体 provider（`providers/`） |
 | `ailh-execution` | `src/execution/` | 安全管理器与能力（`security/`）、执行后端协议、profile、用量账本、隔离/配额计划、容器/远程边界（`execution-core/`） |
 | `ailh-tools` | `src/tools/` | 工具契约、权限、审批、sandbox 策略/后端、受保护执行管线，以及执行适配器（`execution-adapters/`） |
-| `ailh-agent` | `src/agent/` | 事件溯源 Agent 运行时、hooks、controls、turn/step 状态机、trace 和上下文治理（`context/`） |
+| `ailh-agent` | `src/agent/` | 事件溯源 Agent 运行时、hooks、controls、turn/step 状态机、trace 和上下文治理（`context/`）；实现 `ailh-agent-protocol` |
+| `ailh-agent-protocol` | `src/agent/protocol/` | 与 provider、session、control 无关的 Agent 运行时协议：运行状态/转换、context hook、事件查询、工具分发、生命周期观测和运行入口；位于 `ailh-agent` ASDF 系统内的 package 边界 |
 | `ailh-agent-codec` | `src/agent/codec/` | 所属领域共享 payload codec 以及注册到 `ailh-event-registry` 的 descriptor 驱动 session 事件/日志 codec；位于 `ailh-agent` ASDF 系统内的 package 边界 |
 | `ailh-session` | `src/session/` | 会话快照、存储、持久句柄/后端、迁移、投影、回放、附件（`attachments/`）和持久化/恢复（`persistence/`）；基于已注册事件 codec 的公开 session 错误边界 |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent 定义/实例/运行生命周期、注册表、中间件、调度器、管理器和检查点恢复 |
@@ -1035,30 +1036,48 @@ M25.3 在现有工具管道上添加了高级执行服务：
     用于确定性记录重放（包括部分流故障）的包装器
     和结构化的提供商元数据。
 
+`ailh-agent-protocol`（`src/agent/protocol/`）内的加载顺序是串行的：
+
+1. `package.lisp` — 导出协议条件、运行状态/转换 API、context hook 泛型函数、
+   事件查询、工具分发、生命周期观测和运行入口。
+2. `conditions.lisp` — `agent-runtime-error` 与
+   `invalid-agent-runtime-transition`。
+3. `state.lisp` — `agent-run-state`、阶段/转换表、校验和
+   `agent-runtime-transition-state`。
+4. `context.lisp` — `context-controller` 以及带默认透传/空行为的
+   `agent-context-*` hook 泛型函数。
+5. `events.lisp` — 运行时事件类型/序号访问器、查询泛型、确定性事件过滤和
+   最新事件辅助函数。
+6. `tools.lisp` — 工具定义查询、目录列表和受保护分发泛型函数。
+7. `lifecycle.lisp` — 生命周期观测和运行时运行入口泛型。
+
 `ailh-agent`内的加载顺序是串行的：
 
-1. `package.lisp` — 导出公共代理API。
-2. `conditions.lisp` — 代理/事件/日志条件层次结构。
-3. `event.lisp` — `session-event` 类、验证、构造函数。
-4. `event-governance.lisp` — 上下文治理事件（`compaction-event`、`artifact-event`、`instruction-event`、`extension-event`）。
-5. `log.lisp` — `session-log`，追加/冻结/验证，注册
+1. `protocol/` — `ailh-agent-protocol`，在 agent package 之前加载，使既有运行
+   状态/context 符号可以原样导入并重新导出。
+2. `package.lisp` — 导入并重新导出协议状态/context 符号，导出公共 agent API。
+3. `conditions.lisp` — 代理/事件/日志条件层次结构。
+4. `event.lisp` — `session-event` 类、验证、构造函数。
+5. `event-governance.lisp` — 上下文治理事件（`compaction-event`、`artifact-event`、`instruction-event`、`extension-event`）。
+6. `log.lisp` — `session-log`，追加/冻结/验证，注册
    模型消息投影处理程序和运行程序、恢复和对话
    投影。
-6. `codec/` — `ailh-agent-codec`：共享 payload codec、已注册的内置 session
+7. `codec/` — `ailh-agent-codec`：共享 payload codec、已注册的内置 session
    事件编码器/解码器、版本/upcaster 接线，以及与现有 wire 格式兼容的
    session-log 形式。
-7. `conversation.lisp` — `conversation`（独立或事件支持）。
-8. `trace.lisp` — 步骤、事件到轨迹投影、`agent-trace-log`、日志重放。
-9. `controls.lisp` — 平台取消令牌重新导出和收件箱队列
-   超过平台锁。
-10. `hooks.lisp` — `agent-hook-set` 和回调验证。
-11. `context-controller.lisp` — 上下文控制器类接缝和泛型函数。
+8. `conversation.lisp` — `conversation`（独立或事件支持）。
+9. `trace.lisp` — 步骤、事件到轨迹投影、`agent-trace-log`、日志重放。
+10. `controls.lisp` — 平台取消令牌重新导出和收件箱队列
+    超过平台锁。
+11. `hooks.lisp` — `agent-hook-set` 和回调验证。
 12. `agent.lisp` — `agent`、`make-agent`、控制助手、`agent-run-result`。
-13. `state.lisp` — 明确的`agent-run-state`阶段和过渡。
-14. `loop-steps.lisp` — 状态/事件助手，重试/权限/工具结果
-    处理、模型/流请求步骤、工具步骤执行和并行
-    批次。
+13. `state.lisp` — 具体的 `make-agent-run-state` 校验和基于协议转换的
+    `%transition-run-state` 适配器。
+14. `loop-steps.lisp` — 状态/事件助手，重试/权限/工具结果处理、
+    模型/流请求步骤、协议 context hook/工具分发和并行批次。
 15. `loop.lisp` — 引导/后续排水、轮流编排和 `run-agent`。
+16. `runtime-protocol.lisp` — agent 对运行时事件查询、工具定义/分发、生命周期
+    观测和 `agent-runtime-run` 的实现。
 
 `ailh-agent-codec`（`src/agent/codec/`）内的加载顺序是串行的：
 
@@ -1310,7 +1329,8 @@ Emacs Lisp 接口位于 ASDF 外部的 `emacs/ailisp-harness.el` 中
 | `ailh-tools` |工具验证、范围感知注册表、权限、批准挂钩、执行管道、沙箱策略/后端、文件系统/进程边界；重新导出共享 IR 符号 |
 | `ailh-llm` | LLM 模型/内容块、v2 流事件/汇编器/累加器/适配器、范围感知提供程序协议/注册表、模型网关中间件/流/API、重试/错误、伪造/记录/重播提供程序 |
 | `ailh-llm-providers` |具体的 DeepSeek/OpenAI 兼容 HTTP/SSE 适配器、提供商配置/工厂、功能、诊断；重新导出共享 JSON/传输兼容性符号 |
-| `ailh-agent` |对话、会话与上下文治理事件/日志、注册投影、范围代理配置、有界循环、步骤跟踪 |
+| `ailh-agent` |对话、会话与上下文治理事件/日志、注册投影、范围代理配置、有界循环、步骤跟踪、运行时协议实现 |
+| `ailh-agent-protocol` |与 provider/session/control 无关的运行时协议：运行状态/转换、context hook、事件查询、工具分发、生命周期观测和运行入口 |
 | `ailh-agent-codec` |所属领域 payload codec 与 descriptor 驱动的 session 事件 codec；向 `ailh-event-registry` 注册内置 descriptor、upcaster 和兼容形式 |
 | `ailh-session` |会话快照、上下文解析存储、注册投影、重播/检查；基于已注册事件序列化/升级的公开 session 错误边界 |
 | `ailh-orchestration` |分层技能目录/惰性加载器、持久任务 DAG、规划/作业、持久可恢复工作流程、范围感知技能注册表、隔离和托管/分叉子代理 |
@@ -2691,7 +2711,7 @@ Session是当前早期版本中唯一的业务持久化核心
 
 `ailh-context`系统依赖于内核、工具、LLM和代理。它
 实现上下文治理而不使代理运行时依赖于它：
-代理暴露 `context-controller` 通用接缝，并且
+运行时协议（`ailh-agent-protocol`）暴露 `context-controller` 通用接缝，并且
 `context-governor` 专门研究它们。
 
 ### 快速组装

@@ -7,6 +7,10 @@
   :pathname "src/agent"
   :serial t
   :components (
+   (:module "protocol"
+    :pathname "protocol"
+    :serial t
+    :components ((:file "package") (:file "conditions") (:file "state") (:file "context") (:file "events") (:file "tools") (:file "lifecycle")))
    (:file "package")
    (:file "conditions")
    (:file "event")
@@ -20,11 +24,11 @@
    (:file "trace")
    (:file "controls")
    (:file "hooks")
-   (:file "context-controller")
    (:file "agent")
    (:file "state")
    (:file "loop-steps")
    (:file "loop")
+   (:file "runtime-protocol")
    (:module "context"
     :pathname "context"
     :serial t

@@ -87,6 +87,10 @@
   :in :ailh-agent
   :description "Event-sourced runtime, state machine, hooks, controls, and recovery tests.")
 
+(def-suite :ailh-agent-protocol
+  :in :ailh-agent
+  :description "Agent runtime protocol, fake runtime conformance, transitions, event query, context hooks, tool dispatch, and lifecycle observation tests.")
+
 (def-suite :ailh-session
   :in :ailh
   :description "Session snapshots, stores, serialization, and replay tests.")
