@@ -1,4 +1,4 @@
-(in-package #:ailh.tools)
+(in-package #:ailh-tools)
 
 (defclass <approval-request> ()
   ((tool-call :initarg :tool-call

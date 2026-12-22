@@ -1,4 +1,4 @@
-(in-package #:ailh.integrations)
+(in-package #:ailh-integrations)
 
 (define-condition integration-error (harness-error)
   ((reason :initarg :reason

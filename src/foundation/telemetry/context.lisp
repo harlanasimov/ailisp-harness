@@ -1,4 +1,4 @@
-(in-package #:ailh.telemetry)
+(in-package #:ailh-telemetry)
 
 (defparameter +telemetry-fnv-offset+ #xcbf29ce484222325)
 (defparameter +telemetry-fnv-prime+ #x100000001b3)

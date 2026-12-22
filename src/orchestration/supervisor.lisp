@@ -1,4 +1,4 @@
-(in-package #:ailh.orchestration)
+(in-package #:ailh-orchestration)
 
 ;;; Durable supervisor with delegation depth and cancellation propagation
 

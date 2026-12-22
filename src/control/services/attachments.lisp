@@ -1,4 +1,4 @@
-(in-package #:ailh.services)
+(in-package #:ailh-services)
 
 ;;; Bounded workspace text attachments and @file completion
 

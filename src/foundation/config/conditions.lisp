@@ -1,4 +1,4 @@
-(in-package #:ailh.config)
+(in-package #:ailh-config)
 
 (define-condition config-error (harness-error)
   ((reason :initarg :reason :reader config-error-reason))

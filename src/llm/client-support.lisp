@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 ;;; Low-level provider invocation, timeout, and stream guard helpers
 

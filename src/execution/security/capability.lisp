@@ -1,4 +1,4 @@
-(in-package #:ailh.security)
+(in-package #:ailh-security)
 
 ;;; Security capability model and lifecycle
 

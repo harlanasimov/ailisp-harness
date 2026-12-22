@@ -1,4 +1,4 @@
-(in-package #:ailh.control)
+(in-package #:ailh-control)
 
 ;;; Versioned UI-neutral control protocol
 

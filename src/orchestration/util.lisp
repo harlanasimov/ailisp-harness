@@ -1,4 +1,4 @@
-(in-package #:ailh.orchestration)
+(in-package #:ailh-orchestration)
 
 (defun %proper-list-p (object)
   (let ((slow object)

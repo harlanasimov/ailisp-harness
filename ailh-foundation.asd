@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.foundation"
+(asdf:defsystem "ailh-foundation"
   :description "AILisp Harness shared foundation and infrastructure."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel")
+  :depends-on ("ailh-kernel")
   :pathname "src/foundation"
   :serial t
   :components (

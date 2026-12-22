@@ -1,6 +1,6 @@
-(defpackage #:ailh.control
+(defpackage #:ailh-control
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<context>
                 #:make-context
@@ -43,7 +43,7 @@
                 #:+ailisp-harness-version+
                 #:+ailisp-harness-release+
                 #:ailisp-harness-runtime-info)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:<tool-call>
                 #:tool-call-id
                 #:tool-call-name
@@ -80,7 +80,7 @@
                 #:request-user-question
                 #:tool-executor-set-question-hook
                 #:tool-question-error)
-  (:import-from #:ailh.orchestration
+  (:import-from #:ailh-orchestration
                 #:context-orchestration-runtime
                 #:orchestration-runtime-report
                 #:orchestration-runtime-skill-catalog
@@ -98,7 +98,7 @@
                 #:subagent-manager-find
                 #:managed-subagent-status
                 #:unknown-managed-subagent)
-  (:import-from #:ailh.llm
+  (:import-from #:ailh-llm
                 #:<message>
                 #:make-system-message
                 #:make-user-message
@@ -167,7 +167,7 @@
                 #:completion-response-finish-reason
                 #:completion-response-model
                 #:completion-response-usage)
-  (:import-from #:ailh.agent
+  (:import-from #:ailh-agent
                 #:<agent>
                 #:make-agent
                 #:make-extension-event
@@ -222,7 +222,7 @@
                 #:tool-step-tool-call
                 #:tool-step-arguments
                 #:tool-step-result)
-  (:import-from #:ailh.session
+  (:import-from #:ailh-session
                 #:<session>
                 #:<session-store>
                 #:session-store-load
@@ -256,7 +256,7 @@
                 #:session-handle-update-metadata
                 #:session-handle-export-data
                 #:session-handle-export-markdown)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
                 #:spawn-thread
@@ -270,7 +270,7 @@
                 #:call-with-platform-timeout
                 #:platform-timeout
 )
-  (:import-from #:ailh.event.registry
+  (:import-from #:ailh-event-registry
                 #:current-event-registry
                 #:register-event-handler
                 #:call-event-handler

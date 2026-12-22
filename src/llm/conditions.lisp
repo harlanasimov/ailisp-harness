@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 (define-condition llm-error (harness-error)
   ()

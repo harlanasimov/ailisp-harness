@@ -1,4 +1,4 @@
-(in-package #:ailh.tools)
+(in-package #:ailh-tools)
 
 (defclass <tool-registry> ()
   ((definitions :initform (make-hash-table :test #'eq)

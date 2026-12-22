@@ -1,4 +1,4 @@
-(in-package #:ailh.orchestration)
+(in-package #:ailh-orchestration)
 
 (defun %wv-apply-result-map (results-map result)
   (setf (gethash (getf result :activity-id) results-map) result)

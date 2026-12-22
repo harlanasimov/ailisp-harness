@@ -1,4 +1,4 @@
-(in-package #:ailh.json)
+(in-package #:ailh-json)
 
 ;;; Shared JSON key/value conversion and JSON Schema subset validation
 

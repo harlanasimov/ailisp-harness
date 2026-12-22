@@ -1,4 +1,4 @@
-(in-package #:ailh.config)
+(in-package #:ailh-config)
 
 ;;; Declarative schema for profile, runtime, provider, web, execution,
 ;;; attachment, MCP, and LSP configuration domains.

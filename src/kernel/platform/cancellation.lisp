@@ -1,4 +1,4 @@
-(in-package #:ailh.platform)
+(in-package #:ailh-platform)
 
 (defclass <cancellation-token> ()
   ((cancelled-p :initarg :cancelled-p

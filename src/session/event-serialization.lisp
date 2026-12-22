@@ -1,4 +1,4 @@
-(in-package #:ailh.session)
+(in-package #:ailh-session)
 
 (defconstant +session-log-format-version+ 1
   "Version marker for serialized session event logs.")

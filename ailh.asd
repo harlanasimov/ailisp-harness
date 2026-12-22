@@ -1,17 +1,17 @@
 (asdf:defsystem "ailh"
   :description "AILisp Harness product entry point."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.product")
-  :in-order-to ((test-op (test-op "ailh.tests"))))
+  :depends-on ("ailh-product")
+  :in-order-to ((test-op (test-op "ailh-tests"))))
 
 (eval-when (:load-toplevel :execute)
   (let* ((this-file (or *load-truename* #P"ailh.asd"))
          (directory (make-pathname :name nil :type nil :defaults this-file)))
-    (dolist (name '("ailh.kernel" "ailh.foundation" "ailh.llm" "ailh.execution"
-                    "ailh.tools" "ailh.agent" "ailh.session"
-                    "ailh.agent.lifecycle" "ailh.orchestration"
-                    "ailh.integrations" "ailh.control" "ailh.cli"
-                    "ailh.product" "ailh.plugin.example" "ailh.tests"))
+    (dolist (name '("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-execution"
+                    "ailh-tools" "ailh-agent" "ailh-session"
+                    "ailh-agent-lifecycle" "ailh-orchestration"
+                    "ailh-integrations" "ailh-control" "ailh-cli"
+                    "ailh-product" "ailh-plugin-example" "ailh-tests"))
       (let ((asd (merge-pathnames (concatenate 'string name ".asd") directory)))
         (when (probe-file asd)
           (asdf:load-asd asd))))))

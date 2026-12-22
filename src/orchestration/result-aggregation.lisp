@@ -1,4 +1,4 @@
-(in-package #:ailh.orchestration)
+(in-package #:ailh-orchestration)
 
 ;;; RFC-0005 agent result model, validation, aggregation, and conflict resolution
 

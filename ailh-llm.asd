@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.llm"
+(asdf:defsystem "ailh-llm"
   :description "AILisp Harness model gateway and providers."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.foundation")
+  :depends-on ("ailh-foundation")
   :pathname "src/llm"
   :serial t
   :components (

@@ -1,4 +1,4 @@
-(in-package #:ailh.control)
+(in-package #:ailh-control)
 
 (defun %safe-inspect-call (function)
   (handler-case (funcall function)

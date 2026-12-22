@@ -1,4 +1,4 @@
-(in-package #:ailh.agent)
+(in-package #:ailh-agent)
 
 (defun %agent-log (state)
   (agent-event-log (agent-run-state-agent state)))

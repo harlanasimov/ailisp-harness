@@ -1,8 +1,8 @@
-(defpackage #:ailh.cli
+(defpackage #:ailh-cli
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:+ailisp-harness-release+)
-  (:import-from #:ailh.services
+  (:import-from #:ailh-services
                 #:harness-error
                 #:unknown-session
                 #:+cli-version+
@@ -149,7 +149,7 @@
                 #:+cli-attachment-max-files+
                 #:+cli-attachment-max-bytes-per-file+
                 #:+cli-attachment-max-total-bytes+)
-  (:import-from #:ailh.control
+  (:import-from #:ailh-control
                 #:parse-human-command
                 #:find-human-command
                 #:human-command-names
@@ -174,12 +174,12 @@
                 #:control-protocol-error-code
                 #:control-protocol-error-reason
                 #:control-protocol-error)
-  (:import-from #:ailh.protocols
+  (:import-from #:ailh-protocols
                 #:make-acp-server
                 #:acp-serve-stream
                 #:make-sdk-server
                 #:sdk-serve-stream)
-  (:import-from #:ailh.json
+  (:import-from #:ailh-json
                 #:json-encode
                 #:make-json-object
                 #:make-json-array
@@ -187,11 +187,11 @@
                 #:json-array-p
                 #:json-key->string
                 #:lisp-value->json)
-  (:import-from #:ailh.event.registry
+  (:import-from #:ailh-event-registry
                 #:current-event-registry
                 #:register-event-handler
                 #:call-event-handler)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-universal-time)
   (:documentation "Headless CLI, context/session state, rendering, and transport entry points.")

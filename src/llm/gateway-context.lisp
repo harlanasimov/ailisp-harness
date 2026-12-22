@@ -1,8 +1,8 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 ;;; Model gateway request context and gateway class
 
-(defconstant +model-gateway-context-key+ :ailh.llm/model-gateway
+(defconstant +model-gateway-context-key+ :ailh-llm/model-gateway
   "Context key under which an installed <MODEL-GATEWAY> is stored.")
 
 (defun %gateway-id-string-p (value)

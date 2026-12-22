@@ -27,7 +27,7 @@ sbcl --noinform --non-interactive \
 ```
 
 `ailh.asd` 是产品入口（`ailh`），并负责加载仓库中的兄弟系统定义。
-能力系统定义在根目录的 `ailh.*.asd`，与包命名保持统一的点分层级。
+能力系统定义在根目录的 `ailh-*.asd`，与包命名保持统一的 lowercase kebab-case 前缀。
 不要假设直接加载一个源码子目录即可加载完整依赖，应通过对应的 ASDF 系统加载。
 
 常用仓库入口：
@@ -77,16 +77,16 @@ service、runtime/service 入口向下追踪到具体实现，而不是只修改
 服务提供。常见依赖方向可概括为：
 
 ```text
-ailh.kernel
-  -> ailh.foundation
-  -> ailh.llm / ailh.execution
-  -> ailh.tools
-  -> ailh.agent
-  -> ailh.session / ailh.agent.lifecycle
-  -> ailh.orchestration / ailh.integrations
-  -> ailh.control
-  -> ailh.cli
-  -> ailh.product
+ailh-kernel
+  -> ailh-foundation
+  -> ailh-llm / ailh-execution
+  -> ailh-tools
+  -> ailh-agent
+  -> ailh-session / ailh-agent-lifecycle
+  -> ailh-orchestration / ailh-integrations
+  -> ailh-control
+  -> ailh-cli
+  -> ailh-product
 ```
 
 具体模块的依赖可能更窄，应以对应 `.asd` 文件为准。重要约束：
@@ -122,7 +122,7 @@ Common Lisp 模块一般遵循：
 - shared mutable state 使用明确同步机制，不使用隐式全局状态。
 
 新文件必须加入正确的 `.asd` 的 `:components`，而且应保持 ASDF `:serial`
-或模块现有依赖顺序。测试专用依赖应保留在 `ailh.tests` 中，不应悄悄成为运行时
+或模块现有依赖顺序。测试专用依赖应保留在 `ailh-tests` 中，不应悄悄成为运行时
 核心依赖。
 
 安全、文件、进程、网络和配置相关代码需要额外注意：
@@ -144,19 +144,19 @@ Common Lisp 模块一般遵循：
 
 | 修改目标 | 通常涉及的位置 |
 | --- | --- |
-| Kernel/platform 原语、插件生命周期 | `src/kernel/`（`ailh.kernel`） |
-| 配置、事件注册表、JSON、IR、transport、遥测 | `src/foundation/`（`ailh.foundation`） |
-| LLM 网关、流式、路由和 provider | `src/llm/`（`ailh.llm`） |
-| Security、policy、capability、execution core | `src/execution/`（`ailh.execution`） |
-| 工具定义、受保护执行管线和执行适配器 | `src/tools/`（`ailh.tools`） |
-| Agent loop、事件和上下文治理 | `src/agent/`（`ailh.agent`） |
-| Session、附件和持久化/恢复 | `src/session/`（`ailh.session`） |
-| Agent 定义、生命周期和调度 | `src/agent-lifecycle/`（`ailh.agent.lifecycle`） |
-| 编排、任务、workflow 和 subagent | `src/orchestration/`（`ailh.orchestration`） |
-| MCP/LSP 和外部集成 | `src/integrations/`（`ailh.integrations`） |
-| 内置工具、runtime、管理、control、services、protocols、可观测性 | `src/control/`（`ailh.control`） |
-| CLI 和交互接口 | `src/cli/`（`ailh.cli`） |
-| 完整产品聚合 | `ailh.product` |
+| Kernel/platform 原语、插件生命周期 | `src/kernel/`（`ailh-kernel`） |
+| 配置、事件注册表、JSON、IR、transport、遥测 | `src/foundation/`（`ailh-foundation`） |
+| LLM 网关、流式、路由和 provider | `src/llm/`（`ailh-llm`） |
+| Security、policy、capability、execution core | `src/execution/`（`ailh-execution`） |
+| 工具定义、受保护执行管线和执行适配器 | `src/tools/`（`ailh-tools`） |
+| Agent loop、事件和上下文治理 | `src/agent/`（`ailh-agent`） |
+| Session、附件和持久化/恢复 | `src/session/`（`ailh-session`） |
+| Agent 定义、生命周期和调度 | `src/agent-lifecycle/`（`ailh-agent-lifecycle`） |
+| 编排、任务、workflow 和 subagent | `src/orchestration/`（`ailh-orchestration`） |
+| MCP/LSP 和外部集成 | `src/integrations/`（`ailh-integrations`） |
+| 内置工具、runtime、管理、control、services、protocols、可观测性 | `src/control/`（`ailh-control`） |
+| CLI 和交互接口 | `src/cli/`（`ailh-cli`） |
+| 完整产品聚合 | `ailh-product` |
 | Emacs 接口 | `emacs/` |
 
 该表是定位起点，不是强制分层。若改动跨越多个模块，先检查依赖方向和兼容性；
@@ -170,7 +170,7 @@ Common Lisp 模块一般遵循：
 ./scripts/run-tests.sh
 ```
 
-它加载 `ailh.asd` 与 `ailh.tests.asd`，运行 `ailh.tests` 的 FiveAM 测试。
+它加载 `ailh.asd` 与 `ailh-tests.asd`，运行 `ailh-tests` 的 FiveAM 测试。
 行为改动应增加聚焦测试，覆盖：
 
 - 正常路径；
@@ -181,7 +181,7 @@ Common Lisp 模块一般遵循：
 
 新增测试文件应：
 
-1. 将测试文件加入 `ailh.tests.asd` 的 `:components`；
+1. 将测试文件加入 `ailh-tests.asd` 的 `:components`；
 2. 在 `tests/suite.lisp` 注册或复用合适的 FiveAM suite；
 3. 在测试 package 中导入所需实现符号；
 4. 保持测试确定性、离线和相互独立；
@@ -201,8 +201,8 @@ Common Lisp 模块一般遵循：
 # 加载并编译目标系统（示例）
 sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
-  --eval '(asdf:load-asd (truename "ailh.tools.asd"))' \
-  --eval '(asdf:load-system "ailh.tools")'
+  --eval '(asdf:load-asd (truename "ailh-tools.asd"))' \
+  --eval '(asdf:load-system "ailh-tools")'
 
 # 编译并运行完整 FiveAM 测试
 ./scripts/run-tests.sh

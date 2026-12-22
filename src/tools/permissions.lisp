@@ -1,4 +1,4 @@
-(in-package #:ailh.tools)
+(in-package #:ailh-tools)
 
 (defun %permission-invalid (reason)
   (error 'invalid-tool-permission :reason reason))

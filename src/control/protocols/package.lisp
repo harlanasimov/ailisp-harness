@@ -1,20 +1,20 @@
-(defpackage #:ailh.protocols
+(defpackage #:ailh-protocols
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:+ailisp-harness-release+)
-  (:import-from #:ailh.services
+  (:import-from #:ailh-services
                 #:ensure-application-service
                 #:application-service-host
                 #:application-service-request
                 #:application-service-follow
                 #:application-service-current-cursor)
-  (:import-from #:ailh.control
+  (:import-from #:ailh-control
                 #:<control-host>
                 #:control-host-auth-token
                 #:+control-protocol-version+)
-  (:import-from #:ailh.json
+  (:import-from #:ailh-json
                 #:<json-object>
                 #:make-json-object
                 #:json-object-p
@@ -33,7 +33,7 @@
                 #:json-error-position
                 #:json-schema-error
                 #:json-schema-error-reason)
-  (:import-from #:ailh.transport
+  (:import-from #:ailh-transport
                 #:transport-json-key
                 #:transport-json-keyword
                 #:json->transport-data
@@ -80,7 +80,7 @@
                 #:json-rpc-client-read-response
                 #:json-rpc-client-notifications
                 #:json-rpc-client-clear-notifications)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
                 #:spawn-thread

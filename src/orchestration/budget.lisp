@@ -1,4 +1,4 @@
-(in-package #:ailh.orchestration)
+(in-package #:ailh-orchestration)
 
 ;;; Hierarchical orchestration budgets and deadlines
 

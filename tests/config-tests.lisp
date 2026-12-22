@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.config)
+(in-suite :ailh-config)
 
 (defclass <configurable-plugin> (<plugin>)
   ())

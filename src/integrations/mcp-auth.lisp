@@ -1,4 +1,4 @@
-(in-package #:ailh.integrations)
+(in-package #:ailh-integrations)
 
 ;;; MCP remote authorization (environment bearer and OAuth token grants)
 

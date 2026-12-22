@@ -1,4 +1,4 @@
-(in-package #:ailh.security)
+(in-package #:ailh-security)
 
 (define-condition security-error (harness-error)
   ((reason :initarg :reason

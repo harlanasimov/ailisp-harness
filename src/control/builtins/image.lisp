@@ -1,4 +1,4 @@
-(in-package #:ailh.builtins)
+(in-package #:ailh-builtins)
 
 ;;; Guarded image inspection tool
 

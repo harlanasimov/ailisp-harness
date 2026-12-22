@@ -1,4 +1,4 @@
-(in-package #:ailh.kernel)
+(in-package #:ailh-kernel)
 
 (defclass <service-definition> ()
   ((id :initarg :id

@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.session.m9)
+(in-suite :ailh-session-m9)
 
 (defun m9-read-file-string (pathname)
   (with-open-file (stream pathname :direction :input :external-format :utf-8)

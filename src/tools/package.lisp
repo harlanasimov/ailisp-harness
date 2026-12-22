@@ -1,13 +1,13 @@
-(defpackage #:ailh.tools
+(defpackage #:ailh-tools
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<context>
                 #:<scope>
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
-  (:import-from #:ailh.ir
+  (:import-from #:ailh-ir
                 #:tool-error
                 #:invalid-tool-call
                 #:invalid-tool-call-reason
@@ -40,7 +40,7 @@
                 #:tool-definition-host-mode
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p)
-  (:import-from #:ailh.security
+  (:import-from #:ailh-security
                 #:<security-manager>
                 #:<security-request>
                 #:<security-principal>
@@ -59,7 +59,7 @@
                 #:policy-decision-constraint
                 #:policy-decision-data
                 #:context-security-manager)
-  (:import-from #:ailh.execution.core
+  (:import-from #:ailh-execution-core
                 #:<execution-service>
                 #:<execution-result>
                 #:make-execution-request
@@ -80,7 +80,7 @@
                 #:execution-result-stderr
                 #:execution-result-stdout-truncated-p
                 #:execution-result-stderr-truncated-p)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-now
                 #:platform-universal-time
@@ -90,7 +90,7 @@
                 #:call-with-platform-timeout
                 #:platform-timeout
 )
-  (:import-from #:ailh.telemetry
+  (:import-from #:ailh-telemetry
                 #:call-with-telemetry-span
                 #:make-telemetry-metric
                 #:record-telemetry-metric)

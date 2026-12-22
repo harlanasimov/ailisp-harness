@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.builtins.m20)
+(in-suite :ailh-builtins-m20)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)

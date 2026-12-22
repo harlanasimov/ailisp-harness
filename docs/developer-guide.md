@@ -13,7 +13,7 @@ sbcl --noinform --non-interactive \
 ```
 
 `ailh.asd` is the product entry point (`ailh`) and loads the sibling system definitions.
-Capability systems are defined in `ailh.*.asd` and use the same dot-separated namespace as their packages.
+Capability systems are defined in `ailh-*.asd` and use the same lowercase kebab-case namespace as their packages.
 Load complete dependencies through the corresponding ASDF system; do not load an isolated source directory.Common warehouse entrances:```sh
 ./scripts/run-tests.sh
 ./scripts/ailisp-harness help
@@ -41,16 +41,16 @@ Runtime or compatibility changes should eventually implement `./scripts/check.sh
 5. Affected user documentation, protocols or compatibility notes.You can first use file name and symbol search to establish a call chain, for example from CLI command, control
 The service and runtime/service entries are traced down to the specific implementation, rather than just modifying an isolated file.## 3. Layering and dependency directionThe core principle of the repository is to keep the kernel small and without dependencies on capabilities, which can be layered through modules, plugins or applications.
 Services provided. Common dependency directions can be summarized as:```text
-ailh.kernel
-  -> ailh.foundation
-  -> ailh.llm / ailh.execution
-  -> ailh.tools
-  -> ailh.agent
-  -> ailh.session / ailh.agent.lifecycle
-  -> ailh.orchestration / ailh.integrations
-  -> ailh.control
-  -> ailh.cli
-  -> ailh.product
+ailh-kernel
+  -> ailh-foundation
+  -> ailh-llm / ailh-execution
+  -> ailh-tools
+  -> ailh-agent
+  -> ailh-session / ailh-agent-lifecycle
+  -> ailh-orchestration / ailh-integrations
+  -> ailh-control
+  -> ailh-cli
+  -> ailh-product
 ```
 
 The dependencies of specific modules may be narrower, and the corresponding `.asd` file should prevail. Important constraints:- Kernel should not rely on agent, LLM, tool, session or workflow capabilities;
@@ -74,7 +74,7 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - Resource usage `unwind-protect` cleans up streams, files, processes, locks, etc.;
 - special variable is only used for intentional dynamic binding and is restored before leaving the scope;
 - shared mutable state uses explicit synchronization mechanism and does not use implicit global state.New files must add `:components` with the correct `.asd`, and should remain ASDF `:serial`
-Or the module's existing dependency order. Test-specific dependencies should remain in `ailh.tests` and should not sneak into the runtime
+Or the module's existing dependency order. Test-specific dependencies should remain in `ailh-tests` and should not sneak into the runtime
 Core dependencies.Security, file, process, network, and configuration related code require additional attention:- S-expression file reading should disable `*read-eval*`, reject trailing data and limit input;
 - Do not call `eval` on untrusted data;
 - Use UIOP to perform pathname/subprocess operations;
@@ -86,30 +86,30 @@ Core dependencies.Security, file, process, network, and configuration related co
   output boundary;
 - External implementations such as `run_code` cannot execute arbitrary model generation code directly in the main Lisp image.## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
-| Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh.kernel`) |
-| Config, event registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh.foundation`) |
-| LLM gateway, streaming, routing, providers | `src/llm/` (`ailh.llm`) |
-| Security, policy, capabilities, execution core | `src/execution/` (`ailh.execution`) |
-| Tool definitions, guarded pipeline, execution adapters | `src/tools/` (`ailh.tools`) |
-| Agent loop, events, context governance | `src/agent/` (`ailh.agent`) |
-| Sessions, attachments, persistence/recovery | `src/session/` (`ailh.session`) |
-| Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh.agent.lifecycle`) |
-| Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh.orchestration`) |
-| MCP/LSP and external integrations | `src/integrations/` (`ailh.integrations`) |
-| Built-ins, runtime, management, control, services, protocols, observability | `src/control/` (`ailh.control`) |
-| CLI and interactive interfaces | `src/cli/` (`ailh.cli`) |
-| Full product umbrella | `ailh.product` |
+| Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |
+| Config, event registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`) |
+| LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`) |
+| Security, policy, capabilities, execution core | `src/execution/` (`ailh-execution`) |
+| Tool definitions, guarded pipeline, execution adapters | `src/tools/` (`ailh-tools`) |
+| Agent loop, events, context governance | `src/agent/` (`ailh-agent`) |
+| Sessions, attachments, persistence/recovery | `src/session/` (`ailh-session`) |
+| Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
+| Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |
+| MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
+| Built-ins, runtime, management, control, services, protocols, observability | `src/control/` (`ailh-control`) |
+| CLI and interactive interfaces | `src/cli/` (`ailh-cli`) |
+| Full product umbrella | `ailh-product` |
 | Emacs interface | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
 It's okay to extract shared interfaces, but don't build reverse dependencies or a backbone global registry for a single modification.## 6. Testing and new testsThe default test entry for the warehouse is:```sh
 ./scripts/run-tests.sh
 ```
 
-It loads `ailh.asd` and `ailh.tests.asd`, and runs the FiveAM test of `ailh.tests`.
+It loads `ailh.asd` and `ailh-tests.asd`, and runs the FiveAM test of `ailh-tests`.
 Behavior changes should add focused tests to cover:- normal path;
 - Boundary, error and exception recovery;
 - Permissions, approvals, policies and data verification;
 - Serialization, version or migration compatibility;
-- Concurrency, cancellation, timeouts and cleanup (if involved in this behavior).New test files should:1. Add the test file to `ailh.tests.asd`’s `:components`;
+- Concurrency, cancellation, timeouts and cleanup (if involved in this behavior).New test files should:1. Add the test file to `ailh-tests.asd`’s `:components`;
 2. Register or reuse the appropriate FiveAM suite in `tests/suite.lisp`;
 3. Import the required implementation symbols into the test package;
 4. Keep testing deterministic, offline and independent;
@@ -119,8 +119,8 @@ Credential related checks must be opt-in and provide clear skip/warning.## 7. De
 # Load and compile the target system (example)
 sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
-  --eval '(asdf:load-asd (truename "ailh.tools.asd"))' \
-  --eval '(asdf:load-system "ailh.tools")'
+  --eval '(asdf:load-asd (truename "ailh-tools.asd"))' \
+  --eval '(asdf:load-system "ailh-tools")'
 
 # Compile and run the complete FiveAM test
 ./scripts/run-tests.sh

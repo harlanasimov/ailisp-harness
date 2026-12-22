@@ -1,11 +1,11 @@
-(defpackage #:ailh.session
+(defpackage #:ailh-session
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<context>
                 #:context-get
                 #:context-set)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:<tool-call>
                 #:make-tool-call
                 #:tool-call-id
@@ -29,7 +29,7 @@
                 #:tool-parameter-required-p
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
-  (:import-from #:ailh.llm
+  (:import-from #:ailh-llm
                 #:<message>
                 #:make-message
                 #:message-role
@@ -172,7 +172,7 @@
                 #:provider-rate-limit-error
                 #:provider-rate-limit-error-retry-after
                 #:make-replay-provider)
-  (:import-from #:ailh.agent
+  (:import-from #:ailh-agent
                 #:<conversation>
                 #:make-conversation
                 #:conversation-messages
@@ -355,13 +355,13 @@
                 #:session-log-conversation
                 #:session-log-recover
                 #:session-log-project-trace)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:current-platform
                 #:platform-sync-file
                 #:platform-sync-stream
                 #:platform-sync-directory
 )
-  (:import-from #:ailh.event.registry
+  (:import-from #:ailh-event-registry
                 #:current-event-registry
                 #:unknown-event-type
                 #:register-event-type

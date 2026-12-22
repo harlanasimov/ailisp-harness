@@ -1,4 +1,4 @@
-(in-package #:ailh.context)
+(in-package #:ailh-context)
 
 (define-condition context-governance-error (harness-error)
   ()

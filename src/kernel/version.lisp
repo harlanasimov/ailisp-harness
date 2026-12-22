@@ -1,4 +1,4 @@
-(in-package #:ailh.kernel)
+(in-package #:ailh-kernel)
 
 (defparameter +ailisp-harness-version+
   (uiop:read-file-line

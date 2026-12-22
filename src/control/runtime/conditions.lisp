@@ -1,4 +1,4 @@
-(in-package #:ailh.runtime)
+(in-package #:ailh-runtime)
 
 (define-condition runtime-error (harness-error)
   ((reason :initarg :reason :reader runtime-error-reason))

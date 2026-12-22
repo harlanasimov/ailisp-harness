@@ -1,4 +1,4 @@
-(in-package #:ailh.tools)
+(in-package #:ailh-tools)
 
 (define-condition invalid-tool-arguments (tool-error)
   ((tool-id :initarg :tool-id

@@ -39,7 +39,7 @@ English | [中文概览](release-notes.zh.md)
   `product-workflow-tools.lisp`, `product-job-task-tools.lisp`, and a small
   combined `product-tools.lisp`. Existing sequential `<workflow>` and M23
   product tool APIs remain compatible.
-- **Tests/docs:** new `:ailh.m35` suite (339 checks) and M35
+- **Tests/docs:** new `:ailh-m35` suite (339 checks) and M35
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
@@ -77,9 +77,9 @@ English | [中文概览](release-notes.zh.md)
 - Renamed the primary kernel system to `ailh`, the test system to `ailh-tests`,
   and every subsystem to `ailh-<component>` (where `ailh` abbreviates AILisp
   Harness), together with matching root `.asd` files.
-- Renamed all Common Lisp packages to `ailh.*` (for example `ailh.kernel`,
-  `ailh.event.registry`, `ailh.execution.core`, `ailh.agent.lifecycle`,
-  `ailh.llm.providers`, `ailh.plugin.example`) and renamed helper script
+- Renamed all Common Lisp packages to `ailh.*` (for example `ailh-kernel`,
+  `ailh-event-registry`, `ailh-execution-core`, `ailh-agent-lifecycle`,
+  `ailh-llm-providers`, `ailh-plugin-example`) and renamed helper script
   packages to dot-separated `ailh.*` names. FiveAM suite keywords and context
   keys follow the same prefix.
 - Applied a hard switch without ASDF aliases/package nicknames across systems,
@@ -97,9 +97,9 @@ English | [中文概览](release-notes.zh.md)
   `ailh-<component>.asd` file; `ailh.asd` remains the primary
   kernel system and loads sibling definitions for single-entry workflows.
 - Standardized package names on dot-separated hierarchy:
-  `ailh.event.registry`, `ailh.execution.core`,
-  `ailh.execution.adapters`, `ailh.agent.lifecycle`, and
-  `ailh.llm.providers`; slash system names and hyphenated package
+  `ailh-event-registry`, `ailh-execution-core`,
+  `ailh-execution-adapters`, `ailh-agent-lifecycle`, and
+  `ailh-llm-providers`; slash system names and hyphenated package
   segments were removed as a hard switch.
 - Added an architecture convention test enforcing the naming scheme, and
   synchronized build scripts, tests, plugin manifests, and documentation
@@ -108,14 +108,14 @@ English | [中文概览](release-notes.zh.md)
 ### Module naming alignment
 
 - Renamed the legacy agent-runtime module → `ailh-agent-lifecycle`
-  (`src/agent-lifecycle/`, package `ailh.agent.lifecycle`), the legacy
+  (`src/agent-lifecycle/`, package `ailh-agent-lifecycle`), the legacy
   execution-protocol module → `ailh-execution-core` (`src/execution/execution-core/`,
-  package `ailh.execution.core`), and the legacy execution module →
+  package `ailh-execution-core`), and the legacy execution module →
   `ailh-execution-adapters` (`src/tools/execution-adapters/`, package
-  `ailh.execution.adapters`) to clarify core/adapters/lifecycle layering.
+  `ailh-execution-adapters`) to clarify core/adapters/lifecycle layering.
 - Renamed condition bases to `agent-lifecycle-error` /
   `execution-core-error`, internal lifecycle helpers to `agent-lifecycle-*`,
-  and the FiveAM suite to `:ailh.execution.adapters.m25`. This is a
+  and the FiveAM suite to `:ailh-execution-adapters-m25`. This is a
   hard switch with no legacy aliases; ASDF systems, packages, tests, scripts,
   and documentation were updated together (ADR-0093).
 
@@ -147,7 +147,7 @@ English | [中文概览](release-notes.zh.md)
   L5 isolation/native quota reporting, duplicate-id rejection, cancel/
   terminate/status routing, and strict result validation; add
   `make-remote-worker-execution-profile`.
-- **Tests/docs:** new `:ailh.m32` tests cover plan/service integration,
+- **Tests/docs:** new `:ailh-m32` tests cover plan/service integration,
   container security/lifecycle/limits, worker registry/protocol validation,
   and remote backend success/error/cancel/capacity paths (M32 suite: 682
   checks); ADR-0092 and architecture/user-guide/core-status/roadmap docs are
@@ -280,7 +280,7 @@ release smoke checks.
   centrally, custom providers/plugins can override), installs the registry and
   agent manager in context, and reports capabilities/agent-manager in effective
   configuration/diagnostics.
-- **Tests/docs:** new `:ailh.m34` suite (203 checks) and M34 architecture
+- **Tests/docs:** new `:ailh-m34` suite (203 checks) and M34 architecture
   boundary checks (74 checks); ADR-0087 and roadmap/architecture/user-guide/
   README docs updated with boundaries and limitations.
 
@@ -320,7 +320,7 @@ release smoke checks.
   re-executing uncertain tool side effects. `commit-state-transition` provides
   transactional state/event/outbox updates with rollback; `application-service-recovery`
   exposes startup recovery over the application service's session backend.
-- **Tests/docs:** new `:ailh.m33` suite (337 checks) and M33 architecture
+- **Tests/docs:** new `:ailh-m33` suite (337 checks) and M33 architecture
   boundary checks; ADR-0086, architecture/roadmap/user-guide/README docs updated,
   and an optional relational/SQLite/PostgreSQL implementation plan added in
   [persistence-backends.md](./persistence-backends.md) without adding a
@@ -380,7 +380,7 @@ release smoke checks.
   manager and service, wires them into advanced execution/tool executor/context,
   exposes `:security` and `:execution-service` health in diagnostics/effective
   configuration, and disposes the service on close.
-- **Tests/docs:** new `:ailh.m32` suite (250 checks) and M32
+- **Tests/docs:** new `:ailh-m32` suite (250 checks) and M32
   architecture dependency/migration boundaries cover security policy model/
   precedence/context, execution profiles/requests/results/backend lifecycle/
   fail-closed authorization, service routing/health/close, tool/process/network
@@ -427,7 +427,7 @@ release smoke checks.
   implements the generic exporter protocol over the shared HTTP transport for
   collected spans, metrics, and logs without adding a provider/transport
   dependency to observability.
-- **Tests/docs:** new `:ailh.m31` suite (272 checks) and M31
+- **Tests/docs:** new `:ailh-m31` suite (272 checks) and M31
   architecture dependency boundaries cover gateway/telemetry/correlation/
   pricing/OTLP behavior; ADR-0084 and architecture/roadmap/user-guide/README docs
   updated. Existing provider/stream/routing/session tests remain compatible.
@@ -470,7 +470,7 @@ smoke checks.
   `:service` as well as `:host` while preserving existing `:host` behavior;
   MCP, LSP, orchestration product/workflow, and agent loop files are split along
   domain boundaries with unchanged package APIs.
-- **Tests/docs:** new `:ailh.services` suite (16 checks) and M29
+- **Tests/docs:** new `:ailh-services` suite (16 checks) and M29
   architecture boundary checks (dependency, no-global-state, no-direct-host,
   module-presence, split-size) cover the decomposition; ADR-0083,
   architecture/roadmap/README docs updated. Existing CLI/control/Emacs/ACP/SDK
@@ -505,8 +505,8 @@ smoke checks.
   telemetry summary/span/metric mappings, control live-hook mappings, and CLI
   NDJSON envelopes dispatch through registered handlers with priority/fallback
   semantics and dynamic registry overrides.
-- **Tests/docs:** new `:ailh.platform` (64 checks) and
-  `:ailh.event.registry` (136 checks) suites plus M30 architecture
+- **Tests/docs:** new `:ailh-platform` (64 checks) and
+  `:ailh-event-registry` (136 checks) suites plus M30 architecture
   boundary checks; ADR-0082 and architecture/roadmap/user-guide/README docs
   updated. No CLI or profile behavior changed.
 
@@ -540,7 +540,7 @@ release smoke checks.
   bundles, environment-backed secret references, and credential resolution is
   documented in `docs/configuration.md`; ADR-0081 and architecture/roadmap/docs
   updated.
-- **Tests:** new `:ailh.configuration` suite (94 checks) plus config
+- **Tests:** new `:ailh-configuration` suite (94 checks) plus config
   architecture dependency coverage; existing suites remain green.
 
 ### Verification (M28)
@@ -567,8 +567,8 @@ release smoke checks.
   cleanup, and shared curl HTTP transport). Providers, protocols, integrations,
   builtins, CLI, and observability now consume the shared primitives while
   retaining compatibility symbols and protocol-specific error mapping.
-- **Tests/docs:** new `:ailh.json` (30 checks) and
-  `:ailh.transport` (27 checks) suites plus architecture dependency
+- **Tests/docs:** new `:ailh-json` (30 checks) and
+  `:ailh-transport` (27 checks) suites plus architecture dependency
   coverage; `docs/architecture.md`, ADR-0079/ADR-0080, and `docs/roadmap.md`
   updated. No user-facing CLI or profile behavior changed.
 
@@ -595,7 +595,7 @@ release smoke checks.
   `./scripts/check-docs.sh`; both README command lists and
   `docs/user-guide.md` document the command, and `AGENTS.md` requires running
   it after README changes.
-- **Tests/docs:** new deterministic FiveAM suite `:ailh.docs` (23
+- **Tests/docs:** new deterministic FiveAM suite `:ailh-docs` (23
   checks) covers repository pass, usage/error handling, a minimal matching
   pair, heading/code mismatch detection, broken relative links, and link
   target mismatch detection. Architecture and user guide updated.
@@ -604,7 +604,7 @@ release smoke checks.
 
 `./scripts/check.sh` passes with zero compiler warnings, 6435 FiveAM checks
 (6433 pass, 2 opt-in live-provider skips, 0 failures; new
-`:ailh.docs` adds 23 checks), 6 Emacs ERT tests, CLI smoke,
+`:ailh-docs` adds 23 checks), 6 Emacs ERT tests, CLI smoke,
 documentation consistency check (15 headings, 11 code blocks, 52 relative
 links), benchmark/stability, coverage (66.7%), and reproducible release smoke
 checks. The script verifies structure, code blocks, and links; it does not
@@ -639,7 +639,7 @@ judge semantic translation quality.
   `scripts/check-live-acceptance.sh --help` now point users to
   `./scripts/check-market-mcp.sh --profile ...` to validate the market-data MCP
   before spending tokens on a live provider call.
-- **Tests/docs:** new deterministic FiveAM suite `:ailh.market-mcp`
+- **Tests/docs:** new deterministic FiveAM suite `:ailh-market-mcp`
   (88 checks) covers usage/validation, ready server filtering, guarded read-only
   and disallowed/invalid tool calls, degraded server diagnostics, environment
   defaults, and example profile/wrapper syntax and execution. Docs updated in
@@ -650,7 +650,7 @@ judge semantic translation quality.
 
 `./scripts/check.sh` passes with zero compiler warnings, 6412 FiveAM checks
 (6410 pass, 2 opt-in live-provider skips, 0 failures; new
-`:ailh.market-mcp` adds 88 checks), 6 Emacs ERT tests, CLI smoke,
+`:ailh-market-mcp` adds 88 checks), 6 Emacs ERT tests, CLI smoke,
 benchmark/stability, coverage, and reproducible release smoke checks. No
 external market-data network call is made by the automated suite.
 
@@ -701,7 +701,7 @@ external market-data network call is made by the automated suite.
   session events, requiring a successful `MCP__*` tool result when MCP checking
   is enabled (default), then prints `VERIFY_OK=1` and
   `LIVE_ACCEPTANCE_PASSED=1`.
-- **Tests/docs:** new deterministic FiveAM suite `:ailh.live-acceptance`
+- **Tests/docs:** new deterministic FiveAM suite `:ailh-live-acceptance`
   (95 checks) covers skip gates/help cost notice, both template preflights and
   dry-run warnings, provider mismatch, price validation and estimation,
   unavailable-without-prices behavior, no-MCP require/skip behavior, and full
@@ -713,7 +713,7 @@ external market-data network call is made by the automated suite.
 
 `./scripts/check.sh` passes with zero compiler warnings, 6324 FiveAM checks
 (6322 pass, 2 opt-in live-provider skips, 0 failures; new
-`:ailh.live-acceptance` adds 95 checks), 6 Emacs ERT tests, CLI smoke,
+`:ailh-live-acceptance` adds 95 checks), 6 Emacs ERT tests, CLI smoke,
 benchmark/stability, coverage, and reproducible release smoke checks. No
 external provider or market-data network call is made by the automated suite.
 
@@ -722,7 +722,7 @@ external provider or market-data network call is made by the automated suite.
 ### Highlights
 
 - **End-to-end product acceptance:** new FiveAM suite
-  `:ailh.acceptance` (`tests/product-acceptance-tests.lisp`, 66 checks)
+  `:ailh-acceptance` (`tests/product-acceptance-tests.lisp`, 66 checks)
   and focused `./scripts/check-acceptance.sh`. Scenarios exercise the actual
   `scripts/ailisp-harness` subprocess with a local HTTP OpenAI-compatible
   provider over `curl` and SSE streaming, built-in `write`/`read` tools,
@@ -751,7 +751,7 @@ external provider or market-data network call is made by the automated suite.
 
 `./scripts/check.sh` passes with zero compiler warnings, 6229 FiveAM checks
 (6227 pass, 2 opt-in live-provider skips, 0 failures; new
-`:ailh.acceptance` adds 66 checks), 6 Emacs ERT tests, CLI smoke checks,
+`:ailh-acceptance` adds 66 checks), 6 Emacs ERT tests, CLI smoke checks,
 extended benchmark/stability gate, coverage gate, and reproducible
 release/executable smoke checks.
 
@@ -791,7 +791,7 @@ release/executable smoke checks.
   `session-telemetry-summary`; `otlp-export-traces`/`otlp-export-metrics` and
   session-handle convenience exporters with derived or explicit `v1/traces` /
   `v1/metrics` endpoints; CLI `export otlp --signal logs|traces|metrics`.
-- **Tests:** new FiveAM suite `:ailh.ecosystem.m25` (287 checks) covers
+- **Tests:** new FiveAM suite `:ailh-ecosystem-m25` (287 checks) covers
   catalog/config/runtime/CLI report output, routing validation/fallback/stream/
   feature gating/all-fail/profile loading, remote socket/stream clients and CLI
   remote commands, and OTLP trace/metric payload/export/CLI signal behavior.
@@ -801,7 +801,7 @@ release/executable smoke checks.
 
 `./scripts/check.sh` passes with zero compiler warnings, 6163 FiveAM checks
 (6161 pass, 2 opt-in live-provider skips, 0 failures), 287 checks in the new
-`:ailh.ecosystem.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+`:ailh-ecosystem-m25` suite, 6 Emacs ERT tests, CLI smoke checks,
 benchmark gate, coverage gate, and reproducible release/executable smoke checks.
 Known M25.5 limits: routing is sequential/non-nested and feature checks depend
 on advisory capability catalogs; streaming fallback only covers stream setup;
@@ -850,14 +850,14 @@ no protobuf/gRPC/async retry queue.
 - **Tests/fixtures:** deterministic mock MCP (`advanced` behavior with prompts,
   subscriptions, server-initiated callbacks) and mock LSP (document store,
   edit/format/rename/code actions, executeCommand, `utf16`/`no_caps` behavior);
-  new FiveAM suite `:ailh.integrations.m25` (183 checks).
+  new FiveAM suite `:ailh-integrations-m25` (183 checks).
 - Docs/ADR/roadmap/user guide/error-code reference updated for M25.4.
 
 ### Verification (M25.4)
 
 `./scripts/check.sh` passes with zero compiler warnings, 5876 FiveAM checks
 (5874 pass, 2 opt-in live-provider skips, 0 failures), 183 checks in the new
-`:ailh.integrations.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+`:ailh-integrations-m25` suite, 6 Emacs ERT tests, CLI smoke checks,
 benchmark gate, coverage gate, and reproducible release/executable smoke checks.
 Known M25.4 limits: MCP HTTP server-initiated callbacks are unsupported/fail
 closed; notifications are captured while reading or via ping-poll (no background
@@ -903,7 +903,7 @@ failures surface as `tool-outcome-unknown`.
   `/dev/null` writes required by git.
 - Browser network actions validate HTTP(S) URLs and require sandbox
   `:allow-network-p`; adapter results are JSON, with no raw graphics payloads.
-- New FiveAM suite `:ailh.execution.adapters.m25` (173 checks) covers config/
+- New FiveAM suite `:ailh-execution-adapters-m25` (173 checks) covers config/
   schema/wiring, persistent pipe/PTY terminal state/bounds/policy, run_code
   languages/bounds/approval/sandbox/timeout/cleanup, browser/computer adapters/
   network policy/audit, worktree create/enter/exit/remove/symlink rejection, and
@@ -916,7 +916,7 @@ failures surface as `tool-outcome-unknown`.
 
 `./scripts/check.sh` passes with zero compiler warnings, 5693 FiveAM checks
 (5691 passed, 2 opt-in live-provider skips, 0 failures), 173 checks in the new
-`:ailh.execution.adapters.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+`:ailh-execution-adapters-m25` suite, 6 Emacs ERT tests, CLI smoke checks,
 benchmark gate, coverage gate, and reproducible release/executable smoke checks.
 Known M25.3 limits: terminal tools capture text without terminal emulation and
 share sessions per runtime; PTY is SBCL/POSIX-only; `run_code` has no live
@@ -965,7 +965,7 @@ hooks/instructions, and create/remove need high-risk approval.
   plists (`:type :text|:image|:file`); `control-host-start-agent-prompt`/
   `control-host-prompt` accept `:content-blocks` block objects and allow an
   empty prompt string when blocks are present.
-- New FiveAM suite `:ailh.multimodal.m25` (164 checks) covers
+- New FiveAM suite `:ailh-multimodal-m25` (164 checks) covers
   base64/media sniffing, store dedup/bounds/persistence, block/model/session
   roundtrips, provider payloads, CLI `--image`/`--file` (run/chat), control
   content blocks, and guarded `read_image` behavior.
@@ -977,7 +977,7 @@ hooks/instructions, and create/remove need high-risk approval.
 
 `./scripts/check.sh` passes with zero compiler warnings, 5520 FiveAM checks
 (5518 passed, 2 opt-in live-provider skips, 0 failures), 164 checks in the new
-`:ailh.multimodal.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+`:ailh-multimodal-m25` suite, 6 Emacs ERT tests, CLI smoke checks,
 benchmark gate, coverage gate, and reproducible release/executable smoke checks.
 Known M25.2 limits: attachments are bounded local base64/file payloads (PNG/
 JPEG/GIF/WebP only, no SVG/OCR/eviction); base64 `:data` is duplicated in blocks
@@ -1012,7 +1012,7 @@ wire string bound.
   preserved (token required); ACP/SDK stdio are local-trust adapters using
   profile provider/model/system-prompt/max-turns defaults and internal host
   auth. Control `:agent/create` accepts optional `:streaming-p`.
-- New FiveAM suite `:ailh.protocols.m25` (78 checks) covers codec/error
+- New FiveAM suite `:ailh-protocols-m25` (78 checks) covers codec/error
   mapping/minimal client, SDK endpoint and `serve sdk` CLI smoke, ACP
   initialize/session/prompt streaming/load replay/errors, cancellation,
   approval bridging, and `serve acp` CLI smoke.
@@ -1024,7 +1024,7 @@ wire string bound.
 
 `./scripts/check.sh` passes with zero compiler warnings, 5352 FiveAM checks
 (5350 passed, 2 opt-in live-provider skips, 0 failures), 78 checks in the new
-`:ailh.protocols.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+`:ailh-protocols-m25` suite, 6 Emacs ERT tests, CLI smoke checks,
 benchmark gate, coverage gate, and reproducible release/executable smoke checks.
 Known M25.1 limits: stdio-only/local-trust adapters; optional Web Remote API not
 implemented; ACP text prompts plus approval bridge only (no images/resource
@@ -1071,7 +1071,7 @@ external authorization.
   release from `src/kernel/version.lisp`; README, architecture/ADR, roadmap, and
   user-guide documentation updated with M24 installation/profile/plugin notes
   and limits.
-- New FiveAM suite `:ailh.management.m24` (200 checks) covering layered
+- New FiveAM suite `:ailh-management-m24` (200 checks) covering layered
   composition/patches/compositions/dumps/schema, bundle gating/reporting, plugin
   store/CLI/reload/restart, mock MCP/LSP/skill reload, health/degraded reports,
   and diagnostics/JSON output.
@@ -1080,7 +1080,7 @@ external authorization.
 
 `./scripts/check.sh` passes with zero compiler warnings, 5274 FiveAM checks
 (5272 passed, 2 opt-in live-provider skips, 0 failures), 200 checks in the new
-`:ailh.management.m24` suite, 6 Emacs ERT tests, CLI smoke checks,
+`:ailh-management-m24` suite, 6 Emacs ERT tests, CLI smoke checks,
 benchmark gate, coverage gate, and reproducible release/executable smoke checks.
 Known M24 limits: plugin store is local copy/manifest based without package
 manager/marketplace/signature checks/watched reload; ASDF/factory checks depend
@@ -1127,7 +1127,7 @@ setup and has not run on a hosted runner yet.
   fields render plan/goal/todos/tasks/jobs/subagents/workflows; new profile keys
   `:workflow-directories`, `:subagent-max-active`, `:subagent-max-depth`,
   `:subagent-session-directory`; new CLI options `--input`/`--run-id`.
-- New FiveAM suite `:ailh.orchestration.m23` (238 checks) covering
+- New FiveAM suite `:ailh-orchestration-m23` (238 checks) covering
   skill layering/reload, planning/goals/tasks/jobs durability, subagent
   spawn/fork/wait/cancel/depth bounds, workflow descriptors/CLI/control/cancel/
   resume, NDJSON events, projections, and TUI status.
@@ -1178,7 +1178,7 @@ archive/executable smoke checks.
   deduplication), annotated prompt blocks, `attachment.ingested` events, and
   deterministic hidden-filtered `@` completion wired into TUI completion
   helpers; binary/image attachments remain M25.
-- New FiveAM suite `:ailh.cli.m22` (133 checks) covering NDJSON
+- New FiveAM suite `:ailh-cli-m22` (133 checks) covering NDJSON
   streaming/stdin/errors, session-id resume/replay, fork/export/update/picker,
   context/model visibility, reasoning-effort/config validation, control
   methods/agent context, and attachment bounds/completion/events.
@@ -1217,7 +1217,7 @@ archive/executable smoke checks.
 - Full-screen TUI facade (`chat --tui`, default on TTY, `--plain` for the line
   REPL) with ANSI alternate-screen scrollback, status bar, tool cards, history/
   completion helpers, selectors, and approval/question prompts.
-- New FiveAM suite `:ailh.cli.m21` (139 checks) covering live event
+- New FiveAM suite `:ailh-cli-m21` (139 checks) covering live event
   ordering/usage/tool lifecycle, first-token timing, cancellation, approvals
   allow/deny/timeout, non-interactive fail-safe, permission/add-dir enforcement,
   slash-command persistence and `/resume`, registry extension, and TUI
@@ -1253,7 +1253,7 @@ archive/executable smoke checks.
   cancellation handling, plus `read_artifact` for spilled outputs.
 - Permissions/risk defaults, enable/disable filtering, audit events, executor
   metrics, sanitized runtime diagnostics/schema/config for `:web`, and FiveAM
-  suite `:ailh.builtins.m20` (179 checks) including a deterministic
+  suite `:ailh-builtins-m20` (179 checks) including a deterministic
   mock-MCP/web/shell US-equity quant reference, durable replay, and denial
   paths.
 
@@ -1279,7 +1279,7 @@ CLI smoke checks, benchmark gate, coverage 23023/36147 lines (63.7%, minimum
 - Control-host factory handoff now carries durable session handles/event logs/
   hooks; CLI `run`/`chat`/`serve` agents use the assembled runtime (MCP/LSP
   tools and workspace instructions/context governance active by default).
-- FiveAM suite `:ailh.runtime.m19` (97 checks) covers validation/
+- FiveAM suite `:ailh-runtime-m19` (97 checks) covers validation/
   redaction, mock MCP tool loops, plugin-style tool contribution, context
   policies, malformed server isolation, LSP tools, filters, and CLI profile
   runs.
@@ -1304,7 +1304,7 @@ reproducible release archive/executable smoke checks.
 - Structured error-code reference and documentation ([error-codes.md](error-codes.md)).
 - Optional OTLP/HTTP JSON log exporter in a separate `ailh-observability`
   system and CLI `export otlp` ([observability.md](observability.md)).
-- Deterministic session/recorded-provider fixture and `:ailh.hardening`
+- Deterministic session/recorded-provider fixture and `:ailh-hardening`
   FiveAM suite (163 checks): byte-identical fixture refresh, recorded provider
   replay/rewind/partial faults, mock provider fault matrix, projections/search/
   diagnostics, OTLP payload/batching/headers/errors, CLI observability commands.

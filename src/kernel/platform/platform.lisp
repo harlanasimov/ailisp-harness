@@ -1,4 +1,4 @@
-(in-package #:ailh.platform)
+(in-package #:ailh-platform)
 
 (setf *current-platform* *native-platform*)
 

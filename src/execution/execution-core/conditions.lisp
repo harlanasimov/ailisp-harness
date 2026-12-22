@@ -1,4 +1,4 @@
-(in-package #:ailh.execution.core)
+(in-package #:ailh-execution-core)
 
 (define-condition execution-core-error (harness-error)
   ((reason :initarg :reason

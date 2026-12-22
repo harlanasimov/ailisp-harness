@@ -1,9 +1,9 @@
-(defpackage #:ailh.builtins
+(defpackage #:ailh-builtins
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<context>)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:tool-error
                 #:tool-definition-id
                 #:make-tool-definition
@@ -39,12 +39,12 @@
                 #:<question-request>
                 #:make-question-request
                 #:request-user-question)
-  (:import-from #:ailh.context
+  (:import-from #:ailh-context
                 #:<content-store>
                 #:make-memory-content-store
                 #:content-store-get
                 #:artifact-not-found)
-  (:import-from #:ailh.attachments
+  (:import-from #:ailh-attachments
                 #:<attachment-store>
                 #:make-attachment-store
                 #:attachment-store-ingest-file
@@ -56,10 +56,10 @@
                 #:attachment-size
                 #:attachment-digest
                 #:attachment-error)
-  (:import-from #:ailh.config
+  (:import-from #:ailh-config
                 #:default-config-schema-registry
                 #:normalize-config-plist)
-  (:import-from #:ailh.json
+  (:import-from #:ailh-json
                 #:json-decode
                 #:json-encode
                 #:make-json-object
@@ -70,7 +70,7 @@
                 #:json-array-items
                 #:json-error
                 #:json-key->string)
-  (:import-from #:ailh.transport
+  (:import-from #:ailh-transport
                 #:<http-transport>
                 #:make-http-request
                 #:http-transport-open-stream
@@ -87,7 +87,7 @@
                 #:http-transport-error-message
                 #:http-transport-unavailable
                 #:transport-error-reason)
-  (:import-from #:ailh.execution.adapters
+  (:import-from #:ailh-execution-adapters
                 #:<advanced-execution>
                 #:make-advanced-execution
                 #:advanced-execution-workspace-for
@@ -122,7 +122,7 @@
                 #:run-code-config-default-language
                 #:run-code-config-languages
                 #:run-code-config-language)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:platform-file-kind
                 #:current-platform
                 #:platform-process-kill
@@ -130,7 +130,7 @@
                 #:platform-now
                 #:platform-universal-time
 )
-  (:import-from #:ailh.telemetry
+  (:import-from #:ailh-telemetry
                 #:call-with-telemetry-span
                 #:make-telemetry-metric
                 #:record-telemetry-metric)

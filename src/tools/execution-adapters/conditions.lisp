@@ -1,4 +1,4 @@
-(in-package #:ailh.execution.adapters)
+(in-package #:ailh-execution-adapters)
 
 (define-condition execution-error (harness-error)
   ((reason :initarg :reason :reader execution-error-reason))

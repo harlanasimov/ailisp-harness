@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 ;;; Cooperative cancellation protocol
 

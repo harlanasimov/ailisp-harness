@@ -1,4 +1,4 @@
-(in-package #:ailh.session)
+(in-package #:ailh-session)
 
 (defun %canonical-sexp-string (form)
   "Print FORM deterministically for checksums and byte-stable fixtures."

@@ -1,14 +1,14 @@
-(defpackage #:ailh.execution.adapters
+(defpackage #:ailh-execution-adapters
   (:use #:cl)
-  (:import-from #:ailh.config
+  (:import-from #:ailh-config
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
                 #:normalize-config-plist
                 #:validate-config-keys
                 #:config-normalize-keyword)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:<tool-execution-context>
                 #:make-tool-execution-context
                 #:tool-execution-context-agent
@@ -31,10 +31,10 @@
                 #:tool-process-result-stderr
                 #:tool-process-result-stdout-truncated-p
                 #:tool-process-result-stderr-truncated-p)
-  (:import-from #:ailh.security
+  (:import-from #:ailh-security
                 #:<security-manager>
                 #:default-security-manager)
-  (:import-from #:ailh.execution.core
+  (:import-from #:ailh-execution-core
                 #:<execution-service>
                 #:make-execution-service
                 #:make-default-execution-profile
@@ -49,7 +49,7 @@
                 #:execution-backend-id
                 #:execution-service-health
                 #:close-execution-service)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
                 #:spawn-thread
@@ -59,7 +59,7 @@
                 #:platform-sleep
                 #:platform-universal-time
 )
-  (:import-from #:ailh.telemetry
+  (:import-from #:ailh-telemetry
                 #:call-with-telemetry-span
                 #:make-telemetry-metric
                 #:record-telemetry-metric)

@@ -1,10 +1,10 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.platform)
+(in-suite :ailh-platform)
 
 (test fake-clock-deadline-sleeper-and-timeout-fixtures
   (let* ((platform (make-fake-platform :now 10.0d0 :universal-time 1000))
-         (clock (ailh.platform:platform-clock platform)))
+         (clock (ailh-platform:platform-clock platform)))
     (with-platform (platform)
       (is (= 10.0d0 (platform-now)))
       (is (= 1000 (platform-universal-time)))

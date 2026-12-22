@@ -1,17 +1,17 @@
-(defpackage #:ailh.attachments
+(defpackage #:ailh-attachments
   (:use #:cl)
-  (:import-from #:ailh.config
+  (:import-from #:ailh-config
                 #:config-default-value
                 #:default-config-schema-registry
                 #:normalize-config-plist)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error)
-  (:import-from #:ailh.llm
+  (:import-from #:ailh-llm
                 #:<image-block>
                 #:make-image-block
                 #:<file-block>
                 #:make-file-block)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
 )

@@ -1,6 +1,6 @@
-(defpackage #:ailh.json
+(defpackage #:ailh-json
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error)
   (:documentation "Shared JSON codec, value conversion, and JSON Schema validation.
 

@@ -1,4 +1,4 @@
-(in-package #:ailh.agent)
+(in-package #:ailh-agent)
 
 (defun %signal-if-pause-requested (state)
   (let* ((agent (agent-run-state-agent state))

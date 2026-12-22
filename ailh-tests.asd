@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.tests"
+(asdf:defsystem "ailh-tests"
   :description "FiveAM test suite for ailh."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.product" "ailh.plugin.example" "fiveam")
+  :depends-on ("ailh-product" "ailh-plugin-example" "fiveam")
   :pathname "tests"
   :serial t
   :components ((:file "package")
@@ -68,4 +68,4 @@
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))
-             (uiop:symbol-call :ailh.tests :run-tests)))
+             (uiop:symbol-call :ailh-tests :run-tests)))

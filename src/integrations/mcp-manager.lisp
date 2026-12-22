@@ -1,4 +1,4 @@
-(in-package #:ailh.integrations)
+(in-package #:ailh-integrations)
 
 ;;; MCP tool projection, filtering, and manager
 

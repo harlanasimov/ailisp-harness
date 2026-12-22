@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.kernel)
+(in-suite :ailh-kernel)
 
 (test registration-preserves-order-and-defaults
   (let* ((kernel (make-kernel))

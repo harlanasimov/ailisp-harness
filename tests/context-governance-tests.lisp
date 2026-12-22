@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.context.governance)
+(in-suite :ailh-context-governance)
 
 (defun context-test-write-text (path text)
   (ensure-directories-exist path)

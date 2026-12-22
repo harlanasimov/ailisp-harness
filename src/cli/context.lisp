@@ -1,4 +1,4 @@
-(in-package #:ailh.cli)
+(in-package #:ailh-cli)
 
 ;;; Explicit CLI execution context and session state (no global mutable state)
 

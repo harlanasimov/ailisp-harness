@@ -1,4 +1,4 @@
-(in-package #:ailh.llm.providers)
+(in-package #:ailh-llm-providers)
 
 (defclass <sse-http-stream> (<llm-stream>)
   ((provider :initarg :provider

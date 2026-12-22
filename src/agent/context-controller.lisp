@@ -1,4 +1,4 @@
-(in-package #:ailh.agent)
+(in-package #:ailh-agent)
 
 (defclass <agent-context-controller> ()
   ()

@@ -1,4 +1,4 @@
-(in-package #:ailh.llm.providers)
+(in-package #:ailh-llm-providers)
 
 (defparameter +provider-config-keys+
   (config-schema-domain-keys (default-config-schema-registry) :provider)

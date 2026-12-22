@@ -1,4 +1,4 @@
-(in-package #:ailh.execution.core)
+(in-package #:ailh-execution-core)
 
 (defclass <execution-backend> ()
   ((id :initarg :id

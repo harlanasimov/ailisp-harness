@@ -1,4 +1,4 @@
-(in-package #:ailh.cli)
+(in-package #:ailh-cli)
 
 (defun cli-usage ()
   "Return the CLI usage text."

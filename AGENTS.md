@@ -62,7 +62,7 @@ documentation as part of the change.
   target runtime. Keep public interfaces portable where practical and avoid
   unnecessary SBCL-specific shortcuts.
 - Use ASDF for systems and components. Add new files explicitly to the correct
-  `.asd` system, keep test-only dependencies in `ailh.tests`, and
+  `.asd` system, keep test-only dependencies in `ailh-tests`, and
   justify any new dependency.
 - Avoid Python and Node.js as core runtime dependencies. External programs may
   be used as isolated tools when justified and must have bounded input/output,
@@ -147,7 +147,7 @@ documentation as part of the change.
 - Every behavior change must include focused tests that would fail without the
   change and cover relevant edge, error, policy, and security cases. Prefer
   extending existing test files and suites.
-- Register new test files in `ailh.tests.asd` and new suites in
+- Register new test files in `ailh-tests.asd` and new suites in
   `tests/suite.lisp`. Keep tests deterministic and offline by default: use
   local mocks, loopback servers, and fixtures rather than external network or
   real credentials.

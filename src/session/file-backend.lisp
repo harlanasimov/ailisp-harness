@@ -1,4 +1,4 @@
-(in-package #:ailh.session)
+(in-package #:ailh-session)
 
 (defun %sync-stream (stream)
   (platform-sync-stream (current-platform) stream))
@@ -147,7 +147,7 @@ new generation and resets the journal header."))
                              :direction :input
                              :external-format :utf-8)
        (let ((*read-eval* nil)
-             (*package* (find-package '#:ailh.session))
+             (*package* (find-package '#:ailh-session))
              (*readtable* (copy-readtable nil))
              (eof (gensym "EOF"))
              (forms '())

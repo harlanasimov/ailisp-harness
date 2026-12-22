@@ -1,6 +1,6 @@
-(defpackage #:ailh.ir
+(defpackage #:ailh-ir
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error)
   (:documentation "Provider-independent model/tool intermediate representation.
 

@@ -1,4 +1,4 @@
-(in-package #:ailh.tools)
+(in-package #:ailh-tools)
 
 (defclass <question-request> ()
   ((tool-call :initarg :tool-call

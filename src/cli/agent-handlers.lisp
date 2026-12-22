@@ -1,4 +1,4 @@
-(in-package #:ailh.cli)
+(in-package #:ailh-cli)
 
 ;;; Run/chat/context/model command handlers and interactive session setup
 

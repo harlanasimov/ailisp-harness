@@ -1,4 +1,4 @@
-(in-package #:ailh.observability)
+(in-package #:ailh-observability)
 
 ;;; OTLP/HTTP JSON traces and metrics derived from session logs
 

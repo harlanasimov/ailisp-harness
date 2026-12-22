@@ -1,4 +1,4 @@
-(in-package #:ailh.session)
+(in-package #:ailh-session)
 
 (defclass <memory-session-record> ()
   ((id :initarg :id

@@ -1,4 +1,4 @@
-(in-package #:ailh.cli)
+(in-package #:ailh-cli)
 
 ;;; Stable JSON/NDJSON serialization helpers
 

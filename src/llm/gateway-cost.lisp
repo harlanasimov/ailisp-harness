@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 ;;; Model pricing and token/cost accounting
 

@@ -1,4 +1,4 @@
-(in-package #:ailh.tools)
+(in-package #:ailh-tools)
 
 (defun %sandbox-invalid-policy (reason)
   (error 'invalid-sandbox-policy :reason reason))

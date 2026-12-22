@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.m32)
+(in-suite :ailh-m32)
 
 (defun m32-policy (id function &key (priority 0) (enabled-p t))
   (make-security-policy :id id

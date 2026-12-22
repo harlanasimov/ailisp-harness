@@ -1,4 +1,4 @@
-(in-package #:ailh.protocols)
+(in-package #:ailh-protocols)
 
 ;;; Agent Client Protocol (ACP) line-delimited JSON-RPC stdio server
 

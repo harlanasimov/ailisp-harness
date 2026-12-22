@@ -1,4 +1,4 @@
-(in-package #:ailh.protocols)
+(in-package #:ailh-protocols)
 
 (define-condition protocol-error (harness-error)
   ((reason :initarg :reason

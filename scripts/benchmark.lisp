@@ -2,15 +2,15 @@
 (require :asdf)
 (let* ((root (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*))))
   (asdf:load-asd (merge-pathnames "ailh.asd" root))
-  (asdf:load-system "ailh.control")
-  (asdf:load-system "ailh.llm"))
+  (asdf:load-system "ailh-control")
+  (asdf:load-system "ailh-llm"))
 
-(defpackage #:ailh.benchmark
-  (:use #:cl #:ailh.kernel #:ailh.agent #:ailh.session
-        #:ailh.llm #:ailh.tools #:ailh.runtime
-        #:ailh.observability #:ailh.llm.providers))
+(defpackage #:ailh-benchmark
+  (:use #:cl #:ailh-kernel #:ailh-agent #:ailh-session
+        #:ailh-llm #:ailh-tools #:ailh-runtime
+        #:ailh-observability #:ailh-llm-providers))
 
-(in-package #:ailh.benchmark)
+(in-package #:ailh-benchmark)
 
 (defun argv-integers ()
   (handler-case
@@ -366,7 +366,7 @@
                         "Deterministic benchmark digest mismatch for ~D turns.~%" *turns*)
                 (uiop:quit 1))
               (list :benchmark :ailh
-                    :version ailh.kernel:+ailisp-harness-version+
+                    :version ailh-kernel:+ailisp-harness-version+
                     :turns *turns*
                     :events events
                     :iterations *iterations*

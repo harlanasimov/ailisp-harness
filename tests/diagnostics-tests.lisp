@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.diagnostics)
+(in-suite :ailh-diagnostics)
 
 (defclass <failing-diagnostics> (<diagnostics-sink>)
   ())

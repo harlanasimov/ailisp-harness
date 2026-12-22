@@ -5,11 +5,11 @@
 
 (require :asdf)
 
-(defpackage #:ailh.docs.check
+(defpackage #:ailh-docs-check
   (:use #:cl)
   (:export #:main))
 
-(in-package #:ailh.docs.check)
+(in-package #:ailh-docs-check)
 
 (defun %read-lines (path)
   (with-open-file (stream path :direction :input :external-format :utf-8)

@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.orchestration.m23)
+(in-suite :ailh-orchestration-m23)
 
 (defmacro m23-with-temp-dir ((directory) &body body)
   (let ((base (gensym "BASE"))

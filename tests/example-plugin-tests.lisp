@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.example-plugin)
+(in-suite :ailh-example-plugin)
 
 (test example-plugin-publishes-service-while-started
   (let* ((kernel (make-kernel))

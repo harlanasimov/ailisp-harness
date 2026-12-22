@@ -1,6 +1,6 @@
-(defpackage #:ailh.kernel
+(defpackage #:ailh-kernel
   (:use #:cl)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:spawn-thread
                 #:join-thread
 )

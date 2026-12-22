@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.configuration)
+(in-suite :ailh-configuration)
 
 (test config-schema-registry-registration-validation-and-dumps
   (let ((registry (make-config-schema-registry)))

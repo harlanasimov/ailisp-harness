@@ -1,4 +1,4 @@
-(in-package #:ailh.session)
+(in-package #:ailh-session)
 
 (defconstant +session-storage-format-version+ 2
   "Durable event-session storage format version.")

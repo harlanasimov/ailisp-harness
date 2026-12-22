@@ -1,4 +1,4 @@
-(in-package #:ailh.kernel)
+(in-package #:ailh-kernel)
 
 (defparameter +event-dispatch-modes+ '(:emit :waterfall :parallel :serial :bail)
   "Closed set of typed event dispatch modes.")

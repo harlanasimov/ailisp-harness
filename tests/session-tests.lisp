@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.session)
+(in-suite :ailh-session)
 
 (defmacro session-with-temp-dir ((directory) &body body)
   (let ((base (gensym "BASE"))

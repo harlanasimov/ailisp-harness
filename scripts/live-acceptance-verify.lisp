@@ -7,29 +7,29 @@
        (root (uiop:pathname-parent-directory-pathname scripts-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
-    (asdf:load-system "ailh.control")
-    (asdf:load-system "ailh.llm")))
+    (asdf:load-system "ailh-control")
+    (asdf:load-system "ailh-llm")))
 
-(defpackage #:ailh.live.acceptance
+(defpackage #:ailh-live-acceptance
   (:use #:cl)
-  (:import-from #:ailh.management
+  (:import-from #:ailh-management
                 #:compose-profile
                 #:profile-composition-effective
                 #:profile-composition-base-directory)
-  (:import-from #:ailh.runtime
+  (:import-from #:ailh-runtime
                 #:runtime-config-from-profile-plist
                 #:runtime-config-mcp-servers
                 #:runtime-config-workspace-root)
-  (:import-from #:ailh.integrations
+  (:import-from #:ailh-integrations
                 #:mcp-server-config-id)
-  (:import-from #:ailh.llm.providers
+  (:import-from #:ailh-llm-providers
                 #:make-provider-from-config
                 #:provider-config-summary
                 #:provider-credential-available-p
                 #:json-decode
                 #:json-object-p
                 #:json-object-get)
-  (:import-from #:ailh.session
+  (:import-from #:ailh-session
                 #:make-file-session-backend
                 #:open-session-handle
                 #:session-handle-close
@@ -37,16 +37,16 @@
                 #:session-log-events
                 #:session-handle-export-markdown
                 #:project-session-handle)
-  (:import-from #:ailh.agent
+  (:import-from #:ailh-agent
                 #:<tool-call-event>
                 #:tool-call-event-tool-call
                 #:<tool-result-event>
                 #:tool-result-event-tool-name
                 #:tool-result-event-status)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:tool-call-name))
 
-(in-package #:ailh.live.acceptance)
+(in-package #:ailh-live-acceptance)
 
 (defun %resolve-profile-directory (value base)
   (let* ((raw (if (pathnamep value) value (pathname value)))

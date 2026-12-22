@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.tools.security)
+(in-suite :ailh-tools-security)
 
 (defmacro security-with-temp-root ((root) &body body)
   (let ((base (gensym "BASE"))

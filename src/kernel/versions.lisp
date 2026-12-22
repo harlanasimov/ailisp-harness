@@ -1,4 +1,4 @@
-(in-package #:ailh.kernel)
+(in-package #:ailh-kernel)
 
 (defun parse-version-string (version)
   "Parse VERSION as a list of non-negative integers separated by dots."

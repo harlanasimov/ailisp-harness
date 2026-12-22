@@ -1,21 +1,21 @@
-(defpackage #:ailh.tests
-  (:use #:cl #:fiveam #:ailh.kernel #:ailh.json #:ailh.config #:ailh.tools
-        #:ailh.llm #:ailh.agent #:ailh.session
-        #:ailh.context #:ailh.orchestration #:ailh.control
-        #:ailh.llm.providers #:ailh.cli
-        #:ailh.integrations #:ailh.observability
-        #:ailh.runtime #:ailh.builtins
-        #:ailh.management #:ailh.protocols
-        #:ailh.attachments #:ailh.execution.adapters #:ailh.persistence
-        #:ailh.agent.lifecycle)
-  (:import-from #:ailh.plugin.example
+(defpackage #:ailh-tests
+  (:use #:cl #:fiveam #:ailh-kernel #:ailh-json #:ailh-config #:ailh-tools
+        #:ailh-llm #:ailh-agent #:ailh-session
+        #:ailh-context #:ailh-orchestration #:ailh-control
+        #:ailh-llm-providers #:ailh-cli
+        #:ailh-integrations #:ailh-observability
+        #:ailh-runtime #:ailh-builtins
+        #:ailh-management #:ailh-protocols
+        #:ailh-attachments #:ailh-execution-adapters #:ailh-persistence
+        #:ailh-agent-lifecycle)
+  (:import-from #:ailh-plugin-example
                 #:+greeting-service-key+
                 #:<example-plugin>
                 #:<greeting-service>
                 #:example-plugin-greeting
                 #:greeting-message
                 #:make-example-plugin)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-fake-platform
                 #:make-fake-clock
                 #:with-platform
@@ -58,7 +58,7 @@
                 #:make-platform-scheduler
                 #:invalid-platform-argument
                 #:platform-unavailable)
-  (:import-from #:ailh.security
+  (:import-from #:ailh-security
                 #:<security-principal>
                 #:make-security-principal
                 #:security-principal-id
@@ -151,7 +151,7 @@
                 #:effective-capabilities
                 #:register-capability-revocation-listener
                 #:unregister-capability-revocation-listener)
-  (:import-from #:ailh.execution.core
+  (:import-from #:ailh-execution-core
                 #:<execution-profile>
                 #:make-execution-profile
                 #:execution-profile-id
@@ -436,7 +436,7 @@
                 #:execution-security-denied-decision
                 #:execution-security-denied-reason
                 #:execution-profile-denied)
-  (:import-from #:ailh.event.registry
+  (:import-from #:ailh-event-registry
                 #:<event-descriptor>
                 #:event-descriptor-type
                 #:event-descriptor-version
@@ -470,7 +470,7 @@
                 #:invalid-event-registry-entry
                 #:unknown-event-type
                 #:invalid-event-version)
-  (:import-from #:ailh.telemetry
+  (:import-from #:ailh-telemetry
                 #:invalid-telemetry-record
                 #:<telemetry-context>
                 #:make-telemetry-context

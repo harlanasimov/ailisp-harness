@@ -1,17 +1,17 @@
-(defpackage #:ailh.execution.core
+(defpackage #:ailh-execution-core
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:<context>
                 #:context-get
                 #:context-set)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
                 #:platform-universal-time
                 #:platform-monotonic-seconds)
-  (:import-from #:ailh.security
+  (:import-from #:ailh-security
                 #:<capability>
                 #:<policy-decision>
                 #:<security-manager>

@@ -1,4 +1,4 @@
-(in-package #:ailh.cli)
+(in-package #:ailh-cli)
 
 ;;; Orchestration, skills, workflows, plugin, and health handlers
 

@@ -1,4 +1,4 @@
-(in-package #:ailh.config)
+(in-package #:ailh-config)
 
 (defparameter +config-schema-version+ 1)
 

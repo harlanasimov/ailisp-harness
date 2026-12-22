@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.protocols.m25)
+(in-suite :ailh-protocols-m25)
 
 (defun m25-json-request-line (id method &optional params params-supplied-p)
   (json-rpc-encode-line

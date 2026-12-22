@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.control)
+(in-suite :ailh-control)
 
 (defun control-test-simple-agent (&key (id-marker nil))
   (declare (ignore id-marker))

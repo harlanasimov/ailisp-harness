@@ -1,4 +1,4 @@
-(in-package #:ailh.platform)
+(in-package #:ailh-platform)
 
 (defclass <fake-clock> (<clock>)
   ((now :initarg :now

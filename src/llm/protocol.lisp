@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 (defgeneric provider-id (provider)
   (:documentation "Return the unique, non-nil symbol identifier of PROVIDER."))

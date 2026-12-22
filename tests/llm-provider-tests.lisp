@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.llm.provider)
+(in-suite :ailh-llm-provider)
 
 (test provider-base-class-validates-id
   (let ((provider (make-instance '<llm-provider> :id :test)))

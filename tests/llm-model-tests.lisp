@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.llm.model)
+(in-suite :ailh-llm-model)
 
 (defclass <list-llm-stream> (<llm-stream>)
   ((events :initarg :events

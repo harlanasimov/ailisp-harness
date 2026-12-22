@@ -1,4 +1,4 @@
-(in-package #:ailh.telemetry)
+(in-package #:ailh-telemetry)
 
 (defun %span-status-p (status)
   (member status '(:ok :error :cancelled :unset) :test #'eq))

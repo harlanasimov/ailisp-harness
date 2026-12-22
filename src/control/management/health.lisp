@@ -1,4 +1,4 @@
-(in-package #:ailh.management)
+(in-package #:ailh-management)
 
 ;;; Health reporting and manual reload/restart diagnostics
 

@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.cli"
+(asdf:defsystem "ailh-cli"
   :description "AILisp Harness headless CLI and interactive interfaces."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel" "ailh.foundation" "ailh.control")
+  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-control")
   :pathname "src/cli"
   :serial t
   :components (

@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 ;;; Context convenience API: every model call routes through <MODEL-GATEWAY>
 

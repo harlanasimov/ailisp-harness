@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 (defun %recorded-invalid (reason)
   (error 'invalid-recorded-fixture :reason reason))

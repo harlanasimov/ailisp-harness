@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.integrations"
+(asdf:defsystem "ailh-integrations"
   :description "AILisp Harness external MCP and LSP integrations."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel" "ailh.foundation" "ailh.tools" "ailh.agent" "ailh.llm")
+  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-tools" "ailh-agent" "ailh-llm")
   :pathname "src/integrations"
   :serial t
   :components (

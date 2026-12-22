@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.events)
+(in-suite :ailh-events)
 
 (defclass <failing-observer> ()
   ((calls :initform 0

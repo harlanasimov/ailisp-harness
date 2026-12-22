@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.execution.adapters.m25)
+(in-suite :ailh-execution-adapters-m25)
 
 (defun m253-make-runtime (context workspace
                           &key terminal run-code worktrees

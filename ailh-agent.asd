@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.agent"
+(asdf:defsystem "ailh-agent"
   :description "AILisp Harness agent runtime and context governance."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel" "ailh.foundation" "ailh.llm" "ailh.tools")
+  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-tools")
   :pathname "src/agent"
   :serial t
   :components (

@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.introspection)
+(in-suite :ailh-introspection)
 
 (test plugin-info-snapshots-metadata
   (let* ((plugin (make-example-plugin :greeting "Hi"))

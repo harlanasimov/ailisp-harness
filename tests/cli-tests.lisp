@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.cli)
+(in-suite :ailh-cli)
 
 (defmacro cli-with-temp-dir ((path) &body body)
   (let ((base (gensym "BASE"))
@@ -22,7 +22,7 @@
 (defun cli-run (arguments &key input profile)
   (let ((output (make-string-output-stream))
         (error-output (make-string-output-stream)))
-    (let ((code (ailh.cli:run-cli
+    (let ((code (ailh-cli:run-cli
                  arguments
                  :input (or input (make-string-input-stream ""))
                  :output output
@@ -59,17 +59,17 @@
   (multiple-value-bind (code output error)
       (cli-run '("unknown-command"))
     (declare (ignore output))
-    (is (= ailh.cli:+exit-usage+ code))
+    (is (= ailh-cli:+exit-usage+ code))
     (is (search "Unknown command" error)))
   (multiple-value-bind (code output error)
       (cli-run '("--wat" "help"))
     (declare (ignore output))
-    (is (= ailh.cli:+exit-usage+ code))
+    (is (= ailh-cli:+exit-usage+ code))
     (is (search "Unknown CLI option" error)))
   (multiple-value-bind (code output error)
       (cli-run '("--profile" "/definitely/missing/profile.sexp" "snapshot"))
     (declare (ignore output))
-    (is (= ailh.cli:+exit-config+ code))
+    (is (= ailh-cli:+exit-config+ code))
     (is (plusp (length error))))
   (cli-with-temp-dir (directory)
     (let ((profile (merge-pathnames "bad-profile.sexp" directory)))
@@ -77,7 +77,7 @@
       (multiple-value-bind (code output error)
           (cli-run (list "--profile" (namestring profile) "snapshot"))
         (declare (ignore output))
-        (is (= ailh.cli:+exit-config+ code))
+        (is (= ailh-cli:+exit-config+ code))
         (is (search "Unknown profile key" error))))))
 
 (test cli-profile-sessions-config-schema-diagnostics-and-serve
@@ -131,8 +131,8 @@
         (is (zerop code) "diagnostics failed: ~A" error)
         (is (search "ISSUES" output)))
       (let* ((ping-line
-               (ailh.control:encode-control-message
-                (ailh.control:make-control-request
+               (ailh-control:encode-control-message
+                (ailh-control:make-control-request
                  :ping :token "serve-token" :id "serve-1")))
              (input (make-string-input-stream (format nil "~A~%" ping-line))))
         (multiple-value-bind (code output error)
@@ -140,14 +140,14 @@
                      :input input)
           (is (zerop code) "serve failed: ~A" error)
           (let ((response
-                  (ailh.control:decode-control-message
+                  (ailh-control:decode-control-message
                    (string-trim '(#\Newline #\Return) output))))
             (is (eq t (getf response :ok)))
             (is (eq t (getf (getf response :result) :pong))))))
       (multiple-value-bind (code output error)
           (cli-run (append '("serve") profile-args))
         (declare (ignore output))
-        (is (= ailh.cli:+exit-usage+ code))
+        (is (= ailh-cli:+exit-usage+ code))
         (is (search "serve requires" error)))
       (multiple-value-bind (code output error)
           (cli-run (append '("sessions" "delete" "s1") profile-args))
@@ -156,7 +156,7 @@
       (multiple-value-bind (code output error)
           (cli-run (append '("sessions" "resume" "s1") profile-args))
         (declare (ignore output))
-        (is (= ailh.cli:+exit-not-found+ code))
+        (is (= ailh-cli:+exit-not-found+ code))
         (is (plusp (length error)))))))
 
 (test cli-run-and-chat-headless-modes
@@ -169,7 +169,7 @@
                      (make-provider-registry :providers (list provider)))
                     context))
          (backend (make-memory-session-backend))
-         (profile (ailh.cli:make-headless-profile
+         (profile (ailh-cli:make-headless-profile
                    :id "test"
                    :context context
                    :session-backend backend

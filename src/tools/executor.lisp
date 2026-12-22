@@ -1,4 +1,4 @@
-(in-package #:ailh.tools)
+(in-package #:ailh-tools)
 
 (defun %normalize-pipeline-callback (value description)
   (cond

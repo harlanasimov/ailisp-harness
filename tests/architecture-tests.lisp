@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.architecture)
+(in-suite :ailh-architecture)
 
 (defun %direct-system-dependencies (name)
   (mapcar (lambda (dependency)
@@ -12,16 +12,16 @@
           (asdf:system-depends-on (asdf:find-system name))))
 
 (test shared-ir-system-dependency-boundaries
-  (let ((foundation-deps (%direct-system-dependencies "ailh.foundation"))
-        (tools-deps (%direct-system-dependencies "ailh.tools"))
-        (llm-deps (%direct-system-dependencies "ailh.llm")))
-    (is (member "ailh.kernel" foundation-deps :test #'string=))
-    (is (not (member "ailh.tools" foundation-deps :test #'string=)))
-    (is (not (member "ailh.llm" foundation-deps :test #'string=)))
-    (is (member "ailh.foundation" tools-deps :test #'string=))
-    (is (member "ailh.foundation" llm-deps :test #'string=))
-    (is (not (member "ailh.tools" llm-deps :test #'string=)))
-    (is (not (member "ailh.llm" tools-deps :test #'string=)))))
+  (let ((foundation-deps (%direct-system-dependencies "ailh-foundation"))
+        (tools-deps (%direct-system-dependencies "ailh-tools"))
+        (llm-deps (%direct-system-dependencies "ailh-llm")))
+    (is (member "ailh-kernel" foundation-deps :test #'string=))
+    (is (not (member "ailh-tools" foundation-deps :test #'string=)))
+    (is (not (member "ailh-llm" foundation-deps :test #'string=)))
+    (is (member "ailh-foundation" tools-deps :test #'string=))
+    (is (member "ailh-foundation" llm-deps :test #'string=))
+    (is (not (member "ailh-tools" llm-deps :test #'string=)))
+    (is (not (member "ailh-llm" tools-deps :test #'string=)))))
 
 (test shared-ir-symbols-remain-compatible
   (dolist (name '("<TOOL-CALL>" "MAKE-TOOL-CALL" "TOOL-CALL-ID"
@@ -29,30 +29,30 @@
                   "<TOOL-DEFINITION>" "MAKE-TOOL-DEFINITION"
                   "TOOL-ERROR" "INVALID-TOOL-CALL" "INVALID-TOOL-PARAMETER"
                   "INVALID-TOOL-DEFINITION"))
-    (let ((ir-symbol (find-symbol name :ailh.ir))
-          (tools-symbol (find-symbol name :ailh.tools)))
+    (let ((ir-symbol (find-symbol name :ailh-ir))
+          (tools-symbol (find-symbol name :ailh-tools)))
       (is (symbolp ir-symbol))
       (is (eq ir-symbol tools-symbol)))))
 
 (test shared-config-schema-system-boundaries
-  (let ((foundation-deps (%direct-system-dependencies "ailh.foundation"))
-        (agent-deps (%direct-system-dependencies "ailh.agent"))
-        (session-deps (%direct-system-dependencies "ailh.session"))
-        (control-deps (%direct-system-dependencies "ailh.control"))
-        (cli-deps (%direct-system-dependencies "ailh.cli"))
-        (product-deps (%direct-system-dependencies "ailh.product")))
-    (is (member "ailh.kernel" foundation-deps :test #'string=))
-    (dolist (forbidden '("ailh.llm" "ailh.tools" "ailh.agent"
-                         "ailh.session" "ailh.orchestration"
-                         "ailh.integrations" "ailh.control" "ailh.cli"))
+  (let ((foundation-deps (%direct-system-dependencies "ailh-foundation"))
+        (agent-deps (%direct-system-dependencies "ailh-agent"))
+        (session-deps (%direct-system-dependencies "ailh-session"))
+        (control-deps (%direct-system-dependencies "ailh-control"))
+        (cli-deps (%direct-system-dependencies "ailh-cli"))
+        (product-deps (%direct-system-dependencies "ailh-product")))
+    (is (member "ailh-kernel" foundation-deps :test #'string=))
+    (dolist (forbidden '("ailh-llm" "ailh-tools" "ailh-agent"
+                         "ailh-session" "ailh-orchestration"
+                         "ailh-integrations" "ailh-control" "ailh-cli"))
       (is (not (member forbidden foundation-deps :test #'string=))))
-    (is (member "ailh.foundation" agent-deps :test #'string=))
-    (is (member "ailh.agent" session-deps :test #'string=))
-    (is (member "ailh.agent" control-deps :test #'string=))
-    (is (member "ailh.session" control-deps :test #'string=))
-    (is (member "ailh.control" cli-deps :test #'string=))
-    (is (member "ailh.control" product-deps :test #'string=))
-    (dolist (forbidden '("ailh.cli" "ailh.product"))
+    (is (member "ailh-foundation" agent-deps :test #'string=))
+    (is (member "ailh-agent" session-deps :test #'string=))
+    (is (member "ailh-agent" control-deps :test #'string=))
+    (is (member "ailh-session" control-deps :test #'string=))
+    (is (member "ailh-control" cli-deps :test #'string=))
+    (is (member "ailh-control" product-deps :test #'string=))
+    (dolist (forbidden '("ailh-cli" "ailh-product"))
       (is (not (member forbidden control-deps :test #'string=))))))
 
 (defun %m30-source-files ()
@@ -72,24 +72,24 @@
             "get-internal-real-time" "get-universal-time" "(sleep "))))
 
 (test m30-platform-and-event-registry-boundaries
-  (let ((kernel-deps (%direct-system-dependencies "ailh.kernel"))
-        (foundation-deps (%direct-system-dependencies "ailh.foundation"))
+  (let ((kernel-deps (%direct-system-dependencies "ailh-kernel"))
+        (foundation-deps (%direct-system-dependencies "ailh-foundation"))
         (main-deps (%direct-system-dependencies "ailh"))
-        (product-deps (%direct-system-dependencies "ailh.product"))
-        (session-deps (%direct-system-dependencies "ailh.session"))
-        (agent-deps (%direct-system-dependencies "ailh.agent"))
-        (control-deps (%direct-system-dependencies "ailh.control"))
-        (cli-deps (%direct-system-dependencies "ailh.cli")))
+        (product-deps (%direct-system-dependencies "ailh-product"))
+        (session-deps (%direct-system-dependencies "ailh-session"))
+        (agent-deps (%direct-system-dependencies "ailh-agent"))
+        (control-deps (%direct-system-dependencies "ailh-control"))
+        (cli-deps (%direct-system-dependencies "ailh-cli")))
     (is (null kernel-deps))
-    (is (member "ailh.kernel" foundation-deps :test #'string=))
-    (is (member "ailh.product" main-deps :test #'string=))
-    (is (member "ailh.kernel" product-deps :test #'string=))
-    (is (member "ailh.foundation" agent-deps :test #'string=))
-    (is (member "ailh.agent" session-deps :test #'string=))
-    (is (member "ailh.session" control-deps :test #'string=))
-    (is (member "ailh.control" cli-deps :test #'string=))
+    (is (member "ailh-kernel" foundation-deps :test #'string=))
+    (is (member "ailh-product" main-deps :test #'string=))
+    (is (member "ailh-kernel" product-deps :test #'string=))
+    (is (member "ailh-foundation" agent-deps :test #'string=))
+    (is (member "ailh-agent" session-deps :test #'string=))
+    (is (member "ailh-session" control-deps :test #'string=))
+    (is (member "ailh-control" cli-deps :test #'string=))
     (dolist (dependent (list session-deps agent-deps control-deps cli-deps))
-      (is (member "ailh.kernel" dependent :test #'string=))))
+      (is (member "ailh-kernel" dependent :test #'string=))))
   (let ((offenders '()))
     (dolist (pathname (%m30-source-files))
       (unless (search "/src/kernel/platform/" (namestring pathname))
@@ -107,13 +107,13 @@
           while line count line)))
 
 (test m29-application-service-and-cli-decomposition-boundaries
-  (let ((cli-deps (%direct-system-dependencies "ailh.cli"))
-        (control-deps (%direct-system-dependencies "ailh.control")))
-    (is (member "ailh.control" cli-deps :test #'string=))
-    (dolist (required '("ailh.agent" "ailh.session"
-                        "ailh.orchestration" "ailh.integrations"))
+  (let ((cli-deps (%direct-system-dependencies "ailh-cli"))
+        (control-deps (%direct-system-dependencies "ailh-control")))
+    (is (member "ailh-control" cli-deps :test #'string=))
+    (dolist (required '("ailh-agent" "ailh-session"
+                        "ailh-orchestration" "ailh-integrations"))
       (is (member required control-deps :test #'string=)))
-    (dolist (forbidden '("ailh.cli" "ailh.product"))
+    (dolist (forbidden '("ailh-cli" "ailh-product"))
       (is (not (member forbidden control-deps :test #'string=))))
   (let ((cli-files (list "src/cli/context.lisp"
                          "src/cli/cli.lisp"
@@ -160,41 +160,41 @@
         "split module ~A remains oversized" path)))
 
 (test m31-model-gateway-and-telemetry-boundaries
-  (let ((foundation-deps (%direct-system-dependencies "ailh.foundation"))
-        (llm-deps (%direct-system-dependencies "ailh.llm"))
-        (agent-deps (%direct-system-dependencies "ailh.agent"))
-        (tools-deps (%direct-system-dependencies "ailh.tools")))
-    (is (member "ailh.kernel" foundation-deps :test #'string=))
-    (is (member "ailh.foundation" llm-deps :test #'string=))
-    (is (member "ailh.llm" agent-deps :test #'string=))
-    (is (not (member "ailh.tools" llm-deps :test #'string=)))
-    (is (not (member "ailh.agent" foundation-deps :test #'string=)))
-    (is (not (member "ailh.llm" tools-deps :test #'string=))))
+  (let ((foundation-deps (%direct-system-dependencies "ailh-foundation"))
+        (llm-deps (%direct-system-dependencies "ailh-llm"))
+        (agent-deps (%direct-system-dependencies "ailh-agent"))
+        (tools-deps (%direct-system-dependencies "ailh-tools")))
+    (is (member "ailh-kernel" foundation-deps :test #'string=))
+    (is (member "ailh-foundation" llm-deps :test #'string=))
+    (is (member "ailh-llm" agent-deps :test #'string=))
+    (is (not (member "ailh-tools" llm-deps :test #'string=)))
+    (is (not (member "ailh-agent" foundation-deps :test #'string=)))
+    (is (not (member "ailh-llm" tools-deps :test #'string=))))
   (is (not (probe-file (merge-pathnames "src/llm/providers/routing.lisp"
                                         (asdf:system-source-directory "ailh")))))
-  (let ((llm-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh.llm))
-        (provider-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh.llm.providers))
-        (gateway-symbol (find-symbol "GATEWAY-COMPLETE" :ailh.llm))
-        (context-symbol (find-symbol "INSTALL-MODEL-GATEWAY" :ailh.llm)))
+  (let ((llm-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh-llm))
+        (provider-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh-llm-providers))
+        (gateway-symbol (find-symbol "GATEWAY-COMPLETE" :ailh-llm))
+        (context-symbol (find-symbol "INSTALL-MODEL-GATEWAY" :ailh-llm)))
     (is (symbolp llm-symbol))
     (is (eq llm-symbol provider-symbol))
     (is (symbolp gateway-symbol))
     (is (symbolp context-symbol))))
 
 (test m32-security-and-execution-core-boundaries
-  (let ((tools-deps (%direct-system-dependencies "ailh.tools"))
-        (execution-deps (%direct-system-dependencies "ailh.execution"))
-        (control-deps (%direct-system-dependencies "ailh.control"))
-        (kernel-deps (%direct-system-dependencies "ailh.kernel")))
+  (let ((tools-deps (%direct-system-dependencies "ailh-tools"))
+        (execution-deps (%direct-system-dependencies "ailh-execution"))
+        (control-deps (%direct-system-dependencies "ailh-control"))
+        (kernel-deps (%direct-system-dependencies "ailh-kernel")))
     (is (null kernel-deps))
-    (is (member "ailh.kernel" execution-deps :test #'string=))
-    (is (member "ailh.kernel" tools-deps :test #'string=))
-    (is (member "ailh.foundation" tools-deps :test #'string=))
-    (is (member "ailh.execution" tools-deps :test #'string=))
-    (is (member "ailh.execution" control-deps :test #'string=))
-    (is (member "ailh.tools" control-deps :test #'string=))
-    (is (not (member "ailh.control" execution-deps :test #'string=)))
-    (is (not (member "ailh.llm" tools-deps :test #'string=))))
+    (is (member "ailh-kernel" execution-deps :test #'string=))
+    (is (member "ailh-kernel" tools-deps :test #'string=))
+    (is (member "ailh-foundation" tools-deps :test #'string=))
+    (is (member "ailh-execution" tools-deps :test #'string=))
+    (is (member "ailh-execution" control-deps :test #'string=))
+    (is (member "ailh-tools" control-deps :test #'string=))
+    (is (not (member "ailh-control" execution-deps :test #'string=)))
+    (is (not (member "ailh-llm" tools-deps :test #'string=))))
   (let ((execution-source (%m29-read-file "src/tools/execution-adapters/execution.lisp"))
         (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
         (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
@@ -213,7 +213,7 @@
                          "REGISTER-POLICY" "MAKE-SECURITY-MANAGER"
                          "ISSUE-CAPABILITY" "DELEGATE-CAPABILITY"
                          "REVOKE-CAPABILITY" "VALIDATE-CAPABILITY"))
-    (is (symbolp (find-symbol symbol-name :ailh.security))))
+    (is (symbolp (find-symbol symbol-name :ailh-security))))
   (dolist (symbol-name '("EXECUTE-WITH-SERVICE" "MAKE-EXECUTION-BACKEND"
                          "EXECUTION-SERVICE-HEALTH" "EXECUTION-PROFILE-ALLOWS-OPERATION-P"
                          "MAKE-EXECUTION-USAGE-LEDGER" "EXECUTION-USAGE-LEDGER-RECORD"
@@ -223,7 +223,7 @@
                          "MAKE-REMOTE-WORKER-EXECUTION-BACKEND"
                          "VALIDATE-CONTAINER-PROFILE"
                          "VALIDATE-REMOTE-EXECUTION-MESSAGE"))
-    (is (symbolp (find-symbol symbol-name :ailh.execution.core))))
+    (is (symbolp (find-symbol symbol-name :ailh-execution-core))))
   (dolist (path '("src/execution/security/capability.lisp"
                   "src/execution/execution-core/ledger.lisp"
                   "src/execution/execution-core/isolation.lisp"
@@ -231,20 +231,20 @@
                   "src/execution/execution-core/remote.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
-  (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :ailh.tools)))
-  (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :ailh.tools)))
+  (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :ailh-tools)))
+  (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :ailh-tools)))
   (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
-    (is (symbolp (find-symbol symbol-name :ailh.runtime)))))
+    (is (symbolp (find-symbol symbol-name :ailh-runtime)))))
 
 (test m33-persistence-recovery-and-lease-boundaries
-  (let ((session-deps (%direct-system-dependencies "ailh.session"))
-        (control-deps (%direct-system-dependencies "ailh.control")))
-    (dolist (required '("ailh.agent" "ailh.llm"))
+  (let ((session-deps (%direct-system-dependencies "ailh-session"))
+        (control-deps (%direct-system-dependencies "ailh-control")))
+    (dolist (required '("ailh-agent" "ailh-llm"))
       (is (member required session-deps :test #'string=)))
-    (dolist (forbidden '("ailh.control" "ailh.cli" "ailh.integrations"
-                         "ailh.orchestration" "ailh.product"))
+    (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-integrations"
+                         "ailh-orchestration" "ailh-product"))
       (is (not (member forbidden session-deps :test #'string=))))
-    (is (member "ailh.session" control-deps :test #'string=))))
+    (is (member "ailh-session" control-deps :test #'string=))))
   (dolist (path '("src/session/persistence/package.lisp"
                   "src/session/persistence/model.lisp"
                   "src/session/persistence/event-store.lisp"
@@ -255,11 +255,11 @@
                   "src/session/persistence/service.lisp"
                   "src/session/persistence/recovery.lisp"))
     (let ((source (%m29-read-file path)))
-      (is (not (search "ailh.control:" source))
+      (is (not (search "ailh-control:" source))
           "persistence reaches control layer in ~A" path)
-      (is (not (search "ailh.runtime:" source))
+      (is (not (search "ailh-runtime:" source))
           "persistence reaches runtime layer in ~A" path)
-      (is (not (search "ailh.orchestration:" source))
+      (is (not (search "ailh-orchestration:" source))
           "persistence reaches orchestration layer in ~A" path)))
   (let ((event-source (%m29-read-file "src/session/persistence/event-store.lisp"))
         (service-source (%m29-read-file "src/session/persistence/service.lisp"))
@@ -286,22 +286,22 @@
                          "RECOVER-AGENT-RUN" "RECOVER-TASK" "RECOVER-WORKFLOW"
                          "RECOVER-APPROVAL" "RECONCILE-EXTERNAL-EXECUTION"
                          "RUN-RECOVERY-CYCLE" "RECOVERY-STATUS"))
-    (is (symbolp (find-symbol symbol-name :ailh.persistence))))
+    (is (symbolp (find-symbol symbol-name :ailh-persistence))))
   (is (symbolp (find-symbol "APPLICATION-SERVICE-RECOVERY"
-                            :ailh.services))))
+                            :ailh-services))))
 
 (test m34-agent-lifecycle-plugin-lifecycle-and-capability-boundaries
-  (let ((agent-deps (%direct-system-dependencies "ailh.agent"))
-        (session-deps (%direct-system-dependencies "ailh.session"))
-        (control-deps (%direct-system-dependencies "ailh.control"))
-        (kernel-deps (%direct-system-dependencies "ailh.kernel")))
+  (let ((agent-deps (%direct-system-dependencies "ailh-agent"))
+        (session-deps (%direct-system-dependencies "ailh-session"))
+        (control-deps (%direct-system-dependencies "ailh-control"))
+        (kernel-deps (%direct-system-dependencies "ailh-kernel")))
     (is (null kernel-deps))
-    (is (member "ailh.foundation" agent-deps :test #'string=))
-    (is (member "ailh.llm" agent-deps :test #'string=))
-    (is (member "ailh.tools" agent-deps :test #'string=))
-    (is (not (member "ailh.session" agent-deps :test #'string=)))
-    (is (member "ailh.agent" session-deps :test #'string=))
-    (is (member "ailh.agent" control-deps :test #'string=)))
+    (is (member "ailh-foundation" agent-deps :test #'string=))
+    (is (member "ailh-llm" agent-deps :test #'string=))
+    (is (member "ailh-tools" agent-deps :test #'string=))
+    (is (not (member "ailh-session" agent-deps :test #'string=)))
+    (is (member "ailh-agent" session-deps :test #'string=))
+    (is (member "ailh-agent" control-deps :test #'string=)))
   (dolist (path '("src/agent-lifecycle/package.lisp"
                   "src/agent-lifecycle/conditions.lisp"
                   "src/agent-lifecycle/middleware.lisp"
@@ -339,7 +339,7 @@
                          "CHECKPOINT-AGENT-RUN" "RECOVER-MANAGED-AGENT-RUN"
                          "MAKE-AGENT-MIDDLEWARE" "RUN-AGENT-MIDDLEWARE-CHAIN"
                          "MAKE-SYNCHRONOUS-AGENT-SCHEDULER"))
-    (is (symbolp (find-symbol symbol-name :ailh.agent.lifecycle))))
+    (is (symbolp (find-symbol symbol-name :ailh-agent-lifecycle))))
   (dolist (symbol-name '("PLUGIN-RESOLVE" "PLUGIN-INSTALL-RESOURCES"
                          "PLUGIN-DISPOSE" "PLUGIN-HEALTH" "PLUGIN-MIGRATE"
                          "PLUGIN-UPGRADE-INSTANCE" "KERNEL-RESOLVE-PLUGIN"
@@ -347,18 +347,18 @@
                          "KERNEL-HEALTH-CHECK" "KERNEL-UPGRADE-PLUGIN"
                          "PLUGIN-DESCRIPTOR-COMPATIBILITY-REPORT"
                          "PLUGIN-BUNDLE-REPORT" "SERVICE-DEFINITION-CONTRACT-VERSION"))
-    (is (symbolp (find-symbol symbol-name :ailh.kernel))))
+    (is (symbolp (find-symbol symbol-name :ailh-kernel))))
   (dolist (symbol-name '("MAKE-RUNTIME-CAPABILITY-REGISTRY" "RUNTIME-CAPABILITY-REGISTER"
                          "RUNTIME-CAPABILITY-RESOLVE" "MAKE-RUNTIME-CAPABILITY-PLUGIN"
                          "RUNTIME-AGENT-MANAGER" "RUNTIME-CAPABILITY-REGISTRY"))
-    (is (symbolp (find-symbol symbol-name :ailh.runtime)))))
+    (is (symbolp (find-symbol symbol-name :ailh-runtime)))))
 
 (test m35-orchestration-runtime-and-workflow-boundaries
-  (let ((orchestration-deps (%direct-system-dependencies "ailh.orchestration")))
-    (dolist (required '("ailh.agent" "ailh.session"))
+  (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration")))
+    (dolist (required '("ailh-agent" "ailh-session"))
       (is (member required orchestration-deps :test #'string=)))
-    (dolist (forbidden '("ailh.control" "ailh.cli" "ailh.integrations"
-                         "ailh.orchestration" "ailh.product"))
+    (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-integrations"
+                         "ailh-orchestration" "ailh-product"))
       (is (not (member forbidden orchestration-deps :test #'string=)))))
   (let ((modules
           '("src/orchestration/budget.lisp"
@@ -448,28 +448,32 @@
                          "PROJECT-WORKFLOW-VERSION-RUNS"
                          "MAKE-ORCHESTRATION-COORDINATOR"
                          "COORDINATOR-DISPATCH-TASK" "COORDINATOR-CANCEL-TASK"))
-    (is (symbolp (find-symbol symbol-name :ailh.orchestration)))))
+    (is (symbolp (find-symbol symbol-name :ailh-orchestration)))))
 
 (test system-and-package-naming-conventions
-  (let* ((canonical '("ailh" "ailh.kernel" "ailh.foundation" "ailh.llm"
-                      "ailh.execution" "ailh.tools" "ailh.agent" "ailh.session"
-                      "ailh.agent.lifecycle" "ailh.orchestration"
-                      "ailh.integrations" "ailh.control" "ailh.cli"
-                      "ailh.product" "ailh.plugin.example" "ailh.tests"))
+  (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm"
+                      "ailh-execution" "ailh-tools" "ailh-agent" "ailh-session"
+                      "ailh-agent-lifecycle" "ailh-orchestration"
+                      "ailh-integrations" "ailh-control" "ailh-cli"
+                      "ailh-product" "ailh-plugin-example" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)
       (when (or (string= name "ailh")
-                (uiop:string-prefix-p "ailh." name))
+                (uiop:string-prefix-p "ailh-" name))
         (is (not (search "/" name))
             "system ~A must not use slash notation" name)
+        (is (not (search "." name))
+            "system ~A must not use dot notation" name)
         (is (or (string= name "ailh")
-                (uiop:string-prefix-p "ailh." name))
-            "system ~A must use ailh.<domain> naming" name)))
-    (dolist (legacy '("ailh-tests" "ailh-plugin-example" "ailh-platform"
-                      "ailh-tools" "ailh-cli" "ailh-control" "ailh-llm"
-                      "ailh-session" "ailh-agent"))
+                (uiop:string-prefix-p "ailh-" name))
+            "system ~A must use ailh-<domain> kebab-case naming" name)))
+    (dolist (legacy '("ailh.kernel" "ailh.foundation" "ailh.llm" "ailh.execution"
+                      "ailh.tools" "ailh.agent" "ailh.session"
+                      "ailh.agent.lifecycle" "ailh.orchestration"
+                      "ailh.integrations" "ailh.control" "ailh.cli"
+                      "ailh.product" "ailh.tests" "ailh.plugin.example"))
       (is (null (asdf:find-system legacy nil))
-          "legacy ASDF system name ~A must not be registered" legacy))
+          "dotted legacy ASDF system name ~A must not be registered" legacy))
     (dolist (name registered)
       (when (uiop:string-prefix-p "lisp-harness" name)
         (is nil "legacy ASDF system name ~A must not be registered" name)))
@@ -491,24 +495,23 @@
                     "LISP-HARNESS.EXECUTION.ADAPTERS" "LISP-HARNESS.AGENT.LIFECYCLE"
                     "LISP-HARNESS.LLM.PROVIDERS" "LISP-HARNESS.PLUGIN.EXAMPLE"
                     "LISP-HARNESS.TESTS"
-                    "AILH.EVENT-REGISTRY" "AILH.EXECUTION-CORE"
-                    "AILH.EXECUTION-ADAPTERS" "AILH.AGENT-LIFECYCLE"
-                    "AILH.PROVIDERS"))
+                    "AILH.KERNEL" "AILH.EVENT.REGISTRY" "AILH.EXECUTION.CORE"
+                    "AILH.EXECUTION.ADAPTERS" "AILH.AGENT.LIFECYCLE"
+                    "AILH.LLM.PROVIDERS" "AILH.PLUGIN.EXAMPLE" "AILH.TESTS"))
     (is (null (find-package legacy))
         "legacy package name ~A must not exist" legacy))
-  (dolist (name '("AILH.KERNEL" "AILH.EVENT.REGISTRY"
-                  "AILH.EXECUTION.CORE" "AILH.EXECUTION.ADAPTERS"
-                  "AILH.AGENT.LIFECYCLE" "AILH.LLM.PROVIDERS"
-                  "AILH.PLUGIN.EXAMPLE" "AILH.TESTS"))
+  (dolist (name '("AILH-KERNEL" "AILH-EVENT-REGISTRY" "AILH-EXECUTION-CORE"
+                  "AILH-EXECUTION-ADAPTERS" "AILH-AGENT-LIFECYCLE"
+                  "AILH-LLM-PROVIDERS" "AILH-PLUGIN-EXAMPLE" "AILH-TESTS"))
     (is (not (null (find-package name)))
-        "expected canonical package ~A" name))
+        "expected canonical kebab-case package ~A" name))
   (dolist (package (list-all-packages))
     (let ((name (package-name package)))
       (when (uiop:string-prefix-p "AILH" name)
         (is (or (string= name "AILH")
-                (uiop:string-prefix-p "AILH." name))
-            "package ~A must use ailh.<domain> naming" name)
-        (when (uiop:string-prefix-p "AILH." name)
-          (is (not (search "-" (subseq name (length "AILH."))))
-              "package ~A must use dot-separated hierarchy without hyphen segments"
-              name))))))
+                (uiop:string-prefix-p "AILH-" name))
+            "package ~A must use AILH- kebab-case naming" name)
+        (is (not (search "." name))
+            "package ~A must not use dot hierarchy" name)
+        (is (not (search "_" name))
+            "package ~A must not use underscore naming" name)))))

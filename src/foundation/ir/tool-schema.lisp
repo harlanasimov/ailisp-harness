@@ -1,4 +1,4 @@
-(in-package #:ailh.ir)
+(in-package #:ailh-ir)
 
 (defclass <tool-call> ()
   ((id :initarg :id

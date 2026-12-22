@@ -255,7 +255,7 @@ ailisp-harness --profile profile.sexp --dump-config-schema
 ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin list
 ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin add ./plugins/example
 ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin add --system ailh-plugin-example \
-  --id example --factory AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN
+  --id example --factory AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN
 ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin why example
 ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin doctor [ID]
 ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin reload example
@@ -505,26 +505,26 @@ MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`
 ```lisp
 (require :asdf)
 (asdf:load-asd (truename "/Users/wyg/projects/ailisp-harness/ailh.asd"))
-(asdf:load-system "ailh.agent")
+(asdf:load-system "ailh-agent")
 ```
 
 ### 5.0 默认运行时装配 API
 
 ```lisp
-(asdf:load-system "ailh.control")
-(let* ((context (ailh.kernel:make-context))
-       (config (ailh.runtime:runtime-config-from-profile-plist
+(asdf:load-system "ailh-control")
+(let* ((context (ailh-kernel:make-context))
+       (config (ailh-runtime:runtime-config-from-profile-plist
                 '(:workspace-root "/tmp/workspace"
                   :mcp-servers ((:id "mock"
                                  :transport :stdio
                                  :command "/usr/bin/sbcl"
                                  :arguments ("--script" "/path/to/mock.lisp"))))
                 :id "demo"))
-       (runtime (ailh.runtime:make-runtime
+       (runtime (ailh-runtime:make-runtime
                  :context context :config config)))
   (unwind-protect
-       (ailh.runtime:runtime-diagnostics runtime)
-    (ailh.runtime:runtime-close runtime)))
+       (ailh-runtime:runtime-diagnostics runtime)
+    (ailh-runtime:runtime-close runtime)))
 ```
 
 - `make-runtime` 创建并安装 prompt registry、工作区指令 loader、token 预算/压缩/spill 策略、artifact store、skill registry、工具 registry/executor（含 sandbox/approval policy）；注册 M20 内置工具、自动启动配置的 MCP/LSP manager 并安装工具。可注入 `:approval-hook`、`:question-hook`、`:web-transport`、`:web-search-function`（测试/嵌入时使用）。
@@ -539,25 +539,25 @@ MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`
 ### 5.1 Provider 与补全
 
 ```lisp
-(asdf:load-system "ailh.llm")
-(let ((context (ailh.kernel:make-context)))
-  (ailh.llm.providers:install-provider-from-config
+(asdf:load-system "ailh-llm")
+(let ((context (ailh-kernel:make-context)))
+  (ailh-llm-providers:install-provider-from-config
    context
    (list :kind :deepseek
          :id :deepseek
          :model "deepseek-chat"
          :credential-env "DEEPSEEK_API_KEY"))
-  (ailh.llm:complete-with-context
+  (ailh-llm:complete-with-context
    context :deepseek
-   (ailh.llm:make-completion-request
+   (ailh-llm:make-completion-request
     :model "deepseek-chat"
-    :messages (list (ailh.llm:make-user-message "Hello")))))
+    :messages (list (ailh-llm:make-user-message "Hello")))))
 ```
 
 离线开发/测试可用确定性 fake provider：
 
 ```lisp
-(ailh.llm:make-fake-provider
+(ailh-llm:make-fake-provider
  :id :fake
  :responses (list "hello from fake"))
 ```
@@ -569,7 +569,7 @@ MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`
 Agent 由 provider、model、conversation/event log、tool registry/executor 和可选 hooks 组成。工具定义和执行器分离；所有工具执行都经过 M11 统一管线（参数校验 → 权限绑定 → 审批 → guard/sandbox → 执行 → 审计）。
 
 ```lisp
-(ailh.agent:make-agent
+(ailh-agent:make-agent
  :context context
  :provider-id :deepseek
  :model "deepseek-chat"
@@ -607,23 +607,23 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 说明：
 - 高风险 `bash` 默认 `requires-approval-p t`。程序化运行可通过 `make-runtime :approval-hook` 注入审批 hook；通过控制 host 或 CLI 终端运行时由控制客户端/终端提示审批（非交互运行自动拒绝并说明）。`approval-policy :never` 会直接拒绝需要审批的调用。
 - `ask_user_question` 依赖控制 host 安装的 question hook；直接 `runtime-create-agent` 无 hook 时会返回错误。控制 host 创建/注册 agent 时自动安装。
-- 测试/嵌入场景可用 `ailh.builtins:make-function-web-transport` 注入 HTTP transport，`make-runtime :web-search-function` 注入搜索函数，`<allow-all-approver>` 等审批 hook 注入策略。
+- 测试/嵌入场景可用 `ailh-builtins:make-function-web-transport` 注入 HTTP transport，`make-runtime :web-search-function` 注入搜索函数，`<allow-all-approver>` 等审批 hook 注入策略。
 - 大型文件/工具输出超过 `:context` 的 `:spill-max-inline-bytes` 时由上下文治理 spill 成 artifact，模型可用 `read_artifact` 取回。
 
 ### 5.3 会话持久化、回放与投影
 
 ```lisp
-(asdf:load-system "ailh.session")
-(let* ((backend (ailh.session:make-file-session-backend
+(asdf:load-system "ailh-session")
+(let* ((backend (ailh-session:make-file-session-backend
                  :directory #P"/tmp/ailisp-harness-sessions/"))
-       (handle (ailh.session:open-session-handle
+       (handle (ailh-session:open-session-handle
                 backend "demo" :mode :write)))
   (unwind-protect
        (progn
-         (ailh.session:session-handle-append-event handle event)
-         (ailh.session:session-handle-flush handle)
-         (ailh.session:session-handle-projection handle))
-    (ailh.session:session-handle-close handle)))
+         (ailh-session:session-handle-append-event handle event)
+         (ailh-session:session-handle-flush handle)
+         (ailh-session:session-handle-projection handle))
+    (ailh-session:session-handle-close handle)))
 ```
 
 可用的会话能力包括：`session-handle-append-event(s)`、`session-handle-flush`、`session-handle-checkpoint`、`session-handle-materialize`、`session-handle-read-events`、`session-handle-fork`、`session-handle-search`、`session-handle-projection`、`session-log-recover`、`session-log-model-messages`、`session-log-project-trace`、session fixtures 录制/回放。M9 文件 backend 使用不可变 generation + journal、校验和、torn-tail 恢复和 v1→v2 迁移。会话是当前唯一的持久化业务核心；Context 作为独立运行时能力通过会话事件投影获取历史，而不是另建持久化业务数据模型。
@@ -631,7 +631,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.4 Skill、任务、Workflow、Subagent
 
 ```lisp
-(asdf:load-system "ailh.orchestration")
+(asdf:load-system "ailh-orchestration")
 ```
 
 - **Skills**：`make-skill`、`make-skill-registry`、`select-skill(s)`、`render-skill-prompt`、`load-skill-file`、`load-skill-registry`；M15 增加 `make-skill-layer`/`make-skill-catalog` 分层目录、作用域和懒加载 `:skill` 工具。`skill.sexp` 使用属性列表（如 `:id :name :description :instructions`/`:instructions-file :keywords :metadata`），并能发现目录中的 `skill.sexp`。
@@ -649,20 +649,20 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ```lisp
 (:id :example
  :system "ailh-plugin-example"
- :factory "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+ :factory "AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN"
  :description "Example plugin that publishes a greeting service while started.")
 ```
 
 ```lisp
-(let* ((catalog (ailh.kernel:make-plugin-catalog
+(let* ((catalog (ailh-kernel:make-plugin-catalog
                  :descriptors
-                 (ailh.kernel:discover-plugin-descriptors #P"plugins/")))
-       (kernel (ailh.kernel:make-kernel)))
-  (ailh.kernel:catalog-load-plugin catalog :example :kernel kernel)
-  (ailh.kernel:kernel-start kernel)
-  (ailh.kernel:context-get
-   (ailh.kernel:kernel-context kernel)
-   ailh.plugin.example:+greeting-service-key+))
+                 (ailh-kernel:discover-plugin-descriptors #P"plugins/")))
+       (kernel (ailh-kernel:make-kernel)))
+  (ailh-kernel:catalog-load-plugin catalog :example :kernel kernel)
+  (ailh-kernel:kernel-start kernel)
+  (ailh-kernel:context-get
+   (ailh-kernel:kernel-context kernel)
+   ailh-plugin-example:+greeting-service-key+))
 ```
 
 插件可声明配置 schema、依赖/版本约束、服务、分层 scope 资源（tool/provider/skill/prompt 等）、效果 disposer，并支持事务性 start/stop/unload/replace。
@@ -670,15 +670,15 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 本地插件仓库（M24，默认 `~/.ailisp-harness/plugins/`）：
 
 ```lisp
-(asdf:load-system "ailh.control")
-(let* ((store (ailh.management:make-plugin-store
+(asdf:load-system "ailh-control")
+(let* ((store (ailh-management:make-plugin-store
                :directory #P"~/.ailisp-harness/plugins/"))
-       (kernel (ailh.kernel:make-kernel)))
-  (ailh.management:plugin-install store #P"plugins/example" :force t)
-  (ailh.management:plugin-why store :example :kernel kernel)
-  (ailh.management:plugin-doctor store :kernel kernel)
-  (ailh.management:plugin-reload store :example :kernel kernel)
-  (ailh.management:management-health-report
+       (kernel (ailh-kernel:make-kernel)))
+  (ailh-management:plugin-install store #P"plugins/example" :force t)
+  (ailh-management:plugin-why store :example :kernel kernel)
+  (ailh-management:plugin-doctor store :kernel kernel)
+  (ailh-management:plugin-reload store :example :kernel kernel)
+  (ailh-management:management-health-report
    runtime :kernel kernel :plugin-store store))
 ```
 
@@ -687,22 +687,22 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.6 MCP 与 LSP
 
 ```lisp
-(asdf:load-system "ailh.integrations")
-(let* ((config (ailh.integrations:make-mcp-server-config
+(asdf:load-system "ailh-integrations")
+(let* ((config (ailh-integrations:make-mcp-server-config
                 :id "filesystem"
                 :transport :stdio
                 :command "/usr/local/bin/mcp-server-fs"
                 :arguments '("/workspace")
                 :working-directory "/workspace"
                 :timeout 10))
-       (manager (ailh.integrations:make-mcp-manager
+       (manager (ailh-integrations:make-mcp-manager
                  :servers (list config)))
-       (registry (ailh.tools:make-tool-registry))
-       (executor (ailh.tools:make-tool-executor)))
+       (registry (ailh-tools:make-tool-registry))
+       (executor (ailh-tools:make-tool-executor)))
   (unwind-protect
-       (ailh.integrations:mcp-manager-start
+       (ailh-integrations:mcp-manager-start
         manager :registry registry :executor executor)
-    (ailh.integrations:mcp-manager-close manager)))
+    (ailh-integrations:mcp-manager-close manager)))
 ```
 
 - MCP：支持 stdio 和 Streamable HTTP（JSON/SSE）；`make-mcp-server-config` 可配置 allow/deny 过滤、`:tool-loading-policy :eager/:lazy`、只读自动审批/写入需审批，以及 M25.4 的 `:authorization`/`:roots`/`:sampling-policy`/`:sampling-max-tokens`/`:elicitation-policy`；工具 id 形如 `MCP__<SERVER>__<TOOL>`；资源工具 `list_resources`/`read_resource`；服务端 instructions 可作为 prompt sections。M25.4 还提供 prompt 工具（`LIST_PROMPTS`/`GET_PROMPT`）、订阅工具（`SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/`POLL_NOTIFICATIONS`）、stdio 服务端 elicitation/sampling/roots 回调与 HTTP OAuth/bearer 授权（细节见 5.10）。
@@ -712,17 +712,17 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.7 外部协议适配器（M25.1）
 
 ```lisp
-(asdf:load-system "ailh.control")
+(asdf:load-system "ailh-control")
 ;; ACP stdio server over a control host (provider/model defaults required)
 (let* ((host *control-host*)
-       (acp (ailh.protocols:make-acp-server
+       (acp (ailh-protocols:make-acp-server
              :host host :provider-id :fake :model "fake-model" :max-turns 8)))
   ;; Usually called from CLI `serve acp` with streams:
-  (ailh.protocols:acp-serve-stream
+  (ailh-protocols:acp-serve-stream
    acp :input *standard-input* :output *standard-output*))
 ;; SDK JSON-RPC stdio endpoint
-(let ((sdk (ailh.protocols:make-sdk-server :host *control-host*)))
-  (ailh.protocols:sdk-serve-stream
+(let ((sdk (ailh-protocols:make-sdk-server :host *control-host*)))
+  (ailh-protocols:sdk-serve-stream
    sdk :input *standard-input* :output *standard-output*))
 ```
 
@@ -735,7 +735,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.8 多模态附件（M25.2）
 
 ```lisp
-(asdf:load-system "ailh.session")
+(asdf:load-system "ailh-session")
 ;; 直接创建有界附件仓库并转换为用户内容块
 (let* ((store (make-attachment-store :max-image-bytes (* 2 1024 1024)))
        (attachment (attachment-store-ingest-file store "chart.png" :kind :image))
@@ -771,7 +771,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ;;  :worktrees (:directory ".ailisp-harness/worktrees" :max-worktrees 8))
 
 ;; 程序化注入 browser / computer-use adapter（默认 disabled fail-closed）
-(let* ((browser (ailh.execution.adapters:make-function-browser-adapter
+(let* ((browser (ailh-execution-adapters:make-function-browser-adapter
                  :name :my-browser
                  :functions
                  (list :open (lambda (args) "session-1")
@@ -781,15 +781,15 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
                        :type (lambda (args) "typed")
                        :screenshot (lambda (args) (list :format "png"))
                        :close (lambda (args) "closed"))))
-       (computer (ailh.execution.adapters:make-function-computer-use-adapter
+       (computer (ailh-execution-adapters:make-function-computer-use-adapter
                   :name :my-computer
                   :functions (list :screenshot (lambda (args) "screen"))))
-       (runtime (ailh.runtime:make-runtime
+       (runtime (ailh-runtime:make-runtime
                  :context context
                  :config config
                  :browser-adapter browser
                  :computer-use-adapter computer)))
-  (ailh.runtime:runtime-execution runtime))
+  (ailh-runtime:runtime-execution runtime))
 ```
 
 - 新 `ailh-execution-adapters` 系统（`src/tools/execution-adapters/`）：`<terminal-config>`/`<terminal-manager>`、`<run-code-config>`、`<worktree-config>`/`<worktree-manager>`、`<browser-adapter>`/`<computer-use-adapter>` 协议与 function adapter、`<advanced-execution>` facade/report。
@@ -804,7 +804,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ```lisp
 ;; MCP 高级配置示例（仅 HTTP 支持 :authorization；stdio 禁止）
-(let ((config (ailh.integrations:make-mcp-server-config
+(let ((config (ailh-integrations:make-mcp-server-config
                :id "quant-mcp"
                :transport :http
                :url "https://mcp.example.com/rpc"
@@ -818,18 +818,18 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
                :sampling-max-tokens 1024
                :elicitation-policy :ask)))
   ;; 运行时可用 :mcp-sampling-provider/:mcp-sampling-model 构建 provider 处理器
-  (ailh.integrations:mcp-server-config-authorization config))
+  (ailh-integrations:mcp-server-config-authorization config))
 
 ;; MCP client 高级 API（manager 也提供对应工具）
-(ailh.integrations:mcp-client-list-prompts client)
-(ailh.integrations:mcp-client-get-prompt client "analyze" '(("symbol" . "AAPL")))
-(ailh.integrations:mcp-client-subscribe-resource client "market://quotes/AAPL")
-(ailh.integrations:mcp-client-poll-notifications client :timeout 1.0)
-(ailh.integrations:mcp-client-clear-notifications client)
-(ailh.integrations:mcp-client-set-roots client '("/Users/me/quant-workspace"))
+(ailh-integrations:mcp-client-list-prompts client)
+(ailh-integrations:mcp-client-get-prompt client "analyze" '(("symbol" . "AAPL")))
+(ailh-integrations:mcp-client-subscribe-resource client "market://quotes/AAPL")
+(ailh-integrations:mcp-client-poll-notifications client :timeout 1.0)
+(ailh-integrations:mcp-client-clear-notifications client)
+(ailh-integrations:mcp-client-set-roots client '("/Users/me/quant-workspace"))
 
 ;; MCP manager 注入 elicitation/sampling 处理器（也可由 runtime provider 处理器提供）
-(ailh.integrations:make-mcp-manager
+(ailh-integrations:make-mcp-manager
  :servers (list config)
  :elicitation-handler (lambda (request) (list :action :accept :content (list :confirm t)))
  :sampling-handler (lambda (request) (list :role :assistant
@@ -840,9 +840,9 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ;; 工具：lsp_open_document、lsp_change_document、lsp_close_document、
 ;; lsp_format、lsp_apply_format、lsp_rename、lsp_apply_rename、
 ;; lsp_code_actions、lsp_apply_code_action
-(let ((manager (ailh.integrations:make-lsp-manager
+(let ((manager (ailh-integrations:make-lsp-manager
                 :servers (list lsp-config))))
-  (ailh.integrations:lsp-tool-definitions manager)) ; 14 个工具定义
+  (ailh-integrations:lsp-tool-definitions manager)) ; 14 个工具定义
 ```
 
 - **MCP prompts：** `prompts/list` 分页/描述校验（参数元数据）与 `prompts/get`（字符串参数校验，将 text/resource/resource_link/image/audio 内容投影为有界文本）；manager 在服务端声明 `prompts` 能力时安装 `LIST_PROMPTS`/`GET_PROMPT` 工具。
@@ -857,20 +857,20 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ```lisp
 ;; Provider 能力目录（<model-capability> 新标志与 provider 级 catalog）
-(let* ((capability (ailh.llm.providers:make-model-capability
+(let* ((capability (ailh-llm-providers:make-model-capability
                     :model "my-model"
                     :context-window 64000
                     :supports-tools-p t
                     :supports-tool-choice-p t))
-       (provider (ailh.llm.providers:make-provider-from-config
+       (provider (ailh-llm-providers:make-provider-from-config
                   (list :kind :openai-compatible
                         :id :my-provider
                         :model "my-model"
                         :credential-env "MY_API_KEY"
                         :model-capabilities (list capability)))))
-  (ailh.llm.providers:model-capability-feature-p capability :tool-choice)
-  (ailh.llm.providers:model-capability-plist capability)
-  (ailh.llm.providers:provider-capability-catalog provider))
+  (ailh-llm-providers:model-capability-feature-p capability :tool-choice)
+  (ailh-llm-providers:model-capability-plist capability)
+  (ailh-llm-providers:provider-capability-catalog provider))
 
 ;; Profile 中的模型路由示例
 ;; (:providers ((:kind :deepseek :id :deepseek :model "deepseek-chat" :credential-env "DEEPSEEK_API_KEY")
@@ -881,36 +881,36 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ;;                  :fallback-on (:timeout :rate-limit :transient)))
 ;;  :provider-id :auto)
 ;; 程序化路由（目标 provider 必须已在 registry 中）
-(let* ((registry (ailh.llm:make-provider-registry :providers (list provider)))
-       (route (ailh.llm.providers:make-routing-provider
+(let* ((registry (ailh-llm:make-provider-registry :providers (list provider)))
+       (route (ailh-llm-providers:make-routing-provider
                :id :auto
                :targets '((:provider-id :my-provider :model "my-model"))
                :fallback-on '(:timeout :transient)
                :registry registry)))
-  (ailh.llm:provider-registry-register registry route)
-  (ailh.llm.providers:routing-provider-last-attempts route))
+  (ailh-llm:provider-registry-register registry route)
+  (ailh-llm-providers:routing-provider-last-attempts route))
 
 ;; 单用户 loopback 控制客户端
 #+sbcl
-(let ((client (ailh.control:connect-control-socket-client
+(let ((client (ailh-control:connect-control-socket-client
                :host "127.0.0.1" :port 12345 :token "secret" :timeout 5)))
   (unwind-protect
        (progn
-         (ailh.control:control-client-ping client)
-         (ailh.control:control-client-call
+         (ailh-control:control-client-ping client)
+         (ailh-control:control-client-call
           client :session/create :params '(:id "remote-s1"))
-         (ailh.control:control-client-follow client :after 0 :limit 20))
-    (ailh.control:control-client-close client)))
+         (ailh-control:control-client-follow client :after 0 :limit 20))
+    (ailh-control:control-client-close client)))
 
 ;; OTLP traces/metrics（会话日志事件 -> payload 或直接导出）
-(let* ((exporter (ailh.observability:make-otlp-exporter
+(let* ((exporter (ailh-observability:make-otlp-exporter
                   :endpoint "http://127.0.0.1:4318/v1/logs"))
-       (events (ailh.session:session-log-events log)))
-  (ailh.observability:session-telemetry-summary events)
-  (ailh.observability:otlp-trace-payload exporter events :session-id "s1")
-  (ailh.observability:otlp-metrics-payload exporter events :session-id "s1")
-  (ailh.observability:otlp-export-traces exporter events :session-id "s1")
-  (ailh.observability:otlp-export-metrics exporter events :session-id "s1"))
+       (events (ailh-session:session-log-events log)))
+  (ailh-observability:session-telemetry-summary events)
+  (ailh-observability:otlp-trace-payload exporter events :session-id "s1")
+  (ailh-observability:otlp-metrics-payload exporter events :session-id "s1")
+  (ailh-observability:otlp-export-traces exporter events :session-id "s1")
+  (ailh-observability:otlp-export-metrics exporter events :session-id "s1"))
 ```
 
 - **能力目录：** 新增能力标志 `:supports-streaming-v2-p`、`:supports-system-prompt-p`、`:supports-temperature-p`、`:supports-max-tokens-p`、`:supports-tool-choice-p`、`:supports-parallel-tool-calls-p`；`model-capability-feature-p`/`model-capability-features`/`model-capability-plist`、`provider-adapter-features`、`provider-capability-catalog`。runtime `runtime-model-report` 增加 `:provider-catalog`；CLI `model` 展示新标志/provider features/路由目标与 fallback 策略。能力仍是 advisory 元数据，不是协议保证。
@@ -944,10 +944,10 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 协议特性：本地 bearer token、事件环形缓冲和游标重连（落后会返回 `resync-required`，需重新取 snapshot）、异步运行、审批/问答等待、stdio 和仅绑定 `127.0.0.1` 的 TCP 传输。Lisp 中可直接使用：
 
 ```lisp
-(asdf:load-system "ailh.control")
-(let* ((host (ailh.control:make-control-host
+(asdf:load-system "ailh-control")
+(let* ((host (ailh-control:make-control-host
               :auth-token "local-secret"))
-       (response (ailh.control:control-host-call host :snapshot)))
+       (response (ailh-control:control-host-call host :snapshot)))
   (getf response :ok))
 ```
 
@@ -969,7 +969,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - `M-x ailisp-harness-prompt-pending-approvals`（逐个弹出 `y-or-n-p` 审批）
 - `M-x ailisp-harness-prompt`（向指定 agent 发送 prompt）
 
-默认通过 SLY/SLIME 调用 `ailh.control:control-default-call`；也可设置 `ailisp-harness-protocol-transport-function` 注入自定义协议 transport，或 `ailisp-harness-eval-function` 注入自定义求值器。连接前需在 Lisp 镜像中安装默认 control host。Buffer 为只读文本，刷新由命令触发（无实时推送）。
+默认通过 SLY/SLIME 调用 `ailh-control:control-default-call`；也可设置 `ailisp-harness-protocol-transport-function` 注入自定义协议 transport，或 `ailisp-harness-eval-function` 注入自定义求值器。连接前需在 Lisp 镜像中安装默认 control host。Buffer 为只读文本，刷新由命令触发（无实时推送）。
 
 ## 7. 观测、诊断与导出
 
@@ -996,7 +996,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M35 + RFC-0002 多模态内容块、RFC-0003 任务生命周期与 RFC-0005 协作层/高级选择与持久化补齐）：`check.sh` 通过，零编译警告，9836 FiveAM checks（9834 pass，2 个 opt-in live provider skip，0 fail；`:ailh.acceptance` 66 checks、`:ailh.live-acceptance` 95 checks、`:ailh.market-mcp` 88 checks、`:ailh.docs` 23 checks、`:ailh.services` 16 checks、`:ailh.json` 30 checks、`:ailh.transport` 27 checks、`:ailh.configuration` 94 checks、`:ailh.platform` 64 checks、`:ailh.event.registry` 136 checks、`:ailh.multimodal.m25` 213 checks、`:ailh.llm.stream` 279 checks、`:ailh.m31` 278 checks、`:ailh.m32` 682 checks、`:ailh.m33` 342 checks、`:ailh.m34` 203 checks、`:ailh.m35` 782 checks、`:ailh.architecture` 699 checks），6 个 Emacs ERT 测试，文档一致性检查（16 headings、11 code blocks、62 relative links），benchmark、覆盖率门禁（66.9%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M35 + RFC-0002 多模态内容块、RFC-0003 任务生命周期与 RFC-0005 协作层/高级选择与持久化补齐）：`check.sh` 通过，零编译警告，9836 FiveAM checks（9834 pass，2 个 opt-in live provider skip，0 fail；`:ailh-acceptance` 66 checks、`:ailh-live-acceptance` 95 checks、`:ailh-market-mcp` 88 checks、`:ailh-docs` 23 checks、`:ailh-services` 16 checks、`:ailh-json` 30 checks、`:ailh-transport` 27 checks、`:ailh-configuration` 94 checks、`:ailh-platform` 64 checks、`:ailh-event-registry` 136 checks、`:ailh-multimodal-m25` 213 checks、`:ailh-llm-stream` 279 checks、`:ailh-m31` 278 checks、`:ailh-m32` 682 checks、`:ailh-m33` 342 checks、`:ailh-m34` 203 checks、`:ailh-m35` 782 checks、`:ailh-architecture` 699 checks），6 个 Emacs ERT 测试，文档一致性检查（16 headings、11 code blocks、62 relative links），benchmark、覆盖率门禁（66.9%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 应用服务层与控制/CLI 拆分（M29）
 
@@ -1047,7 +1047,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ### 8.1 端到端验收与性能/稳定性基线
 
-- **离线端到端验收**：`./scripts/check-acceptance.sh` 运行 `:ailh.acceptance`，通过真实 `scripts/ailisp-harness` 子进程、本地 HTTP OpenAI-compatible 模拟 provider（真实 curl/SSE）、内置 `write`/`read` 工具、文件会话持久化/恢复/导出/投影、交互式审批/`bash` 沙箱、MCP stdio profile 接线，以及真实 OTLP HTTP traces/metrics 导出，验证完整用户链路。无需外部 API key 或网络；真实模型/行情验收的检查清单见 [acceptance.md](./acceptance.md)。
+- **离线端到端验收**：`./scripts/check-acceptance.sh` 运行 `:ailh-acceptance`，通过真实 `scripts/ailisp-harness` 子进程、本地 HTTP OpenAI-compatible 模拟 provider（真实 curl/SSE）、内置 `write`/`read` 工具、文件会话持久化/恢复/导出/投影、交互式审批/`bash` 沙箱、MCP stdio profile 接线，以及真实 OTLP HTTP traces/metrics 导出，验证完整用户链路。无需外部 API key 或网络；真实模型/行情验收的检查清单见 [acceptance.md](./acceptance.md)。
 - **性能/稳定性基线**：`./scripts/bench.sh`（可选 `TURNS` 和 `ITERATIONS`，默认 40 和 2）除合成会话 projection/search/fixture 外，还执行 agent loop（真实内置工具执行）、runtime 组装/幂等关闭、文件会话持久化/重开、OTLP trace/metric 推导等 10 轮工作负载。门禁只断言确定性 digest 与结构不变量（不比较实际耗时），避免机器速度导致的 flaky；测量方法与当前机器基线见 [performance.md](./performance.md)。
 - **用户验收清单**：普通用户可先按 [acceptance.md](./acceptance.md) 的 manual checklist 验证 CLI/profile/provider、量化分析提示词、会话生命周期、MCP/LSP、交互审批、远程 loopback 控制与 OTLP 导出。
 
@@ -1077,7 +1077,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
   --price-input-per-million 0.27 --price-output-per-million 1.10 --price-currency USD
 ```
 
-- **验证结果**：成功时输出 `VERIFY_OK=1`、MCP 调用/成功次数与工具名、`FINAL_RESPONSE_TOTAL_TOKENS`（`run.finished` 中最后一次模型响应的 token 数）、会话累计 token 统计（`PROMPT_TOKENS`、`COMPLETION_TOKENS`、`TOTAL_TOKENS`、`RESPONSES_WITH_USAGE`、`RESPONSES_WITHOUT_USAGE`）、价格与费用估算字段（或 `PRICE_*_PER_MILLION=unset`、`ESTIMATED_COST=unavailable`）、最终回答和 `LIVE_ACCEPTANCE_PASSED=1`；会话保留在 profile 的 session 目录，设置 `LISP_HARNESS_LIVE_OUTPUT_DIR` 时额外保存 NDJSON 事件和 Markdown transcript。该脚本不在 `./scripts/check.sh` 中运行；确定性测试套件 `:ailh.live-acceptance`（95 checks）覆盖 skip gate、费用提示/dry-run、模板 preflight、provider mismatch、价格校验/估算、无价格时 unavailable 行为，以及本地 mock provider+MCP 的完整编排，不会调用外部网络。
+- **验证结果**：成功时输出 `VERIFY_OK=1`、MCP 调用/成功次数与工具名、`FINAL_RESPONSE_TOTAL_TOKENS`（`run.finished` 中最后一次模型响应的 token 数）、会话累计 token 统计（`PROMPT_TOKENS`、`COMPLETION_TOKENS`、`TOTAL_TOKENS`、`RESPONSES_WITH_USAGE`、`RESPONSES_WITHOUT_USAGE`）、价格与费用估算字段（或 `PRICE_*_PER_MILLION=unset`、`ESTIMATED_COST=unavailable`）、最终回答和 `LIVE_ACCEPTANCE_PASSED=1`；会话保留在 profile 的 session 目录，设置 `LISP_HARNESS_LIVE_OUTPUT_DIR` 时额外保存 NDJSON 事件和 Markdown transcript。该脚本不在 `./scripts/check.sh` 中运行；确定性测试套件 `:ailh-live-acceptance`（95 checks）覆盖 skip gate、费用提示/dry-run、模板 preflight、provider mismatch、价格校验/估算、无价格时 unavailable 行为，以及本地 mock provider+MCP 的完整编排，不会调用外部网络。
 
 ### 8.3 可选行情 MCP 适配示例与健康检查（不需要 LLM API Key）
 
@@ -1096,7 +1096,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ```
 
   输出包含 `TOOL_CALL_ID`、`TOOL_CALL_OK`、`TOOL_RESULT_LENGTH` 和截断到 500 字符单行的 `TOOL_RESULT_PREVIEW`，失败时输出 `TOOL_CALL_ERROR`；最终 `MARKET_MCP_HEALTH_OK=true|false`。退出码 0 表示所选 server ready 且有可用工具（如调用工具则调用成功），1 表示不健康或配置/profile 失败，2 表示用法错误。`--profile`/`--server`/`--call-tool`/`--arguments` 也可分别用 `LISP_HARNESS_MARKET_MCP_PROFILE`/`LISP_HARNESS_MARKET_MCP_SERVER`/`LISP_HARNESS_MARKET_MCP_TOOL`/`LISP_HARNESS_MARKET_MCP_TOOL_ARGUMENTS` 提供。若 profile 使用 `:approval-policy :never`，写工具会 fail-closed；只读工具需要 `:auto-approve-read-only-p t`（或相应审批配置）。在真实 live 验收前建议先跑该健康检查，以免把 MCP 配置问题误判为模型问题。
-- **离线测试**：确定性套件 `:ailh.market-mcp`（88 checks）覆盖命令用法/校验、healthy server 的 allow/deny 过滤、受控只读工具调用、被拒绝/非法工具调用、degraded server 诊断、环境变量默认值，以及示例 profile/wrapper 的语法与行为；不会访问外部行情网络。
+- **离线测试**：确定性套件 `:ailh-market-mcp`（88 checks）覆盖命令用法/校验、healthy server 的 allow/deny 过滤、受控只读工具调用、被拒绝/非法工具调用、degraded server 诊断、环境变量默认值，以及示例 profile/wrapper 的语法与行为；不会访问外部行情网络。
 
 ## 9. 已知限制与注意事项
 

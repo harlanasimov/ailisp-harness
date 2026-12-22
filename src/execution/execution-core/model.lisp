@@ -1,4 +1,4 @@
-(in-package #:ailh.execution.core)
+(in-package #:ailh-execution-core)
 
 (defun %execution-invalid-request (reason)
   (error 'invalid-execution-request :reason reason))

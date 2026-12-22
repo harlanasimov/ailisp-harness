@@ -1,8 +1,8 @@
-(defpackage #:ailh.telemetry
+(defpackage #:ailh-telemetry
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:platform-now
                 #:platform-universal-time
                 #:make-lock

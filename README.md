@@ -277,9 +277,9 @@ ailisp-harness/
 ├── emacs/               # Emacs interface and ERT tests
 ├── plugins/             # Example plugin
 ├── ailh.asd             # Product entry point + sibling system loader
-├── ailh.*.asd           # Capability and product ASDF systems
-├── ailh.plugin.example.asd
-└── ailh.tests.asd
+├── ailh-*.asd           # Capability and product ASDF systems
+├── ailh-plugin-example.asd
+└── ailh-tests.asd
 ```
 
 ## Documentation

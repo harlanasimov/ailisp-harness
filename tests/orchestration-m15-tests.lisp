@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.orchestration.m15)
+(in-suite :ailh-orchestration-m15)
 
 (defun m15-write-skill (directory id content &key name keywords)
   (let ((path (merge-pathnames (make-pathname :name "skill" :type "sexp")

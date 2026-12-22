@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.session"
+(asdf:defsystem "ailh-session"
   :description "AILisp Harness sessions, attachments, and persistence."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel" "ailh.foundation" "ailh.llm" "ailh.tools" "ailh.agent")
+  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-tools" "ailh-agent")
   :pathname "src/session"
   :serial t
   :components (

@@ -8,18 +8,18 @@
        (root (uiop:pathname-parent-directory-pathname scripts-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
-    (asdf:load-system "ailh.control")
-    (asdf:load-system "ailh.tools")))
+    (asdf:load-system "ailh-control")
+    (asdf:load-system "ailh-tools")))
 
-(defpackage #:ailh.market.mcp.health
+(defpackage #:ailh-market-mcp-health
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:make-context)
-  (:import-from #:ailh.management
+  (:import-from #:ailh-management
                 #:compose-profile
                 #:profile-composition-effective
                 #:profile-composition-base-directory)
-  (:import-from #:ailh.runtime
+  (:import-from #:ailh-runtime
                 #:make-runtime
                 #:runtime-config-from-profile-plist
                 #:runtime-config-mcp-servers
@@ -28,22 +28,22 @@
                 #:runtime-tool-registry
                 #:runtime-tool-executor
                 #:runtime-close)
-  (:import-from #:ailh.integrations
+  (:import-from #:ailh-integrations
                 #:mcp-server-config-id
                 #:mcp-tool-id)
-  (:import-from #:ailh.llm.providers
+  (:import-from #:ailh-llm-providers
                 #:json-decode
                 #:json-object-p
                 #:json-object-entries
                 #:json-array-p
                 #:json-array-items)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:tool-registry-find
                 #:execute-tool-call
                 #:make-tool-call
                 #:make-tool-execution-context))
 
-(in-package #:ailh.market.mcp.health)
+(in-package #:ailh-market-mcp-health)
 
 (defun %nonempty (value)
   (when (stringp value)

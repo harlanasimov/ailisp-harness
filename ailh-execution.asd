@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.execution"
+(asdf:defsystem "ailh-execution"
   :description "AILisp Harness security and execution core."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel")
+  :depends-on ("ailh-kernel")
   :pathname "src/execution"
   :serial t
   :components (

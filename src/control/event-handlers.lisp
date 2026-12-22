@@ -1,4 +1,4 @@
-(in-package #:ailh.control)
+(in-package #:ailh-control)
 
 (defun %control-map-pre-step (host agent-id info)
   (let* ((run *control-current-run*)

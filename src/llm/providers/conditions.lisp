@@ -1,4 +1,4 @@
-(in-package #:ailh.llm.providers)
+(in-package #:ailh-llm-providers)
 
 (define-condition invalid-credential-reference (provider-adapter-error)
   ()

@@ -1,10 +1,10 @@
-(in-package #:ailh.runtime)
+(in-package #:ailh-runtime)
 
 ;;; Runtime assembly: tools, context governance, MCP/LSP managers, agent factory
 
-(defparameter +runtime-context-key+ :ailh.runtime/runtime)
-(defparameter +runtime-tool-registry-context-key+ :ailh.runtime/tool-registry)
-(defparameter +runtime-tool-executor-context-key+ :ailh.runtime/tool-executor)
+(defparameter +runtime-context-key+ :ailh-runtime/runtime)
+(defparameter +runtime-tool-registry-context-key+ :ailh-runtime/tool-registry)
+(defparameter +runtime-tool-executor-context-key+ :ailh-runtime/tool-executor)
 
 (defclass <runtime> ()
   ((config :initarg :config :reader runtime-config)
@@ -730,8 +730,8 @@ session creation/checkpointing remains host-owned."
     :security
     (let ((manager (runtime-security-manager runtime)))
       (and manager (list :name (security-manager-name manager)
-                         :policies (mapcar #'ailh.security:security-policy-id
-                                           (ailh.security:security-manager-policies manager)))))
+                         :policies (mapcar #'ailh-security:security-policy-id
+                                           (ailh-security:security-manager-policies manager)))))
     :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime))
     :model-gateway (and (runtime-model-gateway runtime)
@@ -791,8 +791,8 @@ session creation/checkpointing remains host-owned."
           :security
           (let ((manager (runtime-security-manager runtime)))
             (and manager (list :name (security-manager-name manager)
-                               :policies (mapcar #'ailh.security:security-policy-id
-                                                 (ailh.security:security-manager-policies manager)))))
+                               :policies (mapcar #'ailh-security:security-policy-id
+                                                 (ailh-security:security-manager-policies manager)))))
           :mcp mcp
           :lsp lsp
           :model-gateway (and (runtime-model-gateway runtime)

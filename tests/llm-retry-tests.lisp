@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.llm.retry)
+(in-suite :ailh-llm-retry)
 
 (test retry-policy-defaults-validation-and-delay
   (let ((policy (make-retry-policy)))

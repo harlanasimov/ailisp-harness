@@ -1,4 +1,4 @@
-(in-package #:ailh.ir)
+(in-package #:ailh-ir)
 
 (define-condition tool-error (harness-error)
   ()

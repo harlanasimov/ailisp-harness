@@ -1,6 +1,6 @@
-(defpackage #:ailh.orchestration
+(defpackage #:ailh-orchestration
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<context>
                 #:make-context
@@ -14,7 +14,7 @@
                 #:scope-child
                 #:scope-disposed-p
                 #:scope-dispose)
-  (:import-from #:ailh.security
+  (:import-from #:ailh-security
                 #:<security-manager>
                 #:<security-request>
                 #:<security-principal>
@@ -27,14 +27,14 @@
                 #:policy-decision-data
                 #:policy-decision-constraint
                 #:security-manager-name)
-  (:import-from #:ailh.execution.core
+  (:import-from #:ailh-execution-core
                 #:<execution-usage-ledger>
                 #:execution-usage-ledger-records
                 #:execution-usage-ledger-agent-usage
                 #:execution-usage-ledger-principal-usage
                 #:execution-usage-ledger-snapshot
                 #:execution-result-usage)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:<tool-executor>
                 #:make-tool-executor
                 #:<tool-registry>
@@ -56,7 +56,7 @@
                 #:tool-executor-register
                 #:tool-executor-register-permission
                 #:execute-tool-call)
-  (:import-from #:ailh.llm
+  (:import-from #:ailh-llm
                 #:<message>
                 #:make-user-message
                 #:message-content
@@ -67,7 +67,7 @@
                 #:provider-registry-missing
                 #:make-provider-registry
                 #:install-provider-registry)
-  (:import-from #:ailh.agent
+  (:import-from #:ailh-agent
                 #:<agent>
                 #:make-agent
                 #:run-agent
@@ -109,7 +109,7 @@
                 #:agent-run-result-final-message
                 #:agent-run-result-stop-reason
                 #:agent-run-result-turns)
-  (:import-from #:ailh.session
+  (:import-from #:ailh-session
                 #:<session-handle>
                 #:make-session-checkpoint-function
                 #:session-handle-log
@@ -126,7 +126,7 @@
                 #:<session-backend>
                 #:<memory-session-backend>
                 #:make-memory-session-backend)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-now
                 #:make-platform-deadline

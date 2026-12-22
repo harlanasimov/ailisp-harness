@@ -1,6 +1,6 @@
-(defpackage #:ailh.config
+(defpackage #:ailh-config
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error)
   (:documentation "Declarative configuration schema registry, validation, normalization, and effective dumps.")
   (:export

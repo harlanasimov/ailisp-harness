@@ -1,4 +1,4 @@
-(in-package #:ailh.transport)
+(in-package #:ailh-transport)
 
 (defvar *http-configuration-error-condition* 'http-configuration-error
   "Condition class signaled when an HTTP request fails validation.")

@@ -1,6 +1,6 @@
-(defpackage #:ailh.management
+(defpackage #:ailh-management
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<kernel>
                 #:make-kernel
@@ -65,13 +65,13 @@
                 #:plugin-descriptor-compatibility-report
                 #:plugin-bundle-report
                 #:load-plugin-system)
-  (:import-from #:ailh.config
+  (:import-from #:ailh-config
                 #:config-schema-domain-keys
                 #:config-schema-domain-plists
                 #:default-config-schema-registry
                 #:config-schema-domain-names
                 #:validate-config-plist)
-  (:import-from #:ailh.runtime
+  (:import-from #:ailh-runtime
                 #:+runtime-default-bundles+
                 #:runtime-bundle-definitions
                 #:runtime-bundle-report

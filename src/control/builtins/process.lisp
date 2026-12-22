@@ -1,4 +1,4 @@
-(in-package #:ailh.builtins)
+(in-package #:ailh-builtins)
 
 (defparameter +builtin-max-shell-output-bytes+ 1048576)
 

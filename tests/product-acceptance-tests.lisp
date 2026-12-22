@@ -1,10 +1,10 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-posix))
 
-(in-suite :ailh.acceptance)
+(in-suite :ailh-acceptance)
 
 ;;; Helpers
 

@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.dynamic)
+(in-suite :ailh-dynamic)
 
 (test register-during-running-does-not-auto-start
   (let* ((kernel (make-kernel))

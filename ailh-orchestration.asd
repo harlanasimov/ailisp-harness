@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.orchestration"
+(asdf:defsystem "ailh-orchestration"
   :description "AILisp Harness orchestration, coordination, and workflows."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel" "ailh.execution" "ailh.tools" "ailh.llm" "ailh.agent" "ailh.session")
+  :depends-on ("ailh-kernel" "ailh-execution" "ailh-tools" "ailh-llm" "ailh-agent" "ailh-session")
   :pathname "src/orchestration"
   :serial t
   :components (

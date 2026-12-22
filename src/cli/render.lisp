@@ -1,4 +1,4 @@
-(in-package #:ailh.cli)
+(in-package #:ailh-cli)
 
 ;;; CLI rendering, protocol helpers, and stream plumbing
 

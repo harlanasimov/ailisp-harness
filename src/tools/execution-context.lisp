@@ -1,4 +1,4 @@
-(in-package #:ailh.tools)
+(in-package #:ailh-tools)
 
 (defgeneric tool-cancellation-requested-p (token)
   (:documentation "Return true when TOKEN requests cooperative tool cancellation.

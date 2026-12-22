@@ -1,4 +1,4 @@
-(in-package #:ailh.kernel)
+(in-package #:ailh-kernel)
 
 (defgeneric plugin-id (plugin)
   (:documentation "Return the unique, non-nil symbol identifier of PLUGIN."))

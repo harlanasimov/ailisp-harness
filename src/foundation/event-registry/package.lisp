@@ -1,6 +1,6 @@
-(defpackage #:ailh.event.registry
+(defpackage #:ailh-event-registry
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error)
   (:documentation "Declarative session-event descriptors, versioning/upcasting, and consumer handler registry.")
   (:export

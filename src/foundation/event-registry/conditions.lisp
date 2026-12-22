@@ -1,4 +1,4 @@
-(in-package #:ailh.event.registry)
+(in-package #:ailh-event-registry)
 
 (define-condition event-registry-error (harness-error)
   ((reason :initarg :reason

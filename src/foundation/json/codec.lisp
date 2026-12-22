@@ -1,4 +1,4 @@
-(in-package #:ailh.json)
+(in-package #:ailh-json)
 
 (defstruct (<json-object> (:constructor make-json-object (&optional entries))
                           (:copier nil)

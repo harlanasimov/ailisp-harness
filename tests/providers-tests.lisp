@@ -1,9 +1,9 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-bsd-sockets))
 
-(in-suite :ailh.llm.providers)
+(in-suite :ailh-llm-providers)
 
 ;;; Test utilities
 

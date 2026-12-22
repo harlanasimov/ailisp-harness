@@ -1,4 +1,4 @@
-(in-package #:ailh.kernel)
+(in-package #:ailh-kernel)
 
 (defun %dependent-plugin-ids (kernel plugin-id &key started-only)
   (let ((dependents '()))

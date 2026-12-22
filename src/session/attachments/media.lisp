@@ -1,4 +1,4 @@
-(in-package #:ailh.attachments)
+(in-package #:ailh-attachments)
 
 ;;; Image sniffing and media-type helpers
 

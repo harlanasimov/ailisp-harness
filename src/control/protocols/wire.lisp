@@ -1,4 +1,4 @@
-(in-package #:ailh.protocols)
+(in-package #:ailh-protocols)
 
 ;;; JSON <-> safe control wire data conversion
 

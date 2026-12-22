@@ -1,6 +1,6 @@
-(defpackage #:ailh.agent.lifecycle
+(defpackage #:ailh-agent-lifecycle
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:compare-versions
@@ -10,17 +10,17 @@
                 #:context-get
                 #:context-has-p
                 #:context-remove)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
                 #:platform-now)
-  (:import-from #:ailh.ir
+  (:import-from #:ailh-ir
                 #:<tool-call>
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments)
-  (:import-from #:ailh.llm
+  (:import-from #:ailh-llm
                 #:<message>
                 #:make-message
                 #:message-role
@@ -28,7 +28,7 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name)
-  (:import-from #:ailh.agent
+  (:import-from #:ailh-agent
                 #:<agent>
                 #:make-agent
                 #:run-agent
@@ -60,7 +60,7 @@
                 #:agent-run-result-final-message
                 #:agent-run-result-turns
                 #:agent-run-result-last-response)
-  (:import-from #:ailh.persistence
+  (:import-from #:ailh-persistence
                 #:persistence-now
                 #:persistence-digest
                 #:make-memory-checkpoint-store

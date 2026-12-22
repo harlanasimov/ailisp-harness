@@ -1,4 +1,4 @@
-(in-package #:ailh.services)
+(in-package #:ailh-services)
 
 (defparameter +cli-version+ +ailisp-harness-version+)
 

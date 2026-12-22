@@ -1,6 +1,6 @@
-(in-package #:ailh.plugin.example)
+(in-package #:ailh-plugin-example)
 
-(defconstant +greeting-service-key+ :ailh.plugin.example/greeting
+(defconstant +greeting-service-key+ :ailh-plugin-example/greeting
   "Context key under which the example plugin publishes its greeting service.")
 
 (defclass <greeting-service> ()

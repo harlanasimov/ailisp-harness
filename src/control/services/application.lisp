@@ -1,4 +1,4 @@
-(in-package #:ailh.services)
+(in-package #:ailh-services)
 
 ;;; Headless profile resolution and application service facade
 

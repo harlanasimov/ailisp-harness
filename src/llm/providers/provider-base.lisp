@@ -1,4 +1,4 @@
-(in-package #:ailh.llm.providers)
+(in-package #:ailh-llm-providers)
 
 ;;; Model capabilities
 

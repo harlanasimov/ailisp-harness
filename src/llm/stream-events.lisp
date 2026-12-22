@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 (defparameter +content-block-types+
   '(:text :reasoning :image :file :audio :video :document :json

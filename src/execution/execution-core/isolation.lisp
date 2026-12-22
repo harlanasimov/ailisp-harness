@@ -1,4 +1,4 @@
-(in-package #:ailh.execution.core)
+(in-package #:ailh-execution-core)
 
 ;;; Backend isolation and resource quota plan boundary
 

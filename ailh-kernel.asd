@@ -1,4 +1,4 @@
-(asdf:defsystem "ailh.kernel"
+(asdf:defsystem "ailh-kernel"
   :description "AILisp Harness minimal plugin kernel."
   :version (:read-file-line "VERSION")
   :pathname "src/kernel"

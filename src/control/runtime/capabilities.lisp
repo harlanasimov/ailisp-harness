@@ -1,9 +1,9 @@
-(in-package #:ailh.runtime)
+(in-package #:ailh-runtime)
 
 (defparameter +runtime-capability-registry-context-key+
-  :ailh.runtime/capability-registry)
+  :ailh-runtime/capability-registry)
 (defparameter +runtime-agent-manager-context-key+
-  :ailh.runtime/agent-manager)
+  :ailh-runtime/agent-manager)
 
 (defun %capability-contract-version-valid-p (version)
   (and (stringp version)

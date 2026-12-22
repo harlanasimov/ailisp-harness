@@ -1,4 +1,4 @@
-(in-package #:ailh.agent.lifecycle)
+(in-package #:ailh-agent-lifecycle)
 
 (define-condition agent-lifecycle-error (harness-error)
   ()

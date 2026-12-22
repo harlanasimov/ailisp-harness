@@ -1,4 +1,4 @@
-(in-package #:ailh.observability)
+(in-package #:ailh-observability)
 
 (define-condition observability-error (harness-error)
   ((reason :initarg :reason :reader observability-error-reason))

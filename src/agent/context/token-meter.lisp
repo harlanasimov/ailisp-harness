@@ -1,4 +1,4 @@
-(in-package #:ailh.context)
+(in-package #:ailh-context)
 
 (defclass <context-budget> ()
   ((name :initarg :name

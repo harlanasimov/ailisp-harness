@@ -1,4 +1,4 @@
-(in-package #:ailh.context)
+(in-package #:ailh-context)
 
 (defun %invalid-prompt (reason)
   (error 'invalid-prompt-section :reason reason))

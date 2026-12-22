@@ -1,4 +1,4 @@
-(in-package #:ailh.integrations)
+(in-package #:ailh-integrations)
 
 ;;; LSP document synchronization and guarded editing helpers
 

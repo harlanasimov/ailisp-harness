@@ -1,6 +1,6 @@
-(defpackage #:ailh.runtime
+(defpackage #:ailh-runtime
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:<context>
@@ -14,10 +14,10 @@
                 #:plugin-stop
                 #:plugin-health
                 #:plugin-dispose)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock)
-  (:import-from #:ailh.agent.lifecycle
+  (:import-from #:ailh-agent-lifecycle
                 #:<agent-manager>
                 #:make-agent-manager
                 #:register-managed-agent-definition
@@ -42,13 +42,13 @@
                 #:find-agent-instance
                 #:find-agent-run
                 #:list-agent-runs)
-  (:import-from #:ailh.config
+  (:import-from #:ailh-config
                 #:config-schema-domain-keys
                 #:config-schema-domain-plists
                 #:default-config-schema-registry
                 #:validate-config-keys
                 #:validate-config-plist)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:<tool-registry>
                 #:make-tool-registry
                 #:tool-registry-ids
@@ -61,7 +61,7 @@
                 #:<sandbox-policy>
                 #:make-sandbox-policy
                 #:sandbox-policy-summary)
-  (:import-from #:ailh.llm
+  (:import-from #:ailh-llm
                 #:make-system-message
                 #:make-user-message
                 #:make-assistant-message
@@ -82,7 +82,7 @@
                 #:provider-registry-ids
                 #:provider-registry-missing
                 #:unknown-provider)
-  (:import-from #:ailh.agent
+  (:import-from #:ailh-agent
                 #:<agent>
                 #:make-agent
                 #:make-session-log
@@ -90,11 +90,11 @@
                 #:session-log-append
                 #:session-log-model-messages
                 #:make-message-event)
-  (:import-from #:ailh.session
+  (:import-from #:ailh-session
                 #:make-session-checkpoint-function
                 #:make-memory-session-backend
                 #:make-file-session-backend)
-  (:import-from #:ailh.context
+  (:import-from #:ailh-context
                 #:invalid-prompt-section
                 #:invalid-prompt-registry
                 #:invalid-workspace-instructions
@@ -145,7 +145,7 @@
                 #:make-file-content-store
                 #:file-content-store-directory
                 #:make-context-governor)
-  (:import-from #:ailh.orchestration
+  (:import-from #:ailh-orchestration
                 #:<skill-registry>
                 #:make-skill-registry
                 #:load-skill-registry
@@ -202,7 +202,7 @@
                 #:context-orchestration-runtime
                 #:+orchestration-runtime-context-key+
                 #:project-orchestration-state)
-  (:import-from #:ailh.llm.providers
+  (:import-from #:ailh-llm-providers
                 #:provider-model-capabilities
                 #:provider-model-capability
                 #:provider-config-summary
@@ -221,7 +221,7 @@
                 #:model-capability-metadata
                 #:model-capability-plist
                 #:provider-capability-catalog)
-  (:import-from #:ailh.integrations
+  (:import-from #:ailh-integrations
                 #:integration-error
                 #:invalid-integration-config
                 #:<mcp-server-config>
@@ -268,16 +268,16 @@
                 #:lsp-manager-diagnostics
                 #:lsp-navigation-tool-definitions
                 #:lsp-tool-definitions)
-  (:import-from #:ailh.security
+  (:import-from #:ailh-security
                 #:<security-manager>
                 #:default-security-manager
                 #:install-security-manager
                 #:security-manager-name)
-  (:import-from #:ailh.execution.core
+  (:import-from #:ailh-execution-core
                 #:<execution-service>
                 #:install-execution-service
                 #:execution-service-health)
-  (:import-from #:ailh.execution.adapters
+  (:import-from #:ailh-execution-adapters
                 #:<advanced-execution>
                 #:make-advanced-execution
                 #:advanced-execution-close
@@ -299,7 +299,7 @@
                 #:+worktree-config-keys+
                 #:make-worktree-config
                 #:worktree-config-effective-plist)
-  (:import-from #:ailh.attachments
+  (:import-from #:ailh-attachments
                 #:+attachment-max-files+
                 #:+attachment-max-image-bytes+
                 #:+attachment-max-file-bytes+
@@ -307,7 +307,7 @@
                 #:<attachment-store>
                 #:make-attachment-store
                 #:attachment-store-summary)
-  (:import-from #:ailh.builtins
+  (:import-from #:ailh-builtins
                 #:<web-config>
                 #:make-web-config
                 #:web-config-enabled-p

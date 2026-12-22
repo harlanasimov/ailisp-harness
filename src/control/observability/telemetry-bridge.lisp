@@ -1,4 +1,4 @@
-(in-package #:ailh.observability)
+(in-package #:ailh-observability)
 
 ;;; Optional OTLP/HTTP exporter bridge for the generic telemetry collector model
 

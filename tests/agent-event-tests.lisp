@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.agent.events)
+(in-suite :ailh-agent-events)
 
 (defun event-test-provider-context (provider)
   (let ((context (make-context)))

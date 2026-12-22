@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.agent.lifecycle"
+(asdf:defsystem "ailh-agent-lifecycle"
   :description "AILisp Harness agent definition and run lifecycle."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel" "ailh.foundation" "ailh.llm" "ailh.agent" "ailh.session")
+  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-agent" "ailh-session")
   :pathname "src/agent-lifecycle"
   :serial t
   :components (

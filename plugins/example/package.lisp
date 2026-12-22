@@ -1,6 +1,6 @@
-(defpackage #:ailh.plugin.example
+(defpackage #:ailh-plugin-example
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:<plugin>
                 #:+ailisp-harness-version+
                 #:context-remove

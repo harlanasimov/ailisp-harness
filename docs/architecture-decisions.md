@@ -366,7 +366,7 @@ adapters will vary by API and transport and must not leak into kernel or agent
 logic.
 
 **Decision:** Implement the LLM abstraction in a separate ASDF system
-`ailh-llm` (package `ailh.llm`) that depends on `ailh`
+`ailh-llm` (package `ailh-llm`) that depends on `ailh`
 for context and diagnostics. Model messages, token usage, completion requests,
 completion responses, and stream events as validated CLOS value objects.
 Expose generic functions `provider-complete` and `provider-stream` on
@@ -986,7 +986,7 @@ configuration untouched.
 - Abstract evaluation through `ailisp-harness--eval`, which uses
   `ailisp-harness-eval-function` when set, else `sly-eval` when available, else
   `slime-eval`, else signals `user-error`. Commands build quoted Lisp forms
-  calling `ailh.control:render-*` and display formatted results in
+  calling `ailh-control:render-*` and display formatted results in
   fixed named buffers; empty interactive prompts pass NIL to select first
   entries.
 - Store each buffer's refresh closure in a buffer-local variable and set
@@ -2024,7 +2024,7 @@ inspection forms.
 
 **Decision:** Add `ailisp-harness-protocol-transport-function`; when set, Emacs
 commands send protocol request plists and validate `:ok`/`:error` responses.
-When nil, the default bridge evaluates `ailh.control:control-default-call`
+When nil, the default bridge evaluates `ailh-control:control-default-call`
 through SLY/SLIME or the existing injected evaluator. Existing kernel/plugins/
 sessions/session/agents/agent-trace commands consume protocol
 `:inspect/*`/`:session/*` methods when a transport is configured and otherwise
@@ -2150,7 +2150,7 @@ workspace roots; unknown servers signal `lsp-unknown-server`.
 bounded ways to inspect durable sessions without reading internal objects or
 enabling unsafe wire data.
 
-**Decision:** Add a static error-code reference in `ailh.control`
+**Decision:** Add a static error-code reference in `ailh-control`
 covering control protocol codes, provider failure kinds, and CLI exit codes,
 with lookup by code; the reference returns fresh copies so callers cannot
 mutate shared state. Extend `<control-host>` with `:session/projection`,
@@ -2599,7 +2599,7 @@ kernel would violate kernel isolation.
   runs, and approve/deny high-risk tools through the same control host and
   tool/permission pipeline as CLI/TUI/Emacs, without kernel changes.
 - Adapters are independently testable with deterministic fake providers and
-  prebuilt stdio request/response streams (`:ailh.protocols.m25`).
+  prebuilt stdio request/response streams (`:ailh-protocols-m25`).
 - Limits are explicit: stdio-only/local-trust, no optional Web Remote HTTP/SSE/
   websocket adapter yet, text-only ACP prompt content, no ACP-managed MCP
   servers or question mapping, `cwd` does not override profile workspace, and
@@ -2729,7 +2729,7 @@ plus built-in tools over the existing pipeline:
   available to agents/control/CLI through standard tools with permission,
   approval, sandbox, audit, timeout/cancellation, and spill projection applied.
 - Everything is independently testable with fake adapters, temporary git repos,
-  and deterministic shell/Lisp scripts (`:ailh.execution.adapters.m25`).
+  and deterministic shell/Lisp scripts (`:ailh-execution-adapters-m25`).
 - Limits are explicit: terminals capture text without emulation and are shared
   per runtime; PTY is SBCL/POSIX-only; `run_code` has no live tool bridge and
   depends on configured external interpreters; browser/computer-use adapters
@@ -2879,7 +2879,7 @@ M19–M25.4 behavior.
   session traces/metrics alongside logs.
 - Everything is independently testable with fake capability providers,
   deterministic socket servers, and in-memory/mock transports
-  (`:ailh.ecosystem.m25`).
+  (`:ailh-ecosystem-m25`).
 - Limits remain explicit: routing is sequential/non-nested and capability checks
   are advisory; streaming fallback covers setup only; remote clients are
   single-user loopback/tunneled without TLS/multi-user auth; OTLP traces cover
@@ -2904,7 +2904,7 @@ imported those symbols from tools, creating a `llm -> tools` (and
   `invalid-tool-call`, `invalid-tool-parameter`, and
   `invalid-tool-definition` conditions.
 - Keep execution-specific types and validation in `ailh-tools`;
-  `ailh.tools` imports and re-exports the moved IR symbols so existing
+  `ailh-tools` imports and re-exports the moved IR symbols so existing
   callers and public package contracts remain compatible.
 - Make `ailh-llm` and `ailh-providers` depend on
   `ailh-ir` instead of `ailh-tools`; update the architecture
@@ -2914,7 +2914,7 @@ imported those symbols from tools, creating a `llm -> tools` (and
 
 - Model Gateway and concrete providers no longer depend on tool execution or
   sandbox/permission code; the dependency graph is strictly one-way.
-- Existing packages and tests using `ailh.tools` symbols continue to
+- Existing packages and tests using `ailh-tools` symbols continue to
   work through re-exports; future shared model IR moves (messages/content blocks)
   can follow the same compatibility pattern.
 - The shared IR remains deliberately small and free of kernel-agent/session
@@ -3096,8 +3096,8 @@ preserving readability of older session logs.
   projections, agent model-message projection, observability summary/metrics/
   span mappings, control live-hook mappings, and CLI NDJSON envelopes are
   registered handlers instead of manual per-type branches.
-- Tests add `:ailh.platform` deterministic clock/deadline/sleeper/scheduler/
-  lock/atomic/cancellation/native-worker coverage, `:ailh.event.registry`
+- Tests add `:ailh-platform` deterministic clock/deadline/sleeper/scheduler/
+  lock/atomic/cancellation/native-worker coverage, `:ailh-event-registry`
   descriptor/upcaster/dispatch/override coverage, and architecture checks that
   platform is dependency-free and core source outside `src/kernel/platform/` contains
   no `sb-thread`, `sb-posix`, `sb-ext:with-timeout`, `get-internal-real-time`,
@@ -3241,7 +3241,7 @@ to the session-log format.
   protocol over the shared HTTP transport for collected spans, metrics, and
   logs. Observability gains only a `ailh-telemetry` dependency; no
   provider transport dependency is added.
-- Add `:ailh.m31` (272 checks) covering telemetry context/collector/
+- Add `:ailh-m31` (272 checks) covering telemetry context/collector/
   exporter behavior, gateway middleware/lifecycle/capability/budget/retry/
   fallback/accounting/pricing/streaming, agent/session/tool/MCP/LSP/execution
   propagation, runtime gateway installation, and the optional OTLP bridge, plus
@@ -3319,7 +3319,7 @@ would have required duplicating policy and lifecycle logic.
   Runtime creates/accepts both manager and service, passes them to execution
   and the tool executor, installs them in context, exposes their health in
   diagnostics/effective configuration, and disposes the service on close.
-- Add `:ailh.m32` (250 checks) and M32 architecture boundary checks
+- Add `:ailh-m32` (250 checks) and M32 architecture boundary checks
   covering security policy model/precedence/context, execution profiles/
   requests/results/backend lifecycle/fail-closed authorization, service routing/
   health/close, tool/process/network security integration, runtime wiring and
@@ -3393,7 +3393,7 @@ explicit recovery decision or lease ownership boundary.
   effects are tracked for reconciliation). `run-recovery-cycle`/`recovery-status`
   expose full-cycle reports/status, and `application-service-recovery` wires
   startup recovery over the application service's session backend.
-- Add `:ailh.m33` (337 checks) and M33 architecture boundary checks;
+- Add `:ailh-m33` (337 checks) and M33 architecture boundary checks;
   document the optional relational/SQLite/PostgreSQL backend plan in
   [persistence-backends.md](./persistence-backends.md) without making any
   database dependency mandatory.
@@ -3474,7 +3474,7 @@ not replace them.
   the registry (accepting custom registry/manager/persistence service), updates
   the build context with effective M32 security/execution objects, and exposes
   capabilities/agent-manager in effective configuration and diagnostics.
-- Add `:ailh.m34` (203 checks) and M34 architecture boundary checks
+- Add `:ailh-m34` (203 checks) and M34 architecture boundary checks
   (74 checks) covering definitions/registry/middleware/scheduler, run pause/
   resume/checkpoint/recovery, plugin manifest/compatibility/lifecycle/upgrade,
   and runtime capability provider registration/wiring.
@@ -3568,7 +3568,7 @@ existing sequential workflow APIs and M23 product tool behavior compatible.
     for `workflow-version-decide` or an approval hook. Resuming rejects a
     workflow whose version/hash differs from the pinned run definition
     (`workflow-version-mismatch`).
-- Add `:ailh.m35` (339 checks) and M35 architecture boundaries (107
+- Add `:ailh-m35` (339 checks) and M35 architecture boundaries (107
   checks), including orchestration dependency restrictions and module-size
   checks; existing orchestration and M23 suites remain compatible.
 
@@ -3845,18 +3845,18 @@ direction.
 - Hard-rename the modules, ASDF systems, packages, directories, and package
   context keys using the new canonical names:
   - `agent-runtime` → `agent-lifecycle` (`src/agent-lifecycle`,
-    `ailh-agent-lifecycle`, `ailh.agent.lifecycle`).
+    `ailh-agent-lifecycle`, `ailh-agent-lifecycle`).
   - `execution-protocol` → `execution-core` (`src/execution-core`,
-    `ailh-execution-core`, `ailh.execution.core`).
+    `ailh-execution-core`, `ailh-execution-core`).
   - `execution` → `execution-adapters` (`src/execution-adapters`,
-    `ailh-execution-adapters`, `ailh.execution.adapters`).
+    `ailh-execution-adapters`, `ailh-execution-adapters`).
 - Rename the base conditions and lifecycle helper symbols:
   `agent-lifecycle-error`, `agent-lifecycle-recovery-error`,
   `agent-lifecycle-recovery-error-reason`, `agent-lifecycle-messages-data/from-data`,
   `agent-lifecycle-build-agent/build-resume-log`, `execution-core-error`, and
   `execution-core-error-reason`. Update the execution service context key to
-  `:ailh.execution.core/service` and the M25 execution suite to
-  `:ailh.execution.adapters.m25`.
+  `:ailh-execution-core/service` and the M25 execution suite to
+  `:ailh-execution-adapters-m25`.
 - Do not retain package nicknames or ASDF alias systems: callers, tests, build
   scripts, coverage scripts, and documentation are migrated to the canonical
   names in the same change. Unrelated `subagent-runtime*` symbols and RFC design
@@ -3892,9 +3892,9 @@ organization less clear.
   system definitions at load time so existing entry points that load the
   primary file continue to work.
 - Rename component packages to dot-separated hierarchy without hyphen
-  segments: `ailh.event.registry`, `ailh.execution.core`,
-  `ailh.execution.adapters`, `ailh.agent.lifecycle`, and
-  `ailh.llm.providers`. One package remains mapped to one system; future
+  segments: `ailh-event-registry`, `ailh-execution-core`,
+  `ailh-execution-adapters`, `ailh-agent-lifecycle`, and
+  `ailh-llm-providers`. One package remains mapped to one system; future
   RFC-level subpackages can be introduced incrementally behind these stable
   package families.
 - Apply a hard switch without aliases/nicknames, update all imports, ASDF
@@ -3932,11 +3932,11 @@ Harness).
   and every component system to `ailh-<component>`, along with matching root
   `.asd` files. `ailh.asd` retains the sibling-definition loader.
 - Rename packages to `ailh.*`, preserving the dot hierarchy and
-  one-package-per-system mapping (for example `ailh.kernel`,
-  `ailh.event.registry`, `ailh.execution.core`, `ailh.agent.lifecycle`,
-  `ailh.llm.providers`, and `ailh.plugin.example`). Script/helper packages use
-  dot-separated `ailh.*` names: `ailh.benchmark`, `ailh.docs.check`,
-  `ailh.live.acceptance`, `ailh.market.mcp.health`, and `ailh.tests.mock`.
+  one-package-per-system mapping (for example `ailh-kernel`,
+  `ailh-event-registry`, `ailh-execution-core`, `ailh-agent-lifecycle`,
+  `ailh-llm-providers`, and `ailh-plugin-example`). Script/helper packages use
+  dot-separated `ailh.*` names: `ailh-benchmark`, `ailh-docs-check`,
+  `ailh-live-acceptance`, `ailh-market-mcp-health`, and `ailh-tests-mock`.
 - Rename FiveAM suite keywords to `:ailh*`, package context keys, and plugin
   manifest `:system`/factory strings.
 - Apply a hard switch without ASDF alias systems or package nicknames: update

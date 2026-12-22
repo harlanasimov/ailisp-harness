@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.docs)
+(in-suite :ailh-docs)
 
 (defun dc-script ()
   (namestring (merge-pathnames "scripts/check-docs.sh" (pa-repo-root))))

@@ -1,6 +1,6 @@
-(defpackage #:ailh.context
+(defpackage #:ailh-context
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<context>
                 #:context-get
@@ -9,7 +9,7 @@
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
-  (:import-from #:ailh.tools
+  (:import-from #:ailh-tools
                 #:<tool-definition>
                 #:tool-definition-id
                 #:tool-definition-description
@@ -20,7 +20,7 @@
                 #:tool-parameter-description
                 #:tool-parameter-required-p
                 #:tool-registry-definitions)
-  (:import-from #:ailh.llm
+  (:import-from #:ailh-llm
                 #:<message>
                 #:make-message
                 #:make-system-message
@@ -54,7 +54,7 @@
                 #:provider-error-message
                 #:provider-error-status-code
                 #:provider-context-overflow-error)
-  (:import-from #:ailh.agent
+  (:import-from #:ailh-agent
                 #:<session-event>
                 #:session-event-type
                 #:session-event-sequence

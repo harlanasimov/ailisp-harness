@@ -1,4 +1,4 @@
-(in-package #:ailh.agent.lifecycle)
+(in-package #:ailh-agent-lifecycle)
 
 (defparameter +agent-instance-states+
   '(:created :initializing :ready :running :waiting :pausing :paused

@@ -1,17 +1,17 @@
-(defpackage #:ailh.persistence
+(defpackage #:ailh-persistence
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<context>
                 #:context-get
                 #:context-set)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
                 #:platform-now
                 #:current-platform
                 #:platform-sync-file)
-  (:import-from #:ailh.session
+  (:import-from #:ailh-session
                 #:<session-backend>
                 #:session-backend-ids
                 #:session-backend-exists-p
@@ -25,7 +25,7 @@
                 #:session-log-events
                 #:session-log-length
                 #:session-handle-read-events)
-  (:import-from #:ailh.agent
+  (:import-from #:ailh-agent
                 #:session-event-type
                 #:<session-event>
                 #:<extension-event>

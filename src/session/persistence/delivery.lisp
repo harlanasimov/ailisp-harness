@@ -1,4 +1,4 @@
-(in-package #:ailh.persistence)
+(in-package #:ailh-persistence)
 
 ;;; Transactional outbox
 

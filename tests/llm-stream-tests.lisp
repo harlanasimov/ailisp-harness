@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.llm.stream)
+(in-suite :ailh-llm-stream)
 
 (defun stream-test-provider-context (provider)
   (let ((context (make-context)))

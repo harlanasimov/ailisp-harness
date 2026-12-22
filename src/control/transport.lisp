@@ -1,4 +1,4 @@
-(in-package #:ailh.control)
+(in-package #:ailh-control)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)

@@ -363,7 +363,7 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 逻辑。
 
 **决定：** 在单独的 ASDF 系统中实现 LLM 抽象
-`ailh-llm`（包`ailh.llm`）依赖于`ailh`
+`ailh-llm`（包`ailh-llm`）依赖于`ailh`
 用于上下文和诊断。模型消息、令牌使用、完成请求、
 完成响应，并将事件流作为经过验证的 CLOS 值对象。
 公开通用函数 `provider-complete` 和 `provider-stream`
@@ -981,7 +981,7 @@ eval 传输可靠地承载简单的字符串/列表，而任意 CLOS
 - 通过`ailisp-harness--eval`进行抽象评估，它使用
   `ailisp-harness-eval-function` 设置时，否则 `sly-eval` 可用时，否则
   `slime-eval`，否则信号`user-error`。命令构建引用的 Lisp 表单
-  调用`ailh.control:render-*`并显示格式化结果
+  调用`ailh-control:render-*`并显示格式化结果
   修复命名缓冲区；空交互式提示通过 NIL 来选择第一个
   条目。
 - 将每个缓冲区的刷新闭包存储在缓冲区局部变量中并设置
@@ -2017,7 +2017,7 @@ version/auth/params 并将条件映射到结构化错误代码。
 
 **决定：** 添加`ailisp-harness-protocol-transport-function`；设置后，Emacs
 命令发送协议请求 plist 并验证 `:ok`/`:error` 响应。
-当 nil 时，默认桥评估 `ailh.control:control-default-call`
+当 nil 时，默认桥评估 `ailh-control:control-default-call`
 通过 SLY/SLIME 或现有的注入评估器。现有内核/插件/
 session/session/agents/agent-trace 命令使用协议
 配置传输时的`:inspect/*`/`:session/*`方法以及其他情况
@@ -2142,7 +2142,7 @@ M11 许可/批准/沙箱/审核边界或 M10 输出大小限制。
 在不读取内部对象的情况下检查持久会话的有界方法或
 启用不安全的有线数据。
 
-**决定：** 在 `ailh.control` 中添加静态错误代码引用
+**决定：** 在 `ailh-control` 中添加静态错误代码引用
 涵盖控制协议代码、提供程序故障类型和 CLI 退出代码，
 通过代码查找；引用返回新的副本，因此调用者无法
 改变共享状态。用 `:session/projection` 扩展 `<control-host>`，
@@ -2589,7 +2589,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
   通过同一控制主机运行并批准/拒绝高风险工具
   工具/权限管道如 CLI/TUI/Emacs，无需更改内核。
 - 适配器可以通过确定性的假提供商进行独立测试，并且
-  预构建的 stdio 请求/响应流 (`:ailh.protocols.m25`)。
+  预构建的 stdio 请求/响应流 (`:ailh-protocols-m25`)。
 - 限制是明确的：stdio-only/local-trust，没有可选的 Web Remote HTTP/SSE/
   websocket 适配器尚未，纯文本 ACP 提示内容，无 ACP 管理的 MCP
   服务器或问题映射，`cwd`不会覆盖配置文件工作区，并且
@@ -2719,7 +2719,7 @@ core 必须保持内核中立，没有它们就无法关闭。
   经许可可通过标准工具提供给代理/控制/CLI，
   应用批准、沙盒、审核、超时/取消和溢出预测。
 - 一切都可以使用假适配器、临时 git 存储库进行独立测试，
-  和确定性 shell/Lisp 脚本 (`:ailh.execution.adapters.m25`)。
+  和确定性 shell/Lisp 脚本 (`:ailh-execution-adapters-m25`)。
 - 限制很明确：终端无需模拟即可捕获文本并共享
   每个运行时； PTY 仅限 SBCL/POSIX； `run_code` 没有动力工具桥并且
   取决于配置的外部解释器；浏览器/计算机使用适配器
@@ -2869,7 +2869,7 @@ M19–M25.4 行为。
   会话跟踪/指标以及日志。
 - 一切都可以通过虚假的能力提供者进行独立测试，
   确定性套接字服务器和内存/模拟传输
-  （`:ailh.ecosystem.m25`）。
+  （`:ailh-ecosystem-m25`）。
 - 限制仍然明确：路由是顺序/非嵌套的并且功能检查
 是咨询性的；流式回退仅涵盖设置；远程客户端是
   单用户环回/隧道，无需 TLS/多用户身份验证； OTLP走线覆盖
@@ -2894,7 +2894,7 @@ M19–M25.4 行为。
   `invalid-tool-call`、`invalid-tool-parameter`、以及
   `invalid-tool-definition`条件。
 - 将执行特定的类型和验证保留在`ailh-tools`中；
-  `ailh.tools` 导入并重新导出移动的 IR 符号，以便现有
+  `ailh-tools` 导入并重新导出移动的 IR 符号，以便现有
   调用者和公共包合约保持兼容。
 - 使`ailh-llm`和`ailh-providers`取决于
   `ailh-ir`代替`ailh-tools`；更新架构
@@ -2904,7 +2904,7 @@ M19–M25.4 行为。
 
 - 模型网关和具体提供者不再依赖于工具执行或
   沙箱/权限代码；依赖图是严格单向的。
-- 使用 `ailh.tools` 符号的现有包和测试继续
+- 使用 `ailh-tools` 符号的现有包和测试继续
   通过再出口进行工作；未来共享模型 IR 移动（消息/内容块）
   可以遵循相同的兼容性模式。
 - 共享 IR 故意保持较小且没有内核代理/会话
@@ -3086,8 +3086,8 @@ sleep 调用分散在直接 `sb-thread` 的核心模块中，
   预测、代理模型消息预测、可观测性摘要/指标/
   span 映射、控制 live-hook 映射和 CLI NDJSON 信封是
   注册处理程序而不是手动按类型分支。
-- 测试添加`:ailh.platform`确定性时钟/截止日期/睡眠者/调度程序/
-  锁定/原子/取消/本地工人覆盖，`:ailh.event.registry`
+- 测试添加`:ailh-platform`确定性时钟/截止日期/睡眠者/调度程序/
+  锁定/原子/取消/本地工人覆盖，`:ailh-event-registry`
   描述符/upcaster/dispatch/override覆盖范围，以及架构检查
   平台是无依赖性的，并且`src/kernel/platform/`之外的核心源包含
   没有 `sb-thread`、`sb-posix`、`sb-ext:with-timeout`、`get-internal-real-time`、
@@ -3231,7 +3231,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   基于共享 HTTP 传输的协议，用于收集的跨度、指标和
   日志。可观察性仅获得 `ailh-telemetry` 依赖；不
   添加了提供者传输依赖性。
-- 添加`:ailh.m31`（272 个检查），涵盖遥测上下文/收集器/
+- 添加`:ailh-m31`（272 个检查），涵盖遥测上下文/收集器/
   导出器行为、网关中间件/生命周期/能力/预算/重试/
   回退/会计/定价/流、代理/会话/工具/MCP/LSP/执行
   传播、运行时网关安装和可选的 OTLP 桥接器，以及
@@ -3309,7 +3309,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   运行时创建/接受管理器和服务，并将它们传递给执行
   工具执行器将它们安装在上下文中，暴露它们的健康状况
   诊断/有效配置，并关闭服务。
-- 添加`:ailh.m32`（250个检查）和M32架构边界检查
+- 添加`:ailh-m32`（250个检查）和M32架构边界检查
   涵盖安全策略模型/优先级/上下文、执行配置文件/
   请求/结果/后端生命周期/失败关闭授权、服务路由/
   健康/关闭、工具/流程/网络安全集成、运行时接线和
@@ -3383,7 +3383,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   跟踪效果以进行协调）。 `run-recovery-cycle`/`recovery-status`
   公开全周期报告/状态和 `application-service-recovery` 电线
   通过应用程序服务的会话后端启动恢复。
-- 添加`:ailh.m33`（337个检查）和M33架构边界检查；
+- 添加`:ailh-m33`（337个检查）和M33架构边界检查；
   将可选的关系/SQLite/PostgreSQL 后端计划记录在
   [persistence-backends.md](./persistence-backends.md) 不做任何
   数据库依赖是强制性的。
@@ -3464,7 +3464,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   注册表（接受自定义注册表/管理器/持久性服务）、更新
   具有有效 M32 安全/执行对象的构建上下文，并公开
   有效配置和诊断中的功能/代理管理器。
-- 添加`:ailh.m34`（203个检查）和M34架构边界检查
+- 添加`:ailh-m34`（203个检查）和M34架构边界检查
   （74 个检查）涵盖定义/注册表/中间件/调度程序、运行暂停/
   恢复/检查点/恢复，插件清单/兼容性/生命周期/升级，
   和运行时能力提供者注册/连接。
@@ -3558,7 +3558,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
     `workflow-version-decide` 或批准挂钩。恢复拒绝
     版本/哈希与固定运行定义不同的工作流程
     （`workflow-version-mismatch`）。
-- 添加`:ailh.m35`（339 个检查）和 M35 架构边界（107
+- 添加`:ailh-m35`（339 个检查）和 M35 架构边界（107
   检查），包括编排依赖性限制和模块大小
   检查；现有的编排和 M23 套件保持兼容。
 
@@ -3835,18 +3835,18 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 - 硬重命名模块、ASDF 系统、包、目录和包
   使用新规范名称的上下文键：
   - `agent-runtime` → `agent-lifecycle` (`src/agent-lifecycle`,
-    `ailh-agent-lifecycle`、`ailh.agent.lifecycle`）。
+    `ailh-agent-lifecycle`、`ailh-agent-lifecycle`）。
   - `execution-protocol` → `execution-core` (`src/execution-core`,
-    `ailh-execution-core`、`ailh.execution.core`）。
+    `ailh-execution-core`、`ailh-execution-core`）。
   - `execution` → `execution-adapters` (`src/execution-adapters`,
-    `ailh-execution-adapters`、`ailh.execution.adapters`）。
+    `ailh-execution-adapters`、`ailh-execution-adapters`）。
 - 重命名基本条件和生命周期辅助符号：
   `agent-lifecycle-error`、`agent-lifecycle-recovery-error`、
   `agent-lifecycle-recovery-error-reason`、`agent-lifecycle-messages-data/from-data`、
   `agent-lifecycle-build-agent/build-resume-log`、`execution-core-error`、以及
   `execution-core-error-reason`。将执行服务上下文键更新为
-  `:ailh.execution.core/service` 和 M25 执行套件
-  `:ailh.execution.adapters.m25`。
+  `:ailh-execution-core/service` 和 M25 执行套件
+  `:ailh-execution-adapters-m25`。
 - 不要保留包昵称或 ASDF 别名系统：调用者、测试、构建
   脚本、覆盖脚本和文档都迁移到规范的
   名称发生相同的变化。不相关的`subagent-runtime*`符号和RFC设计
@@ -3882,9 +3882,9 @@ RFC-0011/0014/0015/0018 描述了连字符的多系统 ASDF 定义和
   加载时的系统定义，因此加载的现有入口点
   主文件继续工作。
 - 将组件包重命名为点分隔的层次结构，不带连字符
-  段：`ailh.event.registry`、`ailh.execution.core`、
-  `ailh.execution.adapters`、`ailh.agent.lifecycle`、以及
-  `ailh.llm.providers`。一个包仍然映射到一个系统；未来
+  段：`ailh-event-registry`、`ailh-execution-core`、
+  `ailh-execution-adapters`、`ailh-agent-lifecycle`、以及
+  `ailh-llm-providers`。一个包仍然映射到一个系统；未来
   在这些稳定的后面可以逐步引入RFC级别的子包
   包家庭。
 - 应用没有别名/昵称的硬开关，更新所有导入，ASDF
@@ -3922,11 +3922,11 @@ ASDF 系统和包昵称的明确前缀；重复完整的
   以及`ailh-<component>`的每个组件系统，以及匹配的根
   `.asd` 个文件。 `ailh.asd` 保留同级定义加载器。
 - 将包重命名为`ailh.*`，保留点层次结构并
-  每个系统一个包映射（例如 `ailh.kernel`，
-  `ailh.event.registry`、`ailh.execution.core`、`ailh.agent.lifecycle`、
-  `ailh.llm.providers`和`ailh.plugin.example`）。脚本/帮助程序包的使用
-  点分隔的 `ailh.*` 名称：`ailh.benchmark`、`ailh.docs.check`、
-`ailh.live.acceptance`、`ailh.market.mcp.health`、`ailh.tests.mock`。
+  每个系统一个包映射（例如 `ailh-kernel`，
+  `ailh-event-registry`、`ailh-execution-core`、`ailh-agent-lifecycle`、
+  `ailh-llm-providers`和`ailh-plugin-example`）。脚本/帮助程序包的使用
+  点分隔的 `ailh.*` 名称：`ailh-benchmark`、`ailh-docs-check`、
+`ailh-live-acceptance`、`ailh-market-mcp-health`、`ailh-tests-mock`。
 - 将 FiveAM 套件关键字重命名为 `:ailh*`，打包上下文键和插件
   清单 `:system`/工厂字符串。
 - 应用没有 ASDF 别名系统或包昵称的硬开关：更新

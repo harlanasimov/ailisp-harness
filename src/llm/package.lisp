@@ -1,10 +1,10 @@
-(defpackage #:ailh.llm
+(defpackage #:ailh-llm
   (:use #:cl)
-  (:import-from #:ailh.config
+  (:import-from #:ailh-config
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
                 #:validate-config-keys)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:<context>
                 #:context-get
@@ -16,7 +16,7 @@
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
-  (:import-from #:ailh.ir
+  (:import-from #:ailh-ir
                 #:<tool-call>
                 #:make-tool-call
                 #:tool-call-id
@@ -42,7 +42,7 @@
                 #:tool-parameter-required-p
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
-  (:import-from #:ailh.telemetry
+  (:import-from #:ailh-telemetry
                 #:<telemetry-context>
                 #:make-telemetry-context
                 #:telemetry-context-trace-id
@@ -80,7 +80,7 @@
                 #:make-telemetry-metric
                 #:make-span-id
                 #:call-with-telemetry-span)
-  (:import-from #:ailh.platform
+  (:import-from #:ailh-platform
                 #:call-with-platform-timeout
                 #:platform-timeout
                 #:platform-sleep

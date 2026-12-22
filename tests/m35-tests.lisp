@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.m35)
+(in-suite :ailh-m35)
 
 (test m35-agent-descriptors-hierarchical-budgets-and-deadlines
   ;; Agent descriptor validation, versioned registry, discovery, and data round-trip.

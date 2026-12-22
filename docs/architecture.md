@@ -17,30 +17,30 @@ of RFC-0001 through RFC-0006 is in
 ## Systems and source layout
 
 AILisp Harness is a single product composed of cohesive ASDF systems. System
-names, packages, and source directories share the `ailh.*` namespace. The
+names, packages, and source directories share the `ailh-` namespace prefix. The
 source tree under `src/` is organized by system; each system directory contains
 its module files directly and one subdirectory per subpackage.
 
 | ASDF system | Source directory | Responsibility |
 | --- | --- | --- |
-| `ailh.kernel` | `src/kernel/` | platform primitives and minimal plugin kernel |
-| `ailh.foundation` | `src/foundation/` | config, event registry, JSON, IR, transport, telemetry |
-| `ailh.llm` | `src/llm/` | provider-neutral LLM gateway and concrete providers |
-| `ailh.execution` | `src/execution/` | security manager, capabilities, execution core |
-| `ailh.tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
-| `ailh.agent` | `src/agent/` | agent runtime, hooks, event loop, context governance |
-| `ailh.session` | `src/session/` | sessions, attachments, persistence and recovery |
-| `ailh.agent.lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
-| `ailh.orchestration` | `src/orchestration/` | tasks, coordination, handoffs, workflows, subagents |
-| `ailh.integrations` | `src/integrations/` | MCP and LSP integrations |
-| `ailh.control` | `src/control/` | built-in tools, runtime, management, control plane, services, protocols, observability |
-| `ailh.cli` | `src/cli/` | CLI and interactive interfaces |
-| `ailh.product` | all of the above | complete product umbrella |
+| `ailh-kernel` | `src/kernel/` | platform primitives and minimal plugin kernel |
+| `ailh-foundation` | `src/foundation/` | config, event registry, JSON, IR, transport, telemetry |
+| `ailh-llm` | `src/llm/` | provider-neutral LLM gateway and concrete providers |
+| `ailh-execution` | `src/execution/` | security manager, capabilities, execution core |
+| `ailh-tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
+| `ailh-agent` | `src/agent/` | agent runtime, hooks, event loop, context governance |
+| `ailh-session` | `src/session/` | sessions, attachments, persistence and recovery |
+| `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
+| `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, workflows, subagents |
+| `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
+| `ailh-control` | `src/control/` | built-in tools, runtime, management, control plane, services, protocols, observability |
+| `ailh-cli` | `src/cli/` | CLI and interactive interfaces |
+| `ailh-product` | all of the above | complete product umbrella |
 
 Dependency direction is acyclic and follows the table order. `ailh.asd` is the
 product entry point (`ailh`) and loads the sibling system definitions.
-`ailh.tests` (`ailh.tests.asd`) holds the FiveAM suite and test dependencies;
-`ailh.plugin.example` (`ailh.plugin.example.asd`) is an isolated example plugin.
+`ailh-tests` (`ailh-tests.asd`) holds the FiveAM suite and test dependencies;
+`ailh-plugin-example` (`ailh-plugin-example.asd`) is an isolated example plugin.
 
 ## Goals
 
@@ -144,7 +144,7 @@ protocol:
   containment and symlink-safe reads/writes, allowlisted canonical executables,
   permitted working directories, explicit arguments, no shell, and a clean
   non-inherited process environment;
-- the `:ailh.tools.security` FiveAM suite, including agent-loop
+- the `:ailh-tools-security` FiveAM suite, including agent-loop
   integration for denied tool steps.
 
 M5 added session persistence and replay in `ailh-session`:
@@ -160,7 +160,7 @@ M5 added session persistence and replay in `ailh-session`:
 - replay/inspection helpers (`session-from-agent`,
   `restore-session-conversation`, `restore-session-trace`, `replay-session`,
   `session-summary`, `describe-session`) and agent persistence helpers;
-- the `:ailh.session` FiveAM suite covering model validation, snapshots,
+- the `:ailh-session` FiveAM suite covering model validation, snapshots,
   memory/file stores, malformed/traversal/eval-injection files, replayed
   condition metadata, context integration, and replay isolation.
 
@@ -179,7 +179,7 @@ M6 added skills, workflows, and subagents in `ailh-orchestration`:
   agent `max-turns`, structured `<subagent-run-result>` values capturing
   errors/budget flags/agent/context, and `run-subagent-tasks` sequential
   orchestration with fresh contexts and budgets per task;
-- the `:ailh.orchestration` FiveAM suite covering model validation,
+- the `:ailh-orchestration` FiveAM suite covering model validation,
   loading/selection, templates, workflow success/error/budgets, isolation,
   subagent tool/turn budgets, provider failures, and task orchestration.
 
@@ -197,7 +197,7 @@ M7 added Emacs-native inspection in `ailh-control` and
 - project-local Emacs Lisp `emacs/ailisp-harness.el` with `ailisp-harness-mode`
   read-only buffers, refresh/quit bindings, SLY/SLIME/injected-evaluator
   transport, and inspection commands;
-- Lisp `:ailh.control` FiveAM tests plus Emacs ERT tests and
+- Lisp `:ailh-control` FiveAM tests plus Emacs ERT tests and
   `scripts/check-emacs.sh` byte-compilation with warnings as errors.
 
 M8 refactored the agent runtime around append-only session events:
@@ -464,7 +464,7 @@ creating a new runtime layer:
 - a separate `ailh-observability` system with an optional OTLP/HTTP JSON
   log exporter (`otlp.lisp`) using an injected HTTP transport or curl fallback;
 - deterministic committed session/recorded-provider fixtures and the
-  `:ailh.hardening` FiveAM suite covering replay/fault matrices,
+  `:ailh-hardening` FiveAM suite covering replay/fault matrices,
   projections/search/diagnostics, OTLP payload/export, and CLI surfaced
   commands;
 - reproducible build/release tooling (`scripts/build-executable.sh`,
@@ -495,7 +495,7 @@ agents use configured tools, MCP/LSP integrations, and context governance:
   of empty tool registry/executor; runtime context keys expose the registry and
   executor for plugin tool contributions;
 - effective config/schema/diagnostics CLI integration and the
-  `:ailh.runtime.m19` FiveAM suite covering profile validation/redaction,
+  `:ailh-runtime-m19` FiveAM suite covering profile validation/redaction,
   mock MCP tool loops, plugin-style tool contribution, workspace instructions,
   context policies, malformed server isolation, LSP tools, and tool filters.
 
@@ -525,7 +525,7 @@ the runtime assembly:
   an artifact retrieval tool for M10 spilled tool outputs;
 - tool risk/approval defaults (`read`/`web`/interaction low; edits medium;
   `bash` high requiring approval), enable/disable filtering, permission/sandbox
-  audit events, executor metrics, and the `:ailh.builtins.m20` FiveAM
+  audit events, executor metrics, and the `:ailh-builtins-m20` FiveAM
   suite including a deterministic MCP/web/shell quant reference and replay/
   denial paths.
 
@@ -535,7 +535,7 @@ the existing runtime, tools, control host, and session model:
 - agent `:tool-event` hook and generic `agent-compact-context` seam;
 - control-host assistant/tool/step/turn/usage/status event bridge over the same
   bounded ordered cursor/resync ring, with additive protocol-v1 capabilities;
-- `ailh.cli` streaming renderer, approval/question handling, cooperative
+- `ailh-cli` streaming renderer, approval/question handling, cooperative
   Ctrl-C state, permission override runtime rebuild, default slash commands,
   and ANSI TUI facade;
 - UI-neutral human-command registry (`src/control/human-command.lisp`) with
@@ -735,37 +735,36 @@ these layers (or ship as plugins), never inside the kernel.
 
 ## Source layout and ASDF systems
 
-Each capability system is defined in its own `ailh.<capability>.asd` file at the
+Each capability system is defined in its own `ailh-<capability>.asd` file at the
 repository root. The source tree under `src/` is organized by system: files for
 the primary package sit directly in `src/<capability>/`, and subpackages live
 in named subdirectories. `ailh.asd` defines the product entry point (`ailh`)
 and loads the sibling system definitions.
 
-Package names follow the dot-separated hierarchy
-`ailh.<domain>[.<subdomain>]` (for example `ailh.execution.core`,
-`ailh.execution.adapters`, `ailh.agent.lifecycle`, `ailh.event.registry`, and
-`ailh.llm.providers`). System names use the same dot-separated namespace as the
-capability domain, keeping source layout, ASDF systems, and packages aligned.
+System and package names use lowercase kebab-case with the `ailh-` prefix
+(for example `ailh-execution-core`, `ailh-execution-adapters`,
+`ailh-agent-lifecycle`, `ailh-event-registry`, and `ailh-llm-providers`),
+keeping source layout, ASDF systems, and packages aligned.
 
 | System | Path | Responsibility |
 | --- | --- | --- |
-| `ailh.kernel` | `src/kernel/` | Injectable platform primitives (`src/kernel/platform/`) and the core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
-| `ailh.foundation` | `src/foundation/` | Config (`config/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport (`transport/`), and telemetry (`telemetry/`) |
-| `ailh.llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
-| `ailh.execution` | `src/execution/` | Security Manager and capabilities (`security/`), execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`) |
-| `ailh.tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
-| `ailh.agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and context governance (`context/`) |
-| `ailh.session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), and persistence/recovery (`persistence/`) |
-| `ailh.agent.lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
-| `ailh.orchestration` | `src/orchestration/` | Skill catalog, durable task graphs, scheduling, handoffs, supervisors, role groups, blackboards, coordination, workflows, and subagents |
-| `ailh.integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP client/manager, and guarded integration tools |
-| `ailh.control` | `src/control/` | Built-in tools (`builtins/`), default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and observability (`observability/`) |
-| `ailh.cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
-| `ailh.product` | all capacity systems | Complete product umbrella depending on the capability systems above |
-| `ailh.tests` | `tests/` | FiveAM tests and deterministic fixtures; depends on `ailh.product`, `ailh.plugin.example`, and FiveAM |
-| `ailh.plugin.example` | `plugins/example/` | Isolated example plugin |
+| `ailh-kernel` | `src/kernel/` | Injectable platform primitives (`src/kernel/platform/`) and the core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
+| `ailh-foundation` | `src/foundation/` | Config (`config/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport (`transport/`), and telemetry (`telemetry/`) |
+| `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
+| `ailh-execution` | `src/execution/` | Security Manager and capabilities (`security/`), execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`) |
+| `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
+| `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and context governance (`context/`) |
+| `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), and persistence/recovery (`persistence/`) |
+| `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
+| `ailh-orchestration` | `src/orchestration/` | Skill catalog, durable task graphs, scheduling, handoffs, supervisors, role groups, blackboards, coordination, workflows, and subagents |
+| `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP client/manager, and guarded integration tools |
+| `ailh-control` | `src/control/` | Built-in tools (`builtins/`), default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and observability (`observability/`) |
+| `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
+| `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
+| `ailh-tests` | `tests/` | FiveAM tests and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
+| `ailh-plugin-example` | `plugins/example/` | Isolated example plugin |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
-| `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh.cli:cli-main` |
+| `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh-cli:cli-main` |
 | `scripts/*` | `scripts/` | Benchmark, coverage gate, reproducible archive/executable builders, release smoke checks, and `check.sh` orchestration |
 
 
@@ -1162,27 +1161,27 @@ The project uses explicit package definitions and avoids accidental exports.
 
 | Package | Purpose |
 | --- | --- |
-| `ailh.platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, native and deterministic fake implementations |
-| `ailh.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions |
-| `ailh.event.registry` | Event descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
-| `ailh.config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
-| `ailh.json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
-| `ailh.ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
-| `ailh.transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, HTTP transport/curl fallback, and transport conditions |
-| `ailh.tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
-| `ailh.llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, retry/errors, fake/recorded/replay providers |
-| `ailh.llm.providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
-| `ailh.agent` | Conversation, session events/logs, registered projections, scoped agent configuration, bounded loop, step trace |
-| `ailh.session` | Session snapshots, descriptor-backed event serialization/upcasting, context-resolved stores, registered projections, replay/inspection |
-| `ailh.orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
-| `ailh.context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
-| `ailh.builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
-| `ailh.control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
-| `ailh.observability` | OTLP/HTTP JSON log exporter, payload/batch construction, export conditions |
-| `ailh.runtime` | Profile v2 runtime config/schema, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
-| `ailh.cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, slash commands, TUI facade, stdio control server, exit codes |
-| `ailh.plugin.example` | Example plugin and its greeting service |
-| `ailh.tests` | FiveAM test suites and runner |
+| `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, native and deterministic fake implementations |
+| `ailh-kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions |
+| `ailh-event-registry` | Event descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
+| `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
+| `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
+| `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
+| `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, HTTP transport/curl fallback, and transport conditions |
+| `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
+| `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, retry/errors, fake/recorded/replay providers |
+| `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
+| `ailh-agent` | Conversation, session events/logs, registered projections, scoped agent configuration, bounded loop, step trace |
+| `ailh-session` | Session snapshots, descriptor-backed event serialization/upcasting, context-resolved stores, registered projections, replay/inspection |
+| `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
+| `ailh-context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
+| `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
+| `ailh-control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
+| `ailh-observability` | OTLP/HTTP JSON log exporter, payload/batch construction, export conditions |
+| `ailh-runtime` | Profile v2 runtime config/schema, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
+| `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, slash commands, TUI facade, stdio control server, exit codes |
+| `ailh-plugin-example` | Example plugin and its greeting service |
+| `ailh-tests` | FiveAM test suites and runner |
 
 Each package exports only its public API. Internal helpers are prefixed with `%`
 and remain unexported.
@@ -1386,7 +1385,7 @@ Each plugin directory contains a `plugin.sexp` manifest. Example:
 ```lisp
 (:id :example
  :system "ailh-plugin-example"
- :factory "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+ :factory "AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN"
  :description "Example plugin that publishes a greeting service while started.")
 ```
 
@@ -1851,7 +1850,7 @@ credential selection (`:credential-reference`, `:credential-env`, or
 `:include-stream-usage`, DeepSeek accepts `:api-version`.
 
 `install-provider-from-config` installs a provider into the context provider
-registry (`ailh.llm`), using the context's credential provider and
+registry (`ailh-llm`), using the context's credential provider and
 diagnostics sink unless overridden; subsequent `resolve-provider` /
 `complete-with-context` / `stream-with-context` calls select the provider by
 id with no global state. Provider summaries and diagnostics expose only the
@@ -1935,7 +1934,7 @@ logging the secret.
 
 ### Adapter tests and live E2E policy
 
-The `:ailh.llm.providers` FiveAM suite runs deterministic local tests with
+The `:ailh-llm-providers` FiveAM suite runs deterministic local tests with
 an `sb-bsd-sockets` mock HTTP/SSE server (`127.0.0.1:0`) covering JSON codec,
 credential providers/redaction, config/context selection, diagnostics, wire
 payloads, tool calls, rate limit/retry-after, context overflow, malformed/
@@ -1954,8 +1953,8 @@ output projection are layered without changing the model-facing call protocol.
 
 ### Tool calls
 
-`<tool-call>` (defined in the shared `ailh.ir` package and re-exported by
-`ailh.tools`) represents a model-requested invocation:
+`<tool-call>` (defined in the shared `ailh-ir` package and re-exported by
+`ailh-tools`) represents a model-requested invocation:
 
 - `tool-call-id`: non-empty correlation string;
 - `tool-call-name`: non-nil symbol identifying the tool;
@@ -2936,7 +2935,7 @@ services:
   definition/run, product runtime/tools, and agent loop steps/turn loop.
 - M29 tests cover the facade, service coercion, protocol service construction,
   explicit CLI state/boundary checks, control/service module presence, and
-  split-file size limits. `:ailh.services` and the M29 architecture
+  split-file size limits. `:ailh-services` and the M29 architecture
   checks complement existing control, CLI, Emacs, ACP, and SDK suites.
 
 ## Model gateway and observability instrumentation (M31)
@@ -3748,7 +3747,7 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
 - When `ailisp-harness-protocol-transport-function` is set (tests/custom clients),
   requests are sent as protocol plists and responses checked for `:ok`/`:error`;
   when nil, the default bridge evaluates
-  `ailh.control:control-default-call` through SLY/SLIME or an injected
+  `ailh-control:control-default-call` through SLY/SLIME or an injected
   `ailisp-harness-eval-function`. The legacy inspection commands
   (`ailisp-harness-kernel/plugins/sessions/session/agents/agent-trace`) consume
   protocol `:inspect/*`/`:session/*` methods when a transport is configured and
@@ -4063,12 +4062,12 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
 
 ### Runtime metadata and error-code reference
 
-`ailh.kernel` exposes `+ailisp-harness-version+`/`+ailisp-harness-release+`,
+`ailh-kernel` exposes `+ailisp-harness-version+`/`+ailisp-harness-release+`,
 `ailisp-harness-version-string`, and `ailisp-harness-runtime-info` (implementation,
 implementation version, version, release). The CLI version output includes the
 release suffix, and `VERSION` at the repository root records `0.2.0`.
 
-`ailh.control` adds `control-error-code-reference` and
+`ailh-control` adds `control-error-code-reference` and
 `control-error-code-find` in `errors.lisp`, describing the stable control
 protocol codes (request/version/auth/cursor/approval/question/timeout/busy/
 transport/not-found/failed/internal), provider failure kinds, CLI exit codes,
@@ -4113,7 +4112,7 @@ See [observability.md](observability.md).
   runtime assembly/idempotent close, file-backed session persistence/reopen,
   and OTLP trace/metric derivation with structural invariant and digest gates.
   Timings are informational; see `docs/performance.md`.
-- `scripts/check-acceptance.sh` and the `:ailh.acceptance` suite (also
+- `scripts/check-acceptance.sh` and the `:ailh-acceptance` suite (also
   run by the full FiveAM suite) exercise real CLI subprocess, local HTTP
   OpenAI-compatible SSE provider, built-in tools, durable session lifecycle and
   resume, interactive approval, profile MCP stdio integration, and OTLP HTTP
@@ -4127,7 +4126,7 @@ See [observability.md](observability.md).
   and post-run verification requires a non-empty final answer plus successful
   `MCP__*` tool result when MCP checking is enabled. Optional user-supplied
   token prices produce a local estimated cost summary from session token totals
-  (explicitly not a provider invoice). The `:ailh.live-acceptance`
+  (explicitly not a provider invoice). The `:ailh-live-acceptance`
   suite (95 checks) tests skip gates, templates/dry-run, price validation and
   estimation, and local-mock orchestration deterministically.
 - Optional market-data MCP health (`scripts/check-market-mcp.sh` +
@@ -4135,7 +4134,7 @@ See [observability.md](observability.md).
   `examples/market-data-mcp/market-data-mcp-wrapper.sh.example`) assembles the
   profile runtime with no LLM provider call, reports per-server status and
   filtered tools, and optionally executes one tool through the guarded pipeline;
-  the `:ailh.market-mcp` suite (88 checks) covers it deterministically.
+  the `:ailh-market-mcp` suite (88 checks) covers it deterministically.
 - `scripts/check-coverage.sh` runs the full FiveAM suite under SBCL `sb-cover`
   increment logging, emits `coverage/lcov.info`, counts only `src/` system
   files, and fails below `LISP_HARNESS_COVERAGE_MIN` (default 40%).
@@ -4285,7 +4284,7 @@ the M20 tool pipeline or session formats:
   events, appends `:human-command` extension events to the attached session
   log, and never injects model messages. CLI installs `/help`, `/session`,
   `/resume`, `/model`, `/permissions`, `/skills`, `/compact`, and `/quit`.
-- **Streaming CLI and TUI:** `ailh.cli` runs agents asynchronously and
+- **Streaming CLI and TUI:** `ailh-cli` runs agents asynchronously and
   polls cursor batches, rendering streamed assistant text, tool cards/progress/
   result previews, usage/step/turn/status lines, and errors. Approval prompts
   show tool/arguments/risk and decide through `control-host-decide-approval`;
@@ -4916,15 +4915,15 @@ harness-error
 M19 adds `runtime-error` with `invalid-runtime-config` (and reason accessor) for
 runtime/profile configuration failures.
 
-M20 adds `builtin-tool-error` (reason accessor) in `ailh.builtins` for
+M20 adds `builtin-tool-error` (reason accessor) in `ailh-builtins` for
 built-in tool operational/validation failures, and `tool-question-error` /
-`invalid-tool-question-hook` in `ailh.tools` for question hook wiring
+`invalid-tool-question-hook` in `ailh-tools` for question hook wiring
 and user-question roundtrip failures. Tool permission/sandbox/approval denials
 continue to use the existing M4/M11 condition hierarchy.
 
 M18 adds `observability-error` with `invalid-otlp-config` and
 `otlp-export-error` (carrying HTTP status and exported-record count) in
-`ailh.observability`. The control error-code reference is documentation
+`ailh-observability`. The control error-code reference is documentation
 data, not a new condition hierarchy.
 
 Conditions carry reader accessors for programmatic inspection. Replayed trace

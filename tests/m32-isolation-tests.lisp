@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.m32)
+(in-suite :ailh-m32)
 
 (defun m32i-test-worker (&key (id :worker-a)
                               (fingerprint "sha256:worker-a")

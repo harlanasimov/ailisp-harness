@@ -1,4 +1,4 @@
-(in-package #:ailh.control)
+(in-package #:ailh-control)
 
 (defun control-host-diagnostics-report (host &key kernel-id)
   "Return a structured diagnostics report: runtime, capabilities, health, and error codes."

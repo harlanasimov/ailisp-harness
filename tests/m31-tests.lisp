@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.m31)
+(in-suite :ailh-m31)
 
 ;;; M31 test fixtures
 

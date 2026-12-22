@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.tools)
+(in-suite :ailh-tools)
 
 (defun make-echo-definition ()
   (make-tool-definition

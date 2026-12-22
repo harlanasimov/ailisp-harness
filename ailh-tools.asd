@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh.tools"
+(asdf:defsystem "ailh-tools"
   :description "AILisp Harness guarded tool runtime and execution adapters."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.kernel" "ailh.foundation" "ailh.execution")
+  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-execution")
   :pathname "src/tools"
   :serial t
   :components (

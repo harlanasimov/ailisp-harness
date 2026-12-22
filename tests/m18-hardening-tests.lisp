@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.hardening)
+(in-suite :ailh-hardening)
 
 ;;; Helpers
 
@@ -25,7 +25,7 @@
 (defun m18-cli-run (arguments &key input profile)
   (let ((output (make-string-output-stream))
         (error-output (make-string-output-stream)))
-    (let ((code (ailh.cli:run-cli arguments
+    (let ((code (ailh-cli:run-cli arguments
                                          :input (or input (make-string-input-stream ""))
                                          :output output
                                          :error-output error-output
@@ -282,11 +282,11 @@
                     (control-host-request host :diagnostics/report)))
            (runtime (getf report :runtime)))
       (is (getf report :ok))
-      (is (string= ailh.kernel:+ailisp-harness-version+
+      (is (string= ailh-kernel:+ailisp-harness-version+
                    (getf runtime :version)))
-      (is (string= ailh.kernel:+ailisp-harness-release+
+      (is (string= ailh-kernel:+ailisp-harness-release+
                    (getf runtime :release)))
-      (is (= ailh.control:+control-protocol-version+
+      (is (= ailh-control:+control-protocol-version+
              (getf runtime :protocol-version)))
       (is (getf report :capabilities))
       (is (getf report :diagnostics))
@@ -362,18 +362,18 @@
 ;;; CLI projection/search/errors/diagnostics/export and version metadata
 
 (test m18-cli-observability-commands-and-version-metadata
-  (is (stringp ailh.kernel:+ailisp-harness-version+))
-  (is (stringp ailh.kernel:+ailisp-harness-release+))
-  (let ((info (ailh.kernel:ailisp-harness-runtime-info)))
+  (is (stringp ailh-kernel:+ailisp-harness-version+))
+  (is (stringp ailh-kernel:+ailisp-harness-release+))
+  (let ((info (ailh-kernel:ailisp-harness-runtime-info)))
     (is (eq :sbcl (getf info :implementation)))
-    (is (string= ailh.kernel:+ailisp-harness-version+ (getf info :version)))
-    (is (string= ailh.kernel:+ailisp-harness-release+ (getf info :release))))
+    (is (string= ailh-kernel:+ailisp-harness-version+ (getf info :version)))
+    (is (string= ailh-kernel:+ailisp-harness-release+ (getf info :release))))
   (multiple-value-bind (code output error)
       (m18-cli-run '("version"))
     (is (zerop code))
     (is (string= "" error))
-    (is (search ailh.kernel:+ailisp-harness-version+ output))
-    (is (search ailh.kernel:+ailisp-harness-release+ output)))
+    (is (search ailh-kernel:+ailisp-harness-version+ output))
+    (is (search ailh-kernel:+ailisp-harness-release+ output)))
   (multiple-value-bind (code output error)
       (m18-cli-run '("errors"))
     (is (zerop code))

@@ -1,4 +1,4 @@
-(in-package #:ailh.cli)
+(in-package #:ailh-cli)
 
 ;;; Streaming terminal UI, cooperative cancellation, approvals/questions, and TUI facade
 

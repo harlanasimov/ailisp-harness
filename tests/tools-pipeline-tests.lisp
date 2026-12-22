@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.tools.pipeline)
+(in-suite :ailh-tools-pipeline)
 
 (defmacro pipeline-with-temp-root ((root) &body body)
   (let ((base (gensym "BASE"))

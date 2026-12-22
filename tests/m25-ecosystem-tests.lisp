@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.ecosystem.m25)
+(in-suite :ailh-ecosystem-m25)
 
 ;;; Helpers
 
@@ -24,7 +24,7 @@
 (defun m255-cli-run (arguments &key input profile)
   (let ((output (make-string-output-stream))
         (error-output (make-string-output-stream)))
-    (let ((code (ailh.cli:run-cli
+    (let ((code (ailh-cli:run-cli
                  arguments
                  :input (or input (make-string-input-stream ""))
                  :output output

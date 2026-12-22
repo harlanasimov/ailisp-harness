@@ -1,4 +1,4 @@
-(in-package #:ailh.integrations)
+(in-package #:ailh-integrations)
 
 (defparameter +integration-max-message-bytes+ (* 8 1024 1024)
   "Hard bound for one external JSON-RPC message/frame.")

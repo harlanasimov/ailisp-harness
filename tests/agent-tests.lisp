@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.agent)
+(in-suite :ailh-agent)
 
 (defun make-provider-context (provider)
   (let ((context (make-context)))

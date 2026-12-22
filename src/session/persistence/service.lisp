@@ -1,4 +1,4 @@
-(in-package #:ailh.persistence)
+(in-package #:ailh-persistence)
 
 (defclass <persistence-service> ()
   ((event-store :initarg :event-store :reader persistence-service-event-store)
@@ -167,7 +167,7 @@ On failure after the state write the previous repository state is restored."
                 (error () nil)))))))))
 
 (defparameter +persistence-service-context-key+
-  :ailh.persistence/service
+  :ailh-persistence/service
   "Context key under which a <PERSISTENCE-SERVICE> is stored.")
 
 (defun install-persistence-service (context service)

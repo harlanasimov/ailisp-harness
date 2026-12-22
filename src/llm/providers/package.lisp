@@ -1,6 +1,6 @@
-(defpackage #:ailh.llm.providers
+(defpackage #:ailh-llm-providers
   (:use #:cl)
-  (:import-from #:ailh.kernel
+  (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:<context>
@@ -9,7 +9,7 @@
                 #:+diagnostics-context-key+
                 #:<diagnostics-sink>
                 #:diagnostics-write)
-  (:import-from #:ailh.json
+  (:import-from #:ailh-json
                 #:json-error
                 #:json-error-position
                 #:json-error-message
@@ -31,12 +31,12 @@
                 #:json-null-p
                 #:json-plist-with-symbol-keys-p
                 #:lisp-value->json)
-  (:import-from #:ailh.config
+  (:import-from #:ailh-config
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
                 #:validate-config-plist
                 #:validate-config-keys)
-  (:import-from #:ailh.transport
+  (:import-from #:ailh-transport
                 #:transport-error-reason
                 #:<http-request>
                 #:http-request-method
@@ -74,7 +74,7 @@
                 #:http-transport-error-exit-code
                 #:http-transport-error-url
                 #:http-transport-error-message)
-  (:import-from #:ailh.ir
+  (:import-from #:ailh-ir
                 #:<tool-call>
                 #:make-tool-call
                 #:tool-call-id
@@ -91,7 +91,7 @@
                 #:tool-parameter-required-p
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
-  (:import-from #:ailh.llm
+  (:import-from #:ailh-llm
                 #:llm-error
                 #:provider-error
                 #:provider-authentication-error
@@ -300,7 +300,7 @@
                 #:routing-provider-last-attempts
                 #:install-model-routes-from-config
                 #:install-model-route-from-config
-)  (:import-from #:ailh.platform
+)  (:import-from #:ailh-platform
                 #:platform-universal-time
 )
   (:export

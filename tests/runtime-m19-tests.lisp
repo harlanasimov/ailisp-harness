@@ -1,6 +1,6 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
-(in-suite :ailh.runtime.m19)
+(in-suite :ailh-runtime-m19)
 
 ;;; Helpers
 
@@ -41,7 +41,7 @@
 (defun m19-cli-run (arguments &key input profile)
   (let ((output (make-string-output-stream))
         (error-output (make-string-output-stream)))
-    (let ((code (ailh.cli:run-cli
+    (let ((code (ailh-cli:run-cli
                  arguments
                  :input (or input (make-string-input-stream ""))
                  :output output
@@ -491,7 +491,7 @@
            (progn
              (setf loaded (load-headless-profile profile-file))
              (setf runtime (headless-profile-runtime loaded))
-             (is (typep runtime 'ailh.runtime:<runtime>))
+             (is (typep runtime 'ailh-runtime:<runtime>))
              (is (string= "m19-profile" (runtime-config-id (runtime-config runtime))))
              (is (eq (runtime-tool-registry runtime)
                      (context-runtime-tool-registry
@@ -506,7 +506,7 @@
                    (m19-cli-run (list "--profile" (namestring invalid-file)
                                       "snapshot"))
                  (declare (ignore output))
-                 (is (= ailh.cli:+exit-config+ code))
+                 (is (= ailh-cli:+exit-config+ code))
                  (is (search "Unknown Profile :CONTEXT key" error))))
              ;; config/schema/diagnostics expose the effective runtime assembly.
              (multiple-value-bind (code output error)

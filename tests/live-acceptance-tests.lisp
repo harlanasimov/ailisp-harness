@@ -1,10 +1,10 @@
-(in-package #:ailh.tests)
+(in-package #:ailh-tests)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-posix))
 
-(in-suite :ailh.live-acceptance)
+(in-suite :ailh-live-acceptance)
 
 (defun la-root ()
   (asdf:system-source-directory "ailh"))

@@ -1,4 +1,4 @@
-(in-package #:ailh.llm)
+(in-package #:ailh-llm)
 
 (defgeneric content-block-kind (block)
   (:documentation "Return the stable keyword kind of content BLOCK."))

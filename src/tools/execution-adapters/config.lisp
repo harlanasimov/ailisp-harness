@@ -1,4 +1,4 @@
-(in-package #:ailh.execution.adapters)
+(in-package #:ailh-execution-adapters)
 
 ;;; Executable discovery
 
