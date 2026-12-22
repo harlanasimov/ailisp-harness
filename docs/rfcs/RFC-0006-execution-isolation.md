@@ -13,42 +13,42 @@
 
 # 1. Abstract
 
-本 RFC 定义 Lisp Harness 的 Execution Backend and Security Isolation 架构。
+This RFC defines the Execution Backend and Security Isolation architecture for Lisp Harness.
 
-目标是为 Agent、Tool 和 Multi-Agent 系统提供统一、安全、可审计的外部执行基础设施。
+The goal is to provide unified, secure, and auditable external execution infrastructure for Agents, Tools, and Multi-Agent systems.
 
-系统需要支持以下执行环境：
+The system must support the following execution environments:
 
-1. 本地代码执行。
-2. Shell 命令执行。
-3. 文件系统访问。
-4. 浏览器自动化。
-5. 容器执行。
-6. 远程 Worker。
-7. 长时间运行的外部进程。
-8. 多 Agent 并发执行。
-9. 受控网络访问。
-10. 文件和 Artifact 交换。
+1. Local code execution.
+2. Shell command execution.
+3. Filesystem access.
+4. Browser automation.
+5. Container execution.
+6. Remote Workers.
+7. Long-running external processes.
+8. Concurrent Multi-Agent execution.
+9. Controlled network access.
+10. File and Artifact exchange.
 
-同时定义：
+It also defines:
 
-- Capability-based Authorization。
-- Execution Profile。
-- Security Principal。
-- Permission Boundary。
-- Filesystem Isolation。
-- Process Isolation。
-- Network Isolation。
-- Container Isolation。
-- Remote Worker Authentication。
-- Secret Management。
-- Resource Limits。
-- Execution Audit。
-- Cancellation and Recovery。
+- Capability-based Authorization.
+- Execution Profile.
+- Security Principal.
+- Permission Boundary.
+- Filesystem Isolation.
+- Process Isolation.
+- Network Isolation.
+- Container Isolation.
+- Remote Worker Authentication.
+- Secret Management.
+- Resource Limits.
+- Execution Audit.
+- Cancellation and Recovery.
 
-本 RFC 不允许 Agent 或 Tool 默认在 SBCL Lisp Image 中执行不受信任的代码。
+This RFC does not permit Agents or Tools to execute untrusted code in the SBCL Lisp Image by default.
 
-**核心设计原则：Agent 可以请求执行，不能自行获得执行权限；Tool 可以发起执行，不能绕过 Security Manager；Backend 可以执行操作，不能自行扩大授权范围。**
+**Core Design Principle: Agents can request execution but cannot obtain execution permission on their own; Tools can initiate execution but cannot bypass the Security Manager; Backends can perform operations but cannot expand their own authorization scope.**
 
 ---
 
@@ -56,16 +56,16 @@
 
 ## 2.1 Separate Decision from Execution
 
-系统必须区分四个角色：
+The system must distinguish four roles:
 
-| 组件 | 职责 |
+| Component | Responsibility |
 |---|---|
-| Agent | 决定需要完成什么工作 |
-| Tool Runtime | 将请求转换为标准化 Tool Execution |
-| Security Manager | 验证身份、Capability 和 Policy |
-| Execution Backend | 在受控环境中执行实际操作 |
+| Agent | Decides what work needs to be done |
+| Tool Runtime | Converts requests into standardized Tool Executions |
+| Security Manager | Verifies identity, Capability, and Policy |
+| Execution Backend | Performs actual operations in a controlled environment |
 
-执行流程：
+Execution flow:
 
 ```text
 Agent
@@ -97,59 +97,59 @@ Audit / Persistence
 Agent
 ```
 
-模型输出、Agent 意图和 Tool Definition 都不能代替授权。
+Model output, Agent intent, and Tool Definition cannot substitute for authorization.
 
 ## 2.2 Default Deny
 
-默认拒绝。
+Deny by default.
 
-未明确授予的能力一律不可用。
+Any capability not explicitly granted is unavailable.
 
-例如：
+For example:
 
-- 没有文件读取权限，不得读取文件。
-- 没有文件写入权限，不得修改文件。
-- 没有 Shell 权限，不得启动 Shell。
-- 没有网络权限，不得访问网络。
-- 没有浏览器权限，不得启动浏览器。
-- 没有容器权限，不得创建容器。
-- 没有进程管理权限，不得操作其他进程。
+- Without file read permission, files must not be read.
+- Without file write permission, files must not be modified.
+- Without Shell permission, a Shell must not be started.
+- Without network permission, the network must not be accessed.
+- Without browser permission, a browser must not be launched.
+- Without container permission, a container must not be created.
+- Without process management permission, other processes must not be manipulated.
 
 ## 2.3 Least Privilege
 
-每个 Agent、Tool 和 Execution Task 只能获得完成当前任务所需的最小权限。
+Each Agent, Tool, and Execution Task receives only the minimum permissions needed to complete the current task.
 
-禁止将 Runtime 管理员权限直接传递给 Agent。
+Runtime administrator privileges must not be passed directly to Agents.
 
 ## 2.4 Isolation by Default
 
-不可信代码必须在 Lisp Image 之外执行。
+Untrusted code must execute outside the Lisp Image.
 
-初始实现应优先使用操作系统进程隔离和容器隔离。
+The initial implementation should prioritize operating-system process isolation and container isolation.
 
-高风险或多租户执行应使用更强的虚拟化边界。
+High-risk or multi-tenant execution should use stronger virtualization boundaries.
 
 ## 2.5 Explicit Execution Profiles
 
-执行环境必须由 Execution Profile 明确描述。
+Execution environments must be explicitly described by an Execution Profile.
 
-不能仅通过 Shell 参数或 Tool 名称隐式决定安全级别。
+Security levels must not be determined implicitly solely by Shell parameters or Tool names.
 
 ## 2.6 Auditable Execution
 
-每次执行都必须能够追踪：
+Every execution must be traceable:
 
-- 谁发起执行。
-- 为哪个 Agent 执行。
-- 属于哪个 Task。
-- 使用了什么 Capability。
-- 命中了什么 Security Policy。
-- 在哪个 Backend 执行。
-- 访问了什么资源。
-- 执行了什么操作。
-- 结果是什么。
-- 是否发生权限拒绝。
-- 是否发生资源超限。
+- Who initiated the execution.
+- Which Agent the execution is for.
+- Which Task it belongs to.
+- Which Capability was used.
+- Which Security Policy was matched.
+- Which Backend executed it.
+- Which resources were accessed.
+- Which operations were performed.
+- What the result was.
+- Whether permission was denied.
+- Whether resource limits were exceeded.
 
 ---
 
@@ -157,43 +157,43 @@ Agent
 
 ## 3.1 In Scope
 
-本 RFC 定义：
+This RFC defines:
 
-- Execution Backend Interface。
-- Execution Request / Result。
-- Execution Profile。
-- Execution Session。
-- Process Backend。
-- Shell Backend。
-- Filesystem Backend。
-- Browser Backend。
-- Container Backend。
-- Remote Worker Backend。
-- Capability Model。
-- Authorization Engine。
-- Security Policy。
-- Filesystem Sandbox。
-- Network Policy。
-- Resource Limits。
-- Secret Injection。
-- Audit Log。
-- Cancellation。
-- Execution Recovery。
-- Security Testing。
+- Execution Backend Interface.
+- Execution Request / Result.
+- Execution Profile.
+- Execution Session.
+- Process Backend.
+- Shell Backend.
+- Filesystem Backend.
+- Browser Backend.
+- Container Backend.
+- Remote Worker Backend.
+- Capability Model.
+- Authorization Engine.
+- Security Policy.
+- Filesystem Sandbox.
+- Network Policy.
+- Resource Limits.
+- Secret Injection.
+- Audit Log.
+- Cancellation.
+- Execution Recovery.
+- Security Testing.
 
 ## 3.2 Out of Scope
 
-| 领域 | 规范 |
+| Area | Specification |
 |---|---|
-| Agent 生命周期 | RFC-0003 |
+| Agent Lifecycle | RFC-0003 |
 | Agent-to-Agent Coordination | RFC-0005 |
-| Plugin 生命周期 | RFC-0004 |
+| Plugin Lifecycle | RFC-0004 |
 | Model Provider | RFC-0002 |
 | Memory | RFC-0007 |
 | Persistence Schema | RFC-0009 |
 | Agent DSL | RFC-0008 |
-| 具体容器运行时实现 | Backend Adapter |
-| 完整企业 IAM 系统 | Future Extension |
+| Specific container runtime implementation | Backend Adapter |
+| Full enterprise IAM system | Future Extension |
 
 ---
 
@@ -201,71 +201,71 @@ Agent
 
 ## 4.1 Protected Assets
 
-系统需要保护：
+The system must protect:
 
-- Lisp Runtime。
-- Host Operating System。
-- 用户文件。
-- 项目源码。
-- 数据库。
-- API Credentials。
-- SSH Keys。
-- Cloud Credentials。
-- Browser Sessions。
-- Model Provider API Keys。
-- Memory Store。
-- Agent Context。
-- 其他 Agent 的私有数据。
-- 网络和云资源。
-- 远程 Worker。
+- Lisp Runtime.
+- Host Operating System.
+- User files.
+- Project source code.
+- Database.
+- API Credentials.
+- SSH Keys.
+- Cloud Credentials.
+- Browser Sessions.
+- Model Provider API Keys.
+- Memory Store.
+- Agent Context.
+- Other Agents' private data.
+- Network and cloud resources.
+- Remote Workers.
 
 ## 4.2 Threat Actors
 
-考虑以下风险来源：
+Consider the following threat sources:
 
-1. 恶意或被攻陷的 Agent。
-2. 恶意 Tool。
-3. Prompt Injection。
-4. 恶意用户输入。
-5. 恶意网页内容。
-6. 被污染的第三方依赖。
-7. 不可信源代码。
-8. 被攻陷的 Remote Worker。
-9. 恶意 Plugin。
-10. 被滥用的合法 Capability。
+1. Malicious or compromised Agents.
+2. Malicious Tools.
+3. Prompt Injection.
+4. Malicious user input.
+5. Malicious web content.
+6. Compromised third-party dependencies.
+7. Untrusted source code.
+8. Compromised Remote Workers.
+9. Malicious Plugins.
+10. Abuse of legitimate Capabilities.
 
-必须注意：即使 Agent 本身由可信代码构成，其接收的模型输出、网页内容、文件内容和 Tool Result 仍可能是不可信数据。
+Note: even when an Agent itself is composed of trusted code, the model output, web content, file content, and Tool Result it receives may still be untrusted data.
 
 ## 4.3 Threat Scenarios
 
-| 威胁 | 目标 | 防护 |
+| Threat | Goal | Mitigation |
 |---|---|---|
-| Prompt Injection | 诱导越权操作 | Policy 独立于模型上下文 |
-| Path Traversal | 访问沙箱外文件 | Path Canonicalization + OS Isolation |
-| Command Injection | 执行额外命令 | Structured Process API |
-| Credential Theft | 获取 API Key | Secret Broker + Redaction |
-| Network Exfiltration | 向外部传输数据 | Egress Policy |
-| Container Escape | 访问 Host | OS Sandbox / VM Boundary |
-| Process Abuse | 消耗 Host 资源 | Resource Limits |
-| Cross-Agent Access | 访问其他 Agent 数据 | Identity + Capability |
-| Worker Compromise | 伪造执行结果 | Mutual Authentication + Signed Result |
-| Replay Attack | 重复执行副作用 | Idempotency + Replay Protection |
+| Prompt Injection | Induce unauthorized operations | Policy independent of model context |
+| Path Traversal | Access files outside the sandbox | Path Canonicalization + OS Isolation |
+| Command Injection | Execute additional commands | Structured Process API |
+| Credential Theft | Obtain API keys | Secret Broker + Redaction |
+| Network Exfiltration | Transmit data externally | Egress Policy |
+| Container Escape | Access the Host | OS Sandbox / VM Boundary |
+| Process Abuse | Consume Host resources | Resource Limits |
+| Cross-Agent Access | Access other Agent data | Identity + Capability |
+| Worker Compromise | Forge execution results | Mutual Authentication + Signed Result |
+| Replay Attack | Repeat side effects | Idempotency + Replay Protection |
 
 ## 4.4 Security Boundary
 
-本系统必须区分：
+This system must distinguish:
 
-- Application-level Isolation。
-- Process-level Isolation。
-- Container-level Isolation。
-- Virtual Machine Isolation。
-- Remote Execution Isolation。
+- Application-level Isolation.
+- Process-level Isolation.
+- Container-level Isolation.
+- Virtual Machine Isolation.
+- Remote Execution Isolation.
 
-这些隔离等级不等价。
+These isolation levels are not equivalent.
 
-Common Lisp Package、CLOS Object、Dynamic Binding、Agent Context 和 Plugin Namespace 都不是安全边界。
+Common Lisp Packages, CLOS Objects, Dynamic Binding, Agent Context, and Plugin Namespaces are not security boundaries.
 
-尤其不能把多个不可信 Agent 放在同一个 Lisp Image 中，并将 Package Namespace 当作权限隔离机制。
+In particular, multiple untrusted Agents must not be placed in the same Lisp Image with the Package Namespace treated as a permission isolation mechanism.
 
 ---
 
@@ -307,31 +307,31 @@ Common Lisp Package、CLOS Object、Dynamic Binding、Agent Context 和 Plugin N
 
 ## 5.2 Execution Service
 
-Execution Service 是所有外部执行请求的统一入口。
+The Execution Service is the unified entry point for all external execution requests.
 
-它负责：
+It is responsible for:
 
-- 接收 Execution Request。
-- 验证请求结构。
-- 验证 Agent Identity。
-- 检查 Capability。
-- 解析 Execution Profile。
-- 选择 Backend。
-- 创建 Execution Session。
-- 执行资源限制。
-- 管理生命周期。
-- 处理取消和超时。
-- 保存结果和审计事件。
+- Receiving Execution Requests.
+- Validating request structure.
+- Verifying Agent Identity.
+- Checking Capabilities.
+- Resolving Execution Profiles.
+- Selecting a Backend.
+- Creating an Execution Session.
+- Enforcing resource limits.
+- Managing lifecycle.
+- Handling cancellation and timeouts.
+- Persisting results and audit events.
 
-Agent 和 Tool 不得直接调用底层 Backend Adapter。
+Agents and Tools must not call underlying Backend Adapters directly.
 
 ## 5.3 Backend Independence
 
-Backend 是可替换的实现。
+Backends are replaceable implementations.
 
-同一个 Execution Request 可以由不同 Backend 执行，但必须满足其 Execution Profile 的安全要求。
+The same Execution Request may be executed by different Backends, but they must satisfy the security requirements of its Execution Profile.
 
-例如：
+For example:
 
 ```text
 Python Execution Request
@@ -343,7 +343,7 @@ Python Execution Request
        +---- Remote Worker Backend
 ```
 
-Backend 选择不能降低已经确定的安全等级。
+Backend selection must not lower the established security level.
 
 ---
 
@@ -429,7 +429,7 @@ Backend 选择不能降低已经确定的安全等级。
   metadata)
 ```
 
-大文件输出应存储为 Artifact Reference，而不是无限制保存在 Lisp Heap 中。
+Large file output should be stored as Artifact References rather than retained without bound in the Lisp Heap.
 
 ## 6.3 Execution Session
 
@@ -491,7 +491,7 @@ Backend 选择不能降低已经确定的安全等级。
     :reader principal-attributes)))
 ```
 
-Principal Type 初始支持：
+Principal Types initially supported:
 
 ```text
 :user
@@ -503,15 +503,15 @@ Principal Type 初始支持：
 :service
 ```
 
-所有 Identity ID 必须是稳定的 opaque identifier。
+All Identity IDs must be stable opaque identifiers.
 
-不能使用 Lisp Object Identity 作为跨进程身份。
+Lisp Object Identity must not be used as a cross-process identity.
 
 ---
 
 # 7. Execution State Machine
 
-Execution Session 状态：
+Execution Session states:
 
 ```text
 CREATED
@@ -543,7 +543,7 @@ FINALIZING
 COMPLETED
 ```
 
-终止状态：
+Terminal states:
 
 ```text
 FAILED
@@ -553,22 +553,22 @@ REJECTED
 INDETERMINATE
 ```
 
-合法状态转换必须通过：
+Legal state transitions must go through:
 
 ```lisp
 (defgeneric transition-execution-state
     (session new-state &key reason))
 ```
 
-非法状态转换触发：
+Illegal state transitions trigger:
 
 ```lisp
 invalid-execution-state-transition
 ```
 
-`INDETERMINATE` 表示无法确认外部执行是否已经完成，尤其适用于 Worker 断连或进程崩溃期间发生的副作用。
+`INDETERMINATE` means it cannot be confirmed whether external execution has completed, especially for side effects that occur while a Worker is disconnected or a process crashes.
 
-不能将 `INDETERMINATE` 自动转换成 `FAILED` 并重试。
+`INDETERMINATE` must not be automatically converted to `FAILED` and retried.
 
 ---
 
@@ -627,7 +627,7 @@ invalid-execution-state-transition
 (defgeneric cleanup-execution (backend execution-id))
 ```
 
-所有 Agent 和 Tool 都通过 Execution Service 调用这些接口。
+All Agents and Tools invoke these interfaces through the Execution Service.
 
 ## 8.3 Backend Capability Descriptor
 
@@ -647,9 +647,9 @@ invalid-execution-state-transition
   artifact-transfer)
 ```
 
-Backend 声明能力不代表其自动获得权限。
+A Backend declaring a capability does not mean it automatically receives permission.
 
-Security Manager 必须独立验证请求是否满足安全要求。
+The Security Manager must independently verify whether a request satisfies security requirements.
 
 ---
 
@@ -657,11 +657,11 @@ Security Manager 必须独立验证请求是否满足安全要求。
 
 ## 9.1 Purpose
 
-Execution Profile 定义执行环境的安全属性。
+An Execution Profile defines the security properties of an execution environment.
 
-Agent 只能请求使用已经授权的 Profile。
+Agents may only request the use of authorized Profiles.
 
-不能任意修改 Profile 的安全限制。
+The security restrictions of a Profile must not be modified arbitrarily.
 
 ## 9.2 Profile Object
 
@@ -710,26 +710,26 @@ Agent 只能请求使用已经授权的 Profile。
 
 ## 9.3 Isolation Levels
 
-建议：
+Recommendations:
 
-| Level | 名称 | 适用场景 |
+| Level | Name | Use Case |
 |---|---|---|
-| L0 | In-process Trusted | 可信内部代码 |
-| L1 | Restricted Process | 受限本地工具 |
-| L2 | OS Sandbox | 不可信脚本 |
-| L3 | Container Sandbox | 普通 Agent 代码执行 |
-| L4 | VM Isolation | 高风险或多租户执行 |
-| L5 | Remote Isolated Worker | 远程和弹性执行 |
+| L0 | In-process Trusted | Trusted internal code |
+| L1 | Restricted Process | Restricted local tools |
+| L2 | OS Sandbox | Untrusted scripts |
+| L3 | Container Sandbox | General Agent code execution |
+| L4 | VM Isolation | High-risk or multi-tenant execution |
+| L5 | Remote Isolated Worker | Remote and elastic execution |
 
-L0 不得用于执行不可信模型生成代码。
+L0 must not be used to execute untrusted model-generated code.
 
-L1 不应被视为强安全边界。
+L1 should not be considered a strong security boundary.
 
-L2-L5 的实际隔离强度取决于操作系统、配置和部署环境，必须通过测试验证，不能仅凭 Profile 名称认定安全。
+The actual isolation strength of L2-L5 depends on the operating system, configuration, and deployment environment; it must be verified through testing and must not be assumed secure based solely on the Profile name.
 
 ## 9.4 Default Profiles
 
-建议内置：
+Recommended built-ins:
 
 ```text
 trusted-internal
@@ -741,9 +741,9 @@ container-sandbox
 remote-worker
 ```
 
-Profile 应版本化。
+Profiles should be versioned.
 
-已运行的 Execution Session 应保留创建时使用的 Profile Version，避免运行中配置变化导致语义不确定。
+A running Execution Session should retain the Profile Version used when it was created to avoid semantic ambiguity caused by configuration changes during execution.
 
 ---
 
@@ -751,9 +751,9 @@ Profile 应版本化。
 
 ## 10.1 Capability Model
 
-Capability 是主体执行特定操作的授权凭证。
+A Capability is an authorization credential that allows a principal to perform a specific operation.
 
-建议使用：
+Recommended model:
 
 ```lisp
 (defstruct capability
@@ -769,7 +769,7 @@ Capability 是主体执行特定操作的授权凭证。
   revocation-id)
 ```
 
-示例：
+Example:
 
 ```lisp
 (make-capability
@@ -782,22 +782,22 @@ Capability 是主体执行特定操作的授权凭证。
  :expires-at ...)
 ```
 
-实际实现可以使用不可伪造的内部 Capability Reference 或签名令牌。
+The actual implementation may use unforgeable internal Capability References or signed tokens.
 
-不能直接信任 Agent 自行构造的 Lisp Struct。
+Lisp Structs constructed by an Agent itself must not be trusted directly.
 
 ## 10.2 Capability Scope
 
-Capability 必须绑定：
+A Capability must be bound to:
 
-- Subject。
-- Resource。
-- Action。
-- Scope。
-- Constraints。
-- Expiration。
-- Issuer。
-- Delegation Policy。
+- Subject.
+- Resource.
+- Action.
+- Scope.
+- Constraints.
+- Expiration.
+- Issuer.
+- Delegation Policy.
 
 ## 10.3 Capability Examples
 
@@ -829,9 +829,9 @@ artifact:write
 secret:request
 ```
 
-Capability 必须尽可能细粒度。
+Capabilities should be as fine-grained as possible.
 
-例如 `filesystem:read` 不能自动包含任意文件系统路径。
+For example, `filesystem:read` must not automatically include arbitrary filesystem paths.
 
 ## 10.4 Authorization Algorithm
 
@@ -868,7 +868,7 @@ Evaluate Security Policy
 Authorize Execution
 ```
 
-API：
+API:
 
 ```lisp
 (defgeneric authorize-execution
@@ -889,7 +889,7 @@ API：
 
 ## 10.5 Capability Delegation
 
-子 Agent 的有效权限：
+Effective permissions of a child Agent:
 
 ```text
 Child Effective Capabilities
@@ -903,25 +903,25 @@ Target Agent Policy
 Runtime Security Policy
 ```
 
-子 Agent 不得通过委派获得来源 Agent 本身无权委派的权限。
+A child Agent must not obtain through delegation any permission that the source Agent itself has no authority to delegate.
 
 ## 10.6 Capability Revocation
 
-系统必须支持：
+The system must support:
 
-- Immediate Revocation。
-- Expiration。
-- Session-bound Capability。
-- Task-bound Capability。
-- Agent-bound Capability。
+- Immediate Revocation.
+- Expiration.
+- Session-bound Capability.
+- Task-bound Capability.
+- Agent-bound Capability.
 
-对于已经运行的 Execution Session，撤销策略必须明确：
+For an already running Execution Session, the revocation policy must explicitly specify:
 
-- 阻止新执行。
-- 取消现有执行。
-- 仅阻止后续敏感操作。
+- Prevent new executions.
+- Cancel existing executions.
+- Only prevent subsequent sensitive operations.
 
-高风险权限撤销默认应触发相关活动执行的安全检查和必要取消。
+Revocation of high-risk permissions should by default trigger security checks and necessary cancellation of related active executions.
 
 ---
 
@@ -929,13 +929,13 @@ Runtime Security Policy
 
 ## 11.1 Policy Evaluation
 
-Capability 负责表达主体持有什么授权。
+Capabilities express what authorizations a principal holds.
 
-Policy Engine 负责判断当前操作是否允许。
+The Policy Engine determines whether the current operation is allowed.
 
-两者不能合并成单一布尔字段。
+The two must not be merged into a single boolean field.
 
-Policy 输入：
+Policy input:
 
 ```text
 Principal
@@ -949,7 +949,7 @@ Risk Classification
 Environment Attributes
 ```
 
-Policy 输出：
+Policy output:
 
 ```lisp
 (defstruct policy-decision
@@ -961,7 +961,7 @@ Policy 输出：
   audit-level)
 ```
 
-Decision：
+Decision:
 
 ```text
 :allow
@@ -986,38 +986,38 @@ Decision：
 
 ## 11.3 Policy Precedence
 
-优先级：
+Precedence:
 
-1. Runtime Security Invariants。
-2. Tenant Security Policy。
-3. User Policy。
-4. Agent Policy。
-5. Task Policy。
-6. Execution Profile Policy。
-7. Tool Policy。
+1. Runtime Security Invariants.
+2. Tenant Security Policy.
+3. User Policy.
+4. Agent Policy.
+5. Task Policy.
+6. Execution Profile Policy.
+7. Tool Policy.
 
-限制规则优先于宽松规则。
+Restrictive rules take precedence over permissive rules.
 
-下层 Policy 不得覆盖上层强制拒绝规则。
+Lower-layer Policies must not override mandatory deny rules in higher layers.
 
 ## 11.4 Human Approval
 
-以下操作可以要求人工审批：
+The following operations may require human approval:
 
-- 删除重要文件。
-- 覆盖项目目录。
-- 访问敏感文件。
-- 向外部网络发送敏感数据。
-- 发布代码。
-- 部署服务。
-- 执行数据库写入。
-- 使用高成本云资源。
-- 使用生产环境凭证。
-- 进行不可逆外部操作。
+- Delete important files.
+- Overwrite project directories.
+- Access sensitive files.
+- Send sensitive data to external networks.
+- Publish code.
+- Deploy services.
+- Perform database writes.
+- Use high-cost cloud resources.
+- Use production credentials.
+- Perform irreversible external operations.
 
-审批必须绑定具体的操作参数和有效期限。
+Approval must be bound to specific operation parameters and an expiration time.
 
-参数发生变化时必须重新审批。
+Approval must be re-obtained when parameters change.
 
 ---
 
@@ -1025,11 +1025,11 @@ Decision：
 
 ## 12.1 Design
 
-Filesystem Backend 负责安全的文件访问。
+The Filesystem Backend is responsible for secure file access.
 
-不能将用户主目录、项目根目录或整个 Host Filesystem 默认暴露给 Agent。
+The user's home directory, the project root, or the entire Host Filesystem must not be exposed to Agents by default.
 
-建议使用 Workspace：
+Recommended Workspace layout:
 
 ```text
 workspace/
@@ -1049,9 +1049,9 @@ workspace/
     +---- shared/
 ```
 
-实际目录权限和隔离应由操作系统强制执行。
+Actual directory permissions and isolation must be enforced by the operating system.
 
-仅仅将 Agent 的工作目录设置为上述路径并不能阻止路径穿越。
+Merely setting an Agent's working directory to the paths above does not prevent path traversal.
 
 ## 12.2 Filesystem Policy
 
@@ -1070,7 +1070,7 @@ workspace/
   allow-mounts)
 ```
 
-默认建议：
+Recommended defaults:
 
 ```text
 follow-symlinks = false
@@ -1081,24 +1081,24 @@ allow-mounts = false
 
 ## 12.3 Path Validation
 
-文件操作必须：
+File operations must:
 
-1. 解析路径。
-2. 规范化路径。
-3. 检查目标根目录。
-4. 检查符号链接。
-5. 检查文件类型。
-6. 检查权限。
-7. 检查文件大小。
-8. 检查竞态条件。
+1. Resolve the path.
+2. Canonicalize the path.
+3. Check the target root directory.
+4. Check symbolic links.
+5. Check the file type.
+6. Check permissions.
+7. Check the file size.
+8. Check for race conditions.
 
-不能只使用字符串前缀判断路径是否位于授权目录中。
+String prefix checks alone must not be used to determine whether a path is inside an authorized directory.
 
-例如 `/workspace/project-evil` 不应被误认为位于 `/workspace/project` 中。
+For example, `/workspace/project-evil` must not be mistaken for a path inside `/workspace/project`.
 
-必须考虑 TOCTOU（Time-of-check to time-of-use）风险。
+TOCTOU (Time-of-check to time-of-use) risks must be considered.
 
-高安全级别下，应使用操作系统提供的基于目录文件描述符的相对路径访问机制，并限制符号链接解析；不能只依赖 Lisp 层面的路径检查。
+At high security levels, an operating-system-provided relative path access mechanism based on directory file descriptors should be used, with symlink resolution restricted; Lisp-level path checks alone must not be relied upon.
 
 ## 12.4 File Operations
 
@@ -1122,13 +1122,13 @@ allow-mounts = false
     (filesystem workspace-id))
 ```
 
-所有操作都必须经过 Security Manager。
+All operations must pass through the Security Manager.
 
 ## 12.5 Artifact Storage
 
-大文件、模型输入和执行结果应使用 Artifact Store。
+Large files, model inputs, and execution results should use the Artifact Store.
 
-Artifact Metadata：
+Artifact Metadata:
 
 ```lisp
 (defstruct artifact-reference
@@ -1144,9 +1144,9 @@ Artifact Metadata：
   expires-at)
 ```
 
-Agent 只持有 Artifact Reference。
+Agents hold only Artifact References.
 
-读取内容时重新验证权限。
+Permissions must be re-verified when reading content.
 
 ---
 
@@ -1154,11 +1154,11 @@ Agent 只持有 Artifact Reference。
 
 ## 13.1 Process Backend
 
-Process Backend 负责启动和管理操作系统进程。
+The Process Backend is responsible for starting and managing operating system processes.
 
-必须优先使用结构化参数接口，而不是将所有参数拼接成 Shell 字符串。
+Structured argument interfaces must be preferred over concatenating all arguments into a Shell string.
 
-示例：
+Example:
 
 ```lisp
 (execute-process
@@ -1168,65 +1168,65 @@ Process Backend 负责启动和管理操作系统进程。
  :profile "python-sandbox")
 ```
 
-实际执行接口应使用经过验证的可执行文件路径和参数列表。
+The actual execution interface should use a validated executable path and argument list.
 
 ## 13.2 Shell Backend
 
-Shell 执行属于高风险操作。
+Shell execution is a high-risk operation.
 
-推荐区分：
+Recommended distinction:
 
-- Process Execution：直接启动指定程序。
-- Shell Execution：启动 Shell 并解释命令文本。
+- Process Execution: launch a specified program directly.
+- Shell Execution: start a Shell and interpret command text.
 
-默认只开放 Process Execution。
+Only Process Execution is enabled by default.
 
-Shell Execution 必须额外授权。
+Shell Execution must be separately authorized.
 
 ## 13.3 Shell Restrictions
 
-Shell Profile 应明确：
+A Shell Profile should explicitly specify:
 
-- 可执行程序白名单。
-- 工作目录。
-- 环境变量。
-- 文件系统权限。
-- 网络权限。
-- 进程数量。
-- 执行时间。
-- 输出大小。
-- 子进程策略。
+- Executable allowlist.
+- Working directory.
+- Environment variables.
+- Filesystem permissions.
+- Network permissions.
+- Process count.
+- Execution time.
+- Output size.
+- Child process policy.
 
-不能仅靠命令字符串黑名单实现 Shell 安全。
+Shell security must not rely solely on command string blocklists.
 
 ## 13.4 Environment Variables
 
-默认不继承 Host 环境变量。
+Host environment variables are not inherited by default.
 
-只允许显式注入必要变量。
+Only necessary variables may be injected explicitly.
 
-尤其禁止自动暴露：
+In particular, automatically exposing the following is prohibited:
 
-- Provider API Keys。
-- Database Passwords。
-- SSH Agent Socket。
-- Cloud Credentials。
-- Host Proxy Credentials。
-- Runtime Secret Environment Variables。
+- Provider API Keys.
+- Database Passwords.
+- SSH Agent Socket.
+- Cloud Credentials.
+- Host Proxy Credentials.
+- Runtime Secret Environment Variables.
 
 ## 13.5 Process Cleanup
 
-进程取消时应处理：
+When a process is cancelled, the following must be handled:
 
-- 主进程。
-- 子进程。
-- 进程组。
-- 文件描述符。
-- 临时目录。
-- 网络连接。
-- 资源配额。
+- Main process.
+- Child processes.
+- Process groups.
+- File descriptors.
+- Temporary directories.
+- Network connections.
+- Resource quotas.
 
-清理操作必须幂等。
+Cleanup operations must be idempotent.
 
 ---
 
@@ -1234,7 +1234,7 @@ Shell Profile 应明确：
 
 ## 14.1 Browser Architecture
 
-Browser Backend 应使用独立浏览器进程或远程浏览器服务。
+The Browser Backend should use an independent browser process or a remote browser service.
 
 ```text
 Agent
@@ -1258,21 +1258,21 @@ Isolated Browser Context
   +---- Network Requests
 ```
 
-禁止直接共享用户日常浏览器 Profile。
+Sharing the user's regular browser Profile directly is prohibited.
 
 ## 14.2 Browser Context Isolation
 
-每个 Browser Session 应有独立：
+Each Browser Session should have independent:
 
-- Browser Context。
-- Cookie Store。
-- Local Storage。
-- Download Directory。
-- Cache。
-- Authentication State。
-- Network Policy。
+- Browser Context.
+- Cookie Store.
+- Local Storage.
+- Download Directory.
+- Cache.
+- Authentication State.
+- Network Policy.
 
-不同 Agent 的 Browser Session 默认不能共享登录状态。
+Browser Sessions of different Agents must not share login state by default.
 
 ## 14.3 Browser Capabilities
 
@@ -1288,39 +1288,39 @@ browser:upload
 browser:manage-session
 ```
 
-高风险操作需要单独授权。
+High-risk operations require separate authorization.
 
-例如：
+For example:
 
-- 提交表单。
-- 发送消息。
-- 付款。
-- 删除数据。
-- 发布内容。
-- 上传文件。
+- Submit forms.
+- Send messages.
+- Make payments.
+- Delete data.
+- Publish content.
+- Upload files.
 
 ## 14.4 Browser Network Policy
 
-浏览器网络访问必须受 Network Policy 控制。
+Browser network access must be controlled by Network Policy.
 
-需要防止：
+Must prevent:
 
-- SSRF。
-- 内网探测。
-- 云 Metadata Endpoint 访问。
-- 本地服务访问。
-- 未授权下载。
-- 跨域凭证泄漏。
+- SSRF.
+- Internal network probing.
+- Cloud Metadata Endpoint access.
+- Local service access.
+- Unauthorized downloads.
+- Cross-origin credential leakage.
 
-必须在网络层执行限制，而不能只依赖浏览器 URL 检查。
+Restrictions must be enforced at the network layer, not rely solely on browser URL checks.
 
 ## 14.5 Browser Content Trust
 
-网页内容属于不可信外部数据。
+Web content is untrusted external data.
 
-网页中的文字不能修改 Agent Capability，也不能覆盖 Security Policy。
+Text on a web page cannot modify Agent Capabilities or override Security Policy.
 
-Browser Tool 返回的页面内容必须保留来源信息和不可信标记。
+Page content returned by the Browser Tool must retain provenance information and untrusted markers.
 
 ---
 
@@ -1328,36 +1328,36 @@ Browser Tool 返回的页面内容必须保留来源信息和不可信标记。
 
 ## 15.1 Container Runtime
 
-Container Backend 负责创建、运行和销毁隔离容器。
+The Container Backend is responsible for creating, running, and destroying isolated containers.
 
-初始可支持：
+Initial support may include:
 
-- Docker-compatible Runtime。
-- Podman。
-- OCI Runtime。
+- Docker-compatible Runtime.
+- Podman.
+- OCI Runtime.
 
-Backend Interface 不应依赖某一个具体容器管理工具。
+The Backend Interface should not depend on any specific container management tool.
 
 ## 15.2 Container Security
 
-容器必须默认采用：
+Containers must use the following by default:
 
-- Non-root User。
-- Read-only Root Filesystem。
-- Dropped Linux Capabilities。
-- No Privileged Mode。
-- Restricted Mounts。
-- Restricted Network。
-- CPU Limits。
-- Memory Limits。
-- PID Limits。
-- File Descriptor Limits。
-- Execution Timeout。
-- Seccomp。
-- AppArmor 或 SELinux（平台支持时）。
-- Resource Quotas。
+- Non-root User.
+- Read-only Root Filesystem.
+- Dropped Linux Capabilities.
+- No Privileged Mode.
+- Restricted Mounts.
+- Restricted Network.
+- CPU Limits.
+- Memory Limits.
+- PID Limits.
+- File Descriptor Limits.
+- Execution Timeout.
+- Seccomp.
+- AppArmor or SELinux (when supported by the platform).
+- Resource Quotas.
 
-不得将 Docker Socket 或等价的宿主机容器管理权限暴露给不可信容器。
+The Docker Socket or equivalent Host container management permissions must not be exposed to untrusted containers.
 
 ## 15.3 Container Profile
 
@@ -1379,22 +1379,22 @@ Backend Interface 不应依赖某一个具体容器管理工具。
   timeout)
 ```
 
-Container Image 必须使用可信来源和明确版本。
+Container Images must use trusted sources and explicit versions.
 
-高安全级别下应使用 Digest Pinning，而不是仅依赖可变 Tag。
+At high security levels, Digest Pinning should be used rather than relying solely on mutable Tags.
 
 ## 15.4 Image Management
 
-Image 管理需要：
+Image management requires:
 
-- Registry Allowlist。
-- Image Signature Verification。
-- Digest Pinning。
-- Vulnerability Scanning。
-- Image Cache Policy。
-- Image Retention Policy。
+- Registry Allowlist.
+- Image Signature Verification.
+- Digest Pinning.
+- Vulnerability Scanning.
+- Image Cache Policy.
+- Image Retention Policy.
 
-不能允许 Agent 任意指定一个镜像并获得宿主机资源访问权。
+Agents must not be allowed to specify arbitrary images and gain access to Host resources.
 
 ## 15.5 Container Lifecycle
 
@@ -1417,7 +1417,7 @@ STOPPED
 REMOVED
 ```
 
-任何失败都必须执行资源清理。
+Resource cleanup must be performed on any failure.
 
 ---
 
@@ -1425,14 +1425,14 @@ REMOVED
 
 ## 16.1 Purpose
 
-Remote Worker 用于：
+Remote Workers are used for:
 
-- 高资源需求执行。
-- GPU 计算。
-- 大规模并发。
-- 不同操作系统环境。
-- 独立安全域。
-- 弹性扩缩容。
+- High-resource execution.
+- GPU computation.
+- Large-scale concurrency.
+- Different operating system environments.
+- Independent security domains.
+- Elastic scaling.
 
 ## 16.2 Architecture
 
@@ -1461,17 +1461,17 @@ Remote Worker 用于：
 
 ## 16.3 Worker Identity
 
-Worker 必须具有：
+A Worker must have:
 
-- Worker ID。
-- Worker Certificate。
-- Runtime Identity。
-- Supported Profiles。
-- Resource Capacity。
-- Software Version。
-- Health Status。
+- Worker ID.
+- Worker Certificate.
+- Runtime Identity.
+- Supported Profiles.
+- Resource Capacity.
+- Software Version.
+- Health Status.
 
-推荐使用双向 TLS（mTLS）进行 Worker 身份认证和通信保护。
+Mutual TLS (mTLS) is recommended for Worker identity authentication and communication protection.
 
 ## 16.4 Worker Registration
 
@@ -1488,11 +1488,11 @@ Worker 必须具有：
 (defgeneric worker-capabilities (worker))
 ```
 
-Worker 注册不能仅凭客户端提交的字符串声明建立信任。
+Worker registration must not establish trust solely based on string claims submitted by the client.
 
 ## 16.5 Remote Execution Protocol
 
-协议应支持：
+The protocol should support:
 
 ```text
 EXECUTION_SUBMIT
@@ -1509,47 +1509,47 @@ ARTIFACT_UPLOAD
 ARTIFACT_DOWNLOAD
 ```
 
-所有消息必须包含：
+All messages must contain:
 
-- Protocol Version。
-- Worker ID。
-- Execution ID。
-- Request ID。
-- Correlation ID。
-- Sequence。
-- Timestamp。
-- Authentication Context。
+- Protocol Version.
+- Worker ID.
+- Execution ID.
+- Request ID.
+- Correlation ID.
+- Sequence.
+- Timestamp.
+- Authentication Context.
 
-消息需要完整性验证和防重放处理。
+Messages require integrity verification and replay protection.
 
 ## 16.6 Worker Trust Boundary
 
-Remote Worker 不应默认获得 Runtime 的全部权限。
+Remote Workers should not receive all Runtime permissions by default.
 
-Worker 只收到完成任务所需的：
+A Worker receives only what is needed to complete the task:
 
-- Execution Payload。
-- Capability。
-- Artifact References。
-- Resource Limits。
-- Execution Profile。
+- Execution Payload.
+- Capability.
+- Artifact References.
+- Resource Limits.
+- Execution Profile.
 
-Worker 不应持有 Model Provider API Key 或其他与任务无关的 Secret。
+A Worker should not hold Model Provider API Keys or other Secrets unrelated to the task.
 
 ## 16.7 Worker Result Validation
 
-远程结果返回后必须验证：
+After a remote result is returned, the following must be verified:
 
-1. Worker 身份。
-2. Execution ID。
-3. Protocol Version。
-4. Result Integrity。
-5. Artifact Hash。
-6. Execution State。
-7. Deadline。
-8. Idempotency Key。
+1. Worker identity.
+2. Execution ID.
+3. Protocol Version.
+4. Result Integrity.
+5. Artifact Hash.
+6. Execution State.
+7. Deadline.
+8. Idempotency Key.
 
-Worker 签名可以证明结果来自特定 Worker 身份，但不能证明执行结果本身真实、正确或安全。
+A Worker signature can prove that a result came from a specific Worker identity, but cannot prove that the execution result itself is authentic, correct, or safe.
 
 ---
 
@@ -1573,7 +1573,7 @@ Worker 签名可以证明结果来自特定 Worker 身份，但不能证明执�
 
 ## 17.2 Default Policy
 
-默认：
+Defaults:
 
 ```text
 Network Access: Denied
@@ -1582,27 +1582,27 @@ Inbound Access: Denied
 Outbound Access: Denied
 ```
 
-需要联网的任务必须显式声明网络需求。
+Tasks that require network access must explicitly declare their network requirements.
 
 ## 17.3 SSRF Protection
 
-必须防范：
+Must defend against:
 
-- Loopback。
-- Private IPv4。
-- Private IPv6。
-- Link-local。
-- Multicast。
-- Cloud Metadata Endpoints。
-- Internal DNS Names。
-- DNS Rebinding。
-- Redirect-based SSRF。
+- Loopback.
+- Private IPv4.
+- Private IPv6.
+- Link-local.
+- Multicast.
+- Cloud Metadata Endpoints.
+- Internal DNS Names.
+- DNS Rebinding.
+- Redirect-based SSRF.
 
-网络策略必须在连接建立层重新验证最终目标地址。
+Network policies must re-validate the final destination address at connection establishment time.
 
-不能只验证初始 URL。
+The initial URL alone must not be validated.
 
-DNS 解析结果、重定向目标和代理连接目标都必须受到限制。
+DNS resolution results, redirect targets, and proxy connection targets must all be restricted.
 
 ---
 
@@ -1610,17 +1610,17 @@ DNS 解析结果、重定向目标和代理连接目标都必须受到限制。
 
 ## 18.1 Design
 
-Secret 不能保存在：
+Secrets must not be stored in:
 
-- Agent Prompt。
-- Conversation History。
-- Task Artifact。
-- Tool Result。
-- 普通日志。
-- 普通 Environment Variable。
-- Agent Context。
+- Agent Prompt.
+- Conversation History.
+- Task Artifact.
+- Tool Result.
+- Regular logs.
+- Regular Environment Variables.
+- Agent Context.
 
-需要通过 Secret Manager 管理。
+They must be managed through a Secret Manager.
 
 ## 18.2 Secret Reference
 
@@ -1634,30 +1634,30 @@ Secret 不能保存在：
   access-policy)
 ```
 
-Agent 只持有 Secret Reference。
+Agents hold only Secret References.
 
-不能直接获得全局 Secret Store。
+Agents must not directly access the global Secret Store.
 
 ## 18.3 Secret Injection
 
-Secret Manager 应在执行启动阶段完成受控注入。
+The Secret Manager should perform controlled injection during the execution startup phase.
 
-优先采用：
+Prefer:
 
-- File Descriptor。
-- Restricted Secret File。
-- Short-lived Token。
-- Backend-native Secret Mount。
+- File Descriptor.
+- Restricted Secret File.
+- Short-lived Token.
+- Backend-native Secret Mount.
 
-必须避免将 Secret 放入命令行参数和普通环境变量。
+Secrets must be avoided in command-line arguments and regular environment variables.
 
 ## 18.4 Secret Redaction
 
-所有 stdout、stderr、Trace 和 Error Message 都必须经过敏感信息过滤。
+All stdout, stderr, Trace, and Error Message output must pass through sensitive information filtering.
 
-但 Redaction 不能作为防止 Secret 泄漏的唯一措施。
+However, Redaction must not be the only measure to prevent Secret leakage.
 
-核心措施仍然是最小权限和最小 Secret 暴露范围。
+The core measures remain least privilege and minimizing the Secret exposure scope.
 
 ---
 
@@ -1665,7 +1665,7 @@ Secret Manager 应在执行启动阶段完成受控注入。
 
 ## 19.1 Resource Limits
 
-每个 Execution Request 应明确：
+Each Execution Request should explicitly specify:
 
 ```lisp
 (defstruct execution-resource-limits
@@ -1683,39 +1683,39 @@ Secret Manager 应在执行启动阶段完成受控注入。
 
 ## 19.2 Enforcement
 
-资源限制必须由 Backend 和操作系统强制执行。
+Resource limits must be enforced by the Backend and operating system.
 
-不能仅由 Lisp Runtime 定期检查并期待进程主动退出。
+They must not rely solely on periodic checks by the Lisp Runtime that expect the process to exit voluntarily.
 
-Linux 环境下优先利用：
+Prefer, on Linux:
 
-- cgroups v2。
-- Namespaces。
-- Seccomp。
-- LSM。
-- rlimits。
+- cgroups v2.
+- Namespaces.
+- Seccomp.
+- LSM.
+- rlimits.
 
-容器环境应将对应限制映射到实际底层机制。
+Container environments should map the corresponding limits to the actual underlying mechanisms.
 
 ## 19.3 Resource Accounting
 
-每次执行记录：
+Each execution records:
 
-- CPU Usage。
-- Memory Peak。
-- Wall-clock Duration。
-- Disk Usage。
-- Network Usage。
-- Output Size。
-- Process Count。
+- CPU Usage.
+- Memory Peak.
+- Wall-clock Duration.
+- Disk Usage.
+- Network Usage.
+- Output Size.
+- Process Count.
 
-资源使用情况可以反馈到 RFC-0005 Scheduler，用于后续任务调度和预算控制。
+Resource usage may be fed back to the RFC-0005 Scheduler for subsequent task scheduling and budget control.
 
 ---
 
 # 20. Execution Security Lifecycle
 
-完整执行生命周期：
+Complete execution lifecycle:
 
 ```text
 1. Receive Request
@@ -1769,9 +1769,9 @@ Linux 环境下优先利用：
 17. Cleanup Environment
 ```
 
-每个步骤失败都必须产生明确的错误状态。
+Failure at any step must produce an explicit error state.
 
-不能因为 Cleanup 失败而覆盖原始执行错误。
+A Cleanup failure must not overwrite the original execution error.
 
 ---
 
@@ -1779,16 +1779,16 @@ Linux 环境下优先利用：
 
 ## 21.1 Cancellation
 
-支持：
+Supported:
 
-- User Cancellation。
-- Agent Cancellation。
-- Task Cancellation。
-- Runtime Shutdown。
-- Deadline Expiration。
-- Policy Revocation。
+- User Cancellation.
+- Agent Cancellation.
+- Task Cancellation.
+- Runtime Shutdown.
+- Deadline Expiration.
+- Policy Revocation.
 
-取消接口：
+Cancellation API:
 
 ```lisp
 (defgeneric cancel-execution (backend execution-id))
@@ -1798,42 +1798,42 @@ Linux 环境下优先利用：
 (defgeneric execution-status (backend execution-id))
 ```
 
-取消是协作性操作，强制终止是 Backend 的最后手段。
+Cancellation is a cooperative operation; forced termination is the Backend's last resort.
 
 ## 21.2 Graceful Termination
 
-建议：
+Recommended sequence:
 
-1. 发送终止请求。
-2. 等待有限时间。
-3. 终止进程组或执行环境。
-4. 确认进程结束。
-5. 清理临时资源。
-6. 保存最终状态。
+1. Send a termination request.
+2. Wait for a bounded time.
+3. Terminate the process group or execution environment.
+4. Confirm that the process has ended.
+5. Clean up temporary resources.
+6. Persist the final state.
 
-超时后必须有强制终止机制。
+A forced termination mechanism must exist after the timeout.
 
 ## 21.3 Crash Recovery
 
-Runtime 崩溃后：
+After a Runtime crash:
 
-1. 加载 Execution Session。
-2. 检查 Backend 状态。
-3. 查询进程或 Worker 状态。
-4. 验证 Execution ID 和 Idempotency Key。
-5. 获取已有输出。
-6. 判断是否可恢复。
-7. 判断是否需要人工介入。
+1. Load the Execution Session.
+2. Check Backend status.
+3. Query process or Worker status.
+4. Validate the Execution ID and Idempotency Key.
+5. Retrieve existing output.
+6. Determine whether recovery is possible.
+7. Determine whether human intervention is required.
 
-如果无法确认执行是否完成，应标记为 `:indeterminate`。
+If it cannot be confirmed whether execution completed, it should be marked `:indeterminate`.
 
-不能因为数据库中没有成功记录，就断言外部操作没有发生。
+The absence of a success record in the database must not be taken as proof that the external operation did not occur.
 
 ## 21.4 Cleanup
 
-Cleanup 必须幂等。
+Cleanup must be idempotent.
 
-即使 Runtime 重启后重复调用，也不能造成新的副作用。
+Even if invoked repeatedly after a Runtime restart, it must not cause new side effects.
 
 ---
 
@@ -1894,25 +1894,25 @@ worker.authentication.failed
 
 ## 22.3 Logging Rules
 
-不得记录：
+Must not log:
 
-- Secret 明文。
-- API Key。
-- Password。
-- SSH Private Key。
-- 完整认证 Cookie。
-- 未脱敏的敏感文件内容。
+- Plaintext Secrets.
+- API Keys.
+- Passwords.
+- SSH Private Keys.
+- Full authentication Cookies.
+- Unredacted sensitive file content.
 
-可以记录：
+May log:
 
-- Artifact Hash。
-- Resource Reference。
-- Capability ID。
-- Policy Decision。
-- Execution Metadata。
-- Redacted Output。
+- Artifact Hash.
+- Resource Reference.
+- Capability ID.
+- Policy Decision.
+- Execution Metadata.
+- Redacted Output.
 
-Audit Log 应与普通 Debug Log 分离，并具有明确的保留策略。
+The Audit Log should be separated from regular Debug Logs and have an explicit retention policy.
 
 ---
 
@@ -1959,7 +1959,7 @@ Audit Log 应与普通 Debug Log 分离，并具有明确的保留策略。
 
 ## 23.2 Restarts
 
-可以提供：
+May provide:
 
 ```lisp
 retry-execution
@@ -1971,17 +1971,17 @@ mark-indeterminate
 abort-execution
 ```
 
-安全拒绝不能通过 Restart 自动绕过。
+Security denials must not be automatically bypassed through Restarts.
 
-例如，`request-user-approval` 必须经过独立审批流程，而不是让 Agent 自行批准。
+For example, `request-user-approval` must go through an independent approval process rather than allowing the Agent to approve itself.
 
 ---
 
 # 24. Plugin Integration
 
-Execution Backend 应通过 RFC-0004 Plugin System 安装和管理。
+Execution Backends should be installed and managed through the RFC-0004 Plugin System.
 
-建议 Plugin Types：
+Recommended Plugin Types:
 
 ```text
 :execution-backend
@@ -1994,7 +1994,7 @@ Execution Backend 应通过 RFC-0004 Plugin System 安装和管理。
 :security-policy-provider
 ```
 
-Plugin Lifecycle：
+Plugin Lifecycle:
 
 ```text
 DISCOVERED
@@ -2021,25 +2021,25 @@ STOPPED
 DISPOSED
 ```
 
-Backend Plugin 必须声明：
+Backend Plugins must declare:
 
-- Backend Type。
-- Supported Operations。
-- Isolation Capabilities。
-- Resource Enforcement Capabilities。
-- Required Host Dependencies。
-- Security Requirements。
-- Cleanup Guarantees。
+- Backend Type.
+- Supported Operations.
+- Isolation Capabilities.
+- Resource Enforcement Capabilities.
+- Required Host Dependencies.
+- Security Requirements.
+- Cleanup Guarantees.
 
-Backend Plugin 不能通过普通 Plugin Configuration 绕过 Security Manager。
+Backend Plugins must not bypass the Security Manager through ordinary Plugin Configuration.
 
-Plugin 的加载和执行权限应当分开管理。
+Plugin loading and execution permissions should be managed separately.
 
 ---
 
 # 25. ASDF System Organization
 
-建议：
+Recommendation:
 
 ```text
 lisp-harness-security
@@ -2065,7 +2065,7 @@ lisp-harness-execution-tests
 lisp-harness-security-tests
 ```
 
-建议 Package：
+Recommended Packages:
 
 ```text
 lisp-harness.security.protocol
@@ -2088,7 +2088,7 @@ lisp-harness.execution.artifacts
 lisp-harness.execution.conditions
 ```
 
-依赖方向：
+Dependency direction:
 
 ```text
 security.protocol
@@ -2114,15 +2114,15 @@ execution.protocol
                 +---- artifacts
 ```
 
-Execution Service 依赖 Security Protocol。
+The Execution Service depends on Security Protocol.
 
-Security Protocol 不应依赖具体 Execution Backend。
+Security Protocol should not depend on specific Execution Backends.
 
 ---
 
 # 26. Configuration Example
 
-建议采用声明式 Profile 配置。
+A declarative Profile configuration is recommended.
 
 ```lisp
 (define-execution-profile python-sandbox
@@ -2163,19 +2163,19 @@ Security Protocol 不应依赖具体 Execution Backend。
     (:level :detailed)))
 ```
 
-该 DSL 仅用于定义配置，不允许宏展开期间执行宿主机操作。
+This DSL is used only for defining configuration; it must not execute Host operations during macro expansion.
 
-实际部署必须检查镜像是否存在、Digest 是否匹配、底层运行时是否支持所声明的隔离属性。
+Actual deployment must verify that the image exists, the Digest matches, and the underlying runtime supports the declared isolation properties.
 
 ---
 
 # 27. Example: Agent Python Execution
 
-用户要求：
+User request:
 
-> 分析一个 CSV 文件，计算统计指标并生成图表。
+> Analyze a CSV file, compute statistical metrics, and generate a chart.
 
-执行过程：
+Execution process:
 
 ```text
 User Request
@@ -2225,9 +2225,9 @@ Return Artifact References
 Agent
 ```
 
-Agent 不需要获得 Host Filesystem 权限，也不需要访问容器管理接口。
+The Agent does not need Host Filesystem permissions or access to the container management interface.
 
-它只需要获得当前 Task 对应的执行能力。
+It only needs the execution capability corresponding to the current Task.
 
 ---
 
@@ -2265,9 +2265,9 @@ Untrusted Content Result
 Agent Context
 ```
 
-网页内容作为不可信输入交给 Agent。
+Web content is provided to the Agent as untrusted input.
 
-网页不能通过 Prompt Injection 修改工具权限、浏览器策略或 Runtime 配置。
+Web pages cannot modify tool permissions, browser policies, or Runtime configuration through Prompt Injection.
 
 ---
 
@@ -2275,133 +2275,133 @@ Agent Context
 
 ## 29.1 Unit Tests
 
-必须测试：
+Must test:
 
-- Principal Authentication。
-- Capability Validation。
-- Capability Expiration。
-- Capability Revocation。
-- Capability Delegation。
-- Policy Precedence。
-- Approval Workflow。
-- Execution Profile Validation。
-- Execution State Machine。
-- Backend Selection。
-- Resource Limit Validation。
-- Audit Event Generation。
-- Secret Redaction。
+- Principal Authentication.
+- Capability Validation.
+- Capability Expiration.
+- Capability Revocation.
+- Capability Delegation.
+- Policy Precedence.
+- Approval Workflow.
+- Execution Profile Validation.
+- Execution State Machine.
+- Backend Selection.
+- Resource Limit Validation.
+- Audit Event Generation.
+- Secret Redaction.
 
 ## 29.2 Filesystem Security Tests
 
-测试：
+Test:
 
-- Path Traversal。
-- Symlink Escape。
-- Hardlink Abuse。
-- TOCTOU。
-- Unauthorized Read。
-- Unauthorized Write。
-- File Size Limit。
-- Directory Boundary。
-- Artifact Access Control。
+- Path Traversal.
+- Symlink Escape.
+- Hardlink Abuse.
+- TOCTOU.
+- Unauthorized Read.
+- Unauthorized Write.
+- File Size Limit.
+- Directory Boundary.
+- Artifact Access Control.
 
 ## 29.3 Process Security Tests
 
-测试：
+Test:
 
-- Shell Injection。
-- Environment Variable Leakage。
-- Child Process Cleanup。
-- Process Timeout。
-- Process Limit。
-- Output Limit。
-- Unauthorized Executable。
-- Working Directory Escape。
+- Shell Injection.
+- Environment Variable Leakage.
+- Child Process Cleanup.
+- Process Timeout.
+- Process Limit.
+- Output Limit.
+- Unauthorized Executable.
+- Working Directory Escape.
 
 ## 29.4 Browser Security Tests
 
-测试：
+Test:
 
-- SSRF。
-- Redirect-based SSRF。
-- DNS Rebinding。
-- Private Network Access。
-- Cookie Isolation。
-- Session Isolation。
-- Unauthorized Download。
-- Unauthorized Upload。
-- Cross-Agent Browser Isolation。
+- SSRF.
+- Redirect-based SSRF.
+- DNS Rebinding.
+- Private Network Access.
+- Cookie Isolation.
+- Session Isolation.
+- Unauthorized Download.
+- Unauthorized Upload.
+- Cross-Agent Browser Isolation.
 
 ## 29.5 Container Security Tests
 
-测试：
+Test:
 
-- Privileged Mode Rejection。
-- Host Mount Restrictions。
-- Container Resource Limits。
-- Read-only Root Filesystem。
-- Network Isolation。
-- PID Limits。
-- Container Cleanup。
-- Image Digest Validation。
-- Runtime Capability Restrictions。
+- Privileged Mode Rejection.
+- Host Mount Restrictions.
+- Container Resource Limits.
+- Read-only Root Filesystem.
+- Network Isolation.
+- PID Limits.
+- Container Cleanup.
+- Image Digest Validation.
+- Runtime Capability Restrictions.
 
 ## 29.6 Remote Worker Tests
 
-测试：
+Test:
 
-- Worker Authentication。
-- mTLS Failure。
-- Replay Protection。
-- Duplicate Execution。
-- Worker Disconnect。
-- Heartbeat Timeout。
-- Result Integrity。
-- Artifact Hash Validation。
-- Worker Re-registration。
-- Indeterminate Execution Recovery。
+- Worker Authentication.
+- mTLS Failure.
+- Replay Protection.
+- Duplicate Execution.
+- Worker Disconnect.
+- Heartbeat Timeout.
+- Result Integrity.
+- Artifact Hash Validation.
+- Worker Re-registration.
+- Indeterminate Execution Recovery.
 
 ## 29.7 Adversarial Tests
 
-必须测试：
+Must test:
 
-- Agent 请求未授权文件。
-- Agent 伪造 Capability。
-- Tool 试图绕过 Execution Service。
-- 恶意网页诱导读取 Secret。
-- Agent 尝试访问其他 Agent Workspace。
-- Worker 返回伪造 Execution Result。
-- 恶意插件尝试访问 Host Resources。
+- Agent requests an unauthorized file.
+- Agent forges a Capability.
+- Tool attempts to bypass the Execution Service.
+- Malicious web page induces reading a Secret.
+- Agent attempts to access another Agent's Workspace.
+- Worker returns a forged Execution Result.
+- Malicious Plugin attempts to access Host Resources.
 
 ---
 
 # 30. Acceptance Criteria
 
-RFC-0006 完成必须满足：
+Completion of RFC-0006 must satisfy:
 
-1. 所有外部执行统一经过 Execution Service。
-2. 所有执行请求必须验证 Principal。
-3. 所有敏感操作必须经过 Capability Authorization。
-4. Security Policy 支持 Default Deny。
-5. Execution Profile 可版本化。
-6. 不可信代码不能直接在 Lisp Image 中执行。
-7. 支持独立 Process Backend。
-8. 支持受控 Shell Backend。
-9. 支持 Filesystem Workspace。
-10. 支持 Browser Context Isolation。
-11. 支持 Container Backend。
-12. 支持 Remote Worker。
-13. 支持 Network Egress Policy。
-14. 支持 Secret Reference 和受控注入。
-15. 支持 CPU、Memory、Disk、Process 和时间限制。
-16. 支持 Execution Cancellation。
-17. 支持 Execution Recovery。
-18. 支持 Indeterminate State。
-19. 支持完整 Audit Trail。
-20. 支持 Artifact Hash Validation。
-21. 支持多 Agent 的权限隔离。
-22. 支持 Backend Plugin Lifecycle。
-23. 能通过上述 Security Tests。
+1. All external execution goes uniformly through the Execution Service.
+2. All execution requests must verify the Principal.
+3. All sensitive operations must go through Capability Authorization.
+4. Security Policy supports Default Deny.
+5. Execution Profiles are versionable.
+6. Untrusted code cannot execute directly in the Lisp Image.
+7. Independent Process Backend is supported.
+8. Controlled Shell Backend is supported.
+9. Filesystem Workspace is supported.
+10. Browser Context Isolation is supported.
+11. Container Backend is supported.
+12. Remote Worker is supported.
+13. Network Egress Policy is supported.
+14. Secret Reference and controlled injection are supported.
+15. CPU, Memory, Disk, Process, and time limits are supported.
+16. Execution Cancellation is supported.
+17. Execution Recovery is supported.
+18. Indeterminate State is supported.
+19. A complete Audit Trail is supported.
+20. Artifact Hash Validation is supported.
+21. Permission isolation for multiple Agents is supported.
+22. Backend Plugin Lifecycle is supported.
+23. The Security Tests above pass.
 
 ---
 
@@ -2409,105 +2409,105 @@ RFC-0006 完成必须满足：
 
 ## Phase 1: Security Foundation
 
-实现：
+Implement:
 
-- Security Principal。
-- Capability Model。
-- Policy Engine。
-- Execution Request / Result。
-- Execution Profile。
-- Audit Event。
-- Execution Service。
+- Security Principal.
+- Capability Model.
+- Policy Engine.
+- Execution Request / Result.
+- Execution Profile.
+- Audit Event.
+- Execution Service.
 
-验收：
+Acceptance:
 
-所有执行请求都必须经过统一授权入口。
+All execution requests must pass through the unified authorization entry point.
 
 ## Phase 2: Local Process and Filesystem
 
-实现：
+Implement:
 
-- Process Backend。
-- Filesystem Backend。
-- Workspace Manager。
-- Structured Process API。
-- Resource Limits。
-- Cancellation。
-- Artifact Store。
+- Process Backend.
+- Filesystem Backend.
+- Workspace Manager.
+- Structured Process API.
+- Resource Limits.
+- Cancellation.
+- Artifact Store.
 
-验收：
+Acceptance:
 
-Agent 可以在受限 Workspace 中执行可信范围内的本地任务，但不能越权访问 Host Filesystem。
+Agents can execute local tasks within the trusted scope in a restricted Workspace, but cannot access the Host Filesystem beyond their authority.
 
 ## Phase 3: Container Execution
 
-实现：
+Implement:
 
-- OCI Backend。
-- Container Profile。
-- Resource Enforcement。
-- Network Isolation。
-- Image Verification。
-- Container Cleanup。
+- OCI Backend.
+- Container Profile.
+- Resource Enforcement.
+- Network Isolation.
+- Image Verification.
+- Container Cleanup.
 
-验收：
+Acceptance:
 
-不可信代码可以在独立容器中执行。
+Untrusted code can execute in an isolated container.
 
 ## Phase 4: Browser and Secrets
 
-实现：
+Implement:
 
-- Browser Backend。
-- Browser Context Isolation。
-- Network Policy。
-- Secret Manager Integration。
-- Redaction。
-- Approval Workflow。
+- Browser Backend.
+- Browser Context Isolation.
+- Network Policy.
+- Secret Manager Integration.
+- Redaction.
+- Approval Workflow.
 
-验收：
+Acceptance:
 
-Agent 可以执行受控浏览器任务，同时保护认证信息和本地网络边界。
+Agents can perform controlled browser tasks while protecting authentication information and local network boundaries.
 
 ## Phase 5: Remote Worker
 
-实现：
+Implement:
 
-- Worker Registry。
-- Worker Authentication。
-- Secure Worker Protocol。
-- Remote Scheduler。
-- Artifact Transfer。
-- Recovery。
-- Reconciliation。
+- Worker Registry.
+- Worker Authentication.
+- Secure Worker Protocol.
+- Remote Scheduler.
+- Artifact Transfer.
+- Recovery.
+- Reconciliation.
 
-验收：
+Acceptance:
 
-Execution Service 能够安全调度远程 Worker。
+The Execution Service can safely schedule Remote Workers.
 
 ---
 
 # 32. Future Extensions
 
-后续可以考虑：
+Future extensions may include:
 
-- Firecracker MicroVM。
-- gVisor。
-- Kata Containers。
-- WASI Runtime。
-- GPU Sandbox。
-- Confidential Computing。
-- Remote Browser Farm。
-- Kubernetes Execution Backend。
-- Multi-tenant Execution Fabric。
-- Hardware-backed Worker Identity。
-- Attestation。
-- Policy-as-Code。
-- Advanced Data Loss Prevention。
+- Firecracker MicroVM.
+- gVisor.
+- Kata Containers.
+- WASI Runtime.
+- GPU Sandbox.
+- Confidential Computing.
+- Remote Browser Farm.
+- Kubernetes Execution Backend.
+- Multi-tenant Execution Fabric.
+- Hardware-backed Worker Identity.
+- Attestation.
+- Policy-as-Code.
+- Advanced Data Loss Prevention.
 
-这些能力不应阻碍初始单机版本实现。
+These capabilities should not block implementation of the initial single-machine version.
 
-需要根据实际威胁模型选择隔离技术，不能仅因为技术名称先进就假设其安全。
+Isolation technologies must be selected according to the actual threat model; they must not be assumed secure merely because their names sound advanced.
 
 ---
 
@@ -2580,19 +2580,19 @@ RFC-0004: Plugin Lifecycle   RFC-0002: Model Gateway
 
 # 35. Final Architectural Principle
 
-Lisp Harness 必须坚持以下安全边界：
+Lisp Harness must uphold the following security boundaries:
 
-1. Agent 是决策主体，不是权限主体。
-2. Tool 是操作入口，不是安全边界。
-3. Capability 是授权凭证，不是模型上下文。
-4. Security Policy 是独立于 LLM 的强制约束。
-5. Execution Backend 是隔离执行边界。
-6. Lisp Image 只运行可信的 Runtime 和 Plugin 代码。
-7. 不可信代码必须在独立执行环境中运行。
-8. Secret 只能在必要时短暂注入。
-9. 多 Agent 之间默认不共享权限和私有数据。
-10. 所有执行都必须能够审计、取消和恢复。
+1. Agents are decision-making principals, not permission principals.
+2. Tools are operation entry points, not security boundaries.
+3. Capabilities are authorization credentials, not model context.
+4. Security Policy is a mandatory constraint independent of the LLM.
+5. Execution Backends are isolated execution boundaries.
+6. The Lisp Image runs only trusted Runtime and Plugin code.
+7. Untrusted code must run in an independent execution environment.
+8. Secrets may only be injected briefly when necessary.
+9. Multiple Agents do not share permissions or private data by default.
+10. All executions must be auditable, cancellable, and recoverable.
 
-**最重要的原则：Agent 可以决定请求什么操作，但不能决定自己拥有什么权限；执行环境必须由 Runtime 和操作系统共同约束，而不能依赖模型遵守 Prompt 中的安全要求。**
+**The most important principle: Agents can decide what operations to request, but cannot decide what permissions they hold; the execution environment must be constrained jointly by the Runtime and the operating system, rather than relying on the model to comply with security requirements in the Prompt.**
 
-Lisp Harness 的安全设计应采用“Lisp 控制平面 + 操作系统隔离执行平面”的结构。Common Lisp 负责 Agent、Policy、调度、生命周期和协调；操作系统、容器和虚拟化技术负责真正的进程、文件、网络和资源隔离。
+The security design of Lisp Harness should use a “Lisp control plane + operating-system isolated execution plane” architecture. Common Lisp is responsible for Agents, Policy, scheduling, lifecycle, and coordination; the operating system, containers, and virtualization technologies are responsible for actual process, file, network, and resource isolation.

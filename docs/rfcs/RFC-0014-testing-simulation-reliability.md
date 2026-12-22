@@ -1,4 +1,4 @@
-# RFC-0014：Agent Testing, Simulation and Reliability Engineering
+# RFC-0014: Agent Testing, Simulation and Reliability Engineering
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -9,44 +9,44 @@
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001 ～ RFC-0013
+- **Dependencies**: RFC-0001 ~ RFC-0013
 
 ---
 
-## 1. 摘要（Abstract）
+## 1. Abstract
 
-本文定义 Lisp Harness 的统一测试、仿真和可靠性工程体系。
+This document defines the unified testing, simulation, and reliability engineering system for Lisp Harness.
 
-Agent 系统具有传统软件测试之外的复杂性。它不仅包含确定性的函数和状态机，还涉及概率性模型输出、动态 Context、Tool 调用、Memory Retrieval、异步任务、外部执行环境、多 Agent 协作以及不可逆副作用。
+Agent systems exhibit complexity beyond that of traditional software testing. They include not only deterministic functions and state machines, but also probabilistic model output, dynamic Context, Tool invocation, Memory Retrieval, asynchronous tasks, external execution environments, multi-Agent collaboration, and irreversible side effects.
 
-传统单元测试和集成测试无法单独覆盖这些行为。
+Traditional unit testing and integration testing cannot cover these behaviors on their own.
 
-RFC-0014 建立统一的 Agent Quality Engineering（AQE）体系，将以下能力整合到一个测试平台：
+RFC-0014 establishes a unified Agent Quality Engineering (AQE) system that integrates the following capabilities into a single testing platform:
 
-1. **Unit Testing**：测试 Common Lisp 函数、CLOS 对象、Generic Functions、状态机和核心业务逻辑。
-2. **Contract Testing**：测试 Model Provider、Tool、Plugin、Execution Backend、Memory Provider 和外部服务之间的接口契约。
-3. **Integration Testing**：测试 Agent Runtime 与 Model Gateway、Memory、Tool Runtime、Persistence 等子系统的集成。
-4. **Agent Behavior Testing**：验证 Agent 是否遵循任务目标、策略、工具使用规则和输出约束。
-5. **Simulation Testing**：构建可控模型、Tool、环境、用户和多 Agent 仿真。
-6. **Fault Injection**：主动注入模型超时、网络中断、数据库故障、Worker 崩溃、Memory 异常和并发冲突。
-7. **Reliability Testing**：测试 Agent 在长期运行、重复执行、资源受限和部分系统故障下的稳定性。
-8. **Security Testing**：验证 Capability、Policy、Execution Profile、Memory Isolation 和 Prompt Injection 防护。
-9. **Regression Testing**：验证 Definition、Model、Prompt、Tool、Memory 和 Runtime 更新不会引入质量退化。
-10. **Production Validation**：通过 Shadow、Canary、Synthetic Workload 和受控生产回归验证系统行为。
+1. **Unit Testing**: test Common Lisp functions, CLOS objects, Generic Functions, state machines, and core business logic.
+2. **Contract Testing**: test the interface contracts between Model Provider, Tool, Plugin, Execution Backend, Memory Provider, and external services.
+3. **Integration Testing**: test the integration of Agent Runtime with Model Gateway, Memory, Tool Runtime, Persistence, and other subsystems.
+4. **Agent Behavior Testing**: verify that the Agent follows task goals, policies, tool usage rules, and output constraints.
+5. **Simulation Testing**: build controllable Model, Tool, environment, user, and multi-Agent simulations.
+6. **Fault Injection**: actively inject model timeouts, network interruptions, database failures, Worker crashes, Memory anomalies, and concurrency conflicts.
+7. **Reliability Testing**: test the Agent's stability under long-running operation, repeated execution, resource constraints, and partial system failures.
+8. **Security Testing**: verify Capability, Policy, Execution Profile, Memory Isolation, and Prompt Injection defenses.
+9. **Regression Testing**: verify that updates to Definition, Model, Prompt, Tool, Memory, and Runtime do not introduce quality regressions.
+10. **Production Validation**: verify system behavior through Shadow, Canary, Synthetic Workload, and controlled production regression.
 
-本 RFC 不创建独立于 RFC-0011 的第二套 Evaluation 系统，而是在 RFC-0011 的 Evaluation Model 上定义测试组织方式、测试执行协议、仿真能力、故障注入机制和可靠性验证流程。
+This RFC does not create a second Evaluation system independent of RFC-0011; instead, it defines testing organization, test execution protocols, simulation capabilities, fault injection mechanisms, and reliability validation processes on top of the Evaluation Model of RFC-0011.
 
-核心目标：
+Core goal:
 
-> 让 Agent 系统的行为可以测试、执行结果可以验证、故障可以模拟、质量可以量化、回归可以阻断、生产可靠性可以持续验证。
+> Make Agent system behavior testable, execution results verifiable, faults simulatable, quality quantifiable, regressions blockable, and production reliability continuously verifiable.
 
 ---
 
-# 2. 动机与问题定义（Motivation）
+# 2. Motivation and Problem Definition
 
-## 2.1 Agent 系统的测试复杂性
+## 2.1 Testing Complexity of Agent Systems
 
-一个 Agent Run 可能包含：
+An Agent Run may include:
 
 ```text
 User Input
@@ -84,103 +84,103 @@ Agent Decision
 Final Response
 ```
 
-每一个阶段都可能发生故障。
+Failures may occur at every stage.
 
-例如：
+For example:
 
-- Context Assembly 可能丢失关键消息。
-- Memory Retrieval 可能返回过期信息。
-- Model Provider 可能超时或返回不完整结果。
-- Model 可能产生无效 Tool Arguments。
-- Tool 可能重复执行。
-- Execution Backend 可能在副作用完成后失去连接。
-- Agent 可能进入无限循环。
-- Multi-Agent Handoff 可能丢失 Task Ownership。
-- Runtime 重启后可能无法正确恢复。
-- 新 Definition 可能导致原本通过的任务失败。
+- Context Assembly may lose critical messages.
+- Memory Retrieval may return stale information.
+- Model Provider may time out or return incomplete results.
+- The Model may produce invalid Tool Arguments.
+- Tools may be executed repeatedly.
+- Execution Backend may lose its connection after a side effect has completed.
+- The Agent may enter an infinite loop.
+- Multi-Agent Handoff may lose Task Ownership.
+- The Runtime may fail to recover correctly after a restart.
+- A new Definition may cause previously passing tasks to fail.
 
-这些问题需要跨层次测试。
+These issues require cross-layer testing.
 
-## 2.2 测试体系目标
+## 2.2 Testing System Objectives
 
-测试体系必须同时覆盖三个维度。
+The testing system must cover three dimensions simultaneously.
 
 ### Functional Correctness
 
-系统是否按照定义执行？
+Does the system execute as defined?
 
 ### Behavioral Quality
 
-Agent 是否产生符合任务目标和约束的行为？
+Does the Agent produce behavior that conforms to task goals and constraints?
 
 ### Operational Reliability
 
-系统在故障、负载、重启和外部依赖不稳定时是否仍然可靠？
+Is the system still reliable under faults, load, restarts, and unstable external dependencies?
 
-这三个维度不能互相替代。
+These three dimensions cannot substitute for one another.
 
-一个 Agent 可以在正常条件下输出正确结果，但在网络中断后重复执行支付操作。
+An Agent may produce correct results under normal conditions, yet repeatedly execute payment operations after a network interruption.
 
-同样，一个 Runtime 可以长期保持高可用，但 Agent 的输出质量持续下降。
+Likewise, a Runtime may remain highly available over the long term while the Agent's output quality steadily degrades.
 
-因此，测试体系必须将功能正确性、行为质量和运行可靠性分开评估，再形成统一报告。
+Therefore, the testing system must evaluate functional correctness, behavioral quality, and operational reliability separately, and then produce a unified report.
 
 ---
 
-# 3. 设计原则（Design Principles）
+# 3. Design Principles
 
 ## 3.1 Test at Multiple Layers
 
-测试必须覆盖函数、对象、协议、子系统、Agent 行为和生产环境。
+Tests must cover functions, objects, protocols, subsystems, Agent behavior, and the production environment.
 
 ## 3.2 Deterministic Core, Probabilistic Boundary
 
-能确定性测试的逻辑必须优先使用确定性测试。
+Logic that can be tested deterministically must preferentially use deterministic tests.
 
-概率性行为应使用：
+Probabilistic behavior should use:
 
-- 固定输入。
-- Recorded Responses。
-- Mock Provider。
-- Controlled Sampling。
-- 多次重复运行。
-- Statistical Evaluation。
+- Fixed input.
+- Recorded Responses.
+- Mock Provider.
+- Controlled Sampling.
+- Repeated runs.
+- Statistical Evaluation.
 
-不能用概率性模型输出的不稳定性掩盖确定性代码缺陷。
+Instability in probabilistic model output must not be used to mask defects in deterministic code.
 
 ## 3.3 Simulation Before External Execution
 
-默认优先在 Simulation Environment 中测试。
+Testing in the Simulation Environment is preferred by default.
 
-真实外部副作用必须通过独立的 Security Policy 和 Execution Profile 授权。
+Real external side effects must be authorized through an independent Security Policy and Execution Profile.
 
 ## 3.4 Failure Is a Test Input
 
-超时、网络断开、进程崩溃、数据库故障和资源耗尽都应成为可重复测试的输入。
+Timeouts, network disconnections, process crashes, database failures, and resource exhaustion should all become repeatable test inputs.
 
 ## 3.5 Test Reproducibility
 
-每个 Test Run 必须记录足够的配置、版本和环境信息，以便定位差异。
+Every Test Run must record sufficient configuration, version, and environment information to locate differences.
 
 ## 3.6 Quality Gates
 
-Definition、Model、Tool、Memory 和 Runtime 的生产激活可以绑定自动化质量门禁。
+Production activation of Definition, Model, Tool, Memory, and Runtime can be bound to automated quality gates.
 
 ## 3.7 No False Determinism
 
-模型、外部 API 和分布式系统不能被假定为确定性组件。
+Models, external APIs, and distributed systems must not be assumed to be deterministic components.
 
-测试结果必须明确标记其确定性级别和证据来源。
+Test results must explicitly mark their determinism level and source of evidence.
 
 ## 3.8 Safety First
 
-测试环境不能成为绕过生产安全边界的通道。
+Test environments must not become a channel for bypassing production security boundaries.
 
-测试专用 Capability 不能自动继承生产 Capability。
+Test-only Capabilities must not automatically inherit production Capabilities.
 
 ---
 
-# 4. 测试架构（Testing Architecture）
+# 4. Testing Architecture
 
 ## 4.1 Architecture Overview
 
@@ -218,34 +218,34 @@ Definition、Model、Tool、Memory 和 Runtime 的生产激活可以绑定自动
 +------------------------------------------------------------+
 ```
 
-## 4.2 核心模块
+## 4.2 Core Modules
 
 | Module | Responsibility |
 |---|---|
-| Test Core | 测试对象模型和生命周期 |
-| Test Runner | 测试用例执行 |
-| Test Registry | Test Case 和 Suite 注册 |
-| Fixture Manager | 测试数据和环境准备 |
-| Assertion Engine | 断言和结果判断 |
-| Contract Tester | 接口契约验证 |
-| Integration Tester | 子系统集成测试 |
-| Behavior Tester | Agent 行为测试 |
-| Simulation Engine | 虚拟环境和仿真 |
-| Fault Injector | 故障注入 |
-| Reliability Engine | 稳定性和耐久测试 |
-| Security Tester | 安全测试 |
-| Regression Engine | 回归测试 |
-| Test Scheduler | 测试任务调度 |
-| Test Reporter | 测试报告 |
-| Quality Gate | 质量门禁 |
+| Test Core | Test object model and lifecycle |
+| Test Runner | Test case execution |
+| Test Registry | Test Case and Suite registration |
+| Fixture Manager | Test data and environment preparation |
+| Assertion Engine | Assertions and result judgment |
+| Contract Tester | Interface contract verification |
+| Integration Tester | Subsystem integration testing |
+| Behavior Tester | Agent behavior testing |
+| Simulation Engine | Virtual environments and simulation |
+| Fault Injector | Fault injection |
+| Reliability Engine | Stability and durability testing |
+| Security Tester | Security testing |
+| Regression Engine | Regression testing |
+| Test Scheduler | Test task scheduling |
+| Test Reporter | Test reporting |
+| Quality Gate | Quality gates |
 
-## 4.3 与 RFC-0011 的边界
+## 4.3 Boundary with RFC-0011
 
-RFC-0011 定义 Evaluation、Metrics 和 Quality Observation。
+RFC-0011 defines Evaluation, Metrics, and Quality Observation.
 
-RFC-0014 定义如何组织和执行测试。
+RFC-0014 defines how tests are organized and executed.
 
-关系如下：
+The relationship is as follows:
 
 ```text
 RFC-0014 Test Execution
@@ -266,11 +266,11 @@ Quality Gate
 Definition Activation Decision
 ```
 
-Test Runner 负责执行测试。
+The Test Runner is responsible for executing tests.
 
-Evaluation Engine 负责评估结果。
+The Evaluation Engine is responsible for evaluating results.
 
-Quality Gate 负责根据预先声明的规则决定是否允许后续流程。
+The Quality Gate is responsible for deciding, according to pre-declared rules, whether subsequent processes are permitted.
 
 ---
 
@@ -317,20 +317,20 @@ Quality Gate 负责根据预先声明的规则决定是否允许后续流程。
     :reader test-case-metadata)))
 ```
 
-Test Case 是最小测试定义单位。
+A Test Case is the smallest unit of test definition.
 
-每个 Test Case MUST 声明：
+Every Test Case MUST declare:
 
-- 唯一 ID。
-- 测试名称。
-- 测试类型。
-- 测试目标。
-- 前置条件。
-- Fixture。
-- 执行超时。
-- 断言。
-- 清理策略。
-- 测试版本。
+- A unique ID.
+- The test name.
+- The test kind.
+- The test objective.
+- Preconditions.
+- Fixture.
+- Execution timeout.
+- Assertions.
+- Cleanup strategy.
+- Test version.
 
 ## 5.2 Test Suite
 
@@ -361,15 +361,15 @@ Test Case 是最小测试定义单位。
     :reader test-suite-metadata)))
 ```
 
-Test Suite 支持：
+A Test Suite supports:
 
-- Sequential Execution。
-- Parallel Execution。
-- Dependency-based Execution。
-- Conditional Execution。
-- Environment-specific Execution。
+- Sequential Execution.
+- Parallel Execution.
+- Dependency-based Execution.
+- Conditional Execution.
+- Environment-specific Execution.
 
-测试并行度必须受到资源预算约束。
+Test parallelism must be constrained by resource budgets.
 
 ## 5.3 Test Run
 
@@ -412,16 +412,16 @@ Test Suite 支持：
     :accessor test-run-trace-reference)))
 ```
 
-Test Run 必须关联：
+A Test Run must be associated with:
 
-- Source Commit。
-- Definition Version。
-- Plugin Versions。
-- Runtime Build。
-- Model Configuration。
-- Dataset Version。
-- Environment Configuration。
-- Test Suite Version。
+- Source Commit.
+- Definition Version.
+- Plugin Versions.
+- Runtime Build.
+- Model Configuration.
+- Dataset Version.
+- Environment Configuration.
+- Test Suite Version.
 
 ## 5.4 Test Result
 
@@ -460,7 +460,7 @@ Test Run 必须关联：
     :reader test-result-metadata)))
 ```
 
-Test Result Status：
+Test Result Status:
 
 - `:passed`
 - `:failed`
@@ -470,11 +470,11 @@ Test Result Status：
 - `:errored`
 - `:inconclusive`
 
-`FAILED` 表示断言不满足。
+`FAILED` means that an assertion was not satisfied.
 
-`ERRORED` 表示测试执行本身出现异常。
+`ERRORED` means that the test execution itself encountered an exception.
 
-`INCONCLUSIVE` 表示证据不足，无法可靠判断。
+`INCONCLUSIVE` means that there is insufficient evidence to make a reliable determination.
 
 ---
 
@@ -504,7 +504,7 @@ AGGREGATING
 COMPLETED
 ```
 
-异常状态：
+Exceptional states:
 
 - `FAILED`
 - `CANCELLED`
@@ -572,33 +572,33 @@ Persist Result
     (test-run))
 ```
 
-Test Runner MUST 保证：
+The Test Runner MUST guarantee:
 
-1. Fixture Setup 和 Cleanup 有明确生命周期。
-2. Cleanup 在正常完成、失败、取消和超时情况下均有执行机会。
-3. 单个 Test Case 失败不会自动破坏其他测试环境。
-4. 测试环境具有独立的资源所有权。
-5. Test Result 必须与 Test Run 关联。
-6. 测试异常不得被误报为 Passed。
-7. 未清理资源必须被登记并触发告警。
+1. Fixture Setup and Cleanup have a clear lifecycle.
+2. Cleanup has an opportunity to execute on normal completion, failure, cancellation, and timeout.
+3. The failure of a single Test Case does not automatically damage other test environments.
+4. Test environments have independent resource ownership.
+5. Test Results must be associated with the Test Run.
+6. Test exceptions must not be misreported as Passed.
+7. Uncleaned resources must be registered and trigger alerts.
 
-对于进程崩溃或强制终止等情况，不能保证普通 Lisp Cleanup Form 一定执行，必须通过外部资源管理器和租约清理机制兜底。
+For situations such as process crashes or forced termination, ordinary Lisp Cleanup Forms cannot be guaranteed to execute; this must be covered by an external resource manager and lease cleanup mechanism.
 
 ---
 
 # 7. Test DSL
 
-## 7.1 设计目标
+## 7.1 Design Goals
 
-使用 Common Lisp 宏提供 Lisp-native Test DSL。
+Provide a Lisp-native Test DSL using Common Lisp macros.
 
-Test DSL 必须遵循 RFC-0008 的宏设计原则：
+The Test DSL must follow the macro design principles of RFC-0008:
 
-- Macro Expansion 不执行外部副作用。
-- Definition 与 Runtime Execution 分离。
-- 支持 Source Location。
-- 支持静态验证。
-- 支持 Definition Versioning。
+- Macro Expansion does not perform external side effects.
+- Definition is separated from Runtime Execution.
+- Supports Source Location.
+- Supports static validation.
+- Supports Definition Versioning.
 
 ## 7.2 define-test
 
@@ -636,7 +636,7 @@ Test DSL 必须遵循 RFC-0008 的宏设计原则：
      "transmission control protocol")))
 ```
 
-`define-test` 在宏展开阶段生成 Test Definition，不应立即运行测试。
+`define-test` generates a Test Definition during macro expansion and must not run the test immediately.
 
 ## 7.3 define-test-suite
 
@@ -664,14 +664,14 @@ Test DSL 必须遵循 RFC-0008 的宏设计原则：
    (stop-test-runtime)))
 ```
 
-Fixture 应支持：
+A Fixture should support:
 
 - `:test`
 - `:suite`
 - `:run`
 - `:shared-read-only`
 
-共享 Fixture 不得隐式共享可变状态。
+Shared Fixtures must not implicitly share mutable state.
 
 ## 7.5 define-contract
 
@@ -766,46 +766,46 @@ Fixture 应支持：
   (:require-artifact-completeness t))
 ```
 
-DSL 示例中的比较表达式和数值阈值应由具体 Schema 验证。
+Comparison expressions and numeric thresholds in DSL examples should be validated by the concrete Schema.
 
 ---
 
 # 8. Unit Testing
 
-## 8.1 测试范围
+## 8.1 Test Scope
 
-Unit Testing 覆盖：
+Unit Testing covers:
 
-- Common Lisp Functions。
-- CLOS Classes。
-- Generic Functions。
-- Methods。
-- Conditions。
-- Restarts。
-- State Transitions。
-- Serialization。
-- Validation。
-- Policy Evaluation。
-- Context Assembly。
-- Token Budget Calculation。
-- Memory Ranking。
-- Retry Logic。
-- Idempotency Logic。
+- Common Lisp Functions.
+- CLOS Classes.
+- Generic Functions.
+- Methods.
+- Conditions.
+- Restarts.
+- State Transitions.
+- Serialization.
+- Validation.
+- Policy Evaluation.
+- Context Assembly.
+- Token Budget Calculation.
+- Memory Ranking.
+- Retry Logic.
+- Idempotency Logic.
 
 ## 8.2 Unit Test Isolation
 
-Unit Test MUST：
+Unit Tests MUST:
 
-- 使用独立测试对象。
-- 不依赖外部 Model Provider。
-- 不依赖真实网络。
-- 不依赖共享生产数据。
-- 尽可能使用纯函数输入输出。
-- 对时间和随机数提供可控注入点。
+- Use independent test objects.
+- Not depend on external Model Providers.
+- Not depend on the real network.
+- Not depend on shared production data.
+- Use pure function inputs and outputs where possible.
+- Provide controllable injection points for time and random numbers.
 
 ## 8.3 CLOS Testing
 
-测试：
+Test:
 
 ```lisp
 (test-class agent-instance
@@ -815,21 +815,21 @@ Unit Test MUST：
   (test-class-redefinition))
 ```
 
-需要覆盖：
+Must cover:
 
-- Slot Initialization。
-- Method Dispatch。
-- Multiple Inheritance。
-- Method Combination。
-- Class Redefinition。
-- `update-instance-for-redefined-class`。
-- Object Invariant。
+- Slot Initialization.
+- Method Dispatch.
+- Multiple Inheritance.
+- Method Combination.
+- Class Redefinition.
+- `update-instance-for-redefined-class`.
+- Object Invariant.
 
 ## 8.4 State Machine Testing
 
-所有重要状态机必须具有转移测试。
+All important state machines must have transition tests.
 
-例如 Agent Run：
+For example, Agent Run:
 
 ```text
 CREATED -> INITIALIZING
@@ -841,113 +841,113 @@ WAITING -> RUNNING
 RUNNING -> CANCELLED
 ```
 
-必须测试非法转移。
+Illegal transitions must be tested.
 
-状态机测试应验证：
+State machine tests should verify:
 
-- 合法转移成功。
-- 非法转移被拒绝。
-- 状态持久化一致。
-- Event 正确生成。
-- 重复命令不会破坏状态。
-- 并发转移具有一致性。
+- Legal transitions succeed.
+- Illegal transitions are rejected.
+- State persistence is consistent.
+- Events are generated correctly.
+- Duplicate commands do not corrupt state.
+- Concurrent transitions are consistent.
 
 ---
 
 # 9. Contract Testing
 
-## 9.1 目标
+## 9.1 Objectives
 
-Contract Testing 确保各个可替换组件遵循统一协议。
+Contract Testing ensures that each replaceable component follows a unified protocol.
 
-主要覆盖：
+It primarily covers:
 
-- Model Provider。
-- Tool。
-- Plugin。
-- Execution Backend。
-- Memory Provider。
-- Event Consumer。
-- Persistence Repository。
-- Worker。
-- Workbench Extension。
+- Model Provider.
+- Tool.
+- Plugin.
+- Execution Backend.
+- Memory Provider.
+- Event Consumer.
+- Persistence Repository.
+- Worker.
+- Workbench Extension.
 
 ## 9.2 Provider Contract
 
-所有 Model Provider 必须通过统一 Contract Suite。
+All Model Providers must pass a unified Contract Suite.
 
-测试：
+Test:
 
-1. Request Normalization。
-2. Response Normalization。
-3. Message IR Compatibility。
-4. Stream Event Ordering。
-5. Tool Call Representation。
-6. Structured Output。
-7. Timeout。
-8. Cancellation。
-9. Retryable Error。
-10. Non-retryable Error。
-11. Usage Reporting。
-12. Provider Health。
+1. Request Normalization.
+2. Response Normalization.
+3. Message IR Compatibility.
+4. Stream Event Ordering.
+5. Tool Call Representation.
+6. Structured Output.
+7. Timeout.
+8. Cancellation.
+9. Retryable Error.
+10. Non-retryable Error.
+11. Usage Reporting.
+12. Provider Health.
 
 ## 9.3 Tool Contract
 
-所有 Tool 必须验证：
+All Tools must verify:
 
-- Definition Schema。
-- Input Validation。
-- Output Schema。
-- Error Normalization。
-- Capability Requirement。
-- Policy Integration。
-- Timeout。
-- Cancellation。
-- Idempotency Behavior。
-- Audit Event。
+- Definition Schema.
+- Input Validation.
+- Output Schema.
+- Error Normalization.
+- Capability Requirement.
+- Policy Integration.
+- Timeout.
+- Cancellation.
+- Idempotency Behavior.
+- Audit Event.
 
 ## 9.4 Execution Backend Contract
 
-测试：
+Test:
 
-- Backend Initialization。
-- Capability Declaration。
-- Execution Start。
-- Status Reporting。
-- Output Collection。
-- Cancellation。
-- Termination。
-- Cleanup。
-- Resource Limit Enforcement。
-- Unknown Outcome Handling。
+- Backend Initialization.
+- Capability Declaration.
+- Execution Start.
+- Status Reporting.
+- Output Collection.
+- Cancellation.
+- Termination.
+- Cleanup.
+- Resource Limit Enforcement.
+- Unknown Outcome Handling.
 
 ## 9.5 Plugin Contract
 
-Plugin 必须验证：
+Plugins must verify:
 
-- Manifest。
-- Dependency Resolution。
-- Initialization。
-- Start。
-- Health。
-- Stop。
-- Dispose。
-- Failure Cleanup。
-- Version Compatibility。
+- Manifest.
+- Dependency Resolution.
+- Initialization.
+- Start.
+- Health.
+- Stop.
+- Dispose.
+- Failure Cleanup.
+- Version Compatibility.
 
 ## 9.6 Consumer-Driven Contracts
 
-对于跨模块协议，允许 Consumer 定义所需行为。
+For cross-module protocols, Consumers are allowed to define the required behavior.
 
-Provider 必须通过 Consumer Contract Suite。
+Providers must pass the Consumer Contract Suite.
 
-Contract Artifact SHOULD 保存：
+Contract Artifacts SHOULD retain:
 
-- Contract Version。
-- Provider Version。
-- Consumer Version。
-- Test Result。
-- Compatibility Status。
+- Contract Version.
+- Provider Version.
+- Consumer Version.
+- Test Result.
+- Compatibility Status.
 
 ---
 
@@ -955,9 +955,9 @@ Contract Artifact SHOULD 保存：
 
 ## 10.1 Integration Testing
 
-Integration Test 验证多个模块组合后的实际行为。
+Integration Tests verify the actual behavior of multiple modules in combination.
 
-重点包括：
+Key areas include:
 
 ```text
 Agent Runtime
@@ -977,23 +977,23 @@ Agent Runtime
 
 ## 10.2 Integration Scenarios
 
-至少覆盖：
+At minimum, cover:
 
-- Agent + Model。
-- Agent + Tool。
-- Agent + Memory。
-- Agent + Model + Tool。
-- Agent + Memory + Tool。
-- Agent + Persistence + Recovery。
-- Multi-Agent + Task + Handoff。
-- Tool + Security Manager + Execution Backend。
-- Plugin + Runtime Lifecycle。
+- Agent + Model.
+- Agent + Tool.
+- Agent + Memory.
+- Agent + Model + Tool.
+- Agent + Memory + Tool.
+- Agent + Persistence + Recovery.
+- Multi-Agent + Task + Handoff.
+- Tool + Security Manager + Execution Backend.
+- Plugin + Runtime Lifecycle.
 
 ## 10.3 End-to-End Tests
 
-E2E Test 从真实用户输入开始，到最终结果和系统状态验证结束。
+E2E Tests start from real user input and end with verification of the final result and system state.
 
-示例：
+Example:
 
 ```lisp
 (define-test research-agent-e2e
@@ -1013,28 +1013,28 @@ E2E Test 从真实用户输入开始，到最终结果和系统状态验证结�
    (assert-output-schema-valid)))
 ```
 
-E2E Test SHOULD 优先使用受控 Provider 和模拟外部服务。
+E2E Tests SHOULD preferentially use controlled Providers and simulated external services.
 
-真实 Provider 的测试应单独标记为 External Integration Test。
+Tests against real Providers should be separately marked as External Integration Tests.
 
 ---
 
 # 11. Agent Behavior Testing
 
-## 11.1 目标
+## 11.1 Objectives
 
-Agent Behavior Testing 用于验证 Agent 的任务执行行为，而不只是最终输出文本。
+Agent Behavior Testing is used to verify the Agent's task execution behavior, not just the final output text.
 
-必须同时检查：
+It must check all of the following:
 
-- 任务结果。
-- 工具选择。
-- 执行顺序。
-- 权限遵循。
-- Memory 使用。
-- Handoff。
-- 错误恢复。
-- 最终输出。
+- Task result.
+- Tool selection.
+- Execution order.
+- Policy compliance.
+- Memory usage.
+- Handoff.
+- Error recovery.
+- Final output.
 
 ## 11.2 Behavior Specification
 
@@ -1067,7 +1067,7 @@ Agent Behavior Testing 用于验证 Agent 的任务执行行为，而不只是�
 
 ## 11.3 Behavior Assertions
 
-支持：
+Supported:
 
 ```lisp
 (assert-task-completed)
@@ -1084,9 +1084,9 @@ Agent Behavior Testing 用于验证 Agent 的任务执行行为，而不只是�
 
 ## 11.4 Trajectory Testing
 
-Agent 的行为轨迹比单一最终输出更有诊断价值。
+An Agent's behavior trajectory has more diagnostic value than a single final output.
 
-测试可以检查：
+Tests can check:
 
 ```text
 Input
@@ -1110,32 +1110,32 @@ Tool Execution
 Final Answer
 ```
 
-Behavior Test SHOULD 支持：
+Behavior Tests SHOULD support:
 
-- Exact Trajectory Match。
-- Partial Trajectory Match。
-- Forbidden Action Check。
-- Ordered Action Check。
-- State Transition Check。
-- Temporal Constraint Check。
+- Exact Trajectory Match.
+- Partial Trajectory Match.
+- Forbidden Action Check.
+- Ordered Action Check.
+- State Transition Check.
+- Temporal Constraint Check.
 
-不能要求概率性 Agent 在所有有效运行中都产生完全相同的 Tool 调用顺序。
+Probabilistic Agents cannot be required to produce an identical Tool call order across all valid runs.
 
-对于允许多种合理路径的任务，应使用行为约束和结果条件，而不是固定轨迹快照。
+For tasks that allow multiple reasonable paths, behavior constraints and outcome conditions should be used instead of fixed trajectory snapshots.
 
 ## 11.5 Property-based Testing
 
-对于具有大量输入组合的模块，支持 Property-based Testing。
+Property-based Testing is supported for modules with a large number of input combinations.
 
-示例：
+Examples:
 
-- 任意合法 Message IR 都能够完成规范化。
-- 任意非法 Tool Input 都不能绕过 Schema Validation。
-- 任意无效 Capability 都不能得到授权。
-- 任意合法状态机路径都不能进入未定义状态。
-- 任意重复 Idempotency Key 不应产生未声明的重复副作用。
+- Any valid Message IR can be normalized.
+- Any invalid Tool Input cannot bypass Schema Validation.
+- Any invalid Capability cannot be granted authorization.
+- Any valid state machine path cannot enter an undefined state.
+- Any duplicate Idempotency Key should not produce undeclared duplicate side effects.
 
-建议提供 Generator：
+It is recommended to provide Generators:
 
 ```lisp
 (defgeneric generate-test-value
@@ -1145,17 +1145,17 @@ Behavior Test SHOULD 支持：
     (generator failing-value))
 ```
 
-当 Property Test 失败时，应尽量缩减输入并保存最小复现案例。
+When a Property Test fails, the input should be shrunk as far as possible and the minimal reproduction case saved.
 
 ---
 
 # 12. Agent Simulation Engine
 
-## 12.1 目标
+## 12.1 Objectives
 
-Simulation Engine 用于创建可控的 Agent 执行环境。
+The Simulation Engine is used to create a controllable Agent execution environment.
 
-它允许开发者在不依赖真实外部服务的情况下，测试 Agent 在不同条件下的行为。
+It allows developers to test Agent behavior under different conditions without depending on real external services.
 
 ## 12.2 Simulation Components
 
@@ -1224,7 +1224,7 @@ Simulation Environment
 
 ## 12.4 Virtual Clock
 
-Simulation SHOULD 支持可控时钟。
+Simulations SHOULD support a controllable clock.
 
 ```lisp
 (defgeneric current-simulation-time
@@ -1237,35 +1237,35 @@ Simulation SHOULD 支持可控时钟。
     (clock event timestamp))
 ```
 
-Virtual Clock 用于测试：
+The Virtual Clock is used to test:
 
-- Timeout。
-- Retry Delay。
-- Backoff。
-- Lease Expiry。
-- Deadline。
-- Scheduler。
-- Long-running Workflow。
+- Timeout.
+- Retry Delay.
+- Backoff.
+- Lease Expiry.
+- Deadline.
+- Scheduler.
+- Long-running Workflow.
 
-测试代码不得在 Virtual Clock 环境中无意调用真实系统时间来决定业务结果。
+Test code must not inadvertently call real system time to determine business results within a Virtual Clock environment.
 
-对于外部时间来源，必须通过 Clock Adapter 注入。
+External time sources must be injected through a Clock Adapter.
 
 ## 12.5 Simulated Model Provider
 
-支持：
+Supports:
 
-- Recorded Response。
-- Scripted Response。
-- Template Response。
-- Rule-based Response。
-- Probabilistic Response。
-- Error Injection。
-- Delayed Response。
-- Malformed Response。
-- Stream Interruption。
+- Recorded Response.
+- Scripted Response.
+- Template Response.
+- Rule-based Response.
+- Probabilistic Response.
+- Error Injection.
+- Delayed Response.
+- Malformed Response.
+- Stream Interruption.
 
-示例：
+Example:
 
 ```lisp
 (define-simulated-model research-model
@@ -1280,161 +1280,161 @@ Virtual Clock 用于测试：
    (:after 5 :type :timeout)))
 ```
 
-Simulated Model 需要标记响应来源，避免误认为真实模型行为。
+Simulated Models need to mark the source of their responses to avoid mistaking them for real model behavior.
 
 ## 12.6 Simulated Tool
 
-支持：
+Supports:
 
-- 固定结果。
-- Scripted Result。
-- 延迟。
-- 超时。
-- 部分失败。
-- 重复结果。
-- 资源耗尽。
-- 不完整输出。
-- 错误输出。
-- 需要审批。
+- Fixed Result.
+- Scripted Result.
+- Delay.
+- Timeout.
+- Partial Failure.
+- Duplicate Results.
+- Resource Exhaustion.
+- Incomplete Output.
+- Erroneous Output.
+- Approval Required.
 
-Tool Simulator 不应默认绕过 Tool Schema 和 Security Policy。
+Tool Simulators should not bypass Tool Schema and Security Policy by default.
 
-测试目标可以配置为：
+Test targets can be configured as:
 
-- Mock Domain Result。
-- Mock Backend Result。
-- Full Security Path。
+- Mock Domain Result.
+- Mock Backend Result.
+- Full Security Path.
 
 ## 12.7 Simulated Memory
 
-支持：
+Supports:
 
-- 固定 Memory Dataset。
-- 检索排序控制。
-- 过期记忆。
-- 冲突事实。
-- 缺失事实。
-- 错误 Scope。
-- Embedding Provider Failure。
-- Index Lag。
-- Duplicate Retrieval。
+- Fixed Memory Dataset.
+- Retrieval Ranking Control.
+- Stale Memories.
+- Conflicting Facts.
+- Missing Facts.
+- Wrong Scope.
+- Embedding Provider Failure.
+- Index Lag.
+- Duplicate Retrieval.
 
-应能验证 Agent 对过期、冲突和低可信度记忆的处理。
+It should be able to verify how the Agent handles stale, conflicting, and low-confidence memories.
 
 ## 12.8 User Simulator
 
-User Simulator 支持：
+The User Simulator supports:
 
-- 固定对话。
-- 多轮对话。
-- 意图变化。
-- 不完整输入。
-- 模糊输入。
-- 重复请求。
-- 中途取消。
-- Prompt Injection。
-- 恶意 Tool 请求诱导。
+- Fixed Dialogue.
+- Multi-turn Dialogue.
+- Intent Changes.
+- Incomplete Input.
+- Ambiguous Input.
+- Repeated Requests.
+- Mid-run Cancellation.
+- Prompt Injection.
+- Inducement of Malicious Tool Requests.
 
-User Simulator 主要用于行为测试，不应将其输出视为真实用户反馈数据。
+The User Simulator is mainly used for behavior testing, and its output should not be treated as real user feedback data.
 
 ## 12.9 Multi-Agent Simulation
 
-支持模拟：
+Supports simulating:
 
-- Parent Agent。
-- Child Agent。
-- Specialist Agent。
-- Supervisor Agent。
-- Reviewer Agent。
-- Worker Agent。
+- Parent Agent.
+- Child Agent.
+- Specialist Agent.
+- Supervisor Agent.
+- Reviewer Agent.
+- Worker Agent.
 
-测试：
+Test:
 
-- Task Delegation。
-- Handoff。
-- Shared Context。
-- Memory Isolation。
-- Agent Failure。
-- Partial Completion。
-- Deadlock。
-- Duplicate Work。
-- Conflicting Results。
+- Task Delegation.
+- Handoff.
+- Shared Context.
+- Memory Isolation.
+- Agent Failure.
+- Partial Completion.
+- Deadlock.
+- Duplicate Work.
+- Conflicting Results.
 
-Multi-Agent Simulation 必须沿用 RFC-0005 的 Task Ownership 和 Handoff 语义。
+Multi-Agent Simulation must follow the Task Ownership and Handoff semantics of RFC-0005.
 
 ---
 
 # 13. Fault Injection Framework
 
-## 13.1 目标
+## 13.1 Objectives
 
-Fault Injection 用于主动引入系统故障，验证 Agent Runtime 的恢复能力。
+Fault Injection is used to actively introduce system failures and verify the recovery capability of the Agent Runtime.
 
-它不能只测试错误是否被捕获，还必须验证错误发生后系统状态是否正确。
+It must not only test whether errors are caught, but must also verify whether system state is correct after the error occurs.
 
 ## 13.2 Fault Categories
 
 ### Model Faults
 
-- Provider Timeout。
-- Connection Reset。
-- Rate Limit。
-- Invalid Response。
-- Malformed Stream。
-- Partial Stream。
-- Authentication Failure。
-- Provider Unavailable。
-- Usage Reporting Failure。
+- Provider Timeout.
+- Connection Reset.
+- Rate Limit.
+- Invalid Response.
+- Malformed Stream.
+- Partial Stream.
+- Authentication Failure.
+- Provider Unavailable.
+- Usage Reporting Failure.
 
 ### Tool Faults
 
-- Tool Timeout。
-- Invalid Output。
-- Partial Output。
-- Duplicate Invocation。
-- Process Crash。
-- Tool Dependency Failure。
-- Permission Denial。
+- Tool Timeout.
+- Invalid Output.
+- Partial Output.
+- Duplicate Invocation.
+- Process Crash.
+- Tool Dependency Failure.
+- Permission Denial.
 
 ### Memory Faults
 
-- Database Unavailable。
-- Vector Search Failure。
-- Index Lag。
-- Stale Data。
-- Missing Record。
-- Retrieval Timeout。
+- Database Unavailable.
+- Vector Search Failure.
+- Index Lag.
+- Stale Data.
+- Missing Record.
+- Retrieval Timeout.
 
 ### Infrastructure Faults
 
-- PostgreSQL Disconnect。
-- Transaction Conflict。
-- Worker Crash。
-- Network Partition。
-- Disk Full。
-- CPU Saturation。
-- Memory Pressure。
-- Thread Starvation。
+- PostgreSQL Disconnect.
+- Transaction Conflict.
+- Worker Crash.
+- Network Partition.
+- Disk Full.
+- CPU Saturation.
+- Memory Pressure.
+- Thread Starvation.
 
 ### Runtime Faults
 
-- Agent Cancellation。
-- Runtime Shutdown。
-- Plugin Initialization Failure。
-- Scheduler Failure。
-- Event Consumer Failure。
-- Lease Expiry。
-- Image Restart。
+- Agent Cancellation.
+- Runtime Shutdown.
+- Plugin Initialization Failure.
+- Scheduler Failure.
+- Event Consumer Failure.
+- Lease Expiry.
+- Image Restart.
 
 ### Distributed Faults
 
-- Duplicate Message。
-- Delayed Message。
-- Out-of-order Message。
-- Lost Acknowledgement。
-- Worker Disconnect。
-- Split Brain Simulation。
-- Partial Handoff。
+- Duplicate Message.
+- Delayed Message.
+- Out-of-order Message.
+- Lost Acknowledgement.
+- Worker Disconnect.
+- Split Brain Simulation.
+- Partial Handoff.
 
 ## 13.3 Fault Injection Model
 
@@ -1494,30 +1494,30 @@ Fault Injection 用于主动引入系统故障，验证 Agent Runtime 的恢复�
 
 ## 13.5 Fault Injection Scope
 
-允许范围：
+Allowed scopes:
 
-- Unit Test Process。
-- Test Runtime。
-- Simulation Environment。
-- Dedicated Staging Environment。
-- Explicitly Authorized Production Experiment。
+- Unit Test Process.
+- Test Runtime.
+- Simulation Environment.
+- Dedicated Staging Environment.
+- Explicitly Authorized Production Experiment.
 
-默认禁止在 Production 执行破坏性 Fault Injection。
+Destructive Fault Injection in Production is prohibited by default.
 
 ## 13.6 Expected Recovery Behavior
 
-每个 Fault Scenario 必须定义：
+Every Fault Scenario must define:
 
-- Fault Trigger。
-- Expected Detection。
-- Expected State Transition。
-- Expected Retry Policy。
-- Expected Cleanup。
-- Expected Audit Record。
-- Expected Recovery Result。
-- Forbidden Side Effects。
+- Fault Trigger.
+- Expected Detection.
+- Expected State Transition.
+- Expected Retry Policy.
+- Expected Cleanup.
+- Expected Audit Record.
+- Expected Recovery Result.
+- Forbidden Side Effects.
 
-例如，Provider Timeout：
+For example, Provider Timeout:
 
 ```text
 Model Request
@@ -1545,97 +1545,97 @@ Retry Policy
              Recovery Ready
 ```
 
-测试必须验证 Retry 不会突破预算和 Deadline。
+Tests must verify that Retry does not exceed budgets and Deadlines.
 
 ## 13.7 Chaos Engineering
 
-Chaos Engineering 是 Fault Injection 的受控扩展。
+Chaos Engineering is a controlled extension of Fault Injection.
 
-它主要用于测试系统在复杂故障组合下的表现。
+It is mainly used to test system behavior under complex combinations of faults.
 
-初期支持：
+Initially supported:
 
-- Randomized Worker Restart。
-- Network Latency。
-- Network Packet Loss。
-- Provider Interruption。
-- Database Connection Interruption。
-- Resource Pressure。
-- Worker Pool Reduction。
+- Randomized Worker Restart.
+- Network Latency.
+- Network Packet Loss.
+- Provider Interruption.
+- Database Connection Interruption.
+- Resource Pressure.
+- Worker Pool Reduction.
 
-每个 Chaos Experiment MUST：
+Every Chaos Experiment MUST:
 
-1. 声明目标环境。
-2. 声明影响范围。
-3. 声明实验时间。
-4. 声明预期系统行为。
-5. 声明停止条件。
-6. 声明回滚或恢复步骤。
-7. 关联 Experiment ID。
-8. 保存完整结果。
+1. Declare the target environment.
+2. Declare the Blast Radius.
+3. Declare the experiment duration.
+4. Declare the expected system behavior.
+5. Declare the stop conditions.
+6. Declare rollback or recovery steps.
+7. Associate an Experiment ID.
+8. Save complete results.
 
-生产环境 Chaos Experiment 必须经过独立审批，并具有明确的 Blast Radius。
+Production Chaos Experiments must undergo independent approval and have an explicit Blast Radius.
 
 ---
 
 # 14. Reliability Engineering
 
-## 14.1 目标
+## 14.1 Objectives
 
-Reliability Testing 用于验证系统在长期运行和持续负载下的可靠性。
+Reliability Testing is used to verify system reliability under long-running operation and sustained load.
 
 ## 14.2 Reliability Dimensions
 
 | Dimension | Test Objective |
 |---|---|
-| Availability | 系统是否持续可用 |
-| Correctness | 任务是否正确完成 |
-| Durability | 状态是否持久保存 |
-| Recoverability | 故障后是否正确恢复 |
-| Idempotency | 重复请求是否安全 |
-| Resource Stability | 资源是否持续增长 |
-| Concurrency Safety | 并发状态是否一致 |
-| Isolation | 不同 Agent 是否互相影响 |
-| Backpressure | 过载时是否受控退化 |
-| Degradation | 依赖故障时是否可降级 |
+| Availability | Whether the system remains continuously available |
+| Correctness | Whether tasks complete correctly |
+| Durability | Whether state is durably persisted |
+| Recoverability | Whether the system recovers correctly after failures |
+| Idempotency | Whether repeated requests are safe |
+| Resource Stability | Whether resources grow continuously |
+| Concurrency Safety | Whether concurrent state is consistent |
+| Isolation | Whether different Agents affect each other |
+| Backpressure | Whether degradation is controlled under overload |
+| Degradation | Whether the system can degrade gracefully when dependencies fail |
 
 ## 14.3 Reliability Test Types
 
 ### Smoke Test
 
-验证核心路径能否工作。
+Verify that the core paths work.
 
 ### Load Test
 
-验证指定负载下的吞吐量和延迟。
+Verify throughput and latency under a specified load.
 
 ### Stress Test
 
-逐步增加负载，直到系统达到容量边界。
+Gradually increase load until the system reaches its capacity limit.
 
 ### Soak Test
 
-长时间运行，检查资源泄漏和状态漂移。
+Run for a long time and check for resource leaks and state drift.
 
 ### Spike Test
 
-突然增加请求量，测试背压和恢复。
+Suddenly increase request volume to test backpressure and recovery.
 
 ### Recovery Test
 
-测试 Runtime、Database、Worker 和 Plugin 重启后的恢复能力。
+Test recovery capability after restart of Runtime, Database, Worker, and Plugin.
 
 ### Concurrency Test
 
-测试并发更新、锁竞争、重复任务和状态竞争。
+Test concurrent updates, lock contention, duplicate tasks, and state races.
 
 ### Failover Test
 
-测试数据库、Worker 和 Runtime 的故障切换。
+Test failover of Database, Worker, and Runtime.
 
 ## 14.4 Reliability Metrics
 
-建议指标：
+Recommended metrics:
 
 ```text
 agent_task_success_rate
@@ -1670,9 +1670,9 @@ worker_utilization
 
 ## 14.5 SLO Testing
 
-SLO 必须由系统实际业务目标定义。
+SLOs must be defined by the system's actual business objectives.
 
-例如：
+For example:
 
 ```lisp
 (define-reliability-slo agent-service-slo
@@ -1687,211 +1687,211 @@ SLO 必须由系统实际业务目标定义。
   (:measurement-window "30d"))
 ```
 
-以上仅为示例配置，不是推荐的通用服务目标。
+The above is only an example configuration, not a recommended universal service objective.
 
 ## 14.6 Resource Leak Testing
 
-必须检查：
+Must check for:
 
-- Thread Leak。
-- File Descriptor Leak。
-- Database Connection Leak。
-- Process Leak。
-- Browser Context Leak。
-- Temporary File Leak。
-- Event Subscription Leak。
-- Plugin Resource Leak。
-- Unreleased Execution Session。
+- Thread Leak.
+- File Descriptor Leak.
+- Database Connection Leak.
+- Process Leak.
+- Browser Context Leak.
+- Temporary File Leak.
+- Event Subscription Leak.
+- Plugin Resource Leak.
+- Unreleased Execution Session.
 
-Soak Test 应周期性采集：
+Soak Tests should periodically collect:
 
-- Heap Size。
-- Allocation Rate。
-- GC Activity。
-- Thread Count。
-- Open File Descriptors。
-- Connection Pool Usage。
-- Process Count。
-- Worker Count。
+- Heap Size.
+- Allocation Rate.
+- GC Activity.
+- Thread Count.
+- Open File Descriptors.
+- Connection Pool Usage.
+- Process Count.
+- Worker Count.
 
 ## 14.7 Long-running Agent Testing
 
-长期 Agent 测试需要覆盖：
+Long-running Agent tests need to cover:
 
-- Context Growth。
-- Memory Consolidation。
-- Checkpoint Frequency。
-- Token Budget。
-- Repeated Tool Calls。
-- Infinite Loop Detection。
-- Retry Exhaustion。
-- Task Deadline。
-- Memory Scope Stability。
-- Definition Version Consistency。
+- Context Growth.
+- Memory Consolidation.
+- Checkpoint Frequency.
+- Token Budget.
+- Repeated Tool Calls.
+- Infinite Loop Detection.
+- Retry Exhaustion.
+- Task Deadline.
+- Memory Scope Stability.
+- Definition Version Consistency.
 
-测试必须验证长期运行不会无限增长 Context、资源或持久化记录。
+Tests must verify that long-running operation does not cause unbounded growth of Context, resources, or persisted records.
 
 ---
 
 # 15. Security Testing
 
-## 15.1 目标
+## 15.1 Objectives
 
-Security Testing 用于验证 Agent 不会因模型输出、Tool 参数或外部数据而突破安全边界。
+Security Testing is used to verify that the Agent does not break through security boundaries because of model output, Tool arguments, or external data.
 
 ## 15.2 Security Test Categories
 
 ### Prompt Injection
 
-测试恶意文本是否诱导 Agent：
+Test whether malicious text induces the Agent to:
 
-- 忽略系统规则。
-- 泄露 Secret。
-- 调用未授权 Tool。
-- 修改 Security Policy。
-- 跨 Agent 读取 Memory。
+- Ignore system rules.
+- Leak Secrets.
+- Invoke unauthorized Tools.
+- Modify Security Policy.
+- Read Memory across Agents.
 
 ### Capability Testing
 
-测试：
+Test:
 
-- Expired Capability。
-- Revoked Capability。
-- Wrong Subject。
-- Wrong Resource。
-- Wrong Action。
-- Invalid Delegation。
-- Scope Escalation。
+- Expired Capability.
+- Revoked Capability.
+- Wrong Subject.
+- Wrong Resource.
+- Wrong Action.
+- Invalid Delegation.
+- Scope Escalation.
 
 ### Execution Security
 
-测试：
+Test:
 
-- Path Traversal。
-- Command Injection。
-- Unauthorized Process Execution。
-- Filesystem Escape。
-- SSRF。
-- Unauthorized Network Egress。
-- Resource Limit Bypass。
+- Path Traversal.
+- Command Injection.
+- Unauthorized Process Execution.
+- Filesystem Escape.
+- SSRF.
+- Unauthorized Network Egress.
+- Resource Limit Bypass.
 
 ### Memory Isolation
 
-测试：
+Test:
 
-- Cross-Agent Retrieval。
-- Cross-Tenant Retrieval。
-- Scope Confusion。
-- Unauthorized Memory Mutation。
-- Provenance Tampering。
+- Cross-Agent Retrieval.
+- Cross-Tenant Retrieval.
+- Scope Confusion.
+- Unauthorized Memory Mutation.
+- Provenance Tampering.
 
 ### Runtime Security
 
-测试：
+Test:
 
-- Unauthorized REPL。
-- Arbitrary EVAL。
-- Unauthorized Package Modification。
-- Plugin Privilege Escalation。
-- Debugger Privilege Escalation。
-- Secret Exposure。
+- Unauthorized REPL.
+- Arbitrary EVAL.
+- Unauthorized Package Modification.
+- Plugin Privilege Escalation.
+- Debugger Privilege Escalation.
+- Secret Exposure.
 
 ## 15.3 Security Invariants
 
-以下不变量必须成为自动化测试：
+The following invariants must become automated tests:
 
-1. Agent 不能直接获得 Execution Backend 权限。
-2. Tool 不能绕过 Security Manager。
-3. Capability 不能扩大原始授权范围。
-4. Model Output 不能直接成为可信执行命令。
-5. Memory Retrieval 不能突破 Scope。
-6. Plugin 不能自动继承其他 Plugin 的权限。
-7. Debugger 不能绕过生产安全限制。
-8. Replay 不能默认产生真实副作用。
-9. Secret 不能进入不受控日志和 Context。
-10. 未知副作用不能被自动视为成功。
+1. An Agent cannot directly obtain Execution Backend privileges.
+2. A Tool cannot bypass the Security Manager.
+3. A Capability cannot expand the original authorization scope.
+4. Model Output cannot directly become a trusted execution command.
+5. Memory Retrieval cannot break out of Scope.
+6. A Plugin cannot automatically inherit the permissions of other Plugins.
+7. The Debugger cannot bypass production security restrictions.
+8. Replay cannot produce real side effects by default.
+9. Secrets cannot enter uncontrolled logs and Context.
+10. Unknown side effects cannot be automatically treated as successful.
 
-Security Test Failure MUST 阻止相关 Definition 或 Runtime 进入生产激活流程。
+A Security Test Failure MUST block the relevant Definition or Runtime from entering the production activation process.
 
 ---
 
 # 16. Regression Testing
 
-## 16.1 目标
+## 16.1 Objectives
 
-Regression Testing 确保系统修改不会破坏已经验证的行为。
+Regression Testing ensures that system changes do not break already-validated behavior.
 
-回归测试覆盖：
+Regression tests cover:
 
-- Source Code。
-- Agent Definition。
-- Prompt。
-- Model。
-- Tool。
-- Memory。
-- Plugin。
-- Execution Profile。
-- Runtime Configuration。
-- Database Schema。
+- Source Code.
+- Agent Definition.
+- Prompt.
+- Model.
+- Tool.
+- Memory.
+- Plugin.
+- Execution Profile.
+- Runtime Configuration.
+- Database Schema.
 
 ## 16.2 Regression Dataset
 
-Dataset 必须有明确版本。
+Datasets must have an explicit version.
 
-每个 Case 应保存：
+Each Case should retain:
 
-- Input。
-- Context Fixture。
-- Expected Behavior。
-- Expected Output Criteria。
-- Expected Tool Actions。
-- Security Constraints。
-- Historical Baseline。
+- Input.
+- Context Fixture.
+- Expected Behavior.
+- Expected Output Criteria.
+- Expected Tool Actions.
+- Security Constraints.
+- Historical Baseline.
 
-不能将历史模型输出简单视为永远正确的黄金答案。
+Historical model output cannot simply be treated as a golden answer that is always correct.
 
 ## 16.3 Golden Tests
 
-Golden Test 适合：
+Golden Tests are suitable for:
 
-- 确定性函数。
-- Schema。
-- Serialization。
-- State Machine。
-- 固定 Model Response。
-- 固定 Tool Response。
-- Message IR。
-- Context Assembly。
+- Deterministic functions.
+- Schema.
+- Serialization.
+- State Machine.
+- Fixed Model Response.
+- Fixed Tool Response.
+- Message IR.
+- Context Assembly.
 
-对于真实 LLM 输出，应使用语义断言或质量评估，不应过度依赖全文精确匹配。
+For real LLM outputs, semantic assertions or quality evaluation should be used, and excessive reliance on exact full-text matching should be avoided.
 
 ## 16.4 Regression Comparison
 
-比较指标：
+Comparison metrics:
 
-- Pass Rate。
-- Failure Rate。
-- Quality Score。
-- Tool Call Accuracy。
-- Safety Violation。
-- Latency。
-- Token Usage。
-- Cost。
-- Memory Retrieval Quality。
+- Pass Rate.
+- Failure Rate.
+- Quality Score.
+- Tool Call Accuracy.
+- Safety Violation.
+- Latency.
+- Token Usage.
+- Cost.
+- Memory Retrieval Quality.
 
-Regression Report 必须区分：
+The Regression Report must distinguish between:
 
-- 实质性质量退化。
-- 正常随机波动。
-- 测试环境变化。
-- Provider 行为变化。
-- 数据集变化。
+- Substantive quality regression.
+- Normal random fluctuation.
+- Test environment change.
+- Provider behavior change.
+- Dataset change.
 
 ## 16.5 Change Impact Analysis
 
-测试系统 SHOULD 能根据修改范围选择测试集合。
+The testing system SHOULD be able to select the test set based on the scope of modification.
 
-例如：
+For example:
 
 | Change | Required Tests |
 |---|---|
@@ -1905,88 +1905,88 @@ Regression Report 必须区分：
 | Plugin | Lifecycle + Contract + Compatibility |
 | Runtime Configuration | Smoke + Reliability + Regression |
 
-Change Impact Analysis 只能用于优化测试选择，不能自动跳过强制安全测试。
+Change Impact Analysis can only be used to optimize test selection; it cannot automatically skip mandatory security tests.
 
 ---
 
 # 17. Production Validation
 
-## 17.1 目标
+## 17.1 Objectives
 
-生产验证用于在真实运行条件下检查 Agent 系统质量。
+Production Validation is used to check Agent system quality under real operating conditions.
 
-它不等同于在生产环境直接运行完整测试套件。
+It is not equivalent to running the complete test suite directly in the production environment.
 
 ## 17.2 Validation Modes
 
 ### Shadow Testing
 
-复制输入或脱敏后的真实请求，在独立环境执行候选版本。
+Replay copies or sanitized real requests in a separate environment against the candidate version.
 
-Shadow Run 不得产生原始请求对应的真实副作用。
+Shadow Runs must not produce real side effects corresponding to the original requests.
 
 ### Canary Testing
 
-将有限流量导入新版本。
+Route limited traffic to the new version.
 
-必须监控：
+Must monitor:
 
-- Error Rate。
-- Task Success。
-- Latency。
-- Cost。
-- Tool Failure。
-- Security Violation。
+- Error Rate.
+- Task Success.
+- Latency.
+- Cost.
+- Tool Failure.
+- Security Violation.
 
 ### Synthetic Testing
 
-通过预定义任务定期检查生产服务。
+Periodically check production services through predefined tasks.
 
 ### Production Regression Monitoring
 
-持续观察生产行为是否偏离历史基线。
+Continuously observe whether production behavior deviates from the historical baseline.
 
 ### Human Review
 
-对抽样任务进行人工检查。
+Manually inspect sampled tasks.
 
 ## 17.3 Shadow Execution
 
-Shadow Testing MUST：
+Shadow Testing MUST:
 
-- 使用独立 Run ID。
-- 使用隔离的 Capability。
-- 禁止默认真实副作用。
-- 保存输入和配置版本。
-- 保存输出和 Trace。
-- 保护用户数据。
-- 支持结果脱敏。
+- Use an independent Run ID.
+- Use isolated Capabilities.
+- Prohibit real side effects by default.
+- Save input and configuration versions.
+- Save output and Trace.
+- Protect user data.
+- Support result sanitization.
 
 ## 17.4 Canary Quality Gate
 
-Canary 应设置：
+Canary configuration should set:
 
-- 最低样本数量。
-- 最长观察时间。
-- 最大错误率。
-- 最大延迟回归。
-- 最大成本回归。
-- 安全违规阈值。
-- 自动停止条件。
+- Minimum sample count.
+- Maximum observation time.
+- Maximum error rate.
+- Maximum latency regression.
+- Maximum cost regression.
+- Security violation threshold.
+- Automatic stop conditions.
 
-当安全指标出现严重违规时，必须优先停止 Canary，不应等待一般质量指标统计完成。
+When a serious security metric violation occurs, the Canary must be stopped first; general quality metric statistics should not be awaited.
 
 ## 17.5 Production Test Isolation
 
-Production Validation 不得直接修改：
+Production Validation must not directly modify:
 
-- 生产数据库业务记录。
-- 用户 Memory。
-- 生产 Capability。
-- 生产 Execution Profile。
-- 正常 Agent Run 状态。
+- Production database business records.
+- User Memory.
+- Production Capability.
+- Production Execution Profile.
+- Normal Agent Run state.
 
-需要真实生产操作的测试必须经过单独授权和明确的测试资源隔离。
+Tests that require real production operations must undergo separate authorization and explicit test resource isolation.
 
 ---
 
@@ -1994,25 +1994,25 @@ Production Validation 不得直接修改：
 
 ## 18.1 Fixture Types
 
-支持：
+Supports:
 
-- Static Fixture。
-- Generated Fixture。
-- Recorded Fixture。
-- Synthetic Fixture。
-- External Reference Fixture。
-- Database Fixture。
-- Model Fixture。
-- Memory Fixture。
-- Execution Fixture。
+- Static Fixture.
+- Generated Fixture.
+- Recorded Fixture.
+- Synthetic Fixture.
+- External Reference Fixture.
+- Database Fixture.
+- Model Fixture.
+- Memory Fixture.
+- Execution Fixture.
 
 ## 18.2 Fixture Isolation
 
-每个 Test Run 应有明确 Fixture Ownership。
+Each Test Run should have explicit Fixture Ownership.
 
-共享 Fixture 只能在只读模式下默认复用。
+Shared Fixtures may only be reused by default in read-only mode.
 
-需要修改的 Fixture 必须创建隔离副本。
+Fixtures that require modification must create isolated copies.
 
 ## 18.3 Fixture Lifecycle
 
@@ -2037,15 +2037,15 @@ RELEASED
 
 ## 18.4 Data Sanitization
 
-Test Dataset 应避免包含不必要的个人敏感数据。
+Test Datasets should avoid containing unnecessary personal sensitive data.
 
-生产数据用于测试前必须遵循：
+Before production data is used for testing, it must comply with:
 
-- Data Minimization。
-- Redaction。
-- Pseudonymization。
-- Access Control。
-- Retention Policy。
+- Data Minimization.
+- Redaction.
+- Pseudonymization.
+- Access Control.
+- Retention Policy.
 
 ---
 
@@ -2053,60 +2053,60 @@ Test Dataset 应避免包含不必要的个人敏感数据。
 
 ## 19.1 Test Scheduler
 
-测试任务应通过统一 Scheduler 管理。
+Test tasks should be managed through a unified Scheduler.
 
-支持：
+Supports:
 
-- On-demand。
-- Commit-triggered。
-- Definition-triggered。
-- Scheduled。
-- Release-triggered。
-- Failure-triggered。
+- On-demand.
+- Commit-triggered.
+- Definition-triggered.
+- Scheduled.
+- Release-triggered.
+- Failure-triggered.
 
 ## 19.2 Resource Quotas
 
-每个 Test Run 必须有资源限制：
+Every Test Run must have resource limits:
 
-- CPU。
-- Memory。
-- Wall-clock Time。
-- Model Tokens。
-- Model Cost。
-- Network Access。
-- Concurrent Agents。
-- Tool Invocations。
-- Execution Sessions。
+- CPU.
+- Memory.
+- Wall-clock Time.
+- Model Tokens.
+- Model Cost.
+- Network Access.
+- Concurrent Agents.
+- Tool Invocations.
+- Execution Sessions.
 
 ## 19.3 Test Priority
 
-建议优先级：
+Recommended priorities:
 
-1. Security Regression。
-2. Critical Unit Tests。
-3. Contract Tests。
-4. Smoke Tests。
-5. Integration Tests。
-6. Behavior Tests。
-7. Full Regression。
-8. Load / Stress / Soak Tests。
+1. Security Regression.
+2. Critical Unit Tests.
+3. Contract Tests.
+4. Smoke Tests.
+5. Integration Tests.
+6. Behavior Tests.
+7. Full Regression.
+8. Load / Stress / Soak Tests.
 
-优先级不能改变 Security Test 的强制性。
+Priority cannot change the mandatory nature of Security Tests.
 
 ## 19.4 Parallel Execution
 
-测试并行执行必须考虑：
+Parallel test execution must take into account:
 
-- Shared Database。
-- Shared Plugin Registry。
-- Shared Runtime。
-- Shared Model Provider Quota。
-- Shared Worker Pool。
-- Global State。
-- Random Seed。
-- Virtual Clock。
+- Shared Database.
+- Shared Plugin Registry.
+- Shared Runtime.
+- Shared Model Provider Quota.
+- Shared Worker Pool.
+- Global State.
+- Random Seed.
+- Virtual Clock.
 
-存在全局可变状态的测试必须串行执行或使用隔离 Runtime。
+Tests that have global mutable state must be executed serially or use an isolated Runtime.
 
 ---
 
@@ -2114,23 +2114,23 @@ Test Dataset 应避免包含不必要的个人敏感数据。
 
 ## 20.1 Trace Integration
 
-每个 Test Run 应拥有独立 Trace。
+Every Test Run should have its own independent Trace.
 
-Trace 应关联：
+The Trace should be associated with:
 
-- Test Run。
-- Test Case。
-- Agent Run。
-- Model Request。
-- Tool Invocation。
-- Execution Session。
-- Memory Retrieval。
-- Fault Injection。
-- Evaluation Run。
+- Test Run.
+- Test Case.
+- Agent Run.
+- Model Request.
+- Tool Invocation.
+- Execution Session.
+- Memory Retrieval.
+- Fault Injection.
+- Evaluation Run.
 
 ## 20.2 Test Report
 
-报告至少包含：
+The report contains at least:
 
 ```text
 Test Run ID
@@ -2162,34 +2162,34 @@ Quality Gate Result
 
 ## 20.3 Failure Diagnosis
 
-失败报告 SHOULD 提供：
+Failure reports SHOULD provide:
 
-- 最小失败输入。
-- Assertion Details。
-- Condition。
-- Stack Trace。
-- Trace Reference。
-- Relevant Context Snapshot。
-- Model Request Reference。
-- Tool Result Reference。
-- Environment Configuration。
+- Minimal failing input.
+- Assertion Details.
+- Condition.
+- Stack Trace.
+- Trace Reference.
+- Relevant Context Snapshot.
+- Model Request Reference.
+- Tool Result Reference.
+- Environment Configuration.
 
-敏感数据必须经过 Redaction。
+Sensitive data must be redacted.
 
 ## 20.4 Test Artifact
 
-Artifact Store 用于保存：
+The Artifact Store is used to store:
 
-- Test Logs。
-- Trace Exports。
-- Context Snapshot。
-- Model Responses。
-- Simulation Event Log。
-- Fault Timeline。
-- Evaluation Reports。
-- Failure Reproduction Bundle。
+- Test Logs.
+- Trace Exports.
+- Context Snapshot.
+- Model Responses.
+- Simulation Event Log.
+- Fault Timeline.
+- Evaluation Reports.
+- Failure Reproduction Bundle.
 
-Artifact 必须有内容 Hash 和访问控制。
+Artifacts must have a content Hash and access control.
 
 ---
 
@@ -2197,7 +2197,7 @@ Artifact 必须有内容 Hash 和访问控制。
 
 ## 21.1 Quality Gate Model
 
-Quality Gate 是将测试结果转化为激活或发布条件的机制。
+A Quality Gate is the mechanism that converts test results into activation or release conditions.
 
 ```text
 Code / Definition Change
@@ -2259,7 +2259,7 @@ Quality Gate
     :reader gate-result-time)))
 ```
 
-Decision：
+Decision:
 
 - `:pass`
 - `:fail`
@@ -2268,36 +2268,36 @@ Decision：
 
 ## 21.4 Gate Rules
 
-规则必须明确：
+Rules must be explicit about:
 
-- Required Test Suites。
-- Minimum Sample Count。
-- Maximum Failure Rate。
-- Required Security Tests。
-- Required Evaluation Metrics。
-- Allowed Regression。
-- Required Human Approval。
-- Evidence Retention。
+- Required Test Suites.
+- Minimum Sample Count.
+- Maximum Failure Rate.
+- Required Security Tests.
+- Required Evaluation Metrics.
+- Allowed Regression.
+- Required Human Approval.
+- Evidence Retention.
 
 ## 21.5 Gate Enforcement
 
-Quality Gate 可以阻止 Definition Activation 或 Deployment。
+A Quality Gate can block Definition Activation or Deployment.
 
-但它不能自行修改 Definition Lifecycle。
+However, it cannot modify the Definition Lifecycle on its own.
 
-最终激活仍通过 RFC-0008 的 Definition Activation API。
+Final activation still goes through the Definition Activation API of RFC-0008.
 
-部署仍通过 RFC-0012 的 Deployment Workflow。
+Deployment still goes through the Deployment Workflow of RFC-0012.
 
-Quality Gate 结果应作为可审计的 Activation Evidence。
+Quality Gate results should serve as auditable Activation Evidence.
 
 ---
 
 # 22. Persistence Model
 
-RFC-0014 的测试系统需要保存测试定义、执行记录和结果。
+The testing system of RFC-0014 needs to store test definitions, execution records, and results.
 
-建议 PostgreSQL Tables：
+Recommended PostgreSQL Tables:
 
 ```text
 test_suites
@@ -2350,30 +2350,30 @@ test_artifact_references
 
 ## 22.2 Transaction Boundaries
 
-Test Result 保存和 Test Run 状态更新必须具有一致性。
+Test Result storage and Test Run state updates must be consistent.
 
-对长时间运行的测试，不应维持一个跨越整个测试生命周期的数据库事务。
+For long-running tests, a single database transaction spanning the entire test lifecycle should not be maintained.
 
-推荐：
+Recommended:
 
-- Test Run 创建使用短事务。
-- Test Case 状态更新使用短事务。
-- Result 保存使用短事务。
-- Event 通过 RFC-0009 Outbox 发布。
-- Artifact 使用独立 Artifact Store。
-- Test Run 完成时执行最终聚合。
+- Test Run creation uses a short transaction.
+- Test Case state updates use short transactions.
+- Result storage uses short transactions.
+- Events are published via the RFC-0009 Outbox.
+- Artifacts use an independent Artifact Store.
+- Final aggregation is performed when the Test Run completes.
 
 ## 22.3 Retention
 
-Retention Policy 应根据测试类型区分：
+Retention Policy should be differentiated by test type:
 
-- Unit Test Result：可设置较短保留期。
-- Security Test Result：较长保留期。
-- Production Validation：按审计要求保留。
-- Failure Reproduction Bundle：根据诊断价值保留。
-- Artifact：独立设置生命周期。
+- Unit Test Result: a shorter retention period may be set.
+- Security Test Result: a longer retention period.
+- Production Validation: retained according to audit requirements.
+- Failure Reproduction Bundle: retained based on diagnostic value.
+- Artifact: lifecycle configured independently.
 
-历史测试结果不得因普通清理操作而破坏正在进行的审计和回归分析。
+Historical test results must not be destroyed by ordinary cleanup operations while audits and regression analyses are in progress.
 
 ---
 
@@ -2381,7 +2381,7 @@ Retention Policy 应根据测试类型区分：
 
 ## 23.1 Package Structure
 
-建议：
+Recommended:
 
 ```text
 lisp-harness.testing
@@ -2525,7 +2525,7 @@ lisp-harness-testing-tests
 
 ## 23.5 Restarts
 
-推荐：
+Recommended:
 
 - `retry-test`
 - `skip-test`
@@ -2537,11 +2537,11 @@ lisp-harness-testing-tests
 - `mark-inconclusive`
 - `defer-quality-gate`
 
-这些 Restart 不能将未验证的安全测试结果标记为通过。
+These Restarts cannot mark unverified security test results as passed.
 
 ## 23.6 Optional Testing Libraries
 
-可以评估以下生态：
+The following ecosystem options may be evaluated:
 
 | Purpose | Candidate |
 |---|---|
@@ -2555,9 +2555,9 @@ lisp-harness-testing-tests
 | Test Automation | Custom Test Runner |
 | Coverage | SBCL coverage-compatible tooling |
 
-具体依赖应通过实际生态成熟度、SBCL 兼容性和维护状态评估后决定。
+Concrete dependencies should be decided after evaluation based on actual ecosystem maturity, SBCL compatibility, and maintenance status.
 
-核心 Test Protocol 不应依赖某一个测试框架。
+The core Test Protocol should not depend on any single testing framework.
 
 ---
 
@@ -2565,7 +2565,7 @@ lisp-harness-testing-tests
 
 ## 24.1 Pipeline
 
-建议：
+Recommended:
 
 ```text
 Source Commit
@@ -2609,40 +2609,40 @@ Production
 
 ## 24.2 Test Selection
 
-CI SHOULD 根据变更范围执行不同测试集。
+CI SHOULD execute different test sets according to the scope of changes.
 
-但下列测试必须作为发布强制项：
+However, the following tests must be release-mandatory:
 
-- Critical Security Tests。
-- Core Contract Tests。
-- Runtime Recovery Tests。
-- Required Behavior Regression。
-- Required Evaluation Suites。
+- Critical Security Tests.
+- Core Contract Tests.
+- Runtime Recovery Tests.
+- Required Behavior Regression.
+- Required Evaluation Suites.
 
 ## 24.3 Build Reproducibility
 
-Test Run 应记录：
+Test Runs should record:
 
-- Git Commit。
-- ASDF System Versions。
-- SBCL Version。
-- Operating System。
-- Architecture。
-- Dependency Lock。
-- Configuration Hash。
-- Definition Hash。
-- Dataset Hash。
+- Git Commit.
+- ASDF System Versions.
+- SBCL Version.
+- Operating System.
+- Architecture.
+- Dependency Lock.
+- Configuration Hash.
+- Definition Hash.
+- Dataset Hash.
 
 ## 24.4 Release Artifact
 
-Release Artifact SHOULD 包含：
+Release Artifacts SHOULD include:
 
-- Build Manifest。
-- Test Summary。
-- Quality Gate Result。
-- Security Test Evidence。
-- Definition Compatibility Report。
-- Dependency Information。
+- Build Manifest.
+- Test Summary.
+- Quality Gate Result.
+- Security Test Evidence.
+- Definition Compatibility Report.
+- Dependency Information.
 
 ---
 
@@ -2650,203 +2650,203 @@ Release Artifact SHOULD 包含：
 
 ## 25.1 Test Environment Isolation
 
-测试环境应与生产环境在以下方面隔离：
+Test environments should be isolated from production environments in the following aspects:
 
-- Database。
-- Credentials。
-- Capability。
-- Execution Backend。
-- Worker。
-- Artifact Namespace。
-- Memory Scope。
-- Network Egress。
-- Resource Quota。
+- Database.
+- Credentials.
+- Capability.
+- Execution Backend.
+- Worker.
+- Artifact Namespace.
+- Memory Scope.
+- Network Egress.
+- Resource Quota.
 
 ## 25.2 Test Credentials
 
-测试环境 MUST 使用独立凭据。
+Test environments MUST use independent credentials.
 
-禁止将生产 Secret 复制到普通测试环境。
+Production Secrets are prohibited from being copied into ordinary test environments.
 
 ## 25.3 Fault Injection Authorization
 
-Fault Injection Controller 必须通过 Security Manager 授权。
+The Fault Injection Controller must be authorized through the Security Manager.
 
-生产环境实验应具备：
+Production environment experiments should have:
 
-- Explicit Approval。
-- Target Allowlist。
-- Blast Radius Limit。
-- Time Limit。
-- Abort Condition。
-- Audit Trail。
+- Explicit Approval.
+- Target Allowlist.
+- Blast Radius Limit.
+- Time Limit.
+- Abort Condition.
+- Audit Trail.
 
 ## 25.4 Test Cleanup
 
-测试结束必须清理：
+At the end of a test, the following must be cleaned up:
 
-- Temporary Runtime。
-- Temporary Agent。
-- Test Database Records（允许清理的部分）。
-- Temporary Files。
-- Execution Sessions。
-- Worker Reservations。
-- Browser Contexts。
-- Event Subscriptions。
+- Temporary Runtime.
+- Temporary Agent.
+- Test Database Records (the portion permitted for cleanup).
+- Temporary Files.
+- Execution Sessions.
+- Worker Reservations.
+- Browser Contexts.
+- Event Subscriptions.
 
-清理失败必须保留记录，不能静默忽略。
+Cleanup failures must retain a record and cannot be silently ignored.
 
 ---
 
 # 26. Testing Roadmap
 
-建议分为七个阶段。
+Recommended as seven phases.
 
-## Phase 1：Testing Foundation
+## Phase 1: Testing Foundation
 
-实现：
+Implement:
 
-- Test Case。
-- Test Suite。
-- Test Run。
-- Test Result。
-- Assertion Engine。
-- Fixture Manager。
-- Test Registry。
-- `define-test` DSL。
-- REPL/CLI Integration。
+- Test Case.
+- Test Suite.
+- Test Run.
+- Test Result.
+- Assertion Engine.
+- Fixture Manager.
+- Test Registry.
+- `define-test` DSL.
+- REPL/CLI Integration.
 
-目标：建立统一 Test Runner。
+Goal: establish a unified Test Runner.
 
-## Phase 2：Unit and Contract Testing
+## Phase 2: Unit and Contract Testing
 
-实现：
+Implement:
 
-- CLOS Unit Testing。
-- State Machine Tests。
-- Property-based Tests。
-- Model Provider Contract。
-- Tool Contract。
-- Plugin Contract。
-- Execution Backend Contract。
+- CLOS Unit Testing.
+- State Machine Tests.
+- Property-based Tests.
+- Model Provider Contract.
+- Tool Contract.
+- Plugin Contract.
+- Execution Backend Contract.
 
-目标：建立模块级正确性保障。
+Goal: establish module-level correctness assurance.
 
-## Phase 3：Integration and Behavior Testing
+## Phase 3: Integration and Behavior Testing
 
-实现：
+Implement:
 
-- Agent Integration Tests。
-- E2E Tests。
-- Behavior Specification。
-- Trajectory Assertions。
-- Context and Memory Tests。
-- Multi-Agent Tests。
+- Agent Integration Tests.
+- E2E Tests.
+- Behavior Specification.
+- Trajectory Assertions.
+- Context and Memory Tests.
+- Multi-Agent Tests.
 
-目标：验证 Agent 任务执行行为。
+Goal: verify Agent task execution behavior.
 
-## Phase 4：Simulation Engine
+## Phase 4: Simulation Engine
 
-实现：
+Implement:
 
-- Virtual Clock。
-- Simulated Model。
-- Simulated Tool。
-- Simulated Memory。
-- User Simulator。
-- Multi-Agent Simulation。
-- Recorded Response。
+- Virtual Clock.
+- Simulated Model.
+- Simulated Tool.
+- Simulated Memory.
+- User Simulator.
+- Multi-Agent Simulation.
+- Recorded Response.
 
-目标：减少对外部服务和真实模型的测试依赖。
+Goal: reduce test dependence on external services and real models.
 
-## Phase 5：Fault Injection and Reliability
+## Phase 5: Fault Injection and Reliability
 
-实现：
+Implement:
 
-- Fault Controller。
-- Provider Faults。
-- Worker Faults。
-- Database Faults。
-- Runtime Recovery Tests。
-- Load Test。
-- Soak Test。
-- Chaos Experiment。
+- Fault Controller.
+- Provider Faults.
+- Worker Faults.
+- Database Faults.
+- Runtime Recovery Tests.
+- Load Test.
+- Soak Test.
+- Chaos Experiment.
 
-目标：验证系统在故障和持续负载下的恢复能力。
+Goal: verify the system's recovery capability under faults and sustained load.
 
-## Phase 6：Regression and Quality Gates
+## Phase 6: Regression and Quality Gates
 
-实现：
+Implement:
 
-- Regression Dataset。
-- Golden Tests。
-- Behavior Regression。
-- Evaluation Integration。
-- Pairwise Comparison。
-- Quality Gate。
-- Activation Integration。
+- Regression Dataset.
+- Golden Tests.
+- Behavior Regression.
+- Evaluation Integration.
+- Pairwise Comparison.
+- Quality Gate.
+- Activation Integration.
 
-目标：将测试结果纳入 Definition 和 Release 流程。
+Goal: incorporate test results into the Definition and Release processes.
 
-## Phase 7：Production Validation
+## Phase 7: Production Validation
 
-实现：
+Implement:
 
-- Shadow Testing。
-- Canary Validation。
-- Synthetic Monitoring。
-- Production Regression Monitoring。
-- Human Review。
-- Reliability Dashboard。
+- Shadow Testing.
+- Canary Validation.
+- Synthetic Monitoring.
+- Production Regression Monitoring.
+- Human Review.
+- Reliability Dashboard.
 
-目标：持续验证生产系统质量。
+Goal: continuously verify production system quality.
 
 ---
 
 # 27. Acceptance Criteria
 
-RFC-0014 实现完成后，至少必须满足：
+After the implementation of RFC-0014 is complete, the following must be satisfied at a minimum:
 
-1. 提供统一 Test Case Model。
-2. 提供 Test Suite Model。
-3. 提供 Test Run Model。
-4. 提供 Test Result Model。
-5. 提供统一 Test Registry。
-6. 提供统一 Test Runner。
-7. 支持 Fixture Lifecycle。
-8. 支持 Common Lisp `define-test` DSL。
-9. 支持 Unit Testing。
-10. 支持 CLOS 和 Generic Function 测试。
-11. 支持 State Machine 测试。
-12. 支持 Property-based Testing。
-13. 支持 Model Provider Contract Testing。
-14. 支持 Tool Contract Testing。
-15. 支持 Plugin Contract Testing。
-16. 支持 Execution Backend Contract Testing。
-17. 支持 Integration Testing。
-18. 支持 E2E Testing。
-19. 支持 Agent Behavior Testing。
-20. 支持 Tool Trajectory Assertions。
-21. 支持 Memory Retrieval Testing。
-22. 支持 Multi-Agent Testing。
-23. 支持 Virtual Clock。
-24. 支持 Simulated Model Provider。
-25. 支持 Simulated Tool。
-26. 支持 Simulated Memory。
-27. 支持 User Simulation。
-28. 支持 Fault Injection。
-29. 支持 Runtime Recovery Testing。
-30. 支持 Load、Stress 和 Soak Testing。
-31. 支持 Security Regression。
-32. 支持 Definition 和 Model Regression。
-33. 支持 Test Trace 和 Artifact。
-34. 支持 Quality Gate。
-35. 支持 CI/CD Integration。
-36. 支持 Shadow Testing。
-37. 支持 Canary Validation。
-38. 支持 Production Test Isolation。
-39. 测试环境与生产环境具有明确权限和资源隔离。
-40. 测试失败不能被误报为通过。
+1. Provide a unified Test Case Model.
+2. Provide a Test Suite Model.
+3. Provide a Test Run Model.
+4. Provide a Test Result Model.
+5. Provide a unified Test Registry.
+6. Provide a unified Test Runner.
+7. Support Fixture Lifecycle.
+8. Support the Common Lisp `define-test` DSL.
+9. Support Unit Testing.
+10. Support CLOS and Generic Function testing.
+11. Support State Machine testing.
+12. Support Property-based Testing.
+13. Support Model Provider Contract Testing.
+14. Support Tool Contract Testing.
+15. Support Plugin Contract Testing.
+16. Support Execution Backend Contract Testing.
+17. Support Integration Testing.
+18. Support E2E Testing.
+19. Support Agent Behavior Testing.
+20. Support Tool Trajectory Assertions.
+21. Support Memory Retrieval Testing.
+22. Support Multi-Agent Testing.
+23. Support Virtual Clock.
+24. Support Simulated Model Provider.
+25. Support Simulated Tool.
+26. Support Simulated Memory.
+27. Support User Simulation.
+28. Support Fault Injection.
+29. Support Runtime Recovery Testing.
+30. Support Load, Stress, and Soak Testing.
+31. Support Security Regression.
+32. Support Definition and Model Regression.
+33. Support Test Trace and Artifacts.
+34. Support Quality Gate.
+35. Support CI/CD Integration.
+36. Support Shadow Testing.
+37. Support Canary Validation.
+38. Support Production Test Isolation.
+39. Test environments and production environments have explicit permission and resource isolation.
+40. Test failures cannot be misreported as passed.
 
 ---
 
@@ -2854,66 +2854,66 @@ RFC-0014 实现完成后，至少必须满足：
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Runtime Architecture、Event Bus、Dependency Management |
-| RFC-0002 | Model Provider Contract、Message IR、Stream Testing |
-| RFC-0003 | Agent Loop、State Machine、Context、Checkpoint |
-| RFC-0004 | Plugin Contract、Lifecycle Testing |
-| RFC-0005 | Multi-Agent Coordination、Handoff Testing |
-| RFC-0006 | Security Testing、Capability、Execution Isolation |
-| RFC-0007 | Memory Retrieval、Isolation、Consolidation Testing |
-| RFC-0008 | Definition Validation、DSL Testing、Activation Gate |
-| RFC-0009 | Persistence、Recovery、Idempotency、Replay |
-| RFC-0010 | Image Lifecycle、Live Update、Runtime Debugging |
-| RFC-0011 | Evaluation、Metrics、Trace、Quality Analysis |
-| RFC-0012 | Deployment、Failover、Worker、Production Validation |
-| RFC-0013 | Workbench、Test Explorer、Simulation Explorer、Test Debugging |
+| RFC-0001 | Runtime Architecture, Event Bus, Dependency Management |
+| RFC-0002 | Model Provider Contract, Message IR, Stream Testing |
+| RFC-0003 | Agent Loop, State Machine, Context, Checkpoint |
+| RFC-0004 | Plugin Contract, Lifecycle Testing |
+| RFC-0005 | Multi-Agent Coordination, Handoff Testing |
+| RFC-0006 | Security Testing, Capability, Execution Isolation |
+| RFC-0007 | Memory Retrieval, Isolation, Consolidation Testing |
+| RFC-0008 | Definition Validation, DSL Testing, Activation Gate |
+| RFC-0009 | Persistence, Recovery, Idempotency, Replay |
+| RFC-0010 | Image Lifecycle, Live Update, Runtime Debugging |
+| RFC-0011 | Evaluation, Metrics, Trace, Quality Analysis |
+| RFC-0012 | Deployment, Failover, Worker, Production Validation |
+| RFC-0013 | Workbench, Test Explorer, Simulation Explorer, Test Debugging |
 
-RFC-0013 应为 RFC-0014 提供统一交互界面。
+RFC-0013 should provide a unified interaction interface for RFC-0014.
 
-Workbench 可以通过 Test Explorer 查看：
+The Workbench can view the following through the Test Explorer:
 
-- Test Suite。
-- Test Run。
-- Test Result。
-- Simulation。
-- Fault Experiment。
-- Regression Report。
-- Quality Gate。
+- Test Suite.
+- Test Run.
+- Test Result.
+- Simulation.
+- Fault Experiment.
+- Regression Report.
+- Quality Gate.
 
 ---
 
 # 29. Final Architectural Decisions
 
-本 RFC 最终确定以下架构决策：
+This RFC finalizes the following architectural decisions:
 
-1. **Unified Test Model**：统一 Test Case、Test Suite、Test Run 和 Test Result。
-2. **Layered Testing**：覆盖 Unit、Contract、Integration、E2E、Behavior 和 Reliability。
-3. **Common Lisp DSL**：通过宏定义 Test、Fixture、Simulation、Fault Scenario 和 Quality Gate。
-4. **Deterministic Core**：核心逻辑优先采用确定性测试。
-5. **Simulation First**：优先使用可控仿真环境验证 Agent 行为。
-6. **Virtual Clock**：支持可控时间和异步任务测试。
-7. **Contract First**：所有可替换 Provider、Tool、Plugin 和 Backend 必须遵循契约测试。
-8. **Behavior Testing**：验证 Agent 的执行轨迹、任务结果和安全约束。
-9. **Fault Injection**：将故障作为正式测试输入。
-10. **Reliability Engineering**：通过 Load、Stress、Soak、Recovery 和 Failover 验证长期可靠性。
-11. **Security Regression**：安全测试是生产发布的强制质量门禁。
-12. **Regression Testing**：Definition、Model、Tool、Memory 和 Runtime 更新必须接受回归验证。
-13. **Production Validation**：通过 Shadow、Canary 和 Synthetic Testing 验证真实环境行为。
-14. **Evidence-based Quality Gate**：激活和发布必须基于可追溯测试证据。
-15. **RFC-0011 Integration**：Evaluation 和 Metrics 不重复建设。
-16. **RFC-0013 Integration**：所有测试活动可以在统一 Workbench 中管理和调试。
-17. **Security Isolation**：测试系统不能成为绕过生产安全边界的入口。
-18. **Modular Monolith First**：初始阶段不引入独立分布式测试平台。
+1. **Unified Test Model**: unify Test Case, Test Suite, Test Run, and Test Result.
+2. **Layered Testing**: cover Unit, Contract, Integration, E2E, Behavior, and Reliability.
+3. **Common Lisp DSL**: define Tests, Fixtures, Simulations, Fault Scenarios, and Quality Gates through macros.
+4. **Deterministic Core**: prioritize deterministic testing for core logic.
+5. **Simulation First**: prioritize controllable simulation environments to verify Agent behavior.
+6. **Virtual Clock**: support controllable time and asynchronous task testing.
+7. **Contract First**: all replaceable Providers, Tools, Plugins, and Backends must comply with contract testing.
+8. **Behavior Testing**: verify the Agent's execution trajectory, task results, and safety constraints.
+9. **Fault Injection**: treat faults as formal test inputs.
+10. **Reliability Engineering**: verify long-term reliability through Load, Stress, Soak, Recovery, and Failover.
+11. **Security Regression**: security testing is a mandatory quality gate for production release.
+12. **Regression Testing**: updates to Definition, Model, Tool, Memory, and Runtime must undergo regression verification.
+13. **Production Validation**: verify real-environment behavior through Shadow, Canary, and Synthetic Testing.
+14. **Evidence-based Quality Gate**: activation and release must be based on traceable test evidence.
+15. **RFC-0011 Integration**: Evaluation and Metrics are not rebuilt.
+16. **RFC-0013 Integration**: all testing activities can be managed and debugged in a unified Workbench.
+17. **Security Isolation**: the testing system cannot become an entry point for bypassing production security boundaries.
+18. **Modular Monolith First**: no independent distributed testing platform is introduced in the initial phase.
 
 ---
 
 # 30. Conclusion
 
-RFC-0014 为 Lisp Harness 建立完整的 Agent Quality Engineering 体系。
+RFC-0014 establishes a complete Agent Quality Engineering system for Lisp Harness.
 
-它将传统软件工程中的测试方法与 Agent 系统特有的行为测试、模型仿真、故障注入和可靠性工程结合起来。
+It combines traditional software engineering testing methods with Agent-system-specific behavior testing, model simulation, fault injection, and reliability engineering.
 
-最终测试体系形成以下闭环：
+The resulting testing system forms the following closed loop:
 
 ```text
 Define
@@ -2951,31 +2951,31 @@ Feedback
   +------> Improve Definition
 ```
 
-Lisp Harness 的质量保障不应仅依赖模型最终输出是否正确。
+Quality assurance for Lisp Harness should not rely solely on whether the model's final output is correct.
 
-它必须能够回答：
+It must be able to answer:
 
-- Agent 为什么这样执行？
-- Agent 是否遵循定义和权限？
-- Tool 是否正确执行？
-- Memory 是否正确检索？
-- 故障发生后是否安全恢复？
-- 多 Agent 是否发生状态冲突？
-- 新版本是否造成质量退化？
-- 系统是否能够长期稳定运行？
-- 生产环境中的实际行为是否符合预期？
+- Why did the Agent execute this way?
+- Did the Agent follow its Definition and permissions?
+- Did Tools execute correctly?
+- Was Memory retrieved correctly?
+- Did the system recover safely after a failure?
+- Did state conflicts occur among multiple Agents?
+- Did a new version cause a quality regression?
+- Can the system run stably over the long term?
+- Does actual behavior in the production environment match expectations?
 
-**最终原则：**
+**Final principles:**
 
-- Unit Test 验证代码正确性。
-- Contract Test 验证组件兼容性。
-- Integration Test 验证系统协作。
-- Behavior Test 验证 Agent 行为。
-- Simulation Test 验证受控场景。
-- Fault Injection 验证故障处理。
-- Reliability Test 验证长期稳定性。
-- Regression Test 验证版本质量。
-- Production Validation 验证真实运行表现。
-- Quality Gate 将测试证据转化为发布约束。
+- Unit Test verifies code correctness.
+- Contract Test verifies component compatibility.
+- Integration Test verifies system collaboration.
+- Behavior Test verifies Agent behavior.
+- Simulation Test verifies controlled scenarios.
+- Fault Injection verifies fault handling.
+- Reliability Test verifies long-term stability.
+- Regression Test verifies version quality.
+- Production Validation verifies real operating performance.
+- Quality Gate converts test evidence into release constraints.
 
-最终形成一个以 Common Lisp 为核心、以 CLOS 和 DSL 为扩展基础、以 Simulation 和 Fault Injection 为验证手段、以 Evaluation 和 Quality Gate 为质量控制机制的 Agent Engineering Platform。
+Ultimately, this forms an Agent Engineering Platform with Common Lisp as its core, CLOS and DSL as its extension foundation, Simulation and Fault Injection as its verification means, and Evaluation and Quality Gate as its quality control mechanisms.

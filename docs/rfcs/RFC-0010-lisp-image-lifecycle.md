@@ -13,33 +13,33 @@
 
 ## 1. Abstract
 
-本文定义 Lisp Harness 的长期运行 Lisp Image 生命周期、Live Programming、REPL、动态代码加载、热更新、Runtime 状态迁移和开发环境。
+This document defines the long-running Lisp Image lifecycle, Live Programming, REPL, dynamic code loading, hot updates, Runtime state migration, and development environment of Lisp Harness.
 
-Common Lisp 的一个重要优势是程序可以在运行过程中被检查、修改、扩展和重新编译。CLOS、Generic Functions、Conditions/Restarts、Macros、Package System、ASDF 和 SBCL Image 提供了构建动态软件系统的基础。
+A major advantage of Common Lisp is that programs can be inspected, modified, extended, and recompiled while running. CLOS, Generic Functions, Conditions/Restarts, Macros, the Package System, ASDF, and SBCL Image provide the foundation for building dynamic software systems.
 
-Lisp Harness 将充分利用这些能力，使其不仅是一个使用 Common Lisp 实现的 Agent Framework，而是一个能够通过 Common Lisp 自身进行开发、扩展、调试、更新和管理的动态 Agent Operating Environment。
+Lisp Harness will fully leverage these capabilities so that it is not merely an Agent Framework implemented in Common Lisp, but a dynamic Agent Operating Environment that can be developed, extended, debugged, updated, and managed through Common Lisp itself.
 
-但是，动态能力必须受到明确的生命周期、依赖关系、安全边界和状态迁移规则约束。
+However, dynamic capabilities must be constrained by explicit lifecycle, dependency, security boundary, and state migration rules.
 
-本 RFC 定义：
+This RFC defines:
 
-1. Lisp Image 的创建、启动、运行、更新、关闭和恢复。
-2. Runtime 与 Lisp Image 的生命周期分离。
-3. REPL First-Class Development Environment。
-4. ASDF System 和 Package 的动态加载与卸载。
-5. CLOS、Generic Function 和 Method 的热更新。
-6. Agent Definition、Tool、Workflow 和 Policy 的 Live Programming。
-7. Runtime State Migration。
-8. Plugin Hot Reload。
-9. Thread、Resource、Connection 和 Background Task 的生命周期管理。
-10. Development、Staging 和 Production 三种运行模式。
-11. Code Provenance、Versioning 和 Rollback。
-12. 安全的远程 REPL 和管理控制接口。
-13. Crash Recovery 与 RFC-0009 的集成。
+1. The creation, startup, operation, update, shutdown, and recovery of a Lisp Image.
+2. The separation of Runtime and Lisp Image lifecycles.
+3. REPL First-Class Development Environment.
+4. Dynamic loading and unloading of ASDF Systems and Packages.
+5. Hot updates to CLOS, Generic Functions, and Methods.
+6. Live Programming of Agent Definitions, Tools, Workflows, and Policies.
+7. Runtime State Migration.
+8. Plugin Hot Reload.
+9. Lifecycle management of Threads, Resources, Connections, and Background Tasks.
+10. The three runtime modes: Development, Staging, and Production.
+11. Code Provenance, Versioning, and Rollback.
+12. Secure remote REPL and management control interfaces.
+13. Integration of Crash Recovery with RFC-0009.
 
-核心原则：
+Core principle:
 
-> Lisp Image 是动态计算环境，Runtime 是可管理的服务实例，PostgreSQL 是持久化事实来源，Definition Snapshot 是执行版本依据，REPL 是受控的系统编程接口。
+> A Lisp Image is a dynamic computing environment, a Runtime is a manageable service instance, PostgreSQL is the persistent source of truth, a Definition Snapshot is the basis for execution versions, and the REPL is a controlled system programming interface.
 
 ---
 
@@ -47,39 +47,39 @@ Lisp Harness 将充分利用这些能力，使其不仅是一个使用 Common Li
 
 ### 2.1 Goals
 
-系统 MUST 支持：
+The system MUST support:
 
-- 长期运行的 SBCL Lisp Image。
-- Image 和 Runtime 的独立生命周期。
-- REPL 交互式开发和管理。
-- 动态加载 ASDF Systems。
-- Package 和 Symbol 管理。
-- CLOS Class 和 Generic Function 动态扩展。
-- Method Addition、Replacement 和 Removal。
-- Plugin 动态加载与受控卸载。
-- Agent Definition 的即时创建、验证和激活。
-- Workflow、Tool、Policy 和 Memory DSL 的动态编程。
-- 受控 Runtime Hot Update。
-- Runtime State Migration。
-- Update Failure Detection。
-- Rollback 和 Recovery。
-- Background Thread、Connection、Timer 和 Resource 的生命周期管理。
-- 开发环境与生产环境的安全隔离。
-- 更新操作的审计、追踪和版本管理。
+- Long-running SBCL Lisp Images.
+- Independent lifecycles for Images and Runtimes.
+- Interactive development and management via the REPL.
+- Dynamic loading of ASDF Systems.
+- Package and Symbol management.
+- Dynamic extension of CLOS Classes and Generic Functions.
+- Method Addition, Replacement, and Removal.
+- Dynamic loading and controlled unloading of Plugins.
+- Immediate creation, validation, and activation of Agent Definitions.
+- Dynamic programming of Workflow, Tool, Policy, and Memory DSLs.
+- Controlled Runtime Hot Updates.
+- Runtime State Migration.
+- Update Failure Detection.
+- Rollback and Recovery.
+- Lifecycle management of Background Threads, Connections, Timers, and Resources.
+- Security isolation between development and production environments.
+- Audit, traceability, and version management for update operations.
 
 ### 2.2 Non-Goals
 
-本 RFC 不负责：
+This RFC is not responsible for:
 
-- 重新定义 Agent DSL（RFC-0008）。
-- 重新定义 Definition Snapshot（RFC-0009）。
-- 重新定义 Plugin Manifest 和 Plugin Lifecycle（RFC-0004）。
-- 重新定义 Agent Run State Machine（RFC-0003）。
-- 重新定义 Execution Sandbox（RFC-0006）。
-- 提供任意 Common Lisp 代码的安全沙箱。
-- 保证任意 CLOS Class 变更都能无损热更新。
-- 保证任意正在运行的线程都能安全迁移。
-- 保证 SBCL Image 可以跨 CPU 架构或任意 SBCL 版本移植。
+- Redefining the Agent DSL (RFC-0008).
+- Redefining Definition Snapshots (RFC-0009).
+- Redefining Plugin Manifests and Plugin Lifecycle (RFC-0004).
+- Redefining the Agent Run State Machine (RFC-0003).
+- Redefining the Execution Sandbox (RFC-0006).
+- Providing a secure sandbox for arbitrary Common Lisp code.
+- Guaranteeing lossless hot updates for arbitrary CLOS Class changes.
+- Guaranteeing that arbitrary running threads can be safely migrated.
+- Guaranteeing that SBCL Images can be ported across CPU architectures or arbitrary SBCL versions.
 
 ---
 
@@ -87,7 +87,7 @@ Lisp Harness 将充分利用这些能力，使其不仅是一个使用 Common Li
 
 ### 3.1 Lisp Image Is Not Runtime
 
-必须区分：
+The following must be distinguished:
 
 - Lisp Image
 - Runtime Instance
@@ -97,9 +97,9 @@ Lisp Harness 将充分利用这些能力，使其不仅是一个使用 Common Li
 - Plugin Instance
 - Development Session
 
-一个 Lisp Image 可以承载多个 Runtime Context，也可以在 Runtime 停止后继续运行 REPL、测试和维护任务。
+A single Lisp Image can host multiple Runtime Contexts and can continue running REPL, testing, and maintenance tasks after a Runtime stops.
 
-一个 Runtime Context 也可以在 Lisp Image 重启后重新创建。
+A Runtime Context can also be recreated after a Lisp Image restarts.
 
 ```text
                  Lisp Image
@@ -113,24 +113,24 @@ Lisp Harness 将充分利用这些能力，使其不仅是一个使用 Common Li
      PostgreSQL
 ```
 
-Lisp Image 不应成为业务状态的唯一容器。
+A Lisp Image must not be the sole container of business state.
 
 ### 3.2 Live Programming Is Not Unrestricted Mutation
 
-Live Programming 允许开发者动态修改系统，但生产环境必须遵守：
+Live Programming allows developers to modify the system dynamically, but production environments must adhere to:
 
-- Explicit Authorization。
-- Definition Validation。
-- Dependency Validation。
-- Compatibility Validation。
-- Controlled Activation。
-- Version Tracking。
-- Audit Logging。
-- Rollback Strategy。
+- Explicit Authorization.
+- Definition Validation.
+- Dependency Validation.
+- Compatibility Validation.
+- Controlled Activation.
+- Version Tracking.
+- Audit Logging.
+- Rollback Strategy.
 
 ### 3.3 Code and Data Separation
 
-系统必须区分：
+The system must distinguish:
 
 | Category | Examples |
 |---|---|
@@ -142,11 +142,11 @@ Live Programming 允许开发者动态修改系统，但生产环境必须遵守
 | Image State | Loaded Packages / Classes / Methods |
 | External Resources | Processes / Files / Connections |
 
-不能把所有内容统一视为可直接 `EVAL` 的 Lisp 表达式。
+Not everything can be treated uniformly as a Lisp expression that can be directly `EVAL`ed.
 
 ### 3.4 Explicit Lifecycle
 
-所有可长期存在的资源必须具有明确生命周期：
+All resources that can exist for a long time must have an explicit lifecycle:
 
 - Create
 - Initialize
@@ -156,7 +156,7 @@ Live Programming 允许开发者动态修改系统，但生产环境必须遵守
 - Deactivate
 - Dispose
 
-不能依赖 Lisp Image 退出时的隐式清理。
+Do not rely on implicit cleanup when the Lisp Image exits.
 
 ---
 
@@ -223,7 +223,7 @@ Live Programming 允许开发者动态修改系统，但生产环境必须遵守
 
 ### 5.1 Image Lifecycle
 
-定义 Image 生命周期：
+Define the Image lifecycle:
 
 ```text
 CREATED
@@ -243,22 +243,22 @@ SHUTTING_DOWN
 STOPPED
 ```
 
-异常状态：
+Exceptional states:
 
 - `BOOTSTRAP_FAILED`
 - `INITIALIZATION_FAILED`
 - `UPDATE_FAILED`
 - `SHUTDOWN_FAILED`
 
-Image Manager 负责：
+The Image Manager is responsible for:
 
-- Bootstrap。
-- ASDF Initialization。
-- Package Initialization。
-- Runtime Initialization。
-- Resource Registration。
-- Health Checks。
-- Graceful Shutdown。
+- Bootstrap.
+- ASDF Initialization.
+- Package Initialization.
+- Runtime Initialization.
+- Resource Registration.
+- Health Checks.
+- Graceful Shutdown.
 
 ### 5.2 Image Manager
 
@@ -309,7 +309,7 @@ Image Manager 负责：
 
 ### 5.4 Image Bootstrap
 
-启动流程：
+Startup flow:
 
 ```text
 SBCL Process Starts
@@ -341,23 +341,23 @@ Start Scheduler and Event Consumers
 Mark Image READY
 ```
 
-Bootstrap 必须尽可能保持确定性。
+Bootstrap must remain as deterministic as possible.
 
-不能在加载基础 Package 时自动执行外部业务操作。
+External business operations must not be executed automatically while loading base Packages.
 
 ### 5.5 Image Identity
 
-每次 SBCL Process 启动时生成新的 Image Instance ID。
+Generate a new Image Instance ID each time the SBCL Process starts.
 
-需要区分：
+The following must be distinguished:
 
-- `image-id`：当前 Image 实例 ID。
-- `image-build-id`：构建版本。
-- `runtime-id`：逻辑 Runtime ID。
-- `runtime-epoch`：Runtime 启动 Epoch。
-- `process-id`：操作系统进程 ID。
+- `image-id`: The current Image Instance ID.
+- `image-build-id`: The build version.
+- `runtime-id`: The logical Runtime ID.
+- `runtime-epoch`: The Runtime startup Epoch.
+- `process-id`: The operating system process ID.
 
-Image 重启不意味着 Runtime 业务身份改变。
+Restarting an Image does not mean that the Runtime's business identity changes.
 
 ---
 
@@ -365,15 +365,15 @@ Image 重启不意味着 Runtime 业务身份改变。
 
 ### 6.1 Runtime and Image Separation
 
-Runtime Context 由 RFC-0001 定义。
+Runtime Context is defined by RFC-0001.
 
-本 RFC 增加：
+This RFC adds:
 
-- Runtime Context 可以停止和重新创建。
-- Runtime Context 可以在同一 Image 内更新。
-- Runtime Context 不依赖固定 Image Instance。
-- Runtime State 由 RFC-0009 持久化。
-- Runtime Resource 由 Resource Manager 管理。
+- A Runtime Context can be stopped and recreated.
+- A Runtime Context can be updated within the same Image.
+- A Runtime Context does not depend on a fixed Image Instance.
+- Runtime State is persisted by RFC-0009.
+- Runtime Resources are managed by the Resource Manager.
 
 ### 6.2 Runtime Manager
 
@@ -387,7 +387,7 @@ Runtime Context 由 RFC-0001 定义。
     :reader runtime-manager-image-manager)))
 ```
 
-API：
+API:
 
 ```lisp
 (defgeneric create-runtime (manager config))
@@ -409,21 +409,21 @@ API：
 
 ### 6.3 Runtime Shutdown
 
-Runtime Shutdown 不得直接关闭整个 Lisp Image。
+Runtime Shutdown must not directly shut down the entire Lisp Image.
 
-Runtime 关闭时：
+When a Runtime shuts down:
 
-1. 停止接收新任务。
-2. 停止调度新任务。
-3. 停止或暂停 Agent Run。
-4. 保存必要 Checkpoint。
-5. 停止 Event Consumer。
-6. 停止 Plugin。
-7. 清理 Runtime Resource。
-8. 释放 Runtime Lease。
-9. 将 Runtime 标记为 STOPPED。
+1. Stop accepting new tasks.
+2. Stop scheduling new tasks.
+3. Stop or suspend Agent Runs.
+4. Save necessary Checkpoints.
+5. Stop Event Consumers.
+6. Stop Plugins.
+7. Clean up Runtime Resources.
+8. Release the Runtime Lease.
+9. Mark the Runtime as STOPPED.
 
-REPL 和其他 Runtime 可以继续运行。
+The REPL and other Runtimes can continue running.
 
 ---
 
@@ -431,26 +431,26 @@ REPL 和其他 Runtime 可以继续运行。
 
 ### 7.1 REPL Philosophy
 
-REPL 是 Lisp Harness 的一等开发和管理接口。
+The REPL is a first-class development and management interface for Lisp Harness.
 
-它不仅用于执行 Lisp 表达式，还应支持：
+It is used not only to evaluate Lisp expressions, but should also support:
 
-- Runtime Inspection。
-- Agent Inspection。
-- Tool Inspection。
-- Workflow Inspection。
-- Definition Modification。
-- Plugin Management。
-- Live Update。
-- Event Inspection。
-- Memory Inspection。
-- Recovery Operations。
-- Debugging。
-- Performance Profiling。
+- Runtime Inspection.
+- Agent Inspection.
+- Tool Inspection.
+- Workflow Inspection.
+- Definition Modification.
+- Plugin Management.
+- Live Update.
+- Event Inspection.
+- Memory Inspection.
+- Recovery Operations.
+- Debugging.
+- Performance Profiling.
 
 ### 7.2 Development Session
 
-定义：
+Definition:
 
 ```lisp
 (defclass development-session ()
@@ -477,7 +477,7 @@ REPL 是 Lisp Harness 的一等开发和管理接口。
     :reader development-session-created-at)))
 ```
 
-Session Mode：
+Session Mode:
 
 - `:development`
 - `:staging`
@@ -486,7 +486,7 @@ Session Mode：
 
 ### 7.3 REPL Package Isolation
 
-建议提供独立开发 Package：
+It is recommended to provide a separate development Package:
 
 ```lisp
 (defpackage #:lisp-harness-user
@@ -499,21 +499,21 @@ Session Mode：
                 #:activate-definition))
 ```
 
-不同 Development Session 可以使用独立 Package Namespace。
+Different Development Sessions can use independent Package Namespaces.
 
-但是 Package 隔离不构成安全隔离。
+However, Package isolation does not constitute security isolation.
 
-不同 Session 共享同一个 Lisp Image 时，依然可能访问全局函数、Special Variables 和共享对象。
+When different Sessions share the same Lisp Image, they may still access global functions, Special Variables, and shared objects.
 
-因此：
+Therefore:
 
-- Development Mode 可以允许广泛的 Lisp 操作。
-- Production Admin Mode 应通过受控 API。
-- 不可信用户代码必须在 RFC-0006 的外部隔离环境中执行。
+- Development Mode may allow broad Lisp operations.
+- Production Admin Mode should operate through controlled APIs.
+- Untrusted user code must execute in an external isolated environment per RFC-0006.
 
 ### 7.4 REPL Commands
 
-建议提供统一命令层：
+It is recommended to provide a unified command layer:
 
 ```lisp
 (image-status)
@@ -547,11 +547,11 @@ Session Mode：
 (memory-search "query")
 ```
 
-这些命令是普通 Common Lisp 函数或 Macro，不需要创建专有 Shell 语言。
+These commands are ordinary Common Lisp functions or Macros and do not require creating a proprietary Shell language.
 
 ### 7.5 REPL Evaluation Context
 
-建议：
+It is recommended:
 
 ```lisp
 (defvar *development-session* nil)
@@ -562,9 +562,9 @@ Session Mode：
      ,@body))
 ```
 
-跨线程、异步 Task 和 Agent Execution 不得依赖 `*development-session*` 自动传播。
+Cross-thread operations, asynchronous Tasks, and Agent Execution must not rely on automatic propagation of `*development-session*`.
 
-需要显式传递 Session Context 或使用受控的 Context Propagation。
+Session Context must be passed explicitly or use controlled Context Propagation.
 
 ---
 
@@ -572,22 +572,22 @@ Session Mode：
 
 ### 8.1 Source of Truth
 
-代码来源应分为：
+Code sources should be divided into:
 
-1. Git Repository。
-2. Installed Plugin Source。
-3. Runtime Definition Store。
-4. Development Workspace。
+1. Git Repository.
+2. Installed Plugin Source.
+3. Runtime Definition Store.
+4. Development Workspace.
 
-生产环境的代码来源必须具有明确版本和 Hash。
+Code sources in production environments must have explicit versions and Hashes.
 
-禁止将未经审核的工作目录自动加载到生产 Image。
+Automatically loading an unreviewed working directory into a production Image is prohibited.
 
 ### 8.2 ASDF Integration
 
-ASDF 是主要 System Loader。
+ASDF is the primary System Loader.
 
-推荐：
+Recommended:
 
 ```text
 lisp-harness.asd
@@ -601,13 +601,13 @@ lisp-harness-persistence.asd
 lisp-harness-development.asd
 ```
 
-通过 ASDF 管理：
+Manage the following through ASDF:
 
-- System Dependency。
-- Component Ordering。
-- Source Compilation。
-- FASL Loading。
-- System Version。
+- System Dependency.
+- Component Ordering.
+- Source Compilation.
+- FASL Loading.
+- System Version.
 
 ### 8.3 Code Loader
 
@@ -624,7 +624,7 @@ lisp-harness-development.asd
     :reader code-loader-compatibility-manager)))
 ```
 
-API：
+API:
 
 ```lisp
 (defgeneric resolve-code-source (loader source))
@@ -664,23 +664,23 @@ Check Compatibility
 Activate
 ```
 
-开发模式可以简化流程，但生产模式必须保留来源验证、兼容性检查和激活授权。
+Development mode may simplify the flow, but production mode must retain provenance verification, compatibility checks, and activation authorization.
 
 ### 8.5 FASL Management
 
-FASL 是实现相关的编译产物。
+FASLs are implementation-dependent compilation artifacts.
 
-必须考虑：
+The following must be considered:
 
-- SBCL Version。
-- CPU Architecture。
-- Operating System。
-- External Library ABI。
-- Compiler Features。
-- Source Hash。
-- Build Configuration。
+- SBCL Version.
+- CPU Architecture.
+- Operating System.
+- External Library ABI.
+- Compiler Features.
+- Source Hash.
+- Build Configuration.
 
-FASL Cache Key 至少包含：
+The FASL Cache Key must contain at least:
 
 ```text
 System Name
@@ -692,27 +692,27 @@ Operating System
 Build Features
 ```
 
-不能假设 FASL 在不同 SBCL 版本或不同 CPU 架构间兼容。
+Do not assume that FASLs are compatible across different SBCL versions or CPU architectures.
 
 ### 8.6 Loading Side Effects
 
-加载代码可能改变：
+Loading code may change:
 
-- Package。
-- Symbol。
-- Function Definition。
-- Method Combination。
-- Class Definition。
-- Global Variables。
-- Compiler Macro。
-- Reader Macro。
-- Hooks。
+- Package.
+- Symbol.
+- Function Definition.
+- Method Combination.
+- Class Definition.
+- Global Variables.
+- Compiler Macro.
+- Reader Macro.
+- Hooks.
 
-因此生产环境加载必须采用受控流程。
+Therefore, loading in production environments must use a controlled procedure.
 
-禁止将 `LOAD` 或 `COMPILE-FILE` 本身视为事务性更新。
+Do not treat `LOAD` or `COMPILE-FILE` itself as a transactional update.
 
-如果加载过程中发生错误，必须进入 Update Failure Handling。
+If an error occurs during loading, Update Failure Handling must be entered.
 
 ---
 
@@ -720,7 +720,7 @@ Build Features
 
 ### 9.1 Package Namespace
 
-推荐 Package 命名：
+Recommended Package naming:
 
 ```text
 lisp-harness
@@ -740,32 +740,32 @@ lisp-harness.user.<session-id>
 
 ### 9.2 Package Ownership
 
-每个 Plugin 和 Module 应声明 Package Ownership。
+Each Plugin and Module should declare Package Ownership.
 
-Plugin 不得随意修改其他 Module 的 Internal Symbols。
+Plugins must not arbitrarily modify the Internal Symbols of other Modules.
 
-External API 应通过明确导出的 Symbol 暴露。
+External APIs should be exposed through explicitly exported Symbols.
 
 ### 9.3 Symbol Lifecycle
 
-Symbol 需要明确：
+Symbols must explicitly specify:
 
-- Owner Package。
-- Public/Internal。
-- Definition Version。
-- Source Location。
-- Load Version。
-- Deprecation Status。
+- Owner Package.
+- Public/Internal.
+- Definition Version.
+- Source Location.
+- Load Version.
+- Deprecation Status.
 
-Package 删除和重建不能作为常规热更新方式。
+Deleting and recreating Packages must not be used as a regular hot update method.
 
-特别是当其他 Package、Class 或 Closure 已经引用这些 Symbol 时，直接删除 Package 可能造成难以恢复的状态。
+In particular, when other Packages, Classes, or Closures already reference these Symbols, directly deleting a Package may cause a state that is difficult to recover from.
 
 ### 9.4 Naming Conflicts
 
-Definition DSL 应使用明确 Package Namespace。
+Definition DSLs should use explicit Package Namespaces.
 
-推荐：
+Recommended:
 
 ```lisp
 (lisp-harness.dsl:define-agent ...)
@@ -773,7 +773,7 @@ Definition DSL 应使用明确 Package Namespace。
 (lisp-harness.dsl:define-workflow ...)
 ```
 
-不同 Plugin 不应使用未经限定的公共 Macro 名称。
+Different Plugins must not use unqualified public Macro names.
 
 ---
 
@@ -781,21 +781,21 @@ Definition DSL 应使用明确 Package Namespace。
 
 ### 10.1 CLOS Dynamic Capability
 
-Common Lisp 支持运行时修改：
+Common Lisp supports runtime modification of:
 
-- Class Definition。
-- Generic Function。
-- Method。
-- Method Combination。
-- Slot Definition。
+- Class Definition.
+- Generic Function.
+- Method.
+- Method Combination.
+- Slot Definition.
 
-但这些操作不等于整个应用能够自动无缝迁移。
+However, these operations do not mean the entire application can automatically migrate seamlessly.
 
-尤其是 Class Redefinition 涉及已有 Instance 的 Slot Migration。
+In particular, Class Redefinition involves Slot Migration for existing Instances.
 
 ### 10.2 Class Evolution
 
-推荐 Class Migration Pipeline：
+Recommended Class Migration Pipeline:
 
 ```text
 New Class Definition
@@ -817,18 +817,18 @@ Validate New Instances
 Activate New Version
 ```
 
-对于标准 CLOS Class Redefinition，可使用 `update-instance-for-redefined-class` 进行实例迁移。
+For standard CLOS Class Redefinition, `update-instance-for-redefined-class` can be used for instance migration.
 
-但必须注意：
+However, note the following:
 
-- Slot Removal。
-- Slot Renaming。
-- Slot Type Changes。
-- Initform Changes。
-- Shared Slot Changes。
-- Class Precedence Changes。
+- Slot Removal.
+- Slot Renaming.
+- Slot Type Changes.
+- Initform Changes.
+- Shared Slot Changes.
+- Class Precedence Changes.
 
-这些修改可能影响现有对象。
+These changes may affect existing objects.
 
 ### 10.3 Class Migration API
 
@@ -849,37 +849,37 @@ Activate New Version
     (migration-plan))
 ```
 
-迁移计划必须描述：
+The migration plan must describe:
 
-- Added Slots。
-- Removed Slots。
-- Renamed Slots。
-- Changed Slot Types。
-- Default Values。
-- Data Conversion。
-- Rollback Strategy。
+- Added Slots.
+- Removed Slots.
+- Renamed Slots.
+- Changed Slot Types.
+- Default Values.
+- Data Conversion.
+- Rollback Strategy.
 
 ### 10.4 Generic Function Updates
 
-Generic Function 更新可以通过 Method Addition、Removal 和 Redefinition 完成。
+Generic Function updates can be accomplished through Method Addition, Removal, and Redefinition.
 
-但必须管理：
+However, the following must be managed:
 
-- Method Owner。
-- Method Source。
-- Method Version。
-- Method Qualifiers。
-- Method Combination。
-- Load Order。
-- Dependencies。
+- Method Owner.
+- Method Source.
+- Method Version.
+- Method Qualifiers.
+- Method Combination.
+- Load Order.
+- Dependencies.
 
-不能把 `REMOVE-METHOD` 作为任意 Plugin 卸载的通用解决方案。
+`REMOVE-METHOD` must not be used as a generic solution for uninstalling arbitrary Plugins.
 
-卸载 Method 前必须验证没有其他 Module 依赖其行为。
+Before unloading a Method, it must be verified that no other Module depends on its behavior.
 
 ### 10.5 Extension Points
 
-核心系统优先使用 Generic Functions：
+The core system prioritizes Generic Functions:
 
 ```lisp
 (defgeneric initialize-agent (agent))
@@ -899,27 +899,27 @@ Generic Function 更新可以通过 Method Addition、Removal 和 Redefinition �
 (defgeneric recall (memory-store query))
 ```
 
-Plugin 通过添加 Method 扩展行为。
+Plugins extend behavior by adding Methods.
 
-安全关键逻辑不得依赖 Method 执行顺序。
+Security-critical logic must not depend on Method execution order.
 
-RFC-0006 的 Security Manager 必须独立强制执行。
+The Security Manager in RFC-0006 must enforce independently.
 
 ### 10.6 MOP Policy
 
-MOP 可以用于：
+MOP can be used for:
 
-- Runtime Introspection。
-- Definition Inspection。
-- Class Metadata。
-- Dynamic Schema。
-- Development Tools。
+- Runtime Introspection.
+- Definition Inspection.
+- Class Metadata.
+- Dynamic Schema.
+- Development Tools.
 
-初始版本优先使用标准 CLOS。
+The initial version prioritizes standard CLOS.
 
-SBCL MOP 扩展应封装在 Compatibility Layer 中。
+SBCL MOP extensions should be encapsulated in a Compatibility Layer.
 
-不允许核心业务协议依赖未经封装的 SBCL 内部 MOP 实现细节。
+Core business protocols must not depend on unencapsulated SBCL-internal MOP implementation details.
 
 ---
 
@@ -927,7 +927,7 @@ SBCL MOP 扩展应封装在 Compatibility Layer 中。
 
 ### 11.1 Live Programming Model
 
-Live Programming 分为三个层次：
+Live Programming is divided into three levels:
 
 | Level | Scope | Examples |
 |---|---|---|
@@ -935,15 +935,15 @@ Live Programming 分为三个层次：
 | L2 | Behavior-level | CLOS Method / Plugin Implementation |
 | L3 | Runtime-level | Runtime Configuration / Scheduler / Service |
 
-L1 最适合日常动态修改。
+L1 is most suitable for routine dynamic modifications.
 
-L2 需要 Code Validation 和受控加载。
+L2 requires Code Validation and controlled loading.
 
-L3 需要 Runtime Update Protocol。
+L3 requires the Runtime Update Protocol.
 
 ### 11.2 Definition Live Update
 
-Definition 的动态修改遵循 RFC-0008。
+Dynamic modification of Definitions follows RFC-0008.
 
 ```text
 Create Definition
@@ -963,11 +963,11 @@ Activate Definition
 New Runs Use New Version
 ```
 
-现有 Agent Run 不自动切换到新 Definition Snapshot。
+Existing Agent Runs do not automatically switch to a new Definition Snapshot.
 
 ### 11.3 Code Live Update
 
-代码更新使用独立 Update Manager。
+Code updates use an independent Update Manager.
 
 ```lisp
 (defclass live-update-manager ()
@@ -1029,7 +1029,7 @@ ACTIVATING
 COMPLETED
 ```
 
-异常状态：
+Exceptional states:
 
 - `REJECTED`
 - `FAILED`
@@ -1037,9 +1037,9 @@ COMPLETED
 - `ROLLED_BACK`
 - `MANUAL_INTERVENTION_REQUIRED`
 
-对于不需要人工审批的开发模式，可以跳过 `WAITING_FOR_APPROVAL`。
+For development modes that do not require manual approval, `WAITING_FOR_APPROVAL` may be skipped.
 
-生产环境的代码和安全策略更新应要求明确授权。
+Code and security policy updates in production environments should require explicit authorization.
 
 ### 11.6 Update API
 
@@ -1065,39 +1065,39 @@ COMPLETED
 
 ### 11.7 Quiescence
 
-对于可能影响活动执行的代码更新，应建立 Quiescence Boundary。
+For code updates that may affect active execution, a Quiescence Boundary should be established.
 
-允许：
+Allowed:
 
-- 停止领取新任务。
-- 等待当前安全边界。
-- 保存 Checkpoint。
-- 暂停特定 Worker。
-- 迁移符合条件的 Instance。
+- Stop claiming new tasks.
+- Wait for the current safety boundary.
+- Save Checkpoints.
+- Pause specific Workers.
+- Migrate eligible Instances.
 
-不允许：
+Not allowed:
 
-- 任意终止正在执行的外部副作用。
-- 未经检查直接替换正在被使用的 Class。
-- 在数据库事务执行期间修改相关 Repository 实现。
-- 对仍在运行的旧代码 Closure 作出其会自动切换到新实现的假设。
+- Arbitrarily terminating external side effects that are currently executing.
+- Replacing a Class currently in use without inspection.
+- Modifying related Repository implementations while a database transaction is executing.
+- Assuming that a Closure running old code will automatically switch to the new implementation.
 
 ### 11.8 Atomic Activation
 
-Lisp Image 内部的代码修改通常不是数据库式原子事务。
+Code modifications within a Lisp Image are generally not database-style atomic transactions.
 
-因此建议采用 Logical Activation：
+Therefore, Logical Activation is recommended:
 
-1. 在 Staging Namespace 编译和验证新实现。
-2. 准备新 Definition 和资源。
-3. 建立兼容性检查。
-4. 暂停相关入口。
-5. 更新可切换的 Function Binding 或 Service Registry。
-6. 激活新版本。
-7. 恢复服务入口。
-8. 记录 Activation Event。
+1. Compile and validate the new implementation in a Staging Namespace.
+2. Prepare the new Definition and resources.
+3. Establish compatibility checks.
+4. Pause the relevant entry points.
+5. Update switchable Function Bindings or the Service Registry.
+6. Activate the new version.
+7. Restore service entry points.
+8. Record an Activation Event.
 
-对于无法安全地在同一 Image 内完成的代码更新，采用新 Image 启动和 Runtime 切换，而不是强行实现原地热更新。
+For code updates that cannot be safely completed within the same Image, start a new Image and switch the Runtime instead of forcing in-place hot updates.
 
 ---
 
@@ -1105,56 +1105,56 @@ Lisp Image 内部的代码修改通常不是数据库式原子事务。
 
 ### 12.1 Migration Categories
 
-必须区分：
+The following must be distinguished:
 
-1. Database Schema Migration。
-2. Definition Migration。
-3. CLOS Instance Migration。
-4. Runtime Configuration Migration。
-5. Agent Run State Migration。
-6. Plugin State Migration。
+1. Database Schema Migration.
+2. Definition Migration.
+3. CLOS Instance Migration.
+4. Runtime Configuration Migration.
+5. Agent Run State Migration.
+6. Plugin State Migration.
 
-这些迁移不能统一使用一个通用 Serializer 处理。
+These migrations cannot be handled uniformly by a single generic Serializer.
 
 ### 12.2 Database Migration
 
-遵循 RFC-0009。
+Follows RFC-0009.
 
-Schema Migration 必须通过版本化 Migration 文件执行。
+Schema Migration must be executed through versioned Migration files.
 
 ### 12.3 Definition Migration
 
-遵循 RFC-0008 和 RFC-0009。
+Follows RFC-0008 and RFC-0009.
 
-Definition Snapshot 必须保留历史版本。
+Definition Snapshots must retain historical versions.
 
 ### 12.4 Agent Run Migration
 
-Agent Run 的持久化状态由 RFC-0009 管理。
+The persisted state of Agent Runs is managed by RFC-0009.
 
-新 Runtime 可以读取旧 Checkpoint，但必须验证：
+A new Runtime can read old Checkpoints, but must verify:
 
-- Runtime Compatibility。
-- Definition Snapshot。
-- Message Schema。
-- Tool Schema。
-- Execution State。
-- Memory Context。
-- Security Context。
+- Runtime Compatibility.
+- Definition Snapshot.
+- Message Schema.
+- Tool Schema.
+- Execution State.
+- Memory Context.
+- Security Context.
 
-不兼容时应暂停恢复，而不是强制转换。
+When incompatible, recovery should be paused rather than forcing conversion.
 
 ### 12.5 Plugin State Migration
 
-Plugin 必须声明：
+Plugins must declare:
 
-- State Schema Version。
-- Migration Function。
-- Backward Compatibility。
-- Rollback Capability。
-- External Resource Requirements。
+- State Schema Version.
+- Migration Function.
+- Backward Compatibility.
+- Rollback Capability.
+- External Resource Requirements.
 
-Plugin Migration 不应在 Plugin 初始化过程中隐式执行。
+Plugin Migration must not be executed implicitly during Plugin initialization.
 
 ### 12.6 Migration Interface
 
@@ -1192,31 +1192,31 @@ Plugin Migration 不应在 Plugin 初始化过程中隐式执行。
 
 ### 13.1 Resource Ownership
 
-所有长期资源必须归属明确的 Owner：
+All long-lived resources must belong to an explicit Owner:
 
-- Image。
-- Runtime。
-- Plugin。
-- Agent。
-- Task。
-- Development Session。
+- Image.
+- Runtime.
+- Plugin.
+- Agent.
+- Task.
+- Development Session.
 
-Resource 必须通过统一 Resource Manager 注册。
+Resources must be registered through a unified Resource Manager.
 
 ### 13.2 Managed Resources
 
-包括：
+This includes:
 
-- Threads。
-- Database Connections。
-- Network Connections。
-- File Handles。
-- Timers。
-- Background Workers。
-- Event Consumers。
-- Process Handles。
-- Browser Sessions。
-- Temporary Directories。
+- Threads.
+- Database Connections.
+- Network Connections.
+- File Handles.
+- Timers.
+- Background Workers.
+- Event Consumers.
+- Process Handles.
+- Browser Sessions.
+- Temporary Directories.
 
 ### 13.3 Resource Manager
 
@@ -1231,7 +1231,7 @@ Resource 必须通过统一 Resource Manager 注册。
                      :reader resource-cleanup-function)))
 ```
 
-API：
+API:
 
 ```lisp
 (defgeneric register-resource (manager resource))
@@ -1249,9 +1249,9 @@ API：
 
 ### 13.4 Cleanup Order
 
-资源清理应遵循依赖关系。
+Resource cleanup should follow dependency relationships.
 
-例如：
+For example:
 
 ```text
 Stop New Requests
@@ -1269,23 +1269,23 @@ Close Database Connections
 Release Runtime Lease
 ```
 
-清理必须幂等。
+Cleanup must be idempotent.
 
-如果某个 Resource Cleanup 失败，必须记录错误并继续处理其他独立资源。
+If a Resource Cleanup fails, the error must be recorded and processing must continue for other independent resources.
 
 ### 13.5 Thread Management
 
-不允许任意使用 `SB-THREAD:TERMINATE-THREAD` 作为常规关闭手段。
+Arbitrarily using `SB-THREAD:TERMINATE-THREAD` as a regular shutdown mechanism is not allowed.
 
-推荐：
+Recommended:
 
-- Cooperative Cancellation。
-- Explicit Shutdown Channel。
-- Bounded Join。
-- Resource Cleanup。
-- Failure Logging。
+- Cooperative Cancellation.
+- Explicit Shutdown Channel.
+- Bounded Join.
+- Resource Cleanup.
+- Failure Logging.
 
-线程无法正常退出时，应进入明确的故障处理流程。
+When a thread cannot exit normally, an explicit fault-handling procedure should be entered.
 
 ---
 
@@ -1293,9 +1293,9 @@ Release Runtime Lease
 
 ### 14.1 Plugin Lifecycle Integration
 
-Plugin 生命周期遵循 RFC-0004。
+Plugin lifecycle follows RFC-0004.
 
-本 RFC 规定其热更新流程：
+This RFC specifies its hot update flow:
 
 ```text
 Discover New Version
@@ -1321,35 +1321,35 @@ Dispose Old Instance
 
 ### 14.2 Safe Reload
 
-默认采用 New Instance Replacement。
+Use New Instance Replacement by default.
 
-不要假设在同一个 Lisp Image 中执行 `ASDF:LOAD-SYSTEM` 就能完整卸载旧 Plugin。
+Do not assume that executing `ASDF:LOAD-SYSTEM` in the same Lisp Image can completely unload an old Plugin.
 
-旧 Method、Package、Global Variable 和 Closure 可能仍然存在。
+Old Methods, Packages, Global Variables, and Closures may still exist.
 
 ### 14.3 Plugin Compatibility
 
-必须检查：
+The following must be checked:
 
-- Plugin API Version。
-- Dependency Version。
-- Definition Compatibility。
-- Persistence Schema。
-- Event Schema。
-- Resource Ownership。
-- Runtime Interface。
+- Plugin API Version.
+- Dependency Version.
+- Definition Compatibility.
+- Persistence Schema.
+- Event Schema.
+- Resource Ownership.
+- Runtime Interface.
 
 ### 14.4 Plugin Rollback
 
-如果新 Plugin 初始化失败：
+If the new Plugin fails to initialize:
 
-1. 停止新实例。
-2. 清理新实例资源。
-3. 保留旧实例。
-4. 恢复旧 Plugin Registry Binding。
-5. 记录失败事件。
+1. Stop the new instance.
+2. Clean up the new instance's resources.
+3. Retain the old instance.
+4. Restore the old Plugin Registry Binding.
+5. Record the failure event.
 
-如果旧实例已经无法恢复，应进入 Manual Intervention。
+If the old instance can no longer be recovered, Manual Intervention should be entered.
 
 ---
 
@@ -1357,46 +1357,46 @@ Dispose Old Instance
 
 ### 15.1 Development Mode
 
-允许：
+Allowed:
 
-- Interactive REPL。
-- Direct Evaluation。
-- Live Definition Update。
-- Live Method Update。
-- Runtime Inspection。
-- Debugging。
-- Profiling。
-- Test Execution。
+- Interactive REPL.
+- Direct Evaluation.
+- Live Definition Update.
+- Live Method Update.
+- Runtime Inspection.
+- Debugging.
+- Profiling.
+- Test Execution.
 
-开发环境应允许快速迭代。
+Development environments should allow rapid iteration.
 
 ### 15.2 Staging Mode
 
-要求：
+Required:
 
-- Git Version。
-- Code Provenance。
-- Automated Tests。
-- Compatibility Validation。
-- Definition Snapshot Validation。
-- Migration Dry Run。
-- Update Audit。
+- Git Version.
+- Code Provenance.
+- Automated Tests.
+- Compatibility Validation.
+- Definition Snapshot Validation.
+- Migration Dry Run.
+- Update Audit.
 
 ### 15.3 Production Mode
 
-默认禁止：
+Prohibited by default:
 
-- 未授权的任意 `EVAL`。
-- 未审核的 Source Loading。
-- 未授权的 Package 修改。
-- 任意修改 Security Manager。
-- 任意修改 Execution Policy。
-- 不受控的 Runtime Hot Update。
-- 不可审计的 Definition Activation。
+- Unauthorized arbitrary `EVAL`.
+- Unreviewed Source Loading.
+- Unauthorized Package modification.
+- Arbitrary modification of the Security Manager.
+- Arbitrary modification of the Execution Policy.
+- Uncontrolled Runtime Hot Updates.
+- Unauditable Definition Activation.
 
-生产环境可以开放只读 REPL 和受控管理接口。
+Production environments may expose a read-only REPL and controlled management interfaces.
 
-代码执行必须遵循 RFC-0006 的信任边界。
+Code execution must follow the trust boundaries in RFC-0006.
 
 ### 15.4 Mode Configuration
 
@@ -1411,7 +1411,7 @@ Dispose Old Instance
   (:audit :required))
 ```
 
-该 DSL 是 RFC-0008 的扩展。
+This DSL is an extension of RFC-0008.
 
 ---
 
@@ -1419,21 +1419,21 @@ Dispose Old Instance
 
 ### 16.1 Remote REPL
 
-Remote REPL 可以用于远程管理 Lisp Image。
+A Remote REPL can be used to manage a Lisp Image remotely.
 
-但不应直接将未经认证的 TCP Listener 暴露到公网。
+However, an unauthenticated TCP Listener should not be exposed directly to the public internet.
 
-建议采用：
+Recommended:
 
-- SSH Tunnel。
-- Private Network。
-- mTLS。
-- Authenticated Management Gateway。
-- Role-based Authorization。
+- SSH Tunnel.
+- Private Network.
+- mTLS.
+- Authenticated Management Gateway.
+- Role-based Authorization.
 
 ### 16.2 Management API
 
-对外暴露受控 API：
+Expose controlled APIs:
 
 ```text
 GET    /admin/image/status
@@ -1451,27 +1451,27 @@ POST   /admin/updates/{id}/rollback
 POST   /admin/recovery/run
 ```
 
-管理接口不应提供任意 Lisp Source Evaluation Endpoint。
+Management interfaces must not provide an arbitrary Lisp Source Evaluation Endpoint.
 
 ### 16.3 Authorization
 
-管理操作必须区分：
+Management operations must distinguish:
 
-- Read-only Inspection。
-- Runtime Management。
-- Plugin Management。
-- Definition Management。
-- Code Deployment。
-- Security Policy Management。
-- Database Migration。
+- Read-only Inspection.
+- Runtime Management.
+- Plugin Management.
+- Definition Management.
+- Code Deployment.
+- Security Policy Management.
+- Database Migration.
 
-高风险操作必须经过 RFC-0006 的 Policy Evaluation。
+High-risk operations must undergo Policy Evaluation per RFC-0006.
 
 ---
 
 ## 17. Error Handling
 
-定义 Conditions：
+Define Conditions:
 
 ```lisp
 (define-condition image-error (error) ())
@@ -1501,7 +1501,7 @@ POST   /admin/recovery/run
 (define-condition development-session-denied (image-error) ())
 ```
 
-建议 Restarts：
+Recommended Restarts:
 
 - `retry-code-load`
 - `abort-live-update`
@@ -1511,15 +1511,15 @@ POST   /admin/recovery/run
 - `restart-runtime`
 - `request-manual-intervention`
 
-Conditions/Restarts 不得成为绕过 Authorization 的手段。
+Conditions/Restarts must not become a means to bypass Authorization.
 
 ---
 
 ## 18. Persistence and Audit Integration
 
-本 RFC 的生命周期管理数据必须使用 RFC-0009 持久化。
+The lifecycle management data in this RFC must be persisted using RFC-0009.
 
-建议增加以下数据表：
+The following data tables are recommended:
 
 ### 18.1 image_instances
 
@@ -1585,11 +1585,11 @@ CREATE TABLE resource_registry (
 );
 ```
 
-Resource Registry 只记录需要审计或恢复的资源，不意味着所有操作系统资源都能在 Image 重启后恢复。
+The Resource Registry records only resources that require auditing or recovery; it does not mean that all operating system resources can be recovered after an Image restart.
 
 ### 18.5 Lifecycle Events
 
-建议事件：
+Recommended events:
 
 - `image.started`
 - `image.ready`
@@ -1610,13 +1610,13 @@ Resource Registry 只记录需要审计或恢复的资源，不意味着所有�
 - `resource.registered`
 - `resource.released`
 
-这些事件通过 RFC-0009 的 Event Log 和 Transactional Outbox 管理。
+These events are managed through the Event Log and Transactional Outbox of RFC-0009.
 
 ---
 
 ## 19. Observability
 
-建议提供：
+Recommended:
 
 ### Metrics
 
@@ -1638,7 +1638,7 @@ Resource Registry 只记录需要审计或恢复的资源，不意味着所有�
 
 ### Diagnostics
 
-REPL 应提供：
+The REPL should provide:
 
 ```lisp
 (image-inspect)
@@ -1666,13 +1666,13 @@ REPL 应提供：
 (runtime-compatibility-report)
 ```
 
-这些操作应支持权限检查，并对生产环境中的敏感信息进行过滤。
+These operations should support permission checks and filter sensitive information in production environments.
 
 ---
 
 ## 20. ASDF System Layout
 
-建议：
+Recommended:
 
 ```text
 lisp-harness-development/
@@ -1742,7 +1742,7 @@ lisp-harness-development/
         resource-tests.lisp
 ```
 
-建议 ASDF Systems：
+Recommended ASDF Systems:
 
 ```text
 lisp-harness-development
@@ -1762,68 +1762,68 @@ lisp-harness-development-tests
 
 ### 21.1 Image Lifecycle Tests
 
-验证：
+Verify:
 
-- Image Bootstrap。
-- Runtime Initialization。
-- Graceful Shutdown。
-- Runtime Stop Without Image Shutdown。
-- Image Restart。
-- Recovery Integration。
+- Image Bootstrap.
+- Runtime Initialization.
+- Graceful Shutdown.
+- Runtime Stop Without Image Shutdown.
+- Image Restart.
+- Recovery Integration.
 
 ### 21.2 REPL Tests
 
-验证：
+Verify:
 
-- Development Session Creation。
-- Package Namespace。
-- Runtime Inspection。
-- Definition Creation。
-- Permission Enforcement。
-- Read-only Production REPL。
+- Development Session Creation.
+- Package Namespace.
+- Runtime Inspection.
+- Definition Creation.
+- Permission Enforcement.
+- Read-only Production REPL.
 
 ### 21.3 Code Loading Tests
 
-验证：
+Verify:
 
-- ASDF Dependency Resolution。
-- FASL Compatibility。
-- Source Hash Verification。
-- Package Conflict。
-- Load Failure。
-- Partial Loading Failure。
+- ASDF Dependency Resolution.
+- FASL Compatibility.
+- Source Hash Verification.
+- Package Conflict.
+- Load Failure.
+- Partial Loading Failure.
 
 ### 21.4 CLOS Migration Tests
 
-验证：
+Verify:
 
-- Add Slot。
-- Remove Slot。
-- Rename Slot。
-- Change Initform。
-- Existing Instance Migration。
-- Method Replacement。
-- Method Removal。
-- Migration Failure。
+- Add Slot.
+- Remove Slot.
+- Rename Slot.
+- Change Initform.
+- Existing Instance Migration.
+- Method Replacement.
+- Method Removal.
+- Migration Failure.
 
 ### 21.5 Live Update Tests
 
-验证：
+Verify:
 
-- Definition Update。
-- Code Update。
-- Plugin Reload。
-- Update Approval。
-- Quiescence。
-- Activation。
-- Rollback。
-- Concurrent Run Compatibility。
+- Definition Update.
+- Code Update.
+- Plugin Reload.
+- Update Approval.
+- Quiescence.
+- Activation.
+- Rollback.
+- Concurrent Run Compatibility.
 
 ### 21.6 Crash Tests
 
-必须模拟：
+The following must be simulated:
 
-**Scenario A：Image 启动失败**
+**Scenario A: Image Startup Failure**
 
 ```text
 SBCL Starts
@@ -1832,9 +1832,9 @@ Database Initialization Fails
 Image Bootstrap Aborts
 ```
 
-预期：Image 不进入 READY 状态。
+Expected: The Image does not enter the READY state.
 
-**Scenario B：Live Update 中途失败**
+**Scenario B: Mid-Update Live Update Failure**
 
 ```text
 Old Version Active
@@ -1843,23 +1843,23 @@ Migration Starts
 Migration Fails
 ```
 
-预期：系统保持旧版本可用，或进入明确的 Manual Intervention 状态。
+Expected: The system keeps the old version available or enters an explicit Manual Intervention state.
 
-**Scenario C：Plugin Reload 失败**
+**Scenario C: Plugin Reload Failure**
 
-预期：旧 Plugin 保持可用，或者系统进入明确的不可用状态，不得错误报告更新成功。
+Expected: The old Plugin remains available, or the system enters an explicit unavailable state; the update must not be incorrectly reported as successful.
 
-**Scenario D：Image 重启**
+**Scenario D: Image Restart**
 
-预期：Runtime 可以通过 RFC-0009 重建，Agent Run 不依赖旧 Image 的内存对象。
+Expected: The Runtime can be rebuilt through RFC-0009, and Agent Runs do not depend on in-memory objects from the old Image.
 
-**Scenario E：活动 Agent Run 遇到代码更新**
+**Scenario E: Code Update Encountered by an Active Agent Run**
 
-预期：旧 Run 继续使用兼容的既有执行语义；新 Run 使用新版本。
+Expected: Existing Runs continue to use compatible existing execution semantics; new Runs use the new version.
 
-**Scenario F：CLOS Class Migration 失败**
+**Scenario F: CLOS Class Migration Failure**
 
-预期：不兼容 Instance 不得被静默继续使用，迁移失败必须可审计。
+Expected: Incompatible Instances must not continue to be used silently, and migration failures must be auditable.
 
 ---
 
@@ -1867,103 +1867,103 @@ Migration Fails
 
 ### Phase 1: Image and Runtime Lifecycle
 
-实现：
+Implementation:
 
-- Image Manager。
-- Runtime Manager。
-- Bootstrap。
-- Graceful Shutdown。
-- Resource Manager。
+- Image Manager.
+- Runtime Manager.
+- Bootstrap.
+- Graceful Shutdown.
+- Resource Manager.
 
-验收：
+Acceptance:
 
-- Image 与 Runtime 生命周期分离。
-- Runtime 可以独立停止和启动。
-- 所有关键资源都有明确 Owner。
+- Lisp Image and Runtime lifecycles are separated.
+- Runtimes can be stopped and started independently.
+- All critical resources have explicit Owners.
 
 ### Phase 2: REPL and Development Environment
 
-实现：
+Implementation:
 
-- Development Session。
-- REPL Commands。
-- Package Namespace。
-- Runtime Inspection。
-- Read-only Production Management。
+- Development Session.
+- REPL Commands.
+- Package Namespace.
+- Runtime Inspection.
+- Read-only Production Management.
 
-验收：
+Acceptance:
 
-- 可以通过 REPL 管理 Runtime。
-- 不需要额外设计一套 Lisp 专用命令语言。
+- Runtimes can be managed through the REPL.
+- No separate proprietary Lisp-specific command language needs to be designed.
 
 ### Phase 3: Code Loader
 
-实现：
+Implementation:
 
-- ASDF Integration。
-- Source Registry。
-- FASL Cache。
-- Source Hash。
-- Compatibility Checks。
+- ASDF Integration.
+- Source Registry.
+- FASL Cache.
+- Source Hash.
+- Compatibility Checks.
 
-验收：
+Acceptance:
 
-- System 可以按依赖关系加载。
-- 代码来源和版本可追踪。
+- Systems can be loaded according to dependencies.
+- Code provenance and versions are traceable.
 
 ### Phase 4: Definition Live Programming
 
-实现：
+Implementation:
 
-- RFC-0008 DSL Integration。
-- Definition Validation。
-- Snapshot Creation。
-- Runtime Activation。
+- RFC-0008 DSL Integration.
+- Definition Validation.
+- Snapshot Creation.
+- Runtime Activation.
 
-验收：
+Acceptance:
 
-- 可以在 REPL 中动态创建和激活 Agent、Tool、Workflow 和 Policy。
-- 已运行 Agent Run 不被新 Definition 静默修改。
+- Agents, Tools, Workflows, and Policies can be dynamically created and activated in the REPL.
+- Running Agent Runs are not silently modified by a new Definition.
 
 ### Phase 5: CLOS and Plugin Hot Update
 
-实现：
+Implementation:
 
-- Class Inspection。
-- Method Registry。
-- Class Migration。
-- Plugin Reload。
-- Resource Migration。
+- Class Inspection.
+- Method Registry.
+- Class Migration.
+- Plugin Reload.
+- Resource Migration.
 
-验收：
+Acceptance:
 
-- 能够对兼容的 Class 和 Plugin 进行受控更新。
-- 迁移失败可以被识别和处理。
+- Compatible Classes and Plugins can be updated in a controlled manner.
+- Migration failures can be identified and handled.
 
 ### Phase 6: Production Live Update
 
-实现：
+Implementation:
 
-- Update Manager。
-- Approval Workflow。
-- Quiescence。
-- Logical Activation。
-- Rollback。
-- Audit。
+- Update Manager.
+- Approval Workflow.
+- Quiescence.
+- Logical Activation.
+- Rollback.
+- Audit.
 
-验收：
+Acceptance:
 
-- 生产代码更新具有可审计流程。
-- 更新失败不会被错误报告为成功。
-- 无法安全原地更新的版本可以切换到新 Image。
+- Production code updates have an auditable process.
+- Update failures are not incorrectly reported as successes.
+- Versions that cannot be safely updated in place can switch to a new Image.
 
 ---
 
 ## 23. Operational Deployment Model
 
-初始阶段建议采用单个 SBCL Image 和 PostgreSQL。
+The initial stage recommends using a single SBCL Image and PostgreSQL.
 
-当需要更新核心代码或 SBCL 运行环境时，推荐逐步引入 Blue-Green Image Deployment。
+When core code or the SBCL runtime environment needs to be updated, gradually introducing Blue-Green Image Deployment is recommended.
 
 ### 23.1 Blue-Green Model
 
@@ -1982,97 +1982,97 @@ Migration Fails
              Traffic Switch
 ```
 
-更新流程：
+Update flow:
 
-1. 构建新 Image。
-2. 在隔离环境启动 Green Image。
-3. 检查 Schema Compatibility。
-4. 加载 Plugins。
-5. 执行 Health Check。
-6. 执行 Recovery Compatibility Check。
-7. 验证 Runtime 能力。
-8. 停止 Blue 接收新任务。
-9. 完成或迁移安全边界上的任务。
-10. 切换任务入口。
-11. 确认 Green 正常运行。
-12. 保留 Blue 作为短期回退实例。
-13. 结束 Blue。
+1. Build the new Image.
+2. Start the Green Image in an isolated environment.
+3. Check Schema Compatibility.
+4. Load Plugins.
+5. Perform Health Checks.
+6. Perform Recovery Compatibility Checks.
+7. Verify Runtime capabilities.
+8. Stop Blue from accepting new tasks.
+9. Complete or migrate tasks at the safety boundary.
+10. Switch the task entry point.
+11. Confirm that Green is running normally.
+12. Retain Blue as a short-term fallback instance.
+13. Shut down Blue.
 
 ### 23.2 Shared Runtime Ownership
 
-Blue 和 Green 不得同时拥有同一个 Runtime Lease。
+Blue and Green must not own the same Runtime Lease simultaneously.
 
-切换必须使用 RFC-0009 的 Runtime Lease 和 Epoch。
+Switching must use the Runtime Lease and Epoch from RFC-0009.
 
-在 Blue 尚未释放或失去有效 Lease 之前，Green 不得提交同一 Runtime 的权威状态变更。
+Before Blue releases or loses its valid Lease, Green must not commit authoritative state changes for the same Runtime.
 
 ### 23.3 Database Migration Compatibility
 
-采用 Expand-and-Contract Migration：
+Use Expand-and-Contract Migration:
 
-1. 新增兼容字段和表。
-2. 新旧 Runtime 均能使用。
-3. 完成数据迁移。
-4. 切换 Runtime。
-5. 确认旧版本不再访问。
-6. 最后删除旧字段。
+1. Add compatible fields and tables.
+2. Ensure both old and new Runtimes can use them.
+3. Complete data migration.
+4. Switch the Runtime.
+5. Confirm that the old version no longer accesses them.
+6. Finally, remove the old fields.
 
-不能在新 Image 启动前直接执行会破坏旧 Image 的 Schema Migration。
+Do not directly execute a Schema Migration that would break the old Image before the new Image starts.
 
 ---
 
 ## 24. Acceptance Criteria
 
-RFC-0010 完成实施必须满足：
+Completion of RFC-0010 implementation must satisfy:
 
-1. Lisp Image 与 Runtime Context 生命周期分离。
-2. Runtime 可以独立停止、启动和重建。
-3. Lisp Image 启动过程具有明确阶段和失败状态。
-4. REPL 是正式开发和管理接口。
-5. Development Session 具有独立身份和权限。
-6. ASDF System 可以通过受控流程动态加载。
-7. Code Source、FASL 和 Build Version 可以追踪。
-8. Package 和 Symbol 有明确的所有权约束。
-9. CLOS Class Migration 有明确兼容性检查。
-10. Generic Function 扩展有 Method Ownership 和 Version Tracking。
-11. Definition Live Update 遵循 RFC-0008 和 RFC-0009。
-12. Plugin Hot Reload 遵循 RFC-0004。
-13. Runtime State Migration 遵循 RFC-0009。
-14. Resource Manager 能够管理线程、连接和后台任务。
-15. Production Mode 不允许未经授权的任意代码执行。
-16. Live Update 失败可以被识别、审计和处理。
-17. 不适合原地更新的核心版本可以采用 Blue-Green Image Deployment。
-18. Image 重启后能够通过持久化数据重建 Runtime。
-19. 失去 Runtime Lease 的旧 Image 不能继续提交权威状态变更。
-20. 关键操作具有可观测性和审计记录。
+1. Lisp Image and Runtime Context lifecycles are separated.
+2. Runtimes can be stopped, started, and rebuilt independently.
+3. Lisp Image startup has explicit stages and failure states.
+4. The REPL is a formal development and management interface.
+5. Development Sessions have independent identities and permissions.
+6. ASDF Systems can be dynamically loaded through a controlled process.
+7. Code Sources, FASLs, and Build Versions are traceable.
+8. Packages and Symbols have explicit ownership constraints.
+9. CLOS Class Migration has explicit compatibility checks.
+10. Generic Function extensions have Method Ownership and Version Tracking.
+11. Definition Live Updates follow RFC-0008 and RFC-0009.
+12. Plugin Hot Reload follows RFC-0004.
+13. Runtime State Migration follows RFC-0009.
+14. The Resource Manager can manage threads, connections, and background tasks.
+15. Production Mode does not allow unauthorized arbitrary code execution.
+16. Live Update failures can be identified, audited, and handled.
+17. Core versions unsuitable for in-place updates can adopt Blue-Green Image Deployment.
+18. After an Image restart, Runtimes can be rebuilt from persisted data.
+19. An old Image that has lost its Runtime Lease cannot continue committing authoritative state changes.
+20. Critical operations have observability and audit records.
 
 ---
 
 ## 25. Final Design Decisions
 
-本 RFC 确立以下架构决定：
+This RFC establishes the following architectural decisions:
 
-1. SBCL 是初始主要 Lisp Runtime。
-2. Lisp Image 与 Runtime Context 分离。
-3. Image 可以长期运行，但不能作为持久化事实来源。
-4. PostgreSQL 和 RFC-0009 是运行状态的权威来源。
-5. REPL 是第一类开发与管理接口。
-6. ASDF 是主要 System Loader。
-7. Package Namespace 用于模块组织，不构成安全边界。
-8. CLOS 和 Generic Functions 是主要扩展机制。
-9. MOP 初始作为可选能力。
-10. Definition Live Update 遵循 RFC-0008。
-11. Definition Snapshot 和 Runtime Recovery 遵循 RFC-0009。
-12. Plugin Hot Reload 遵循 RFC-0004。
-13. CLOS Class Migration 必须具有显式 Migration Plan。
-14. 不承诺任意 Lisp Code 可以原子热更新。
-15. Production Code Update 必须经过授权、验证和审计。
-16. Resource Manager 负责显式管理长期资源。
-17. Runtime Update 应优先使用安全边界和 Logical Activation。
-18. 核心运行环境不兼容时，优先采用 Blue-Green Image Deployment。
-19. 不可信代码只能在 RFC-0006 定义的隔离执行环境中运行。
+1. SBCL is the initial primary Lisp Runtime.
+2. Lisp Image and Runtime Context are separated.
+3. An Image can run for a long time but cannot serve as the persistent source of truth.
+4. PostgreSQL and RFC-0009 are the authoritative source of runtime state.
+5. The REPL is a first-class development and management interface.
+6. ASDF is the primary System Loader.
+7. Package Namespace is used for module organization and does not constitute a security boundary.
+8. CLOS and Generic Functions are the primary extension mechanisms.
+9. MOP is initially an optional capability.
+10. Definition Live Updates follow RFC-0008.
+11. Definition Snapshots and Runtime Recovery follow RFC-0009.
+12. Plugin Hot Reload follows RFC-0004.
+13. CLOS Class Migration must have an explicit Migration Plan.
+14. No commitment is made that arbitrary Lisp Code can be atomically hot-updated.
+15. Production Code Updates must undergo authorization, validation, and auditing.
+16. The Resource Manager is responsible for explicitly managing long-lived resources.
+17. Runtime Updates should prioritize safety boundaries and Logical Activation.
+18. When the core runtime environment is incompatible, prioritize Blue-Green Image Deployment.
+19. Untrusted code can run only in the isolated execution environment defined by RFC-0006.
 
-最终形成：
+The final architecture is:
 
 ```text
                  Lisp Image
@@ -2101,14 +2101,14 @@ RFC-0010 完成实施必须满足：
                 RFC-0009 Recovery
 ```
 
-**最终原则：让 Lisp Image 保持动态，让 Runtime 保持可管理，让持久化状态保持独立，让代码更新保持可审计，让系统在任何一次 Image 重启之后都能重新建立一致的运行环境。**
+**Final Principle: Keep the Lisp Image dynamic, keep the Runtime manageable, keep persistent state independent, keep code updates auditable, and ensure that the system can re-establish a consistent runtime environment after any Image restart.**
 
 ---
 
 ## 26. Future RFCs
 
-建议下一阶段形成：
+It is recommended to form the following in the next stage:
 
-- **RFC-0011: Observability, Tracing, Evaluation and Agent Quality**：统一 Metrics、Tracing、Logging、Agent Evaluation、Replay-based Testing、Benchmark 和质量评估。
-- **RFC-0012: Runtime Deployment, Operations and High Availability**：定义多 Image 部署、Worker Pool、Blue-Green Deployment、数据库高可用、备份恢复和运维。
-- **RFC-0013: Lisp Harness Developer Experience and Interactive Debugging**：深入定义 REPL 工作流、条件系统调试、Agent Trace、交互式调试器、Inspector 和可视化开发工具。
+- **RFC-0011: Observability, Tracing, Evaluation and Agent Quality**: Unify Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmarking, and quality assessment.
+- **RFC-0012: Runtime Deployment, Operations and High Availability**: Define multi-Image deployment, Worker Pools, Blue-Green Deployment, database high availability, backup and recovery, and operations.
+- **RFC-0013: Lisp Harness Developer Experience and Interactive Debugging**: Define in depth the REPL workflow, condition system debugging, Agent Trace, interactive debugger, Inspector, and visual development tools.

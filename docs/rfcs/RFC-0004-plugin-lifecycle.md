@@ -13,110 +13,110 @@
 
 ## 1. Abstract
 
-本 RFC 定义 Lisp Harness 的统一 Plugin Packaging and Lifecycle 规范。
+This RFC defines the unified Plugin Packaging and Lifecycle specification for Lisp Harness.
 
-Lisp Harness 采用插件化架构，将 Model Gateway、Agent Runtime、Tool Runtime、Memory、Execution Backend、Observability、MCP、ACP 等能力作为可安装、可配置、可组合的插件提供。
+Lisp Harness adopts a plugin-based architecture, providing capabilities such as Model Gateway, Agent Runtime, Tool Runtime, Memory, Execution Backend, Observability, MCP, and ACP as installable, configurable, composable plugins.
 
-插件系统负责：
+The plugin system is responsible for:
 
-1. 插件元数据与包格式。
-2. 插件发现和注册。
-3. 插件版本管理。
-4. 插件依赖声明与依赖解析。
-5. 插件安装、初始化、启动、停止和卸载。
-6. 插件生命周期钩子。
-7. 插件资源注册与自动清理。
-8. 插件配置与 Secret 引用。
-9. 插件能力与服务注册。
-10. 插件健康检查与故障隔离。
-11. 插件升级、回滚和兼容性检查。
-12. 插件之间的依赖约束和冲突处理。
+1. Plugin metadata and package format.
+2. Plugin discovery and registration.
+3. Plugin version management.
+4. Plugin dependency declaration and dependency resolution.
+5. Plugin installation, initialization, startup, stopping, and uninstallation.
+6. Plugin lifecycle hooks.
+7. Plugin resource registration and automatic cleanup.
+8. Plugin configuration and Secret references.
+9. Plugin capability and service registration.
+10. Plugin health checks and failure isolation.
+11. Plugin upgrades, rollback, and compatibility checks.
+12. Dependency constraints and conflict handling between plugins.
 
-本 RFC 的目标是建立一个统一的 Plugin Runtime，使系统中的核心子系统都可以通过相同的机制扩展，而不需要为每一种插件单独实现生命周期管理。
+The goal of this RFC is to establish a unified Plugin Runtime so that all core subsystems can be extended through the same mechanism without implementing lifecycle management separately for each type of plugin.
 
 ## 2. Design Principles
 
 ### 2.1 Plugin as a First-class Runtime Component
 
-插件不是简单的代码加载单元，而是 Runtime 管理的完整组件。
+A plugin is not merely a code-loading unit; it is a complete component managed by the Runtime.
 
-一个 Plugin 必须具有：
+A Plugin must have:
 
-- 唯一身份。
-- 明确版本。
-- 依赖声明。
-- 配置 Schema。
-- 提供的服务或能力。
-- 生命周期实现。
-- 资源所有权范围。
-- 健康检查接口。
-- 可选的升级和迁移逻辑。
+- A unique identity.
+- An explicit version.
+- Dependency declarations.
+- A configuration Schema.
+- Services or capabilities it provides.
+- A lifecycle implementation.
+- A resource ownership scope.
+- A health check interface.
+- Optional upgrade and migration logic.
 
-插件不能在 Runtime 之外自行管理其生命周期。
+Plugins must not manage their own lifecycle outside the Runtime.
 
 ### 2.2 Explicit Lifecycle
 
-所有插件必须经过明确的生命周期阶段。
+All plugins must pass through explicit lifecycle stages.
 
-禁止：
+The following are prohibited:
 
-- 在包加载时自动连接外部服务。
-- 在 `defclass` 或 `defmethod` 初始化期间启动后台任务。
-- 在 ASDF 加载期间执行不可逆的外部副作用。
-- 在没有 Runtime 管理的情况下创建长期存活的线程。
-- 在插件卸载后继续持有 Runtime 资源。
+- Automatically connecting to external services during package loading.
+- Starting background tasks during `defclass` or `defmethod` initialization.
+- Performing irreversible external side effects during ASDF loading.
+- Creating long-lived threads without Runtime management.
+- Continuing to hold Runtime resources after a plugin is uninstalled.
 
-ASDF 负责加载代码，Plugin Manager 负责管理插件生命周期。
+ASDF is responsible for loading code, and the Plugin Manager is responsible for managing the plugin lifecycle.
 
 ### 2.3 Dependency Inversion
 
-业务模块依赖稳定的接口，而不是具体插件。
+Business modules depend on stable interfaces rather than concrete plugins.
 
-例如：
+For example:
 
-- Agent Runtime 依赖 Model Gateway Protocol。
-- Model Gateway Provider 插件实现 Provider Adapter。
-- Tool Runtime 依赖 Tool Provider Protocol。
-- MCP 插件提供远程 Tool Provider。
-- Memory Runtime 依赖 Memory Backend Protocol。
-- PostgreSQL Memory 插件实现持久化后端。
+- Agent Runtime depends on the Model Gateway Protocol.
+- Model Gateway Provider plugins implement Provider Adapters.
+- Tool Runtime depends on the Tool Provider Protocol.
+- MCP plugins provide a remote Tool Provider.
+- Memory Runtime depends on the Memory Backend Protocol.
+- PostgreSQL Memory plugins implement a persistent backend.
 
-业务模块不应直接依赖某个特定供应商的插件包。
+Business modules must not directly depend on a specific vendor's plugin package.
 
 ### 2.4 Explicit Resource Ownership
 
-每个插件拥有独立的 Plugin Scope。
+Each plugin has its own independent Plugin Scope.
 
-插件启动期间注册的资源必须归属于该 Scope：
+Resources registered while a plugin is starting must belong to that Scope:
 
-- Event Subscriptions。
-- Service Registrations。
-- Tool Registrations。
-- Background Tasks。
-- Scheduler Jobs。
-- Network Connections。
-- Database Connections。
-- File Handles。
-- Execution Workers。
-- Timers。
-- Health Check Providers。
+- Event Subscriptions.
+- Service Registrations.
+- Tool Registrations.
+- Background Tasks.
+- Scheduler Jobs.
+- Network Connections.
+- Database Connections.
+- File Handles.
+- Execution Workers.
+- Timers.
+- Health Check Providers.
 
-插件停止时，Runtime 必须按逆序释放这些资源。
+When a plugin stops, the Runtime must release these resources in reverse order.
 
-清理必须幂等，并尽可能执行完所有清理动作。多个清理错误应聚合报告，而不能因第一个错误而跳过剩余资源。
+Cleanup must be idempotent and must execute all cleanup actions whenever possible. Multiple cleanup errors should be reported in aggregate rather than skipping remaining resources because of the first error.
 
 ### 2.5 Runtime State Is Not Plugin State
 
-必须区分：
+A distinction must be made between:
 
-- Plugin Definition：静态插件定义。
-- Plugin Instance：某个 Runtime 中的插件实例。
-- Plugin Runtime State：当前进程中的运行状态。
-- Plugin Persistent State：数据库中需要保留的状态。
+- Plugin Definition: the static plugin definition.
+- Plugin Instance: a plugin instance within a particular Runtime.
+- Plugin Runtime State: in-process runtime state.
+- Plugin Persistent State: state that must be retained in the database.
 
-Lisp Image 中的 CLOS 对象不是持久化数据源。
+CLOS objects in a Lisp Image are not a persistent data source.
 
-持久化数据必须使用版本化 DTO 或数据库记录。
+Persistent data must use versioned DTOs or database records.
 
 ---
 
@@ -124,65 +124,65 @@ Lisp Image 中的 CLOS 对象不是持久化数据源。
 
 ### 3.1 In Scope
 
-本 RFC 定义：
+This RFC defines:
 
-- Plugin Manifest。
-- Plugin Definition。
-- Plugin Instance。
-- Plugin Registry。
-- Plugin Manager。
-- Plugin Resolver。
-- Plugin Scope。
-- Plugin Lifecycle。
-- Service Registration。
-- Extension Points。
-- Plugin Configuration。
-- Plugin Dependency Graph。
-- Plugin Compatibility。
-- Plugin Upgrade and Rollback。
-- Plugin Health。
-- Plugin Failure Handling。
-- Plugin Security Boundary。
+- Plugin Manifest.
+- Plugin Definition.
+- Plugin Instance.
+- Plugin Registry.
+- Plugin Manager.
+- Plugin Resolver.
+- Plugin Scope.
+- Plugin Lifecycle.
+- Service Registration.
+- Extension Points.
+- Plugin Configuration.
+- Plugin Dependency Graph.
+- Plugin Compatibility.
+- Plugin Upgrade and Rollback.
+- Plugin Health.
+- Plugin Failure Handling.
+- Plugin Security Boundary.
 
 ### 3.2 Out of Scope
 
-以下内容由其他 RFC 定义：
+The following are defined by other RFCs:
 
-| 子系统 | 规范 |
+| Subsystem | Specification |
 |---|---|
-| Runtime Context 和整体生命周期 | RFC-0001 |
-| Model Gateway 和 Provider Protocol | RFC-0002 |
-| Agent Runtime 和 Context Management | RFC-0003 |
-| Tool Runtime 的详细执行协议 | 后续 Tool Runtime 规范 |
-| Memory 数据模型和检索策略 | RFC-0007 |
-| DSL 和宏系统 | RFC-0008 |
-| Persistence 和 Crash Recovery | RFC-0009 |
-| Live Programming 和 Image Management | RFC-0010 |
-| Execution Backend 安全隔离 | RFC-0006 |
+| Runtime Context and overall lifecycle | RFC-0001 |
+| Model Gateway and Provider Protocol | RFC-0002 |
+| Agent Runtime and Context Management | RFC-0003 |
+| Detailed execution protocol for Tool Runtime | Subsequent Tool Runtime specification |
+| Memory data model and retrieval strategy | RFC-0007 |
+| DSL and macro system | RFC-0008 |
+| Persistence and Crash Recovery | RFC-0009 |
+| Live Programming and Image Management | RFC-0010 |
+| Execution Backend security isolation | RFC-0006 |
 
-本 RFC 负责定义这些子系统如何以插件形式安装和运行，不重新定义其内部业务协议。
+This RFC defines how these subsystems are installed and run as plugins; it does not redefine their internal business protocols.
 
 ---
 
 ## 4. Terminology
 
-| 名称 | 定义 |
+| Name | Definition |
 |---|---|
-| Plugin | 可被 Plugin Manager 管理的扩展组件 |
-| Plugin Manifest | 插件元数据与依赖声明 |
-| Plugin Definition | 插件的静态 CLOS 定义 |
-| Plugin Instance | 某个 Runtime 中实际运行的插件对象 |
-| Plugin Registry | 插件元数据注册表 |
-| Plugin Manager | 管理插件生命周期的组件 |
-| Plugin Resolver | 解析插件依赖和版本约束的组件 |
-| Plugin Scope | 插件拥有的资源生命周期范围 |
-| Plugin Provider | 实现某种服务接口的插件 |
-| Extension Point | 允许插件扩展的稳定接口 |
-| Service Contract | 插件向 Runtime 提供的服务接口 |
-| Plugin Bundle | 可分发的插件包 |
-| Plugin Capability | 插件声明提供的能力 |
-| Plugin Dependency | 插件对其他插件或服务的依赖 |
-| Plugin Effect | 插件生命周期中产生的资源和副作用 |
+| Plugin | An extension component managed by the Plugin Manager |
+| Plugin Manifest | Plugin metadata and dependency declarations |
+| Plugin Definition | The static CLOS definition of a plugin |
+| Plugin Instance | The plugin object actually running in a particular Runtime |
+| Plugin Registry | Registry of plugin metadata |
+| Plugin Manager | A component that manages the plugin lifecycle |
+| Plugin Resolver | A component that resolves plugin dependencies and version constraints |
+| Plugin Scope | The resource lifecycle scope owned by a plugin |
+| Plugin Provider | A plugin that implements a service interface |
+| Extension Point | A stable interface through which plugins can extend the system |
+| Service Contract | A service interface provided by a plugin to the Runtime |
+| Plugin Bundle | A distributable plugin package |
+| Plugin Capability | A capability declared as provided by a plugin |
+| Plugin Dependency | A dependency of a plugin on another plugin or service |
+| Plugin Effect | Resources and side effects produced during a plugin's lifecycle |
 
 ---
 
@@ -190,7 +190,7 @@ Lisp Image 中的 CLOS 对象不是持久化数据源。
 
 ## 5.1 High-level Architecture
 
-插件系统由以下组件构成：
+The plugin system consists of the following components:
 
 ```text
                     Lisp Harness Runtime
@@ -227,39 +227,39 @@ Lisp Image 中的 CLOS 对象不是持久化数据源。
 
 **Layer 1: Plugin Packaging**
 
-负责插件描述、版本、依赖、配置 Schema 和分发。
+Responsible for plugin description, versioning, dependencies, configuration Schema, and distribution.
 
 **Layer 2: Plugin Discovery**
 
-负责发现本地、内置和外部插件。
+Responsible for discovering local, built-in, and external plugins.
 
 **Layer 3: Plugin Resolution**
 
-负责版本约束、依赖图、冲突检测和启动顺序。
+Responsible for version constraints, dependency graphs, conflict detection, and startup order.
 
 **Layer 4: Plugin Lifecycle**
 
-负责安装、初始化、启动、停止、卸载和销毁。
+Responsible for installation, initialization, startup, stopping, uninstallation, and disposal.
 
 **Layer 5: Plugin Services**
 
-负责向 Runtime 注册 Service、Tool、Model Provider、Memory Backend 等能力。
+Responsible for registering capabilities such as Services, Tools, Model Providers, and Memory Backends with the Runtime.
 
 **Layer 6: Plugin Resource Management**
 
-负责 Plugin Scope、Effects 和资源释放。
+Responsible for Plugin Scopes, Effects, and resource release.
 
 ---
 
 # 6. Plugin Manifest
 
-Plugin Manifest 是插件分发和依赖解析的基础。
+The Plugin Manifest is the foundation for plugin distribution and dependency resolution.
 
-推荐使用 JSON Manifest，文件名：
+A JSON Manifest is recommended, with the filename:
 
 `plugin.json`
 
-示例：
+Example:
 
 ```json
 {
@@ -319,29 +319,29 @@ Plugin Manifest 是插件分发和依赖解析的基础。
 }
 ```
 
-上述 Manifest 是规范示例。实现时可以逐步扩展字段，但不能改变已经发布字段的语义。
+The Manifest above is a normative example. Implementations may extend the fields incrementally, but must not change the semantics of fields that have already been published.
 
 ## 6.1 Required Fields
 
-每个 Plugin Manifest 必须提供：
+Every Plugin Manifest must provide:
 
-| 字段 | 说明 |
+| Field | Description |
 |---|---|
-| `schema_version` | Manifest Schema 版本 |
-| `id` | 全局唯一插件 ID |
-| `name` | 显示名称 |
-| `version` | 插件版本 |
-| `runtime` | 兼容的 Harness Runtime 版本 |
-| `implementation` | 实现入口 |
-| `dependencies` | 插件和服务依赖 |
-| `provides` | 提供的服务 |
-| `configuration` | 配置描述 |
+| `schema_version` | Manifest Schema version |
+| `id` | Globally unique plugin ID |
+| `name` | Display name |
+| `version` | Plugin version |
+| `runtime` | Compatible Harness Runtime version |
+| `implementation` | Implementation entry point |
+| `dependencies` | Plugin and service dependencies |
+| `provides` | Services provided |
+| `configuration` | Configuration description |
 
 ## 6.2 Plugin ID
 
-插件 ID 必须稳定、全局唯一。
+A plugin ID must be stable and globally unique.
 
-推荐使用反向域名形式：
+The reverse-domain-name form is recommended:
 
 ```text
 com.lisp-harness.models
@@ -357,23 +357,23 @@ com.lisp-harness.execution.local
 com.lisp-harness.execution.docker
 ```
 
-Plugin ID 不应包含版本号。
+A plugin ID should not contain a version number.
 
 ## 6.3 Semantic Versioning
 
-插件版本使用 Semantic Versioning：
+Plugin versions use Semantic Versioning:
 
 `MAJOR.MINOR.PATCH`
 
-规则：
+Rules:
 
-- MAJOR：不兼容的 API 或行为变化。
-- MINOR：向后兼容的功能增加。
-- PATCH：向后兼容的错误修复。
+- MAJOR: Incompatible API or behavioral changes.
+- MINOR: Backward-compatible feature additions.
+- PATCH: Backward-compatible bug fixes.
 
-Runtime API 和 Service Contract 也必须具有独立版本。
+Runtime APIs and Service Contracts must also have independent versions.
 
-不能仅根据插件版本判断两个 Service Contract 是否兼容。
+Compatibility between two Service Contracts cannot be determined solely from the plugin version.
 
 ---
 
@@ -381,7 +381,7 @@ Runtime API 和 Service Contract 也必须具有独立版本。
 
 ## 7.1 Bundle Structure
 
-推荐插件目录：
+Recommended plugin directory structure:
 
 ```text
 plugins/
@@ -399,7 +399,7 @@ plugins/
       plugin-tests.lisp
 ```
 
-对于需要外部资源的插件，还可以包括：
+Plugins that require external resources may also include:
 
 ```text
   execution-docker/
@@ -413,9 +413,9 @@ plugins/
 
 ## 7.2 ASDF Integration
 
-Common Lisp 插件以 ASDF System 作为代码加载单元。
+Common Lisp plugins use an ASDF System as their code-loading unit.
 
-例如：
+For example:
 
 ```lisp
 (asdf:defsystem "lisp-harness-plugin-openai"
@@ -430,49 +430,49 @@ Common Lisp 插件以 ASDF System 作为代码加载单元。
    (:file "src/plugin")))
 ```
 
-ASDF 只负责：
+ASDF is responsible only for:
 
-- 查找 System。
-- 解析 Lisp System 依赖。
-- 加载 Lisp 源码或 FASL。
-- 提供编译与加载机制。
+- Locating Systems.
+- Resolving Lisp System dependencies.
+- Loading Lisp source code or FASLs.
+- Providing compilation and loading mechanisms.
 
-Plugin Manager 负责：
+The Plugin Manager is responsible for:
 
-- 插件注册。
-- 配置验证。
-- 插件依赖解析。
-- 生命周期。
-- Service Registration。
-- Resource Ownership。
-- 插件卸载和停止。
+- Plugin registration.
+- Configuration validation.
+- Plugin dependency resolution.
+- Lifecycle.
+- Service Registration.
+- Resource Ownership.
+- Plugin uninstallation and stopping.
 
-**ASDF Dependency Graph 与 Plugin Dependency Graph 是两个不同的图。**
+**The ASDF Dependency Graph and the Plugin Dependency Graph are two different graphs.**
 
-ASDF 依赖表示代码加载依赖。
+ASDF dependencies represent code-loading dependencies.
 
-Plugin 依赖表示运行时能力依赖。
+Plugin dependencies represent runtime capability dependencies.
 
-两者必须保持一致，但不能混为一谈。
+The two must remain consistent, but must not be conflated.
 
 ## 7.3 Plugin Distribution
 
-初始版本支持三种来源：
+The initial version supports three sources:
 
-1. Built-in Plugins：随 Harness 安装。
-2. Local Plugins：本地文件系统中的插件。
-3. Git Plugins：从 Git Repository 安装的插件。
+1. Built-in Plugins: Installed with the Harness.
+2. Local Plugins: Plugins in the local filesystem.
+3. Git Plugins: Plugins installed from a Git Repository.
 
-后续可以增加：
+The following may be added later:
 
-- Plugin Registry。
-- OCI Artifact。
-- Signed Plugin Bundle。
-- Remote Plugin Repository。
+- Plugin Registry.
+- OCI Artifact.
+- Signed Plugin Bundle.
+- Remote Plugin Repository.
 
-外部插件安装必须验证来源、版本和完整性。
+External plugin installation must verify source, version, and integrity.
 
-不得将未验证的插件包自动加载到生产 Runtime。
+Unverified plugin packages must not be automatically loaded into a production Runtime.
 
 ---
 
@@ -480,7 +480,7 @@ Plugin 依赖表示运行时能力依赖。
 
 ## 8.1 Plugin Definition
 
-Plugin Definition 表示插件的静态定义。
+A Plugin Definition represents the static definition of a plugin.
 
 ```lisp
 (defclass plugin-definition ()
@@ -519,7 +519,7 @@ Plugin Definition 表示插件的静态定义。
 
 ## 8.2 Plugin Instance
 
-Plugin Instance 表示插件在特定 Runtime 中的运行实例。
+A Plugin Instance represents a running instance of a plugin within a particular Runtime.
 
 ```lisp
 (defclass plugin-instance ()
@@ -570,7 +570,7 @@ Plugin Instance 表示插件在特定 Runtime 中的运行实例。
 
 ## 8.3 Plugin Scope
 
-每个插件拥有一个独立的资源 Scope。
+Each plugin has an independent resource Scope.
 
 ```lisp
 (defclass plugin-scope ()
@@ -595,7 +595,7 @@ Plugin Instance 表示插件在特定 Runtime 中的运行实例。
     :reader plugin-scope-lock)))
 ```
 
-Effect 表示插件注册的可清理资源。
+An Effect represents a cleanable resource registered by a plugin.
 
 ```lisp
 (defstruct plugin-effect
@@ -606,7 +606,7 @@ Effect 表示插件注册的可清理资源。
   active-p)
 ```
 
-注册资源时，必须同步注册清理动作。
+When registering a resource, a cleanup action must be registered at the same time.
 
 ```lisp
 (defun register-plugin-effect (scope kind cleanup-function
@@ -614,11 +614,11 @@ Effect 表示插件注册的可清理资源。
   ...)
 ```
 
-清理顺序必须与注册顺序相反。
+Cleanup order must be the reverse of registration order.
 
-Scope 的关闭必须幂等。
+Closing a Scope must be idempotent.
 
-关闭 Scope 后禁止继续注册新 Effect。
+Registering new Effects after a Scope has been closed is prohibited.
 
 ---
 
@@ -626,7 +626,7 @@ Scope 的关闭必须幂等。
 
 ## 9.1 Lifecycle States
 
-插件生命周期：
+Plugin lifecycle:
 
 ```text
 DISCOVERED
@@ -653,29 +653,29 @@ STOPPED
 DISPOSED
 ```
 
-失败状态：
+Failure state:
 
 ```text
 FAILED
 ```
 
-状态说明：
+State descriptions:
 
-| State | 说明 |
+| State | Description |
 |---|---|
-| DISCOVERED | 已发现 Manifest |
-| RESOLVED | 依赖已解析 |
-| INSTALLED | 插件代码和配置已安装 |
-| INITIALIZED | 插件初始化成功 |
-| STARTED | 插件已运行并提供服务 |
-| STOPPING | 正在关闭 |
-| STOPPED | 已停止，仍可重新启动 |
-| DISPOSED | 插件实例已销毁 |
-| FAILED | 生命周期操作失败 |
+| DISCOVERED | Manifest has been discovered |
+| RESOLVED | Dependencies have been resolved |
+| INSTALLED | Plugin code and configuration have been installed |
+| INITIALIZED | Plugin initialization succeeded |
+| STARTED | Plugin is running and providing services |
+| STOPPING | Shutting down |
+| STOPPED | Stopped, but can still be restarted |
+| DISPOSED | Plugin instance has been destroyed |
+| FAILED | A lifecycle operation failed |
 
 ### 9.2 Lifecycle Transition Rules
 
-合法状态转换：
+Valid state transitions:
 
 | From | To | Operation |
 |---|---|---|
@@ -690,16 +690,16 @@ FAILED
 | FAILED | STOPPED | recover |
 | FAILED | DISPOSED | dispose |
 
-禁止直接从 `DISCOVERED` 跳转到 `STARTED`。
+Jumping directly from `DISCOVERED` to `STARTED` is prohibited.
 
-所有状态变化必须经过统一的状态转换接口。
+All state changes must go through a unified state transition interface.
 
 ```lisp
 (defgeneric transition-plugin-state (plugin new-state
                                      &key reason))
 ```
 
-非法转换必须触发：
+An illegal transition must signal:
 
 ```lisp
 invalid-plugin-state-transition
@@ -707,7 +707,7 @@ invalid-plugin-state-transition
 
 ### 9.3 Plugin Lifecycle Contract
 
-插件基类：
+Plugin base class:
 
 ```lisp
 (defclass harness-plugin ()
@@ -724,7 +724,7 @@ invalid-plugin-state-transition
     :accessor plugin-configuration)))
 ```
 
-生命周期 Generic Functions：
+Lifecycle Generic Functions:
 
 ```lisp
 (defgeneric plugin-resolve (plugin resolver))
@@ -744,7 +744,7 @@ invalid-plugin-state-transition
 (defgeneric plugin-configure (plugin configuration))
 ```
 
-默认实现：
+Default implementations:
 
 ```lisp
 (defmethod plugin-resolve ((plugin harness-plugin) resolver)
@@ -769,60 +769,60 @@ invalid-plugin-state-transition
   :healthy)
 ```
 
-默认方法仅适用于无额外生命周期行为的插件。
+The default methods apply only to plugins with no additional lifecycle behavior.
 
 ### 9.4 Lifecycle Semantics
 
 **Resolve**
 
-- 检查依赖。
-- 检查版本约束。
-- 检查冲突。
-- 生成依赖图。
-- 确定初始化顺序。
+- Check dependencies.
+- Check version constraints.
+- Check conflicts.
+- Build the dependency graph.
+- Determine initialization order.
 
 **Install**
 
-- 检查代码包和资源。
-- 验证 Manifest。
-- 验证配置 Schema。
-- 准备插件需要的持久化资源。
-- 不应默认启动外部服务。
+- Check the code package and resources.
+- Validate the Manifest.
+- Validate the configuration Schema.
+- Prepare persistent resources required by the plugin.
+- External services should not be started by default.
 
 **Initialize**
 
-- 创建 Plugin Scope。
-- 注入 Runtime Context。
-- 注入依赖服务。
-- 验证配置。
-- 注册内部组件。
-- 准备启动所需资源。
+- Create the Plugin Scope.
+- Inject the Runtime Context.
+- Inject dependent services.
+- Validate configuration.
+- Register internal components.
+- Prepare resources required for startup.
 
 **Start**
 
-- 建立连接。
-- 注册 Service。
-- 注册 Event Subscription。
-- 启动后台任务。
-- 启动 Health Check。
-- 对外提供能力。
+- Establish connections.
+- Register Services.
+- Register Event Subscriptions.
+- Start background tasks.
+- Start Health Checks.
+- Expose capabilities externally.
 
 **Stop**
 
-- 停止接收新请求。
-- 标记插件进入 Draining。
-- 等待活动操作结束或达到超时。
-- 取消后台任务。
-- 注销对外 Service。
-- 清理 Plugin Scope。
+- Stop accepting new requests.
+- Mark the plugin as Draining.
+- Wait for active operations to finish or until the timeout expires.
+- Cancel background tasks.
+- Unregister externally exposed Services.
+- Clean up the Plugin Scope.
 
 **Dispose**
 
-- 清理实例级资源。
-- 释放不再需要的对象引用。
-- 移除 Runtime 中的插件实例记录。
+- Clean up instance-level resources.
+- Release object references that are no longer needed.
+- Remove the plugin instance record from the Runtime.
 
-Dispose 不等同于删除磁盘上的插件包。
+Dispose is not equivalent to deleting the plugin package from disk.
 
 ---
 
@@ -830,19 +830,19 @@ Dispose 不等同于删除磁盘上的插件包。
 
 ## 10.1 Dependency Types
 
-插件依赖分为：
+Plugin dependencies are divided into:
 
-1. Plugin Dependency。
-2. Service Dependency。
-3. Runtime Dependency。
-4. Capability Dependency。
-5. Optional Dependency。
+1. Plugin Dependency.
+2. Service Dependency.
+3. Runtime Dependency.
+4. Capability Dependency.
+5. Optional Dependency.
 
 ### Plugin Dependency
 
-依赖另一个明确的插件 ID。
+Depends on another explicit plugin ID.
 
-例如：
+For example:
 
 ```text
 model-openai
@@ -851,9 +851,9 @@ model-openai
 
 ### Service Dependency
 
-依赖某个抽象服务，而不是特定实现。
+Depends on an abstract service rather than a specific implementation.
 
-例如：
+For example:
 
 ```text
 agent-runtime
@@ -862,13 +862,13 @@ agent-runtime
 
 ### Runtime Dependency
 
-要求特定版本的 Lisp Harness Runtime。
+Requires a specific version of the Lisp Harness Runtime.
 
 ### Capability Dependency
 
-要求 Runtime 提供特定能力。
+Requires the Runtime to provide a specific capability.
 
-例如：
+For example:
 
 ```text
 scheduler
@@ -879,11 +879,11 @@ persistence
 
 ### Optional Dependency
 
-插件可以在缺少该依赖时继续运行，但相关功能不可用。
+A plugin can continue running without this dependency, but the related functionality is unavailable.
 
 ## 10.2 Dependency Graph
 
-插件依赖构成有向图：
+Plugin dependencies form a directed graph:
 
 ```text
 runtime-core
@@ -917,45 +917,45 @@ runtime-core
 
 ## 10.3 Resolution Algorithm
 
-Resolver 必须：
+The Resolver must:
 
-1. 收集所有目标插件。
-2. 读取 Manifest。
-3. 验证 Runtime 兼容性。
-4. 解析插件版本约束。
-5. 解析 Service Dependency。
-6. 检查缺失依赖。
-7. 检查版本冲突。
-8. 检查循环依赖。
-9. 构建有向无环图。
-10. 执行拓扑排序。
-11. 输出安装和启动计划。
+1. Collect all target plugins.
+2. Read the Manifests.
+3. Validate Runtime compatibility.
+4. Resolve plugin version constraints.
+5. Resolve Service Dependencies.
+6. Check for missing dependencies.
+7. Check for version conflicts.
+8. Check for circular dependencies.
+9. Build a directed acyclic graph.
+10. Perform topological sorting.
+11. Output the installation and startup plan.
 
-如果发现循环依赖，默认拒绝启动。
+If a circular dependency is found, startup is rejected by default.
 
-不能通过任意打破依赖顺序来掩盖循环依赖。
+Circular dependencies must not be concealed by arbitrarily breaking dependency order.
 
-对于需要双向协作的模块，应将共同协议抽取到独立 Core Package。
+For modules that require bidirectional collaboration, the shared protocol should be extracted into an independent Core Package.
 
 ## 10.4 Dependency Resolution Policy
 
-初始版本采用保守策略：
+The initial version adopts a conservative policy:
 
-- 每个 Service 默认只有一个 Active Provider。
-- 多个 Provider 必须通过显式配置选择。
-- Optional Provider 不参与强制依赖。
-- 版本约束必须明确。
-- 不允许静默升级依赖。
-- 不允许在 Runtime 启动时自动从网络安装插件。
-- 同一个 Plugin ID 在同一个 Runtime 中默认只有一个 Active Instance。
+- Each Service has only one Active Provider by default.
+- Multiple Providers must be selected through explicit configuration.
+- Optional Providers do not participate in mandatory dependencies.
+- Version constraints must be explicit.
+- Silent dependency upgrades are not allowed.
+- Automatically installing plugins from the network when the Runtime starts is not allowed.
+- The same Plugin ID has only one Active Instance in the same Runtime by default.
 
-后续可以支持 Provider Pool、负载均衡和多实例隔离。
+Provider Pools, load balancing, and multi-instance isolation may be supported later.
 
 ## 10.5 Dependency Injection
 
-插件依赖通过 Runtime Service Container 注入。
+Plugin dependencies are injected through the Runtime Service Container.
 
-例如：
+For example:
 
 ```lisp
 (defmethod plugin-initialize ((plugin agent-runtime-plugin)
@@ -969,7 +969,7 @@ Resolver 必须：
     ...))
 ```
 
-插件不能自行搜索全局变量或访问其他插件的内部实例。
+Plugins must not search for global variables on their own or access the internal instances of other plugins.
 
 ---
 
@@ -977,17 +977,17 @@ Resolver 必须：
 
 ## 11.1 Purpose
 
-Service Registry 负责注册和发现插件提供的服务。
+The Service Registry is responsible for registering and discovering services provided by plugins.
 
-服务注册必须包括：
+A service registration must include:
 
-- Service ID。
-- Contract Version。
-- Provider Plugin ID。
-- Provider Instance ID。
-- Service Object。
-- Lifecycle State。
-- Metadata。
+- Service ID.
+- Contract Version.
+- Provider Plugin ID.
+- Provider Instance ID.
+- Service Object.
+- Lifecycle State.
+- Metadata.
 
 ## 11.2 Service Registration
 
@@ -1001,7 +1001,7 @@ Service Registry 负责注册和发现插件提供的服务。
   metadata)
 ```
 
-Generic Functions：
+Generic Functions:
 
 ```lisp
 (defgeneric register-service (registry service-id service
@@ -1018,23 +1018,23 @@ Generic Functions：
 
 ### 11.3 Service Ownership
 
-Service 必须绑定到 Provider Plugin Scope。
+A Service must be bound to the Provider Plugin Scope.
 
-插件停止时：
+When the plugin stops:
 
-1. Service 状态变为 unavailable。
-2. Runtime 停止向其分发新请求。
-3. 活动调用进入 Drain。
-4. Drain 完成后移除注册。
-5. 清理服务资源。
+1. The Service state becomes unavailable.
+2. The Runtime stops dispatching new requests to it.
+3. Active calls enter Drain.
+4. The registration is removed after Drain completes.
+5. Service resources are cleaned up.
 
-禁止插件停止后 Service Registry 仍将其标记为可用。
+The Service Registry must not continue to mark a Service as available after its plugin has stopped.
 
 ### 11.4 Service Contract
 
-每种 Service 必须拥有稳定的接口协议。
+Each Service must have a stable interface protocol.
 
-例如：
+For example:
 
 | Service | Contract |
 |---|---|
@@ -1046,40 +1046,40 @@ Service 必须绑定到 Provider Plugin Scope。
 | Event Bus | RFC-0001 |
 | Persistence | RFC-0009 |
 
-Service Contract 与插件实现分离。
+Service Contracts are separate from plugin implementations.
 
 ---
 
 # 12. Extension Points
 
-Lisp Harness 必须提供统一的 Extension Point 机制。
+Lisp Harness must provide a unified Extension Point mechanism.
 
-初始需要支持：
+The initial set must support:
 
-| Extension Point | 作用 |
+| Extension Point | Purpose |
 |---|---|
-| `:model-provider` | 注册模型 Provider |
-| `:model-router` | 注册模型路由策略 |
-| `:agent-runtime` | 注册 Agent Runtime |
-| `:agent-strategy` | 注册 Agent 执行策略 |
-| `:tool-provider` | 注册 Tool Provider |
-| `:memory-backend` | 注册 Memory Backend |
-| `:memory-retriever` | 注册 Memory Retrieval Strategy |
-| `:execution-backend` | 注册执行后端 |
-| `:event-handler` | 注册事件处理器 |
-| `:scheduler` | 注册调度器 |
-| `:persistence-backend` | 注册持久化后端 |
-| `:observability-exporter` | 注册可观测性输出 |
+| `:model-provider` | Register a model Provider |
+| `:model-router` | Register a model routing strategy |
+| `:agent-runtime` | Register an Agent Runtime |
+| `:agent-strategy` | Register an Agent execution strategy |
+| `:tool-provider` | Register a Tool Provider |
+| `:memory-backend` | Register a Memory Backend |
+| `:memory-retriever` | Register a Memory Retrieval Strategy |
+| `:execution-backend` | Register an execution backend |
+| `:event-handler` | Register an event handler |
+| `:scheduler` | Register a scheduler |
+| `:persistence-backend` | Register a persistence backend |
+| `:observability-exporter` | Register an observability exporter |
 
-Extension Point 必须有明确的 Protocol Definition。
+Every Extension Point must have an explicit Protocol Definition.
 
-不能仅仅依赖 Lisp Package 中是否存在某个 Symbol 来判断插件兼容性。
+Plugin compatibility must not be determined solely by whether a Symbol exists in a Lisp Package.
 
 ## 12.1 Provider Selection
 
-一个 Service 可以存在多个 Provider，但默认只允许一个 Active Provider。
+A Service may have multiple Providers, but only one Active Provider is allowed by default.
 
-例如：
+For example:
 
 ```lisp
 (configure-service-provider
@@ -1091,16 +1091,16 @@ Extension Point 必须有明确的 Protocol Definition。
  :provider :openai)
 ```
 
-未来可以扩展为：
+This may be extended in the future to:
 
-- Primary / Fallback。
-- Round Robin。
-- Weighted Routing。
-- Capability-based Routing。
-- Cost-based Routing。
-- Latency-based Routing。
+- Primary / Fallback.
+- Round Robin.
+- Weighted Routing.
+- Capability-based Routing.
+- Cost-based Routing.
+- Latency-based Routing.
 
-具体模型选路仍由 RFC-0002 定义。
+Specific model routing is still defined by RFC-0002.
 
 ---
 
@@ -1108,18 +1108,18 @@ Extension Point 必须有明确的 Protocol Definition。
 
 ## 13.1 Configuration Sources
 
-插件配置来源：
+Plugin configuration sources:
 
-1. Runtime Defaults。
-2. Plugin Defaults。
-3. Runtime Configuration File。
-4. Environment Variables。
-5. Secret Store。
-6. Explicit Runtime API。
+1. Runtime Defaults.
+2. Plugin Defaults.
+3. Runtime Configuration File.
+4. Environment Variables.
+5. Secret Store.
+6. Explicit Runtime API.
 
-优先级由 Runtime Configuration Policy 定义，必须保持可预测。
+Precedence is defined by the Runtime Configuration Policy and must remain predictable.
 
-推荐：
+Recommended:
 
 ```text
 Runtime Defaults
@@ -1133,13 +1133,13 @@ Environment Overrides
 Secret References
 ```
 
-Secret 不应该以普通字符串形式写入 Manifest。
+Secrets should not be written into the Manifest as plain strings.
 
 ## 13.2 Configuration Schema
 
-每个插件应提供配置 Schema。
+Each plugin should provide a configuration Schema.
 
-示例：
+Example:
 
 ```json
 {
@@ -1161,7 +1161,7 @@ Secret 不应该以普通字符串形式写入 Manifest。
 }
 ```
 
-配置流程：
+Configuration flow:
 
 ```text
 Load Configuration
@@ -1177,13 +1177,13 @@ Plugin Configure
 Initialize
 ```
 
-配置更新不得默认直接修改正在运行的插件实例。
+Configuration updates must not modify a running plugin instance directly by default.
 
-应根据插件声明选择：
+The following should be chosen according to the plugin's declaration:
 
-- Hot Apply。
-- Reconfigure。
-- Restart Required。
+- Hot Apply.
+- Reconfigure.
+- Restart Required.
 
 ## 13.3 Configuration API
 
@@ -1205,24 +1205,24 @@ Initialize
 
 ## 14.1 Trust Levels
 
-插件按信任等级管理：
+Plugins are managed according to trust level:
 
-| Level | 说明 |
+| Level | Description |
 |---|---|
-| Built-in | Harness 内置插件 |
-| Verified | 经过签名或审核的插件 |
-| Local | 用户自行安装的本地插件 |
-| Untrusted | 未验证来源的插件 |
+| Built-in | Plugins bundled with the Harness |
+| Verified | Plugins that have been signed or audited |
+| Local | Local plugins installed by the user |
+| Untrusted | Plugins from unverified sources |
 
-信任等级不能代替权限授权。
+Trust level cannot substitute for permission authorization.
 
-即使 Built-in Plugin 也必须遵循 Runtime 的 Capability Policy。
+Even Built-in Plugins must follow the Runtime's Capability Policy.
 
 ## 14.2 Capability Declaration
 
-插件必须声明所需能力。
+Plugins must declare the capabilities they require.
 
-例如：
+For example:
 
 ```json
 {
@@ -1236,25 +1236,25 @@ Initialize
 }
 ```
 
-Manifest 中的声明只是权限请求，不是权限授予。
+Declarations in the Manifest are only permission requests, not permission grants.
 
-最终授权由 Runtime Security Manager 决定。
+Final authorization is determined by the Runtime Security Manager.
 
-插件不能自行扩大权限。
+Plugins must not expand their own permissions.
 
 ## 14.3 In-process Plugin Limitation
 
-Common Lisp 插件运行在同一个 Lisp Image 中时，CLOS 和 Package Namespace 不构成安全隔离。
+When Common Lisp plugins run in the same Lisp Image, CLOS and Package Namespaces do not provide security isolation.
 
-因此：
+Therefore:
 
-- 不可信插件不得直接加载到主 Lisp Image。
-- 不可信代码执行必须使用独立进程或 Execution Backend。
-- 插件 Capability 不能被视为对恶意 Lisp 代码的沙箱。
-- 插件安装前必须进行来源和完整性验证。
-- 插件运行权限必须遵循最小权限原则。
+- Untrusted plugins must not be loaded directly into the main Lisp Image.
+- Execution of untrusted code must use a separate process or Execution Backend.
+- Plugin Capabilities must not be regarded as a sandbox for malicious Lisp code.
+- Source and integrity verification must be performed before installing a plugin.
+- Plugin runtime permissions must follow the principle of least privilege.
 
-真正的隔离需要进程、容器或其他受控执行边界。
+True isolation requires a process, container, or other controlled execution boundary.
 
 ---
 
@@ -1262,38 +1262,38 @@ Common Lisp 插件运行在同一个 Lisp Image 中时，CLOS 和 Package Namesp
 
 ## 15.1 Failure Categories
 
-| Failure | 处理 |
+| Failure | Handling |
 |---|---|
-| Manifest Invalid | 拒绝发现或安装 |
-| Dependency Missing | 拒绝解析 |
-| Version Conflict | 拒绝解析 |
-| Initialization Failure | 回滚初始化资源 |
-| Startup Failure | 清理已启动资源 |
-| Health Check Failure | 标记 Degraded |
-| Service Failure | 禁止新请求并触发恢复策略 |
-| Stop Timeout | 进入异常清理流程 |
-| Dispose Failure | 聚合错误并记录 |
-| Dependency Failure | 按依赖策略停止或降级消费者 |
+| Manifest Invalid | Reject discovery or installation |
+| Dependency Missing | Reject resolution |
+| Version Conflict | Reject resolution |
+| Initialization Failure | Roll back initialization resources |
+| Startup Failure | Clean up resources that have already started |
+| Health Check Failure | Mark as Degraded |
+| Service Failure | Reject new requests and trigger the recovery policy |
+| Stop Timeout | Enter the exceptional cleanup flow |
+| Dispose Failure | Aggregate errors and record them |
+| Dependency Failure | Stop or degrade consumers according to the dependency policy |
 
 ## 15.2 Failure Isolation
 
-一个插件启动失败不应该默认导致整个 Runtime 崩溃。
+A single plugin startup failure should not cause the entire Runtime to crash by default.
 
-但必须区分：
+However, a distinction must be made between:
 
-- Required Plugin。
-- Optional Plugin。
-- Critical Plugin。
+- Required Plugin.
+- Optional Plugin.
+- Critical Plugin.
 
-Required Plugin 失败时 Runtime 启动应失败。
+When a Required Plugin fails, Runtime startup should fail.
 
-Optional Plugin 失败时 Runtime 可以继续启动。
+When an Optional Plugin fails, the Runtime may continue starting.
 
-Critical Plugin 失败时由 Runtime Failure Policy 决定是否进入 Degraded 或停止状态。
+When a Critical Plugin fails, the Runtime Failure Policy determines whether to enter the Degraded state or stop.
 
 ## 15.3 Lifecycle Rollback
 
-启动过程：
+Startup process:
 
 ```text
 Resolve
@@ -1315,7 +1315,7 @@ Start C
 Runtime Ready
 ```
 
-如果 C 启动失败：
+If C fails to start:
 
 ```text
 C Startup Failed
@@ -1333,9 +1333,9 @@ Stop A
 Runtime Startup Failed
 ```
 
-回滚必须按实际成功启动的顺序逆序执行。
+Rollback must proceed in reverse order of actual successful startup.
 
-不能调用一个尚未成功初始化的插件的正常 Stop 流程，除非其实现明确支持这种情况。
+The normal Stop flow must not be called on a plugin that has not successfully initialized unless its implementation explicitly supports this case.
 
 ---
 
@@ -1343,55 +1343,55 @@ Runtime Startup Failed
 
 ## 16.1 Upgrade Model
 
-插件升级分为：
+Plugin upgrades are divided into:
 
-1. Download。
-2. Verify。
-3. Resolve New Version。
-4. Compatibility Check。
-5. Prepare Migration。
-6. Stop Old Instance。
-7. Install New Version。
-8. Initialize New Instance。
-9. Start New Instance。
-10. Health Check。
-11. Commit Upgrade。
+1. Download.
+2. Verify.
+3. Resolve New Version.
+4. Compatibility Check.
+5. Prepare Migration.
+6. Stop Old Instance.
+7. Install New Version.
+8. Initialize New Instance.
+9. Start New Instance.
+10. Health Check.
+11. Commit Upgrade.
 
-升级失败时：
+When an upgrade fails:
 
-- 恢复旧插件版本。
-- 回滚可逆的资源变更。
-- 恢复旧配置。
-- 重新注册旧 Service。
-- 发布 Upgrade Failed Event。
+- Restore the old plugin version.
+- Roll back reversible resource changes.
+- Restore the old configuration.
+- Re-register the old Service.
+- Publish an Upgrade Failed Event.
 
 ## 16.2 Upgrade Strategies
 
-初始支持：
+Initially supported:
 
 **Stop-and-Replace**
 
-先停止旧版本，再启动新版本。
+Stop the old version first, then start the new version.
 
-适用于单机 Modular Monolith。
+Suitable for a standalone Modular Monolith.
 
-未来支持：
+Supported in the future:
 
 **Blue-Green**
 
-新旧插件同时运行，验证后切换 Service Registration。
+Run the old and new plugins simultaneously, then switch Service Registration after validation.
 
 **Rolling Upgrade**
 
-适用于多个独立 Worker 或远程 Backend。
+Suitable for multiple independent Workers or remote Backends.
 
 ## 16.3 Data Migration
 
-插件数据迁移必须版本化。
+Plugin data migrations must be versioned.
 
-插件不得自行随意修改其他插件拥有的数据表。
+Plugins must not arbitrarily modify data tables owned by other plugins.
 
-建议使用插件命名空间：
+Using plugin namespaces is recommended:
 
 ```text
 plugin_openai_*
@@ -1399,22 +1399,22 @@ plugin_memory_postgresql_*
 plugin_execution_docker_*
 ```
 
-共享数据结构由对应 Core Service 管理。
+Shared data structures are managed by the corresponding Core Service.
 
-升级必须区分：
+Upgrades must distinguish between:
 
-- Code Migration。
-- Configuration Migration。
-- Database Migration。
-- Runtime State Migration。
+- Code Migration.
+- Configuration Migration.
+- Database Migration.
+- Runtime State Migration.
 
-不能保证可逆的数据库迁移必须在升级前明确声明。
+Database migrations that cannot be guaranteed to be reversible must be explicitly declared before the upgrade.
 
 ---
 
 # 17. Plugin Manager API
 
-Plugin Manager 是插件系统的主要入口。
+The Plugin Manager is the main entry point to the plugin system.
 
 ```lisp
 (defclass plugin-manager ()
@@ -1492,15 +1492,15 @@ Plugin Manager 是插件系统的主要入口。
 (defgeneric dispose-plugins (manager plugin-ids))
 ```
 
-批量操作必须考虑依赖顺序。
+Batch operations must respect dependency order.
 
-启动按拓扑排序。
+Startup follows topological order.
 
-停止按拓扑排序的逆序。
+Stopping follows the reverse of topological order.
 
 ## 17.3 Plugin Specification
 
-安装请求可以使用：
+An installation request may use:
 
 ```lisp
 (install-plugin manager
@@ -1510,13 +1510,13 @@ Plugin Manager 是插件系统的主要入口。
                   :timeout 30))
 ```
 
-配置中只传递 Secret Reference，不传递明文凭据。
+Only Secret References are passed in configuration, never plaintext credentials.
 
 ---
 
 # 18. Plugin DSL
 
-Common Lisp 宏提供声明式插件定义。
+Common Lisp macros provide declarative plugin definitions.
 
 ```lisp
 (define-plugin openai-provider
@@ -1542,17 +1542,17 @@ Common Lisp 宏提供声明式插件定义。
     openai-provider-plugin))
 ```
 
-宏应展开为：
+The macro should expand into:
 
-1. Plugin Definition。
-2. Manifest Metadata。
-3. Configuration Schema。
-4. Dependency Declarations。
-5. Implementation Class Registration。
+1. Plugin Definition.
+2. Manifest Metadata.
+3. Configuration Schema.
+4. Dependency Declarations.
+5. Implementation Class Registration.
 
-宏不能在展开阶段启动插件或产生外部副作用。
+A macro must not start plugins or produce external side effects during expansion.
 
-配置解析和运行时验证必须发生在明确的 Lifecycle 阶段。
+Configuration parsing and runtime validation must occur during explicit Lifecycle stages.
 
 ---
 
@@ -1609,29 +1609,29 @@ Common Lisp 宏提供声明式插件定义。
    (openai-provider plugin)))
 ```
 
-示例展示生命周期结构。实际 Provider Interface 必须遵循 RFC-0002。
+The example illustrates the lifecycle structure. The actual Provider Interface must follow RFC-0002.
 
 ## 19.2 Agent Runtime Consumption
 
-Agent Runtime 不应该知道 OpenAI 插件的存在。
+Agent Runtime should not know that the OpenAI plugin exists.
 
-它只消费：
+It consumes only:
 
 ```lisp
 (resolve-service runtime-context :model-gateway)
 ```
 
-之后通过 RFC-0002 定义的 Gateway Protocol 发起模型请求。
+It then issues model requests through the Gateway Protocol defined by RFC-0002.
 
 ---
 
 # 20. Built-in Plugin Catalog
 
-建议第一阶段提供以下插件。
+It is recommended that Phase 1 provide the following plugins.
 
 | Plugin ID | Category | Responsibility |
 |---|---|---|
-| `com.lisp-harness.runtime` | Core | Runtime 基础设施 |
+| `com.lisp-harness.runtime` | Core | Runtime infrastructure |
 | `com.lisp-harness.models` | Core | Model Gateway |
 | `com.lisp-harness.agents` | Core | Agent Runtime |
 | `com.lisp-harness.tools` | Core | Tool Runtime |
@@ -1652,17 +1652,17 @@ Agent Runtime 不应该知道 OpenAI 插件的存在。
 
 ### 20.1 Core Plugin vs Provider Plugin
 
-需要明确区分：
+A clear distinction must be made between:
 
 **Core Plugin**
 
-提供系统级抽象服务和运行时能力。
+Provides system-level abstract services and runtime capabilities.
 
 **Provider Plugin**
 
-实现某个 Core Plugin 定义的 Service Contract。
+Implements a Service Contract defined by a Core Plugin.
 
-例如：
+For example:
 
 ```text
 models-core
@@ -1682,15 +1682,15 @@ execution-core
     +---- Docker Backend
 ```
 
-Provider 插件不能取代 Core Plugin 定义的协议。
+Provider plugins cannot replace the protocols defined by Core Plugins.
 
 ---
 
 # 21. Event Model
 
-Plugin Manager 必须通过 RFC-0001 Event Bus 发布生命周期事件。
+The Plugin Manager must publish lifecycle events through the RFC-0001 Event Bus.
 
-事件名称：
+Event names:
 
 ```text
 plugin.discovered
@@ -1712,7 +1712,7 @@ plugin.service.registered
 plugin.service.unregistered
 ```
 
-事件必须包含：
+Events must include:
 
 ```lisp
 (defstruct plugin-event
@@ -1728,17 +1728,17 @@ plugin.service.unregistered
   payload)
 ```
 
-事件发布不能阻塞关键清理流程。
+Event publication must not block critical cleanup flows.
 
-对于需要可靠记录的生命周期事件，应使用 RFC-0009 定义的持久化机制。
+Lifecycle events that require reliable recording should use the persistence mechanism defined by RFC-0009.
 
-Event Bus 和 Durable Event Log 必须保持职责分离。
+The Event Bus and the Durable Event Log must maintain a separation of responsibilities.
 
 ---
 
 # 22. Observability
 
-Plugin Manager 必须提供：
+The Plugin Manager must provide:
 
 ### Metrics
 
@@ -1756,17 +1756,17 @@ plugin_dependency_resolution_duration_seconds
 
 ### Logs
 
-至少记录：
+At minimum, record:
 
-- Plugin ID。
-- Plugin Version。
-- Plugin Instance ID。
-- Runtime ID。
-- Lifecycle Operation。
-- State Transition。
-- Failure Condition。
-- Dependency Information。
-- Cleanup Result。
+- Plugin ID.
+- Plugin Version.
+- Plugin Instance ID.
+- Runtime ID.
+- Lifecycle Operation.
+- State Transition.
+- Failure Condition.
+- Dependency Information.
+- Cleanup Result.
 
 ### Health Check
 
@@ -1774,7 +1774,7 @@ plugin_dependency_resolution_duration_seconds
 (plugin-health plugin context)
 ```
 
-返回标准化状态：
+Returns a standardized status:
 
 ```text
 :healthy
@@ -1783,9 +1783,9 @@ plugin_dependency_resolution_duration_seconds
 :unknown
 ```
 
-健康检查不能只判断插件对象是否存在。
+A health check must not merely determine whether the plugin object exists.
 
-应尽可能检查插件真正提供的服务。
+It should check the services actually provided by the plugin whenever possible.
 
 ---
 
@@ -1793,9 +1793,9 @@ plugin_dependency_resolution_duration_seconds
 
 ## 23.1 Plugin Manager Locking
 
-同一个 Plugin Instance 的生命周期操作必须串行化。
+Lifecycle operations on the same Plugin Instance must be serialized.
 
-禁止同时执行：
+The following must not execute concurrently:
 
 ```text
 start-plugin
@@ -1806,22 +1806,22 @@ dispose-plugin
 
 ## 23.2 Dependency-aware Shutdown
 
-停止 Runtime 时：
+When stopping the Runtime:
 
-1. 停止接收新的插件管理请求。
-2. 计算活动插件依赖图。
-3. 按依赖逆序停止插件。
-4. 注销 Service。
-5. 清理 Scope。
-6. Dispose 插件实例。
+1. Stop accepting new plugin management requests.
+2. Compute the dependency graph of active plugins.
+3. Stop plugins in reverse dependency order.
+4. Unregister Services.
+5. Clean up Scopes.
+6. Dispose plugin instances.
 
-依赖关系：
+Dependency relationship:
 
 ```text
 Agent Runtime -> Model Gateway
 ```
 
-关闭时：
+On shutdown:
 
 ```text
 Agent Runtime
@@ -1830,29 +1830,29 @@ Agent Runtime
 Model Gateway
 ```
 
-不能在 Agent Runtime 仍可能调用 Gateway 时先关闭 Gateway。
+The Gateway must not be shut down while the Agent Runtime may still call it.
 
 ## 23.3 Thread Safety
 
-必须明确：
+The following must be explicit:
 
-- Plugin Manager 的实例表线程安全。
-- Plugin Scope 的 Effect Registry 线程安全。
-- Service Registry 的注册和注销线程安全。
-- Lifecycle 操作具有原子性语义。
-- 同一实例的并发启动或停止不能导致重复资源创建。
+- The Plugin Manager's instance table is thread-safe.
+- The Plugin Scope's Effect Registry is thread-safe.
+- Registration and unregistration in the Service Registry are thread-safe.
+- Lifecycle operations have atomic semantics.
+- Concurrent starts or stops of the same instance must not result in duplicate resource creation.
 
-`current-runtime` 等动态变量不能被视为跨线程自动传播的上下文机制。
+Dynamic variables such as `current-runtime` must not be treated as a context mechanism that is automatically propagated across threads.
 
-插件异步任务必须显式持有 Runtime Context、Plugin Instance 和必要的 Agent Context。
+Plugin asynchronous tasks must explicitly hold the Runtime Context, Plugin Instance, and any necessary Agent Context.
 
 ---
 
 # 24. Persistence
 
-插件持久化状态由 PostgreSQL 管理。
+Plugin persistent state is managed by PostgreSQL.
 
-建议数据表：
+Recommended tables:
 
 ```text
 plugins
@@ -1866,7 +1866,7 @@ plugin_upgrade_history
 plugin_migrations
 ```
 
-建议字段：
+Recommended fields:
 
 ### plugins
 
@@ -1918,19 +1918,19 @@ timestamp
 payload
 ```
 
-插件实例的内存状态与数据库状态必须明确区分。
+The in-memory state of a plugin instance must be clearly distinguished from its database state.
 
-数据库记录用于恢复、审计和状态追踪。
+Database records are used for recovery, auditing, and state tracking.
 
-不能直接持久化 CLOS Object 或 Lisp Image 内部对象引用。
+CLOS Objects or internal object references from a Lisp Image must not be persisted directly.
 
 ---
 
 # 25. Conditions and Restarts
 
-插件系统必须使用 Common Lisp Conditions 处理错误。
+The plugin system must use Common Lisp Conditions to handle errors.
 
-建议 Conditions：
+Recommended Conditions:
 
 ```lisp
 (define-condition plugin-error (error)
@@ -1959,7 +1959,7 @@ payload
 (define-condition invalid-plugin-state-transition (plugin-error) ())
 ```
 
-建议提供 Restarts：
+Recommended Restarts:
 
 ```lisp
 retry-plugin-start
@@ -1969,17 +1969,17 @@ rollback-plugin-upgrade
 abort-runtime-startup
 ```
 
-Restart 只能在操作具有明确安全语义时使用。
+A Restart may be used only when the operation has well-defined safety semantics.
 
-例如，不能因为插件连接超时就无限次重试启动。
+For example, startup must not be retried indefinitely merely because a plugin connection times out.
 
-不可逆副作用必须先判断是否可安全重试。
+Before retrying irreversible side effects, it must first be determined whether retrying is safe.
 
 ---
 
 # 26. ASDF System Organization
 
-建议初始系统结构：
+Recommended initial system structure:
 
 ```text
 lisp-harness-plugin-api
@@ -1996,7 +1996,7 @@ lisp-harness-plugin-dsl
 lisp-harness-plugin-tests
 ```
 
-推荐 Package：
+Recommended Packages:
 
 ```text
 lisp-harness.plugin.protocol
@@ -2013,7 +2013,7 @@ lisp-harness.plugin.dsl
 lisp-harness.plugin.conditions
 ```
 
-依赖方向：
+Dependency direction:
 
 ```text
 plugin-api
@@ -2037,9 +2037,9 @@ plugin-api
          persistence
 ```
 
-具体 ASDF 依赖应避免循环依赖。
+Concrete ASDF dependencies must avoid circular dependencies.
 
-Plugin API 不能反向依赖 Model Gateway、Agent Runtime 或具体 Provider。
+The Plugin API must not depend in reverse on Model Gateway, Agent Runtime, or any concrete Provider.
 
 ---
 
@@ -2047,184 +2047,184 @@ Plugin API 不能反向依赖 Model Gateway、Agent Runtime 或具体 Provider�
 
 ## 27.1 Unit Tests
 
-必须测试：
+The following must be tested:
 
-- Manifest Schema Validation。
-- Plugin ID Uniqueness。
-- Semantic Version Parsing。
-- Dependency Resolution。
-- Version Conflict Detection。
-- Circular Dependency Detection。
-- Topological Ordering。
-- Plugin Lifecycle Transition。
-- Plugin Scope Cleanup。
-- Effect Cleanup Ordering。
-- Idempotent Stop。
-- Idempotent Dispose。
-- Service Registration。
-- Service Conflict Detection。
-- Configuration Validation。
-- Secret Reference Resolution。
-- Capability Validation。
-- Health Check。
-- Upgrade Rollback。
+- Manifest Schema Validation.
+- Plugin ID Uniqueness.
+- Semantic Version Parsing.
+- Dependency Resolution.
+- Version Conflict Detection.
+- Circular Dependency Detection.
+- Topological Ordering.
+- Plugin Lifecycle Transition.
+- Plugin Scope Cleanup.
+- Effect Cleanup Ordering.
+- Idempotent Stop.
+- Idempotent Dispose.
+- Service Registration.
+- Service Conflict Detection.
+- Configuration Validation.
+- Secret Reference Resolution.
+- Capability Validation.
+- Health Check.
+- Upgrade Rollback.
 
 ## 27.2 Integration Tests
 
-至少实现以下测试：
+At minimum, implement the following tests:
 
-1. 安装 Model Gateway Core Plugin。
-2. 安装 OpenAI Provider Plugin。
-3. 启动 Plugin Manager。
-4. 验证 OpenAI Provider 注册成功。
-5. 通过 Model Gateway 调用 Provider。
-6. 停止 Provider。
-7. 验证 Service 已注销。
-8. 验证资源已清理。
-9. 重新启动 Provider。
-10. 验证服务恢复。
+1. Install the Model Gateway Core Plugin.
+2. Install the OpenAI Provider Plugin.
+3. Start the Plugin Manager.
+4. Verify that the OpenAI Provider registers successfully.
+5. Invoke the Provider through the Model Gateway.
+6. Stop the Provider.
+7. Verify that the Service has been unregistered.
+8. Verify that resources have been cleaned up.
+9. Restart the Provider.
+10. Verify that the service is restored.
 
-其他集成测试：
+Other integration tests:
 
-- Agent Runtime + Model Gateway。
-- Tool Runtime + MCP。
-- Memory Core + PostgreSQL Backend。
-- Execution Core + Local Backend。
-- Runtime Shutdown + Dependency-aware Cleanup。
+- Agent Runtime + Model Gateway.
+- Tool Runtime + MCP.
+- Memory Core + PostgreSQL Backend.
+- Execution Core + Local Backend.
+- Runtime Shutdown + Dependency-aware Cleanup.
 
 ## 27.3 Failure Injection Tests
 
-必须覆盖：
+The following must be covered:
 
-- 初始化阶段失败。
-- 启动阶段失败。
-- 停止阶段超时。
-- 依赖插件故障。
-- Service Provider 故障。
-- 插件升级中断。
-- 清理动作失败。
-- Runtime 崩溃后插件实例恢复。
-- 同一个插件重复启动。
-- 并发 Start/Stop。
+- Failure during the initialization stage.
+- Failure during the startup stage.
+- Timeout during the stop stage.
+- Failure of a dependent plugin.
+- Failure of a Service Provider.
+- Interrupted plugin upgrade.
+- Failure of a cleanup action.
+- Recovery of plugin instances after a Runtime crash.
+- Repeated startup of the same plugin.
+- Concurrent Start/Stop.
 
 ---
 
 # 28. Acceptance Criteria
 
-RFC-0004 实现完成必须满足：
+Completion of the RFC-0004 implementation must satisfy the following:
 
-1. 能通过 Manifest 描述插件。
-2. 能发现内置和本地插件。
-3. 能通过 ASDF 加载插件代码。
-4. 能独立解析 Plugin Dependency Graph。
-5. 能检测版本冲突和循环依赖。
-6. 能按照拓扑顺序初始化和启动插件。
-7. 能按照逆序停止插件。
-8. 插件能够向 Service Registry 注册服务。
-9. 业务模块能够通过抽象接口发现和使用服务。
-10. 每个插件拥有独立 Plugin Scope。
-11. 插件停止时能够自动清理其 Effects。
-12. 插件清理具备幂等性。
-13. 插件失败不会默认导致整个 Runtime 崩溃。
-14. 插件配置支持 Schema Validation。
-15. Secret 不以明文写入 Manifest。
-16. 插件 Capability 由 Runtime 授权。
-17. 能够停止、卸载和重新启动插件。
-18. 能够执行基础升级和回滚。
-19. 插件生命周期事件可以被 Event Bus 观察。
-20. 插件实例和生命周期状态可以持久化。
-21. 插件管理操作具备线程安全性。
-22. Provider 插件不依赖具体 Agent Runtime 实现。
-23. 不可信代码不会被误认为具有进程内安全隔离。
+1. Plugins can be described through a Manifest.
+2. Built-in and local plugins can be discovered.
+3. Plugin code can be loaded through ASDF.
+4. The Plugin Dependency Graph can be resolved independently.
+5. Version conflicts and circular dependencies can be detected.
+6. Plugins can be initialized and started in topological order.
+7. Plugins can be stopped in reverse order.
+8. Plugins can register services with the Service Registry.
+9. Business modules can discover and use services through abstract interfaces.
+10. Each plugin has an independent Plugin Scope.
+11. A plugin's Effects are automatically cleaned up when it stops.
+12. Plugin cleanup is idempotent.
+13. A plugin failure does not cause the entire Runtime to crash by default.
+14. Plugin configuration supports Schema Validation.
+15. Secrets are not written into the Manifest in plaintext.
+16. Plugin Capabilities are authorized by the Runtime.
+17. Plugins can be stopped, uninstalled, and restarted.
+18. Basic upgrades and rollbacks can be performed.
+19. Plugin lifecycle events can be observed through the Event Bus.
+20. Plugin instances and lifecycle states can be persisted.
+21. Plugin management operations are thread-safe.
+22. Provider plugins do not depend on a concrete Agent Runtime implementation.
+23. Untrusted code is not mistakenly treated as having in-process security isolation.
 
 ---
 
 # 29. Implementation Roadmap
 
-不建议一次实现完整的插件市场、签名体系、远程安装和动态升级。
+Implementing the complete plugin marketplace, signing system, remote installation, and dynamic upgrades all at once is not recommended.
 
-推荐分四个阶段。
+A four-phase approach is recommended.
 
 ## Phase 1: Core Plugin Lifecycle
 
-目标：建立最小可运行的插件系统。
+Goal: Establish a minimal, runnable plugin system.
 
-实现：
+Implement:
 
-- Plugin Manifest。
-- Plugin Definition。
-- Plugin Instance。
-- Plugin Manager。
-- Plugin Lifecycle。
-- Plugin Scope。
-- Plugin Dependency。
-- Service Registry。
-- ASDF Integration。
-- Lifecycle Events。
+- Plugin Manifest.
+- Plugin Definition.
+- Plugin Instance.
+- Plugin Manager.
+- Plugin Lifecycle.
+- Plugin Scope.
+- Plugin Dependency.
+- Service Registry.
+- ASDF Integration.
+- Lifecycle Events.
 
-验收：
+Acceptance:
 
-可以安装、初始化、启动、停止和销毁一个插件。
+A plugin can be installed, initialized, started, stopped, and destroyed.
 
 ## Phase 2: Core Subsystem Plugins
 
-目标：将现有核心模块统一插件化。
+Goal: Unify existing core modules under the plugin architecture.
 
-实现：
+Implement:
 
-- Model Gateway Plugin。
-- Agent Runtime Plugin。
-- Tool Runtime Plugin。
-- Memory Plugin。
-- Execution Backend Plugin。
-- Persistence Plugin。
+- Model Gateway Plugin.
+- Agent Runtime Plugin.
+- Tool Runtime Plugin.
+- Memory Plugin.
+- Execution Backend Plugin.
+- Persistence Plugin.
 
-验收：
+Acceptance:
 
-系统能够通过 Plugin Manager 启动全部核心服务。
+The system can start all core services through the Plugin Manager.
 
 ## Phase 3: Provider Ecosystem
 
-目标：支持多种外部 Provider。
+Goal: Support multiple external Providers.
 
-实现：
+Implement:
 
-- OpenAI Plugin。
-- Anthropic Plugin。
-- Ollama Plugin。
-- PostgreSQL Memory Plugin。
-- Local Execution Plugin。
-- Docker Execution Plugin。
-- MCP Plugin。
+- OpenAI Plugin.
+- Anthropic Plugin.
+- Ollama Plugin.
+- PostgreSQL Memory Plugin.
+- Local Execution Plugin.
+- Docker Execution Plugin.
+- MCP Plugin.
 
-验收：
+Acceptance:
 
-可以独立安装、切换、停止和替换 Provider。
+Providers can be installed, switched, stopped, and replaced independently.
 
 ## Phase 4: Plugin Distribution
 
-目标：形成可扩展的插件生态。
+Goal: Form an extensible plugin ecosystem.
 
-实现：
+Implement:
 
-- Plugin Registry。
-- Git Installation。
-- Signed Bundles。
-- Plugin Upgrade。
-- Rollback。
-- Configuration Migration。
-- Plugin Compatibility Validation。
-- Plugin CLI。
+- Plugin Registry.
+- Git Installation.
+- Signed Bundles.
+- Plugin Upgrade.
+- Rollback.
+- Configuration Migration.
+- Plugin Compatibility Validation.
+- Plugin CLI.
 
-验收：
+Acceptance:
 
-插件能够通过统一的分发机制安装和管理。
+Plugins can be installed and managed through a unified distribution mechanism.
 
 ---
 
 # 30. Design Decisions
 
-本 RFC 最终确定以下架构决策：
+This RFC finalizes the following architecture decisions:
 
 | Decision | Choice |
 |---|---|
@@ -2271,23 +2271,23 @@ Model Gateway         Agent Runtime    Protocol
           Backend       System        & Recovery
 ```
 
-RFC-0004 是系统扩展基础设施，不拥有其他业务模块的核心协议。
+RFC-0004 is the system extension infrastructure and does not own the core protocols of other business modules.
 
-其他 RFC 定义各自的业务接口，RFC-0004 负责将这些接口转化为可管理的 Plugin Service。
+Other RFCs define their own business interfaces, and RFC-0004 is responsible for turning those interfaces into manageable Plugin Services.
 
 ## 32. Final Architectural Principle
 
-Lisp Harness 的插件系统不应退化为一个简单的动态代码加载器。
+The Lisp Harness plugin system must not degenerate into a simple dynamic code loader.
 
-它应该成为整个系统的统一组件管理机制：
+It should become the unified component management mechanism for the entire system:
 
-- ASDF 管理代码。
-- Plugin Manager 管理组件生命周期。
-- Plugin Resolver 管理依赖。
-- Service Registry 管理能力发现。
-- Plugin Scope 管理资源所有权。
-- Runtime Security Manager 管理权限。
-- Event Bus 管理生命周期事件。
-- PostgreSQL 管理持久化状态。
+- ASDF manages code.
+- Plugin Manager manages component lifecycles.
+- Plugin Resolver manages dependencies.
+- Service Registry manages capability discovery.
+- Plugin Scope manages resource ownership.
+- Runtime Security Manager manages permissions.
+- Event Bus manages lifecycle events.
+- PostgreSQL manages persistent state.
 
-**最终目标：任何核心子系统和外部扩展，只要实现稳定的 Service Contract，就可以作为一个独立插件被安装、组合、替换、启动、停止和升级，而不需要改变 Agent Runtime 或其他业务模块的核心代码。**
+**Final Goal: Any core subsystem or external extension that implements a stable Service Contract can be installed, composed, replaced, started, stopped, and upgraded as an independent plugin without changing the core code of Agent Runtime or other business modules.**

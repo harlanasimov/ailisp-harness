@@ -1,65 +1,65 @@
-# RFC-0018：Agent Governance, Human Oversight and Policy Lifecycle Management
+# RFC-0018: Agent Governance, Human Oversight and Policy Lifecycle Management
 
-**Agent 治理、人工监督与策略生命周期管理规范**
+**Specification for Agent Governance, Human Oversight, and Policy Lifecycle Management**
 
-| 属性 | 内容 |
+| Attribute | Content |
 |---|---|
-| RFC 编号 | RFC-0018 |
-| 标题 | Agent Governance, Human Oversight and Policy Lifecycle Management |
-| 状态 | Draft |
-| 版本 | 0.1.0 |
-| 创建日期 | 2026-12-22 |
-| 适用范围 | Common Lisp-native Agent Harness |
-| 依赖规范 | RFC-0001 ～ RFC-0017 |
-| 核心模块 | Governance、Human Oversight、Policy Lifecycle、Risk Management、Approval、Compliance |
+| RFC Number | RFC-0018 |
+| Title | Agent Governance, Human Oversight and Policy Lifecycle Management |
+| Status | Draft |
+| Version | 0.1.0 |
+| Created | 2026-12-22 |
+| Scope | Common Lisp-native Agent Harness |
+| Dependent Specifications | RFC-0001 – RFC-0017 |
+| Core Modules | Governance, Human Oversight, Policy Lifecycle, Risk Management, Approval, Compliance |
 
 ---
 
 # 1. Abstract
 
-本 RFC 定义 Agent Harness 的统一治理体系，解决 Agent 自主执行、人工监督、策略管理、风险控制和生产环境治理之间的协调问题。
+This RFC defines a unified governance system for the Agent Harness, addressing the coordination among autonomous Agent execution, human oversight, policy management, risk control, and production environment governance.
 
-随着 Agent 从简单问答系统发展为具备长期记忆、工具调用、代码执行、工作流编排、多 Agent 协作和外部系统操作能力的自主执行系统，仅依靠身份认证、权限校验和执行沙箱已经不足以构成完整的生产级安全体系。
+As Agents evolve from simple question-answering systems into autonomous execution systems with long-term memory, tool calling, code execution, workflow orchestration, multi-Agent collaboration, and external system operation capabilities, authentication, authorization checks, and execution sandboxing alone are no longer sufficient to form a complete production-grade security architecture.
 
-系统还必须能够回答：
+The system must also be able to answer:
 
-1. Agent 可以自主决定哪些事情？
-2. 哪些操作必须经过人工审批？
-3. 哪些操作无论如何都不能执行？
-4. 如何定义和计算操作风险？
-5. 谁可以批准 Agent 执行高风险操作？
-6. 如何防止 Agent 利用拆分任务绕过审批？
-7. 如何管理 Policy 从创建、测试、审批、发布到撤销的完整生命周期？
-8. 如何保证生产环境中的策略变更安全、可回滚和可审计？
-9. 如何处理人工审批等待期间的任务状态和权限变化？
-10. 如何在保证自主性的同时建立有效的人类监督机制？
+1. Which decisions can an Agent make autonomously?
+2. Which operations must undergo human approval?
+3. Which operations must never be executed under any circumstances?
+4. How is operation risk defined and calculated?
+5. Who may approve an Agent to perform high-risk operations?
+6. How can an Agent be prevented from bypassing approval by splitting tasks?
+7. How is the complete lifecycle of a Policy managed, from creation, testing, and approval to publication and revocation?
+8. How can policy changes in production environments be made safe, rollback-capable, and auditable?
+9. How are task state and permission changes handled while waiting for human approval?
+10. How can an effective human oversight mechanism be established while preserving autonomy?
 
-本 RFC 引入以下核心机制：
+This RFC introduces the following core mechanisms:
 
-- **Governance Framework**：Agent 治理框架。
-- **Human Oversight**：人工监督与审批。
-- **Risk Classification**：风险分类和分级。
-- **Policy Lifecycle**：策略生命周期管理。
-- **Policy Decision**：统一策略决策。
-- **Approval Workflow**：审批工作流。
-- **Behavior Boundary**：Agent 行为边界。
-- **Production Governance**：生产环境治理。
-- **Emergency Control**：紧急暂停、撤销和恢复。
-- **Governance Audit**：治理审计和责任追踪。
+- **Governance Framework**: Agent governance framework.
+- **Human Oversight**: Human oversight and approval.
+- **Risk Classification**: Risk classification and grading.
+- **Policy Lifecycle**: Policy lifecycle management.
+- **Policy Decision**: Unified policy decision-making.
+- **Approval Workflow**: Approval workflow.
+- **Behavior Boundary**: Agent behavior boundaries.
+- **Production Governance**: Production environment governance.
+- **Emergency Control**: Emergency pause, revocation, and recovery.
+- **Governance Audit**: Governance auditing and accountability tracking.
 
-核心原则：
+Core principle:
 
-> Agent 可以自主完成已经授权、风险可控且符合策略边界的任务；当操作超出自主执行边界时，必须暂停并交由具有相应授权的人类决策者处理。
+> Agents may autonomously complete tasks that are authorized, have controllable risk, and comply with policy boundaries; when an operation exceeds the autonomous execution boundary, it must be paused and handed to a human decision-maker with the corresponding authority.
 
-治理机制不能依赖 Agent 自己遵守 Prompt 中的规则，而必须由 Runtime、Policy Engine、Authorization Engine 和 Execution Service 在执行路径上强制实施。
+Governance mechanisms must not rely on the Agent voluntarily following rules in its Prompt; they must be enforced on the execution path by the Runtime, Policy Engine, Authorization Engine, and Execution Service.
 
 ---
 
 # 2. Motivation
 
-## 2.1 从 Agent Security 到 Agent Governance
+## 2.1 From Agent Security to Agent Governance
 
-RFC-0017 建立了：
+RFC-0017 establishes:
 
 - Identity
 - Principal
@@ -70,21 +70,21 @@ RFC-0017 建立了：
 - Delegation
 - Trust
 
-这些机制回答：
+These mechanisms answer:
 
-**谁在执行操作，以及该主体是否拥有执行权限？**
+**Who is performing the operation, and does that principal have permission to perform it?**
 
-但它们并不完整回答：
+However, they do not fully answer:
 
-- 这个操作是否符合组织的风险容忍度？
-- 是否需要人工审批？
-- 当前策略是否允许 Agent 自主决策？
-- 是否违反业务约束？
-- 是否需要双人审批？
-- 是否可以在生产环境执行？
-- 策略更新是否经过充分测试？
+- Does this operation fall within the organization's risk tolerance?
+- Does it require human approval?
+- Does the current policy allow the Agent to decide autonomously?
+- Does it violate business constraints?
+- Does it require dual approval?
+- Can it be executed in the production environment?
+- Has the policy update been sufficiently tested?
 
-因此，需要在 Identity and Trust Plane 之上建立 Governance Plane。
+Therefore, a Governance Plane must be established above the Identity and Trust Plane.
 
 ## 2.2 Governance Plane
 
@@ -125,31 +125,31 @@ RFC-0017 建立了：
 
 ## 2.3 Design Goals
 
-本 RFC 的目标：
+The goals of this RFC are:
 
-1. 建立统一的风险分类体系。
-2. 明确 Agent 自主执行边界。
-3. 支持基于风险的人工审批。
-4. 支持单人、多人和职责分离审批。
-5. 支持策略版本管理和审批发布。
-6. 支持策略模拟、测试、灰度和回滚。
-7. 支持生产环境的全局暂停和紧急控制。
-8. 防止 Agent 通过任务拆分、委派或重试绕过治理。
-9. 支持长时间运行的 Agent 和 Workflow。
-10. 形成可审计、可解释、可恢复的治理闭环。
+1. Establish a unified risk classification framework.
+2. Define clear boundaries for autonomous Agent execution.
+3. Support risk-based human approval.
+4. Support single-person, multi-person, and separation-of-duties approval.
+5. Support policy version management and approval before publication.
+6. Support policy simulation, testing, canary rollout, and rollback.
+7. Support global pause and emergency control in production environments.
+8. Prevent Agents from bypassing governance through task fragmentation, delegation, or retries.
+9. Support long-running Agents and Workflows.
+10. Achieve an auditable, explainable, and recoverable governance loop.
 
 ## 2.4 Non-Goals
 
-本 RFC 不重新定义：
+This RFC does not redefine:
 
-- Agent Loop：RFC-0003。
-- Multi-Agent Orchestration：RFC-0005。
-- Execution Isolation：RFC-0006。
-- Memory Architecture：RFC-0007。
-- Workflow Execution：RFC-0015。
-- Identity and Authorization：RFC-0017。
+- Agent Loop: RFC-0003.
+- Multi-Agent Orchestration: RFC-0005.
+- Execution Isolation: RFC-0006.
+- Memory Architecture: RFC-0007.
+- Workflow Execution: RFC-0015.
+- Identity and Authorization: RFC-0017.
 
-本 RFC 定义这些模块如何接受治理约束和人工监督。
+This RFC defines how these modules accept governance constraints and human oversight.
 
 ---
 
@@ -157,54 +157,54 @@ RFC-0017 建立了：
 
 ## 3.1 Governance
 
-Governance 是对 Agent 的行为边界、授权规则、风险容忍度、审批要求和生产运行状态进行统一管理的机制。
+Governance is the mechanism for unified management of an Agent's behavior boundaries, authorization rules, risk tolerance, approval requirements, and production operational state.
 
 ## 3.2 Policy
 
-Policy 是描述系统允许、禁止或附加约束的规则集合。
+A Policy is a set of rules describing what the system permits, prohibits, or constrains.
 
-Policy 必须是可验证、可版本化和可审计的结构化对象。
+A Policy must be a verifiable, versionable, and auditable structured object.
 
 ## 3.3 Risk
 
-Risk 表示某个操作在特定上下文下可能造成的损害及其发生可能性。
+Risk represents the potential harm an operation may cause in a specific context and the likelihood of its occurrence.
 
-Risk 不等同于操作权限。
+Risk is not equivalent to operation permission.
 
-一个拥有合法权限的操作，仍然可能因为风险过高而需要审批。
+An operation for which the principal holds valid permission may still require approval because its risk is too high.
 
 ## 3.4 Human Oversight
 
-Human Oversight 是人类对 Agent 行为进行监督、审批、限制、暂停和干预的机制。
+Human Oversight is the mechanism by which humans supervise, approve, restrict, pause, and intervene in Agent behavior.
 
 ## 3.5 Approval
 
-Approval 是由具有相应权限的主体，对明确的操作请求作出的授权决定。
+Approval is an authorization decision made by a principal with the appropriate authority on a specific operation request.
 
-Approval 不是通用的永久权限，也不能自动扩大 Capability。
+Approval is not a general permanent permission and cannot automatically expand a Capability.
 
 ## 3.6 Behavior Boundary
 
-Behavior Boundary 是 Agent 可以自主行动的明确范围。
+A Behavior Boundary is the explicit scope within which an Agent can act autonomously.
 
-它包括：
+It includes:
 
-- 允许的任务类型
-- 允许的工具
-- 允许的数据范围
-- 允许的外部副作用
-- 允许的费用和资源消耗
-- 最大执行时间
-- 委派范围
-- 人工介入条件
+- Allowed task types
+- Allowed tools
+- Allowed data scopes
+- Allowed external side effects
+- Allowed cost and resource consumption
+- Maximum execution time
+- Delegation scope
+- Human intervention conditions
 
 ## 3.7 Governance Profile
 
-Governance Profile 是一组可复用的治理配置，用于定义某类 Agent、Tenant、Workflow 或环境的风险与监督要求。
+A Governance Profile is a reusable set of governance configurations used to define risk and oversight requirements for a class of Agents, Tenants, Workflows, or environments.
 
 ## 3.8 Production Governance
 
-Production Governance 是对生产环境中的 Agent、策略、工具、工作流和执行行为进行持续控制的机制。
+Production Governance is the mechanism for continuously controlling Agents, policies, tools, workflows, and execution behavior in production environments.
 
 ---
 
@@ -212,45 +212,45 @@ Production Governance 是对生产环境中的 Agent、策略、工具、工作�
 
 ## 4.1 Human Accountability
 
-人类组织或系统运营方必须对 Agent 的授权边界和治理策略负责。
+Human organizations or system operators must be responsible for the authorization boundaries and governance policies of Agents.
 
-不能将策略制定和风险接受责任转移给 Agent 自身。
+Responsibility for policy-making and risk acceptance must not be shifted to the Agent itself.
 
 ## 4.2 Policy Enforcement Outside the Model
 
-治理规则必须由外部 Policy Engine 强制执行。
+Governance rules must be enforced by an external Policy Engine.
 
-Prompt 中的安全说明不能代替实际的权限和执行控制。
+Safety instructions in a Prompt cannot substitute for actual permission and execution controls.
 
 ## 4.3 Risk-Based Autonomy
 
-自主程度应与风险水平匹配。
+The degree of autonomy must match the risk level.
 
-低风险操作可以自动执行，高风险操作必须受到更严格的约束。
+Low-risk operations may execute automatically; high-risk operations must be subject to stricter constraints.
 
 ## 4.4 Explicit Human Approval
 
-需要审批的操作必须明确暂停。
+Operations requiring approval must be explicitly paused.
 
-不得通过默认同意、审批超时自动放行或 Agent 自我确认的方式完成审批。
+Approval must not be completed through default consent, automatic release upon approval timeout, or Agent self-confirmation.
 
 ## 4.5 Separation of Duties
 
-策略制定、策略批准、策略发布和安全审计应支持职责分离。
+Policy-making, policy approval, policy publication, and security auditing should support separation of duties.
 
 ## 4.6 Immutable Approval Context
 
-人工审批必须绑定明确的请求内容、参数、资源、风险评估和策略版本。
+Human approval must be bound to the specific request content, parameters, resources, risk assessment, and policy version.
 
-审批后如果关键参数发生变化，原审批不得继续有效。
+If key parameters change after approval, the original approval must no longer remain valid.
 
 ## 4.7 Fail Closed
 
-治理系统无法确认安全状态时，不得自动允许高风险操作。
+When the governance system cannot confirm a safe state, it must not automatically allow high-risk operations.
 
 ## 4.8 Continuous Governance
 
-治理不仅发生在 Agent 启动时，还必须贯穿：
+Governance does not occur only at Agent startup; it must run throughout:
 
 - Agent Run
 - Tool Invocation
@@ -263,11 +263,11 @@ Prompt 中的安全说明不能代替实际的权限和执行控制。
 
 ## 4.9 Emergency Control
 
-平台必须能够快速暂停 Agent、撤销 Capability、冻结 Workflow 和启用紧急 Deny Policy。
+The platform must be able to rapidly pause Agents, revoke Capabilities, freeze Workflows, and enable an emergency Deny Policy.
 
 ## 4.10 Governance Must Be Testable
 
-Policy 必须能够通过模拟、测试和回归验证，而不是仅依赖人工阅读。
+Policies must be verifiable through simulation, testing, and regression validation rather than relying solely on manual review.
 
 ---
 
@@ -275,20 +275,20 @@ Policy 必须能够通过模拟、测试和回归验证，而不是仅依赖人�
 
 ## 5.1 Core Components
 
-| Component | 职责 |
+| Component | Responsibility |
 |---|---|
-| Governance Manager | 治理协调入口 |
-| Policy Registry | 策略注册和版本管理 |
-| Policy Lifecycle Manager | 策略生命周期 |
-| Policy Engine | 策略执行和决策 |
-| Risk Engine | 风险分类与评估 |
-| Approval Manager | 人工审批 |
-| Human Oversight Manager | 人工监督和干预 |
-| Behavior Boundary Manager | Agent 行为边界 |
-| Governance Profile Manager | 治理配置管理 |
-| Production Governance Manager | 生产环境治理 |
-| Emergency Control Manager | 紧急暂停和恢复 |
-| Governance Audit Manager | 治理审计 |
+| Governance Manager | Governance coordination entry point |
+| Policy Registry | Policy registration and version management |
+| Policy Lifecycle Manager | Policy lifecycle |
+| Policy Engine | Policy enforcement and decision-making |
+| Risk Engine | Risk classification and assessment |
+| Approval Manager | Human approval |
+| Human Oversight Manager | Human oversight and intervention |
+| Behavior Boundary Manager | Agent behavior boundaries |
+| Governance Profile Manager | Governance configuration management |
+| Production Governance Manager | Production environment governance |
+| Emergency Control Manager | Emergency pause and recovery |
+| Governance Audit Manager | Governance audit |
 
 ## 5.2 Governance Decision Pipeline
 
@@ -337,15 +337,15 @@ Governance Policy Evaluation
 
 ## 5.3 Decision Separation
 
-系统必须区分三个独立决策：
+The system must distinguish three independent decisions:
 
-| 决策层 | 解决的问题 |
+| Decision Layer | Question Addressed |
 |---|---|
-| Authorization | 主体是否拥有操作权限？ |
-| Governance | 操作是否符合当前治理规则？ |
-| Execution | 操作是否满足执行环境和资源约束？ |
+| Authorization | Does the principal have permission to perform the operation? |
+| Governance | Does the operation comply with current governance rules? |
+| Execution | Does the operation satisfy execution environment and resource constraints? |
 
-最终执行条件：
+Final execution condition:
 
 ```text
 Executable =
@@ -356,7 +356,7 @@ Executable =
   AND ExecutionPolicySatisfied
 ```
 
-如果治理要求审批，则必须先完成审批和重新验证。
+If governance requires approval, approval and revalidation must be completed first.
 
 ---
 
@@ -364,59 +364,59 @@ Executable =
 
 ## 6.1 Risk Model
 
-Risk Engine 负责判断一次 Agent 操作的风险。
+The Risk Engine is responsible for determining the risk of an Agent operation.
 
-风险评估必须结合：
+Risk assessment must consider:
 
-- 操作类型
-- 目标资源
-- 数据敏感度
-- 外部副作用
-- 可逆性
-- 影响范围
-- 金额或资源规模
-- 主体信任状态
-- 执行环境
-- 委派深度
-- 操作频率
-- 当前安全事件
+- Operation type
+- Target resource
+- Data sensitivity
+- External side effects
+- Reversibility
+- Scope of impact
+- Monetary or resource scale
+- Principal trust state
+- Execution environment
+- Delegation depth
+- Operation frequency
+- Current security incidents
 
-不能仅根据 Tool Name 或 Agent Prompt 判断风险。
+Risk must not be determined solely from the Tool Name or the Agent Prompt.
 
 ## 6.2 Risk Dimensions
 
-定义以下风险维度：
+The following risk dimensions are defined:
 
-| 维度 | 说明 |
+| Dimension | Description |
 |---|---|
-| Impact | 潜在损害程度 |
-| Likelihood | 发生概率或不确定性 |
-| Reversibility | 是否可以撤销 |
-| Scope | 影响范围 |
-| Sensitivity | 数据敏感程度 |
-| Externality | 对外部系统和第三方的影响 |
-| Financial Exposure | 资金或财务影响 |
-| Persistence | 操作是否产生长期影响 |
-| Autonomy | 操作是否由 Agent 独立决定 |
-| Uncertainty | 目标和后果是否明确 |
+| Impact | Degree of potential harm |
+| Likelihood | Probability of occurrence or uncertainty |
+| Reversibility | Whether the operation can be undone |
+| Scope | Scope of impact |
+| Sensitivity | Degree of data sensitivity |
+| Externality | Impact on external systems and third parties |
+| Financial Exposure | Financial or monetary impact |
+| Persistence | Whether the operation has long-term effects |
+| Autonomy | Whether the operation is decided independently by the Agent |
+| Uncertainty | Whether the objective and consequences are clear |
 
 ## 6.3 Risk Levels
 
-定义五级风险：
+Five risk levels are defined:
 
-| Level | 名称 | 典型场景 |
+| Level | Name | Typical Scenarios |
 |---|---|---|
-| R0 | Negligible | 无副作用的本地计算、格式转换 |
-| R1 | Low | 可逆的低影响读取、内部草稿生成 |
-| R2 | Moderate | 修改非关键内部数据、有限外部 API 操作 |
-| R3 | High | 生产数据修改、外部通信、重要配置变更 |
-| R4 | Critical | 大范围不可逆操作、重大财务或安全影响、核心生产控制 |
+| R0 | Negligible | Local computation and format conversion with no side effects |
+| R1 | Low | Reversible low-impact reads, internal draft generation |
+| R2 | Moderate | Modification of non-critical internal data, limited external API operations |
+| R3 | High | Production data modification, external communication, important configuration changes |
+| R4 | Critical | Large-scale irreversible operations, significant financial or security impact, core production control |
 
-风险等级表示治理强度，不表示 Agent 是否拥有权限。
+A risk level represents governance intensity, not whether the Agent holds permission.
 
 ## 6.4 Risk Classification Rules
 
-Risk Engine 应优先使用确定性规则：
+The Risk Engine should prioritize deterministic rules:
 
 ```text
 if operation is explicitly prohibited:
@@ -439,13 +439,13 @@ else:
     evaluate based on impact, scope and sensitivity
 ```
 
-规则必须可配置，且高风险下限不能被 Agent 自行降低。
+Rules must be configurable, and high-risk minimums must not be lowered by the Agent itself.
 
 ## 6.5 Risk Score
 
-可以使用数值评分辅助排序和风险分析，但不得将单一分数作为最终执行依据。
+A numeric score may be used to assist ranking and risk analysis, but a single score must not be used as the final basis for execution.
 
-例如：
+For example:
 
 ```text
 Risk Score =
@@ -457,20 +457,20 @@ Risk Score =
   + Weighted Uncertainty
 ```
 
-每个维度可以使用 0～5 的离散等级。
+Each dimension may use a discrete scale from 0 to 5.
 
-Risk Score 必须与 Risk Level 分开保存。
+Risk Score must be stored separately from Risk Level.
 
-以下情况必须采用规则覆盖：
+The following cases must use rule overrides:
 
-- 明确禁止的操作。
-- 涉及关键基础设施的操作。
-- 涉及高敏感数据的操作。
-- 未经授权的跨租户访问。
-- 未经批准的资金转移。
-- 身份、凭证和安全策略变更。
+- Explicitly prohibited operations.
+- Operations involving critical infrastructure.
+- Operations involving highly sensitive data.
+- Unauthorized cross-tenant access.
+- Unapproved funds transfers.
+- Identity, credential, and security policy changes.
 
-不得因为其他维度得分较低，就抵消这些硬性风险。
+These hard risks must not be offset by lower scores on other dimensions.
 
 ## 6.6 Risk Classification Object
 
@@ -522,18 +522,18 @@ Risk Score 必须与 Risk Level 分开保存。
 
 ## 6.7 Risk Reassessment
 
-以下情况必须重新评估风险：
+Risk must be reassessed in the following situations:
 
-- 请求参数发生变化。
-- 资源范围扩大。
-- 操作由可逆变为不可逆。
-- Agent 委派给新的 Agent。
-- Tool Provider 发生变化。
-- 执行环境发生变化。
-- Policy Version 变化。
-- 目标资源风险等级提高。
-- 操作超出原定预算。
-- 审批等待期间出现新的安全事件。
+- Request parameters change.
+- Resource scope expands.
+- An operation changes from reversible to irreversible.
+- The Agent delegates to a new Agent.
+- The Tool Provider changes.
+- The execution environment changes.
+- The Policy Version changes.
+- The risk level of the target resource increases.
+- The operation exceeds its original budget.
+- A new security incident occurs while waiting for approval.
 
 ---
 
@@ -541,9 +541,9 @@ Risk Score 必须与 Risk Level 分开保存。
 
 ## 7.1 Behavior Boundary Model
 
-每个 Agent 必须具有明确的 Behavior Boundary。
+Every Agent must have an explicit Behavior Boundary.
 
-Behavior Boundary 定义：
+A Behavior Boundary defines:
 
 ```text
 Agent
@@ -634,59 +634,59 @@ Agent
 
 ## 7.3 Default Behavior Boundaries
 
-新建 Agent 默认采用：
+New Agents use the following defaults:
 
-- 只允许明确声明的任务类型。
-- 只允许明确授权的 Tool 和 Skill。
-- 默认只读访问。
-- 禁止未经授权的外部副作用。
-- 禁止自行修改安全策略。
-- 禁止自行创建或扩大 Capability。
-- 禁止超出预算继续执行。
-- 禁止无限委派。
-- 高风险操作必须经过审批。
-- 无法确认执行边界时暂停。
+- Only explicitly declared task types are allowed.
+- Only explicitly authorized Tools and Skills are allowed.
+- Read-only access by default.
+- Unauthorized external side effects are prohibited.
+- Modifying security policies is prohibited.
+- Creating or expanding Capabilities is prohibited.
+- Continuing execution beyond the budget is prohibited.
+- Unlimited delegation is prohibited.
+- High-risk operations require approval.
+- Pause when the execution boundary cannot be confirmed.
 
 ## 7.4 Autonomy Profiles
 
-定义五种自主执行配置：
+Five autonomy profiles are defined:
 
-| Profile | 名称 | 行为 |
+| Profile | Name | Behavior |
 |---|---|---|
-| A0 | Observe | 只能读取和分析，不执行外部副作用 |
-| A1 | Assist | 可以生成草稿和建议，等待人工确认 |
-| A2 | Supervised | 在限定范围内执行，关键操作审批 |
-| A3 | Bounded Autonomous | 在严格预算和策略范围内自主执行 |
-| A4 | Restricted Critical | 仅允许少量预定义操作，其余全部需要人工审批 |
+| A0 | Observe | Can only read and analyze; does not perform external side effects |
+| A1 | Assist | Can generate drafts and suggestions and wait for human confirmation |
+| A2 | Supervised | Executes within a limited scope; critical operations require approval |
+| A3 | Bounded Autonomous | Executes autonomously within strict budgets and policy boundaries |
+| A4 | Restricted Critical | Only a small number of predefined operations are allowed; all others require human approval |
 
-A4 并不代表 Agent 获得更高权限，而是表示在特定关键任务中采取更严格的治理模式。
+A4 does not mean the Agent gains higher privileges; it indicates a stricter governance mode for specific critical tasks.
 
-Autonomy Profile 不能覆盖 RFC-0017 的授权约束。
+An Autonomy Profile cannot override the authorization constraints of RFC-0017.
 
 ## 7.5 Budget Controls
 
-Agent 必须支持以下预算：
+Agents must support the following budgets:
 
-- 最大运行时间
-- 最大模型调用次数
-- 最大 Token 数量
-- 最大工具调用次数
-- 最大外部 API 成本
-- 最大执行资源
-- 最大并发任务数
-- 最大委派深度
-- 最大委派 Agent 数量
-- 最大文件和数据访问范围
+- Maximum runtime
+- Maximum number of model calls
+- Maximum number of Tokens
+- Maximum number of tool calls
+- Maximum external API cost
+- Maximum execution resources
+- Maximum concurrent tasks
+- Maximum delegation depth
+- Maximum number of delegated Agents
+- Maximum file and data access scope
 
-预算耗尽后，Agent 必须停止相关操作或进入人工审批流程。
+When a budget is exhausted, the Agent must stop the related operation or enter the human approval process.
 
-不能自动通过增加预算来恢复执行。
+Execution must not be resumed automatically by increasing the budget.
 
 ## 7.6 Task Boundary
 
-Agent 的任务范围必须在 Agent Run 或 Workflow 启动时建立。
+The Agent's task scope must be established when the Agent Run or Workflow starts.
 
-任务范围至少包含：
+The task scope must include at least:
 
 - Task ID
 - Task Owner
@@ -701,9 +701,9 @@ Agent 的任务范围必须在 Agent Run 或 Workflow 启动时建立。
 - Approval Requirements
 - Stop Conditions
 
-Agent 不得自行改变任务的核心目标，以此获取额外权限。
+An Agent must not change the core objective of its task on its own in order to obtain additional permissions.
 
-如果任务目标发生实质变化，应创建新的治理决策。
+If the task objective changes substantially, a new governance decision must be created.
 
 ---
 
@@ -711,34 +711,34 @@ Agent 不得自行改变任务的核心目标，以此获取额外权限。
 
 ## 8.1 Human Oversight Modes
 
-系统支持四种人工监督模式：
+The system supports four human oversight modes:
 
-| Mode | 名称 | 说明 |
+| Mode | Name | Description |
 |---|---|---|
-| H0 | No Active Review | 低风险任务自动运行，保留审计 |
-| H1 | On-Demand Review | 达到指定条件时请求人工介入 |
-| H2 | Mandatory Approval | 特定操作执行前必须审批 |
-| H3 | Continuous Supervision | 关键任务需要持续人工监督 |
+| H0 | No Active Review | Low-risk tasks run automatically; auditing is retained |
+| H1 | On-Demand Review | Requests human intervention when specified conditions are met |
+| H2 | Mandatory Approval | Approval is required before specific operations are executed |
+| H3 | Continuous Supervision | Critical tasks require continuous human supervision |
 
-Human Oversight Mode 是监督要求，不是身份或权限等级。
+A Human Oversight Mode is an oversight requirement, not an identity or permission level.
 
 ## 8.2 Oversight Events
 
-以下事件可以触发人工监督：
+The following events may trigger human oversight:
 
-- 高风险操作。
-- 超出预算。
-- 访问敏感数据。
-- 跨租户操作。
-- 访问外部服务。
-- 重要生产环境变更。
-- 身份或权限变更。
-- Agent 委派超出既定范围。
-- Tool 输出与预期不一致。
-- Agent 多次执行失败。
-- 不确定的外部副作用。
-- 任务目标发生重大变化。
-- 检测到策略违规。
+- High-risk operations.
+- Exceeding the budget.
+- Accessing sensitive data.
+- Cross-tenant operations.
+- Accessing external services.
+- Important production environment changes.
+- Identity or permission changes.
+- Agent delegation beyond the established scope.
+- Tool output inconsistent with expectations.
+- Repeated execution failures by the Agent.
+- Uncertain external side effects.
+- Major changes to the task objective.
+- Detected policy violations.
 
 ## 8.3 Human Oversight Object
 
@@ -790,7 +790,7 @@ Human Oversight Mode 是监督要求，不是身份或权限等级。
 
 ## 8.4 Oversight Actions
 
-人工监督者可以：
+Human overseers can:
 
 - Approve
 - Reject
@@ -804,7 +804,7 @@ Human Oversight Mode 是监督要求，不是身份或权限等级。
 - Escalate to Security Administrator
 - Escalate to Tenant Administrator
 
-人工监督者不能仅凭一般审批权限解除平台级硬性禁止。
+Human overseers cannot lift platform-level hard prohibitions based solely on ordinary approval authority.
 
 ---
 
@@ -812,9 +812,9 @@ Human Oversight Mode 是监督要求，不是身份或权限等级。
 
 ## 9.1 Approval Model
 
-Approval 是一个绑定具体请求的、具有有效期的治理决定。
+An Approval is a governance decision bound to a specific request and having a validity period.
 
-审批对象必须包含：
+The approval object must include:
 
 - Request ID
 - Subject Principal
@@ -832,7 +832,7 @@ Approval 是一个绑定具体请求的、具有有效期的治理决定。
 - Expiration
 - Approval Requirements
 
-审批不是永久授权。
+Approval is not a permanent authorization.
 
 ## 9.2 Approval Object
 
@@ -891,7 +891,7 @@ Approval 是一个绑定具体请求的、具有有效期的治理决定。
 
 ## 9.3 Approval Decisions
 
-支持：
+The following are supported:
 
 - `:approved`
 - `:rejected`
@@ -900,7 +900,7 @@ Approval 是一个绑定具体请求的、具有有效期的治理决定。
 - `:cancelled`
 - `:revoked`
 
-审批必须记录：
+Approval must record:
 
 - Reviewer Identity
 - Reviewer Role
@@ -913,26 +913,26 @@ Approval 是一个绑定具体请求的、具有有效期的治理决定。
 
 ## 9.4 Approval Types
 
-| 类型 | 说明 |
+| Type | Description |
 |---|---|
-| Single Approval | 单人审批 |
-| Multi Approval | 多人审批 |
-| Quorum Approval | 达到指定人数 |
-| Sequential Approval | 按顺序审批 |
-| Dual Control | 双人控制 |
-| Separation of Duties | 发起人与审批人分离 |
-| Escalation Approval | 升级审批 |
+| Single Approval | Single-person approval |
+| Multi Approval | Multi-person approval |
+| Quorum Approval | Reaching a specified number of approvers |
+| Sequential Approval | Approval in sequence |
+| Dual Control | Two-person control |
+| Separation of Duties | Separation between requester and approver |
+| Escalation Approval | Escalated approval |
 
 ## 9.5 Separation of Duties
 
-对于高风险操作，支持以下规则：
+For high-risk operations, the following rules are supported:
 
-- 请求者不能批准自己的请求。
-- Agent Owner 不一定拥有审批权限。
-- Tenant Administrator 不能覆盖 Platform Hard Deny。
-- Policy Author 不应独立完成生产策略发布。
-- Security Administrator 的高权限操作需要额外审计。
-- 关键策略变更可以要求双人审批。
+- The requester cannot approve their own request.
+- An Agent Owner does not necessarily have approval authority.
+- A Tenant Administrator cannot override a Platform Hard Deny.
+- A Policy Author should not independently complete production policy publication.
+- High-privilege operations by a Security Administrator require additional auditing.
+- Critical policy changes may require two-person approval.
 
 ## 9.6 Approval State Machine
 
@@ -953,7 +953,7 @@ PENDING
    +----> CANCELLED
 ```
 
-审批通过后，还必须进入：
+After approval, it must also enter:
 
 ```text
 APPROVED
@@ -970,33 +970,33 @@ EXECUTION_PERMIT_ISSUED
 CONSUMED
 ```
 
-`APPROVED` 不等于 `EXECUTED`。
+`APPROVED` does not equal `EXECUTED`.
 
 ## 9.7 Approval Binding
 
-审批必须绑定不可变的操作请求。
+Approval must be bound to an immutable operation request.
 
-以下任何变化都必须重新评估：
+Any of the following changes requires reassessment:
 
-- 目标资源变化。
-- 关键参数变化。
-- 金额或资源规模变化。
-- 外部接收方变化。
-- Tool Provider 变化。
-- Agent Identity 变化。
-- Delegation Chain 变化。
-- Capability 变化。
-- Policy Version 发生安全相关变化。
+- Target resource changes.
+- Key parameters change.
+- Amount or resource scale changes.
+- External recipient changes.
+- Tool Provider changes.
+- Agent Identity changes.
+- Delegation Chain changes.
+- Capability changes.
+- Security-relevant changes to the Policy Version.
 
-请求参数必须经过规范化，然后计算参数摘要。
+Request parameters must be canonicalized, and then a parameter digest must be calculated.
 
-对于敏感数据，应使用适当的摘要和密钥管理方案，避免低熵敏感参数通过普通哈希被反向猜测。
+For sensitive data, appropriate digest and key management schemes should be used to prevent low-entropy sensitive parameters from being reverse-guessed through ordinary hashing.
 
 ## 9.8 Approval Timeout
 
-审批超时必须默认拒绝或保持暂停。
+An approval timeout must default to denial or remain paused.
 
-不能因为审批人未及时响应，就自动放行。
+Execution must not be automatically released merely because the approver did not respond in time.
 
 ## 9.9 Approval API
 
@@ -1026,7 +1026,7 @@ CONSUMED
 
 ## 10.1 Policy Lifecycle
 
-Policy 必须采用正式生命周期管理。
+Policies must use formal lifecycle management.
 
 ```text
 DRAFT
@@ -1059,7 +1059,7 @@ ACTIVE
   +----> ROLLED_BACK
 ```
 
-失败状态：
+Failure states:
 
 - `VALIDATION_FAILED`
 - `TEST_FAILED`
@@ -1122,80 +1122,80 @@ ACTIVE
 
 ## 10.3 Policy Versioning
 
-遵循 Semantic Versioning：
+Follow Semantic Versioning:
 
-- Major：不兼容的治理行为变更。
-- Minor：新增规则或新增约束能力。
-- Patch：不改变治理语义的修复。
+- Major: incompatible changes in governance behavior.
+- Minor: new rules or new constraint capabilities.
+- Patch: fixes that do not change governance semantics.
 
-每个发布版本必须不可变。
+Every published version must be immutable.
 
-Policy Alias：
+Policy Aliases:
 
 - `latest`
 - `stable`
 - `canary`
 - `previous`
 
-只能作为发布通道，不能作为 Agent Run 的最终策略引用。
+They may only serve as release channels and must not be used as the final policy reference for an Agent Run.
 
-Agent Run 必须绑定精确的 Policy Version。
+An Agent Run must bind to an exact Policy Version.
 
 ## 10.4 Policy Change Management
 
-任何生产策略变更必须包含：
+Every production policy change must include:
 
-1. 变更原因。
-2. 影响范围。
-3. 风险评估。
-4. 变更前后差异。
-5. 测试结果。
-6. 兼容性分析。
-7. 审批记录。
-8. 回滚方案。
-9. 负责人。
-10. 生效时间。
+1. Reason for the change.
+2. Scope of impact.
+3. Risk assessment.
+4. Difference between before and after the change.
+5. Test results.
+6. Compatibility analysis.
+7. Approval records.
+8. Rollback plan.
+9. Owner.
+10. Effective time.
 
 ## 10.5 Policy Simulation
 
-Policy 在进入生产环境前必须支持模拟。
+Policies must support simulation before entering the production environment.
 
-模拟应回答：
+Simulation should answer:
 
-- 新策略会允许哪些操作？
-- 新策略会拒绝哪些操作？
-- 哪些操作需要人工审批？
-- 与旧策略相比，授权范围扩大了多少？
-- 是否影响已有 Agent？
-- 是否影响现有 Workflow？
-- 是否存在潜在策略冲突？
-- 是否引入跨租户访问风险？
+- Which operations will the new policy allow?
+- Which operations will the new policy deny?
+- Which operations require human approval?
+- How much has the authorization scope expanded compared with the old policy?
+- Does it affect existing Agents?
+- Does it affect existing Workflows?
+- Are there potential policy conflicts?
+- Does it introduce cross-tenant access risks?
 
-模拟结果不得直接产生生产权限。
+Simulation results must not directly grant production permissions.
 
 ## 10.6 Policy Shadow Mode
 
-支持 Shadow Mode：
+Shadow Mode is supported:
 
-- 新 Policy 接收真实请求上下文。
-- 计算新 Policy 决策。
-- 不影响当前生产执行决策。
-- 对比旧 Policy 和新 Policy 的结果。
-- 记录差异。
-- 用于发现误拒绝和潜在误放行。
+- The new Policy receives real request contexts.
+- It computes new Policy decisions.
+- It does not affect current production execution decisions.
+- It compares the results of the old Policy and the new Policy.
+- It records differences.
+- It is used to discover false denials and potential false allows.
 
-Shadow Mode 不得执行新策略独有的副作用。
+Shadow Mode must not execute side effects unique to the new policy.
 
 ## 10.7 Policy Rollout
 
-支持：
+The following are supported:
 
 - Development
 - Staging
 - Canary
 - Production
 
-Canary 可以按以下维度分流：
+Canary can be split by the following dimensions:
 
 - Tenant
 - Agent
@@ -1204,19 +1204,19 @@ Canary 可以按以下维度分流：
 - Tool Category
 - Runtime Group
 
-生产发布必须设置明确的停止条件。
+Production releases must have explicit stop conditions.
 
 ## 10.8 Policy Rollback
 
-回滚必须恢复到一个已验证的策略版本。
+A rollback must restore a previously validated policy version.
 
-但是：
+However:
 
-- 已经撤销的凭证不能因策略回滚恢复。
-- 已经撤销的 Capability 不能自动恢复。
-- 紧急安全 Deny 不能因为普通策略回滚而被解除。
-- 已执行的外部副作用不能通过策略回滚自动撤销。
-- 回滚操作必须产生独立审计事件。
+- Credentials that have been revoked cannot be restored by a policy rollback.
+- Revoked Capabilities cannot be automatically restored.
+- An emergency security Deny cannot be lifted by an ordinary policy rollback.
+- External side effects that have already occurred cannot be automatically undone by a policy rollback.
+- Rollback operations must produce independent audit events.
 
 ---
 
@@ -1224,9 +1224,9 @@ Canary 可以按以下维度分流：
 
 ## 11.1 Purpose
 
-Governance Profile 用于将一组风险规则、监督要求和行为边界组合成可复用配置。
+A Governance Profile combines a set of risk rules, oversight requirements, and behavior boundaries into a reusable configuration.
 
-例如：
+For example:
 
 - Personal Assistant Profile
 - Research Agent Profile
@@ -1236,7 +1236,7 @@ Governance Profile 用于将一组风险规则、监督要求和行为边界组�
 - Financial Operations Profile
 - Security Administration Profile
 
-这些 Profile 是治理模板，不是权限授予对象。
+These Profiles are governance templates, not objects that grant permissions.
 
 ## 11.2 Governance Profile Object
 
@@ -1297,20 +1297,20 @@ Task Governance Profile
 Action-specific Constraints
 ```
 
-低层 Profile 只能进一步收紧高层限制。
+Lower-level Profiles may only further tighten higher-level restrictions.
 
 ## 11.4 Example Profiles
 
-| Profile | 自主模式 | 监督模式 | 典型用途 |
+| Profile | Autonomy Mode | Oversight Mode | Typical Use |
 |---|---|---|---|
-| Research | A3 | H1 | 公开资料研究 |
-| Coding | A2 | H1/H2 | 代码生成和受限测试 |
-| Data Analysis | A3 | H1 | 非敏感数据分析 |
-| Production Ops | A1/A2 | H2 | 生产运维 |
-| Financial Ops | A1 | H2/H3 | 财务相关操作 |
-| Security Admin | A0/A1 | H3 | 安全管理 |
+| Research | A3 | H1 | Public information research |
+| Coding | A2 | H1/H2 | Code generation and restricted testing |
+| Data Analysis | A3 | H1 | Non-sensitive data analysis |
+| Production Ops | A1/A2 | H2 | Production operations |
+| Financial Ops | A1 | H2/H3 | Financial operations |
+| Security Admin | A0/A1 | H3 | Security administration |
 
-实际权限仍然由 RFC-0017 决定。
+Actual permissions are still determined by RFC-0017.
 
 ---
 
@@ -1318,7 +1318,7 @@ Action-specific Constraints
 
 ## 12.1 Governed Action
 
-所有具有实际影响的 Agent 操作都必须具有统一的治理描述。
+Every Agent operation with actual impact must have a unified governance description.
 
 ```lisp
 (defclass governed-action ()
@@ -1365,7 +1365,7 @@ Action-specific Constraints
 
 ## 12.2 Action Categories
 
-建议将操作分为：
+Operations are recommended to be classified as:
 
 - Read
 - Compute
@@ -1380,11 +1380,11 @@ Action-specific Constraints
 - Configure
 - Administer
 
-具体风险由 Resource、Action 和 Context 共同决定。
+Specific risk is determined jointly by Resource, Action, and Context.
 
 ## 12.3 Governance Enforcement Point
 
-治理检查必须在执行入口进行，而不能只在 Agent Planner 中进行。
+Governance checks must occur at the execution entry point, not only in the Agent Planner.
 
 ```text
 Agent Planner
@@ -1410,13 +1410,13 @@ Execution Service
 Execution Backend
 ```
 
-对于 Memory、Artifact、Workflow 和 Agent Handoff，也必须在相应的资源访问入口设置治理检查。
+For Memory, Artifact, Workflow, and Agent Handoff, governance checks must also be placed at the corresponding resource access entry points.
 
 ## 12.4 No Hidden Side Effects
 
-Tool 必须声明副作用。
+Tools must declare their side effects.
 
-例如：
+For example:
 
 ```lisp
 (define-tool publish-document
@@ -1429,11 +1429,11 @@ Tool 必须声明副作用。
    :approval-required t))
 ```
 
-Tool 声明是风险评估输入，不能作为降低风险的依据。
+Tool declarations are inputs to risk assessment and must not be used as a basis for lowering risk.
 
-运行时还应检查实际执行路径是否符合声明。
+The runtime should also check whether the actual execution path matches the declaration.
 
-未知副作用必须按不确定风险处理，不能默认归入低风险。
+Unknown side effects must be treated as uncertain risk and must not default to low risk.
 
 ---
 
@@ -1441,7 +1441,7 @@ Tool 声明是风险评估输入，不能作为降低风险的依据。
 
 ## 13.1 Governance Propagation
 
-父 Agent 向子 Agent 委派任务时，必须同时传递治理上下文。
+When a parent Agent delegates a task to a child Agent, it must also pass the governance context.
 
 ```text
 Parent Agent
@@ -1457,23 +1457,23 @@ Parent Agent
 Child Agent
 ```
 
-子 Agent 不得通过自己的 Governance Profile 放宽父 Agent 的约束。
+A child Agent must not relax the parent Agent's constraints through its own Governance Profile.
 
 ## 13.2 Risk Aggregation
 
-多 Agent 工作流不能只评估单个 Tool 的风险。
+A multi-Agent workflow must not evaluate only the risk of individual Tools.
 
-还必须评估：
+It must also evaluate:
 
-- 整体任务风险
-- 多个子任务的累计风险
-- 共享资源影响
-- 委派链长度
-- 多个外部副作用的组合
-- 跨 Agent 数据流
-- 汇总结果对外发布的影响
+- Overall task risk
+- Cumulative risk of multiple subtasks
+- Shared resource impact
+- Delegation chain length
+- Combinations of multiple external side effects
+- Cross-Agent data flows
+- Impact of publishing aggregated results externally
 
-例如：
+For example:
 
 ```text
 Agent A:
@@ -1486,15 +1486,15 @@ Agent C:
   Publish Report
 ```
 
-单独读取和转换可能风险较低，但最终公开发布可能属于高风险操作。
+Reading and transformation alone may have lower risk, but final public publication may be a high-risk operation.
 
-因此必须对 Workflow 整体和关键节点分别评估。
+Therefore, the Workflow as a whole and its critical nodes must be evaluated separately.
 
 ## 13.3 Anti-Fragmentation
 
-Agent 不得通过拆分任务绕过风险控制。
+An Agent must not bypass risk controls by splitting tasks.
 
-例如：
+For example:
 
 ```text
 Transfer 1: $500
@@ -1502,9 +1502,9 @@ Transfer 2: $500
 Transfer 3: $500
 ```
 
-不能因为每次操作金额较小，就忽略累计金额和任务关联性。
+The cumulative amount and task correlation must not be ignored merely because each individual operation has a small amount.
 
-Governance Manager 应支持：
+The Governance Manager should support:
 
 - Task Correlation
 - Cumulative Risk
@@ -1513,24 +1513,24 @@ Governance Manager 应支持：
 - Related Action Detection
 - Approval Reuse Detection
 
-关联操作的聚合规则必须明确，避免仅凭模糊相似性错误合并无关任务。
+Aggregation rules for related operations must be explicit, avoiding incorrectly merging unrelated tasks based solely on vague similarity.
 
 ## 13.4 Approval Inheritance
 
-子 Agent 可以继承父任务的治理约束，但不能自动继承父 Agent 的审批结果。
+A child Agent may inherit the governance constraints of the parent task, but cannot automatically inherit the parent Agent's approval results.
 
-审批是否覆盖子 Agent 的具体操作，必须由 Approval Policy 明确规定，并且仍然要验证：
+Whether an approval covers a child Agent's specific operation must be explicitly specified by the Approval Policy, and the following must still be validated:
 
-- 目标资源
-- 操作参数
-- 执行主体
-- 委派关系
-- 风险等级
-- 审批有效期
+- Target resource
+- Operation parameters
+- Execution principal
+- Delegation relationship
+- Risk level
+- Approval validity period
 
 ## 13.5 Cross-Agent Stop Propagation
 
-以下事件必须支持跨 Agent 传播：
+The following events must support cross-Agent propagation:
 
 - Parent Agent Suspended
 - Parent Capability Revoked
@@ -1539,9 +1539,9 @@ Governance Manager 应支持：
 - Workflow Cancelled
 - Emergency Policy Activated
 
-子 Agent 应在下一次安全检查时停止受影响操作。
+Child Agents should stop affected operations at their next security check.
 
-对于正在执行的外部副作用，必须进入状态核实流程，不能盲目重复执行或假定已经撤销。
+For external side effects currently being executed, a status reconciliation process must be entered; they must not be blindly repeated or assumed to have been undone.
 
 ---
 
@@ -1549,9 +1549,9 @@ Governance Manager 应支持：
 
 ## 14.1 Long-Running Governance
 
-对于跨越数分钟、数小时甚至数天的 Agent Run 和 Workflow，治理状态不能只在启动时检查一次。
+For Agent Runs and Workflows spanning minutes, hours, or even days, governance state must not be checked only once at startup.
 
-必须支持：
+The following must be supported:
 
 - Periodic Revalidation
 - Policy Change Detection
@@ -1564,7 +1564,7 @@ Governance Manager 应支持：
 
 ## 14.2 Governance Checkpoints
 
-建议在以下节点建立治理检查点：
+Governance checkpoints are recommended at the following points:
 
 1. Agent Run Start
 2. Task Plan Accepted
@@ -1579,18 +1579,18 @@ Governance Manager 应支持：
 
 ## 14.3 Policy Update During Execution
 
-Agent Run 可以绑定启动时的 Policy Snapshot，但必须同时遵守：
+An Agent Run may bind to the Policy Snapshot from startup, but must simultaneously comply with:
 
-- 紧急 Deny。
-- 身份撤销。
-- Capability 撤销。
-- Tenant 停用。
-- 委派撤销。
-- 适用的强制安全策略更新。
+- Emergency Deny.
+- Identity revocation.
+- Capability revocation.
+- Tenant suspension.
+- Delegation revocation.
+- Applicable mandatory security policy updates.
 
-一般性非安全策略变更可以按照兼容性规则在后续执行节点生效。
+General non-security policy changes may take effect at subsequent execution points according to compatibility rules.
 
-系统必须明确区分：
+The system must clearly distinguish:
 
 - Snapshot-bound Policy
 - Live Security Override
@@ -1599,7 +1599,7 @@ Agent Run 可以绑定启动时的 Policy Snapshot，但必须同时遵守：
 
 ## 14.4 Unknown Execution Outcome
 
-如果外部操作已经提交，但系统没有收到明确结果：
+If an external operation has been submitted but the system has not received a definite result:
 
 ```text
 EXECUTION_UNKNOWN
@@ -1614,9 +1614,9 @@ RECONCILIATION_REQUIRED
        +----> MANUAL_REVIEW
 ```
 
-不得因为超时而自动重试可能造成重复副作用的操作。
+Operations that may cause duplicate side effects must not be retried automatically because of a timeout.
 
-这一机制与 RFC-0009 的持久化恢复机制和 RFC-0006 的 `INDETERMINATE` 执行语义保持一致。
+This mechanism is consistent with the durable recovery mechanism in RFC-0009 and the `INDETERMINATE` execution semantics in RFC-0006.
 
 ---
 
@@ -1624,7 +1624,7 @@ RECONCILIATION_REQUIRED
 
 ## 15.1 Environment Model
 
-定义：
+The following environments are defined:
 
 - Development
 - Test
@@ -1632,38 +1632,38 @@ RECONCILIATION_REQUIRED
 - Canary
 - Production
 
-每个环境具有独立 Governance Profile 和 Policy Binding。
+Each environment has an independent Governance Profile and Policy Binding.
 
-生产环境必须具有更严格的：
+The production environment must have stricter:
 
-- 身份验证
-- 权限管理
-- 审批要求
-- 风险阈值
-- 执行隔离
-- 审计保留
-- 变更控制
+- Authentication
+- Permission management
+- Approval requirements
+- Risk thresholds
+- Execution isolation
+- Audit retention
+- Change control
 
 ## 15.2 Production Agent Registration
 
-生产 Agent 必须完成：
+Production Agents must complete:
 
-1. Agent Identity 注册。
-2. Tenant 绑定。
-3. Agent Owner 指定。
-4. Governance Profile 绑定。
-5. Behavior Boundary 配置。
-6. Capability Policy 绑定。
-7. Tool 和 Skill 审核。
-8. 风险评估。
-9. 测试验证。
-10. 生产发布审批。
+1. Agent Identity registration.
+2. Tenant binding.
+3. Agent Owner designation.
+4. Governance Profile binding.
+5. Behavior Boundary configuration.
+6. Capability Policy binding.
+7. Tool and Skill review.
+8. Risk assessment.
+9. Test validation.
+10. Production release approval.
 
 ## 15.3 Production Release
 
-Agent Definition、Skill、Tool、Workflow 和 Policy 的生产发布必须具有独立版本和发布记录。
+Production releases of Agent Definitions, Skills, Tools, Workflows, and Policies must have independent versions and release records.
 
-发布流程：
+Release process:
 
 ```text
 DEVELOPMENT
@@ -1687,11 +1687,11 @@ CANARY
 PRODUCTION
 ```
 
-Agent Definition 更新不能自动扩大现有 Agent Identity 的权限。
+An Agent Definition update must not automatically expand the permissions of an existing Agent Identity.
 
 ## 15.4 Production Guardrails
 
-生产环境必须支持：
+The production environment must support:
 
 - Agent Allowlist
 - Tool Allowlist
@@ -1708,7 +1708,7 @@ Agent Definition 更新不能自动扩大现有 Agent Identity 的权限。
 
 ## 15.5 Change Management
 
-生产环境变更必须记录：
+Production environment changes must record:
 
 - Change ID
 - Change Owner
@@ -1721,22 +1721,22 @@ Agent Definition 更新不能自动扩大现有 Agent Identity 的权限。
 - Deployment Result
 - Rollback Reference
 
-高风险变更应支持双人审批和变更窗口。
+High-risk changes should support two-person approval and change windows.
 
 ## 15.6 Production Readiness
 
-Agent 进入生产环境前，必须提供：
+Before an Agent enters the production environment, it must provide:
 
-- 明确的业务责任人。
-- 明确的安全责任人。
-- 已验证的行为边界。
-- 已验证的工具和技能。
-- 已测试的失败处理。
-- 已配置的预算和限流。
-- 已配置的紧急停止机制。
-- 可观测的运行指标。
-- 可审计的操作记录。
-- 可执行的回滚方案。
+- A clear business owner.
+- A clear security owner.
+- A validated behavior boundary.
+- Validated tools and skills.
+- Tested failure handling.
+- Configured budgets and rate limits.
+- A configured emergency stop mechanism.
+- Observable runtime metrics.
+- Auditable operation records.
+- An executable rollback plan.
 
 ---
 
@@ -1744,31 +1744,31 @@ Agent 进入生产环境前，必须提供：
 
 ## 16.1 Emergency Controls
 
-平台必须提供以下控制：
+The platform must provide the following controls:
 
-| Control | 作用 |
+| Control | Function |
 |---|---|
-| Pause Agent | 暂停 Agent |
-| Stop Agent Run | 停止某次执行 |
-| Freeze Workflow | 冻结 Workflow |
-| Disable Tool | 禁用 Tool |
-| Disable Skill | 禁用 Skill |
-| Revoke Capability | 撤销权限 |
-| Revoke Delegation | 撤销委派 |
-| Suspend Tenant | 暂停 Tenant |
-| Emergency Deny | 发布紧急拒绝规则 |
-| Runtime Isolation | 隔离 Runtime |
+| Pause Agent | Pause an Agent |
+| Stop Agent Run | Stop a specific execution |
+| Freeze Workflow | Freeze a Workflow |
+| Disable Tool | Disable a Tool |
+| Disable Skill | Disable a Skill |
+| Revoke Capability | Revoke a permission |
+| Revoke Delegation | Revoke a delegation |
+| Suspend Tenant | Suspend a Tenant |
+| Emergency Deny | Publish an emergency deny rule |
+| Runtime Isolation | Isolate a Runtime |
 
 ## 16.2 Kill Switch Levels
 
-定义：
+The following levels are defined:
 
-- K0：单个 Tool 或 Skill。
-- K1：单个 Agent Run。
-- K2：单个 Agent。
-- K3：Tenant。
-- K4：Runtime Group。
-- K5：整个 Platform。
+- K0: A single Tool or Skill.
+- K1: A single Agent Run.
+- K2: A single Agent.
+- K3: A Tenant.
+- K4: A Runtime Group.
+- K5: The entire Platform.
 
 ## 16.3 Emergency Control State Machine
 
@@ -1799,33 +1799,33 @@ NORMAL
 
 ## 16.4 Emergency Authority
 
-紧急控制权限应由独立 Governance Policy 管理。
+Emergency control authority should be managed by an independent Governance Policy.
 
-必须明确：
+The following must be explicitly defined:
 
-- 谁可以触发紧急暂停。
-- 谁可以撤销身份和 Capability。
-- 谁可以发布 Emergency Deny。
-- 谁可以解除暂停。
-- 是否需要双人确认。
-- 哪些操作允许单人紧急执行。
-- 恢复前需要哪些验证。
+- Who can trigger an emergency pause.
+- Who can revoke identities and Capabilities.
+- Who can publish an Emergency Deny.
+- Who can lift a pause.
+- Whether two-person confirmation is required.
+- Which operations may be executed by a single person in an emergency.
+- What validation is required before recovery.
 
-紧急停止可以采用快速单人触发，但恢复生产必须经过更严格的检查和审批。
+Emergency stop may use rapid single-person triggering, but restoring production must undergo stricter checks and approval.
 
 ## 16.5 Emergency Execution Semantics
 
-暂停 Agent 不一定能够立即停止已经提交给外部系统的操作。
+Pausing an Agent may not immediately stop operations already submitted to external systems.
 
-因此系统必须区分：
+Therefore, the system must distinguish:
 
-- 未开始的操作：直接阻止。
-- 尚未提交的操作：尝试取消。
-- 已提交的操作：查询执行状态。
-- 无法确定状态的操作：进入人工核查。
-- 可补偿操作：按照明确的补偿流程处理。
+- Operations not yet started: block directly.
+- Operations not yet submitted: attempt cancellation.
+- Operations already submitted: query execution status.
+- Operations whose status cannot be determined: enter manual investigation.
+- Compensable operations: handle according to an explicit compensation process.
 
-不得将“停止 Agent”描述为“撤销所有已产生的外部副作用”。
+Stopping an Agent must not be described as revoking all external side effects that have already occurred.
 
 ---
 
@@ -1833,7 +1833,7 @@ NORMAL
 
 ## 17.1 New DSL Forms
 
-扩展 RFC-0008：
+Extend RFC-0008:
 
 - `define-governance-profile`
 - `define-risk-policy`
@@ -1919,7 +1919,7 @@ NORMAL
      :security-review t))))
 ```
 
-这里的 `:critical` 规则并不意味着可以通过双人审批解除任何禁止操作。明确禁止的行为仍然必须拒绝。
+The `:critical` rule here does not mean that any prohibited operation can be lifted through dual approval. Explicitly prohibited behavior must still be denied.
 
 ## 17.5 Define Behavior Boundary
 
@@ -1971,7 +1971,7 @@ NORMAL
      :expected :deny))))
 ```
 
-DSL 只负责定义和验证治理对象，不直接执行生产变更或签发 Capability。
+The DSL is only responsible for defining and validating governance objects; it does not directly execute production changes or issue Capabilities.
 
 ---
 
@@ -2095,53 +2095,53 @@ DSL 只负责定义和验证治理对象，不直接执行生产变更或签发 
 
 ## 19.1 PostgreSQL Tables
 
-建议增加：
+It is recommended to add:
 
-| Table | 用途 |
+| Table | Purpose |
 |---|---|
-| `governance_profiles` | 治理配置 |
-| `governance_profile_versions` | 配置版本 |
-| `behavior_boundaries` | Agent 行为边界 |
-| `risk_policies` | 风险策略 |
-| `risk_assessments` | 风险评估 |
-| `risk_factors` | 风险因素 |
-| `approval_policies` | 审批策略 |
-| `approval_requests` | 审批请求 |
-| `approval_records` | 审批结果 |
-| `oversight_sessions` | 人工监督会话 |
-| `oversight_events` | 人工监督事件 |
-| `governance_policies` | 治理策略 |
-| `governance_policy_versions` | 策略版本 |
-| `policy_reviews` | 策略评审 |
-| `policy_simulations` | 策略模拟 |
-| `policy_deployments` | 策略发布 |
-| `policy_rollbacks` | 策略回滚 |
-| `production_changes` | 生产变更 |
-| `emergency_controls` | 紧急控制记录 |
-| `governance_audit_events` | 治理审计 |
-| `agent_budget_usage` | Agent 预算使用 |
+| `governance_profiles` | Governance configuration |
+| `governance_profile_versions` | Configuration versions |
+| `behavior_boundaries` | Agent behavior boundaries |
+| `risk_policies` | Risk policies |
+| `risk_assessments` | Risk assessments |
+| `risk_factors` | Risk factors |
+| `approval_policies` | Approval policies |
+| `approval_requests` | Approval requests |
+| `approval_records` | Approval results |
+| `oversight_sessions` | Human oversight sessions |
+| `oversight_events` | Human oversight events |
+| `governance_policies` | Governance policies |
+| `governance_policy_versions` | Policy versions |
+| `policy_reviews` | Policy reviews |
+| `policy_simulations` | Policy simulations |
+| `policy_deployments` | Policy deployments |
+| `policy_rollbacks` | Policy rollbacks |
+| `production_changes` | Production changes |
+| `emergency_controls` | Emergency control records |
+| `governance_audit_events` | Governance audits |
+| `agent_budget_usage` | Agent budget usage |
 
 ## 19.2 Persistence Requirements
 
-必须支持：
+The following must be supported:
 
-- Policy Version 不可变。
-- Approval Request 不可变。
-- Approval Decision 追加记录。
-- Risk Assessment 保留历史版本。
-- Governance Profile 版本化。
-- Emergency Control 状态持久化。
-- Agent Run 恢复时重新验证安全上下文。
-- 策略发布和 Outbox Event 原子提交。
-- 审批和执行状态可独立恢复。
+- Policy Versions are immutable.
+- Approval Requests are immutable.
+- Approval Decisions are appended records.
+- Risk Assessments retain historical versions.
+- Governance Profiles are versioned.
+- Emergency Control state is persisted.
+- Security context is revalidated when an Agent Run recovers.
+- Policy publication and Outbox Events are committed atomically.
+- Approval and execution state can be recovered independently.
 
 ## 19.3 Approval Consistency
 
-审批系统必须采用持久化状态机。
+The approval system must use a durable state machine.
 
-不允许只使用 Runtime 内存中的 Boolean 标记来表示审批成功。
+A Boolean flag in Runtime memory alone must not be used to represent approval success.
 
-Approval Request 和 Approval Decision 必须能够在 Runtime 重启后恢复。
+Approval Requests and Approval Decisions must be recoverable after a Runtime restart.
 
 ---
 
@@ -2201,7 +2201,7 @@ emergency.recovery.validated
 
 ## 20.2 Audit Fields
 
-每条治理事件至少包含：
+Each governance event must include at least:
 
 ```text
 event_id
@@ -2227,21 +2227,21 @@ environment
 
 ## 20.3 Audit Requirements
 
-治理审计必须能够回答：
+Governance auditing must be able to answer:
 
-- 谁发起了操作？
-- 哪个 Agent 执行了操作？
-- 当时适用哪个 Policy Version？
-- 为什么被允许或拒绝？
-- 是否经过人工审批？
-- 谁批准了操作？
-- 批准的具体参数是什么？
-- 最终是否执行成功？
-- 是否发生了副作用？
-- 是否触发紧急控制？
-- 是否发生了策略变更？
+- Who initiated the operation?
+- Which Agent executed the operation?
+- Which Policy Version applied at the time?
+- Why was it allowed or denied?
+- Was human approval obtained?
+- Who approved the operation?
+- What specific parameters were approved?
+- Did execution ultimately succeed?
+- Did side effects occur?
+- Was emergency control triggered?
+- Did a policy change occur?
 
-审计记录采用追加式设计，不能由 Agent 或普通管理员直接修改。
+Audit records use an append-only design and must not be directly modified by Agents or ordinary administrators.
 
 ---
 
@@ -2249,9 +2249,9 @@ environment
 
 ## 21.1 Governance Threat Model
 
-| 威胁 | 防御 |
+| Threat | Defense |
 |---|---|
-| Agent Prompt Injection | 外部 Policy Enforcement |
+| Agent Prompt Injection | External Policy Enforcement |
 | Approval Bypass | Approval Binding |
 | Task Fragmentation | Cumulative Risk Aggregation |
 | Delegation Abuse | Governance Propagation |
@@ -2268,40 +2268,40 @@ environment
 
 ## 21.2 Policy Injection Protection
 
-Policy 必须是受控的结构化对象。
+Policies must be controlled structured objects.
 
-以下内容不能直接成为有效治理策略：
+The following must not directly become effective governance policies:
 
-- Agent 自然语言指令。
-- Skill Description。
-- Tool Description。
-- 外部 MCP 返回的策略建议。
-- 模型生成的审批结果。
-- 未经过验证的 Marketplace Policy Package。
+- Agent natural-language instructions.
+- Skill Description.
+- Tool Description.
+- Policy suggestions returned by external MCP.
+- Model-generated approval results.
+- Unverified Marketplace Policy Packages.
 
-Agent 可以提出 Policy Change Request，但不能自行激活策略。
+An Agent may submit a Policy Change Request, but cannot activate a policy itself.
 
 ## 21.3 Approval Abuse Prevention
 
-必须防止：
+The following must be prevented:
 
-- 重复消费审批。
-- 修改参数后复用审批。
-- 使用其他 Agent 的审批。
-- 将某次审批转移到其他 Tenant。
-- 超过审批有效期继续执行。
-- 利用并发重复提交同一审批。
-- 将审批用于未经批准的资源。
+- Reusing a consumed approval.
+- Reusing an approval after modifying parameters.
+- Using another Agent's approval.
+- Transferring an approval to another Tenant.
+- Continuing execution beyond the approval's validity period.
+- Concurrently submitting the same approval repeatedly.
+- Using an approval for an unapproved resource.
 
-Execution Permit 应具有唯一 ID、明确的调用范围和一次性或受控消费语义。
+An Execution Permit should have a unique ID, an explicit invocation scope, and one-time or controlled consumption semantics.
 
 ## 21.4 Risk Manipulation Protection
 
-风险评估不能完全依赖 Tool 自报的风险等级。
+Risk assessment must not rely entirely on the risk level self-reported by a Tool.
 
-Risk Engine 应从 Resource Classification、Action Semantics、Execution Context 和历史行为中独立计算风险下限。
+The Risk Engine should independently compute a risk floor from Resource Classification, Action Semantics, Execution Context, and historical behavior.
 
-对于未知或无法验证的操作，应进入更严格的治理路径。
+Unknown or unverifiable operations should enter a stricter governance path.
 
 ---
 
@@ -2350,7 +2350,7 @@ governance-state-indeterminate
 
 ## 22.2 Restarts
 
-可以支持：
+The following may be supported:
 
 - `request-human-approval`
 - `narrow-action-scope`
@@ -2363,7 +2363,7 @@ governance-state-indeterminate
 - `rollback-policy`
 - `enter-manual-review`
 
-不能通过 Restart 绕过硬性 Deny、审批要求或身份授权检查。
+Restarts must not be used to bypass hard Deny, approval requirements, or identity authorization checks.
 
 ---
 
@@ -2402,11 +2402,11 @@ emergency_control_total
 emergency_propagation_latency_seconds
 ```
 
-指标应避免直接使用高基数的 Agent ID、Approval ID 或 Resource ID 作为默认标签。
+Metrics should avoid using high-cardinality Agent IDs, Approval IDs, or Resource IDs directly as default labels.
 
 ## 23.2 Governance Dashboard
 
-Workbench 应提供：
+The Workbench should provide:
 
 1. Governance Overview
 2. Agent Autonomy Profiles
@@ -2426,7 +2426,7 @@ Workbench 应提供：
 
 ## 23.3 Explainability
 
-每个 Governance Decision 必须提供结构化解释：
+Every Governance Decision must provide a structured explanation:
 
 ```text
 Decision: REQUIRE_APPROVAL
@@ -2456,13 +2456,13 @@ Constraints:
   - Execution permit expires in 5 minutes
 ```
 
-解释内容必须基于实际策略和决策记录，不能由模型事后编造。
+The explanation must be based on actual policies and decision records and must not be fabricated by a model after the fact.
 
 ---
 
 # 24. Testing and Reliability
 
-所有测试纳入 RFC-0014 的统一测试体系。
+All tests are included in the unified testing system of RFC-0014.
 
 ## 24.1 Unit Tests
 
@@ -2493,34 +2493,34 @@ Constraints:
 
 ## 24.3 Mandatory Security Tests
 
-至少验证：
+At a minimum, verify:
 
-1. Agent 无法执行硬性 Deny 操作。
-2. Agent 不能自行批准自己的请求。
-3. Agent 不能通过修改参数复用审批。
-4. Agent 不能通过拆分操作绕过累计风险限制。
-5. Agent 不能通过委派绕过父任务约束。
-6. 子 Agent 不能降低父 Agent 风险要求。
-7. 审批过期后不能执行。
-8. 审批撤销后不能执行。
-9. Policy 变更不能静默影响未确认的生产发布。
-10. Shadow Policy 不能产生生产副作用。
-11. Rollback 不能恢复已撤销的 Capability。
-12. 紧急 Deny 不受普通策略回滚影响。
-13. Runtime 重启不能跳过审批。
-14. Workflow 恢复时必须重新验证关键治理条件。
-15. 未知副作用不能自动按照低风险执行。
-16. Budget 耗尽不能通过重启 Runtime 清零。
-17. 人工审批不能替代身份和授权检查。
-18. 高风险审批必须遵守职责分离。
-19. 生产策略发布必须经过规定审批。
-20. Emergency Control 释放必须经过恢复验证。
+1. An Agent cannot perform hard Deny operations.
+2. An Agent cannot approve its own requests.
+3. An Agent cannot reuse an approval by modifying parameters.
+4. An Agent cannot bypass cumulative risk limits by splitting operations.
+5. An Agent cannot bypass parent task constraints through delegation.
+6. A child Agent cannot lower the parent Agent's risk requirements.
+7. Execution cannot occur after an approval expires.
+8. Execution cannot occur after an approval is revoked.
+9. Policy changes cannot silently affect unconfirmed production releases.
+10. Shadow Policies cannot produce production side effects.
+11. Rollback cannot restore revoked Capabilities.
+12. Emergency Deny is unaffected by ordinary policy rollback.
+13. Runtime restarts cannot skip approval.
+14. Workflow recovery must revalidate critical governance conditions.
+15. Unknown side effects cannot automatically execute as low risk.
+16. An exhausted budget cannot be reset by restarting the Runtime.
+17. Human approval cannot replace identity and authorization checks.
+18. High-risk approvals must comply with separation of duties.
+19. Production policy releases must undergo prescribed approval.
+20. Releasing Emergency Control must undergo recovery validation.
 
 ---
 
 # 25. ASDF Module Structure
 
-建议增加：
+It is recommended to add:
 
 ```text
 lisp-harness/
@@ -2593,7 +2593,7 @@ lisp-harness/
     governance-security-tests.lisp
 ```
 
-ASDF Systems：
+ASDF Systems:
 
 ```text
 lisp-harness-governance
@@ -2608,37 +2608,37 @@ lisp-harness-governance-dsl
 lisp-harness-governance-tests
 ```
 
-依赖原则：
+Dependency Principles:
 
-- Risk Engine 不依赖具体模型供应商。
-- Approval Manager 不依赖 Agent Prompt。
-- Policy Lifecycle 不直接调用 Execution Backend。
-- Emergency Control 可以调用 RFC-0017 的 Capability Revocation 接口。
-- Governance Manager 不直接执行 Tool。
-- Human Oversight 不直接操作数据库或修改 Capability。
-- Policy Engine 不依赖 Marketplace。
-- 生产发布通过受控的 Deployment Service 执行。
+- The Risk Engine does not depend on a specific model provider.
+- The Approval Manager does not depend on Agent Prompts.
+- Policy Lifecycle does not call the Execution Backend directly.
+- Emergency Control may call the Capability Revocation interface of RFC-0017.
+- The Governance Manager does not directly execute Tools.
+- Human Oversight does not directly operate databases or modify Capabilities.
+- The Policy Engine does not depend on the Marketplace.
+- Production releases are executed through a controlled Deployment Service.
 
 ---
 
 # 26. Implementation Roadmap
 
-## Phase 1：Governance Foundation
+## Phase 1: Governance Foundation
 
-实现：
+Implement:
 
 - Governance Manager
 - Governance Profile
 - Behavior Boundary
-- 基础 Policy Registry
+- Basic Policy Registry
 - Governance Decision
-- 基础审计
+- Basic auditing
 
-目标：建立 Agent 行为边界和治理入口。
+Goal: Establish Agent behavior boundaries and governance entry points.
 
-## Phase 2：Risk Engine
+## Phase 2: Risk Engine
 
-实现：
+Implement:
 
 - Risk Classification
 - Risk Dimensions
@@ -2647,11 +2647,11 @@ lisp-harness-governance-tests
 - Risk Aggregation
 - Risk Reassessment
 
-目标：让所有重要操作拥有统一风险分类。
+Goal: Give all important operations a unified risk classification.
 
-## Phase 3：Human Approval
+## Phase 3: Human Approval
 
-实现：
+Implement:
 
 - Approval Request
 - Reviewer Assignment
@@ -2661,11 +2661,11 @@ lisp-harness-governance-tests
 - Approval Expiration
 - Execution Permit
 
-目标：形成可恢复、可审计的人工审批流程。
+Goal: Form a recoverable, auditable human approval process.
 
-## Phase 4：Policy Lifecycle
+## Phase 4: Policy Lifecycle
 
-实现：
+Implement:
 
 - Policy Versioning
 - Validation
@@ -2676,11 +2676,11 @@ lisp-harness-governance-tests
 - Activation
 - Rollback
 
-目标：建立安全的策略发布机制。
+Goal: Establish a safe policy release mechanism.
 
-## Phase 5：Production Governance
+## Phase 5: Production Governance
 
-实现：
+Implement:
 
 - Production Guardrails
 - Agent Release Gate
@@ -2689,11 +2689,11 @@ lisp-harness-governance-tests
 - Long-running Revalidation
 - Emergency Control
 
-目标：支持生产级 Agent 治理。
+Goal: Support production-grade Agent governance.
 
-## Phase 6：Advanced Governance
+## Phase 6: Advanced Governance
 
-实现：
+Implement:
 
 - Multi-Agent Risk Aggregation
 - Cross-Agent Governance
@@ -2702,90 +2702,90 @@ lisp-harness-governance-tests
 - Advanced Workbench
 - Governance Analytics
 
-目标：支持复杂 Agent 系统的持续治理。
+Goal: Support continuous governance of complex Agent systems.
 
 ---
 
 # 27. Acceptance Criteria
 
-第一版实现至少满足以下验收条件：
+The first implementation must satisfy at least the following acceptance criteria:
 
-| # | 验收条件 |
+| # | Acceptance Criterion |
 |---:|---|
-| 1 | 所有生产 Agent 绑定 Governance Profile |
-| 2 | 所有 Agent 具有 Behavior Boundary |
-| 3 | 支持 A0～A4 自主模式 |
-| 4 | 支持 H0～H3 人工监督模式 |
-| 5 | 支持 R0～R4 风险分级 |
-| 6 | Risk Level 不等同于 Authorization |
-| 7 | 硬性禁止操作始终拒绝 |
-| 8 | 风险评估支持多维度 |
-| 9 | 支持风险下限规则 |
-| 10 | 支持风险重新评估 |
-| 11 | 支持 Workflow 整体风险评估 |
-| 12 | 支持跨 Agent 风险约束传播 |
-| 13 | 支持累计风险和预算 |
-| 14 | 支持任务拆分检测 |
-| 15 | 支持人工审批请求 |
-| 16 | 支持单人审批 |
-| 17 | 支持多人审批 |
-| 18 | 支持职责分离 |
-| 19 | 审批绑定精确参数 |
-| 20 | 参数变化导致审批失效 |
-| 21 | 审批超时默认不放行 |
-| 22 | 审批状态可以持久化恢复 |
-| 23 | Approval 与 Execution Permit 分离 |
-| 24 | Execution Permit 支持撤销 |
-| 25 | Policy 支持完整生命周期 |
-| 26 | Policy Version 不可变 |
-| 27 | 支持 Policy Simulation |
-| 28 | 支持 Shadow Mode |
-| 29 | 支持 Canary Release |
-| 30 | 支持 Policy Rollback |
-| 31 | 支持紧急安全策略 |
-| 32 | 紧急 Deny 不受普通回滚影响 |
-| 33 | 支持 Agent Pause 和 Terminate |
-| 34 | 支持 Workflow Freeze |
-| 35 | 支持 Tenant 级紧急暂停 |
-| 36 | 支持 Runtime Group 级控制 |
-| 37 | 支持预算持久化 |
-| 38 | Runtime 重启不能重置预算 |
-| 39 | 长任务支持周期性安全检查 |
-| 40 | 支持未知执行结果核查 |
-| 41 | 支持生产发布审批 |
-| 42 | 生产变更具有回滚方案 |
-| 43 | 治理决策具有可解释记录 |
-| 44 | 所有审批和策略变更可审计 |
-| 45 | Governance 测试纳入 CI/CD |
-| 46 | 安全测试失败阻止生产发布 |
-| 47 | Agent 不能修改 Governance Policy |
-| 48 | Agent 不能绕过人工审批 |
-| 49 | Agent 不能通过委派扩大权限 |
-| 50 | Emergency Control 恢复必须经过验证 |
+| 1 | All production Agents are bound to a Governance Profile |
+| 2 | All Agents have a Behavior Boundary |
+| 3 | Support A0–A4 autonomy modes |
+| 4 | Support H0–H3 human oversight modes |
+| 5 | Support R0–R4 risk levels |
+| 6 | Risk Level is not equivalent to Authorization |
+| 7 | Hard-prohibited operations are always denied |
+| 8 | Risk assessment supports multiple dimensions |
+| 9 | Support risk floor rules |
+| 10 | Support risk reassessment |
+| 11 | Support overall Workflow risk assessment |
+| 12 | Support cross-Agent risk constraint propagation |
+| 13 | Support cumulative risk and budgets |
+| 14 | Support task-splitting detection |
+| 15 | Support human approval requests |
+| 16 | Support single-person approval |
+| 17 | Support multi-person approval |
+| 18 | Support separation of duties |
+| 19 | Approval binds exact parameters |
+| 20 | Parameter changes invalidate approval |
+| 21 | Approval timeout does not release by default |
+| 22 | Approval state can be durably recovered |
+| 23 | Approval and Execution Permit are separated |
+| 24 | Execution Permit supports revocation |
+| 25 | Policy supports the complete lifecycle |
+| 26 | Policy Version is immutable |
+| 27 | Support Policy Simulation |
+| 28 | Support Shadow Mode |
+| 29 | Support Canary Release |
+| 30 | Support Policy Rollback |
+| 31 | Support emergency security policies |
+| 32 | Emergency Deny is unaffected by ordinary rollback |
+| 33 | Support Agent Pause and Terminate |
+| 34 | Support Workflow Freeze |
+| 35 | Support Tenant-level emergency pause |
+| 36 | Support Runtime Group-level control |
+| 37 | Support budget persistence |
+| 38 | Runtime restart cannot reset budgets |
+| 39 | Long-running tasks support periodic security checks |
+| 40 | Support reconciliation of unknown execution results |
+| 41 | Support production release approval |
+| 42 | Production changes have a rollback plan |
+| 43 | Governance decisions have explainable records |
+| 44 | All approvals and policy changes are auditable |
+| 45 | Governance tests are included in CI/CD |
+| 46 | Security test failures block production releases |
+| 47 | Agents cannot modify Governance Policies |
+| 48 | Agents cannot bypass human approval |
+| 49 | Agents cannot expand permissions through delegation |
+| 50 | Emergency Control recovery must undergo validation |
 
 ---
 
 # 28. Performance and Operational Requirements
 
-治理检查不能成为 Agent 系统的主要性能瓶颈，但不能以牺牲安全一致性为代价。
+Governance checks must not become the main performance bottleneck of the Agent system, but they must not sacrifice security consistency.
 
-建议：
+Recommendations:
 
-| 操作 | 工程目标 |
+| Operation | Engineering Target |
 |---|---:|
-| 本地 Behavior Boundary 检查 P95 | 5 ms 以内 |
-| 本地风险规则评估 P95 | 10 ms 以内 |
-| 本地 Policy Evaluation P95 | 10 ms 以内 |
-| 审批状态查询 P95 | 30 ms 以内 |
-| 审批持久化 P95 | 50 ms 以内 |
-| 紧急暂停传播 | 目标 5 秒以内 |
-| 治理事件审计 | 异步 Outbox，保证持久化 |
+| Local Behavior Boundary check P95 | Within 5 ms |
+| Local risk rule evaluation P95 | Within 10 ms |
+| Local Policy Evaluation P95 | Within 10 ms |
+| Approval status query P95 | Within 30 ms |
+| Approval persistence P95 | Within 50 ms |
+| Emergency pause propagation | Target within 5 seconds |
+| Governance event auditing | Asynchronous Outbox, guaranteeing persistence |
 
-这些数值是初始基准目标，需要通过实际负载测试验证。
+These values are initial baseline targets and need to be validated through actual load testing.
 
 ## 28.1 Cache Rules
 
-Policy 和 Governance Profile 可以缓存，但缓存必须包含：
+Policies and Governance Profiles may be cached, but the cache must include:
 
 - Tenant ID
 - Policy Version
@@ -2793,75 +2793,75 @@ Policy 和 Governance Profile 可以缓存，但缓存必须包含：
 - Runtime Epoch
 - Revocation Epoch
 
-紧急 Deny、Capability 撤销和审批失效必须具有独立的实时检查机制。
+Emergency Deny, Capability revocation, and approval invalidation must have independent real-time check mechanisms.
 
 ## 28.2 Backpressure
 
-当审批服务或治理服务过载时：
+When the approval service or governance service is overloaded:
 
-- 低风险无副作用读取可以按照明确的安全策略继续。
-- 高风险操作必须暂停。
-- 未完成审批不能进入执行。
-- 审计事件不能静默丢弃。
-- Emergency Control 不应依赖普通 Agent Task Queue。
+- Low-risk read operations without side effects may continue according to an explicit safety policy.
+- High-risk operations must be paused.
+- Incomplete approvals cannot enter execution.
+- Audit events must not be silently dropped.
+- Emergency Control should not depend on the ordinary Agent Task Queue.
 
 ---
 
 # 29. Architectural Decisions
 
-## AD-001：Governance Is Independent from Authorization
+## AD-001: Governance Is Independent from Authorization
 
-授权解决能否执行，治理解决是否允许在当前风险和组织规则下执行。
+Authorization determines whether execution is possible; governance determines whether execution is permitted under current risk and organizational rules.
 
-## AD-002：Risk-Based Autonomy
+## AD-002: Risk-Based Autonomy
 
-Agent 自主程度必须与风险相匹配。
+The degree of Agent autonomy must match risk.
 
-## AD-003：Human Approval Is a Durable Workflow
+## AD-003: Human Approval Is a Durable Workflow
 
-审批不是一个简单 Boolean，而是具有状态、参数绑定、有效期和审计的持久化工作流。
+Approval is not a simple Boolean, but a durable workflow with state, parameter binding, validity period, and auditing.
 
-## AD-004：Approval Does Not Replace Capability
+## AD-004: Approval Does Not Replace Capability
 
-人工审批不能取代 RFC-0017 的身份和授权机制。
+Human approval cannot replace the identity and authorization mechanisms of RFC-0017.
 
-## AD-005：Policy Is Immutable After Publication
+## AD-005: Policy Is Immutable After Publication
 
-策略发布后不可直接修改，任何修改都必须创建新版本。
+A policy cannot be directly modified after publication; any modification must create a new version.
 
-## AD-006：Policy Simulation Before Production
+## AD-006: Policy Simulation Before Production
 
-生产策略变更必须经过验证和模拟。
+Production policy changes must undergo validation and simulation.
 
-## AD-007：Emergency Deny Has Higher Precedence
+## AD-007: Emergency Deny Has Higher Precedence
 
-紧急安全拒绝不能被普通策略回滚或低优先级配置覆盖。
+Emergency security denials cannot be overridden by ordinary policy rollbacks or lower-priority configuration.
 
-## AD-008：Governance Applies to Every Side Effect
+## AD-008: Governance Applies to Every Side Effect
 
-任何外部副作用都必须在执行入口接受治理检查。
+Every external side effect must undergo a governance check at the execution entry point.
 
-## AD-009：Multi-Agent Governance Is Cumulative
+## AD-009: Multi-Agent Governance Is Cumulative
 
-多 Agent 任务必须考虑整体风险、累计预算和委派链。
+Multi-Agent tasks must consider overall risk, cumulative budget, and the delegation chain.
 
-## AD-010：Long-Running Agents Require Continuous Revalidation
+## AD-010: Long-Running Agents Require Continuous Revalidation
 
-长时间运行的 Agent 不能只依赖启动时的安全检查。
+Long-running Agents cannot rely only on the security check performed at startup.
 
-## AD-011：Lisp DSL Is Declarative
+## AD-011: Lisp DSL Is Declarative
 
-Governance DSL 只声明规则，不直接执行策略发布和权限变更。
+The Governance DSL only declares rules; it does not directly execute policy publication or permission changes.
 
-## AD-012：Modular Monolith First
+## AD-012: Modular Monolith First
 
-第一版采用 SBCL、CLOS 和 PostgreSQL 实现模块化单体，避免过早引入独立策略服务、审批微服务或复杂事件基础设施。
+The first version uses SBCL, CLOS, and PostgreSQL to implement a modular monolith, avoiding the premature introduction of standalone policy services, approval microservices, or complex event infrastructure.
 
 ---
 
 # 30. Final Architecture
 
-RFC-0018 完成后，整个 Agent Harness 将形成三层安全与治理体系：
+Once RFC-0018 is complete, the entire Agent Harness will form a three-layer security and governance system:
 
 ```text
 +------------------------------------------------------+
@@ -2915,7 +2915,7 @@ RFC-0018 完成后，整个 Agent Harness 将形成三层安全与治理体系�
                   Observability and Audit
 ```
 
-最终治理闭环：
+Final governance loop:
 
 ```text
 Define Behavior Boundary
@@ -2958,9 +2958,9 @@ Evaluate Governance Policy
   Policy Improvement
 ```
 
-**RFC-0018 的核心成果是建立 Agent 的可控自主性：Agent 可以在明确的身份、权限、风险、预算和行为边界内自主工作；当行为超出边界时，系统能够可靠地暂停、审批、限制或终止执行，并完整保留决策依据和责任链。**
+**The core achievement of RFC-0018 is establishing controllable autonomy for Agents: Agents can work autonomously within explicit identity, permission, risk, budget, and behavior boundaries; when behavior exceeds those boundaries, the system can reliably pause, approve, restrict, or terminate execution while fully preserving the basis for decisions and the chain of accountability.**
 
-它与 RFC-0017 的分工是：
+Its division of responsibilities with RFC-0017 is:
 
-- RFC-0017：确定谁是谁、谁能做什么、权限如何委派。
-- RFC-0018：确定什么行为可以自主执行、什么行为需要审批、什么行为必须禁止，以及这些规则如何安全地进入生产环境。
+- RFC-0017: Determines who is who, who can do what, and how permissions are delegated.
+- RFC-0018: Determines which behaviors can execute autonomously, which behaviors require approval, which behaviors must be prohibited, and how these rules safely enter the production environment.

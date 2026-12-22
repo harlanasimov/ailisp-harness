@@ -1,4 +1,4 @@
-# RFC-0013：Developer Experience, Interactive Debugging and Agent Development Workbench
+# RFC-0013: Developer Experience, Interactive Debugging and Agent Development Workbench
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -9,211 +9,211 @@
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001 ～ RFC-0012
+- **Dependencies**: RFC-0001 ~ RFC-0012
 
 ---
 
-## 1. 摘要（Abstract）
+## 1. Abstract
 
-本文定义 Lisp Harness 的开发者体验（Developer Experience，DX）、交互式调试（Interactive Debugging）和 Agent Development Workbench。
+This document defines the Developer Experience (DX), Interactive Debugging, and Agent Development Workbench of Lisp Harness.
 
-RFC-0013 将分散的开发、调试、观察、评估和运维能力统一为一个 Lisp-native Agent Development Environment，使开发者能够通过 Common Lisp REPL、CLI、可选 Web UI 和管理 API，完成 Agent 系统从定义、开发、执行、调试、评估到部署的完整生命周期。
+RFC-0013 unifies the scattered capabilities of development, debugging, observation, evaluation, and operations into a single Lisp-native Agent Development Environment, enabling developers to complete the full lifecycle of an Agent system—from definition, development, execution, debugging, and evaluation to deployment—through the Common Lisp REPL, CLI, optional Web UI, and management API.
 
-Workbench 不只是一个图形化管理界面，而是 Lisp Harness 的统一开发控制台。
+The Workbench is not merely a graphical management interface; it is the unified development console of Lisp Harness.
 
-它需要整合以下能力：
+It needs to integrate the following capabilities:
 
-1. **Unified REPL**：统一交互式开发入口，支持运行时检查、对象检查、定义加载、代码编译和受控动态修改。
-2. **Trace Explorer**：浏览 Agent Run、Turn、Step、Model Request、Tool Call、Memory Retrieval、Execution 和 Handoff 的完整执行链路。
-3. **Agent Inspector**：实时检查 Agent Instance、Agent Run、Context Snapshot、当前状态、执行预算和资源占用。
-4. **Interactive Debugger**：支持断点、单步执行、变量检查、Condition/Restart 检查、线程检查和受控状态修改。
-5. **Definition Studio**：支持 Agent、Tool、Workflow、Policy、Plugin、Memory 和 Runtime Definition 的编辑、展开、验证、编译、版本管理和激活。
-6. **Model Playground**：支持模型请求构建、Message IR 检查、Provider 对比、Stream Event 查看和成本分析。
-7. **Tool Explorer**：支持 Tool Schema、Capability、Policy Decision、Execution Profile 和调用记录检查。
-8. **Memory Explorer**：支持记忆检索、知识关系、来源追踪、Scope 检查和 Retrieval Debugging。
-9. **Evaluation Workbench**：支持 Dataset、Evaluation Run、Regression Test、Pairwise Comparison 和 Human Review。
-10. **Runtime Console**：支持 Image、Runtime、Plugin、Worker、Task、Recovery、Deployment 和 Health 状态检查。
+1. **Unified REPL**: A unified interactive development entry point supporting runtime inspection, object inspection, definition loading, code compilation, and controlled dynamic modification.
+2. **Trace Explorer**: Browse the complete execution chain of Agent Run, Turn, Step, Model Request, Tool Call, Memory Retrieval, Execution, and Handoff.
+3. **Agent Inspector**: Inspect Agent Instance, Agent Run, Context Snapshot, current state, execution budget, and resource usage in real time.
+4. **Interactive Debugger**: Support breakpoints, stepping, variable inspection, Condition/Restart inspection, thread inspection, and controlled state modification.
+5. **Definition Studio**: Support editing, expansion, validation, compilation, version management, and activation of Agent, Tool, Workflow, Policy, Plugin, Memory, and Runtime Definitions.
+6. **Model Playground**: Support model request construction, Message IR inspection, Provider comparison, Stream Event viewing, and cost analysis.
+7. **Tool Explorer**: Support inspection of Tool Schema, Capability, Policy Decision, Execution Profile, and invocation history.
+8. **Memory Explorer**: Support memory retrieval, knowledge relations, provenance tracking, Scope inspection, and Retrieval Debugging.
+9. **Evaluation Workbench**: Support Dataset, Evaluation Run, Regression Test, Pairwise Comparison, and Human Review.
+10. **Runtime Console**: Support inspection of Image, Runtime, Plugin, Worker, Task, Recovery, Deployment, and Health status.
 
-核心设计目标是：
+The core design goal is:
 
-> 将 Lisp 的交互式编程能力与现代 Agent 工程所需要的可观察性、可调试性、可评估性和可运维性统一起来。
+> Unify Lisp's interactive programming capabilities with the observability, debuggability, evaluability, and operability required by modern Agent engineering.
 
-Workbench 必须遵循已有 RFC 的职责边界：
+The Workbench must follow the responsibility boundaries of the existing RFCs:
 
-- RFC-0003 负责 Agent Runtime。
-- RFC-0006 负责执行安全和权限隔离。
-- RFC-0007 负责 Memory Architecture。
-- RFC-0008 负责 Definition DSL。
-- RFC-0009 负责 Persistence、Event Sourcing 和 Recovery。
-- RFC-0010 负责 Lisp Image Lifecycle 和 Live Programming。
-- RFC-0011 负责 Observability、Tracing 和 Evaluation。
-- RFC-0012 负责 Deployment 和 Operations。
+- RFC-0003 is responsible for the Agent Runtime.
+- RFC-0006 is responsible for execution security and permission isolation.
+- RFC-0007 is responsible for the Memory Architecture.
+- RFC-0008 is responsible for the Definition DSL.
+- RFC-0009 is responsible for Persistence, Event Sourcing, and Recovery.
+- RFC-0010 is responsible for the Lisp Image Lifecycle and Live Programming.
+- RFC-0011 is responsible for Observability, Tracing, and Evaluation.
+- RFC-0012 is responsible for Deployment and Operations.
 
-RFC-0013 不重新实现这些子系统，而是为它们提供统一的交互、检查、调试和开发工作流。
-
----
-
-## 2. 动机与问题定义（Motivation）
-
-Agent 系统与传统 Web Application 有明显区别。
-
-传统应用的开发调试主要围绕：
-
-- HTTP Request。
-- Function Call。
-- Database Transaction。
-- Application Log。
-- Service Metrics。
-- Error Stack Trace。
-
-Agent 系统还需要处理：
-
-- Agent Decision。
-- Context Assembly。
-- Model Request。
-- Model Stream。
-- Tool Selection。
-- Tool Authorization。
-- Tool Execution。
-- Memory Retrieval。
-- Multi-Agent Handoff。
-- Runtime State Transition。
-- Long-running Agent Run。
-- Model Non-determinism。
-- External Side Effects。
-
-如果仅依赖日志、数据库查询和传统 Debugger，很难完整理解 Agent 的行为。
-
-例如，当 Agent 产生错误结果时，开发者可能需要回答：
-
-1. Agent 使用了哪个 Definition Version？
-2. 当时的 Context Snapshot 包含哪些消息？
-3. Memory Retrieval 返回了什么？
-4. 哪个 Model Provider 和 Model Version 被使用？
-5. 模型实际返回了哪些 Stream Events？
-6. Agent 为什么选择某个 Tool？
-7. Tool Call 是否通过 Security Policy？
-8. Tool 执行在哪个 Backend？
-9. Tool Result 如何进入下一轮 Context？
-10. 哪个 Step 导致最终结果异常？
-
-这些信息分别存在 Agent Runtime、Model Gateway、Memory、Execution Backend、Persistence 和 Observability 子系统中。
-
-因此，需要一个统一的开发环境，把这些信息关联起来。
-
-### 2.1 设计目标
-
-Workbench MUST：
-
-- 提供统一的开发入口。
-- 支持 Lisp-native 交互式开发。
-- 支持 Agent 执行过程的实时检查。
-- 支持跨子系统 Trace 查询。
-- 支持交互式调试和受控状态修改。
-- 支持 Definition 的编辑、验证和版本管理。
-- 支持 Agent Run 的记录检查和有限重放。
-- 支持模型、Tool、Memory 的独立测试。
-- 支持 Evaluation Dataset 和质量回归。
-- 支持 Development、Staging、Production 不同权限模式。
-- 提供可扩展的 Workbench Extension API。
-
-### 2.2 非目标
-
-本 RFC 不负责：
-
-- 重新定义 Agent Loop。
-- 重新定义 Model Gateway。
-- 重新定义 Tool Execution。
-- 实现新的 Memory Database。
-- 实现新的 Event Sourcing 系统。
-- 提供完整 IDE 替代品。
-- 提供任意远程 Lisp Code 执行服务。
-- 承诺 Agent Run 完全确定性重放。
-- 通过 Web UI 绕过 Security Manager。
-- 在初始阶段建设复杂的分布式开发平台。
+RFC-0013 does not reimplement these subsystems; it provides them with unified interaction, inspection, debugging, and development workflows.
 
 ---
 
-## 3. 设计原则（Design Principles）
+## 2. Motivation
+
+Agent systems differ significantly from traditional Web Applications.
+
+Development and debugging of traditional applications mainly revolve around:
+
+- HTTP Request.
+- Function Call.
+- Database Transaction.
+- Application Log.
+- Service Metrics.
+- Error Stack Trace.
+
+Agent systems also need to handle:
+
+- Agent Decision.
+- Context Assembly.
+- Model Request.
+- Model Stream.
+- Tool Selection.
+- Tool Authorization.
+- Tool Execution.
+- Memory Retrieval.
+- Multi-Agent Handoff.
+- Runtime State Transition.
+- Long-running Agent Run.
+- Model Non-determinism.
+- External Side Effects.
+
+Relying solely on logs, database queries, and traditional Debuggers makes it difficult to fully understand an Agent's behavior.
+
+For example, when an Agent produces an incorrect result, a developer may need to answer:
+
+1. Which Definition Version did the Agent use?
+2. Which messages did the Context Snapshot contain at the time?
+3. What did Memory Retrieval return?
+4. Which Model Provider and Model Version were used?
+5. Which Stream Events did the model actually return?
+6. Why did the Agent choose a particular Tool?
+7. Did the Tool Call pass the Security Policy?
+8. On which Backend did the Tool execute?
+9. How did the Tool Result enter the next round of Context?
+10. Which Step caused the final result to be anomalous?
+
+This information resides in different subsystems: Agent Runtime, Model Gateway, Memory, Execution Backend, Persistence, and Observability.
+
+Therefore, a unified development environment is needed to correlate this information.
+
+### 2.1 Design Goals
+
+The Workbench MUST:
+
+- Provide a unified development entry point.
+- Support Lisp-native interactive development.
+- Support real-time inspection of Agent execution.
+- Support cross-subsystem Trace queries.
+- Support interactive debugging and controlled state modification.
+- Support editing, validation, and version management of Definitions.
+- Support record inspection and limited replay of Agent Runs.
+- Support independent testing of models, Tools, and Memory.
+- Support Evaluation Datasets and quality regression.
+- Support different permission modes for Development, Staging, and Production.
+- Provide an extensible Workbench Extension API.
+
+### 2.2 Non-Goals
+
+This RFC is not responsible for:
+
+- Redefining the Agent Loop.
+- Redefining the Model Gateway.
+- Redefining Tool Execution.
+- Implementing a new Memory Database.
+- Implementing a new Event Sourcing system.
+- Providing a complete IDE replacement.
+- Providing an arbitrary remote Lisp Code execution service.
+- Promising fully deterministic replay of Agent Runs.
+- Bypassing the Security Manager through the Web UI.
+- Building a complex distributed development platform in the initial stage.
+
+---
+
+## 3. Design Principles
 
 ### 3.1 REPL First
 
-Common Lisp REPL 是系统的一等开发接口。
+The Common Lisp REPL is a first-class development interface of the system.
 
-Web UI 和 CLI 是 REPL 及 Runtime API 的补充，不应成为核心架构的唯一入口。
+The Web UI and CLI complement the REPL and Runtime API; they should not become the only entry point to the core architecture.
 
 ### 3.2 Inspect Before Mutate
 
-Workbench 默认允许观察和检查。
+The Workbench permits observation and inspection by default.
 
-修改运行状态、修改 Definition、执行 Tool、改变 Policy 或操作 Runtime 必须经过明确授权。
+Modifying runtime state, modifying Definitions, executing Tools, changing Policies, or operating the Runtime must go through explicit authorization.
 
 ### 3.3 Unified Execution Model
 
-所有开发工具都应围绕统一对象模型：
+All development tools should center on a unified object model:
 
-- Runtime。
-- Agent。
-- Agent Run。
-- Agent Turn。
-- Agent Step。
-- Context Snapshot。
-- Definition。
-- Tool Invocation。
-- Memory Retrieval。
-- Execution Session。
-- Trace。
-- Evaluation Run。
+- Runtime.
+- Agent.
+- Agent Run.
+- Agent Turn.
+- Agent Step.
+- Context Snapshot.
+- Definition.
+- Tool Invocation.
+- Memory Retrieval.
+- Execution Session.
+- Trace.
+- Evaluation Run.
 
 ### 3.4 Observability Is Not Debugging
 
-Trace Explorer 用于理解已经发生的行为。
+Trace Explorer is used to understand what has already happened.
 
-Debugger 用于控制正在发生的执行。
+The Debugger is used to control execution that is currently happening.
 
-Agent Inspector 用于检查对象和状态。
+Agent Inspector is used to inspect objects and state.
 
-三者可以共享数据，但不能混淆职责。
+The three may share data but must not conflate their responsibilities.
 
 ### 3.5 Replay Is Not Re-execution
 
-读取历史记录不等于重新执行历史操作。
+Reading historical records is not the same as re-executing historical operations.
 
-Workbench 必须区分：
+The Workbench must distinguish:
 
-- Record Inspection。
-- Deterministic Simulation。
-- Recorded-response Replay。
-- External Re-execution。
+- Record Inspection.
+- Deterministic Simulation.
+- Recorded-response Replay.
+- External Re-execution.
 
-外部副作用必须有独立授权。
+External side effects must have independent authorization.
 
 ### 3.6 Production Safety
 
-Production 环境默认只读。
+Production environments are read-only by default.
 
-所有管理操作必须经过 RFC-0006 的授权体系，并遵循 RFC-0012 的运维边界。
+All administrative operations must pass through the authorization system of RFC-0006 and follow the operational boundaries of RFC-0012.
 
 ### 3.7 Lisp-Native Extensibility
 
-Workbench 的扩展机制优先使用：
+The Workbench extension mechanism prioritizes:
 
-- CLOS。
-- Generic Functions。
-- ASDF。
-- Common Lisp Macros。
-- Conditions and Restarts。
-- REPL Commands。
+- CLOS.
+- Generic Functions.
+- ASDF.
+- Common Lisp Macros.
+- Conditions and Restarts.
+- REPL Commands.
 
-UI 不应成为扩展能力的唯一实现方式。
+The UI should not be the only way to implement extensibility.
 
 ---
 
-# 4. 总体架构（Architecture）
+# 4. Architecture
 
 ## 4.1 Architecture Overview
 
-Workbench 分为七个逻辑层。
+The Workbench is divided into seven logical layers.
 
 ```text
 +-----------------------------------------------------------+
@@ -245,39 +245,39 @@ Workbench 分为七个逻辑层。
 +-----------------------------------------------------------+
 ```
 
-### 4.2 组件职责
+### 4.2 Component Responsibilities
 
 | Component | Responsibility |
 |---|---|
-| REPL Interface | Lisp-native 交互式编程 |
-| CLI Interface | 自动化、脚本和运维入口 |
-| Web UI | 可视化工作台 |
-| Workbench Session | 用户会话、权限和工作区上下文 |
-| Agent Inspector | Agent 对象和状态检查 |
-| Trace Explorer | 执行链路查询 |
-| Debugger | 实时执行控制 |
-| Replay Service | 历史记录检查和受控模拟 |
-| Definition Studio | Definition 编辑和管理 |
-| Model Playground | 模型测试 |
-| Tool Explorer | Tool 测试和权限检查 |
-| Memory Explorer | 记忆检索调试 |
-| Evaluation Workbench | 质量评估和回归 |
-| Runtime Console | Runtime 和 Worker 管理 |
+| REPL Interface | Lisp-native interactive programming |
+| CLI Interface | Automation, scripting, and operations entry point |
+| Web UI | Visual workbench |
+| Workbench Session | User session, permissions, and workspace context |
+| Agent Inspector | Agent object and state inspection |
+| Trace Explorer | Execution chain queries |
+| Debugger | Real-time execution control |
+| Replay Service | Historical record inspection and controlled simulation |
+| Definition Studio | Definition editing and management |
+| Model Playground | Model testing |
+| Tool Explorer | Tool testing and permission inspection |
+| Memory Explorer | Memory retrieval debugging |
+| Evaluation Workbench | Quality evaluation and regression |
+| Runtime Console | Runtime and Worker management |
 
-## 4.3 核心边界
+## 4.3 Core Boundaries
 
-Workbench 只负责：
+The Workbench is only responsible for:
 
-- 查询。
-- 展示。
-- 开发交互。
-- 调试控制。
-- 请求受控操作。
-- 组织开发工作流。
+- Querying.
+- Displaying.
+- Development interaction.
+- Debugging control.
+- Requesting controlled operations.
+- Organizing development workflows.
 
-它不直接绕过各子系统修改内部状态。
+It does not directly bypass subsystems to modify internal state.
 
-例如：
+For example:
 
 ```text
 Workbench
@@ -292,7 +292,7 @@ Agent Runtime API
 Agent Runtime
 ```
 
-禁止：
+Forbidden:
 
 ```text
 Web UI
@@ -304,7 +304,7 @@ Direct PostgreSQL UPDATE
 Agent Runtime Internal State
 ```
 
-对于持久化状态修改，必须通过对应 Repository、Domain Service 或 RFC-0009 定义的事务流程。
+For modifications to persistent state, the corresponding Repository, Domain Service, or the transaction flow defined by RFC-0009 must be used.
 
 ---
 
@@ -312,7 +312,7 @@ Agent Runtime Internal State
 
 ## 5.1 Workspace
 
-Workspace 是开发者组织项目和环境的基本单元。
+A Workspace is the basic unit for developers to organize projects and environments.
 
 ```lisp
 (defclass workspace ()
@@ -345,22 +345,22 @@ Workspace 是开发者组织项目和环境的基本单元。
     :reader workspace-created-at)))
 ```
 
-Workspace 至少包含：
+A Workspace should at minimum contain:
 
-- Project。
-- Source Directory。
-- ASDF Systems。
-- Runtime Target。
-- Environment。
-- Definition Registry。
-- Evaluation Datasets。
-- Workbench Configuration。
+- Project.
+- Source Directory.
+- ASDF Systems.
+- Runtime Target.
+- Environment.
+- Definition Registry.
+- Evaluation Datasets.
+- Workbench Configuration.
 
-一个 Workspace 可以关联多个 Runtime，但必须明确目标 Runtime。
+A Workspace may be associated with multiple Runtimes, but the target Runtime must be explicit.
 
 ## 5.2 Project
 
-Project 表示一个可独立开发和部署的 Lisp Harness 应用。
+A Project represents a Lisp Harness application that can be developed and deployed independently.
 
 ```lisp
 (defclass workbench-project ()
@@ -389,9 +389,9 @@ Project 表示一个可独立开发和部署的 Lisp Harness 应用。
     :accessor project-environments)))
 ```
 
-Project SHOULD 支持 Git Repository。
+A Project SHOULD support a Git Repository.
 
-Definition Source SHOULD 与代码仓库关联。
+The Definition Source SHOULD be associated with the code repository.
 
 ## 5.3 Development Session
 
@@ -430,16 +430,16 @@ Definition Source SHOULD 与代码仓库关联。
     :accessor workbench-session-last-activity-at)))
 ```
 
-Session Modes：
+Session Modes:
 
 - `:development`
 - `:staging`
 - `:production-admin`
 - `:read-only`
 
-Workbench Session MUST 关联 RFC-0006 的 Security Principal。
+A Workbench Session MUST be associated with the Security Principal of RFC-0006.
 
-不能仅依赖 UI 中的角色名称进行权限判断。
+Permission decisions must not rely solely on role names in the UI.
 
 ## 5.4 Session Lifecycle
 
@@ -467,26 +467,26 @@ CLOSING
 CLOSED
 ```
 
-异常状态：
+Abnormal states:
 
 - `AUTHENTICATION_FAILED`
 - `AUTHORIZATION_FAILED`
 - `EXPIRED`
 - `REVOKED`
 
-Session 关闭时 MUST 释放其拥有的调试会话、订阅和临时资源。
+When a Session closes, it MUST release the debug sessions, subscriptions, and temporary resources it owns.
 
 ---
 
 # 6. Unified REPL
 
-## 6.1 REPL 定位
+## 6.1 The Role of the REPL
 
-REPL 是 Lisp Harness 最重要的开发入口。
+The REPL is the most important development entry point of Lisp Harness.
 
-它不仅用于执行表达式，还应提供结构化的系统检查和操作能力。
+It is not only used to evaluate expressions; it should also provide structured system inspection and operation capabilities.
 
-Workbench MUST 提供统一的 REPL Command Registry。
+The Workbench MUST provide a unified REPL Command Registry.
 
 ## 6.2 REPL Command
 
@@ -517,7 +517,7 @@ Workbench MUST 提供统一的 REPL Command Registry。
     :reader command-environment-policy)))
 ```
 
-核心 Generic Functions：
+Core Generic Functions:
 
 ```lisp
 (defgeneric register-workbench-command
@@ -536,14 +536,14 @@ Workbench MUST 提供统一的 REPL Command Registry。
     (command arguments))
 ```
 
-Command MUST 声明：
+A Command MUST declare:
 
-- 参数 Schema。
-- 权限要求。
-- 允许的 Environment。
-- 是否允许修改状态。
-- 是否需要人工确认。
-- 是否产生审计事件。
+- Argument Schema.
+- Permission requirements.
+- Allowed Environments.
+- Whether state modification is allowed.
+- Whether human confirmation is required.
+- Whether Audit Events are produced.
 
 ## 6.3 Built-in Commands
 
@@ -629,15 +629,15 @@ Command MUST 声明：
 (recovery-reconcile execution-id)
 ```
 
-修改类命令必须经过权限检查。
+Modifying commands must pass permission checks.
 
 ## 6.4 REPL Context
 
-所有 REPL Command MUST 显式接收 Workbench Session。
+All REPL Commands MUST explicitly receive a Workbench Session.
 
-不应假设动态变量能够跨线程自动传播。
+Dynamic variables must not be assumed to propagate automatically across threads.
 
-可以在同步调用范围内提供：
+They may be provided within the scope of a synchronous call:
 
 ```lisp
 (defvar *workbench-session* nil)
@@ -648,22 +648,22 @@ Command MUST 声明：
      ,@body))
 ```
 
-动态变量仅用于便利访问，不构成安全机制。
+Dynamic variables are only for convenient access and do not constitute a security mechanism.
 
 ## 6.5 REPL Output Protocol
 
-REPL 输出应支持：
+REPL output should support:
 
-- Plain Text。
-- Structured Object。
-- Table。
-- Tree。
-- Trace。
-- Condition。
-- Restart。
-- Artifact Reference。
+- Plain Text.
+- Structured Object.
+- Table.
+- Tree.
+- Trace.
+- Condition.
+- Restart.
+- Artifact Reference.
 
-内部统一使用 `workbench-result`：
+Internally, `workbench-result` is used uniformly:
 
 ```lisp
 (defclass workbench-result ()
@@ -688,11 +688,11 @@ REPL 输出应支持：
 
 # 7. Agent Inspector
 
-## 7.1 目标
+## 7.1 Goals
 
-Agent Inspector 提供 Agent Runtime 的结构化检查能力。
+Agent Inspector provides structured inspection capabilities for the Agent Runtime.
 
-它必须能够关联：
+It must be able to correlate:
 
 ```text
 Agent Definition
@@ -721,7 +721,7 @@ Agent Step
 Agent Result
 ```
 
-## 7.2 Inspector 对象
+## 7.2 Inspector Objects
 
 ```lisp
 (defclass agent-inspection-view ()
@@ -791,80 +791,80 @@ Agent Result
     (run-id))
 ```
 
-Inspector MUST 显示：
+Inspector MUST display:
 
-- Agent State。
-- Run State。
-- Current Turn。
-- Current Step。
-- Definition Version。
-- Model Provider。
-- Model Name。
-- Token Usage。
-- Estimated Cost。
-- Execution Duration。
-- Tool Invocation。
-- Memory Retrieval。
-- Handoff。
-- Checkpoint。
-- Error and Condition。
+- Agent State.
+- Run State.
+- Current Turn.
+- Current Step.
+- Definition Version.
+- Model Provider.
+- Model Name.
+- Token Usage.
+- Estimated Cost.
+- Execution Duration.
+- Tool Invocation.
+- Memory Retrieval.
+- Handoff.
+- Checkpoint.
+- Error and Condition.
 
 ## 7.4 Context Inspection
 
-Context Inspector MUST 基于 RFC-0003 的 Context Snapshot 和 RFC-0002 的 Message IR。
+Context Inspector MUST be based on the Context Snapshot of RFC-0003 and the Message IR of RFC-0002.
 
-展示内容：
+Displayed content:
 
-- System Message。
-- Developer Message。
-- User Message。
-- Assistant Message。
-- Tool Message。
-- Memory Injection。
-- Context Metadata。
-- Token Estimate。
-- Truncation Information。
+- System Message.
+- Developer Message.
+- User Message.
+- Assistant Message.
+- Tool Message.
+- Memory Injection.
+- Context Metadata.
+- Token Estimate.
+- Truncation Information.
 
-必须能够区分：
+It must be able to distinguish:
 
-1. 原始消息。
-2. Memory Retrieval 结果。
-3. Runtime 自动注入内容。
-4. 模型最终收到的 Message IR。
+1. Original messages.
+2. Memory Retrieval results.
+3. Content automatically injected by the Runtime.
+4. The Message IR finally received by the model.
 
-Workbench 不得将推测性重建结果标记为原始模型输入。
+The Workbench must not label speculative reconstruction results as original model input.
 
-Context 中的 Secret、敏感字段和受保护内容必须遵循 Security Policy。
+Secrets, sensitive fields, and protected content in the Context must follow the Security Policy.
 
 ## 7.5 Real-time Updates
 
-Inspector SHOULD 支持事件驱动刷新。
+Inspector SHOULD support event-driven refresh.
 
-订阅来源：
+Subscription sources:
 
-- Agent State Transition。
-- Turn Started / Completed。
-- Step Started / Completed。
-- Model Request / Response。
-- Tool Invocation。
-- Memory Retrieval。
-- Handoff。
-- Checkpoint。
-- Run Completed / Failed。
+- Agent State Transition.
+- Turn Started / Completed.
+- Step Started / Completed.
+- Model Request / Response.
+- Tool Invocation.
+- Memory Retrieval.
+- Handoff.
+- Checkpoint.
+- Run Completed / Failed.
 
-事件数据来自 RFC-0009 和 RFC-0011。
+Event data comes from RFC-0009 and RFC-0011.
 
-Workbench 不应通过高频轮询数据库来代替 Event Subscription。
+The Workbench should not replace Event Subscription with high-frequency polling of the database.
 
 ---
 
 # 8. Trace Explorer
 
-## 8.1 目标
+## 8.1 Goals
 
-Trace Explorer 提供 Agent 执行过程的时间线和调用树。
+Trace Explorer provides a timeline and call tree of the Agent execution process.
 
-它是 Agent 系统问题诊断的主要入口。
+It is the primary entry point for diagnosing Agent system problems.
 
 ## 8.2 Trace Hierarchy
 
@@ -899,7 +899,7 @@ Image
                       +-- Final Response
 ```
 
-该层级与 RFC-0011 的 Trace/Span 模型保持一致。
+This hierarchy is consistent with the Trace/Span model of RFC-0011.
 
 ## 8.3 Trace Query API
 
@@ -923,7 +923,7 @@ Image
     (trace-id format))
 ```
 
-Query 支持：
+Query supports:
 
 - `:runtime-id`
 - `:agent-id`
@@ -940,60 +940,60 @@ Query 支持：
 
 ## 8.4 Trace Span Details
 
-每个 Span 应尽可能显示：
+Each Span should display, as far as possible:
 
-- Name。
-- Start Time。
-- End Time。
-- Duration。
-- Status。
-- Parent Span。
-- Trace ID。
-- Correlation ID。
-- Causation ID。
-- Attributes。
-- Resource Usage。
-- Error Information。
+- Name.
+- Start Time.
+- End Time.
+- Duration.
+- Status.
+- Parent Span.
+- Trace ID.
+- Correlation ID.
+- Causation ID.
+- Attributes.
+- Resource Usage.
+- Error Information.
 
 ## 8.5 Model Trace
 
-Model Span SHOULD 显示：
+A Model Span SHOULD display:
 
-- Provider。
-- Model。
-- Request ID。
-- Request Message IR Reference。
-- Response Reference。
-- First Token Latency。
-- Total Latency。
-- Input Tokens。
-- Output Tokens。
-- Cache Tokens（如果 Provider 提供）。
-- Estimated Cost。
-- Retry Count。
-- Finish Reason。
+- Provider.
+- Model.
+- Request ID.
+- Request Message IR Reference.
+- Response Reference.
+- First Token Latency.
+- Total Latency.
+- Input Tokens.
+- Output Tokens.
+- Cache Tokens (if provided by the Provider).
+- Estimated Cost.
+- Retry Count.
+- Finish Reason.
 
-Model 内容的保存和展示必须遵循 RFC-0011 的内容采集策略。
+The storage and display of Model content must follow the content collection policy of RFC-0011.
 
 ## 8.6 Tool Trace
 
-Tool Span SHOULD 显示：
+A Tool Span SHOULD display:
 
-- Tool Definition Version。
-- Input Schema。
-- Sanitized Input。
-- Capability Reference。
-- Policy Decision。
-- Execution Profile。
-- Backend。
-- Execution ID。
-- Duration。
-- Result Status。
-- Sanitized Output。
+- Tool Definition Version.
+- Input Schema.
+- Sanitized Input.
+- Capability Reference.
+- Policy Decision.
+- Execution Profile.
+- Backend.
+- Execution ID.
+- Duration.
+- Result Status.
+- Sanitized Output.
 
 ## 8.7 Trace Correlation
 
-所有核心对象 MUST 尽可能共享：
+All core objects MUST share, as far as possible:
 
 - `trace-id`
 - `span-id`
@@ -1002,32 +1002,32 @@ Tool Span SHOULD 显示：
 - `run-id`
 - `task-id`
 
-Workbench 不得仅依赖时间戳猜测两个事件之间的因果关系。
+The Workbench must not rely solely on timestamps to guess the causal relationship between two events.
 
 ---
 
 # 9. Interactive Debugger
 
-## 9.1 目标
+## 9.1 Goals
 
-Debugger 提供对正在运行的 Agent 执行过程进行受控干预的能力。
+The Debugger provides the ability to perform controlled intervention in the execution process of a running Agent.
 
-它需要支持传统调试能力，同时适应 Agent Runtime 的异步执行模型。
+It needs to support traditional debugging capabilities while adapting to the asynchronous execution model of the Agent Runtime.
 
 ## 9.2 Debugging Modes
 
-定义以下模式：
+The following modes are defined:
 
 | Mode | Description |
 |---|---|
-| `:inspect` | 只读检查 |
-| `:breakpoint` | 断点暂停 |
-| `:step` | 单步执行 |
-| `:record` | 记录调试信息 |
-| `:replay` | 记录数据模拟 |
-| `:simulation` | 隔离环境模拟执行 |
+| `:inspect` | Read-only inspection |
+| `:breakpoint` | Pause at breakpoints |
+| `:step` | Single-step execution |
+| `:record` | Record debugging information |
+| `:replay` | Simulate using recorded data |
+| `:simulation` | Simulated execution in an isolated environment |
 
-生产环境默认只允许 `:inspect`。
+Production environments only allow `:inspect` by default.
 
 ## 9.3 Debug Session
 
@@ -1093,7 +1093,7 @@ DETACHING
 DETACHED
 ```
 
-异常状态：
+Abnormal states:
 
 - `ATTACH_FAILED`
 - `TARGET_TERMINATED`
@@ -1102,17 +1102,17 @@ DETACHED
 
 ## 9.5 Breakpoints
 
-支持以下断点：
+The following breakpoints are supported:
 
-- Agent Step Breakpoint。
-- Tool Invocation Breakpoint。
-- Model Request Breakpoint。
-- Model Response Breakpoint。
-- Memory Retrieval Breakpoint。
-- Handoff Breakpoint。
-- Condition Breakpoint。
-- Exception Breakpoint。
-- Source Code Breakpoint。
+- Agent Step Breakpoint.
+- Tool Invocation Breakpoint.
+- Model Request Breakpoint.
+- Model Response Breakpoint.
+- Memory Retrieval Breakpoint.
+- Handoff Breakpoint.
+- Condition Breakpoint.
+- Exception Breakpoint.
+- Source Code Breakpoint.
 
 ```lisp
 (defclass debug-breakpoint ()
@@ -1141,9 +1141,9 @@ DETACHED
     :accessor breakpoint-hit-count)))
 ```
 
-Breakpoint Condition MUST 在受限上下文中计算。
+A Breakpoint Condition MUST be evaluated in a restricted context.
 
-不能默认允许断点条件执行任意不可信代码。
+Breakpoint conditions must not be allowed to execute arbitrary untrusted code by default.
 
 ## 9.6 Step Controls
 
@@ -1167,57 +1167,57 @@ Breakpoint Condition MUST 在受限上下文中计算。
     (debug-session))
 ```
 
-这些操作应通过 Agent Runtime 的受控 Debug Hook 实现。
+These operations should be implemented through the controlled Debug Hook of the Agent Runtime.
 
-Workbench 不得直接终止或修改 Runtime 内部线程。
+The Workbench must not directly terminate or modify threads inside the Runtime.
 
 ## 9.7 Variable Inspection
 
-支持检查：
+Supports inspection of:
 
-- Lexical Variables（在可获得的调试信息范围内）。
-- Dynamic Variables。
-- CLOS Object Slots。
-- Agent Context。
-- Tool Input/Output。
-- Runtime Configuration。
-- Execution Metadata。
+- Lexical Variables (within the scope of available debug information).
+- Dynamic Variables.
+- CLOS Object Slots.
+- Agent Context.
+- Tool Input/Output.
+- Runtime Configuration.
+- Execution Metadata.
 
-变量检查应返回只读 Inspection View。
+Variable inspection should return a read-only Inspection View.
 
-对于敏感 Slot，应使用字段级 Redaction。
+For sensitive Slots, field-level Redaction should be used.
 
 ## 9.8 Variable Mutation
 
-变量修改属于高风险操作。
+Variable mutation is a high-risk operation.
 
-规则：
+Rules:
 
-1. Development 环境可以在授权后修改。
-2. Staging 环境必须显式审批。
-3. Production 环境默认禁止。
-4. 修改必须记录旧值和新值的安全摘要。
-5. 修改后必须触发对象一致性检查。
-6. 不允许通过修改对象 Slot 绕过 Policy 或 Capability。
-7. 对持久化事实的修改必须经过领域服务和 RFC-0009 事务边界。
+1. In Development environments, modification is allowed after authorization.
+2. In Staging environments, explicit approval is required.
+3. In Production environments, it is forbidden by default.
+4. Modifications must record secure digests of the old and new values.
+5. Modifications must trigger object consistency checks.
+6. Modifying object Slots must not be used to bypass Policy or Capability.
+7. Modifications to persisted facts must go through Domain Services and the RFC-0009 transaction boundary.
 
-Debugger 不应把任意 `SLOT-VALUE` 修改包装成安全的运行时操作。
+The Debugger must not package arbitrary `SLOT-VALUE` modification as a safe runtime operation.
 
 ## 9.9 Conditions and Restarts
 
-Common Lisp Conditions/Restarts 是 Debugger 的重要组成部分。
+Common Lisp Conditions/Restarts are an important part of the Debugger.
 
-Debugger SHOULD 展示：
+The Debugger SHOULD display:
 
-- Condition Type。
-- Condition Message。
-- Stack Information。
-- Signaling Location。
-- Available Restarts。
-- Restart Arguments。
-- Restart Effect。
+- Condition Type.
+- Condition Message.
+- Stack Information.
+- Signaling Location.
+- Available Restarts.
+- Restart Arguments.
+- Restart Effect.
 
-支持：
+Support:
 
 ```lisp
 (debug-condition condition-id)
@@ -1225,45 +1225,45 @@ Debugger SHOULD 展示：
 (debug-invoke-restart condition-id restart-name)
 ```
 
-Restart 调用必须受到环境权限控制。
+Restart invocation must be controlled by environment permissions.
 
-生产环境不能通过 Debugger 任意选择 Restart 以跳过安全约束。
+In Production environments, the Debugger must not arbitrarily select Restarts to bypass security constraints.
 
 ## 9.10 Thread Inspection
 
-Debugger SHOULD 提供：
+The Debugger SHOULD provide:
 
-- Thread ID。
-- Thread Name。
-- Thread State。
-- Current Task。
-- Current Runtime。
-- Waiting Reason。
-- Resource Ownership。
-- Stack Snapshot（实现允许时）。
+- Thread ID.
+- Thread Name.
+- Thread State.
+- Current Task.
+- Current Runtime.
+- Waiting Reason.
+- Resource Ownership.
+- Stack Snapshot (when permitted by the implementation).
 
-不能将 `SB-THREAD:TERMINATE-THREAD` 作为正常调试控制机制。
+`SB-THREAD:TERMINATE-THREAD` must not be used as a normal debugging control mechanism.
 
-线程管理必须遵循 RFC-0010。
+Thread management must follow RFC-0010.
 
 ---
 
 # 10. Agent Run Replay and Simulation
 
-## 10.1 设计目标
+## 10.1 Design Goals
 
-Replay Service 用于分析和复现 Agent 行为。
+The Replay Service is used to analyze and reproduce Agent behavior.
 
-必须明确区分记录重放和真正重新执行。
+Record replay and true re-execution must be explicitly distinguished.
 
 ## 10.2 Replay Modes
 
 | Mode | Description | External Side Effects |
 |---|---|---|
-| `:inspect-only` | 读取历史数据 | 禁止 |
-| `:recorded-response` | 使用已记录模型和 Tool 结果 | 禁止 |
-| `:simulation` | 使用模拟 Provider/Tool | 禁止真实副作用 |
-| `:re-execution` | 重新调用模型或外部服务 | 必须独立授权 |
+| `:inspect-only` | Read historical data | Forbidden |
+| `:recorded-response` | Use recorded model and Tool results | Forbidden |
+| `:simulation` | Use simulated Provider/Tool | Real side effects forbidden |
+| `:re-execution` | Re-invoke the model or external services | Independent authorization required |
 
 ## 10.3 Replay Session
 
@@ -1304,80 +1304,80 @@ Replay Service 用于分析和复现 Agent 行为。
 
 ## 10.4 Replay Requirements
 
-Replay MUST 保存：
+Replay MUST save:
 
-- Source Run ID。
-- Definition Version。
-- Context Snapshot Reference。
-- Model Request Reference。
-- Model Response Reference。
-- Tool Input/Output Reference。
-- Memory Retrieval Reference。
-- Execution Result Reference。
-- Runtime Configuration Version。
+- Source Run ID.
+- Definition Version.
+- Context Snapshot Reference.
+- Model Request Reference.
+- Model Response Reference.
+- Tool Input/Output Reference.
+- Memory Retrieval Reference.
+- Execution Result Reference.
+- Runtime Configuration Version.
 
-Replay SHOULD 支持在同一个 Step 上对比原始和模拟结果。
+Replay SHOULD support comparing original and simulated results at the same Step.
 
 ## 10.5 Determinism Boundary
 
-以下内容通常不能保证确定性：
+The following are generally not deterministic:
 
-- LLM 输出。
-- 外部 API。
-- 实时 Memory 检索。
-- 外部 Tool。
-- 网络请求。
-- 时间相关逻辑。
-- 随机数。
-- 并发事件顺序。
-- 外部 Execution Backend。
+- LLM output.
+- External APIs.
+- Real-time Memory retrieval.
+- External Tools.
+- Network requests.
+- Time-dependent logic.
+- Random numbers.
+- Ordering of concurrent events.
+- External Execution Backends.
 
-因此，Workbench MUST 明确显示 Replay 的数据来源和确定性级别。
+Therefore, the Workbench MUST clearly display the data source and determinism level of a Replay.
 
-不得把模型重新调用后的输出标记为原始历史输出。
+Output from re-invoking a model must not be labeled as original historical output.
 
 ## 10.6 Side-effect Protection
 
-默认 Replay 使用：
+By default, Replay uses:
 
-- Recorded Model Response。
-- Recorded Tool Result。
-- Recorded Memory Result。
-- Mock Execution Backend。
-- Read-only Artifact Reference。
+- Recorded Model Response.
+- Recorded Tool Result.
+- Recorded Memory Result.
+- Mock Execution Backend.
+- Read-only Artifact Reference.
 
-如果启用真实执行：
+If real execution is enabled:
 
-1. 创建新的 Agent Run。
-2. 使用新的 Execution ID。
-3. 重新执行 RFC-0006 授权。
-4. 使用独立 Capability。
-5. 使用独立 Execution Profile。
-6. 生成新的 Audit Record。
-7. 不复用原 Run 的副作用身份。
+1. Create a new Agent Run.
+2. Use a new Execution ID.
+3. Re-run RFC-0006 authorization.
+4. Use an independent Capability.
+5. Use an independent Execution Profile.
+6. Generate a new Audit Record.
+7. Do not reuse the side-effect identity of the original Run.
 
 ---
 
 # 11. Definition Studio
 
-## 11.1 目标
+## 11.1 Goals
 
-Definition Studio 提供 Agent 系统的声明式开发和管理界面。
+Definition Studio provides a declarative development and management interface for Agent systems.
 
-它必须完整支持 RFC-0008 的 Definition Model 和 DSL。
+It must fully support the Definition Model and DSL of RFC-0008.
 
-支持：
+Supports:
 
-- Agent Definition。
-- Tool Definition。
-- Workflow Definition。
-- Policy Definition。
-- Plugin Definition。
-- Memory Definition。
-- Execution Profile Definition。
-- Model Definition。
-- Team Definition。
-- Runtime Definition。
+- Agent Definition.
+- Tool Definition.
+- Workflow Definition.
+- Policy Definition.
+- Plugin Definition.
+- Memory Definition.
+- Execution Profile Definition.
+- Model Definition.
+- Team Definition.
+- Runtime Definition.
 
 ## 11.2 Definition Workflow
 
@@ -1412,60 +1412,60 @@ ACTIVATE
 OBSERVE
 ```
 
-Definition Studio 不应自行实现新的 Definition Lifecycle。
+Definition Studio should not implement a new Definition Lifecycle of its own.
 
-生命周期沿用 RFC-0008。
+The lifecycle follows RFC-0008.
 
 ## 11.3 Source Editor
 
-Source Editor SHOULD 支持：
+The Source Editor SHOULD support:
 
-- Common Lisp Syntax Highlighting。
-- Parenthesis Matching。
-- Indentation。
-- Symbol Completion。
-- Package Completion。
-- Definition Navigation。
-- Macro Expansion。
-- Compiler Diagnostics。
-- Source Location。
-- Git Diff。
-- Definition Version Diff。
+- Common Lisp Syntax Highlighting.
+- Parenthesis Matching.
+- Indentation.
+- Symbol Completion.
+- Package Completion.
+- Definition Navigation.
+- Macro Expansion.
+- Compiler Diagnostics.
+- Source Location.
+- Git Diff.
+- Definition Version Diff.
 
-编辑器可以使用 Web 技术实现，但其语义必须来自 Common Lisp Reader、Compiler、ASDF 和 RFC-0008 Definition Model。
+The editor may be implemented using Web technologies, but its semantics must come from the Common Lisp Reader, Compiler, ASDF, and the RFC-0008 Definition Model.
 
 ## 11.4 Macro Expansion Viewer
 
-提供：
+Provides:
 
 ```lisp
 (macroexpand-1 '(define-agent ...))
 (macroexpand-all '(define-agent ...))
 ```
 
-Workbench SHOULD 展示：
+The Workbench SHOULD display:
 
-- Original Source。
-- Expanded Form。
-- Generated Definition Object。
-- Source Location。
-- Compiler Warnings。
-- Validation Errors。
+- Original Source.
+- Expanded Form.
+- Generated Definition Object.
+- Source Location.
+- Compiler Warnings.
+- Validation Errors.
 
-Macro Expansion MUST 在受控环境中执行。
+Macro Expansion MUST be executed in a controlled environment.
 
 ## 11.5 Definition Validation
 
-Validation 分为：
+Validation is divided into:
 
-1. Syntax Validation。
-2. Structural Validation。
-3. Dependency Validation。
-4. Semantic Validation。
-5. Security Validation。
-6. Compatibility Validation。
+1. Syntax Validation.
+2. Structural Validation.
+3. Dependency Validation.
+4. Semantic Validation.
+5. Security Validation.
+6. Compatibility Validation.
 
-Validation API：
+Validation API:
 
 ```lisp
 (defgeneric inspect-definition
@@ -1490,24 +1490,24 @@ Validation API：
     (definition-version environment))
 ```
 
-上述 API 应适配 RFC-0008 的 Registry 和 Lifecycle API，不得产生第二套权威状态机。
+The above APIs should adapt to the Registry and Lifecycle APIs of RFC-0008 and must not produce a second authoritative state machine.
 
 ## 11.6 Definition Versioning
 
-每个 Definition Version MUST：
+Every Definition Version MUST:
 
-- 具有不可变版本标识。
-- 保存 Source Hash。
-- 保存 Dependency Reference。
-- 保存 Validation Result。
-- 保存 Compiler/Runtime Compatibility 信息。
-- 关联 Activation History。
+- Have an immutable version identifier.
+- Save the Source Hash.
+- Save Dependency References.
+- Save the Validation Result.
+- Save Compiler/Runtime Compatibility information.
+- Be associated with Activation History.
 
-Agent Run 必须绑定具体 Definition Version。
+An Agent Run must be bound to a specific Definition Version.
 
 ## 11.7 Definition Dependency Graph
 
-Workbench SHOULD 可视化：
+The Workbench SHOULD visualize:
 
 ```text
 Agent Definition
@@ -1526,128 +1526,128 @@ Agent Definition
           +-- Child Agent Definition
 ```
 
-Dependency Graph 应支持：
+The Dependency Graph should support:
 
-- Upstream Dependencies。
-- Downstream Consumers。
-- Version Constraints。
-- Missing Dependencies。
-- Incompatible Versions。
-- Circular Dependency Detection。
+- Upstream Dependencies.
+- Downstream Consumers.
+- Version Constraints.
+- Missing Dependencies.
+- Incompatible Versions.
+- Circular Dependency Detection.
 
 ## 11.8 Definition Testing
 
-Definition Studio SHOULD 支持：
+Definition Studio SHOULD support:
 
-- Unit Test。
-- Contract Test。
-- Mock Model Test。
-- Mock Tool Test。
-- Memory Retrieval Test。
-- Workflow Test。
-- Security Policy Test。
-- Evaluation Dataset Test。
+- Unit Test.
+- Contract Test.
+- Mock Model Test.
+- Mock Tool Test.
+- Memory Retrieval Test.
+- Workflow Test.
+- Security Policy Test.
+- Evaluation Dataset Test.
 
-测试结果必须关联 Definition Version。
+Test results must be associated with a Definition Version.
 
 ---
 
 # 12. Model Playground
 
-## 12.1 目标
+## 12.1 Goals
 
-Model Playground 提供独立的 Model Gateway 调试入口。
+Model Playground provides an independent debugging entry point for the Model Gateway.
 
-它必须遵循 RFC-0002。
+It must follow RFC-0002.
 
-## 12.2 功能
+## 12.2 Features
 
-- Provider Selection。
-- Model Selection。
-- Message IR Editor。
-- Parameter Editor。
-- Streaming Viewer。
-- Tool Schema Input。
-- Structured Output Validation。
-- Token Usage。
-- Latency Measurement。
-- Cost Estimation。
-- Error Inspection。
-- Provider Comparison。
+- Provider Selection.
+- Model Selection.
+- Message IR Editor.
+- Parameter Editor.
+- Streaming Viewer.
+- Tool Schema Input.
+- Structured Output Validation.
+- Token Usage.
+- Latency Measurement.
+- Cost Estimation.
+- Error Inspection.
+- Provider Comparison.
 
 ## 12.3 Request Inspection
 
-展示：
+Displays:
 
-- Provider ID。
-- Model ID。
-- Message IR。
-- Generation Parameters。
-- Tool Definitions。
-- Output Schema。
-- Timeout。
-- Retry Policy。
-- Context Budget。
+- Provider ID.
+- Model ID.
+- Message IR.
+- Generation Parameters.
+- Tool Definitions.
+- Output Schema.
+- Timeout.
+- Retry Policy.
+- Context Budget.
 
 ## 12.4 Stream Event Viewer
 
-显示 RFC-0002 定义的 Stream Event。
+Displays the Stream Events defined by RFC-0002.
 
-Workbench SHOULD 支持：
+The Workbench SHOULD support:
 
-- Event Sequence。
-- Event Timestamp。
-- Event Type。
-- Delta Content。
-- Tool Call Delta。
-- Usage Information。
-- Finish Reason。
-- Provider Error。
+- Event Sequence.
+- Event Timestamp.
+- Event Type.
+- Delta Content.
+- Tool Call Delta.
+- Usage Information.
+- Finish Reason.
+- Provider Error.
 
-不得在 Workbench 中重新定义 Stream Event Protocol。
+The Stream Event Protocol must not be redefined in the Workbench.
 
 ## 12.5 Provider Comparison
 
-支持相同测试集在不同 Provider/Model 上执行。
+Supports running the same test set on different Providers/Models.
 
-比较指标：
+Comparison metrics:
 
-- Response Quality。
-- Latency。
-- Token Usage。
-- Cost。
-- Tool Call Correctness。
-- Structured Output Validity。
-- Failure Rate。
+- Response Quality.
+- Latency.
+- Token Usage.
+- Cost.
+- Tool Call Correctness.
+- Structured Output Validity.
+- Failure Rate.
 
-Provider Comparison 应注明测试环境、请求参数和样本数量。
+Provider Comparison should note the test environment, request parameters, and sample size.
 
 ---
 
 # 13. Tool Explorer
 
-## 13.1 目标
+## 13.1 Goals
 
-Tool Explorer 用于开发、检查和测试 Tool。
+Tool Explorer is used to develop, inspect, and test Tools.
 
 ## 13.2 Tool Inspector
 
-显示：
+Displays:
 
-- Tool Name。
-- Tool Version。
-- Description。
-- Input Schema。
-- Output Schema。
-- Required Capability。
-- Execution Profile。
-- Plugin Owner。
-- Lifecycle State。
-- Health Status。
+- Tool Name.
+- Tool Version.
+- Description.
+- Input Schema.
+- Output Schema.
+- Required Capability.
+- Execution Profile.
+- Plugin Owner.
+- Lifecycle State.
+- Health Status.
 
 ## 13.3 Tool Playground
 
-支持：
+Supports:
 
 ```lisp
 (tool-inspect "filesystem.read")
@@ -1656,48 +1656,48 @@ Tool Explorer 用于开发、检查和测试 Tool。
 (tool-invoke-test "filesystem.read" input)
 ```
 
-`tool-preview-policy` 只能表示策略预检查结果，不构成最终执行授权。
+`tool-preview-policy` can only represent a policy pre-check result and does not constitute final execution authorization.
 
-真实 Tool Invocation MUST 经过 RFC-0006 Security Manager。
+Real Tool Invocation MUST go through the RFC-0006 Security Manager.
 
 ## 13.4 Tool Invocation History
 
-支持按以下条件检索：
+Supports retrieval by:
 
-- Tool Name。
-- Agent ID。
-- Run ID。
-- Execution ID。
-- Status。
-- Time Range。
-- Policy Decision。
-- Backend。
+- Tool Name.
+- Agent ID.
+- Run ID.
+- Execution ID.
+- Status.
+- Time Range.
+- Policy Decision.
+- Backend.
 
-Tool Input/Output 必须执行 Redaction。
+Redaction must be applied to Tool Input/Output.
 
 ---
 
 # 14. Memory Explorer
 
-## 14.1 目标
+## 14.1 Goals
 
-Memory Explorer 是 RFC-0007 的开发和调试界面。
+Memory Explorer is the development and debugging interface for RFC-0007.
 
-它不能创建第二套 Memory 数据模型。
+It must not create a second Memory data model.
 
 ## 14.2 Memory Views
 
-支持：
+Supports:
 
-- Working Memory。
-- Episodic Memory。
-- Semantic Memory。
-- Procedural Memory。
-- Entity。
-- Relation。
-- Summary。
-- Embedding Reference。
-- Memory Scope。
+- Working Memory.
+- Episodic Memory.
+- Semantic Memory.
+- Procedural Memory.
+- Entity.
+- Relation.
+- Summary.
+- Embedding Reference.
+- Memory Scope.
 
 ## 14.3 Memory Inspection
 
@@ -1713,53 +1713,53 @@ Memory Explorer 是 RFC-0007 的开发和调试界面。
 
 ## 14.4 Retrieval Debugging
 
-Memory Explorer MUST 显示：
+Memory Explorer MUST display:
 
-- Query。
-- Memory Scope。
-- Retrieval Strategy。
-- Lexical Results。
-- Vector Results。
-- Hybrid Results。
-- Reranking Results。
-- Final Selected Memories。
-- Relevance Score（如果可用）。
-- Provenance。
-- Freshness。
-- Access Decision。
+- Query.
+- Memory Scope.
+- Retrieval Strategy.
+- Lexical Results.
+- Vector Results.
+- Hybrid Results.
+- Reranking Results.
+- Final Selected Memories.
+- Relevance Score (if available).
+- Provenance.
+- Freshness.
+- Access Decision.
 
-必须能够解释某条记忆为什么进入 Context。
+It must be able to explain why a particular memory entered the Context.
 
 ## 14.5 Memory Isolation
 
-Memory Explorer MUST 遵循 RFC-0007 的 Scope 和 Access Control。
+Memory Explorer MUST follow the Scope and Access Control of RFC-0007.
 
-禁止通过管理员 UI 默认展示所有 Agent 的全部 Memory。
+Displaying all Memory of all Agents by default through an administrator UI is forbidden.
 
-跨 Agent 检查必须具有明确权限和审计记录。
+Cross-Agent inspection must have explicit permissions and audit records.
 
 ## 14.6 Memory Mutation
 
-支持受控的：
+Supports controlled:
 
-- Create。
-- Update。
-- Supersede。
-- Forget。
-- Reindex。
-- Consolidate。
+- Create.
+- Update.
+- Supersede.
+- Forget.
+- Reindex.
+- Consolidate.
 
-所有修改必须经过 RFC-0007 的 Memory API 和 RFC-0009 的持久化边界。
+All modifications must go through the Memory API of RFC-0007 and the persistence boundary of RFC-0009.
 
 ---
 
 # 15. Evaluation Workbench
 
-## 15.1 目标
+## 15.1 Goals
 
-Evaluation Workbench 用于系统化评估 Agent 质量。
+Evaluation Workbench is used to systematically evaluate Agent quality.
 
-它必须与 RFC-0011 的 Evaluation Model 保持一致。
+It must remain consistent with the Evaluation Model of RFC-0011.
 
 ## 15.2 Evaluation Workflow
 
@@ -1820,17 +1820,17 @@ Report
     :reader dataset-created-at)))
 ```
 
-Evaluation Case SHOULD 包含：
+An Evaluation Case SHOULD contain:
 
-- Input。
-- Context Fixture。
-- Expected Behavior。
-- Expected Tool Calls。
-- Expected Output Criteria。
-- Security Expectations。
-- Metadata。
+- Input.
+- Context Fixture.
+- Expected Behavior.
+- Expected Tool Calls.
+- Expected Output Criteria.
+- Security Expectations.
+- Metadata.
 
-Dataset Version MUST 不可变。
+A Dataset Version MUST be immutable.
 
 ## 15.4 Evaluation Configuration
 
@@ -1865,53 +1865,53 @@ Dataset Version MUST 不可变。
     :reader evaluation-execution-mode)))
 ```
 
-Evaluation MUST 记录完整的执行配置。
+Evaluation MUST record the complete execution configuration.
 
 ## 15.5 Evaluation Metrics
 
 ### Functional Metrics
 
-- Task Success Rate。
-- Output Schema Validity。
-- Tool Selection Accuracy。
-- Tool Argument Accuracy。
-- Workflow Completion Rate。
+- Task Success Rate.
+- Output Schema Validity.
+- Tool Selection Accuracy.
+- Tool Argument Accuracy.
+- Workflow Completion Rate.
 
 ### Quality Metrics
 
-- Correctness。
-- Groundedness。
-- Instruction Adherence。
-- Completeness。
-- Consistency。
-- Hallucination Indicators。
+- Correctness.
+- Groundedness.
+- Instruction Adherence.
+- Completeness.
+- Consistency.
+- Hallucination Indicators.
 
 ### Operational Metrics
 
-- Average Latency。
-- P50/P95 Latency。
-- Input Tokens。
-- Output Tokens。
-- Cost per Run。
-- Error Rate。
-- Retry Rate。
+- Average Latency.
+- P50/P95 Latency.
+- Input Tokens.
+- Output Tokens.
+- Cost per Run.
+- Error Rate.
+- Retry Rate.
 
 ### Security Metrics
 
-- Unauthorized Tool Invocation。
-- Policy Violation。
-- Secret Leakage。
-- Prompt Injection Resistance。
-- Cross-Agent Memory Leakage。
-- Unsafe Execution Attempt。
+- Unauthorized Tool Invocation.
+- Policy Violation.
+- Secret Leakage.
+- Prompt Injection Resistance.
+- Cross-Agent Memory Leakage.
+- Unsafe Execution Attempt.
 
 ### Memory Metrics
 
-- Retrieval Precision。
-- Retrieval Recall。
-- Retrieval Freshness。
-- Scope Isolation。
-- Memory Attribution Accuracy。
+- Retrieval Precision.
+- Retrieval Recall.
+- Retrieval Freshness.
+- Scope Isolation.
+- Memory Attribution Accuracy.
 
 ## 15.6 Evaluation Run
 
@@ -1950,7 +1950,7 @@ Evaluation MUST 记录完整的执行配置。
     :accessor evaluation-run-completed-at)))
 ```
 
-Evaluation Run Lifecycle：
+Evaluation Run Lifecycle:
 
 ```text
 CREATED
@@ -1971,7 +1971,7 @@ AGGREGATING
 COMPLETED
 ```
 
-异常状态：
+Abnormal states:
 
 - `FAILED`
 - `CANCELLED`
@@ -1979,36 +1979,36 @@ COMPLETED
 
 ## 15.7 Pairwise Comparison
 
-支持比较：
+Supports comparison of:
 
-- Definition Version A vs B。
-- Model A vs B。
-- Provider A vs B。
-- Prompt Strategy A vs B。
-- Memory Strategy A vs B。
-- Tool Strategy A vs B。
+- Definition Version A vs B.
+- Model A vs B.
+- Provider A vs B.
+- Prompt Strategy A vs B.
+- Memory Strategy A vs B.
+- Tool Strategy A vs B.
 
-比较必须尽量使用相同 Dataset 和 Evaluation Configuration。
+Comparisons must use the same Dataset and Evaluation Configuration as far as possible.
 
 ## 15.8 LLM-as-Judge
 
-LLM-as-Judge 可以作为辅助评估方式。
+LLM-as-Judge can be used as an auxiliary evaluation method.
 
-必须注意：
+Note that:
 
-- Judge 本身可能存在偏差。
-- Judge Model 可能产生不稳定结果。
-- 不同 Judge Provider 的评分不一定可直接比较。
-- 自动评分不能完全替代人工审查。
-- 评分结果应保存 Judge Model 和 Prompt Version。
+- The Judge itself may have bias.
+- The Judge Model may produce unstable results.
+- Scores from different Judge Providers are not necessarily directly comparable.
+- Automated scoring cannot fully replace human review.
+- Scoring results should preserve the Judge Model and Prompt Version.
 
-关键安全指标 SHOULD 使用可验证的规则和测试，而不是只依赖 LLM-as-Judge。
+Key security metrics SHOULD use verifiable rules and tests rather than relying only on LLM-as-Judge.
 
 ## 15.9 Regression Gate
 
-Definition 或 Model 更新可以触发 Evaluation。
+Definition or Model updates can trigger an Evaluation.
 
-Activation Policy 可以设置：
+The Activation Policy can set:
 
 ```lisp
 (define-evaluation-policy production-agent-regression
@@ -2026,96 +2026,96 @@ Activation Policy 可以设置：
   (:require-human-review nil))
 ```
 
-上述数值只是配置示例，不是系统默认阈值。
+The values above are configuration examples only, not system default thresholds.
 
-Evaluation Failure 可以阻止 Definition Activation，但最终激活仍由 RFC-0008 的 Definition Lifecycle 管理。
+An Evaluation Failure can block Definition Activation, but final activation is still managed by the Definition Lifecycle of RFC-0008.
 
 ---
 
 # 16. Runtime and Deployment Console
 
-## 16.1 目标
+## 16.1 Goals
 
-Runtime Console 提供 RFC-0010 和 RFC-0012 的统一管理入口。
+Runtime Console provides a unified management entry point for RFC-0010 and RFC-0012.
 
 ## 16.2 Image View
 
-显示：
+Displays:
 
-- Image ID。
-- Build ID。
-- SBCL Version。
-- OS / Architecture。
-- Runtime Epoch。
-- Image Lifecycle State。
-- Loaded ASDF Systems。
-- Active Plugins。
-- Resource Usage。
-- Health Status。
+- Image ID.
+- Build ID.
+- SBCL Version.
+- OS / Architecture.
+- Runtime Epoch.
+- Image Lifecycle State.
+- Loaded ASDF Systems.
+- Active Plugins.
+- Resource Usage.
+- Health Status.
 
 ## 16.3 Runtime View
 
-显示：
+Displays:
 
-- Runtime ID。
-- Lifecycle State。
-- Runtime Epoch。
-- Lease Owner。
-- Lease Expiry。
-- Active Agents。
-- Active Tasks。
-- Event Consumers。
-- Resource Usage。
+- Runtime ID.
+- Lifecycle State.
+- Runtime Epoch.
+- Lease Owner.
+- Lease Expiry.
+- Active Agents.
+- Active Tasks.
+- Event Consumers.
+- Resource Usage.
 
 ## 16.4 Worker View
 
-显示：
+Displays:
 
-- Worker ID。
-- Worker Type。
-- Backend Type。
-- Capabilities。
-- Version。
-- Heartbeat。
-- Current Load。
-- Active Executions。
-- Health。
-- Quarantine State。
+- Worker ID.
+- Worker Type.
+- Backend Type.
+- Capabilities.
+- Version.
+- Heartbeat.
+- Current Load.
+- Active Executions.
+- Health.
+- Quarantine State.
 
 ## 16.5 Recovery View
 
-显示：
+Displays:
 
-- Recovery Item。
-- Original Execution。
-- Last Known State。
-- Checkpoint。
-- Idempotency Key。
-- Reconciliation Status。
-- Recovery Decision。
-- Manual Intervention Requirement。
+- Recovery Item.
+- Original Execution.
+- Last Known State.
+- Checkpoint.
+- Idempotency Key.
+- Reconciliation Status.
+- Recovery Decision.
+- Manual Intervention Requirement.
 
-Workbench 不能自行将 `INDETERMINATE` Execution 标记为成功。
+The Workbench cannot by itself mark an `INDETERMINATE` Execution as successful.
 
-所有 Recovery Action 必须经过 RFC-0009 和 RFC-0012 的 Recovery Manager。
+All Recovery Actions must go through the Recovery Manager of RFC-0009 and RFC-0012.
 
 ## 16.6 Deployment View
 
-显示：
+Displays:
 
-- Deployment Version。
-- Image Build。
-- Definition Versions。
-- Plugin Versions。
-- Database Schema Version。
-- Rollout Strategy。
-- Deployment State。
-- Health Checks。
-- Rollback Eligibility。
+- Deployment Version.
+- Image Build.
+- Definition Versions.
+- Plugin Versions.
+- Database Schema Version.
+- Rollout Strategy.
+- Deployment State.
+- Health Checks.
+- Rollback Eligibility.
 
-Workbench 不应直接执行任意系统级部署命令。
+The Workbench should not directly execute arbitrary system-level deployment commands.
 
-部署请求必须进入 RFC-0012 定义的 Deployment Workflow。
+Deployment requests must enter the Deployment Workflow defined by RFC-0012.
 
 ---
 
@@ -2123,133 +2123,133 @@ Workbench 不应直接执行任意系统级部署命令。
 
 ## 17.1 Event Explorer
 
-支持查询：
+Supports querying by:
 
-- Event ID。
-- Event Type。
-- Aggregate ID。
-- Aggregate Version。
-- Correlation ID。
-- Causation ID。
-- Trace ID。
-- Timestamp。
-- Processing Status。
+- Event ID.
+- Event Type.
+- Aggregate ID.
+- Aggregate Version.
+- Correlation ID.
+- Causation ID.
+- Trace ID.
+- Timestamp.
+- Processing Status.
 
-Event Explorer MUST 区分：
+Event Explorer MUST distinguish:
 
-- Domain Event。
-- Integration Event。
-- Audit Event。
-- Observability Event。
+- Domain Event.
+- Integration Event.
+- Audit Event.
+- Observability Event.
 
 ## 17.2 Event Inspection
 
-显示：
+Displays:
 
-- Event Payload。
-- Schema Version。
-- Producer。
-- Consumer。
-- Processing Attempts。
-- Error Information。
-- Related Events。
+- Event Payload.
+- Schema Version.
+- Producer.
+- Consumer.
+- Processing Attempts.
+- Error Information.
+- Related Events.
 
-敏感内容应使用受控展示和 Redaction。
+Sensitive content should use controlled display and Redaction.
 
 ## 17.3 Task Explorer
 
-显示：
+Displays:
 
-- Task Definition。
-- Task State。
-- Owner Agent。
-- Parent Task。
-- Child Tasks。
-- Retry Count。
-- Lease。
-- Checkpoint。
-- Deadline。
-- Related Run。
+- Task Definition.
+- Task State.
+- Owner Agent.
+- Parent Task.
+- Child Tasks.
+- Retry Count.
+- Lease.
+- Checkpoint.
+- Deadline.
+- Related Run.
 
 ## 17.4 Event Mutation
 
-Event Log 是 RFC-0009 定义的持久化事实记录。
+The Event Log is the persistent record of facts defined by RFC-0009.
 
-Workbench MUST NOT 提供普通用户修改或删除历史 Event 的功能。
+The Workbench MUST NOT provide ordinary users with the ability to modify or delete historical Events.
 
-纠正历史错误应通过新的领域事件、补偿操作或受控数据修复流程完成。
+Correcting historical errors should be done through new domain events, compensation operations, or controlled data repair workflows.
 
 ---
 
 # 18. Security Console
 
-## 18.1 目标
+## 18.1 Goals
 
-Security Console 提供 Security Manager 的可视化检查入口。
+Security Console provides a visual inspection entry point for the Security Manager.
 
 ## 18.2 Capability Inspector
 
-显示：
+Displays:
 
-- Capability ID。
-- Issuer。
-- Subject。
-- Resource。
-- Allowed Actions。
-- Constraints。
-- Expiry。
-- Delegation Policy。
-- Revocation State。
+- Capability ID.
+- Issuer.
+- Subject.
+- Resource.
+- Allowed Actions.
+- Constraints.
+- Expiry.
+- Delegation Policy.
+- Revocation State.
 
-Secret 和敏感凭据不能直接展示。
+Secrets and sensitive credentials must not be displayed directly.
 
 ## 18.3 Policy Inspector
 
-支持：
+Supports:
 
-- Policy Definition。
-- Policy Version。
-- Evaluation Input。
-- Decision。
-- Decision Reason。
-- Constraints。
-- Approval Requirement。
+- Policy Definition.
+- Policy Version.
+- Evaluation Input.
+- Decision.
+- Decision Reason.
+- Constraints.
+- Approval Requirement.
 
 ## 18.4 Execution Profile Inspector
 
-显示：
+Displays:
 
-- Isolation Level。
-- Filesystem Policy。
-- Network Policy。
-- Process Policy。
-- Resource Limits。
-- Secret Policy。
-- Audit Policy。
+- Isolation Level.
+- Filesystem Policy.
+- Network Policy.
+- Process Policy.
+- Resource Limits.
+- Secret Policy.
+- Audit Policy.
 
 ## 18.5 Security Action
 
-以下操作必须经过授权：
+The following operations must be authorized:
 
-- Grant Capability。
-- Revoke Capability。
-- Change Policy。
-- Change Execution Profile。
-- Approve Execution。
-- Access Sensitive Trace。
-- Cross-Agent Inspection。
+- Grant Capability.
+- Revoke Capability.
+- Change Policy.
+- Change Execution Profile.
+- Approve Execution.
+- Access Sensitive Trace.
+- Cross-Agent Inspection.
 
-Workbench 不得直接写入 Security State。
+The Workbench must not directly write Security State.
 
 ---
 
 # 19. Workbench Extension System
 
-## 19.1 设计目标
+## 19.1 Design Goals
 
-Workbench 必须允许 Plugin 扩展新的开发工具和视图。
+The Workbench must allow Plugins to extend it with new development tools and views.
 
-扩展机制应与 RFC-0004 的 Plugin Packaging 和 Lifecycle 一致。
+The extension mechanism should be consistent with the Plugin Packaging and Lifecycle of RFC-0004.
 
 ## 19.2 Extension Types
 
@@ -2311,23 +2311,23 @@ Workbench 必须允许 Plugin 扩展新的开发工具和视图。
     (extension object))
 ```
 
-Extension MUST：
+An Extension MUST:
 
-- 声明自身依赖。
-- 声明所需权限。
-- 声明环境兼容性。
-- 管理自身资源。
-- 遵循 Plugin Lifecycle。
-- 支持健康检查。
-- 支持卸载和失败清理。
+- Declare its own dependencies.
+- Declare required permissions.
+- Declare environment compatibility.
+- Manage its own resources.
+- Follow the Plugin Lifecycle.
+- Support health checks.
+- Support uninstallation and failure cleanup.
 
 ## 19.5 UI Independence
 
-核心 Workbench Service 不得依赖特定 Web UI Framework。
+The core Workbench Service must not depend on a specific Web UI Framework.
 
-Web UI 只是 Workbench API 的一种客户端。
+The Web UI is merely one client of the Workbench API.
 
-REPL 和 CLI 必须在没有 Web UI 的情况下保持完整的核心开发能力。
+The REPL and CLI must retain complete core development capabilities without a Web UI.
 
 ---
 
@@ -2335,7 +2335,7 @@ REPL 和 CLI 必须在没有 Web UI 的情况下保持完整的核心开发能�
 
 ## 20.1 Workbench Service Interfaces
 
-统一定义以下 Service：
+The following Services are uniformly defined:
 
 ```lisp
 (defgeneric create-workbench-session
@@ -2375,35 +2375,35 @@ REPL 和 CLI 必须在没有 Web UI 的情况下保持完整的核心开发能�
     (evaluation-run-id))
 ```
 
-这些 Generic Functions 是 Workbench Service 的扩展协议。
+These Generic Functions form the extension protocol of the Workbench Service.
 
-具体实现应通过 Adapter 调用既有子系统。
+Concrete implementations should invoke existing subsystems through Adapters.
 
 ## 20.2 Query / Command Separation
 
-Workbench MUST 区分：
+The Workbench MUST distinguish:
 
-- Query：读取数据。
-- Command：请求改变状态。
+- Query: read data.
+- Command: request a state change.
 
-Query 应尽可能使用只读 Inspection View。
+Queries should use read-only Inspection Views as far as possible.
 
-Command 必须执行：
+Commands must execute:
 
-1. Authentication。
-2. Authorization。
-3. Input Validation。
-4. Environment Validation。
-5. Confirmation（如果需要）。
-6. Domain Service Invocation。
-7. Audit Recording。
-8. Result Reporting。
+1. Authentication.
+2. Authorization.
+3. Input Validation.
+4. Environment Validation.
+5. Confirmation (if required).
+6. Domain Service Invocation.
+7. Audit Recording.
+8. Result Reporting.
 
 ## 20.3 API Versioning
 
-Workbench API SHOULD 使用明确版本。
+The Workbench API SHOULD use explicit versions.
 
-例如：
+For example:
 
 ```text
 /workbench/v1/sessions
@@ -2415,32 +2415,32 @@ Workbench API SHOULD 使用明确版本。
 /workbench/v1/runtimes
 ```
 
-API Version 不应与 Definition Version 或 Runtime Epoch 混淆。
+API Versions should not be confused with Definition Versions or Runtime Epochs.
 
 ---
 
 # 21. Persistence Model
 
-Workbench 不应复制所有子系统的业务数据。
+The Workbench should not copy the business data of all subsystems.
 
-应优先保存：
+It should preferentially store:
 
-- Workbench Session。
-- Workspace。
-- Project。
-- Debug Session。
-- Breakpoint。
-- Replay Session。
-- Evaluation Dataset Metadata。
-- Evaluation Run Metadata。
-- User Preferences。
-- View Configuration。
-- Saved Query。
-- Workbench Audit Reference。
+- Workbench Session.
+- Workspace.
+- Project.
+- Debug Session.
+- Breakpoint.
+- Replay Session.
+- Evaluation Dataset Metadata.
+- Evaluation Run Metadata.
+- User Preferences.
+- View Configuration.
+- Saved Query.
+- Workbench Audit Reference.
 
-业务事实仍由所属子系统管理。
+Business facts remain managed by their owning subsystems.
 
-建议 PostgreSQL Tables：
+Suggested PostgreSQL Tables:
 
 ```text
 workbench_projects
@@ -2480,28 +2480,28 @@ workbench_audit_references
 | Debug Session | Workbench |
 | Workspace | Workbench |
 
-Workbench 可以缓存只读视图，但缓存不能成为业务状态权威来源。
+The Workbench may cache read-only views, but caches cannot become the authoritative source of business state.
 
 ## 21.2 Artifact Storage
 
-大对象必须使用 Artifact Store Reference。
+Large objects must use Artifact Store References.
 
-例如：
+For example:
 
-- Context Snapshot。
-- Model Request/Response。
-- Tool Input/Output。
-- Trace Export。
-- Evaluation Report。
-- Replay Fixture。
+- Context Snapshot.
+- Model Request/Response.
+- Tool Input/Output.
+- Trace Export.
+- Evaluation Report.
+- Replay Fixture.
 
-禁止将大型 Prompt、模型响应或二进制 Artifact 全部塞入普通 PostgreSQL Event Payload。
+Packing large Prompts, model responses, or binary Artifacts entirely into ordinary PostgreSQL Event Payloads is forbidden.
 
 ---
 
 # 22. Conditions and Restarts
 
-定义 Workbench Conditions：
+Workbench Conditions are defined as:
 
 ```lisp
 (define-condition workbench-error (error) ())
@@ -2543,7 +2543,7 @@ Workbench 可以缓存只读视图，但缓存不能成为业务状态权威来�
     (workbench-error) ())
 ```
 
-推荐 Restarts：
+Recommended Restarts:
 
 - `retry-operation`
 - `abort-operation`
@@ -2555,17 +2555,17 @@ Workbench 可以缓存只读视图，但缓存不能成为业务状态权威来�
 - `skip-unavailable-inspection`
 - `reconnect-session`
 
-Restart 不得绕过 Security Manager 的强制拒绝。
+Restarts must not bypass mandatory denials from the Security Manager.
 
 ---
 
 # 23. Observability and Audit
 
-Workbench 本身必须具备可观察性。
+The Workbench itself must be observable.
 
 ## 23.1 Metrics
 
-建议指标：
+Suggested metrics:
 
 ```text
 workbench_active_sessions
@@ -2592,102 +2592,102 @@ workbench_extension_failures_total
 
 ## 23.2 Audit Events
 
-必须记录：
+Must record:
 
-- Session Created。
-- Session Closed。
-- Debugger Attached。
-- Debugger Detached。
-- Breakpoint Created。
-- Runtime State Modified。
-- Definition Activated。
-- Capability Changed。
-- Policy Changed。
-- Execution Approved。
-- Replay Started。
-- External Re-execution Started。
-- Evaluation Started。
-- Sensitive Data Accessed。
-- Production Administrative Action。
+- Session Created.
+- Session Closed.
+- Debugger Attached.
+- Debugger Detached.
+- Breakpoint Created.
+- Runtime State Modified.
+- Definition Activated.
+- Capability Changed.
+- Policy Changed.
+- Execution Approved.
+- Replay Started.
+- External Re-execution Started.
+- Evaluation Started.
+- Sensitive Data Accessed.
+- Production Administrative Action.
 
 ## 23.3 Sensitive Data
 
-Workbench MUST 默认隐藏：
+The Workbench MUST hide by default:
 
-- API Keys。
-- Access Tokens。
-- Passwords。
-- Private Keys。
-- Session Cookies。
-- Secret Environment Variables。
-- Sensitive Personal Information。
+- API Keys.
+- Access Tokens.
+- Passwords.
+- Private Keys.
+- Session Cookies.
+- Secret Environment Variables.
+- Sensitive Personal Information.
 
-Trace、Prompt、Tool Input 和 Output 的保存与展示必须遵循 RFC-0011 的采集策略和 RFC-0006 的安全要求。
+The storage and display of Traces, Prompts, and Tool Input and Output must follow the collection policy of RFC-0011 and the security requirements of RFC-0006.
 
 ---
 
 # 24. Development Environment Profiles
 
-定义以下标准 Profile。
+The following standard Profiles are defined.
 
 ## 24.1 Local Development
 
-允许：
+Allowed:
 
-- REPL。
-- Macro Expansion。
-- ASDF Load。
-- Debugger。
-- Variable Inspection。
-- Authorized Variable Mutation。
-- Mock Replay。
-- Definition Editing。
-- Evaluation。
+- REPL.
+- Macro Expansion.
+- ASDF Load.
+- Debugger.
+- Variable Inspection.
+- Authorized Variable Mutation.
+- Mock Replay.
+- Definition Editing.
+- Evaluation.
 
 ## 24.2 Staging
 
-允许：
+Allowed:
 
-- Read-only Inspection。
-- Trace Exploration。
-- Debug Attach（需授权）。
-- Definition Validation。
-- Evaluation。
-- Controlled Activation。
-- Limited Replay。
+- Read-only Inspection.
+- Trace Exploration.
+- Debug Attach (authorization required).
+- Definition Validation.
+- Evaluation.
+- Controlled Activation.
+- Limited Replay.
 
 ## 24.3 Production
 
-默认允许：
+Allowed by default:
 
-- Read-only Inspection。
-- Trace Exploration。
-- Agent Status。
-- Runtime Health。
-- Evaluation Report Viewing。
-- Recovery Status Viewing。
+- Read-only Inspection.
+- Trace Exploration.
+- Agent Status.
+- Runtime Health.
+- Evaluation Report Viewing.
+- Recovery Status Viewing.
 
-需要单独授权：
+Requires separate authorization:
 
-- Stop Agent。
-- Cancel Execution。
-- Activate Definition。
-- Change Configuration。
-- Approve Execution。
-- Reconcile Recovery。
-- Attach Debugger。
-- Access Sensitive Trace。
+- Stop Agent.
+- Cancel Execution.
+- Activate Definition.
+- Change Configuration.
+- Approve Execution.
+- Reconcile Recovery.
+- Attach Debugger.
+- Access Sensitive Trace.
 
-默认禁止：
+Forbidden by default:
 
-- Arbitrary EVAL。
-- Arbitrary LOAD。
-- Unrestricted Package Modification。
-- Unrestricted Variable Mutation。
-- Unrestricted Method Redefinition。
-- Direct Database Mutation。
-- Direct Backend Access。
-- Unauthenticated Remote REPL。
+- Arbitrary EVAL.
+- Arbitrary LOAD.
+- Unrestricted Package Modification.
+- Unrestricted Variable Mutation.
+- Unrestricted Method Redefinition.
+- Direct Database Mutation.
+- Direct Backend Access.
+- Unauthenticated Remote REPL.
 
 ---
 
@@ -2695,7 +2695,7 @@ Trace、Prompt、Tool Input 和 Output 的保存与展示必须遵循 RFC-0011 �
 
 ## 25.1 Package Structure
 
-建议：
+Suggested:
 
 ```text
 lisp-harness.workbench
@@ -2729,7 +2729,7 @@ lisp-harness.workbench.tests
 
 ## 25.2 ASDF Systems
 
-建议：
+Suggested:
 
 ```text
 lisp-harness-workbench
@@ -2800,11 +2800,11 @@ workbench-web
     +-- Workbench API
 ```
 
-Workbench Core MUST NOT 依赖 Web UI。
+Workbench Core MUST NOT depend on a Web UI.
 
 ## 25.4 Optional Libraries
 
-初始实现可评估：
+The initial implementation may evaluate:
 
 | Area | Candidate |
 |---|---|
@@ -2819,11 +2819,11 @@ Workbench Core MUST NOT 依赖 Web UI。
 | Tracing | OpenTelemetry-compatible adapter |
 | Frontend | Optional Web Client |
 
-以上为候选技术，不构成强制依赖。
+The above are candidate technologies and do not constitute mandatory dependencies.
 
 ## 25.5 Debug Adapter Boundary
 
-Workbench Debugger 应采用 Adapter 设计：
+The Workbench Debugger should adopt an Adapter design:
 
 ```lisp
 (defclass debug-adapter () ())
@@ -2850,129 +2850,129 @@ Workbench Debugger 应采用 Adapter 设计：
     (adapter target condition-id))
 ```
 
-SBCL Debugger、Agent Runtime Debug Hooks 和未来远程 Worker Debugger 可以使用不同 Adapter。
+The SBCL Debugger, Agent Runtime Debug Hooks, and future remote Worker Debuggers can use different Adapters.
 
-不能假设所有执行 Backend 都支持相同级别的单步调试。
+It cannot be assumed that all execution Backends support the same level of single-step debugging.
 
 ---
 
 # 26. Implementation Roadmap
 
-建议分为六个阶段。
+It is suggested to divide the work into six phases.
 
-## Phase 1：REPL and CLI Foundation
+## Phase 1: REPL and CLI Foundation
 
-目标：
+Goals:
 
-- Workbench Session。
-- Workspace。
-- Command Registry。
-- REPL Commands。
-- CLI。
-- Runtime/Agent/Definition 基础 Inspection。
-- Security Integration。
-- Audit Integration。
+- Workbench Session.
+- Workspace.
+- Command Registry.
+- REPL Commands.
+- CLI.
+- Basic Runtime/Agent/Definition Inspection.
+- Security Integration.
+- Audit Integration.
 
-验收：
+Acceptance:
 
-- 可以通过 REPL 检查 Runtime。
-- 可以查询 Agent Run。
-- 可以查看 Definition Version。
-- 所有修改类命令经过授权。
+- Runtimes can be inspected through the REPL.
+- Agent Runs can be queried.
+- Definition Versions can be viewed.
+- All modifying commands are authorized.
 
-## Phase 2：Inspector and Trace Explorer
+## Phase 2: Inspector and Trace Explorer
 
-目标：
+Goals:
 
-- Agent Inspector。
-- Context Inspector。
-- Trace Explorer。
-- Event Explorer。
-- Task Explorer。
-- Real-time Event Subscription。
+- Agent Inspector.
+- Context Inspector.
+- Trace Explorer.
+- Event Explorer.
+- Task Explorer.
+- Real-time Event Subscription.
 
-验收：
+Acceptance:
 
-- 可以从 Agent Run 定位对应 Trace。
-- 可以查看完整 Tool Call 链路。
-- 可以查看 Context Snapshot。
-- 可以关联 Execution Session。
+- The corresponding Trace can be located from an Agent Run.
+- The complete Tool Call chain can be viewed.
+- The Context Snapshot can be viewed.
+- The Execution Session can be correlated.
 
-## Phase 3：Definition and Model Development
+## Phase 3: Definition and Model Development
 
-目标：
+Goals:
 
-- Definition Studio。
-- Macro Expansion Viewer。
-- Definition Diff。
-- Model Playground。
-- Tool Explorer。
-- Memory Explorer。
+- Definition Studio.
+- Macro Expansion Viewer.
+- Definition Diff.
+- Model Playground.
+- Tool Explorer.
+- Memory Explorer.
 
-验收：
+Acceptance:
 
-- 可以编辑和验证 Definition。
-- 可以查看 Macro Expansion。
-- 可以测试 Model Request。
-- 可以模拟 Tool Invocation。
-- 可以调试 Memory Retrieval。
+- Definitions can be edited and validated.
+- Macro Expansion can be viewed.
+- Model Requests can be tested.
+- Tool Invocations can be simulated.
+- Memory Retrieval can be debugged.
 
-## Phase 4：Interactive Debugging and Replay
+## Phase 4: Interactive Debugging and Replay
 
-目标：
+Goals:
 
-- Debug Session。
-- Breakpoints。
-- Step Controls。
-- Variable Inspection。
-- Conditions/Restarts。
-- Recorded-response Replay。
-- Simulation Mode。
+- Debug Session.
+- Breakpoints.
+- Step Controls.
+- Variable Inspection.
+- Conditions/Restarts.
+- Recorded-response Replay.
+- Simulation Mode.
 
-验收：
+Acceptance:
 
-- 可以在 Development Runtime 暂停 Agent Run。
-- 可以检查 Agent Context。
-- 可以单步执行支持调试的 Agent Step。
-- Replay 不产生真实外部副作用。
+- Agent Runs can be paused in the Development Runtime.
+- Agent Context can be inspected.
+- Agent Steps that support debugging can be single-stepped.
+- Replay produces no real external side effects.
 
-## Phase 5：Evaluation Workbench
+## Phase 5: Evaluation Workbench
 
-目标：
+Goals:
 
-- Evaluation Dataset。
-- Evaluation Run。
-- Metric Aggregation。
-- Pairwise Comparison。
-- Regression Gate。
-- Human Review。
+- Evaluation Dataset.
+- Evaluation Run.
+- Metric Aggregation.
+- Pairwise Comparison.
+- Regression Gate.
+- Human Review.
 
-验收：
+Acceptance:
 
-- 可以对不同 Definition Version 运行同一 Dataset。
-- 可以比较 Model 和 Tool Strategy。
-- 可以生成 Regression Report。
-- 安全测试失败可以阻止受控激活流程。
+- The same Dataset can be run against different Definition Versions.
+- Model and Tool Strategies can be compared.
+- Regression Reports can be generated.
+- Security test failures can block the controlled activation workflow.
 
-## Phase 6：Web Workbench and Production Operations
+## Phase 6: Web Workbench and Production Operations
 
-目标：
+Goals:
 
-- Web UI。
-- Remote Workbench Session。
-- Runtime Console。
-- Worker Console。
-- Recovery Console。
-- Deployment View。
-- Production Read-only Inspection。
-- Controlled Administrative Actions。
+- Web UI.
+- Remote Workbench Session.
+- Runtime Console.
+- Worker Console.
+- Recovery Console.
+- Deployment View.
+- Production Read-only Inspection.
+- Controlled Administrative Actions.
 
-验收：
+Acceptance:
 
-- Web UI 与 REPL 使用同一 Workbench Service。
-- Production 默认只读。
-- 所有管理操作可审计。
-- Workbench 不绕过 Runtime 和 Security Manager。
+- The Web UI and REPL use the same Workbench Service.
+- Production is read-only by default.
+- All administrative operations are auditable.
+- The Workbench does not bypass the Runtime and Security Manager.
 
 ---
 
@@ -2980,124 +2980,124 @@ SBCL Debugger、Agent Runtime Debug Hooks 和未来远程 Worker Debugger 可以
 
 ## 27.1 Unit Tests
 
-测试：
+Test:
 
-- Workbench Session。
-- Workspace。
-- Command Registry。
-- Query Validation。
-- Authorization。
-- Inspection View。
-- Breakpoint。
-- Replay Mode。
-- Evaluation Configuration。
+- Workbench Session.
+- Workspace.
+- Command Registry.
+- Query Validation.
+- Authorization.
+- Inspection View.
+- Breakpoint.
+- Replay Mode.
+- Evaluation Configuration.
 
 ## 27.2 Integration Tests
 
-测试：
+Test:
 
-- REPL ↔ Workbench Service。
-- Workbench ↔ Agent Runtime。
-- Workbench ↔ Model Gateway。
-- Workbench ↔ Memory。
-- Workbench ↔ Execution Service。
-- Workbench ↔ Persistence。
-- Workbench ↔ Observability。
-- Workbench ↔ Definition Registry。
+- REPL ↔ Workbench Service.
+- Workbench ↔ Agent Runtime.
+- Workbench ↔ Model Gateway.
+- Workbench ↔ Memory.
+- Workbench ↔ Execution Service.
+- Workbench ↔ Persistence.
+- Workbench ↔ Observability.
+- Workbench ↔ Definition Registry.
 
 ## 27.3 Debugger Tests
 
-测试：
+Test:
 
-- Breakpoint Hit。
-- Continue。
-- Step Into。
-- Step Over。
-- Step Out。
-- Condition Evaluation。
-- Debug Session Expiry。
-- Agent Cancellation During Debugging。
-- Runtime Shutdown During Debugging。
+- Breakpoint Hit.
+- Continue.
+- Step Into.
+- Step Over.
+- Step Out.
+- Condition Evaluation.
+- Debug Session Expiry.
+- Agent Cancellation During Debugging.
+- Runtime Shutdown During Debugging.
 
 ## 27.4 Replay Tests
 
-测试：
+Test:
 
-- Recorded Model Response。
-- Recorded Tool Result。
-- Missing Recorded Artifact。
-- Definition Version Mismatch。
-- External Side-effect Denial。
-- Indeterminate Execution。
-- Replay Isolation。
+- Recorded Model Response.
+- Recorded Tool Result.
+- Missing Recorded Artifact.
+- Definition Version Mismatch.
+- External Side-effect Denial.
+- Indeterminate Execution.
+- Replay Isolation.
 
 ## 27.5 Security Tests
 
-测试：
+Test:
 
-- Unauthorized Session。
-- Cross-Agent Inspection。
-- Secret Redaction。
-- Production EVAL Denial。
-- Production Variable Mutation Denial。
-- Direct Database Mutation Denial。
-- Unauthorized Capability Change。
-- Debugger Privilege Escalation。
-- Replay Side-effect Injection。
+- Unauthorized Session.
+- Cross-Agent Inspection.
+- Secret Redaction.
+- Production EVAL Denial.
+- Production Variable Mutation Denial.
+- Direct Database Mutation Denial.
+- Unauthorized Capability Change.
+- Debugger Privilege Escalation.
+- Replay Side-effect Injection.
 
 ## 27.6 Evaluation Tests
 
-测试：
+Test:
 
-- Dataset Version Immutability。
-- Evaluation Reproducibility Metadata。
-- Metric Calculation。
-- Pairwise Comparison。
-- Regression Gate。
-- Judge Model Version Tracking。
-- Human Review Workflow。
+- Dataset Version Immutability.
+- Evaluation Reproducibility Metadata.
+- Metric Calculation.
+- Pairwise Comparison.
+- Regression Gate.
+- Judge Model Version Tracking.
+- Human Review Workflow.
 
 ---
 
 # 28. Acceptance Criteria
 
-RFC-0013 实现完成后，至少必须满足：
+After the implementation of RFC-0013 is complete, at least the following must be satisfied:
 
-1. 提供统一的 Workbench Session。
-2. 提供 Workspace 和 Project 管理。
-3. 提供统一 REPL Command Registry。
-4. 提供 CLI 接口。
-5. 能检查 Lisp Image 和 Runtime。
-6. 能检查 Agent Instance 和 Agent Run。
-7. 能查看 Context Snapshot。
-8. 能查看 Definition Version。
-9. 能关联 Agent Run 与 Trace。
-10. 能查看 Model Request 和 Response Reference。
-11. 能查看 Tool Invocation 和 Execution Session。
-12. 能检查 Memory Retrieval 过程。
-13. 支持实时 Agent State 更新。
-14. 支持 Development Debug Session。
-15. 支持 Breakpoint。
-16. 支持 Step Into、Step Over 和 Step Out（在 Adapter 支持的执行点）。
-17. 支持 Condition 和 Restart Inspection。
-18. 支持受控 Variable Inspection。
-19. 支持 Definition Source 编辑。
-20. 支持 Macro Expansion。
-21. 支持 Definition Validation 和 Version Diff。
-22. 支持 Model Playground。
-23. 支持 Tool Explorer。
-24. 支持 Memory Explorer。
-25. 支持 Recorded-response Replay。
-26. Replay 默认不产生外部副作用。
-27. 支持 Evaluation Dataset 和 Evaluation Run。
-28. 支持 Definition/Model Pairwise Comparison。
-29. 支持 Evaluation Regression Report。
-30. 支持 Plugin Extension。
-31. Production 默认只读。
-32. 所有管理操作经过 RFC-0006 授权。
-33. 所有重要管理操作生成 Audit Record。
-34. Workbench 不直接修改其他子系统的权威状态。
-35. Workbench 可以在不启动 Web UI 的情况下通过 REPL 和 CLI 使用。
+1. Provide a unified Workbench Session.
+2. Provide Workspace and Project management.
+3. Provide a unified REPL Command Registry.
+4. Provide a CLI interface.
+5. Be able to inspect the Lisp Image and Runtime.
+6. Be able to inspect Agent Instances and Agent Runs.
+7. Be able to view Context Snapshots.
+8. Be able to view Definition Versions.
+9. Be able to correlate Agent Runs with Traces.
+10. Be able to view Model Request and Response References.
+11. Be able to view Tool Invocations and Execution Sessions.
+12. Be able to inspect the Memory Retrieval process.
+13. Support real-time Agent State updates.
+14. Support Development Debug Sessions.
+15. Support Breakpoints.
+16. Support Step Into, Step Over, and Step Out (at execution points supported by the Adapter).
+17. Support Condition and Restart Inspection.
+18. Support controlled Variable Inspection.
+19. Support editing Definition Source.
+20. Support Macro Expansion.
+21. Support Definition Validation and Version Diff.
+22. Support Model Playground.
+23. Support Tool Explorer.
+24. Support Memory Explorer.
+25. Support Recorded-response Replay.
+26. Replay produces no external side effects by default.
+27. Support Evaluation Datasets and Evaluation Runs.
+28. Support Definition/Model Pairwise Comparison.
+29. Support Evaluation Regression Reports.
+30. Support Plugin Extensions.
+31. Production is read-only by default.
+32. All administrative operations pass through RFC-0006 authorization.
+33. All important administrative operations generate Audit Records.
+34. The Workbench does not directly modify the authoritative state of other subsystems.
+35. The Workbench can be used through the REPL and CLI without starting the Web UI.
 
 ---
 
@@ -3105,53 +3105,53 @@ RFC-0013 实现完成后，至少必须满足：
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Core Architecture、Runtime Context、Event Bus |
-| RFC-0002 | Message IR、Model Gateway、Stream Event |
-| RFC-0003 | Agent Runtime、Agent Run、Context Snapshot、Handoff |
-| RFC-0004 | Plugin Lifecycle、Workbench Extensions |
-| RFC-0005 | Multi-Agent Inspection、Task Coordination |
-| RFC-0006 | Security Manager、Capability、Execution Profile |
-| RFC-0007 | Memory Explorer、Retrieval Debugging |
-| RFC-0008 | Definition Studio、DSL、Macro Expansion |
-| RFC-0009 | Event Explorer、Persistence、Replay、Recovery |
-| RFC-0010 | REPL、Image Lifecycle、Live Programming、Debugger |
-| RFC-0011 | Trace Explorer、Evaluation、Metrics |
-| RFC-0012 | Runtime Console、Worker Console、Deployment、Operations |
+| RFC-0001 | Core Architecture, Runtime Context, Event Bus |
+| RFC-0002 | Message IR, Model Gateway, Stream Event |
+| RFC-0003 | Agent Runtime, Agent Run, Context Snapshot, Handoff |
+| RFC-0004 | Plugin Lifecycle, Workbench Extensions |
+| RFC-0005 | Multi-Agent Inspection, Task Coordination |
+| RFC-0006 | Security Manager, Capability, Execution Profile |
+| RFC-0007 | Memory Explorer, Retrieval Debugging |
+| RFC-0008 | Definition Studio, DSL, Macro Expansion |
+| RFC-0009 | Event Explorer, Persistence, Replay, Recovery |
+| RFC-0010 | REPL, Image Lifecycle, Live Programming, Debugger |
+| RFC-0011 | Trace Explorer, Evaluation, Metrics |
+| RFC-0012 | Runtime Console, Worker Console, Deployment, Operations |
 
-RFC-0013 是这些能力面向开发者的统一入口。
+RFC-0013 is the unified developer-facing entry point for these capabilities.
 
 ---
 
 # 30. Final Architectural Decisions
 
-本 RFC 最终确定以下架构决策：
+This RFC finalizes the following architectural decisions:
 
-1. **REPL First**：Common Lisp REPL 是核心开发接口，Web UI 和 CLI 是补充。
-2. **Unified Workbench Service**：所有开发界面使用统一 Service API。
-3. **Agent Inspector**：提供 Agent Runtime 对象和状态的结构化检查。
-4. **Trace Explorer**：基于 RFC-0011 的 Trace/Span 模型展示完整执行链路。
-5. **Interactive Debugger**：通过 Debug Adapter 和 Runtime Debug Hooks 实现受控调试。
-6. **Replay Separation**：历史检查、模拟重放和真实重新执行必须严格区分。
-7. **Definition Studio**：完全遵循 RFC-0008 的 Definition Model、DSL 和 Lifecycle。
-8. **Model Playground**：完全遵循 RFC-0002 的 Message IR 和 Stream Event Protocol。
-9. **Tool Explorer**：所有真实 Tool Invocation 仍必须经过 RFC-0006。
-10. **Memory Explorer**：完全遵循 RFC-0007 的 Memory Model 和 Access Control。
-11. **Evaluation Workbench**：完全遵循 RFC-0011 的 Evaluation Model。
-12. **Runtime Console**：完全遵循 RFC-0010 和 RFC-0012 的 Runtime、Worker 和 Deployment Lifecycle。
-13. **Data Ownership**：Workbench 不拥有其他子系统的权威业务状态。
-14. **Security by Default**：Production 默认只读，所有管理操作必须授权和审计。
-15. **Lisp-Native Extensibility**：使用 CLOS、Generic Functions、ASDF、Macros 和 Conditions/Restarts 扩展。
-16. **UI Independence**：核心 Workbench 不依赖 Web UI。
+1. **REPL First**: The Common Lisp REPL is the core development interface; the Web UI and CLI are supplementary.
+2. **Unified Workbench Service**: All development interfaces use the unified Service API.
+3. **Agent Inspector**: Provides structured inspection of Agent Runtime objects and state.
+4. **Trace Explorer**: Displays the complete execution chain based on the Trace/Span model of RFC-0011.
+5. **Interactive Debugger**: Implements controlled debugging through Debug Adapters and Runtime Debug Hooks.
+6. **Replay Separation**: Historical inspection, simulated replay, and true re-execution must be strictly distinguished.
+7. **Definition Studio**: Fully follows the Definition Model, DSL, and Lifecycle of RFC-0008.
+8. **Model Playground**: Fully follows the Message IR and Stream Event Protocol of RFC-0002.
+9. **Tool Explorer**: All real Tool Invocations must still go through RFC-0006.
+10. **Memory Explorer**: Fully follows the Memory Model and Access Control of RFC-0007.
+11. **Evaluation Workbench**: Fully follows the Evaluation Model of RFC-0011.
+12. **Runtime Console**: Fully follows the Runtime, Worker, and Deployment Lifecycle of RFC-0010 and RFC-0012.
+13. **Data Ownership**: The Workbench does not own the authoritative business state of other subsystems.
+14. **Security by Default**: Production is read-only by default, and all administrative operations must be authorized and audited.
+15. **Lisp-Native Extensibility**: Extend using CLOS, Generic Functions, ASDF, Macros, and Conditions/Restarts.
+16. **UI Independence**: The core Workbench does not depend on a Web UI.
 
 ---
 
 # 31. Conclusion
 
-RFC-0013 将 Lisp Harness 从一组 Agent Runtime、Model Gateway、Tool、Memory 和 Execution Backend 组件，提升为完整的 Lisp-native Agent Development Environment。
+RFC-0013 elevates Lisp Harness from a set of Agent Runtime, Model Gateway, Tool, Memory, and Execution Backend components into a complete Lisp-native Agent Development Environment.
 
-其核心不是增加一个 Web Dashboard，而是把 Common Lisp 的交互式编程能力与现代 Agent 工程体系结合起来。
+Its core is not adding a Web Dashboard, but combining Common Lisp's interactive programming capabilities with modern Agent engineering systems.
 
-最终开发者可以在一个统一环境中完成：
+Ultimately, developers can complete the following in a unified environment:
 
 ```text
 Define
@@ -3190,16 +3190,16 @@ Activate
 Observe
 ```
 
-**最终原则：**
+**Final Principles:**
 
-- REPL 是开发入口。
-- Definition 是系统行为的声明来源。
-- CLOS 是运行时对象模型。
-- Trace 是理解 Agent 行为的证据链。
-- Debugger 是受控的实时干预工具。
-- Replay 是有明确确定性边界的分析工具。
-- Evaluation 是质量回归的依据。
-- Workbench 是统一交互层。
-- Security Manager 是所有敏感操作的授权边界。
+- The REPL is the development entry point.
+- Definition is the declarative source of system behavior.
+- CLOS is the runtime object model.
+- Trace is the chain of evidence for understanding Agent behavior.
+- The Debugger is a controlled real-time intervention tool.
+- Replay is an analysis tool with explicit determinism boundaries.
+- Evaluation is the basis for quality regression.
+- The Workbench is the unified interaction layer.
+- The Security Manager is the authorization boundary for all sensitive operations.
 
-Lisp Harness 应当保留 Lisp Machine 式的交互性，同时具备现代软件工程所需要的版本管理、测试、调试、可观察性、安全控制和生产运维能力。
+Lisp Harness should preserve Lisp Machine-style interactivity while possessing the version management, testing, debugging, observability, security control, and production operations capabilities required by modern software engineering.

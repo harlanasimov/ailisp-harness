@@ -1,4 +1,4 @@
-# RFC-0012：Deployment, Operations and High Availability
+# RFC-0012: Deployment, Operations and High Availability
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -7,52 +7,52 @@
 - **Architecture**: Modular Monolith + Isolated Execution Workers
 - **Primary Database**: PostgreSQL
 - **Deployment Model**: Single Node → Multi-Node → High Availability
-- **Dependencies**: RFC-0001 ～ RFC-0011
+- **Dependencies**: RFC-0001 to RFC-0011
 
 ---
 
 ## 1. Abstract
 
-本 RFC 定义 Lisp Harness 的生产部署、运行维护、升级发布、高可用性、故障恢复和容量管理架构。
+This RFC defines the production deployment, operations and maintenance, release and upgrade, high availability, fault recovery, and capacity management architecture for Lisp Harness.
 
-RFC-0001 至 RFC-0011 已经建立了 Lisp Harness 的核心能力：
+RFC-0001 through RFC-0011 have established the core capabilities of Lisp Harness:
 
-- Runtime Architecture。
-- Model Gateway。
-- Agent Runtime。
-- Plugin Lifecycle。
-- Multi-Agent Orchestration。
-- Execution Backend and Security Isolation。
-- Memory Architecture。
-- Agent DSL。
-- Persistence and Event Sourcing。
-- Lisp Image Lifecycle and Live Programming。
-- Observability and Agent Quality。
+- Runtime Architecture.
+- Model Gateway.
+- Agent Runtime.
+- Plugin Lifecycle.
+- Multi-Agent Orchestration.
+- Execution Backend and Security Isolation.
+- Memory Architecture.
+- Agent DSL.
+- Persistence and Event Sourcing.
+- Lisp Image Lifecycle and Live Programming.
+- Observability and Agent Quality.
 
-RFC-0012 将这些能力整合为完整的生产部署体系。
+RFC-0012 integrates these capabilities into a complete production deployment system.
 
-目标是让 Lisp Harness 从一个可以在 SBCL REPL 中运行的 Agent Runtime，演进为能够长期运行、可靠恢复、平滑升级、水平扩展和持续运维的生产系统。
+The goal is to evolve Lisp Harness from an Agent Runtime that can run in an SBCL REPL into a production system capable of long-term operation, reliable recovery, smooth upgrades, horizontal scaling, and continuous operations.
 
-系统必须支持：
+The system must support:
 
-1. Lisp Image 的构建、启动、停止、升级和回滚。
-2. Runtime 的生命周期管理和多实例部署。
-3. Execution Worker 的独立部署、注册、调度和故障恢复。
-4. PostgreSQL 的高可用、备份、恢复和 Schema Migration。
-5. Plugin、Definition 和 Configuration 的版本管理。
-6. Agent Run、Task 和 Scheduler 的故障恢复。
-7. Blue-Green、Rolling 和 Canary Deployment。
-8. Runtime Lease、Leader Election 和 Fencing。
-9. Health Check、Readiness、Liveness 和 Graceful Shutdown。
-10. 资源管理、容量规划和自动扩缩容。
-11. Disaster Recovery。
-12. 生产环境的安全运维和审计。
-13. SLO、SLA、RTO 和 RPO 管理。
-14. 自动化部署、监控、告警和运维工具。
+1. Building, starting, stopping, upgrading, and rolling back the Lisp Image.
+2. Runtime lifecycle management and multi-instance deployment.
+3. Independent deployment, registration, scheduling, and fault recovery of Execution Workers.
+4. High availability, backup, restore, and Schema Migration for PostgreSQL.
+5. Version management for Plugins, Definitions, and Configuration.
+6. Fault recovery for Agent Runs, Tasks, and the Scheduler.
+7. Blue-Green, Rolling, and Canary Deployment.
+8. Runtime Lease, Leader Election, and Fencing.
+9. Health Checks, Readiness, Liveness, and Graceful Shutdown.
+10. Resource management, capacity planning, and autoscaling.
+11. Disaster Recovery.
+12. Secure operations and auditing in production environments.
+13. SLO, SLA, RTO, and RPO management.
+14. Automated deployment, monitoring, alerting, and operations tooling.
 
-本 RFC 的核心设计原则：
+The core design principles of this RFC:
 
-> Lisp Image 可以重启，Runtime 可以迁移，Worker 可以替换，业务状态必须可恢复，执行副作用必须可识别，升级必须可回滚。
+> A Lisp Image can restart, a Runtime can migrate, a Worker can be replaced, business state must be recoverable, execution side effects must be identifiable, and upgrades must be rollbackable.
 
 ---
 
@@ -60,50 +60,50 @@ RFC-0012 将这些能力整合为完整的生产部署体系。
 
 ### 2.1 Goals
 
-本 RFC MUST 定义：
+This RFC MUST define:
 
-- Production Deployment Architecture。
-- Image Build and Distribution。
-- Runtime Deployment。
-- Worker Deployment。
-- Database HA。
-- Runtime Ownership and Lease。
-- Scheduler Recovery。
-- Graceful Shutdown。
-- Rolling Upgrade。
-- Blue-Green Deployment。
-- Canary Deployment。
-- Database Migration。
-- Configuration Management。
-- Secret Management Integration。
-- Health Check。
-- Capacity Management。
-- Backup and Restore。
-- Disaster Recovery。
-- Operational CLI and API。
-- Deployment Observability。
-- Operational Security。
-- Failure Recovery Procedures。
+- Production Deployment Architecture.
+- Image Build and Distribution.
+- Runtime Deployment.
+- Worker Deployment.
+- Database HA.
+- Runtime Ownership and Lease.
+- Scheduler Recovery.
+- Graceful Shutdown.
+- Rolling Upgrade.
+- Blue-Green Deployment.
+- Canary Deployment.
+- Database Migration.
+- Configuration Management.
+- Secret Management Integration.
+- Health Check.
+- Capacity Management.
+- Backup and Restore.
+- Disaster Recovery.
+- Operational CLI and API.
+- Deployment Observability.
+- Operational Security.
+- Failure Recovery Procedures.
 
 ### 2.2 Non-Goals
 
-本 RFC 不负责：
+This RFC is not responsible for:
 
-- 重新定义 Agent Runtime。
-- 重新定义 Plugin Lifecycle。
-- 重新定义 Execution Security。
-- 重新定义 Event Sourcing。
-- 重新定义 Observability Data Model。
-- 强制采用 Kubernetes。
-- 强制采用某个云厂商。
-- 要求初始版本部署多个微服务。
-- 保证外部第三方 API 的高可用性。
-- 保证所有非幂等操作都可以自动重试。
-- 将数据库主从复制视为完整的灾难恢复方案。
+- Redefining the Agent Runtime.
+- Redefining Plugin Lifecycle.
+- Redefining Execution Security.
+- Redefining Event Sourcing.
+- Redefining the Observability Data Model.
+- Mandating Kubernetes.
+- Mandating a particular cloud provider.
+- Requiring the initial version to deploy multiple microservices.
+- Guaranteeing high availability of external third-party APIs.
+- Guaranteeing that all non-idempotent operations can be retried automatically.
+- Treating database primary-replica replication as a complete disaster recovery solution.
 
 ### 2.3 Deployment Philosophy
 
-采用渐进式部署：
+Adopt progressive deployment:
 
 ```text
 Phase 1: Single Node
@@ -121,9 +121,9 @@ Phase 4: High Availability
 Phase 5: Multi-Region / Disaster Recovery
 ```
 
-初始部署 SHOULD 保持模块化单体。
+The initial deployment SHOULD remain a modular monolith.
 
-只有在实际吞吐量、故障隔离或资源隔离需求明确时，才拆分独立服务。
+Independent services should be split out only when actual throughput, fault isolation, or resource isolation requirements are clear.
 
 ---
 
@@ -198,59 +198,59 @@ Phase 5: Multi-Region / Disaster Recovery
 
 ### 3.3 Control Plane and Execution Plane
 
-系统 SHOULD 明确区分两个平面。
+The system SHOULD explicitly separate the two planes.
 
-**Control Plane：**
+**Control Plane:**
 
-- Lisp Image。
-- Runtime Manager。
-- Agent Runtime。
-- Scheduler。
-- Security Manager。
-- Plugin Manager。
-- Model Gateway。
-- Memory Coordinator。
-- Observability Coordinator。
+- Lisp Image.
+- Runtime Manager.
+- Agent Runtime.
+- Scheduler.
+- Security Manager.
+- Plugin Manager.
+- Model Gateway.
+- Memory Coordinator.
+- Observability Coordinator.
 
-**Execution Plane：**
+**Execution Plane:**
 
-- Process Worker。
-- Container Worker。
-- Browser Worker。
-- Remote Worker。
-- GPU Worker。
-- Other Isolated Backends。
+- Process Worker.
+- Container Worker.
+- Browser Worker.
+- Remote Worker.
+- GPU Worker.
+- Other Isolated Backends.
 
-Control Plane 负责决策、授权、调度和生命周期管理。
+The Control Plane is responsible for decision-making, authorization, scheduling, and lifecycle management.
 
-Execution Plane 负责受控执行。
+The Execution Plane is responsible for controlled execution.
 
-Execution Plane 不得自行扩大权限或绕过 RFC-0006。
+The Execution Plane must not expand its own privileges or bypass RFC-0006.
 
 ### 3.4 Failure Domains
 
-系统至少区分以下故障域：
+The system distinguishes at least the following failure domains:
 
-1. Lisp Image Process。
-2. Runtime Instance。
-3. Host Machine。
-4. Execution Worker。
-5. PostgreSQL Instance。
-6. Artifact Storage。
-7. Network。
-8. External Model Provider。
-9. Observability Backend。
-10. Deployment Controller。
+1. Lisp Image Process.
+2. Runtime Instance.
+3. Host Machine.
+4. Execution Worker.
+5. PostgreSQL Instance.
+6. Artifact Storage.
+7. Network.
+8. External Model Provider.
+9. Observability Backend.
+10. Deployment Controller.
 
-每种故障域都必须有独立的健康检查和恢复策略。
+Each failure domain must have an independent health check and recovery strategy.
 
 ---
 
 ## 4. Deployment Topologies
 
-### 4.1 Topology A：Single Node
+### 4.1 Topology A: Single Node
 
-初始推荐架构：
+Initially recommended architecture:
 
 ```text
 +-------------------------------------+
@@ -275,17 +275,17 @@ Execution Plane 不得自行扩大权限或绕过 RFC-0006。
 +-------------------------------------+
 ```
 
-特点：
+Characteristics:
 
-- 部署简单。
-- 运维成本低。
-- 适合开发、测试和初始生产。
-- 故障域集中。
-- 无法提供完整的主机级高可用。
+- Simple deployment.
+- Low operational cost.
+- Suitable for development, testing, and initial production.
+- Concentrated failure domains.
+- Cannot provide complete host-level high availability.
 
-建议将 PostgreSQL 数据目录、Artifact Storage 和 Worker Workspace 分别管理，避免共享临时目录和数据目录。
+It is recommended to manage the PostgreSQL data directory, Artifact Storage, and Worker Workspace separately to avoid sharing temporary directories and data directories.
 
-### 4.2 Topology B：Separated Workers
+### 4.2 Topology B: Separated Workers
 
 ```text
                Lisp Harness Node
@@ -303,14 +303,14 @@ Execution Plane 不得自行扩大权限或绕过 RFC-0006。
       Process       Container    Browser
 ```
 
-适合：
+Suitable for:
 
-- 执行任务资源需求较高。
-- Browser、Container 和 GPU 任务需要独立资源。
-- 需要限制执行环境对 Lisp Image 的影响。
-- 需要独立扩展 Worker 数量。
+- High resource requirements for execution tasks.
+- Browser, Container, and GPU tasks require independent resources.
+- Need to limit the impact of the execution environment on the Lisp Image.
+- Need to scale the number of Workers independently.
 
-### 4.3 Topology C：Multi-Node Runtime
+### 4.3 Topology C: Multi-Node Runtime
 
 ```text
                   Load Balancer
@@ -331,20 +331,20 @@ Execution Plane 不得自行扩大权限或绕过 RFC-0006。
           Worker A   Worker B   Worker C
 ```
 
-多个 Runtime Node 可以共享数据库和 Worker Pool。
+Multiple Runtime Nodes can share the database and the Worker Pool.
 
-必须解决：
+Must address:
 
-- Runtime Ownership。
-- Lease Management。
-- Task Claiming。
-- Scheduler Coordination。
-- Duplicate Dispatch。
-- Recovery。
-- Fencing。
-- Shared Resource Access。
+- Runtime Ownership.
+- Lease Management.
+- Task Claiming.
+- Scheduler Coordination.
+- Duplicate Dispatch.
+- Recovery.
+- Fencing.
+- Shared Resource Access.
 
-### 4.4 Topology D：High Availability
+### 4.4 Topology D: High Availability
 
 ```text
                   Load Balancer
@@ -372,12 +372,12 @@ Execution Plane 不得自行扩大权限或绕过 RFC-0006。
           Worker A   Worker B   Worker C
 ```
 
-注意：
+Note:
 
-- PostgreSQL HA 和 Runtime HA 是两个独立问题。
-- Worker HA 不能依赖单个 Runtime 进程。
-- Runtime Lease 必须防止旧节点恢复后继续执行过期任务。
-- 所有共享资源写操作必须支持 Owner 验证和 Fencing。
+- PostgreSQL HA and Runtime HA are two independent problems.
+- Worker HA cannot depend on a single Runtime process.
+- The Runtime Lease must prevent an old node from continuing to execute expired tasks after it recovers.
+- All write operations on shared resources must support Owner verification and Fencing.
 
 ---
 
@@ -385,20 +385,20 @@ Execution Plane 不得自行扩大权限或绕过 RFC-0006。
 
 ### 5.1 Build Principles
 
-Lisp Image MUST 采用可重复构建流程。
+The Lisp Image MUST use a reproducible build process.
 
-构建产物应包含：
+Build artifacts should include:
 
-- SBCL Version。
-- Source Revision。
-- ASDF System Versions。
-- Plugin Manifest。
-- Build Features。
-- Runtime Compatibility Metadata。
-- Configuration Schema Version。
-- Database Schema Compatibility Range。
-- Build Timestamp。
-- Artifact Hash。
+- SBCL Version.
+- Source Revision.
+- ASDF System Versions.
+- Plugin Manifest.
+- Build Features.
+- Runtime Compatibility Metadata.
+- Configuration Schema Version.
+- Database Schema Compatibility Range.
+- Build Timestamp.
+- Artifact Hash.
 
 ### 5.2 Build Pipeline
 
@@ -435,7 +435,7 @@ Publish Artifact
 
 ### 5.3 Build Manifest
 
-建议使用机器可读的 Manifest：
+It is recommended to use a machine-readable Manifest:
 
 ```yaml
 image:
@@ -463,48 +463,48 @@ plugins:
   manifest_version: 1
 ```
 
-以上仅为示例结构，具体版本和字段以实际构建环境为准。
+The above is only an example structure; specific versions and fields are subject to the actual build environment.
 
 ### 5.4 Image Artifact
 
-部署产物 MAY 包括：
+Deployment artifacts MAY include:
 
-- SBCL Executable。
-- Compiled FASL。
-- Application Source。
-- Plugin Metadata。
-- Configuration Templates。
-- Startup Script。
-- Migration Metadata。
+- SBCL Executable.
+- Compiled FASL.
+- Application Source.
+- Plugin Metadata.
+- Configuration Templates.
+- Startup Script.
+- Migration Metadata.
 
-SBCL Core Image 可以作为部署优化手段，但不能将其视为完整的业务状态备份。
+The SBCL Core Image can be used as a deployment optimization, but it must not be treated as a complete backup of business state.
 
 ### 5.5 Image Compatibility
 
-每个 Image MUST 声明：
+Every Image MUST declare:
 
-- Minimum Database Schema。
-- Maximum Supported Database Schema。
-- Supported Plugin API Version。
-- Supported Definition Schema Version。
-- Supported Runtime State Version。
-- SBCL Compatibility Version。
+- Minimum Database Schema.
+- Maximum Supported Database Schema.
+- Supported Plugin API Version.
+- Supported Definition Schema Version.
+- Supported Runtime State Version.
+- SBCL Compatibility Version.
 
-Image 启动时必须验证兼容性。
+Compatibility must be validated when the Image starts.
 
-不兼容时 MUST 拒绝进入 READY 状态，并给出明确错误。
+When incompatible, it MUST refuse to enter the READY state and return a clear error.
 
 ### 5.6 Artifact Integrity
 
-生产环境 MUST：
+Production environments MUST:
 
-- 验证 Image Hash。
-- 验证 Artifact Signature。
-- 固定依赖版本。
-- 记录 Source Revision。
-- 限制未授权 Artifact 来源。
+- Verify the Image Hash.
+- Verify the Artifact Signature.
+- Pin dependency versions.
+- Record the Source Revision.
+- Restrict unauthorized Artifact sources.
 
-不得从不可信的远程地址直接下载并执行 FASL。
+FASLs must not be downloaded directly from untrusted remote addresses and executed.
 
 ---
 
@@ -512,7 +512,7 @@ Image 启动时必须验证兼容性。
 
 ### 6.1 Image Lifecycle
 
-沿用 RFC-0010：
+Following RFC-0010:
 
 ```text
 CREATED
@@ -539,32 +539,32 @@ SHUTTING_DOWN
 STOPPED
 ```
 
-错误状态：
+Error states:
 
 - `BOOTSTRAP_FAILED`
 - `INITIALIZATION_FAILED`
 - `UPDATE_FAILED`
 - `SHUTDOWN_FAILED`
 
-RFC-0012 不重新定义该状态机，而是定义其生产部署和运维行为。
+RFC-0012 does not redefine this state machine; it defines its production deployment and operations behavior.
 
 ### 6.2 Runtime Lifecycle
 
-一个 Image 可以管理多个 Runtime。
+One Image can manage multiple Runtimes.
 
-Runtime MUST 具有独立：
+A Runtime MUST have independent:
 
-- Runtime ID。
-- Runtime Epoch。
-- Configuration Version。
-- Definition Registry。
-- Resource Ownership。
-- Lifecycle State。
-- Health Status。
+- Runtime ID.
+- Runtime Epoch.
+- Configuration Version.
+- Definition Registry.
+- Resource Ownership.
+- Lifecycle State.
+- Health Status.
 
 ### 6.3 Process Lifecycle
 
-建议启动流程：
+Recommended startup sequence:
 
 ```text
 Operating System
@@ -606,32 +606,32 @@ Start Scheduler and Consumers
 READY
 ```
 
-启动顺序 MUST 避免在 Recovery 和 Lease 验证完成前接受新的生产任务。
+The startup order MUST avoid accepting new production tasks before Recovery and Lease validation have completed.
 
 ### 6.4 Process Supervision
 
-SBCL Process SHOULD 由外部 Supervisor 管理。
+The SBCL Process SHOULD be managed by an external Supervisor.
 
-可选：
+Options:
 
-- systemd。
-- Docker Restart Policy。
-- Kubernetes Pod Controller。
-- Nomad。
-- Other Process Supervisors。
+- systemd.
+- Docker Restart Policy.
+- Kubernetes Pod Controller.
+- Nomad.
+- Other Process Supervisors.
 
-Supervisor 负责：
+The Supervisor is responsible for:
 
-- Process Startup。
-- Process Restart。
-- Exit Code Collection。
-- Signal Delivery。
-- Resource Limit。
-- Process-Level Health Monitoring。
+- Process Startup.
+- Process Restart.
+- Exit Code Collection.
+- Signal Delivery.
+- Resource Limit.
+- Process-Level Health Monitoring.
 
-Lisp Image 负责内部 Runtime 和 Plugin 生命周期。
+The Lisp Image is responsible for the internal Runtime and Plugin lifecycle.
 
-外部 Supervisor 不应直接管理内部 Agent Run。
+The external Supervisor should not directly manage internal Agent Runs.
 
 ---
 
@@ -639,19 +639,19 @@ Lisp Image 负责内部 Runtime 和 Plugin 生命周期。
 
 ### 7.1 Problem
 
-多节点部署中，可能出现：
+In a multi-node deployment, the following may occur:
 
-1. Runtime A 获得任务。
-2. Runtime A 与数据库短暂断开。
-3. Lease 过期。
-4. Runtime B 接管任务。
-5. Runtime A 恢复连接并继续执行。
+1. Runtime A acquires a task.
+2. Runtime A briefly disconnects from the database.
+3. The Lease expires.
+4. Runtime B takes over the task.
+5. Runtime A recovers its connection and continues executing.
 
-如果没有 Fencing，A 和 B 可能同时操作相同资源。
+Without Fencing, A and B may operate on the same resource concurrently.
 
 ### 7.2 Runtime Lease
 
-Runtime Lease 用于声明某个 Runtime 当前拥有某个可独占资源。
+A Runtime Lease declares that a particular Runtime currently owns a particular exclusive resource.
 
 ```lisp
 (defclass runtime-lease ()
@@ -700,21 +700,21 @@ Runtime Lease 用于声明某个 Runtime 当前拥有某个可独占资源。
 
 ### 7.4 Lease Rules
 
-- 一个独占资源同一时间只能有一个有效 Owner。
-- Lease 必须有过期时间。
-- Lease Renew 必须进行 Owner 验证。
-- Lease 过期后不能继续使用。
-- Lease Acquisition 必须产生单调递增的 Epoch。
-- 数据库时间或其他可信协调时钟 SHOULD 用于过期判断。
-- 不得仅依赖 Runtime 本地时钟决定所有权。
+- An exclusive resource can have only one valid Owner at a time.
+- A Lease must have an expiration time.
+- Lease Renew must perform Owner verification.
+- A Lease cannot continue to be used after it expires.
+- Lease Acquisition must produce a monotonically increasing Epoch.
+- Database time or another trusted coordination clock SHOULD be used for expiration decisions.
+- Ownership must not be determined solely by the Runtime's local clock.
 
 ### 7.5 Fencing Token
 
-Fencing Token 是 Lease Epoch。
+The Fencing Token is the Lease Epoch.
 
-所有受保护的写操作 MUST 验证 Token。
+All protected write operations MUST validate the Token.
 
-例如：
+For example:
 
 ```text
 Runtime A: Epoch 10
@@ -729,13 +729,13 @@ Runtime A Writes with Epoch 10
 Storage Rejects Epoch 10
 ```
 
-只检查 Lease 是否存在是不够的。
+Checking only whether a Lease exists is not sufficient.
 
-资源端必须拒绝过期 Epoch。
+The resource side must reject expired Epochs.
 
 ### 7.6 PostgreSQL Lease Table
 
-建议：
+Recommendation:
 
 ```sql
 CREATE TABLE runtime_leases (
@@ -748,22 +748,22 @@ CREATE TABLE runtime_leases (
 );
 ```
 
-Lease 更新 MUST 通过原子数据库操作完成。
+Lease updates MUST be completed through atomic database operations.
 
-建议在同一事务中验证当前 Epoch 并更新 Lease。
+It is recommended to validate the current Epoch and update the Lease in the same transaction.
 
 ### 7.7 Lease Scope
 
-Lease 可以用于：
+Leases can be used for:
 
-- Runtime Ownership。
-- Scheduler Partition。
-- Exclusive Task Claim。
-- Singleton Service。
-- Migration Lock。
-- Plugin Lifecycle Coordination。
+- Runtime Ownership.
+- Scheduler Partition.
+- Exclusive Task Claim.
+- Singleton Service.
+- Migration Lock.
+- Plugin Lifecycle Coordination.
 
-不应为每个普通 Agent Step 都创建独立 Lease。
+A separate Lease should not be created for every ordinary Agent Step.
 
 ---
 
@@ -771,23 +771,23 @@ Lease 可以用于：
 
 ### 8.1 Scheduler Architecture
 
-Scheduler 负责：
+The Scheduler is responsible for:
 
-- Task Scheduling。
-- Task Claiming。
-- Task Dispatch。
-- Retry Scheduling。
-- Lease Renewal。
-- Timeout Detection。
-- Recovery Coordination。
+- Task Scheduling.
+- Task Claiming.
+- Task Dispatch.
+- Retry Scheduling.
+- Lease Renewal.
+- Timeout Detection.
+- Recovery Coordination.
 
-Scheduler 必须与单个 SBCL Process 的内存状态解耦。
+The Scheduler must be decoupled from the in-memory state of a single SBCL Process.
 
 ### 8.2 Task Claiming
 
-任务领取必须使用数据库事务或等价的原子协调机制。
+Task claiming must use database transactions or an equivalent atomic coordination mechanism.
 
-推荐使用 PostgreSQL：
+PostgreSQL is recommended:
 
 ```sql
 SELECT id
@@ -799,47 +799,47 @@ FOR UPDATE SKIP LOCKED
 LIMIT 1;
 ```
 
-领取任务后，必须在同一事务中写入 Owner、Lease 和状态变更。
+After claiming a task, the Owner, Lease, and status change must be written in the same transaction.
 
-实际字段和状态名称应与 RFC-0003、RFC-0009 的持久化定义保持一致。
+Actual field and status names should remain consistent with the persistence definitions in RFC-0003 and RFC-0009.
 
 ### 8.3 Task Execution Semantics
 
-系统 SHOULD 采用：
+The system SHOULD adopt:
 
-- At-Least-Once Dispatch。
-- Idempotent Handler。
-- Durable Task State。
-- Explicit Task Ownership。
-- Lease-Based Recovery。
+- At-Least-Once Dispatch.
+- Idempotent Handler.
+- Durable Task State.
+- Explicit Task Ownership.
+- Lease-Based Recovery.
 
-不承诺端到端 Exactly-Once Execution。
+End-to-end Exactly-Once Execution is not promised.
 
-任务可能因 Worker、Runtime 或网络故障被重复派发。
+Tasks may be dispatched repeatedly due to Worker, Runtime, or network failures.
 
-因此：
+Therefore:
 
-- Task ID 必须稳定。
-- Tool Invocation 必须具备 Idempotency Key。
-- 外部副作用必须支持查询和 Reconciliation。
-- 未知副作用必须标记为 `INDETERMINATE`。
+- The Task ID must be stable.
+- Tool Invocations must have an Idempotency Key.
+- External side effects must support querying and Reconciliation.
+- Unknown side effects must be marked as `INDETERMINATE`.
 
 ### 8.4 Scheduler Recovery
 
-Runtime 启动时：
+When the Runtime starts:
 
-1. 读取未完成 Task。
-2. 检查 Task Owner。
-3. 检查 Lease。
-4. 检查 Heartbeat。
-5. 检查关联 Execution Session。
-6. 检查最近 Checkpoint。
-7. 判断是否可以恢复。
-8. 判断是否需要 Reconciliation。
-9. 重新派发可恢复任务。
-10. 将无法安全恢复的任务交给人工处理。
+1. Read incomplete Tasks.
+2. Check the Task Owner.
+3. Check the Lease.
+4. Check the Heartbeat.
+5. Check the associated Execution Session.
+6. Check the latest Checkpoint.
+7. Determine whether recovery is possible.
+8. Determine whether Reconciliation is needed.
+9. Redispatch recoverable tasks.
+10. Hand tasks that cannot be safely recovered to manual handling.
 
-不得将所有过期任务直接设置为 READY。
+All expired tasks must not be set directly to READY.
 
 ---
 
@@ -847,17 +847,17 @@ Runtime 启动时：
 
 ### 9.1 Worker Types
 
-Worker MUST 支持独立部署。
+Workers MUST support independent deployment.
 
-初始类型：
+Initial types:
 
-- Process Worker。
-- Container Worker。
-- Browser Worker。
-- Remote Execution Worker。
-- GPU Worker。
+- Process Worker.
+- Container Worker.
+- Browser Worker.
+- Remote Execution Worker.
+- GPU Worker.
 
-Worker 具体执行能力遵循 RFC-0006。
+Specific Worker execution capabilities follow RFC-0006.
 
 ### 9.2 Worker Registry
 
@@ -900,7 +900,7 @@ Worker 具体执行能力遵循 RFC-0006。
     :reader worker-version)))
 ```
 
-Worker Status：
+Worker Status:
 
 - `:registered`
 - `:healthy`
@@ -912,36 +912,36 @@ Worker Status：
 
 ### 9.3 Worker Registration
 
-Worker MUST 向 Worker Registry 注册：
+Workers MUST register with the Worker Registry:
 
-- Worker ID。
-- Worker Version。
-- Host Identity。
-- Backend Type。
-- Capabilities。
-- Supported Execution Profiles。
-- Resource Capacity。
-- Network Policy。
-- Security Configuration。
-- Protocol Version。
+- Worker ID.
+- Worker Version.
+- Host Identity.
+- Backend Type.
+- Capabilities.
+- Supported Execution Profiles.
+- Resource Capacity.
+- Network Policy.
+- Security Configuration.
+- Protocol Version.
 
-Worker 只有通过身份验证和能力验证后才能接收任务。
+A Worker can receive tasks only after passing identity verification and capability verification.
 
 ### 9.4 Worker Heartbeat
 
-Worker MUST 定期发送 Heartbeat。
+Workers MUST send Heartbeats periodically.
 
-Heartbeat 应包含：
+The Heartbeat should include:
 
-- Worker ID。
-- Worker Epoch。
-- Current Status。
-- Active Session Count。
-- Resource Usage。
-- Health Status。
-- Timestamp。
+- Worker ID.
+- Worker Epoch.
+- Current Status.
+- Active Session Count.
+- Resource Usage.
+- Health Status.
+- Timestamp.
 
-Heartbeat 丢失时：
+When a Heartbeat is lost:
 
 ```text
 HEALTHY
@@ -959,11 +959,11 @@ UNAVAILABLE
 RECONCILIATION
 ```
 
-状态转换必须结合配置的检测窗口，不能因单次网络抖动立即判定 Worker 已永久失效。
+State transitions must take the configured detection window into account; a single network jitter must not immediately mark a Worker as permanently failed.
 
 ### 9.5 Worker Draining
 
-Worker 更新或关闭前 MUST 进入 Draining。
+A Worker MUST enter Draining before being updated or shut down.
 
 ```text
 HEALTHY
@@ -983,24 +983,24 @@ DRAINING
 STOPPED
 ```
 
-Draining 超时后：
+After the Draining timeout:
 
-- 可安全取消的任务可以取消。
-- 可恢复任务应保存 Checkpoint。
-- 不确定副作用的任务应进入 Reconciliation。
-- 不得直接丢弃活动任务的执行记录。
+- Tasks that can be safely cancelled may be cancelled.
+- Recoverable tasks should save a Checkpoint.
+- Tasks with uncertain side effects should enter Reconciliation.
+- Execution records of active tasks must not be discarded directly.
 
 ### 9.6 Worker Compatibility
 
-Worker 必须声明：
+A Worker must declare:
 
-- Execution Protocol Version。
-- Capability Schema Version。
-- Security Profile Compatibility。
-- Artifact Protocol Version。
-- Supported Runtime Version。
+- Execution Protocol Version.
+- Capability Schema Version.
+- Security Profile Compatibility.
+- Artifact Protocol Version.
+- Supported Runtime Version.
 
-Runtime 不得向不兼容 Worker 派发任务。
+The Runtime must not dispatch tasks to incompatible Workers.
 
 ---
 
@@ -1008,57 +1008,57 @@ Runtime 不得向不兼容 Worker 派发任务。
 
 ### 10.1 Health Check Types
 
-系统必须区分：
+The system must distinguish:
 
 | Check | Purpose |
 |---|---|
-| Liveness | Process 是否仍然存活 |
-| Readiness | 是否可以接受新任务 |
-| Startup | 是否完成初始化 |
-| Dependency Health | 依赖服务是否健康 |
-| Runtime Health | Runtime 是否可执行任务 |
-| Worker Health | Worker 是否可以接受任务 |
+| Liveness | Whether the Process is still alive |
+| Readiness | Whether it can accept new tasks |
+| Startup | Whether initialization has completed |
+| Dependency Health | Whether dependent services are healthy |
+| Runtime Health | Whether the Runtime can execute tasks |
+| Worker Health | Whether the Worker can accept tasks |
 
 ### 10.2 Liveness
 
-Liveness 只检查进程自身是否处于可运行状态。
+Liveness only checks whether the process itself is in a runnable state.
 
-不应因为短暂的 Model Provider 或数据库连接故障就重启整个 Lisp Image。
+The entire Lisp Image should not be restarted because of a brief Model Provider or database connection failure.
 
 ### 10.3 Readiness
 
-Readiness 应验证：
+Readiness should verify:
 
-- Image 已完成 Bootstrap。
-- Runtime 已进入 RUNNING。
-- Database Schema 兼容。
-- Persistence Service 可用。
-- Security Manager 可用。
-- Plugin 必要依赖已就绪。
-- Scheduler 已完成必要的恢复。
-- Runtime Lease 有效。
+- The Image has completed Bootstrap.
+- The Runtime has entered RUNNING.
+- The Database Schema is compatible.
+- The Persistence Service is available.
+- The Security Manager is available.
+- Required Plugin dependencies are ready.
+- The Scheduler has completed necessary recovery.
+- The Runtime Lease is valid.
 
 ### 10.4 Dependency Health
 
-依赖健康状态：
+Dependency health states:
 
 - `:healthy`
 - `:degraded`
 - `:unavailable`
 - `:unknown`
 
-系统应支持不同级别的 Readiness。
+The system should support different levels of Readiness.
 
-例如：
+For example:
 
-- Model Provider 故障：可以继续接收不依赖该 Provider 的任务。
-- Worker 故障：可以接收不需要该 Worker 的任务。
-- Database 故障：通常必须停止新的持久化业务任务。
-- Security Manager 故障：不得允许需要授权的执行操作继续进行。
+- Model Provider failure: tasks that do not depend on that Provider can continue to be accepted.
+- Worker failure: tasks that do not require that Worker can be accepted.
+- Database failure: new persistent business tasks usually must be stopped.
+- Security Manager failure: execution operations requiring authorization must not be allowed to continue.
 
 ### 10.5 Health API
 
-建议：
+Recommendation:
 
 ```text
 GET /health/live
@@ -1069,7 +1069,7 @@ GET /health/runtime
 GET /health/workers
 ```
 
-Health Endpoint 不得泄露 Secret、内部凭据或不必要的基础设施细节。
+Health Endpoints must not leak Secrets, internal credentials, or unnecessary infrastructure details.
 
 ---
 
@@ -1077,15 +1077,15 @@ Health Endpoint 不得泄露 Secret、内部凭据或不必要的基础设施细
 
 ### 11.1 Shutdown Objectives
 
-Shutdown 必须防止：
+Shutdown must prevent:
 
-- 新任务继续进入。
-- 活动任务丢失。
-- Tool Invocation 状态不明。
-- Worker 资源泄露。
-- Database Transaction 未完成。
-- Plugin 未清理。
-- Event Consumer 丢失未确认消息。
+- New tasks from continuing to enter.
+- Loss of active tasks.
+- Tool Invocation state becoming unknown.
+- Worker resource leaks.
+- Unfinished Database Transactions.
+- Plugins not being cleaned up.
+- Event Consumers losing unacknowledged messages.
 
 ### 11.2 Shutdown Sequence
 
@@ -1128,28 +1128,28 @@ Shutdown Lisp Image
 
 ### 11.3 Shutdown Deadline
 
-Shutdown MUST 支持：
+Shutdown MUST support:
 
-- Grace Period。
-- Maximum Drain Time。
-- Forced Termination Deadline。
+- Grace Period.
+- Maximum Drain Time.
+- Forced Termination Deadline.
 
-超过 Deadline 时：
+When the Deadline is exceeded:
 
-1. 停止接收新任务。
-2. 保存可恢复状态。
-3. 取消安全可取消的任务。
-4. 对不确定操作记录状态。
-5. 释放可以安全释放的资源。
-6. 退出 Process。
+1. Stop accepting new tasks.
+2. Save recoverable state.
+3. Cancel tasks that can be safely cancelled.
+4. Record the state of uncertain operations.
+5. Release resources that can be safely released.
+6. Exit the Process.
 
-不得为了快速关闭而伪造任务完成状态。
+Task completion status must not be falsified to achieve a fast shutdown.
 
 ### 11.4 Shutdown Idempotency
 
-Shutdown 操作必须幂等。
+Shutdown operations must be idempotent.
 
-重复收到 SIGTERM 或管理 API 请求，不得造成重复资源清理或状态损坏。
+Receiving SIGTERM or management API requests repeatedly must not cause duplicate resource cleanup or state corruption.
 
 ---
 
@@ -1157,7 +1157,7 @@ Shutdown 操作必须幂等。
 
 ### 12.1 Release Artifact
 
-一个 Release 应包含：
+A Release should include:
 
 ```text
 Release
@@ -1173,18 +1173,18 @@ Release
 └── Release Notes
 ```
 
-所有组件版本必须具有可追踪关系。
+All component versions must be traceable to one another.
 
 ### 12.2 Deployment Strategies
 
-系统 SHOULD 支持：
+The system SHOULD support:
 
-1. Recreate Deployment。
-2. Rolling Deployment。
-3. Blue-Green Deployment。
-4. Canary Deployment。
+1. Recreate Deployment.
+2. Rolling Deployment.
+3. Blue-Green Deployment.
+4. Canary Deployment.
 
-初始生产环境建议先实现 Blue-Green。
+For the initial production environment, it is recommended to implement Blue-Green first.
 
 ### 12.3 Blue-Green Deployment
 
@@ -1220,7 +1220,7 @@ Drain Blue
 Stop Blue
 ```
 
-Blue 和 Green 可以同时运行，但不得同时拥有相同的独占 Runtime Lease。
+Blue and Green can run at the same time, but must not hold the same exclusive Runtime Lease simultaneously.
 
 ### 12.4 Deployment Lifecycle
 
@@ -1252,7 +1252,7 @@ DRAINING_OLD
 COMPLETED
 ```
 
-错误状态：
+Error states:
 
 - `REJECTED`
 - `FAILED`
@@ -1262,51 +1262,51 @@ COMPLETED
 
 ### 12.5 Canary Deployment
 
-Canary Deployment 先让一部分流量进入新版本。
+Canary Deployment first directs a portion of traffic to the new version.
 
-例如：
+For example:
 
 ```text
 Version A: 90%
 Version B: 10%
 ```
 
-观察：
+Observe:
 
-- Error Rate。
-- Latency。
-- Model Failure Rate。
-- Tool Failure Rate。
-- Cost per Run。
-- Agent Quality Metrics。
-- Security Events。
+- Error Rate.
+- Latency.
+- Model Failure Rate.
+- Tool Failure Rate.
+- Cost per Run.
+- Agent Quality Metrics.
+- Security Events.
 
-满足预设条件后逐步扩大流量。
+Gradually increase traffic after the preset conditions are met.
 
-如果出现关键安全违规或严重质量回归，必须停止扩大流量。
+If a critical security violation or severe quality regression occurs, traffic increasing must stop.
 
 ### 12.6 Rollback
 
-Rollback 必须考虑：
+Rollback must consider:
 
-- Image Version。
-- Plugin Version。
-- Definition Version。
-- Runtime Configuration。
-- Database Schema。
-- Worker Version。
-- External API Compatibility。
+- Image Version.
+- Plugin Version.
+- Definition Version.
+- Runtime Configuration.
+- Database Schema.
+- Worker Version.
+- External API Compatibility.
 
-不能简单将 Image 换回旧版本就认为 Rollback 完成。
+Rollback cannot be considered complete simply because the Image has been switched back to an old version.
 
 ### 12.7 Rollback Rules
 
-- Image Rollback SHOULD 保留旧 Artifact。
-- Definition Rollback 应遵循 RFC-0008。
-- Live Update Rollback 应遵循 RFC-0010。
-- 数据库 Schema 必须支持兼容窗口。
-- 已经产生的外部副作用不能通过代码回滚撤销。
-- 运行中的 Agent Run 必须继续绑定原始 Definition Snapshot，或按明确的迁移策略处理。
+- Image Rollback SHOULD retain the old Artifact.
+- Definition Rollback should follow RFC-0008.
+- Live Update Rollback should follow RFC-0010.
+- The database Schema must support a compatibility window.
+- External side effects that have already occurred cannot be undone by code rollback.
+- Running Agent Runs must continue to be bound to the original Definition Snapshot, or be handled according to an explicit migration strategy.
 
 ---
 
@@ -1314,25 +1314,25 @@ Rollback 必须考虑：
 
 ### 13.1 PostgreSQL Role
 
-PostgreSQL 是 Lisp Harness 的核心持久化基础设施。
+PostgreSQL is the core persistence infrastructure of Lisp Harness.
 
-保存：
+It stores:
 
-- Runtime State。
-- Agent Run。
-- Task。
-- Turn。
-- Step。
-- Event Log。
-- Checkpoint。
-- Definition。
-- Memory Metadata。
-- Plugin State。
-- Runtime Lease。
-- Worker Registry。
-- Evaluation Record。
-- Cost Record。
-- Audit Record。
+- Runtime State.
+- Agent Run.
+- Task.
+- Turn.
+- Step.
+- Event Log.
+- Checkpoint.
+- Definition.
+- Memory Metadata.
+- Plugin State.
+- Runtime Lease.
+- Worker Registry.
+- Evaluation Record.
+- Cost Record.
+- Audit Record.
 
 ### 13.2 Database HA Topology
 
@@ -1351,49 +1351,49 @@ PostgreSQL 是 Lisp Harness 的核心持久化基础设施。
       WAL Replication
 ```
 
-可选技术：
+Optional technologies:
 
-- PostgreSQL Streaming Replication。
-- Managed PostgreSQL HA。
-- Patroni。
-- pg_auto_failover。
-- Cloud Provider Database HA。
+- PostgreSQL Streaming Replication.
+- Managed PostgreSQL HA.
+- Patroni.
+- pg_auto_failover.
+- Cloud Provider Database HA.
 
 ### 13.3 Database Connection Management
 
-系统 SHOULD 使用统一 Database Connection Manager。
+The system SHOULD use a unified Database Connection Manager.
 
-必须支持：
+It must support:
 
-- Connection Pool。
-- Connection Timeout。
-- Query Timeout。
-- Transaction Timeout。
-- Retry Policy。
-- Connection Health。
-- Pool Exhaustion Detection。
+- Connection Pool.
+- Connection Timeout.
+- Query Timeout.
+- Transaction Timeout.
+- Retry Policy.
+- Connection Health.
+- Pool Exhaustion Detection.
 
-Database Connection 不得无限创建。
+Database Connections must not be created without limit.
 
 ### 13.4 Failover
 
-数据库故障切换时：
+During database failover:
 
-1. 停止不可确认的写操作。
-2. 检测数据库主节点状态。
-3. 执行或等待受控 Failover。
-4. 重新建立连接。
-5. 检查当前 Schema。
-6. 检查事务和任务状态。
-7. 执行 Reconciliation。
-8. 恢复 Scheduler。
-9. 重新进入 READY。
+1. Stop writes that cannot be confirmed.
+2. Detect the database primary node status.
+3. Perform or wait for a controlled Failover.
+4. Re-establish connections.
+5. Check the current Schema.
+6. Check transaction and task states.
+7. Perform Reconciliation.
+8. Recover the Scheduler.
+9. Re-enter READY.
 
-所有客户端必须通过稳定的 Database Endpoint 连接，不应永久绑定某个 Primary IP。
+All clients must connect through a stable Database Endpoint and should not be permanently bound to a specific Primary IP.
 
 ### 13.5 Schema Migration
 
-数据库迁移 MUST 采用 Expand-and-Contract。
+Database migrations MUST adopt Expand-and-Contract.
 
 ```text
 Release N
@@ -1417,40 +1417,40 @@ Switch Application
 Contract Old Schema
 ```
 
-Migration 必须：
+Migration must:
 
-- 具有唯一 Version。
-- 支持依赖关系。
-- 可检查执行状态。
-- 有备份和恢复策略。
-- 有明确的兼容窗口。
-- 避免不可逆修改与应用升级同时发生。
+- Have a unique Version.
+- Support dependencies.
+- Allow execution status to be inspected.
+- Have a backup and restore strategy.
+- Have a clear compatibility window.
+- Avoid irreversible changes occurring at the same time as application upgrades.
 
 ### 13.6 Database Backup
 
-至少支持：
+At least support:
 
-- Full Backup。
-- WAL Archiving。
-- Point-in-Time Recovery。
-- Backup Verification。
-- Restore Testing。
+- Full Backup.
+- WAL Archiving.
+- Point-in-Time Recovery.
+- Backup Verification.
+- Restore Testing.
 
-备份必须加密并存放于独立故障域。
+Backups must be encrypted and stored in an independent failure domain.
 
 ### 13.7 Database Recovery
 
-恢复数据库后必须执行：
+After restoring the database, the following must be executed:
 
-1. Schema Compatibility Check。
-2. Event Log Integrity Check。
-3. Runtime Lease Reconciliation。
-4. Task Ownership Reconciliation。
-5. Execution Session Reconciliation。
-6. Checkpoint Validation。
-7. Memory Index Consistency Check。
-8. Artifact Reference Validation。
-9. Scheduler Recovery。
+1. Schema Compatibility Check.
+2. Event Log Integrity Check.
+3. Runtime Lease Reconciliation.
+4. Task Ownership Reconciliation.
+5. Execution Session Reconciliation.
+6. Checkpoint Validation.
+7. Memory Index Consistency Check.
+8. Artifact Reference Validation.
+9. Scheduler Recovery.
 
 ---
 
@@ -1458,9 +1458,9 @@ Migration 必须：
 
 ### 14.1 Recovery Principles
 
-Agent Run 的恢复必须遵循 RFC-0003 和 RFC-0009。
+Agent Run recovery must follow RFC-0003 and RFC-0009.
 
-本 RFC 负责将其整合到部署故障处理流程中。
+This RFC is responsible for integrating it into the deployment fault-handling process.
 
 ### 14.2 Recovery Scenarios
 
@@ -1507,7 +1507,7 @@ Agent Run 的恢复必须遵循 RFC-0003 和 RFC-0009。
     :accessor recovery-manager-status)))
 ```
 
-Generic Functions：
+Generic Functions:
 
 ```lisp
 (defgeneric inspect-recovery-state (manager))
@@ -1527,7 +1527,7 @@ Generic Functions：
 
 ### 14.4 Recovery Decision
 
-Recovery Manager 必须区分：
+The Recovery Manager must distinguish:
 
 - `:safe-to-resume`
 - `:safe-to-retry`
@@ -1535,11 +1535,11 @@ Recovery Manager 必须区分：
 - `:requires-manual-intervention`
 - `:terminal-failure`
 
-不能仅凭 Task Lease 过期判断执行操作没有发生。
+The fact that a Task Lease has expired is not sufficient to conclude that the execution operation did not occur.
 
 ### 14.5 Recovery Ordering
 
-建议顺序：
+Recommended order:
 
 ```text
 Database Available
@@ -1581,69 +1581,69 @@ Accept New Tasks
 
 ### 15.1 Configuration Principles
 
-Configuration MUST 与 Image Artifact 分离。
+Configuration MUST be separated from the Image Artifact.
 
-配置来源可以包括：
+Configuration sources may include:
 
-- Environment Variables。
-- Configuration Files。
-- Database Configuration。
-- Secret Manager。
-- Runtime Configuration Service。
+- Environment Variables.
+- Configuration Files.
+- Database Configuration.
+- Secret Manager.
+- Runtime Configuration Service.
 
-配置必须有明确的优先级和 Schema。
+Configuration must have a clear precedence and Schema.
 
 ### 15.2 Configuration Categories
 
 | Category | Example |
 |---|---|
-| Static | Port、Listen Address |
-| Runtime | Scheduler Interval、Concurrency |
+| Static | Port, Listen Address |
+| Runtime | Scheduler Interval, Concurrency |
 | Provider | Model Provider Endpoint |
-| Security | Execution Policy、Network Policy |
-| Database | Pool Size、Timeout |
-| Worker | Capacity、Worker Selection |
-| Observability | Sampling、Retention |
+| Security | Execution Policy, Network Policy |
+| Database | Pool Size, Timeout |
+| Worker | Capacity, Worker Selection |
+| Observability | Sampling, Retention |
 | Feature Flags | Enable/Disable Features |
 
 ### 15.3 Configuration Version
 
-每个 Runtime MUST 记录当前 Configuration Version。
+Every Runtime MUST record its current Configuration Version.
 
-配置更新应：
+Configuration updates should:
 
-1. 解析新配置。
-2. 验证 Schema。
-3. 检查依赖。
-4. 检查安全策略。
-5. 生成新版本。
-6. 准备更新。
-7. 原子切换配置引用。
-8. 验证运行状态。
-9. 失败时恢复旧配置。
+1. Parse the new configuration.
+2. Validate the Schema.
+3. Check dependencies.
+4. Check security policies.
+5. Generate a new version.
+6. Prepare the update.
+7. Atomically switch the configuration reference.
+8. Verify the running state.
+9. Restore the old configuration on failure.
 
 ### 15.4 Hot Reload
 
-配置热更新遵循 RFC-0010。
+Configuration hot reload follows RFC-0010.
 
-以下配置 SHOULD 支持热更新：
+The following configurations SHOULD support hot reload:
 
-- Logging Level。
-- Sampling Policy。
-- Worker Scheduling Weight。
-- Model Routing。
-- Non-Critical Feature Flags。
+- Logging Level.
+- Sampling Policy.
+- Worker Scheduling Weight.
+- Model Routing.
+- Non-Critical Feature Flags.
 
-以下配置需要更严格的更新控制：
+The following configurations require stricter update controls:
 
-- Security Policy。
-- Capability Policy。
-- Secret Reference。
-- Execution Profile。
-- Database Connection。
-- Network Egress Policy。
+- Security Policy.
+- Capability Policy.
+- Secret Reference.
+- Execution Profile.
+- Database Connection.
+- Network Egress Policy.
 
-不得在配置变更时绕过安全审批。
+Security approvals must not be bypassed during configuration changes.
 
 ---
 
@@ -1651,20 +1651,20 @@ Configuration MUST 与 Image Artifact 分离。
 
 ### 16.1 Secret Management
 
-生产环境 MUST 使用 Secret Manager 或等价安全机制。
+Production environments MUST use a Secret Manager or an equivalent security mechanism.
 
-Secret 不得：
+Secrets must not:
 
-- 写入 Git。
-- 写入普通配置文件。
-- 保存到 Trace Payload。
-- 输出到 Log。
-- 放入 Agent Context。
-- 放入不必要的 Process Arguments。
+- Be written to Git.
+- Be written to ordinary configuration files.
+- Be stored in Trace Payloads.
+- Be output to Logs.
+- Be placed in Agent Context.
+- Be placed in unnecessary Process Arguments.
 
 ### 16.2 Secret Rotation
 
-Secret Rotation 流程：
+Secret Rotation process:
 
 ```text
 Create New Credential
@@ -1685,29 +1685,29 @@ Verify Provider Access
 Revoke Old Credential
 ```
 
-必须避免在切换过程中造成不必要的服务中断。
+Unnecessary service interruptions during the switchover must be avoided.
 
 ### 16.3 Credential Scope
 
-每个 Runtime、Worker 和 Plugin 应使用最小权限 Credential。
+Each Runtime, Worker, and Plugin should use least-privilege Credentials.
 
-不同环境的凭据必须隔离：
+Credentials for different environments must be isolated:
 
-- Development。
-- Staging。
-- Production。
+- Development.
+- Staging.
+- Production.
 
 ### 16.4 Secret Exposure Response
 
-发现 Secret 泄露时：
+When a Secret leak is discovered:
 
-1. 立即限制访问。
-2. 撤销或轮换凭据。
-3. 识别影响范围。
-4. 查询关联 Trace 和 Audit Record。
-5. 检查外部使用记录。
-6. 记录 Incident。
-7. 验证旧凭据失效。
+1. Immediately restrict access.
+2. Revoke or rotate the credential.
+3. Identify the scope of impact.
+4. Query associated Traces and Audit Records.
+5. Check external usage records.
+6. Record an Incident.
+7. Verify that the old credential is invalid.
 
 ---
 
@@ -1715,33 +1715,33 @@ Revoke Old Credential
 
 ### 17.1 Resource Categories
 
-系统 MUST 管理：
+The system MUST manage:
 
-- CPU。
-- Memory。
-- Disk。
-- Network。
-- Database Connections。
-- Worker Slots。
-- Agent Concurrency。
-- Model Provider Rate Limits。
-- GPU Resources。
-- Artifact Storage。
+- CPU.
+- Memory.
+- Disk.
+- Network.
+- Database Connections.
+- Worker Slots.
+- Agent Concurrency.
+- Model Provider Rate Limits.
+- GPU Resources.
+- Artifact Storage.
 
 ### 17.2 Resource Manager
 
-Resource Manager MUST 提供：
+The Resource Manager MUST provide:
 
-- Resource Discovery。
-- Resource Reservation。
-- Resource Allocation。
-- Resource Release。
-- Resource Monitoring。
-- Resource Limit Enforcement。
+- Resource Discovery.
+- Resource Reservation.
+- Resource Allocation.
+- Resource Release.
+- Resource Monitoring.
+- Resource Limit Enforcement.
 
 ### 17.3 Concurrency Limits
 
-建议在不同层级设置并发限制：
+It is recommended to set concurrency limits at different levels:
 
 ```text
 Global Runtime Limit
@@ -1759,26 +1759,26 @@ Task Limit
 Tool / Worker Limit
 ```
 
-每层并发限制不能互相绕过。
+Concurrency limits at each level must not bypass one another.
 
 ### 17.4 Backpressure
 
-系统 MUST 在资源不足时实施 Backpressure。
+The system MUST apply Backpressure when resources are insufficient.
 
-例如：
+For example:
 
-- 暂停新 Task Dispatch。
-- 限制 Agent Run 并发。
-- 降低非关键任务优先级。
-- 限制高成本 Model Request。
-- 将任务放入持久化队列。
-- 返回明确的容量错误。
+- Pause new Task Dispatch.
+- Limit Agent Run concurrency.
+- Lower the priority of non-critical tasks.
+- Limit high-cost Model Requests.
+- Place tasks in a persistent queue.
+- Return an explicit capacity error.
 
-不得无限制创建线程、协程、进程或 Worker。
+Threads, coroutines, processes, or Workers must not be created without limit.
 
 ### 17.5 Capacity Metrics
 
-至少监控：
+At least monitor:
 
 ```text
 runtime_cpu_usage
@@ -1796,21 +1796,21 @@ model_provider_rate_limit_remaining
 
 ### 17.6 Autoscaling
 
-自动扩缩容 SHOULD 以实际工作负载为依据。
+Autoscaling SHOULD be based on the actual workload.
 
-可使用：
+It may use:
 
-- Queue Depth。
-- Queue Waiting Time。
-- Active Worker Sessions。
-- CPU Usage。
-- Memory Usage。
-- Task Duration。
-- Provider Rate Limits。
+- Queue Depth.
+- Queue Waiting Time.
+- Active Worker Sessions.
+- CPU Usage.
+- Memory Usage.
+- Task Duration.
+- Provider Rate Limits.
 
-扩容前必须验证数据库和外部 Provider 是否能够承受增加的并发。
+Before scaling out, it must be verified whether the database and external Providers can withstand the increased concurrency.
 
-不能只根据 CPU 使用率扩容 Agent Runtime。
+The Agent Runtime must not be scaled out based solely on CPU usage.
 
 ---
 
@@ -1818,16 +1818,16 @@ model_provider_rate_limit_remaining
 
 ### 18.1 DR Objectives
 
-系统必须定义：
+The system must define:
 
-- RPO：Recovery Point Objective。
-- RTO：Recovery Time Objective。
+- RPO: Recovery Point Objective.
+- RTO: Recovery Time Objective.
 
-RPO 表示可接受的数据丢失窗口。
+RPO represents the acceptable data loss window.
 
-RTO 表示可接受的恢复时间。
+RTO represents the acceptable recovery time.
 
-这些目标必须按部署环境和业务重要性配置，不能将某个默认数字视为所有系统的保证。
+These objectives must be configured according to the deployment environment and business criticality; a default number must not be treated as a guarantee for all systems.
 
 ### 18.2 DR Scenarios
 
@@ -1867,58 +1867,58 @@ RTO 表示可接受的恢复时间。
 
 ### 18.4 DR Activation
 
-灾难恢复流程：
+Disaster recovery process:
 
-1. 宣告 Primary Region 不可用。
-2. 验证 DR 数据完整性。
-3. 确认数据库恢复点。
-4. 激活 DR Database。
-5. 启动 DR Lisp Image。
-6. 验证 Image 和 Schema 兼容性。
-7. 恢复 Runtime Lease。
-8. 检查未完成 Task。
-9. Reconcile Execution Sessions。
-10. 恢复 Worker Pool。
-11. 验证 Artifact Access。
-12. 验证 Model Provider Access。
-13. 执行 Smoke Tests。
-14. 开放流量。
-15. 监控恢复后的 SLO。
+1. Declare the Primary Region unavailable.
+2. Verify DR data integrity.
+3. Confirm the database recovery point.
+4. Activate the DR Database.
+5. Start the DR Lisp Image.
+6. Verify Image and Schema compatibility.
+7. Restore Runtime Leases.
+8. Check incomplete Tasks.
+9. Reconcile Execution Sessions.
+10. Recover the Worker Pool.
+11. Verify Artifact Access.
+12. Verify Model Provider Access.
+13. Run Smoke Tests.
+14. Open traffic.
+15. Monitor SLOs after recovery.
 
 ### 18.5 Split-Brain Prevention
 
-Primary 和 DR Region 不得同时接受同一业务分区的写入。
+The Primary and DR Regions must not simultaneously accept writes for the same business partition.
 
-DR 激活必须包含：
+DR activation must include:
 
-- Ownership Transfer。
-- Fencing Epoch 更新。
-- Database Primary Confirmation。
-- Old Region Write Isolation。
-- Traffic Routing Update。
+- Ownership Transfer.
+- Fencing Epoch updates.
+- Database Primary Confirmation.
+- Old Region Write Isolation.
+- Traffic Routing Update.
 
-不能只通过 DNS 修改实现主备切换。
+Primary/standby switchover must not be implemented solely by modifying DNS.
 
 ### 18.6 DR Drills
 
-生产系统 SHOULD 定期进行：
+Production systems SHOULD periodically conduct:
 
-- Process Restart Drill。
-- Host Failure Drill。
-- Database Restore Drill。
-- Worker Failure Drill。
-- Runtime Failover Drill。
-- Full DR Drill。
+- Process Restart Drill.
+- Host Failure Drill.
+- Database Restore Drill.
+- Worker Failure Drill.
+- Runtime Failover Drill.
+- Full DR Drill.
 
-每次演练必须记录：
+Each drill must record:
 
-- 实际 RTO。
-- 实际 RPO。
-- 数据完整性。
-- 未恢复任务数量。
-- 需要人工处理的任务数量。
-- 失败原因。
-- 改进措施。
+- Actual RTO.
+- Actual RPO.
+- Data integrity.
+- Number of unrecovered tasks.
+- Number of tasks requiring manual handling.
+- Failure causes.
+- Improvement actions.
 
 ---
 
@@ -1926,41 +1926,41 @@ DR 激活必须包含：
 
 ### 19.1 Operational Security
 
-运维权限本身必须受到 RFC-0006 管理。
+Operational privileges themselves must be governed by RFC-0006.
 
-系统 SHOULD 采用：
+The system SHOULD adopt:
 
-- Role-Based Access Control。
-- Capability-Based Authorization。
-- mTLS。
-- Short-Lived Credentials。
-- Admin Audit Log。
-- Environment Isolation。
-- Network Segmentation。
+- Role-Based Access Control.
+- Capability-Based Authorization.
+- mTLS.
+- Short-Lived Credentials.
+- Admin Audit Log.
+- Environment Isolation.
+- Network Segmentation.
 
 ### 19.2 Administrative Operations
 
-以下操作必须经过授权：
+The following operations must be authorized:
 
-- Runtime Start/Stop。
-- Runtime Migration。
-- Worker Quarantine。
-- Plugin Enable/Disable。
-- Definition Activation。
-- Database Migration。
-- Secret Rotation。
-- Replay Execution。
-- Trace Content Access。
-- DR Activation。
-- Security Policy Update。
+- Runtime Start/Stop.
+- Runtime Migration.
+- Worker Quarantine.
+- Plugin Enable/Disable.
+- Definition Activation.
+- Database Migration.
+- Secret Rotation.
+- Replay Execution.
+- Trace Content Access.
+- DR Activation.
+- Security Policy Update.
 
 ### 19.3 Management API
 
-Management API 不应暴露任意 Lisp `EVAL`。
+The Management API must not expose arbitrary Lisp `EVAL`.
 
-远程管理必须使用明确的操作接口。
+Remote management must use explicit operation interfaces.
 
-例如：
+For example:
 
 ```text
 POST /admin/runtime/start
@@ -1975,26 +1975,26 @@ GET  /admin/worker/status
 GET  /admin/deployment/status
 ```
 
-所有操作必须：
+All operations must:
 
-- 进行身份验证。
-- 进行授权。
-- 记录 Audit Event。
-- 具有 Correlation ID。
-- 支持幂等性或明确说明非幂等语义。
+- Authenticate.
+- Authorize.
+- Record an Audit Event.
+- Have a Correlation ID.
+- Support idempotency or explicitly state non-idempotent semantics.
 
 ### 19.4 Production REPL
 
-生产 REPL 遵循 RFC-0010。
+The production REPL follows RFC-0010.
 
-要求：
+Requirements:
 
-- 默认关闭公共远程 REPL。
-- 管理入口使用 SSH、mTLS 或安全管理通道。
-- 使用受控 Package。
-- 限制动态代码执行。
-- 记录敏感管理操作。
-- 不向普通 Agent 提供任意 EVAL 能力。
+- Disable public remote REPL by default.
+- Use SSH, mTLS, or a secure management channel for administrative access.
+- Use controlled Packages.
+- Restrict dynamic code execution.
+- Record sensitive administrative operations.
+- Do not provide arbitrary EVAL capability to ordinary Agents.
 
 ---
 
@@ -2002,47 +2002,47 @@ GET  /admin/deployment/status
 
 ### 20.1 Observability Integration
 
-RFC-0011 提供统一的 Logs、Metrics、Traces 和 Evaluation。
+RFC-0011 provides unified Logs, Metrics, Traces, and Evaluation.
 
-RFC-0012 定义生产部署所需的运维指标。
+RFC-0012 defines the operational metrics required for production deployment.
 
-必须监控：
+Must monitor:
 
-- Image Startup Duration。
-- Runtime Readiness。
-- Runtime Lease Expiration。
-- Scheduler Lag。
-- Queue Depth。
-- Agent Run Success Rate。
-- Agent Run Recovery Rate。
-- Worker Availability。
-- Database Availability。
-- Model Provider Availability。
-- Execution Failure Rate。
-- Telemetry Export Failure。
-- Cost per Run。
-- Agent Quality Regression。
+- Image Startup Duration.
+- Runtime Readiness.
+- Runtime Lease Expiration.
+- Scheduler Lag.
+- Queue Depth.
+- Agent Run Success Rate.
+- Agent Run Recovery Rate.
+- Worker Availability.
+- Database Availability.
+- Model Provider Availability.
+- Execution Failure Rate.
+- Telemetry Export Failure.
+- Cost per Run.
+- Agent Quality Regression.
 
 ### 20.2 Service Level Indicators
 
-建议 SLI：
+Recommended SLIs:
 
 | SLI | Description |
 |---|---|
-| API Availability | API 可用率 |
-| Runtime Readiness | Runtime 可接收任务的时间比例 |
-| Task Completion Rate | 任务成功完成比例 |
-| Task Queue Latency | 任务排队时间 |
-| Agent Run Latency | Agent Run 完成时间 |
-| Worker Availability | Worker 可用比例 |
-| Database Availability | 数据库可用比例 |
-| Recovery Success Rate | 可恢复任务的恢复成功比例 |
+| API Availability | API availability rate |
+| Runtime Readiness | Proportion of time the Runtime can accept tasks |
+| Task Completion Rate | Proportion of tasks completed successfully |
+| Task Queue Latency | Task queueing time |
+| Agent Run Latency | Agent Run completion time |
+| Worker Availability | Worker availability rate |
+| Database Availability | Database availability rate |
+| Recovery Success Rate | Recovery success rate for recoverable tasks |
 
 ### 20.3 Service Level Objectives
 
-SLO 必须按服务能力和业务等级配置。
+SLOs must be configured according to service capabilities and business tiers.
 
-初始生产环境可使用以下示例目标进行试运行：
+The initial production environment may use the following example targets for trial operation:
 
 | SLO | Initial Target |
 |---|---:|
@@ -2054,121 +2054,121 @@ SLO 必须按服务能力和业务等级配置。
 | Telemetry Delivery | 99.0% |
 | Recoverable Task Recovery | 99.0% |
 
-这些是设计起点，不是对任何部署环境的可用性承诺。
+These are design starting points, not availability commitments for any deployment environment.
 
 ### 20.4 Error Budget
 
-系统 SHOULD 支持 Error Budget。
+The system SHOULD support Error Budgets.
 
-当服务消耗超过预设 Error Budget 时：
+When service consumption exceeds the preset Error Budget:
 
-- 暂停非必要风险较高的部署。
-- 优先修复稳定性问题。
-- 减少非必要功能更新。
-- 增加回归测试。
-- 审查资源和容量瓶颈。
+- Pause unnecessary higher-risk deployments.
+- Prioritize fixing stability issues.
+- Reduce non-essential feature updates.
+- Increase regression testing.
+- Review resource and capacity bottlenecks.
 
 ### 20.5 Alerting
 
-告警分级：
+Alert severity levels:
 
-- `P0`：数据损坏、重大安全事件、核心服务完全不可用。
-- `P1`：核心业务严重受损。
-- `P2`：部分功能不可用或性能显著退化。
-- `P3`：非关键问题或容量预警。
+- `P0`: Data corruption, major security incidents, complete unavailability of core services.
+- `P1`: Severe damage to core business.
+- `P2`: Partial feature unavailability or significant performance degradation.
+- `P3`: Non-critical issues or capacity warnings.
 
-告警必须关联：
+Alerts must be associated with:
 
-- Service。
-- Environment。
-- Runtime。
-- Trace。
-- Incident。
-- Runbook。
+- Service.
+- Environment.
+- Runtime.
+- Trace.
+- Incident.
+- Runbook.
 
 ---
 
 ## 21. Operational Procedures and Runbooks
 
-系统 MUST 为常见故障提供 Runbook。
+The system MUST provide Runbooks for common failures.
 
 ### 21.1 Runtime Crash
 
-处理步骤：
+Processing steps:
 
-1. 确认 Process Exit Reason。
-2. 检查最近 Trace 和 Error Log。
-3. 检查 Database Connectivity。
-4. 由 Supervisor 重启 Image。
-5. 执行 Runtime Bootstrap。
-6. 恢复 Lease。
-7. 检查 Agent Run。
-8. Reconcile Worker Session。
-9. 恢复 Scheduler。
-10. 验证 Readiness。
+1. Confirm the Process Exit Reason.
+2. Check recent Traces and Error Logs.
+3. Check Database Connectivity.
+4. Have the Supervisor restart the Image.
+5. Execute Runtime Bootstrap.
+6. Recover the Lease.
+7. Check Agent Runs.
+8. Reconcile Worker Session.
+9. Recover the Scheduler.
+10. Verify Readiness.
 
 ### 21.2 Database Failure
 
-处理步骤：
+Processing steps:
 
-1. 确认数据库故障范围。
-2. 暂停新持久化任务。
-3. 检查当前 Primary。
-4. 检查 Replication Lag。
-5. 执行 Failover 或 Restore。
-6. 验证 Schema。
-7. 检查事务和 Outbox。
-8. 恢复 Runtime。
-9. 恢复 Scheduler。
-10. 检查数据一致性。
+1. Confirm the scope of the database failure.
+2. Pause new persistent tasks.
+3. Check the current Primary.
+4. Check Replication Lag.
+5. Perform Failover or Restore.
+6. Verify the Schema.
+7. Check transactions and the Outbox.
+8. Recover the Runtime.
+9. Recover the Scheduler.
+10. Check data consistency.
 
 ### 21.3 Worker Failure
 
-处理步骤：
+Processing steps:
 
-1. 标记 Worker Unavailable。
-2. 停止向 Worker 派发新任务。
-3. 查询 Active Execution Sessions。
-4. 确认任务是否仍在执行。
-5. 识别未知副作用。
-6. 执行 Reconciliation。
-7. 重建 Worker。
-8. 验证新 Worker Capability。
-9. 恢复任务调度。
+1. Mark the Worker Unavailable.
+2. Stop dispatching new tasks to the Worker.
+3. Query Active Execution Sessions.
+4. Confirm whether the task is still executing.
+5. Identify unknown side effects.
+6. Perform Reconciliation.
+7. Rebuild the Worker.
+8. Verify the new Worker Capability.
+9. Resume task scheduling.
 
 ### 21.4 Deployment Failure
 
-处理步骤：
+Processing steps:
 
-1. 停止扩大流量。
-2. 保留失败版本的诊断信息。
-3. 检查数据库迁移状态。
-4. 检查 Definition 和 Plugin Compatibility。
-5. 检查 Active Runs。
-6. 判断是否可以安全 Rollback。
-7. 执行 Rollback 或人工恢复。
-8. 重新执行 Smoke Tests。
-9. 恢复流量。
-10. 生成 Incident Report。
+1. Stop increasing traffic.
+2. Preserve diagnostic information for the failed version.
+3. Check the database migration status.
+4. Check Definition and Plugin Compatibility.
+5. Check Active Runs.
+6. Determine whether safe Rollback is possible.
+7. Perform Rollback or manual recovery.
+8. Re-run Smoke Tests.
+9. Restore traffic.
+10. Generate an Incident Report.
 
 ### 21.5 Incident Management
 
-每个 P0/P1 Incident MUST 创建 Incident Record。
+Every P0/P1 Incident MUST create an Incident Record.
 
-记录：
+Record:
 
-- Incident ID。
-- Severity。
-- Start Time。
-- Detection Time。
-- Affected Services。
-- Affected Runtime。
-- Affected Tasks。
-- Customer Impact。
-- Root Cause。
-- Recovery Actions。
-- Data Loss。
-- Follow-up Actions。
+- Incident ID.
+- Severity.
+- Start Time.
+- Detection Time.
+- Affected Services.
+- Affected Runtime.
+- Affected Tasks.
+- Customer Impact.
+- Root Cause.
+- Recovery Actions.
+- Data Loss.
+- Follow-up Actions.
 
 ---
 
@@ -2176,7 +2176,7 @@ SLO 必须按服务能力和业务等级配置。
 
 ### 22.1 Core Classes
 
-建议新增：
+Recommended additions:
 
 ```text
 deployment
@@ -2259,7 +2259,7 @@ error-budget
 
 ### 22.5 Operational Conditions
 
-建议定义：
+Recommended definitions:
 
 ```lisp
 deployment-error
@@ -2307,25 +2307,25 @@ split-brain-detected
 
 ### 23.1 CLI Objectives
 
-系统 SHOULD 提供统一 CLI：
+The system SHOULD provide a unified CLI:
 
 ```text
 lh
 ```
 
-CLI 用于：
+The CLI is used for:
 
-- Image 管理。
-- Runtime 管理。
-- Worker 管理。
-- Deployment。
-- Recovery。
-- Database Operations。
-- Plugin 管理。
-- Definition 管理。
-- Observability。
-- Evaluation。
-- Security Audit。
+- Image management.
+- Runtime management.
+- Worker management.
+- Deployment.
+- Recovery.
+- Database Operations.
+- Plugin management.
+- Definition management.
+- Observability.
+- Evaluation.
+- Security Audit.
 
 ### 23.2 Proposed Commands
 
@@ -2391,11 +2391,11 @@ lh security policy inspect
 lh security worker inspect
 ```
 
-CLI 必须调用统一 Management API，不得在命令行中绕过 Runtime Manager 或 Security Manager。
+The CLI must call the unified Management API and must not bypass the Runtime Manager or Security Manager on the command line.
 
 ### 23.3 REPL Integration
 
-REPL SHOULD 提供：
+The REPL SHOULD provide:
 
 ```lisp
 (image-status)
@@ -2423,7 +2423,7 @@ REPL SHOULD 提供：
 (system-health)
 ```
 
-REPL 是交互式管理入口，不应成为生产环境唯一的运维入口。
+The REPL is an interactive management entry point and should not be the only operations entry point in production.
 
 ---
 
@@ -2431,208 +2431,208 @@ REPL 是交互式管理入口，不应成为生产环境唯一的运维入口。
 
 ### 24.1 Deployment Tests
 
-必须测试：
+Must test:
 
-- Image Build。
-- Image Manifest Validation。
-- Image Startup。
-- Runtime Initialization。
-- Plugin Compatibility。
-- Schema Compatibility。
-- Health Check。
-- Graceful Shutdown。
-- Deployment Rollback。
+- Image Build.
+- Image Manifest Validation.
+- Image Startup.
+- Runtime Initialization.
+- Plugin Compatibility.
+- Schema Compatibility.
+- Health Check.
+- Graceful Shutdown.
+- Deployment Rollback.
 
 ### 24.2 HA Tests
 
-必须测试：
+Must test:
 
-1. Runtime Node Crash。
-2. Runtime Lease Expiration。
-3. Fencing Token Rejection。
-4. Database Primary Failover。
-5. Scheduler Crash。
-6. Worker Crash。
-7. Network Partition。
-8. Duplicate Task Dispatch。
-9. Blue-Green Traffic Switch。
-10. Canary Rollback。
+1. Runtime Node Crash.
+2. Runtime Lease Expiration.
+3. Fencing Token Rejection.
+4. Database Primary Failover.
+5. Scheduler Crash.
+6. Worker Crash.
+7. Network Partition.
+8. Duplicate Task Dispatch.
+9. Blue-Green Traffic Switch.
+10. Canary Rollback.
 
 ### 24.3 Recovery Tests
 
-必须验证：
+Must verify:
 
-- Agent Run Checkpoint Recovery。
-- Task Claim Recovery。
-- Execution Session Reconciliation。
-- Worker Replacement。
-- Runtime Ownership Transfer。
-- Database PITR。
-- Artifact Restore。
-- Definition Version Compatibility。
+- Agent Run Checkpoint Recovery.
+- Task Claim Recovery.
+- Execution Session Reconciliation.
+- Worker Replacement.
+- Runtime Ownership Transfer.
+- Database PITR.
+- Artifact Restore.
+- Definition Version Compatibility.
 
 ### 24.4 Chaos Testing
 
-生产级部署 SHOULD 定期进行 Chaos Testing。
+Production-grade deployments SHOULD periodically perform Chaos Testing.
 
-可以模拟：
+May simulate:
 
-- Process Kill。
-- Host Reboot。
-- Network Latency。
-- Network Partition。
-- Database Failover。
-- Worker Crash。
-- Disk Full。
-- Memory Pressure。
-- Provider Timeout。
-- Telemetry Backend Failure。
+- Process Kill.
+- Host Reboot.
+- Network Latency.
+- Network Partition.
+- Database Failover.
+- Worker Crash.
+- Disk Full.
+- Memory Pressure.
+- Provider Timeout.
+- Telemetry Backend Failure.
 
-测试必须在隔离环境中进行，不能直接对生产数据和不可逆操作进行无控制注入。
+Tests must be conducted in an isolated environment and must not inject uncontrolled faults directly into production data or irreversible operations.
 
 ### 24.5 Acceptance Criteria
 
-RFC-0012 完成后，至少满足：
+Once RFC-0012 is complete, at least the following must be satisfied:
 
-1. Lisp Image 可以通过可重复构建流程生成。
-2. Image Artifact 具有版本、Hash 和 Manifest。
-3. Image 启动时验证数据库 Schema 兼容性。
-4. Runtime 生命周期可独立管理。
-5. 多个 Runtime 可以共享持久化状态。
-6. Runtime Lease 可以防止重复 Ownership。
-7. Fencing Token 可以拒绝旧 Owner 的写操作。
-8. Scheduler 可以在 Runtime 重启后恢复任务。
-9. Task Dispatch 支持幂等处理。
-10. Worker 可以独立注册和部署。
-11. Worker Heartbeat 可以检测故障。
-12. Worker 支持 Draining。
-13. Worker 故障后可以执行 Reconciliation。
-14. Health Check 区分 Liveness 和 Readiness。
-15. Runtime 支持 Graceful Shutdown。
-16. 支持 Blue-Green Deployment。
-17. 支持 Deployment Verification。
-18. 支持 Rollback。
-19. 数据库迁移支持 Expand-and-Contract。
-20. 数据库支持备份和恢复测试。
-21. Agent Run 可以从持久化 Checkpoint 恢复。
-22. 不确定外部副作用不会被自动重复执行。
-23. 支持 Secret Rotation。
-24. 支持资源限制和 Backpressure。
-25. 支持容量监控。
-26. 支持 Disaster Recovery 流程。
-27. 支持 RTO/RPO 目标定义。
-28. 支持 Split-Brain Prevention。
-29. 运维操作具有授权和审计记录。
-30. Trace、Metrics 和 Logs 与 RFC-0011 集成。
-31. Agent Quality Regression 可以参与部署决策。
-32. 生产 REPL 不暴露未授权任意 EVAL。
-33. 所有关键故障都有对应 Runbook。
-34. 系统可以通过自动化测试验证核心恢复路径。
+1. The Lisp Image can be generated through a reproducible build process.
+2. Image Artifacts have versions, Hashes, and Manifests.
+3. The Image validates database Schema compatibility at startup.
+4. Runtime lifecycle can be managed independently.
+5. Multiple Runtimes can share persistent state.
+6. Runtime Lease can prevent duplicate Ownership.
+7. Fencing Token can reject write operations from an old Owner.
+8. The Scheduler can recover tasks after a Runtime restart.
+9. Task Dispatch supports idempotent handling.
+10. Workers can be registered and deployed independently.
+11. Worker Heartbeat can detect failures.
+12. Workers support Draining.
+13. Reconciliation can be performed after a Worker failure.
+14. Health Checks distinguish Liveness and Readiness.
+15. The Runtime supports Graceful Shutdown.
+16. Blue-Green Deployment is supported.
+17. Deployment Verification is supported.
+18. Rollback is supported.
+19. Database migrations support Expand-and-Contract.
+20. The database supports backup and restore testing.
+21. Agent Runs can recover from persisted Checkpoints.
+22. Uncertain external side effects are not automatically re-executed.
+23. Secret Rotation is supported.
+24. Resource limits and Backpressure are supported.
+25. Capacity monitoring is supported.
+26. Disaster Recovery procedures are supported.
+27. RTO/RPO objective definitions are supported.
+28. Split-Brain Prevention is supported.
+29. Operational actions have authorization and audit records.
+30. Traces, Metrics, and Logs integrate with RFC-0011.
+31. Agent Quality Regression can participate in deployment decisions.
+32. The production REPL does not expose unauthorized arbitrary EVAL.
+33. Every critical failure has a corresponding Runbook.
+34. The system can verify core recovery paths through automated tests.
 
 ---
 
 ## 25. Implementation Roadmap
 
-建议分七个阶段实施。
+It is recommended to implement in seven phases.
 
-### Phase 1：Production Single Node
+### Phase 1: Production Single Node
 
-实现：
+Implement:
 
-- SBCL Image Build。
-- Build Manifest。
-- systemd Process Supervision。
-- PostgreSQL Connection Manager。
-- Runtime Lifecycle。
-- Health Checks。
-- Structured Logging。
-- Graceful Shutdown。
+- SBCL Image Build.
+- Build Manifest.
+- systemd Process Supervision.
+- PostgreSQL Connection Manager.
+- Runtime Lifecycle.
+- Health Checks.
+- Structured Logging.
+- Graceful Shutdown.
 
-目标：从开发环境进入可持续运行的单节点生产环境。
+Objective: Move from the development environment to a continuously running single-node production environment.
 
-### Phase 2：Persistence and Recovery
+### Phase 2: Persistence and Recovery
 
-实现：
+Implement:
 
-- Runtime Recovery。
-- Task Recovery。
-- Checkpoint Recovery。
-- Database Backup。
-- Database Restore。
-- Schema Migration。
-- Scheduler Recovery。
+- Runtime Recovery.
+- Task Recovery.
+- Checkpoint Recovery.
+- Database Backup.
+- Database Restore.
+- Schema Migration.
+- Scheduler Recovery.
 
-目标：进程重启后能够安全恢复任务。
+Objective: Safely recover tasks after process restarts.
 
-### Phase 3：Separated Worker Pool
+### Phase 3: Separated Worker Pool
 
-实现：
+Implement:
 
-- Worker Registry。
-- Worker Heartbeat。
-- Worker Capability Discovery。
-- Worker Draining。
-- Worker Quarantine。
-- Worker Replacement。
-- Execution Reconciliation。
+- Worker Registry.
+- Worker Heartbeat.
+- Worker Capability Discovery.
+- Worker Draining.
+- Worker Quarantine.
+- Worker Replacement.
+- Execution Reconciliation.
 
-目标：执行环境独立部署和扩容。
+Objective: Independently deploy and scale execution environments.
 
-### Phase 4：Multi-Node Runtime
+### Phase 4: Multi-Node Runtime
 
-实现：
+Implement:
 
-- Runtime Lease。
-- Fencing Token。
-- Task Claiming。
-- Multi-Node Scheduler。
-- Runtime Ownership Transfer。
-- Duplicate Dispatch Handling。
+- Runtime Lease.
+- Fencing Token.
+- Task Claiming.
+- Multi-Node Scheduler.
+- Runtime Ownership Transfer.
+- Duplicate Dispatch Handling.
 
-目标：多个 Runtime 节点协同运行。
+Objective: Run multiple Runtime nodes cooperatively.
 
-### Phase 5：Deployment Automation
+### Phase 5: Deployment Automation
 
-实现：
+Implement:
 
-- Build Pipeline。
-- Artifact Signing。
-- Release Manifest。
-- Blue-Green Deployment。
-- Rolling Deployment。
-- Canary Deployment。
-- Automated Rollback。
+- Build Pipeline.
+- Artifact Signing.
+- Release Manifest.
+- Blue-Green Deployment.
+- Rolling Deployment.
+- Canary Deployment.
+- Automated Rollback.
 
-目标：支持可重复发布和升级。
+Objective: Support repeatable releases and upgrades.
 
-### Phase 6：High Availability and DR
+### Phase 6: High Availability and DR
 
-实现：
+Implement:
 
-- PostgreSQL HA。
-- Runtime HA。
-- Worker HA。
-- PITR。
-- Backup Verification。
-- DR Region。
-- DR Drill。
-- SLO and Error Budget。
+- PostgreSQL HA.
+- Runtime HA.
+- Worker HA.
+- PITR.
+- Backup Verification.
+- DR Region.
+- DR Drill.
+- SLO and Error Budget.
 
-目标：满足生产环境的高可用和灾难恢复要求。
+Objective: Meet the high availability and disaster recovery requirements of production environments.
 
-### Phase 7：Advanced Operations
+### Phase 7: Advanced Operations
 
-实现：
+Implement:
 
-- Autoscaling。
-- Advanced Capacity Planning。
-- Chaos Testing。
-- Advanced Incident Management。
-- Automated Quality Gate。
-- Multi-Region Operations。
-- Advanced Cost Optimization。
+- Autoscaling.
+- Advanced Capacity Planning.
+- Chaos Testing.
+- Advanced Incident Management.
+- Automated Quality Gate.
+- Multi-Region Operations.
+- Advanced Cost Optimization.
 
-目标：建立完整的生产运维体系。
+Objective: Establish a complete production operations system.
 
 ---
 
@@ -2640,104 +2640,104 @@ RFC-0012 完成后，至少满足：
 
 | RFC | RFC-0012 Integration |
 |---|---|
-| RFC-0001 | Image、Runtime、Plugin 和基础生命周期 |
-| RFC-0002 | Model Provider Failover、Rate Limit 和 Gateway Health |
-| RFC-0003 | Agent Run、Task、Checkpoint 和 Recovery |
-| RFC-0004 | Plugin Version、Compatibility 和 Lifecycle |
-| RFC-0005 | Multi-Agent Task Ownership 和 Coordination |
-| RFC-0006 | Worker Isolation、Security Policy 和 Execution Reconciliation |
-| RFC-0007 | Memory Persistence、Index Recovery 和 Data Consistency |
-| RFC-0008 | Definition Version、Activation 和 Rollback |
-| RFC-0009 | Event Log、Outbox、Checkpoint、Recovery 和 Idempotency |
-| RFC-0010 | Image Lifecycle、Live Update、Runtime Management 和 Blue-Green Image |
-| RFC-0011 | Logs、Metrics、Traces、Evaluation、SLO 和 Regression Detection |
+| RFC-0001 | Image, Runtime, Plugin, and basic lifecycle |
+| RFC-0002 | Model Provider Failover, Rate Limit, and Gateway Health |
+| RFC-0003 | Agent Run, Task, Checkpoint, and Recovery |
+| RFC-0004 | Plugin Version, Compatibility, and Lifecycle |
+| RFC-0005 | Multi-Agent Task Ownership and Coordination |
+| RFC-0006 | Worker Isolation, Security Policy, and Execution Reconciliation |
+| RFC-0007 | Memory Persistence, Index Recovery, and Data Consistency |
+| RFC-0008 | Definition Version, Activation, and Rollback |
+| RFC-0009 | Event Log, Outbox, Checkpoint, Recovery, and Idempotency |
+| RFC-0010 | Image Lifecycle, Live Update, Runtime Management, and Blue-Green Image |
+| RFC-0011 | Logs, Metrics, Traces, Evaluation, SLO, and Regression Detection |
 
 ---
 
 ## 27. Final Architecture Decisions
 
-RFC-0012 确定以下最终架构原则：
+RFC-0012 establishes the following final architecture principles:
 
 ### 27.1 Lisp Image Is Replaceable
 
-Lisp Image 是运行环境，不是业务状态的唯一保存位置。
+The Lisp Image is a runtime environment, not the sole storage location for business state.
 
-Image 可以重启、升级、替换和迁移。
+The Image can be restarted, upgraded, replaced, and migrated.
 
 ### 27.2 Runtime Ownership Must Be Explicit
 
-多节点环境中，Runtime 必须通过 Lease 和 Fencing 维护唯一 Ownership。
+In a multi-node environment, Runtimes must maintain unique Ownership through Leases and Fencing.
 
 ### 27.3 Workers Are Independent Failure Domains
 
-Worker 必须能够独立注册、扩展、隔离、升级和替换。
+Workers must be able to register, scale, isolate, upgrade, and be replaced independently.
 
-Worker Crash 不应直接导致整个 Lisp Harness 崩溃。
+A Worker Crash should not directly crash the entire Lisp Harness.
 
 ### 27.4 PostgreSQL Is the Persistence Authority
 
-PostgreSQL 负责核心持久化事实。
+PostgreSQL is responsible for core persistent facts.
 
-数据库备份、WAL、PITR 和恢复演练是生产系统的必要能力。
+Database backups, WAL, PITR, and recovery drills are essential capabilities of a production system.
 
 ### 27.5 Recovery Is a First-Class Operation
 
-Recovery 不是简单重启进程。
+Recovery is not simply restarting a process.
 
-它必须检查：
+It must check:
 
-- Runtime Ownership。
-- Task State。
-- Agent Checkpoint。
-- Execution Session。
-- External Side Effects。
-- Persistence Consistency。
+- Runtime Ownership.
+- Task State.
+- Agent Checkpoint.
+- Execution Session.
+- External Side Effects.
+- Persistence Consistency.
 
 ### 27.6 Deployment Is a Controlled State Transition
 
-发布不是简单替换二进制文件。
+A release is not simply replacing binary files.
 
-发布必须包含：
+A release must include:
 
-- Artifact Validation。
-- Compatibility Validation。
-- Database Migration。
-- Runtime Activation。
-- Health Verification。
-- Quality Evaluation。
-- Rollback Strategy。
+- Artifact Validation.
+- Compatibility Validation.
+- Database Migration.
+- Runtime Activation.
+- Health Verification.
+- Quality Evaluation.
+- Rollback Strategy.
 
 ### 27.7 High Availability Must Include Data and Execution
 
-只有 Runtime 进程高可用是不够的。
+Only having a highly available Runtime process is not enough.
 
-系统必须同时考虑：
+The system must simultaneously consider:
 
-- Database。
-- Worker。
-- Scheduler。
-- Artifact Storage。
-- Runtime Lease。
-- External Execution。
-- Recovery Manager。
+- Database.
+- Worker.
+- Scheduler.
+- Artifact Storage.
+- Runtime Lease.
+- External Execution.
+- Recovery Manager.
 
 ### 27.8 Observability and Quality Are Operational Signals
 
-部署决策不能只看 Process 是否存活。
+Deployment decisions must not look only at whether the Process is alive.
 
-还必须关注：
+Attention must also be paid to:
 
-- Agent Quality。
-- Task Completion。
-- Cost。
-- Latency。
-- Security。
-- Recovery。
-- Dependency Health。
+- Agent Quality.
+- Task Completion.
+- Cost.
+- Latency.
+- Security.
+- Recovery.
+- Dependency Health.
 
 ### 27.9 Start Simple, Scale by Evidence
 
-初始采用：
+Initially adopt:
 
 ```text
 Single SBCL Image
@@ -2753,7 +2753,7 @@ Automated Backup
 Process Supervision
 ```
 
-随后按实际需求演进：
+Then evolve according to actual needs:
 
 ```text
 Multi-Node Runtime
@@ -2769,15 +2769,15 @@ Runtime Fencing
 Disaster Recovery
 ```
 
-不要在单机阶段提前引入完整微服务、复杂服务网格或分布式消息基础设施。
+Do not introduce full microservices, a complex service mesh, or distributed messaging infrastructure prematurely during the single-node phase.
 
 ---
 
 ## 28. Conclusion
 
-RFC-0012 将 Lisp Harness 的架构从 Runtime 和 Agent Framework 推进到完整的 Production System。
+RFC-0012 advances the Lisp Harness architecture from a Runtime and Agent Framework to a complete Production System.
 
-整个系统形成以下闭环：
+The entire system forms the following closed loop:
 
 ```text
 Development
@@ -2815,16 +2815,16 @@ Upgrade
                        Runtime
 ```
 
-最终架构可以概括为：
+The final architecture can be summarized as:
 
-- **Lisp Image**：长期运行的动态计算环境。
-- **Runtime**：可管理的 Agent 服务实例。
-- **PostgreSQL**：持久化事实和恢复依据。
-- **Worker**：独立隔离的执行资源。
-- **Scheduler**：持久化任务调度和协调。
-- **Recovery Manager**：故障恢复和副作用协调。
-- **Deployment Controller**：发布、升级和回滚。
-- **Observability**：执行过程、成本和质量的可观测基础设施。
-- **Security Manager**：跨 Runtime、Worker 和管理操作的安全边界。
+- **Lisp Image**: A long-running dynamic computing environment.
+- **Runtime**: A manageable Agent service instance.
+- **PostgreSQL**: The persistent facts and recovery basis.
+- **Worker**: Independently isolated execution resources.
+- **Scheduler**: Persistent task scheduling and coordination.
+- **Recovery Manager**: Fault recovery and side-effect coordination.
+- **Deployment Controller**: Release, upgrade, and rollback.
+- **Observability**: Observable infrastructure for the execution process, cost, and quality.
+- **Security Manager**: The security boundary across Runtimes, Workers, and administrative operations.
 
-**最终目标：构建一个以 Common Lisp 为核心、能够长期运行、交互式开发、动态升级、故障恢复、水平扩展并具备生产级运维能力的 Lisp-native Agent Platform。**
+**Final objective: Build a Lisp-native Agent Platform centered on Common Lisp that is capable of long-term operation, interactive development, dynamic upgrades, fault recovery, horizontal scaling, and production-grade operations.**

@@ -16,75 +16,75 @@
 
 ## 1. Abstract
 
-本文定义 Lisp Harness 的 Agent DSL（Domain-Specific Language）与 Lisp-Native Programming Model。
+This document defines the Agent DSL (Domain-Specific Language) and Lisp-Native Programming Model for Lisp Harness.
 
-目标是利用 Common Lisp 原生语言能力，将 Agent Harness 的核心组件统一为一套可声明、可组合、可扩展、可编译、可动态修改的编程模型。
+The goal is to use the native capabilities of Common Lisp to unify the core components of an Agent Harness into a single declarative, composable, extensible, compilable, and dynamically modifiable programming model.
 
-系统需要支持：
+The system must support:
 
-1. Agent Definition DSL。
-2. Tool Definition DSL。
-3. Workflow Definition DSL。
-4. Policy Definition DSL。
-5. Plugin Definition DSL。
-6. Memory Definition DSL。
-7. Execution Profile DSL。
-8. Model Provider Configuration DSL。
-9. Multi-Agent Coordination DSL。
-10. Runtime Configuration DSL。
-11. 宏展开、编译、注册和运行时生命周期管理。
-12. REPL 驱动的交互式开发。
-13. CLOS、MOP 和 Generic Functions 扩展机制。
-14. Conditions、Restarts 和可组合错误恢复机制。
-15. Live Programming 和安全的动态定义更新。
-16. DSL 的静态验证、版本管理和审计。
+1. Agent Definition DSL.
+2. Tool Definition DSL.
+3. Workflow Definition DSL.
+4. Policy Definition DSL.
+5. Plugin Definition DSL.
+6. Memory Definition DSL.
+7. Execution Profile DSL.
+8. Model Provider Configuration DSL.
+9. Multi-Agent Coordination DSL.
+10. Runtime Configuration DSL.
+11. Macro expansion, compilation, registration, and runtime lifecycle management.
+12. REPL-driven interactive development.
+13. CLOS, MOP, and Generic Function extension mechanisms.
+14. Conditions, Restarts, and composable error recovery mechanisms.
+15. Live Programming and safe dynamic definition updates.
+16. Static validation, version management, and auditing for DSLs.
 
-本 RFC 不希望在 Common Lisp 之上重新发明一种独立语言。
+This RFC does not aim to reinvent a separate language on top of Common Lisp.
 
-相反，Lisp Harness 应该最大限度地保留 Common Lisp 的语言特性：
+Instead, Lisp Harness should preserve Common Lisp's language features to the greatest extent possible:
 
-- S-Expression。
-- Homoiconicity。
-- Macro System。
-- CLOS。
-- Generic Functions。
-- Method Combination。
-- MOP。
-- Lexical Closures。
-- Dynamic Binding。
-- Conditions and Restarts。
-- Packages。
-- ASDF。
-- REPL。
-- Compile-Time Programming。
+- S-Expression.
+- Homoiconicity.
+- Macro System.
+- CLOS.
+- Generic Functions.
+- Method Combination.
+- MOP.
+- Lexical Closures.
+- Dynamic Binding.
+- Conditions and Restarts.
+- Packages.
+- ASDF.
+- REPL.
+- Compile-Time Programming.
 
-DSL 应当是 Common Lisp 的自然扩展，而不是与 Common Lisp 平行存在的另一套语法体系。
+The DSL should be a natural extension of Common Lisp, not another syntax system existing in parallel with Common Lisp.
 
 ### 1.1 Core Philosophy
 
 **The Harness Is a Lisp Program.**
 
-Agent、Tool、Workflow、Policy 和 Memory 都是 Lisp 程序中的一等对象。
+Agents, Tools, Workflows, Policies, and Memory are all first-class objects in Lisp programs.
 
 **Macros Define Structure, CLOS Defines Behavior.**
 
-宏负责声明和生成结构，CLOS 负责对象模型和运行时行为。
+Macros are responsible for declaring and generating structure, while CLOS is responsible for the object model and runtime behavior.
 
 **Generic Functions Define Extension Points.**
 
-系统核心通过 Generic Functions 暴露扩展能力，而不是依赖大量硬编码条件分支。
+The system core exposes extension capabilities through Generic Functions rather than relying on many hard-coded conditional branches.
 
 **The REPL Is a First-Class Development Interface.**
 
-开发者应当能够在 REPL 中创建、检查、修改、测试和重新加载 Agent。
+Developers should be able to create, inspect, modify, test, and reload Agents in the REPL.
 
 **Dynamic Does Not Mean Uncontrolled.**
 
-动态修改必须经过验证、授权、版本化和生命周期管理。
+Dynamic modification must pass through validation, authorization, versioning, and lifecycle management.
 
 **Code and Data Must Have Explicit Boundaries.**
 
-DSL 的声明数据、可执行代码和运行时状态必须明确区分。
+DSL declaration data, executable code, and runtime state must be clearly distinguished.
 
 ---
 
@@ -92,40 +92,40 @@ DSL 的声明数据、可执行代码和运行时状态必须明确区分。
 
 ### 2.1 Goals
 
-本 RFC 定义：
+This RFC defines:
 
-- 统一 DSL 设计原则。
-- DSL Definition Object Model。
-- Macro Expansion Architecture。
-- Agent、Tool、Workflow、Policy 和 Memory DSL。
-- Plugin、Execution 和 Multi-Agent DSL。
-- Compile-Time Validation。
-- Runtime Registration。
-- Definition Versioning。
-- Live Programming。
-- CLOS/MOP 扩展协议。
-- Conditions/Restarts 集成。
-- ASDF Package Organization。
-- DSL Testing 和安全边界。
+- Unified DSL design principles.
+- The DSL Definition Object Model.
+- The Macro Expansion Architecture.
+- Agent, Tool, Workflow, Policy, and Memory DSLs.
+- Plugin, Execution, and Multi-Agent DSLs.
+- Compile-Time Validation.
+- Runtime Registration.
+- Definition Versioning.
+- Live Programming.
+- CLOS/MOP extension protocols.
+- Conditions/Restarts integration.
+- ASDF Package Organization.
+- DSL Testing and security boundaries.
 
 ### 2.2 Non-Goals
 
-本 RFC 不负责：
+This RFC is not responsible for:
 
-- 重新定义 Agent Runtime。
-- 重新定义 Tool Execution Protocol。
-- 重新定义 Model Gateway。
-- 重新定义 Plugin Lifecycle。
-- 重新定义 Memory Architecture。
-- 实现完整的 Lisp IDE。
-- 将 Common Lisp 改造成静态类型语言。
-- 强制所有用户使用宏 DSL。
-- 禁止开发者直接使用 CLOS 和 Generic Functions。
-- 将所有 DSL 声明编译成不可修改的静态代码。
+- Redefining the Agent Runtime.
+- Redefining the Tool Execution Protocol.
+- Redefining the Model Gateway.
+- Redefining the Plugin Lifecycle.
+- Redefining the Memory Architecture.
+- Implementing a complete Lisp IDE.
+- Turning Common Lisp into a statically typed language.
+- Requiring all users to use macro DSLs.
+- Prohibiting developers from using CLOS and Generic Functions directly.
+- Compiling all DSL declarations into immutable static code.
 
-用户仍然可以直接使用 Common Lisp API 构建 Agent。
+Users can still build Agents directly using Common Lisp APIs.
 
-DSL 是提高表达能力和开发效率的接口，不是系统唯一的编程入口。
+The DSL is an interface that improves expressiveness and development efficiency; it is not the system's only programming entry point.
 
 ---
 
@@ -133,14 +133,14 @@ DSL 是提高表达能力和开发效率的接口，不是系统唯一的编程�
 
 ### 3.1 Lisp-Native Architecture
 
-DSL Architecture 由六个核心层构成：
+The DSL Architecture consists of six core layers:
 
-1. Language Layer。
-2. Macro Expansion Layer。
-3. Definition Model Layer。
-4. Compilation and Validation Layer。
-5. Runtime Registration Layer。
-6. Runtime Execution Layer。
+1. Language Layer.
+2. Macro Expansion Layer.
+3. Definition Model Layer.
+4. Compilation and Validation Layer.
+5. Runtime Registration Layer.
+6. Runtime Execution Layer.
 
 ```text
               Common Lisp Source
@@ -184,23 +184,23 @@ DSL Architecture 由六个核心层构成：
 
 | Component | Responsibility |
 |---|---|
-| Common Lisp | 基础语言 |
-| Macro DSL | 声明式语法 |
-| Macro Expander | 宏展开 |
-| Definition Model | 统一定义对象 |
-| Validator | 静态和结构验证 |
-| Compiler | 定义编译 |
-| Registry | 定义注册与版本管理 |
-| CLOS Runtime | 运行时对象与行为 |
-| Generic Functions | 扩展协议 |
-| Runtime Context | 运行时资源与服务 |
-| REPL | 交互式开发与调试 |
+| Common Lisp | Base language |
+| Macro DSL | Declarative syntax |
+| Macro Expander | Macro expansion |
+| Definition Model | Unified definition objects |
+| Validator | Static and structural validation |
+| Compiler | Definition compilation |
+| Registry | Definition registration and version management |
+| CLOS Runtime | Runtime objects and behavior |
+| Generic Functions | Extension protocols |
+| Runtime Context | Runtime resources and services |
+| REPL | Interactive development and debugging |
 
 ### 3.3 Fundamental Rule
 
-DSL 必须能够被展开为普通 Common Lisp 代码。
+The DSL must be expandable into ordinary Common Lisp code.
 
-例如：
+For example:
 
 ```lisp
 (define-agent research-agent
@@ -209,9 +209,9 @@ DSL 必须能够被展开为普通 Common Lisp 代码。
   (:memory :project))
 ```
 
-宏展开后应该得到可理解、可调试的 Common Lisp 表达式。
+After macro expansion, the result should be understandable, debuggable Common Lisp expressions.
 
-禁止把整个 DSL 隐藏在一个不可检查的内部解释器中。
+It is forbidden to hide the entire DSL inside an opaque internal interpreter that cannot be inspected.
 
 ---
 
@@ -219,9 +219,9 @@ DSL 必须能够被展开为普通 Common Lisp 代码。
 
 ### 4.1 Syntax Should Be Declarative
 
-DSL 应描述组件是什么，而不是强制描述所有底层执行步骤。
+The DSL should describe what a component is, rather than forcing the description of all low-level execution steps.
 
-例如：
+For example:
 
 ```lisp
 (define-agent research-agent
@@ -230,44 +230,44 @@ DSL 应描述组件是什么，而不是强制描述所有底层执行步骤。
   (:memory :project))
 ```
 
-声明 Agent 的模型、工具和记忆作用域。
+This declares the Agent's model, tools, and memory scope.
 
-具体的 Agent Loop 仍由 RFC-0003 实现。
+The concrete Agent Loop is still implemented by RFC-0003.
 
 ### 4.2 Runtime Should Be Object-Oriented
 
-每个 DSL Definition 最终应该对应一个 Definition Object 或 Runtime Object。
+Each DSL Definition should ultimately correspond to a Definition Object or Runtime Object.
 
-例如：
+For example:
 
 ```lisp
 (class-of
   (find-agent-definition 'research-agent))
 ```
 
-应该能够得到明确的 CLOS Class。
+This should yield a definite CLOS Class.
 
 ### 4.3 Composition Over Inheritance
 
-优先使用组合式定义。
+Prefer compositional definitions.
 
-例如 Agent 由以下组件组合：
+For example, an Agent is composed of the following components:
 
-- Model Configuration。
-- Tool Set。
-- Memory Configuration。
-- Policy。
-- Context Builder。
-- Workflow。
-- Runtime Services。
+- Model Configuration.
+- Tool Set.
+- Memory Configuration.
+- Policy.
+- Context Builder.
+- Workflow.
+- Runtime Services.
 
-不要为了每一种 Agent 类型创建大量专用子类。
+Do not create large numbers of specialized subclasses for every Agent type.
 
-当确实需要改变对象行为时，再使用 CLOS 继承和 Method Combination。
+Use CLOS inheritance and Method Combination only when object behavior actually needs to change.
 
 ### 4.4 Explicit Dependencies
 
-DSL 中的依赖必须显式声明。
+Dependencies in the DSL must be declared explicitly.
 
 ```lisp
 (define-agent analyst
@@ -277,13 +277,13 @@ DSL 中的依赖必须显式声明。
     (:model default-model)))
 ```
 
-Registry 和 Plugin System 负责解析依赖。
+The Registry and Plugin System are responsible for resolving dependencies.
 
-DSL 不应在宏展开阶段执行网络请求或启动外部服务。
+The DSL must not perform network requests or start external services during macro expansion.
 
 ### 4.5 Inspectability
 
-所有 Definition 都必须能够被检查：
+All Definitions must be inspectable:
 
 ```lisp
 (describe-definition 'research-agent)
@@ -295,7 +295,7 @@ DSL 不应在宏展开阶段执行网络请求或启动外部服务。
 (show-definition-expansion 'research-agent)
 ```
 
-开发者应能够追踪 DSL 声明到运行时对象的关系。
+Developers should be able to trace the relationship between DSL declarations and runtime objects.
 
 ---
 
@@ -303,7 +303,7 @@ DSL 不应在宏展开阶段执行网络请求或启动外部服务。
 
 ### 5.1 definition
 
-所有 DSL 定义对象的基础类。
+The base class for all DSL definition objects.
 
 ```lisp
 (defclass definition ()
@@ -346,7 +346,7 @@ DSL 不应在宏展开阶段执行网络请求或启动外部服务。
 
 ### 5.2 Specialized Definitions
 
-定义对象类型：
+Definition object types:
 
 ```text
 definition
@@ -372,16 +372,16 @@ definition
   +-- runtime-definition
 ```
 
-每一种 Definition 都可以包含：
+Each Definition can contain:
 
-- Name。
-- Version。
-- Dependencies。
-- Configuration。
-- Metadata。
-- Source Location。
-- Validation Results。
-- Lifecycle Status。
+- Name.
+- Version.
+- Dependencies.
+- Configuration.
+- Metadata.
+- Source Location.
+- Validation Results.
+- Lifecycle Status.
 
 ### 5.3 Definition Status
 
@@ -410,20 +410,20 @@ ACTIVE
   +----> RETIRED
 ```
 
-错误状态：
+Error states:
 
 - `:expansion-failed`
 - `:validation-failed`
 - `:compilation-failed`
 - `:registration-failed`
 
-Definition 的 ACTIVE 状态不意味着它可以被任何 Agent 执行。
+A Definition's ACTIVE status does not mean it can be executed by any Agent.
 
-Tool、Workflow 和 Execution Profile 的实际使用仍然需要满足授权要求。
+Actual use of Tools, Workflows, and Execution Profiles still requires meeting authorization requirements.
 
 ### 5.4 Definition Registry
 
-Registry 管理所有已注册定义。
+The Registry manages all registered definitions.
 
 ```lisp
 (defclass definition-registry ()
@@ -444,7 +444,7 @@ Registry 管理所有已注册定义。
     :accessor registry-generation)))
 ```
 
-Registry API：
+Registry API:
 
 ```lisp
 (register-definition registry definition)
@@ -459,15 +459,15 @@ Registry API：
 
 ### 5.5 Versioning
 
-每个 Definition 必须支持版本管理。
+Every Definition must support version management.
 
-版本号采用 SemVer 风格：
+Version numbers use SemVer style:
 
 ```text
 MAJOR.MINOR.PATCH
 ```
 
-例如：
+For example:
 
 ```lisp
 (define-agent research-agent
@@ -475,21 +475,21 @@ MAJOR.MINOR.PATCH
   ...)
 ```
 
-默认版本：
+Default version:
 
 ```text
 0.1.0
 ```
 
-规则：
+Rules:
 
-- MAJOR：不兼容接口变更。
-- MINOR：向后兼容功能增加。
-- PATCH：向后兼容修复。
-- Definition 更新必须生成新的版本记录。
-- 活跃 Run 必须绑定确定的 Definition Version。
-- 不允许修改正在执行的 Run 所使用的 Definition Snapshot。
-- 新版本激活不应自动改变现有 Run 的执行语义。
+- MAJOR: incompatible interface changes.
+- MINOR: backward-compatible feature additions.
+- PATCH: backward-compatible fixes.
+- Definition updates must produce new version records.
+- Active Runs must bind to a definite Definition Version.
+- Modifying the Definition Snapshot used by an executing Run is not allowed.
+- Activating a new version must not automatically change the execution semantics of existing Runs.
 
 ---
 
@@ -497,27 +497,27 @@ MAJOR.MINOR.PATCH
 
 ### 6.1 Macro Responsibilities
 
-宏负责：
+Macros are responsible for:
 
-1. 解析 DSL 语法。
-2. 规范化声明。
-3. 检查可静态确定的结构错误。
-4. 生成 Definition Object。
-5. 生成注册代码。
-6. 生成可选辅助函数。
-7. 记录 Source Information。
+1. Parsing DSL syntax.
+2. Normalizing declarations.
+3. Checking structural errors that can be determined statically.
+4. Generating Definition Objects.
+5. Generating registration code.
+6. Generating optional helper functions.
+7. Recording Source Information.
 
-宏不负责：
+Macros are not responsible for:
 
-- 连接数据库。
-- 调用远程模型。
-- 执行 Tool。
-- 创建外部进程。
-- 启动 Runtime。
-- 访问 Secret。
-- 访问外部网络。
+- Connecting to databases.
+- Calling remote models.
+- Executing Tools.
+- Creating external processes.
+- Starting the Runtime.
+- Accessing Secrets.
+- Accessing external networks.
 
-这些工作属于 Runtime Lifecycle。
+These responsibilities belong to the Runtime Lifecycle.
 
 ### 6.2 Macro Expansion Pipeline
 
@@ -541,21 +541,21 @@ Activation
 
 ### 6.3 Macro Expansion Rules
 
-宏必须遵守 Common Lisp Macro Hygiene 的工程要求：
+Macros must follow the engineering requirements of Common Lisp Macro Hygiene:
 
-- 使用 `gensym` 生成临时符号。
-- 避免意外变量捕获。
-- 不覆盖用户 Package 中的符号。
-- 使用显式 Package Namespace。
-- 保留 Source Information。
-- 尽量生成易于阅读的展开代码。
-- 不在宏展开时产生不可逆副作用。
+- Use `gensym` to generate temporary symbols.
+- Avoid accidental variable capture.
+- Do not overwrite symbols in user Packages.
+- Use explicit Package Namespaces.
+- Preserve Source Information.
+- Generate expansion code that is easy to read where possible.
+- Do not produce irreversible side effects during macro expansion.
 
-Common Lisp 并不提供自动 Hygiene Macro，因此 DSL 实现必须主动管理符号捕获和 Package 边界。
+Common Lisp does not provide automatic hygienic macros, so the DSL implementation must actively manage symbol capture and Package boundaries.
 
 ### 6.4 Macro Helper Functions
 
-宏展开逻辑应尽可能由普通函数实现。
+Macro expansion logic should be implemented by ordinary functions wherever possible.
 
 ```lisp
 (parse-agent-form form)
@@ -565,7 +565,7 @@ Common Lisp 并不提供自动 Hygiene Macro，因此 DSL 实现必须主动管�
 (emit-agent-registration definition)
 ```
 
-宏本身保持简洁：
+The macro itself stays concise:
 
 ```lisp
 (defmacro define-agent (name &body body)
@@ -577,33 +577,33 @@ Common Lisp 并不提供自动 Hygiene Macro，因此 DSL 实现必须主动管�
        ,definition)))
 ```
 
-以上代码展示设计方向。正式实现必须确保 Definition Construction 不在不合适的编译环境中执行，并正确处理宏展开期和运行期的边界。
+The code above illustrates the design direction. The formal implementation must ensure that Definition Construction does not execute in an unsuitable compile environment and correctly handles the boundaries between macro expansion time and runtime.
 
 ### 6.5 Compile-Time and Runtime Separation
 
-必须区分：
+The following phases must be distinguished:
 
 **Macro Expansion Time**
 
-负责展开语法。
+Responsible for expanding syntax.
 
 **Compile Time**
 
-负责编译定义代码、检查结构和生成辅助代码。
+Responsible for compiling definition code, checking structure, and generating helper code.
 
 **Load Time**
 
-负责创建或注册可用 Definition。
+Responsible for creating or registering usable Definitions.
 
 **Runtime**
 
-负责实例化和执行对象。
+Responsible for instantiating and executing objects.
 
-禁止将外部服务初始化绑定到宏展开过程。
+Binding external service initialization to macro expansion is forbidden.
 
 ### 6.6 Macro Debugging
 
-提供：
+The following are provided:
 
 ```lisp
 (macroexpand-definition form)
@@ -612,7 +612,7 @@ Common Lisp 并不提供自动 Hygiene Macro，因此 DSL 实现必须主动管�
 (explain-definition-error condition)
 ```
 
-`macroexpand-definition` 应返回可检查的 Common Lisp 展开结果。
+`macroexpand-definition` should return an inspectable Common Lisp expansion result.
 
 ---
 
@@ -620,9 +620,9 @@ Common Lisp 并不提供自动 Hygiene Macro，因此 DSL 实现必须主动管�
 
 ### 7.1 define-agent
 
-`define-agent` 是系统最重要的 DSL。
+`define-agent` is the system's most important DSL.
 
-基本语法：
+Basic syntax:
 
 ```lisp
 (define-agent <name>
@@ -641,7 +641,7 @@ Common Lisp 并不提供自动 Hygiene Macro，因此 DSL 实现必须主动管�
   ...)
 ```
 
-示例：
+Example:
 
 ```lisp
 (define-agent research-agent
@@ -680,25 +680,25 @@ Common Lisp 并不提供自动 Hygiene Macro，因此 DSL 实现必须主动管�
 
 ### 7.2 Agent Definition Semantics
 
-Agent Definition 应包含：
+An Agent Definition should contain:
 
-- Model Reference。
-- System Prompt。
-- Tool References。
-- Memory Configuration。
-- Policy Reference。
-- Workflow Reference。
-- Context Configuration。
-- Execution Limits。
-- Dependency References。
+- Model Reference.
+- System Prompt.
+- Tool References.
+- Memory Configuration.
+- Policy Reference.
+- Workflow Reference.
+- Context Configuration.
+- Execution Limits.
+- Dependency References.
 
-Agent Definition 不直接保存运行时状态。
+An Agent Definition does not directly store runtime state.
 
-Agent Instance 和 Agent Run 由 RFC-0003 管理。
+Agent Instances and Agent Runs are managed by RFC-0003.
 
 ### 7.3 Agent Composition
 
-支持从基础 Agent 组合出新 Agent。
+Support composing new Agents from base Agents.
 
 ```lisp
 (define-agent security-researcher
@@ -715,21 +715,21 @@ Agent Instance 和 Agent Run 由 RFC-0003 管理。
     (:domain :security)))
 ```
 
-`:extends` 应当是声明组合或明确的 Definition Inheritance。
+`:extends` should be a declarative composition or explicit Definition Inheritance.
 
-默认采用配置合并：
+By default, configuration merging is used:
 
-- 子定义覆盖父定义中允许覆盖的字段。
-- Tool List 按明确的合并规则处理。
-- Policy 不允许通过子定义放宽父级安全限制。
-- Dependencies 必须重新解析。
-- Definition Version 独立管理。
+- Child definitions override fields in the parent definition that are allowed to be overridden.
+- Tool Lists are handled according to explicit merge rules.
+- Policies must not relax parent security restrictions through child definitions.
+- Dependencies must be resolved again.
+- Definition Versions are managed independently.
 
-对于复杂行为复用，优先使用 CLOS Composition 和 Generic Functions，而不是层层嵌套 DSL Inheritance。
+For complex behavior reuse, prefer CLOS Composition and Generic Functions over deeply nested DSL Inheritance.
 
 ### 7.4 Agent Factory
 
-API：
+API:
 
 ```lisp
 (make-agent-instance definition
@@ -738,20 +738,20 @@ API：
   :configuration configuration)
 ```
 
-查找：
+Lookup:
 
 ```lisp
 (find-agent-definition 'research-agent)
 ```
 
-运行：
+Run:
 
 ```lisp
 (run-agent agent-instance
   :input "Research Lisp Machine architecture.")
 ```
 
-运行接口的详细语义遵循 RFC-0003。
+The detailed semantics of the run interface follow RFC-0003.
 
 ---
 
@@ -759,9 +759,9 @@ API：
 
 ### 8.1 define-tool
 
-Tool DSL 定义 Agent 可调用的能力。
+Tool DSL defines capabilities callable by Agents.
 
-基本语法：
+Basic syntax:
 
 ```lisp
 (define-tool <name>
@@ -777,7 +777,7 @@ Tool DSL 定义 Agent 可调用的能力。
   (:metadata <metadata>))
 ```
 
-示例：
+Example:
 
 ```lisp
 (define-tool read-project-file
@@ -815,35 +815,35 @@ Tool DSL 定义 Agent 可调用的能力。
 
 ### 8.2 Tool Definition Semantics
 
-Tool Definition 必须包含：
+A Tool Definition must contain:
 
-- Name。
-- Description。
-- Input Schema。
-- Output Schema。
-- Capability Requirements。
-- Execution Profile。
-- Timeout。
-- Idempotency Policy。
-- Handler。
-- Metadata。
+- Name.
+- Description.
+- Input Schema.
+- Output Schema.
+- Capability Requirements.
+- Execution Profile.
+- Timeout.
+- Idempotency Policy.
+- Handler.
+- Metadata.
 
 ### 8.3 Tool Handler
 
-Tool Handler 可以是普通 Common Lisp Function。
+A Tool Handler can be an ordinary Common Lisp Function.
 
-但需要区分：
+However, the following must be distinguished:
 
-- Trusted In-Process Tool。
-- Restricted Process Tool。
-- Sandboxed Tool。
-- Remote Tool。
+- Trusted In-Process Tool.
+- Restricted Process Tool.
+- Sandboxed Tool.
+- Remote Tool.
 
-只有明确可信且不执行不可信代码的 Tool 才能运行在 Lisp Image 内。
+Only Tools that are explicitly trusted and do not execute untrusted code can run inside the Lisp Image.
 
-涉及 Shell、文件系统、浏览器、容器和外部代码执行的操作必须遵循 RFC-0006。
+Operations involving Shell, filesystem, browser, container, and external code execution must follow RFC-0006.
 
-Tool Handler 不得绕过 Tool Runtime 直接调用 Backend。
+Tool Handlers must not bypass the Tool Runtime to call Backends directly.
 
 ### 8.4 Tool API
 
@@ -854,7 +854,7 @@ Tool Handler 不得绕过 Tool Runtime 直接调用 Backend。
 (validate-tool-input tool arguments)
 ```
 
-实际调用必须经过 RFC-0006 Security Manager 的授权检查。
+Actual invocation must pass authorization checks by the RFC-0006 Security Manager.
 
 ---
 
@@ -862,9 +862,9 @@ Tool Handler 不得绕过 Tool Runtime 直接调用 Backend。
 
 ### 9.1 define-workflow
 
-Workflow 描述多个 Agent、Task 或 Tool 之间的编排关系。
+Workflows describe orchestration relationships among multiple Agents, Tasks, or Tools.
 
-基本语法：
+Basic syntax:
 
 ```lisp
 (define-workflow <name>
@@ -925,9 +925,9 @@ Workflow 描述多个 Agent、Task 或 Tool 之间的编排关系。
         research-c))))
 ```
 
-Parallel Execution 必须显式声明。
+Parallel Execution must be declared explicitly.
 
-不能因为多个 Step 没有依赖关系就默认并行执行。
+Multiple Steps must not execute in parallel by default merely because they have no dependencies.
 
 ### 9.4 Conditional Workflow
 
@@ -950,9 +950,9 @@ Parallel Execution 必须显式声明。
           (:agent reviewer-agent))))))
 ```
 
-Condition 应采用受控表达式。
+Conditions should use controlled expressions.
 
-对于可能执行任意代码的 Condition，必须在编译和运行阶段明确其信任级别。
+For Conditions that may execute arbitrary code, their trust level must be made explicit during compilation and runtime.
 
 ### 9.5 Workflow Object Model
 
@@ -977,21 +977,21 @@ Condition 应采用受控表达式。
 
 ### 9.6 Workflow Runtime
 
-Workflow Definition 由 RFC-0005 的 Orchestration Runtime 执行。
+Workflow Definitions are executed by the RFC-0005 Orchestration Runtime.
 
-RFC-0008 只定义声明语法和编译接口。
+RFC-0008 only defines the declaration syntax and compilation interface.
 
-Workflow Runtime 必须支持：
+The Workflow Runtime must support:
 
-- Step State。
-- Dependency Resolution。
-- Retry Policy。
-- Timeout。
-- Cancellation。
-- Checkpoint。
-- Failure Handling。
-- Result Mapping。
-- Idempotency。
+- Step State.
+- Dependency Resolution.
+- Retry Policy.
+- Timeout.
+- Cancellation.
+- Checkpoint.
+- Failure Handling.
+- Result Mapping.
+- Idempotency.
 
 ---
 
@@ -999,9 +999,9 @@ Workflow Runtime 必须支持：
 
 ### 10.1 define-policy
 
-Policy DSL 定义 Agent、Tool、Memory 和 Execution 的访问约束。
+Policy DSL defines access constraints for Agents, Tools, Memory, and Execution.
 
-基本语法：
+Basic syntax:
 
 ```lisp
 (define-policy <name>
@@ -1040,35 +1040,35 @@ Policy DSL 定义 Agent、Tool、Memory 和 Execution 的访问约束。
 
 ### 10.3 Policy Semantics
 
-Policy 至少支持：
+Policy supports at least:
 
-- Allow。
-- Deny。
-- Require Approval。
-- Allow With Constraints。
+- Allow.
+- Deny.
+- Require Approval.
+- Allow With Constraints.
 
-规则必须有明确的优先级和组合语义。
+Rules must have explicit priority and composition semantics.
 
-安全限制遵循：
+Security restrictions follow:
 
-1. 强制拒绝优先。
-2. 上级策略不能被下级策略放宽。
-3. Agent Policy 不能覆盖 Runtime Policy。
-4. Tool Policy 不能扩大 Capability。
-5. Execution Profile 不能扩大 Security Manager 授权。
-6. 发生策略冲突时默认拒绝。
+1. Mandatory deny takes precedence.
+2. Parent policies cannot be relaxed by child policies.
+3. Agent Policy cannot override Runtime Policy.
+4. Tool Policy cannot expand Capability.
+5. Execution Profile cannot expand Security Manager authorization.
+6. On policy conflict, deny by default.
 
-Policy DSL 只是策略的声明表达。
+Policy DSL is only a declarative expression of policy.
 
-最终授权由 RFC-0006 Security Manager 执行。
+Final authorization is enforced by the RFC-0006 Security Manager.
 
 ### 10.4 Policy Compilation
 
-Policy 必须编译为可执行的 Policy Definition Object。
+Policies must be compiled into executable Policy Definition Objects.
 
-禁止通过直接执行任意字符串表达式来实现 Policy Evaluation。
+Implementing Policy Evaluation by directly executing arbitrary string expressions is forbidden.
 
-所有 Policy Evaluation 必须具备可审计结果。
+All Policy Evaluation must have auditable results.
 
 ---
 
@@ -1076,7 +1076,7 @@ Policy 必须编译为可执行的 Policy Definition Object。
 
 ### 11.1 define-plugin
 
-Plugin DSL 遵循 RFC-0004。
+Plugin DSL follows RFC-0004.
 
 ```lisp
 (define-plugin postgres-memory
@@ -1111,35 +1111,35 @@ Plugin DSL 遵循 RFC-0004。
 
 ### 11.2 Plugin Semantics
 
-Plugin Definition 必须包含：
+A Plugin Definition must contain:
 
-- Plugin Name。
-- Version。
-- Plugin Type。
-- Dependencies。
-- Provided Capabilities。
-- Lifecycle Hooks。
-- Configuration Schema。
-- Metadata。
+- Plugin Name.
+- Version.
+- Plugin Type.
+- Dependencies.
+- Provided Capabilities.
+- Lifecycle Hooks.
+- Configuration Schema.
+- Metadata.
 
-Plugin Lifecycle 仍由 RFC-0004 管理。
+Plugin Lifecycle is still managed by RFC-0004.
 
-DSL 不应在宏展开阶段初始化插件。
+The DSL must not initialize plugins during macro expansion.
 
 ### 11.3 Plugin Extension
 
-Plugin 可以通过注册 Generic Function Methods 扩展核心行为。
+Plugins can extend core behavior by registering Generic Function Methods.
 
-但插件卸载时必须处理：
+However, plugin uninstallation must handle:
 
-- Plugin Methods。
-- Registry Entries。
-- Runtime Resources。
-- Event Subscriptions。
-- Background Workers。
-- Lifecycle Effects。
+- Plugin Methods.
+- Registry Entries.
+- Runtime Resources.
+- Event Subscriptions.
+- Background Workers.
+- Lifecycle Effects.
 
-不能简单地删除 Plugin Registry Entry 就认为插件已经卸载。
+Simply deleting the Plugin Registry Entry cannot be treated as the plugin having been uninstalled.
 
 ---
 
@@ -1209,7 +1209,7 @@ Plugin 可以通过注册 Generic Function Methods 扩展核心行为。
   (:detect-conflicts t))
 ```
 
-所有 Memory DSL 必须与 RFC-0007 的 Memory Object Model 和 Memory API 保持一致。
+All Memory DSLs must remain consistent with the Memory Object Model and Memory API of RFC-0007.
 
 ---
 
@@ -1217,7 +1217,7 @@ Plugin 可以通过注册 Generic Function Methods 扩展核心行为。
 
 ### 13.1 define-execution-profile
 
-Execution Profile 描述外部执行环境。
+Execution Profile describes the external execution environment.
 
 ```lisp
 (define-execution-profile python-sandbox
@@ -1246,13 +1246,13 @@ Execution Profile 描述外部执行环境。
 
 ### 13.2 Security Semantics
 
-Execution Profile 不能直接授予执行权限。
+Execution Profile cannot directly grant execution permission.
 
-它只是描述可供 Security Manager 评估的执行环境约束。
+It only describes execution environment constraints available for evaluation by the Security Manager.
 
-最终授权必须符合 RFC-0006。
+Final authorization must comply with RFC-0006.
 
-禁止通过修改 Execution Profile 绕过 Capability、Approval 或 Runtime Policy。
+Modifying an Execution Profile to bypass Capability, Approval, or Runtime Policy is forbidden.
 
 ---
 
@@ -1272,24 +1272,24 @@ Execution Profile 不能直接授予执行权限。
 
 ### 14.2 Provider Separation
 
-Model DSL 只声明模型配置和 Provider Reference。
+Model DSL only declares model configuration and Provider References.
 
-Provider API、Message IR、Request Normalization 和 Stream Event Protocol 必须遵循 RFC-0002。
+Provider API, Message IR, Request Normalization, and Stream Event Protocol must follow RFC-0002.
 
-Model Definition 不应直接包含 Provider HTTP Client 实现。
+A Model Definition should not directly contain Provider HTTP Client implementations.
 
 ### 14.3 Model Configuration
 
-允许：
+Allowed:
 
-- Model Reference。
-- Generation Parameters。
-- Timeout。
-- Retry Policy。
-- Streaming Preference。
-- Metadata。
+- Model Reference.
+- Generation Parameters.
+- Timeout.
+- Retry Policy.
+- Streaming Preference.
+- Metadata.
 
-Secret 和 API Key 必须通过 Secret Manager Reference 注入，不得写入 DSL 源文件或 Definition Metadata。
+Secrets and API Keys must be injected through Secret Manager References and must not be written into DSL source files or Definition Metadata.
 
 ---
 
@@ -1319,7 +1319,7 @@ Secret 和 API Key 必须通过 Secret Manager Reference 注入，不得写入 D
 
 ### 15.2 Coordination Strategy
 
-支持：
+Supports:
 
 - `:sequential`
 - `:parallel`
@@ -1328,13 +1328,13 @@ Secret 和 API Key 必须通过 Secret Manager Reference 注入，不得写入 D
 - `:consensus`
 - `:pipeline`
 
-这些策略是声明层面的编排选择，具体执行仍由 RFC-0005 负责。
+These strategies are declaration-level orchestration choices; concrete execution is still the responsibility of RFC-0005.
 
 ### 15.3 Memory Isolation
 
-Team DSL 不自动授予所有 Agent 对彼此私有记忆的访问权。
+Team DSL does not automatically grant all Agents access to each other's private memory.
 
-共享记忆必须通过 RFC-0007 的 Scope 和 RFC-0006 的 Capability 进行授权。
+Shared memory must be authorized through RFC-0007 Scopes and RFC-0006 Capabilities.
 
 ### 15.4 Team Definition Object
 
@@ -1367,7 +1367,7 @@ Team DSL 不自动授予所有 Agent 对彼此私有记忆的访问权。
 
 ### 16.1 define-runtime
 
-Runtime DSL 用于声明 Runtime 配置。
+Runtime DSL is used to declare Runtime configurations.
 
 ```lisp
 (define-runtime development-runtime
@@ -1397,11 +1397,11 @@ Runtime DSL 用于声明 Runtime 配置。
 
 ### 16.2 Runtime Semantics
 
-Runtime Definition 不能直接替代 RFC-0001 的 Runtime Context。
+A Runtime Definition cannot directly replace the RFC-0001 Runtime Context.
 
-它只是 Runtime Context 的声明式配置。
+It is only a declarative configuration for the Runtime Context.
 
-真正的创建和生命周期管理仍然使用：
+Actual creation and lifecycle management still use:
 
 ```lisp
 (make-runtime-context ...)
@@ -1412,16 +1412,16 @@ Runtime Definition 不能直接替代 RFC-0001 的 Runtime Context。
 
 ### 16.3 Environment Profiles
 
-建议支持：
+Recommended support for:
 
 - `:development`
 - `:testing`
 - `:staging`
 - `:production`
 
-不同环境可以覆盖非敏感配置。
+Different environments can override non-sensitive configuration.
 
-敏感配置必须通过 Secret Manager 和受控配置注入。
+Sensitive configuration must be injected through the Secret Manager and controlled configuration.
 
 ---
 
@@ -1429,9 +1429,9 @@ Runtime Definition 不能直接替代 RFC-0001 的 Runtime Context。
 
 ### 17.1 Definition References
 
-DSL 之间通过 Definition Reference 组合。
+DSLs compose through Definition References.
 
-例如：
+For example:
 
 ```lisp
 (define-agent research-agent
@@ -1442,11 +1442,11 @@ DSL 之间通过 Definition Reference 组合。
   (:workflow research-workflow))
 ```
 
-所有引用必须在 Definition Validation 阶段解析。
+All references must be resolved during the Definition Validation phase.
 
 ### 17.2 Dependency Graph
 
-Registry 应构建 Definition Dependency Graph。
+The Registry should build a Definition Dependency Graph.
 
 ```text
 research-agent
@@ -1464,28 +1464,28 @@ research-agent
     +-- research-workflow
 ```
 
-依赖解析应支持：
+Dependency resolution should support:
 
-- Missing Dependency Detection。
-- Version Constraint。
-- Circular Dependency Detection。
-- Dependency Ordering。
-- Optional Dependency。
-- Capability Requirement。
+- Missing Dependency Detection.
+- Version Constraint.
+- Circular Dependency Detection.
+- Dependency Ordering.
+- Optional Dependency.
+- Capability Requirement.
 
 ### 17.3 Cyclic Dependencies
 
-默认禁止 Definition Dependency Graph 中的循环依赖。
+Cyclic dependencies in the Definition Dependency Graph are forbidden by default.
 
-如果两个 Definition 需要相互引用，应引入第三个共享接口或延迟引用。
+If two Definitions need to reference each other, a third shared interface or deferred reference should be introduced.
 
-延迟引用必须在 Runtime Activation 前完成解析。
+Deferred references must be resolved before Runtime Activation.
 
 ### 17.4 Namespace
 
-Definition Name 应采用 Package Namespace。
+Definition Names should use Package Namespaces.
 
-例如：
+For example:
 
 ```lisp
 (lisp-harness.agents:research-agent)
@@ -1493,7 +1493,7 @@ Definition Name 应采用 Package Namespace。
 (lisp-harness.workflows:research-workflow)
 ```
 
-禁止不同 Package 中的同名 Definition 被无意覆盖。
+Definitions with the same name in different Packages must not be inadvertently overwritten.
 
 ---
 
@@ -1501,31 +1501,31 @@ Definition Name 应采用 Package Namespace。
 
 ### 18.1 CLOS as Runtime Object System
 
-所有核心对象使用 CLOS 表示。
+All core objects are represented using CLOS.
 
-包括：
+Including:
 
-- Runtime Context。
-- Agent Definition。
-- Agent Instance。
-- Agent Run。
-- Tool Definition。
-- Workflow Definition。
-- Policy Definition。
-- Plugin。
-- Memory Record。
-- Execution Backend。
-- Model Provider。
+- Runtime Context.
+- Agent Definition.
+- Agent Instance.
+- Agent Run.
+- Tool Definition.
+- Workflow Definition.
+- Policy Definition.
+- Plugin.
+- Memory Record.
+- Execution Backend.
+- Model Provider.
 
-CLOS 是主要运行时对象模型。
+CLOS is the primary runtime object model.
 
-DSL 不应在 CLOS 之外另建一套平行对象系统。
+The DSL should not build a separate parallel object system outside CLOS.
 
 ### 18.2 Generic Functions
 
-核心行为通过 Generic Functions 暴露。
+Core behavior is exposed through Generic Functions.
 
-例如：
+For example:
 
 ```lisp
 (defgeneric initialize-agent (agent runtime))
@@ -1544,13 +1544,13 @@ DSL 不应在 CLOS 之外另建一套平行对象系统。
 (defgeneric search-memory (provider query options))
 ```
 
-这些 Generic Functions 的详细职责仍以对应 RFC 为准。
+The detailed responsibilities of these Generic Functions remain governed by the corresponding RFCs.
 
 ### 18.3 Method Specialization
 
-插件可以通过 Specialize Methods 扩展行为。
+Plugins can extend behavior by specializing Methods.
 
-例如：
+For example:
 
 ```lisp
 (defmethod initialize-agent
@@ -1558,56 +1558,56 @@ DSL 不应在 CLOS 之外另建一套平行对象系统。
   (verify-research-capabilities agent runtime))
 ```
 
-但应避免不受控制的 Method 叠加。
+However, uncontrolled Method accumulation should be avoided.
 
-生产环境必须明确：
+Production environments must make explicit:
 
-- Method Owner。
-- Plugin Origin。
-- Load Order。
-- Method Combination。
-- Unload Behavior。
+- Method Owner.
+- Plugin Origin.
+- Load Order.
+- Method Combination.
+- Unload Behavior.
 
 ### 18.4 Method Combination
 
-对于多个插件需要参与同一个扩展点的情况，可以使用标准 Method Combination 或自定义组合。
+When multiple plugins need to participate in the same extension point, standard Method Combination or custom combinations can be used.
 
-例如：
+For example:
 
-- `:before`：预检查。
-- Primary Method：核心实现。
-- `:after`：后处理。
+- `:before`: pre-check.
+- Primary Method: core implementation.
+- `:after`: post-processing.
 
-涉及安全检查时，不能依赖普通 `:before` Method 的加载顺序来保证安全。
+When security checks are involved, safety cannot rely on the load order of ordinary `:before` Methods.
 
-安全决策必须集中在 Security Manager 中。
+Security decisions must be centralized in the Security Manager.
 
 ### 18.5 MOP Integration
 
-MOP 可以用于：
+MOP can be used for:
 
-- Definition Class Introspection。
-- Dynamic Class Creation。
-- Runtime Schema Inspection。
-- Plugin Extension。
-- Definition Metadata。
-- Custom Method Combination。
+- Definition Class Introspection.
+- Dynamic Class Creation.
+- Runtime Schema Inspection.
+- Plugin Extension.
+- Definition Metadata.
+- Custom Method Combination.
 
-MOP 不是初始版本的强制依赖。
+MOP is not a mandatory dependency of the initial version.
 
-初始版本应先使用标准 CLOS 和少量可移植的 Generic Functions。
+The initial version should first use standard CLOS and a small number of portable Generic Functions.
 
-需要访问 SBCL 或特定 MOP 实现功能时，必须放入隔离的 Compatibility Layer。
+When access to SBCL or specific MOP implementation features is needed, they must be placed in an isolated Compatibility Layer.
 
 ---
 
 ## 19. Conditions and Restarts
 
-Common Lisp Conditions/Restarts 是 Harness 的重要控制流机制。
+Common Lisp Conditions/Restarts are an important control-flow mechanism of the Harness.
 
 ### 19.1 Conditions
 
-建议定义：
+Recommended definitions:
 
 ```lisp
 dsl-error
@@ -1636,7 +1636,7 @@ live-update-rejected
 
 ### 19.2 Restarts
 
-建议支持：
+Recommended support for:
 
 - `retry-expansion`
 - `retry-compilation`
@@ -1660,7 +1660,7 @@ live-update-rejected
     definition))
 ```
 
-Restarts 允许调用方参与恢复，但不能绕过强制安全策略。
+Restarts allow callers to participate in recovery, but they cannot bypass mandatory security policies.
 
 ---
 
@@ -1668,19 +1668,19 @@ Restarts 允许调用方参与恢复，但不能绕过强制安全策略。
 
 ### 20.1 Goals
 
-Lisp Harness 必须充分利用 Common Lisp 的动态编程能力。
+Lisp Harness must make full use of Common Lisp's dynamic programming capabilities.
 
-开发者应能够：
+Developers should be able to:
 
-- 在 REPL 中创建 Agent。
-- 修改 Tool Handler。
-- 更新 Workflow。
-- 修改 Policy。
-- 重新加载 Plugin。
-- 查看 Definition。
-- 执行单元测试。
-- 创建新的 Agent Instance。
-- 在不重启整个 Runtime 的情况下更新可更新组件。
+- Create Agents in the REPL.
+- Modify Tool Handlers.
+- Update Workflows.
+- Modify Policies.
+- Reload Plugins.
+- Inspect Definitions.
+- Run unit tests.
+- Create new Agent Instances.
+- Update updatable components without restarting the entire Runtime.
 
 ### 20.2 Dynamic Definition API
 
@@ -1705,7 +1705,7 @@ Lisp Harness 必须充分利用 Common Lisp 的动态编程能力。
 
 ### 20.3 Transactional Update
 
-动态更新必须采用以下流程：
+Dynamic updates must follow this process:
 
 ```text
 Create New Definition
@@ -1727,55 +1727,55 @@ Retain Previous Version
 Rollback if Necessary
 ```
 
-激活前不得破坏当前可用版本。
+The currently available version must not be disrupted before activation.
 
 ### 20.4 Run Snapshot
 
-每个 Agent Run 必须绑定：
+Every Agent Run must bind:
 
-- Agent Definition ID。
-- Agent Definition Version。
-- Tool Definition Versions。
-- Workflow Definition Version。
-- Policy Version。
-- Model Configuration Version。
-- Memory Configuration Version。
+- Agent Definition ID.
+- Agent Definition Version.
+- Tool Definition Versions.
+- Workflow Definition Version.
+- Policy Version.
+- Model Configuration Version.
+- Memory Configuration Version.
 
-Run 开始后，不得静默替换这些定义。
+After a Run starts, these definitions must not be silently replaced.
 
-如果某项定义需要撤销使用权限，应通过 Runtime Cancellation、Security Revocation 或相应控制流程处理，而不是假设旧 Definition Snapshot 可以继续执行。
+If a definition's usage permission needs to be revoked, it should be handled through Runtime Cancellation, Security Revocation, or the corresponding control flow, rather than assuming the old Definition Snapshot can continue executing.
 
 ### 20.5 Safe Live Update
 
-允许更新：
+Allowed updates:
 
-- 未运行的 Agent Definition。
-- 未执行的 Workflow。
-- 非安全敏感的 Prompt。
-- Tool Description。
-- 可兼容的 Model Configuration。
-- 非安全敏感的 Memory Retrieval Configuration。
+- Agent Definitions that are not running.
+- Workflows that are not executing.
+- Non-security-sensitive Prompts.
+- Tool Descriptions.
+- Compatible Model Configurations.
+- Non-security-sensitive Memory Retrieval Configurations.
 
-需要额外审批或禁止热更新的内容：
+Content requiring additional approval or prohibited from hot updates:
 
-- Security Policy。
-- Execution Profile。
-- Capability Definition。
-- Secret Provider。
-- 运行中的外部执行环境。
-- 不兼容的 Tool Schema。
+- Security Policy.
+- Execution Profile.
+- Capability Definition.
+- Secret Provider.
+- Running external execution environments.
+- Incompatible Tool Schemas.
 
 ### 20.6 Live Programming Isolation
 
-REPL 本身具有执行任意 Common Lisp 代码的能力。
+The REPL itself has the ability to execute arbitrary Common Lisp code.
 
-因此：
+Therefore:
 
-- 受信任的开发 REPL 可以具有较高权限。
-- 生产 Runtime 不应默认开放不受限 REPL。
-- 远程 REPL 必须经过身份验证和授权。
-- 不可信用户代码不得在生产 Lisp Image 中执行。
-- 不得将 Package Namespace 视为安全沙箱。
+- A trusted development REPL may have elevated privileges.
+- A production Runtime should not expose an unrestricted REPL by default.
+- A remote REPL must pass authentication and authorization.
+- Untrusted user code must not execute in the production Lisp Image.
+- Package Namespaces must not be treated as a security sandbox.
 
 ---
 
@@ -1783,21 +1783,21 @@ REPL 本身具有执行任意 Common Lisp 代码的能力。
 
 ### 21.1 Source of Truth
 
-Definition 的权威来源分为两类：
+The authoritative sources of Definitions fall into two categories:
 
 **Source-Controlled Definitions**
 
-保存在 Git 仓库中的 Common Lisp 源文件。
+Common Lisp source files stored in a Git repository.
 
 **Runtime-Managed Definitions**
 
-通过管理 API、REPL 或受控界面动态创建的 Definition。
+Definitions dynamically created through management APIs, the REPL, or controlled interfaces.
 
-两者都必须进入统一 Definition Registry。
+Both must enter the unified Definition Registry.
 
 ### 21.2 Persistence Model
 
-建议 PostgreSQL 保存：
+It is recommended that PostgreSQL store:
 
 ```text
 definitions
@@ -1842,33 +1842,33 @@ definition_activations
 
 ### 21.3 Source Persistence
 
-系统可以保存：
+The system can store:
 
-- 原始 DSL Source。
-- Normalized Definition。
-- Source Hash。
-- Compiled Artifact Reference。
-- Definition Metadata。
+- Original DSL Source.
+- Normalized Definition.
+- Source Hash.
+- Compiled Artifact Reference.
+- Definition Metadata.
 
-不应仅依赖序列化 CLOS 对象作为长期持久化格式。
+Reliance solely on serialized CLOS objects as a long-term persistence format should be avoided.
 
-CLOS Instance Layout 可能随代码版本变化。
+CLOS Instance Layout may change across code versions.
 
-长期持久化应使用稳定的 Schema 和 DTO。
+Long-term persistence should use stable Schemas and DTOs.
 
 ### 21.4 Reproducibility
 
-Definition 应支持：
+Definitions should support:
 
-- Git Commit Reference。
-- Source Hash。
-- ASDF System Version。
-- Plugin Version。
-- Dependency Lock。
-- Compiler Version。
-- Definition Version。
+- Git Commit Reference.
+- Source Hash.
+- ASDF System Version.
+- Plugin Version.
+- Dependency Lock.
+- Compiler Version.
+- Definition Version.
 
-目标是能够重建某次 Agent Run 使用的 Definition Environment。
+The goal is to be able to reconstruct the Definition Environment used by a given Agent Run.
 
 ---
 
@@ -1876,62 +1876,62 @@ Definition 应支持：
 
 ### 22.1 Validation Layers
 
-分为四个层次：
+Divided into four layers:
 
-1. Syntax Validation。
-2. Structural Validation。
-3. Dependency Validation。
-4. Semantic Validation。
+1. Syntax Validation.
+2. Structural Validation.
+3. Dependency Validation.
+4. Semantic Validation.
 
 ### 22.2 Syntax Validation
 
-检查：
+Checks:
 
-- DSL 语法结构。
-- Keyword 是否合法。
-- 必需字段是否存在。
-- 重复声明。
-- 非法参数。
-- 错误的嵌套结构。
+- DSL syntax structure.
+- Whether Keywords are valid.
+- Whether required fields are present.
+- Duplicate declarations.
+- Illegal arguments.
+- Incorrect nested structures.
 
 ### 22.3 Structural Validation
 
-检查：
+Checks:
 
-- Definition Class 是否正确。
-- Schema 是否有效。
-- 引用是否符合预期类型。
-- 参数类型是否满足约束。
-- Workflow Step 是否完整。
+- Whether the Definition Class is correct.
+- Whether the Schema is valid.
+- Whether references match the expected types.
+- Whether argument types satisfy constraints.
+- Whether Workflow Steps are complete.
 
 ### 22.4 Dependency Validation
 
-检查：
+Checks:
 
-- Definition 是否存在。
-- Plugin 是否安装。
-- 版本约束是否满足。
-- 是否存在循环依赖。
-- 所需 Capability 是否声明。
+- Whether the Definition exists.
+- Whether the Plugin is installed.
+- Whether version constraints are satisfied.
+- Whether cyclic dependencies exist.
+- Whether required Capabilities are declared.
 
 ### 22.5 Semantic Validation
 
-检查：
+Checks:
 
-- Agent 是否具有所需 Model。
-- Tool 是否具有 Input/Output Schema。
-- Workflow 是否存在无效依赖。
-- Policy 是否存在冲突。
-- Memory Scope 是否有效。
-- Execution Profile 是否满足策略要求。
+- Whether the Agent has the required Model.
+- Whether the Tool has Input/Output Schemas.
+- Whether the Workflow has invalid dependencies.
+- Whether the Policy has conflicts.
+- Whether the Memory Scope is valid.
+- Whether the Execution Profile satisfies policy requirements.
 
 ### 22.6 Optional Type System
 
-Common Lisp 本身支持类型声明。
+Common Lisp itself supports type declarations.
 
-Harness 可以在 DSL 层增加可选的 Schema Validation。
+The Harness can add optional Schema Validation at the DSL layer.
 
-例如：
+For example:
 
 ```lisp
 (define-tool calculate
@@ -1943,9 +1943,9 @@ Harness 可以在 DSL 层增加可选的 Schema Validation。
   ...)
 ```
 
-这不意味着必须开发一套完整静态类型系统。
+This does not mean a complete static type system must be developed.
 
-初期采用 Runtime Schema Validation 即可。
+In the initial phase, Runtime Schema Validation is sufficient.
 
 ---
 
@@ -1953,66 +1953,66 @@ Harness 可以在 DSL 层增加可选的 Schema Validation。
 
 ### 23.1 Trust Boundaries
 
-必须区分：
+The following must be distinguished:
 
-- Trusted Source Code。
-- Trusted Plugin。
-- Trusted Runtime Definition。
-- Untrusted User Input。
-- Untrusted External Data。
-- Untrusted Generated Code。
+- Trusted Source Code.
+- Trusted Plugin.
+- Trusted Runtime Definition.
+- Untrusted User Input.
+- Untrusted External Data.
+- Untrusted Generated Code.
 
-宏和 Common Lisp 代码本身具有任意执行能力。
+Macros and Common Lisp code themselves have arbitrary execution capability.
 
-因此，不能把 DSL Syntax Validation 当成执行沙箱。
+Therefore, DSL Syntax Validation cannot be treated as an execution sandbox.
 
 ### 23.2 Definition Authorization
 
-以下操作需要授权：
+The following operations require authorization:
 
-- Definition Create。
-- Definition Update。
-- Definition Activate。
-- Definition Disable。
-- Definition Delete。
-- Plugin Install。
-- Policy Change。
-- Execution Profile Change。
-- Live Code Evaluation。
+- Definition Create.
+- Definition Update.
+- Definition Activate.
+- Definition Disable.
+- Definition Delete.
+- Plugin Install.
+- Policy Change.
+- Execution Profile Change.
+- Live Code Evaluation.
 
 ### 23.3 Code Loading
 
-生产环境应：
+Production environments should:
 
-- 使用受控 ASDF Systems。
-- 固定依赖版本。
-- 验证 Plugin Source。
-- 记录 Definition Hash。
-- 限制远程 Code Loading。
-- 禁止不可信用户直接调用 `eval`。
-- 禁止 Agent 直接修改核心 Runtime Package。
+- Use controlled ASDF Systems.
+- Pin dependency versions.
+- Verify Plugin Sources.
+- Record Definition Hashes.
+- Restrict remote Code Loading.
+- Prohibit untrusted users from directly calling `eval`.
+- Prohibit Agents from directly modifying core Runtime Packages.
 
 ### 23.4 Agent-Generated Code
 
-Agent 可以生成：
+Agents can generate:
 
-- DSL Source。
-- Common Lisp Source。
-- Tool Handler。
-- Workflow Definition。
-- Policy Proposal。
+- DSL Source.
+- Common Lisp Source.
+- Tool Handler.
+- Workflow Definition.
+- Policy Proposal.
 
-但生成的代码默认属于 Untrusted Code。
+However, generated code is Untrusted Code by default.
 
-执行前必须经过：
+Before execution, it must pass through:
 
-1. Source Validation。
-2. Static Review。
-3. Authorization。
-4. Compilation in an approved environment。
-5. Runtime Activation Approval。
+1. Source Validation.
+2. Static Review.
+3. Authorization.
+4. Compilation in an approved environment.
+5. Runtime Activation Approval.
 
-不可信代码的实际执行必须遵循 RFC-0006 的外部隔离原则。
+Actual execution of untrusted code must follow the external isolation principles of RFC-0006.
 
 ---
 
@@ -2020,7 +2020,7 @@ Agent 可以生成：
 
 ### 24.1 REPL Commands
 
-建议提供：
+Recommended commands:
 
 ```lisp
 (list-definitions)
@@ -2044,7 +2044,7 @@ Agent 可以生成：
 
 ### 24.2 Interactive Workflow
 
-典型开发流程：
+Typical development process:
 
 ```text
 1. Start Lisp Image
@@ -2063,31 +2063,31 @@ Agent 可以生成：
 
 ### 24.3 Introspection
 
-开发者必须能够查询：
+Developers must be able to query:
 
-- Agent 当前使用的 Definition Version。
-- Agent 可用的 Tools。
-- Agent 的 Memory Scope。
-- Agent 的 Policy。
-- Workflow Dependency Graph。
-- Plugin Dependency Graph。
-- Runtime Services。
-- 当前 Definition 的 Source。
-- 当前 Definition 的 Macro Expansion。
+- The Definition Version currently used by the Agent.
+- Tools available to the Agent.
+- The Agent's Memory Scope.
+- The Agent's Policy.
+- Workflow Dependency Graph.
+- Plugin Dependency Graph.
+- Runtime Services.
+- The Source of the current Definition.
+- The Macro Expansion of the current Definition.
 
 ### 24.4 Documentation Generation
 
-Definition Registry 可以生成：
+The Definition Registry can generate:
 
-- Agent Catalog。
-- Tool Catalog。
-- Workflow Graph。
-- Policy Reference。
-- Plugin Dependency Report。
-- Memory Scope Report。
-- Runtime Configuration Reference。
+- Agent Catalog.
+- Tool Catalog.
+- Workflow Graph.
+- Policy Reference.
+- Plugin Dependency Report.
+- Memory Scope Report.
+- Runtime Configuration Reference.
 
-这些内容可以用于后续开发 Web UI 或管理界面。
+This content can be used for subsequent development of a Web UI or management interface.
 
 ---
 
@@ -2095,92 +2095,92 @@ Definition Registry 可以生成：
 
 ### 25.1 Macro Tests
 
-必须测试：
+Must test:
 
-- Macro Expansion。
-- Symbol Hygiene。
-- Package Isolation。
-- Invalid Syntax。
-- Duplicate Definition。
-- Nested DSL。
-- Compile-Time Behavior。
-- Load-Time Behavior。
+- Macro Expansion.
+- Symbol Hygiene.
+- Package Isolation.
+- Invalid Syntax.
+- Duplicate Definition.
+- Nested DSL.
+- Compile-Time Behavior.
+- Load-Time Behavior.
 
 ### 25.2 Definition Tests
 
-必须测试：
+Must test:
 
-- Definition Construction。
-- Versioning。
-- Registry。
-- Dependency Resolution。
-- Circular Dependency。
-- Validation Failure。
-- Atomic Activation。
-- Rollback。
+- Definition Construction.
+- Versioning.
+- Registry.
+- Dependency Resolution.
+- Circular Dependency.
+- Validation Failure.
+- Atomic Activation.
+- Rollback.
 
 ### 25.3 Runtime Integration Tests
 
-必须测试：
+Must test:
 
-- Agent DSL 到 Agent Instance。
-- Tool DSL 到 Tool Runtime。
-- Workflow DSL 到 Orchestration Runtime。
-- Policy DSL 到 Security Manager。
-- Memory DSL 到 Memory System。
-- Plugin DSL 到 Plugin Manager。
-- Execution Profile DSL 到 Execution Service。
+- Agent DSL to Agent Instance.
+- Tool DSL to Tool Runtime.
+- Workflow DSL to Orchestration Runtime.
+- Policy DSL to Security Manager.
+- Memory DSL to Memory System.
+- Plugin DSL to Plugin Manager.
+- Execution Profile DSL to Execution Service.
 
 ### 25.4 Live Programming Tests
 
-必须测试：
+Must test:
 
-- Definition Reload。
-- Active Run Snapshot。
-- New Version Activation。
-- Existing Run Stability。
-- Failed Update Rollback。
-- Concurrent Definition Update。
-- Registry Locking。
-- Plugin Unload。
+- Definition Reload.
+- Active Run Snapshot.
+- New Version Activation.
+- Existing Run Stability.
+- Failed Update Rollback.
+- Concurrent Definition Update.
+- Registry Locking.
+- Plugin Unload.
 
 ### 25.5 Security Tests
 
-必须测试：
+Must test:
 
-- Untrusted DSL Injection。
-- Unauthorized Definition Activation。
-- Agent-Generated Code Execution。
-- Policy Weakening。
-- Execution Profile Escalation。
-- Unauthorized REPL Access。
-- Package Namespace Collision。
-- Malicious Plugin Loading。
+- Untrusted DSL Injection.
+- Unauthorized Definition Activation.
+- Agent-Generated Code Execution.
+- Policy Weakening.
+- Execution Profile Escalation.
+- Unauthorized REPL Access.
+- Package Namespace Collision.
+- Malicious Plugin Loading.
 
 ### 25.6 Acceptance Criteria
 
-RFC-0008 初始实现至少满足：
+The initial implementation of RFC-0008 must at least satisfy:
 
-1. 可以使用 `define-agent` 创建 Agent Definition。
-2. 可以使用 `define-tool` 创建 Tool Definition。
-3. 可以使用 `define-workflow` 创建 Workflow Definition。
-4. 可以使用 `define-policy` 创建 Policy Definition。
-5. 可以使用 `define-plugin` 创建 Plugin Definition。
-6. 可以使用 `define-memory-*` 创建 Memory Definition。
-7. 可以使用 `define-execution-profile` 创建 Execution Profile。
-8. 所有 Definition 都可以通过统一 Registry 查询。
-9. 所有 Definition 都具有明确版本。
-10. 宏展开结果可检查。
-11. DSL 支持 Compile-Time Validation。
-12. Definition 支持 Dependency Resolution。
-13. Definition 支持 Runtime Activation。
-14. Definition 更新支持原子切换。
-15. Active Run 使用不可变 Definition Snapshot。
-16. Definition 可以通过 REPL 检查和调试。
-17. DSL 可以与 RFC-0001 至 RFC-0007 集成。
-18. 不可信代码不能通过 DSL 绕过 RFC-0006。
-19. Security Policy 和 Capability 不允许通过普通 DSL 更新绕过授权。
-20. 可以回滚失败的 Definition 更新。
+1. Can use `define-agent` to create an Agent Definition.
+2. Can use `define-tool` to create a Tool Definition.
+3. Can use `define-workflow` to create a Workflow Definition.
+4. Can use `define-policy` to create a Policy Definition.
+5. Can use `define-plugin` to create a Plugin Definition.
+6. Can use `define-memory-*` to create a Memory Definition.
+7. Can use `define-execution-profile` to create an Execution Profile.
+8. All Definitions can be queried through the unified Registry.
+9. All Definitions have definite versions.
+10. Macro expansion results are inspectable.
+11. The DSL supports Compile-Time Validation.
+12. Definitions support Dependency Resolution.
+13. Definitions support Runtime Activation.
+14. Definition updates support atomic switching.
+15. Active Runs use immutable Definition Snapshots.
+16. Definitions can be inspected and debugged through the REPL.
+17. The DSL can integrate with RFC-0001 through RFC-0007.
+18. Untrusted code cannot bypass RFC-0006 through the DSL.
+19. Security Policies and Capabilities are not allowed to bypass authorization through ordinary DSL updates.
+20. Failed Definition updates can be rolled back.
 
 ---
 
@@ -2188,7 +2188,7 @@ RFC-0008 初始实现至少满足：
 
 ### 26.1 Language Features
 
-优先使用标准 Common Lisp：
+Prefer standard Common Lisp:
 
 | Feature | Purpose |
 |---|---|
@@ -2209,38 +2209,38 @@ RFC-0008 初始实现至少满足：
 
 ### 26.2 SBCL-Specific Layer
 
-可以使用 SBCL 特性增强：
+SBCL features can be used to enhance:
 
-- Threading。
-- Compiler Diagnostics。
-- Disassembler。
-- Profiling。
-- Debugger。
-- Foreign Function Interface。
-- Image Save/Restore。
+- Threading.
+- Compiler Diagnostics.
+- Disassembler.
+- Profiling.
+- Debugger.
+- Foreign Function Interface.
+- Image Save/Restore.
 
-但核心 DSL 应尽量使用标准 Common Lisp。
+However, the core DSL should use standard Common Lisp as much as possible.
 
 ### 26.3 MOP Strategy
 
-初始版本不应将 MOP 作为核心实现前提。
+The initial version should not treat MOP as a core implementation prerequisite.
 
-建议顺序：
+Recommended order:
 
-1. Standard CLOS。
-2. Generic Functions。
-3. Macros。
-4. Definition Registry。
-5. Runtime Introspection。
-6. Optional MOP Extensions。
+1. Standard CLOS.
+2. Generic Functions.
+3. Macros.
+4. Definition Registry.
+5. Runtime Introspection.
+6. Optional MOP Extensions.
 
-这样可以避免过早绑定某一种 MOP 实现。
+This avoids prematurely binding to a particular MOP implementation.
 
 ---
 
 ## 27. ASDF System Organization
 
-建议系统拆分：
+Recommended system decomposition:
 
 ```text
 lisp-harness-dsl
@@ -2293,17 +2293,17 @@ lisp-harness-dsl-core
               +-- runtime DSL
 ```
 
-DSL Core 不得反向依赖所有 Runtime 实现。
+DSL Core must not depend in reverse on all Runtime implementations.
 
-具体 DSL Package 可以依赖对应的 Definition Protocol。
+Concrete DSL Packages may depend on the corresponding Definition Protocol.
 
 ---
 
 ## 28. Recommended Initial API Surface
 
-初始版本应避免一次实现全部宏。
+The initial version should avoid implementing all macros at once.
 
-建议先提供：
+It is recommended to provide first:
 
 ### Core Definition API
 
@@ -2368,31 +2368,31 @@ show-definition-source
 
 ### Phase 1: Definition Core
 
-实现：
+Implementation:
 
-- Definition Class。
-- Definition Registry。
-- Definition Versioning。
-- Definition Validation。
-- Definition Lifecycle。
-- Dependency Resolution。
+- Definition Class.
+- Definition Registry.
+- Definition Versioning.
+- Definition Validation.
+- Definition Lifecycle.
+- Dependency Resolution.
 
-目标：建立统一定义对象模型。
+Goal: Establish a unified definition object model.
 
 ### Phase 2: Basic Macro DSL
 
-实现：
+Implementation:
 
 - `define-agent`
 - `define-tool`
 - `define-policy`
 - `define-plugin`
 
-目标：核心 Harness 组件能够通过 Lisp DSL 声明。
+Goal: Core Harness components can be declared through the Lisp DSL.
 
 ### Phase 3: Workflow and Memory DSL
 
-实现：
+Implementation:
 
 - `define-workflow`
 - `define-memory-scope`
@@ -2401,130 +2401,130 @@ show-definition-source
 - `define-memory-retrieval`
 - `define-memory-consolidation`
 
-目标：统一 Agent 编排和知识管理声明方式。
+Goal: Unify the declaration approach for Agent orchestration and knowledge management.
 
 ### Phase 4: Execution and Model DSL
 
-实现：
+Implementation:
 
 - `define-execution-profile`
 - `define-model`
-- Schema Validation。
-- Dependency Constraints。
+- Schema Validation.
+- Dependency Constraints.
 
-目标：统一模型和外部执行配置。
+Goal: Unify model and external execution configuration.
 
 ### Phase 5: Multi-Agent and Runtime DSL
 
-实现：
+Implementation:
 
 - `define-team`
 - `define-runtime`
-- Coordination Strategy。
-- Runtime Configuration。
-- Cross-Definition Validation。
+- Coordination Strategy.
+- Runtime Configuration.
+- Cross-Definition Validation.
 
-目标：声明完整的多 Agent Runtime。
+Goal: Declare a complete multi-Agent Runtime.
 
 ### Phase 6: Live Programming
 
-实现：
+Implementation:
 
-- REPL Commands。
-- Definition Introspection。
-- Dynamic Reload。
-- Atomic Activation。
-- Rollback。
-- Source Mapping。
-- Development Tooling。
+- REPL Commands.
+- Definition Introspection.
+- Dynamic Reload.
+- Atomic Activation.
+- Rollback.
+- Source Mapping.
+- Development Tooling.
 
-目标：形成 Lisp-native Interactive Agent Development Environment。
+Goal: Create a Lisp-native Interactive Agent Development Environment.
 
 ### Phase 7: Advanced MOP Integration
 
-实现：
+Implementation:
 
-- Dynamic Class Generation。
-- Advanced Introspection。
-- Optional Method Combination。
-- Runtime Extension Protocol。
-- Plugin Method Management。
+- Dynamic Class Generation.
+- Advanced Introspection.
+- Optional Method Combination.
+- Runtime Extension Protocol.
+- Plugin Method Management.
 
-目标：进一步增强系统的可扩展性。
+Goal: Further enhance the system's extensibility.
 
 ---
 
 ## 30. Final Design Principles
 
-RFC-0008 最终确定：
+RFC-0008 ultimately establishes:
 
-1. Common Lisp 是 Lisp Harness 的主要编程语言，不是仅用于编写 Agent Prompt 的外围语言。
-2. Agent、Tool、Workflow、Policy、Plugin、Memory 和 Execution Profile 都是 Lisp 一等定义对象。
-3. Macro DSL 负责声明和生成结构。
-4. CLOS 负责运行时对象模型。
-5. Generic Functions 负责扩展协议。
-6. Conditions 和 Restarts 负责错误处理与恢复。
-7. ASDF 负责系统依赖和模块加载。
-8. Definition Registry 负责定义注册、版本和生命周期。
-9. DSL 必须可以展开为普通 Common Lisp 代码。
-10. Macro Expansion、Compile Time、Load Time 和 Runtime 必须明确分离。
-11. Definition 必须支持版本管理和依赖验证。
-12. Agent Run 必须绑定不可变 Definition Snapshot。
-13. Live Programming 必须支持验证、原子激活和回滚。
-14. MOP 是可选增强能力，不应成为初始版本的强制依赖。
-15. DSL 不能绕过 RFC-0006 Security Manager。
-16. 不可信代码不能在 Lisp Image 中获得默认执行权限。
-17. Runtime、Agent、Memory 和 Execution 的具体行为仍由各自 RFC 定义。
-18. 开发者必须能够通过 REPL 检查、调试和修改 Harness。
+1. Common Lisp is the primary programming language of Lisp Harness, not a peripheral language used only for writing Agent Prompts.
+2. Agents, Tools, Workflows, Policies, Plugins, Memory, and Execution Profiles are all first-class Lisp definition objects.
+3. Macro DSL is responsible for declaration and structure generation.
+4. CLOS is responsible for the runtime object model.
+5. Generic Functions are responsible for extension protocols.
+6. Conditions and Restarts are responsible for error handling and recovery.
+7. ASDF is responsible for system dependencies and module loading.
+8. Definition Registry is responsible for definition registration, versioning, and lifecycle.
+9. The DSL must be expandable into ordinary Common Lisp code.
+10. Macro Expansion, Compile Time, Load Time, and Runtime must be clearly separated.
+11. Definitions must support version management and dependency validation.
+12. Agent Runs must bind immutable Definition Snapshots.
+13. Live Programming must support validation, atomic activation, and rollback.
+14. MOP is an optional enhancement capability and should not become a mandatory dependency of the initial version.
+15. The DSL cannot bypass the RFC-0006 Security Manager.
+16. Untrusted code cannot obtain default execution permission in the Lisp Image.
+17. The concrete behavior of Runtime, Agent, Memory, and Execution is still defined by their respective RFCs.
+18. Developers must be able to inspect, debug, and modify the Harness through the REPL.
 
-**最终架构定位：Lisp Harness 不只是一个使用 Common Lisp 编写的 Agent Framework，而是一个以 Common Lisp 为原生控制语言、以 CLOS 为运行时对象系统、以宏为声明式编程接口、以 REPL 为交互式开发环境的 Lisp-native Agent Runtime。**
+**Final architectural positioning: Lisp Harness is not merely an Agent Framework written in Common Lisp, but a Lisp-native Agent Runtime with Common Lisp as its native control language, CLOS as its runtime object system, macros as its declarative programming interface, and the REPL as its interactive development environment.**
 
 ---
 
 ## 31. Future RFC Candidates
 
-RFC-0008 完成后，建议后续设计：
+After RFC-0008 is completed, the following subsequent designs are recommended:
 
 ### RFC-0009: Persistence, Event Sourcing and Runtime Recovery
 
-定义：
+Defines:
 
-- PostgreSQL Persistence。
-- Event Log。
-- Event Sourcing。
-- Transactional Outbox。
-- Agent Run Recovery。
-- Checkpoint。
-- Runtime Crash Recovery。
-- Definition Snapshot Persistence。
-- Idempotency。
-- Distributed State Reconciliation。
+- PostgreSQL Persistence.
+- Event Log.
+- Event Sourcing.
+- Transactional Outbox.
+- Agent Run Recovery.
+- Checkpoint.
+- Runtime Crash Recovery.
+- Definition Snapshot Persistence.
+- Idempotency.
+- Distributed State Reconciliation.
 
 ### RFC-0010: Lisp Image, Live Programming and Development Environment
 
-定义：
+Defines:
 
-- Long-running Lisp Image。
-- Runtime Introspection。
-- Hot Reload。
-- Live Object Migration。
-- Interactive Debugging。
-- Remote REPL。
-- Image Snapshot。
-- Development Console。
-- Production Image Management。
+- Long-running Lisp Image.
+- Runtime Introspection.
+- Hot Reload.
+- Live Object Migration.
+- Interactive Debugging.
+- Remote REPL.
+- Image Snapshot.
+- Development Console.
+- Production Image Management.
 
 ### RFC-0011: Agent Observability and Evaluation
 
-定义：
+Defines:
 
-- Agent Trace。
-- Model / Tool / Workflow Trace。
-- Evaluation Framework。
-- Regression Testing。
-- Agent Quality Metrics。
-- Memory Retrieval Evaluation。
-- Cost and Latency Analysis。
-- Runtime Diagnostics。
+- Agent Trace.
+- Model / Tool / Workflow Trace.
+- Evaluation Framework.
+- Regression Testing.
+- Agent Quality Metrics.
+- Memory Retrieval Evaluation.
+- Cost and Latency Analysis.
+- Runtime Diagnostics.
 
-这些 RFC 应继续沿用本文的 Definition Model 和 Lisp-native Programming Model。
+These RFCs should continue to follow the Definition Model and Lisp-native Programming Model of this document.

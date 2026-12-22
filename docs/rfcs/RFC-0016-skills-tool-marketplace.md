@@ -1,4 +1,4 @@
-# RFC-0016：Agent Skills, Tool Discovery and Capability Marketplace
+# RFC-0016: Agent Skills, Tool Discovery and Capability Marketplace
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -9,53 +9,53 @@
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001 ～ RFC-0015
+- **Dependencies**: RFC-0001 – RFC-0015
 
 ---
 
-# 1. 摘要（Abstract）
+# 1. Abstract
 
-本文定义 Lisp Harness 的 Agent Skills、Tool Discovery 和 Capability Marketplace 架构。
+This document defines the architecture for Agent Skills, Tool Discovery, and Capability Marketplace in Lisp Harness.
 
-随着 Agent Runtime、Multi-Agent Orchestration 和 Durable Workflow 的建立，系统需要一种标准化机制，使 Agent 能够发现、理解、选择、组合和使用可复用的能力。
+With the establishment of Agent Runtime, Multi-Agent Orchestration, and Durable Workflow, the system requires a standardized mechanism that enables Agents to discover, understand, select, compose, and use reusable capabilities.
 
-这些能力包括：
+These capabilities include:
 
-- Tools：可执行的操作接口。
-- Skills：描述如何完成一类任务的可复用知识和操作规范。
-- Capability：主体被允许执行的操作范围。
-- Skill Packages：可安装、可版本化、可分发的 Skill 软件包。
-- Tool Providers：提供 Tool 实现的本地模块、插件或远程服务。
-- Capability Bundles：经过组合和验证的能力集合。
-- Marketplace：能力的发现、发布、安装、更新和分发机制。
+- Tools: executable operation interfaces.
+- Skills: reusable knowledge and operational specifications describing how to complete a class of tasks.
+- Capability: the scope of operations a Principal is permitted to perform.
+- Skill Packages: installable, versionable, distributable software packages of Skills.
+- Tool Providers: local modules, plugins, or remote services that provide Tool implementations.
+- Capability Bundles: composed and validated collections of capabilities.
+- Marketplace: the mechanism for discovering, publishing, installing, updating, and distributing capabilities.
 
-本 RFC 建立统一的能力管理体系，解决以下问题：
+This RFC establishes a unified capability management system that addresses the following questions:
 
-1. 如何定义和组织 Agent Skills？
-2. 如何统一发现本地、插件和远程 Tools？
-3. 如何让 Agent 根据任务上下文动态选择合适的 Skill 和 Tool？
-4. 如何组合多个 Skill、Tool 和 Workflow，形成可复用能力？
-5. 如何管理 Skill 和 Tool 的版本、依赖与兼容性？
-6. 如何防止 Skill、Tool 和 Capability 被错误授权或越权使用？
-7. 如何分发、安装、更新和撤销能力包？
-8. 如何验证第三方 Skill 和 Tool 的质量、安全性及可信度？
-9. 如何将能力管理集成到 Agent Runtime、Workflow Engine 和 Developer Workbench？
+1. How are Agent Skills defined and organized?
+2. How are local, plugin, and remote Tools discovered uniformly?
+3. How can an Agent dynamically select appropriate Skills and Tools based on task context?
+4. How can multiple Skills, Tools, and Workflows be composed into reusable capabilities?
+5. How are versions, dependencies, and compatibility of Skills and Tools managed?
+6. How are Skills, Tools, and Capabilities prevented from being mis-authorized or used beyond their granted scope?
+7. How are capability packages distributed, installed, updated, and revoked?
+8. How are the quality, security, and trustworthiness of third-party Skills and Tools verified?
+9. How is capability management integrated into Agent Runtime, Workflow Engine, and Developer Workbench?
 
-本 RFC 的核心设计原则：
+The core design principles of this RFC:
 
-> Skill 描述如何完成任务，Tool 提供可调用的操作，Capability 决定允许执行什么，Workflow 负责组织执行过程，Marketplace 负责能力的发现和分发。
+> Skill describes how to complete a task, Tool provides callable operations, Capability determines what is permitted to execute, Workflow is responsible for organizing the execution process, and Marketplace is responsible for capability discovery and distribution.
 
-这五个概念必须保持明确边界。
+These five concepts must maintain clear boundaries.
 
-本 RFC 不将 Skill 等同于 Tool，不将 Tool Availability 等同于 Execution Authorization，也不将 Marketplace 中的能力发布等同于系统对该能力的安全背书。
+This RFC does not equate Skill with Tool, does not equate Tool Availability with Execution Authorization, and does not equate capability publication in the Marketplace with the system's security endorsement of that capability.
 
 ---
 
-# 2. 动机与问题定义（Motivation）
+# 2. Motivation
 
-## 2.1 当前 Agent 能力管理的问题
+## 2.1 Problems with Current Agent Capability Management
 
-常见 Agent 系统通常将能力组织为：
+Common Agent systems typically organize capabilities as:
 
 ```text
 Agent
@@ -69,51 +69,51 @@ Agent
   +-- External APIs
 ```
 
-这种模式适合简单 Agent，但随着能力数量增加，会出现几个问题。
+This pattern is suitable for simple Agents, but as the number of capabilities increases, several problems arise.
 
-### 问题一：能力与 Agent 强绑定
+### Problem 1: Strong Coupling Between Capabilities and Agents
 
-不同 Agent 可能重复实现相似能力：
+Different Agents may repeatedly implement similar capabilities:
 
-- Web Research。
-- Code Review。
-- Document Analysis。
-- Database Query。
-- Financial Analysis。
-- Software Development。
+- Web Research.
+- Code Review.
+- Document Analysis.
+- Database Query.
+- Financial Analysis.
+- Software Development.
 
-如果每个 Agent 都独立维护 Prompt 和 Tool 配置，能力很难复用和统一升级。
+If each Agent independently maintains its own Prompts and Tool configurations, capabilities are difficult to reuse and upgrade uniformly.
 
-### 问题二：Tool 与 Skill 混淆
+### Problem 2: Confusion Between Tools and Skills
 
-Tool 只提供操作接口，通常无法完整描述：
+A Tool only provides an operation interface and typically cannot fully describe:
 
-- 何时应该使用它。
-- 应该如何使用。
-- 使用前需要什么上下文。
-- 如何判断执行结果是否正确。
-- 失败后应该如何恢复。
-- 是否需要人工审批。
+- When it should be used.
+- How it should be used.
+- What context is required before use.
+- How to determine whether the execution result is correct.
+- How to recover after failure.
+- Whether human approval is required.
 
-这些信息属于 Skill 或 Workflow，而不是 Tool 本身。
+This information belongs to Skills or Workflows, not to the Tool itself.
 
-### 问题三：Tool Discovery 缺少统一机制
+### Problem 3: Tool Discovery Lacks a Unified Mechanism
 
-工具可能来自：
+Tools may come from:
 
-- Lisp 本地函数。
-- Plugin。
-- MCP Server。
-- Remote Worker。
-- HTTP API。
-- Browser Automation。
-- 用户安装的扩展包。
+- Local Lisp functions.
+- Plugins.
+- MCP Servers.
+- Remote Workers.
+- HTTP APIs.
+- Browser Automation.
+- User-installed extension packages.
 
-Agent 需要统一发现这些工具，但不能因为工具被发现就直接获得执行权限。
+Agents need to discover these tools uniformly, but discovering a tool must not directly grant execution permission.
 
-### 问题四：能力组合缺少标准模型
+### Problem 4: Capability Composition Lacks a Standard Model
 
-一个完整能力通常由多个部分组成：
+A complete capability is typically composed of multiple parts:
 
 ```text
 Technology Research Skill
@@ -131,99 +131,99 @@ Technology Research Skill
     +-- Report Generation Skill
 ```
 
-需要统一的组合、依赖、版本和兼容性管理。
+Unified management of composition, dependencies, versions, and compatibility is required.
 
-### 问题五：能力分发缺少生命周期管理
+### Problem 5: Capability Distribution Lacks Lifecycle Management
 
-第三方能力包需要：
+Third-party capability packages require:
 
-- Manifest。
-- Version。
-- Dependency。
-- Signature。
-- Integrity Verification。
-- Permission Declaration。
-- Installation。
-- Update。
-- Uninstall。
-- Revocation。
+- Manifest.
+- Version.
+- Dependency.
+- Signature.
+- Integrity Verification.
+- Permission Declaration.
+- Installation.
+- Update.
+- Uninstall.
+- Revocation.
 
-这些能力不能只依赖 ASDF 或手工复制 Lisp 文件完成。
+These capabilities cannot be accomplished solely by relying on ASDF or manually copying Lisp files.
 
 ---
 
-# 3. 设计目标与非目标（Goals and Non-goals）
+# 3. Goals and Non-goals
 
 ## 3.1 Goals
 
-RFC-0016 必须实现：
+RFC-0016 must implement:
 
-1. 统一 Skill Definition Model。
-2. 统一 Tool Definition Model。
-3. 统一 Tool Discovery Protocol。
-4. 统一 Capability Model Integration。
-5. Skill 和 Tool 的版本管理。
-6. Skill Dependency Resolution。
-7. Tool Provider Discovery。
-8. Dynamic Capability Selection。
-9. Skill Composition。
-10. Capability Bundle。
-11. Marketplace Package Format。
-12. Package Installation and Update。
-13. Signature and Integrity Verification。
-14. Permission Declaration and Validation。
-15. Capability Revocation。
-16. Skill Evaluation and Quality Metadata。
-17. Agent Runtime Integration。
-18. Workflow Integration。
-19. Developer Workbench Integration。
-20. Common Lisp-native DSL。
+1. A unified Skill Definition Model.
+2. A unified Tool Definition Model.
+3. A unified Tool Discovery Protocol.
+4. Unified Capability Model Integration.
+5. Version management for Skills and Tools.
+6. Skill Dependency Resolution.
+7. Tool Provider Discovery.
+8. Dynamic Capability Selection.
+9. Skill Composition.
+10. Capability Bundle.
+11. Marketplace Package Format.
+12. Package Installation and Update.
+13. Signature and Integrity Verification.
+14. Permission Declaration and Validation.
+15. Capability Revocation.
+16. Skill Evaluation and Quality Metadata.
+17. Agent Runtime Integration.
+18. Workflow Integration.
+19. Developer Workbench Integration.
+20. Common Lisp-native DSL.
 
 ## 3.2 Non-goals
 
-本 RFC 不负责：
+This RFC is not responsible for:
 
-- 替代 RFC-0006 的 Security Manager。
-- 替代 RFC-0004 的 Plugin Lifecycle。
-- 替代 RFC-0008 的 Definition Registry。
-- 替代 RFC-0015 的 Workflow Engine。
-- 替代 RFC-0003 的 Agent Runtime。
-- 提供完整的代码沙箱。
-- 保证第三方 Skill 的内容绝对可信。
-- 保证 Tool Provider 永远在线。
-- 将所有 Skill 都实现为可执行 Lisp Code。
-- 强制所有 Skill 通过公共 Marketplace 发布。
-- 将 Marketplace Rating 当作安全认证。
-- 自动授予安装包声明的全部权限。
+- Replacing the Security Manager of RFC-0006.
+- Replacing the Plugin Lifecycle of RFC-0004.
+- Replacing the Definition Registry of RFC-0008.
+- Replacing the Workflow Engine of RFC-0015.
+- Replacing the Agent Runtime of RFC-0003.
+- Providing a complete code sandbox.
+- Guaranteeing that the content of third-party Skills is absolutely trustworthy.
+- Guaranteeing that Tool Providers are always online.
+- Implementing all Skills as executable Lisp Code.
+- Forcing all Skills to be published through the public Marketplace.
+- Treating Marketplace Ratings as security certification.
+- Automatically granting all permissions declared by an installed package.
 
 ---
 
-# 4. 核心概念与职责边界（Core Concepts）
+# 4. Core Concepts
 
 ## 4.1 Skill
 
-Skill 是可复用的任务执行知识和行为规范。
+A Skill is reusable task execution knowledge and behavioral specification.
 
-Skill 描述 Agent 如何完成某类任务。
+A Skill describes how an Agent completes a certain class of tasks.
 
-典型内容：
+Typical content:
 
-- Skill Name。
-- Description。
-- Instructions。
-- Task Preconditions。
-- Required Context。
-- Recommended Tools。
-- Workflow References。
-- Input Schema。
-- Output Schema。
-- Examples。
-- Constraints。
-- Quality Criteria。
-- Failure Handling。
-- Security Requirements。
+- Skill Name.
+- Description.
+- Instructions.
+- Task Preconditions.
+- Required Context.
+- Recommended Tools.
+- Workflow References.
+- Input Schema.
+- Output Schema.
+- Examples.
+- Constraints.
+- Quality Criteria.
+- Failure Handling.
+- Security Requirements.
 
-例如：
+For example:
 
 ```text
 Skill: Web Research
@@ -250,15 +250,15 @@ Output:
   - confidence-assessment
 ```
 
-Skill 本身不必拥有可执行代码。
+A Skill itself does not necessarily have executable code.
 
-它可以只是结构化指令和知识，也可以引用 Tool、Workflow 或其他 Skill。
+It may be just structured instructions and knowledge, and it may also reference Tools, Workflows, or other Skills.
 
 ## 4.2 Tool
 
-Tool 是一个可以通过标准接口调用的操作单元。
+A Tool is an operation unit that can be called through a standard interface.
 
-例如：
+For example:
 
 - `web-search`
 - `read-file`
@@ -268,26 +268,26 @@ Tool 是一个可以通过标准接口调用的操作单元。
 - `create-issue`
 - `browser-navigate`
 
-Tool 必须具有明确的：
+A Tool must have explicit:
 
-- Name。
-- Input Schema。
-- Output Schema。
-- Provider。
-- Execution Contract。
-- Side-effect Classification。
-- Authorization Requirements。
-- Timeout。
-- Idempotency Semantics。
-- Error Model。
+- Name.
+- Input Schema.
+- Output Schema.
+- Provider.
+- Execution Contract.
+- Side-effect Classification.
+- Authorization Requirements.
+- Timeout.
+- Idempotency Semantics.
+- Error Model.
 
-Tool 是操作接口，不负责描述完整任务策略。
+A Tool is an operation interface; it is not responsible for describing the complete task strategy.
 
 ## 4.3 Capability
 
-Capability 表示某个 Principal 被允许执行的操作范围。
+Capability represents the scope of operations that a certain Principal is permitted to perform.
 
-例如：
+For example:
 
 ```text
 Capability:
@@ -300,55 +300,55 @@ Capability:
     - expires-at: ...
 ```
 
-Capability 必须遵循 RFC-0006。
+Capability must follow RFC-0006.
 
-Skill 和 Tool 可以声明所需权限，但不得自行授予权限。
+Skills and Tools may declare required permissions, but must not grant permissions themselves.
 
 ## 4.4 Tool Provider
 
-Tool Provider 是实际提供 Tool 实现的主体。
+A Tool Provider is the entity that actually provides the Tool implementation.
 
-例如：
+For example:
 
-- Native Lisp Provider。
-- Plugin Provider。
-- MCP Provider。
-- HTTP Provider。
-- Remote Worker Provider。
-- Browser Provider。
+- Native Lisp Provider.
+- Plugin Provider.
+- MCP Provider.
+- HTTP Provider.
+- Remote Worker Provider.
+- Browser Provider.
 
-Tool Definition 与 Tool Provider 必须分离。
+Tool Definition and Tool Provider must be separated.
 
-同一个 Tool Contract 可以有多个 Provider 实现。
+The same Tool Contract may have multiple Provider implementations.
 
 ## 4.5 Skill Package
 
-Skill Package 是可以独立安装、升级和分发的能力包。
+A Skill Package is a capability package that can be independently installed, upgraded, and distributed.
 
-一个 Skill Package 可以包含：
+A Skill Package may contain:
 
-- 一个或多个 Skill。
-- Tool Definitions。
-- Workflow Definitions。
-- Policy Declarations。
-- Resource Requirements。
-- Documentation。
-- Examples。
-- Test Suites。
-- Evaluation Datasets。
-- Optional Code Artifacts。
+- One or more Skills.
+- Tool Definitions.
+- Workflow Definitions.
+- Policy Declarations.
+- Resource Requirements.
+- Documentation.
+- Examples.
+- Test Suites.
+- Evaluation Datasets.
+- Optional Code Artifacts.
 
-Skill Package 不等于 Plugin Package。
+A Skill Package is not equivalent to a Plugin Package.
 
-Skill Package 是能力分发单元；Plugin Package 是运行时扩展和组件生命周期管理单元。
+A Skill Package is a capability distribution unit; a Plugin Package is a runtime extension and component lifecycle management unit.
 
-Skill Package 可以依赖一个或多个 Plugin Package。
+A Skill Package may depend on one or more Plugin Packages.
 
 ## 4.6 Capability Bundle
 
-Capability Bundle 是经过声明和验证的能力组合。
+A Capability Bundle is a declared and validated combination of capabilities.
 
-例如：
+For example:
 
 ```text
 Software Engineering Bundle
@@ -366,44 +366,44 @@ Software Engineering Bundle
     +-- Software Development Workflow
 ```
 
-Capability Bundle 可以作为：
+A Capability Bundle can serve as:
 
-- Agent Capability Profile。
-- Team Capability Profile。
-- Workflow Capability Profile。
-- Marketplace Distribution Unit。
+- Agent Capability Profile.
+- Team Capability Profile.
+- Workflow Capability Profile.
+- Marketplace Distribution Unit.
 
-Capability Bundle 只是能力集合，不代表其中所有能力都自动获得执行权限。
+A Capability Bundle is only a collection of capabilities; it does not mean that all capabilities within it automatically obtain execution permission.
 
 ## 4.7 Marketplace
 
-Marketplace 是 Skill、Tool Package 和 Capability Bundle 的发现与分发服务。
+The Marketplace is a discovery and distribution service for Skills, Tool Packages, and Capability Bundles.
 
-Marketplace 负责：
+The Marketplace is responsible for:
 
-- Catalog。
-- Search。
-- Metadata。
-- Version。
-- Dependency Information。
-- Publisher Identity。
-- Signature Information。
-- Compatibility Information。
-- Quality Metadata。
-- Package Distribution。
-- Revocation Information。
+- Catalog.
+- Search.
+- Metadata.
+- Version.
+- Dependency Information.
+- Publisher Identity.
+- Signature Information.
+- Compatibility Information.
+- Quality Metadata.
+- Package Distribution.
+- Revocation Information.
 
-Marketplace 不负责：
+The Marketplace is not responsible for:
 
-- 替代 Security Manager。
-- 替代 Runtime Authorization。
-- 保证所有发布者可信。
-- 直接执行 Skill。
-- 自动授予 Capability。
+- Replacing the Security Manager.
+- Replacing Runtime Authorization.
+- Guaranteeing that all publishers are trustworthy.
+- Directly executing Skills.
+- Automatically granting Capability.
 
 ---
 
-# 5. 架构总览（Architecture）
+# 5. Architecture
 
 ## 5.1 Architecture Overview
 
@@ -454,29 +454,29 @@ Marketplace 不负责：
 
 | Layer | Responsibility |
 |---|---|
-| Marketplace | 远程能力目录和分发 |
-| Package Manager | 安装、升级、卸载和依赖解析 |
-| Definition Registry | Skill/Tool/Bundle Definition 管理 |
-| Discovery Engine | 根据任务发现候选能力 |
-| Selection Engine | 排序、过滤和选择能力 |
-| Composition Engine | 组合 Skill、Tool 和 Workflow |
-| Capability Manager | 权限声明、绑定和验证 |
-| Agent Adapter | 将能力暴露给 Agent |
-| Security Manager | 最终授权 |
-| Execution Service | 具体操作执行 |
+| Marketplace | Remote capability catalog and distribution |
+| Package Manager | Installation, upgrade, uninstallation, and dependency resolution |
+| Definition Registry | Skill/Tool/Bundle Definition management |
+| Discovery Engine | Discover candidate capabilities based on the task |
+| Selection Engine | Rank, filter, and select capabilities |
+| Composition Engine | Compose Skills, Tools, and Workflows |
+| Capability Manager | Permission declaration, binding, and validation |
+| Agent Adapter | Expose capabilities to Agents |
+| Security Manager | Final authorization |
+| Execution Service | Concrete operation execution |
 
-## 5.3 本地优先
+## 5.3 Local-first
 
-初始实现应采用 Local-first 架构：
+The initial implementation should adopt a Local-first architecture:
 
-- Skill Registry 位于本地 Runtime。
-- Tool Registry 位于本地 Runtime。
-- Capability Registry 位于本地 Runtime。
-- Marketplace 使用可选远程服务。
-- 已安装 Skill 不依赖 Marketplace 在线才能使用。
-- 本地能力可以不发布到 Marketplace。
+- Skill Registry resides in the local Runtime.
+- Tool Registry resides in the local Runtime.
+- Capability Registry resides in the local Runtime.
+- Marketplace uses an optional remote service.
+- Installed Skills do not depend on the Marketplace being online to be used.
+- Local capabilities may be withheld from publication to the Marketplace.
 
-Marketplace 是能力分发入口，不是每次执行的必要依赖。
+The Marketplace is a capability distribution entry point, not a necessary dependency for every execution.
 
 ---
 
@@ -543,11 +543,11 @@ Marketplace 是能力分发入口，不是每次执行的必要依赖。
     :reader skill-metadata)))
 ```
 
-Skill Definition 应遵循 RFC-0008 的 Definition Model 和 Versioning。
+Skill Definition should follow the Definition Model and Versioning of RFC-0008.
 
 ## 6.2 Skill Metadata
 
-每个 Skill SHOULD 声明：
+Every Skill SHOULD declare:
 
 ```yaml
 name: web-research
@@ -590,60 +590,60 @@ quality:
   test-suite: web-research-tests
 ```
 
-此 YAML 仅表示逻辑结构。正式 Package Manifest 必须使用 RFC-0016 定义的规范化数据模型。
+This YAML only represents the logical structure. The formal Package Manifest must use the normalized data model defined by RFC-0016.
 
 ## 6.3 Skill Categories
 
-建议使用多层分类：
+A multi-level classification is recommended:
 
 | Category | Examples |
 |---|---|
-| Research | Web Research、Technical Research |
-| Software Engineering | Coding、Debugging、Code Review |
-| Data | Data Analysis、ETL、Visualization |
-| Knowledge | Summarization、Knowledge Extraction |
-| Productivity | Document、Email、Task Management |
-| Finance | Market Research、Financial Analysis |
-| Security | Security Review、Threat Analysis |
-| Operations | Deployment、Monitoring、Incident Response |
-| Communication | Translation、Writing、Presentation |
-| Workflow | Planning、Coordination、Project Management |
+| Research | Web Research, Technical Research |
+| Software Engineering | Coding, Debugging, Code Review |
+| Data | Data Analysis, ETL, Visualization |
+| Knowledge | Summarization, Knowledge Extraction |
+| Productivity | Document, Email, Task Management |
+| Finance | Market Research, Financial Analysis |
+| Security | Security Review, Threat Analysis |
+| Operations | Deployment, Monitoring, Incident Response |
+| Communication | Translation, Writing, Presentation |
+| Workflow | Planning, Coordination, Project Management |
 
-Category 用于检索和组织，不构成权限分类。
+Category is used for retrieval and organization; it does not constitute a permission classification.
 
 ## 6.4 Skill Types
 
-建议支持：
+The following should be supported:
 
 ### Instruction Skill
 
-以结构化指令和知识为主。
+Primarily consists of structured instructions and knowledge.
 
-不需要独立可执行代码。
+Does not require independent executable code.
 
 ### Tool-assisted Skill
 
-通过 Tool 完成具体操作。
+Performs concrete operations through Tools.
 
 ### Workflow-backed Skill
 
-引用一个或多个 RFC-0015 Workflow。
+References one or more RFC-0015 Workflows.
 
 ### Composite Skill
 
-组合其他 Skill、Tool 和 Workflow。
+Composes other Skills, Tools, and Workflows.
 
 ### Executable Skill
 
-包含可执行代码或外部程序。
+Contains executable code or external programs.
 
-Executable Skill 必须遵循 RFC-0006 的隔离和执行要求。
+Executable Skills must follow the isolation and execution requirements of RFC-0006.
 
 ### Adaptive Skill
 
-允许在受控范围内根据任务结果调整执行策略。
+Allows adjusting the execution strategy based on task results within a controlled range.
 
-Adaptive Skill 不能修改自身的安全边界，也不能绕过 Definition Versioning。
+An Adaptive Skill must not modify its own security boundary, and must not bypass Definition Versioning.
 
 ---
 
@@ -675,48 +675,48 @@ ACTIVE
   +----> RETIRED
 ```
 
-异常状态：
+Exceptional states:
 
 - `VALIDATION_FAILED`
 - `REGISTRATION_FAILED`
 
 ## 7.2 Lifecycle Rules
 
-- `DRAFT`：尚未验证。
-- `VALIDATING`：执行 Schema、Dependency 和 Policy Validation。
-- `VALIDATED`：结构和依赖验证通过。
-- `REGISTERED`：已注册到本地 Registry。
-- `ACTIVE`：允许被 Discovery Engine 选择。
-- `DEPRECATED`：不建议新任务使用。
-- `DISABLED`：管理员主动禁用。
-- `REVOKED`：因安全或信任原因撤销。
-- `RETIRED`：停止维护，不再使用。
+- `DRAFT`: not yet validated.
+- `VALIDATING`: performing Schema, Dependency, and Policy Validation.
+- `VALIDATED`: structure and dependency validation passed.
+- `REGISTERED`: registered in the local Registry.
+- `ACTIVE`: permitted to be selected by the Discovery Engine.
+- `DEPRECATED`: not recommended for new tasks.
+- `DISABLED`: actively disabled by an administrator.
+- `REVOKED`: revoked due to security or trust reasons.
+- `RETIRED`: no longer maintained and no longer used.
 
-`REVOKED` 必须具有明确原因和审计记录。
+`REVOKED` must have an explicit reason and an audit record.
 
-已启动的 Workflow 是否继续执行，必须根据撤销原因和安全策略决定。
+Whether an already started Workflow continues execution must be determined based on the revocation reason and security policy.
 
-安全撤销可以要求立即停止相关执行。
+A security revocation may require immediately stopping related execution.
 
 ## 7.3 Skill Versioning
 
-Skill 使用 Semantic Versioning：
+Skills use Semantic Versioning:
 
 ```text
 MAJOR.MINOR.PATCH
 ```
 
-规则：
+Rules:
 
-- MAJOR：不兼容接口、行为或权限变化。
-- MINOR：向后兼容的功能扩展。
-- PATCH：向后兼容的错误修复或内容修正。
+- MAJOR: incompatible interface, behavior, or permission changes.
+- MINOR: backward-compatible feature extensions.
+- PATCH: backward-compatible bug fixes or content corrections.
 
-每个已发布版本必须不可变。
+Every published version must be immutable.
 
-Skill Definition 更新必须生成新版本。
+A Skill Definition update must generate a new version.
 
-正在执行的 Agent Run 和 Workflow 必须绑定确定的 Skill Version，不能因为本地更新而自动改变执行语义。
+Running Agent Runs and Workflows must bind to a definite Skill Version and must not automatically change execution semantics due to local updates.
 
 ---
 
@@ -785,45 +785,45 @@ Skill Definition 更新必须生成新版本。
 
 ## 8.2 Tool Contract
 
-每个 Tool 必须定义：
+Every Tool must define:
 
-- Stable Tool ID。
-- Version。
-- Input Schema。
-- Output Schema。
-- Provider Reference。
-- Operation Contract。
-- Error Contract。
-- Timeout。
-- Side-effect Classification。
-- Idempotency Semantics。
-- Authorization Requirements。
+- Stable Tool ID.
+- Version.
+- Input Schema.
+- Output Schema.
+- Provider Reference.
+- Operation Contract.
+- Error Contract.
+- Timeout.
+- Side-effect Classification.
+- Idempotency Semantics.
+- Authorization Requirements.
 
 ## 8.3 Side-effect Classification
 
-建议：
+Recommended:
 
 | Classification | Description |
 |---|---|
-| `:read-only` | 不修改外部状态 |
-| `:local-write` | 修改本地工作区 |
-| `:external-write` | 修改外部系统 |
-| `:financial` | 具有资金或金融影响 |
-| `:destructive` | 可能造成不可逆数据损失 |
-| `:administrative` | 修改系统或账户管理状态 |
+| `:read-only` | Does not modify external state |
+| `:local-write` | Modifies the local workspace |
+| `:external-write` | Modifies external systems |
+| `:financial` | Has financial or monetary impact |
+| `:destructive` | May cause irreversible data loss |
+| `:administrative` | Modifies system or account administrative state |
 
-分类是风险元数据，不替代 RFC-0006 的 Policy Evaluation。
+Classification is risk metadata and does not replace the Policy Evaluation of RFC-0006.
 
 ## 8.4 Idempotency Classification
 
-支持：
+Supported:
 
 - `:idempotent`
 - `:idempotency-key-supported`
 - `:non-idempotent`
 - `:unknown`
 
-` :unknown` 的 Tool 不得被 Workflow Engine 当作可安全重试的操作。
+A Tool marked `:unknown` must not be treated by the Workflow Engine as safely retryable.
 
 ## 8.5 Tool Provider Model
 
@@ -858,7 +858,7 @@ Skill Definition 更新必须生成新版本。
     :reader provider-metadata)))
 ```
 
-Provider Type：
+Provider Types:
 
 - `:native`
 - `:plugin`
@@ -874,34 +874,34 @@ Provider Type：
 
 ## 9.1 Discovery Goals
 
-Tool Discovery 需要回答：
+Tool Discovery needs to answer:
 
-1. 当前有哪些可用 Tool？
-2. 哪些 Tool 可以完成当前任务？
-3. Tool 的输入和输出是什么？
-4. Tool 来自哪个 Provider？
-5. Tool 是否健康？
-6. Tool 是否与当前 Runtime 兼容？
-7. Tool 需要什么 Capability？
-8. 当前 Agent 是否有权调用？
-9. 是否存在更合适的替代 Tool？
+1. Which Tools are currently available?
+2. Which Tools can complete the current task?
+3. What are the inputs and outputs of a Tool?
+4. Which Provider does the Tool come from?
+5. Is the Tool healthy?
+6. Is the Tool compatible with the current Runtime?
+7. What Capability does the Tool require?
+8. Does the current Agent have permission to call it?
+9. Is there a more suitable alternative Tool?
 
 ## 9.2 Discovery Sources
 
-支持多个发现来源：
+Multiple discovery sources should be supported:
 
 | Source | Description |
 |---|---|
-| Native Registry | 本地 Lisp Tool |
-| Plugin Registry | RFC-0004 Plugin |
-| MCP Registry | MCP Server Tool |
-| Remote Worker Registry | RFC-0012 Worker |
-| HTTP Catalog | 外部 API Catalog |
-| Marketplace | 已发布 Tool Package |
-| User Workspace | 用户私有 Tool |
-| Runtime Built-ins | 系统内置 Tool |
+| Native Registry | Local Lisp Tools |
+| Plugin Registry | RFC-0004 Plugins |
+| MCP Registry | MCP Server Tools |
+| Remote Worker Registry | RFC-0012 Workers |
+| HTTP Catalog | External API Catalogs |
+| Marketplace | Published Tool Packages |
+| User Workspace | User-private Tools |
+| Runtime Built-ins | System built-in Tools |
 
-所有来源最终必须规范化为统一 Tool Definition。
+All sources must ultimately be normalized into a unified Tool Definition.
 
 ## 9.3 Discovery Pipeline
 
@@ -936,9 +936,9 @@ Return Discovery Results
 Security Authorization at Invocation
 ```
 
-重要规则：
+Important rule:
 
-**Discovery 只表示发现候选能力，不表示已经获得执行授权。**
+**Discovery only means candidate capabilities have been found; it does not mean execution authorization has been obtained.**
 
 ## 9.4 Discovery Request
 
@@ -1006,7 +1006,7 @@ Security Authorization at Invocation
     :reader discovery-warnings)))
 ```
 
-Discovery Result 不得将 `permission-requirements` 解释为已授权 Capability。
+A Discovery Result must not interpret `permission-requirements` as an already granted Capability.
 
 ## 9.6 Discovery APIs
 
@@ -1039,9 +1039,9 @@ Discovery Result 不得将 `permission-requirements` 解释为已授权 Capabili
 
 ## 10.1 Skill Discovery
 
-Skill Discovery 根据任务目标、上下文和约束查找候选 Skill。
+Skill Discovery finds candidate Skills based on task goals, context, and constraints.
 
-例如：
+For example:
 
 ```text
 Task:
@@ -1056,64 +1056,64 @@ Candidate Skills:
 
 ## 10.2 Discovery Methods
 
-支持：
+Supported:
 
 ### Metadata Search
 
-基于名称、描述、分类、标签和依赖搜索。
+Search based on name, description, category, tags, and dependencies.
 
 ### Lexical Search
 
-基于全文检索、关键词和倒排索引。
+Based on full-text retrieval, keywords, and inverted indexes.
 
 ### Semantic Search
 
-使用 Embedding 检索语义相关 Skill。
+Uses Embeddings to retrieve semantically related Skills.
 
 ### Hybrid Search
 
-结合 Metadata、Lexical 和 Semantic Retrieval。
+Combines Metadata, Lexical, and Semantic Retrieval.
 
 ### Contextual Search
 
-根据 Agent Role、Workflow Step、Task Context 和历史执行效果过滤候选 Skill。
+Filters candidate Skills based on Agent Role, Workflow Step, Task Context, and historical execution outcomes.
 
-语义检索和混合检索可以使用 RFC-0007 的 Memory Retrieval 基础设施，但 Skill Registry 必须保持独立的权威数据模型。
+Semantic retrieval and hybrid retrieval may use the Memory Retrieval infrastructure of RFC-0007, but the Skill Registry must maintain an independent authoritative data model.
 
 ## 10.3 Skill Selection
 
-Skill Selection 不应只依赖模型的主观判断。
+Skill Selection should not rely solely on the model's subjective judgment.
 
-建议使用以下维度：
+The following dimensions are recommended:
 
 | Dimension | Description |
 |---|---|
-| Task Relevance | 与当前任务的相关程度 |
-| Functional Coverage | 是否覆盖目标任务 |
-| Runtime Compatibility | 与当前 Runtime 的兼容性 |
-| Dependency Availability | 依赖是否满足 |
-| Tool Availability | 所需 Tool 是否可用 |
-| Quality Evidence | 测试和评估结果 |
-| Trust Level | Publisher 和 Package 信任状态 |
-| Cost | 执行成本 |
-| Latency | 预计延迟 |
-| Capability Fit | 所需权限是否在允许范围内 |
+| Task Relevance | Degree of relevance to the current task |
+| Functional Coverage | Whether it covers the target task |
+| Runtime Compatibility | Compatibility with the current Runtime |
+| Dependency Availability | Whether dependencies are satisfied |
+| Tool Availability | Whether required Tools are available |
+| Quality Evidence | Test and evaluation results |
+| Trust Level | Trust status of Publisher and Package |
+| Cost | Execution cost |
+| Latency | Expected latency |
+| Capability Fit | Whether required permissions are within the allowed range |
 
 ## 10.4 Selection Policy
 
-Selection Engine 可以生成候选能力排序。
+The Selection Engine may generate a ranking of candidate capabilities.
 
-但最终选择必须满足：
+However, the final selection must satisfy:
 
-- Skill Active。
-- Definition Version 有效。
-- Dependencies Resolved。
-- Runtime Compatible。
-- Required Tool 可用。
-- Capability Requirements 可满足。
-- Security Policy 不拒绝。
+- Skill is Active.
+- Definition Version is valid.
+- Dependencies Resolved.
+- Runtime Compatible.
+- Required Tool is available.
+- Capability Requirements can be satisfied.
+- Security Policy does not reject it.
 
-如果没有符合条件的能力，应返回明确的 `:no-compatible-capability`，不能为了完成任务自动选择权限更宽的替代 Tool。
+If no capability meets the conditions, an explicit `:no-compatible-capability` should be returned; a substitute Tool with broader permissions must not be automatically selected in order to complete the task.
 
 ## 10.5 Selection API
 
@@ -1137,7 +1137,7 @@ Selection Engine 可以生成候选能力排序。
 
 ## 11.1 Composition Model
 
-复杂能力可以由多个 Skill、Tool、Workflow 和 Capability Reference 组成。
+A complex capability may be composed of multiple Skills, Tools, Workflows, and Capability References.
 
 ```text
 Software Research Capability
@@ -1156,15 +1156,15 @@ Software Research Capability
     +-- Reporting Skill
 ```
 
-Composition Engine 负责：
+The Composition Engine is responsible for:
 
-- 解析依赖。
-- 检查版本约束。
-- 检查循环引用。
-- 检查接口兼容性。
-- 检查权限需求。
-- 构建能力依赖图。
-- 生成可执行 Capability Profile。
+- Resolving dependencies.
+- Checking version constraints.
+- Checking circular references.
+- Checking interface compatibility.
+- Checking permission requirements.
+- Building the capability dependency graph.
+- Generating an executable Capability Profile.
 
 ## 11.2 Capability Bundle
 
@@ -1213,34 +1213,34 @@ Composition Engine 负责：
 
 ## 11.3 Composition Rules
 
-组合时必须验证：
+Composition must validate:
 
-1. Skill Dependencies 是否满足。
-2. Tool Contracts 是否兼容。
-3. Workflow Input/Output 是否匹配。
-4. Definition Version 是否固定。
-5. 是否存在循环依赖。
-6. 是否存在重复或冲突 Tool。
-7. Capability Requirements 是否可满足。
-8. 是否存在权限扩大。
-9. 是否存在不兼容的 Runtime 要求。
-10. 是否存在不可接受的安全风险。
+1. Whether Skill Dependencies are satisfied.
+2. Whether Tool Contracts are compatible.
+3. Whether Workflow Input/Output match.
+4. Whether Definition Versions are pinned.
+5. Whether circular dependencies exist.
+6. Whether duplicate or conflicting Tools exist.
+7. Whether Capability Requirements can be satisfied.
+8. Whether permission expansion exists.
+9. Whether incompatible Runtime requirements exist.
+10. Whether unacceptable security risks exist.
 
 ## 11.4 Capability Graph
 
-建议采用有向图表达能力依赖关系。
+A directed graph is recommended to represent capability dependency relationships.
 
-节点：
+Nodes:
 
-- Skill。
-- Tool。
-- Workflow。
-- Plugin。
-- Provider。
-- Capability Requirement。
-- External Service。
+- Skill.
+- Tool.
+- Workflow.
+- Plugin.
+- Provider.
+- Capability Requirement.
+- External Service.
 
-边：
+Edges:
 
 - `:depends-on`
 - `:uses-tool`
@@ -1251,7 +1251,7 @@ Composition Engine 负责：
 - `:replaces`
 - `:conflicts-with`
 
-示例：
+Example:
 
 ```text
 technical-research
@@ -1265,39 +1265,39 @@ technical-research
        +---- invokes ------> research-workflow
 ```
 
-Capability Graph 是依赖和关系模型，不应替代 RFC-0007 的通用 Knowledge Graph。
+The Capability Graph is a dependency and relationship model and should not replace the general Knowledge Graph of RFC-0007.
 
 ## 11.5 Composition Output
 
-Composition Engine 输出：
+The Composition Engine outputs:
 
-- Resolved Bundle。
-- Immutable Dependency Lock。
-- Tool Binding Plan。
-- Workflow References。
-- Capability Requirement Set。
-- Security Assessment。
-- Compatibility Report。
+- Resolved Bundle.
+- Immutable Dependency Lock.
+- Tool Binding Plan.
+- Workflow References.
+- Capability Requirement Set.
+- Security Assessment.
+- Compatibility Report.
 
-组合结果必须保存版本和内容 Hash。
+Composition results must preserve the version and content Hash.
 
 ---
 
 # 12. Capability and Permission Integration
 
-## 12.1 核心原则
+## 12.1 Core Principles
 
-本 RFC 不创建第二套授权系统。
+This RFC does not create a second authorization system.
 
-RFC-0006 是唯一安全授权规范。
+RFC-0006 is the sole security authorization specification.
 
-Skill、Tool 和 Bundle 只能声明权限需求，不能自行创建授权。
+Skills, Tools, and Bundles may only declare permission requirements; they cannot create authorization on their own.
 
 ## 12.2 Permission Declaration
 
-每个 Tool 必须声明所需的操作范围。
+Every Tool must declare the required scope of operations.
 
-例如：
+For example:
 
 ```lisp
 (define-tool read-project-file
@@ -1310,7 +1310,7 @@ Skill、Tool 和 Bundle 只能声明权限需求，不能自行创建授权。
     (:path-prefix "/src"))))
 ```
 
-该声明仅表示 Tool 的最低权限需求，不代表 Runtime 已授予这些权限。
+This declaration only represents the Tool's minimum permission requirements; it does not mean the Runtime has granted these permissions.
 
 ## 12.3 Capability Requirement
 
@@ -1339,24 +1339,24 @@ Skill、Tool 和 Bundle 只能声明权限需求，不能自行创建授权。
 
 ## 12.4 Capability Resolution
 
-Capability Resolution 负责比较：
+Capability Resolution is responsible for comparing:
 
-- 当前 Principal 的 Capability。
-- Skill Requirements。
-- Tool Requirements。
-- Workflow Requirements。
-- Execution Profile。
-- Runtime Policy。
+- The current Principal's Capability.
+- Skill Requirements.
+- Tool Requirements.
+- Workflow Requirements.
+- Execution Profile.
+- Runtime Policy.
 
-Resolution 只提供可行性分析。
+Resolution only provides feasibility analysis.
 
-最终授权仍由 Security Manager 决定。
+Final authorization is still determined by the Security Manager.
 
 ## 12.5 Least Privilege
 
-能力组合不能简单地合并所有权限。
+Capability composition must not simply merge all permissions.
 
-例如：
+For example:
 
 ```text
 Skill A:
@@ -1369,13 +1369,13 @@ Bundle:
   Allowed Scope = Explicitly Delegated Scope
 ```
 
-Bundle 不得自动将所有成员的权限合并为一个更宽泛的 Capability。
+A Bundle must not automatically merge the permissions of all its members into a broader Capability.
 
-执行时应根据具体 Step 和 Activity 重新确定最小权限。
+At execution time, the minimum permission should be determined again based on the specific Step and Activity.
 
 ## 12.6 Capability Delegation
 
-Agent 将 Skill 或 Tool 委派给子 Agent 时，权限遵循 RFC-0006：
+When an Agent delegates a Skill or Tool to a child Agent, permissions follow RFC-0006:
 
 ```text
 Child Capability
@@ -1385,11 +1385,11 @@ Child Capability
     ∩ Runtime Policy
 ```
 
-Skill 的引用和传播不等于 Capability 的传播。
+Referencing and propagating a Skill is not equivalent to propagating Capability.
 
 ## 12.7 Dynamic Tool Authorization
 
-Tool Invocation 必须经过：
+Tool Invocation must go through:
 
 ```text
 Agent Requests Tool
@@ -1419,18 +1419,18 @@ Tool Runtime
 Execution Service (if required)
 ```
 
-禁止 Agent 直接调用 Tool Provider 的底层实现绕过上述流程。
+Agents are prohibited from directly calling the underlying implementation of a Tool Provider to bypass the above process.
 
 ## 12.8 Revocation
 
-当 Capability 被撤销时：
+When a Capability is revoked:
 
-- 新 Tool Invocation 必须重新检查权限。
-- 已排队但尚未执行的操作必须重新授权。
-- 正在执行的操作根据 RFC-0006 的取消和恢复规则处理。
-- 已完成的操作保留审计记录。
-- 长时间运行的 Workflow 必须重新检查权限。
-- 不允许仅依赖启动时的权限快照。
+- New Tool Invocations must re-check permissions.
+- Queued operations that have not yet executed must be re-authorized.
+- Operations currently executing are handled according to the cancellation and recovery rules of RFC-0006.
+- Completed operations retain audit records.
+- Long-running Workflows must re-check permissions.
+- Relying solely on the permission snapshot taken at startup is not allowed.
 
 ---
 
@@ -1438,9 +1438,9 @@ Execution Service (if required)
 
 ## 13.1 Skill Is Not an Execution Engine
 
-Skill 主要提供任务指导。
+A Skill mainly provides task guidance.
 
-Skill 执行必须由 Agent Runtime 或 Workflow Engine 负责。
+Skill execution must be handled by the Agent Runtime or Workflow Engine.
 
 ```text
 Task
@@ -1472,35 +1472,35 @@ Result Validation
 
 ## 13.2 Skill Loading
 
-Skill Loading 需要：
+Skill Loading requires:
 
-1. 获取 Skill Definition。
-2. 验证版本和状态。
-3. 验证 Package Integrity。
-4. 检查 Dependencies。
-5. 检查 Runtime Compatibility。
-6. 获取 Instructions。
-7. 解析 Tool References。
-8. 检查 Capability Requirements。
-9. 构建 Skill Context。
-10. 将 Skill Metadata 加入 Agent Context。
+1. Retrieve the Skill Definition.
+2. Validate the version and status.
+3. Validate Package Integrity.
+4. Check Dependencies.
+5. Check Runtime Compatibility.
+6. Retrieve Instructions.
+7. Resolve Tool References.
+8. Check Capability Requirements.
+9. Build the Skill Context.
+10. Add Skill Metadata to the Agent Context.
 
 ## 13.3 Context Injection
 
-Skill Instructions 不应无限制地加入 Agent Prompt。
+Skill Instructions should not be added to the Agent Prompt without limit.
 
-Context Builder 应根据：
+The Context Builder should decide what content to load based on the following:
 
-- Task Relevance。
-- Skill Priority。
-- Token Budget。
-- Instruction Length。
-- Required Constraints。
-- Tool Availability。
+- Task Relevance.
+- Skill Priority.
+- Token Budget.
+- Instruction Length.
+- Required Constraints.
+- Tool Availability.
 
-决定加载内容。
+Based on these factors, the Context Builder decides what content to load.
 
-Skill 内容应作为有明确来源标记的参考指令，不应覆盖 Runtime System Policy。
+Skill content should be treated as reference instructions with an explicit source marker and should not override Runtime System Policy.
 
 ## 13.4 Skill Context Object
 
@@ -1541,21 +1541,21 @@ Skill 内容应作为有明确来源标记的参考指令，不应覆盖 Runtime
 
 ## 13.5 Skill Execution Result
 
-Skill 执行结果应记录：
+Skill execution results should record:
 
-- Skill ID。
-- Skill Version。
-- Agent Run ID。
-- Workflow ID（如果适用）。
-- Tool References。
-- Input Reference。
-- Output Reference。
-- Execution Duration。
-- Token Usage。
-- Error。
-- Evaluation Reference。
+- Skill ID.
+- Skill Version.
+- Agent Run ID.
+- Workflow ID (if applicable).
+- Tool References.
+- Input Reference.
+- Output Reference.
+- Execution Duration.
+- Token Usage.
+- Error.
+- Evaluation Reference.
 
-这些记录用于后续质量分析和能力选择优化。
+These records are used for subsequent quality analysis and capability selection optimization.
 
 ---
 
@@ -1563,9 +1563,9 @@ Skill 执行结果应记录：
 
 ## 14.1 Tool Binding
 
-Tool Binding 将逻辑 Tool Definition 与实际 Provider 实现关联。
+Tool Binding associates a logical Tool Definition with an actual Provider implementation.
 
-例如：
+For example:
 
 ```text
 Logical Tool:
@@ -1577,17 +1577,17 @@ Provider Candidates:
   - remote-search-worker
 ```
 
-Binding 必须考虑：
+Binding must consider:
 
-- Contract Compatibility。
-- Provider Availability。
-- Runtime Compatibility。
-- Security Requirements。
-- Cost。
-- Latency。
-- Reliability。
-- Data Residency。
-- Network Restrictions。
+- Contract Compatibility.
+- Provider Availability.
+- Runtime Compatibility.
+- Security Requirements.
+- Cost.
+- Latency.
+- Reliability.
+- Data Residency.
+- Network Restrictions.
 
 ## 14.2 Tool Binding Object
 
@@ -1624,20 +1624,20 @@ Binding 必须考虑：
 
 ## 14.3 Provider Selection
 
-当同一 Tool 存在多个 Provider 时，可以采用：
+When multiple Providers exist for the same Tool, the following may be used:
 
-- Static Binding。
-- Preferred Provider。
-- Priority-based Selection。
-- Health-aware Selection。
-- Cost-aware Selection。
-- Policy-constrained Selection。
+- Static Binding.
+- Preferred Provider.
+- Priority-based Selection.
+- Health-aware Selection.
+- Cost-aware Selection.
+- Policy-constrained Selection.
 
-不能因为某个 Provider 更便宜或更快就忽略其数据安全、权限和隔离要求。
+A Provider must not have its data security, permission, and isolation requirements ignored merely because it is cheaper or faster.
 
 ## 14.4 Provider Health
 
-Provider 应提供：
+A Provider should provide:
 
 ```lisp
 (defgeneric provider-health
@@ -1656,7 +1656,7 @@ Provider 应提供：
     (registry tool provider))
 ```
 
-Provider 不健康时，Discovery Engine 可以降低其排序或排除它，但不能修改 Tool 的安全要求。
+When a Provider is unhealthy, the Discovery Engine may lower its ranking or exclude it, but must not modify the security requirements of the Tool.
 
 ---
 
@@ -1664,7 +1664,7 @@ Provider 不健康时，Discovery Engine 可以降低其排序或排除它，但
 
 ## 15.1 Package Structure
 
-推荐目录：
+Recommended directory structure:
 
 ```text
 web-research/
@@ -1713,11 +1713,11 @@ web-research/
   +-- assets/
 ```
 
-以上是逻辑目录结构。实际 Package 可以使用 ZIP、TAR 或内容寻址的 Artifact Store。
+The above is a logical directory structure. The actual Package may use ZIP, TAR, or a content-addressed Artifact Store.
 
 ## 15.2 Manifest
 
-`skill.yaml` 示例：
+`skill.yaml` example:
 
 ```yaml
 manifest_version: "1"
@@ -1773,23 +1773,23 @@ tests:
   suite: tests/skill-tests.yaml
 ```
 
-Manifest 必须通过 Schema Validation。
+The Manifest must pass Schema Validation.
 
 ## 15.3 Package Identity
 
-每个 Package 必须具有：
+Every Package must have:
 
-- Stable Package ID。
-- Version。
-- Publisher ID。
-- Manifest Hash。
-- Content Hash。
-- Signature Reference。
-- Compatibility Range。
+- Stable Package ID.
+- Version.
+- Publisher ID.
+- Manifest Hash.
+- Content Hash.
+- Signature Reference.
+- Compatibility Range.
 
-Package ID 应使用反向域名或其他稳定命名空间。
+Package IDs should use reverse domain names or other stable namespaces.
 
-例如：
+For example:
 
 ```text
 org.example.web-research
@@ -1799,24 +1799,24 @@ io.company.data-analysis
 
 ## 15.4 Package Integrity
 
-安装前必须验证：
+Before installation, the following must be verified:
 
-1. Manifest Schema。
-2. Package Hash。
-3. Signature。
-4. Publisher Identity。
-5. Dependency Constraints。
-6. File Path Safety。
-7. Archive Extraction Limits。
-8. Content Integrity。
+1. Manifest Schema.
+2. Package Hash.
+3. Signature.
+4. Publisher Identity.
+5. Dependency Constraints.
+6. File Path Safety.
+7. Archive Extraction Limits.
+8. Content Integrity.
 
-Package 解压必须防止：
+Package extraction must prevent:
 
-- Path Traversal。
-- Symbolic Link Escape。
-- Archive Bomb。
-- 文件覆盖。
-- 非预期文件写入。
+- Path Traversal.
+- Symbolic Link Escape.
+- Archive Bomb.
+- File Overwrite.
+- Unexpected File Writes.
 
 ---
 
@@ -1824,19 +1824,19 @@ Package 解压必须防止：
 
 ## 16.1 Dependency Types
 
-支持：
+Supported:
 
-- Skill Dependency。
-- Tool Dependency。
-- Workflow Dependency。
-- Plugin Dependency。
-- Runtime Dependency。
-- Model Provider Dependency。
-- External Service Dependency。
+- Skill Dependency.
+- Tool Dependency.
+- Workflow Dependency.
+- Plugin Dependency.
+- Runtime Dependency.
+- Model Provider Dependency.
+- External Service Dependency.
 
 ## 16.2 Version Constraints
 
-支持 SemVer Range：
+SemVer Ranges are supported:
 
 ```text
 1.2.3
@@ -1845,7 +1845,7 @@ Package 解压必须防止：
 >=1.0.0 <2.0.0
 ```
 
-依赖解析必须生成完整 Dependency Lock。
+Dependency resolution must generate a complete Dependency Lock.
 
 ## 16.3 Dependency Resolver
 
@@ -1865,25 +1865,25 @@ Package 解压必须防止：
 
 ## 16.4 Dependency Conflict
 
-冲突包括：
+Conflicts include:
 
-- Version Conflict。
-- Package ID Conflict。
-- Tool Contract Conflict。
-- Runtime Compatibility Conflict。
-- Security Requirement Conflict。
-- Circular Dependency。
-- Conflicting Capability Requirements。
+- Version Conflict.
+- Package ID Conflict.
+- Tool Contract Conflict.
+- Runtime Compatibility Conflict.
+- Security Requirement Conflict.
+- Circular Dependency.
+- Conflicting Capability Requirements.
 
-Resolver 必须报告冲突来源和依赖路径。
+The Resolver must report the source of the conflict and the dependency path.
 
-不得通过静默升级、降级或替换关键依赖来解决冲突。
+Conflicts must not be resolved through silent upgrading, downgrading, or replacing critical dependencies.
 
 ## 16.5 Dependency Lock
 
-安装完成后应生成不可变 Lock File。
+After installation completes, an immutable Lock File should be generated.
 
-示例：
+Example:
 
 ```yaml
 lock_version: "1"
@@ -1901,7 +1901,7 @@ dependencies:
 resolved_at: "2026-12-22T00:00:00Z"
 ```
 
-生产环境应使用 Lock File 重建一致的能力环境。
+Production environments should use the Lock File to reconstruct a consistent capability environment.
 
 ---
 
@@ -1909,7 +1909,7 @@ resolved_at: "2026-12-22T00:00:00Z"
 
 ## 17.1 Marketplace Components
 
-Marketplace 可以由以下组件组成：
+The Marketplace may consist of the following components:
 
 ```text
 Marketplace
@@ -1935,77 +1935,77 @@ Marketplace
 
 ## 17.2 Marketplace Types
 
-支持三类 Marketplace：
+Three types of Marketplaces are supported:
 
 ### Public Marketplace
 
-公开能力目录，任何符合发布规则的 Publisher 都可以申请发布。
+A public capability catalog; any Publisher that complies with the publishing rules may apply to publish.
 
 ### Private Marketplace
 
-企业、组织或团队内部使用的私有能力目录。
+A private capability catalog for internal use by an enterprise, organization, or team.
 
 ### Local Marketplace
 
-本地文件系统或局域网内的能力仓库。
+A capability repository on the local filesystem or a local area network.
 
-初始版本必须支持 Local Marketplace 和 Private Registry。
+The initial version must support Local Marketplace and Private Registry.
 
-Public Marketplace 可以后续实现。
+Public Marketplace may be implemented later.
 
 ## 17.3 Marketplace Catalog
 
-Catalog 至少包含：
+The Catalog contains at least:
 
-- Package ID。
-- Name。
-- Description。
-- Version。
-- Publisher。
-- Category。
-- Tags。
-- Compatibility。
-- Dependencies。
-- Required Capabilities。
-- Signature Status。
-- Test Status。
-- Quality Metadata。
-- Release Date。
-- Revocation Status。
+- Package ID.
+- Name.
+- Description.
+- Version.
+- Publisher.
+- Category.
+- Tags.
+- Compatibility.
+- Dependencies.
+- Required Capabilities.
+- Signature Status.
+- Test Status.
+- Quality Metadata.
+- Release Date.
+- Revocation Status.
 
 ## 17.4 Marketplace Search
 
-支持：
+Supported:
 
-- Name Search。
-- Category Search。
-- Tag Search。
-- Publisher Search。
-- Version Search。
-- Compatibility Search。
-- Capability Requirement Search。
-- Semantic Search。
-- Quality Filter。
+- Name Search.
+- Category Search.
+- Tag Search.
+- Publisher Search.
+- Version Search.
+- Compatibility Search.
+- Capability Requirement Search.
+- Semantic Search.
+- Quality Filter.
 
 ## 17.5 Marketplace Trust
 
-Marketplace 中的以下信息必须明确区分：
+The following information in the Marketplace must be clearly distinguished:
 
-- Publisher Identity。
-- Package Signature。
-- Package Integrity。
-- Security Review。
-- Test Evidence。
-- Community Rating。
-- Runtime Compatibility。
+- Publisher Identity.
+- Package Signature.
+- Package Integrity.
+- Security Review.
+- Test Evidence.
+- Community Rating.
+- Runtime Compatibility.
 
-Package 签名只证明发布内容与签名主体之间的完整性和身份关联，不证明代码安全或行为正确。
+Package signing only proves the integrity and identity association between the published content and the signing subject; it does not prove code safety or behavioral correctness.
 
-社区评分不能代替安全验证。
+Community ratings cannot replace security verification.
 
 ## 17.6 Marketplace APIs
 
-建议接口：
+Recommended interfaces:
 
 ```lisp
 (defgeneric search-marketplace
@@ -2030,7 +2030,7 @@ Package 签名只证明发布内容与签名主体之间的完整性和身份关
     (marketplace package-reference reason))
 ```
 
-Marketplace 网络协议可以采用 HTTP API，具体协议由后续 Marketplace API Specification 定义。
+The Marketplace network protocol may use an HTTP API; the specific protocol is defined by a subsequent Marketplace API Specification.
 
 ---
 
@@ -2080,19 +2080,19 @@ Activate Package
 
 ## 18.2 Installation Rules
 
-安装过程必须区分：
+The installation process must distinguish between:
 
-- Downloaded。
-- Verified。
-- Installed。
-- Registered。
-- Activated。
+- Downloaded.
+- Verified.
+- Installed.
+- Registered.
+- Activated.
 
-下载不代表安装。
+Download does not mean installation.
 
-安装不代表激活。
+Installation does not mean activation.
 
-激活不代表授予所有声明权限。
+Activation does not mean granting all declared permissions.
 
 ## 18.3 Package Installation Object
 
@@ -2137,16 +2137,16 @@ Activate Package
 
 ## 18.4 Update Strategy
 
-支持：
+Supported:
 
-- Patch Update。
-- Minor Update。
-- Major Update。
-- Security Update。
-- Manual Update。
-- Policy-controlled Automatic Update。
+- Patch Update.
+- Minor Update.
+- Major Update.
+- Security Update.
+- Manual Update.
+- Policy-controlled Automatic Update.
 
-默认生产环境不自动安装未经验证的 Major Update。
+By default, production environments do not automatically install unverified Major Updates.
 
 ## 18.5 Update Pipeline
 
@@ -2181,24 +2181,24 @@ Activate New Version
 Retain Previous Version
 ```
 
-更新应优先采用 New Version Installation + Controlled Activation。
+Updates should preferentially adopt New Version Installation + Controlled Activation.
 
-不应直接覆盖正在被 Active Agent Run 或 Workflow 使用的版本。
+A version currently in use by an Active Agent Run or Workflow must not be directly overwritten.
 
 ## 18.6 Uninstallation
 
-卸载必须检查：
+Uninstallation must check:
 
-- 是否有其他 Package 依赖。
-- 是否有 Active Workflow 引用。
-- 是否有 Agent Definition 引用。
-- 是否有 Tool Binding 引用。
-- 是否有正在执行的 Activity。
-- 是否存在待处理的恢复任务。
+- Whether other Packages depend on it.
+- Whether any Active Workflow references it.
+- Whether any Agent Definition references it.
+- Whether any Tool Binding references it.
+- Whether any Activity is currently executing.
+- Whether any pending recovery tasks exist.
 
-卸载时应先停用，再解除注册，最后清理资源。
+During uninstallation, the package should first be deactivated, then unregistered, and finally its resources cleaned up.
 
-历史执行记录和审计记录不得因为 Package 卸载而被删除。
+Historical execution records and audit records must not be deleted due to Package uninstallation.
 
 ---
 
@@ -2206,123 +2206,123 @@ Retain Previous Version
 
 ## 19.1 Threat Model
 
-需要防范：
+Must defend against:
 
-- Malicious Skill Instructions。
-- Prompt Injection。
-- Malicious Tool Provider。
-- Package Tampering。
-- Dependency Confusion。
-- Typosquatting。
-- Publisher Key Compromise。
-- Credential Exfiltration。
-- Data Exfiltration。
-- Supply Chain Attack。
-- Unauthorized Capability Escalation。
-- Tool Schema Manipulation。
-- Malicious Update。
-- Runtime Code Injection。
+- Malicious Skill Instructions.
+- Prompt Injection.
+- Malicious Tool Provider.
+- Package Tampering.
+- Dependency Confusion.
+- Typosquatting.
+- Publisher Key Compromise.
+- Credential Exfiltration.
+- Data Exfiltration.
+- Supply Chain Attack.
+- Unauthorized Capability Escalation.
+- Tool Schema Manipulation.
+- Malicious Update.
+- Runtime Code Injection.
 
 ## 19.2 Trust Levels
 
-建议定义以下信任等级：
+The following trust levels are recommended:
 
 | Level | Meaning |
 |---|---|
-| `:unverified` | 尚未验证来源 |
-| `:integrity-verified` | 完整性已验证 |
-| `:publisher-verified` | Publisher 身份已验证 |
-| `:reviewed` | 经过指定审查流程 |
-| `:organization-approved` | 组织管理员批准 |
-| `:revoked` | 已撤销 |
+| `:unverified` | Source not yet verified |
+| `:integrity-verified` | Integrity verified |
+| `:publisher-verified` | Publisher identity verified |
+| `:reviewed` | Passed a designated review process |
+| `:organization-approved` | Approved by organization administrators |
+| `:revoked` | Revoked |
 
-这些等级是信任元数据，不自动构成执行权限。
+These levels are trust metadata and do not automatically constitute execution permission.
 
 ## 19.3 Package Signing
 
-推荐：
+Recommended:
 
-- Ed25519 或同等安全的签名机制。
-- SHA-256 或更强的内容 Hash。
-- Publisher Key Registry。
-- Key Rotation。
-- Key Revocation。
-- Signature Timestamp。
-- Manifest Hash Binding。
+- Ed25519 or an equally secure signing mechanism.
+- SHA-256 or a stronger content Hash.
+- Publisher Key Registry.
+- Key Rotation.
+- Key Revocation.
+- Signature Timestamp.
+- Manifest Hash Binding.
 
-签名应绑定 Package Content Hash 和 Manifest。
+The signature should bind the Package Content Hash and the Manifest.
 
 ## 19.4 Executable Skill Security
 
-Executable Skill 必须遵循 RFC-0006。
+Executable Skills must follow RFC-0006.
 
-禁止将第三方 Skill 中的任意 Lisp Code 直接加载到生产 Lisp Image。
+Arbitrary Lisp Code in a third-party Skill is prohibited from being loaded directly into the production Lisp Image.
 
-如果 Package 包含：
+If a Package contains:
 
-- Common Lisp Code。
-- Python。
-- Shell。
-- Native Binary。
-- Browser Script。
+- Common Lisp Code.
+- Python.
+- Shell.
+- Native Binary.
+- Browser Script.
 
-必须根据执行类型进入受控执行环境。
+It must enter a controlled execution environment according to the execution type.
 
-纯文本 Skill Instruction 也属于不可信输入，需要抵御 Prompt Injection 和指令覆盖。
+Plain-text Skill Instructions are also untrusted input and must resist Prompt Injection and instruction override.
 
 ## 19.5 Skill Instruction Security
 
-Skill Instructions 必须被视为外部提供的任务指导内容，而不是系统安全策略。
+Skill Instructions must be treated as externally provided task guidance content, not as system security policy.
 
-必须遵循：
+The following must be followed:
 
-1. Skill 不得覆盖 System Policy。
-2. Skill 不得授予 Capability。
-3. Skill 不得绕过 Tool Authorization。
-4. Skill 不得要求泄露 Secret。
-5. Skill 不得修改 Agent Runtime 的安全约束。
-6. Skill 不得将外部内容提升为可信指令。
-7. Skill 不得通过隐藏指令规避 Human Approval。
-8. Skill 内容和执行来源必须可审计。
+1. A Skill must not override System Policy.
+2. A Skill must not grant Capability.
+3. A Skill must not bypass Tool Authorization.
+4. A Skill must not request the disclosure of Secrets.
+5. A Skill must not modify the security constraints of the Agent Runtime.
+6. A Skill must not elevate external content into trusted instructions.
+7. A Skill must not evade Human Approval through hidden instructions.
+8. Skill content and execution provenance must be auditable.
 
 ## 19.6 Tool Provider Security
 
-Tool Provider 必须：
+A Tool Provider must:
 
-- 使用明确的身份。
-- 具有明确的能力声明。
-- 经过 Runtime Compatibility Validation。
-- 具有独立健康状态。
-- 使用最小权限。
-- 通过 Security Manager。
-- 支持审计。
-- 不得擅自扩大执行范围。
+- Use an explicit identity.
+- Have explicit capability declarations.
+- Undergo Runtime Compatibility Validation.
+- Have an independent health status.
+- Use least privilege.
+- Pass through the Security Manager.
+- Support auditing.
+- Not arbitrarily expand its execution scope.
 
 ## 19.7 Dependency Security
 
-Package Dependency Resolver 应支持：
+The Package Dependency Resolver should support:
 
-- Dependency Lock。
-- Hash Pinning。
-- Publisher Verification。
-- Revocation Check。
-- Known Vulnerability Metadata。
-- Dependency Conflict Detection。
-- Transitive Dependency Inspection。
+- Dependency Lock.
+- Hash Pinning.
+- Publisher Verification.
+- Revocation Check.
+- Known Vulnerability Metadata.
+- Dependency Conflict Detection.
+- Transitive Dependency Inspection.
 
-不能因为一个 Package 已经被签名，就认为它的所有传递依赖都可信。
+Because a Package has been signed, its transitive dependencies must not be assumed trustworthy.
 
 ## 19.8 Runtime Revocation
 
-当 Package 或 Provider 被撤销：
+When a Package or Provider is revoked:
 
-- 阻止新 Discovery。
-- 阻止新 Binding。
-- 阻止新 Invocation。
-- 检查 Active Workflow。
-- 根据风险停止或隔离相关执行。
-- 记录审计事件。
-- 通知受影响的 Agent 和 Runtime。
+- Block new Discovery.
+- Block new Binding.
+- Block new Invocation.
+- Check Active Workflows.
+- Stop or isolate related execution according to risk.
+- Record audit events.
+- Notify affected Agents and Runtimes.
 
 ---
 
@@ -2330,21 +2330,21 @@ Package Dependency Resolver 应支持：
 
 ## 20.1 Quality Model
 
-Skill 和 Tool 应提供可验证的质量证据。
+Skills and Tools should provide verifiable quality evidence.
 
-建议指标：
+Recommended metrics:
 
-- Contract Test Pass Rate。
-- Unit Test Pass Rate。
-- Integration Test Pass Rate。
-- Behavior Evaluation。
-- Reliability。
-- Error Rate。
-- Latency。
-- Cost。
-- Security Test Results。
-- Compatibility Coverage。
-- Maintenance Status。
+- Contract Test Pass Rate.
+- Unit Test Pass Rate.
+- Integration Test Pass Rate.
+- Behavior Evaluation.
+- Reliability.
+- Error Rate.
+- Latency.
+- Cost.
+- Security Test Results.
+- Compatibility Coverage.
+- Maintenance Status.
 
 ## 20.2 Quality Metadata
 
@@ -2381,27 +2381,27 @@ Skill 和 Tool 应提供可验证的质量证据。
 
 ## 20.3 Evaluation Integration
 
-RFC-0011 负责 Evaluation Framework。
+RFC-0011 is responsible for the Evaluation Framework.
 
-RFC-0014 负责测试和可靠性验证。
+RFC-0014 is responsible for testing and reliability verification.
 
-RFC-0016 负责关联这些结果与 Skill/Tool/Package Version。
+RFC-0016 is responsible for associating these results with Skill/Tool/Package Versions.
 
-每个质量报告必须绑定具体版本和内容 Hash。
+Every quality report must be bound to a specific version and content Hash.
 
 ## 20.4 Trust and Ranking
 
-Discovery Ranking 可以考虑质量证据和 Publisher 信任信息。
+Discovery Ranking may consider quality evidence and Publisher trust information.
 
-但是：
+However:
 
-- 高评分不代表高安全性。
-- 高下载量不代表高可靠性。
-- 签名不代表代码安全。
-- 测试通过不代表不存在恶意行为。
-- 组织批准不代表未来版本自动可信。
+- A high rating does not imply high security.
+- A high download count does not imply high reliability.
+- A signature does not imply code safety.
+- Passing tests does not imply the absence of malicious behavior.
+- Organization approval does not imply that future versions are automatically trustworthy.
 
-质量、身份、完整性和安全审查必须作为独立维度展示。
+Quality, identity, integrity, and security review must be presented as independent dimensions.
 
 ---
 
@@ -2409,15 +2409,15 @@ Discovery Ranking 可以考虑质量证据和 Publisher 信任信息。
 
 ## 21.1 Design Principles
 
-Skill 和 Tool DSL 必须遵循 RFC-0008：
+The Skill and Tool DSLs must follow RFC-0008:
 
-- Macro Expansion 只构建 Definition。
-- 不执行外部操作。
-- 不访问 Secret。
-- 不连接网络。
-- 不执行 Tool。
-- 不自动安装 Package。
-- 不自动授予 Capability。
+- Macro Expansion only builds Definitions.
+- Does not perform external operations.
+- Does not access Secrets.
+- Does not connect to the network.
+- Does not execute Tools.
+- Does not automatically install Packages.
+- Does not automatically grant Capability.
 
 ## 21.2 define-skill
 
@@ -2693,7 +2693,7 @@ Skill 和 Tool DSL 必须遵循 RFC-0008：
 
 ## 23.1 Conditions
 
-建议定义：
+Recommended definitions:
 
 ```lisp
 (define-condition capability-error (error) ())
@@ -2755,7 +2755,7 @@ Skill 和 Tool DSL 必须遵循 RFC-0008：
 
 ## 23.2 Restarts
 
-推荐支持：
+Recommended support:
 
 - `use-compatible-version`
 - `select-alternative-provider`
@@ -2768,14 +2768,14 @@ Skill 和 Tool DSL 必须遵循 RFC-0008：
 - `request-human-review`
 - `rebuild-capability-bundle`
 
-Restarts 不得：
+Restarts must not:
 
-- 绕过 Package Signature Verification。
-- 忽略强制依赖。
-- 绕过 Capability Authorization。
-- 自动批准高风险操作。
-- 激活已撤销 Package。
-- 使用未经验证的 Tool Provider。
+- Bypass Package Signature Verification.
+- Ignore mandatory dependencies.
+- Bypass Capability Authorization.
+- Automatically approve high-risk operations.
+- Activate revoked Packages.
+- Use unverified Tool Providers.
 
 ---
 
@@ -2783,7 +2783,7 @@ Restarts 不得：
 
 ## 24.1 PostgreSQL Tables
 
-建议：
+Recommended:
 
 ```text
 skill_definitions
@@ -2824,19 +2824,19 @@ capability_evaluation_references
 
 ## 24.2 Persistence Principles
 
-- Definition Registry 是 Skill 和 Tool Definition 的权威来源。
-- Package Registry 保存 Package 元数据和版本。
-- Artifact Store 保存 Package 内容。
-- PostgreSQL 保存关系、状态和引用。
-- 大型 Package 和二进制文件不应直接存入普通关系表。
-- 已发布版本不可原地覆盖。
-- 安装记录必须包含 Content Hash。
-- Discovery 结果可以缓存，但不能成为权威定义。
-- Capability Authorization 不得通过缓存绕过 Security Manager。
+- The Definition Registry is the authoritative source for Skill and Tool Definitions.
+- The Package Registry stores Package metadata and versions.
+- The Artifact Store stores Package content.
+- PostgreSQL stores relationships, states, and references.
+- Large Packages and binary files should not be stored directly in ordinary relational tables.
+- Published versions must not be overwritten in place.
+- Installation records must include the Content Hash.
+- Discovery results may be cached, but must not become authoritative definitions.
+- Capability Authorization must not bypass the Security Manager through caching.
 
 ## 24.3 Event Integration
 
-通过 RFC-0009 Event Log 和 Outbox 发布：
+Published through the RFC-0009 Event Log and Outbox:
 
 ```text
 skill.registered
@@ -2865,19 +2865,19 @@ skill.discovery-completed
 capability.selection-completed
 ```
 
-事件应包含：
+Events should include:
 
-- Event ID。
-- Package ID。
-- Definition ID。
-- Version。
-- Content Hash。
-- Principal。
-- Correlation ID。
-- Timestamp。
-- Reason。
+- Event ID.
+- Package ID.
+- Definition ID.
+- Version.
+- Content Hash.
+- Principal.
+- Correlation ID.
+- Timestamp.
+- Reason.
 
-敏感配置和 Secret 不得进入事件 Payload。
+Sensitive configuration and Secrets must not enter event Payloads.
 
 ---
 
@@ -2885,16 +2885,16 @@ capability.selection-completed
 
 ## 25.1 Agent Definition
 
-RFC-0003 的 Agent Definition 可以声明：
+The Agent Definition of RFC-0003 may declare:
 
-- Required Skills。
-- Optional Skills。
-- Preferred Tool Categories。
-- Capability Bundle。
-- Discovery Policy。
-- Skill Selection Policy。
+- Required Skills.
+- Optional Skills.
+- Preferred Tool Categories.
+- Capability Bundle.
+- Discovery Policy.
+- Skill Selection Policy.
 
-示例：
+Example:
 
 ```lisp
 (define-agent research-agent
@@ -2915,47 +2915,47 @@ RFC-0003 的 Agent Definition 可以声明：
 
 ## 25.2 Agent Initialization
 
-Agent 初始化阶段：
+Agent initialization stage:
 
-1. 加载 Agent Definition。
-2. 解析 Required Skills。
-3. 验证 Skill Versions。
-4. 检查依赖。
-5. 验证 Tool Contracts。
-6. 检查 Capability Requirements。
-7. 构建 Agent Capability View。
-8. 准备 Skill Discovery Index。
+1. Load the Agent Definition.
+2. Resolve Required Skills.
+3. Validate Skill Versions.
+4. Check dependencies.
+5. Validate Tool Contracts.
+6. Check Capability Requirements.
+7. Build the Agent Capability View.
+8. Prepare the Skill Discovery Index.
 
 ## 25.3 Per-task Discovery
 
-对于开放式任务，Agent 可以在运行时发起新的 Discovery Request。
+For open-ended tasks, the Agent may initiate a new Discovery Request at runtime.
 
-但动态发现必须遵循：
+However, dynamic discovery must follow:
 
-- 当前 Agent Policy。
-- 当前 Runtime Mode。
-- Capability Constraints。
-- Tool Discovery Policy。
-- Budget。
-- Approval Requirements。
+- Current Agent Policy.
+- Current Runtime Mode.
+- Capability Constraints.
+- Tool Discovery Policy.
+- Budget.
+- Approval Requirements.
 
-Agent 不能自行安装或激活任意第三方 Package。
+Agents must not install or activate arbitrary third-party Packages on their own.
 
 ## 25.4 Tool Exposure
 
-Agent 只应看到当前任务需要且符合 Policy 的 Tool。
+Agents should only see Tools that are needed for the current task and comply with Policy.
 
-不应把系统中所有注册 Tool 一次性暴露给模型。
+All registered Tools in the system should not be exposed to the model all at once.
 
-Tool Exposure 应根据：
+Tool Exposure should be generated based on the following:
 
-- Task Context。
-- Skill Requirements。
-- Tool Relevance。
-- Capability Constraints。
-- Token Budget。
+- Task Context.
+- Skill Requirements.
+- Tool Relevance.
+- Capability Constraints.
+- Token Budget.
 
-动态生成。
+It is generated dynamically.
 
 ---
 
@@ -2963,9 +2963,9 @@ Tool Exposure 应根据：
 
 ## 26.1 Workflow Step References
 
-RFC-0015 Workflow Step 可以引用 Skill、Tool 或 Capability Bundle。
+An RFC-0015 Workflow Step may reference Skills, Tools, or Capability Bundles.
 
-例如：
+For example:
 
 ```lisp
 (define-workflow software-review
@@ -2987,19 +2987,19 @@ RFC-0015 Workflow Step 可以引用 Skill、Tool 或 Capability Bundle。
 
 ## 26.2 Workflow Version Binding
 
-Workflow Instance 创建时必须固定：
+When a Workflow Instance is created, the following must be pinned:
 
-- Skill Versions。
-- Tool Contract Versions。
-- Tool Provider Compatibility Information。
-- Capability Bundle Version。
-- Relevant Package Hashes。
+- Skill Versions.
+- Tool Contract Versions.
+- Tool Provider Compatibility Information.
+- Capability Bundle Version.
+- Relevant Package Hashes.
 
-Provider 实例可以因故障切换，但必须满足原始 Contract 和 Security Constraints，并记录实际 Provider。
+Provider instances may fail over due to faults, but must satisfy the original Contract and Security Constraints, and the actual Provider must be recorded.
 
 ## 26.3 Dynamic Discovery in Workflow
 
-Workflow 可以声明：
+A Workflow may declare:
 
 ```lisp
 (step discover-tool
@@ -3007,114 +3007,114 @@ Workflow 可以声明：
   :query "Analyze source code security")
 ```
 
-Discovery Step 只能返回候选 Tool。
+A Discovery Step may only return candidate Tools.
 
-后续必须执行：
+Subsequently, the following must be executed:
 
-- Candidate Validation。
-- Contract Validation。
-- Capability Validation。
-- Security Authorization。
-- Tool Binding。
+- Candidate Validation.
+- Contract Validation.
+- Capability Validation.
+- Security Authorization.
+- Tool Binding.
 
-动态发现不得直接将候选 Tool 转化为已授权执行。
+Dynamic discovery must not directly turn candidate Tools into authorized execution.
 
 ## 26.4 Plan Integration
 
-RFC-0015 Planner 可以根据任务需要推荐 Skill 和 Tool。
+The RFC-0015 Planner may recommend Skills and Tools according to task needs.
 
-Planner 的输出必须包含：
+The Planner's output must include:
 
-- Selected Skill IDs。
-- Skill Versions。
-- Required Tool IDs。
-- Required Capability Requirements。
-- Workflow References。
-- Dependency Constraints。
+- Selected Skill IDs.
+- Skill Versions.
+- Required Tool IDs.
+- Required Capability Requirements.
+- Workflow References.
+- Dependency Constraints.
 
-Plan Validator 必须验证这些引用。
+The Plan Validator must validate these references.
 
 ---
 
 # 27. Developer Workbench Integration
 
-RFC-0013 Workbench 应提供统一能力管理界面。
+The RFC-0013 Workbench should provide a unified capability management interface.
 
 ## 27.1 Skill Explorer
 
-支持：
+Supported:
 
-- Skill Search。
-- Skill Categories。
-- Skill Details。
-- Instructions Preview。
-- Version History。
-- Dependencies。
-- Tool References。
-- Workflow References。
-- Quality Reports。
-- Trust Information。
+- Skill Search.
+- Skill Categories.
+- Skill Details.
+- Instructions Preview.
+- Version History.
+- Dependencies.
+- Tool References.
+- Workflow References.
+- Quality Reports.
+- Trust Information.
 
 ## 27.2 Tool Explorer
 
-支持：
+Supported:
 
-- Tool Catalog。
-- Input Schema。
-- Output Schema。
-- Provider。
-- Availability。
-- Side-effect Classification。
-- Capability Requirements。
-- Contract Version。
-- Invocation History。
+- Tool Catalog.
+- Input Schema.
+- Output Schema.
+- Provider.
+- Availability.
+- Side-effect Classification.
+- Capability Requirements.
+- Contract Version.
+- Invocation History.
 
 ## 27.3 Capability Graph Viewer
 
-以交互式图展示：
+Displays interactively:
 
-- Skill。
-- Tool。
-- Workflow。
-- Plugin。
-- Provider。
-- Dependencies。
-- Capability Requirements。
+- Skill.
+- Tool.
+- Workflow.
+- Plugin.
+- Provider.
+- Dependencies.
+- Capability Requirements.
 
-支持定位依赖冲突和版本不兼容。
+Supports locating dependency conflicts and version incompatibilities.
 
 ## 27.4 Marketplace Browser
 
-支持：
+Supported:
 
-- Search。
-- Filter。
-- Package Detail。
-- Publisher Identity。
-- Signature Status。
-- Dependency Tree。
-- Quality Evidence。
-- Install。
-- Update。
-- Uninstall。
+- Search.
+- Filter.
+- Package Detail.
+- Publisher Identity.
+- Signature Status.
+- Dependency Tree.
+- Quality Evidence.
+- Install.
+- Update.
+- Uninstall.
 
 ## 27.5 Capability Security Inspector
 
-展示：
+Displays:
 
-- Declared Capability Requirements。
-- Current Authorization Status。
-- Policy Decision。
-- Capability Expiration。
-- Revocation Status。
-- Required Approval。
-- Effective Execution Scope。
+- Declared Capability Requirements.
+- Current Authorization Status.
+- Policy Decision.
+- Capability Expiration.
+- Revocation Status.
+- Required Approval.
+- Effective Execution Scope.
 
-不允许通过 Workbench UI 绕过 Security Manager 修改授权结果。
+Modifying authorization results by bypassing the Security Manager through the Workbench UI is not allowed.
 
 ## 27.6 Package Manager Console
 
-支持：
+Supported:
 
 ```text
 skill list
@@ -3144,281 +3144,281 @@ package uninstall
 package audit
 ```
 
-CLI 命令必须调用相同的 Package Manager 和 Security API，不能直接操作内部数据库表。
+CLI commands must call the same Package Manager and Security APIs and must not directly manipulate internal database tables.
 
 ---
 
 # 28. Testing and Quality Assurance
 
-RFC-0016 的测试体系必须集成 RFC-0014。
+The test system of RFC-0016 must integrate with RFC-0014.
 
 ## 28.1 Skill Tests
 
-覆盖：
+Coverage:
 
-- Definition Validation。
-- Input Schema。
-- Output Schema。
-- Instruction Loading。
-- Context Injection。
-- Required Tool Availability。
-- Dependency Resolution。
-- Version Compatibility。
-- Behavior Evaluation。
-- Prompt Injection Resistance。
+- Definition Validation.
+- Input Schema.
+- Output Schema.
+- Instruction Loading.
+- Context Injection.
+- Required Tool Availability.
+- Dependency Resolution.
+- Version Compatibility.
+- Behavior Evaluation.
+- Prompt Injection Resistance.
 
 ## 28.2 Tool Contract Tests
 
-覆盖：
+Coverage:
 
-- Input Validation。
-- Output Validation。
-- Error Contract。
-- Timeout。
-- Idempotency。
-- Provider Lifecycle。
-- Health Check。
-- Authorization。
-- Audit。
-- Side-effect Classification。
+- Input Validation.
+- Output Validation.
+- Error Contract.
+- Timeout.
+- Idempotency.
+- Provider Lifecycle.
+- Health Check.
+- Authorization.
+- Audit.
+- Side-effect Classification.
 
 ## 28.3 Package Tests
 
-覆盖：
+Coverage:
 
-- Manifest Validation。
-- Signature Verification。
-- Hash Verification。
-- Archive Extraction Safety。
-- Dependency Resolution。
-- Version Conflict。
-- Package Installation。
-- Update。
-- Rollback。
-- Uninstallation。
-- Revocation。
+- Manifest Validation.
+- Signature Verification.
+- Hash Verification.
+- Archive Extraction Safety.
+- Dependency Resolution.
+- Version Conflict.
+- Package Installation.
+- Update.
+- Rollback.
+- Uninstallation.
+- Revocation.
 
 ## 28.4 Capability Security Tests
 
-必须测试：
+Must test:
 
-1. 未授权 Tool Invocation 被拒绝。
-2. Skill 不得授予 Capability。
-3. Bundle 不得扩大权限。
-4. 子 Agent 不得继承超出委派范围的权限。
-5. Provider 切换不得绕过 Security Policy。
-6. Package Revocation 阻止新调用。
-7. Capability Expiration 被正确执行。
-8. Dynamic Discovery 不直接产生授权。
-9. Tool Input 不得绕过 Schema Validation。
-10. Workflow Recovery 重新验证权限。
+1. Unauthorized Tool Invocation is rejected.
+2. A Skill must not grant Capability.
+3. A Bundle must not expand permissions.
+4. A child Agent must not inherit permissions beyond the delegation scope.
+5. Provider switching must not bypass Security Policy.
+6. Package Revocation blocks new calls.
+7. Capability Expiration is enforced correctly.
+8. Dynamic Discovery does not directly produce authorization.
+9. Tool Input must not bypass Schema Validation.
+10. Workflow Recovery re-validates permissions.
 
 ## 28.5 Discovery Evaluation
 
-测试：
+Test:
 
-- Retrieval Precision。
-- Retrieval Recall。
-- Ranking Quality。
-- Compatibility Accuracy。
-- Provider Availability Accuracy。
-- Permission Filtering Accuracy。
-- Discovery Latency。
-- Discovery Cost。
+- Retrieval Precision.
+- Retrieval Recall.
+- Ranking Quality.
+- Compatibility Accuracy.
+- Provider Availability Accuracy.
+- Permission Filtering Accuracy.
+- Discovery Latency.
+- Discovery Cost.
 
-错误推荐高权限 Tool 应作为安全缺陷，而不只是普通排序问题。
+Incorrectly recommending a high-privilege Tool should be treated as a security defect, not merely an ordinary ranking issue.
 
 ## 28.6 Regression
 
-Skill、Tool 和 Package 更新时，必须检查：
+When Skills, Tools, and Packages are updated, the following must be checked:
 
-- Contract Regression。
-- Behavior Regression。
-- Security Regression。
-- Performance Regression。
-- Dependency Regression。
-- Runtime Compatibility Regression。
+- Contract Regression.
+- Behavior Regression.
+- Security Regression.
+- Performance Regression.
+- Dependency Regression.
+- Runtime Compatibility Regression.
 
-生产环境的关键 Package 更新应经过 RFC-0014 Quality Gate。
+Updates to critical Packages in production environments should pass the RFC-0014 Quality Gate.
 
 ---
 
 # 29. Implementation Roadmap
 
-建议分为八个阶段。
+Recommended to be divided into eight phases.
 
-## Phase 1：Skill and Tool Core
+## Phase 1: Skill and Tool Core
 
-实现：
+Implement:
 
-- Skill Definition。
-- Tool Definition。
-- Skill Registry。
-- Tool Registry。
-- Version Management。
-- Basic DSL。
-- Definition Validation。
+- Skill Definition.
+- Tool Definition.
+- Skill Registry.
+- Tool Registry.
+- Version Management.
+- Basic DSL.
+- Definition Validation.
 
-目标：建立本地能力模型。
+Goal: establish the local capability model.
 
-## Phase 2：Tool Provider and Discovery
+## Phase 2: Tool Provider and Discovery
 
-实现：
+Implement:
 
-- Native Provider。
-- Plugin Provider。
-- MCP Provider。
-- Provider Registry。
-- Tool Discovery。
-- Provider Health。
-- Tool Binding。
+- Native Provider.
+- Plugin Provider.
+- MCP Provider.
+- Provider Registry.
+- Tool Discovery.
+- Provider Health.
+- Tool Binding.
 
-目标：统一本地和远程 Tool 发现机制。
+Goal: unify the discovery mechanism for local and remote Tools.
 
-## Phase 3：Skill Discovery and Selection
+## Phase 3: Skill Discovery and Selection
 
-实现：
+Implement:
 
-- Metadata Search。
-- Lexical Search。
-- Semantic Search Adapter。
-- Skill Ranking。
-- Skill Context Builder。
-- Agent Runtime Integration。
+- Metadata Search.
+- Lexical Search.
+- Semantic Search Adapter.
+- Skill Ranking.
+- Skill Context Builder.
+- Agent Runtime Integration.
 
-目标：Agent 能够根据任务选择 Skill。
+Goal: enable Agents to select Skills based on the task.
 
-## Phase 4：Capability Composition
+## Phase 4: Capability Composition
 
-实现：
+Implement:
 
-- Capability Graph。
-- Dependency Resolver。
-- Bundle Definition。
-- Tool Contract Compatibility。
-- Capability Requirement Validation。
-- Immutable Dependency Lock。
+- Capability Graph.
+- Dependency Resolver.
+- Bundle Definition.
+- Tool Contract Compatibility.
+- Capability Requirement Validation.
+- Immutable Dependency Lock.
 
-目标：支持可复用能力组合。
+Goal: support reusable capability composition.
 
-## Phase 5：Package Management
+## Phase 5: Package Management
 
-实现：
+Implement:
 
-- Package Manifest。
-- Package Artifact。
-- Hash Verification。
-- Signature Verification。
-- Installation。
-- Update。
-- Uninstallation。
-- Dependency Management。
+- Package Manifest.
+- Package Artifact.
+- Hash Verification.
+- Signature Verification.
+- Installation.
+- Update.
+- Uninstallation.
+- Dependency Management.
 
-目标：支持本地和私有能力包管理。
+Goal: support local and private capability package management.
 
-## Phase 6：Security and Marketplace
+## Phase 6: Security and Marketplace
 
-实现：
+Implement:
 
-- Publisher Registry。
-- Trust Metadata。
-- Revocation Registry。
-- Security Assessment。
-- Local Marketplace。
-- Private Marketplace。
-- Package Audit。
+- Publisher Registry.
+- Trust Metadata.
+- Revocation Registry.
+- Security Assessment.
+- Local Marketplace.
+- Private Marketplace.
+- Package Audit.
 
-目标：建立安全的能力分发体系。
+Goal: establish a secure capability distribution system.
 
-## Phase 7：Workbench and Evaluation
+## Phase 7: Workbench and Evaluation
 
-实现：
+Implement:
 
-- Skill Explorer。
-- Tool Explorer。
-- Capability Graph Viewer。
-- Marketplace Browser。
-- Package Manager UI。
-- Discovery Evaluation。
-- RFC-0014 Quality Gate。
+- Skill Explorer.
+- Tool Explorer.
+- Capability Graph Viewer.
+- Marketplace Browser.
+- Package Manager UI.
+- Discovery Evaluation.
+- RFC-0014 Quality Gate.
 
-目标：形成可视化能力管理和质量验证。
+Goal: deliver visual capability management and quality verification.
 
-## Phase 8：Production Ecosystem
+## Phase 8: Production Ecosystem
 
-实现：
+Implement:
 
-- Public Marketplace API。
-- Publisher Portal。
-- Package Signing Infrastructure。
-- Automated Security Scanning。
-- Compatibility Certification。
-- Organization Policy。
-- Multi-tenant Capability Distribution。
+- Public Marketplace API.
+- Publisher Portal.
+- Package Signing Infrastructure.
+- Automated Security Scanning.
+- Compatibility Certification.
+- Organization Policy.
+- Multi-tenant Capability Distribution.
 
-目标：形成可扩展的 Agent Capability Ecosystem。
+Goal: form a scalable Agent Capability Ecosystem.
 
 ---
 
 # 30. Acceptance Criteria
 
-RFC-0016 实现完成后，至少必须满足：
+Once RFC-0016 is implemented, at least the following must be satisfied:
 
-1. 提供统一 Skill Definition Model。
-2. 提供统一 Tool Definition Model。
-3. Skill 和 Tool 具有独立版本。
-4. Definition 遵循 RFC-0008。
-5. 支持 Skill Registry。
-6. 支持 Tool Registry。
-7. 支持 Native Tool Provider。
-8. 支持 Plugin Tool Provider。
-9. 支持 MCP Tool Provider。
-10. 支持 Remote Tool Provider。
-11. 支持 Provider Health Check。
-12. 支持 Tool Contract Validation。
-13. 支持 Skill Discovery。
-14. 支持 Tool Discovery。
-15. 支持 Metadata Search。
-16. 支持 Lexical Search。
-17. 支持 Semantic Search Adapter。
-18. 支持 Discovery Ranking。
-19. Discovery 与 Authorization 明确分离。
-20. 支持 Skill Selection。
-21. 支持 Skill Context Injection。
-22. 支持 Skill Dependencies。
-23. 支持 Tool Dependencies。
-24. 支持 Capability Bundle。
-25. 支持 Capability Graph。
-26. 支持 Dependency Resolution。
-27. 支持 Dependency Conflict Detection。
-28. 支持 Immutable Dependency Lock。
-29. 支持 Capability Requirement Declaration。
-30. Skill 不得自行授予 Capability。
-31. Bundle 不得扩大权限。
-32. Tool Invocation 必须经过 Security Manager。
-33. 支持 Tool Provider Binding。
-34. 支持 Tool Provider Failover。
-35. 支持 Skill Package Manifest。
-36. 支持 Package Hash Verification。
-37. 支持 Package Signature Verification。
-38. 支持 Publisher Identity。
-39. 支持 Package Installation。
-40. 支持 Package Update。
-41. 支持 Package Uninstallation。
-42. 支持 Package Revocation。
-43. 支持 Local Marketplace。
-44. 支持 Private Marketplace。
-45. 支持 Quality Metadata。
-46. 支持 RFC-0011 Evaluation Integration。
-47. 支持 RFC-0014 Testing Integration。
-48. 支持 Agent Runtime Integration。
-49. 支持 Workflow Integration。
-50. 支持 Workbench Capability Management。
-51. 支持 Package Dependency Audit。
-52. 支持 Capability Revocation。
-53. 支持安装包版本固定。
-54. 支持执行历史追踪。
-55. 支持对第三方 Executable Skill 的隔离执行。
+1. Provide a unified Skill Definition Model.
+2. Provide a unified Tool Definition Model.
+3. Skills and Tools have independent versions.
+4. Definitions follow RFC-0008.
+5. Support Skill Registry.
+6. Support Tool Registry.
+7. Support Native Tool Provider.
+8. Support Plugin Tool Provider.
+9. Support MCP Tool Provider.
+10. Support Remote Tool Provider.
+11. Support Provider Health Check.
+12. Support Tool Contract Validation.
+13. Support Skill Discovery.
+14. Support Tool Discovery.
+15. Support Metadata Search.
+16. Support Lexical Search.
+17. Support Semantic Search Adapter.
+18. Support Discovery Ranking.
+19. Discovery and Authorization are clearly separated.
+20. Support Skill Selection.
+21. Support Skill Context Injection.
+22. Support Skill Dependencies.
+23. Support Tool Dependencies.
+24. Support Capability Bundle.
+25. Support Capability Graph.
+26. Support Dependency Resolution.
+27. Support Dependency Conflict Detection.
+28. Support Immutable Dependency Lock.
+29. Support Capability Requirement Declaration.
+30. Skills must not grant Capability on their own.
+31. Bundles must not expand permissions.
+32. Tool Invocation must pass through the Security Manager.
+33. Support Tool Provider Binding.
+34. Support Tool Provider Failover.
+35. Support Skill Package Manifest.
+36. Support Package Hash Verification.
+37. Support Package Signature Verification.
+38. Support Publisher Identity.
+39. Support Package Installation.
+40. Support Package Update.
+41. Support Package Uninstallation.
+42. Support Package Revocation.
+43. Support Local Marketplace.
+44. Support Private Marketplace.
+45. Support Quality Metadata.
+46. Support RFC-0011 Evaluation Integration.
+47. Support RFC-0014 Testing Integration.
+48. Support Agent Runtime Integration.
+49. Support Workflow Integration.
+50. Support Workbench Capability Management.
+51. Support Package Dependency Audit.
+52. Support Capability Revocation.
+53. Support installed package version pinning.
+54. Support execution history tracing.
+55. Support isolated execution of third-party Executable Skills.
 
 ---
 
@@ -3426,56 +3426,56 @@ RFC-0016 实现完成后，至少必须满足：
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Runtime、Plugin、Service Architecture |
-| RFC-0002 | Model Gateway、Tool Calling Protocol |
-| RFC-0003 | Agent Runtime、Context Assembly、Tool Invocation |
-| RFC-0004 | Plugin Packaging、Provider Lifecycle |
+| RFC-0001 | Runtime, Plugin, Service Architecture |
+| RFC-0002 | Model Gateway, Tool Calling Protocol |
+| RFC-0003 | Agent Runtime, Context Assembly, Tool Invocation |
+| RFC-0004 | Plugin Packaging, Provider Lifecycle |
 | RFC-0005 | Multi-Agent Capability Sharing and Delegation |
-| RFC-0006 | Capability Authorization、Execution Security、Trust Boundaries |
-| RFC-0007 | Skill Semantic Retrieval、Knowledge、Memory |
-| RFC-0008 | Skill/Tool/Bundle Definition、DSL、Versioning |
-| RFC-0009 | Package State、Installation Events、Audit、Recovery |
-| RFC-0010 | Live Programming、ASDF Loading、Runtime Update |
-| RFC-0011 | Skill/Tool Evaluation、Quality Metrics |
-| RFC-0012 | Provider Deployment、Worker Discovery、Operations |
-| RFC-0013 | Skill Explorer、Tool Explorer、Marketplace Workbench |
-| RFC-0014 | Package Tests、Contract Tests、Security Tests |
-| RFC-0015 | Workflow References、Dynamic Planning、Activity Binding |
+| RFC-0006 | Capability Authorization, Execution Security, Trust Boundaries |
+| RFC-0007 | Skill Semantic Retrieval, Knowledge, Memory |
+| RFC-0008 | Skill/Tool/Bundle Definition, DSL, Versioning |
+| RFC-0009 | Package State, Installation Events, Audit, Recovery |
+| RFC-0010 | Live Programming, ASDF Loading, Runtime Update |
+| RFC-0011 | Skill/Tool Evaluation, Quality Metrics |
+| RFC-0012 | Provider Deployment, Worker Discovery, Operations |
+| RFC-0013 | Skill Explorer, Tool Explorer, Marketplace Workbench |
+| RFC-0014 | Package Tests, Contract Tests, Security Tests |
+| RFC-0015 | Workflow References, Dynamic Planning, Activity Binding |
 
 ---
 
 # 32. Final Architectural Decisions
 
-RFC-0016 最终确定以下架构决策：
+RFC-0016 finalizes the following architectural decisions:
 
-1. **Skill First-class Object**：Skill 是独立、可版本化、可复用的任务知识和执行规范。
-2. **Tool First-class Object**：Tool 是独立的操作接口，具有明确的 Contract。
-3. **Capability Separation**：Capability 是授权边界，不是 Skill 或 Tool 的附属属性。
-4. **Provider Abstraction**：Tool Definition 与实际 Provider 实现分离。
-5. **Unified Discovery**：本地、Plugin、MCP、Remote Worker 和 Marketplace 统一进入 Discovery Engine。
-6. **Discovery Is Not Authorization**：发现能力不代表获得调用权限。
-7. **Skill Composition**：Skill 可以引用其他 Skill、Tool 和 Workflow。
-8. **Capability Bundle**：多个能力可以形成可版本化、可分发的能力组合。
-9. **Dependency Lock**：生产执行必须固定依赖版本和内容 Hash。
-10. **Immutable Release**：已发布 Package 和 Definition Version 不允许原地覆盖。
-11. **Local-first**：本地 Registry 是运行时能力管理基础，Marketplace 是可选分发服务。
-12. **Marketplace Separation**：Marketplace 不承担运行时授权职责。
-13. **Supply-chain Security**：Package 必须经过完整性、签名、依赖和兼容性验证。
-14. **Untrusted Skill Instructions**：Skill 指令不能覆盖系统安全策略。
-15. **Executable Isolation**：第三方可执行代码必须遵循 RFC-0006。
-16. **Dynamic Discovery**：Agent 可以根据任务动态发现能力，但不能自动安装或授权任意能力。
-17. **Version-bound Execution**：Agent Run 和 Workflow 必须绑定明确的 Skill、Tool Contract 和 Bundle 版本。
-18. **Quality Evidence**：能力质量通过 RFC-0011 和 RFC-0014 提供可追溯证据。
-19. **Workbench Integration**：能力发现、组合、安装、调试和审计统一进入 RFC-0013。
-20. **Modular Monolith First**：初期实现为 Lisp Harness 内部模块，Marketplace 和远程 Provider 按需独立部署。
+1. **Skill First-class Object**: A Skill is independent, versionable, reusable task knowledge and execution specification.
+2. **Tool First-class Object**: A Tool is an independent operation interface with an explicit Contract.
+3. **Capability Separation**: Capability is an authorization boundary, not an attached property of a Skill or Tool.
+4. **Provider Abstraction**: Tool Definition is separated from the actual Provider implementation.
+5. **Unified Discovery**: Local, Plugin, MCP, Remote Worker, and Marketplace sources all enter the Discovery Engine uniformly.
+6. **Discovery Is Not Authorization**: Discovering a capability does not mean obtaining permission to call it.
+7. **Skill Composition**: Skills may reference other Skills, Tools, and Workflows.
+8. **Capability Bundle**: Multiple capabilities can form a versionable, distributable capability combination.
+9. **Dependency Lock**: Production execution must pin dependency versions and content Hashes.
+10. **Immutable Release**: Published Packages and Definition Versions must not be overwritten in place.
+11. **Local-first**: The local Registry is the foundation of runtime capability management; the Marketplace is an optional distribution service.
+12. **Marketplace Separation**: The Marketplace does not assume runtime authorization responsibilities.
+13. **Supply-chain Security**: Packages must undergo integrity, signature, dependency, and compatibility verification.
+14. **Untrusted Skill Instructions**: Skill instructions must not override system security policy.
+15. **Executable Isolation**: Third-party executable code must follow RFC-0006.
+16. **Dynamic Discovery**: Agents may dynamically discover capabilities based on the task, but must not automatically install or authorize arbitrary capabilities.
+17. **Version-bound Execution**: Agent Runs and Workflows must bind explicit Skill, Tool Contract, and Bundle versions.
+18. **Quality Evidence**: Capability quality provides traceable evidence through RFC-0011 and RFC-0014.
+19. **Workbench Integration**: Capability discovery, composition, installation, debugging, and auditing all enter RFC-0013 uniformly.
+20. **Modular Monolith First**: The initial implementation is an internal module of Lisp Harness; the Marketplace and remote Providers are deployed independently on demand.
 
 ---
 
 # 33. Conclusion
 
-RFC-0016 为 Lisp Harness 建立统一的 Agent Capability Management System。
+RFC-0016 establishes a unified Agent Capability Management System for Lisp Harness.
 
-整个能力体系形成如下结构：
+The overall capability system forms the following structure:
 
 ```text
                  Capability Marketplace
@@ -3524,24 +3524,24 @@ RFC-0016 为 Lisp Harness 建立统一的 Agent Capability Management System。
                     Durable Results
 ```
 
-由此形成清晰的职责体系：
+This forms a clear responsibility system:
 
-- **Skill**：告诉 Agent 如何完成一类任务。
-- **Tool**：提供具体可调用的操作。
-- **Provider**：提供 Tool 的实际实现。
-- **Capability**：限定主体可以执行的操作范围。
-- **Bundle**：组合多个可复用能力。
-- **Discovery Engine**：发现和筛选合适能力。
-- **Composition Engine**：解析依赖并构建能力组合。
-- **Package Manager**：安装、升级和管理能力包。
-- **Marketplace**：分发、共享和发现能力。
-- **Security Manager**：决定操作是否被允许。
-- **Workflow Engine**：将这些能力组织成可持久化执行的复杂任务。
+- **Skill**: Tells the Agent how to complete a class of tasks.
+- **Tool**: Provides concrete callable operations.
+- **Provider**: Provides the actual implementation of a Tool.
+- **Capability**: Limits the scope of operations a subject may perform.
+- **Bundle**: Composes multiple reusable capabilities.
+- **Discovery Engine**: Discovers and filters suitable capabilities.
+- **Composition Engine**: Resolves dependencies and builds capability compositions.
+- **Package Manager**: Installs, upgrades, and manages capability packages.
+- **Marketplace**: Distributes, shares, and discovers capabilities.
+- **Security Manager**: Determines whether an operation is permitted.
+- **Workflow Engine**: Organizes these capabilities into complex tasks with durable execution.
 
-最终，Lisp Harness 将从一个拥有 Agent Runtime 和 Workflow Engine 的系统，发展为一个具有开放能力生态的 Lisp-native Agent Platform。
+Ultimately, Lisp Harness will evolve from a system with an Agent Runtime and a Workflow Engine into a Lisp-native Agent Platform with an open capability ecosystem.
 
-其核心闭环为：
+Its core loop is:
 
-**Discover → Select → Compose → Validate → Authorize → Execute → Evaluate → Publish → Reuse。**
+**Discover → Select → Compose → Validate → Authorize → Execute → Evaluate → Publish → Reuse.**
 
-能力可以独立开发、独立测试、独立版本化、独立分发，并在不同 Agent、Workflow 和 Runtime 之间复用，同时保持明确的权限边界和执行审计。
+Capabilities can be independently developed, independently tested, independently versioned, and independently distributed, and reused across different Agents, Workflows, and Runtimes, while maintaining explicit permission boundaries and execution auditing.

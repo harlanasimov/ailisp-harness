@@ -12,29 +12,29 @@
 
 # 1. Abstract
 
-本 RFC 定义 Lisp Harness 的 Multi-Agent Orchestration and Coordination 架构。
+This RFC defines the Multi-Agent Orchestration and Coordination architecture of Lisp Harness.
 
-目标是让多个 Agent 能够在共享 Runtime 中独立运行，并通过统一的 Task、Message、Handoff 和 Coordination Protocol 完成复杂任务。
+The goal is to enable multiple Agents to run independently within a shared Runtime and to complete complex tasks through a unified Task, Message, Handoff, and Coordination Protocol.
 
-系统需要支持：
+The system must support:
 
-1. 多 Agent 实例管理。
-2. Agent 注册与发现。
-3. Agent 身份、角色和能力描述。
-4. 共享 Runtime 与独立 Agent Context。
-5. Task 创建、分解、分配和调度。
-6. Agent-to-Agent 消息通信。
-7. Agent Handoff 和控制权转移。
-8. 多 Agent 协作模式。
-9. Agent Supervisor 和故障恢复。
-10. 并行执行与资源协调。
-11. 结果聚合和冲突解决。
-12. 多 Agent 生命周期管理。
-13. 协作过程的持久化和可观测性。
+1. Multi-Agent instance management.
+2. Agent registration and discovery.
+3. Agent identity, role, and capability description.
+4. Shared Runtime and independent Agent Context.
+5. Task creation, decomposition, assignment, and scheduling.
+6. Agent-to-Agent message communication.
+7. Agent Handoff and control transfer.
+8. Multi-Agent collaboration patterns.
+9. Agent Supervisor and failure recovery.
+10. Parallel execution and resource coordination.
+11. Result aggregation and conflict resolution.
+12. Multi-Agent lifecycle management.
+13. Persistence and observability of the collaboration process.
 
-本 RFC 不要求多个 Agent 使用不同模型。多个 Agent 可以使用相同模型，也可以使用不同的 Model Provider、模型参数、Tools、Memory 和 Execution Backend。
+This RFC does not require multiple Agents to use different models. Multiple Agents may use the same model, or may use different Model Providers, model parameters, Tools, Memory, and Execution Backends.
 
-**Multi-Agent 的核心是多个独立执行主体之间的任务分工和控制流协调，而不是简单增加模型调用次数。**
+**The core of Multi-Agent is the division of work and coordination of control flow among multiple independent execution entities, not simply increasing the number of model calls.**
 
 ---
 
@@ -42,32 +42,32 @@
 
 ## 2.1 Shared Runtime, Independent Agents
 
-多个 Agent 共享基础设施：
+Multiple Agents share infrastructure:
 
-- Runtime Context。
-- Model Gateway。
-- Tool Registry。
-- Memory Service。
-- Execution Backend。
-- Event Bus。
-- Scheduler。
-- Persistence。
-- Security Manager。
-- Observability。
+- Runtime Context.
+- Model Gateway.
+- Tool Registry.
+- Memory Service.
+- Execution Backend.
+- Event Bus.
+- Scheduler.
+- Persistence.
+- Security Manager.
+- Observability.
 
-但每个 Agent 保持独立的：
+However, each Agent maintains an independent:
 
-- Agent Definition。
-- Agent Instance。
-- Agent Context。
-- Agent Run。
-- Capabilities。
-- Working Memory。
-- Conversation History。
-- Budget。
-- Execution State。
+- Agent Definition.
+- Agent Instance.
+- Agent Context.
+- Agent Run.
+- Capabilities.
+- Working Memory.
+- Conversation History.
+- Budget.
+- Execution State.
 
-共享服务不意味着共享内部状态。
+Shared services do not imply shared internal state.
 
 ```text
                    Lisp Harness Runtime
@@ -97,72 +97,72 @@
 
 ## 2.2 Message-based Coordination
 
-Agent 之间通过 Message Protocol 通信。
+Agents communicate through the Message Protocol.
 
-禁止默认直接修改其他 Agent 的内部状态。
+Directly modifying the internal state of other Agents is prohibited by default.
 
-例如，Agent A 不应直接修改 Agent B 的：
+For example, Agent A must not directly modify Agent B's:
 
-- Conversation History。
-- Scratchpad。
-- Internal State。
-- Active Run。
-- Tool Execution State。
+- Conversation History.
+- Scratchpad.
+- Internal State.
+- Active Run.
+- Tool Execution State.
 
-需要共享的信息应通过明确的 Message、Task Result 或共享资源接口传递。
+Information that must be shared should be conveyed through explicit Message, Task Result, or shared resource interfaces.
 
 ## 2.3 Task-oriented Execution
 
-复杂工作应被建模为 Task，而不是一段无限增长的 Agent Conversation。
+Complex work should be modeled as Tasks, rather than as an endlessly growing Agent Conversation.
 
-每个 Task 应具有：
+Each Task should have:
 
-- Task ID。
-- Task Type。
-- Input Schema。
-- Output Schema。
-- Dependencies。
-- Assigned Agent。
-- Execution State。
-- Deadline。
-- Budget。
-- Retry Policy。
-- Result。
-- Error Information。
+- Task ID.
+- Task Type.
+- Input Schema.
+- Output Schema.
+- Dependencies.
+- Assigned Agent.
+- Execution State.
+- Deadline.
+- Budget.
+- Retry Policy.
+- Result.
+- Error Information.
 
-Agent 负责执行任务，Orchestrator 负责管理任务之间的关系。
+Agents are responsible for executing tasks, while the Orchestrator is responsible for managing the relationships between tasks.
 
 ## 2.4 Explicit Control Flow
 
-Agent 之间的协作必须通过明确的控制流操作：
+Collaboration between Agents must use explicit control-flow operations:
 
-- Dispatch。
-- Delegate。
-- Message。
-- Handoff。
-- Await。
-- Join。
-- Cancel。
-- Retry。
-- Escalate。
-- Complete。
+- Dispatch.
+- Delegate.
+- Message.
+- Handoff.
+- Await.
+- Join.
+- Cancel.
+- Retry.
+- Escalate.
+- Complete.
 
-不能仅依靠 Agent 在自然语言中描述“我已经把任务交给另一个 Agent”来代表实际的任务转移。
+Actual task transfer cannot be represented merely by an Agent describing in natural language that "I have handed the task to another Agent".
 
 ## 2.5 Bounded Autonomy
 
-每个 Agent 的自主权必须受到以下约束：
+The autonomy of each Agent must be constrained by:
 
-- Agent Capability。
-- Task Scope。
-- Runtime Policy。
-- Budget。
-- Deadline。
-- Tool Authorization。
-- Delegation Policy。
-- Recursion Depth。
+- Agent Capability.
+- Task Scope.
+- Runtime Policy.
+- Budget.
+- Deadline.
+- Tool Authorization.
+- Delegation Policy.
+- Recursion Depth.
 
-Agent 可以提出任务分解和委派建议，但是否允许委派由 Orchestrator Policy 决定。
+An Agent may propose task decompositions and delegation suggestions, but whether delegation is permitted is decided by Orchestrator Policy.
 
 ---
 
@@ -170,78 +170,78 @@ Agent 可以提出任务分解和委派建议，但是否允许委派由 Orchest
 
 ## 3.1 In Scope
 
-本 RFC 定义：
+This RFC defines:
 
-- Multi-Agent Runtime。
-- Agent Registry。
-- Agent Descriptor。
-- Agent Group。
-- Agent Supervisor。
-- Task Graph。
-- Task Scheduler。
-- Task Assignment。
-- Agent Message Protocol。
-- Message Router。
-- Handoff。
-- Delegation。
-- Coordination Strategies。
-- Parallel Execution。
-- Result Aggregation。
-- Conflict Resolution。
-- Shared Resource Coordination。
-- Failure Recovery。
-- Multi-Agent Persistence。
-- Observability。
+- Multi-Agent Runtime.
+- Agent Registry.
+- Agent Descriptor.
+- Agent Group.
+- Agent Supervisor.
+- Task Graph.
+- Task Scheduler.
+- Task Assignment.
+- Agent Message Protocol.
+- Message Router.
+- Handoff.
+- Delegation.
+- Coordination Strategies.
+- Parallel Execution.
+- Result Aggregation.
+- Conflict Resolution.
+- Shared Resource Coordination.
+- Failure Recovery.
+- Multi-Agent Persistence.
+- Observability.
 
 ## 3.2 Out of Scope
 
-| 领域 | 规范 |
+| Area | Specification |
 |---|---|
-| 单个 Agent 生命周期和 Agent Loop | RFC-0003 |
-| Plugin Packaging 和 Lifecycle | RFC-0004 |
-| Model Provider 和 Message IR | RFC-0002 |
-| Tool 执行与权限 | Tool Runtime / RFC-0006 |
-| Memory 数据模型 | RFC-0007 |
-| Execution Backend 安全隔离 | RFC-0006 |
-| DSL 和宏 | RFC-0008 |
-| 持久化和恢复 | RFC-0009 |
+| Single-Agent lifecycle and Agent Loop | RFC-0003 |
+| Plugin Packaging and Lifecycle | RFC-0004 |
+| Model Provider and Message IR | RFC-0002 |
+| Tool execution and permissions | Tool Runtime / RFC-0006 |
+| Memory data model | RFC-0007 |
+| Execution Backend security isolation | RFC-0006 |
+| DSL and macros | RFC-0008 |
+| Persistence and recovery | RFC-0009 |
 
-本 RFC 定义多 Agent 协作层，不重新实现单 Agent Runtime。
+This RFC defines the Multi-Agent collaboration layer and does not reimplement the single-Agent Runtime.
 
 ---
 
 # 4. Terminology
 
-| 名称 | 定义 |
+| Term | Definition |
 |---|---|
-| Agent | 独立的智能执行主体 |
-| Agent Instance | Agent Definition 的运行实例 |
-| Agent Group | 一组具有明确协作关系的 Agent |
-| Agent Supervisor | 管理 Agent 运行和故障恢复的组件 |
-| Orchestrator | 负责协调多个 Agent 和 Task 的控制组件 |
-| Coordinator | 负责某个协作任务的协调角色 |
-| Task | 一个有明确目标和结果的工作单元 |
-| Task Graph | Task 之间的依赖关系图 |
-| Task DAG | 无循环依赖的有向任务图 |
-| Task Assignment | Task 与 Agent 的分配关系 |
-| Message | Agent 之间的结构化通信消息 |
-| Message Router | 消息路由组件 |
-| Handoff | Agent 之间的显式控制权转移 |
-| Delegation | Agent 将子任务委托给其他 Agent |
-| Join | 等待多个并行 Task 的结果 |
-| Aggregation | 将多个结果合并为统一结果 |
-| Shared Context | 多个 Agent 可以访问的受控共享信息 |
-| Agent Session | 一次多 Agent 协作会话 |
-| Workflow | 描述任务执行流程的可执行结构 |
+| Agent | An independent intelligent execution entity |
+| Agent Instance | A running instance of an Agent Definition |
+| Agent Group | A set of Agents with an explicit collaboration relationship |
+| Agent Supervisor | A component that manages Agent operation and failure recovery |
+| Orchestrator | A control component responsible for coordinating multiple Agents and Tasks |
+| Coordinator | The coordination role responsible for a specific collaborative task |
+| Task | A unit of work with an explicit objective and result |
+| Task Graph | A dependency graph among Tasks |
+| Task DAG | A directed task graph without cyclic dependencies |
+| Task Assignment | The assignment relationship between a Task and an Agent |
+| Message | A structured communication message between Agents |
+| Message Router | A message routing component |
+| Handoff | An explicit transfer of control between Agents |
+| Delegation | An Agent entrusting a subtask to another Agent |
+| Join | Waiting for the results of multiple parallel Tasks |
+| Aggregation | Merging multiple results into a unified result |
+| Shared Context | Controlled shared information accessible to multiple Agents |
+| Agent Session | A single multi-Agent collaboration session |
+| Workflow | An executable structure describing the task execution flow |
 
-必须区分：
+The following must be distinguished:
 
-- Agent：谁执行工作。
-- Task：需要完成什么工作。
-- Run：某个 Agent 的一次执行。
-- Message：Agent 如何通信。
-- Workflow：Task 按什么流程组织。
-- Orchestrator：谁负责协调。
+- Agent: who performs the work.
+- Task: what work needs to be done.
+- Run: a single execution of an Agent.
+- Message: how Agents communicate.
+- Workflow: the flow by which Tasks are organized.
+- Orchestrator: who is responsible for coordination.
 
 ---
 
@@ -249,7 +249,7 @@ Agent 可以提出任务分解和委派建议，但是否允许委派由 Orchest
 
 ## 5.1 Main Components
 
-Multi-Agent Runtime 由以下组件组成：
+The Multi-Agent Runtime consists of the following components:
 
 ```text
                  Multi-Agent Runtime
@@ -281,35 +281,35 @@ Multi-Agent Runtime 由以下组件组成：
 
 ### Agent Registry
 
-管理 Agent Definition、Agent Instance、Agent Capability 和 Agent Availability。
+Manages Agent Definition, Agent Instance, Agent Capability, and Agent Availability.
 
 ### Agent Factory
 
-根据 Agent Definition 创建 Agent Instance。
+Creates Agent Instances from Agent Definitions.
 
 ### Task Coordinator
 
-负责任务分解、分配、依赖管理和结果聚合。
+Responsible for task decomposition, assignment, dependency management, and result aggregation.
 
 ### Task Scheduler
 
-负责执行队列、并行度、优先级和资源调度。
+Responsible for execution queues, concurrency, priority, and resource scheduling.
 
 ### Message Router
 
-负责消息投递、路由、关联和可靠性。
+Responsible for message delivery, routing, correlation, and reliability.
 
 ### Agent Supervisor
 
-负责 Agent 健康状态、运行监控、异常恢复和生命周期管理。
+Responsible for Agent health status, run monitoring, exception recovery, and lifecycle management.
 
 ### Orchestrator
 
-负责整个多 Agent 协作流程的控制。
+Responsible for controlling the entire multi-Agent collaboration flow.
 
 ### Agent Runtime
 
-每个 Agent 的实际执行引擎，由 RFC-0003 定义。
+The actual execution engine of each Agent, defined by RFC-0003.
 
 ---
 
@@ -317,7 +317,7 @@ Multi-Agent Runtime 由以下组件组成：
 
 ## 6.1 Agent Descriptor
 
-Agent 必须具有机器可读的能力描述。
+An Agent must have a machine-readable capability description.
 
 ```lisp
 (defclass agent-descriptor ()
@@ -362,7 +362,7 @@ Agent 必须具有机器可读的能力描述。
     :reader agent-descriptor-metadata)))
 ```
 
-Descriptor 是发现和选择 Agent 的基础，不包含 Agent 的私有运行状态。
+A Descriptor is the basis for discovering and selecting Agents and does not contain an Agent's private runtime state.
 
 ## 6.2 Agent Registry
 
@@ -381,7 +381,7 @@ Descriptor 是发现和选择 Agent 的基础，不包含 Agent 的私有运行�
     :reader agent-registry-lock)))
 ```
 
-核心接口：
+Core interfaces:
 
 ```lisp
 (defgeneric register-agent-definition (registry definition))
@@ -405,21 +405,21 @@ Descriptor 是发现和选择 Agent 的基础，不包含 Agent 的私有运行�
 
 ## 6.3 Agent Selection
 
-Agent Selection 根据以下因素决定目标 Agent：
+Agent Selection determines the target Agent based on the following factors:
 
-1. Task Type。
-2. Required Capabilities。
-3. Agent Availability。
-4. Agent State。
-5. Current Load。
-6. Resource Requirements。
-7. Execution Budget。
-8. Security Policy。
-9. Routing Policy。
+1. Task Type.
+2. Required Capabilities.
+3. Agent Availability.
+4. Agent State.
+5. Current Load.
+6. Resource Requirements.
+7. Execution Budget.
+8. Security Policy.
+9. Routing Policy.
 
-Agent 选择不能仅依赖自然语言描述的相似度。
+Agent selection must not rely solely on similarity of natural-language descriptions.
 
-语义匹配可以作为候选发现机制，但最终必须经过 Capability 和 Policy Validation。
+Semantic matching may serve as a candidate discovery mechanism, but the final choice must pass Capability and Policy Validation.
 
 ---
 
@@ -427,7 +427,7 @@ Agent 选择不能仅依赖自然语言描述的相似度。
 
 ## 7.1 Definition
 
-Agent Group 是一组具有明确协作边界的 Agent。
+An Agent Group is a set of Agents with an explicit collaboration boundary.
 
 ```lisp
 (defclass agent-group ()
@@ -462,25 +462,25 @@ Agent Group 是一组具有明确协作边界的 Agent。
 
 ## 7.2 Group Types
 
-初始支持：
+Initially supported:
 
-- Static Group：成员固定。
-- Dynamic Group：根据任务动态选择成员。
-- Hierarchical Group：存在 Coordinator 和 Worker 层级。
-- Peer Group：成员之间对等协作。
+- Static Group: membership is fixed.
+- Dynamic Group: members are selected dynamically based on the task.
+- Hierarchical Group: a Coordinator and Worker hierarchy exists.
+- Peer Group: members collaborate as peers.
 
 ## 7.3 Group Membership
 
-成员关系必须明确：
+Membership relationships must be explicit:
 
-- Agent ID。
-- Agent Role。
-- Group Membership。
-- Allowed Capabilities。
-- Communication Policy。
-- Task Assignment Policy。
+- Agent ID.
+- Agent Role.
+- Group Membership.
+- Allowed Capabilities.
+- Communication Policy.
+- Task Assignment Policy.
 
-一个 Agent 可以属于多个 Group，但其不同 Group 的权限不能自动合并成更高权限。
+An Agent may belong to multiple Groups, but its permissions in different Groups must not automatically merge into higher permissions.
 
 ## 7.4 Group Lifecycle
 
@@ -503,15 +503,15 @@ STOPPED
 DISPOSED
 ```
 
-Group 的停止不必然销毁成员 Agent。
+Stopping a Group does not necessarily destroy its member Agents.
 
-Group 对 Agent 的生命周期控制必须由 Group Policy 明确决定。
+The Group's lifecycle control over its Agents must be explicitly determined by Group Policy.
 
 ---
 
 # 8. Task Model
 
-Task 是 Multi-Agent 系统最重要的协作抽象。
+Task is the most important collaboration abstraction in the Multi-Agent system.
 
 ## 8.1 Task Object
 
@@ -610,7 +610,7 @@ CANCELLED
 REJECTED
 ```
 
-合法转换：
+Valid transitions:
 
 | From | To |
 |---|---|
@@ -628,13 +628,13 @@ REJECTED
 | WAITING | FAILED |
 | WAITING | CANCELLED |
 
-所有状态转换必须通过统一的 `transition-task-state`。
+All state transitions must go through the unified `transition-task-state`.
 
-非法状态转换必须触发 Condition。
+An illegal state transition must signal a Condition.
 
 ## 8.3 Task Hierarchy
 
-复杂任务可以分解为子任务：
+Complex tasks can be decomposed into subtasks:
 
 ```text
 Root Task
@@ -649,13 +649,13 @@ Root Task
    +---- Task C
 ```
 
-Task Parent 和 Child 之间必须保持明确关系。
+The relationship between Task Parent and Child must remain explicit.
 
-子任务完成后，父任务根据其 Aggregation Policy 判断是否可以继续。
+After a subtask completes, the parent task decides whether it can proceed according to its Aggregation Policy.
 
 ## 8.4 Task DAG
 
-任务之间可以建立依赖关系：
+Dependencies can be established between tasks:
 
 ```text
 Task A --------+
@@ -669,13 +669,13 @@ Task B --------+
 Task D ------------------> Task E
 ```
 
-Scheduler 只能执行所有必需依赖均已完成的 Task。
+The Scheduler may only execute Tasks whose required dependencies have all completed.
 
-Task Graph 默认必须是 DAG。
+The Task Graph must be a DAG by default.
 
-循环依赖必须在执行前检测并拒绝。
+Cyclic dependencies must be detected and rejected before execution.
 
-未来可以支持显式 Loop Workflow，但循环必须有终止条件、迭代预算和最大执行次数，不能通过普通 Task Dependency 隐式实现。
+Explicit Loop Workflows may be supported in the future, but loops must have termination conditions, iteration budgets, and maximum execution counts, and must not be implemented implicitly through ordinary Task Dependencies.
 
 ---
 
@@ -683,27 +683,27 @@ Task Graph 默认必须是 DAG。
 
 ## 9.1 Responsibilities
 
-Task Coordinator 负责：
+The Task Coordinator is responsible for:
 
-- 创建 Task。
-- 分解 Task。
-- 建立依赖关系。
-- 选择执行 Agent。
-- 创建 Task Assignment。
-- 监控执行状态。
-- 处理失败和重试。
-- 聚合 Task Result。
-- 判断 Root Task 是否完成。
+- Creating Tasks.
+- Decomposing Tasks.
+- Establishing dependencies.
+- Selecting execution Agents.
+- Creating Task Assignments.
+- Monitoring execution status.
+- Handling failures and retries.
+- Aggregating Task Results.
+- Determining whether the Root Task is complete.
 
-Coordinator 可以由专门的 Agent 实现，也可以由确定性程序实现。
+The Coordinator may be implemented by a dedicated Agent or by a deterministic program.
 
-**推荐默认使用确定性 Orchestrator 管理执行控制流，LLM Agent 负责提出任务分解、选择建议和结果解释。**
+**It is recommended to use a deterministic Orchestrator by default to manage execution control flow, with LLM Agents proposing task decompositions, selection suggestions, and result interpretation.**
 
-不能让 LLM 输出直接决定未经验证的任务执行和权限分配。
+LLM output must not directly determine unvalidated task execution and permission allocation.
 
 ## 9.2 Task Decomposition
 
-任务分解接口：
+Task decomposition interfaces:
 
 ```lisp
 (defgeneric decompose-task (coordinator task context))
@@ -713,7 +713,7 @@ Coordinator 可以由专门的 Agent 实现，也可以由确定性程序实现�
 (defgeneric commit-task-plan (coordinator plan))
 ```
 
-任务分解结果：
+Task decomposition result:
 
 ```lisp
 (defstruct task-plan
@@ -726,16 +726,16 @@ Coordinator 可以由专门的 Agent 实现，也可以由确定性程序实现�
   metadata)
 ```
 
-Task Plan 必须经过：
+A Task Plan must undergo:
 
-1. Schema Validation。
-2. Dependency Validation。
-3. Cycle Detection。
-4. Capability Validation。
-5. Budget Validation。
-6. Policy Validation。
+1. Schema Validation.
+2. Dependency Validation.
+3. Cycle Detection.
+4. Capability Validation.
+5. Budget Validation.
+6. Policy Validation.
 
-只有验证通过后才能提交执行。
+Only after validation passes may it be committed for execution.
 
 ## 9.3 Assignment
 
@@ -752,9 +752,9 @@ Task Plan 必须经过：
   idempotency-key)
 ```
 
-一个 Task 默认只有一个 Active Assignment。
+A Task has only one Active Assignment by default.
 
-需要并行竞争、投票或多模型评审时，应创建多个独立的 Child Task，而不是让一个 Task 被多个 Agent 同时修改。
+When parallel competition, voting, or multi-model review is required, multiple independent Child Tasks should be created rather than allowing a single Task to be modified simultaneously by multiple Agents.
 
 ---
 
@@ -762,29 +762,29 @@ Task Plan 必须经过：
 
 ## 10.1 Responsibilities
 
-Scheduler 管理：
+The Scheduler manages:
 
-- Ready Queue。
-- Priority Queue。
-- Concurrency Limits。
-- Resource Constraints。
-- Deadline。
-- Retry。
-- Cancellation。
-- Waiting Tasks。
-- Agent Availability。
+- Ready Queue.
+- Priority Queue.
+- Concurrency Limits.
+- Resource Constraints.
+- Deadline.
+- Retry.
+- Cancellation.
+- Waiting Tasks.
+- Agent Availability.
 
 ## 10.2 Scheduling Policy
 
-初始实现支持：
+The initial implementation supports:
 
-- FIFO。
-- Priority-based。
-- Capability-based。
-- Deadline-aware。
-- Resource-aware。
+- FIFO.
+- Priority-based.
+- Capability-based.
+- Deadline-aware.
+- Resource-aware.
 
-推荐采用：
+Recommended:
 
 ```text
 Task Priority
@@ -807,23 +807,23 @@ Assignment
 
 ## 10.3 Concurrency Limits
 
-必须设置：
+The following must be configured:
 
-- Runtime 最大活动 Agent 数量。
-- Runtime 最大活动 Task 数量。
-- Agent 最大并发 Run 数量。
-- Agent Group 最大并发 Task 数量。
-- Tool 最大并发调用数量。
-- Model Gateway 最大并发请求数量。
-- Execution Backend 最大并发执行数量。
+- Maximum number of active Agents in the Runtime.
+- Maximum number of active Tasks in the Runtime.
+- Maximum number of concurrent Runs per Agent.
+- Maximum number of concurrent Tasks per Agent Group.
+- Maximum number of concurrent Tool calls.
+- Maximum number of concurrent Model Gateway requests.
+- Maximum number of concurrent Execution Backend executions.
 
-这些限制应由 Scheduler 和各资源服务共同执行。
+These limits should be enforced jointly by the Scheduler and each resource service.
 
-不能仅通过 Agent Prompt 要求模型控制并发。
+Concurrency must not be controlled solely by asking the model to limit it through Agent Prompts.
 
 ## 10.4 Resource Reservation
 
-Task 可以声明资源需求：
+A Task may declare resource requirements:
 
 ```lisp
 (defstruct task-resource-requirements
@@ -836,16 +836,16 @@ Task 可以声明资源需求：
   network-access)
 ```
 
-Scheduler 在分配前进行资源检查。
+The Scheduler performs resource checks before assignment.
 
-资源不足时：
+When resources are insufficient:
 
-- 保留在队列。
-- 降低优先级。
-- 重新选择 Agent。
-- 拒绝任务。
+- Keep in the queue.
+- Lower priority.
+- Re-select an Agent.
+- Reject the task.
 
-具体策略由 Scheduling Policy 决定。
+The specific policy is determined by the Scheduling Policy.
 
 ---
 
@@ -853,15 +853,15 @@ Scheduler 在分配前进行资源检查。
 
 ## 11.1 Design
 
-Agent 间通信使用独立的结构化 Message Protocol。
+Inter-Agent communication uses an independent structured Message Protocol.
 
-该协议与 RFC-0002 的 Model Message IR 不同。
+This protocol is different from the Model Message IR of RFC-0002.
 
-RFC-0002 定义模型输入输出消息。
+RFC-0002 defines model input/output messages.
 
-RFC-0005 定义 Agent 之间的控制消息和协作消息。
+RFC-0005 defines control messages and collaboration messages between Agents.
 
-两者可以通过明确的 Adapter 转换，但不能直接混为一套数据结构。
+The two can be converted through explicit Adapters, but must not be mixed into a single data structure.
 
 ## 11.2 Message Object
 
@@ -890,30 +890,30 @@ RFC-0005 定义 Agent 之间的控制消息和协作消息。
 
 ## 11.3 Message Types
 
-初始支持：
+Initially supported:
 
-| Type | 作用 |
+| Type | Purpose |
 |---|---|
-| `:request` | 请求其他 Agent 执行工作 |
-| `:response` | 返回请求结果 |
-| `:inform` | 通知信息 |
-| `:delegate` | 委派子任务 |
-| `:handoff` | 转移控制权 |
-| `:accept` | 接受任务 |
-| `:reject` | 拒绝任务 |
-| `:progress` | 进度通知 |
-| `:question` | 请求补充信息 |
-| `:cancel` | 取消任务 |
-| `:interrupt` | 中断执行 |
-| `:error` | 错误通知 |
-| `:result` | 最终结果 |
-| `:ack` | 消息确认 |
+| `:request` | Request another Agent to perform work |
+| `:response` | Return the result of a request |
+| `:inform` | Notify information |
+| `:delegate` | Delegate a subtask |
+| `:handoff` | Transfer control |
+| `:accept` | Accept a task |
+| `:reject` | Reject a task |
+| `:progress` | Progress notification |
+| `:question` | Request additional information |
+| `:cancel` | Cancel a task |
+| `:interrupt` | Interrupt execution |
+| `:error` | Error notification |
+| `:result` | Final result |
+| `:ack` | Message acknowledgement |
 
 ## 11.4 Message Payload
 
-Payload 必须具有明确 Schema。
+The Payload must have an explicit Schema.
 
-示例：
+Example:
 
 ```lisp
 (make-agent-message
@@ -928,36 +928,36 @@ Payload 必须具有明确 Schema。
    :input-reference "artifact://research/001"))
 ```
 
-实际持久化和跨进程传输时应使用版本化 DTO。
+For actual persistence and cross-process transport, versioned DTOs should be used.
 
-不能将任意 CLOS Object 直接作为网络消息传输。
+Arbitrary CLOS Objects must not be transmitted directly as network messages.
 
 ## 11.5 Message Delivery Semantics
 
-初始版本采用：
+The initial version adopts:
 
-- At-least-once Delivery。
-- Idempotent Message Handling。
-- Explicit Acknowledgement。
-- Correlation ID。
-- Message Expiration。
-- Duplicate Detection。
+- At-least-once Delivery.
+- Idempotent Message Handling.
+- Explicit Acknowledgement.
+- Correlation ID.
+- Message Expiration.
+- Duplicate Detection.
 
-不承诺 Exactly-once Delivery。
+Exactly-once Delivery is not guaranteed.
 
-消息接收端必须能够识别重复消息。
+The message recipient must be able to identify duplicate messages.
 
 ## 11.6 Message Ordering
 
-消息顺序只在明确的 Ordering Scope 内保证。
+Message ordering is guaranteed only within an explicit Ordering Scope.
 
-推荐：
+Recommended:
 
-- 同一个 Conversation ID：按 Sequence 排序。
-- 同一个 Task ID：按 Task Event Sequence 排序。
-- 不同 Task：不保证全局顺序。
+- Same Conversation ID: ordered by Sequence.
+- Same Task ID: ordered by Task Event Sequence.
+- Different Tasks: no global ordering guarantee.
 
-跨 Agent 的全局事件顺序应由 Event Log 的持久化序列或逻辑顺序信息表达，而不是依赖线程执行顺序。
+Global event ordering across Agents should be expressed through the persistent sequence or logical ordering information of the Event Log, rather than depending on thread execution order.
 
 ---
 
@@ -965,33 +965,33 @@ Payload 必须具有明确 Schema。
 
 ## 12.1 Responsibilities
 
-Message Router 负责：
+The Message Router is responsible for:
 
-1. Agent 地址解析。
-2. Group 地址解析。
-3. Message Validation。
-4. Capability Validation。
-5. Message Delivery。
-6. Acknowledgement。
-7. Retry。
-8. Duplicate Detection。
-9. Expiration。
-10. Correlation。
-11. Dead Letter Handling。
+1. Agent address resolution.
+2. Group address resolution.
+3. Message Validation.
+4. Capability Validation.
+5. Message Delivery.
+6. Acknowledgement.
+7. Retry.
+8. Duplicate Detection.
+9. Expiration.
+10. Correlation.
+11. Dead Letter Handling.
 
 ## 12.2 Routing Targets
 
-支持：
+Supported:
 
-- Direct Agent Routing。
-- Group Routing。
-- Task-based Routing。
-- Capability-based Routing。
-- Coordinator Routing。
-- Broadcast。
-- Multicast。
+- Direct Agent Routing.
+- Group Routing.
+- Task-based Routing.
+- Capability-based Routing.
+- Coordinator Routing.
+- Broadcast.
+- Multicast.
 
-Broadcast 和 Multicast 必须受到权限和消息范围限制，不能默认向所有 Agent 广播。
+Broadcast and Multicast must be restricted by permissions and message scope; broadcasting to all Agents must not be the default.
 
 ## 12.3 Routing API
 
@@ -1016,9 +1016,9 @@ Broadcast 和 Multicast 必须受到权限和消息范围限制，不能默认�
 
 ## 12.4 Router Architecture
 
-初始版本不需要独立消息服务器。
+The initial version does not require an independent message server.
 
-可以基于 RFC-0001 Event Bus 和 PostgreSQL Message Store 实现：
+It can be implemented based on the RFC-0001 Event Bus and a PostgreSQL Message Store:
 
 ```text
 Agent A
@@ -1036,9 +1036,9 @@ Message Router
 Agent B
 ```
 
-当系统扩展到多个进程和远程 Worker 时，可以将 Message Transport 替换为 NATS、RabbitMQ 或其他消息系统。
+When the system scales to multiple processes and remote Workers, the Message Transport can be replaced with NATS, RabbitMQ, or another messaging system.
 
-Agent Message Protocol 不应依赖某个特定消息中间件。
+The Agent Message Protocol must not depend on any specific message middleware.
 
 ---
 
@@ -1046,11 +1046,11 @@ Agent Message Protocol 不应依赖某个特定消息中间件。
 
 ## 13.1 Delegation
 
-Delegation 表示 Agent 将一个子任务委托给其他 Agent。
+Delegation means that an Agent entrusts a subtask to another Agent.
 
-Delegation 不必然转移父 Agent 的控制权。
+Delegation does not necessarily transfer control of the parent Agent.
 
-例如：
+For example:
 
 ```text
 Coordinator Agent
@@ -1064,15 +1064,15 @@ Coordinator Agent
        +---- Aggregate
 ```
 
-父 Agent 可以继续执行其他工作，也可以进入等待状态。
+The parent Agent may continue performing other work or enter a waiting state.
 
-Delegation 必须创建正式的 Task Assignment。
+Delegation must create a formal Task Assignment.
 
 ## 13.2 Handoff
 
-Handoff 表示执行控制权从一个 Agent Run 转移到另一个 Agent Run。
+Handoff means the transfer of execution control from one Agent Run to another Agent Run.
 
-Handoff 必须遵循 RFC-0003。
+Handoff must follow RFC-0003.
 
 ```text
 Agent A Run
@@ -1121,34 +1121,34 @@ Resume Agent A (if requested)
   idempotency-key)
 ```
 
-必须遵守：
+The following must be obeyed:
 
-- 只传递完成目标所必需的信息。
-- 不默认复制整个 Agent Context。
-- 不默认传递 Secret。
-- 不自动继承来源 Agent 的全部 Capability。
-- 目标 Agent 必须重新进行权限验证。
-- Handoff 必须具有明确的接受、拒绝和超时语义。
-- 父 Run 的恢复必须基于 Checkpoint。
+- Pass only the information necessary to accomplish the objective.
+- Do not copy the entire Agent Context by default.
+- Do not pass Secrets by default.
+- Do not automatically inherit all Capabilities of the source Agent.
+- The target Agent must undergo permission verification again.
+- Handoff must have explicit acceptance, rejection, and timeout semantics.
+- Resuming the parent Run must be based on a Checkpoint.
 
 ## 13.4 Handoff vs Delegation
 
-| 对比 | Delegation | Handoff |
+| Aspect | Delegation | Handoff |
 |---|---|---|
-| 是否创建子任务 | 是 | 通常创建或关联任务 |
-| 来源 Agent 是否继续运行 | 可以 | 默认暂停 |
-| 控制权是否转移 | 不一定 | 是 |
-| 是否需要 Checkpoint | 视情况 | 必须 |
-| 是否返回结果 | 通常需要 | 根据 Contract |
-| 是否恢复来源 Run | 不一定 | 可选 |
+| Creates a subtask | Yes | Usually creates or associates a task |
+| Source Agent continues running | May | Paused by default |
+| Control is transferred | Not necessarily | Yes |
+| Requires a Checkpoint | Depends | Mandatory |
+| Returns a result | Usually required | Per Contract |
+| Resumes the source Run | Not necessarily | Optional |
 
 ---
 
 # 14. Coordination Strategies
 
-多 Agent 不应该只有一种固定协作模式。
+Multi-Agent collaboration must not be limited to a single fixed collaboration pattern.
 
-RFC-0005 定义统一的 Coordination Strategy Interface。
+RFC-0005 defines a unified Coordination Strategy Interface.
 
 ## 14.1 Strategy Interface
 
@@ -1177,7 +1177,7 @@ RFC-0005 定义统一的 Coordination Strategy Interface。
 
 ## 14.2 Sequential
 
-顺序执行。
+Sequential execution.
 
 ```text
 Agent A
@@ -1192,22 +1192,22 @@ Agent C
 Final Result
 ```
 
-适用：
+Applicable to:
 
-- Research Pipeline。
-- Code Review Pipeline。
-- Multi-stage Analysis。
-- Sequential Validation。
+- Research Pipeline.
+- Code Review Pipeline.
+- Multi-stage Analysis.
+- Sequential Validation.
 
-特点：
+Characteristics:
 
-- 容易调试。
-- 执行顺序明确。
-- 适合存在强依赖的工作。
+- Easy to debug.
+- Explicit execution order.
+- Suitable for work with strong dependencies.
 
 ## 14.3 Parallel
 
-并行执行。
+Parallel execution.
 
 ```text
            Coordinator
@@ -1223,18 +1223,18 @@ Final Result
            Aggregator
 ```
 
-适用：
+Applicable to:
 
-- 多来源研究。
-- 多角度分析。
-- 独立子任务。
-- 并行数据处理。
+- Multi-source research.
+- Multi-perspective analysis.
+- Independent subtasks.
+- Parallel data processing.
 
-必须设置并发和预算限制。
+Concurrency and budget limits must be configured.
 
 ## 14.4 Hierarchical
 
-层级协作。
+Hierarchical collaboration.
 
 ```text
              Coordinator
@@ -1249,17 +1249,17 @@ Final Result
     Agent   Agent     Agent   Agent
 ```
 
-适用：
+Applicable to:
 
-- 复杂任务分解。
-- 多阶段工作流。
-- 大规模 Agent Team。
+- Complex task decomposition.
+- Multi-stage workflows.
+- Large-scale Agent Teams.
 
-Coordinator 负责调度，Team Lead 负责局部协调。
+The Coordinator is responsible for scheduling, and Team Leads are responsible for local coordination.
 
 ## 14.5 Supervisor-Worker
 
-Supervisor 分配任务，Worker 独立执行。
+The Supervisor assigns tasks, and Workers execute independently.
 
 ```text
             Supervisor
@@ -1274,18 +1274,18 @@ Supervisor 分配任务，Worker 独立执行。
             Supervisor
 ```
 
-适用：
+Applicable to:
 
-- 可并行任务。
-- 批量处理。
-- 代码生成与测试。
-- 数据分析。
+- Parallelizable tasks.
+- Batch processing.
+- Code generation and testing.
+- Data analysis.
 
-Supervisor 不应在没有明确收益的情况下反复重新规划所有任务。
+The Supervisor should not repeatedly re-plan all tasks without a clear benefit.
 
 ## 14.6 Debate / Review
 
-多个 Agent 独立提出结论，再通过评审流程进行验证。
+Multiple Agents independently propose conclusions, which are then validated through a review process.
 
 ```text
           Problem
@@ -1303,18 +1303,18 @@ Supervisor 不应在没有明确收益的情况下反复重新规划所有任务
           Final Result
 ```
 
-适用：
+Applicable to:
 
-- 复杂技术方案评估。
-- 风险分析。
-- 代码审查。
-- 多假设验证。
+- Evaluation of complex technical solutions.
+- Risk analysis.
+- Code review.
+- Multi-hypothesis validation.
 
-必须避免把多个使用相同模型、相同上下文和相同检索来源的 Agent 误认为独立证据。
+It must be avoided to mistake multiple Agents that use the same model, the same context, and the same retrieval sources for independent evidence.
 
 ## 14.7 Blackboard
 
-多个 Agent 通过受控的共享工作区协作。
+Multiple Agents collaborate through a controlled shared workspace.
 
 ```text
        Agent A
@@ -1330,35 +1330,35 @@ Supervisor 不应在没有明确收益的情况下反复重新规划所有任务
        Agent C
 ```
 
-Blackboard 保存结构化中间产物，而不是任意共享内部 Scratchpad。
+The Blackboard stores structured intermediate artifacts, not arbitrary shared internal Scratchpads.
 
-每个 Artifact 必须具有：
+Each Artifact must have:
 
-- ID。
-- Version。
-- Owner。
-- Access Policy。
-- Schema。
-- Provenance。
-- Created At。
-- Updated At。
+- ID.
+- Version.
+- Owner.
+- Access Policy.
+- Schema.
+- Provenance.
+- Created At.
+- Updated At.
 
-更新必须使用版本检查或其他并发控制机制。
+Updates must use version checks or other concurrency control mechanisms.
 
 ## 14.8 Dynamic Collaboration
 
-Orchestrator 根据任务状态动态调整参与 Agent。
+The Orchestrator dynamically adjusts participating Agents based on task state.
 
-允许：
+Allowed:
 
-- 增加 Agent。
-- 移除空闲 Agent。
-- 重新分配任务。
-- 提升优先级。
-- 触发人工审批。
-- 更改 Aggregation Policy。
+- Adding Agents.
+- Removing idle Agents.
+- Reassigning tasks.
+- Raising priority.
+- Triggering human approval.
+- Changing the Aggregation Policy.
 
-但动态变化必须留下可审计记录。
+However, dynamic changes must leave an auditable record.
 
 ---
 
@@ -1366,21 +1366,21 @@ Orchestrator 根据任务状态动态调整参与 Agent。
 
 ## 15.1 Aggregation Model
 
-多个 Task 完成后，Coordinator 根据 Aggregation Policy 汇总结果。
+After multiple Tasks complete, the Coordinator aggregates the results according to the Aggregation Policy.
 
 ```lisp
 (defgeneric aggregate-results (aggregator tasks context))
 ```
 
-初始支持：
+Initially supported:
 
-- Concatenate。
-- Structured Merge。
-- Priority Selection。
-- Voting。
-- Consensus。
-- Reviewer Approval。
-- Custom Aggregator。
+- Concatenate.
+- Structured Merge.
+- Priority Selection.
+- Voting.
+- Consensus.
+- Reviewer Approval.
+- Custom Aggregator.
 
 ## 15.2 Result Object
 
@@ -1400,36 +1400,36 @@ Orchestrator 根据任务状态动态调整参与 Agent。
   metadata)
 ```
 
-Confidence 是 Agent 自报或策略计算的辅助信息，不是经过校准的概率保证。
+Confidence is auxiliary information either self-reported by Agents or computed by policy; it is not a calibrated probability guarantee.
 
-不能仅凭 Agent 自报 Confidence 决定结果可信度。
+Result credibility must not be determined solely by Agent self-reported Confidence.
 
 ## 15.3 Result Validation
 
-聚合之前必须：
+Before aggregation, must:
 
-1. 验证输出 Schema。
-2. 验证 Task ID。
-3. 验证结果来源。
-4. 验证 Artifact Reference。
-5. 检查重复结果。
-6. 检查过期结果。
-7. 检查结果完整性。
+1. Validate the output Schema.
+2. Validate the Task ID.
+3. Validate the result source.
+4. Validate Artifact References.
+5. Check for duplicate results.
+6. Check for stale results.
+7. Check result completeness.
 
 ## 15.4 Conflict Resolution
 
-多个 Agent 输出冲突时，可以采用：
+When multiple Agents produce conflicting outputs, the following may be used:
 
-- Re-run。
-- Additional Research。
-- Reviewer Agent。
-- Evidence-based Ranking。
-- Human Approval。
-- Explicit Conflict Report。
+- Re-run.
+- Additional Research.
+- Reviewer Agent.
+- Evidence-based Ranking.
+- Human Approval.
+- Explicit Conflict Report.
 
-不能默认通过简单多数投票认定事实。
+Facts must not be determined by simple majority voting by default.
 
-对于事实性任务，来源质量、证据和独立验证应优先于投票数量。
+For factual tasks, source quality, evidence, and independent verification should take precedence over vote count.
 
 ---
 
@@ -1437,19 +1437,19 @@ Confidence 是 Agent 自报或策略计算的辅助信息，不是经过校准�
 
 ## 16.1 Context Separation
 
-必须区分三种 Context：
+Three kinds of Context must be distinguished:
 
 **Private Agent Context**
 
-只属于特定 Agent Instance。
+Belongs only to a specific Agent Instance.
 
 **Task Context**
 
-属于某个 Task，允许被授权的参与者访问。
+Belongs to a specific Task and is accessible to authorized participants.
 
 **Shared Group Context**
 
-属于 Agent Group，遵循 Group Access Policy。
+Belongs to an Agent Group and follows the Group Access Policy.
 
 ```text
 Runtime Context
@@ -1465,7 +1465,7 @@ Runtime Context
 
 ## 16.2 Context Sharing
 
-Agent 之间共享 Context 必须通过显式操作：
+Sharing Context between Agents must go through explicit operations:
 
 ```lisp
 (defgeneric publish-task-artifact (store task-id artifact))
@@ -1480,26 +1480,26 @@ Agent 之间共享 Context 必须通过显式操作：
                                    &key expected-version))
 ```
 
-共享对象必须经过 Schema Validation 和 Access Control。
+Shared objects must undergo Schema Validation and Access Control.
 
 ## 16.3 Context Consistency
 
-初始采用：
+Initially adopted:
 
-- Immutable Snapshot。
-- Versioned Artifact。
-- Optimistic Concurrency Control。
-- Explicit Merge。
+- Immutable Snapshot.
+- Versioned Artifact.
+- Optimistic Concurrency Control.
+- Explicit Merge.
 
-不采用多个 Agent 直接修改同一份可变 Lisp Object 的共享内存模型。
+A shared-memory model in which multiple Agents directly modify the same mutable Lisp Object is not adopted.
 
 ## 16.4 Prompt Injection Boundary
 
-来自其他 Agent 的消息和 Artifact 也属于外部输入。
+Messages and Artifacts from other Agents are also external input.
 
-不能因为发送者是同一个系统中的 Agent，就自动赋予可信任等级。
+Trust must not be granted automatically merely because the sender is an Agent in the same system.
 
-每个共享内容必须保留来源、信任级别和权限信息。
+Every shared piece of content must retain its source, trust level, and permission information.
 
 ---
 
@@ -1507,21 +1507,21 @@ Agent 之间共享 Context 必须通过显式操作：
 
 ## 17.1 Responsibilities
 
-Supervisor 负责：
+The Supervisor is responsible for:
 
-- Agent Health Monitoring。
-- Agent Lifecycle。
-- Run Monitoring。
-- Stuck Run Detection。
-- Timeout Handling。
-- Restart Policy。
-- Task Recovery。
-- Resource Monitoring。
-- Failure Escalation。
+- Agent Health Monitoring.
+- Agent Lifecycle.
+- Run Monitoring.
+- Stuck Run Detection.
+- Timeout Handling.
+- Restart Policy.
+- Task Recovery.
+- Resource Monitoring.
+- Failure Escalation.
 
 ## 17.2 Supervision Policy
 
-初始支持：
+Initially supported:
 
 ```text
 :never-restart
@@ -1531,30 +1531,30 @@ Supervisor 负责：
 :manual-recovery
 ```
 
-Restart Policy 必须考虑：
+The Restart Policy must consider:
 
-- 失败原因。
-- 是否存在不可逆副作用。
-- 当前 Task 是否可恢复。
-- Checkpoint 是否有效。
-- 预算是否允许重试。
+- The cause of failure.
+- Whether irreversible side effects exist.
+- Whether the current Task is recoverable.
+- Whether the Checkpoint is valid.
+- Whether the budget permits retry.
 
-不能无条件重启失败的 Agent。
+Failed Agents must not be restarted unconditionally.
 
 ## 17.3 Agent Failure
 
-当 Agent 失败：
+When an Agent fails:
 
-1. 标记 Agent 状态。
-2. 检查 Active Run。
-3. 保存 Checkpoint。
-4. 检查 Active Task。
-5. 判断 Task 是否可恢复。
-6. 重新分配或取消 Task。
-7. 通知 Coordinator。
-8. 发布事件。
+1. Mark the Agent status.
+2. Check the Active Run.
+3. Save a Checkpoint.
+4. Check the Active Task.
+5. Determine whether the Task is recoverable.
+6. Reassign or cancel the Task.
+7. Notify the Coordinator.
+8. Publish an event.
 
-如果 Agent 在执行外部副作用时崩溃，必须遵循 RFC-0003 的 Idempotency 和 Indeterminate Execution 处理规则。
+If an Agent crashes while performing external side effects, the Idempotency and Indeterminate Execution handling rules of RFC-0003 must be followed.
 
 ---
 
@@ -1562,7 +1562,7 @@ Restart Policy 必须考虑：
 
 ## 18.1 Hierarchical Budget
 
-多 Agent 系统必须采用分层预算。
+The Multi-Agent system must adopt hierarchical budgets.
 
 ```text
 Runtime Budget
@@ -1583,27 +1583,27 @@ Agent Run Budget
 Model / Tool / Execution Budget
 ```
 
-子级预算不得突破父级剩余预算。
+A child budget must not exceed the parent's remaining budget.
 
 ## 18.2 Budget Dimensions
 
-支持：
+Supported:
 
-- Model Input Tokens。
-- Model Output Tokens。
-- Model Requests。
-- Tool Calls。
-- Execution Time。
-- Wall-clock Time。
-- Memory。
-- Network Usage。
-- Child Task Count。
-- Delegation Depth。
-- Concurrent Runs。
+- Model Input Tokens.
+- Model Output Tokens.
+- Model Requests.
+- Tool Calls.
+- Execution Time.
+- Wall-clock Time.
+- Memory.
+- Network Usage.
+- Child Task Count.
+- Delegation Depth.
+- Concurrent Runs.
 
 ## 18.3 Budget Allocation
 
-Coordinator 可以给子任务分配预算。
+The Coordinator may allocate budgets to child tasks.
 
 ```lisp
 (defstruct coordination-budget
@@ -1617,15 +1617,15 @@ Coordinator 可以给子任务分配预算。
   max-recursion-depth)
 ```
 
-所有预算应由 Runtime 统一计量。
+All budgets should be metered uniformly by the Runtime.
 
-不能仅依赖 Agent 自行报告的资源消耗。
+Resource consumption must not rely solely on Agents reporting it themselves.
 
 ## 18.4 Delegation Depth
 
-默认设置最大 Delegation Depth。
+A maximum Delegation Depth is set by default.
 
-例如：
+For example:
 
 ```text
 Coordinator
@@ -1637,7 +1637,7 @@ Coordinator
    +---- Worker B
 ```
 
-超过最大深度必须拒绝继续委派，或要求显式策略批准。
+Exceeding the maximum depth must reject further delegation or require explicit policy approval.
 
 ---
 
@@ -1645,25 +1645,25 @@ Coordinator
 
 ## 19.1 Agent Identity
 
-每个 Agent Instance 必须有独立身份。
+Each Agent Instance must have an independent identity.
 
-至少包括：
+It must include at least:
 
-- Agent ID。
-- Agent Type。
-- Runtime ID。
-- Session ID。
-- Group Membership。
-- Capability Grants。
-- Security Principal。
+- Agent ID.
+- Agent Type.
+- Runtime ID.
+- Session ID.
+- Group Membership.
+- Capability Grants.
+- Security Principal.
 
-不能仅凭 Agent Name 进行权限判断。
+Permission decisions must not rely solely on Agent Name.
 
 ## 19.2 Capability Delegation
 
-委派任务时只能传递明确授权的 Capability。
+When delegating tasks, only explicitly authorized Capabilities may be passed.
 
-权限遵循：
+Permissions follow:
 
 ```text
 Effective Child Capabilities
@@ -1675,25 +1675,25 @@ Delegation Policy
 Target Agent Policy
 ```
 
-子 Agent 不能获得超过委派方可委派范围的权限。
+A child Agent must not obtain permissions beyond the delegator's delegatable scope.
 
-更高权限必须经过独立授权流程。
+Higher permissions must go through an independent authorization process.
 
 ## 19.3 Tool Authorization
 
-模型或 Agent 提出 Tool Call 不代表该操作已经授权。
+The model or Agent proposing a Tool Call does not mean the operation is authorized.
 
-每一次 Tool Invocation 都必须经过 Tool Runtime 的 Capability Authorization。
+Every Tool Invocation must pass Capability Authorization by the Tool Runtime.
 
-对于不可逆或高风险操作，可以要求用户审批。
+For irreversible or high-risk operations, user approval may be required.
 
 ## 19.4 Tenant Isolation
 
-不同 Tenant 的 Agent、Task、Message、Artifact 和 Memory 必须隔离。
+Agents, Tasks, Messages, Artifacts, and Memory of different Tenants must be isolated.
 
-共享 Runtime 不等于共享业务数据。
+Sharing a Runtime does not mean sharing business data.
 
-任何跨 Tenant 通信必须通过显式授权的共享接口。
+Any cross-Tenant communication must go through explicitly authorized shared interfaces.
 
 ---
 
@@ -1701,7 +1701,7 @@ Target Agent Policy
 
 ## 20.1 Persistent Objects
 
-建议持久化：
+Recommended for persistence:
 
 ```text
 agent_groups
@@ -1722,9 +1722,9 @@ agent_supervision_events
 
 ## 20.2 Message Persistence
 
-Message Router 应支持持久化消息队列。
+The Message Router should support a persistent message queue.
 
-消息投递流程：
+Message delivery flow:
 
 ```text
 Create Message
@@ -1748,41 +1748,41 @@ Recipient Acknowledgement
 Mark Delivered
 ```
 
-建议使用 Outbox / Inbox Pattern。
+The Outbox / Inbox Pattern is recommended.
 
-消息发送和业务状态更新应通过事务或可靠的 Outbox 机制协调。
+Message sending and business state updates should be coordinated through transactions or a reliable Outbox mechanism.
 
 ## 20.3 Task Recovery
 
-进程崩溃后：
+After a process crash:
 
-1. 读取未完成 Task。
-2. 检查 Task Assignment。
-3. 读取 Agent Run Checkpoint。
-4. 验证 Runtime 和 Schema Version。
-5. 检查未完成的 Tool Execution。
-6. 恢复可安全恢复的任务。
-7. 对状态不确定的外部副作用进行 Reconciliation。
-8. 通知 Supervisor 和 Coordinator。
+1. Read incomplete Tasks.
+2. Check Task Assignments.
+3. Read Agent Run Checkpoints.
+4. Validate Runtime and Schema Versions.
+5. Check incomplete Tool Executions.
+6. Recover tasks that can be safely recovered.
+7. Reconcile external side effects with uncertain state.
+8. Notify the Supervisor and Coordinator.
 
-不承诺 Exactly-once Task Execution。
+Exactly-once Task Execution is not guaranteed.
 
-通过 Idempotency、Deduplication 和状态核对降低重复副作用风险。
+The risk of duplicate side effects is reduced through Idempotency, Deduplication, and state reconciliation.
 
 ## 20.4 Event Sourcing Boundary
 
-Agent Message、Task Transition 和 Coordination Event 可以采用 Append-only Event Log。
+Agent Messages, Task Transitions, and Coordination Events may use an Append-only Event Log.
 
-但不要求所有 Agent 内部状态都必须采用 Event Sourcing。
+However, not all internal Agent state is required to use Event Sourcing.
 
-初始版本可以采用：
+The initial version may use:
 
-- PostgreSQL Current State Tables。
-- Append-only Lifecycle Event Tables。
-- Checkpoint Snapshots。
-- Outbox / Inbox。
+- PostgreSQL Current State Tables.
+- Append-only Lifecycle Event Tables.
+- Checkpoint Snapshots.
+- Outbox / Inbox.
 
-后续根据实际恢复需求扩展。
+It will be extended later based on actual recovery requirements.
 
 ---
 
@@ -1880,15 +1880,15 @@ Agent Message、Task Transition 和 Coordination Event 可以采用 Append-only 
                :policy policy)
 ```
 
-实际 Handoff 的 Checkpoint、状态转移和恢复由 RFC-0003 的 Agent Runtime 接口执行。
+The Checkpoint, state transition, and recovery of the actual Handoff are executed by the Agent Runtime interfaces of RFC-0003.
 
 ---
 
 # 22. DSL
 
-Multi-Agent DSL 应建立在 RFC-0008 的通用 DSL 基础之上。
+The Multi-Agent DSL should be built on top of the generic DSL foundation of RFC-0008.
 
-示例：
+Example:
 
 ```lisp
 (define-agent-group research-team
@@ -1913,7 +1913,7 @@ Multi-Agent DSL 应建立在 RFC-0008 的通用 DSL 基础之上。
     :reviewer-approval))
 ```
 
-Task Workflow：
+Task Workflow:
 
 ```lisp
 (define-workflow research-workflow
@@ -1940,17 +1940,17 @@ Task Workflow：
     :structured-merge))
 ```
 
-DSL 是声明式配置，不应在宏展开期间启动 Agent 或执行任务。
+The DSL is declarative configuration; it must not start Agents or execute tasks during macro expansion.
 
 ---
 
 # 23. Example: Multi-Agent Research Workflow
 
-假设用户提交：
+Suppose a user submits:
 
-> 研究一个技术领域，分析产业发展、竞争格局、技术风险，并生成最终研究报告。
+> Research a technical field, analyze industry development, the competitive landscape, and technical risks, and generate a final research report.
 
-可以组织成：
+It can be organized as:
 
 ```text
                   User Request
@@ -1981,27 +1981,27 @@ DSL 是声明式配置，不应在宏展开期间启动 Agent 或执行任务。
                  Final Report
 ```
 
-执行步骤：
+Execution steps:
 
-1. Orchestrator 创建 Root Task。
-2. Coordinator 生成 Task Plan。
-3. Validator 验证任务依赖和预算。
-4. Scheduler 分配三个 Research Task。
-5. Agent Group 并行执行。
-6. Message Router 传递进度和结果。
-7. Task Coordinator 收集结果。
-8. Analysis Agent 进行综合分析。
-9. Reviewer Agent 验证结论和证据。
-10. Aggregator 生成最终报告。
-11. Root Task 标记完成。
+1. The Orchestrator creates the Root Task.
+2. The Coordinator generates the Task Plan.
+3. The Validator validates task dependencies and budgets.
+4. The Scheduler assigns three Research Tasks.
+5. The Agent Group executes in parallel.
+6. The Message Router conveys progress and results.
+7. The Task Coordinator collects results.
+8. The Analysis Agent performs comprehensive analysis.
+9. The Reviewer Agent validates conclusions and evidence.
+10. The Aggregator generates the final report.
+11. The Root Task is marked complete.
 
-每个 Agent 有独立 Context，但通过 Task Artifact 共享经过授权的研究结果。
+Each Agent has an independent Context, but shares authorized research results through Task Artifacts.
 
 ---
 
 # 24. Error Handling
 
-建议 Conditions：
+Recommended Conditions:
 
 ```lisp
 (define-condition orchestration-error (error)
@@ -2035,7 +2035,7 @@ DSL 是声明式配置，不应在宏展开期间启动 Agent 或执行任务。
 (define-condition task-result-invalid (orchestration-error) ())
 ```
 
-建议 Restarts：
+Recommended Restarts:
 
 ```lisp
 retry-task-assignment
@@ -2048,7 +2048,7 @@ request-human-approval
 abort-coordination
 ```
 
-Restart 必须经过安全检查，不能自动重试存在不确定外部副作用的操作。
+Restarts must undergo safety checks; operations with uncertain external side effects must not be retried automatically.
 
 ---
 
@@ -2101,7 +2101,7 @@ task.result.conflict-detected
 
 ## 25.2 Trace Hierarchy
 
-建议 Trace 结构：
+Recommended Trace structure:
 
 ```text
 Coordination Run
@@ -2122,16 +2122,16 @@ Coordination Run
              +---- Reviewer Run
 ```
 
-所有相关事件必须包含：
+All related events must include:
 
-- Coordination Run ID。
-- Task ID。
-- Agent ID。
-- Agent Run ID。
-- Message ID（适用时）。
-- Trace ID。
-- Correlation ID。
-- Causation ID。
+- Coordination Run ID.
+- Task ID.
+- Agent ID.
+- Agent Run ID.
+- Message ID (when applicable).
+- Trace ID.
+- Correlation ID.
+- Causation ID.
 
 ## 25.3 Metrics
 
@@ -2170,7 +2170,7 @@ agent_delegation_depth
 
 # 26. ASDF System Organization
 
-建议：
+Recommended:
 
 ```text
 lisp-harness-agent-registry
@@ -2190,7 +2190,7 @@ lisp-harness-orchestration-persistence
 lisp-harness-orchestration-tests
 ```
 
-Package：
+Packages:
 
 ```text
 lisp-harness.multi-agent.protocol
@@ -2211,7 +2211,7 @@ lisp-harness.multi-agent.conditions
 lisp-harness.multi-agent.dsl
 ```
 
-依赖方向：
+Dependency direction:
 
 ```text
 multi-agent.protocol
@@ -2239,9 +2239,9 @@ multi-agent.protocol
        +---- orchestration
 ```
 
-Multi-Agent 模块依赖 RFC-0003 的 Agent Runtime Protocol。
+The Multi-Agent modules depend on the Agent Runtime Protocol of RFC-0003.
 
-RFC-0003 不应反向依赖 Multi-Agent Orchestration 实现。
+RFC-0003 must not depend in reverse on the Multi-Agent Orchestration implementation.
 
 ---
 
@@ -2249,20 +2249,20 @@ RFC-0003 不应反向依赖 Multi-Agent Orchestration 实现。
 
 ## 27.1 Initial Runtime
 
-初始版本推荐：
+Recommended for the initial version:
 
-- SBCL。
-- Bordeaux-Threads。
-- Shared Scheduler。
-- PostgreSQL。
-- RFC-0001 Event Bus。
-- In-process Message Router。
+- SBCL.
+- Bordeaux-Threads.
+- Shared Scheduler.
+- PostgreSQL.
+- RFC-0001 Event Bus.
+- In-process Message Router.
 
-不需要一开始引入独立消息集群。
+There is no need to introduce an independent messaging cluster at the start.
 
 ## 27.2 Execution Model
 
-每个 Agent Run 应由 Scheduler 管理。
+Each Agent Run should be managed by the Scheduler.
 
 ```text
 Task Scheduler
@@ -2274,22 +2274,22 @@ Task Scheduler
       +---- Agent Run C
 ```
 
-Agent Run 可以使用线程、任务队列或未来的异步执行抽象。
+An Agent Run may use threads, a task queue, or a future asynchronous execution abstraction.
 
-不要将 Agent 与某个永久线程绑定。
+Do not bind an Agent to a specific permanent thread.
 
 ## 27.3 Shared State
 
-共享数据必须使用明确的同步策略。
+Shared data must use an explicit synchronization strategy.
 
-禁止依赖：
+Relying on the following is prohibited:
 
-- 未保护的共享 Hash Table。
-- 跨线程直接修改 CLOS Slot。
-- 隐式动态变量传播。
-- 全局可变 Conversation Context。
+- Unprotected shared Hash Tables.
+- Directly modifying CLOS Slots across threads.
+- Implicit dynamic variable propagation.
+- Global mutable Conversation Context.
 
-对于跨进程协作，必须通过持久化 Task、Message 和 Artifact 实现。
+For cross-process collaboration, persistence of Tasks, Messages, and Artifacts must be used.
 
 ---
 
@@ -2297,194 +2297,194 @@ Agent Run 可以使用线程、任务队列或未来的异步执行抽象。
 
 ## 28.1 Unit Tests
 
-必须测试：
+Must test:
 
-- Agent Registry。
-- Agent Discovery。
-- Capability Matching。
-- Group Membership。
-- Task State Machine。
-- Task Graph。
-- Cycle Detection。
-- Dependency Readiness。
-- Task Assignment。
-- Scheduler Ordering。
-- Message Routing。
-- Message Deduplication。
-- Message Expiration。
-- Message Acknowledgement。
-- Handoff。
-- Delegation。
-- Parallel Execution。
-- Result Aggregation。
-- Budget Enforcement。
-- Supervisor Restart Policy。
-- Capability Delegation。
+- Agent Registry.
+- Agent Discovery.
+- Capability Matching.
+- Group Membership.
+- Task State Machine.
+- Task Graph.
+- Cycle Detection.
+- Dependency Readiness.
+- Task Assignment.
+- Scheduler Ordering.
+- Message Routing.
+- Message Deduplication.
+- Message Expiration.
+- Message Acknowledgement.
+- Handoff.
+- Delegation.
+- Parallel Execution.
+- Result Aggregation.
+- Budget Enforcement.
+- Supervisor Restart Policy.
+- Capability Delegation.
 
 ## 28.2 Integration Tests
 
-至少包括：
+At minimum include:
 
 **Scenario A: Sequential Coordination**
 
-Agent A 完成任务后，将结果交给 Agent B。
+After Agent A completes the task, it hands the result to Agent B.
 
 **Scenario B: Parallel Coordination**
 
-三个 Agent 并行完成独立子任务，再由 Coordinator 汇总。
+Three Agents complete independent subtasks in parallel, and the Coordinator aggregates the results.
 
 **Scenario C: Failure Recovery**
 
-Worker 失败后，Supervisor 恢复或重新分配 Task。
+After a Worker fails, the Supervisor recovers or reassigns the Task.
 
 **Scenario D: Message Retry**
 
-Message 重复投递时，Recipient 不重复执行副作用。
+When a Message is delivered repeatedly, the Recipient does not repeatedly execute side effects.
 
 **Scenario E: Handoff**
 
-Agent A 将控制权转移给 Agent B，之后根据结果恢复 Agent A。
+Agent A transfers control to Agent B, and Agent A is later resumed based on the result.
 
 **Scenario F: Budget Enforcement**
 
-多个子 Agent 消耗共享预算，超过预算后系统阻止进一步执行。
+Multiple child Agents consume a shared budget, and the system blocks further execution once the budget is exceeded.
 
 **Scenario G: Security Isolation**
 
-Agent A 无法读取 Agent B 的私有 Context，也不能使用未授权 Tool。
+Agent A cannot read Agent B's private Context and cannot use unauthorized Tools.
 
 **Scenario H: Crash Recovery**
 
-Runtime 崩溃后能够恢复未完成 Task，并正确处理状态不确定的外部执行。
+After a Runtime crash, incomplete Tasks can be recovered, and external executions with uncertain state are handled correctly.
 
 ## 28.3 Load Tests
 
-测试：
+Test:
 
-- 多 Agent 并发运行。
-- 大量 Task 入队。
-- Message 高吞吐。
-- Agent 频繁创建和销毁。
-- Task 超时。
-- Agent 失败风暴。
-- Shared Resource Contention。
-- 大量 Artifact 引用。
+- Concurrent execution of multiple Agents.
+- Enqueuing a large number of Tasks.
+- High-throughput Message traffic.
+- Frequent Agent creation and destruction.
+- Task timeouts.
+- Agent failure storms.
+- Shared Resource Contention.
+- A large number of Artifact references.
 
-性能目标应在实现 Phase 1 后基于真实基准确定，不预先设定缺乏依据的吞吐量指标。
+Performance targets should be determined based on real benchmarks after implementing Phase 1, rather than setting unfounded throughput metrics in advance.
 
 ---
 
 # 29. Acceptance Criteria
 
-RFC-0005 实现完成必须满足：
+The completed implementation of RFC-0005 must satisfy:
 
-1. 支持多个 Agent Instance 共享 Runtime。
-2. 每个 Agent 拥有独立 Context 和 Run。
-3. 支持 Agent Registry 和 Capability Discovery。
-4. 支持 Static 和 Dynamic Agent Group。
-5. 支持 Task 创建、分解和分配。
-6. 支持 Task DAG 和循环依赖检测。
-7. 支持依赖驱动的 Task Scheduling。
-8. 支持并行和顺序执行。
-9. 支持结构化 Agent-to-Agent Message。
-10. 支持 Message Routing、Acknowledgement 和 Deduplication。
-11. 支持 Delegation。
-12. 支持 Handoff。
-13. 支持多种 Coordination Strategy。
-14. 支持 Result Aggregation 和 Conflict Resolution。
-15. 支持共享 Task Artifact。
-16. 支持 Agent Supervisor。
-17. 支持分层 Budget。
-18. 支持 Capability Delegation。
-19. 支持 Task 和 Message 持久化。
-20. 支持 Crash Recovery。
-21. 支持完整的 Trace 和 Event Observability。
-22. 不依赖某个具体 Model Provider。
-23. 不依赖某个具体 Message Broker。
-24. 不允许 Agent 通过直接修改其他 Agent 内部状态实现协作。
+1. Multiple Agent Instances can share the Runtime.
+2. Each Agent has an independent Context and Run.
+3. Agent Registry and Capability Discovery are supported.
+4. Static and Dynamic Agent Groups are supported.
+5. Task creation, decomposition, and assignment are supported.
+6. Task DAG and cyclic dependency detection are supported.
+7. Dependency-driven Task Scheduling is supported.
+8. Parallel and sequential execution are supported.
+9. Structured Agent-to-Agent Messages are supported.
+10. Message Routing, Acknowledgement, and Deduplication are supported.
+11. Delegation is supported.
+12. Handoff is supported.
+13. Multiple Coordination Strategies are supported.
+14. Result Aggregation and Conflict Resolution are supported.
+15. Shared Task Artifacts are supported.
+16. Agent Supervisor is supported.
+17. Hierarchical Budgets are supported.
+18. Capability Delegation is supported.
+19. Task and Message persistence are supported.
+20. Crash Recovery is supported.
+21. Complete Trace and Event Observability are supported.
+22. No dependency on a specific Model Provider.
+23. No dependency on a specific Message Broker.
+24. Agents are not allowed to collaborate by directly modifying the internal state of other Agents.
 
 ---
 
 # 30. Implementation Roadmap
 
-建议分五个阶段实现。
+It is recommended to implement in five phases.
 
 ## Phase 1: Basic Multi-Agent Runtime
 
-实现：
+Implement:
 
-- Agent Registry。
-- Agent Factory。
-- Agent Group。
-- Shared Runtime Integration。
-- Agent Supervisor 基础接口。
+- Agent Registry.
+- Agent Factory.
+- Agent Group.
+- Shared Runtime Integration.
+- Basic Agent Supervisor interfaces.
 
-验收：
+Acceptance:
 
-能够在一个 Runtime 中创建和运行多个独立 Agent。
+Multiple independent Agents can be created and run within a single Runtime.
 
 ## Phase 2: Task Orchestration
 
-实现：
+Implement:
 
-- Task Model。
-- Task State Machine。
-- Task DAG。
-- Task Scheduler。
-- Task Assignment。
-- Task Coordinator。
+- Task Model.
+- Task State Machine.
+- Task DAG.
+- Task Scheduler.
+- Task Assignment.
+- Task Coordinator.
 
-验收：
+Acceptance:
 
-可以把一个 Root Task 分解为多个子任务并按依赖执行。
+A Root Task can be decomposed into multiple subtasks and executed according to dependencies.
 
 ## Phase 3: Agent Messaging
 
-实现：
+Implement:
 
-- Agent Message Protocol。
-- Message Router。
-- Message Store。
-- Acknowledgement。
-- Deduplication。
-- Direct Routing。
-- Group Routing。
+- Agent Message Protocol.
+- Message Router.
+- Message Store.
+- Acknowledgement.
+- Deduplication.
+- Direct Routing.
+- Group Routing.
 
-验收：
+Acceptance:
 
-多个 Agent 能够通过结构化消息进行可靠协作。
+Multiple Agents can collaborate reliably through structured messages.
 
 ## Phase 4: Coordination Strategies
 
-实现：
+Implement:
 
-- Sequential。
-- Parallel。
-- Hierarchical。
-- Supervisor-Worker。
-- Review。
-- Result Aggregation。
-- Blackboard。
+- Sequential.
+- Parallel.
+- Hierarchical.
+- Supervisor-Worker.
+- Review.
+- Result Aggregation.
+- Blackboard.
 
-验收：
+Acceptance:
 
-可以使用不同策略完成复杂任务。
+Complex tasks can be completed using different strategies.
 
 ## Phase 5: Reliability and Scale
 
-实现：
+Implement:
 
-- Persistent Coordination。
-- Crash Recovery。
-- Advanced Supervisor。
-- Dynamic Agent Selection。
-- Resource-aware Scheduling。
-- Remote Agent Worker。
-- Distributed Message Transport。
+- Persistent Coordination.
+- Crash Recovery.
+- Advanced Supervisor.
+- Dynamic Agent Selection.
+- Resource-aware Scheduling.
+- Remote Agent Worker.
+- Distributed Message Transport.
 
-验收：
+Acceptance:
 
-支持跨进程和远程 Agent 协作。
+Cross-process and remote Agent collaboration is supported.
 
 ---
 
@@ -2547,18 +2547,18 @@ RFC-0004: Plugin Lifecycle        RFC-0002: Model Gateway
 
 ## 33. Final Architectural Principle
 
-Lisp Harness 的 Multi-Agent 系统应遵循以下分工：
+The Multi-Agent system of Lisp Harness should follow this division of responsibilities:
 
-- Agent 负责智能决策和具体任务执行。
-- Task 负责表达工作目标、输入、输出和依赖。
-- Scheduler 负责资源和执行调度。
-- Orchestrator 负责协作流程。
-- Message Router 负责 Agent 之间的通信。
-- Supervisor 负责故障检测和恢复。
-- Runtime 负责共享基础设施。
-- Security Manager 负责能力授权。
-- Persistence 负责可恢复的执行状态。
+- Agents are responsible for intelligent decision-making and concrete task execution.
+- Tasks are responsible for expressing work objectives, inputs, outputs, and dependencies.
+- The Scheduler is responsible for resource and execution scheduling.
+- The Orchestrator is responsible for the collaboration flow.
+- The Message Router is responsible for communication between Agents.
+- The Supervisor is responsible for failure detection and recovery.
+- The Runtime is responsible for shared infrastructure.
+- The Security Manager is responsible for capability authorization.
+- Persistence is responsible for recoverable execution state.
 
-**最重要的架构约束：Agent 是执行主体，Task 是协作单元，Message 是通信机制，Orchestrator 是控制平面。四者必须保持独立。**
+**The most important architectural constraint: Agents are execution entities, Tasks are collaboration units, Messages are communication mechanisms, and the Orchestrator is the control plane. The four must remain independent.**
 
-系统应首先实现单机、多线程、共享 Runtime 的 Modular Monolith，再逐步演进到跨进程和分布式 Multi-Agent，而不是一开始就引入复杂的微服务和分布式消息架构。
+The system should first implement a single-machine, multi-threaded, shared-Runtime Modular Monolith, and then gradually evolve toward cross-process and distributed Multi-Agent, rather than introducing complex microservice and distributed messaging architectures from the start.

@@ -14,28 +14,28 @@
 
 ## 1. Abstract
 
-本文定义 Lisp Harness 的持久化、事件记录、一致性控制、Checkpoint、崩溃恢复和运行时重建机制。
+This document defines the persistence, event recording, consistency control, Checkpoint, crash recovery, and runtime reconstruction mechanisms of Lisp Harness.
 
-Harness 是一个长期运行的 Agent Runtime。Agent Run 可能持续数分钟、数小时甚至数天，并涉及多个 Task、Model Request、Tool Execution、Workflow、Memory 操作和外部 Execution Backend。
+Harness is a long-running Agent Runtime. An Agent Run may last minutes, hours, or even days, and involves multiple Tasks, Model Requests, Tool Executions, Workflows, Memory operations, and external Execution Backends.
 
-Lisp Image 可能因为进程崩溃、主机重启、数据库连接中断、Plugin 更新、Runtime 升级或人工维护而停止运行。因此，系统不能将 Lisp Image 中的 CLOS 对象、动态变量、线程状态和内存中的 Event Bus 视为可靠的持久化基础。
+A Lisp Image may stop running due to process crashes, host restarts, database connection interruptions, Plugin updates, Runtime upgrades, or manual maintenance. Therefore, the system must not treat CLOS objects, dynamic variables, thread state, and the in-memory Event Bus inside a Lisp Image as a reliable foundation for persistence.
 
-本 RFC 建立以下基础设施：
+This RFC establishes the following infrastructure:
 
-1. **Persistent State:** Agent、Run、Task、Turn、Step、Workflow 等运行时状态的持久化。
-2. **Event Log:** 不可变、可审计、可重放的事件记录。
-3. **Transactional Consistency:** 状态变更与事件记录之间的一致性。
-4. **Checkpoint:** Agent Run 和 Workflow 的可恢复快照。
-5. **Definition Snapshot:** Agent、Tool、Workflow、Policy 等 Definition 的不可变执行版本。
-6. **Recovery Manager:** Lisp Image 重启后扫描、识别和恢复未完成的工作。
-7. **Idempotency:** 对重复请求、重复事件和重复恢复操作进行控制。
-8. **Reconciliation:** 对外部副作用和未知执行结果进行核对。
+1. **Persistent State:** Persistence of runtime state such as Agents, Runs, Tasks, Turns, Steps, and Workflows.
+2. **Event Log:** Immutable, auditable, and replayable event records.
+3. **Transactional Consistency:** Consistency between state changes and event records.
+4. **Checkpoint:** Recoverable snapshots of Agent Runs and Workflows.
+5. **Definition Snapshot:** Immutable execution versions of Definitions such as Agents, Tools, Workflows, and Policies.
+6. **Recovery Manager:** Scans, identifies, and recovers unfinished work after a Lisp Image restarts.
+7. **Idempotency:** Control over duplicate requests, duplicate events, and duplicate recovery operations.
+8. **Reconciliation:** Reconciliation of external side effects and unknown execution outcomes.
 
-核心设计原则：
+Core design principle:
 
-> PostgreSQL 保存权威持久化状态；Event Log 保存已提交的事实；Checkpoint 保存恢复所需的执行快照；Lisp Image 只是可重建的运行环境。
+> PostgreSQL stores the authoritative persistent state; the Event Log stores committed facts; Checkpoints store the execution snapshots required for recovery; the Lisp Image is merely a rebuildable runtime environment.
 
-本 RFC 不要求整个系统全面采用 Event Sourcing，而采用 **Relational State + Append-only Event Log + Transactional Outbox + Checkpoint** 的混合持久化模型。
+This RFC does not require the entire system to fully adopt Event Sourcing; instead, it adopts a hybrid persistence model of **Relational State + Append-only Event Log + Transactional Outbox + Checkpoint**.
 
 ---
 
@@ -43,36 +43,36 @@ Lisp Image 可能因为进程崩溃、主机重启、数据库连接中断、Plu
 
 ### 2.1 Goals
 
-系统 MUST 支持：
+The system MUST support:
 
-- Agent Run 跨 Lisp Image 重启恢复。
-- Task 的持久化、状态转换和重新调度。
-- Agent Turn、Agent Step 和 Tool Execution 的状态追踪。
-- Event Log 的可靠写入、查询和有限范围重放。
-- Event Bus 与 Event Log 的职责分离。
-- State Mutation 和 Event Publication 的事务一致性。
-- Transactional Outbox / Inbox。
-- Checkpoint 创建、加载、验证和恢复。
-- Definition Snapshot 的版本固定和内容寻址。
-- 幂等执行与重复事件去重。
-- 对外部副作用的不确定状态进行识别和协调。
-- 多 Agent 共享 Runtime 下的并发控制。
-- 数据库迁移、Schema Versioning 和 Runtime Version Compatibility。
-- 崩溃后的自动恢复、延迟恢复和人工干预。
+- Recovery of Agent Runs across Lisp Image restarts.
+- Persistence, state transitions, and rescheduling of Tasks.
+- State tracking for Agent Turns, Agent Steps, and Tool Executions.
+- Reliable writes, queries, and bounded replay of the Event Log.
+- Separation of responsibilities between the Event Bus and the Event Log.
+- Transactional consistency between State Mutation and Event Publication.
+- Transactional Outbox / Inbox.
+- Checkpoint creation, loading, validation, and recovery.
+- Version pinning and content addressing of Definition Snapshots.
+- Idempotent execution and deduplication of duplicate events.
+- Identification and reconciliation of uncertain states involving external side effects.
+- Concurrency control when multiple Agents share a Runtime.
+- Database migration, Schema Versioning, and Runtime Version Compatibility.
+- Automatic recovery, delayed recovery, and manual intervention after a crash.
 
 ### 2.2 Non-Goals
 
-本 RFC 不负责：
+This RFC is not responsible for:
 
-- 重新定义 Agent Runtime 的完整执行循环（RFC-0003）。
-- 重新定义 Multi-Agent Orchestration（RFC-0005）。
-- 重新定义 Tool Security 和 Execution Isolation（RFC-0006）。
-- 重新定义 Memory Retrieval 和 Knowledge Graph（RFC-0007）。
-- 重新定义 Definition DSL 和 Live Programming（RFC-0008）。
-- 提供跨多个独立数据库的分布式事务。
-- 提供严格的 Exactly-once 外部执行保证。
-- 强制所有数据库实体使用 Event Sourcing。
-- 在初始阶段引入 Kafka、Pulsar、Cassandra 或独立分布式 Event Store。
+- Redefining the complete execution loop of the Agent Runtime (RFC-0003).
+- Redefining Multi-Agent Orchestration (RFC-0005).
+- Redefining Tool Security and Execution Isolation (RFC-0006).
+- Redefining Memory Retrieval and the Knowledge Graph (RFC-0007).
+- Redefining the Definition DSL and Live Programming (RFC-0008).
+- Providing distributed transactions across multiple independent databases.
+- Providing strict Exactly-once external execution guarantees.
+- Forcing all database entities to use Event Sourcing.
+- Introducing Kafka, Pulsar, Cassandra, or a standalone distributed Event Store in the initial phase.
 
 ---
 
@@ -119,51 +119,51 @@ Lisp Image 可能因为进程崩溃、主机重启、数据库连接中断、Plu
 
 ### 3.2 Persistence Layers
 
-系统分为六个逻辑层：
+The system is divided into six logical layers:
 
 | Layer | Responsibility |
 |---|---|
-| State Store | 保存当前权威业务状态 |
-| Event Store | 保存不可变事件 |
-| Outbox / Inbox | 可靠事件投递与去重 |
-| Checkpoint Store | 保存执行恢复快照 |
-| Definition Store | 保存不可变 Definition Version |
-| Recovery Store | 保存恢复任务、Lease 和 Reconciliation 状态 |
+| State Store | Stores the current authoritative business state |
+| Event Store | Stores immutable events |
+| Outbox / Inbox | Reliable event delivery and deduplication |
+| Checkpoint Store | Stores execution recovery snapshots |
+| Definition Store | Stores immutable Definition Versions |
+| Recovery Store | Stores recovery tasks, Leases, and Reconciliation state |
 
-所有逻辑层初始使用同一个 PostgreSQL 数据库，但必须通过独立 Repository 和 Service 接口访问。
+All logical layers initially use the same PostgreSQL database, but they MUST be accessed through independent Repository and Service interfaces.
 
 ### 3.3 Source of Truth
 
-不同数据类型具有不同权威来源：
+Different data types have different authoritative sources:
 
 | Data | Source of Truth |
 |---|---|
-| Agent Run 当前状态 | Agent Run State Table |
-| Task 当前状态 | Task State Table |
-| Turn / Step 当前状态 | 对应 State Table |
-| 已提交的业务事件 | Event Log |
-| 尚未投递的事件 | Outbox |
-| 消费者处理记录 | Inbox |
-| 可恢复执行快照 | Checkpoint Store |
+| Current Agent Run state | Agent Run State Table |
+| Current Task state | Task State Table |
+| Current Turn / Step state | Corresponding State Table |
+| Committed business events | Event Log |
+| Events not yet delivered | Outbox |
+| Consumer processing records | Inbox |
+| Recoverable execution snapshots | Checkpoint Store |
 | Definition Version | Definition Store |
-| 外部执行真实结果 | Execution Backend / External System |
+| True external execution outcomes | Execution Backend / External System |
 | Memory Records | RFC-0007 Memory Store |
 
-Event Log 记录已提交的事实，但不意味着每张业务表都必须通过事件重放才能重建。
+The Event Log records committed facts, but this does not mean that every business table must be rebuilt through event replay.
 
 ### 3.4 Consistency Model
 
-初始系统采用：
+The initial system adopts:
 
-- PostgreSQL Transactional Consistency。
-- ACID Transactions。
-- Optimistic Concurrency Control。
-- Append-only Event Log。
-- At-least-once Event Delivery。
-- Idempotent Event Handlers。
-- Explicit Recovery and Reconciliation。
+- PostgreSQL Transactional Consistency.
+- ACID Transactions.
+- Optimistic Concurrency Control.
+- Append-only Event Log.
+- At-least-once Event Delivery.
+- Idempotent Event Handlers.
+- Explicit Recovery and Reconciliation.
 
-不承诺跨外部系统 Exactly-once Execution。
+Exactly-once Execution across external systems is not promised.
 
 ---
 
@@ -171,20 +171,20 @@ Event Log 记录已提交的事实，但不意味着每张业务表都必须通�
 
 ### 4.1 Persistent Object Identity
 
-所有持久化实体 MUST 使用稳定 ID。
+All persisted entities MUST use stable IDs.
 
-建议：
+Recommended:
 
-- UUIDv7：主要业务实体 ID。
-- UUID：Capability、Request、Correlation 等 ID。
-- Content Hash：Definition Snapshot 和大型不可变 Artifact。
-- Monotonic Sequence：Event Ordering 和 Entity Version。
+- UUIDv7: IDs for primary business entities.
+- UUID: IDs for Capabilities, Requests, Correlations, and so on.
+- Content Hash: Definition Snapshots and large immutable Artifacts.
+- Monotonic Sequence: Event Ordering and Entity Versioning.
 
-不允许依赖 Lisp Object Address、CLOS Object Identity 或线程局部变量作为持久化身份。
+Relying on Lisp Object Addresses, CLOS Object Identity, or thread-local variables as persistent identity is not allowed.
 
 ### 4.2 Persistent Entity
 
-定义公共 CLOS 抽象：
+Define a common CLOS abstraction:
 
 ```lisp
 (defclass persistent-entity ()
@@ -205,13 +205,13 @@ Event Log 记录已提交的事实，但不意味着每张业务表都必须通�
     :accessor entity-metadata)))
 ```
 
-所有需要持久化的业务对象 SHOULD 具有稳定的 Serialization Contract。
+All business objects that need persistence SHOULD have a stable Serialization Contract.
 
-不得直接将任意 CLOS Object 的内部内存布局当作长期数据库格式。
+The internal memory layout of arbitrary CLOS Objects must not be used directly as a long-term database format.
 
 ### 4.3 Core Persistent Entities
 
-至少需要持久化：
+At minimum, the following must be persisted:
 
 - Runtime Instance / Runtime Epoch
 - Agent Definition Reference
@@ -232,7 +232,7 @@ Event Log 记录已提交的事实，但不意味着每张业务表都必须通�
 - Recovery Attempt
 - Idempotency Record
 
-RFC-0003 定义的 Agent Runtime 对象必须通过稳定 ID 与这些持久化记录关联。
+Agent Runtime objects defined by RFC-0003 must be associated with these persistent records through stable IDs.
 
 ---
 
@@ -240,24 +240,24 @@ RFC-0003 定义的 Agent Runtime 对象必须通过稳定 ID 与这些持久化�
 
 ### 5.1 General Requirements
 
-数据库采用 PostgreSQL。
+The database uses PostgreSQL.
 
-表名使用 `snake_case`，主键统一使用 `id`，时间字段统一使用 `timestamptz`。
+Table names use `snake_case`, primary keys uniformly use `id`, and time fields uniformly use `timestamptz`.
 
-所有重要状态表 SHOULD 包含：
+All important state tables SHOULD contain:
 
 - `id`
 - `version`
 - `created_at`
 - `updated_at`
 
-JSONB 用于扩展属性、结构化 Metadata 和版本化 Payload，不应用于替代所有关系字段。
+JSONB is used for extended attributes, structured Metadata, and versioned Payloads, and should not be used to replace all relational fields.
 
 ### 5.2 Runtime Tables
 
 #### runtime_instances
 
-记录 Runtime 的逻辑身份和运行 Epoch。
+Records the logical identity and running Epoch of the Runtime.
 
 ```sql
 CREATE TABLE runtime_instances (
@@ -276,11 +276,11 @@ CREATE TABLE runtime_instances (
 );
 ```
 
-`epoch` 表示一次 Runtime 启动周期。
+`epoch` represents one Runtime startup cycle.
 
-Runtime 重启时生成新的 Epoch，旧 Epoch 中未完成的工作由 Recovery Manager 接管。
+When the Runtime restarts, it generates a new Epoch, and unfinished work from the old Epoch is taken over by the Recovery Manager.
 
-同一逻辑 Runtime 可以跨多个 Lisp Image 生命周期持续存在。
+The same logical Runtime can persist across multiple Lisp Image lifecycles.
 
 #### runtime_leases
 
@@ -295,9 +295,9 @@ CREATE TABLE runtime_leases (
 );
 ```
 
-Lease 用于识别 Runtime Ownership。
+Lease is used to identify Runtime Ownership.
 
-Lease 不能代替 Capability 或 Security Authorization。
+Lease cannot replace Capability or Security Authorization.
 
 ### 5.3 Agent Tables
 
@@ -351,15 +351,15 @@ CREATE TABLE agent_runs (
 );
 ```
 
-Agent Run 必须绑定：
+An Agent Run must bind:
 
-- Agent Definition Snapshot。
-- Runtime Compatibility Version。
-- 初始 Security Context Reference。
-- 相关 Task。
-- 当前 Checkpoint。
+- Agent Definition Snapshot.
+- Runtime Compatibility Version.
+- Initial Security Context Reference.
+- Related Task.
+- Current Checkpoint.
 
-Agent Run 不得因为 Agent Definition 更新而自动改变其执行语义。
+An Agent Run must not automatically change its execution semantics because the Agent Definition is updated.
 
 ### 5.4 Agent Turn and Step
 
@@ -407,11 +407,11 @@ CREATE TABLE agent_steps (
 );
 ```
 
-Message IR 使用 RFC-0002 定义的规范化结构。
+Message IR uses the normalized structure defined in RFC-0002.
 
-持久化 Message 时必须保存其 Schema Version。
+When a Message is persisted, its Schema Version must be stored.
 
-对于大型 Message Payload，可使用 Artifact Reference，而不是将二进制或大型内容直接写入状态表。
+For large Message Payloads, an Artifact Reference may be used instead of writing binary or large content directly into the state table.
 
 ### 5.5 Task Tables
 
@@ -452,29 +452,29 @@ CREATE TABLE tasks (
 );
 ```
 
-Task 状态由 RFC-0003 和 RFC-0005 定义的生命周期约束。
+Task states are constrained by the lifecycles defined in RFC-0003 and RFC-0005.
 
-数据库必须拒绝非法状态转换，至少在 Repository 层强制验证。
+The database must reject illegal state transitions, at least by enforcing validation at the Repository layer.
 
 ### 5.6 Workflow Tables
 
 #### workflow_runs
 
-保存 Workflow Definition Snapshot、状态、输入输出和执行进度。
+Stores the Workflow Definition Snapshot, status, inputs/outputs, and execution progress.
 
 #### workflow_steps
 
-保存 Workflow Step 的稳定身份、执行顺序、依赖关系和状态。
+Stores the stable identity, execution order, dependencies, and status of Workflow Steps.
 
-Workflow 状态和恢复语义遵循 RFC-0005。
+Workflow state and recovery semantics follow RFC-0005.
 
-Workflow 的执行状态不能仅保存在 Lisp Image 的局部变量或 Closure 中。
+Workflow execution state cannot be kept solely in local variables or Closures of the Lisp Image.
 
 ### 5.7 Tool and Execution References
 
-Tool Invocation 和 Execution Session 必须具有持久化关联。
+Tool Invocations and Execution Sessions must have persistent associations.
 
-建议保存：
+It is recommended to store:
 
 - Tool Invocation ID
 - Agent Run ID
@@ -487,9 +487,9 @@ Tool Invocation 和 Execution Session 必须具有持久化关联。
 - Execution Status
 - Result Artifact Reference
 
-具体 Execution Request 和 Session 状态遵循 RFC-0006。
+Specific Execution Request and Session states follow RFC-0006.
 
-不能仅因为 Agent Step 未完成，就认定外部 Tool 尚未执行。
+An external Tool must not be considered unexecuted merely because the Agent Step is incomplete.
 
 ---
 
@@ -497,9 +497,9 @@ Tool Invocation 和 Execution Session 必须具有持久化关联。
 
 ### 6.1 Event Sourcing Boundary
 
-本项目采用 Hybrid Event Sourcing。
+This project adopts Hybrid Event Sourcing.
 
-以下数据采用 State + Event：
+The following data uses State + Event:
 
 - Agent Run
 - Task
@@ -512,20 +512,20 @@ Tool Invocation 和 Execution Session 必须具有持久化关联。
 - Checkpoint Lifecycle
 - Recovery Lifecycle
 
-以下数据不要求完整 Event Sourcing：
+The following data does not require full Event Sourcing:
 
-- Runtime 配置
-- Repository 索引
-- 临时缓存
+- Runtime configuration
+- Repository indexes
+- Temporary caches
 - Embedding Cache
 - Derived Search Index
-- 可重新计算的统计数据
+- Recomputable statistical data
 
-Memory Record 的生命周期和审计由 RFC-0007 定义，本 RFC 仅提供公共事件基础设施。
+The lifecycle and audit of Memory Records are defined by RFC-0007; this RFC only provides the common event infrastructure.
 
 ### 6.2 Event Structure
 
-定义：
+Definition:
 
 ```lisp
 (defclass persistent-event ()
@@ -576,21 +576,21 @@ Memory Record 的生命周期和审计由 RFC-0007 定义，本 RFC 仅提供公
     :reader event-metadata)))
 ```
 
-事件必须具备：
+Events must have:
 
-- 全局唯一 `event-id`。
-- 明确的 `event-type`。
-- `event-version`。
-- Aggregate Identity。
-- Aggregate Version。
-- Correlation ID。
-- Causation ID。
-- Occurred At。
-- Recorded At。
-- Schema Version。
-- Payload。
+- A globally unique `event-id`.
+- An explicit `event-type`.
+- `event-version`.
+- Aggregate Identity.
+- Aggregate Version.
+- Correlation ID.
+- Causation ID.
+- Occurred At.
+- Recorded At.
+- Schema Version.
+- Payload.
 
-`occurred_at` 是业务事件发生时间，`recorded_at` 是数据库记录时间。二者不能混用。
+`occurred_at` is the time the business event occurred, and `recorded_at` is the time the database recorded it. The two must not be confused.
 
 ### 6.3 Event Table
 
@@ -625,7 +625,7 @@ CREATE TABLE event_log (
 );
 ```
 
-建议索引：
+Recommended indexes:
 
 ```sql
 CREATE INDEX idx_event_log_aggregate
@@ -644,15 +644,15 @@ CREATE INDEX idx_event_log_type_time
 ON event_log(event_type, recorded_at);
 ```
 
-Event Log MUST 采用 Append-only 语义。
+The Event Log MUST use Append-only semantics.
 
-应用层不允许 UPDATE 或 DELETE 已提交事件。
+The application layer is not allowed to UPDATE or DELETE committed events.
 
-对数据库权限，应将事件写入权限与事件读取权限分开。
+For database privileges, event write privileges should be separated from event read privileges.
 
 ### 6.4 Event Categories
 
-标准事件类型：
+Standard event types:
 
 **Runtime Events**
 
@@ -727,19 +727,19 @@ Event Log MUST 采用 Append-only 语义。
 - `recovery.run_aborted`
 - `recovery.completed`
 
-事件类型必须稳定，事件名称不能随意复用。
+Event types must be stable, and event names must not be reused arbitrarily.
 
 ### 6.5 Event Ordering
 
-Event Log 提供 Aggregate 内部顺序。
+The Event Log provides ordering within an Aggregate.
 
-同一个 Aggregate 的事件必须按照 `sequence_no` 严格递增。
+Events of the same Aggregate must strictly increase according to `sequence_no`.
 
-不同 Aggregate 之间不承诺全局业务顺序。
+No global business ordering is promised across different Aggregates.
 
-数据库时间戳不作为严格事件排序依据。
+Database timestamps are not used as a strict basis for event ordering.
 
-对于同一个 Aggregate：
+For the same Aggregate:
 
 ```text
 Aggregate Version 1
@@ -753,32 +753,32 @@ Event Sequence 2
 Aggregate Version 3
 ```
 
-Sequence Number 必须通过事务内的 Aggregate Version 更新和唯一约束进行控制。
+Sequence Numbers must be controlled through Aggregate Version updates within a transaction and unique constraints.
 
-禁止通过 `MAX(sequence_no) + 1` 在事务外生成序列号。
+Generating sequence numbers outside a transaction using `MAX(sequence_no) + 1` is prohibited.
 
 ### 6.6 Event Payload Versioning
 
-每种 Event Type 必须具有 Schema Version。
+Each Event Type must have a Schema Version.
 
-系统 MUST 支持：
+The system MUST support:
 
-- Event Payload Validation。
-- Event Schema Version。
-- Upcasting。
-- Backward-compatible Reader。
-- Historical Event Inspection。
+- Event Payload Validation.
+- Event Schema Version.
+- Upcasting.
+- Backward-compatible Reader.
+- Historical Event Inspection.
 
-事件升级通过 Upcaster 实现：
+Event upgrades are implemented through Upcasters:
 
 ```lisp
 (defgeneric upcast-event
     (event-type from-version to-version payload))
 ```
 
-原始 Event Log 不得被升级过程覆盖。
+The original Event Log must not be overwritten by the upgrade process.
 
-Upcaster 只能在读取或投影过程中转换事件。
+Upcasters may only transform events during read or projection.
 
 ---
 
@@ -786,9 +786,9 @@ Upcaster 只能在读取或投影过程中转换事件。
 
 ### 7.1 Core Rule
 
-状态变更与对应事件必须在同一个 PostgreSQL Transaction 中提交。
+State changes and their corresponding events must be committed in the same PostgreSQL Transaction.
 
-错误做法：
+Incorrect approach:
 
 ```text
 Update Agent Run
@@ -797,9 +797,9 @@ Commit
 Publish Event
 ```
 
-如果进程在两步之间崩溃，就会产生状态与事件不一致。
+If the process crashes between the two steps, state and events become inconsistent.
 
-正确做法：
+Correct approach:
 
 ```text
 BEGIN
@@ -811,7 +811,7 @@ Insert Outbox Record
 COMMIT
 ```
 
-Event Bus 的发布发生在事务提交之后，由 Outbox Dispatcher 负责。
+Publishing to the Event Bus happens after the transaction commits and is handled by the Outbox Dispatcher.
 
 ### 7.2 Transactional Outbox
 
@@ -836,20 +836,20 @@ CREATE TABLE event_outbox (
 );
 ```
 
-Outbox Dispatcher 负责：
+The Outbox Dispatcher is responsible for:
 
-1. 查询待投递记录。
-2. 获取短期 Lease。
-3. 将事件发送给 Event Bus。
-4. 标记投递状态。
-5. 失败时退避重试。
-6. 超过限制时进入 Dead Letter 状态。
+1. Querying records pending delivery.
+2. Acquiring a short-term Lease.
+3. Sending events to the Event Bus.
+4. Marking the delivery status.
+5. Retrying with backoff on failure.
+6. Entering Dead Letter status when a limit is exceeded.
 
-多个 Dispatcher 可使用 `FOR UPDATE SKIP LOCKED` 并发领取任务。
+Multiple Dispatchers may claim tasks concurrently using `FOR UPDATE SKIP LOCKED`.
 
-Outbox 发送可能发生重复。
+Outbox delivery may produce duplicates.
 
-消费者必须具备幂等能力。
+Consumers must be idempotent.
 
 ### 7.3 Inbox
 
@@ -865,7 +865,7 @@ CREATE TABLE event_inbox (
 );
 ```
 
-消费者处理逻辑：
+Consumer processing logic:
 
 ```text
 BEGIN
@@ -885,13 +885,13 @@ Mark Inbox Processed
 COMMIT
 ```
 
-Inbox 记录与消费者业务状态变更必须在同一事务中提交。
+The Inbox record and the consumer's business state changes must be committed in the same transaction.
 
-如果消费者调用外部服务，Inbox 不能独自保证外部调用幂等，必须使用独立 Idempotency Key 和 Reconciliation。
+If a consumer calls an external service, the Inbox alone cannot guarantee idempotency of the external call; an independent Idempotency Key and Reconciliation must be used.
 
 ### 7.4 Transaction API
 
-定义：
+Definition:
 
 ```lisp
 (defgeneric call-with-transaction
@@ -910,9 +910,9 @@ Inbox 记录与消费者业务状态变更必须在同一事务中提交。
     (persistence-service aggregate new-state event))
 ```
 
-`commit-state-transition` 是主要业务入口。
+`commit-state-transition` is the main business entry point.
 
-示意：
+Illustration:
 
 ```lisp
 (defun complete-agent-step (step-id result)
@@ -929,7 +929,7 @@ Inbox 记录与消费者业务状态变更必须在同一事务中提交。
        (enqueue-outbox *outbox* event "runtime-event-bus")))))
 ```
 
-此示例中所有写操作必须共享同一事务连接和事务上下文。
+In this example, all write operations must share the same transaction connection and transaction context.
 
 ---
 
@@ -937,9 +937,9 @@ Inbox 记录与消费者业务状态变更必须在同一事务中提交。
 
 ### 8.1 Optimistic Concurrency
 
-所有重要 Aggregate MUST 使用 Version。
+All important Aggregates MUST use Versioning.
 
-更新时：
+When updating:
 
 ```sql
 UPDATE agent_runs
@@ -950,11 +950,11 @@ WHERE id = $2
   AND version = $3;
 ```
 
-如果更新行数为零，则产生并发冲突。
+If the number of updated rows is zero, a concurrency conflict occurs.
 
-不得静默覆盖其他 Worker 或 Runtime 的更新。
+Updates from other Workers or Runtimes must not be silently overwritten.
 
-定义 Condition：
+Define Conditions:
 
 - `concurrency-conflict`
 - `aggregate-version-mismatch`
@@ -962,19 +962,19 @@ WHERE id = $2
 
 ### 8.2 Aggregate Locking
 
-一般状态更新优先使用 Optimistic Concurrency。
+General state updates prefer Optimistic Concurrency.
 
-对于任务领取、Lease 转移和关键状态转换，可使用：
+For task claiming, Lease transfer, and critical state transitions, the following may be used:
 
 - `SELECT ... FOR UPDATE`
 - Conditional UPDATE
 - `SKIP LOCKED`
 
-不得在持有数据库事务锁时等待模型响应、执行外部 Tool 或进行长时间网络请求。
+Do not wait for model responses, execute external Tools, or perform long network requests while holding a database transaction lock.
 
 ### 8.3 Idempotency Key
 
-以下操作 MUST 支持 Idempotency Key：
+The following operations MUST support Idempotency Keys:
 
 - Agent Run Creation
 - Task Creation
@@ -984,7 +984,7 @@ WHERE id = $2
 - Workflow Step Execution
 - Recovery Operation
 
-建议：
+Recommended:
 
 ```sql
 CREATE TABLE idempotency_records (
@@ -999,18 +999,18 @@ CREATE TABLE idempotency_records (
 );
 ```
 
-同一个 Key：
+For the same Key:
 
-- 相同 Request Hash：返回已有执行记录或结果。
-- 不同 Request Hash：拒绝请求。
-- 仍在执行：返回已有运行状态。
-- 结果未知：进入 Reconciliation，不得假设失败。
+- Same Request Hash: return the existing execution record or result.
+- Different Request Hash: reject the request.
+- Still executing: return the existing running state.
+- Result unknown: enter Reconciliation; do not assume failure.
 
-Idempotency Key 的作用域必须明确，不能简单地在整个系统中共享一个全局 Key 空间。
+The scope of an Idempotency Key must be explicit; it is not acceptable to simply share one global Key space across the entire system.
 
 ### 8.4 Delivery Guarantees
 
-本系统提供：
+This system provides:
 
 | Operation | Guarantee |
 |---|---|
@@ -1021,14 +1021,14 @@ Idempotency Key 的作用域必须明确，不能简单地在整个系统中共�
 | External Tool Execution | Depends on backend and idempotency |
 | External Side Effects | No universal exactly-once guarantee |
 
-必须明确区分：
+The following must be clearly distinguished:
 
 - Event Delivered
 - Event Consumed
 - Handler Committed
 - External Side Effect Completed
 
-这四个状态不能混为一谈。
+These four states must not be conflated.
 
 ---
 
@@ -1036,13 +1036,13 @@ Idempotency Key 的作用域必须明确，不能简单地在整个系统中共�
 
 ### 9.1 Purpose
 
-Checkpoint 用于降低恢复成本。
+Checkpoints are used to reduce recovery cost.
 
-它保存 Agent Run 在特定执行边界上的可恢复状态。
+They store the recoverable state of an Agent Run at specific execution boundaries.
 
-Checkpoint 不是 Lisp Image 的内存 Dump，也不是对任意 CLOS Object 的二进制序列化。
+A Checkpoint is neither a memory Dump of the Lisp Image nor a binary serialization of arbitrary CLOS Objects.
 
-Checkpoint 必须采用显式、版本化、可验证的 Serialization Contract。
+Checkpoints must use an explicit, versioned, verifiable Serialization Contract.
 
 ### 9.2 Checkpoint Object
 
@@ -1110,41 +1110,41 @@ CREATE TABLE checkpoints (
 
 ### 9.4 Checkpoint Contents
 
-Checkpoint SHOULD 包含：
+A Checkpoint SHOULD contain:
 
-- Agent Run ID。
-- Agent Definition Snapshot ID。
-- 当前 Agent Run 状态。
-- 当前 Turn ID。
-- 当前 Step ID。
-- 已完成的 Step References。
-- Message IR References。
-- Context Snapshot Reference。
-- Task References。
-- Workflow Position。
-- Memory Reference。
-- Budget Usage。
-- Cancellation State。
-- Event Position。
-- Runtime Compatibility Version。
+- Agent Run ID.
+- Agent Definition Snapshot ID.
+- Current Agent Run state.
+- Current Turn ID.
+- Current Step ID.
+- Completed Step References.
+- Message IR References.
+- Context Snapshot Reference.
+- Task References.
+- Workflow Position.
+- Memory Reference.
+- Budget Usage.
+- Cancellation State.
+- Event Position.
+- Runtime Compatibility Version.
 
-Checkpoint 不应包含：
+A Checkpoint should not contain:
 
-- 活跃线程句柄。
-- Process Pointer。
-- Socket Descriptor。
-- 数据库 Connection。
-- 任意 Closure 的内存地址。
-- 未持久化的动态变量。
-- 原始 Secret。
-- 可绕过 RFC-0006 的 Capability。
-- 无法安全恢复的外部进程状态。
+- Active thread handles.
+- Process Pointers.
+- Socket Descriptors.
+- Database Connections.
+- Memory addresses of arbitrary Closures.
+- Dynamic variables that have not been persisted.
+- Raw Secrets.
+- Capabilities that can bypass RFC-0006.
+- External process states that cannot be safely recovered.
 
 ### 9.5 Checkpoint Consistency
 
-Checkpoint 必须在一致性边界创建。
+Checkpoints must be created at consistency boundaries.
 
-推荐流程：
+Recommended process:
 
 ```text
 Acquire Run Lock
@@ -1171,32 +1171,32 @@ COMMIT
 Release Run Lock
 ```
 
-Checkpoint Artifact 应先写入 Artifact Store，再提交数据库引用。
+The Checkpoint Artifact should first be written to the Artifact Store, and then the database reference is committed.
 
-如果数据库事务失败，Artifact Store 中可能出现孤立 Artifact，后续由 Garbage Collector 清理。
+If the database transaction fails, orphaned Artifacts may appear in the Artifact Store and are later cleaned up by a Garbage Collector.
 
-不能先提交 Checkpoint 数据库记录，再假设外部 Artifact 一定写入成功。
+You must not commit the Checkpoint database record first and then assume the external Artifact was definitely written successfully.
 
 ### 9.6 Checkpoint Frequency
 
-系统 SHOULD 支持：
+The system SHOULD support:
 
-- Turn Boundary Checkpoint。
-- Task Completion Checkpoint。
-- Workflow Step Boundary Checkpoint。
-- Tool Execution Boundary Checkpoint。
-- Periodic Checkpoint。
-- Manual Checkpoint。
+- Turn Boundary Checkpoint.
+- Task Completion Checkpoint.
+- Workflow Step Boundary Checkpoint.
+- Tool Execution Boundary Checkpoint.
+- Periodic Checkpoint.
+- Manual Checkpoint.
 
-初始默认策略：
+Initial default policy:
 
-1. Agent Turn 完成后创建 Checkpoint。
-2. 长时间运行的 Workflow 按 Step Boundary 创建 Checkpoint。
-3. 高成本或长耗时任务可配置 Periodic Checkpoint。
-4. Tool Execution 前后记录持久化状态，但不一定创建完整 Checkpoint。
-5. 失败或中断时尽可能创建 Recovery Checkpoint。
+1. Create a Checkpoint after an Agent Turn completes.
+2. For long-running Workflows, create Checkpoints at Step Boundaries.
+3. High-cost or long-running tasks may be configured with Periodic Checkpoints.
+4. Record persistent state before and after Tool Execution, though a full Checkpoint does not necessarily need to be created.
+5. Create a Recovery Checkpoint whenever possible on failure or interruption.
 
-Checkpoint 频率由配置决定，不应为了追求高恢复粒度而产生大量冗余快照。
+Checkpoint frequency is determined by configuration; a large number of redundant snapshots should not be produced merely in pursuit of fine-grained recovery.
 
 ---
 
@@ -1204,15 +1204,15 @@ Checkpoint 频率由配置决定，不应为了追求高恢复粒度而产生大
 
 ### 10.1 Requirement
 
-根据 RFC-0008，Definition 可以动态修改和激活新版本。
+According to RFC-0008, Definitions can be dynamically modified and new versions can be activated.
 
-但一个正在运行的 Agent Run 必须保持其原始执行语义。
+However, a running Agent Run must preserve its original execution semantics.
 
-因此：
+Therefore:
 
-> 每个 Agent Run 必须固定引用一个不可变 Definition Snapshot。
+> Each Agent Run must pin a reference to an immutable Definition Snapshot.
 
-同样适用于：
+The same applies to:
 
 - Tool Definition
 - Workflow Definition
@@ -1275,38 +1275,38 @@ CREATE TABLE definition_snapshots (
 
 ### 10.4 Snapshot Rules
 
-Definition Snapshot 必须：
+Definition Snapshots must be:
 
-- Immutable。
-- Content-addressable。
-- Versioned。
-- Hash-verifiable。
-- Schema-versioned。
-- Reconstructable。
+- Immutable.
+- Content-addressable.
+- Versioned.
+- Hash-verifiable.
+- Schema-versioned.
+- Reconstructable.
 
-Snapshot 内容包含 Definition 的规范化结构和必要的执行配置引用。
+Snapshot content includes the normalized structure of the Definition and references to the necessary execution configuration.
 
-不应将任意编译后的 SBCL Machine Code 当作跨版本稳定的 Definition 格式。
+Arbitrary compiled SBCL Machine Code should not be treated as a cross-version-stable Definition format.
 
-运行时加载应根据 Snapshot 和兼容的 Plugin/Runtime 实现重建。
+Runtime loading should reconstruct based on the Snapshot and a compatible Plugin/Runtime implementation.
 
 ### 10.5 Policy and Security Snapshot
 
-Security Policy Snapshot 不意味着旧权限永远有效。
+A Security Policy Snapshot does not mean that old permissions remain valid forever.
 
-即使 Agent Run 绑定旧 Definition Snapshot：
+Even if an Agent Run is bound to an old Definition Snapshot:
 
-- Capability 仍可能过期。
-- Capability 仍可能被撤销。
-- Security Policy 仍可施加新的强制限制。
-- Execution Profile 仍可能被管理员禁用。
-- 外部执行请求仍必须重新授权。
+- Capabilities may still expire.
+- Capabilities may still be revoked.
+- Security Policies may still impose new mandatory restrictions.
+- Execution Profiles may still be disabled by administrators.
+- External execution requests must still be re-authorized.
 
-安全策略的即时收紧优先于 Definition Snapshot 的历史一致性。
+Immediate tightening of security policies takes precedence over the historical consistency of a Definition Snapshot.
 
 ### 10.6 Snapshot Dependency Graph
 
-Definition Snapshot 应记录依赖：
+Definition Snapshots should record dependencies:
 
 ```text
 Agent Snapshot
@@ -1324,9 +1324,9 @@ Agent Snapshot
     +-- Execution Profile Reference
 ```
 
-依赖关系必须可验证。
+Dependencies must be verifiable.
 
-Snapshot 引用的 Plugin Version 或 Runtime Interface 不可用时，Run 必须进入 Compatibility Error 或 Manual Intervention 状态，不得静默加载不兼容版本。
+If a Plugin Version or Runtime Interface referenced by a Snapshot is unavailable, the Run must enter a Compatibility Error or Manual Intervention state, and must not silently load an incompatible version.
 
 ---
 
@@ -1334,22 +1334,22 @@ Snapshot 引用的 Plugin Version 或 Runtime Interface 不可用时，Run 必�
 
 ### 11.1 Recovery Goals
 
-当 Lisp Image 重启时，Recovery Manager 必须能够：
+When the Lisp Image restarts, the Recovery Manager must be able to:
 
-1. 确认 Runtime Ownership。
-2. 识别上次 Runtime Epoch。
-3. 扫描未完成 Agent Run。
-4. 扫描未完成 Task。
-5. 扫描未完成 Workflow。
-6. 验证 Definition Snapshot。
-7. 查找最新有效 Checkpoint。
-8. 检查外部 Execution 状态。
-9. 恢复可安全继续的工作。
-10. 将不可确定的工作置于人工处理或 Reconciliation 状态。
+1. Confirm Runtime Ownership.
+2. Identify the previous Runtime Epoch.
+3. Scan unfinished Agent Runs.
+4. Scan unfinished Tasks.
+5. Scan unfinished Workflows.
+6. Validate Definition Snapshots.
+7. Find the latest valid Checkpoint.
+8. Check external Execution status.
+9. Resume work that can safely continue.
+10. Place work whose status cannot be determined into manual handling or a Reconciliation state.
 
 ### 11.2 Recovery Manager
 
-定义：
+Definition:
 
 ```lisp
 (defclass recovery-manager ()
@@ -1373,7 +1373,7 @@ Snapshot 引用的 Plugin Version 或 Runtime Interface 不可用时，Run 必�
     :reader recovery-policy)))
 ```
 
-核心 API：
+Core API:
 
 ```lisp
 (defgeneric initialize-recovery-manager (manager))
@@ -1423,36 +1423,36 @@ RESUMING
 COMPLETED
 ```
 
-异常状态：
+Exceptional states:
 
 - `FAILED`
 - `BLOCKED`
 - `MANUAL_INTERVENTION_REQUIRED`
 - `CANCELLED`
 
-Recovery Manager 必须记录每一次恢复尝试。
+The Recovery Manager must record every recovery attempt.
 
 ### 11.4 Recovery Decision
 
-每个 Run 进入以下决策之一：
+Each Run enters one of the following decisions:
 
 | Decision | Meaning |
 |---|---|
-| RESUME | 可以安全继续 |
-| REPLAY | 可以从 Checkpoint 后重放确定性事件 |
-| RECONCILE | 需要核对外部副作用 |
-| RETRY | 操作可证明安全且具有幂等性 |
-| CANCEL | 根据取消请求终止 |
-| MANUAL | 需要人工确认 |
-| ABORT | 不可恢复或违反安全策略 |
+| RESUME | Can safely continue |
+| REPLAY | Can replay deterministic events after the Checkpoint |
+| RECONCILE | External side effects need to be checked |
+| RETRY | The operation is provably safe and idempotent |
+| CANCEL | Terminate according to the cancellation request |
+| MANUAL | Manual confirmation is required |
+| ABORT | Unrecoverable or violates security policy |
 
-默认策略必须保守。
+The default policy must be conservative.
 
-如果无法确定外部操作是否已经产生副作用，不得直接 RETRY。
+If it cannot be determined whether an external operation has already produced side effects, do not directly RETRY.
 
 ### 11.5 Recovery Candidate Scan
 
-扫描示例：
+Scan example:
 
 ```sql
 SELECT id, status, runtime_id, runtime_epoch
@@ -1467,47 +1467,47 @@ WHERE status IN (
 ORDER BY created_at;
 ```
 
-实际查询必须结合 Runtime Ownership、Lease、Deadline 和 Cancellation 状态。
+The actual query must take Runtime Ownership, Lease, Deadline, and Cancellation state into account.
 
-不能仅凭旧 Runtime Heartbeat 超时就立即判定其所有执行都已安全停止。
+You must not conclude that all executions of an old Runtime have safely stopped merely because its old Runtime Heartbeat has timed out.
 
 ### 11.6 Runtime Epoch and Lease
 
-Runtime 启动：
+Runtime startup:
 
-1. 创建新的 Runtime Epoch。
-2. 获取 Runtime Lease。
-3. 验证旧 Epoch 的 Lease 是否过期。
-4. 确认是否存在旧 Runtime 的活跃执行。
-5. 进入 Recovery 阶段。
-6. 完成必要恢复后开始接受新任务。
+1. Create a new Runtime Epoch.
+2. Acquire the Runtime Lease.
+3. Verify whether the Lease of the old Epoch has expired.
+4. Confirm whether active executions of the old Runtime exist.
+5. Enter the Recovery phase.
+6. Start accepting new tasks after completing the necessary recovery.
 
-Lease 采用短期有效期和周期性 Heartbeat。
+Leases use a short validity period and periodic Heartbeats.
 
-Lease 转移必须通过事务或 Conditional Update 实现。
+Lease transfer must be implemented through transactions or Conditional Update.
 
-旧 Runtime 恢复运行时，必须检测 Lease 是否仍然有效。失去 Lease 的 Runtime 不得继续领取任务或提交新的权威状态变更。
+When an old Runtime resumes running, it must check whether the Lease is still valid. A Runtime that has lost its Lease must not continue claiming tasks or committing new authoritative state changes.
 
-对外部副作用，Lease 不能保证已经启动的旧进程立即停止，因此仍然需要 RFC-0006 的 Backend Fencing 和执行状态核对。
+For external side effects, a Lease cannot guarantee that an already-started old process stops immediately, so Backend Fencing and execution status verification from RFC-0006 are still required.
 
 ### 11.7 Recovery Checkpoint Selection
 
-恢复时选择：
+During recovery, select a Checkpoint that:
 
-- Payload Hash 验证通过。
-- Schema Version 可升级。
-- Definition Snapshot 可用。
-- Runtime Version 兼容。
-- Aggregate Version 与 Event Position 一致。
-- 未被标记为无效或过期。
+- Passes Payload Hash verification.
+- Has a Schema Version that can be upgraded.
+- Has an available Definition Snapshot.
+- Is compatible with the Runtime Version.
+- Has an Aggregate Version consistent with the Event Position.
+- Is not marked as invalid or expired.
 
-如果最新 Checkpoint 不符合条件，可以回退到前一个有效 Checkpoint。
+If the latest Checkpoint does not meet the conditions, it may fall back to the previous valid Checkpoint.
 
-不能只依据 `created_at` 选择 Checkpoint。
+A Checkpoint must not be selected solely based on `created_at`.
 
 ### 11.8 Event Replay
 
-Replay 用于重建 Checkpoint 之后的确定性状态。
+Replay is used to reconstruct deterministic state after a Checkpoint.
 
 ```text
 Checkpoint N
@@ -1521,19 +1521,19 @@ Event N+3
 Current State
 ```
 
-Replay 必须满足：
+Replay must satisfy:
 
-- Event Sequence 连续性检查。
-- Event Schema Upcasting。
-- Aggregate Version 验证。
-- Deterministic Reducer。
-- Side Effect Suppression。
+- Event Sequence continuity checks.
+- Event Schema Upcasting.
+- Aggregate Version verification.
+- Deterministic Reducer.
+- Side Effect Suppression.
 
-**Replay 不得重新执行模型请求、Tool Invocation 或外部 Execution。**
+**Replay must not re-execute model requests, Tool Invocations, or external Executions.**
 
-外部操作只能通过 Reconciliation 判断是否需要继续。
+External operations can only be determined as needing continuation through Reconciliation.
 
-定义：
+Definition:
 
 ```lisp
 (defgeneric apply-event
@@ -1546,13 +1546,13 @@ Replay 必须满足：
     (event-store aggregate-id))
 ```
 
-Event Replay 只负责状态重建，不负责重新产生历史副作用。
+Event Replay is only responsible for state reconstruction, not for regenerating historical side effects.
 
 ### 11.9 Recovery of External Operations
 
-这是系统恢复的关键风险点。
+This is the key risk point of system recovery.
 
-考虑：
+Consider:
 
 ```text
 Agent
@@ -1568,23 +1568,23 @@ Lisp Image Crashes
 Result Not Persisted
 ```
 
-重启后，系统不能因为没有结果记录就假定 API 请求失败。
+After a restart, the system must not assume an API request failed merely because there is no result record.
 
-恢复逻辑：
+Recovery logic:
 
-1. 读取原始 Idempotency Key。
-2. 查询外部服务执行记录。
-3. 查询 Execution Backend 状态。
-4. 如果存在已完成结果，恢复结果引用。
-5. 如果能够证明未执行，可以安全重新提交。
-6. 如果无法确认，标记为 `INDETERMINATE`。
-7. 根据风险策略进入人工处理。
+1. Read the original Idempotency Key.
+2. Query the external service's execution record.
+3. Query the Execution Backend status.
+4. If a completed result exists, restore the result reference.
+5. If it can be proven that the operation was not executed, it may be safely resubmitted.
+6. If it cannot be confirmed, mark it as `INDETERMINATE`.
+7. Enter manual handling according to the risk policy.
 
-对于 RFC-0006 的 Execution Session，遵循其 `INDETERMINATE` 语义。
+For Execution Sessions in RFC-0006, follow their `INDETERMINATE` semantics.
 
 ### 11.10 Recovery Policy
 
-建议提供：
+It is recommended to provide:
 
 ```lisp
 (define-recovery-policy default-recovery-policy
@@ -1608,9 +1608,9 @@ Result Not Persisted
    :on-unavailable-backend :manual))
 ```
 
-该 DSL 由 RFC-0008 的 `define-policy` 扩展实现。
+This DSL is implemented by extending `define-policy` from RFC-0008.
 
-Recovery Policy 不能覆盖 RFC-0006 的强制安全约束。
+Recovery Policy must not override the mandatory security constraints of RFC-0006.
 
 ---
 
@@ -1618,11 +1618,11 @@ Recovery Policy 不能覆盖 RFC-0006 的强制安全约束。
 
 ### 12.1 Task Claiming
 
-Task Scheduler 不能依赖内存队列作为权威任务来源。
+The Task Scheduler must not rely on an in-memory queue as the authoritative task source.
 
-PostgreSQL 是 Task Queue 的持久化基础。
+PostgreSQL is the persistent foundation of the Task Queue.
 
-示例：
+Example:
 
 ```sql
 WITH candidate AS (
@@ -1645,24 +1645,24 @@ WHERE id IN (SELECT id FROM candidate)
 RETURNING *;
 ```
 
-实际实现必须将 Task Claim、状态事件和 Outbox 写入同一个事务。
+The actual implementation must write the Task Claim, status events, and Outbox in the same transaction.
 
 ### 12.2 Task Lease
 
-Task Lease 包含：
+A Task Lease contains:
 
 - Owner ID
 - Lease Expiration
 - Heartbeat
 - Claim Version
 
-Worker 必须定期续租。
+Workers must periodically renew the Lease.
 
-如果 Lease 过期，Task 可以被重新领取，但必须先检查之前的执行是否已经产生副作用。
+If the Lease expires, the Task can be claimed again, but it must first be checked whether the previous execution has already produced side effects.
 
 ### 12.3 Task Retry
 
-Retry 必须区分：
+Retry must distinguish between:
 
 - Never Started
 - Started Without External Side Effect
@@ -1670,9 +1670,9 @@ Retry 必须区分：
 - External Side Effect Unknown
 - Completed
 
-只有可以证明安全的操作才能自动 Retry。
+Only operations that can be proven safe may be retried automatically.
 
-Retry Policy 至少包含：
+A Retry Policy contains at least:
 
 - Maximum Attempts
 - Backoff Strategy
@@ -1685,32 +1685,32 @@ Retry Policy 至少包含：
 
 ## 13. Persistence of Memory
 
-Memory Architecture 由 RFC-0007 负责。
+The Memory Architecture is the responsibility of RFC-0007.
 
-本 RFC 定义公共持久化约束：
+This RFC defines common persistence constraints:
 
-1. Memory Record 必须具有稳定 ID。
-2. Memory Scope 必须持久化。
-3. Memory Provenance 必须可追溯。
-4. Memory Access Control 必须可验证。
-5. Memory Index 与 Memory Record 之间必须支持一致性修复。
-6. Embedding 和 Vector Index 可以异步更新。
-7. Memory Consolidation 必须支持重复执行和幂等处理。
-8. Agent Run 必须记录所使用的 Memory Context Snapshot 或可重建的引用。
+1. Memory Records must have stable IDs.
+2. Memory Scope must be persisted.
+3. Memory Provenance must be traceable.
+4. Memory Access Control must be verifiable.
+5. Consistency repair must be supported between Memory Indexes and Memory Records.
+6. Embeddings and Vector Indexes may be updated asynchronously.
+7. Memory Consolidation must support repeated execution and idempotent processing.
+8. Agent Runs must record the Memory Context Snapshot used or a reconstructable reference.
 
-Memory Retrieval 的临时结果不必全部持久化，但影响重要决策的输入上下文应具有可审计的引用。
+Temporary results of Memory Retrieval need not all be persisted, but input context that affects important decisions should have auditable references.
 
-删除和保留策略遵循 RFC-0007。
+Deletion and retention policies follow RFC-0007.
 
 ---
 
 ## 14. Event Bus Integration
 
-Event Log 和 Event Bus 是不同的系统组件。
+The Event Log and the Event Bus are different system components.
 
 ### 14.1 Event Log
 
-负责：
+Responsible for:
 
 - Durable Storage
 - Historical Query
@@ -1720,7 +1720,7 @@ Event Log 和 Event Bus 是不同的系统组件。
 
 ### 14.2 Event Bus
 
-负责：
+Responsible for:
 
 - Runtime Notification
 - Plugin Notification
@@ -1750,9 +1750,9 @@ Business Transaction
    Agent Runtime     Other Services
 ```
 
-Event Bus 中丢失的通知可以通过 Event Log 和 Outbox 扫描恢复。
+Notifications lost in the Event Bus can be recovered by scanning the Event Log and Outbox.
 
-任何业务关键状态都不得仅依赖 Event Bus 内存消息。
+No business-critical state may rely solely on in-memory Event Bus messages.
 
 ---
 
@@ -1760,9 +1760,9 @@ Event Bus 中丢失的通知可以通过 Event Log 和 Outbox 扫描恢复。
 
 ### 15.1 Image Independence
 
-Lisp Image 不是持久化数据库。
+The Lisp Image is not a persistent database.
 
-系统不得假设以下内容能够可靠跨重启恢复：
+The system must not assume that the following can reliably survive a restart:
 
 - Dynamic Binding
 - Thread State
@@ -1774,11 +1774,11 @@ Lisp Image 不是持久化数据库。
 - Closure
 - Runtime Scheduler State
 
-这些对象必须能够从持久化记录重建，或者在恢复时被明确标记为不可恢复。
+These objects must be reconstructable from persistent records, or must be explicitly marked as unrecoverable during recovery.
 
 ### 15.2 Startup Sequence
 
-建议 Runtime 启动流程：
+Recommended Runtime startup sequence:
 
 ```text
 Load Lisp Image
@@ -1810,30 +1810,30 @@ Mark Runtime READY
 Accept New Tasks
 ```
 
-Plugin 生命周期遵循 RFC-0004。
+The Plugin lifecycle follows RFC-0004.
 
-Recovery Manager 应在接受新任务之前完成关键状态扫描。
+The Recovery Manager should complete the critical state scan before accepting new tasks.
 
-系统可以配置受限启动模式，在恢复过程中只允许健康检查和管理操作。
+The system may be configured with a restricted startup mode that only allows health checks and management operations during recovery.
 
 ### 15.3 Graceful Shutdown
 
-正常关闭：
+Normal shutdown:
 
-1. 停止接受新 Task。
-2. 停止领取新 Task。
-3. 向 Agent Run 发送协作式停止请求。
-4. 等待安全的执行边界。
-5. 保存必要 Checkpoint。
-6. 持久化最终状态。
-7. 停止 Event Consumers。
-8. 刷新 Outbox。
-9. 停止 Plugins。
-10. 释放 Runtime Lease。
-11. 关闭数据库连接。
-12. 退出 Lisp Image。
+1. Stop accepting new Tasks.
+2. Stop claiming new Tasks.
+3. Send cooperative stop requests to Agent Runs.
+4. Wait for safe execution boundaries.
+5. Save necessary Checkpoints.
+6. Persist the final state.
+7. Stop Event Consumers.
+8. Flush the Outbox.
+9. Stop Plugins.
+10. Release the Runtime Lease.
+11. Close database connections.
+12. Exit the Lisp Image.
 
-超时或无法安全结束的任务必须保留可恢复状态，不得为了优雅退出而伪造 Completed。
+Tasks that time out or cannot end safely must retain recoverable state; Completed must not be fabricated just to achieve a graceful exit.
 
 ---
 
@@ -1841,17 +1841,17 @@ Recovery Manager 应在接受新任务之前完成关键状态扫描。
 
 ### 16.1 Migration Strategy
 
-采用版本化数据库迁移。
+Use versioned database migrations.
 
-推荐：
+Recommended:
 
-- SQL Migration Files。
-- ASDF Migration Loader。
-- Migration Version Table。
-- Transactional Migration。
-- Explicit Rollback Strategy。
+- SQL Migration Files.
+- ASDF Migration Loader.
+- Migration Version Table.
+- Transactional Migration.
+- Explicit Rollback Strategy.
 
-Schema Migration 必须可追踪。
+Schema Migrations must be traceable.
 
 ### 16.2 Migration Table
 
@@ -1864,29 +1864,29 @@ CREATE TABLE schema_migrations (
 );
 ```
 
-Migration 不得静默修改已经提交的历史事件。
+Migrations must not silently modify historical events that have already been committed.
 
-Event Schema Version 与 Database Schema Version 是两个不同概念。
+Event Schema Version and Database Schema Version are two different concepts.
 
 ### 16.3 Compatibility
 
-Runtime 启动时必须检查：
+At startup, the Runtime must check:
 
-- Database Schema Compatibility。
-- Event Schema Compatibility。
-- Checkpoint Schema Compatibility。
-- Definition Snapshot Compatibility。
-- Plugin Compatibility。
+- Database Schema Compatibility.
+- Event Schema Compatibility.
+- Checkpoint Schema Compatibility.
+- Definition Snapshot Compatibility.
+- Plugin Compatibility.
 
-如果存在不可兼容情况，应进入 Startup Blocked 状态，而不是尝试猜测性转换。
+If incompatibilities exist, enter the Startup Blocked state instead of attempting speculative conversion.
 
 ---
 
 ## 17. Artifact Storage
 
-大型数据不应直接放入 Event Log 或状态表。
+Large data should not be placed directly in the Event Log or state tables.
 
-建议独立 Artifact Store：
+An independent Artifact Store is recommended:
 
 ```text
 Artifact Store
@@ -1900,9 +1900,9 @@ Artifact Store
     +-- Model Attachments
 ```
 
-PostgreSQL 保存 Artifact Metadata 和 Reference。
+PostgreSQL stores Artifact Metadata and References.
 
-Artifact Reference 应包含：
+An Artifact Reference should contain:
 
 - Artifact ID
 - Storage Provider
@@ -1914,48 +1914,48 @@ Artifact Reference 应包含：
 - Access Policy
 - Created At
 
-Artifact 必须经过 Access Control。
+Artifacts must be subject to Access Control.
 
-不得将 Artifact URL 直接视为授权凭证。
+An Artifact URL must not be treated directly as an authorization credential.
 
-Artifact Store 可以先实现本地文件系统 Adapter，之后支持 S3-compatible Storage。
+The Artifact Store may first implement a local filesystem Adapter and later support S3-compatible Storage.
 
-初始实现应保持统一接口。
+The initial implementation should maintain a unified interface.
 
 ---
 
 ## 18. Security and Audit
 
-持久化系统必须与 RFC-0006 Security Architecture 集成。
+The persistence system must integrate with the RFC-0006 Security Architecture.
 
 ### 18.1 Security Requirements
 
-- Agent 只能访问其授权范围内的数据。
-- Agent 不能直接修改 Event Log。
-- Plugin 不能绕过 Repository Authorization。
-- Recovery Manager 必须重新验证 Capability。
-- Definition Snapshot 不得包含明文 Secret。
-- Event Payload 必须执行敏感字段过滤。
-- Checkpoint 必须执行数据访问控制。
-- Artifact Reference 必须受授权保护。
-- Cross-Agent Memory 和 Task Access 必须遵循 RFC-0005、RFC-0007。
+- Agents can only access data within their authorized scope.
+- Agents cannot directly modify the Event Log.
+- Plugins cannot bypass Repository Authorization.
+- The Recovery Manager must re-verify Capabilities.
+- Definition Snapshots must not contain plaintext Secrets.
+- Event Payloads must undergo sensitive field filtering.
+- Checkpoints must enforce data access control.
+- Artifact References must be protected by authorization.
+- Cross-Agent Memory and Task Access must follow RFC-0005 and RFC-0007.
 
 ### 18.2 Audit Integrity
 
-Event Log SHOULD 使用受控数据库角色实现 Append-only。
+The Event Log SHOULD implement Append-only behavior using controlled database roles.
 
-对于更高审计要求，可增加：
+For higher audit requirements, the following may be added:
 
-- Periodic Hash Chain。
-- Batch Merkle Root。
-- External Immutable Archive。
-- Signed Audit Manifest。
+- Periodic Hash Chain.
+- Batch Merkle Root.
+- External Immutable Archive.
+- Signed Audit Manifest.
 
-初始版本不要求引入复杂的分布式密码学审计系统。
+The initial version does not require introducing a complex distributed cryptographic audit system.
 
 ### 18.3 Data Retention
 
-必须区分：
+The following must be distinguished:
 
 - Operational Event
 - Audit Event
@@ -1964,21 +1964,21 @@ Event Log SHOULD 使用受控数据库角色实现 Append-only。
 - Memory Record
 - Artifact
 
-不同数据采用不同 Retention Policy。
+Different data uses different Retention Policies.
 
-删除业务数据不能自动删除依法或按安全策略必须保留的审计记录。
+Deleting business data must not automatically delete audit records that must be retained by law or according to security policy.
 
-敏感数据尽量采用引用和受控存储，避免复制到多个不可变日志中。
+For sensitive data, prefer references and controlled storage to avoid copying it into multiple immutable logs.
 
 ---
 
 ## 19. Observability
 
-Persistence 和 Recovery 必须提供可观测性。
+Persistence and Recovery must provide observability.
 
 ### 19.1 Metrics
 
-建议指标：
+Recommended metrics:
 
 - `persistence_transaction_total`
 - `persistence_transaction_failure_total`
@@ -2001,7 +2001,7 @@ Persistence 和 Recovery 必须提供可观测性。
 
 ### 19.2 Trace Context
 
-所有持久化事件和操作应尽可能传播：
+All persisted events and operations should propagate the following wherever possible:
 
 - Trace ID
 - Correlation ID
@@ -2010,11 +2010,11 @@ Persistence 和 Recovery 必须提供可观测性。
 - Task ID
 - Runtime Epoch
 
-跨 Agent Handoff 时应保留因果关系。
+Causality should be preserved across Agent Handoffs.
 
 ### 19.3 Recovery Dashboard
 
-管理接口 SHOULD 提供：
+Management interfaces SHOULD provide:
 
 - Incomplete Runs
 - Incomplete Tasks
@@ -2030,7 +2030,7 @@ Persistence 和 Recovery 必须提供可观测性。
 
 ## 20. Conditions and Restarts
 
-定义以下 Conditions：
+Define the following Conditions:
 
 ```lisp
 (define-condition persistence-error (error) ())
@@ -2051,7 +2051,7 @@ Persistence 和 Recovery 必须提供可观测性。
 (define-condition runtime-lease-lost (persistence-error) ())
 ```
 
-建议 Restarts：
+Recommended Restarts:
 
 - `retry-transaction`
 - `reload-aggregate`
@@ -2061,7 +2061,7 @@ Persistence 和 Recovery 必须提供可观测性。
 - `request-manual-intervention`
 - `abort-recovery`
 
-Restart 不得绕过安全限制、重复执行未知副作用或静默丢弃已提交事件。
+Restarts must not bypass security restrictions, repeatedly execute unknown side effects, or silently discard committed events.
 
 ---
 
@@ -2098,9 +2098,9 @@ Restart 不得绕过安全限制、重复执行未知副作用或静默丢弃已
     (repository id))
 ```
 
-`repository-delete` 只适用于允许删除的实体。
+`repository-delete` only applies to entities that are allowed to be deleted.
 
-Event Log 和 Immutable Definition Snapshot 不允许通过普通 Repository Delete 修改。
+The Event Log and Immutable Definition Snapshots must not be modified through ordinary Repository Delete.
 
 ### 21.3 Event Store API
 
@@ -2187,62 +2187,62 @@ Event Log 和 Immutable Definition Snapshot 不允许通过普通 Repository Del
 
 | RFC | Integration |
 |---|---|
-| RFC-0001 | Runtime Lifecycle、Event Bus、Runtime Context |
-| RFC-0002 | Message IR、Model Request/Response、Stream Event Protocol |
-| RFC-0003 | Agent Run、Turn、Step、Context Snapshot、Checkpoint、Handoff |
-| RFC-0004 | Plugin Lifecycle、Plugin Version、Migration |
-| RFC-0005 | Multi-Agent Task、Workflow、Coordination、Handoff |
-| RFC-0006 | Execution Session、Security Audit、Capability、Reconciliation |
-| RFC-0007 | Memory Record、Episode、Knowledge Graph、Consolidation |
-| RFC-0008 | Definition、Definition Snapshot、DSL、Live Programming |
+| RFC-0001 | Runtime Lifecycle, Event Bus, Runtime Context |
+| RFC-0002 | Message IR, Model Request/Response, Stream Event Protocol |
+| RFC-0003 | Agent Run, Turn, Step, Context Snapshot, Checkpoint, Handoff |
+| RFC-0004 | Plugin Lifecycle, Plugin Version, Migration |
+| RFC-0005 | Multi-Agent Task, Workflow, Coordination, Handoff |
+| RFC-0006 | Execution Session, Security Audit, Capability, Reconciliation |
+| RFC-0007 | Memory Record, Episode, Knowledge Graph, Consolidation |
+| RFC-0008 | Definition, Definition Snapshot, DSL, Live Programming |
 
 ### 22.1 RFC-0003
 
-Agent Runtime 不再把内存中的 Agent Run 状态视为唯一状态。
+The Agent Runtime no longer treats in-memory Agent Run state as the sole state.
 
-Run、Turn、Step 和 Checkpoint 必须通过 Persistence Service 管理。
+Runs, Turns, Steps, and Checkpoints must be managed through the Persistence Service.
 
-恢复时通过 Snapshot + Event Replay 重建状态。
+During recovery, state is reconstructed through Snapshot + Event Replay.
 
 ### 22.2 RFC-0004
 
-Plugin 必须声明：
+Plugins must declare:
 
-- Persistence Schema Dependency。
-- Migration Requirements。
-- Event Schema Version。
-- Recovery Compatibility。
-- Shutdown Behavior。
+- Persistence Schema Dependency.
+- Migration Requirements.
+- Event Schema Version.
+- Recovery Compatibility.
+- Shutdown Behavior.
 
-Plugin 卸载不得删除仍被 Agent Run 或 Definition Snapshot 引用的历史数据。
+Uninstalling a Plugin must not delete historical data still referenced by Agent Runs or Definition Snapshots.
 
 ### 22.3 RFC-0005
 
-多个 Agent 共享 Task Store 和 Event Infrastructure。
+Multiple Agents share the Task Store and Event Infrastructure.
 
-Task Ownership、Lease、Handoff 和 Recovery 必须持久化。
+Task Ownership, Leases, Handoffs, and Recovery must be persisted.
 
 ### 22.4 RFC-0006
 
-Execution Result 和 Session 状态必须能够与 Agent Step 对应。
+Execution Results and Session states must be able to correspond to Agent Steps.
 
-Unknown Outcome 必须进入 Reconciliation，不得通过普通 Agent Retry 绕过。
+Unknown Outcomes must enter Reconciliation and must not be bypassed through ordinary Agent Retry.
 
 ### 22.5 RFC-0007
 
-Memory Persistence 使用相同数据库基础设施，但 Memory Lifecycle、Scope、Retention 和 Retrieval 仍由 RFC-0007 管理。
+Memory Persistence uses the same database infrastructure, but Memory Lifecycle, Scope, Retention, and Retrieval are still managed by RFC-0007.
 
 ### 22.6 RFC-0008
 
-Definition Snapshot 作为 Agent Run 的不可变依赖。
+Definition Snapshots serve as immutable dependencies of Agent Runs.
 
-Live Programming 激活新版本时，不改变已有 Run 的 Definition Snapshot。
+When Live Programming activates a new version, it does not change the Definition Snapshot of existing Runs.
 
 ---
 
 ## 23. ASDF System Layout
 
-建议：
+Recommended:
 
 ```text
 lisp-harness-persistence/
@@ -2310,7 +2310,7 @@ lisp-harness-persistence/
         crash-tests.lisp
 ```
 
-建议拆分 ASDF Systems：
+Recommended split of ASDF Systems:
 
 ```text
 lisp-harness-persistence
@@ -2324,9 +2324,9 @@ lisp-harness-artifacts
 lisp-harness-persistence-tests
 ```
 
-核心 Persistence Protocol 不应依赖 PostgreSQL 实现细节。
+The core Persistence Protocol should not depend on PostgreSQL implementation details.
 
-PostgreSQL Adapter 是初始默认实现。
+The PostgreSQL Adapter is the initial default implementation.
 
 ---
 
@@ -2334,40 +2334,40 @@ PostgreSQL Adapter 是初始默认实现。
 
 ### 24.1 Unit Tests
 
-必须覆盖：
+Must cover:
 
-- Event Serialization。
-- Event Schema Validation。
-- Event Upcasting。
-- Aggregate Version。
-- State Transition Validation。
-- Checkpoint Serialization。
-- Checkpoint Hash Verification。
-- Definition Snapshot Verification。
-- Idempotency Key。
-- Recovery Decision。
-- Event Replay。
+- Event Serialization.
+- Event Schema Validation.
+- Event Upcasting.
+- Aggregate Version.
+- State Transition Validation.
+- Checkpoint Serialization.
+- Checkpoint Hash Verification.
+- Definition Snapshot Verification.
+- Idempotency Key.
+- Recovery Decision.
+- Event Replay.
 
 ### 24.2 Transaction Tests
 
-必须测试：
+Must test:
 
-1. State 更新成功但 Event 写入失败。
-2. Event 写入成功但 Outbox 写入失败。
-3. Transaction Commit 失败。
-4. 并发 Aggregate 更新。
-5. 重复 Event Append。
-6. Outbox 重复投递。
-7. Inbox 重复消费。
-8. Transaction 中途数据库连接断开。
+1. State update succeeds but Event write fails.
+2. Event write succeeds but Outbox write fails.
+3. Transaction Commit fails.
+4. Concurrent Aggregate updates.
+5. Duplicate Event Append.
+6. Duplicate Outbox delivery.
+7. Duplicate Inbox consumption.
+8. Database connection drops mid-transaction.
 
-要求状态、事件和 Outbox 不出现部分提交。
+Require that no partial commits occur across state, events, and Outbox.
 
 ### 24.3 Crash Recovery Tests
 
-必须模拟：
+Must simulate:
 
-**Scenario A：Run 中途崩溃**
+**Scenario A: Crash in the middle of a Run**
 
 ```text
 Run Started
@@ -2380,9 +2380,9 @@ Checkpoint Restored
 Run Resumed
 ```
 
-预期：Run 能从最近有效 Checkpoint 恢复。
+Expected: the Run can recover from the latest valid Checkpoint.
 
-**Scenario B：外部 Tool 已执行，结果未持久化**
+**Scenario B: External Tool has executed, but the result is not persisted**
 
 ```text
 Tool Request
@@ -2392,9 +2392,9 @@ Runtime Restarted
 Reconciliation
 ```
 
-预期：不得自动重复执行未知副作用。
+Expected: unknown side effects must not be automatically re-executed.
 
-**Scenario C：Outbox 发布前崩溃**
+**Scenario C: Crash before Outbox publication**
 
 ```text
 State Updated
@@ -2404,13 +2404,13 @@ Transaction Committed
 Lisp Image Crashed
 ```
 
-预期：重启后 Dispatcher 能继续投递。
+Expected: after restart, the Dispatcher can continue delivery.
 
-**Scenario D：Event 重复投递**
+**Scenario D: Duplicate Event delivery**
 
-预期：Inbox 确保消费者数据库状态不重复更新。
+Expected: the Inbox ensures the consumer's database state is not updated twice.
 
-**Scenario E：Definition 已升级**
+**Scenario E: Definition has been upgraded**
 
 ```text
 Run A Uses Definition V1
@@ -2420,28 +2420,28 @@ Run A Recovered
 Run B Created
 ```
 
-预期：Run A 使用 V1；Run B 使用 V2。
+Expected: Run A uses V1; Run B uses V2.
 
-**Scenario F：Runtime Lease 失效**
+**Scenario F: Runtime Lease expires**
 
-预期：失去 Lease 的旧 Runtime 不能继续提交权威状态变更。
+Expected: an old Runtime that has lost its Lease cannot continue committing authoritative state changes.
 
-**Scenario G：Checkpoint 损坏**
+**Scenario G: Corrupted Checkpoint**
 
-预期：Hash 验证失败后选择前一个有效 Checkpoint，或者进入 Manual Intervention。
+Expected: after Hash verification fails, select the previous valid Checkpoint or enter Manual Intervention.
 
 ### 24.4 Property-Based Tests
 
-建议验证：
+Recommended verification:
 
-- Aggregate Version 单调递增。
-- Event Sequence 单调递增。
-- Event Log 不发生覆盖。
-- Replay 结果与对应状态投影一致。
-- 重复处理同一 Event 不改变最终结果。
-- Definition Snapshot 内容 Hash 稳定。
-- Checkpoint Restore 不引入非法状态。
-- 不确定外部副作用永不被静默判定为失败。
+- Aggregate Version increases monotonically.
+- Event Sequence increases monotonically.
+- Event Log has no overwrites.
+- Replay results are consistent with the corresponding state projection.
+- Repeated processing of the same Event does not change the final result.
+- Definition Snapshot content Hash is stable.
+- Checkpoint Restore does not introduce illegal states.
+- Uncertain external side effects are never silently judged as failures.
 
 ---
 
@@ -2449,104 +2449,104 @@ Run B Created
 
 ### Phase 1: PostgreSQL Persistence Foundation
 
-实现：
+Implement:
 
-- Database Connection Pool。
-- Transaction Manager。
-- Schema Migration。
-- Base Repository。
-- Agent Run Repository。
-- Task Repository。
-- Optimistic Concurrency。
+- Database Connection Pool.
+- Transaction Manager.
+- Schema Migration.
+- Base Repository.
+- Agent Run Repository.
+- Task Repository.
+- Optimistic Concurrency.
 
-验收：
+Acceptance:
 
-- Agent Run 和 Task 可以持久化。
-- Runtime 重启后可以查询历史状态。
-- 并发更新不会静默覆盖。
+- Agent Runs and Tasks can be persisted.
+- Historical state can be queried after Runtime restart.
+- Concurrent updates are not silently overwritten.
 
 ### Phase 2: Event Log and Outbox
 
-实现：
+Implement:
 
-- Event Model。
-- Event Store。
-- Event Schema Versioning。
-- Transactional Outbox。
-- Inbox。
-- Event Bus Bridge。
+- Event Model.
+- Event Store.
+- Event Schema Versioning.
+- Transactional Outbox.
+- Inbox.
+- Event Bus Bridge.
 
-验收：
+Acceptance:
 
-- State Mutation 与 Event Log 原子提交。
-- Outbox 能够在崩溃后继续投递。
-- 重复事件不会重复提交消费者数据库状态。
+- Atomic commit of State Mutation and Event Log.
+- Outbox can continue delivery after a crash.
+- Duplicate events do not commit consumer database state twice.
 
 ### Phase 3: Checkpoint
 
-实现：
+Implement:
 
-- Checkpoint Serializer。
-- Checkpoint Store。
-- Artifact Reference。
-- Hash Verification。
-- Snapshot Restore。
+- Checkpoint Serializer.
+- Checkpoint Store.
+- Artifact Reference.
+- Hash Verification.
+- Snapshot Restore.
 
-验收：
+Acceptance:
 
-- Agent Run 可以保存和恢复 Checkpoint。
-- 不依赖 Lisp Object Memory Layout。
-- 损坏 Checkpoint 能够被检测。
+- Agent Runs can save and restore Checkpoints.
+- Does not depend on Lisp Object Memory Layout.
+- Corrupted Checkpoints can be detected.
 
 ### Phase 4: Definition Snapshot
 
-实现：
+Implement:
 
-- Definition Snapshot Store。
-- Content Hash。
-- Dependency Resolution。
-- Compatibility Validation。
+- Definition Snapshot Store.
+- Content Hash.
+- Dependency Resolution.
+- Compatibility Validation.
 
-验收：
+Acceptance:
 
-- Agent Run 固定绑定 Definition Version。
-- Definition 更新不会改变运行中的 Run。
-- Snapshot 能够从持久化数据重建。
+- Agent Runs are permanently bound to a Definition Version.
+- Definition updates do not change running Runs.
+- Snapshots can be reconstructed from persisted data.
 
 ### Phase 5: Recovery Manager
 
-实现：
+Implement:
 
-- Runtime Epoch。
-- Runtime Lease。
-- Incomplete Run Scan。
-- Task Recovery。
-- Checkpoint Recovery。
-- Event Replay。
-- External Execution Reconciliation。
+- Runtime Epoch.
+- Runtime Lease.
+- Incomplete Run Scan.
+- Task Recovery.
+- Checkpoint Recovery.
+- Event Replay.
+- External Execution Reconciliation.
 
-验收：
+Acceptance:
 
-- Lisp Image 重启后能恢复可恢复 Run。
-- 不确定的外部执行进入 Reconciliation。
-- 不兼容 Snapshot 不会被静默加载。
+- Recoverable Runs can be recovered after Lisp Image restart.
+- Uncertain external executions enter Reconciliation.
+- Incompatible Snapshots are not silently loaded.
 
 ### Phase 6: Hardening
 
-实现：
+Implement:
 
-- Crash Injection Tests。
-- Recovery Dashboard。
-- Audit Integrity。
-- Retention Policy。
-- Backup and Restore。
-- Database Failover Tests。
+- Crash Injection Tests.
+- Recovery Dashboard.
+- Audit Integrity.
+- Retention Policy.
+- Backup and Restore.
+- Database Failover Tests.
 
-验收：
+Acceptance:
 
-- 能够通过完整的故障注入测试。
-- PostgreSQL 备份恢复后，Event、Checkpoint、Run 状态保持一致。
-- Recovery Manager 能够识别无法恢复的工作并提供明确原因。
+- Can pass complete fault injection tests.
+- After PostgreSQL backup and restore, Event, Checkpoint, and Run states remain consistent.
+- The Recovery Manager can identify unrecoverable work and provide explicit reasons.
 
 ---
 
@@ -2554,101 +2554,101 @@ Run B Created
 
 ### 26.1 Backup
 
-初始部署必须具有：
+The initial deployment must have:
 
-- PostgreSQL 定期备份。
-- WAL Archiving。
-- Point-in-Time Recovery。
-- Artifact Store 备份。
-- Definition Snapshot 备份。
+- PostgreSQL periodic backups.
+- WAL Archiving.
+- Point-in-Time Recovery.
+- Artifact Store backups.
+- Definition Snapshot backups.
 
-数据库与 Artifact Store 的备份必须协调，避免数据库存在引用但 Artifact 已丢失。
+Database and Artifact Store backups must be coordinated to avoid a situation where references exist in the database but the Artifact is already lost.
 
 ### 26.2 Retention
 
-Event Log 默认长期保留关键状态和安全审计事件。
+By default, the Event Log retains critical state and security audit events for the long term.
 
-普通 Debug Event 可以设置 Retention。
+Ordinary Debug Events may have a Retention period configured.
 
-Checkpoint 可以按策略保留最近 N 个有效版本。
+Checkpoints may retain the latest N valid versions according to policy.
 
-Definition Snapshot 只要仍被 Run、Workflow、Audit 或其他持久化对象引用，就不得删除。
+A Definition Snapshot must not be deleted as long as it is still referenced by a Run, Workflow, Audit, or other persisted object.
 
 ### 26.3 Garbage Collection
 
-Artifact Garbage Collector 必须：
+The Artifact Garbage Collector must:
 
-1. 扫描所有有效 Artifact References。
-2. 标记孤立 Artifact。
-3. 等待 Grace Period。
-4. 再次验证没有新引用。
-5. 删除无引用 Artifact。
-6. 记录清理事件。
+1. Scan all valid Artifact References.
+2. Mark orphaned Artifacts.
+3. Wait for the Grace Period.
+4. Verify again that there are no new references.
+5. Delete unreferenced Artifacts.
+6. Record a cleanup event.
 
-不得仅根据文件年龄删除 Artifact。
+Artifacts must not be deleted solely based on file age.
 
 ### 26.4 Initial Deployment
 
-初始版本推荐：
+Recommended for the initial version:
 
-- 单个 SBCL Lisp Image。
-- PostgreSQL。
-- 本地 Artifact Store。
-- 一个 Recovery Manager。
-- 一个 Outbox Dispatcher。
-- 一个 Task Scheduler。
-- 可选多个受控 Worker Process。
+- Single SBCL Lisp Image.
+- PostgreSQL.
+- Local Artifact Store.
+- One Recovery Manager.
+- One Outbox Dispatcher.
+- One Task Scheduler.
+- Optionally multiple controlled Worker Processes.
 
-不需要 Kafka、独立 Event Store 或分布式微服务。
+Kafka, a standalone Event Store, or distributed microservices are not needed.
 
 ---
 
 ## 27. Acceptance Criteria
 
-RFC-0009 完成实施必须满足：
+Completion of the RFC-0009 implementation must satisfy:
 
-1. Agent Run、Task、Turn 和 Step 具有持久化身份。
-2. Run 状态和事件记录可以在同一事务中提交。
-3. Event Log 是 Append-only。
-4. Outbox 可以可靠恢复投递。
-5. Inbox 可以阻止重复数据库状态更新。
-6. Aggregate Version 能够检测并发冲突。
-7. Checkpoint 是版本化、可验证、可恢复的数据结构。
-8. Definition Snapshot 不可变且可通过 Hash 验证。
-9. Agent Run 可以跨 Lisp Image 重启恢复。
-10. Event Replay 不会重新执行历史外部副作用。
-11. 外部未知执行结果会进入 `INDETERMINATE` 或 Reconciliation。
-12. Runtime Lease 能够阻止失去所有权的旧 Runtime 继续提交权威状态。
-13. Recovery Manager 可以扫描并恢复未完成 Run 和 Task。
-14. Schema Migration 和 Event Schema Versioning 相互独立。
-15. Artifact、Event、Checkpoint 和 Snapshot 之间的引用关系可以审计。
-16. Crash Injection Tests 能覆盖主要事务和恢复故障窗口。
+1. Agent Runs, Tasks, Turns, and Steps have persistent identities.
+2. Run state and event records can be committed in the same transaction.
+3. The Event Log is Append-only.
+4. Outbox can reliably recover delivery.
+5. Inbox can prevent duplicate database state updates.
+6. Aggregate Version can detect concurrency conflicts.
+7. Checkpoints are versioned, verifiable, and recoverable data structures.
+8. Definition Snapshots are immutable and can be verified through Hashes.
+9. Agent Runs can recover across Lisp Image restarts.
+10. Event Replay does not re-execute historical external side effects.
+11. Unknown external execution outcomes enter `INDETERMINATE` or Reconciliation.
+12. Runtime Lease can prevent an old Runtime that has lost ownership from continuing to commit authoritative state.
+13. The Recovery Manager can scan and recover unfinished Runs and Tasks.
+14. Schema Migration and Event Schema Versioning are independent of each other.
+15. Reference relationships among Artifacts, Events, Checkpoints, and Snapshots can be audited.
+16. Crash Injection Tests can cover the main transaction and recovery failure windows.
 
 ---
 
 ## 28. Final Design Decisions
 
-本 RFC 确立以下架构决定：
+This RFC establishes the following architectural decisions:
 
-1. PostgreSQL 是初始唯一权威持久化数据库。
-2. 采用 Relational State + Append-only Event Log 的混合模式。
-3. 不要求所有业务对象完整 Event Sourcing。
-4. 状态变更、Event Log 和 Outbox 必须在同一事务中提交。
-5. Event Bus 不作为权威持久化来源。
-6. Outbox 采用 At-least-once Delivery。
-7. Inbox 采用持久化去重。
-8. 不承诺外部副作用 Exactly-once。
-9. Agent Run 使用 Checkpoint + Event Replay 恢复。
-10. Replay 只恢复确定性状态，不重新执行外部副作用。
-11. Definition Snapshot 不可变，Agent Run 固定引用 Snapshot。
-12. Recovery Manager 负责跨 Lisp Image 恢复。
-13. Runtime Lease 和 Epoch 用于运行所有权管理。
-14. 未知外部执行结果必须进入 Reconciliation。
-15. CLOS 对象可以重建，但不能将 Lisp Image 内存状态作为持久化事实。
-16. Artifact Store 与 PostgreSQL 通过稳定 Reference 和 Hash 关联。
-17. 初始架构保持模块化单体，不引入不必要的分布式基础设施。
+1. PostgreSQL is the initial sole authoritative persistence database.
+2. A hybrid model of Relational State + Append-only Event Log is adopted.
+3. Not all business objects are required to use full Event Sourcing.
+4. State changes, Event Log writes, and Outbox writes must be committed in the same transaction.
+5. The Event Bus is not an authoritative persistence source.
+6. Outbox uses At-least-once Delivery.
+7. Inbox uses persistent deduplication.
+8. Exactly-once external side effects are not promised.
+9. Agent Runs recover using Checkpoint + Event Replay.
+10. Replay only restores deterministic state and does not re-execute external side effects.
+11. Definition Snapshots are immutable, and Agent Runs pin a reference to a Snapshot.
+12. The Recovery Manager is responsible for recovery across Lisp Images.
+13. Runtime Lease and Epoch are used to manage running ownership.
+14. Unknown external execution outcomes must enter Reconciliation.
+15. CLOS objects can be reconstructed, but in-memory Lisp Image state must not be treated as persistent fact.
+16. The Artifact Store and PostgreSQL are associated through stable References and Hashes.
+17. The initial architecture remains a modular monolith and does not introduce unnecessary distributed infrastructure.
 
-最终架构：
+Final architecture:
 
 ```text
                  Common Lisp / SBCL
@@ -2681,14 +2681,14 @@ RFC-0009 完成实施必须满足：
                     Artifact Store
 ```
 
-**核心原则：Lisp Image 可以随时重启，但 Agent Run 的身份、状态、事件历史、Definition Version 和恢复依据必须持续存在。**
+**Core principle: The Lisp Image can restart at any time, but the identity, state, event history, Definition Versions, and recovery basis of Agent Runs must persist continuously.**
 
 ---
 
 ## 29. Future RFCs
 
-建议后续设计：
+Recommended follow-up designs:
 
-- **RFC-0010: Lisp Image Lifecycle, Live Programming and Development Environment**：定义长期运行的 Lisp Image、REPL、Live Programming、受控代码加载、热更新、Runtime Introspection 和开发环境。
-- **RFC-0011: Observability, Tracing, Evaluation and Agent Quality**：定义 Metrics、Tracing、Logging、Agent Evaluation、Replay-based Testing、Benchmark 和质量评估体系。
-- **RFC-0012: Runtime Deployment, Operations and High Availability**：定义多进程部署、Worker Pool、数据库高可用、备份恢复和运行维护策略。
+- **RFC-0010: Lisp Image Lifecycle, Live Programming and Development Environment**: Defines the long-running Lisp Image, REPL, Live Programming, controlled code loading, hot reload, Runtime Introspection, and development environment.
+- **RFC-0011: Observability, Tracing, Evaluation and Agent Quality**: Defines Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmark, and quality evaluation systems.
+- **RFC-0012: Runtime Deployment, Operations and High Availability**: Defines multi-process deployment, Worker Pool, database high availability, backup and restore, and operational maintenance strategies.
