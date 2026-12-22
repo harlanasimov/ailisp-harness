@@ -122,6 +122,9 @@
                (:file "model")
                (:file "ledger")
                (:file "backend")
+               (:file "isolation")
+               (:file "container")
+               (:file "remote")
                (:file "service")))
 
 (asdf:defsystem "lisp-harness/tools"

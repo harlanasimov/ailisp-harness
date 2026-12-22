@@ -196,3 +196,39 @@ NIL PROFILE means no profile-level restriction."
    :resource-limits '(:max-output-bytes 1048576)
    :secret-policy '(:mode :deny)
    :audit-policy '(:level :elevated)))
+
+(defun make-container-sandbox-execution-profile ()
+  "Return a container-sandbox execution profile (RFC-0006 L3)."
+  (make-execution-profile
+   :id :container-sandbox
+   :name "Container sandbox execution profile"
+   :isolation-level :l3
+   :allowed-operations '(:process :container :command :filesystem-read :filesystem-write)
+   :filesystem-policy '(:mode :isolated)
+   :network-policy '(:mode :denied)
+   :process-policy '(:mode :container)
+   :resource-limits '(:max-output-bytes 1048576
+                      :max-wall-clock-time 30
+                      :max-cpu-time 30
+                      :max-memory-bytes 268435456
+                      :max-process-count 64)
+   :secret-policy '(:mode :deny)
+   :audit-policy '(:level :elevated)))
+
+(defun make-remote-worker-execution-profile ()
+  "Return a remote-worker execution profile (RFC-0006 L5)."
+  (make-execution-profile
+   :id :remote-worker
+   :name "Remote worker execution profile"
+   :isolation-level :l5
+   :allowed-operations :all
+   :filesystem-policy '(:mode :isolated)
+   :network-policy '(:mode :restricted)
+   :process-policy '(:mode :remote)
+   :resource-limits '(:max-output-bytes 1048576
+                      :max-wall-clock-time 30
+                      :max-cpu-time 30
+                      :max-memory-bytes 268435456
+                      :max-process-count 64)
+   :secret-policy '(:mode :deny)
+   :audit-policy '(:level :elevated)))

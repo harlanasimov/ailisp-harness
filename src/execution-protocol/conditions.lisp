@@ -143,3 +143,121 @@
                      (resource-limit-exceeded-limit condition)
                      (resource-limit-exceeded-reason condition))))
   (:documentation "Signaled when an execution result exceeds request or profile resource limits."))
+
+(define-condition execution-isolation-unsupported (execution-protocol-error)
+  ((backend-id :initarg :backend-id
+               :initform nil
+               :reader execution-isolation-unsupported-backend-id)
+   (required-level :initarg :required-level
+                   :initform nil
+                   :reader execution-isolation-unsupported-required-level)
+   (backend-level :initarg :backend-level
+                  :initform nil
+                  :reader execution-isolation-unsupported-backend-level)
+   (reason :initarg :reason
+           :initform "Backend cannot satisfy required isolation level."
+           :reader execution-isolation-unsupported-reason))
+  (:report (lambda (condition stream)
+             (format stream "Execution backend ~S declares isolation ~S but profile requires ~S: ~A"
+                     (execution-isolation-unsupported-backend-id condition)
+                     (execution-isolation-unsupported-backend-level condition)
+                     (execution-isolation-unsupported-required-level condition)
+                     (execution-isolation-unsupported-reason condition))))
+  (:documentation "Signaled when a backend cannot provide the requested isolation level."))
+
+(define-condition execution-quota-unsupported (execution-protocol-error)
+  ((backend-id :initarg :backend-id
+               :initform nil
+               :reader execution-quota-unsupported-backend-id)
+   (resources :initarg :resources
+              :initform nil
+              :reader execution-quota-unsupported-resources)
+   (reason :initarg :reason
+           :initform "Backend cannot enforce requested resource quotas."
+           :reader execution-quota-unsupported-reason))
+  (:report (lambda (condition stream)
+             (format stream "Execution backend ~S cannot enforce resource quotas ~S: ~A"
+                     (execution-quota-unsupported-backend-id condition)
+                     (execution-quota-unsupported-resources condition)
+                     (execution-quota-unsupported-reason condition))))
+  (:documentation "Signaled when backend-native quota enforcement is required but unsupported."))
+
+(define-condition invalid-container-profile (execution-protocol-error)
+  ((reason :initarg :reason
+           :reader invalid-container-profile-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid container profile: ~A"
+                     (invalid-container-profile-reason condition))))
+  (:documentation "Signaled when a container profile or runtime specification is malformed."))
+
+(define-condition container-security-violation (execution-protocol-error)
+  ((profile-id :initarg :profile-id
+               :initform nil
+               :reader container-security-violation-profile-id)
+   (reason :initarg :reason
+           :reader container-security-violation-reason))
+  (:report (lambda (condition stream)
+             (format stream "Container profile ~S violates container security policy: ~A"
+                     (container-security-violation-profile-id condition)
+                     (container-security-violation-reason condition))))
+  (:documentation "Signaled when container settings violate mandatory isolation rules."))
+
+(define-condition container-runtime-error (execution-protocol-error)
+  ((runtime :initarg :runtime
+            :initform nil
+            :reader container-runtime-error-runtime)
+   (reason :initarg :reason
+           :reader container-runtime-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Container runtime ~S failed: ~A"
+                     (container-runtime-error-runtime condition)
+                     (container-runtime-error-reason condition))))
+  (:documentation "Signaled when a container driver operation fails."))
+
+(define-condition invalid-remote-worker (execution-protocol-error)
+  ((reason :initarg :reason
+           :reader invalid-remote-worker-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid remote worker: ~A"
+                     (invalid-remote-worker-reason condition))))
+  (:documentation "Signaled when a remote worker or registry entry is malformed."))
+
+(define-condition remote-worker-untrusted (execution-protocol-error)
+  ((worker-id :initarg :worker-id
+              :initform nil
+              :reader remote-worker-untrusted-worker-id)
+   (reason :initarg :reason
+           :reader remote-worker-untrusted-reason))
+  (:report (lambda (condition stream)
+             (format stream "Remote worker ~S is not trusted: ~A"
+                     (remote-worker-untrusted-worker-id condition)
+                     (remote-worker-untrusted-reason condition))))
+  (:documentation "Signaled when a worker lacks authenticated identity/certificate trust."))
+
+(define-condition remote-worker-unavailable (execution-protocol-error)
+  ((worker-id :initarg :worker-id
+              :initform nil
+              :reader remote-worker-unavailable-worker-id)
+   (reason :initarg :reason
+           :reader remote-worker-unavailable-reason))
+  (:report (lambda (condition stream)
+             (format stream "Remote worker ~S unavailable: ~A"
+                     (remote-worker-unavailable-worker-id condition)
+                     (remote-worker-unavailable-reason condition))))
+  (:documentation "Signaled when no healthy, capable remote worker can serve a request."))
+
+(define-condition remote-protocol-error (execution-protocol-error)
+  ((worker-id :initarg :worker-id
+              :initform nil
+              :reader remote-protocol-error-worker-id)
+   (execution-id :initarg :execution-id
+                 :initform nil
+                 :reader remote-protocol-error-execution-id)
+   (reason :initarg :reason
+           :reader remote-protocol-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Remote execution protocol error (worker ~S, execution ~S): ~A"
+                     (remote-protocol-error-worker-id condition)
+                     (remote-protocol-error-execution-id condition)
+                     (remote-protocol-error-reason condition))))
+  (:documentation "Signaled on malformed, replayed, or inconsistent remote worker messages/results."))

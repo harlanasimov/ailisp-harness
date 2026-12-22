@@ -3127,14 +3127,84 @@ browser/computer, and worktree operation.
   kernel context, includes `:security` and `:execution-service` health in
   diagnostics/effective configuration, and closes the service on runtime close.
 
+### Container/remote isolation and backend quota enforcement (`isolation.lisp`, `container.lisp`, `remote.lisp`)
+
+- `isolation.lisp` standardizes RFC-0006 isolation levels (`:L0`–`:L5`) and
+  backend isolation/quota declarations. `backend-declared-isolation-level`,
+  `backend-declared-resource-enforcement`, `backend-enforces-resource-p`,
+  `backend-isolation-descriptor`, and `backend-supports-isolation-level-p`
+  expose backend capabilities through `backend-capability-descriptor`;
+  `<execution-isolation-plan>` merges profile/request limits into
+  `:backend-enforced-limits` and `:service-enforced-limits`.
+  `prepare-execution-isolation` is the generic backend hook (default partitions
+  limits using backend declarations); `validate-execution-isolation` fails
+  closed with `execution-isolation-unsupported` when a profile requiring
+  `:L2`+ isolation (or explicit metadata requirements) targets a weaker backend,
+  and with `execution-quota-unsupported` when
+  `:require-backend-quota-enforcement` is set but the backend cannot enforce a
+  requested resource. `execute-with-service` attaches the plan to the backend
+  request metadata (`execution-request-isolation-plan`), reserves/commits the
+  ledger as before, records `:execution-isolation-level`/`:execution-isolation`
+  result metadata, and retains post-execution resource-limit checks as
+  defense-in-depth; backends without declarations (function/local-process) keep
+  all limits service-enforced and remain compatible.
+- `container.lisp` defines `<container-profile>` with non-root user, read-only
+  root filesystem, restricted read-only mounts, network mode allowlist, CPU/
+  memory/PID/FD/disk/timeout limits, safe capability allowlist, seccomp/AppArmor
+  fields, and digest pinning. `validate-container-profile` rejects privileged
+  mode, root user, writable root, host/docker-socket/read-write mounts, host
+  networking, unsafe capabilities, missing seccomp/digest, or registry/runtime
+  allowlist violations (`container-security-violation`). `<container-driver>`
+  is the abstract runtime boundary (create/start/wait/status/stop/remove);
+  `make-function-container-driver` and `make-unavailable-container-driver`
+  provide injectable/fail-closed adapters. `<container-execution-backend>`
+  declares `:L3` container isolation and native CPU/wall/memory/disk/output/
+  network/process quotas, maps effective limits (protocol `:max-*` or
+  container fields) into the driver profile, rejects request attempts to
+  override security-sensitive container fields, tracks active containers
+  (`container-execution-backend-active-containers`), enforces resource limits
+  on driver results, and guarantees stop/remove cleanup on success/failure.
+  `make-container-sandbox-execution-profile` is the matching profile.
+- `remote.lisp` defines authenticated `<remote-worker>` identities
+  (certificate fingerprint, runtime id, operations, supported profiles,
+  resource capacity, software version, health), thread-safe
+  `<worker-registry>` (`register-worker` rejects unauthenticated workers or
+  missing fingerprints with `remote-worker-untrusted`;
+  `discover-workers` filters capabilities/profile/health; capacity is checked
+  with `worker-has-capacity-p`), and versioned
+  `<remote-execution-message>` envelopes covering RFC message types,
+  protocol version, worker/execution/request/correlation ids, sequence,
+  timestamp, and auth context. `validate-remote-execution-message` verifies
+  protocol version, worker/auth identity, ids, replay sequence, and optional
+  clock skew. `remote-execution-payload-digest` provides canonical FNV-1a
+  integrity digests over payloads (excluding `:integrity`).
+  `<remote-execution-channel>` is the abstract transport boundary with
+  function/message adapters (`make-function-remote-channel`).
+  `<remote-worker-execution-backend>` declares `:L5` remote isolation and
+  native quotas, selects the first healthy authenticated worker with
+  operation/profile/capacity fit (or `:remote-worker-id` metadata),
+  dispatches `:execution-submit` payloads limited to operation/parameters/
+  profile/limits/isolation plan/capability/artifacts/idempotency key, validates
+  worker/execution/protocol/auth/replay/integrity/artifact hash/status/deadline/
+  idempotency on results, rejects duplicate execution ids
+  (`remote-protocol-error`), routes cancel/terminate/status/cleanup through the
+  channel, and reports result/usage back to the ledger.
+  `make-remote-worker-execution-profile` is the matching `:L5` profile.
+
 ### M32 boundaries and limitations
 
 - Policies are in-process Lisp callbacks evaluated synchronously; there is no
   persistent policy store, remote policy service, or cryptographic provenance
   for decisions (callers construct requests/decisions in trusted code).
 - Built-in backends are in-process function adapters plus the local process
-  backend; container, remote worker, and browser-engine backends remain future
-  implementations of the protocol.
+  backend. Container and remote-worker support are adapter boundaries with
+  injectable drivers/channels: no concrete Docker/Podman/OCI invocation,
+  network transport, mTLS handshake, or GPU worker scheduler is bundled.
+- Container profile validation enforces RFC security defaults, but actual
+  enforcement depends on the configured driver/runtime; the remote worker
+  protocol digest is a deterministic integrity check (FNV-1a), not a
+  cryptographic worker signature, and transport authentication must be supplied
+  by the channel deployment.
 - Obligations are enforced where implemented (process timeout/output bounds);
   other obligations are recorded on decisions for callers/backends to honor.
 - The existing OS sandbox, permission roots, and approval flow remain separate

@@ -70,6 +70,7 @@
                (:file "m29-tests")
                (:file "m31-tests")
                (:file "m32-tests")
+               (:file "m32-isolation-tests")
                (:file "m33-tests")
                (:file "m34-tests")
                (:file "m35-tests")

@@ -135,6 +135,32 @@ execution service."))
                  :metadata metadata
                  :security-decision security-decision))
 
+(defun copy-execution-request (request &key profile metadata security-decision
+                                                  resource-limits)
+  "Return a copy of REQUEST, optionally replacing PROFILE, METADATA, decision, or limits."
+  (check-type request <execution-request>)
+  (make-execution-request
+   :id (execution-request-id request)
+   :operation (execution-request-operation request)
+   :backend-id (execution-request-backend-id request)
+   :profile (or profile (execution-request-profile request))
+   :parameters (copy-tree (execution-request-parameters request))
+   :context (execution-request-context request)
+   :tool-id (execution-request-tool-id request)
+   :tool-call-id (execution-request-tool-call-id request)
+   :principal (execution-request-principal request)
+   :capability-token (execution-request-capability-token request)
+   :timeout (execution-request-timeout request)
+   :resource-limits (if resource-limits
+                        (copy-tree resource-limits)
+                        (copy-tree (execution-request-resource-limits request)))
+   :cancellation-token (execution-request-cancellation-token request)
+   :metadata (if metadata
+                 (copy-tree metadata)
+                 (copy-tree (execution-request-metadata request)))
+   :security-decision (or security-decision
+                          (execution-request-security-decision request))))
+
 (defun execution-request-data (request)
   "Return a safe plist representation of REQUEST."
   (check-type request <execution-request>)

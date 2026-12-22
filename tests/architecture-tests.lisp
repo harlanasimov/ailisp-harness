@@ -249,10 +249,18 @@
   (dolist (symbol-name '("EXECUTE-WITH-SERVICE" "MAKE-EXECUTION-BACKEND"
                          "EXECUTION-SERVICE-HEALTH" "EXECUTION-PROFILE-ALLOWS-OPERATION-P"
                          "MAKE-EXECUTION-USAGE-LEDGER" "EXECUTION-USAGE-LEDGER-RECORD"
-                         "EXECUTION-SERVICE-USAGE-LEDGER"))
+                         "EXECUTION-SERVICE-USAGE-LEDGER"
+                         "PREPARE-EXECUTION-ISOLATION"
+                         "MAKE-CONTAINER-EXECUTION-BACKEND"
+                         "MAKE-REMOTE-WORKER-EXECUTION-BACKEND"
+                         "VALIDATE-CONTAINER-PROFILE"
+                         "VALIDATE-REMOTE-EXECUTION-MESSAGE"))
     (is (symbolp (find-symbol symbol-name :lisp-harness.execution-protocol))))
   (dolist (path '("src/security/capability.lisp"
-                  "src/execution-protocol/ledger.lisp"))
+                  "src/execution-protocol/ledger.lisp"
+                  "src/execution-protocol/isolation.lisp"
+                  "src/execution-protocol/container.lisp"
+                  "src/execution-protocol/remote.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "lisp-harness")))))
   (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :lisp-harness.tools)))

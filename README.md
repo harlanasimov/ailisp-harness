@@ -24,8 +24,9 @@ task scheduling, versioned DAG workflows, RFC-0002 multimodal content blocks,
 RFC-0003 task lifecycle, RFC-0005 agent groups/coordination strategies,
 result aggregation, versioned shared blackboards, Security Manager/budget-
 feedback-aware selection, durable group/blackboard/coordination-run projection
-and crash recovery, and RFC-0006 capability lifecycle with execution-backend
-usage ledger/backend budgets). See
+and crash recovery, and RFC-0006 capability lifecycle, execution-backend usage
+ledger/backend budgets, isolation/quota plans, and container/remote-worker
+adapter boundaries). See
 [Roadmap](docs/roadmap.md) and [Release notes](docs/release-notes.md) for
 details.
 
@@ -63,7 +64,8 @@ documented partial and deferred areas; see
   optional multimodal attachments, persistent terminal/PTY, sandboxed
   `run_code`, browser/computer-use adapter protocols, git worktrees, and a
   unified execution backend protocol with an explicit fail-closed Security
-  Manager policy layer.
+  Manager policy layer, plus container/remote-worker isolation adapter
+  boundaries with backend-native quota planning.
 - **Durable sessions and observability:** file-backed session generations and
   journals, projections, search, replay, fork/export, control protocol,
   headless NDJSON events, diagnostics, and OTLP/HTTP logs, traces, and metrics.
@@ -249,10 +251,10 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-9391 FiveAM checks (9389 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+9614 FiveAM checks (9612 pass, 2 opt-in live-provider skips), 6 Emacs ERT
 tests, coverage gate (66.9%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
-23 docs consistency checks, 467 M32 execution/security checks, 342 M33
+23 docs consistency checks, 682 M32 execution/security checks, 342 M33
 persistence/recovery checks, 203 M34 agent-runtime/plugin-lifecycle checks, and
 782 M35 orchestration/versioned-workflow checks.
 Details: [Performance](docs/performance.md) and

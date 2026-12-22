@@ -131,45 +131,6 @@ without error. Backend cancellation failures are isolated per execution."
       (unregister-capability-revocation-listener (car entry) (cdr entry))))
   (setf (%execution-service-revocation-listener service) nil))
 
-(defun %execution-limit-resource-key (key)
-  (case key
-    (:max-output-bytes :output-bytes)
-    (:max-wall-clock-time :wall-clock-time)
-    (:max-cpu-time :cpu-time)
-    (:max-memory-bytes :memory-bytes)
-    (:max-disk-bytes :disk-bytes)
-    (:max-network-bytes :network-bytes)
-    (:max-process-count :process-count)
-    (:max-artifacts :artifacts)
-    (:max-turns :turns)
-    (:max-tool-calls :tool-calls)
-    (:max-tokens :tokens)
-    (:max-executions :executions)
-    (otherwise key)))
-
-(defun %execution-effective-resource-limits (profile request)
-  (let ((result '()))
-    (loop for (key value) on (and profile (execution-profile-resource-limits profile))
-          by #'cddr
-          do (setf (getf result (%execution-limit-resource-key key)) value))
-    (loop for (key value) on (execution-request-resource-limits request)
-          by #'cddr
-          do (setf (getf result (%execution-limit-resource-key key)) value))
-    result))
-
-(defun %execution-enforce-resource-limits (profile request usage backend-id)
-  (let ((limits (%execution-effective-resource-limits profile request)))
-    (loop for (resource limit) on limits by #'cddr
-          for used = (getf usage resource :missing)
-          when (and (realp used) (> used limit))
-            do (error 'resource-limit-exceeded
-                      :backend-id backend-id
-                      :resource resource
-                      :limit limit
-                      :used used
-                      :reason (format nil "Execution resource ~S exceeded limit ~A."
-                                      resource limit)))))
-
 (defmethod initialize-instance :after ((service <execution-service>) &key)
   (unless (%non-empty-string-p (execution-service-name service))
     (%execution-invalid-backend "Execution service name must be a non-empty string."))
@@ -395,6 +356,21 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
       effective-decision)
     (let* ((backend (select-execution-backend service request))
            (started (ensure-backend-started backend))
+           (profile-request
+             (if (eq profile (execution-request-profile request))
+                 request
+                 (copy-execution-request request :profile profile)))
+           (limits (execution-effective-resource-limits profile request))
+           (isolation-plan (prepare-execution-isolation
+                            started profile-request limits))
+           (backend-request
+             (progn
+               (validate-execution-isolation started profile-request isolation-plan)
+               (execution-request-with-isolation-plan
+                profile-request isolation-plan
+                :profile profile
+                :security-decision
+                (execution-request-security-decision request))))
            (ledger (execution-service-usage-ledger service))
            (backend-id (execution-backend-id started))
            (metadata (execution-request-metadata request))
@@ -411,7 +387,7 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
         (%execution-service-register-active service request started)
         (unwind-protect
              (let* ((raw-result
-                      (handler-case (execute started request)
+                      (handler-case (execute started backend-request)
                         (error (condition)
                           (ignore-errors
                             (execution-usage-ledger-commit
@@ -426,13 +402,19 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
                     :execution-id (or (execution-result-execution-id raw-result)
                                       execution-id))
                  (declare (ignore updated-backend-usage))
-                 (%execution-enforce-resource-limits profile request ledger-usage backend-id)
+                 (execution-enforce-resource-limits
+                  ledger-usage limits backend-id)
                  (copy-execution-result
                   raw-result
                   :metadata
                   (append (list :execution-backend-id backend-id
                                 :execution-usage ledger-usage
-                                :execution-usage-sequence sequence)
+                                :execution-usage-sequence sequence
+                                :execution-isolation-level
+                                (execution-isolation-plan-isolation-level
+                                 isolation-plan)
+                                :execution-isolation
+                                (execution-isolation-plan-data isolation-plan))
                           (copy-tree (execution-result-metadata raw-result))))))
           (%execution-service-unregister-active service execution-id))))))
 

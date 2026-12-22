@@ -41,6 +41,40 @@
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
+### RFC-0006 remote/container isolation and unified quota enforcement follow-up
+
+- **Isolation/quota plans:** `isolation.lisp` adds RFC-0006 isolation levels,
+  backend capability descriptor fields (`backend-declared-isolation-level`,
+  `backend-declared-resource-enforcement`, `backend-enforces-resource-p`,
+  `backend-isolation-descriptor`), `<execution-isolation-plan>`,
+  `prepare-execution-isolation`, and `validate-execution-isolation`. The
+  execution service splits profile/request limits into backend-enforced and
+  service-enforced groups, attaches plans to backend requests/results
+  (`execution-request-isolation-plan`), fails closed with
+  `execution-isolation-unsupported`/`execution-quota-unsupported` when required
+  isolation/backend quota enforcement is unavailable, and keeps local backends
+  and ledger feedback compatible.
+- **Container backend boundary:** `container.lisp` adds `<container-profile>`
+  with security validation (non-root, read-only root, restricted read-only
+  mounts, network/capability/seccomp/digest/registry/runtime allowlists),
+  abstract `<container-driver>` lifecycle, function/unavailable drivers,
+  `<container-execution-backend>` with L3 isolation/native quota reporting,
+  request security-field override rejection, active container tracking, and
+  guaranteed cleanup; add `make-container-sandbox-execution-profile`.
+- **Remote worker backend boundary:** `remote.lisp` adds authenticated
+  `<remote-worker>` identities, `<worker-registry>` registration/discovery/
+  capacity checks, versioned `<remote-execution-message>` validation with
+  auth/replay/deadline checks, canonical payload integrity digests, abstract
+  `<remote-execution-channel>`, and `<remote-worker-execution-backend>` with
+  L5 isolation/native quota reporting, duplicate-id rejection, cancel/
+  terminate/status routing, and strict result validation; add
+  `make-remote-worker-execution-profile`.
+- **Tests/docs:** new `:lisp-harness.m32` tests cover plan/service integration,
+  container security/lifecycle/limits, worker registry/protocol validation,
+  and remote backend success/error/cancel/capacity paths (M32 suite: 682
+  checks); ADR-0092 and architecture/user-guide/core-status/roadmap docs are
+  updated.
+
 ### RFC-0006 capability delegation and resource accounting follow-up
 
 - **Policy-aware delegation and revocation policies:** capability delegation
@@ -66,7 +100,7 @@
   wall-clock duration and `<execution-result>` carries start/completion/duration
   fields; the local process handler reports wall-clock, process count, and
   output bytes.
-- **Tests/docs:** M32 suite now has 467 checks; ADR-0091 records the design and
+- **Tests/docs:** M32 suite had 467 checks after this step; ADR-0091 records the design and
   architecture/user-guide/core-status/roadmap docs are updated.
 
 ### RFC-0006 execution usage ledger and capability lifecycle follow-up
@@ -89,9 +123,9 @@
   `coordination-budget-feedback-record-execution-result`, and
   `coordinator-sync-execution-ledger`; strategy contexts can supply
   `:execution-ledger` for automatic per-agent sync, and root budgets charge
-  backend usage. M32 suite: 467 checks; M35 suite: 782 checks.
+  backend usage. M32 suite: 682 checks; M35 suite: 782 checks.
 - **Verification:** `./scripts/check.sh` passes with zero compiler warnings,
-  9391 FiveAM checks (9389 pass, 2 opt-in live-provider skips, 0 failures),
+  9614 FiveAM checks (9612 pass, 2 opt-in live-provider skips, 0 failures),
   6 Emacs ERT tests, coverage gate (66.9%), and reproducible release checks.
 
 ### RFC-0005 advanced selection and persistent collaboration follow-up

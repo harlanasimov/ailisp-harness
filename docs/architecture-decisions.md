@@ -3754,3 +3754,73 @@ resource limits.
   ledger. Existing capability, ledger, and execution-service APIs remain
   compatible (reserve now returns a reservation object, which is truthy where a
   boolean was previously expected).
+
+## ADR-0092: Remote/container isolation adapter boundaries and unified quota plans
+
+**Status:** Accepted (RFC-0006 follow-up)
+
+**Context:** RFC-0006 calls for container and remote-worker execution backends
+and backend/OS-enforced resource limits, while the runtime only had in-process
+function/local-process backends and service-side post-execution limit checks.
+Adding real container runtimes or network transports would introduce external
+dependencies and deployment assumptions, so the project needs explicit adapter
+boundaries that can enforce quotas/isolation natively while keeping local
+backends and the execution ledger compatible.
+
+**Decision:**
+
+- Add `src/execution-protocol/isolation.lisp` with RFC-0006 isolation levels
+  (`:L0`–`:L5`), standard backend capability descriptors
+  (`backend-declared-isolation-level`, `backend-declared-resource-enforcement`,
+  `backend-enforces-resource-p`, `backend-isolation-descriptor`,
+  `backend-supports-isolation-level-p`), and `<execution-isolation-plan>`.
+  `prepare-execution-isolation` is a generic backend hook; the default method
+  splits effective profile/request limits into backend-enforced and
+  service-enforced groups. `validate-execution-isolation` fails closed with
+  `execution-isolation-unsupported` when a profile/metadata requiring `:L2`+
+  (or explicit) isolation targets a weaker backend and with
+  `execution-quota-unsupported` when backend-native quota enforcement is
+  required but unsupported. `execute-with-service` attaches the plan to the
+  backend request via `copy-execution-request`, emits isolation metadata on
+  results, and retains post-execution limit checks as defense-in-depth.
+- Add `src/execution-protocol/container.lisp`: `<container-profile>` with RFC
+  security defaults (non-root, read-only root, restricted read-only mounts,
+  network allowlist, CPU/memory/PID/FD/disk/timeout limits, safe capabilities,
+  seccomp/AppArmor, digest pinning) and `validate-container-profile` signaling
+  `container-security-violation`. `<container-driver>` is the runtime adapter
+  boundary with function/unavailable implementations. `<container-execution-backend>`
+  declares `:L3` isolation and native quota resources, rejects request overrides
+  of security-sensitive fields, maps limits into the driver profile, enforces
+  reported resource limits, tracks active containers, and guarantees stop/remove
+  cleanup. Add `make-container-sandbox-execution-profile`.
+- Add `src/execution-protocol/remote.lisp`: authenticated `<remote-worker>`
+  identities and `<worker-registry>` (`register-worker` rejects unauthenticated
+  or fingerprint-less workers, `discover-workers` filters operation/profile/health,
+  capacity checks), versioned `<remote-execution-message>` envelopes with auth
+  context/sequence/timestamp validation/replay protection, deterministic
+  canonical payload integrity digests (`remote-execution-payload-digest`),
+  abstract `<remote-execution-channel>` with function adapters, and
+  `<remote-worker-execution-backend>` declaring `:L5` remote isolation/native
+  quotas. The backend selects capable healthy workers, dispatches trust-bounded
+  payloads, validates worker/execution/protocol/auth/replay/integrity/artifact/
+  status/deadline/idempotency fields, rejects duplicate execution ids, routes
+  cancel/terminate/status/cleanup over the channel, and reports usage to the
+  ledger. Add `make-remote-worker-execution-profile`.
+- Add focused M32 tests (`tests/m32-isolation-tests.lisp`) covering plan
+  partition/validation, service integration/compatibility, container profile
+  rejection/cleanup/native limits, worker registry/protocol validation, and
+  remote backend success/failure/selection/cancel/duplicate paths.
+
+**Consequences:**
+
+- Backends can declare and enforce native isolation/quota capabilities, and the
+  service can require that enforcement fail-closed, without breaking legacy
+  backends (all limits remain service-enforced when no declarations exist).
+  Container/remote adapters are injectable boundaries with no new ASDF
+  dependencies and preserve ledger/selection feedback through result usage.
+- Actual Docker/Podman/OCI invocation, network transport/mTLS handshakes, image
+  signature/vulnerability scanning, artifact transfer transport, and remote
+  signing keys are not bundled; container/remote enforcement guarantees depend
+  on the configured driver/channel. The remote payload digest is an integrity
+  check (FNV-1a), not a cryptographic signature, and transport auth context must
+  be supplied by deployment.

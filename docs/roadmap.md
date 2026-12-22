@@ -2086,8 +2086,26 @@ backend hooks (with `:prevent-new` leaving them running). Ledger reservations
 against budgets atomically; the service tracks active executions, merges
 profile/request `:resource-limits` and signals `resource-limit-exceeded` after
 recording usage, while function and local-process backends report wall-clock/
-process/output metrics. M32 suite now has 467 checks; ADR-0091 records the
-design.
+process/output metrics. M32 suite had 467 checks after this step; ADR-0091
+records the design.
+
+RFC-0006 remote/container isolation and unified quota enforcement follow-up
+(complete): `isolation.lisp` adds RFC isolation/quota plan negotiation
+(`prepare-execution-isolation`, `validate-execution-isolation`,
+`execution-isolation-unsupported`, `execution-quota-unsupported`) and
+backend capability descriptors (`backend-declared-isolation-level`,
+`backend-enforces-resource-p`, `backend-supports-isolation-level-p`), while
+`service.lisp` attaches plans to backend requests/results and keeps service
+enforcement as defense-in-depth. `container.lisp` adds `<container-profile>`
+security validation, abstract driver/lifecycle boundary, container backend
+native quotas, request override rejection, and guaranteed cleanup;
+`remote.lisp` adds authenticated worker identity/registry/capacity discovery,
+versioned message validation with replay/auth/deadline/result integrity checks,
+abstract channel boundary, worker backend selection/deduplication, and
+cancel/status routing. Matching `:L3` container-sandbox and `:L5`
+remote-worker profiles are provided. Concrete Docker/Podman execution and
+mTLS/transport/signature implementations remain deferred. M32 suite now has
+682 checks; ADR-0092 records the design.
 
 ### M33 — Persistence, checkpoints, recovery, and leases (complete)
 
@@ -2231,7 +2249,7 @@ artifact/version histories persist through `:agent-group`/`:blackboard`
 extension events with projection/restore across log serialization; tests cover
 permission denial, budget/token exhaustion, feedback-driven selection, recovery,
 and crash recovery. The M35 suite now has 782 checks; full gate baseline is
-9391 FiveAM checks (9389 pass, 2 opt-in live-provider skips).
+9614 FiveAM checks (9612 pass, 2 opt-in live-provider skips).
 
 ### M36 — Memory and knowledge subsystem (planned)
 
