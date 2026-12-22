@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M27 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -968,7 +968,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查完成时）：`check.sh` 通过，零编译警告，6435 FiveAM checks（6433 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、52 relative links），benchmark、覆盖率门禁（66.7%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M27 完成时）：`check.sh` 通过，零编译警告，6522 FiveAM checks（6520 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、52 relative links），benchmark、覆盖率门禁（66.5%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 8.1 端到端验收与性能/稳定性基线
 

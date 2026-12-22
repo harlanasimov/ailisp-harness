@@ -12,7 +12,7 @@
                 #:control-host-current-cursor
                 #:control-host-capabilities
                 #:+control-protocol-version+)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.json
                 #:<json-object>
                 #:make-json-object
                 #:json-object-p
@@ -28,7 +28,56 @@
                 #:invalid-json
                 #:json-error
                 #:json-error-message
-                #:json-error-position)
+                #:json-error-position
+                #:json-schema-error
+                #:json-schema-error-reason)
+  (:import-from #:lisp-harness.transport
+                #:transport-json-key
+                #:transport-json-keyword
+                #:json->transport-data
+                #:transport-data->json
+                #:json-rpc-error
+                #:json-rpc-error-code
+                #:json-rpc-error-message
+                #:json-rpc-error-data
+                #:json-rpc-parse-error
+                #:json-rpc-invalid-request
+                #:json-rpc-method-not-found
+                #:json-rpc-invalid-params
+                #:json-rpc-internal-error
+                #:+json-rpc-version+
+                #:+json-rpc-parse-error-code+
+                #:+json-rpc-invalid-request-code+
+                #:+json-rpc-method-not-found-code+
+                #:+json-rpc-invalid-params-code+
+                #:+json-rpc-internal-error-code+
+                #:+json-rpc-server-error-code+
+                #:+json-rpc-not-found-code+
+                #:+json-rpc-auth-required-code+
+                #:<json-rpc-message>
+                #:json-rpc-message-kind
+                #:json-rpc-message-id
+                #:json-rpc-message-method
+                #:json-rpc-message-params
+                #:json-rpc-message-result
+                #:json-rpc-message-error
+                #:json-rpc-message-raw
+                #:parse-json-rpc-message
+                #:make-json-rpc-request
+                #:make-json-rpc-notification
+                #:make-json-rpc-result
+                #:make-json-rpc-error
+                #:json-rpc-encode-line
+                #:json-rpc-write-message
+                #:json-rpc-read-message
+                #:<json-rpc-client>
+                #:make-json-rpc-client
+                #:json-rpc-client-notify
+                #:json-rpc-client-request
+                #:json-rpc-client-call
+                #:json-rpc-client-read-response
+                #:json-rpc-client-notifications
+                #:json-rpc-client-clear-notifications)
   (:export
    ;; Conditions
    #:protocol-error

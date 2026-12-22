@@ -55,7 +55,7 @@
                 #:attachment-size
                 #:attachment-digest
                 #:attachment-error)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.json
                 #:json-decode
                 #:json-encode
                 #:make-json-object
@@ -64,7 +64,25 @@
                 #:json-object-get
                 #:json-array-p
                 #:json-array-items
-                #:json-error)
+                #:json-error
+                #:json-key->string)
+  (:import-from #:lisp-harness.transport
+                #:<http-transport>
+                #:make-http-request
+                #:http-transport-open-stream
+                #:http-stream-status
+                #:http-stream-headers
+                #:http-stream-url
+                #:http-stream-next-line
+                #:http-stream-close
+                #:<curl-http-transport>
+                #:make-curl-http-transport
+                #:http-configuration-error
+                #:http-transport-error
+                #:http-transport-error-kind
+                #:http-transport-error-message
+                #:http-transport-unavailable
+                #:transport-error-reason)
   (:import-from #:lisp-harness.execution
                 #:<advanced-execution>
                 #:make-advanced-execution

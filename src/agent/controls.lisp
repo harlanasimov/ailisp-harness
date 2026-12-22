@@ -120,3 +120,6 @@ serialized when SBCL threads are available."))
 
 (defmethod llm-cancellation-requested-p ((token <cancellation-token>))
   (cancellation-token-cancelled-p token))
+
+(defmethod transport-cancellation-requested-p ((token <cancellation-token>))
+  (cancellation-token-cancelled-p token))

@@ -1,5 +1,34 @@
 # Release Notes
 
+## 0.1.0 — Architecture modernization foundation (M26–M27)
+
+### Highlights
+
+- **M26 shared model/tool IR:** introduced `lisp-harness/ir` and moved
+  tool-call/tool-parameter/tool-definition classes, constructors, and base
+  validation conditions out of `lisp-harness/tools`. `llm` and `providers` now
+  depend on `ir` instead of `tools`, with tools re-exporting the shared API for
+  compatibility.
+- **M27 shared JSON and transport:** introduced `lisp-harness/json` (canonical
+  JSON parser/encoder, key/value conversion, schema validation) and
+  `lisp-harness/transport` (shared JSON-RPC codec/client, line and
+  Content-Length framing, bounded cancellable process runner with process-tree
+  cleanup, and shared curl HTTP transport). Providers, protocols, integrations,
+  builtins, CLI, and observability now consume the shared primitives while
+  retaining compatibility symbols and protocol-specific error mapping.
+- **Tests/docs:** new `:lisp-harness.json` (30 checks) and
+  `:lisp-harness.transport` (27 checks) suites plus architecture dependency
+  coverage; `docs/architecture.md`, ADR-0079/ADR-0080, and `docs/roadmap.md`
+  updated. No user-facing CLI or profile behavior changed.
+
+### Verification (M26–M27)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6522 FiveAM checks
+(6520 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 52
+relative links), benchmark/stability, coverage (66.5%), and reproducible
+release smoke checks.
+
 ## 0.1.0 — Bilingual README consistency check
 
 ### Highlights

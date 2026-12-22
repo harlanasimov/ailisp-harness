@@ -1877,27 +1877,32 @@ Verification: `lisp-harness/ir` introduced; source moved from
 now depend on `lisp-harness/ir`; `:lisp-harness.architecture` covers system
 dependency direction and symbol compatibility; full quality gate passes.
 
-### M27 — Shared JSON codec and transport foundation (planned)
+### M27 — Shared JSON codec and transport foundation (complete)
 
 Priority: P0. Depends on: M26.
 
 Tasks:
 
-- [ ] Extract the canonical JSON parser/encoder from providers into a shared
+- [x] Extract the canonical JSON parser/encoder from providers into a shared
   low-level codec system and re-export compatibility symbols.
-- [ ] Consolidate JSON value/schema conversion and bounded validation helpers
+- [x] Consolidate JSON value/schema conversion and bounded validation helpers
   used by providers, integrations, protocols, CLI, builtins, and observability.
-- [ ] Move generic JSON-RPC message codec, line framing, Content-Length framing,
+- [x] Move generic JSON-RPC message codec, line framing, Content-Length framing,
   request/response correlation, timeout, cancellation, and bounded I/O into a
   shared transport/RPC layer.
-- [ ] Extract a shared HTTP transport boundary so provider and builtin web
+- [x] Extract a shared HTTP transport boundary so provider and builtin web
   clients no longer maintain separate curl invocation/escaping logic.
-- [ ] Add process runner wrappers with explicit cancellation, timeout, output
+- [x] Add process runner wrappers with explicit cancellation, timeout, output
   bounds, and process-tree cleanup.
 
 Exit criteria: MCP, LSP, ACP, SDK, control, provider, web, and OTLP code share
 the codec/framing/HTTP primitives; existing protocol tests and error semantics
 remain compatible.
+
+Verification: `lisp-harness/json` and `lisp-harness/transport` introduced;
+`:lisp-harness.json`, `:lisp-harness.transport`, provider/protocol/integration/
+builtins/observability/CLI suites and the full quality gate pass; ADR-0080
+records the boundaries and compatibility re-exports.
 
 ### M28 — Unified configuration schema and validation (planned)
 

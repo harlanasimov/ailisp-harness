@@ -316,106 +316,12 @@
   (check-type request <web-request>)
   (%coerce-web-response (funcall (%function-web-transport-function transport) request)))
 
-;;; Curl fallback transport
-
-(defun %web-temp-path (prefix)
-  (loop for attempt from 0 below 1000
-        for path = (merge-pathnames
-                    (format nil "lisp-harness-web-~A-~D-~D-~D.tmp"
-                            prefix (get-universal-time) (random 1000000000) attempt)
-                    (uiop:temporary-directory))
-        unless (probe-file path) do (return path)
-        finally (return (merge-pathnames
-                         (format nil "lisp-harness-web-~A-~D.tmp"
-                                 prefix (get-universal-time))
-                         (uiop:temporary-directory)))))
-
-(defun %curl-config-quote (value)
-  (with-output-to-string (output)
-    (write-char #\" output)
-    (loop for character across value
-          do (when (member character '(#\\ #\") :test #'char=)
-               (write-char #\\ output))
-             (write-char character output))
-    (write-char #\" output)))
-
-(defun %write-utf8-file (path text)
-  (with-open-file (stream path :direction :output :if-exists :supersede
-                               :if-does-not-exist :create :external-format :utf-8)
-    (write-string text stream)
-    (finish-output stream))
-  path)
-
-(defun %delete-web-temp (path)
-  (when (and path (probe-file path))
-    (ignore-errors (delete-file path))))
-
-(defun %kill-web-process (process)
-  (when process
-    (when (sb-ext:process-alive-p process)
-      (ignore-errors (sb-ext:process-kill process 15))
-      (loop repeat 10 while (sb-ext:process-alive-p process) do (sleep 0.01))
-      (when (sb-ext:process-alive-p process)
-        (ignore-errors (sb-ext:process-kill process 9))
-        (loop repeat 10 while (sb-ext:process-alive-p process) do (sleep 0.01))))
-    (ignore-errors (sb-ext:process-close process))))
-
-(defun %read-line-list (path)
-  (handler-case
-      (with-open-file (stream path :direction :input :external-format :utf-8)
-        (loop for line = (read-line stream nil nil)
-              while line
-              collect line))
-    (error () nil)))
-
-(defun %decode-utf8-bytes-prefix (octets count)
-  (loop for length from count downto 0
-        do (handler-case
-               (return (if (zerop length)
-                           ""
-                           (sb-ext:octets-to-string (subseq octets 0 length)
-                                                    :external-format :utf-8)))
-             (error () nil))
-        finally (return "")))
-
-(defun %read-bounded-file-bytes (path max-bytes)
-  (handler-case
-      (with-open-file (stream path :direction :input
-                                   :element-type '(unsigned-byte 8))
-        (let* ((total (or (file-length stream) 0))
-               (limit (min total max-bytes))
-               (octets (make-array limit :element-type '(unsigned-byte 8)))
-               (count (if (plusp limit) (read-sequence octets stream) 0)))
-          (values (%decode-utf8-bytes-prefix octets count)
-                  (> total max-bytes))))
-    (error () (values "" nil))))
-
-(defun %parse-headers-file (lines)
-  (let ((status nil)
-        (headers '()))
-    (dolist (line lines)
-      (let ((line (string-trim '(#\Space #\Tab #\Return) line)))
-      (cond
-        ((uiop:string-prefix-p "HTTP/" line)
-         (let* ((parts (uiop:split-string line :separator '(#\Space)))
-                (code (and (second parts)
-                           (handler-case (parse-integer (second parts))
-                             (error () nil)))))
-           (setf status code
-                 headers '())))
-        ((zerop (length line)) nil)
-        (t
-         (let ((colon (position #\: line)))
-           (when colon
-             (push (cons (string-trim '(#\Space #\Tab #\Return) (subseq line 0 colon))
-                         (string-trim '(#\Space #\Tab #\Return) (subseq line (1+ colon))))
-                   headers)))))))
-    (values (nreverse headers) status)))
+;;; Curl fallback transport over the shared HTTP transport
 
 (defclass <curl-web-transport> (<web-transport>)
   ((executable :initarg :executable :initform "/usr/bin/curl"
                :reader curl-web-transport-executable))
-  (:documentation "Web transport implemented by invoking curl without redirects."))
+  (:documentation "Web transport implemented by the shared curl HTTP transport without redirects."))
 
 (defun make-curl-web-transport (&key (executable "/usr/bin/curl"))
   "Create a curl-backed <WEB-TRANSPORT>."
@@ -423,146 +329,92 @@
     (%builtin-error "Curl executable must be a non-empty path string."))
   (make-instance '<curl-web-transport> :executable executable))
 
-(defun %parse-integer-text (text)
-  (when (stringp text)
-    (let ((trimmed (string-trim '(#\Space #\Tab #\Newline #\Return) text)))
-      (when (plusp (length trimmed))
-        (handler-case (parse-integer trimmed)
-          (error () nil))))))
+(defun %web-read-bounded-stream-body (stream max-bytes)
+  (let ((parts '())
+        (byte-count 0)
+        (truncated-p nil))
+    (loop
+      (let ((line (http-stream-next-line stream)))
+        (when (null line)
+          (return))
+        (let* ((separator-p (not (null parts)))
+               (piece (if separator-p
+                          (concatenate 'string (string #\Newline) line)
+                          line))
+               (piece-bytes (%utf8-octet-length piece)))
+          (when (> (+ byte-count piece-bytes) max-bytes)
+            (setf truncated-p t)
+            (let ((remaining (max 0 (- max-bytes byte-count))))
+              (when (plusp remaining)
+                (push (%truncate-utf8 piece remaining) parts)))
+            (return))
+          (push piece parts)
+          (incf byte-count piece-bytes))))
+    (values (apply #'concatenate 'string (nreverse parts)) truncated-p)))
 
-(defun %read-small-text-file (path &key (max-bytes 4096))
-  (if (and path (probe-file path))
-      (multiple-value-bind (text truncated)
-          (%read-bounded-file-bytes path max-bytes)
-        (declare (ignore truncated))
-        text)
-      ""))
+(defun %web-http-transport-condition (condition token timeout)
+  (cond
+    ((and token (handler-case (tool-cancellation-requested-p token)
+                   (error () t)))
+     (error 'tool-execution-cancelled
+            :reason "Web request was cancelled."))
+    ((member (http-transport-error-kind condition)
+             '(:timeout :idle-timeout :total-timeout)
+             :test #'eq)
+     (error 'tool-timeout-error
+            :timeout timeout
+            :reason "Web request exceeded its timeout."))
+    (t
+     (%builtin-error "Curl failed: ~A"
+                     (http-transport-error-message condition)))))
 
 (defmethod web-transport-fetch ((transport <curl-web-transport>) request)
   (check-type request <web-request>)
-  (let* ((executable (curl-web-transport-executable transport))
-         (url (web-request-url request))
+  (let* ((url (web-request-url request))
          (method (web-request-method request))
          (headers (web-request-headers request))
          (body (web-request-body request))
          (timeout (web-request-timeout request))
          (max-bytes (web-request-max-bytes request))
          (token (web-request-cancellation-token request))
-         (config-path (%web-temp-path "config"))
-         (header-path (%web-temp-path "headers"))
-         (body-path (%web-temp-path "body"))
-         (output-path (%web-temp-path "output"))
-         (error-path (%web-temp-path "error"))
-         (status-path (%web-temp-path "status"))
-         (process nil)
-         (start (get-internal-real-time)))
-    (unwind-protect
-         (progn
-           (when (and token (tool-cancellation-requested-p token))
-             (error 'tool-execution-cancelled
-                    :reason "Web request was cancelled before launch."))
-           (unless (probe-file executable)
-             (%builtin-error "Curl executable ~A is unavailable." executable))
-           (when body
-             (%write-utf8-file body-path body))
-           (let* ((config-lines
-                    (append
-                     (list "silent"
-                           "show-error"
-                           "no-buffer"
-                           "http1.1"
-                           (format nil "noproxy = ~A"
-                                   (%curl-config-quote "localhost,127.0.0.1,::1"))
-                           (format nil "request = ~A"
-                                   (%curl-config-quote
-                                    (string-upcase (symbol-name method))))
-                           (format nil "url = ~A" (%curl-config-quote url))
-                           (format nil "proto = ~A" (%curl-config-quote "=http,https"))
-                           (format nil "max-time = ~A"
-                                   (format nil "~,3F" (float timeout 1.0d0)))
-                           (format nil "connect-timeout = ~A"
-                                   (format nil "~,3F"
-                                           (float (min timeout 10.0) 1.0d0)))
-                           (format nil "output = ~A"
-                                   (%curl-config-quote (namestring output-path)))
-                           (format nil "dump-header = ~A"
-                                   (%curl-config-quote (namestring header-path)))
-                           "write-out = \"%{http_code}\"")
-                     (loop for (name . value) in headers
-                           collect (format nil "header = ~A"
-                                           (%curl-config-quote
-                                            (format nil "~A: ~A" name value))))
-                     (when body
-                       (list (format nil "data-binary = ~A"
-                                     (%curl-config-quote
-                                      (format nil "@~A" (namestring body-path)))))))))
-             (%write-utf8-file config-path
-                               (with-output-to-string (output)
-                                 (dolist (line config-lines)
-                                   (write-string line output)
-                                   (write-char #\Newline output)))))
+         (executable (curl-web-transport-executable transport)))
+    (when (and token (handler-case (tool-cancellation-requested-p token)
+                        (error () t)))
+      (error 'tool-execution-cancelled
+             :reason "Web request was cancelled before launch."))
+    (let* ((http-request
+             (handler-case
+                 (make-http-request
+                  :method method
+                  :url url
+                  :headers headers
+                  :body body
+                  :timeout timeout
+                  :idle-timeout (min timeout 10)
+                  :cancellation-token token)
+               (http-configuration-error (condition)
+                 (%builtin-error "~A" (transport-error-reason condition)))))
+           (http-transport (make-curl-http-transport :executable executable))
+           (stream nil))
+      (unwind-protect
            (handler-case
-               (setf process
-                     (sb-ext:run-program
-                      executable
-                      (list "--config" (namestring config-path))
-                      :wait nil
-                      :search nil
-                      :output (namestring status-path)
-                      :error (namestring error-path)))
-             (error (condition)
-               (%builtin-error "Could not launch curl: ~A" condition)))
-           (let ((exit-code nil))
-             (loop
-               (when (and token (tool-cancellation-requested-p token))
-                 (%kill-web-process process)
-                 (setf process nil)
-                 (error 'tool-execution-cancelled
-                        :reason "Web request was cancelled."))
-               (when (> (/ (float (- (get-internal-real-time) start))
-                           internal-time-units-per-second)
-                        timeout)
-                 (%kill-web-process process)
-                 (setf process nil)
-                 (error 'tool-timeout-error
-                        :timeout timeout
-                        :reason "Web request exceeded its timeout."))
-               (unless (sb-ext:process-alive-p process)
-                 (setf exit-code (or (sb-ext:process-exit-code process) -1))
-                 (return))
-               (sleep 0.01))
-             (unless (zerop exit-code)
-               (%builtin-error "Curl failed with exit code ~D: ~A"
-                               exit-code
-                               (string-trim '(#\Space #\Tab #\Newline #\Return)
-                                            (%read-small-text-file error-path))))
-             (let* ((header-lines (or (%read-line-list header-path) '()))
-                    (status-from-headers nil))
-               (multiple-value-bind (headers-from-file status)
-                   (%parse-headers-file header-lines)
-                 (setf status-from-headers status)
-                 (let* ((status-code (or (%parse-integer-text
-                                          (%read-small-text-file status-path))
-                                         status-from-headers))
-                        (body-truncated nil)
-                        (response-body ""))
-                   (if (zerop max-bytes)
-                       (setf body-truncated t)
-                       (multiple-value-setq (response-body body-truncated)
-                         (%read-bounded-file-bytes output-path max-bytes)))
-                   (unless status-code
-                     (%builtin-error "Curl did not report an HTTP status for ~A." url))
+               (progn
+                 (setf stream (http-transport-open-stream http-transport http-request))
+                 (multiple-value-bind (response-body truncated-p)
+                     (%web-read-bounded-stream-body stream max-bytes)
                    (make-web-response
-                    :status status-code
-                    :headers headers-from-file
+                    :status (http-stream-status stream)
+                    :headers (http-stream-headers stream)
                     :body response-body
-                    :url url
-                    :truncated-p body-truncated))))))
-      (when process
-        (%kill-web-process process))
-      (dolist (path (list config-path header-path body-path output-path
-                          error-path status-path))
-        (%delete-web-temp path)))))
+                    :url (or (http-stream-url stream) url)
+                    :truncated-p truncated-p)))
+             (http-transport-error (condition)
+               (%web-http-transport-condition condition token timeout))
+             (http-transport-unavailable (condition)
+               (%builtin-error "Curl executable ~A is unavailable: ~A"
+                               executable (transport-error-reason condition))))
+        (when stream
+          (ignore-errors (http-stream-close stream)))))))
 
 ;;; Built-in web tools
 

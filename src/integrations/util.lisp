@@ -102,396 +102,93 @@
 
 (defun %json->data (value &optional (depth 0))
   "Convert JSON values to safe readable Lisp data for diagnostics."
-  (when (> depth 64)
-    (%data-error "JSON nesting depth exceeds 64."))
-  (cond
-    ((json-object-p value)
-     (loop for (key . item) in (json-object-entries value)
-           append (list (intern (string-upcase key) :keyword)
-                        (%json->data item (1+ depth)))))
-    ((json-array-p value)
-     (mapcar (lambda (item) (%json->data item (1+ depth)))
-             (json-array-items value)))
-    ((eq value :true) t)
-    ((eq value :false) nil)
-    ((eq value :null) nil)
-    ((or (stringp value) (numberp value)) value)
-    (t value)))
+  (handler-case
+      (json-value->lisp value
+                        :key-function (lambda (key)
+                                        (intern (string-upcase key) :keyword))
+                        :true-value t
+                        :false-value nil
+                        :null-value nil
+                        :depth depth
+                        :max-depth 64)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %data->json (value)
   "Convert simple Lisp data to JSON values for requests/tests."
-  (cond
-    ((json-object-p value) value)
-    ((json-array-p value) value)
-    ((stringp value) value)
-    ((numberp value) value)
-    ((eq value t) :true)
-    ((eq value :true) :true)
-    ((eq value :false) :false)
-    ((eq value :null) :null)
-    ((null value) :null)
-    ((keywordp value) (string-downcase (symbol-name value)))
-    ((symbolp value) (string-downcase (symbol-name value)))
-    ((and (%proper-list-p value)
-          (evenp (length value))
-          (loop for (key nil) on value by #'cddr always (symbolp key)))
-     (make-json-object
-      (loop for (key item) on value by #'cddr
-            collect (cons (string-downcase (symbol-name key))
-                          (%data->json item)))))
-    ((%proper-list-p value)
-     (make-json-array (mapcar #'%data->json value)))
-    ((vectorp value)
-     (make-json-array (map 'list #'%data->json value)))
-    (t (princ-to-string value))))
+  (lisp-value->json value
+                    :key-function (lambda (key)
+                                    (json-key->string key :underscore-p nil))
+                    :plist-predicate #'json-plist-with-symbol-keys-p
+                    :true-value :true
+                    :nil-value :null
+                    :preserve-json-keywords-p t))
 
 (defun %json-null-p (value)
-  (or (null value) (eq value :null)))
+  (json-null-p value))
 
 (defun %schema-field (schema key &optional default)
-  (if schema
-      (json-object-get schema key default)
-      default))
+  (schema-field schema key default))
 
 (defun %json-boolean-p (value)
-  (member value '(:true :false t nil) :test #'eq))
+  (json-boolean-p value))
 
 (defun %json-type-matches-p (type value)
-  (cond
-    ((string= type "object") (json-object-p value))
-    ((string= type "array") (json-array-p value))
-    ((string= type "string") (stringp value))
-    ((string= type "integer") (integerp value))
-    ((string= type "number") (and (realp value)
-                                  (or (not (floatp value))
-                                      #+sbcl (not (or (sb-ext:float-nan-p value)
-                                                      (sb-ext:float-infinity-p value)))
-                                      #-sbcl t)))
-    ((string= type "boolean") (member value '(:true :false) :test #'eq))
-    ((string= type "null") (eq value :null))
-    (t nil)))
+  (json-type-matches-p type value))
 
 (defun %schema-type-list (schema)
-  (when schema
-    (%json-object schema "JSON schema")
-    (when (json-object-has-key-p schema "type")
-      (let ((type (json-object-get schema "type")))
-        (cond
-          ((stringp type) (list type))
-          ((json-array-p type)
-           (let ((items (json-array-items type)))
-             (unless (and items (every #'stringp items))
-               (%data-error "JSON schema type array must contain strings."))
-             items))
-          (t (%data-error "JSON schema type must be a string or array of strings.")))))))
+  (handler-case (schema-type-list schema)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %schema-single-type (schema)
-  (let ((types (%schema-type-list schema)))
-    (or (find-if (lambda (type) (not (string= type "null"))) types)
-        (first types))))
+  (handler-case (schema-single-type schema)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %schema-cl-type (schema)
-  (let ((type (%schema-single-type schema)))
-    (cond
-      ((null type) t)
-      ((string= type "string") 'string)
-      ((string= type "integer") 'integer)
-      ((string= type "number") 'real)
-      ((string= type "boolean") '(member t nil))
-      ((string= type "array") 'list)
-      ((string= type "object") 'list)
-      ((string= type "null") 'null)
-      (t t))))
+  (handler-case (schema-cl-type schema)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %schema-property-keyword (name)
-  (unless (and (stringp name) (plusp (length name)))
-    (%data-error "Schema property name must be a non-empty string, got ~S." name))
-  (intern (string-upcase name) :keyword))
+  (handler-case (schema-property-keyword name)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %schema-properties (schema)
-  "Return (values entries required-names) for SCHEMA.
-
-ENTRIES is a list of (name . subschema) in declaration order. Subschemas are
-JSON objects (or empty schemas when absent)."
-  (if (null schema)
-      (values '() '())
-      (progn
-        (%json-object schema "JSON schema")
-        (let ((properties (json-object-get schema "properties" nil))
-              (required (json-object-get schema "required" nil)))
-          (let ((entries '()))
-            (when properties
-              (%json-object properties "Schema properties")
-              (dolist (entry (json-object-entries properties))
-                (let ((name (car entry))
-                      (subschema (cdr entry)))
-                  (unless (and (stringp name) (plusp (length name)))
-                    (%data-error "Schema property name must be a non-empty string."))
-                  (when subschema
-                    (%json-object subschema
-                                  (format nil "Schema for property ~S" name)))
-                  (push (cons name subschema) entries))))
-            (setf entries (nreverse entries))
-            (let ((required-names
-                    (cond
-                      ((null required) '())
-                      ((json-array-p required)
-                       (let ((items (json-array-items required)))
-                         (unless (every #'stringp items)
-                           (%data-error "Schema required entries must be strings."))
-                         items))
-                      (t
-                       (%data-error "Schema required must be a JSON array of strings.")))))
-              (dolist (name required-names)
-                (unless (assoc name entries :test #'string=)
-                  (%data-error "Schema required property ~S is not declared in properties." name)))
-              (let ((seen '()))
-                (dolist (entry entries)
-                  (let ((keyword (%schema-property-keyword (car entry))))
-                    (when (member keyword seen :test #'eq)
-                      (%data-error "Schema properties map to duplicate tool parameter ~S."
-                                   keyword))
-                    (push keyword seen))))
-              (values entries required-names)))))))
+  (handler-case (schema-properties schema)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %schema-property-description (schema)
-  (if (and schema (json-object-has-key-p schema "description"))
-      (let ((description (json-object-get schema "description")))
-        (if (stringp description) description ""))
-      ""))
+  (schema-property-description schema))
 
 (defun %schema-default-present-p (schema)
-  (and schema (json-object-has-key-p schema "default")))
+  (schema-default-present-p schema))
 
 (defun %json->cl-default (value)
-  (cond
-    ((json-object-p value)
-     (loop for (key . item) in (json-object-entries value)
-           append (list (%schema-property-keyword key) (%json->cl-default item))))
-    ((json-array-p value)
-     (mapcar #'%json->cl-default (json-array-items value)))
-    ((eq value :true) t)
-    ((eq value :false) nil)
-    ((eq value :null) nil)
-    ((or (stringp value) (numberp value)) value)
-    (t value)))
+  (handler-case (json->cl-default value)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %json-equal-p (left right)
-  (cond
-    ((and (numberp left) (numberp right)) (= left right))
-    ((and (stringp left) (stringp right)) (string= left right))
-    ((and (eq left :true) (eq right :true)) t)
-    ((and (eq left :false) (eq right :false)) t)
-    ((and (eq left :null) (eq right :null)) t)
-    (t (equal left right))))
+  (json-equal-p left right))
 
 (defun %validate-json-schema-value (schema value &key (path "$") (depth 0))
-  "Validate JSON VALUE against the supported JSON Schema subset in SCHEMA."
-  (when (> depth 64)
-    (%data-error "JSON schema validation depth exceeded at ~A." path))
-  (when schema
-    (%json-object schema (format nil "Schema at ~A" path))
-    (let ((types (%schema-type-list schema)))
-      (when (and types
-                 (not (some (lambda (type) (%json-type-matches-p type value))
-                            types)))
-        (%data-error "Value at ~A does not match schema type ~S." path types)))
-    (when (json-object-has-key-p schema "enum")
-      (let ((enum (%schema-field schema "enum")))
-        (%json-array enum (format nil "Schema enum at ~A" path))
-        (unless (some (lambda (candidate)
-                        (%json-equal-p candidate value))
-                      (json-array-items enum))
-          (%data-error "Value at ~A is not in the schema enum." path))))
-    (cond
-      ((json-object-p value)
-       (let ((properties (%schema-field schema "properties" nil))
-             (required (%schema-field schema "required" nil))
-             (additional (%schema-field schema "additionalProperties" :missing)))
-         (when required
-           (%json-array required (format nil "Schema required at ~A" path))
-           (dolist (name (json-array-items required))
-             (unless (and (stringp name)
-                          (json-object-has-key-p value name))
-               (%data-error "Object at ~A is missing required field ~S." path name))))
-         (when properties
-           (%json-object properties (format nil "Schema properties at ~A" path)))
-         (dolist (entry (json-object-entries value))
-           (let* ((name (car entry))
-                  (item (cdr entry))
-                  (property-schema
-                    (and properties
-                         (json-object-get properties name nil))))
-             (cond
-               (property-schema
-                (%validate-json-schema-value
-                 property-schema item
-                 :path (format nil "~A.~A" path name)
-                 :depth (1+ depth)))
-               ((eq additional :false)
-                (%data-error "Object at ~A has disallowed additional property ~S."
-                             path name))
-               ((json-object-p additional)
-                (%validate-json-schema-value
-                 additional item
-                 :path (format nil "~A.~A" path name)
-                 :depth (1+ depth))))))))
-      ((json-array-p value)
-       (let ((items (%schema-field schema "items" nil))
-             (min-items (%schema-field schema "minItems" nil))
-             (max-items (%schema-field schema "maxItems" nil))
-             (array (json-array-items value)))
-         (when (and min-items (not (integerp min-items)))
-           (%data-error "Schema minItems at ~A must be an integer." path))
-         (when (and max-items (not (integerp max-items)))
-           (%data-error "Schema maxItems at ~A must be an integer." path))
-         (when (and min-items (< (length array) min-items))
-           (%data-error "Array at ~A has fewer than ~D items." path min-items))
-         (when (and max-items (> (length array) max-items))
-           (%data-error "Array at ~A has more than ~D items." path max-items))
-         (when items
-           (when (json-array-p items)
-             (%data-error "Schema tuple items at ~A are not supported." path))
-           (%json-object items (format nil "Schema items at ~A" path))
-           (loop for item in array
-                 for index from 0
-                 do (%validate-json-schema-value
-                     items item
-                     :path (format nil "~A[~D]" path index)
-                     :depth (1+ depth))))))
-      ((stringp value)
-       (let ((min-length (%schema-field schema "minLength" nil))
-             (max-length (%schema-field schema "maxLength" nil)))
-         (when (and min-length (not (integerp min-length)))
-           (%data-error "Schema minLength at ~A must be an integer." path))
-         (when (and max-length (not (integerp max-length)))
-           (%data-error "Schema maxLength at ~A must be an integer." path))
-         (when (and min-length (< (length value) min-length))
-           (%data-error "String at ~A is shorter than ~D." path min-length))
-         (when (and max-length (> (length value) max-length))
-           (%data-error "String at ~A is longer than ~D." path max-length))))
-      ((realp value)
-       (let ((minimum (%schema-field schema "minimum" nil))
-             (maximum (%schema-field schema "maximum" nil)))
-         (when (and minimum (not (realp minimum)))
-           (%data-error "Schema minimum at ~A must be numeric." path))
-         (when (and maximum (not (realp maximum)))
-           (%data-error "Schema maximum at ~A must be numeric." path))
-         (when (and minimum (< value minimum))
-           (%data-error "Number at ~A is below minimum ~A." path minimum))
-         (when (and maximum (> value maximum))
-           (%data-error "Number at ~A exceeds maximum ~A." path maximum))))))
-  value)
+  (handler-case (validate-json-schema-value schema value :path path :depth depth)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %cl-value->json (value schema &optional (depth 0))
-  "Convert a CL tool argument VALUE to JSON using SCHEMA type information."
-  (when (> depth 64)
-    (%data-error "Tool argument nesting depth exceeds 64."))
-  (when (and (null value)
-             (let ((types (%schema-type-list schema)))
-               (and types (member "null" types :test #'string=))))
-    (return-from %cl-value->json :null))
-  (let* ((type (or (%schema-single-type schema)
-                   (cond
-                     ((json-object-p value) "object")
-                     ((json-array-p value) "array")
-                     ((stringp value) "string")
-                     ((integerp value) "integer")
-                     ((realp value) "number")
-                     ((eq value t) "boolean")
-                     ((and (%plist-p value) value
-                           (loop for (key nil) on value by #'cddr always (symbolp key)))
-                      "object")
-                     ((%proper-list-p value) "array")
-                     (t nil)))))
-    (cond
-      ((and type (string= type "string"))
-       (unless (stringp value)
-         (%data-error "Expected string value, got ~S." value))
-       (copy-seq value))
-      ((and type (string= type "integer"))
-       (unless (integerp value)
-         (%data-error "Expected integer value, got ~S." value))
-       value)
-      ((and type (string= type "number"))
-       (unless (and (realp value)
-                    (or (not (floatp value))
-                        #+sbcl (not (or (sb-ext:float-nan-p value)
-                                        (sb-ext:float-infinity-p value)))
-                        #-sbcl t))
-         (%data-error "Expected finite number value, got ~S." value))
-       value)
-      ((and type (string= type "boolean"))
-       (cond
-         ((or (eq value t) (eq value :true)) :true)
-         ((or (null value) (eq value :false)) :false)
-         (t (%data-error "Expected boolean value, got ~S." value))))
-      ((and type (string= type "null"))
-       (if (null value) :null (%data-error "Expected NIL null value, got ~S." value)))
-      ((and type (string= type "array"))
-       (cond
-         ((json-array-p value) value)
-         ((or (%proper-list-p value) (vectorp value))
-          (let ((items (if (vectorp value) (coerce value 'list) value))
-                (item-schema (%schema-field schema "items" nil)))
-            (make-json-array
-             (mapcar (lambda (item)
-                       (%cl-value->json item item-schema (1+ depth)))
-                     items))))
-         (t (%data-error "Expected list/array value, got ~S." value))))
-      ((and type (string= type "object"))
-       (cond
-         ((json-object-p value) value)
-         ((and (%plist-p value)
-               (loop for (key nil) on value by #'cddr always (symbolp key)))
-          (let ((properties (%schema-field schema "properties" nil)))
-            (when properties
-              (%json-object properties "Object schema properties"))
-            (make-json-object
-             (loop for (key item) on value by #'cddr
-                   for property-name =
-                     (or (and properties
-                              (loop for (name nil) in (json-object-entries properties)
-                                    when (string-equal (symbol-name key) name)
-                                      return name))
-                         (string-downcase (symbol-name key)))
-                   for property-schema = (and properties
-                                              (json-object-get properties property-name nil))
-                   collect (cons property-name
-                                 (%cl-value->json item property-schema (1+ depth)))))))
-         (t (%data-error "Expected property-list/object value, got ~S." value))))
-      (t
-       (cond
-         ((json-object-p value) value)
-         ((json-array-p value) value)
-         ((or (stringp value) (numberp value)) value)
-         ((eq value t) :true)
-         ((null value) :null)
-         ((keywordp value)
-          (case value
-            (:true :true)
-            (:false :false)
-            (:null :null)
-            (otherwise (string-downcase (symbol-name value)))))
-         ((symbolp value) (string-downcase (symbol-name value)))
-         ((and (%plist-p value)
-               (loop for (key nil) on value by #'cddr always (symbolp key)))
-          (%cl-value->json value (make-json-object
-                                  (list (cons "type" "object")))
-                           (1+ depth)))
-         ((%proper-list-p value)
-          (%cl-value->json value (make-json-object
-                                  (list (cons "type" "array")))
-                           (1+ depth)))
-         (t (%data-error "Unsupported tool argument value ~S." value)))))))
+  (handler-case (cl-value->json value schema depth)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %tool-args->json (arguments schema)
-  "Convert normalized tool ARGUMENTS plist to a JSON object validated by SCHEMA."
-  (let ((object (%cl-value->json arguments schema)))
-    (unless (json-object-p object)
-      (%data-error "Tool arguments must convert to a JSON object."))
-    (%validate-json-schema-value schema object)
-    object))
+  (handler-case (tool-args->json arguments schema)
+    (json-schema-error (condition)
+      (%data-error "~A" (json-schema-error-reason condition)))))
 
 (defun %pathname->file-uri (pathname)
   (let* ((canonical (handler-case (truename pathname)

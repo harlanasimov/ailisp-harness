@@ -2917,3 +2917,65 @@ imported those symbols from tools, creating a `llm -> tools` (and
   can follow the same compatibility pattern.
 - The shared IR remains deliberately small and free of kernel-agent/session
   coupling; tool execution semantics stay in `lisp-harness/tools`.
+
+## ADR-0080: Shared JSON codec/conversion and transport/RPC/HTTP/process foundation
+
+**Status:** Accepted (M27)
+
+**Context:** The M26 gap analysis found JSON parsing/encoding in
+`lisp-harness/providers`, JSON value/schema conversion duplicated in
+`lisp-harness/integrations` and `lisp-harness/protocols`, generic JSON-RPC
+message/client logic in protocols, line and Content-Length framing in
+integrations, and separate curl invocation/escaping/termination code in
+providers and builtins. RFC-0002 and RFC-0003 require provider adapters to use
+a transport abstraction independent of the selected HTTP implementation and
+require shared, bounded runtime infrastructure.
+
+**Decision:**
+
+- Add `lisp-harness/json` (`src/json/`) as the shared low-level JSON system. It
+  owns the `<json-object>`/`<json-array>` model, parser/encoder, key/value
+  conversion, schema normalization, and bounded JSON Schema subset validation
+  with `json-error`/`invalid-json`/`json-schema-error` conditions derived from
+  `harness-error`. Providers, protocols, integrations, builtins, CLI, and
+  observability import JSON symbols from this system; providers re-export the
+  former public compatibility symbols.
+- Add `lisp-harness/transport` (`src/transport/`) depending only on
+  `lisp-harness` and `lisp-harness/json`. It owns JSON-RPC 2.0 conditions,
+  message parsing/building, wire conversion, line-delimited message
+  read/write, and the minimal JSON-RPC client; line and Content-Length framing;
+  `<transport-process>` launch/framing/close with deadline, cancellation
+  predicate, bounded frames, stderr capture, and process-tree termination; and
+  the generic `<http-request>`/`<http-response>`/`<http-transport>` plus curl
+  buffered/streaming transport with stdin-config secret isolation, bounded
+  headers/lines, timeout/cancellation cleanup, and cancellation via the generic
+  `transport-cancellation-requested-p`.
+- Protocols import and re-export the shared JSON-RPC API while keeping
+  protocol-specific condition mapping (`protocol-control-error`). Integrations
+  adapt shared transport/process conditions to `integration-*`/`mcp-*`/`lsp-*`
+  conditions and keep MCP/LSP correlation logic. Providers re-export shared HTTP
+  symbols and own the `invalid-provider-config`-mapping `make-http-request`
+  wrapper; provider error mapping uses `transport-error-reason`. Built-in web
+  fetch uses the shared curl transport and enforces policy, redirects, and
+  response bounds on its stream. OTLP and provider HTTP use the same shared
+  transport. Agent cancellation tokens specialize
+  `transport-cancellation-requested-p`.
+- System dependencies remain one-way: `kernel ← json ← transport`,
+  `kernel ← ir ← tools`, `providers → ir/json/transport/llm`,
+  `protocols → transport/control`, `observability → transport`; neither JSON nor
+  transport depends on provider/tool/integration code. Architecture and JSON/
+  transport suites cover the boundaries and shared behavior.
+
+**Consequences:**
+
+- HTTP, JSON, JSON-RPC, and subprocess framing no longer have separate
+  implementations across provider, web, protocol, and integration paths;
+  secrets continue to pass only through private config files, and existing
+  provider/protocol error semantics remain compatible through re-exports and
+  adapters.
+- MCP/LSP still own their protocol-specific request correlation/validation
+  rules; the control protocol remains its own line-delimited S-expression
+  transport; the guarded tool sandbox process runner retains its
+  permission/sandbox-specific policy wrapper. The shared process tree cleanup
+  is best-effort and uses `/bin/ps`; HTTP remains curl-subprocess based with no
+  persistent connection pool or asynchronous HTTP client.

@@ -27,6 +27,17 @@
                              (:file "loader"))))
   :in-order-to ((test-op (test-op "lisp-harness-tests"))))
 
+(asdf:defsystem "lisp-harness/json"
+  :description "Shared JSON codec, value conversion, and JSON Schema subset validation."
+  :version "0.1.0"
+  :depends-on ("lisp-harness")
+  :pathname "src/json"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "codec")
+               (:file "conversion")))
+
 (asdf:defsystem "lisp-harness/ir"
   :description "Shared provider-independent model/tool intermediate representation."
   :version "0.1.0"
@@ -36,6 +47,19 @@
   :components ((:file "package")
                (:file "conditions")
                (:file "tool-schema")))
+
+
+(asdf:defsystem "lisp-harness/transport"
+  :description "Shared JSON-RPC codec, line/Content-Length framing, process runner, and curl HTTP transport primitives."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/json")
+  :pathname "src/transport"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "json-rpc")
+               (:file "process")
+               (:file "http")))
 
 (asdf:defsystem "lisp-harness/tools"
   :description "Tool calls, definitions, permissions, sandbox policy, and centralized guarded execution pipeline."
@@ -107,12 +131,12 @@
 (asdf:defsystem "lisp-harness/providers"
   :description "Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE providers, credential-reference resolution, and provider configuration."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/ir" "lisp-harness/llm")
+  :depends-on ("lisp-harness" "lisp-harness/ir" "lisp-harness/json"
+               "lisp-harness/transport" "lisp-harness/llm")
   :pathname "src/providers"
   :serial t
   :components ((:file "package")
                (:file "conditions")
-               (:file "json")
                (:file "credentials")
                (:file "transport")
                (:file "provider-base")
@@ -126,7 +150,8 @@
 (asdf:defsystem "lisp-harness/agent"
   :description "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded model/tool loop."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm")
+  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
+               "lisp-harness/transport")
   :pathname "src/agent"
   :serial t
   :components ((:file "package")
@@ -222,7 +247,8 @@
 (asdf:defsystem "lisp-harness/protocols"
   :description "External protocol adapters: ACP and SDK JSON-RPC stdio endpoints over the M16 control host."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/control" "lisp-harness/providers")
+  :depends-on ("lisp-harness" "lisp-harness/control" "lisp-harness/json"
+               "lisp-harness/transport")
   :pathname "src/protocols"
   :serial t
   :components ((:file "package")
@@ -237,7 +263,8 @@
   :description "External integrations: MCP stdio/HTTP clients and manager plus LSP code-navigation tools over the guarded tool pipeline."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/context"
-               "lisp-harness/providers")
+               "lisp-harness/providers" "lisp-harness/json"
+               "lisp-harness/transport")
   :pathname "src/integrations"
   :serial t
   :components ((:file "package")
@@ -257,7 +284,8 @@
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/context"
                "lisp-harness/providers" "lisp-harness/attachments"
-               "lisp-harness/execution")
+               "lisp-harness/execution" "lisp-harness/json"
+               "lisp-harness/transport")
   :pathname "src/builtins"
   :serial t
   :components ((:file "package")
@@ -306,7 +334,7 @@
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/control"
                "lisp-harness/runtime" "lisp-harness/providers"
                "lisp-harness/management" "lisp-harness/protocols"
-               "lisp-harness/attachments" "lisp-harness/observability")
+               "lisp-harness/attachments" "lisp-harness/observability" "lisp-harness/json")
   :pathname "src/cli"
   :serial t
   :components ((:file "package")
@@ -320,7 +348,8 @@
 (asdf:defsystem "lisp-harness/observability"
   :description "Optional OTLP/HTTP log/event exporter over session logs."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/session" "lisp-harness/providers")
+  :depends-on ("lisp-harness" "lisp-harness/session" "lisp-harness/json"
+               "lisp-harness/transport")
   :pathname "src/observability"
   :serial t
   :components ((:file "package")

@@ -777,7 +777,7 @@ environment reference is DEEPSEEK_API_KEY."
                    (let ((lines '()))
                      (loop for line = (http-stream-next-line http-stream)
                            while line do (push line lines))
-                     (%join-response-lines (nreverse lines)))
+                     (join-response-lines (nreverse lines)))
                  (error () ""))))
         (ignore-errors (http-stream-close http-stream))
         (error (%map-http-provider-error provider

@@ -55,16 +55,19 @@
                 #:otlp-export-session-handle-traces
                 #:otlp-export-session-handle-metrics
                 #:session-telemetry-summary)
-  (:import-from #:lisp-harness.providers
-                #:install-provider-from-config
-                #:install-model-routes-from-config
-                #:<routing-provider>
-                #:routing-provider-default-model
+  (:import-from #:lisp-harness.json
                 #:json-encode
                 #:make-json-object
                 #:make-json-array
                 #:json-object-p
-                #:json-array-p)
+                #:json-array-p
+                #:json-key->string
+                #:lisp-value->json)
+  (:import-from #:lisp-harness.providers
+                #:install-provider-from-config
+                #:install-model-routes-from-config
+                #:<routing-provider>
+                #:routing-provider-default-model)
   (:import-from #:lisp-harness.management
                 #:+profile-keys+
                 #:invalid-management-profile

@@ -64,7 +64,7 @@
                 #:prompt-section-name
                 #:prompt-registry-register
                 #:prompt-registry-find)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.json
                 #:<json-object>
                 #:make-json-object
                 #:json-object-p
@@ -79,6 +79,42 @@
                 #:json-encode
                 #:json-error
                 #:json-error-message
+                #:json-schema-error
+                #:json-schema-error-reason
+                #:json-key->keyword
+                #:json-key->string
+                #:json-null-p
+                #:json-boolean-p
+                #:json-type-matches-p
+                #:json-equal-p
+                #:json-value->lisp
+                #:json-plist-with-symbol-keys-p
+                #:lisp-value->json
+                #:json->cl-default
+                #:schema-field
+                #:schema-type-list
+                #:schema-single-type
+                #:schema-property-keyword
+                #:schema-properties
+                #:schema-property-description
+                #:schema-default-present-p
+                #:schema-cl-type
+                #:validate-json-schema-value
+                #:cl-value->json
+                #:tool-args->json)
+  (:import-from #:lisp-harness.transport
+                #:transport-error
+                #:transport-error-reason
+                #:transport-invalid-config
+                #:start-transport-process
+                #:transport-read-line
+                #:transport-read-content-length-message
+                #:transport-write-line
+                #:transport-write-content-length-message
+                #:transport-process-stderr
+                #:transport-process-alive-p
+                #:transport-process-close)
+  (:import-from #:lisp-harness.providers
                 #:<http-transport>
                 #:http-transport-send
                 #:<curl-http-transport>

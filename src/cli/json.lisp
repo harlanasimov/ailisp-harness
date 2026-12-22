@@ -3,12 +3,7 @@
 ;;; Stable JSON/NDJSON serialization helpers
 
 (defun %cli-json-key (key)
-  (let ((name (cond
-                ((keywordp key) (symbol-name key))
-                ((symbolp key) (symbol-name key))
-                ((stringp key) key)
-                (t (princ-to-string key)))))
-    (string-downcase (substitute #\_ #\- name))))
+  (json-key->string key))
 
 (defun %cli-json-plist-p (value)
   (and (consp value)
@@ -17,23 +12,14 @@
 
 (defun cli-json-value (value)
   "Convert Lisp control/CLI data VALUE into an encoder-friendly JSON value."
-  (cond
-    ((or (json-object-p value) (json-array-p value)) value)
-    ((stringp value) value)
-    ((realp value) value)
-    ((eq value t) t)
-    ((null value) :null)
-    ((member value '(:true :false :null) :test #'eq) value)
-    ((keywordp value) (string-downcase (symbol-name value)))
-    ((symbolp value) (string-downcase (symbol-name value)))
-    ((pathnamep value) (namestring value))
-    ((%cli-json-plist-p value)
-     (make-json-object
-      (loop for (key item) on value by #'cddr
-            collect (cons (%cli-json-key key) (cli-json-value item)))))
-    ((listp value)
-     (make-json-array (mapcar #'cli-json-value value)))
-    (t (princ-to-string value))))
+  (lisp-value->json value
+                    :key-function #'%cli-json-key
+                    :plist-predicate #'%cli-json-plist-p
+                    :true-value t
+                    :nil-value :null
+                    :preserve-json-keywords-p t
+                    :vector-as-json-array-p nil
+                    :pathname-as-string-p t))
 
 (defun cli-json-encode (value)
   "Encode VALUE as JSON using Lisp plist/list conventions."

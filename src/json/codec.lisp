@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.providers)
+(in-package #:lisp-harness.json)
 
 (defstruct (<json-object> (:constructor make-json-object (&optional entries))
                           (:copier nil)

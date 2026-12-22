@@ -14,10 +14,11 @@
                 #:session-event-sequence
                 #:session-event-turn
                 #:session-event-step)
-  (:import-from #:lisp-harness.providers
+  (:import-from #:lisp-harness.json
                 #:make-json-object
                 #:make-json-array
-                #:json-encode
+                #:json-encode)
+  (:import-from #:lisp-harness.transport
                 #:<http-transport>
                 #:<curl-http-transport>
                 #:make-curl-http-transport

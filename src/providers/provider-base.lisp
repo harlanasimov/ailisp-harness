@@ -847,7 +847,7 @@ Callers must pass only safe, already-redacted data."))
      (error 'provider-unexpected-error
             :provider-id (provider-id provider)
             :message (%sanitize-provider-text
-                      (provider-adapter-error-reason condition) secret)
+                      (transport-error-reason condition) secret)
             :cause condition
             :kind :unexpected
             :code :transport-unavailable))

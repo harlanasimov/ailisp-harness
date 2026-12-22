@@ -1,10 +1,10 @@
 (in-package #:lisp-harness.providers)
 
 (defun %json-null-p (value)
-  (or (null value) (eq value :null)))
+  (json-null-p value))
 
 (defun %json-key->symbol (key)
-  (intern (string-upcase (substitute #\- #\_ key)) :keyword))
+  (json-key->keyword key))
 
 (defun %json-object->plist (object provider &key tool-definition)
   "Convert JSON OBJECT to a property list with symbol keys.
@@ -46,31 +46,13 @@ the parameter's exact symbol."
     (t value)))
 
 (defun %lisp-value->json (value)
-  (cond
-    ((json-object-p value) value)
-    ((json-array-p value) value)
-    ((stringp value) value)
-    ((numberp value) value)
-    ((eq value t) :true)
-    ((null value) :null)
-    ((eq value :true) :true)
-    ((eq value :false) :false)
-    ((eq value :null) :null)
-    ((keywordp value) (string-downcase (symbol-name value)))
-    ((symbolp value) (symbol-name value))
-    ((vectorp value)
-     (make-json-array (map 'list #'%lisp-value->json value)))
-    ((listp value)
-     (if (and value
-              (evenp (length value))
-              (loop for (key nil) on value by #'cddr
-                    always (symbolp key)))
-         (make-json-object
-          (loop for (key item) on value by #'cddr
-                collect (cons (string-downcase (symbol-name key))
-                              (%lisp-value->json item))))
-         (make-json-array (mapcar #'%lisp-value->json value))))
-    (t (princ-to-string value))))
+  (lisp-value->json
+   value
+   :key-function (lambda (key) (json-key->string key :underscore-p nil))
+   :symbol-function #'symbol-name
+   :true-value :true
+   :nil-value :null
+   :preserve-json-keywords-p t))
 
 (defun %tool-arguments->json (arguments)
   (if (null arguments)

@@ -183,6 +183,14 @@
   :in :lisp-harness
   :description "Bilingual README documentation consistency checker tests.")
 
+(def-suite :lisp-harness.json
+  :in :lisp-harness
+  :description "Shared JSON codec, conversion, and JSON Schema validation tests.")
+
+(def-suite :lisp-harness.transport
+  :in :lisp-harness
+  :description "Shared JSON-RPC, framing, process, and HTTP transport tests.")
+
 (def-suite :lisp-harness.architecture
   :in :lisp-harness
   :description "Architecture dependency boundary and shared IR compatibility tests.")

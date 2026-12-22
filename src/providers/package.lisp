@@ -8,6 +8,66 @@
                 #:+diagnostics-context-key+
                 #:<diagnostics-sink>
                 #:diagnostics-write)
+  (:import-from #:lisp-harness.json
+                #:json-error
+                #:json-error-position
+                #:json-error-message
+                #:invalid-json
+                #:<json-object>
+                #:make-json-object
+                #:json-object-p
+                #:json-object-entries
+                #:json-object-get
+                #:json-object-has-key-p
+                #:<json-array>
+                #:make-json-array
+                #:json-array-p
+                #:json-array-items
+                #:json-decode
+                #:json-encode
+                #:json-key->keyword
+                #:json-key->string
+                #:json-null-p
+                #:json-plist-with-symbol-keys-p
+                #:lisp-value->json)
+  (:import-from #:lisp-harness.transport
+                #:transport-error-reason
+                #:<http-request>
+                #:http-request-method
+                #:http-request-url
+                #:http-request-headers
+                #:http-request-body
+                #:http-request-timeout
+                #:http-request-idle-timeout
+                #:http-request-cancellation-token
+                #:<http-response>
+                #:http-response-status
+                #:http-response-headers
+                #:http-response-body
+                #:http-response-url
+                #:http-response-header
+                #:<http-response-stream>
+                #:http-stream-status
+                #:http-stream-headers
+                #:http-stream-url
+                #:http-stream-header
+                #:http-stream-next-line
+                #:http-stream-close
+                #:http-stream-cancel
+                #:<http-transport>
+                #:http-transport-send
+                #:http-transport-open-stream
+                #:<curl-http-transport>
+                #:make-curl-http-transport
+                #:curl-http-transport-executable
+                #:http-header-value
+                #:join-response-lines
+                #:http-transport-unavailable
+                #:http-transport-error
+                #:http-transport-error-kind
+                #:http-transport-error-exit-code
+                #:http-transport-error-url
+                #:http-transport-error-message)
   (:import-from #:lisp-harness.ir
                 #:<tool-call>
                 #:make-tool-call

@@ -46,6 +46,8 @@
                 #:tool-execution-cancelled-reason
                 #:tool-outcome-unknown
                 #:tool-cancellation-requested-p)
+  (:import-from #:lisp-harness.transport
+                #:transport-cancellation-requested-p)
   (:import-from #:lisp-harness.llm
                 #:<message>
                 #:make-message

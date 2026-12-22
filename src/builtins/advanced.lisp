@@ -5,12 +5,7 @@
 (defparameter +builtin-max-advanced-output-bytes+ (* 4 1024 1024))
 
 (defun %advanced-json-key (key)
-  (let ((name (cond
-                ((keywordp key) (symbol-name key))
-                ((stringp key) key)
-                ((symbolp key) (symbol-name key))
-                (t (princ-to-string key)))))
-    (string-downcase (substitute #\_ #\- name))))
+  (json-key->string key))
 
 (defun %advanced-json-value (value)
   (cond
