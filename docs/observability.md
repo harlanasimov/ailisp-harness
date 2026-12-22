@@ -126,6 +126,13 @@ outbound; failures never alter the durable session log.
   profile loop, and OTLP HTTP traces/metrics. Run
   `./scripts/check-acceptance.sh` or the full suite; see
   [acceptance.md](./acceptance.md).
+- Optional live acceptance (`./scripts/check-live-acceptance.sh` with
+  `profiles/live-acceptance-*.sexp.example` and `scripts/live-acceptance-verify.lisp`)
+  is never part of `check.sh`; it validates profiles and prints a token/cost
+  warning, requires `LISP_HARNESS_LIVE_E2E=1` plus provider key/profile, skips
+  cleanly otherwise, and verifies successful MCP tool results and persisted
+  session events. Deterministic tests live in `:lisp-harness.live-acceptance`
+  (65 checks).
 
 ## Coverage and release gates
 

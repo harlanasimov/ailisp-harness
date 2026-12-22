@@ -1250,8 +1250,9 @@ reproducible release/executable smoke tests):
 Individual gates:
 
 ```sh
-./scripts/run-tests.sh          # FiveAM suite (includes :lisp-harness.acceptance)
+./scripts/run-tests.sh          # FiveAM suite (includes acceptance + live-acceptance suites)
 ./scripts/check-acceptance.sh   # focused E2E product acceptance suite (66 checks)
+./scripts/check-live-acceptance.sh # optional real-provider + market-data MCP live template (skips unless opted in)
 ./scripts/check-emacs.sh        # Emacs byte-compile + ERT
 ./scripts/bench.sh              # deterministic benchmark + stability invariants + digests
 ./scripts/check-coverage.sh     # SBCL sb-cover LCOV gate (default minimum 40%)
@@ -1260,9 +1261,14 @@ Individual gates:
 ./scripts/build-executable.sh   # build standalone SBCL executable
 ```
 
-See [docs/acceptance.md](docs/acceptance.md) for the automated scenario matrix and
-manual acceptance checklist, and [docs/performance.md](docs/performance.md) for
-the workload definitions, invariants, and recorded baseline.
+See [docs/acceptance.md](docs/acceptance.md) for the automated scenario matrix,
+manual acceptance checklist, and the **optional live acceptance template**
+(`scripts/check-live-acceptance.sh` + `profiles/live-acceptance-*.sexp.example`)
+that makes real DeepSeek/OpenAI-compatible + user market-data MCP calls with
+explicit `LISP_HARNESS_LIVE_E2E=1` gating, clear token/cost warnings, dry-run
+preflight, and skip conditions. Never put provider or MCP secrets in profiles.
+See [docs/performance.md](docs/performance.md) for the workload definitions,
+invariants, and recorded baseline.
 
 Coverage minimum can be overridden with `LISP_HARNESS_COVERAGE_MIN` (set it to
 `0` only for diagnostics). Benchmark accepts optional positional integers
@@ -1292,9 +1298,14 @@ lisp-harness/
 ├── lisp-harness.asd                # Kernel, tools, LLM, agent, session, orchestration, control, example systems
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── VERSION                         # Release version metadata (0.1.0)
+├── profiles/
+│   ├── live-acceptance-deepseek.sexp.example # Optional live DeepSeek + market-data MCP template
+│   └── live-acceptance-openai.sexp.example   # Optional live OpenAI-compatible + market-data MCP template
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
 │   ├── check-acceptance.sh         # Focused E2E product acceptance suite
+│   ├── check-live-acceptance.sh    # Optional live acceptance orchestrator (cost warning + skip gates)
+│   ├── live-acceptance-verify.lisp # Live preflight and post-run session/NDJSON/MCP verifier
 │   ├── check-emacs.sh              # Byte-compile Elisp (warnings as errors) + ERT
 │   ├── lisp-harness                # Executable CLI wrapper (headless profile/control CLI)
 │   ├── check.sh                    # Full quality gate: compile + tests + Emacs + CLI + bench + coverage + release
@@ -1541,6 +1552,7 @@ lisp-harness/
 │   ├── m25-advanced-protocol-tests.lisp # MCP/LSP advanced capability tests
 │   ├── m25-ecosystem-tests.lisp    # Provider catalog/routing, remote client, OTLP traces/metrics
 │   ├── product-acceptance-tests.lisp # Real CLI/provider/tool/session/MCP/OTLP acceptance workflows
+│   ├── live-acceptance-tests.lisp  # Live template skip gates, cost warning/dry-run, mock live orchestration
 │   ├── runtime-m19-tests.lisp      # Profile v2, runtime assembly, MCP/LSP, context tests
 │   ├── builtins-m20-tests.lisp     # Built-in tools, guarded shell/web/question, quant reference
 │   ├── fixtures/
@@ -1919,11 +1931,17 @@ lisp-harness/
   idempotent close, file-backed session persistence/reopen, and OTLP
   trace/metric derivation with digest and structural invariants. Timings are
   informational and there is no comparative history, profiling harness, memory
-  benchmark, or latency SLO gate; acceptance tests are offline and call no
-  external LLM or market-data service. A GitHub Actions workflow
-  (`.github/workflows/check.yml`) mirrors `scripts/check.sh`, but it requires
-  network access to install Quicklisp/FiveAM and has not been run on a hosted
-  runner from this local session.
+  benchmark, or latency SLO gate; ordinary acceptance tests are offline and
+  call no external LLM or market-data service. The optional
+  `scripts/check-live-acceptance.sh` flow is the explicit opt-in exception: it
+  requires `LISP_HARNESS_LIVE_E2E=1`, a provider key, and a user-edited profile
+  with a real market-data MCP; it prints token/cost warnings before running and
+  skips (exit 0) when opt-in gates are absent. Profiles must not contain raw
+  secrets; user MCP credentials need an environment/keychain-managing wrapper.
+  A GitHub Actions workflow (`.github/workflows/check.yml`) mirrors
+  `scripts/check.sh`, but it requires network access to install
+  Quicklisp/FiveAM and has not been run on a hosted runner from this local
+  session.
 - M19 runtime assembly creates a shared tool executor/registry per runtime;
   concurrent control-host agents share that executor and its approval hook
   (host registration replaces the executor approval hook). MCP/LSP startup

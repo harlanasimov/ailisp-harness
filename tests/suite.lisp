@@ -171,6 +171,10 @@
   :in :lisp-harness
   :description "End-to-end product acceptance workflows for CLI, providers, tools, sessions, MCP, and observability.")
 
+(def-suite :lisp-harness.live-acceptance
+  :in :lisp-harness
+  :description "Optional live acceptance template gates, dry-run cost warnings, templates, and local mock orchestration tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

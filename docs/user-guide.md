@@ -966,13 +966,38 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾完成时）：`check.sh` 通过，零编译警告，6229 FiveAM checks（6227 pass，2 个 opt-in live provider skip，0 fail；新增 `:lisp-harness.acceptance` 66 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板完成时）：`check.sh` 通过，零编译警告，6294 FiveAM checks（6292 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 65 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 8.1 端到端验收与性能/稳定性基线
 
 - **离线端到端验收**：`./scripts/check-acceptance.sh` 运行 `:lisp-harness.acceptance`，通过真实 `scripts/lisp-harness` 子进程、本地 HTTP OpenAI-compatible 模拟 provider（真实 curl/SSE）、内置 `write`/`read` 工具、文件会话持久化/恢复/导出/投影、交互式审批/`bash` 沙箱、MCP stdio profile 接线，以及真实 OTLP HTTP traces/metrics 导出，验证完整用户链路。无需外部 API key 或网络；真实模型/行情验收的检查清单见 [acceptance.md](./acceptance.md)。
 - **性能/稳定性基线**：`./scripts/bench.sh`（可选 `TURNS` 和 `ITERATIONS`，默认 40 和 2）除合成会话 projection/search/fixture 外，还执行 agent loop（真实内置工具执行）、runtime 组装/幂等关闭、文件会话持久化/重开、OTLP trace/metric 推导等 10 轮工作负载。门禁只断言确定性 digest 与结构不变量（不比较实际耗时），避免机器速度导致的 flaky；测量方法与当前机器基线见 [performance.md](./performance.md)。
 - **用户验收清单**：普通用户可先按 [acceptance.md](./acceptance.md) 的 manual checklist 验证 CLI/profile/provider、量化分析提示词、会话生命周期、MCP/LSP、交互审批、远程 loopback 控制与 OTLP 导出。
+
+### 8.2 可选 Live 验收模板（真实 DeepSeek/OpenAI + 用户行情 MCP）
+
+普通离线验收使用模拟 provider/MCP，不产生费用。若要用真实模型和用户自己的行情 MCP 做小规模 live 验收：
+
+- **模板文件**：`profiles/live-acceptance-deepseek.sexp.example`（`DEEPSEEK_API_KEY`）和 `profiles/live-acceptance-openai.sexp.example`（`OPENAI_API_KEY`，OpenAI-compatible 网关可改 `:base-url`/`:model`）。复制到私有位置后替换 `/path/to/...` 占位符和行情 MCP 的 `:command`/`:arguments`；` :allow-tools` 只保留只读行情工具。**不要把 API key 或行情密钥写进 profile**：provider 通过环境变量读取凭据；MCP 如需密钥，请使用从系统环境/钥匙串取值的本地 wrapper 命令。
+- **显式 opt-in 与 skip 条件**：只有同时提供 `LISP_HARNESS_LIVE_E2E=1`、`LISP_HARNESS_LIVE_PROVIDER=deepseek|openai`、对应 provider 的 key 环境变量、以及 `LISP_HARNESS_LIVE_PROFILE` 或 `--profile` 才会真正发起请求。缺少任一 gate 时脚本打印清晰的 `SKIP:` 并以 0 退出，不产生网络调用。opt-in 后如果 profile 不存在、占位符未替换、provider kind 不匹配、credential 不可用、没有 `:session-directory`，或缺少 `:mcp-servers` 且要求 MCP 验收，则在任何模型调用前以退出码 1 报错。
+- **token/费用提示与上限**：脚本在任何真实调用前打印显著的 `WARNING: LIVE ACCEPTANCE — POSSIBLE API CHARGES`，列出 profile/provider/model/MCP/会话目录、`--max-turns`（默认 4）和 profile 的 `:DEFAULT-MAX-TOKENS`（模板为 512）。默认 prompt 约为 338 字符，要求简洁回答；实际 token 用量和费用仍取决于 provider 定价以及行情 MCP 返回的 tool schema/结果。`--dry-run` 只做 preflight 和费用提示，不调用网络。`LISP_HARNESS_LIVE_MODEL`、`LISP_HARNESS_LIVE_PROMPT`、`LISP_HARNESS_LIVE_MAX_TURNS`、`LISP_HARNESS_LIVE_REQUIRE_MCP`（默认 1，要求至少一次成功 `MCP__*` 工具结果；设为 0 或 `--skip-mcp-check` 可仅测 provider）和 `LISP_HARNESS_LIVE_OUTPUT_DIR` 可选。
+- **运行示例**：
+
+```sh
+cp profiles/live-acceptance-deepseek.sexp.example ~/live-acceptance.sexp
+# 编辑 workspace/session/MCP 路径（不要写入任何密钥）
+
+export DEEPSEEK_API_KEY="..."
+export LISP_HARNESS_LIVE_E2E=1
+export LISP_HARNESS_LIVE_PROVIDER=deepseek
+export LISP_HARNESS_LIVE_PROFILE="$HOME/live-acceptance.sexp"
+
+./scripts/check-live-acceptance.sh --dry-run   # 只校验 + 显示费用提示
+LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
+  ./scripts/check-live-acceptance.sh           # 确认费用后再真实调用
+```
+
+- **验证结果**：成功时输出 `VERIFY_OK=1`、MCP 调用/成功次数与工具名、`TOTAL_TOKENS`、最终回答和 `LIVE_ACCEPTANCE_PASSED=1`；会话保留在 profile 的 session 目录，设置 `LISP_HARNESS_LIVE_OUTPUT_DIR` 时额外保存 NDJSON 事件和 Markdown transcript。该脚本不在 `./scripts/check.sh` 中运行；确定性测试套件 `:lisp-harness.live-acceptance`（65 checks）覆盖 skip gate、费用提示/dry-run、模板 preflight、provider mismatch 以及本地 mock provider+MCP 的完整编排，不会调用外部网络。
 
 ## 9. 已知限制与注意事项
 
@@ -986,7 +1011,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 8. **编排限制**：Workflow 顺序执行、不分支/不并行；approval hook 同步；计划/goal 为同会话建议性状态；job 调度为内存态、由调用方 tick 执行，重启不自动恢复；skills 是 `skill.sexp` 属性列表，不支持 Markdown front-matter/参数 schema。
 9. **MCP/LSP 限制**：MCP 的 HTTP 服务端发起回调（elicitation/sampling/roots）不支持并 fail-closed；通知只在处理响应或显式 ping-poll 时捕获（无后台推送）；OAuth 仅支持配置的 token endpoint + 环境变量密钥（无浏览器 authorization-code/PKCE、metadata discovery 或持久 token 存储）；sampling 需显式处理器/provider 且仅文本；elicitation 仅扁平基础 schema 且无 question hook/处理器时 decline。LSP 仍仅 stdio/UTF-16，不实现 push 诊断/completion 或 workspace 文件 create/rename/delete 操作；服务端 `workspace/applyEdit` 需要显式授权 handler；高 risk apply 工具 handler 校验失败表现为 `tool-outcome-unknown`。
 10. **观测/发布限制**：OTLP 仅同步 HTTP JSON（日志/traces/metrics，无 protobuf/gRPC/重试队列；traces/metrics 为会话事件确定性推导而非实时分布式追踪）；覆盖率是 `sb-cover` 聚合行覆盖率；可复现归档优先依赖 GNU tar（`bsdtar` 为尽力回退）；独立可执行文件平台相关且未签名；已提供 `.github/workflows/check.yml` 镜像 `scripts/check.sh`（需联网安装 Quicklisp/FiveAM，尚未在托管 runner 验证）。
-11. **产品化验收与基准限制**：验收套件是离线确定性检查，使用本地模拟 HTTP provider/MCP server，不调用真实 LLM 或行情服务；真实量化分析的数据正确性取决于用户配置的 MCP/搜索工具与凭据，仓库不内置行情源或浏览器引擎。`scripts/bench.sh` 只记录 informational 耗时并断言 digest/结构不变量，没有历史基线数据库、内存/分配基准或延迟 SLO；Benchmark 的 agent loop 使用进程内 fake provider，测量的是 harness 开销而不是网络/provider 延迟。
+11. **产品化验收与基准限制**：默认验收套件是离线确定性检查，使用本地模拟 HTTP provider/MCP server，不调用真实 LLM 或行情服务；真实量化分析的数据正确性取决于用户配置的 MCP/搜索工具与凭据，仓库不内置行情源或浏览器引擎。`scripts/check-live-acceptance.sh` 提供显式 opt-in（`LISP_HARNESS_LIVE_E2E=1`）的真实 provider + 用户行情 MCP 模板，会打印 token/费用警告且缺少 gate 时 skip；模板的 `:DEFAULT-MAX-TOKENS 512` 和 `--max-turns 4` 只是成本上限，不等于实际账单；MCP 凭据不能写入 profile，需要用户自己的环境/钥匙串 wrapper。`scripts/bench.sh` 只记录 informational 耗时并断言 digest/结构不变量，没有历史基线数据库、内存/分配基准或延迟 SLO；Benchmark 的 agent loop 使用进程内 fake provider，测量的是 harness 开销而不是网络/provider 延迟。
 12. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；`--attach`/`@path` 仍只支持有界 UTF-8 文本（多模态图片/二进制由 M25.2 的 `--image`/`--file` 提供），`@path` 按空白分词，附件相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不做 PDF 文本抽取或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
 13. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。
 14. **M23 编排限制**：编排工具默认注册且多数为 medium risk，但本身不触发额外审批（底层文件/shell/web 工具仍走各自权限/审批/沙箱）；workflow 顺序执行、无分支/并行，`workflow.sexp` 描述文件不能携带自定义 Lisp output parser（需 `runtime-register-workflow` 程序化注册），且 descriptor/CLI 运行需显式 provider/model（工具/CLI 从当前 agent/profile 继承）；job schedule 为内存态、需 `job_run_due` 或调用方 tick，重启不恢复；plan 模式/goal 为同会话建议性状态；subagent 子会话默认内存 backend，需 `:subagent-session-directory` 才落盘；团队/角色协作限于 parent-child subagent + task DAG + 父会话事件，没有独立多 agent 聊天总线；skill catalog 为空时不会注入提示。

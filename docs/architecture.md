@@ -3045,6 +3045,16 @@ See [observability.md](observability.md).
   OpenAI-compatible SSE provider, built-in tools, durable session lifecycle and
   resume, interactive approval, profile MCP stdio integration, and OTLP HTTP
   traces/metrics export; see `docs/acceptance.md`.
+- Optional live acceptance (`scripts/check-live-acceptance.sh` +
+  `scripts/live-acceptance-verify.lisp` + `profiles/live-acceptance-*.sexp.example`)
+  is outside `check.sh`: it requires explicit `LISP_HARNESS_LIVE_E2E=1`,
+  provider key/env, and a user-edited profile with a market-data MCP; missing
+  gates skip (exit 0), preflight validates config/credential/kind mismatch
+  without network, a prominent token/cost warning precedes any live request,
+  and post-run verification requires a non-empty final answer plus successful
+  `MCP__*` tool result when MCP checking is enabled. The `:lisp-harness.live-acceptance`
+  suite tests skip gates, templates/dry-run, and local-mock orchestration
+  deterministically.
 - `scripts/check-coverage.sh` runs the full FiveAM suite under SBCL `sb-cover`
   increment logging, emits `coverage/lcov.info`, counts only `src/` system
   files, and fails below `LISP_HARNESS_COVERAGE_MIN` (default 40%).
@@ -4002,9 +4012,12 @@ for provider errors).
   dependencies, and has no signing/notarization/installer.
 - Benchmarks use deterministic synthetic fixtures/providers and assert digests
   and structural invariants; timings are informational with no memory/profiling
-  harness, history, or SLO gate. Acceptance is offline (local HTTP/MCP mocks,
-  no external LLM or market-data network calls); live-provider E2E remains
-  opt-in. Quality gates run via `scripts/check.sh`;
+  harness, history, or SLO gate. Ordinary acceptance is offline (local
+  HTTP/MCP mocks, no external LLM or market-data network calls); live-provider
+  E2E remains opt-in. The optional live template requires explicit
+  `LISP_HARNESS_LIVE_E2E=1`, prints a token/cost warning and caps tokens/turns,
+  skips without gates, and relies on user-supplied profiles/MCP credentials
+  (never raw secrets in profiles). Quality gates run via `scripts/check.sh`;
   `.github/workflows/check.yml` mirrors it but installs Quicklisp/FiveAM over
   the network.
 - M25.1 external protocol adapters are stdio-only, local-trust layers over the

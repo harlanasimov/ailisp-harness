@@ -1,5 +1,52 @@
 # Release Notes
 
+## 0.1.0 — Optional live acceptance template (real provider + market-data MCP)
+
+### Highlights
+
+- **Live acceptance templates:** new `profiles/live-acceptance-deepseek.sexp.example`
+  and `profiles/live-acceptance-openai.sexp.example` safe profiles with
+  environment-based credentials (`DEEPSEEK_API_KEY`/`OPENAI_API_KEY`), explicit
+  `:default-max-tokens 512`/`:max-turns 4` cost caps, and a user-editable stdio
+  market-data `:mcp-servers` entry restricted to read-only tools. Templates
+  contain no secrets and instruct users to use a credential-managing wrapper
+  for MCP secrets rather than writing keys into profiles.
+- **Opt-in orchestrator (`scripts/check-live-acceptance.sh`):** not part of
+  `scripts/check.sh`; requires `LISP_HARNESS_LIVE_E2E=1`,
+  `LISP_HARNESS_LIVE_PROVIDER=deepseek|openai`, matching API key env, and an
+  edited profile. Missing gates print clear `SKIP:` messages and exit 0.
+  Preflight runs before any network call and fails loudly on missing
+  profile/placeholders, provider-kind mismatch, unresolvable credentials,
+  missing session directory, or missing MCP when required.
+- **Cost/token warning and caps:** before any live call the script prints a
+  prominent `WARNING: LIVE ACCEPTANCE — POSSIBLE API CHARGES` block with
+  provider/model, credential env name (never value), MCP ids/count, turn cap,
+  output cap, session dir, and scope. `--dry-run` validates and prints the
+  warning without network. Optional `LISP_HARNESS_LIVE_MODEL`,
+  `LISP_HARNESS_LIVE_PROMPT`, `LISP_HARNESS_LIVE_MAX_TURNS`,
+  `LISP_HARNESS_LIVE_REQUIRE_MCP`/`--skip-mcp-check`, and
+  `LISP_HARNESS_LIVE_OUTPUT_DIR` (NDJSON + Markdown artifacts) are supported.
+- **Verification helper (`scripts/live-acceptance-verify.lisp`):** preflight
+  safely validates profile/runtime/provider/MCP config without network and
+  without printing secrets; post-run verification checks NDJSON schema/
+  `run.finished`/final message/token usage and durable session events, requiring
+  a successful `MCP__*` tool result when MCP checking is enabled (default),
+  then prints `VERIFY_OK=1` and `LIVE_ACCEPTANCE_PASSED=1`.
+- **Tests/docs:** new deterministic FiveAM suite `:lisp-harness.live-acceptance`
+  (65 checks) covers skip gates/help cost notice, both template preflights and
+  dry-run warnings, provider mismatch, no-MCP require/skip behavior, and full
+  script orchestration against a local mock HTTP provider + mock MCP server.
+  Docs updated in `docs/acceptance.md`, Chinese user guide, README, architecture,
+  observability guide, roadmap, and limitations.
+
+### Verification (live acceptance template)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6294 FiveAM checks
+(6292 pass, 2 opt-in live-provider skips, 0 failures; new
+`:lisp-harness.live-acceptance` adds 65 checks), 6 Emacs ERT tests, CLI smoke,
+benchmark/stability, coverage, and reproducible release smoke checks. No
+external provider or market-data network call is made by the automated suite.
+
 ## 0.1.0 — First productization wrap-up: E2E acceptance, performance/stability baseline, user docs
 
 ### Highlights

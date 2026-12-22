@@ -1,0 +1,294 @@
+;;; Preflight and verification helper for scripts/check-live-acceptance.sh.
+;;; Loads no provider network transport and never resolves/prints secrets.
+
+(require :asdf)
+(let* ((script (or *load-truename* *compile-file-truename*))
+       (scripts-dir (uiop:pathname-directory-pathname script))
+       (root (uiop:pathname-parent-directory-pathname scripts-dir)))
+  (let ((*standard-output* *error-output*))
+    (asdf:load-asd (merge-pathnames "lisp-harness.asd" root))
+    (asdf:load-system "lisp-harness/management")
+    (asdf:load-system "lisp-harness/providers")))
+
+(defpackage #:lisp-harness-live-acceptance
+  (:use #:cl)
+  (:import-from #:lisp-harness.management
+                #:compose-profile
+                #:profile-composition-effective
+                #:profile-composition-base-directory)
+  (:import-from #:lisp-harness.runtime
+                #:runtime-config-from-profile-plist
+                #:runtime-config-mcp-servers
+                #:runtime-config-workspace-root)
+  (:import-from #:lisp-harness.integrations
+                #:mcp-server-config-id)
+  (:import-from #:lisp-harness.providers
+                #:make-provider-from-config
+                #:provider-config-summary
+                #:provider-credential-available-p
+                #:json-decode
+                #:json-object-p
+                #:json-object-get)
+  (:import-from #:lisp-harness.session
+                #:make-file-session-backend
+                #:open-session-handle
+                #:session-handle-close
+                #:session-handle-log
+                #:session-log-events
+                #:session-handle-export-markdown)
+  (:import-from #:lisp-harness.agent
+                #:<tool-call-event>
+                #:tool-call-event-tool-call
+                #:<tool-result-event>
+                #:tool-result-event-tool-name
+                #:tool-result-event-status)
+  (:import-from #:lisp-harness.tools
+                #:tool-call-name))
+
+(in-package #:lisp-harness-live-acceptance)
+
+(defun %resolve-profile-directory (value base)
+  (let* ((raw (if (pathnamep value) value (pathname value)))
+         (merged (if (eq :absolute (first (pathname-directory raw)))
+                     raw
+                     (merge-pathnames raw base))))
+    (uiop:ensure-directory-pathname merged)))
+
+(defun %require-profile-session-directory (effective base)
+  (let ((value (getf effective :session-directory)))
+    (unless (or (stringp value) (pathnamep value))
+      (error "Live acceptance profile must set :SESSION-DIRECTORY for durable verification."))
+    (%resolve-profile-directory value base)))
+
+(defun %plist-string (plist key)
+  (let ((value (getf plist key)))
+    (and (stringp value) (plusp (length value)) value)))
+
+(defun %provider-kind-matches-p (expected kind)
+  (cond
+    ((string= expected "deepseek") (eq kind :deepseek))
+    ((string= expected "openai") (eq kind :openai-compatible))
+    (t nil)))
+
+(defun %parse-required-provider (value)
+  (let ((normalized (string-downcase (or value ""))))
+    (unless (member normalized '("deepseek" "openai") :test #'string=)
+      (error "Expected provider must be deepseek or openai, got ~S." value))
+    normalized))
+
+(defun %parse-flag (value name)
+  (cond
+    ((string= value "1") t)
+    ((string= value "0") nil)
+    (t (error "~A must be 0 or 1, got ~S." name value))))
+
+(defun inspect-profile (profile-path expected-provider require-mcp-value)
+  (let* ((expected (%parse-required-provider expected-provider))
+         (require-mcp (%parse-flag require-mcp-value "require-mcp"))
+         (composition (compose-profile :profile-path profile-path))
+         (effective (profile-composition-effective composition))
+         (base (profile-composition-base-directory composition))
+         (id (or (getf effective :id) "default"))
+         (runtime-config (runtime-config-from-profile-plist
+                          effective :base-directory base :id id))
+         (providers (getf effective :providers))
+         (provider-id (or (getf effective :provider-id)
+                          (and providers (getf (first providers) :id))))
+         (provider-config (or (and provider-id
+                                   (find provider-id providers
+                                         :key (lambda (config) (getf config :id))
+                                         :test #'eq))
+                              (first providers)))
+         (mcp-servers (runtime-config-mcp-servers runtime-config))
+         (mcp-ids (mapcar #'mcp-server-config-id mcp-servers))
+         (session-directory (%require-profile-session-directory effective base))
+         (workspace-root (runtime-config-workspace-root runtime-config))
+         provider summary kind model max-turns default-max-tokens)
+    (unless providers
+      (error "Live acceptance profile must configure at least one provider."))
+    (when (and provider-id
+               (not (find provider-id providers
+                          :key (lambda (config) (getf config :id))
+                          :test #'eq)))
+      (error "Live acceptance profile :PROVIDER-ID ~S is not a concrete provider in :PROVIDERS; model routes are not supported by this live template."
+             provider-id))
+    (unless provider-config
+      (error "Live acceptance profile provider configuration could not be resolved."))
+    (when require-mcp
+      (unless mcp-servers
+        (error "Live acceptance profile must configure :MCP-SERVERS for a market-data MCP, or set LISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test.")))
+    (setf provider (make-provider-from-config provider-config)
+          summary (provider-config-summary provider)
+          kind (getf summary :kind)
+          model (or (getf effective :model) (getf summary :model))
+          max-turns (or (getf effective :max-turns) 8)
+          default-max-tokens (getf provider-config :default-max-tokens))
+    (unless (and kind (%provider-kind-matches-p expected kind))
+      (error "Live acceptance provider mismatch: LISP_HARNESS_LIVE_PROVIDER=~A expects ~A provider, but profile uses ~S. Use the matching template or edit the profile." expected (if (string= expected "openai") "OpenAI-compatible" "DeepSeek") kind))
+    (unless (and (stringp model) (plusp (length model)))
+      (error "Live acceptance profile must resolve a provider model."))
+    (unless (provider-credential-available-p provider)
+      (error "Provider credential is not available. Check the profile :CREDENTIAL-ENV and exported environment variable."))
+    (when (and default-max-tokens
+               (not (and (integerp default-max-tokens) (plusp default-max-tokens))))
+      (error "Provider :DEFAULT-MAX-TOKENS must be a positive integer."))
+    (format t "PROFILE_ID=~A~%" id)
+    (format t "PROVIDER_KIND=~(~A~)~%" kind)
+    (format t "PROVIDER_ID=~A~%" (or provider-id (getf summary :provider-id)))
+    (format t "MODEL=~A~%" model)
+    (format t "MAX_TURNS=~D~%" max-turns)
+    (format t "DEFAULT_MAX_TOKENS=~A~%"
+            (if default-max-tokens default-max-tokens "unset"))
+    (format t "MCP_COUNT=~D~%" (length mcp-servers))
+    (format t "MCP_IDS=~{~A~^,~}~%" mcp-ids)
+    (format t "SESSION_DIRECTORY=~A~%" (namestring session-directory))
+    (format t "WORKSPACE_ROOT=~A~%" (namestring workspace-root))
+    (format t "CREDENTIAL_AVAILABLE=true~%")))
+
+(defun %read-ndjson (path)
+  (with-open-file (stream path :direction :input :external-format :utf-8)
+    (let ((lines '()))
+      (loop for line = (read-line stream nil nil)
+            while line
+            for trimmed = (string-trim '(#\Space #\Tab #\Return) line)
+            unless (zerop (length trimmed))
+              do (push (handler-case
+                            (json-decode trimmed)
+                          (error (condition)
+                            (error "Invalid NDJSON event line: ~A" condition)))
+                       lines))
+      (nreverse lines))))
+
+(defun %json-string (object key)
+  (and (json-object-p object)
+       (let ((value (json-object-get object key)))
+         (and (stringp value) value))))
+
+(defun %ndjson-final-summary (events)
+  (dolist (line events)
+    (unless (and (json-object-p line)
+                 (string= "lisp-harness.run.event"
+                          (or (%json-string line "schema") ""))
+                 (= 1 (or (json-object-get line "version") -1)))
+      (error "Unexpected NDJSON event envelope."))
+    (when (string= "cli.error" (or (%json-string line "type") ""))
+      (error "Live run emitted a CLI error event: ~A"
+             (or (and (json-object-p (json-object-get line "data"))
+                      (%json-string (json-object-get line "data") "message"))
+                 "unknown error"))))
+  (let ((finished
+          (find-if (lambda (line)
+                     (string= "run.finished" (or (%json-string line "type") "")))
+                   events)))
+    (unless finished
+      (error "Live run did not emit a run.finished event."))
+    (let* ((data (json-object-get finished "data"))
+           (message (and (json-object-p data)
+                         (json-object-get data "final_message")))
+           (usage (and (json-object-p data)
+                       (json-object-get data "usage")))
+           (total-tokens (and (json-object-p usage)
+                              (json-object-get usage "total_tokens"))))
+      (unless (and (stringp message) (plusp (length message)))
+        (error "Live run finished without a non-empty final assistant message."))
+      (unless (and (integerp total-tokens) (>= total-tokens 0))
+        (format *error-output*
+                "WARNING: run.finished did not report total token usage.~%")
+        (setf total-tokens "unknown"))
+      (values message total-tokens))))
+
+(defun %mcp-tool-name-p (name)
+  (and name
+       (let ((text (if (symbolp name) (symbol-name name) (princ-to-string name))))
+         (uiop:string-prefix-p "MCP__" text))))
+
+(defun %tool-name-string (name)
+  (if (symbolp name) (symbol-name name) (princ-to-string name)))
+
+(defun verify-session (profile-path session-id events-path require-mcp-value
+                       &optional markdown-output)
+  (let* ((require-mcp (%parse-flag require-mcp-value "require-mcp"))
+         (events (%read-ndjson events-path))
+         (composition (compose-profile :profile-path profile-path))
+         (effective (profile-composition-effective composition))
+         (base (profile-composition-base-directory composition))
+         (session-directory (%require-profile-session-directory effective base))
+         (backend (make-file-session-backend :directory session-directory))
+         (handle nil))
+    (multiple-value-bind (final-message total-tokens)
+        (%ndjson-final-summary events)
+      (unwind-protect
+           (progn
+             (setf handle (open-session-handle backend session-id :mode :read))
+             (let* ((session-events (session-log-events (session-handle-log handle)))
+                    (mcp-calls '())
+                    (mcp-successes '())
+                    (mcp-failures '()))
+               (dolist (event session-events)
+                 (cond
+                   ((typep event '<tool-call-event>)
+                    (let* ((call (tool-call-event-tool-call event))
+                           (name (tool-call-name call)))
+                      (when (%mcp-tool-name-p name)
+                        (push (%tool-name-string name) mcp-calls))))
+                   ((typep event '<tool-result-event>)
+                    (let ((name (tool-result-event-tool-name event))
+                          (status (tool-result-event-status event)))
+                      (when (%mcp-tool-name-p name)
+                        (if (eq status :ok)
+                            (push (%tool-name-string name) mcp-successes)
+                            (push (list (%tool-name-string name) status)
+                                  mcp-failures)))))))
+               (when (and require-mcp (null mcp-successes))
+                 (error "No successful MCP tool call was recorded for session ~A (calls=~S, failures=~S). Configure :MCP-SERVERS with a working market-data MCP, keep its read-only tool in :ALLOW-TOOLS, and ensure the prompt uses it; or set LISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test."
+                        session-id (nreverse mcp-calls) (nreverse mcp-failures)))
+               (when markdown-output
+                 (with-open-file (stream markdown-output
+                                         :direction :output
+                                         :if-exists :supersede
+                                         :if-does-not-exist :create
+                                         :external-format :utf-8)
+                   (write-string (session-handle-export-markdown handle) stream)))
+               (format t "VERIFY_OK=1~%")
+               (format t "SESSION_ID=~A~%" session-id)
+               (format t "EVENT_COUNT=~D~%" (length session-events))
+               (format t "MCP_CALL_COUNT=~D~%" (length mcp-calls))
+               (format t "MCP_SUCCESS_COUNT=~D~%" (length mcp-successes))
+               (format t "MCP_TOOLS=~{~A~^,~}~%" (nreverse mcp-successes))
+               (format t "MCP_FAILURE_COUNT=~D~%" (length mcp-failures))
+               (format t "TOTAL_TOKENS=~A~%" total-tokens)
+               (when markdown-output
+                 (format t "MARKDOWN_EXPORT=~A~%" markdown-output))
+               (format t "FINAL_MESSAGE:~%~A~%" final-message)))
+        (when handle
+          (session-handle-close handle))))))
+
+(defun main (arguments)
+  (let ((mode (first arguments)))
+    (cond
+      ((string= mode "inspect")
+       (unless (= (length arguments) 4)
+         (error "Usage: inspect PROFILE EXPECTED_PROVIDER REQUIRE_MCP"))
+       (inspect-profile (second arguments) (third arguments) (fourth arguments)))
+      ((string= mode "verify")
+       (unless (or (= (length arguments) 5)
+                   (= (length arguments) 6))
+         (error "Usage: verify PROFILE SESSION_ID EVENTS_FILE REQUIRE_MCP [MARKDOWN_OUT]"))
+       (verify-session (second arguments)
+                       (third arguments)
+                       (fourth arguments)
+                       (fifth arguments)
+                       (sixth arguments)))
+      (t
+       (error "Usage: live-acceptance-verify.lisp inspect|verify ...")))))
+
+(let ((arguments (rest sb-ext:*posix-argv*)))
+  (handler-case
+      (progn
+        (main arguments)
+        (finish-output)
+        (uiop:quit 0))
+    (error (condition)
+      (format *error-output* "ERROR: ~A~%" condition)
+      (finish-output *error-output*)
+      (uiop:quit 1))))

@@ -1,0 +1,70 @@
+; Optional LIVE acceptance template: real DeepSeek provider + user market-data MCP.
+;
+; Copy this file to a private location (for example
+; ~/.config/lisp-harness/live-acceptance.sexp), replace every /path/to/...
+; placeholder and the market-data MCP command, then run:
+;
+;   LISP_HARNESS_LIVE_E2E=1 \
+;   LISP_HARNESS_LIVE_PROVIDER=deepseek \
+;   LISP_HARNESS_LIVE_PROFILE=/path/to/live-acceptance.sexp \
+;   DEEPSEEK_API_KEY=... \
+;   ./scripts/check-live-acceptance.sh --dry-run
+;
+; Live runs make real provider requests and may incur API charges. The script
+; prints a cost/token warning first and requires LISP_HARNESS_LIVE_E2E=1;
+; missing opt-in gates cause a clean SKIP (exit 0). The template caps provider
+; output tokens and turns, but actual billing depends on provider pricing and
+; the MCP tool schemas/results your server returns.
+;
+; Security: never put API keys or market-data secrets in this profile. The
+; provider reads DEEPSEEK_API_KEY from the process environment. If your MCP
+; server needs credentials, use a local wrapper command that loads them from
+; your OS keychain/environment or a credential-free/credential-managed endpoint.
+; Restrict :allow-tools to read-only market-data tools.
+(:id "live-acceptance-deepseek"
+ :workspace-root "/path/to/workspace"
+ :workspace-directory "/path/to/workspace"
+ :session-directory "/path/to/sessions/"
+ :sandbox-mode :workspace-write
+ :approval-policy :never
+ :allow-network-p nil
+ :max-turns 4
+ :providers
+ ((:kind :deepseek
+   :id :deepseek
+   :model "deepseek-chat"
+   :credential-env "DEEPSEEK_API_KEY"
+   :default-max-tokens 512
+   :timeout 60
+   :idle-timeout 30
+   :model-capabilities
+   ((:model "deepseek-chat"
+     :context-window 65536
+     :max-output-tokens 512
+     :supports-streaming-p t
+     :supports-streaming-v2-p t
+     :supports-tools-p t
+     :supports-tool-choice-p t))))
+ :provider-id :deepseek
+ :model "deepseek-chat"
+ :mcp-servers
+ ((:id "market-data"
+   :transport :stdio
+   :command "/path/to/your/market-mcp"
+   :arguments ("--stdio")
+   :environment ((:LANG . "C")
+                 (:HOME . "/path/to/home"))
+   :working-directory "/path/to/workspace"
+   :timeout 20
+   :allow-tools ("quote" "fundamentals")
+   :deny-tools ("write" "trade" "order")
+   :tool-loading-policy :eager
+   :auto-approve-read-only-p t
+   :require-approval-for-writes-p nil))
+ :context
+ (:context-window 32768
+  :output-reserve 1024
+  :pressure-threshold 0.85
+  :critical-threshold 0.95
+  :keep-recent-turns 2
+  :spill-enabled nil))

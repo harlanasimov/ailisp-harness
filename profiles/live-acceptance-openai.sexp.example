@@ -1,0 +1,77 @@
+; Optional LIVE acceptance template: real OpenAI-compatible provider + user
+; market-data MCP.
+;
+; Copy this file to a private location, replace every /path/to/... placeholder
+; and the market-data MCP command, then run:
+;
+;   LISP_HARNESS_LIVE_E2E=1 \
+;   LISP_HARNESS_LIVE_PROVIDER=openai \
+;   LISP_HARNESS_LIVE_PROFILE=/path/to/live-acceptance.sexp \
+;   OPENAI_API_KEY=... \
+;   ./scripts/check-live-acceptance.sh --dry-run
+;
+; For OpenAI-compatible gateways, set :BASE-URL and :MODEL in your private copy
+; (for example https://api.openai.com/v1 + gpt-4o-mini). Keep the profile's
+; :credential-env as OPENAI_API_KEY so the script's key gate is explicit.
+;
+; Live runs make real provider requests and may incur API charges. The script
+; prints a cost/token warning first and requires LISP_HARNESS_LIVE_E2E=1;
+; missing opt-in gates cause a clean SKIP (exit 0). The template caps provider
+; output tokens and turns, but actual billing depends on provider pricing and
+; the MCP tool schemas/results your server returns.
+;
+; Security: never put API keys or market-data secrets in this profile. If your
+; MCP server needs credentials, use a local wrapper command that loads them
+; from your OS keychain/environment or a credential-free/credential-managed
+; endpoint. Restrict :allow-tools to read-only market-data tools.
+(:id "live-acceptance-openai"
+ :workspace-root "/path/to/workspace"
+ :workspace-directory "/path/to/workspace"
+ :session-directory "/path/to/sessions/"
+ :sandbox-mode :workspace-write
+ :approval-policy :never
+ :allow-network-p nil
+ :max-turns 4
+ :providers
+ ((:kind :openai-compatible
+   :id :openai
+   :model "gpt-4o-mini"
+   :base-url "https://api.openai.com/v1"
+   :endpoint "/chat/completions"
+   :credential-env "OPENAI_API_KEY"
+   :default-max-tokens 512
+   :include-stream-usage t
+   :timeout 60
+   :idle-timeout 30
+   :model-capabilities
+   ((:model "gpt-4o-mini"
+     :context-window 128000
+     :max-output-tokens 512
+     :supports-streaming-p t
+     :supports-streaming-v2-p t
+     :supports-tools-p t
+     :supports-tool-choice-p t
+     :supports-parallel-tool-calls-p t))))
+ :provider-id :openai
+ :model "gpt-4o-mini"
+ :mcp-servers
+ ((:id "market-data"
+   :transport :stdio
+   :command "/path/to/your/market-mcp"
+   :arguments ("--stdio")
+   :environment ((:LANG . "C")
+                 (:HOME . "/path/to/home"))
+   :working-directory "/path/to/workspace"
+   :timeout 20
+   :allow-tools ("quote" "fundamentals")
+   :deny-tools ("write" "trade" "order")
+   :tool-loading-policy :eager
+   :auto-approve-read-only-p t
+   :require-approval-for-writes-p nil))
+ :context
+ (:context-window 32768
+  :output-reserve 1024
+  :pressure-threshold 0.85
+  :critical-threshold 0.95
+  :keep-recent-turns 2
+  :spill-enabled nil))

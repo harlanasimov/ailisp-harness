@@ -35,7 +35,106 @@ The suite is `:lisp-harness.acceptance` (`tests/product-acceptance-tests.lisp`,
   quality depends on the MCP servers or network tools configured in a real
   profile.
 - Opt-in live-provider checks elsewhere in the FiveAM suite skip when no real
-  credentials are available.
+  credentials are available. For real-provider + user market-data MCP runs, use
+  the optional live acceptance template described below.
+
+## Optional live acceptance template (real provider + user market-data MCP)
+
+This optional flow makes real DeepSeek or OpenAI-compatible provider calls and
+uses a user-configured market-data MCP server. It is **not** part of
+`./scripts/check.sh` and never runs by default. The deterministic offline suite
+`:lisp-harness.live-acceptance` (65 checks) verifies its skip gates, dry-run cost
+warning, template preflight, provider mismatch handling, and end-to-end
+orchestration against a local mock HTTP provider + mock MCP server.
+
+### Templates and script
+
+- `profiles/live-acceptance-deepseek.sexp.example` — DeepSeek provider
+  (`DEEPSEEK_API_KEY`) + stdio market-data MCP template.
+- `profiles/live-acceptance-openai.sexp.example` — OpenAI-compatible provider
+  (`OPENAI_API_KEY`, edit `:BASE-URL`/`:MODEL` for gateways) + stdio
+  market-data MCP template.
+- `scripts/check-live-acceptance.sh` — opt-in orchestrator; prints the cost/token
+  warning, runs preflight, invokes `scripts/lisp-harness`, and verifies the
+  durable session.
+- `scripts/live-acceptance-verify.lisp` — preflight (safe profile/runtime/
+  provider/MCP/credential validation, no network) and post-run verification
+  (NDJSON envelopes, final answer, token usage, successful MCP tool result,
+  optional Markdown export). Secrets are never printed.
+
+Copy a template outside version control (for example
+`~/.config/lisp-harness/live-acceptance.sexp`), replace every `/path/to/...`
+placeholder and the MCP command/arguments, and restrict `:allow-tools` to
+read-only market-data tools. **Never put API keys or market-data secrets in the
+profile**; the provider uses the environment credential, and an MCP server that
+needs credentials should use a local wrapper/keychain-managed command or a
+credential-free endpoint.
+
+### Dry-run, then live run
+
+```sh
+cp profiles/live-acceptance-deepseek.sexp.example ~/live-acceptance.sexp
+# edit workspace/session/MCP paths; never add secrets to the profile
+
+export DEEPSEEK_API_KEY="..."
+export LISP_HARNESS_LIVE_E2E=1
+export LISP_HARNESS_LIVE_PROVIDER=deepseek
+export LISP_HARNESS_LIVE_PROFILE="$HOME/live-acceptance.sexp"
+
+# Validate profile/runtime/MCP config and print the cost warning only:
+./scripts/check-live-acceptance.sh --dry-run
+
+# After reviewing the warning and your provider pricing, make the live call:
+LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
+  ./scripts/check-live-acceptance.sh
+```
+
+Use `LISP_HARNESS_LIVE_PROVIDER=openai` and `OPENAI_API_KEY` with the OpenAI
+template. Optional controls: `--model`/`LISP_HARNESS_LIVE_MODEL`,
+`--prompt`/`LISP_HARNESS_LIVE_PROMPT`, `--max-turns`/
+`LISP_HARNESS_LIVE_MAX_TURNS` (default 4), `--skip-mcp-check`/
+`LISP_HARNESS_LIVE_REQUIRE_MCP=0` for a provider-only smoke test, and
+`LISP_HARNESS_LIVE_OUTPUT_DIR` to retain NDJSON events and Markdown transcript.
+
+### Skip conditions and failure behavior
+
+Missing opt-in gates print a clear `SKIP:` message and exit 0 without network
+calls:
+
+| Condition | Behavior |
+| --- | --- |
+| `LISP_HARNESS_LIVE_E2E` is not `1` | `SKIP: live acceptance disabled` |
+| `LISP_HARNESS_LIVE_PROVIDER` is unset | `SKIP: ... not set (use deepseek or openai)` |
+| `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` is empty | `SKIP: ... is not set` |
+| `LISP_HARNESS_LIVE_PROFILE` and `--profile` are unset | `SKIP: no live profile` + template hint |
+| Invalid provider value/arguments | usage error exit 2 |
+
+After opt-in gates pass, configuration problems fail loudly (exit 1) before
+any provider call: missing profile file, placeholder/missing workspace or MCP
+command, provider kind mismatch (`LISP_HARNESS_LIVE_PROVIDER` vs profile),
+`:PROVIDER-ID` not matching a concrete entry in `:PROVIDERS` (model routes are
+not supported by this template), unresolvable credential env, missing
+`:SESSION-DIRECTORY`, or no `:MCP-SERVERS` while
+`LISP_HARNESS_LIVE_REQUIRE_MCP=1`. Verification fails with
+exit 1 if no `run.finished`/final message was recorded, or if no successful
+`MCP__*` tool result exists while MCP checking is enabled.
+
+### Token and cost warning
+
+Before any live request, the script prints a prominent warning containing the
+profile, provider, model, credential env name (never the value), MCP count/ids,
+turn cap, output cap, session directory, and scope. The shipped templates set
+`:DEFAULT-MAX-TOKENS 512` per provider request and the script defaults to
+`--max-turns 4`; the default prompt is short and asks for a concise quant
+summary. Actual token usage and billing still depend on provider pricing and any
+MCP tool schemas/results returned by the user's server. `--dry-run` prints the
+same warning and validates everything without making a network call.
+
+On success, verification prints `VERIFY_OK=1`, MCP call/success counts and tool
+names, total tokens (from `run.finished` when reported), the final message, and
+`LIVE_ACCEPTANCE_PASSED=1`. The durable session remains under the profile's
+session directory and optional artifacts are written to
+`LISP_HARNESS_LIVE_OUTPUT_DIR`.
 
 ## Manual acceptance checklist
 
@@ -180,11 +279,16 @@ counts; 2xx responses are success.
 ## Accepted baseline and limitations
 
 At the first productization wrap-up, the deterministic acceptance suite passes
-66/66 checks, and the full quality gate (`./scripts/check.sh`) passes with zero
-compiler warnings and zero test failures. Known acceptance boundaries:
+66/66 checks, the optional live-template suite passes 65/65 checks, and the full
+quality gate (`./scripts/check.sh`) passes with zero compiler warnings and zero
+test failures (6294 FiveAM checks: 6292 pass, 2 opt-in live-provider skips).
+Known acceptance boundaries:
 
 - Live LLM/API and live market-data acceptance requires user credentials and
   configured MCP/web tools; it is intentionally not part of the offline gate.
+  Use the optional `scripts/check-live-acceptance.sh` template flow above, which
+  requires explicit `LISP_HARNESS_LIVE_E2E=1` opt-in and prints a cost warning
+  before any real request.
 - There is no bundled market-data provider, browser engine, or desktop-input
   driver. MCP servers are trusted local processes configured by the user.
 - Filesystem writes are workspace-contained; shell execution is one-shot
