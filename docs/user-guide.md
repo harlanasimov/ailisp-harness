@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M30 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M31 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -969,7 +969,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M30 完成时）：`check.sh` 通过，零编译警告，6916 FiveAM checks（6914 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.4%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M31 完成时）：`check.sh` 通过，零编译警告，7208 FiveAM checks（7206 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.architecture` 135 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.4%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 应用服务层与控制/CLI 拆分（M29）
 
@@ -982,6 +982,12 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - 运行时时钟、deadline、sleep、锁、原子单元、取消令牌、worker/scheduler、进程与文件系统边界由 `lisp-harness/platform` 提供；默认使用 native 实现，测试可注入 `<fake-platform>` 与 deterministic clock/manual scheduler。
 - 会话事件通过 `lisp-harness/event-registry` 注册类型、版本、编码/解码和 upcaster；序列化、投影、telemetry、control hook 映射和 NDJSON envelope 通过已注册 handler 分发，旧版 v1 会话日志保持可读。
 - 架构细节见 [architecture.md](./architecture.md) 与 ADR-0082。
+
+### 模型网关与可观测性插桩（M31）
+
+- 新的 `lisp-harness/telemetry` 提供 trace/span/correlation 上下文、span/metric/log 记录、有界线程安全 collector 和可选 exporter 协议；`lisp-harness/llm` 负责 `<model-gateway>`、`<model-request-context>`、中间件（deadline/token budget/telemetry metadata）、能力校验、重试/路由回退、token/费用估算、流式指标与模型 span/metric。Provider 适配器保持薄层，原有 `complete-*`/`stream-*` helper 和路由 API 兼容。
+- agent run/turn/model-step/tool-step、tool.execute、MCP/LSP 请求、browser/computer/terminal/worktree/run_code 执行都会记录 span/metric，trace/span/correlation 通过动态上下文传播到 session event 的可选关联字段（未设置时编码保持 v1 兼容）；runtime 会安装 model gateway 并报告其健康状态。
+- OTLP 仍为可选组件：原有 session-log OTLP API 不变，新增 `<otlp-telemetry-exporter>` 可通过共享 HTTP 传输导出 collector span/metric/log。架构细节见 [architecture.md](./architecture.md) 与 ADR-0084。
 
 ### 8.1 端到端验收与性能/稳定性基线
 
@@ -1040,14 +1046,14 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 
 1. **内置工具已可用但仍有边界**：`read`/`write`/`edit`/`apply_patch`/`glob`/`grep`/`read_image`、`bash`、`web_fetch`/`web_search`、`ask_user_question`、`read_artifact` 已随 runtime 默认注册；但 `glob`/`grep` 跳过 symlink，`grep` 正则仅支持小型子集，shell 为一次性 `/bin/sh -c`（无持久 PTY/job control，不限制 shell 内部再启动的子命令，仅靠沙箱/权限），curl web 响应下载后再按字节上限截断，内置搜索仅支持 Tavily（环境变量凭据）或注入函数；`bash` 默认高风险需审批，终端交互下会提示审批，非交互运行自动拒绝。
 2. **MCP/LSP 现可通过 profile 配置自动启动**，但 MCP/LSP manager 是每个 CLI 进程独立启动并在退出时关闭；MCP 资源/工具/prompt/订阅工具会受 allow/deny 与全局 enabled/disabled 过滤。M25.4 已提供 MCP prompt templates、elicitation、资源订阅、sampling、OAuth/bearer 授权、roots 和 LSP 文档同步/编辑能力（边界见第 9、18 条）。
-3. **Provider 范围**：仅实现 DeepSeek Messages 与 OpenAI-compatible chat completions；HTTP 依赖外部 `curl`，无原生 TLS/HTTP 栈；请求为单次尝试，重试发生在 agent 步边界；M25.2 已支持用户侧图片/文件请求块（DeepSeek 使用 base64/URL source，OpenAI-compatible 使用 data URI/文件 part 或文本占位符；无内联数据的 OpenAI 文件块降级为文本），仍不支持 DeepSeek reasoning block 回放。
+3. **Provider 范围**：仅实现 DeepSeek Messages 与 OpenAI-compatible chat completions；HTTP 依赖外部 `curl`，无原生 TLS/HTTP 栈；底层 model gateway 支持可配置重试/超时，agent loop 默认仍按步边界进行单次模型调用重试；M25.2 已支持用户侧图片/文件请求块（DeepSeek 使用 base64/URL source，OpenAI-compatible 使用 data URI/文件 part 或文本占位符；无内联数据的 OpenAI 文件块降级为文本），仍不支持 DeepSeek reasoning block 回放。
 4. **Profile 安全限制**：禁止 raw secret、只读安全 S-expression；插件加载仍会通过 ASDF 执行受信任的 Lisp 代码；没有通用设置文件/环境变量覆盖解析器或配置迁移。
 5. **会话并发限制**：文件 backend 有 generation/journal/校验和/恢复，但 writer 所有权仅限单 Lisp 进程内，没有跨进程文件锁、压缩或 SQLite/FTS；搜索是线性扫描、无索引、不支持跨会话搜索。
 6. **控制协议限制**：事件、运行、审批、问题状态在 host 进程内存中，host 重启后不恢复；事件环溢出需要 snapshot/resync；本地 token 认证，无 TLS/多用户授权；TCP 仅 loopback；Emacs buffer 无实时推送。
 7. **工具与沙箱限制**：in-process handler 拥有宿主 Lisp 权限，边界辅助函数需显式使用；OS 沙箱只包裹子进程且为 best-effort（macOS seatbelt/Linux bwrap/Landlock，Windows 后端不可用则 fail-closed）；无 CPU/内存/fd 资源限制；超时/取消为协作式。
 8. **编排限制**：Workflow 顺序执行、不分支/不并行；approval hook 同步；计划/goal 为同会话建议性状态；job 调度为内存态、由调用方 tick 执行，重启不自动恢复；skills 是 `skill.sexp` 属性列表，不支持 Markdown front-matter/参数 schema。
 9. **MCP/LSP 限制**：MCP 的 HTTP 服务端发起回调（elicitation/sampling/roots）不支持并 fail-closed；通知只在处理响应或显式 ping-poll 时捕获（无后台推送）；OAuth 仅支持配置的 token endpoint + 环境变量密钥（无浏览器 authorization-code/PKCE、metadata discovery 或持久 token 存储）；sampling 需显式处理器/provider 且仅文本；elicitation 仅扁平基础 schema 且无 question hook/处理器时 decline。LSP 仍仅 stdio/UTF-16，不实现 push 诊断/completion 或 workspace 文件 create/rename/delete 操作；服务端 `workspace/applyEdit` 需要显式授权 handler；高 risk apply 工具 handler 校验失败表现为 `tool-outcome-unknown`。
-10. **观测/发布限制**：OTLP 仅同步 HTTP JSON（日志/traces/metrics，无 protobuf/gRPC/重试队列；traces/metrics 为会话事件确定性推导而非实时分布式追踪）；覆盖率是 `sb-cover` 聚合行覆盖率；可复现归档优先依赖 GNU tar（`bsdtar` 为尽力回退）；独立可执行文件平台相关且未签名；已提供 `.github/workflows/check.yml` 镜像 `scripts/check.sh`（需联网安装 Quicklisp/FiveAM，尚未在托管 runner 验证）。
+10. **观测/发布限制**：OTLP 仅同步 HTTP JSON（日志/traces/metrics，无 protobuf/gRPC/重试队列；session-log traces/metrics 为会话事件确定性推导；M31 的 collector span/metric/log 通过可选 `<otlp-telemetry-exporter>` 同步导出，collector 缓冲有界且 flush 不清空）；覆盖率是 `sb-cover` 聚合行覆盖率；可复现归档优先依赖 GNU tar（`bsdtar` 为尽力回退）；独立可执行文件平台相关且未签名；已提供 `.github/workflows/check.yml` 镜像 `scripts/check.sh`（需联网安装 Quicklisp/FiveAM，尚未在托管 runner 验证）。
 11. **产品化验收与基准限制**：默认验收套件是离线确定性检查，使用本地模拟 HTTP provider/MCP server，不调用真实 LLM 或行情服务；真实量化分析的数据正确性取决于用户配置的 MCP/搜索工具与凭据，仓库不内置行情源或浏览器引擎。`scripts/check-live-acceptance.sh` 提供显式 opt-in（`LISP_HARNESS_LIVE_E2E=1`）的真实 provider + 用户行情 MCP 模板，会打印 token/费用警告且缺少 gate 时 skip；`scripts/check-market-mcp.sh` 只做本地 MCP 健康检查和可选单次受控工具探测，启动的 MCP server 可能自行访问网络/消耗配额，仓库不捆绑真实行情服务或 vendor API 适配实现，wrapper 示例需用户自行安装并配置真实 MCP server；模板的 `:DEFAULT-MAX-TOKENS 512` 和 `--max-turns 4` 只是成本上限，不等于实际账单；可选的价格参数只按用户输入价格和会话 token 在本地估算费用，不查询账单、不保证与实际发票一致；MCP 凭据不能写入 profile，需要用户自己的环境/钥匙串 wrapper。`scripts/bench.sh` 只记录 informational 耗时并断言 digest/结构不变量，没有历史基线数据库、内存/分配基准或延迟 SLO；Benchmark 的 agent loop 使用进程内 fake provider，测量的是 harness 开销而不是网络/provider 延迟。
 12. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；`--attach`/`@path` 仍只支持有界 UTF-8 文本（多模态图片/二进制由 M25.2 的 `--image`/`--file` 提供），`@path` 按空白分词，附件相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不做 PDF 文本抽取或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
 13. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

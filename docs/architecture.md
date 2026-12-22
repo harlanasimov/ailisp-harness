@@ -1,8 +1,9 @@
 # Architecture
 
 This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M30 architecture modernization foundation, including
-the M29 application service and CLI/control decomposition) and the boundaries
+productization plus the M26–M31 architecture modernization foundation, including
+the M29 application service/CLI-control decomposition and the M31 model gateway
+and telemetry instrumentation) and the boundaries
 that later milestones must preserve. The design specification series is indexed in
 [RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
 [RFC glossary](rfcs/glossary.md).
@@ -2778,6 +2779,83 @@ services:
   split-file size limits. `:lisp-harness.services` and the M29 architecture
   checks complement existing control, CLI, Emacs, ACP, and SDK suites.
 
+## Model gateway and observability instrumentation (M31)
+
+M31 puts a provider-independent `<model-gateway>` and structured telemetry
+context on the critical path of model calls, then propagates correlation through
+the agent, tools, integrations, execution, and session events.
+
+### Telemetry system (`src/telemetry/`)
+
+- `lisp-harness/telemetry` is loaded before `llm` and depends only on the main
+  system and platform. It defines `<telemetry-context>` (trace, span, parent
+  span, correlation, session, agent, run, task, runtime, and request IDs plus
+  metadata), child/override propagation, and dynamically bindable
+  `*telemetry-context*`.
+- Span/metric/log records are validated CLOS objects with safe data-plist
+  representations. `<telemetry-collector>` provides bounded thread-safe
+  buffers, drop counters, health, clear/flush/shutdown, and an exporter generic
+  protocol; `call-with-telemetry-span`/`with-telemetry-span` bind a child
+  context, record status/duration/errors, and preserve multiple values.
+- Exporters are optional plugins implementing `initialize-telemetry-exporter`,
+  `export-telemetry-spans/metrics/logs`, health, and dispose. The core system
+  ships no OTLP dependency.
+
+### Model gateway and thin providers
+
+- `<model-request-context>` records request lifecycle/attribution state:
+  provider/model selection, attempts, retries, fallbacks, usage/source, cost,
+  finish reason, error, duration, streaming metrics, and correlation fields.
+- `<model-gateway>` owns ordered middleware (`<model-middleware>` and function
+  adapters): default request-deadline validation, prompt/cumulative token
+  budgets, and telemetry metadata, plus custom middleware. Completion and
+  streaming validate provider/model capability bounds when capability metadata
+  is present, route through `<routing-provider>` fallback when applicable, apply
+  retry policy, validate response/stream types, and account provider or
+  deterministic estimated usage and optional user-configured pricing cost.
+- Model capability metadata, provider introspection generics, and routing/
+  fallback policy now live in `lisp-harness/llm` (`src/llm/model-capability.lisp`,
+  `src/llm/routing.lisp`). `lisp-harness/providers` imports/re-exports those
+  symbols and keeps only concrete HTTP/SSE adapters and provider-specific
+  configuration. Existing `complete-*`/`stream-*` context helpers and routing
+  providers delegate to the gateway.
+- `gateway-complete`, `gateway-stream`, `gateway-stream-v2`, `gateway-health`,
+  `gateway-resolve-model`, `gateway-pricing`, `gateway-close`, and
+  `install-model-gateway`/`context-model-gateway` form the public gateway API.
+  Runtime assembly installs a gateway in its context and uses gateway-backed
+  helpers for MCP sampling; gateway diagnostics appear in runtime reports.
+
+### Correlation and instrumentation
+
+- Agent runs bind a root telemetry context and record run, turn, model-step,
+  and tool-step spans plus agent counters; tool execution records
+  `tool.execute` spans and `tool.executions` metrics; MCP/LSP requests record
+  request spans; browser, computer-use, terminal, worktree, and `run_code`
+  operations record execution spans/metrics. Parallel tool workers propagate
+  the captured telemetry context and collector into worker threads.
+- `<session-event>` has optional trace/span/correlation slots stamped on append
+  from the current telemetry context. `encode-session-event` emits these keys
+  only when present, so events outside a telemetry context and existing v1
+  fixtures remain byte-compatible; decode restores optional fields.
+- Existing session-log OTLP log/trace/metric export is unchanged. The optional
+  `src/observability/telemetry-bridge.lisp` adds `<otlp-telemetry-exporter>`
+  implementing the generic telemetry exporter methods over the shared HTTP
+  transport for collected spans, metrics, and logs, without adding a provider
+  or transport implementation dependency.
+
+### M31 boundaries and limitations
+
+- Telemetry remains an in-process bounded recorder with synchronous flush;
+  buffers are retained for inspection (callers can clear or shut down), and
+  there is no background export daemon/retry queue or persistent trace store.
+- Capability metadata is advisory when a provider exposes no capability entry;
+  pricing estimates use user-configured rates and are never provider invoices.
+  Pre-dispatch cancellation remains enforced by stream guards so existing
+  stream-creation behavior is preserved.
+- Agent/session correlation fields are attached from the current dynamic
+  context; events created before a run (for example initial conversation
+  projections) remain uncorrelated. OTLP protobuf/gRPC is still unsupported.
+
 ## Control protocol, headless CLI, and protocol-backed Emacs (M16)
 
 ### Versioned control protocol
@@ -3115,7 +3193,7 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
   `:model-capability`/`:capabilities`, and CLI `model` prints the new flags,
   provider features, and route targets/fallback policy.
 
-### Model routing and fallback (`src/providers/routing.lisp`)
+### Model routing and fallback (`src/llm/routing.lisp`, moved from providers in M31)
 
 - `<model-route-target>` holds a target provider id, optional model override,
   and optional `:requires` feature list (validated against the model feature
@@ -4215,20 +4293,25 @@ for provider errors).
   endpoint.
 - OTLP export supports JSON logs, traces, and metrics over HTTP but not
   protobuf/gRPC, an asynchronous queue/retry daemon, or cross-session batching.
-  Log requests are synchronous/batched within `--max-records`; trace/metric
-  requests are one synchronous POST per signal derived from the event list
-  (turn/step spans only, sequence/timestamp-function timing). Endpoints must be
-  absolute `http(s)` (trace/metric paths derive from logs unless explicit),
-  headers are explicit, default transport shells out to `curl`, and export
-  failures surface as typed errors without retry.
+  Session-log log requests are synchronous/batched within `--max-records`;
+  session-derived trace/metric requests are one synchronous POST per signal
+  derived from the event list (turn/step spans only, sequence/timestamp-function
+  timing). M31 adds optional generic telemetry collector spans/metrics/logs
+  export through `<otlp-telemetry-exporter>` with the same synchronous shared
+  HTTP transport. Endpoints must be absolute `http(s)` (trace/metric paths
+  derive from logs unless explicit), headers are explicit, default transport
+  shells out to `curl`, and export failures surface as typed errors without
+  retry.
 - M25.5 model routing/fallback is sequential and non-nested; feature gating uses
   advisory model capability catalogs (missing capability entry is ineligible);
   fallback applies to complete and stream setup only (mid-stream errors
-  propagate); attempt records/diagnostics are in-memory. Remote control clients
-  are single-user loopback line-protocol clients without TLS/multi-user auth.
-  OTLP trace/metric derivation uses deterministic synthetic IDs and event-log
-  timestamps rather than live wall-clock tracing, with no generic tool-call
-  spans or distributed trace context.
+  propagate); attempt records/diagnostics are in-memory. M31 centralizes this
+  policy and capability metadata in the model gateway (`lisp-harness/llm`), adds
+  request context, accounting, and generic agent/tool/MCP/LSP/execution spans
+  with correlation propagated into session events. Remote control clients are
+  single-user loopback line-protocol clients without TLS/multi-user auth;
+  session-derived OTLP trace/metric IDs remain deterministic synthetic IDs,
+  while generic spans are captured in bounded in-process telemetry buffers.
 - The coverage gate is SBCL/sb-cover-specific, runs the full suite with forced
   loading (~20s), reports aggregate `src/` line coverage rather than per-file/
   branch thresholds, and can vary with opt-in skipped tests and SBCL versions.

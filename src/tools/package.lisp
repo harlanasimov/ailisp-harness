@@ -49,6 +49,10 @@
                 #:call-with-platform-timeout
                 #:platform-timeout
 )
+  (:import-from #:lisp-harness.telemetry
+                #:call-with-telemetry-span
+                #:make-telemetry-metric
+                #:record-telemetry-metric)
   (:documentation "Tool calls, tool definitions, definition registry, and executor.
 
 Tool definitions are descriptive metadata registered in a <TOOL-REGISTRY>.

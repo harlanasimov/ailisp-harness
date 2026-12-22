@@ -200,8 +200,59 @@
                 #:provider-registry-register
                 #:provider-registry-find
                 #:provider-registry-remove
-                #:install-provider-registry)
-  (:import-from #:lisp-harness.platform
+                #:install-provider-registry
+                #:provider-adapter-error
+                #:provider-adapter-error-reason
+                #:invalid-provider-config
+                #:invalid-model-route
+                #:<model-capability>
+                #:make-model-capability
+                #:model-capability-model
+                #:model-capability-context-window
+                #:model-capability-max-output-tokens
+                #:model-capability-supports-streaming-p
+                #:model-capability-supports-tools-p
+                #:model-capability-supports-reasoning-p
+                #:model-capability-supports-images-p
+                #:model-capability-supports-files-p
+                #:model-capability-supports-streaming-v2-p
+                #:model-capability-supports-system-prompt-p
+                #:model-capability-supports-temperature-p
+                #:model-capability-supports-max-tokens-p
+                #:model-capability-supports-tool-choice-p
+                #:model-capability-supports-parallel-tool-calls-p
+                #:model-capability-metadata
+                #:+model-capability-feature-keywords+
+                #:model-capability-feature-p
+                #:model-capability-features
+                #:model-capability-plist
+                #:provider-model-capabilities
+                #:provider-model-capability
+                #:provider-config-summary
+                #:provider-credential-available-p
+                #:provider-adapter-features
+                #:provider-capability-catalog
+                #:<model-route-target>
+                #:make-model-route-target
+                #:model-route-target-provider-id
+                #:model-route-target-model
+                #:model-route-target-requires
+                #:model-route-target-data
+                #:+model-route-target-keys+
+                #:+model-route-config-keys+
+                #:+model-route-fallback-kinds+
+                #:+model-route-default-fallback-on+
+                #:+model-route-max-targets+
+                #:<routing-provider>
+                #:make-routing-provider
+                #:make-routing-provider-from-config
+                #:routing-provider-targets
+                #:routing-provider-fallback-on
+                #:routing-provider-default-model
+                #:routing-provider-last-attempts
+                #:install-model-routes-from-config
+                #:install-model-route-from-config
+)  (:import-from #:lisp-harness.platform
                 #:platform-universal-time
 )
   (:export

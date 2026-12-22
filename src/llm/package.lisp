@@ -1,11 +1,17 @@
 (defpackage #:lisp-harness.llm
   (:use #:cl)
+  (:import-from #:lisp-harness.config
+                #:config-schema-domain-keys
+                #:default-config-schema-registry
+                #:validate-config-keys)
   (:import-from #:lisp-harness.kernel
                 #:harness-error
                 #:<context>
                 #:context-get
                 #:context-set
                 #:diagnostics-emit
+                #:+diagnostics-context-key+
+                #:diagnostics-write
                 #:<scope>
                 #:scope-find
                 #:scope-effective-entries
@@ -36,11 +42,53 @@
                 #:tool-parameter-required-p
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
+  (:import-from #:lisp-harness.telemetry
+                #:<telemetry-context>
+                #:make-telemetry-context
+                #:telemetry-context-trace-id
+                #:telemetry-context-span-id
+                #:telemetry-context-parent-span-id
+                #:telemetry-context-correlation-id
+                #:telemetry-context-session-id
+                #:telemetry-context-agent-id
+                #:telemetry-context-run-id
+                #:telemetry-context-task-id
+                #:telemetry-context-runtime-id
+                #:telemetry-context-request-id
+                #:telemetry-context-child
+                #:*telemetry-context*
+                #:current-telemetry-context
+                #:with-telemetry-context
+                #:<telemetry-collector>
+                #:make-telemetry-collector
+                #:telemetry-collector-health
+                #:telemetry-collector-record-span
+                #:telemetry-collector-record-metric
+                #:telemetry-collector-spans
+                #:telemetry-collector-metrics
+                #:*telemetry-collector*
+                #:current-telemetry-collector
+                #:record-telemetry-span
+                #:record-telemetry-metric
+                #:<telemetry-span>
+                #:make-telemetry-span
+                #:finish-telemetry-span
+                #:telemetry-span-attributes
+                #:telemetry-span-context
+                #:telemetry-span-status
+                #:<telemetry-metric>
+                #:make-telemetry-metric
+                #:make-span-id
+                #:call-with-telemetry-span)
   (:import-from #:lisp-harness.platform
                 #:call-with-platform-timeout
                 #:platform-timeout
                 #:platform-sleep
-)
+                #:platform-now
+                #:platform-universal-time
+                #:deadline-expired-p
+                #:make-lock
+                #:with-lock)
   (:documentation "LLM provider abstraction: message/request/response model,
 streaming protocol, provider registry, retry/timeout handling, and fake provider.")
   (:export
@@ -277,4 +325,156 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:recorded-replay-mismatch
    #:recorded-replay-mismatch-reason
    #:recorded-replay-exhausted
-   #:recorded-replay-exhausted-reason))
+   #:recorded-replay-exhausted-reason
+   ;; Model capability metadata and provider introspection
+   #:<model-capability>
+   #:make-model-capability
+   #:model-capability-model
+   #:model-capability-context-window
+   #:model-capability-max-output-tokens
+   #:model-capability-supports-streaming-p
+   #:model-capability-supports-tools-p
+   #:model-capability-supports-reasoning-p
+   #:model-capability-supports-images-p
+   #:model-capability-supports-files-p
+   #:model-capability-supports-streaming-v2-p
+   #:model-capability-supports-system-prompt-p
+   #:model-capability-supports-temperature-p
+   #:model-capability-supports-max-tokens-p
+   #:model-capability-supports-tool-choice-p
+   #:model-capability-supports-parallel-tool-calls-p
+   #:model-capability-metadata
+   #:+model-capability-feature-keywords+
+   #:model-capability-feature-p
+   #:model-capability-features
+   #:model-capability-plist
+   #:provider-model-capabilities
+   #:provider-model-capability
+   #:provider-config-summary
+   #:provider-credential-available-p
+   #:provider-adapter-features
+   #:provider-capability-catalog
+   ;; Model routing and fallback
+   #:invalid-model-route
+   #:<model-route-target>
+   #:make-model-route-target
+   #:model-route-target-provider-id
+   #:model-route-target-model
+   #:model-route-target-requires
+   #:model-route-target-data
+   #:+model-route-target-keys+
+   #:+model-route-config-keys+
+   #:+model-route-fallback-kinds+
+   #:+model-route-default-fallback-on+
+   #:+model-route-max-targets+
+   #:<routing-provider>
+   #:make-routing-provider
+   #:make-routing-provider-from-config
+   #:routing-provider-targets
+   #:routing-provider-fallback-on
+   #:routing-provider-default-model
+   #:routing-provider-last-attempts
+   #:install-model-routes-from-config
+   #:install-model-route-from-config
+   ;; Provider adapter conditions shared with provider adapters
+   #:provider-adapter-error
+   #:provider-adapter-error-reason
+   #:invalid-provider-config
+   ;; Model gateway and request lifecycle
+   #:+model-gateway-context-key+
+   #:<model-request-context>
+   #:make-model-request-context
+   #:request-context-id
+   #:request-context-started-at
+   #:request-context-started-universal-time
+   #:request-context-deadline
+   #:request-context-telemetry-context
+   #:request-context-trace-id
+   #:request-context-span-id
+   #:request-context-parent-span-id
+   #:request-context-correlation-id
+   #:request-context-cancellation-token
+   #:request-context-agent-id
+   #:request-context-run-id
+   #:request-context-task-id
+   #:request-context-runtime-id
+   #:request-context-session-id
+   #:request-context-provider-id
+   #:request-context-selected-provider
+   #:request-context-selected-model
+   #:request-context-attempts
+   #:request-context-metadata
+   #:request-context-usage
+   #:request-context-usage-source
+   #:request-context-cost
+   #:request-context-finish-reason
+   #:request-context-error
+   #:request-context-duration-seconds
+   #:request-context-retry-count
+   #:request-context-fallback-count
+   #:request-context-stream-p
+   #:request-context-stream-metrics
+   #:request-context-ended-p
+   #:model-request-context-data
+   #:<model-gateway>
+   #:make-model-gateway
+   #:model-gateway-name
+   #:model-gateway-context
+   #:model-gateway-provider-registry
+   #:model-gateway-middleware
+   #:model-gateway-configuration
+   #:model-gateway-pricing
+   #:model-gateway-telemetry-collector
+   #:model-gateway-default-retry-policy
+   #:model-gateway-default-timeout
+   #:model-gateway-max-prompt-tokens
+   #:model-gateway-max-total-tokens
+   #:model-gateway-stats
+   #:gateway-state
+   #:gateway-complete
+   #:gateway-stream
+   #:gateway-stream-v2
+   #:gateway-resolve-model
+   #:gateway-health
+   #:gateway-close
+   #:gateway-pricing
+   #:gateway-stream-request-context
+   #:install-model-gateway
+   #:context-model-gateway
+   ;; Middleware
+   #:<model-middleware>
+   #:model-middleware-name
+   #:model-middleware-priority
+   #:make-function-middleware
+   #:process-model-request
+   #:make-request-validation-middleware
+   #:make-budget-middleware
+   #:make-telemetry-middleware
+   #:default-model-middleware
+   ;; Pricing and accounting
+   #:<model-pricing>
+   #:make-model-pricing
+   #:model-pricing-input-per-million
+   #:model-pricing-output-per-million
+   #:model-pricing-currency
+   #:model-pricing-effective-date
+   #:model-pricing-metadata
+   #:model-pricing-data
+   #:estimate-request-input-tokens
+   #:estimate-response-output-tokens
+   #:model-usage-accounting
+   #:compute-model-cost
+   #:token-usage-data
+   ;; Gateway conditions
+   #:model-gateway-error
+   #:model-gateway-error-reason
+   #:model-gateway-error-code
+   #:model-capability-error
+   #:model-capability-error-feature
+   #:model-capability-error-model
+   #:model-request-budget-error
+   #:model-request-budget-error-kind
+   #:model-request-budget-error-limit
+   #:model-request-budget-error-observed
+   #:model-request-cancelled
+))

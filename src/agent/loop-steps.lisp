@@ -3,6 +3,21 @@
 (defun %agent-log (state)
   (agent-event-log (agent-run-state-agent state)))
 
+(defun %agent-telemetry-attributes (state &rest extra)
+  (let ((agent (agent-run-state-agent state)))
+    (append (list :agent.provider
+                  (string-downcase (symbol-name (agent-provider-id agent)))
+                  :agent.model (agent-model agent))
+            extra)))
+
+(defun %agent-record-metric (state name kind value attributes)
+  (record-telemetry-metric
+   (make-telemetry-metric
+    :name name
+    :kind kind
+    :value value
+    :attributes (append (%agent-telemetry-attributes state) attributes))))
+
 (defun %append-state-event (state event)
   (session-log-append (%agent-log state) event))
 
@@ -337,7 +352,7 @@
           (%signal-if-cancelled state)
           response))))
 
-(defun %run-model-step (state)
+(defun %run-model-step-body (state)
   (let* ((agent (agent-run-state-agent state))
          (hooks (agent-run-state-hooks state))
          (turn (agent-run-state-current-turn state))
@@ -525,6 +540,20 @@
           (setf step-open nil))
         (error condition)))))
 
+(defun %run-model-step (state)
+  (let ((turn (agent-run-state-current-turn state))
+        (step (1+ (agent-run-state-current-step state))))
+    (call-with-telemetry-span
+     "agent.model-step" :model
+     (lambda ()
+       (prog1 (%run-model-step-body state)
+         (%agent-record-metric state "agent.model.steps" :counter 1
+                               (list :agent.turn turn :agent.step step))))
+     :attributes (%agent-telemetry-attributes
+                  state
+                  :agent.turn turn
+                  :agent.step step))))
+
 (defun %tool-outcome-values (condition)
   (cond
     ((null condition)
@@ -610,7 +639,7 @@
                               :reason (tool-execution-cancelled-reason condition))))))
   nil)
 
-(defun %run-tool-step (state tool-call)
+(defun %run-tool-step-body (state tool-call)
   (let* ((agent (agent-run-state-agent state))
          (hooks (agent-run-state-hooks state))
          (turn (agent-run-state-current-turn state))
@@ -670,32 +699,59 @@
         (%maybe-signal-tool-cancellation condition))
       observation)))
 
-(defun %parallel-tool-worker (agent tool-call definition cancellation-token)
-  (let* ((events (make-array 0 :adjustable t :fill-pointer 0))
-         (observer (lambda (event)
-                     (vector-push-extend event events)))
-         (execution-context
-           (make-tool-execution-context
-            :context (agent-context agent)
-            :definition definition
-            :agent agent
-            :cancellation-token cancellation-token
-            :observer observer)))
-    (handler-case
-        (list :ok-p t
-              :result (execute-tool-call (agent-tool-executor agent)
-                                         tool-call
-                                         execution-context)
-              :condition nil
-              :events (coerce events 'list))
-      (error (condition)
-        (list :ok-p nil
-              :result nil
-              :condition condition
-              :events (coerce events 'list))))))
+(defun %run-tool-step (state tool-call)
+  (let* ((turn (agent-run-state-current-turn state))
+         (step (1+ (agent-run-state-current-step state)))
+         (tool-id (tool-call-name tool-call))
+         (tool-call-id (tool-call-id tool-call)))
+    (call-with-telemetry-span
+     "agent.tool-step" :tool
+     (lambda ()
+       (%run-tool-step-body state tool-call))
+     :attributes (%agent-telemetry-attributes
+                  state
+                  :agent.turn turn
+                  :agent.step step
+                  :tool.id (string-downcase (symbol-name tool-id))
+                  :tool.call_id (or tool-call-id "")))))
+
+(defun %parallel-tool-worker (agent tool-call definition cancellation-token
+                              &key telemetry-context telemetry-collector)
+  (flet ((run ()
+           (let* ((events (make-array 0 :adjustable t :fill-pointer 0))
+                  (observer (lambda (event)
+                              (vector-push-extend event events)))
+                  (execution-context
+                    (make-tool-execution-context
+                     :context (agent-context agent)
+                     :definition definition
+                     :agent agent
+                     :cancellation-token cancellation-token
+                     :observer observer)))
+             (handler-case
+                 (list :ok-p t
+                       :result (execute-tool-call (agent-tool-executor agent)
+                                                  tool-call
+                                                  execution-context)
+                       :condition nil
+                       :events (coerce events 'list))
+               (error (condition)
+                 (list :ok-p nil
+                       :result nil
+                       :condition condition
+                       :events (coerce events 'list)))))))
+    (if telemetry-context
+        (with-telemetry-context (telemetry-context)
+          (if telemetry-collector
+              (with-telemetry-collector (telemetry-collector)
+                (run))
+              (run)))
+        (run))))
 
 (defun %run-tool-step-batch (state infos)
-  (let ((threads '()))
+  (let ((threads '())
+        (telemetry-context (current-telemetry-context))
+        (telemetry-collector (current-telemetry-collector)))
     (dolist (info infos)
       (let* ((agent (agent-run-state-agent state))
              (tool-call (getf info :tool-call))
@@ -706,8 +762,10 @@
                       (list
                        (spawn-thread
                         (lambda ()
-                          (%parallel-tool-worker agent tool-call definition
-                                                 token))
+                          (%parallel-tool-worker
+                           agent tool-call definition token
+                           :telemetry-context telemetry-context
+                           :telemetry-collector telemetry-collector))
                         :name "agent-tool-worker"))))))
     (let* ((workers (mapcar #'join-thread threads))
            (cancellation nil))

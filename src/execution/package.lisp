@@ -36,6 +36,10 @@
                 #:platform-sleep
                 #:platform-universal-time
 )
+  (:import-from #:lisp-harness.telemetry
+                #:call-with-telemetry-span
+                #:make-telemetry-metric
+                #:record-telemetry-metric)
   (:documentation "Advanced execution: persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees.")
   (:export
    ;; Conditions

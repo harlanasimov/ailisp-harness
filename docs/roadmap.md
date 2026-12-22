@@ -1991,25 +1991,37 @@ projection/telemetry/control/NDJSON handlers are registry-driven;
 checks), and M30 architecture boundary checks pass; ADR-0082 documents the
 design and limitations.
 
-### M31 — Model Gateway and observability instrumentation (planned)
+### M31 — Model Gateway and observability instrumentation (complete)
 
 Priority: P1. Depends on: M27, M30.
 
 Tasks:
 
-- [ ] Add `<model-gateway>`, `<model-request-context>`, middleware chain,
+- [x] Add `<model-gateway>`, `<model-request-context>`, middleware chain,
   capability validation, request lifecycle, retry/fallback, and token/cost
   accounting.
-- [ ] Move routing/fallback policy out of provider implementation details while
+- [x] Move routing/fallback policy out of provider implementation details while
   keeping provider adapters thin.
-- [ ] Propagate trace/span/correlation context through gateway, agent, tools,
+- [x] Propagate trace/span/correlation context through gateway, agent, tools,
   MCP/LSP, execution, and session events.
-- [ ] Add metrics/cost attribution and generic model/tool/execution spans.
-- [ ] Keep OTLP exporters optional and decouple observability from provider
+- [x] Add metrics/cost attribution and generic model/tool/execution spans.
+- [x] Keep OTLP exporters optional and decouple observability from provider
   transport implementation.
 
 Exit criteria: all model calls go through a gateway with structured context and
 observability; existing provider/stream/routing tests remain compatible.
+
+Verification: `lisp-harness/telemetry` was added (correlation context, spans,
+metrics, logs, bounded collector, optional exporter protocol);
+`lisp-harness/llm` now owns model capability metadata, routing/fallback policy,
+and `<model-gateway>`/`<model-request-context>` with validation, budget,
+telemetry, retry, capability, pricing/accounting, and streaming middleware;
+providers re-export moved symbols and remain thin adapters. Agent run/turn/
+model/tool spans, tool execution spans/metrics, MCP/LSP request spans,
+execution spans, session-event correlation fields (v1-compatible optional
+envelope keys), runtime gateway installation, and an optional OTLP telemetry
+bridge are covered by `:lisp-harness.m31` (272 checks) and architecture
+boundary checks; ADR-0084 records the design.
 
 ### M32 — Unified execution backends and security manager (planned)
 

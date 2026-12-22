@@ -248,8 +248,8 @@
   (error 'terminal-unavailable
          :reason "Persistent terminal sessions require SBCL on a POSIX host."))
 
-(defun terminal-manager-open (manager execution-context
-                              &key working-directory mode)
+(defun %terminal-manager-open-body (manager execution-context
+                                     &key working-directory mode)
   "Open a persistent shell session and return its summary plist."
   (check-type manager <terminal-manager>)
   (check-type execution-context <tool-execution-context>)
@@ -361,8 +361,8 @@
          (terminal-config-max-output-bytes (terminal-manager-config manager)))
       (values bounded (or pending-truncated truncated)))))
 
-(defun terminal-manager-send (manager execution-context session-id input
-                              &key (newline t) (wait-ms 200))
+(defun %terminal-manager-send-body (manager execution-context session-id input
+                                     &key (newline t) (wait-ms 200))
   (check-type manager <terminal-manager>)
   (check-type execution-context <tool-execution-context>)
   (unless (stringp input)
@@ -396,8 +396,8 @@
               (list :output output
                     :output-truncated-p truncated)))))
 
-(defun terminal-manager-read (manager execution-context session-id
-                              &key (wait-ms 0))
+(defun %terminal-manager-read-body (manager execution-context session-id
+                                     &key (wait-ms 0))
   (check-type manager <terminal-manager>)
   (check-type execution-context <tool-execution-context>)
   (unless (and (integerp wait-ms) (<= 0 wait-ms) (<= wait-ms 60000))
@@ -411,7 +411,7 @@
               (list :output output
                     :output-truncated-p truncated)))))
 
-(defun terminal-manager-close (manager session-id)
+(defun %terminal-manager-close-body (manager session-id)
   (check-type manager <terminal-manager>)
   (let ((session nil))
     (%with-terminal-lock ((%terminal-manager-lock manager))
@@ -455,3 +455,65 @@
     (dolist (session sessions)
       (ignore-errors (%terminal-session-close session)))
     (length sessions)))
+
+
+;;; Telemetry-instrumented terminal facade operations
+
+(defun %terminal-telemetry-attributes (manager operation &key session-id mode)
+  (append (list :execution.kind "terminal"
+                :execution.operation operation
+                :terminal.shell (and (terminal-manager-shell manager)
+                                     (namestring (terminal-manager-shell manager))))
+          (when session-id (list :terminal.session_id session-id))
+          (when mode (list :terminal.mode (%execution-action-name mode)))))
+
+(defun terminal-manager-open (manager execution-context
+                              &key working-directory mode)
+  (call-with-telemetry-span
+   "execution.terminal.open" :execution
+   (lambda ()
+     (prog1 (%terminal-manager-open-body manager execution-context
+                                          :working-directory working-directory
+                                          :mode mode)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "terminal"
+                                     :execution.operation "open"))))
+   :attributes (%terminal-telemetry-attributes manager "open" :mode mode)))
+
+(defun terminal-manager-send (manager execution-context session-id input
+                              &key (newline t) (wait-ms 200))
+  (call-with-telemetry-span
+   "execution.terminal.send" :execution
+   (lambda ()
+     (prog1 (%terminal-manager-send-body manager execution-context session-id
+                                          input :newline newline
+                                          :wait-ms wait-ms)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "terminal"
+                                     :execution.operation "send"))))
+   :attributes (%terminal-telemetry-attributes manager "send"
+                                               :session-id session-id)))
+
+(defun terminal-manager-read (manager execution-context session-id
+                              &key (wait-ms 0))
+  (call-with-telemetry-span
+   "execution.terminal.read" :execution
+   (lambda ()
+     (prog1 (%terminal-manager-read-body manager execution-context session-id
+                                          :wait-ms wait-ms)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "terminal"
+                                     :execution.operation "read"))))
+   :attributes (%terminal-telemetry-attributes manager "read"
+                                               :session-id session-id)))
+
+(defun terminal-manager-close (manager session-id)
+  (call-with-telemetry-span
+   "execution.terminal.close" :execution
+   (lambda ()
+     (prog1 (%terminal-manager-close-body manager session-id)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "terminal"
+                                     :execution.operation "close"))))
+   :attributes (%terminal-telemetry-attributes manager "close"
+                                               :session-id session-id)))

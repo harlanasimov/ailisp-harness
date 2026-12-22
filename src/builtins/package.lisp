@@ -129,6 +129,10 @@
                 #:platform-now
                 #:platform-universal-time
 )
+  (:import-from #:lisp-harness.telemetry
+                #:call-with-telemetry-span
+                #:make-telemetry-metric
+                #:record-telemetry-metric)
   (:documentation "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded pipeline.")
   (:export
    ;; Conditions

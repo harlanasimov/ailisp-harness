@@ -120,12 +120,31 @@
                 #:platform-threading-supported-p
                 #:platform-sleep
                 #:platform-universal-time
+                #:platform-now
 )
   (:import-from #:lisp-harness.event-registry
                 #:current-event-registry
                 #:register-event-handler
                 #:dispatch-event-handlers
                 #:call-event-handler)
+  (:import-from #:lisp-harness.telemetry
+                #:<telemetry-context>
+                #:current-telemetry-context
+                #:make-telemetry-context
+                #:make-span-id
+                #:telemetry-context-trace-id
+                #:telemetry-context-span-id
+                #:telemetry-context-correlation-id
+                #:telemetry-context-session-id
+                #:telemetry-context-agent-id
+                #:telemetry-context-run-id
+                #:telemetry-context-child
+                #:with-telemetry-context
+                #:call-with-telemetry-span
+                #:make-telemetry-metric
+                #:record-telemetry-metric
+                #:current-telemetry-collector
+                #:with-telemetry-collector)
   (:documentation "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded tool loop.")
   (:export
    ;; Conversation
@@ -164,6 +183,9 @@
    #:session-event-sequence
    #:session-event-turn
    #:session-event-step
+   #:session-event-trace-id
+   #:session-event-span-id
+   #:session-event-correlation-id
    #:<message-event>
    #:make-message-event
    #:message-event-message

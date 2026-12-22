@@ -920,14 +920,19 @@ Return true when MESSAGE is a response (no method)."
 (defun mcp-client-request (client method params &key cancellation-token timeout)
   "Send one JSON-RPC request and return its decoded result value."
   (check-type client <mcp-client>)
-  (unless (and (stringp method) (plusp (length method)))
-    (error 'mcp-protocol-error
-           :server-id (%mcp-server-id client)
-           :reason "MCP method must be a non-empty string."))
-  (%with-mcp-client-lock (client)
-    (%mcp-request-unlocked client method params
-                           :cancellation-token cancellation-token
-                           :timeout timeout)))
+  (call-with-telemetry-span
+   "mcp.request" :client
+   (lambda ()
+     (unless (and (stringp method) (plusp (length method)))
+       (error 'mcp-protocol-error
+              :server-id (%mcp-server-id client)
+              :reason "MCP method must be a non-empty string."))
+     (%with-mcp-client-lock (client)
+       (%mcp-request-unlocked client method params
+                              :cancellation-token cancellation-token
+                              :timeout timeout)))
+   :attributes (list :mcp.server.id (%mcp-server-id client)
+                     :mcp.method method)))
 
 (defun %mcp-json-object-array (object key context)
   (let ((value (%json-object-required object key context)))

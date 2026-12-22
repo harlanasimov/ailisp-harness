@@ -36,6 +36,11 @@
                 #:completion-response-model
                 #:completion-response-finish-reason
                 #:context-provider-registry
+                #:<model-gateway>
+                #:make-model-gateway
+                #:install-model-gateway
+                #:gateway-health
+                #:gateway-close
                 #:provider-registry-find
                 #:provider-registry-ids
                 #:provider-registry-missing
@@ -372,6 +377,7 @@
    #:runtime-diagnostics
    #:runtime-attachment-store
    #:runtime-execution
+   #:runtime-model-gateway
    #:runtime-reload-mcp
    #:runtime-reload-lsp
    #:runtime-reload-skills

@@ -1,0 +1,240 @@
+(in-package #:lisp-harness.llm)
+
+;;; Model gateway middleware chain
+
+(defgeneric process-model-request (middleware gateway request context next)
+  (:documentation "Process REQUEST in CONTEXT through MIDDLEWARE, invoking NEXT for the next stage.
+
+NEXT is a function accepting the (possibly transformed) request and returning
+the terminal result (a completion response or stream). Middleware must not
+execute tools."))
+
+(defclass <model-middleware> ()
+  ((name :initarg :name :initform "middleware" :reader model-middleware-name)
+   (priority :initarg :priority :initform 100 :reader model-middleware-priority))
+  (:documentation "Base class for deterministic model gateway middleware."))
+
+(defmethod initialize-instance :after ((middleware <model-middleware>) &key)
+  (unless (and (symbolp (model-middleware-name middleware))
+               (model-middleware-name middleware))
+    (error 'model-gateway-error
+           :reason "Middleware name must be a non-nil symbol."
+           :code :invalid-gateway-config))
+  (unless (integerp (model-middleware-priority middleware))
+    (error 'model-gateway-error
+           :reason "Middleware priority must be an integer."
+           :code :invalid-gateway-config)))
+
+(defclass <function-model-middleware> (<model-middleware>)
+  ((function :initarg :function :reader function-model-middleware-function))
+  (:documentation "Adapter for function middleware (GATEWAY REQUEST CONTEXT NEXT)."))
+
+(defun make-function-middleware (function &key (name "function-middleware") (priority 100))
+  "Wrap FUNCTION as validated gateway middleware."
+  (unless (functionp function)
+    (error 'model-gateway-error
+           :reason "Middleware function must be a function."
+           :code :invalid-gateway-config))
+  (make-instance '<function-model-middleware>
+                 :name name
+                 :priority priority
+                 :function function))
+
+(defmethod process-model-request ((middleware <model-middleware>)
+                                  gateway request context next)
+  (declare (ignore middleware gateway context))
+  (funcall next request))
+
+(defmethod process-model-request ((middleware <function-model-middleware>)
+                                  gateway request context next)
+  (funcall (function-model-middleware-function middleware)
+           gateway request context next))
+
+(defclass <request-validation-middleware> (<model-middleware>)
+  ()
+  (:documentation "Validates request deadline state before provider invocation."))
+
+(defun make-request-validation-middleware (&key (priority 10))
+  (make-instance '<request-validation-middleware>
+                 :name :request-validation
+                 :priority priority))
+
+(defmethod process-model-request ((middleware <request-validation-middleware>)
+                                  gateway request context next)
+  (declare (ignore middleware gateway))
+  (let ((deadline (request-context-deadline context))
+        (provider-id (or (request-context-provider-id context)
+                         :unknown-provider)))
+    ;; Cancellation is enforced by stream guards/provider calls so that
+    ;; stream creation remains compatible with pre-cancelled tokens.
+    (when (and deadline (deadline-expired-p deadline))
+      (error 'provider-timeout-error
+             :provider-id provider-id
+             :code :timeout
+             :message "Model request deadline expired before dispatch.")))
+  (funcall next request))
+
+(defclass <budget-middleware> (<model-middleware>)
+  ()
+  (:documentation "Rejects requests exceeding configured prompt/cumulative token budgets."))
+
+(defun make-budget-middleware (&key (priority 20))
+  (make-instance '<budget-middleware>
+                 :name :budget
+                 :priority priority))
+
+(defmethod process-model-request ((middleware <budget-middleware>)
+                                  gateway request context next)
+  (declare (ignore middleware))
+  (let ((provider-id (or (request-context-provider-id context) :unknown-provider))
+        (prompt-limit (model-gateway-max-prompt-tokens gateway))
+        (total-limit (model-gateway-max-total-tokens gateway)))
+    (when prompt-limit
+      (let ((estimate (estimate-request-input-tokens request)))
+        (when (> estimate prompt-limit)
+          (error 'model-request-budget-error
+                 :provider-id provider-id
+                 :kind :invalid-request
+                 :code :budget-exceeded
+                 :message (format nil "Estimated prompt tokens ~D exceed limit ~D."
+                                  estimate prompt-limit)
+                 :budget-kind :prompt-tokens
+                 :limit prompt-limit
+                 :observed estimate))))
+    (when total-limit
+      (let ((observed (getf (model-gateway-stats gateway) :total-tokens)))
+        (when (>= observed total-limit)
+          (error 'model-request-budget-error
+                 :provider-id provider-id
+                 :kind :invalid-request
+                 :code :budget-exceeded
+                 :message (format nil "Cumulative gateway total tokens ~D reached limit ~D."
+                                  observed total-limit)
+                 :budget-kind :total-tokens
+                 :limit total-limit
+                 :observed observed)))))
+  (funcall next request))
+
+(defclass <telemetry-middleware> (<model-middleware>)
+  ()
+  (:documentation "Annotates request context metadata with correlation attributes."))
+
+(defun make-telemetry-middleware (&key (priority 30))
+  (make-instance '<telemetry-middleware>
+                 :name :telemetry
+                 :priority priority))
+
+(defmethod process-model-request ((middleware <telemetry-middleware>)
+                                  gateway request context next)
+  (declare (ignore middleware gateway))
+  (setf (request-context-metadata context)
+        (append (list :gateway.trace-id (request-context-trace-id context)
+                      :gateway.span-id (request-context-span-id context)
+                      :gateway.correlation-id (request-context-correlation-id context))
+                (request-context-metadata context)))
+  (funcall next request))
+
+(defun default-model-middleware ()
+  "Return the default middleware chain in deterministic order."
+  (list (make-request-validation-middleware)
+        (make-budget-middleware)
+        (make-telemetry-middleware)))
+
+;;; Gateway construction and middleware normalization
+
+(defparameter +gateway-timeout-sentinel+ (gensym "NO-TIMEOUT-OVERRIDE"))
+
+(defun %positive-optional-integer (value description)
+  (unless (or (null value) (and (integerp value) (plusp value)))
+    (error 'model-gateway-error
+           :reason (format nil "~A must be NIL or a positive integer, got ~S."
+                           description value)
+           :code :invalid-gateway-config))
+  value)
+
+(defun %middleware-sort-key (middleware)
+  (cond
+    ((typep middleware '<model-middleware>) (model-middleware-priority middleware))
+    (t 100)))
+
+(defun %normalize-gateway-middleware (middleware)
+  (let ((items (or middleware (default-model-middleware))))
+    (unless (and (listp items)
+                 (every (lambda (item)
+                          (or (typep item '<model-middleware>)
+                              (functionp item)))
+                        items))
+      (error 'model-gateway-error
+             :reason "Gateway middleware must be a list of <MODEL-MIDDLEWARE> instances or functions."
+             :code :invalid-gateway-config))
+    (stable-sort
+     (mapcar (lambda (item)
+               (if (typep item '<model-middleware>)
+                   item
+                   (make-function-middleware item)))
+             items)
+     #'< :key #'%middleware-sort-key)))
+
+(defun make-model-gateway (&key (name "model-gateway")
+                                context provider-registry middleware configuration
+                                pricing telemetry-collector default-retry-policy
+                                default-timeout max-prompt-tokens max-total-tokens)
+  "Create a validated <MODEL-GATEWAY>."
+  (unless (%gateway-id-string-p name)
+    (error 'model-gateway-error
+           :reason "Gateway name must be a non-empty single-line string."
+           :code :invalid-gateway-config))
+  (when (and context (not (typep context '<context>)))
+    (error 'model-gateway-error
+           :reason "Gateway :CONTEXT must be NIL or a <CONTEXT>."
+           :code :invalid-gateway-config))
+  (when (and provider-registry (not (typep provider-registry '<provider-registry>)))
+    (error 'model-gateway-error
+           :reason "Gateway :PROVIDER-REGISTRY must be NIL or a <PROVIDER-REGISTRY>."
+           :code :invalid-gateway-config))
+  (when (and default-retry-policy (not (typep default-retry-policy '<retry-policy>)))
+    (error 'model-gateway-error
+           :reason "Gateway :DEFAULT-RETRY-POLICY must be NIL or a <RETRY-POLICY>."
+           :code :invalid-gateway-config))
+  (when (and default-timeout (not (and (realp default-timeout) (plusp default-timeout))))
+    (error 'model-gateway-error
+           :reason "Gateway :DEFAULT-TIMEOUT must be NIL or a positive real."
+           :code :invalid-gateway-config))
+  (when (and telemetry-collector
+             (not (typep telemetry-collector '<telemetry-collector>)))
+    (error 'model-gateway-error
+           :reason "Gateway :TELEMETRY-COLLECTOR must be NIL or a <TELEMETRY-COLLECTOR>."
+           :code :invalid-gateway-config))
+  (when (and pricing
+             (not (or (typep pricing '<model-pricing>)
+                      (functionp pricing)
+                      (and (listp pricing)
+                           (handler-case (progn (length pricing) t)
+                             (type-error () nil))
+                           (or (and (evenp (length pricing))
+                                    (or (null pricing)
+                                        (keywordp (first pricing))))
+                               (every (lambda (entry)
+                                        (and (consp entry)
+                                             (consp (cdr entry))
+                                             (or (symbolp (car entry))
+                                                 (stringp (car entry))
+                                                 (consp (car entry)))))
+                                      pricing))))))
+    (error 'model-gateway-error
+           :reason "Gateway :PRICING must be NIL, a <MODEL-PRICING>, a function, a pricing plist, or an alist."
+           :code :invalid-gateway-config))
+  (make-instance '<model-gateway>
+                 :name name
+                 :context context
+                 :provider-registry provider-registry
+                 :middleware (%normalize-gateway-middleware middleware)
+                 :configuration (copy-tree configuration)
+                 :pricing pricing
+                 :telemetry-collector telemetry-collector
+                 :default-retry-policy default-retry-policy
+                 :default-timeout default-timeout
+                 :max-prompt-tokens (%positive-optional-integer
+                                     max-prompt-tokens "Gateway max-prompt-tokens")
+                 :max-total-tokens (%positive-optional-integer
+                                    max-total-tokens "Gateway max-total-tokens")))

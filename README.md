@@ -12,10 +12,11 @@ wrapper around an LLM API.
 Version `0.1.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, bilingual RFC
-documentation, and the architecture modernization foundation (M26–M30: shared
+documentation, and the architecture modernization foundation (M26–M31: shared
 IR, JSON/transport primitives, declarative configuration schema, event
-registry/platform primitives, and the application service layer with
-decomposed control/CLI transports). See [Roadmap](docs/roadmap.md)
+registry/platform primitives, the application service layer with decomposed
+control/CLI transports, and the model gateway with telemetry/correlation
+instrumentation). See [Roadmap](docs/roadmap.md)
 and [Release notes](docs/release-notes.md) for details.
 
 ## Highlights
@@ -27,7 +28,8 @@ and [Release notes](docs/release-notes.md) for details.
   transactional start/stop/unload/replace.
 - **Provider-independent model gateway:** DeepSeek Messages and
   OpenAI-compatible HTTP/SSE adapters, streaming protocol v2, retry/timeout/
-  cancellation, model capability catalogs, and ordered model routing/fallback.
+  cancellation, model capability catalogs, ordered model routing/fallback,
+  middleware, token/cost accounting, and correlation-aware telemetry.
 - **Agent runtime:** event-sourced conversations/traces, bounded model/tool
   loops, context governance and compaction, subagents, skills, tasks/plans,
   background jobs, and durable sequential workflows.

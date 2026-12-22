@@ -91,6 +91,21 @@ When FROZEN is true the populated log is validated and frozen."
      (%validate-instruction-append events event)))
   event)
 
+(defun %stamp-event-telemetry (event)
+  "Attach the current telemetry correlation fields to EVENT when unset."
+  (let ((context (current-telemetry-context)))
+    (when context
+      (unless (session-event-trace-id event)
+        (setf (session-event-trace-id event)
+              (telemetry-context-trace-id context)))
+      (unless (session-event-span-id event)
+        (setf (session-event-span-id event)
+              (telemetry-context-span-id context)))
+      (unless (session-event-correlation-id event)
+        (setf (session-event-correlation-id event)
+              (telemetry-context-correlation-id context)))))
+  event)
+
 (defun session-log-append (log event)
   "Append EVENT to LOG, assign its 1-based sequence, and return EVENT."
   (check-type log <session-log>)
@@ -107,6 +122,7 @@ When FROZEN is true the populated log is validated and frozen."
        (format nil "Event sequence ~S does not match expected sequence ~D."
                sequence expected)))
     (%validate-before-append existing event)
+    (%stamp-event-telemetry event)
     (setf (session-event-sequence event) expected)
     (vector-push-extend event (%session-log-events log))
     event))

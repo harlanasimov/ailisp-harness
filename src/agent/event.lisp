@@ -21,7 +21,16 @@
          :reader session-event-turn)
    (step :initarg :step
          :initform nil
-         :reader session-event-step))
+         :reader session-event-step)
+   (trace-id :initarg :trace-id
+             :initform nil
+             :accessor session-event-trace-id)
+   (span-id :initarg :span-id
+            :initform nil
+            :accessor session-event-span-id)
+   (correlation-id :initarg :correlation-id
+                   :initform nil
+                   :accessor session-event-correlation-id))
   (:documentation "Base class for immutable, serializable session event records.
 
 SEQUENCE is assigned by a <SESSION-LOG> when the event is appended. TURN and
@@ -43,7 +52,14 @@ step require them."))
                               turn)))
     (unless (or (null step) (and (integerp step) (plusp step)))
       (%invalid-event (format nil "Event step must be NIL or a positive integer, got ~S."
-                              step)))))
+                              step)))
+    (dolist (entry (list (cons (session-event-trace-id event) "trace id")
+                         (cons (session-event-span-id event) "span id")
+                         (cons (session-event-correlation-id event)
+                               "correlation id")))
+      (unless (or (null (car entry)) (%non-empty-string-p (car entry)))
+        (%invalid-event (format nil "Event ~A must be NIL or a non-empty string, got ~S."
+                                (cdr entry) (car entry)))))))
 
 (defun %require-event-turn-and-step (event name)
   (unless (and (session-event-turn event) (session-event-step event))

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.providers)
+(in-package #:lisp-harness.llm)
 
 ;;; Model routing and provider fallback
 
@@ -30,6 +30,11 @@
   "Default failure kinds that trigger fallback to the next route target.")
 
 (defparameter +model-route-max-targets+ 16)
+
+(defun %model-route-contains-control-char-p (string)
+  (or (position #\Null string)
+      (position #\Newline string)
+      (position #\Return string)))
 
 (defun %route-invalid (format-control &rest arguments)
   (error 'invalid-model-route
@@ -65,7 +70,7 @@
   (when (and model
              (not (and (stringp model)
                        (plusp (length model))
-                       (not (%contains-control-char-p model)))))
+                       (not (%model-route-contains-control-char-p model)))))
     (%route-invalid "Route target model must be NIL or a non-empty single-line string."))
   (make-instance '<model-route-target>
                  :provider-id provider-id
@@ -334,131 +339,6 @@ unknown-provider when omitted; pass NIL to disable fallback."
                      :attempt index
                      :reason (or reason (%routing-condition-kind condition))
                      :condition-kind (%routing-condition-kind condition))))))
-
-(defun %routing-invoke (route request operation expected-type operation-name)
-  (let ((targets (routing-provider-targets route))
-        (resolved '())
-        (attempt-number 0)
-        (last-error nil)
-        (saw-ineligible nil))
-    (dolist (target targets)
-      (incf attempt-number)
-      (let* ((target-pid (model-route-target-provider-id target))
-             (target-model (model-route-target-model target))
-             (next-target (nth attempt-number targets)))
-        (handler-case
-            (multiple-value-bind (target-request target-provider effective-model ineligible)
-                (%routing-target-request route target request)
-              (unless target-provider
-                (error 'unknown-provider :provider-id target-pid))
-              (if ineligible
-                  (progn
-                    (setf saw-ineligible t)
-                    (push (%routing-attempt-record
-                           attempt-number target target-pid
-                           effective-model :ineligible
-                           :reason ineligible)
-                          resolved)
-                    (when next-target
-                      (%routing-notify-fallback
-                       route
-                       (make-provider-error
-                        :invalid-request (provider-id route)
-                        :code :ineligible
-                        :message (format nil "Route target ~S is ineligible for this request."
-                                         target-pid))
-                       target next-target attempt-number
-                       :reason :ineligible)))
-                  (let ((result (funcall operation target-provider target-request)))
-                    (unless (typep result expected-type)
-                      (error 'provider-response-error
-                             :provider-id (provider-id target-provider)
-                             :code :invalid-result
-                             :message (format nil "Provider ~S returned ~S, which is not a ~S."
-                                              (provider-id target-provider)
-                                              result expected-type)))
-                    (push (%routing-attempt-record
-                           attempt-number target target-pid effective-model :ok
-                           :reason :ok)
-                          resolved)
-                    (setf (%routing-provider-last-attempts route)
-                          (nreverse (copy-list resolved)))
-                    (return-from %routing-invoke result))))
-          (provider-error (condition)
-            (setf last-error condition)
-            (push (%routing-attempt-record
-                   attempt-number target target-pid target-model :error
-                   :reason (%routing-condition-kind condition)
-                   :condition condition)
-                  resolved)
-            (setf (%routing-provider-last-attempts route)
-                  (nreverse (copy-list resolved)))
-            (if (and next-target
-                     (member (%routing-condition-kind condition)
-                             (routing-provider-fallback-on route)))
-                (%routing-notify-fallback route condition target next-target attempt-number)
-                (error condition)))
-          (unknown-provider (condition)
-            (setf last-error condition)
-            (push (%routing-attempt-record
-                   attempt-number target target-pid target-model :error
-                   :reason :unknown-provider
-                   :condition condition)
-                  resolved)
-            (setf (%routing-provider-last-attempts route)
-                  (nreverse (copy-list resolved)))
-            (if (and next-target
-                     (member :unknown-provider
-                             (routing-provider-fallback-on route)))
-                (%routing-notify-fallback route condition target next-target attempt-number)
-                (error condition)))
-          (error (condition)
-            (when (typep condition 'invalid-model-route)
-              (error condition))
-            (let ((wrapped (make-provider-error
-                            :unexpected (or (model-route-target-provider-id target) (provider-id route))
-                            :code :unexpected
-                            :message (format nil "Unexpected model route target error: ~A" condition)
-                            :cause condition)))
-              (setf last-error wrapped)
-              (push (%routing-attempt-record
-                     attempt-number target target-pid target-model :error
-                     :reason :unexpected
-                     :condition wrapped)
-                    resolved)
-              (setf (%routing-provider-last-attempts route)
-                    (nreverse (copy-list resolved)))
-              (if (and next-target
-                       (member :unexpected (routing-provider-fallback-on route)))
-                  (%routing-notify-fallback route wrapped target next-target attempt-number)
-                  (error wrapped)))))))
-    (setf (%routing-provider-last-attempts route) (nreverse (copy-list resolved)))
-    (cond
-      (last-error (error last-error))
-      (saw-ineligible
-       (error 'provider-invalid-request-error
-              :provider-id (provider-id route)
-              :code :no-eligible-target
-              :message (format nil "No model route target for ~S satisfies the request requirements."
-                               (provider-id route))))
-      (t
-       (error 'provider-invalid-request-error
-              :provider-id (provider-id route)
-              :code :no-eligible-target
-              :message (format nil "No model route target is available for ~S ~A."
-                               (provider-id route) operation-name))))))
-
-(defmethod provider-complete ((provider <routing-provider>) request)
-  (check-type request <completion-request>)
-  (%routing-invoke provider request #'provider-complete '<completion-response> "complete"))
-
-(defmethod provider-stream ((provider <routing-provider>) request)
-  (check-type request <completion-request>)
-  (%routing-invoke provider request #'provider-stream '<llm-stream> "stream"))
-
-(defmethod provider-stream-v2 ((provider <routing-provider>) request)
-  (check-type request <completion-request>)
-  (%routing-invoke provider request #'provider-stream-v2 '<llm-stream> "stream-v2"))
 
 (defun %parse-model-route-config-plist (plist)
   (unless (%route-proper-plist-p plist)

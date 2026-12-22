@@ -3179,3 +3179,85 @@ boundary.
   service files remain large but are domain-scoped; MCP/LSP client splits keep
   files under 1000 lines without changing their wire behavior.
 
+
+## ADR-0084: Model gateway, telemetry correlation, and observability instrumentation
+
+**Status:** Accepted (M31)
+
+**Context:** Model invocation logic, retry/fallback behavior, capability
+metadata, and provider introspection were split between `lisp-harness/llm` and
+`lisp-harness/providers`, with routing configuration compiled into the provider
+package. Requests lacked a structured lifecycle/accounting object, cost/token
+attribution was only available through ad-hoc provider details, and trace/span/
+correlation context could not flow from agents through tools, MCP/LSP, execution,
+and session events. OTLP export derived synthetic spans from session events
+rather than collecting generic runtime instrumentation, coupling observability
+to the session-log format.
+
+**Decision:**
+
+- Add the standalone `lisp-harness/telemetry` system (`src/telemetry/`) before
+  `llm` and other runtime subsystems. It provides validated
+  `<telemetry-context>` correlation IDs with child/override propagation,
+  `<telemetry-span>`/`<telemetry-metric>`/`<telemetry-log>` records, a
+  thread-safe bounded `<telemetry-collector>` (drop counters, health, flush,
+  shutdown), generic exporter methods (`initialize-telemetry-exporter`,
+  `export-telemetry-spans/metrics/logs`, health/dispose), and dynamically
+  bindable `*telemetry-context*`/`*telemetry-collector*` helpers. The system
+  depends only on the main system and platform so it cannot create cycles with
+  llm, tools, agent, session, or providers.
+- Move model capability metadata, provider introspection generics, and
+  routing/fallback policy from `lisp-harness/providers` into `lisp-harness/llm`
+  (`src/llm/model-capability.lisp`, `src/llm/routing.lisp`); providers import
+  and re-export the same symbols for compatibility, keeping concrete HTTP/SSE
+  adapters thin.
+- Introduce `<model-gateway>` and `<model-request-context>` in
+  `lisp-harness/llm` with normalized ordered middleware (`<model-middleware>`,
+  function adapters), default request-deadline validation, token budgets, and
+  telemetry metadata middleware. Gateway completion/streaming resolves the
+  provider, validates advisory model capabilities (feature support, context
+  window, max output), runs the middleware chain, delegates retries to
+  `CALL-WITH-RETRY`, reuses routing/fallback semantics for route providers,
+  accounts provider/estimated usage, computes optional user-configured pricing
+  cost, and exposes model request/attempt spans plus token/cost/stream metrics.
+  Existing `complete-*`/`stream-*` context helpers route through the gateway
+  and preserve previous cancellation, retry, and streaming semantics.
+- Propagate correlation through instrumentation: agent runs establish a root
+  telemetry context and record run/turn/model-step/tool-step spans and metrics;
+  tool execution records `tool.execute` spans and `tool.executions` metrics;
+  MCP and LSP requests record request spans; execution facades (browser,
+  computer, terminal, worktree, run_code) record execution spans/metrics;
+  runtime installs a model gateway in its context and MCP sampling uses the
+  gateway-backed helpers. `<session-event>` gains optional trace/span/
+  correlation slots stamped on append from the current telemetry context; the
+  encoded session envelope emits these keys only when non-nil, preserving v1
+  fixture bytes and decode compatibility.
+- Keep OTLP optional and provider-transport-independent: existing session-log
+  OTLP logs/traces/metrics APIs remain unchanged, and
+  `src/observability/telemetry-bridge.lisp` adds an
+  `<otlp-telemetry-exporter>` implementing the generic telemetry exporter
+  protocol over the shared HTTP transport for collected spans, metrics, and
+  logs. Observability gains only a `lisp-harness/telemetry` dependency; no
+  provider transport dependency is added.
+- Add `:lisp-harness.m31` (272 checks) covering telemetry context/collector/
+  exporter behavior, gateway middleware/lifecycle/capability/budget/retry/
+  fallback/accounting/pricing/streaming, agent/session/tool/MCP/LSP/execution
+  propagation, runtime gateway installation, and the optional OTLP bridge, plus
+  architecture dependency checks for telemetry/gateway boundaries.
+
+**Consequences:**
+
+- Every model call through context helpers, runtime agents, MCP sampling, or
+  routing providers has structured request context, accounting, metrics, and
+  trace correlation; provider adapters remain focused on wire transport.
+- Existing provider, streaming, routing, and session-log behavior stays
+  compatible. Session events created outside a telemetry context keep nil
+  correlation fields and identical v1 encoding; legacy logs decode unchanged.
+- Collector buffers are bounded and retained for inspection/flush; flush
+  exports current buffers without clearing them (callers can clear explicitly
+  or rely on shutdown), and OTLP bridge exports are synchronous through the
+  existing HTTP transport with no background queue/retry daemon. Capability
+  metadata remains advisory when a provider reports no entry, pricing is a
+  user-configured estimate rather than provider billing, and pre-dispatch
+  stream cancellation remains enforced by stream guards rather than middleware
+  to preserve existing stream-creation semantics.

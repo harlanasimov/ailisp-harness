@@ -1,5 +1,49 @@
 # Release Notes
 
+## 0.1.0 — Model gateway and observability instrumentation (M31)
+
+### Highlights
+
+- **Telemetry foundation:** new `lisp-harness/telemetry` system provides
+  `<telemetry-context>` correlation (trace/span/parent/correlation/session/
+  agent/run/task/runtime/request IDs), child overrides, `<telemetry-span>`,
+  `<telemetry-metric>`, `<telemetry-log>`, a bounded thread-safe
+  `<telemetry-collector>` with drop counters/health/flush/shutdown, dynamic
+  context/collector binding helpers, and an optional exporter generic protocol.
+  It depends only on the main system and platform.
+- **Model gateway:** `lisp-harness/llm` now owns model capability metadata,
+  provider introspection, routing/fallback policy, `<model-request-context>`,
+  and `<model-gateway>` with ordered middleware (deadline validation, token
+  budgets, telemetry metadata), capability validation, request lifecycle,
+  retry/fallback, provider/estimated token accounting, user-configured pricing
+  estimates, streaming metrics, and model request/attempt spans and metrics.
+  Concrete providers import/re-export the moved symbols and stay thin adapters;
+  existing context helpers and routing providers delegate to the gateway.
+- **Correlation propagation:** agent runs record run/turn/model-step/tool-step
+  spans and metrics; tool execution, MCP/LSP requests, browser/computer/
+  terminal/worktree/`run_code` execution record spans and metrics; parallel tool
+  workers inherit context/collector; `<session-event>` gains optional trace/
+  span/correlation fields stamped from the active telemetry context and encoded
+  only when present (v1 fixture compatible). Runtime assembly installs a model
+  gateway and reports its health; MCP sampling routes through it.
+- **Optional OTLP bridge:** existing session-log OTLP log/trace/metric APIs are
+  unchanged; `<otlp-telemetry-exporter>` (`src/observability/telemetry-bridge.lisp`)
+  implements the generic exporter protocol over the shared HTTP transport for
+  collected spans, metrics, and logs without adding a provider/transport
+  dependency to observability.
+- **Tests/docs:** new `:lisp-harness.m31` suite (272 checks) and M31
+  architecture dependency boundaries cover gateway/telemetry/correlation/
+  pricing/OTLP behavior; ADR-0084 and architecture/roadmap/user-guide/README docs
+  updated. Existing provider/stream/routing/session tests remain compatible.
+
+### Verification (M31)
+
+`./scripts/check.sh` passes with zero compiler warnings, 7208 FiveAM checks
+(7206 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 54
+relative links), benchmark/stability, coverage (66.4%), and reproducible release
+smoke checks.
+
 ## 0.1.0 — Application service layer and control/CLI decomposition (M29)
 
 ### Highlights

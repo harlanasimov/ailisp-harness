@@ -159,6 +159,9 @@
                 #:session-event-sequence
                 #:session-event-turn
                 #:session-event-step
+                #:session-event-trace-id
+                #:session-event-span-id
+                #:session-event-correlation-id
                 #:<message-event>
                 #:make-message-event
                 #:message-event-message

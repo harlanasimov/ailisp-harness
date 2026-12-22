@@ -1,21 +1,5 @@
 (in-package #:lisp-harness.providers)
 
-(define-condition provider-adapter-error (llm-error)
-  ((reason :initarg :reason
-           :reader provider-adapter-error-reason))
-  (:report (lambda (condition stream)
-             (format stream "Provider adapter error: ~A"
-                     (provider-adapter-error-reason condition))))
-  (:documentation "Base condition for concrete provider adapter and credential errors."))
-
-(define-condition invalid-provider-config (provider-adapter-error)
-  ()
-  (:documentation "Signaled when a concrete provider configuration is invalid."))
-
-(define-condition invalid-model-route (invalid-provider-config)
-  ()
-  (:documentation "Signaled when a model route/fallback configuration is invalid."))
-
 (define-condition invalid-credential-reference (provider-adapter-error)
   ()
   (:documentation "Signaled when a credential reference is malformed or used as a raw secret."))

@@ -31,6 +31,8 @@
                   :reader runtime-skill-catalog)
    (orchestration-runtime :initarg :orchestration-runtime :initform nil
                           :reader runtime-orchestration)
+   (model-gateway :initarg :model-gateway :initform nil
+                  :reader runtime-model-gateway)
    (closed-p :initform nil :accessor %runtime-closed-p))
   (:documentation "Assembled default runtime shared by CLI/control agents."))
 
@@ -87,6 +89,8 @@
       (install-skill-registry context (runtime-skill-registry runtime)))
     (when (runtime-orchestration runtime)
       (install-orchestration-runtime context (runtime-orchestration runtime)))
+    (when (runtime-model-gateway runtime)
+      (install-model-gateway context (runtime-model-gateway runtime)))
     (context-set context +runtime-tool-registry-context-key+
                  (runtime-tool-registry runtime))
     (context-set context +runtime-tool-executor-context-key+
@@ -260,7 +264,8 @@
                :provider-id mcp-sampling-provider
                :model mcp-sampling-model)))
         (mcp-manager nil)
-        (lsp-manager nil))
+        (lsp-manager nil)
+        (model-gateway nil))
     (handler-case
         (progn
           (setf prompt-registry (make-prompt-section-registry))
@@ -395,6 +400,10 @@
               (lsp-manager-start lsp-manager
                                  :registry tool-registry
                                  :executor tool-executor)))
+          (setf model-gateway
+                (make-model-gateway
+                 :name "runtime-model-gateway"
+                 :context context))
           (let ((runtime
                   (make-instance '<runtime>
                                  :config config
@@ -414,7 +423,8 @@
                                  :lsp-manager lsp-manager
                                  :skill-registry skill-registry
                                  :skill-catalog skill-catalog
-                                 :orchestration-runtime orchestration-runtime)))
+                                 :orchestration-runtime orchestration-runtime
+                                 :model-gateway model-gateway)))
             (when orchestration-runtime
               (setf (orchestration-runtime-workflow-agent-factory orchestration-runtime)
                     (lambda (&key provider-id model system-prompt max-turns event-log)
@@ -558,6 +568,8 @@ session creation/checkpointing remains host-owned."
         (dolist (handle (subagent-manager-list manager))
           (when (not (eq (managed-subagent-status handle) :settled))
             (ignore-errors (subagent-cancel handle "Runtime closed."))))))
+    (when (runtime-model-gateway runtime)
+      (ignore-errors (gateway-close (runtime-model-gateway runtime))))
     (setf (%runtime-closed-p runtime) t))
   runtime)
 
@@ -624,7 +636,9 @@ session creation/checkpointing remains host-owned."
     :attachments (attachment-store-summary (runtime-attachment-store runtime))
     :execution (advanced-execution-report (runtime-execution runtime))
     :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
-    :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))))
+    :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime))
+    :model-gateway (and (runtime-model-gateway runtime)
+                        (gateway-health (runtime-model-gateway runtime))))))
 
 (defun runtime-diagnostics (runtime)
   "Return deterministic, safe diagnostics for RUNTIME and its managers."
@@ -672,6 +686,8 @@ session creation/checkpointing remains host-owned."
           :execution (advanced-execution-report (runtime-execution runtime))
           :mcp mcp
           :lsp lsp
+          :model-gateway (and (runtime-model-gateway runtime)
+                              (gateway-health (runtime-model-gateway runtime)))
           :issues issues)))
 
 (defun %runtime-model-capability-data (capability)

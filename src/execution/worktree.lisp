@@ -179,7 +179,7 @@
                                    (format nil " ~A" trimmed))))))
       result)))
 
-(defun worktree-manager-create (manager execution-context name &key branch)
+(defun %worktree-manager-create-body (manager execution-context name &key branch)
   "Create a git worktree under MANAGER's worktree directory and return its plist."
   (check-type manager <worktree-manager>)
   (check-type execution-context <tool-execution-context>)
@@ -240,7 +240,7 @@
         (setf (gethash name (%worktree-manager-entries manager)) entry))
       (%worktree-entry-copy entry :active-p nil))))
 
-(defun worktree-manager-enter (manager execution-context name)
+(defun %worktree-manager-enter-body (manager execution-context name)
   "Make worktree NAME active for EXECUTION-CONTEXT's agent."
   (check-type manager <worktree-manager>)
   (check-type execution-context <tool-execution-context>)
@@ -259,7 +259,7 @@
             name)
       (%worktree-entry-copy entry :active-p t))))
 
-(defun worktree-manager-exit (manager execution-context)
+(defun %worktree-manager-exit-body (manager execution-context)
   "Clear the active worktree for EXECUTION-CONTEXT's agent."
   (check-type manager <worktree-manager>)
   (check-type execution-context <tool-execution-context>)
@@ -272,7 +272,7 @@
             :workspace-directory (namestring
                                   (worktree-manager-workspace-root manager))))))
 
-(defun worktree-manager-remove (manager execution-context name)
+(defun %worktree-manager-remove-body (manager execution-context name)
   "Remove worktree NAME via git worktree remove --force."
   (check-type manager <worktree-manager>)
   (check-type execution-context <tool-execution-context>)
@@ -306,3 +306,54 @@
   "Return MANAGER's canonical git executable pathname, or NIL."
   (check-type manager <worktree-manager>)
   (worktree-config-git-executable (%worktree-manager-config manager)))
+
+
+;;; Telemetry-instrumented worktree facade operations
+
+(defun %worktree-telemetry-attributes (operation &key name branch)
+  (append (list :execution.kind "worktree"
+                :execution.operation operation)
+          (when name (list :worktree.name name))
+          (when branch (list :worktree.branch branch))))
+
+(defun worktree-manager-create (manager execution-context name &key branch)
+  (call-with-telemetry-span
+   "execution.worktree.create" :execution
+   (lambda ()
+     (prog1 (%worktree-manager-create-body manager execution-context name
+                                            :branch branch)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "worktree"
+                                     :execution.operation "create"))))
+   :attributes (%worktree-telemetry-attributes "create" :name name
+                                               :branch branch)))
+
+(defun worktree-manager-enter (manager execution-context name)
+  (call-with-telemetry-span
+   "execution.worktree.enter" :execution
+   (lambda ()
+     (prog1 (%worktree-manager-enter-body manager execution-context name)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "worktree"
+                                     :execution.operation "enter"))))
+   :attributes (%worktree-telemetry-attributes "enter" :name name)))
+
+(defun worktree-manager-exit (manager execution-context)
+  (call-with-telemetry-span
+   "execution.worktree.exit" :execution
+   (lambda ()
+     (prog1 (%worktree-manager-exit-body manager execution-context)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "worktree"
+                                     :execution.operation "exit"))))
+   :attributes (%worktree-telemetry-attributes "exit")))
+
+(defun worktree-manager-remove (manager execution-context name)
+  (call-with-telemetry-span
+   "execution.worktree.remove" :execution
+   (lambda ()
+     (prog1 (%worktree-manager-remove-body manager execution-context name)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "worktree"
+                                     :execution.operation "remove"))))
+   :attributes (%worktree-telemetry-attributes "remove" :name name)))

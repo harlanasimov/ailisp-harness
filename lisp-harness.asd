@@ -102,7 +102,7 @@
 (asdf:defsystem "lisp-harness/tools"
   :description "Tool calls, definitions, permissions, sandbox policy, and centralized guarded execution pipeline."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/ir")
+  :depends-on ("lisp-harness" "lisp-harness/ir" "lisp-harness/telemetry")
   :pathname "src/tools"
   :serial t
   :components ((:file "package")
@@ -119,10 +119,22 @@
                (:file "executor")
                (:file "pipeline")))
 
-(asdf:defsystem "lisp-harness/llm"
-  :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, retries, timeouts, error mapping, and a deterministic fake provider."
+(asdf:defsystem "lisp-harness/telemetry"
+  :description "Internal telemetry model: correlation context, spans, metrics, structured logs, bounded collector, and optional exporter protocol."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/ir")
+  :depends-on ("lisp-harness" "lisp-harness/platform")
+  :pathname "src/telemetry"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "context")
+               (:file "records")
+               (:file "collector")))
+
+(asdf:defsystem "lisp-harness/llm"
+  :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, model capability/routing policy, gateway middleware/accounting, retries, timeouts, error mapping, and deterministic fake/recorded providers."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/ir" "lisp-harness/telemetry")
   :pathname "src/llm"
   :serial t
   :components ((:file "package")
@@ -133,8 +145,15 @@
                (:file "stream-events")
                (:file "errors")
                (:file "provider")
+               (:file "model-capability")
+               (:file "routing")
                (:file "stream")
                (:file "retry")
+               (:file "gateway-cost")
+               (:file "gateway-context")
+               (:file "gateway-middleware")
+               (:file "client-support")
+               (:file "gateway")
                (:file "fake")
                (:file "client")
                (:file "recorded")))
@@ -143,11 +162,13 @@
 (asdf:defsystem "lisp-harness/execution"
   :description "Persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools")
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools"
+               "lisp-harness/telemetry")
   :pathname "src/execution"
   :serial t
   :components ((:file "package")
                (:file "conditions")
+               (:file "telemetry")
                (:file "config")
                (:file "adapters")
                (:file "terminal")
@@ -183,14 +204,13 @@
                (:file "sse-stream")
                (:file "deepseek")
                (:file "openai-compatible")
-               (:file "config")
-               (:file "routing")))
+               (:file "config")))
 
 (asdf:defsystem "lisp-harness/agent"
   :description "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded model/tool loop."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/event-registry" "lisp-harness/tools" "lisp-harness/llm"
-               "lisp-harness/transport")
+               "lisp-harness/telemetry" "lisp-harness/transport")
   :pathname "src/agent"
   :serial t
   :components ((:file "package")
@@ -331,7 +351,7 @@
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools" "lisp-harness/context"
                "lisp-harness/providers" "lisp-harness/json"
-               "lisp-harness/transport")
+               "lisp-harness/telemetry" "lisp-harness/transport")
   :pathname "src/integrations"
   :serial t
   :components ((:file "package")
@@ -353,7 +373,7 @@
   :description "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded tool pipeline."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools" "lisp-harness/context"
-               "lisp-harness/providers" "lisp-harness/attachments"
+               "lisp-harness/telemetry" "lisp-harness/providers" "lisp-harness/attachments"
                "lisp-harness/execution" "lisp-harness/json"
                "lisp-harness/transport")
   :pathname "src/builtins"
@@ -420,17 +440,18 @@
                (:file "cli")))
 
 (asdf:defsystem "lisp-harness/observability"
-  :description "Optional OTLP/HTTP log/event exporter over session logs."
+  :description "Optional OTLP/HTTP log/event exporter over session logs plus telemetry collector bridge."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/event-registry"
                "lisp-harness/session" "lisp-harness/json"
-               "lisp-harness/transport")
+               "lisp-harness/telemetry" "lisp-harness/transport")
   :pathname "src/observability"
   :serial t
   :components ((:file "package")
                (:file "conditions")
                (:file "otlp")
-               (:file "telemetry")))
+               (:file "telemetry")
+               (:file "telemetry-bridge")))
 
 (asdf:defsystem "lisp-harness/plugin-example"
   :description "Minimal example plugin demonstrating the lisp-harness plugin protocol."

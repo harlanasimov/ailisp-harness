@@ -369,16 +369,21 @@
                                                          apply-edit-handler)
   "Send one JSON-RPC request to CLIENT and return its decoded result value."
   (check-type client <lsp-client>)
-  (unless (and (stringp method) (plusp (length method)))
-    (error 'lsp-protocol-error
-           :server-id (%lsp-server-id client)
-           :reason "LSP method must be a non-empty string."))
-  (%with-lsp-client-lock (client)
-    (%with-lsp-errors (client)
-      (%lsp-request-unlocked client method params
-                             :cancellation-token cancellation-token
-                             :timeout timeout
-                             :apply-edit-handler apply-edit-handler))))
+  (call-with-telemetry-span
+   "lsp.request" :client
+   (lambda ()
+     (unless (and (stringp method) (plusp (length method)))
+       (error 'lsp-protocol-error
+              :server-id (%lsp-server-id client)
+              :reason "LSP method must be a non-empty string."))
+     (%with-lsp-client-lock (client)
+       (%with-lsp-errors (client)
+         (%lsp-request-unlocked client method params
+                                :cancellation-token cancellation-token
+                                :timeout timeout
+                                :apply-edit-handler apply-edit-handler))))
+   :attributes (list :lsp.server.id (%lsp-server-id client)
+                     :lsp.method method)))
 
 (defun lsp-client-notify (client method params &key cancellation-token timeout)
   "Send one JSON-RPC notification to CLIENT."

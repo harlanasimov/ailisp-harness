@@ -173,11 +173,8 @@
               (equal (%advanced-execution-browser-active-session execution) session-id))
       (setf (%advanced-execution-browser-active-session execution) nil))))
 
-(defun advanced-execution-browser-action (execution action
-                                          &key session-id url selector text)
-  "Execute browser adapter ACTION and return a result plist.
-
-Actions: :OPEN :NAVIGATE :SNAPSHOT :CLICK :TYPE :SCREENSHOT :CLOSE."
+(defun %advanced-execution-browser-action-body (execution action
+                                                 &key session-id url selector text)
   (check-type execution <advanced-execution>)
   (when (%advanced-execution-closed-p execution)
     (error 'browser-adapter-error :reason "Advanced execution service is closed."))
@@ -229,11 +226,27 @@ Actions: :OPEN :NAVIGATE :SNAPSHOT :CLICK :TYPE :SCREENSHOT :CLOSE."
        (error 'browser-adapter-error
               :reason (format nil "Unsupported browser action ~S." action))))))
 
-(defun advanced-execution-computer-action (execution action
-                                           &key x y button text key)
-  "Execute computer-use adapter ACTION and return a result plist.
+(defun advanced-execution-browser-action (execution action
+                                          &key session-id url selector text)
+  "Execute browser adapter ACTION and return a result plist.
 
-Actions: :SCREENSHOT :CLICK :TYPE :KEY."
+Actions: :OPEN :NAVIGATE :SNAPSHOT :CLICK :TYPE :SCREENSHOT :CLOSE."
+  (call-with-telemetry-span
+   "execution.browser" :execution
+   (lambda ()
+     (prog1 (%advanced-execution-browser-action-body
+             execution action :session-id session-id :url url
+             :selector selector :text text)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "browser"
+                                     :execution.action
+                                     (%execution-action-name action)))))
+   :attributes (list :execution.kind "browser"
+                     :execution.action (%execution-action-name action)
+                     :execution.session_id (and session-id session-id))))
+
+(defun %advanced-execution-computer-action-body (execution action
+                                                 &key x y button text key)
   (check-type execution <advanced-execution>)
   (when (%advanced-execution-closed-p execution)
     (error 'computer-use-adapter-error :reason "Advanced execution service is closed."))
@@ -269,6 +282,23 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
       (otherwise
        (error 'computer-use-adapter-error
               :reason (format nil "Unsupported computer action ~S." action))))))
+
+(defun advanced-execution-computer-action (execution action
+                                           &key x y button text key)
+  "Execute computer-use adapter ACTION and return a result plist.
+
+Actions: :SCREENSHOT :CLICK :TYPE :KEY."
+  (call-with-telemetry-span
+   "execution.computer" :execution
+   (lambda ()
+     (prog1 (%advanced-execution-computer-action-body
+             execution action :x x :y y :button button :text text :key key)
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "computer"
+                                     :execution.action
+                                     (%execution-action-name action)))))
+   :attributes (list :execution.kind "computer"
+                     :execution.action (%execution-action-name action))))
 
 (defun advanced-execution-close (execution)
   "Close terminal sessions, active browser session, and mark EXECUTION closed."

@@ -344,15 +344,36 @@
                                       (getf language :arguments)))
                             (arguments-list
                               (append language-arguments extra-arguments)))
-                       (%format-code-result
-                        (getf language :name)
-                        (run-tool-process execution-context
-                                          (namestring (getf language :executable))
-                                          arguments-list
-                                          :directory directory
-                                          :environment nil
-                                          :timeout effective-timeout
-                                          :max-output-bytes max-output))))
+                       (call-with-telemetry-span
+                        "execution.run_code" :execution
+                        (lambda ()
+                          (prog1
+                              (%format-code-result
+                               (getf language :name)
+                               (run-tool-process execution-context
+                                                 (namestring (getf language :executable))
+                                                 arguments-list
+                                                 :directory directory
+                                                 :environment nil
+                                                 :timeout effective-timeout
+                                                 :max-output-bytes max-output))
+                            (record-telemetry-metric
+                             (make-telemetry-metric
+                              :name "execution.operations"
+                              :kind :counter
+                              :value 1
+                              :attributes
+                              (list :execution.kind "run_code"
+                                    :execution.language
+                                    (string-downcase
+                                     (princ-to-string (getf language :name))))))))
+                        :attributes
+                        (list :execution.kind "run_code"
+                              :execution.language
+                              (string-downcase
+                               (princ-to-string (getf language :name)))
+                              :execution.working_directory
+                              (namestring directory)))))
                 (when (probe-file script-path)
                   (ignore-errors (delete-file script-path)))))))))))
 

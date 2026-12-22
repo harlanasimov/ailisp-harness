@@ -211,6 +211,10 @@
   :in :lisp-harness
   :description "Architecture dependency boundary and shared IR compatibility tests.")
 
+(def-suite :lisp-harness.m31
+  :in :lisp-harness
+  :description "M31 model gateway, telemetry instrumentation, correlation, pricing, and OTLP bridge tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

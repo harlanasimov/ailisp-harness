@@ -34,6 +34,19 @@
                 #:call-event-handler
                 #:find-event-handler
                 #:dispatch-event-handlers)
+  (:import-from #:lisp-harness.telemetry
+                #:<telemetry-span>
+                #:telemetry-span-data
+                #:<telemetry-metric>
+                #:telemetry-metric-data
+                #:<telemetry-log>
+                #:telemetry-log-data
+                #:initialize-telemetry-exporter
+                #:export-telemetry-spans
+                #:export-telemetry-metrics
+                #:export-telemetry-logs
+                #:telemetry-exporter-health
+                #:dispose-telemetry-exporter)
   (:documentation "Optional OTLP/HTTP log/event exporter; session logs remain the primary durable record.")
   (:export
    #:observability-error
@@ -64,4 +77,13 @@
    #:otlp-export-session-traces
    #:otlp-export-session-metrics
    #:otlp-export-session-handle-traces
-   #:otlp-export-session-handle-metrics))
+   #:otlp-export-session-handle-metrics
+   #:<otlp-telemetry-exporter>
+   #:make-otlp-telemetry-exporter
+   #:otlp-telemetry-exporter-exporter
+   #:otlp-telemetry-span-payload
+   #:otlp-telemetry-metrics-payload
+   #:otlp-telemetry-logs-payload
+   #:otlp-export-collected-spans
+   #:otlp-export-collected-metrics
+   #:otlp-export-collected-logs))

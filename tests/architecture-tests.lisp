@@ -168,3 +168,32 @@
                   "src/agent/loop.lisp"))
     (is (<= (%m29-file-line-count path) 1000)
         "split module ~A remains oversized" path)))
+
+(test m31-model-gateway-and-telemetry-boundaries
+  (let ((telemetry-deps (%direct-system-dependencies "lisp-harness/telemetry"))
+        (llm-deps (%direct-system-dependencies "lisp-harness/llm"))
+        (network-or-provider-deps
+          (mapcar (lambda (name) (%direct-system-dependencies name))
+                  '("lisp-harness/tools" "lisp-harness/agent"
+                    "lisp-harness/integrations" "lisp-harness/execution"
+                    "lisp-harness/observability"))))
+    (is (member "lisp-harness" telemetry-deps :test #'string=))
+    (is (member "lisp-harness/platform" telemetry-deps :test #'string=))
+    (dolist (forbidden '("lisp-harness/llm" "lisp-harness/tools"
+                         "lisp-harness/agent" "lisp-harness/session"
+                         "lisp-harness/providers" "lisp-harness/runtime"))
+      (is (not (member forbidden telemetry-deps :test #'string=))))
+    (is (member "lisp-harness/telemetry" llm-deps :test #'string=))
+    (dolist (deps network-or-provider-deps)
+      (is (member "lisp-harness/telemetry" deps :test #'string=)))
+    (is (not (member "lisp-harness/llm" telemetry-deps :test #'string=))))
+  (is (not (probe-file (merge-pathnames "src/providers/routing.lisp"
+                                        (asdf:system-source-directory "lisp-harness")))))
+  (let ((llm-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :lisp-harness.llm))
+        (provider-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :lisp-harness.providers))
+        (gateway-symbol (find-symbol "GATEWAY-COMPLETE" :lisp-harness.llm))
+        (context-symbol (find-symbol "INSTALL-MODEL-GATEWAY" :lisp-harness.llm)))
+    (is (symbolp llm-symbol))
+    (is (eq llm-symbol provider-symbol))
+    (is (symbolp gateway-symbol))
+    (is (symbolp context-symbol))))

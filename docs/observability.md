@@ -3,7 +3,9 @@
 Lisp Harness keeps its durable session event log as the runtime source of
 truth. M18 adds read-only inspection surfaces, a structured diagnostics report,
 and an optional outbound OTLP/HTTP JSON exporter; M25.5 extends it with OTLP
-traces and metrics derived from the same session event log.
+traces and metrics derived from the same session event log; M31 adds an
+in-process telemetry collector model with correlation context, spans, metrics,
+logs, and an optional OTLP bridge for collected telemetry.
 
 ## Session projections and search
 
@@ -97,11 +99,50 @@ lisp-harness --profile profile.sexp export otlp SESSION-ID \
 ```
 
 Limitations: JSON over HTTP, synchronous with no retry/queue daemon, no
-protobuf/gRPC, and no cross-session batching. Trace spans cover turns and model/
-tool steps only (no generic per-tool-call spans or distributed context
-propagation); metric values summarize the exported event list and use
-sequence-derived timestamps when no timestamp function is supplied. Export is
-outbound; failures never alter the durable session log.
+protobuf/gRPC, and no cross-session batching. Session-derived trace spans cover
+turns and model/tool steps only; M31 generic collector spans capture agent/
+model/tool/MCP/LSP/execution operations in-process and propagate trace/span/
+correlation context (see below). Session-derived metric values summarize the
+exported event list and use sequence-derived timestamps when no timestamp
+function is supplied. Export is outbound; failures never alter the durable
+session log.
+
+## Generic telemetry collector and optional OTLP bridge (M31)
+
+`lisp-harness/telemetry` provides the internal instrumentation model:
+
+- `<telemetry-context>` carries trace, span, parent span, correlation, session,
+  agent, run, task, runtime, and request IDs; `telemetry-context-child` creates
+  child contexts preserving identity and linking parent spans, with optional
+  overrides. `with-telemetry-context` binds the active context dynamically.
+- `<telemetry-span>`, `<telemetry-metric>`, and `<telemetry-log>` are validated
+  records with safe data plists. `call-with-telemetry-span`/`with-telemetry-span`
+  record duration/status/errors and preserve multiple return values.
+- `<telemetry-collector>` has bounded thread-safe span/metric/log buffers,
+  drop counters, health, clear/flush/shutdown, and generic exporter methods
+  (`initialize-telemetry-exporter`, `export-telemetry-spans/metrics/logs`,
+  `telemetry-exporter-health`, `dispose-telemetry-exporter`). Collector flush is
+  synchronous and exports current buffers without clearing them; callers can
+  clear explicitly or shut down.
+- Gateway request/attempt spans and token/cost/stream metrics are recorded via
+  gateway middleware/accounting; agent run/turn/model-step/tool-step, tool
+  execution, MCP/LSP request, and execution facade operations record spans and
+  metrics. Parallel tool workers inherit the captured context/collector.
+
+`lisp-harness/observability` keeps the existing session-log OTLP APIs and adds
+an optional bridge:
+
+- `<otlp-telemetry-exporter>` (`make-otlp-telemetry-exporter`) implements the
+  generic exporter protocol over the shared HTTP transport.
+- `otlp-telemetry-span-payload`, `otlp-telemetry-metrics-payload`, and
+  `otlp-telemetry-logs-payload` convert collected span/metric/log data (or
+  collector records) to OTLP/HTTP JSON; `otlp-export-collected-spans/metrics/
+  logs` export via a configured `<otlp-exporter>`.
+- Spans/metrics derive endpoints from the OTLP traces/metrics settings and logs
+  derive `/v1/logs` from the base/logs endpoint; export failures surface as
+  typed errors and are counted by the collector health/export summary.
+- OTLP remains optional: no OTLP/protobuf/gRPC/background exporter dependency is
+  added to `lisp-harness/telemetry`, model gateway, agents, tools, or providers.
 
 ## Deterministic replay and benchmark fixtures
 

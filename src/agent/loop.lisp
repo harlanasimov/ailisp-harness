@@ -19,7 +19,7 @@
                            :turn (1+ turn))))
     messages))
 
-(defun %run-turn (state turn)
+(defun %run-turn-body (state turn)
   (let* ((agent (agent-run-state-agent state))
          (hooks (agent-run-state-hooks state))
          (inbox (agent-inbox agent))
@@ -90,6 +90,15 @@
                                  :stop-reason :error
                                  :condition condition)
           (error condition))))))
+
+(defun %run-turn (state turn)
+  (call-with-telemetry-span
+   "agent.turn" :agent
+   (lambda ()
+     (prog1 (%run-turn-body state turn)
+       (%agent-record-metric state "agent.turns" :counter 1
+                             (list :agent.turn turn))))
+   :attributes (%agent-telemetry-attributes state :agent.turn turn)))
 
 (defun make-agent-run-result (state)
   (make-instance '<agent-run-result>
@@ -165,6 +174,29 @@ continue."
     (setf (slot-value agent 'cancellation-token) effective-token
           (agent-last-run-state agent) state)
     (setf (%agent-running-p agent) t)
-    (unwind-protect
-         (%run-agent-loop state)
-      (setf (%agent-running-p agent) nil))))
+    (let* ((base (or (current-telemetry-context)
+                     (make-telemetry-context)))
+           (run-id (make-span-id (list :agent-run (platform-now))))
+           (agent-id (or (telemetry-context-agent-id base)
+                         (format nil "agent-~A"
+                                 (string-downcase
+                                  (symbol-name (agent-provider-id agent))))))
+           (root (telemetry-context-child
+                  base
+                  :run-id run-id
+                  :agent-id agent-id
+                  :metadata (list :agent.run.id run-id))))
+      (unwind-protect
+           (with-telemetry-context (root)
+             (call-with-telemetry-span
+              "agent.run" :agent
+              (lambda ()
+                (setf (agent-run-state-telemetry-context state)
+                      (current-telemetry-context))
+                (%run-agent-loop state))
+              :attributes (list :agent.provider
+                                (string-downcase
+                                 (symbol-name (agent-provider-id agent)))
+                                :agent.model (agent-model agent)
+                                :agent.run.id run-id)))
+        (setf (%agent-running-p agent) nil)))))

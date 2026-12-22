@@ -138,6 +138,8 @@
                 #:make-platform-deadline
                 #:deadline-expired-p
 )
+  (:import-from #:lisp-harness.telemetry
+                #:call-with-telemetry-span)
   (:documentation "External integrations: MCP stdio/HTTP clients and manager, and LSP code-navigation tools.")
   (:export
    ;; Shared constants/helpers

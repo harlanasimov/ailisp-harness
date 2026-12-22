@@ -220,3 +220,67 @@ KIND classifies the failure, CODE is a stable provider-neutral failure code
                      (llm-stream-cancelled-provider-id condition)
                      (llm-stream-cancelled-reason condition))))
   (:documentation "Signaled when a stream is cancelled cooperatively or ends aborted."))
+
+(define-condition provider-adapter-error (llm-error)
+  ((reason :initarg :reason
+           :reader provider-adapter-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Provider adapter error: ~A"
+                     (provider-adapter-error-reason condition))))
+  (:documentation "Base condition for concrete provider adapter and credential errors."))
+
+(define-condition invalid-provider-config (provider-adapter-error)
+  ()
+  (:documentation "Signaled when a concrete provider configuration is invalid."))
+
+(define-condition invalid-model-route (invalid-provider-config)
+  ()
+  (:documentation "Signaled when a model route/fallback configuration is invalid."))
+
+
+(define-condition model-gateway-error (llm-error)
+  ((reason :initarg :reason
+           :reader model-gateway-error-reason)
+   (code :initarg :code
+         :initform :gateway-error
+         :reader model-gateway-error-code))
+  (:report (lambda (condition stream)
+             (format stream "Model gateway error~@[ [~A]~]: ~A"
+                     (model-gateway-error-code condition)
+                     (model-gateway-error-reason condition))))
+  (:documentation "Signaled for invalid model gateway configuration or lifecycle use."))
+
+(define-condition model-capability-error (provider-invalid-request-error)
+  ((feature :initarg :feature
+            :initform nil
+            :reader model-capability-error-feature)
+   (model :initarg :model
+          :initform nil
+          :reader model-capability-error-model))
+  (:report (lambda (condition stream)
+             (format stream "Model capability error for ~S~@[ feature ~S~]: ~A"
+                     (model-capability-error-model condition)
+                     (model-capability-error-feature condition)
+                     (provider-error-message condition))))
+  (:documentation "Signaled when a model capability rejects a requested feature or bound."))
+
+(define-condition model-request-budget-error (provider-invalid-request-error)
+  ((budget-kind :initarg :budget-kind
+                :initform nil
+                :reader model-request-budget-error-kind)
+   (limit :initarg :limit
+          :initform nil
+          :reader model-request-budget-error-limit)
+   (observed :initarg :observed
+             :initform nil
+             :reader model-request-budget-error-observed))
+  (:report (lambda (condition stream)
+             (format stream "Model request budget exceeded (~A): observed ~A limit ~A"
+                     (model-request-budget-error-kind condition)
+                     (model-request-budget-error-observed condition)
+                     (model-request-budget-error-limit condition))))
+  (:documentation "Signaled when a gateway token budget rejects a request."))
+
+(define-condition model-request-cancelled (provider-error)
+  ()
+  (:documentation "Signaled when a model request observes cooperative cancellation."))

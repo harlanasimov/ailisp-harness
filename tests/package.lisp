@@ -91,5 +91,55 @@
                 #:invalid-event-registry-entry
                 #:unknown-event-type
                 #:invalid-event-version)
+  (:import-from #:lisp-harness.telemetry
+                #:invalid-telemetry-record
+                #:<telemetry-context>
+                #:make-telemetry-context
+                #:make-trace-id
+                #:make-span-id
+                #:telemetry-context-trace-id
+                #:telemetry-context-span-id
+                #:telemetry-context-parent-span-id
+                #:telemetry-context-correlation-id
+                #:telemetry-context-session-id
+                #:telemetry-context-agent-id
+                #:telemetry-context-run-id
+                #:telemetry-context-request-id
+                #:telemetry-context-metadata
+                #:telemetry-context-child
+                #:telemetry-context-data
+                #:current-telemetry-context
+                #:with-telemetry-context
+                #:with-telemetry-collector
+                #:make-telemetry-span
+                #:finish-telemetry-span
+                #:telemetry-span-data
+                #:make-telemetry-metric
+                #:telemetry-metric-data
+                #:make-telemetry-log
+                #:telemetry-log-data
+                #:make-telemetry-collector
+                #:telemetry-collector-spans
+                #:telemetry-collector-metrics
+                #:telemetry-collector-logs
+                #:telemetry-collector-record-span
+                #:telemetry-collector-record-metric
+                #:telemetry-collector-record-log
+                #:telemetry-collector-clear
+                #:telemetry-collector-drop-counts
+                #:telemetry-collector-health
+                #:telemetry-collector-flush
+                #:telemetry-collector-shutdown
+                #:initialize-telemetry-exporter
+                #:export-telemetry-spans
+                #:export-telemetry-metrics
+                #:export-telemetry-logs
+                #:telemetry-exporter-health
+                #:dispose-telemetry-exporter
+                #:record-telemetry-span
+                #:record-telemetry-metric
+                #:record-telemetry-log
+                #:call-with-telemetry-span
+                #:with-telemetry-span)
   (:documentation "FiveAM test suite package for lisp-harness.")
   (:export #:run-tests))

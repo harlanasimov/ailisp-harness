@@ -26,7 +26,10 @@
    (stop-reason :initform nil
                 :accessor agent-run-state-stop-reason)
    (condition :initform nil
-              :accessor agent-run-state-condition))
+              :accessor agent-run-state-condition)
+   (telemetry-context :initarg :telemetry-context
+                      :initform nil
+                      :accessor agent-run-state-telemetry-context))
   (:documentation "Explicit phase state for one RUN-AGENT invocation.
 
 Phases progress through :IDLE, :TURN-START, :MODEL-STEP, :TOOL-STEP,

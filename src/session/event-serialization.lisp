@@ -646,6 +646,12 @@
            :type (session-event-type event))
      (when (/= version 1)
        (list :version version))
+     (when (session-event-trace-id event)
+       (list :trace-id (session-event-trace-id event)))
+     (when (session-event-span-id event)
+       (list :span-id (session-event-span-id event)))
+     (when (session-event-correlation-id event)
+       (list :correlation-id (session-event-correlation-id event)))
      (list :payload payload))))
 
 (defun decode-session-event (form &key (registry (current-event-registry)))
@@ -665,6 +671,19 @@ Signals INVALID-SESSION-DATA when FORM is malformed or the event is invalid."
             (%invalid-data
              (format nil "Declared event type ~S does not match payload type ~S."
                      declared-type (session-event-type event))))
+          (dolist (spec (list (list :trace-id #'session-event-trace-id
+                                    (lambda (value) (setf (session-event-trace-id event) value)))
+                              (list :span-id #'session-event-span-id
+                                    (lambda (value) (setf (session-event-span-id event) value)))
+                              (list :correlation-id #'session-event-correlation-id
+                                    (lambda (value) (setf (session-event-correlation-id event) value)))))
+            (let ((value (getf plist (first spec))))
+              (when value
+                (unless (and (stringp value) (plusp (length value)))
+                  (%invalid-data
+                   (format nil "Session event ~S must be a non-empty string, got ~S."
+                           (first spec) value)))
+                (funcall (third spec) value))))
           event))
     (invalid-session-data (condition)
       (error condition))
