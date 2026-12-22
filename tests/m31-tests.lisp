@@ -732,3 +732,42 @@
            (is (getf (getf (runtime-effective-config runtime) :model-gateway) :ok)))
       (runtime-close runtime))
     (is (eq :closed (gateway-state (runtime-model-gateway runtime))))))
+
+(test m31-gateway-validates-extended-multimodal-block-capabilities
+  (let* ((provider (m31-make-provider
+                    :id :cap-limited
+                    :responses (list "ok")
+                    :capabilities
+                    (list (make-model-capability
+                           :model "m"
+                           :supports-images-p t
+                           :supports-files-p t
+                           :supports-audio-p nil
+                           :supports-video-p nil
+                           :supports-documents-p nil))))
+         (context (m31-context provider))
+         (gateway (m31-gateway context)))
+    (dolist (pair (list (cons :documents
+                              (make-document-block "attachment://doc"
+                                                   :filename "doc.pdf"))
+                        (cons :audio
+                              (make-audio-block "attachment://audio"
+                                                :format "wav"))
+                        (cons :video
+                              (make-video-block
+                               (list (make-video-frame
+                                      0 (make-image-block "attachment://frame")))))))
+      (handler-case
+          (progn
+            (gateway-complete
+             gateway
+             (make-completion-request
+              :model "m"
+              :messages (list (make-user-message-from-blocks
+                               (list (cdr pair)))))
+             :provider-id :cap-limited)
+            (fail "Expected MODEL-CAPABILITY-ERROR for ~S." (car pair)))
+        (model-capability-error (condition)
+          (is (eq (car pair) (model-capability-error-feature condition)))
+          (is (eq :unsupported-capability (provider-error-code condition))))))
+    (gateway-close gateway)))

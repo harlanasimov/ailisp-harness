@@ -2280,11 +2280,11 @@ and data/execution recovery is verifiable without breaking single-node usage.
 - Cross-session memory, long-term project management, and personal knowledge
   bases until M36 / RFC-0007 Memory & Knowledge; the early version stays focused
   on session-level chat and keeps Session as the sole business persistence core.
-- Advanced RFC-0001–RFC-0006 surface not yet implemented (for example audio/
-  video/document content blocks, Anthropic/Gemini adapters, full task lifecycle
-  states, agent groups/advanced coordination strategies, capability delegation,
-  container/remote-worker/GPU execution backends, and mandatory SQLite/
-  PostgreSQL persistence); see
+- Advanced RFC-0001–RFC-0006 surface not yet implemented (for example
+  per-request tool-choice control, incremental multimodal streaming deltas,
+  Anthropic/Gemini adapters, full task lifecycle states, agent groups/advanced
+  coordination strategies, capability delegation, container/remote-worker/GPU
+  execution backends, and mandatory SQLite/PostgreSQL persistence); see
   [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
 - Web UI and Desktop UI (terminal/TUI and protocol adapters come first;
   workbench read models are scheduled in M38).

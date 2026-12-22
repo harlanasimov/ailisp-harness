@@ -78,6 +78,18 @@
              (cond
                ((typep block '<text-block>) (length (text-block-text block)))
                ((typep block '<reasoning-block>) (length (reasoning-block-text block)))
+               ((typep block '<audio-block>)
+                 (length (or (audio-block-transcript block) "")))
+               ((typep block '<document-block>)
+                 (length (or (document-block-text-extraction block) "")))
+               ((typep block '<refusal-block>)
+                 (length (refusal-block-text block)))
+               ((typep block '<untrusted-text-block>)
+                 (length (untrusted-text-block-text block)))
+               ((typep block '<json-block>)
+                 (length (prin1-to-string (json-block-value block))))
+               ((typep block '<tool-result-block>)
+                 (length (or (content-block-text block) "")))
                ((typep block '<tool-call-block>)
                  (length (prin1-to-string
                           (tool-call-arguments

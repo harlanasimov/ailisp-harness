@@ -13,6 +13,9 @@
                           :supports-reasoning-p nil
                           :supports-images-p nil
                           :supports-files-p nil
+                          :supports-audio-p nil
+                          :supports-video-p nil
+                          :supports-documents-p nil
                           :metadata (list :source :advisory :provider :deepseek))
    (make-model-capability :model "deepseek-reasoner"
                           :context-window 131072
@@ -22,6 +25,9 @@
                           :supports-reasoning-p t
                           :supports-images-p nil
                           :supports-files-p nil
+                          :supports-audio-p nil
+                          :supports-video-p nil
+                          :supports-documents-p nil
                           :metadata (list :source :advisory :provider :deepseek))))
 
 ;;; Shared validation helpers
@@ -290,7 +296,8 @@ injected collaborators, never resolved secret values."))
 
 (defmethod provider-adapter-features ((provider <http-llm-provider>))
   (declare (ignore provider))
-  '(:streaming :streaming-v2 :tools :system-prompt :temperature :max-tokens :images :files))
+  '(:streaming :streaming-v2 :tools :system-prompt :temperature :max-tokens
+    :images :files :documents))
 
 (defgeneric provider-diagnostics (provider level message &key data)
   (:documentation "Emit a provider diagnostic MESSAGE through PROVIDER's optional sink.

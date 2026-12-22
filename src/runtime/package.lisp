@@ -214,6 +214,9 @@
                 #:model-capability-supports-reasoning-p
                 #:model-capability-supports-images-p
                 #:model-capability-supports-files-p
+                #:model-capability-supports-audio-p
+                #:model-capability-supports-video-p
+                #:model-capability-supports-documents-p
                 #:model-capability-metadata
                 #:model-capability-plist
                 #:provider-capability-catalog)

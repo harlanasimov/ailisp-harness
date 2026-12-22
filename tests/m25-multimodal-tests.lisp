@@ -667,3 +667,252 @@
                  (m20-call runtime small-context :read_image
                            '(:path "chart.png"))))
           (ignore-errors (runtime-close runtime)))))))
+
+(test m25m-rfc0002-extended-blocks-session-recorded-and-capabilities
+  (let* ((image (make-image-block "artifact://frame" :media-type "image/png"))
+         (audio (make-audio-block "artifact://audio"
+                                  :media-type "audio/wav"
+                                  :format "wav"
+                                  :mode :input
+                                  :transcript "hello"
+                                  :duration 1.25
+                                  :speaker-id "spk-1"
+                                  :data "UklGRg=="))
+         (video (make-video-block
+                 (list (make-video-frame 0.0 image :metadata '(:label "start"))
+                       (make-video-frame 1.0 (make-image-block "artifact://frame-2")))
+                 :duration 2.0
+                 :uri "artifact://video"))
+         (document (make-document-block "attachment://doc"
+                                        :media-type "application/pdf"
+                                        :filename "report.pdf"
+                                        :size 42
+                                        :digest "dig"
+                                        :text-extraction "summary"
+                                        :data "JVBERg=="))
+         (json (make-json-block '(:ticker "AAPL" :score 0.75)
+                                :schema '(:type "object")))
+         (refusal (make-refusal-block "cannot"))
+         (untrusted (make-untrusted-text-block "external text" :source "web"))
+         (tool-result (make-tool-result-block
+                       :tool-call-id "c1" :name :echo
+                       :content (list (make-text-block "ok")
+                                      (make-json-block '(:ok t)))
+                       :metadata '(:duration 1)))
+         (blocks (list audio video document json refusal untrusted tool-result))
+         (session (make-session
+                   :id "rfc0002-blocks"
+                   :messages
+                   (list (make-assistant-message-from-blocks blocks)
+                         (make-message :tool "tool output"
+                                       :tool-call-id "c1" :tool-name :echo
+                                       :content-blocks (list tool-result)))))
+         (decoded (decode-session-snapshot
+                   (encode-session-snapshot session)))
+         (decoded-blocks (message-content-blocks
+                          (first (session-messages decoded)))))
+    (is (equal '(:audio :video :document :json :refusal :untrusted-text
+                 :tool-result)
+               (mapcar #'content-block-kind decoded-blocks)))
+    (is (string= "wav" (audio-block-format (first decoded-blocks))))
+    (is (string= "hello" (audio-block-transcript (first decoded-blocks))))
+    (is (= 2 (length (video-block-frames (second decoded-blocks)))))
+    (is (string= "summary"
+                 (document-block-text-extraction (third decoded-blocks))))
+    (is (equal '(:ticker "AAPL" :score 0.75)
+               (json-block-value (fourth decoded-blocks))))
+    (is (string= "cannot" (refusal-block-text (fifth decoded-blocks))))
+    (is (string= "web" (untrusted-text-block-source (sixth decoded-blocks))))
+    (is (string= "c1"
+                 (tool-result-block-tool-call-id (seventh decoded-blocks))))
+    (is (equal '(:ok t)
+               (json-block-value
+                (second (tool-result-block-content (seventh decoded-blocks)))))))
+  (let* ((inner
+           (make-fake-provider
+            :id :fake
+            :responses
+            (list
+             (list :content-blocks
+                   (list (list :audio-block :uri "artifact://audio"
+                               :format "wav" :transcript "hello" :data "UklGRg==")
+                         (list :video-block
+                               :frames (list (list :timestamp 0
+                                                   :image (list :image-block
+                                                                :uri "artifact://frame"))))
+                         (list :document-block :uri "attachment://doc"
+                               :filename "report.pdf" :text-extraction "summary")
+                         (list :json-block :value '(:ok t))
+                         (list :refusal-block :text "cannot")
+                         (list :untrusted-text-block :text "external" :source "web")
+                         (list :tool-result-block :tool-call-id "c1"
+                               :content (list (list :text-block :text "ok"))))))))
+         (recorder (make-recording-provider :inner inner :id :fake))
+         (replay (make-replay-provider
+                  :id :fake
+                  :fixture (progn
+                             (provider-complete
+                              recorder
+                              (make-completion-request
+                               :model "m"
+                               :messages (list (make-user-message "hi"))))
+                             (recording-provider-fixture recorder))))
+         (response (provider-complete
+                    replay
+                    (make-completion-request
+                     :model "m"
+                     :messages (list (make-user-message "hi")))))
+         (blocks (message-content-blocks (completion-response-message response))))
+    (is (equal '(:audio :video :document :json :refusal :untrusted-text
+                 :tool-result)
+               (mapcar #'content-block-kind blocks)))
+    (is (string= "hello" (audio-block-transcript (first blocks))))
+    (is (= 1 (length (video-block-frames (second blocks)))))
+    (is (string= "summary" (document-block-text-extraction (third blocks))))
+    (is (equal '(:ok t) (json-block-value (fourth blocks))))
+    (is (string= "cannot" (refusal-block-text (fifth blocks))))
+    (is (string= "external" (untrusted-text-block-text (sixth blocks))))
+    (is (string= "ok" (content-block-text (seventh blocks)))))
+  (let ((capability (make-model-capability
+                     :model "m"
+                     :supports-audio-p t
+                     :supports-video-p nil
+                     :supports-documents-p t)))
+    (is (model-capability-supports-audio-p capability))
+    (is (not (model-capability-supports-video-p capability)))
+    (is (model-capability-supports-documents-p capability))
+    (is (member :audio (model-capability-features capability)))
+    (is (not (member :video (model-capability-features capability))))
+    (is (member :documents (getf (model-capability-plist capability)
+                                 :features)))))
+
+(test m25m-rfc0002-provider-extended-block-payloads-and-fail-closed
+  (let* ((document (make-document-block "attachment://doc"
+                                        :media-type "application/pdf"
+                                        :filename "report.pdf"
+                                        :data "JVBERg=="))
+         (json (make-json-block '(:ticker "AAPL")))
+         (refusal (make-refusal-block "cannot"))
+         (untrusted (make-untrusted-text-block "external" :source "web")))
+    (with-mock-server (server
+                       (lambda (request stream)
+                         (declare (ignore request))
+                         (mock-write-response
+                          stream :status 200
+                          :headers '(("Content-Type" . "application/json"))
+                          :body "{\"model\":\"deepseek-chat\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"}],\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}")))
+      (let ((provider (%deepseek-provider :server server)))
+        (provider-complete
+         provider
+         (make-completion-request
+          :model "deepseek-chat"
+          :messages (list (make-user-message-from-blocks
+                           (list document json refusal untrusted)))))
+        (let* ((wire (%request-json (first (mock-server-requests server))))
+               (user (first (json-array-items (%json-get wire "messages"))))
+               (parts (json-array-items (%json-get user "content"))))
+          (is (= 4 (length parts)))
+          (is (string= "document" (%json-get (first parts) "type")))
+          (is (string= "report.pdf" (%json-get (first parts) "title")))
+          (is (string= "text" (%json-get (second parts) "type")))
+          (is (search "AAPL" (%json-get (second parts) "text")))
+          (is (string= "text" (%json-get (third parts) "type")))
+          (is (string= "cannot" (%json-get (third parts) "text")))
+          (is (string= "text" (%json-get (fourth parts) "type")))
+          (is (string= "external" (%json-get (fourth parts) "text"))))
+        (let ((audio (make-audio-block "attachment://audio" :format "wav"
+                                       :data "UklGRg==")))
+          (handler-case
+              (progn
+                (provider-complete
+                 provider
+                 (make-completion-request
+                  :model "deepseek-chat"
+                  :messages (list (make-user-message-from-blocks (list audio)))))
+                (fail "Expected unsupported DeepSeek audio block."))
+            (provider-invalid-request-error (condition)
+              (is (eq :unsupported-content-block (provider-error-code condition)))))))))
+  (with-mock-server (server
+                     (lambda (request stream)
+                       (declare (ignore request))
+                       (mock-write-response
+                        stream :status 200
+                        :headers '(("Content-Type" . "application/json"))
+                        :body (%openai-json-response :content "ok" :model "gpt-test"))))
+    (let ((provider (%openai-provider :server server))
+          (document (make-document-block "attachment://doc"
+                                         :media-type "application/pdf"
+                                         :filename "report.pdf"
+                                         :data "JVBERg=="))
+          (audio (make-audio-block "attachment://audio"
+                                   :media-type "audio/wav"
+                                   :format "wav"
+                                   :data "UklGRg=="))
+          (json (make-json-block '(:ticker "AAPL")))
+          (untrusted (make-untrusted-text-block "external" :source "web")))
+      (provider-complete
+       provider
+       (make-completion-request
+        :model "gpt-test"
+        :messages (list (make-user-message-from-blocks
+                         (list document audio json untrusted)))))
+      (let* ((wire (%request-json (first (mock-server-requests server))))
+             (user (first (json-array-items (%json-get wire "messages"))))
+             (parts (json-array-items (%json-get user "content"))))
+        (is (= 4 (length parts)))
+        (is (string= "file" (%json-get (first parts) "type")))
+        (is (string= "report.pdf" (%json-get (first parts) "file" "filename")))
+        (is (string= "input_audio" (%json-get (second parts) "type")))
+        (is (string= "wav"
+                     (%json-get (second parts) "input_audio" "format")))
+        (is (string= "UklGRg=="
+                     (%json-get (second parts) "input_audio" "data")))
+        (is (string= "text" (%json-get (third parts) "type")))
+        (is (search "AAPL" (%json-get (third parts) "text")))
+        (is (string= "text" (%json-get (fourth parts) "type")))
+        (is (string= "external" (%json-get (fourth parts) "text"))))
+      (handler-case
+          (progn
+            (provider-complete
+             provider
+             (make-completion-request
+              :model "gpt-test"
+              :messages
+              (list (make-user-message-from-blocks
+                     (list (make-video-block
+                            (list (make-video-frame
+                                   0 (make-image-block "attachment://frame")))))))))
+            (fail "Expected unsupported OpenAI video block."))
+        (provider-invalid-request-error (condition)
+          (is (eq :unsupported-content-block (provider-error-code condition)))))
+      (handler-case
+          (progn
+            (provider-complete
+             provider
+             (make-completion-request
+              :model "gpt-test"
+              :messages
+              (list (make-user-message-from-blocks
+                     (list (make-audio-block "attachment://audio"
+                                             :format "wav"))))))
+            (fail "Expected OpenAI audio without data to fail."))
+        (provider-invalid-request-error (condition)
+          (is (eq :unsupported-content-block (provider-error-code condition)))))))
+  (with-mock-server (server
+                     (lambda (request stream)
+                       (declare (ignore request))
+                       (mock-write-response
+                        stream :status 200
+                        :headers '(("Content-Type" . "application/json"))
+                        :body "{\"model\":\"gpt-test\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"refusal\":\"policy refusal\"},\"finish_reason\":\"stop\"}]}")))
+    (let* ((provider (%openai-provider :server server))
+           (response (provider-complete
+                      provider
+                      (make-completion-request
+                       :model "gpt-test"
+                       :messages (list (make-user-message "hi")))))
+           (blocks (message-content-blocks
+                    (completion-response-message response))))
+      (is (= 1 (length blocks)))
+      (is (eq :refusal (content-block-kind (first blocks))))
+      (is (string= "policy refusal" (refusal-block-text (first blocks)))))))

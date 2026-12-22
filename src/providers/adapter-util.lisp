@@ -160,6 +160,48 @@ the parameter's exact symbol."
 (defun %message-text-for-wire (message)
   (or (message-content message) ""))
 
+(defun %unsupported-content-block-error (provider block)
+  (error 'provider-invalid-request-error
+         :provider-id (provider-id provider)
+         :kind :invalid-request
+         :code :unsupported-content-block
+         :message (format nil "Provider ~S does not support ~S content blocks."
+                          (provider-id provider)
+                          (content-block-kind block))))
+
+(defun %json-block-wire-text (block)
+  (json-encode (%lisp-value->json (json-block-value block))))
+
+(defun %message-block-text-for-wire (provider message)
+  "Flatten text-like MESSAGE blocks for wire fields that only accept text.
+
+Unsupported multimodal blocks fail closed instead of being silently dropped."
+  (if (message-content-blocks message)
+      (with-output-to-string (output)
+        (dolist (block (message-content-blocks message))
+          (cond
+            ((or (typep block '<text-block>)
+                 (typep block '<refusal-block>)
+                 (typep block '<untrusted-text-block>))
+             (write-string (content-block-text block) output))
+            ((typep block '<document-block>)
+             (let ((text (document-block-text-extraction block)))
+               (unless text
+                 (%unsupported-content-block-error provider block))
+               (write-string text output)))
+            ((typep block '<audio-block>)
+             (let ((text (audio-block-transcript block)))
+               (unless text
+                 (%unsupported-content-block-error provider block))
+               (write-string text output)))
+            ((typep block '<json-block>)
+             (write-string (%json-block-wire-text block) output))
+            ((typep block '<tool-result-block>)
+             (write-string (content-block-text block) output))
+            (t
+             (%unsupported-content-block-error provider block)))))
+      (or (message-content message) "")))
+
 (defun %require-tool-call-id (message provider)
   (let ((id (message-tool-call-id message)))
     (unless (and (stringp id) (plusp (length id)))

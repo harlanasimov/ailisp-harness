@@ -26,6 +26,15 @@
    (supports-files-p :initarg :supports-files-p
                      :initform nil
                      :reader model-capability-supports-files-p)
+   (supports-audio-p :initarg :supports-audio-p
+                     :initform nil
+                     :reader model-capability-supports-audio-p)
+   (supports-video-p :initarg :supports-video-p
+                     :initform nil
+                     :reader model-capability-supports-video-p)
+   (supports-documents-p :initarg :supports-documents-p
+                         :initform nil
+                         :reader model-capability-supports-documents-p)
    (supports-streaming-v2-p :initarg :supports-streaming-v2-p
                             :initform t
                             :reader model-capability-supports-streaming-v2-p)
@@ -76,6 +85,10 @@ never send undocumented capability flags on the wire."))
                         (cons "supports-reasoning-p" (model-capability-supports-reasoning-p capability))
                         (cons "supports-images-p" (model-capability-supports-images-p capability))
                         (cons "supports-files-p" (model-capability-supports-files-p capability))
+                        (cons "supports-audio-p" (model-capability-supports-audio-p capability))
+                        (cons "supports-video-p" (model-capability-supports-video-p capability))
+                        (cons "supports-documents-p"
+                              (model-capability-supports-documents-p capability))
                         (cons "supports-streaming-v2-p" (model-capability-supports-streaming-v2-p capability))
                         (cons "supports-system-prompt-p" (model-capability-supports-system-prompt-p capability))
                         (cons "supports-temperature-p" (model-capability-supports-temperature-p capability))
@@ -93,6 +106,9 @@ never send undocumented capability flags on the wire."))
                                    (supports-reasoning-p nil)
                                    (supports-images-p nil)
                                    (supports-files-p nil)
+                                   (supports-audio-p nil)
+                                   (supports-video-p nil)
+                                   (supports-documents-p nil)
                                    (supports-streaming-v2-p t)
                                    (supports-system-prompt-p t)
                                    (supports-temperature-p t)
@@ -110,6 +126,9 @@ never send undocumented capability flags on the wire."))
                  :supports-reasoning-p supports-reasoning-p
                  :supports-images-p supports-images-p
                  :supports-files-p supports-files-p
+                 :supports-audio-p supports-audio-p
+                 :supports-video-p supports-video-p
+                 :supports-documents-p supports-documents-p
                  :supports-streaming-v2-p supports-streaming-v2-p
                  :supports-system-prompt-p supports-system-prompt-p
                  :supports-temperature-p supports-temperature-p
@@ -120,6 +139,7 @@ never send undocumented capability flags on the wire."))
 
 (defparameter +model-capability-feature-keywords+
   '(:streaming :streaming-v2 :tools :reasoning :images :files
+    :audio :video :documents
     :system-prompt :temperature :max-tokens :tool-choice :parallel-tool-calls)
   "Feature keywords recognized by MODEL-CAPABILITY-FEATURE-P and routing rules.")
 
@@ -133,6 +153,9 @@ never send undocumented capability flags on the wire."))
     (:reasoning (model-capability-supports-reasoning-p capability))
     (:images (model-capability-supports-images-p capability))
     (:files (model-capability-supports-files-p capability))
+    (:audio (model-capability-supports-audio-p capability))
+    (:video (model-capability-supports-video-p capability))
+    (:documents (model-capability-supports-documents-p capability))
     (:system-prompt (model-capability-supports-system-prompt-p capability))
     (:temperature (model-capability-supports-temperature-p capability))
     (:max-tokens (model-capability-supports-max-tokens-p capability))
@@ -160,6 +183,9 @@ never send undocumented capability flags on the wire."))
         :supports-reasoning-p (model-capability-supports-reasoning-p capability)
         :supports-images-p (model-capability-supports-images-p capability)
         :supports-files-p (model-capability-supports-files-p capability)
+        :supports-audio-p (model-capability-supports-audio-p capability)
+        :supports-video-p (model-capability-supports-video-p capability)
+        :supports-documents-p (model-capability-supports-documents-p capability)
         :supports-streaming-v2-p (model-capability-supports-streaming-v2-p capability)
         :supports-system-prompt-p (model-capability-supports-system-prompt-p capability)
         :supports-temperature-p (model-capability-supports-temperature-p capability)

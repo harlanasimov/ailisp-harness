@@ -228,7 +228,10 @@
         (dolist (block (message-content-blocks message))
           (cond
             ((typep block '<image-block>) (need :images))
-            ((typep block '<file-block>) (need :files))))))
+            ((typep block '<file-block>) (need :files))
+            ((typep block '<audio-block>) (need :audio))
+            ((typep block '<video-block>) (need :video))
+            ((typep block '<document-block>) (need :documents))))))
     (nreverse features)))
 
 (defun %request-feature-p (request operation feature)

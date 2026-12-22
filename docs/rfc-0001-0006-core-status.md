@@ -71,12 +71,12 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Provider-independent message IR and completion protocol | **Partial** | Text, reasoning, image, file, and tool-call blocks are implemented (`src/llm/blocks.lisp`); audio, video, document, refusal, and dedicated structured-JSON block classes are not present. |
+| Provider-independent message IR and completion protocol | **Implemented** | `src/llm/blocks.lisp` implements text, reasoning, image, file, audio (modes/transcript/duration/speaker), video (timestamped image frames), document (source/extraction), structured JSON (value/schema), refusal, untrusted-text, tool-result, and tool-call blocks with validation, copying, digest/freezing, stream assembly, recorded-fixture round-trips, and session serialization. |
 | Tool calling protocol | **Partial** | Tool definitions/calls/results, correlation IDs, parallel tool calls in the agent loop, and capability metadata are implemented. `completion-request` does not expose a per-request tool-choice control; tool-choice/parallel support is advertised through model capabilities. |
 | Streaming v2 | **Implemented** | Typed stream events, deltas, finish/usage, cancellation, provider streaming adapters (`src/llm/stream.lisp`, `src/providers/`). |
 | Retry, timeout, cancellation, error taxonomy | **Implemented** | Retry classification/backoff, timeout/deadline handling, cancellation, stable provider error kinds (`src/llm/retry.lisp`, `src/llm/errors.lisp`, tests `llm-retry-tests.lisp`). |
-| Routing, fallback, capability catalog, middleware, token/cost accounting, telemetry | **Implemented** | Route selection, fallback, model capability descriptors, middleware chain, usage/cost metadata, observability instrumentation (M31). Model aliases and a dedicated circuit breaker are not implemented. |
-| Concrete providers | **Partial** | DeepSeek Messages (`src/providers/deepseek.lisp`) and generic OpenAI-compatible HTTP/SSE (`src/providers/openai-compatible.lisp`) adapters exist. Anthropic and Gemini adapters are not implemented. |
+| Routing, fallback, capability catalog, middleware, token/cost accounting, telemetry | **Implemented** | Route selection, fallback, model capability descriptors (including images/files/audio/video/documents features), middleware chain, usage/cost metadata, observability instrumentation (M31). Model aliases and a dedicated circuit breaker are not implemented. |
+| Concrete providers | **Partial** | DeepSeek Messages (`src/providers/deepseek.lisp`) and generic OpenAI-compatible HTTP/SSE (`src/providers/openai-compatible.lisp`) adapters exist. DeepSeek maps text/image/file/document/refusal/untrusted/JSON blocks and rejects unsupported audio/video blocks fail-closed; OpenAI-compatible maps text/image/file/document/input_audio/refusal/untrusted/JSON blocks, parses response refusal fields, and rejects unsupported video/audio-without-data blocks fail-closed. Anthropic and Gemini adapters are not implemented. |
 | Transport and protocol versioning | **Implemented** | HTTP/SSE transport abstraction with injectable transport/live-provider opt-in tests; provider request/response validation is fail-closed. |
 
 ## RFC-0003: Agent Runtime and Context Management — core implemented, task lifecycle simplified
@@ -128,14 +128,14 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 
 ## Verification baseline
 
-The latest full quality gate recorded before this documentation audit was
-`./scripts/check.sh` with:
+The latest full quality gate (`./scripts/check.sh`) recorded:
 
 - SBCL/ASDF compilation with zero compiler warnings.
-- 8647 FiveAM checks: 8645 passed, 2 opt-in live-provider skips, 0 failures.
-- M35 suite: 339 checks; architecture boundary suite: 445 checks; 6 Emacs ERT tests.
-- Release, CLI, coverage, and documentation consistency checks passed.
+- 8702 FiveAM checks: 8700 passed, 2 opt-in live-provider skips, 0 failures.
+- M31 gateway suite: 278 checks; M35 suite: 339 checks; architecture boundary
+  suite: 445 checks; 6 Emacs ERT tests.
+- Documentation consistency check (16 headings, 11 code blocks, 62 relative
+  links), release, CLI, benchmark/stability, and coverage (~66.5%) checks passed.
 
-This audit is documentation-only; no runtime interfaces were changed. Run
-`./scripts/check-docs.sh` after documentation changes and `./scripts/check.sh`
-for the complete quality gate.
+Run `./scripts/check-docs.sh` after documentation changes and
+`./scripts/check.sh` for the complete quality gate.

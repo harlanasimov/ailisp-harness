@@ -1,7 +1,8 @@
 (in-package #:lisp-harness.llm)
 
 (defparameter +content-block-types+
-  '(:text :reasoning :image :file :tool-call)
+  '(:text :reasoning :image :file :audio :video :document :json
+    :refusal :untrusted-text :tool-result :tool-call)
   "Closed set of content block types supported by the v2 stream protocol.")
 
 (defun stream-event-kind (event)

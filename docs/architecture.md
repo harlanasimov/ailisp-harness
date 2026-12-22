@@ -49,7 +49,7 @@ session-level chat**:
 | RFC | Core status | Implemented core in current code | Partial or deferred areas |
 | --- | --- | --- | --- |
 | RFC-0001 Architecture | **Core implemented** | Small kernel/context/services/typed events/config/introspection, plugins, model gateway, agent/tools, session persistence/replay, security/execution, observability, CLI/control/Emacs | Memory/knowledge layers (M36/RFC-0007), DSL (M37), identity/governance (M39), image lifecycle/deployment/HA (M40), optional relational persistence (plan only) |
-| RFC-0002 Gateway/provider | **Core implemented, partial surface** | Provider-independent message/request/streaming v2 protocol, tool calling, retries/timeouts/cancellation, routing/fallback, capability catalog, middleware, accounting/telemetry, DeepSeek Messages + OpenAI-compatible adapters | Audio/video/document/refusal/structured-JSON block classes, per-request tool-choice control, Anthropic/Gemini adapters, model aliases, dedicated circuit breaker |
+| RFC-0002 Gateway/provider | **Core implemented, partial surface** | Provider-independent message/request/streaming v2 protocol, text/reasoning/image/file/audio/video/document/JSON/refusal/untrusted-text/tool-result/tool-call blocks, tool calling, retries/timeouts/cancellation, routing/fallback, capability catalog (including audio/video/documents), middleware, accounting/telemetry, DeepSeek Messages + OpenAI-compatible adapters with fail-closed unsupported-block handling | Per-request tool-choice control, Anthropic/Gemini adapters, model aliases, dedicated circuit breaker; DeepSeek native audio/video generation unsupported; no incremental multimodal stream deltas |
 | RFC-0003 Runtime/context | **Core implemented, partial task model** | Agent definitions/instances/runs, event-sourced loop/trace, tools, context governance/compaction, budgets, pause/resume, checkpoints/recovery, handoff/delegation, middleware/scheduler | Full RFC task lifecycle states (`:created :queued :assigned :running :waiting :paused :failed`) and full `<task-result>`; advanced selection; PostgreSQL persistence |
 | RFC-0004 Plugin lifecycle | **Core implemented, ecosystem partial** | Manifest/schema/compatibility/dependencies, explicit resolve/install/dispose/health/migrate/upgrade, transactional replacement, services/effects/scopes/events/config/secret refs, local plugin store/management | External plugin protocol/trust/signing/marketplace, plugin DSL (M37), persisted relational plugin registry |
 | RFC-0005 Orchestration | **Foundational core implemented, advanced strategies partial** | Versioned agent descriptors/registry, task DAG/store, scheduler, message router, handoffs, supervisor/restore, hierarchical budgets, coordinator/cancellation, sequential and versioned DAG workflows, durable projections | Agent groups, unified coordination strategy interface, debate/review, blackboard/shared context, result aggregation/conflict resolution, load/security/budget-aware selection |
@@ -583,7 +583,11 @@ bypassing the tool/security pipeline:
   attachment data;
 - DeepSeek user payloads encode text/image/document blocks (`source` base64 or
   URL) and OpenAI-compatible user payloads encode `text`/`image_url`/`file`
-  parts (data URIs or textual file fallback);
+  parts (data URIs or textual file fallback); the RFC-0002 block extension adds
+  DeepSeek document/refusal/untrusted/JSON text mapping and fail-closed
+  audio/video rejection, plus OpenAI-compatible document/file and
+  `input_audio` mapping, refusal response parsing, and fail-closed
+  video/audio-without-data rejection;
 - runtime/profile attachment bounds and store injection (`runtime-attachment-store`),
   effective-config/schema/diagnostics reporting, built-in guarded `read_image`,
   CLI `--image`/`--file` ingestion with `attachment.ingested` events, and
@@ -1545,8 +1549,16 @@ fault/replay test support, but does not depend on any concrete LLM HTTP API.
   `<text-block>` (`text-block-text`), `<reasoning-block>`
   (`reasoning-block-text`), `<image-block>` (`uri`, optional `media-type`,
   `alt-text`), `<file-block>` (`uri`, optional `media-type`, `name`, `size`,
-  `digest`), and `<tool-call-block>` (`tool-call`). `copy-content-block` copies
-  a block; malformed blocks signal `invalid-llm-message`.
+  `digest`), `<audio-block>` (uri/media-type/format/mode, optional transcript,
+  duration, speaker-id, data), `<video-block>` (ordered timestamped
+  `<video-frame>` image frames), `<document-block>` (source/media-type/filename/
+  size/digest/text-extraction/data), `<json-block>` (JSON-safe value/schema),
+  `<refusal-block>`, `<untrusted-text-block>` (text/source), `<tool-result-block>`
+  (tool-call-id/name/content/is-error/metadata), and `<tool-call-block>`
+  (`tool-call`). Message-role validation keeps reasoning/tool-call/tool-result
+  blocks out of user messages, rejects blocks on system/developer messages, and
+  allows text/multimodal/tool-result blocks on tool messages. `copy-content-block`
+  copies a block; malformed blocks signal `invalid-llm-message`.
 - `<token-usage>` carries optional `prompt-tokens`, `completion-tokens`, and
   computed or explicit `total-tokens`. Constructed with `make-token-usage`.
 - `<completion-request>` carries `model` (non-empty string), non-empty
@@ -1572,8 +1584,10 @@ All constructors validate their inputs and signal `invalid-llm-message`,
   `stream-event-kind` returns a stable keyword per chunk type.
 - Closed chunk protocol:
   - `<block-start>` (`block-index`, `block-type`, optional `metadata`) opens a
-    numbered block of type `:text`, `:reasoning`, `:image`, `:file`, or
-    `:tool-call`;
+    numbered block of type `:text`, `:reasoning`, `:image`, `:file`, `:audio`,
+    `:video`, `:document`, `:json`, `:refusal`, `:untrusted-text`,
+    `:tool-result`, or `:tool-call`; explicit-block types are delivered whole at
+    `<block-end>` (no incremental modality deltas yet);
   - `<block-end>` (`block-index`, `block-type`, optional `content-block`) closes
     it and supplies complete content for image/file blocks (or overrides built
     content);
@@ -3680,14 +3694,15 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
 - `<model-capability>` adds advisory boolean flags
   `supports-streaming-v2-p`, `supports-system-prompt-p`,
   `supports-temperature-p`, `supports-max-tokens-p`,
-  `supports-tool-choice-p`, and `supports-parallel-tool-calls-p` (validated,
+  `supports-tool-choice-p`, `supports-parallel-tool-calls-p`,
+  `supports-audio-p`, `supports-video-p`, and `supports-documents-p` (validated,
   defaulting conservative for existing catalog entries). `model-capability-feature-p`
   maps feature keywords to flags, `model-capability-features` returns supported
   features, and `model-capability-plist` emits the safe descriptor.
   `+model-capability-feature-keywords+` defines the supported feature vocabulary.
 - `provider-adapter-features` reports adapter-level features (`:streaming`,
-  `:streaming-v2`, tools/system/temperature/max-tokens/images/files for HTTP
-  adapters; OpenAI-compatible adds `:reasoning-effort` when configured).
+  `:streaming-v2`, tools/system/temperature/max-tokens/images/files/documents
+  for HTTP adapters; OpenAI-compatible adds `:reasoning-effort` when configured).
   `provider-capability-catalog` composes provider-id/kind/default-model/safe
   summary, credential availability, adapter features, model descriptors, model
   count, and merged features. Routing providers include their safe target/
@@ -4260,12 +4275,16 @@ provider, CLI, and built-in tool pipeline:
   kind/media/limits/count/total. `attachment->image-block`/`file-block` embed
   base64 `:data` unless `:include-data nil`.
 - **Content model:** `<image-block>`/`<file-block>` gained an optional non-empty
-  base64 `data` slot; user messages accept ordered text/image/file blocks;
-  system/developer/tool messages still reject blocks. Session snapshot encoding,
-  recorded/fake providers, and request digests preserve `:data` when present
-  (omitted when NIL to keep existing fixtures/digests stable). The embedded
-  base64 payload is bounded by the attachment store limits but is duplicated in
-  session logs/blocks and inflates wire/session size by roughly 4/3.
+  base64 `data` slot; the extended RFC-0002 block set now also includes audio,
+  video frames, document, JSON, refusal, untrusted-text, and tool-result blocks.
+  User messages accept text/multimodal/JSON/untrusted blocks (not
+  reasoning/tool-call/tool-result), assistant messages accept the full block
+  set, tool messages accept text/multimodal/tool-result blocks, and
+  system/developer messages reject blocks. Session snapshot encoding,
+  recorded/fake providers, stream assembly, message role validation, and request
+  digests preserve the new blocks. The embedded base64 payload is bounded by the
+  attachment store limits but is duplicated in session logs/blocks and inflates
+  wire/session size by roughly 4/3.
 - **Provider payloads:** the DeepSeek adapter encodes user content blocks as
   `text`/`image`/`document` JSON entries using base64 `source` when inline data
   exists, otherwise URL `source`; existing assistant block encoding is shared
@@ -4718,9 +4737,13 @@ for provider errors).
   Credentials are resolved through environment, profile secret references, or
   in-memory credential providers, and resolved secrets are transient in memory
   and redacted from errors/diagnostics. Core content blocks cover text,
-  reasoning, image, file, and tool calls; audio, video, document, refusal, and
-  dedicated structured-JSON blocks are not implemented, and DeepSeek reasoning
-  blocks are not replayed back to the API without provider signatures.
+  reasoning, image, file, audio, video, document, structured JSON, refusal,
+  untrusted text, tool result, and tool call. Provider adapters map supported
+  blocks and fail closed for unsupported ones: DeepSeek rejects audio/video,
+  while OpenAI-compatible maps input audio with inline data, files/documents,
+  refusal/untrusted/JSON text fallbacks, and rejects video/audio without data.
+  DeepSeek reasoning blocks are not replayed back to the API without provider
+  signatures, and no provider streams incremental multimodal deltas.
 - Tool handler timeout enforcement is SBCL-specific
   (`sb-ext:with-timeout`); process timeout/cancellation and process-tree cleanup
   use SBCL subprocess APIs. Streaming is cooperative: cancellation is checked at

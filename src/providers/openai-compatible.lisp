@@ -123,7 +123,62 @@ always resolved from a credential reference, never from raw secret strings."
                (or (file-block-media-type block) "application/octet-stream")
                (or (file-block-size block) 0)))))
 
-(defun %openai-user-content (message)
+(defun %openai-document-part (block)
+  (if (document-block-data block)
+      (make-json-object
+       (list (cons "type" "file")
+             (cons "file"
+                   (make-json-object
+                    (list (cons "filename"
+                                (or (document-block-filename block) "document.bin"))
+                          (cons "file_data"
+                                (format nil "data:~A;base64,~A"
+                                        (or (document-block-media-type block)
+                                            "application/octet-stream")
+                                        (document-block-data block))))))))
+      (%openai-text-part
+       (or (document-block-text-extraction block)
+           (format nil "[document: ~A (~A, ~D bytes)]"
+                   (or (document-block-filename block) "document")
+                   (or (document-block-media-type block) "application/octet-stream")
+                   (or (document-block-size block) 0))))))
+
+(defun %openai-audio-format (block)
+  (or (audio-block-format block)
+      (let ((media-type (string-downcase (or (audio-block-media-type block) ""))))
+        (cond
+          ((search "wav" media-type) "wav")
+          ((or (search "mpeg" media-type) (search "mp3" media-type)) "mp3")
+          ((search "pcm" media-type) "pcm")
+          ((search "opus" media-type) "opus")
+          ((search "flac" media-type) "flac")
+          (t nil)))))
+
+(defun %openai-audio-part (provider block)
+  (unless (and (audio-block-data block)
+               (member (audio-block-mode block) '(:input :transcription) :test #'eq))
+    (%unsupported-content-block-error provider block))
+  (let ((format (%openai-audio-format block)))
+    (unless format
+      (%unsupported-content-block-error provider block))
+    (make-json-object
+     (list (cons "type" "input_audio")
+           (cons "input_audio"
+                 (make-json-object
+                  (list (cons "data" (audio-block-data block))
+                        (cons "format" format))))))))
+
+(defun %openai-textual-block-part (block)
+  (%openai-text-part
+   (cond
+     ((or (typep block '<refusal-block>)
+          (typep block '<untrusted-text-block>))
+      (content-block-text block))
+     ((typep block '<json-block>)
+      (%json-block-wire-text block))
+     (t (content-block-text block)))))
+
+(defun %openai-user-content (provider message)
   (let ((blocks (message-content-blocks message))
         (text (%message-text-for-wire message)))
     (if blocks
@@ -139,17 +194,39 @@ always resolved from a credential reference, never from raw secret strings."
               ((typep block '<image-block>)
                (push (%openai-image-part block) parts))
               ((typep block '<file-block>)
-               (push (%openai-file-part block) parts))))
+               (push (%openai-file-part block) parts))
+              ((typep block '<document-block>)
+               (push (%openai-document-part block) parts))
+              ((typep block '<audio-block>)
+               (push (%openai-audio-part provider block) parts))
+              ((or (typep block '<refusal-block>)
+                   (typep block '<untrusted-text-block>)
+                   (typep block '<json-block>))
+               (push (%openai-textual-block-part block) parts))
+              (t
+               (%unsupported-content-block-error provider block))))
           (make-json-array (nreverse parts)))
         text)))
 
-(defun %openai-assistant-content-text (message)
+(defun %openai-assistant-content-text (provider message)
   (let ((blocks (message-content-blocks message)))
     (if blocks
         (with-output-to-string (output)
           (dolist (block blocks)
-            (when (typep block '<text-block>)
-              (write-string (text-block-text block) output))))
+            (cond
+              ((typep block '<text-block>)
+               (write-string (text-block-text block) output))
+              ((typep block '<reasoning-block>)
+               nil)
+              ((typep block '<tool-call-block>)
+               nil)
+              ((or (typep block '<refusal-block>)
+                   (typep block '<untrusted-text-block>))
+               (write-string (content-block-text block) output))
+              ((typep block '<json-block>)
+               (write-string (%json-block-wire-text block) output))
+              (t
+               (%unsupported-content-block-error provider block)))))
         (%message-text-for-wire message))))
 
 (defun %openai-assistant-tool-calls (message)
@@ -167,10 +244,10 @@ always resolved from a credential reference, never from raw secret strings."
                                (cons "content" (%message-text-for-wire message)))))
       ((eq role :user)
        (make-json-object (list (cons "role" "user")
-                               (cons "content" (%openai-user-content message)))))
+                               (cons "content" (%openai-user-content provider message)))))
       ((eq role :assistant)
        (let* ((tool-calls (%openai-assistant-tool-calls message))
-              (content (%openai-assistant-content-text message))
+              (content (%openai-assistant-content-text provider message))
               (entries (list (cons "role" "assistant"))))
          (if (or (plusp (length content)) (null tool-calls))
              (push (cons "content" content) entries)
@@ -184,7 +261,7 @@ always resolved from a credential reference, never from raw secret strings."
        (make-json-object
         (list (cons "role" "tool")
               (cons "tool_call_id" (%require-tool-call-id message provider))
-              (cons "content" (%message-text-for-wire message)))))
+              (cons "content" (%message-block-text-for-wire provider message)))))
       (t
        (error 'provider-invalid-request-error
               :provider-id (provider-id provider)
@@ -478,6 +555,15 @@ always resolved from a credential reference, never from raw secret strings."
                                                :secret secret))
               (when (plusp (length reasoning))
                 (push (make-reasoning-block reasoning) blocks))))
+          (let ((refusal (json-object-get payload "refusal")))
+            (unless (%json-null-p refusal)
+              (unless (stringp refusal)
+                (%provider-unexpected-response provider
+                                               "Provider refusal content must be a string."
+                                               :code :malformed-response
+                                               :secret secret))
+              (when (plusp (length refusal))
+                (push (make-refusal-block refusal) blocks))))
           (let ((content (%openai-content-text provider
                                                (json-object-get payload "content")
                                                :secret secret)))

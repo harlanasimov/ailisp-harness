@@ -132,6 +132,54 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:file-block-size
    #:file-block-digest
    #:file-block-data
+   #:+audio-block-modes+
+   #:<audio-block>
+   #:make-audio-block
+   #:audio-block-uri
+   #:audio-block-media-type
+   #:audio-block-format
+   #:audio-block-mode
+   #:audio-block-transcript
+   #:audio-block-duration
+   #:audio-block-speaker-id
+   #:audio-block-data
+   #:<video-frame>
+   #:make-video-frame
+   #:video-frame-timestamp
+   #:video-frame-image
+   #:video-frame-metadata
+   #:<video-block>
+   #:make-video-block
+   #:video-block-frames
+   #:video-block-duration
+   #:video-block-uri
+   #:<document-block>
+   #:make-document-block
+   #:document-block-uri
+   #:document-block-media-type
+   #:document-block-filename
+   #:document-block-size
+   #:document-block-digest
+   #:document-block-text-extraction
+   #:document-block-data
+   #:<json-block>
+   #:make-json-block
+   #:json-block-value
+   #:json-block-schema
+   #:<refusal-block>
+   #:make-refusal-block
+   #:refusal-block-text
+   #:<untrusted-text-block>
+   #:make-untrusted-text-block
+   #:untrusted-text-block-text
+   #:untrusted-text-block-source
+   #:<tool-result-block>
+   #:make-tool-result-block
+   #:tool-result-block-tool-call-id
+   #:tool-result-block-name
+   #:tool-result-block-content
+   #:tool-result-block-error-p
+   #:tool-result-block-metadata
    #:<tool-call-block>
    #:make-tool-call-block
    #:tool-call-block-tool-call
@@ -337,6 +385,9 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:model-capability-supports-reasoning-p
    #:model-capability-supports-images-p
    #:model-capability-supports-files-p
+   #:model-capability-supports-audio-p
+   #:model-capability-supports-video-p
+   #:model-capability-supports-documents-p
    #:model-capability-supports-streaming-v2-p
    #:model-capability-supports-system-prompt-p
    #:model-capability-supports-temperature-p

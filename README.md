@@ -313,7 +313,7 @@ lisp-harness/
 - This early version focuses on session-level chat: cross-session memory,
   long-term project management, and personal knowledge bases are not implemented
   (planned for RFC-0007 / M36). RFC-0001–RFC-0006 core paths are implemented
-  with partial/deferred areas such as audio/video content blocks,
+  with partial/deferred areas such as per-request tool-choice control,
   Anthropic/Gemini adapters, advanced multi-agent collaboration patterns,
   capability delegation, container/remote-worker backends, and relational
   persistence; see the

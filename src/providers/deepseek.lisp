@@ -115,33 +115,69 @@ environment reference is DEEPSEEK_API_KEY."
     (when (file-block-name block)
       (list (cons "title" (file-block-name block)))))))
 
-(defun %deepseek-assistant-content-block (block)
+(defun %deepseek-document-content-block (block)
+  (make-json-object
+   (append
+    (list (cons "type" "document")
+          (cons "source" (%deepseek-media-source
+                          (document-block-uri block)
+                          (document-block-media-type block)
+                          (document-block-data block))))
+    (when (document-block-media-type block)
+      (list (cons "media_type" (document-block-media-type block))))
+    (when (document-block-filename block)
+      (list (cons "title" (document-block-filename block)))))))
+
+(defun %deepseek-text-content-block (text)
+  (make-json-object (list (cons "type" "text")
+                          (cons "text" text))))
+
+(defun %deepseek-json-content-block (block)
+  (%deepseek-text-content-block (%json-block-wire-text block)))
+
+(defun %deepseek-assistant-content-block (provider block)
   (cond
     ((typep block '<text-block>)
-     (make-json-object (list (cons "type" "text")
-                             (cons "text" (text-block-text block)))))
+     (%deepseek-text-content-block (text-block-text block)))
     ((typep block '<tool-call-block>)
      (%deepseek-tool-use-block (tool-call-block-tool-call block)))
     ((typep block '<image-block>)
      (%deepseek-image-content-block block))
     ((typep block '<file-block>)
      (%deepseek-file-content-block block))
+    ((typep block '<document-block>)
+     (%deepseek-document-content-block block))
+    ((typep block '<json-block>)
+     (%deepseek-json-content-block block))
+    ((typep block '<refusal-block>)
+     (%deepseek-text-content-block (refusal-block-text block)))
+    ((typep block '<untrusted-text-block>)
+     (%deepseek-text-content-block (untrusted-text-block-text block)))
     ((typep block '<reasoning-block>)
      nil)
-    (t nil)))
+    (t
+     (%unsupported-content-block-error provider block))))
 
-(defun %deepseek-user-content-block (block)
+(defun %deepseek-user-content-block (provider block)
   (cond
     ((typep block '<text-block>)
-     (make-json-object (list (cons "type" "text")
-                             (cons "text" (text-block-text block)))))
+     (%deepseek-text-content-block (text-block-text block)))
     ((typep block '<image-block>)
      (%deepseek-image-content-block block))
     ((typep block '<file-block>)
      (%deepseek-file-content-block block))
-    (t nil)))
+    ((typep block '<document-block>)
+     (%deepseek-document-content-block block))
+    ((typep block '<json-block>)
+     (%deepseek-json-content-block block))
+    ((typep block '<refusal-block>)
+     (%deepseek-text-content-block (refusal-block-text block)))
+    ((typep block '<untrusted-text-block>)
+     (%deepseek-text-content-block (untrusted-text-block-text block)))
+    (t
+     (%unsupported-content-block-error provider block))))
 
-(defun %deepseek-user-message-json (message)
+(defun %deepseek-user-message-json (provider message)
   (let* ((blocks (message-content-blocks message))
          (text (%message-text-for-wire message)))
     (if blocks
@@ -149,12 +185,11 @@ environment reference is DEEPSEEK_API_KEY."
               (has-text-block
                 (some (lambda (block) (typep block '<text-block>)) blocks)))
           (when (and (plusp (length text)) (not has-text-block))
-            (push (make-json-object (list (cons "type" "text")
-                                          (cons "text" text)))
+            (push (%deepseek-user-content-block
+                   provider (make-text-block text))
                   encoded))
           (dolist (block blocks)
-            (let ((value (%deepseek-user-content-block block)))
-              (when value (push value encoded))))
+            (push (%deepseek-user-content-block provider block) encoded))
           (make-json-object
            (list (cons "role" "user")
                  (cons "content" (make-json-array (nreverse encoded))))))
@@ -162,20 +197,19 @@ environment reference is DEEPSEEK_API_KEY."
          (list (cons "role" "user")
                (cons "content" text))))))
 
-(defun %deepseek-assistant-message-json (message)
+(defun %deepseek-assistant-message-json (provider message)
   (let* ((blocks (message-content-blocks message))
          (tool-calls (message-tool-calls message)))
     (if (or blocks tool-calls)
         (let ((encoded '()))
           (if blocks
               (dolist (block blocks)
-                (let ((value (%deepseek-assistant-content-block block)))
+                (let ((value (%deepseek-assistant-content-block provider block)))
                   (when value (push value encoded))))
               (progn
                 (let ((content (%message-text-for-wire message)))
                   (when (plusp (length content))
-                    (push (make-json-object
-                           (list (cons "type" "text") (cons "text" content)))
+                    (push (%deepseek-text-content-block content)
                           encoded)))
                 (dolist (call tool-calls)
                   (push (%deepseek-tool-use-block call) encoded))))
@@ -195,9 +229,9 @@ environment reference is DEEPSEEK_API_KEY."
                ((member (message-role message) '(:system :developer) :test #'eq)
                 nil)
                ((eq (message-role message) :user)
-                (push (%deepseek-user-message-json message) encoded))
+                (push (%deepseek-user-message-json provider message) encoded))
                ((eq (message-role message) :assistant)
-                (push (%deepseek-assistant-message-json message)
+                (push (%deepseek-assistant-message-json provider message)
                       encoded))
                ((eq (message-role message) :tool)
                 (let ((tool-messages (list message)))
@@ -209,7 +243,9 @@ environment reference is DEEPSEEK_API_KEY."
                                      (make-json-object
                                       (list (cons "type" "tool_result")
                                             (cons "tool_use_id" id)
-                                            (cons "content" (%message-text-for-wire tool-message))))))
+                                            (cons "content"
+                                                  (%message-block-text-for-wire
+                                                   provider tool-message))))))
                                  (nreverse tool-messages))))
                     (push (make-json-object
                            (list (cons "role" "user")

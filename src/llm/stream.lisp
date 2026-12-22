@@ -232,7 +232,8 @@ INVALID-STREAM-EVENT fail-closed."
                                        (stream-block-entry-index entry)))
            (make-tool-call-block :id id :name name
                                  :arguments (%stream-block-entry-arguments entry))))
-        ((:image :file)
+        ((:image :file :audio :video :document :json
+          :refusal :untrusted-text :tool-result)
          (%invalid-stream-sequence "Block index ~D of type ~S requires a content block at BLOCK-END."
                                    (stream-block-entry-index entry) type))
         (otherwise

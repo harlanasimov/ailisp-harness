@@ -200,6 +200,56 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
                            :size (getf body :size)
                            :digest (getf body :digest)
                            :data (getf body :data)))
+         (:audio-block
+          (make-audio-block (getf body :uri)
+                            :media-type (getf body :media-type)
+                            :format (getf body :format)
+                            :mode (getf body :mode :input)
+                            :transcript (getf body :transcript)
+                            :duration (getf body :duration)
+                            :speaker-id (getf body :speaker-id)
+                            :data (getf body :data)))
+         (:video-block
+          (make-video-block
+           (mapcar (lambda (frame)
+                     (if (typep frame '<video-frame>)
+                         frame
+                         (make-video-frame
+                          (getf frame :timestamp)
+                          (%normalize-fake-content-block provider
+                                                         (getf frame :image))
+                          :metadata (getf frame :metadata))))
+                   (getf body :frames))
+           :duration (getf body :duration)
+           :uri (getf body :uri)))
+         (:document-block
+          (make-document-block (getf body :uri)
+                               :media-type (getf body :media-type)
+                               :filename (getf body :filename)
+                               :size (getf body :size)
+                               :digest (getf body :digest)
+                               :text-extraction (getf body :text-extraction)
+                               :data (getf body :data)))
+         (:json-block
+          (make-json-block (getf body :value)
+                           :schema (getf body :schema)))
+         (:refusal-block
+          (make-refusal-block (getf body :text)))
+         (:untrusted-text-block
+          (make-untrusted-text-block (getf body :text)
+                                     :source (getf body :source)))
+         (:tool-result-block
+          (make-tool-result-block
+           :tool-call-id (getf body :tool-call-id)
+           :name (getf body :name)
+           :content (let ((content (getf body :content)))
+                      (if (stringp content)
+                          content
+                          (mapcar (lambda (nested)
+                                    (%normalize-fake-content-block provider nested))
+                                  content)))
+           :is-error (getf body :is-error nil)
+           :metadata (getf body :metadata)))
          (:tool-call-block
           (make-tool-call-block :tool-call (getf body :tool-call)
                                 :id (getf body :id)
