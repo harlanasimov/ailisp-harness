@@ -87,6 +87,18 @@
 (define-condition mcp-payload-too-large (integration-payload-too-large) ()
   (:documentation "Signaled when MCP payloads exceed configured limits."))
 
+(define-condition mcp-authorization-error (mcp-error) ()
+  (:documentation "Signaled when MCP remote authorization/token acquisition fails."))
+
+(define-condition mcp-capability-error (mcp-error) ()
+  (:documentation "Base condition for disabled or unsupported MCP client capabilities."))
+
+(define-condition mcp-sampling-error (mcp-capability-error) ()
+  (:documentation "Signaled when MCP sampling requests are disabled, invalid, or fail."))
+
+(define-condition mcp-elicitation-error (mcp-capability-error) ()
+  (:documentation "Signaled when an MCP elicitation request is invalid or fails."))
+
 (define-condition lsp-error (integration-error)
   ((server-id :initarg :server-id
               :initform nil
@@ -133,3 +145,9 @@
 
 (define-condition lsp-payload-too-large (integration-payload-too-large) ()
   (:documentation "Signaled when LSP payloads exceed configured limits."))
+
+(define-condition lsp-capability-error (lsp-error) ()
+  (:documentation "Signaled when a language server does not advertise a required capability."))
+
+(define-condition lsp-edit-error (lsp-error) ()
+  (:documentation "Signaled when an LSP workspace/document edit cannot be validated or applied."))

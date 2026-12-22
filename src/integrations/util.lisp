@@ -674,3 +674,41 @@ JSON objects (or empty schemas when absent)."
 
 (defun %deadline-expired-p (deadline)
   (and deadline (>= (get-internal-real-time) deadline)))
+
+(defun %base64-encode-string (text)
+  "Encode TEXT's UTF-8 octets as standard base64 without line breaks."
+  (let* ((octets (sb-ext:string-to-octets text :external-format :utf-8))
+         (alphabet "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+         (length (length octets)))
+    (with-output-to-string (out)
+      (loop for index from 0 below length by 3
+            do (let* ((b0 (aref octets index))
+                      (b1 (if (< (1+ index) length) (aref octets (1+ index)) 0))
+                      (b2 (if (< (+ index 2) length) (aref octets (+ index 2)) 0))
+                      (n (logior (ash b0 16) (ash b1 8) b2)))
+                 (write-char (char alphabet (ldb (byte 6 18) n)) out)
+                 (write-char (char alphabet (ldb (byte 6 12) n)) out)
+                 (write-char (if (< (1+ index) length)
+                                 (char alphabet (ldb (byte 6 6) n))
+                                 #\=)
+                             out)
+                 (write-char (if (< (+ index 2) length)
+                                 (char alphabet (ldb (byte 6 0) n))
+                                 #\=)
+                             out))))))
+
+(defun %form-urlencode (text)
+  "Percent-encode TEXT as UTF-8 application/x-www-form-urlencoded data."
+  (let ((octets (sb-ext:string-to-octets text :external-format :utf-8)))
+    (with-output-to-string (out)
+      (loop for byte across octets
+            for char = (code-char byte)
+            do (if (or (and (>= byte (char-code #\A)) (<= byte (char-code #\Z)))
+                       (and (>= byte (char-code #\a)) (<= byte (char-code #\z)))
+                       (and (>= byte (char-code #\0)) (<= byte (char-code #\9)))
+                       (member char '(#\- #\. #\_ #\~) :test #'char=))
+                   (write-char char out)
+                   (format out "%~2,'0X" byte))))))
+
+(defun %json-boolean-true-p (value)
+  (or (eq value t) (eq value :true)))

@@ -153,6 +153,12 @@
    (prompt-scope :initarg :prompt-scope
                  :initform nil
                  :reader %mcp-manager-prompt-scope)
+   (sampling-handler :initarg :sampling-handler
+                     :initform nil
+                     :reader %mcp-manager-sampling-handler)
+   (elicitation-handler :initarg :elicitation-handler
+                        :initform nil
+                        :reader %mcp-manager-elicitation-handler)
    (registry :initform nil :accessor %mcp-manager-registry)
    (executor :initform nil :accessor %mcp-manager-executor)
    (tool-scope :initform nil :accessor %mcp-manager-tool-scope)
@@ -180,7 +186,8 @@
     (t (error 'invalid-integration-config
               :reason "MCP server configuration must be an <MCP-SERVER-CONFIG> or plist."))))
 
-(defun make-mcp-manager (&key servers http-transport prompt-registry prompt-scope)
+(defun make-mcp-manager (&key servers http-transport prompt-registry prompt-scope
+                               sampling-handler elicitation-handler)
   "Create an <MCP-MANAGER> with optional initial server configurations."
   (when (and http-transport (not (typep http-transport '<http-transport>)))
     (error 'invalid-integration-config
@@ -188,10 +195,18 @@
   (when (and prompt-registry (not (typep prompt-registry '<prompt-section-registry>)))
     (error 'invalid-integration-config
            :reason "MCP manager :PROMPT-REGISTRY must be NIL or a <PROMPT-SECTION-REGISTRY>."))
+  (when (and sampling-handler (not (functionp sampling-handler)))
+    (error 'invalid-integration-config
+           :reason "MCP manager :SAMPLING-HANDLER must be NIL or a function."))
+  (when (and elicitation-handler (not (functionp elicitation-handler)))
+    (error 'invalid-integration-config
+           :reason "MCP manager :ELICITATION-HANDLER must be NIL or a function."))
   (let ((manager (make-instance '<mcp-manager>
                                 :http-transport http-transport
                                 :prompt-registry prompt-registry
                                 :prompt-scope prompt-scope
+                                :sampling-handler sampling-handler
+                                :elicitation-handler elicitation-handler
                                 :mutex #+sb-thread
                                 (sb-thread:make-mutex :name "mcp-manager"))))
     (dolist (config (or servers '()) manager)
@@ -239,6 +254,19 @@
   "Return true when SERVER-ID has an initialized MCP client."
   (let ((client (mcp-manager-client manager server-id)))
     (and client (mcp-client-initialized-p client))))
+
+(defun mcp-manager-set-roots (manager server-id roots &key cancellation-token timeout)
+  "Replace MCP roots on the active client for SERVER-ID and notify the server."
+  (check-type manager <mcp-manager>)
+  (mcp-manager-config manager server-id)
+  (let ((client (mcp-manager-client manager server-id)))
+    (unless client
+      (error 'mcp-protocol-error
+             :server-id server-id
+             :reason "MCP server is not loaded; roots require an active connection."))
+    (mcp-client-set-roots client roots
+                          :cancellation-token cancellation-token
+                          :timeout timeout)))
 
 (defun mcp-manager-tools (manager &optional server-id)
   "Return manager tool ids in registration order, optionally filtered by server."
@@ -319,6 +347,207 @@
                            :risk-level :low
                            :requires-approval-p approval))))
 
+(defun %mcp-subscription-tool-definitions (server-id config)
+  (let ((timeout (mcp-server-config-timeout config)))
+    (list
+     (make-tool-definition
+      :id (mcp-tool-id server-id "subscribe_resource")
+      :description (format nil "Subscribe to update notifications for a resource URI on MCP server ~A." server-id)
+      :parameters (list (make-tool-parameter :name :uri
+                                             :type 'string
+                                             :description "Resource URI."
+                                             :required-p t))
+      :output-type 'string
+      :timeout timeout
+      :host-mode :remote
+      :concurrency-safety :exclusive
+      :side-effect-p nil)
+     (make-tool-definition
+      :id (mcp-tool-id server-id "unsubscribe_resource")
+      :description (format nil "Unsubscribe from resource URI updates on MCP server ~A." server-id)
+      :parameters (list (make-tool-parameter :name :uri
+                                             :type 'string
+                                             :description "Resource URI."
+                                             :required-p t))
+      :output-type 'string
+      :timeout timeout
+      :host-mode :remote
+      :concurrency-safety :exclusive
+      :side-effect-p nil)
+     (make-tool-definition
+      :id (mcp-tool-id server-id "poll_notifications")
+      :description (format nil "Drain queued update notifications from MCP server ~A (optionally pinging for up to TIMEOUT seconds)." server-id)
+      :parameters (list (make-tool-parameter :name :timeout
+                                             :type 'real
+                                             :description "Best-effort ping timeout in seconds (0 returns already queued notifications)."
+                                             :default 0))
+      :output-type 'string
+      :timeout timeout
+      :host-mode :remote
+      :concurrency-safety :exclusive
+      :side-effect-p nil))))
+
+(defun %mcp-subscription-permissions (config server-id)
+  (let ((approval (not (mcp-server-config-auto-approve-read-only-p config))))
+    (list
+     (make-tool-permission :tool-id (mcp-tool-id server-id "subscribe_resource")
+                           :risk-level :low :requires-approval-p approval)
+     (make-tool-permission :tool-id (mcp-tool-id server-id "unsubscribe_resource")
+                           :risk-level :low :requires-approval-p approval)
+     (make-tool-permission :tool-id (mcp-tool-id server-id "poll_notifications")
+                           :risk-level :low :requires-approval-p approval))))
+
+(defun %mcp-install-subscription-tools (manager server-id config client)
+  (let ((definitions (%mcp-subscription-tool-definitions server-id config))
+        (permissions (%mcp-subscription-permissions config server-id)))
+    (loop for definition in definitions
+          for permission in permissions
+          for tool-id = (tool-definition-id definition)
+          do (cond
+               ((eq tool-id (mcp-tool-id server-id "subscribe_resource"))
+                (%mcp-register-tool
+                 manager server-id tool-id definition
+                 (lambda (arguments execution-context)
+                   (let ((*mcp-active-execution-context* execution-context))
+                     (let* ((uri (getf arguments :uri))
+                            (token (tool-execution-context-cancellation-token execution-context))
+                            (timeout (or (tool-execution-context-timeout execution-context)
+                                         (mcp-server-config-timeout config)))
+                            (result (mcp-client-subscribe-resource
+                                     client uri
+                                     :cancellation-token token
+                                     :timeout timeout)))
+                       (%encode-json
+                        (make-json-object
+                         (list (cons "uri" (getf result :uri))
+                               (cons "subscribed" :true)))))))
+                 permission :kind :resource-subscribe))
+               ((eq tool-id (mcp-tool-id server-id "unsubscribe_resource"))
+                (%mcp-register-tool
+                 manager server-id tool-id definition
+                 (lambda (arguments execution-context)
+                   (let ((*mcp-active-execution-context* execution-context))
+                     (let* ((uri (getf arguments :uri))
+                            (token (tool-execution-context-cancellation-token execution-context))
+                            (timeout (or (tool-execution-context-timeout execution-context)
+                                         (mcp-server-config-timeout config)))
+                            (result (mcp-client-unsubscribe-resource
+                                     client uri
+                                     :cancellation-token token
+                                     :timeout timeout)))
+                       (%encode-json
+                        (make-json-object
+                         (list (cons "uri" (getf result :uri))
+                               (cons "subscribed" :false)))))))
+                 permission :kind :resource-unsubscribe))
+               (t
+                (%mcp-register-tool
+                 manager server-id tool-id definition
+                 (lambda (arguments execution-context)
+                   (let ((*mcp-active-execution-context* execution-context))
+                     (let* ((token (tool-execution-context-cancellation-token execution-context))
+                            (notifications (mcp-client-poll-notifications
+                                            client
+                                            :cancellation-token token
+                                            :timeout (getf arguments :timeout))))
+                       (%encode-json
+                        (make-json-object
+                         (list (cons "notifications"
+                                     (make-json-array
+                                      (mapcar #'%data->json notifications)))
+                               (cons "count" (length notifications))))))))
+                 permission :kind :notification-poll))))))
+
+(defun %mcp-prompt-tool-definitions (server-id config)
+  (let ((timeout (mcp-server-config-timeout config)))
+    (list
+     (make-tool-definition
+      :id (mcp-tool-id server-id "list_prompts")
+      :description (format nil "List prompt templates exposed by MCP server ~A." server-id)
+      :parameters '()
+      :output-type 'string
+      :timeout timeout
+      :host-mode :remote
+      :concurrency-safety :exclusive
+      :side-effect-p nil)
+     (make-tool-definition
+      :id (mcp-tool-id server-id "get_prompt")
+      :description (format nil "Fetch a prompt template by name from MCP server ~A." server-id)
+      :parameters (list (make-tool-parameter :name :name
+                                             :type 'string
+                                             :description "Prompt template name."
+                                             :required-p t)
+                        (make-tool-parameter :name :arguments
+                                             :type '(or null list)
+                                             :description "Optional string argument map/plist."
+                                             :default nil))
+      :output-type 'string
+      :timeout timeout
+      :host-mode :remote
+      :concurrency-safety :exclusive
+      :side-effect-p nil))))
+
+(defun %mcp-prompt-permissions (config server-id)
+  (let ((approval (not (mcp-server-config-auto-approve-read-only-p config))))
+    (list
+     (make-tool-permission :tool-id (mcp-tool-id server-id "list_prompts")
+                           :risk-level :low :requires-approval-p approval)
+     (make-tool-permission :tool-id (mcp-tool-id server-id "get_prompt")
+                           :risk-level :low :requires-approval-p approval))))
+
+(defun %mcp-prompts-json (prompts)
+  (make-json-array
+   (loop for prompt in prompts
+         collect (make-json-object
+                  (append
+                   (list (cons "name" (getf prompt :name)))
+                   (when (getf prompt :description)
+                     (list (cons "description" (getf prompt :description))))
+                   (list (cons "arguments"
+                               (make-json-array
+                                (loop for argument in (getf prompt :arguments)
+                                      collect (make-json-object
+                                               (list (cons "name" (getf argument :name))
+                                                     (cons "required"
+                                                           (if (getf argument :required-p)
+                                                               :true :false))
+                                                     (cons "description"
+                                                           (or (getf argument :description) :null)))))))))))))
+
+(defun %mcp-install-prompt-tools (manager server-id config client)
+  (let ((definitions (%mcp-prompt-tool-definitions server-id config))
+        (permissions (%mcp-prompt-permissions config server-id)))
+    (loop for definition in definitions
+          for permission in permissions
+          for tool-id = (tool-definition-id definition)
+          do (if (eq tool-id (mcp-tool-id server-id "list_prompts"))
+                 (%mcp-register-tool
+                  manager server-id tool-id definition
+                  (lambda (arguments execution-context)
+                    (declare (ignore arguments))
+                    (let ((*mcp-active-execution-context* execution-context))
+                      (let* ((token (tool-execution-context-cancellation-token execution-context))
+                             (timeout (or (tool-execution-context-timeout execution-context)
+                                          (mcp-server-config-timeout config)))
+                             (prompts (mcp-client-list-prompts client
+                                                               :cancellation-token token
+                                                               :timeout timeout)))
+                        (%encode-json (%mcp-prompts-json prompts)))))
+                  permission :kind :prompt-list)
+                 (%mcp-register-tool
+                  manager server-id tool-id definition
+                  (lambda (arguments execution-context)
+                    (let ((*mcp-active-execution-context* execution-context))
+                      (let* ((token (tool-execution-context-cancellation-token execution-context))
+                             (timeout (or (tool-execution-context-timeout execution-context)
+                                          (mcp-server-config-timeout config))))
+                        (mcp-client-get-prompt client
+                                               (getf arguments :name)
+                                               :arguments (getf arguments :arguments)
+                                               :cancellation-token token
+                                               :timeout timeout))))
+                  permission :kind :prompt-get)))))
+
 (defun %mcp-install-resource-tools (manager server-id config client)
   (let ((definitions (%mcp-resource-tool-definitions server-id config))
         (permissions (%mcp-resource-permissions config server-id)))
@@ -330,24 +559,26 @@
            manager server-id list-id list-def
            (lambda (arguments execution-context)
              (declare (ignore arguments))
-             (let* ((token (tool-execution-context-cancellation-token execution-context))
-                    (timeout (or (tool-execution-context-timeout execution-context)
-                                 (mcp-server-config-timeout config)))
-                    (resources (mcp-client-list-resources client
-                                                          :cancellation-token token
-                                                          :timeout timeout)))
-               (%encode-json (%data->json resources))))
+             (let ((*mcp-active-execution-context* execution-context))
+               (let* ((token (tool-execution-context-cancellation-token execution-context))
+                      (timeout (or (tool-execution-context-timeout execution-context)
+                                   (mcp-server-config-timeout config)))
+                      (resources (mcp-client-list-resources client
+                                                            :cancellation-token token
+                                                            :timeout timeout)))
+                 (%encode-json (%data->json resources)))))
            list-perm :kind :resource-list)
           (%mcp-register-tool
            manager server-id read-id read-def
            (lambda (arguments execution-context)
-             (let* ((uri (getf arguments :uri))
-                    (token (tool-execution-context-cancellation-token execution-context))
-                    (timeout (or (tool-execution-context-timeout execution-context)
-                                 (mcp-server-config-timeout config))))
-               (mcp-client-read-resource client uri
-                                         :cancellation-token token
-                                         :timeout timeout)))
+             (let ((*mcp-active-execution-context* execution-context))
+               (let* ((uri (getf arguments :uri))
+                      (token (tool-execution-context-cancellation-token execution-context))
+                      (timeout (or (tool-execution-context-timeout execution-context)
+                                   (mcp-server-config-timeout config))))
+                 (mcp-client-read-resource client uri
+                                           :cancellation-token token
+                                           :timeout timeout))))
            read-perm :kind :resource-read))))))
 
 (defun %mcp-install-remote-tool (manager server-id config client remote-tool)
@@ -360,13 +591,14 @@
     (%mcp-register-tool
      manager server-id tool-id definition
      (lambda (arguments execution-context)
-       (let* ((json-args (%tool-args->json arguments schema))
-              (token (tool-execution-context-cancellation-token execution-context))
-              (timeout (or (tool-execution-context-timeout execution-context)
-                           (mcp-server-config-timeout config))))
-         (mcp-client-call-tool client tool-name json-args
-                               :cancellation-token token
-                               :timeout timeout)))
+       (let ((*mcp-active-execution-context* execution-context))
+         (let* ((json-args (%tool-args->json arguments schema))
+                (token (tool-execution-context-cancellation-token execution-context))
+                (timeout (or (tool-execution-context-timeout execution-context)
+                             (mcp-server-config-timeout config))))
+           (mcp-client-call-tool client tool-name json-args
+                                 :cancellation-token token
+                                 :timeout timeout))))
      permission
      :kind :tool
      :remote-tool remote-tool)))
@@ -404,10 +636,11 @@
     (%mcp-register-tool
      manager server-id tool-id definition
      (lambda (arguments execution-context)
-       (declare (ignore arguments execution-context))
-       (let ((tools (mcp-manager-load-server manager server-id)))
-         (format nil "Loaded MCP server ~A with tools: ~{~A~^, ~}"
-                 server-id tools)))
+       (declare (ignore arguments))
+       (let ((*mcp-active-execution-context* execution-context))
+         (let ((tools (mcp-manager-load-server manager server-id)))
+           (format nil "Loaded MCP server ~A with tools: ~{~A~^, ~}"
+                   server-id tools))))
      permission
      :kind :lazy-loader)))
 
@@ -427,8 +660,15 @@
         (handler-case
             (progn
               (setf (gethash normalized (%mcp-manager-statuses manager)) :loading)
-              (setf client (make-mcp-client config
-                                            :http-transport (%mcp-manager-http-transport manager)))
+              (setf client (make-mcp-client
+                                config
+                                :http-transport (%mcp-manager-http-transport manager)
+                                :sampling-handler
+                                (and (eq (mcp-server-config-sampling-policy config) :allow)
+                                     (%mcp-manager-sampling-handler manager))
+                                :elicitation-handler
+                                (and (eq (mcp-server-config-elicitation-policy config) :ask)
+                                     (%mcp-manager-elicitation-handler manager))))
               (mcp-client-connect client)
               (mcp-client-initialize client)
               (let* ((discovered (mcp-client-list-tools client))
@@ -447,7 +687,13 @@
                 (let ((capabilities (mcp-client-capabilities client)))
                   (when (and capabilities
                              (getf capabilities :resources))
-                    (%mcp-install-resource-tools manager normalized config client)))
+                    (%mcp-install-resource-tools manager normalized config client)
+                    (let ((resources (getf capabilities :resources)))
+                      (when (and (listp resources)
+                                 (getf resources :subscribe))
+                        (%mcp-install-subscription-tools manager normalized config client))))
+                  (when (and capabilities (getf capabilities :prompts))
+                    (%mcp-install-prompt-tools manager normalized config client)))
                 (%mcp-install-instructions manager normalized
                                            (mcp-client-instructions client))
                 (setf (gethash normalized (%mcp-manager-clients manager)) client)
@@ -532,4 +778,11 @@ in diagnostics rather than aborting other servers."
                 :discovered-tools (copy-list (gethash server-id (%mcp-manager-discovered manager)))
                 :filtered-tools (copy-list (gethash server-id (%mcp-manager-filtered manager)))
                 :tools (copy-list (gethash server-id (%mcp-manager-server-tools manager)))
+                :roots (and client (mcp-client-roots client))
+                :authorization (mcp-server-config-authorization config)
+                :sampling-policy (mcp-server-config-sampling-policy config)
+                :sampling-max-tokens (mcp-server-config-sampling-max-tokens config)
+                :elicitation-policy (mcp-server-config-elicitation-policy config)
+                :notification-count (and client
+                                         (length (mcp-client-notifications client)))
                 :last-error (gethash server-id (%mcp-manager-last-errors manager))))))

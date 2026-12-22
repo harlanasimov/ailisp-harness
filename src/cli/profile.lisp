@@ -258,7 +258,9 @@ discovered and loaded (started when :START-PLUGINS is true)."
                 (make-runtime
                  :context context
                  :config (runtime-config-from-profile-plist
-                          form :base-directory base :id id)))
+                          form :base-directory base :id id)
+                 :mcp-sampling-provider provider-id
+                 :mcp-sampling-model model))
           (setf plugin-directories
                 (profile-plugin-directories composition-object))
           (when plugin-directories

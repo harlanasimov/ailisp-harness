@@ -1,5 +1,64 @@
 # Release Notes
 
+## 0.1.0 — M25.4: Advanced LSP/MCP capabilities
+
+### Highlights
+
+- **MCP advanced capabilities (`src/integrations/mcp-auth.lisp`,
+  `mcp-client.lisp`, `mcp-manager.lisp`):** HTTP bearer/OAuth
+  client-credentials/refresh authorization providers (env-only secrets, cached
+  tokens, expiry/redaction, one 401 retry); configured roots with `roots/list`
+  and list-changed notifications; prompt templates (`prompts/list`/`prompts/get`
+  APIs plus `LIST_PROMPTS`/`GET_PROMPT` manager tools); resource
+  subscribe/unsubscribe, bounded notification queue, `mcp-client-poll-notifications`
+  and manager tools; stdio server-initiated `elicitation/create` and
+  `sampling/createMessage` handling with opt-in capability advertisement,
+  schema/content validation, question-hook integration and typed JSON-RPC
+  errors; disabled or unsupported callbacks fail closed.
+- **MCP profile/runtime wiring:** `:authorization`, `:roots`,
+  `:sampling-policy`, `:sampling-max-tokens`, `:elicitation-policy` profile
+  keys normalize into effective config/schema/diagnostics; runtime accepts
+  `:mcp-sampling-handler`/`:mcp-sampling-provider`/`:mcp-sampling-model`, builds
+  a provider-backed bounded sampling handler, exposes
+  `runtime-mcp-sampling-handler`, and preserves it across reload; CLI profiles
+  pass profile provider/model.
+- **LSP document sync and guarded editing (`src/integrations/lsp-edit.lisp`,
+  `lsp-client.lisp`, `lsp-manager.lisp`):** document tracking
+  (`didOpen`/`didChange`/`didClose`/sync), formatting, rename, code actions and
+  command execution; UTF-16 position conversion, overlap/bounds/version checks,
+  WorkspaceEdit parsing with resource-operation rejection; 9 new tools
+  (`lsp_open_document`, `lsp_change_document`, `lsp_close_document`,
+  `lsp_format`, `lsp_apply_format`, `lsp_rename`, `lsp_apply_rename`,
+  `lsp_code_actions`, `lsp_apply_code_action`) alongside the 5 navigation tools;
+  apply tools require medium-risk approval and read/write roots; server
+  `workspace/applyEdit` documents default to `applied:false`, with an explicit
+  authorized handler only on the code-action command path.
+- **Conditions/exports:** `mcp-authorization-error`, `mcp-capability-error`,
+  `mcp-sampling-error`, `mcp-elicitation-error`, `lsp-capability-error`,
+  `lsp-edit-error`; new client/manager/config/tool API exports in
+  `lisp-harness/integrations`, plus `%base64-encode-string`/`%form-urlencode`
+  helpers.
+- **Tests/fixtures:** deterministic mock MCP (`advanced` behavior with prompts,
+  subscriptions, server-initiated callbacks) and mock LSP (document store,
+  edit/format/rename/code actions, executeCommand, `utf16`/`no_caps` behavior);
+  new FiveAM suite `:lisp-harness.integrations.m25` (183 checks).
+- Docs/ADR/roadmap/user guide/error-code reference updated for M25.4.
+
+### Verification (M25.4)
+
+`./scripts/check.sh` passes with zero compiler warnings, 5876 FiveAM checks
+(5874 pass, 2 opt-in live-provider skips, 0 failures), 183 checks in the new
+`:lisp-harness.integrations.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+benchmark gate, coverage gate, and reproducible release/executable smoke checks.
+Known M25.4 limits: MCP HTTP server-initiated callbacks are unsupported/fail
+closed; notifications are captured while reading or via ping-poll (no background
+push); OAuth lacks interactive authorization-code/PKCE, metadata discovery, and
+persistent token storage; sampling is opt-in text-only; elicitation supports flat
+primitive schemas and needs a question hook/handler; LSP remains stdio/UTF-16
+only without push diagnostics, completion, or file operations; LSP server
+`workspace/applyEdit` requires an explicit handler; high-risk LSP apply validation
+failures surface as `tool-outcome-unknown`.
+
 ## 0.1.0 — M25.3: Advanced execution
 
 ### Highlights

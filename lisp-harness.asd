@@ -233,9 +233,11 @@
                (:file "conditions")
                (:file "util")
                (:file "process")
+               (:file "mcp-auth")
                (:file "mcp-client")
                (:file "mcp-manager")
                (:file "lsp-client")
+               (:file "lsp-edit")
                (:file "lsp-manager")))
 
 

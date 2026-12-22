@@ -355,6 +355,12 @@ M17 added external integration support in `lisp-harness/integrations`:
   stdio/HTTP/SSE, filtering/lazy loading, path denial, approval/guards,
   timeout/cancellation, and durable M10 spill replay.
 
+M25.4 extends the same system with MCP prompt templates, resource
+subscriptions/notifications, elicitation, sampling, roots, and OAuth bearer/
+client-credentials/refresh authorization; and with LSP document synchronization,
+formatting, rename, and code-action tools over the guarded edit pipeline. See
+"Advanced LSP/MCP capabilities (M25.4)" below.
+
 M18 added observability, quality gates, and distribution hardening without
 creating a new runtime layer:
 
@@ -640,7 +646,7 @@ plugins), never inside the kernel.
 | `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, attachment store/config wiring, effective config and diagnostics |
 | `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export commands, streaming one-shot/interactive runs, terminal approval/question prompts, slash commands, TUI facade, stdio serve, exit codes |
 | `lisp-harness/protocols` | `src/protocols/` | JSON-RPC 2.0 codec/minimal client, control adapter, ACP stdio server, SDK JSON-RPC stdio endpoint |
-| `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP Content-Length client/manager, guarded navigation tools, schema/URI/process helpers |
+| `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager (tools/resources/prompts/subscriptions/elicitation/sampling/roots/OAuth authorization), LSP Content-Length client/manager with document sync/format/rename/code-action tools, schema/URI/process helpers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
 | `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, runtime, agent, session, context, orchestration, control, CLI, and example plugin |
 | `emacs/lisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
@@ -854,14 +860,24 @@ Load order inside `lisp-harness/integrations` is serial:
    helpers, configuration validation, cancellation/timeout helpers.
 4. `process.lisp` — interactive SBCL subprocess wrapper with byte line framing,
    Content-Length framing, bounded output, stderr capture, and cleanup.
-5. `mcp-client.lisp` — MCP config, remote-tool parsing, stdio/HTTP JSON-RPC
-   requests, initialization, discovery, tool calls, and resources.
-6. `mcp-manager.lisp` — MCP server manager, allow/deny filters, lazy/eager tool
-   installation, resource tools, instruction prompt sections, diagnostics.
-7. `lsp-client.lisp` — LSP config, Content-Length JSON-RPC client, request
-   normalization, navigation/diagnostic methods, timeout/cancellation.
-8. `lsp-manager.lisp` — LSP server manager, navigation tool definitions,
-   pipeline handlers, workspace-root path checks, diagnostics.
+5. `mcp-auth.lisp` — MCP HTTP authorization config validation, environment
+   bearer/OAuth client-credentials/refresh token providers, redacted descriptions.
+6. `mcp-client.lisp` — MCP advanced config, remote-tool/prompt parsing,
+   stdio/HTTP JSON-RPC requests, initialization/capabilities, discovery, tools,
+   resources, prompts, subscriptions/notifications, elicitation/sampling/roots,
+   OAuth headers/401 retry, and bounded content projection.
+7. `mcp-manager.lisp` — MCP server manager, allow/deny filters, lazy/eager tool
+   installation, resource/prompt/subscription tools, instruction prompt
+   sections, sampling/elicitation handler wiring, roots update, diagnostics.
+8. `lsp-client.lisp` — LSP config, Content-Length JSON-RPC client, initialize
+   capabilities, request normalization, navigation/diagnostic methods,
+   server-request handling (workspace/applyEdit, configuration, folders).
+9. `lsp-edit.lisp` — document sync (`didOpen`/`didChange`/`didClose`), UTF-16
+   position mapping, text/workspace edit parsing/application helpers, formatting,
+   rename, code-action and command methods, capability checks.
+10. `lsp-manager.lisp` — LSP server manager, navigation/edit tool definitions,
+    pipeline handlers, workspace-root read/write path checks, approval-gated
+    apply operations, diagnostics.
 
 The Emacs Lisp interface lives outside ASDF in `emacs/lisp-harness.el` with
 tests in `emacs/lisp-harness-test.el`.
@@ -2742,11 +2758,125 @@ a configured client lazily if needed.
 External MCP/LSP servers and their output are treated as untrusted data:
 schemas and protocol envelopes are validated, payloads are bounded, process
 launching avoids shells and inherits only explicit environments, and fail-closed
-permission/approval/sandbox behavior applies to registered tools. Out of scope:
-MCP prompt templates, elicitation, resource subscriptions, sampling, OAuth/
-remote auth, MCP roots, LSP document synchronization/edit actions (rename,
-completion, formatting, code actions), push diagnostics, and non-stdio LSP
-transports.
+permission/approval/sandbox behavior applies to registered tools. M25.4 adds
+guarded MCP prompts/subscriptions/elicitation/sampling/roots/OAuth authorization
+and LSP document sync/format/rename/code-action tools; remaining limits include
+HTTP server-initiated callbacks, interactive OAuth authorization-code/PKCE and
+discovery, background notification push, LSP workspace file operations/push
+diagnostics/completion, and non-stdio LSP transports.
+
+## Advanced LSP/MCP capabilities (M25.4)
+
+`lisp-harness/integrations` extends M17 without changing the kernel or default
+TUI path. New typed conditions are `mcp-authorization-error`,
+`mcp-capability-error`/`mcp-sampling-error`/`mcp-elicitation-error`,
+`lsp-capability-error`, and `lsp-edit-error`.
+
+### MCP advanced capabilities
+
+- **Configuration:** `<mcp-server-config>` gains `:authorization`, `:roots`,
+  `:sampling-policy` (`:disabled`/`:allow`), `:sampling-max-tokens` (1–32768,
+  default 1024), and `:elicitation-policy` (`:disabled`/`:ask`). Authorization
+  is HTTP-only and rejected on stdio or when raw `Authorization` headers are
+  present; roots are deduplicated canonical directories converted to `file://`
+  entries; invalid policy/URL/env/root values signal `invalid-integration-config`.
+- **Authorization (`mcp-auth.lisp`):** `<mcp-authorization-provider>` variants
+  resolve secrets only from environment variables (injectable getenv for tests)
+  or OAuth token endpoints: environment bearer, OAuth client-credentials, and
+  OAuth refresh-token grants. Tokens are cached with expiry under a mutex,
+  invalidated and retried once on HTTP 401, sent as `Authorization: Bearer ...`,
+  and never logged; token-endpoint HTTP/JSON errors map to
+  `mcp-authorization-error` with secrets redacted. Config/effective
+  descriptions expose only type/URL/client-id/env names/scope.
+- **Client capabilities:** initialize advertises resources subscription/list
+  changed, prompts list changed, roots list changed, `sampling` only when policy
+  is `:allow` and a handler exists, and `elicitation` only when policy `:ask`.
+  Stdio request reading handles server-initiated `ping`, `roots/list`,
+  `elicitation/create`, and `sampling/createMessage`; HTTP bodies record
+  notifications but reject server-initiated requests with `mcp-protocol-error`
+  (fail closed).
+- **Prompts:** `mcp-client-list-prompts` paginates/validates prompt descriptors
+  and argument metadata; `mcp-client-get-prompt` validates string arguments and
+  projects text/resource/resource_link/image/audio content to bounded text.
+  Manager installs `LIST_PROMPTS`/`GET_PROMPT` tools when capabilities include
+  `prompts`, with low-risk read-tool approval policy.
+- **Resource subscriptions:** `mcp-client-subscribe-resource`/
+  `unsubscribe-resource` issue JSON-RPC calls; `notifications/resources/updated`
+  (and other server notifications) are validated and stored in a bounded
+  100-entry client queue (`mcp-client-notifications`,
+  `mcp-client-clear-notifications`). `mcp-client-poll-notifications` drains the
+  queue and, for stdio with positive timeout, sends a bounded `ping` to flush
+  pending input. Manager installs `SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/
+  `POLL_NOTIFICATIONS` when resources advertise subscribe support; notification
+  updates are observable through tools/API (no background reader thread).
+- **Elicitation:** `elicitation/create` supports bounded messages (8 KiB),
+  flat primitive JSON schema properties (string/number/integer/boolean, max 32,
+  required validation), and `accept`/`decline`/`cancel` responses. With
+  `:elicitation-policy :ask`, a client/manager handler or the active tool
+  execution question hook is asked for a JSON object; valid schema-conforming
+  replies become `accept` with content, non-JSON/cancel replies decline, and no
+  hook declines. Disabled clients return `-32601`; malformed schemas return
+  `-32602`; handler errors return `-32603`.
+- **Sampling:** `sampling/createMessage` validates 1–64 text messages (max
+  integration payload), optional system prompt (64 KiB), temperature [0,2],
+  stop sequences (≤16), model preferences, and clamps `maxTokens` to the
+  configured per-server limit. A handler (client/manager injection or runtime
+  provider-backed closure) returns assistant text/model/stop reason; disabled
+  capability returns `-32601`, malformed inputs `-32602`, handler failures
+  `-32603`. Runtime `make-runtime` accepts `:mcp-sampling-handler`,
+  `:mcp-sampling-provider`, and `:mcp-sampling-model`, builds a
+  `complete-once-with-context` handler from the context provider registry when
+  available, exposes `runtime-mcp-sampling-handler`, and preserves it across MCP
+  reload; CLI profiles pass profile provider/model. Sampling never exposes
+  harness tools to the server.
+- **Roots:** configured roots are returned for `roots/list`; client/manager
+  set-roots operations validate paths and send `notifications/roots/list_changed`
+  after initialization; diagnostics include root URIs.
+- **Manager tools:** prompt/subscription tools are registered through the same
+  `_mcp-register-tool` path (definition, handler, permission), with dynamic
+  `*mcp-active-execution-context*` binding so elicitation can use the active
+  question hook and calls inherit cancellation/timeout/audit/spill behavior.
+
+### LSP document sync and guarded editing
+
+- **Client state:** `<lsp-client>` tracks open documents (URI/path/language/
+  version/text). `lsp-client-did-open`, `lsp-client-did-change`,
+  `lsp-client-did-close`, `lsp-client-sync-document`, and
+  `lsp-client-open-documents` maintain monotonic versions and select identical
+  content no-ops; documents are validated/bounded and reads are UTF-8.
+- **Capabilities/requests:** initialize advertises UTF-16 positions,
+  synchronization, formatting, rename literal support, code actions,
+  workspaceEdit/documentChanges/applyEdit/workspaceFolders/configuration, and
+  publishDiagnostics metadata. Capability checks (`lsp-capability-error`) guard
+  formatting/rename/codeAction/executeCommand. Server requests now handle
+  `workspace/applyEdit` (explicit handler only), `workspace/workspaceFolders`,
+  capability register/unregister, and progress creation.
+- **Formatting/rename/code actions:** `lsp-client-format-edits`/
+  `lsp-client-format-document` normalize `TextEdit[]`; `lsp-client-rename-edit`/
+  `lsp-client-rename` parse `WorkspaceEdit` (`changes`/`documentChanges`, both
+  text-document versions and resource operation metadata); `lsp-client-code-actions-data`/
+  `lsp-client-code-actions` parse commands/edits with limits (200 actions, 10000
+  edits, bounded text); `lsp-client-execute-command` requires
+  `executeCommandProvider` and supports a per-call apply-edit handler.
+- **Safe edit application:** `lsp-edit.lisp` converts UTF-16 positions to
+  character offsets (including surrogate pairs), rejects out-of-range/inverted/
+  overlapping edits, applies edits deterministically, and checks result size.
+  Manager apply helpers authorize every target with `authorize-tool-path
+  :write` plus selected-server workspace-root containment, reject file
+  create/rename/delete operations, validate open-document versions against the
+  edit, read/apply/write through guarded boundaries, and resynchronize open
+  server documents. Default server `workspace/applyEdit` responses return
+  `applied:false`; the code-action command path supplies a handler that applies
+  through the same authorized pipeline without re-locking the client.
+- **Tools:** 9 new tools are installed alongside the 5 navigation tools:
+  `lsp_open_document`, `lsp_change_document`, `lsp_close_document`, `lsp_format`,
+  `lsp_apply_format`, `lsp_rename`, `lsp_apply_rename`, `lsp_code_actions`, and
+  `lsp_apply_code_action`. Preview/sync tools are low risk/no approval; apply
+  tools are medium risk with approval and filesystem read+write roots; all
+  handlers sync current disk or explicit buffer text before requests, use
+  cancellation/timeout, return bounded JSON, and flow through M11 audit/approval
+  and M10 spill projection. LSP diagnostics include open-document summaries;
+  runtime sanitization exposes them safely.
 
 ## Observability, quality gates, and distribution (M18)
 
@@ -3703,19 +3833,25 @@ for provider errors).
   or interactive approval UI, and the executable wrapper starts SBCL per
   invocation from the repository ASDF systems.
 - MCP integrations cover stdio and Streamable HTTP (JSON/SSE), initialize
-  protocol negotiation, paginated tool/resource discovery, tool calls, and
-  server instructions. Prompt templates, elicitation, resource subscriptions,
-  sampling, OAuth/remote auth, and MCP roots are not implemented; stdio
+  protocol negotiation, tools/resources/prompts, resource subscriptions,
+  elicitation, sampling, roots, and OAuth bearer/client-credentials/refresh
+  authorization. Remaining limits: HTTP server-initiated callbacks are
+  unsupported/fail closed; OAuth lacks interactive authorization-code/PKCE,
+  metadata discovery, and persistent token storage; notifications are captured
+  while reading or via ping-poll rather than background push; sampling requires
+  an opt-in handler/provider and text content only; elicitation requires a
+  question hook/handler for acceptance and flat primitive schemas; stdio
   subprocesses require absolute existing commands/directories and explicit
-  environments. Manager filtering/lazy loading is explicit, eager server
-  failures are surfaced only in diagnostics, and MCP tools depend on being
-  installed by a manager (no implicit auto-discovery outside it).
-- LSP integrations are stdio-only with five read-only navigation/pull-diagnostic
-  tools; they do not synchronize document text (`didOpen`/`didChange`), expose
-  rename/completion/formatting/code actions, consume push diagnostics, or use
-  non-stdio LSP transports. Tool paths must be existing files inside the
-  selected server's canonical workspace roots, and language-server executables
-  are trusted configured commands.
+  environments. Manager filtering/lazy loading is explicit, eager failures are
+  surfaced only in diagnostics, and MCP tools depend on being installed by a
+  manager.
+- LSP integrations are stdio-only and cover navigation, pull diagnostics, and
+  document sync/formatting/rename/code-action tools. They do not implement
+  workspace file create/rename/delete operations, push diagnostics/completion,
+  non-UTF-16 encodings, or non-stdio transports; tool paths must be existing
+  files inside the selected server's canonical workspace roots, apply tools
+  require approval, and language-server executables are trusted configured
+  commands.
 
 - M18 control session projections/search and CLI `sessions projection/search`
   require a configured durable session backend (CLI profiles include one);

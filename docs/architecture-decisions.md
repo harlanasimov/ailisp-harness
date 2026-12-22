@@ -2735,3 +2735,82 @@ plus built-in tools over the existing pipeline:
   adapter code executes outside the sandbox); worktrees require git and track
   only current-runtime entries without changing git config/hooks or workspace
   instructions.
+
+## ADR-0077: MCP advanced protocol capabilities and guarded LSP document editing
+
+**Status:** Accepted (M25.4)
+
+**Context:** M17 provided guarded MCP tools/resources and read-only LSP
+navigation/pull diagnostics. M25.4 adds MCP prompts, resource subscriptions and
+notifications, elicitation, sampling, OAuth/remote authorization, and MCP roots,
+plus LSP document synchronization and format/rename/code-action editing. These
+features extend existing integrations and must not alter the kernel, default TUI
+path, or M17–M25.3 behavior.
+
+**Decision:**
+
+- Keep all M25.4 code in `lisp-harness/integrations` (`mcp-auth.lisp`,
+  `mcp-client.lisp`, `mcp-manager.lisp`, `lsp-client.lisp`, `lsp-edit.lisp`,
+  `lsp-manager.lisp`) with runtime/profile wiring only for configuration,
+  provider-backed sampling, diagnostics, and reload cleanup.
+- Make MCP capabilities explicitly opt-in and validate every schema/payload
+  boundary with typed conditions and bounded sizes. Advertise sampling only with
+  `:sampling-policy :allow` plus a handler, elicitation only with
+  `:elicitation-policy :ask`, and advertise roots/notifications for configured
+  roots and prompt/resource capabilities. No policy silently grants access.
+- Resolve MCP authorization secrets only from environment references or the
+  injected credential handler; never store raw secrets in configs, effective
+  config, diagnostics, or error messages. Support env bearer and OAuth
+  client-credentials/refresh-token grants over HTTP with cached expiry, one
+  401 retry after invalidation, and mutual exclusion with raw Authorization
+  headers. Leave interactive OAuth browser/PKCE and metadata discovery out of
+  scope for M25.4.
+- Handle stdio server-initiated requests (`ping`, `roots/list`,
+  `elicitation/create`, `sampling/createMessage`) synchronously within the
+  bounded request reader and fail closed for HTTP callbacks. Elicitation maps to
+  the standard execution-context question hook or an injected handler, accepts
+  only flat primitive JSON schemas (max 32 properties), and declines when no
+  hook/valid response exists. Sampling delegates only to a configured handler/
+  provider and never exposes harness tools to MCP servers; max tokens are
+  clamped per server.
+- Expose MCP prompts/subscriptions/notifications as manager tools and client
+  APIs using the same guarded pipeline; notification queues are bounded and
+  drained only while processing messages or via explicit ping-poll (no
+  background reader thread).
+- Track LSP open documents in the client and synchronize `didOpen`/`didChange`/
+  `didClose` with bounded UTF-8 text and monotonic versions. Parse and normalize
+  `TextEdit`/`WorkspaceEdit` (UTF-16 code units, including surrogate pairs),
+  reject inverted/out-of-range/overlapping edits and result sizes over 4 MiB,
+  and apply edits only after `authorize-tool-path :write` plus selected-server
+  workspace-root containment and document-version checks. Reject file
+  create/rename/delete resource operations.
+- Never apply server-initiated `workspace/applyEdit` by default. The client
+  accepts an explicit per-call handler; the LSP manager supplies one only for
+  the authorized code-action command path (with document resync disabled while
+  the client lock is held) and otherwise replies `applied: false`. New apply
+  tools are medium risk with approval and read/write roots; preview/sync tools
+  are low risk without approval.
+- Wire runtime/profile: new MCP profile keys (`:authorization`, `:roots`,
+  `:sampling-policy`, `:sampling-max-tokens`, `:elicitation-policy`), runtime
+  sampling handler construction from the provider registry with
+  `:mcp-sampling-provider`/`:mcp-sampling-model`, safe effective config/schema/
+  diagnostics, and reload that removes all 14 LSP tools (`lsp-tool-definitions`)
+  and preserves the sampling handler.
+
+**Consequences:**
+
+- MCP servers can provide prompts, resource update subscriptions (best effort),
+  user-in-the-loop elicitation through the question hook, opt-in provider-backed
+  sampling, roots, and env/OAuth HTTP authorization; LSP servers gain document
+  sync and approval-gated format/rename/code-action tools.
+- Security boundaries are preserved: no raw secrets in output, no implicit
+  capability advertisement or server-initiated file edits, no acceptance without
+  a question hook/handler, and all side-effect LSP tools use the existing
+  permission/approval/sandbox/audit/timeout/cancellation/spill pipeline.
+- Known limits: HTTP server-initiated MCP requests are unsupported and fail
+  closed; notifications are not asynchronously pushed; OAuth supports only
+  configured token endpoints and explicit env secrets (no interactive auth-code/
+  PKCE/metadata discovery/persistent token cache); elicitation supports flat
+  primitive schemas only; LSP remains stdio/UTF-16 only with no push diagnostics,
+  completion, or workspace file operations; high-risk LSP apply handler
+  validation failures surface as `tool-outcome-unknown`.

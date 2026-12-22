@@ -44,10 +44,18 @@
                 #:tool-permission-requires-approval-p
                 #:<tool-execution-context>
                 #:tool-execution-context-permission
+                #:tool-execution-context-definition
                 #:tool-execution-context-cancellation-token
+                #:tool-execution-context-question-hook
                 #:tool-execution-context-timeout
                 #:tool-cancellation-requested-p
                 #:authorize-tool-path
+                #:read-tool-file
+                #:write-tool-file
+                #:tool-permission-filesystem-read-roots
+                #:tool-permission-filesystem-write-roots
+                #:make-question-request
+                #:request-user-question
                 #:tool-permission-denied)
   (:import-from #:lisp-harness.context
                 #:<prompt-section>
@@ -82,7 +90,8 @@
                 #:http-response-body
                 #:http-response-header
                 #:http-response-url
-                #:http-transport-error)
+                #:http-transport-error
+                #:redact-secret)
   (:documentation "External integrations: MCP stdio/HTTP clients and manager, and LSP code-navigation tools.")
   (:export
    ;; Shared constants/helpers
@@ -115,6 +124,10 @@
    #:mcp-timeout
    #:mcp-cancelled
    #:mcp-payload-too-large
+   #:mcp-authorization-error
+   #:mcp-capability-error
+   #:mcp-sampling-error
+   #:mcp-elicitation-error
    ;; LSP conditions
    #:lsp-error
    #:lsp-error-server-id
@@ -130,6 +143,8 @@
    #:lsp-timeout
    #:lsp-cancelled
    #:lsp-payload-too-large
+   #:lsp-capability-error
+   #:lsp-edit-error
    ;; MCP config, client, manager
    #:<mcp-server-config>
    #:make-mcp-server-config
@@ -147,6 +162,17 @@
    #:mcp-server-config-tool-loading-policy
    #:mcp-server-config-auto-approve-read-only-p
    #:mcp-server-config-require-approval-for-writes-p
+   #:mcp-server-config-authorization
+   #:mcp-server-config-roots
+   #:mcp-server-config-sampling-policy
+   #:mcp-server-config-sampling-max-tokens
+   #:mcp-server-config-elicitation-policy
+   #:mcp-authorization-configuration
+   #:mcp-authorization-description
+   #:<mcp-authorization-provider>
+   #:make-mcp-authorization-provider
+   #:mcp-authorization-headers
+   #:mcp-authorization-invalidate
    #:<mcp-remote-tool>
    #:mcp-remote-tool-name
    #:mcp-remote-tool-description
@@ -169,6 +195,15 @@
    #:mcp-client-call-tool
    #:mcp-client-list-resources
    #:mcp-client-read-resource
+   #:mcp-client-list-prompts
+   #:mcp-client-get-prompt
+   #:mcp-client-subscribe-resource
+   #:mcp-client-unsubscribe-resource
+   #:mcp-client-poll-notifications
+   #:mcp-client-notifications
+   #:mcp-client-clear-notifications
+   #:mcp-client-roots
+   #:mcp-client-set-roots
    #:mcp-client-request
    #:<mcp-manager>
    #:make-mcp-manager
@@ -181,6 +216,7 @@
    #:mcp-manager-client
    #:mcp-manager-config
    #:mcp-manager-ready-p
+   #:mcp-manager-set-roots
    #:mcp-tool-definition
    #:mcp-tool-permission
    #:mcp-instructions-section
@@ -211,6 +247,19 @@
    #:lsp-client-document-symbols
    #:lsp-client-workspace-symbols
    #:lsp-client-diagnostics
+   #:lsp-client-did-open
+   #:lsp-client-did-change
+   #:lsp-client-did-close
+   #:lsp-client-open-documents
+   #:lsp-client-sync-document
+   #:lsp-client-format-edits
+   #:lsp-client-format-document
+   #:lsp-client-rename-edit
+   #:lsp-client-rename
+   #:lsp-client-code-actions-data
+   #:lsp-client-code-actions
+   #:lsp-client-execute-command
+   #:lsp-client-apply-edit-handler
    #:<lsp-manager>
    #:make-lsp-manager
    #:lsp-manager-register-server
@@ -220,4 +269,8 @@
    #:lsp-manager-diagnostics
    #:install-lsp-tools
    #:lsp-navigation-tool-definitions
-   #:lsp-navigation-tool-handlers))
+   #:lsp-navigation-tool-handlers
+   #:lsp-edit-tool-definitions
+   #:lsp-edit-tool-handlers
+   #:lsp-tool-definitions
+   #:lsp-tool-handlers))

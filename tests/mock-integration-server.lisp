@@ -218,16 +218,169 @@
   (let ((toolset (%mock-getenv "MOCK_TOOLSET" "default")))
     (string-equal toolset "quant")))
 
-(defun %mcp-all-tools ()
-  (if (%mcp-quant-toolset-p)
-      (%mcp-quant-tools)
-      (append (%mcp-tools-page-1) (%mcp-tools-page-2))))
+(defun %mcp-advanced-tools ()
+  (list
+   (%obj
+    (cons "name" "server_callback")
+    (cons "description" "Trigger a server-initiated roots/elicitation/sampling request.")
+    (cons "inputSchema"
+          (%obj
+           (cons "type" "object")
+           (cons "properties"
+                 (%obj
+                  (cons "action"
+                        (%obj (cons "type" "string")))))
+           (cons "required" (make-json-array (list "action")))))
+    (cons "annotations" (%obj (cons "readOnlyHint" :true))))))
+
+(defun %mcp-all-tools (&optional (behavior ""))
+  (cond
+    ((%mcp-quant-toolset-p) (%mcp-quant-tools))
+    ((string= behavior "advanced")
+     (append (%mcp-tools-page-1) (%mcp-tools-page-2) (%mcp-advanced-tools)))
+    (t (append (%mcp-tools-page-1) (%mcp-tools-page-2)))))
+
+(defparameter *last-mcp-client-capabilities* (%obj))
+
+(defun %mcp-prompt-descriptors ()
+  (list
+   (%obj
+    (cons "name" "analyze")
+    (cons "description" "Mock analysis prompt template.")
+    (cons "arguments"
+          (make-json-array
+           (list (%obj (cons "name" "symbol")
+                       (cons "description" "Ticker symbol.")
+                       (cons "required" :true))
+                 (%obj (cons "name" "style")
+                       (cons "description" "Optional style.")
+                       (cons "required" :false))))))
+   (%obj
+    (cons "name" "digest")
+    (cons "description" "Mock digest prompt."))))
 
 (defun %mcp-text-result (text &key (error-p nil))
   (%obj (cons "content"
               (make-json-array
                (list (%obj (cons "type" "text") (cons "text" text)))))
         (cons "isError" (if error-p :true :false))))
+
+(defun %mcp-server-request-and-read (id method params)
+  (let ((request (%obj (cons "jsonrpc" "2.0")
+                       (cons "id" id)
+                       (cons "method" method)
+                       (cons "params" params))))
+    (%write-line-bytes (json-encode request))
+    (loop
+      (let* ((line (%read-line-bytes))
+             (message (and line (json-decode line)))
+             (response-id (and message (json-object-get message "id" :missing))))
+        (cond
+          ((null line) (error "EOF waiting for client response"))
+          ((and message (not (json-object-has-key-p message "method"))
+                (not (eq response-id :missing)))
+           (return message))
+          (t nil))))))
+
+(defun %mcp-advanced-callback-result (params)
+  (let* ((arguments (json-object-get params "arguments" nil))
+         (action (and (json-object-p arguments)
+                      (json-object-get arguments "action" ""))))
+    (cond
+      ((string= action "client_caps")
+       (%mcp-text-result (format nil "client-caps: ~A"
+                                 (json-encode *last-mcp-client-capabilities*))))
+      ((string= action "roots")
+       (let ((response (%mcp-server-request-and-read
+                        "srv-roots-1" "roots/list" (%obj))))
+         (%mcp-text-result (format nil "roots-response: ~A"
+                                   (json-encode response)))))
+      ((string= action "elicit")
+       (let* ((schema (%obj
+                       (cons "type" "object")
+                       (cons "properties"
+                             (%obj (cons "answer" (%obj (cons "type" "string")
+                                                        (cons "description" "Answer")))))
+                       (cons "required" (make-json-array (list "answer")))))
+              (response (%mcp-server-request-and-read
+                         "srv-elicit-1" "elicitation/create"
+                         (%obj (cons "message" "Provide the missing value.")
+                               (cons "requestedSchema" schema)))))
+         (%mcp-text-result (format nil "elicit-response: ~A"
+                                   (json-encode response)))))
+      ((string= action "elicit_invalid")
+       (let* ((schema (%obj
+                       (cons "type" "object")
+                       (cons "properties"
+                             (%obj (cons "items" (%obj (cons "type" "array")))))))
+              (response (%mcp-server-request-and-read
+                         "srv-elicit-invalid" "elicitation/create"
+                         (%obj (cons "message" "Invalid schema.")
+                               (cons "requestedSchema" schema)))))
+         (%mcp-text-result (format nil "elicit-response: ~A"
+                                   (json-encode response)))))
+      ((string= action "sample")
+       (let ((response (%mcp-server-request-and-read
+                        "srv-sample-1" "sampling/createMessage"
+                        (%obj
+                         (cons "messages"
+                               (make-json-array
+                                (list (%obj (cons "role" "user")
+                                            (cons "content" (%obj (cons "type" "text")
+                                                                  (cons "text" "Summarize sample.")))))))
+                         (cons "systemPrompt" "Be concise.")
+                         (cons "maxTokens" 200)))))
+         (%mcp-text-result (format nil "sampling-response: ~A"
+                                   (json-encode response)))))
+      ((string= action "sample_invalid")
+       (let ((response (%mcp-server-request-and-read
+                        "srv-sample-invalid" "sampling/createMessage"
+                        (%obj
+                         (cons "messages"
+                               (make-json-array
+                                (list (%obj (cons "role" "user")
+                                            (cons "content" (%obj (cons "type" "image")
+                                                                  (cons "data" "abc")))))))))))
+         (%mcp-text-result (format nil "sampling-response: ~A"
+                                   (json-encode response)))))
+      (t (%mcp-text-result (format nil "unknown callback action: ~A" action))))))
+
+(defun %mcp-prompt-message (role text)
+  (%obj (cons "role" role)
+        (cons "content" (%obj (cons "type" "text")
+                              (cons "text" text)))))
+
+(defun %mcp-handle-prompt-get (id params)
+  (let* ((name (and (json-object-p params)
+                    (json-object-get params "name" "")))
+         (arguments (and (json-object-p params)
+                         (json-object-get params "arguments" nil)))
+         (symbol (and (json-object-p arguments)
+                      (json-object-get arguments "symbol" nil)))
+         (style (and (json-object-p arguments)
+                     (json-object-get arguments "style" "concise"))))
+    (cond
+      ((string= name "analyze")
+       (unless (and (stringp symbol) (plusp (length symbol)))
+         (return-from %mcp-handle-prompt-get
+           (%error-response id -32602 "Missing required prompt argument symbol")))
+       (%response id
+                  (%obj
+                   (cons "description" "Mock analysis prompt template.")
+                   (cons "messages"
+                         (make-json-array
+                          (list (%mcp-prompt-message
+                                 "user"
+                                 (format nil "Analyze ~A in ~A style." symbol style))
+                                (%mcp-prompt-message
+                                 "assistant" "Mock prompt response.")))))))
+      ((string= name "digest")
+       (%response id
+                  (%obj
+                   (cons "messages"
+                         (make-json-array
+                          (list (%mcp-prompt-message "user" "Digest this.")))))))
+      (t (%error-response id -32602 (format nil "Unknown prompt ~A" name))))))
 
 (defun %mcp-handle-tools-call (params)
   (let* ((name (json-object-get params "name" nil))
@@ -265,12 +418,19 @@
        (%obj (cons "content"
                    (make-json-array
                     (list (%obj (cons "type" "text")))))))
+      ((string= name "server_callback")
+       (%mcp-advanced-callback-result params))
       (t (%error-response nil -32601 (format nil "Unknown tool ~A" name))))))
 
 (defun %mcp-handle-request (message behavior)
   (let ((id (json-object-get message "id" nil))
         (method (json-object-get message "method" nil))
         (params (json-object-get message "params" nil)))
+    (when (and (stringp method) (string= method "initialize")
+               (json-object-p params))
+      (let ((caps (json-object-get params "capabilities" nil)))
+        (when (json-object-p caps)
+          (setf *last-mcp-client-capabilities* caps))))
     (cond
       ((and (stringp method) (string= method "initialize"))
        (cond
@@ -284,8 +444,15 @@
           (%response id
                      (%obj (cons "protocolVersion" "2025-03-26")
                            (cons "capabilities"
-                                 (%obj (cons "tools" (%obj))
-                                       (cons "resources" (%obj))))
+                                 (if (string= behavior "advanced")
+                                     (%obj (cons "tools" (%obj))
+                                           (cons "resources"
+                                                 (%obj (cons "subscribe" :true)
+                                                       (cons "listChanged" :true)))
+                                           (cons "prompts"
+                                                 (%obj (cons "listChanged" :true))))
+                                     (%obj (cons "tools" (%obj))
+                                           (cons "resources" (%obj)))))
                            (cons "serverInfo"
                                  (%obj (cons "name" "mock-mcp")
                                        (cons "version" "1.0.0")))
@@ -302,13 +469,35 @@
                 (%response id
                            (%obj (cons "tools" (make-json-array (%mcp-tools-page-1)))
                                  (cons "nextCursor" "page2"))))))
-         (t (%response id (%obj (cons "tools" (make-json-array (%mcp-all-tools))))))))
+         (t (%response id (%obj (cons "tools" (make-json-array (%mcp-all-tools behavior))))))))
       ((and (stringp method) (string= method "tools/call"))
        (let ((result (%mcp-handle-tools-call params)))
          (if (and (json-object-has-key-p result "error"))
              (%obj (cons "jsonrpc" "2.0") (cons "id" id)
                    (cons "error" (json-object-get result "error")))
              (%response id result))))
+      ((and (stringp method) (string= method "ping"))
+       (%response id (%obj)))
+      ((and (stringp method) (string= method "prompts/list"))
+       (if (string= behavior "advanced")
+           (%response id (%obj (cons "prompts" (make-json-array (%mcp-prompt-descriptors)))))
+           (%error-response id -32601 "Prompts are not enabled")))
+      ((and (stringp method) (string= method "prompts/get"))
+       (if (string= behavior "advanced")
+           (%mcp-handle-prompt-get id params)
+           (%error-response id -32601 "Prompts are not enabled")))
+      ((and (stringp method) (string= method "resources/subscribe"))
+       (let ((uri (and (json-object-p params)
+                       (json-object-get params "uri" nil))))
+         (when (stringp uri)
+           (%write-line-bytes
+            (json-encode
+             (%obj (cons "jsonrpc" "2.0")
+                   (cons "method" "notifications/resources/updated")
+                   (cons "params" (%obj (cons "uri" uri)))))))
+         (%response id (%obj))))
+      ((and (stringp method) (string= method "resources/unsubscribe"))
+       (%response id (%obj)))
       ((and (stringp method) (string= method "resources/list"))
        (if (string= behavior "no_resources")
            (%error-response id -32601 "No resources")
@@ -373,6 +562,86 @@
   (let ((pos (json-object-get params "position" nil)))
     (values (and (json-object-p pos) (json-object-get pos "line" 0))
             (and (json-object-p pos) (json-object-get pos "character" 0)))))
+(defparameter *lsp-documents* (make-hash-table :test #'equal))
+
+(defun %lsp-doc (params)
+  (let ((doc (json-object-get params "textDocument" nil)))
+    (and (json-object-p doc) (json-object-get doc "uri" nil))))
+
+(defun %lsp-doc-entry (uri)
+  (gethash uri *lsp-documents*))
+
+(defun %lsp-doc-text (uri)
+  (let ((entry (%lsp-doc-entry uri)))
+    (and entry (getf entry :text))))
+
+(defun %lsp-doc-version (uri)
+  (let ((entry (%lsp-doc-entry uri)))
+    (and entry (getf entry :version))))
+
+(defun %lsp-index-range (text start end)
+  (labels ((index-position (index)
+             (let ((line 0) (line-start 0))
+               (loop for i from 0 below index
+                     for ch = (char text i)
+                     do (when (char= ch #\Newline)
+                          (incf line)
+                          (setf line-start (1+ i))))
+               (values line (- index line-start)))))
+    (multiple-value-bind (sl sc) (index-position start)
+      (multiple-value-bind (el ec) (index-position end)
+        (values sl sc el ec)))))
+
+(defun %lsp-edit-replace (text old new)
+  (let ((start (search old text)))
+    (when start
+      (let ((end (+ start (length old))))
+        (multiple-value-bind (sl sc el ec) (%lsp-index-range text start end)
+          (%obj (cons "range" (%lsp-range sl sc el ec))
+                (cons "newText" new)))))))
+
+(defun %lsp-line-at (text line-number)
+  (let ((lines (uiop:split-string text :separator '(#\Newline))))
+    (or (nth line-number lines) "")))
+
+(defun %lsp-token-range (text line character)
+  (let* ((line-text (%lsp-line-at text line))
+         (length (length line-text))
+         (index (min (max 0 character) (max 0 (1- length)))))
+    (if (zerop length)
+        (%lsp-range line 0 line 0)
+        (let ((token-char-p (lambda (ch)
+                              (or (alphanumericp ch)
+                                  (member ch '(#\- #\_ #\? #\!) :test #'char=)))))
+          (unless (funcall token-char-p (char line-text index))
+            (return-from %lsp-token-range (%lsp-range line index line (1+ index))))
+          (let ((start index)
+                (end (1+ index)))
+            (loop while (and (> start 0)
+                             (funcall token-char-p (char line-text (1- start))))
+                  do (decf start))
+            (loop while (and (< end length)
+                             (funcall token-char-p (char line-text end)))
+                  do (incf end))
+            (%lsp-range line start line end))))))
+
+(defun %lsp-server-request-and-read (id method params)
+  (let ((request (%obj (cons "jsonrpc" "2.0")
+                       (cons "id" id)
+                       (cons "method" method)
+                       (cons "params" params))))
+    (%write-lsp-message (json-encode request))
+    (loop
+      (let* ((text (%read-lsp-message))
+             (message (and text (json-decode text)))
+             (response-id (and message (json-object-get message "id" :missing))))
+        (cond
+          ((null text) (error "EOF waiting for LSP client response"))
+          ((and message (not (json-object-has-key-p message "method"))
+                (not (eq response-id :missing)))
+           (return message))
+          (t nil))))))
+
 
 (defun %lsp-handle-request (message behavior)
   (let ((id (json-object-get message "id" nil))
@@ -384,12 +653,22 @@
            (%response id "not-an-object")
            (%response id
                       (%obj (cons "capabilities"
-                                  (%obj (cons "textDocumentSync" 1)
-                                        (cons "definitionProvider" :true)
-                                        (cons "referencesProvider" :true)
-                                        (cons "documentSymbolProvider" :true)
-                                        (cons "workspaceSymbolProvider" :true)
-                                        (cons "diagnosticProvider" (%obj))))
+                                  (if (string= behavior "no_caps")
+                                      (%obj (cons "textDocumentSync" 1)
+                                            (cons "definitionProvider" :true))
+                                      (%obj (cons "textDocumentSync" 1)
+                                            (cons "definitionProvider" :true)
+                                            (cons "referencesProvider" :true)
+                                            (cons "documentSymbolProvider" :true)
+                                            (cons "workspaceSymbolProvider" :true)
+                                            (cons "diagnosticProvider" (%obj))
+                                            (cons "formattingProvider" :true)
+                                            (cons "renameProvider" :true)
+                                            (cons "codeActionProvider" :true)
+                                            (cons "executeCommandProvider"
+                                                  (%obj (cons "commands"
+                                                              (make-json-array
+                                                               (list "mock.run"))))))))
                             (cons "serverInfo" (%obj (cons "name" "mock-lsp")
                                                      (cons "version" "1.0.0")))))))
       ((and (stringp method) (string= method "shutdown"))
@@ -454,6 +733,79 @@
                                       (cons "source" "mock")
                                       (cons "code" "M1")
                                       (cons "message" "mock diagnostic"))))))))
+      ((and (stringp method) (string= method "textDocument/formatting"))
+       (let* ((uri (%lsp-doc params))
+              (text (%lsp-doc-text uri))
+              (edit (cond
+                      ((string= behavior "utf16")
+                       (%obj (cons "range" (%lsp-range 0 3 0 10))
+                             (cons "newText" "(+ 9 9)")))
+                      (t (and text (%lsp-edit-replace text "  (+ 1 2)" "  (+ 2 2)"))))))
+         (%response id (if edit (make-json-array (list edit)) :null))))
+      ((and (stringp method) (string= method "textDocument/rename"))
+       (let* ((uri (%lsp-doc params))
+              (text (%lsp-doc-text uri))
+              (new-name (json-object-get params "newName" "renamed")))
+         (if text
+             (multiple-value-bind (line character) (%lsp-position params)
+               (let ((range (%lsp-token-range text line character)))
+                 (%response id
+                            (%obj
+                             (cons "documentChanges"
+                                   (make-json-array
+                                    (list (%obj
+                                           (cons "textDocument"
+                                                 (%obj (cons "uri" uri)
+                                                       (cons "version" (%lsp-doc-version uri))))
+                                           (cons "edits"
+                                                 (make-json-array
+                                                  (list (%obj (cons "range" range)
+                                                              (cons "newText" new-name)))))))))))))
+             (%response id :null))))
+      ((and (stringp method) (string= method "textDocument/codeAction"))
+       (let* ((uri (%lsp-doc params))
+              (text (%lsp-doc-text uri))
+              (edit (and text (%lsp-edit-replace text "  (+ 1 2)" "  (+ 5 5)"))))
+         (%response id
+                    (make-json-array
+                     (append
+                      (when edit
+                        (list (%obj
+                               (cons "title" "Mock quickfix")
+                               (cons "kind" "quickfix")
+                               (cons "isPreferred" :true)
+                               (cons "edit"
+                                     (%obj (cons "changes"
+                                                 (%obj (cons uri
+                                                             (make-json-array (list edit))))))))))
+                      (list (%obj
+                             (cons "title" "Mock command action")
+                             (cons "kind" "refactor")
+                             (cons "command"
+                                   (%obj (cons "title" "Mock command action")
+                                         (cons "command" "mock.run")
+                                         (cons "arguments" (make-json-array (list "x"))))))))))))
+      ((and (stringp method) (string= method "workspace/executeCommand"))
+       (let ((command (json-object-get params "command" "")))
+         (if (string= command "mock.run")
+             (let* ((uri (or (json-object-get params "uri" nil)
+                             (loop for key being the hash-keys of *lsp-documents*
+                                   return key)))
+                    (text (and uri (%lsp-doc-text uri)))
+                    (edit (and text (%lsp-edit-replace text "  (+ 1 2)" "  (+ 9 9)")))
+                    (response
+                      (if edit
+                          (%lsp-server-request-and-read
+                           "srv-apply-1" "workspace/applyEdit"
+                           (%obj (cons "edit"
+                                       (%obj (cons "changes"
+                                                   (%obj (cons uri
+                                                               (make-json-array (list edit)))))))))
+                          (%obj (cons "result" (%obj (cons "applied" :false)))))))
+               (%response id
+                          (%obj (cons "executed" :true)
+                                (cons "clientResponse" response))))
+             (%error-response id -32601 (format nil "Unknown command ~A" command)))))
       ((and (stringp method) (string= method "test/slow"))
        (sleep (or (json-object-get params "delay" 2) 2))
        (%response id :null))
@@ -471,6 +823,30 @@
         (cond
           ((and (stringp method) (string= method "exit"))
            (return))
+          ((and (stringp method) (string= method "textDocument/didOpen"))
+           (let* ((params (json-object-get message "params" nil))
+                  (doc (and (json-object-p params)
+                            (json-object-get params "textDocument" nil)))
+                  (uri (and (json-object-p doc) (json-object-get doc "uri" nil))))
+             (when (and (stringp uri) (json-object-p doc))
+               (setf (gethash uri *lsp-documents*)
+                     (list :version (json-object-get doc "version" 0)
+                           :text (json-object-get doc "text" ""))))))
+          ((and (stringp method) (string= method "textDocument/didChange"))
+           (let* ((params (json-object-get message "params" nil))
+                  (doc (and (json-object-p params)
+                            (json-object-get params "textDocument" nil)))
+                  (uri (and (json-object-p doc) (json-object-get doc "uri" nil)))
+                  (changes (and (json-object-p params)
+                                (json-object-get params "contentChanges" nil)))
+                  (change (and (json-array-p changes)
+                               (first (json-array-items changes)))))
+             (when (and (stringp uri) (json-object-p change))
+               (setf (gethash uri *lsp-documents*)
+                     (list :version (json-object-get doc "version" 0)
+                           :text (json-object-get change "text" ""))))))
+          ((and (stringp method) (string= method "textDocument/didClose"))
+           (remhash (%lsp-doc (json-object-get message "params" nil)) *lsp-documents*))
           ((or (not id-present)
                (and (stringp method) (string= method "initialized"))
                (and (stringp method) (string= method "$/cancelRequest")))

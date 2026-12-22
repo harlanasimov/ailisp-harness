@@ -20,8 +20,15 @@
                 #:sandbox-policy-summary)
   (:import-from #:lisp-harness.llm
                 #:make-system-message
+                #:make-user-message
+                #:make-assistant-message
+                #:make-completion-request
+                #:complete-once-with-context
                 #:message-role
                 #:message-content
+                #:completion-response-message
+                #:completion-response-model
+                #:completion-response-finish-reason
                 #:context-provider-registry
                 #:provider-registry-find
                 #:provider-registry-ids
@@ -180,6 +187,11 @@
                 #:mcp-server-config-tool-loading-policy
                 #:mcp-server-config-auto-approve-read-only-p
                 #:mcp-server-config-require-approval-for-writes-p
+                #:mcp-server-config-authorization
+                #:mcp-server-config-roots
+                #:mcp-server-config-sampling-policy
+                #:mcp-server-config-sampling-max-tokens
+                #:mcp-server-config-elicitation-policy
                 #:<mcp-manager>
                 #:make-mcp-manager
                 #:mcp-manager-start
@@ -201,7 +213,8 @@
                 #:lsp-manager-start
                 #:lsp-manager-close
                 #:lsp-manager-diagnostics
-                #:lsp-navigation-tool-definitions)
+                #:lsp-navigation-tool-definitions
+                #:lsp-tool-definitions)
   (:import-from #:lisp-harness.execution
                 #:<advanced-execution>
                 #:make-advanced-execution
@@ -340,6 +353,7 @@
    #:runtime-tool-registry
    #:runtime-tool-executor
    #:runtime-mcp-manager
+   #:runtime-mcp-sampling-handler
    #:runtime-lsp-manager
    #:runtime-skill-registry
    #:runtime-closed-p

@@ -103,6 +103,40 @@ with their specific types. Read/list style tools surface `builtin-tool-error`
 directly. Worktree create/remove and terminal/run_code/browser/computer actions
 all emit normal permission/sandbox/approval/side-effect-intent audit events.
 
+## Advanced MCP/LSP conditions (M25.4)
+
+`lisp-harness.integrations` adds typed conditions for protocol capabilities and
+authorization:
+
+- `mcp-authorization-error` — invalid authorization config/URL/env/scope
+  settings, token endpoint HTTP/JSON failures, or missing OAuth credentials;
+  messages redact client secrets/tokens.
+- `mcp-capability-error` — operation requires an unsupported/disabled server or
+  client capability (for example sampling/elicitation/executeCommand/prompts/
+  subscriptions).
+- `mcp-sampling-error` — malformed sampling request or handler/provider failure;
+  disabled capability maps to JSON-RPC `-32601`, invalid parameters to `-32602`,
+  handler failures to `-32603`.
+- `mcp-elicitation-error` — invalid elicitation schema/response or handler
+  failure; invalid schema maps to `-32602`, handler errors to `-32603`, and no
+  question hook/handler declines.
+- `lsp-capability-error` — server does not advertise a required formatting,
+  rename, code-action, or command capability.
+- `lsp-edit-error` — unsupported/malformed WorkspaceEdit, URI/path authorization
+  failure, version mismatch, overlapping/invalid ranges, oversized result, or
+  rejected file create/rename/delete operations.
+
+New manager tools are ordinary guarded tools: prompt/resource/subscription/sync/
+preview tools are low risk, while `lsp_apply_format`/`lsp_apply_rename`/
+`lsp_apply_code_action` are medium risk with approval and read+write roots.
+Because side-effect tools are marked `side-effect-p t`, handler validation or
+execution failures on apply tools surface through the tool pipeline as
+`tool-outcome-unknown` with the underlying condition as cause; approval/
+permission/sandbox-denied/timeout/cancellation conditions retain their specific
+types. MCP server-initiated request errors are returned as JSON-RPC error
+responses to the server; HTTP server-initiated requests fail closed with
+`mcp-protocol-error`.
+
 ## CLI exit codes
 
 Defined in `src/cli/cli.lisp` (`+exit-ok+` … `+exit-config+`, exported from

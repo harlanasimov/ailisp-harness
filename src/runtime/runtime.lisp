@@ -23,6 +23,8 @@
    (tool-registry :initarg :tool-registry :reader runtime-tool-registry)
    (tool-executor :initarg :tool-executor :reader runtime-tool-executor)
    (mcp-manager :initarg :mcp-manager :initform nil :reader runtime-mcp-manager)
+   (mcp-sampling-handler :initarg :mcp-sampling-handler :initform nil
+                         :reader runtime-mcp-sampling-handler)
    (lsp-manager :initarg :lsp-manager :initform nil :reader runtime-lsp-manager)
    (skill-registry :initarg :skill-registry :reader runtime-skill-registry)
    (skill-catalog :initarg :skill-catalog :initform nil
@@ -156,6 +158,51 @@
         (make-file-session-backend :directory directory)
         (make-memory-session-backend))))
 
+(defun %runtime-make-mcp-sampling-handler (context &key provider-id model)
+  "Return a provider-backed MCP sampling handler closed over CONTEXT, or NIL."
+  (handler-case
+      (let ((registry (context-provider-registry context)))
+        (lambda (request)
+          (let* ((selected-id (or provider-id
+                                  (first (provider-registry-ids registry))))
+                 (provider (and selected-id
+                                (provider-registry-find registry selected-id))))
+            (unless provider
+              (error "No LLM provider is available for MCP sampling."))
+            (let* ((summary (provider-config-summary provider))
+                   (effective-model (or model
+                                        (let ((value (getf summary :model)))
+                                          (and (stringp value) value)))))
+              (unless (and (stringp effective-model) (plusp (length effective-model)))
+                (error "No model is configured for MCP sampling."))
+              (let* ((system-prompt (getf request :system-prompt))
+                     (messages
+                       (append
+                        (when (and system-prompt (plusp (length system-prompt)))
+                          (list (make-system-message system-prompt)))
+                        (loop for message in (getf request :messages)
+                              for role = (getf message :role)
+                              for text = (getf message :text)
+                              collect (if (string= role "assistant")
+                                          (make-assistant-message text)
+                                          (make-user-message text)))))
+                     (completion
+                       (complete-once-with-context
+                        context selected-id
+                        (make-completion-request
+                         :model effective-model
+                         :messages messages
+                         :temperature (getf request :temperature)
+                         :max-tokens (getf request :max-tokens))))
+                     (response-message (completion-response-message completion)))
+                (list :role "assistant"
+                      :content (message-content response-message)
+                      :model (completion-response-model completion)
+                      :stop-reason (string-downcase
+                                    (symbol-name
+                                     (completion-response-finish-reason completion)))))))))
+    (provider-registry-missing () nil)))
+
 (defun make-runtime (&key context
                           (config (make-runtime-config))
                           (start-managers t)
@@ -167,12 +214,22 @@
                           attachment-store
                           execution
                           browser-adapter
-                          computer-use-adapter)
+                          computer-use-adapter
+                          mcp-sampling-handler
+                          mcp-sampling-provider
+                          mcp-sampling-model)
   "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
   (check-type context <context>)
   (check-type config <runtime-config>)
   (unless (member start-managers '(t nil) :test #'eq)
     (%runtime-invalid "Start-managers must be T or NIL, got ~S." start-managers))
+  (when (and mcp-sampling-handler (not (functionp mcp-sampling-handler)))
+    (%runtime-invalid "MCP sampling handler must be NIL or a function."))
+  (when (and mcp-sampling-provider (not (symbolp mcp-sampling-provider)))
+    (%runtime-invalid "MCP sampling provider must be NIL or a symbol."))
+  (when (and mcp-sampling-model
+             (not (and (stringp mcp-sampling-model) (plusp (length mcp-sampling-model)))))
+    (%runtime-invalid "MCP sampling model must be NIL or a non-empty string."))
   (let ((builtin-tools-p
           (runtime-config-bundle-enabled-p config :builtin-tools))
         (workspace-instructions-p
@@ -196,6 +253,12 @@
         (orchestration-runtime nil)
         (tool-registry nil)
         (tool-executor nil)
+        (effective-mcp-sampling-handler
+          (or mcp-sampling-handler
+              (%runtime-make-mcp-sampling-handler
+               context
+               :provider-id mcp-sampling-provider
+               :model mcp-sampling-model)))
         (mcp-manager nil)
         (lsp-manager nil))
     (handler-case
@@ -321,7 +384,8 @@
                     (make-mcp-manager
                      :servers (runtime-config-mcp-servers config)
                      :http-transport mcp-http-transport
-                     :prompt-registry prompt-registry))
+                     :prompt-registry prompt-registry
+                     :sampling-handler effective-mcp-sampling-handler))
               (mcp-manager-start mcp-manager
                                  :registry tool-registry
                                  :executor tool-executor))
@@ -346,6 +410,7 @@
                                  :tool-registry tool-registry
                                  :tool-executor tool-executor
                                  :mcp-manager mcp-manager
+                                 :mcp-sampling-handler effective-mcp-sampling-handler
                                  :lsp-manager lsp-manager
                                  :skill-registry skill-registry
                                  :skill-catalog skill-catalog
@@ -514,6 +579,12 @@ session creation/checkpointing remains host-owned."
              (mapcar #'%runtime-name-string (getf entry :discovered-tools))
              :filtered-tools
              (mapcar #'%runtime-name-string (getf entry :filtered-tools))
+             :roots (copy-tree (getf entry :roots))
+             :authorization (copy-tree (getf entry :authorization))
+             :sampling-policy (getf entry :sampling-policy)
+             :sampling-max-tokens (getf entry :sampling-max-tokens)
+             :elicitation-policy (getf entry :elicitation-policy)
+             :notification-count (or (getf entry :notification-count) 0)
              :last-error (getf entry :last-error)))
      (mcp-manager-diagnostics manager))))
 
@@ -527,6 +598,7 @@ session creation/checkpointing remains host-owned."
              :workspace-roots (copy-list (getf entry :workspace-roots))
              :status (getf entry :status)
              :ready-p (not (null (getf entry :ready-p)))
+             :open-documents (copy-tree (getf entry :open-documents))
              :last-error (getf entry :last-error)))
      (lsp-manager-diagnostics manager))))
 
@@ -843,7 +915,8 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
 (defun %runtime-restart-mcp-manager (runtime server-configs)
   (let ((manager (make-mcp-manager
                   :servers server-configs
-                  :prompt-registry (runtime-prompt-registry runtime))))
+                  :prompt-registry (runtime-prompt-registry runtime)
+                  :sampling-handler (runtime-mcp-sampling-handler runtime))))
     (mcp-manager-start manager
                        :registry (runtime-tool-registry runtime)
                        :executor (runtime-tool-executor runtime))
@@ -916,7 +989,7 @@ again and a safe reload report is returned."
          (server-configs (runtime-config-lsp-servers config))
          (old-manager (runtime-lsp-manager runtime))
          (lsp-tool-ids (mapcar #'tool-definition-id
-                               (lsp-navigation-tool-definitions))))
+                               (lsp-tool-definitions))))
     (cond
       ((not (runtime-config-bundle-enabled-p config :lsp))
        (list :reloaded-p nil :reason :bundle-disabled :kind :lsp :diagnostics '()))

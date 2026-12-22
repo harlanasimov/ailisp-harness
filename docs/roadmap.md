@@ -1539,7 +1539,7 @@ cannot undo arbitrary plugin side effects; only `:context`/`:web` deep-merge;
 MCP/LSP reload restarts managers without prompt-section retirement; CI workflow
 requires network Quicklisp setup and has not run on a hosted runner yet.
 
-### M25 — External protocols, attachments, and advanced execution (in progress; M25.1, M25.2, and M25.3 complete, P2)
+### M25 — External protocols, attachments, and advanced execution (in progress; M25.1–M25.4 complete, P2)
 
 Type: Ecosystem/multimodal. Depends on M21 and M22. Priority: P2.
 
@@ -1557,10 +1557,11 @@ Tasks:
 3. **M25.3 Advanced execution (complete)** — persistent terminal/PTY tools, PTC-style
    `run_code` in a sandboxed execution boundary, browser/computer-use adapters
    and worktree enter/exit tools; all reuse M20 permissions/sandbox/audit.
-4. **M25.4 Advanced LSP/MCP capabilities** — LSP document synchronization and
-   edit/format/rename/code-action tools; MCP prompt templates, elicitation,
-   resource subscriptions, sampling, OAuth/remote authorization, and MCP roots
-   where the protocol and security model justify them.
+4. **M25.4 Advanced LSP/MCP capabilities (complete)** — LSP document
+   synchronization and edit/format/rename/code-action tools; MCP prompt
+   templates, elicitation, resource subscriptions, sampling, OAuth/remote
+   authorization, and MCP roots where the protocol and security model justify
+   them.
 5. **M25.5 Provider/session ecosystem extensions** — model fallback/routing,
    richer provider capability catalogs, single-user remote control clients (not
    multi-user server deployment), and optional telemetry extensions beyond
@@ -1699,6 +1700,44 @@ browser/computer-use adapters default disabled and require trusted injection
 (no bundled browser/OS driver; adapter code runs outside the sandbox); worktrees
 require git, track only current-runtime entries, do not migrate config/hooks/
 instructions, and create/remove require high-risk approval.
+
+M25.4 delivered:
+
+- **MCP authorization (`mcp-auth.lisp`):** validated HTTP-only `:authorization`
+  configs for env bearer, OAuth client-credentials, and refresh-token grants
+  (env secret references, token URL validation, cached expiry/mutex, one 401
+  retry, redacted descriptions/errors, raw Authorization conflict rejection).
+- **MCP client/manager:** configured roots with `roots/list` and list-changed
+  notifications; prompt list/get APIs and manager prompt tools; resource
+  subscribe/unsubscribe, bounded notification queue/polling and manager tools;
+  stdio server-initiated ping/roots/elicitation/sampling handling with opt-in
+  capabilities, schema/content bounds, execution-context question hook
+  integration, typed JSON-RPC errors, and fail-closed HTTP behavior; runtime
+  provider-backed sampling handler with profile provider/model wiring and reload
+  preservation; new profile keys/effective config/schema/diagnostics.
+- **LSP client/edit/manager:** open-document tracking and `didOpen`/`didChange`/
+  `didClose`/sync; formatting, rename, code actions and executeCommand methods;
+  UTF-16 position conversion/surrogate handling; WorkspaceEdit parsing and
+  version/overlap/bounds checks; guarded write application rejecting file
+  operations; 9 new guarded tools (5 navigation + 9 = 14 total) with approval
+  and read/write roots for apply tools; server `workspace/applyEdit` handler
+  opt-in (`applied:false` default); reload removes all 14 LSP tools; diagnostics
+  expose open documents; new conditions and exports.
+- **Tests:** deterministic mock MCP/LSP advanced behaviors and FiveAM suite
+  `:lisp-harness.integrations.m25` (183 checks).
+
+M25.4 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 5876 FiveAM checks (5874 passed, 2 opt-in live-provider skips, 0
+failures; `:lisp-harness.integrations.m25` adds 183 checks), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage gate, and reproducible
+release/executable smoke checks. Known M25.4 limits: MCP HTTP server-initiated
+callbacks fail closed; notifications are captured while reading or via
+ping-poll; OAuth supports configured token endpoints only (no browser
+authorization-code/PKCE, discovery, or persistent storage); sampling is opt-in
+text-only; elicitation requires a question hook/handler for acceptance and flat
+primitive schemas; LSP remains stdio/UTF-16-only without push diagnostics,
+completion, or workspace file operations; server-initiated `workspace/applyEdit`
+requires an explicit authorized handler.
 
 ## Out of scope for now
 

@@ -54,6 +54,7 @@
                (:file "m25-tests")
                (:file "m25-multimodal-tests")
                (:file "m25-advanced-tests")
+               (:file "m25-advanced-protocol-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

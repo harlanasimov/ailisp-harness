@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.3 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.4 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -106,6 +106,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排（M23 产品化） | Skill 分层目录和懒加载（runtime 默认注入 catalog、`/skill`/`skills` CLI 重载）、任务 DAG（`task_*` 工具 + CAS/依赖）、todo/plan 模式/goal、后台 job 模板与 `job_run_due`、顺序 workflow（`workflow.sexp` 文件/工具/CLI/取消恢复）、managed subagent（spawn/fork/wait/message/cancel/interrupt、容量/深度限制、持久化子会话）、持久化投影与 TUI/控制协议展示 |
 | 高级执行（M25.3） | 持久 PTY/pipe terminal（`terminal_open/send/read/close/list`，运行时级会话、有界缓冲/输出、超时/取消、审批/沙箱/审计、runtime-close 清理）；外部 `run_code` 语言边界（默认发现 shell/lisp/python3/node 或 profile 配置语言，临时脚本写到 workspace 后清理、exec 外部进程、绝不在主 Lisp 镜像 eval、源/输出/超时边界、显式 argv）；`browser`/`computer` adapter 协议（默认 disabled/fail-closed，可注入 function adapter；HTTP(S) URL/网络策略校验、审批/审计）；git worktree `worktree_create/enter/exit/list/remove`（per-agent 活跃 worktree，后续文件/搜索/bash/terminal/run_code 自动切换 workspace，symlink/越界拒绝，高风险管理审批） |
+| 高级 MCP/LSP（M25.4） | MCP prompt templates（`prompts/list`/`prompts/get` + `LIST_PROMPTS`/`GET_PROMPT` 工具）、资源订阅与通知（`SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/`POLL_NOTIFICATIONS`，有界通知队列/ping poll）、elicitation（stdio 服务端请求，经标准 question hook 或处理器接受，扁平基础 schema，否则 decline）、sampling（显式 opt-in 的 provider/处理器，有界文本请求，绝不让服务端调用 harness 工具）、MCP roots（配置根目录 + `roots/list`/变更通知）、HTTP OAuth/bearer 授权（仅环境变量引用，client-credentials/refresh-token，缓存 token/401 重试/脱敏）；LSP 文档同步（didOpen/didChange/didClose）与 9 个编辑工具（`lsp_open_document`/`lsp_change_document`/`lsp_close_document`/`lsp_format`/`lsp_apply_format`/`lsp_rename`/`lsp_apply_rename`/`lsp_code_actions`/`lsp_apply_code_action`），UTF-16 位置/版本/重叠校验、拒绝文件创建/重命名/删除操作、写入路径授权和审批；服务端 `workspace/applyEdit` 默认拒绝。 |
 | 多模态附件（M25.2） | 有界图片/文件附件模型与 `attachment://` locator、内存/文件后端附件仓库（默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量，可配置）、PNG/JPEG/GIF/WebP 嗅探、base64 `:data` 内容块与 session 往返、DeepSeek/OpenAI-compatible 用户多模态载荷转换、`read_image` 内置工具、CLI `--image`/`--file` 与控制协议 `:content-blocks` |
 | 外部协议适配器（M25.1） | JSON-RPC 2.0 编解码/错误映射/最小 stdio client；ACP stdio server（`initialize`、`session/new`、`session/load` 回放、`session/prompt` 流式 `session/update`、`session/cancel`、`session/request_permission` 审批桥）；SDK JSON-RPC stdio 端点（`initialize`/`ping`/`shutdown`/`control/call`/直接 control 方法）；CLI `serve [control|acp|sdk]` |
 | Profile/Bundle/插件管理（M24） | 分层安全 profile（默认层、`headless`/`tui`/`serve` composition、`:extends`、`:patches`、CLI `--patch`）、`--dump-config`/`--dump-default-config`/`--dump-config-schema`、runtime capability bundles（`:bundles`/`:disabled-bundles`）、本地插件仓库（列表/安装/删除/why/doctor/reload/restart）、`health [--json]`、`reload [all|skills|mcp|lsp]`、CI workflow 与发布清单 release 元数据 |
@@ -450,9 +451,9 @@ Web 工具还需要 sandbox 网络许可：profile 设置 `:allow-network-p t`�
  :max-turns 8)
 ```
 
-MCP server 键：`:id`、`:transport`（`:stdio`/`:http`）、`:command`、`:arguments`、`:environment`（`((:KEY . "VALUE"))`）、`:working-directory`、`:url`、`:headers`（`(("Name" . "value"))`）、`:timeout`、`:allow-tools`（支持尾部 `*`）、`:deny-tools`、`:tool-loading-policy`（`:eager`/`:lazy`）、`:auto-approve-read-only-p`、`:require-approval-for-writes-p`。LSP server 键：`:id`、`:command`、`:arguments`、`:environment`、`:working-directory`、`:language-id`、`:workspace-roots`、`:timeout`。
+MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`）、`:command`、`:arguments`、`:environment`（`((:KEY . "VALUE"))`）、`:working-directory`、`:url`、`:headers`（`(("Name" . "value"))`）、`:timeout`、`:allow-tools`（支持尾部 `*`）、`:deny-tools`、`:tool-loading-policy`（`:eager`/`:lazy`）、`:auto-approve-read-only-p`、`:require-approval-for-writes-p`。M25.4 新增：`:authorization`（仅 HTTP；plist `:type` 为 `:bearer`/`:oauth-client-credentials`/`:oauth-refresh`，`bearer` 用 `:token-env`，OAuth 用 `:token-url`/`:client-id`/`:client-secret-env`/`:refresh-token-env`（refresh）/`:scope`/`:audience`/`:client-auth-method`（`:body`/`:basic`）/`:timeout`；只允许环境变量名，禁止与 raw `Authorization` header 同时使用）、`:roots`（配置的根目录或 `file://` URI 列表，规范化后向服务端暴露）、`:sampling-policy`（`:disabled` 默认 / `:allow`）、`:sampling-max-tokens`（1–32768，默认 1024）、`:elicitation-policy`（`:disabled` 默认 / `:ask`）。LSP server 键：`:id`、`:command`、`:arguments`、`:environment`、`:working-directory`、`:language-id`、`:workspace-roots`、`:timeout`。
 
-安全性：`config dump`/诊断中的 effective config 只展示环境变量名和 header 名，不显示值；但 profile 中的字面环境/header 值仍可能包含敏感信息，请自行谨慎管理文件权限。MCP/LSP 启动失败会按 server 隔离记录到 diagnostics，不会中止其他 server。
+安全性：`config dump`/诊断中的 effective config 只展示环境变量名、header 名和授权类型/URL/client-id/env 名，不显示值；但 profile 中的字面环境/header 值仍可能包含敏感信息，请自行谨慎管理文件权限。M25.4 授权令牌只从环境变量或注入的凭据处理器读取，不写入配置/有效配置/诊断/错误消息。MCP/LSP 启动失败会按 server 隔离记录到 diagnostics，不会中止其他 server。
 
 ## 5. 通过 Lisp API 使用
 
@@ -659,8 +660,8 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
     (lisp-harness.integrations:mcp-manager-close manager)))
 ```
 
-- MCP：支持 stdio 和 Streamable HTTP（JSON/SSE）；`make-mcp-server-config` 可配置 allow/deny 过滤、`:tool-loading-policy :eager/:lazy`、只读自动审批/写入需审批；工具 id 形如 `MCP__<SERVER>__<TOOL>`；资源工具 `list_resources`/`read_resource`；服务端 instructions 可作为 prompt sections。
-- LSP：`make-lsp-server-config`（绝对可执行文件、工作目录、`:workspace-roots`、语言 id、超时）+ `make-lsp-manager` + `lsp-manager-start :registry ... :executor ...`，安装五个只读工具：`:lsp_definition`、`:lsp_references`、`:lsp_document_symbols`、`:lsp_workspace_symbols`、`:lsp_diagnostics`。路径必须位于工作区内并经过权限检查。
+- MCP：支持 stdio 和 Streamable HTTP（JSON/SSE）；`make-mcp-server-config` 可配置 allow/deny 过滤、`:tool-loading-policy :eager/:lazy`、只读自动审批/写入需审批，以及 M25.4 的 `:authorization`/`:roots`/`:sampling-policy`/`:sampling-max-tokens`/`:elicitation-policy`；工具 id 形如 `MCP__<SERVER>__<TOOL>`；资源工具 `list_resources`/`read_resource`；服务端 instructions 可作为 prompt sections。M25.4 还提供 prompt 工具（`LIST_PROMPTS`/`GET_PROMPT`）、订阅工具（`SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/`POLL_NOTIFICATIONS`）、stdio 服务端 elicitation/sampling/roots 回调与 HTTP OAuth/bearer 授权（细节见 5.10）。
+- LSP：`make-lsp-server-config`（绝对可执行文件、工作目录、`:workspace-roots`、语言 id、超时）+ `make-lsp-manager` + `lsp-manager-start :registry ... :executor ...`，安装五个只读导航工具（`:lsp_definition`、`:lsp_references`、`:lsp_document_symbols`、`:lsp_workspace_symbols`、`:lsp_diagnostics`）以及 M25.4 的 9 个文档同步/编辑工具（见 5.10，共 14 个）。路径必须位于工作区内并经过权限检查；应用类编辑工具需审批与读写根目录。
 - MCP/LSP 工具都是普通管线工具，经过权限/审批/guard/取消/审计，输出可被 M10 spill 成 artifact。
 
 ### 5.7 外部协议适配器（M25.1）
@@ -754,6 +755,59 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - Worktree：`worktree_create`（可选 `:branch`）在安全 workspace 相对目录创建真实 git worktree；`worktree_enter`/`worktree_exit` 切换当前 agent 的活跃 workspace，之后文件/搜索/图片/bash/terminal/run_code 均按活跃 worktree 解析；`worktree_list`/`worktree_remove` 查看/删除；`worktree_create`/`remove` 高 risk 需审批；拒绝非 git 仓库、重复/非法名称、数量超限和 symlink 逃逸。
 - Runtime 配置：`:terminal`/`:run-code`/`:worktrees` 进入有效配置、schema 与 diagnostics（`:execution`）；`make-runtime` 支持 `:execution`/`:browser-adapter`/`:computer-use-adapter` 注入；`runtime-close` 关闭终端和活跃 browser session。macOS Seatbelt profile 额外允许 `/dev/null` 写入（git 运行需要）。
 
+### 5.10 MCP 高级能力与 LSP 文档编辑（M25.4）
+
+```lisp
+;; MCP 高级配置示例（仅 HTTP 支持 :authorization；stdio 禁止）
+(let ((config (lisp-harness.integrations:make-mcp-server-config
+               :id "quant-mcp"
+               :transport :http
+               :url "https://mcp.example.com/rpc"
+               :authorization (list :type :oauth-client-credentials
+                                    :token-url "https://auth.example.com/token"
+                                    :client-id "lisp-harness"
+                                    :client-secret-env "QUANT_CLIENT_SECRET"
+                                    :scope "mcp.read")
+               :roots (list "/Users/me/quant-workspace")
+               :sampling-policy :allow
+               :sampling-max-tokens 1024
+               :elicitation-policy :ask)))
+  ;; 运行时可用 :mcp-sampling-provider/:mcp-sampling-model 构建 provider 处理器
+  (lisp-harness.integrations:mcp-server-config-authorization config))
+
+;; MCP client 高级 API（manager 也提供对应工具）
+(lisp-harness.integrations:mcp-client-list-prompts client)
+(lisp-harness.integrations:mcp-client-get-prompt client "analyze" '(("symbol" . "AAPL")))
+(lisp-harness.integrations:mcp-client-subscribe-resource client "market://quotes/AAPL")
+(lisp-harness.integrations:mcp-client-poll-notifications client :timeout 1.0)
+(lisp-harness.integrations:mcp-client-clear-notifications client)
+(lisp-harness.integrations:mcp-client-set-roots client '("/Users/me/quant-workspace"))
+
+;; MCP manager 注入 elicitation/sampling 处理器（也可由 runtime provider 处理器提供）
+(lisp-harness.integrations:make-mcp-manager
+ :servers (list config)
+ :elicitation-handler (lambda (request) (list :action :accept :content (list :confirm t)))
+ :sampling-handler (lambda (request) (list :role :assistant
+                                         :content "sampled text"
+                                         :model "fake-model")))
+
+;; LSP 文档同步与编辑工具（需客户端支持对应能力；apply 工具需审批）
+;; 工具：lsp_open_document、lsp_change_document、lsp_close_document、
+;; lsp_format、lsp_apply_format、lsp_rename、lsp_apply_rename、
+;; lsp_code_actions、lsp_apply_code_action
+(let ((manager (lisp-harness.integrations:make-lsp-manager
+                :servers (list lsp-config))))
+  (lisp-harness.integrations:lsp-tool-definitions manager)) ; 14 个工具定义
+```
+
+- **MCP prompts：** `prompts/list` 分页/描述校验（参数元数据）与 `prompts/get`（字符串参数校验，将 text/resource/resource_link/image/audio 内容投影为有界文本）；manager 在服务端声明 `prompts` 能力时安装 `LIST_PROMPTS`/`GET_PROMPT` 工具。
+- **MCP 资源订阅/通知：** `resources/subscribe`/`unsubscribe`、有界 100 条通知队列；`notifications/resources/updated` 等通知在处理响应时记录，`mcp-client-poll-notifications` 可带 timeout 在 stdio 上发送 ping 以刷新输入后取走通知（无后台 reader 线程推送）；manager 在服务端支持订阅时安装 `SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/`POLL_NOTIFICATIONS` 工具。
+- **MCP elicitation：** 仅处理 stdio 服务端发起的 `elicitation/create`；校验扁平基础类型 JSON schema（最多 32 属性）；默认处理器通过当前工具执行上下文的 question hook 询问用户输入 JSON 对象，合法且符合 schema 为 `accept`，取消/非法/无 hook 为 decline；关闭能力时返回 `-32601`，非法 schema 返回 `-32602`，处理器错误返回 `-32603`。
+- **MCP sampling：** 仅当 `:sampling-policy :allow` 且配置了处理器/provider 时声明采样能力；校验 1–64 条文本消息、systemPrompt 上限 64 KiB、temperature [0,2]、stopSequences ≤16，并将 maxTokens 限制到服务器配置上限；handler 返回 assistant 文本/model/stopReason；服务端不会获得 harness 工具。Runtime 可通过 `make-runtime :mcp-sampling-handler`、`:mcp-sampling-provider`/`:mcp-sampling-model` 构建 provider 处理器（CLI profile 传递 profile provider/model），并可通过 `runtime-mcp-sampling-handler` 读取；重载 MCP 时保留该处理器。
+- **MCP roots/授权：** `:roots` 规范化为 `file://` 条目并响应 `roots/list`；`mcp-client-set-roots`/`mcp-manager-set-roots` 更新后发送 `notifications/roots/list_changed`。HTTP `:authorization` 支持 `:bearer`（`token-env`）、`:oauth-client-credentials`、`:oauth-refresh`（refresh-token）；令牌缓存到期、401 时失效重试一次，密钥仅来自环境变量/注入处理器且不会出现在诊断/错误中；HTTP 服务端发起的回调仍 fail-closed 不支持。
+- **LSP 文档同步/编辑：** 客户端跟踪打开的文档（`didOpen`/`didChange`/`didClose`/sync，单调版本、拒绝无变化重复同步）；新增 `lsp-client-format-edits`/`format-document`、`rename-edit`/`rename`、`code-actions-data`/`code-actions`、`execute-command`；`WorkspaceEdit` 同时解析 `changes`/`documentChanges`（含版本文本编辑和资源操作元数据）；UTF-16 位置（含代理对）转换、越界/逆序/重叠拒绝、结果大小上限；apply 工具先对每个目标执行 `authorize-tool-path :write` 与所选 server 的 workspace-root 包含检查，校验打开文档版本，通过受保护边界读写并重新同步文档；拒绝文件 create/rename/delete 操作。服务端 `workspace/applyEdit` 默认返回 `applied:false`，仅 code-action command 路径提供经授权的 handler。
+- **LSP 新工具与权限：** `lsp_open_document`/`lsp_change_document`/`lsp_close_document`/`lsp_format`/`lsp_rename`/`lsp_code_actions` 为低风险只读/同步/预览（无需审批，读根目录）；`lsp_apply_format`/`lsp_apply_rename`/`lsp_apply_code_action` 为中等风险（需审批，读写根目录）；能力不满足返回 `lsp-capability-error`。`runtime-reload-lsp` 会移除全部 14 个 LSP 工具；LSP 诊断包含打开的文档摘要。
+
 ## 6. 控制协议与 Emacs
 
 ### 6.1 控制协议 v1
@@ -829,19 +883,19 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.3 完成时）：`check.sh` 通过，零编译警告，5693 FiveAM checks（5691 pass，2 个 opt-in live provider skip，0 fail；M25.3 新增 `:lisp-harness.execution.m25` 173 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M25.4 完成时）：`check.sh` 通过，零编译警告，5876 FiveAM checks（5874 pass，2 个 opt-in live provider skip，0 fail；M25.4 新增 `:lisp-harness.integrations.m25` 183 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
 1. **内置工具已可用但仍有边界**：`read`/`write`/`edit`/`apply_patch`/`glob`/`grep`/`read_image`、`bash`、`web_fetch`/`web_search`、`ask_user_question`、`read_artifact` 已随 runtime 默认注册；但 `glob`/`grep` 跳过 symlink，`grep` 正则仅支持小型子集，shell 为一次性 `/bin/sh -c`（无持久 PTY/job control，不限制 shell 内部再启动的子命令，仅靠沙箱/权限），curl web 响应下载后再按字节上限截断，内置搜索仅支持 Tavily（环境变量凭据）或注入函数；`bash` 默认高风险需审批，终端交互下会提示审批，非交互运行自动拒绝。
-2. **MCP/LSP 现可通过 profile 配置自动启动**，但 MCP/LSP manager 是每个 CLI 进程独立启动并在退出时关闭；MCP 资源/工具会受 allow/deny 与全局 enabled/disabled 过滤。MCP 高级能力（prompt templates、elicitation、资源订阅、sampling、OAuth、roots）和 LSP 编辑能力仍不提供。
+2. **MCP/LSP 现可通过 profile 配置自动启动**，但 MCP/LSP manager 是每个 CLI 进程独立启动并在退出时关闭；MCP 资源/工具/prompt/订阅工具会受 allow/deny 与全局 enabled/disabled 过滤。M25.4 已提供 MCP prompt templates、elicitation、资源订阅、sampling、OAuth/bearer 授权、roots 和 LSP 文档同步/编辑能力（边界见第 9、18 条）。
 3. **Provider 范围**：仅实现 DeepSeek Messages 与 OpenAI-compatible chat completions；HTTP 依赖外部 `curl`，无原生 TLS/HTTP 栈；请求为单次尝试，重试发生在 agent 步边界；M25.2 已支持用户侧图片/文件请求块（DeepSeek 使用 base64/URL source，OpenAI-compatible 使用 data URI/文件 part 或文本占位符；无内联数据的 OpenAI 文件块降级为文本），仍不支持 DeepSeek reasoning block 回放。
 4. **Profile 安全限制**：禁止 raw secret、只读安全 S-expression；插件加载仍会通过 ASDF 执行受信任的 Lisp 代码；没有通用设置文件/环境变量覆盖解析器或配置迁移。
 5. **会话并发限制**：文件 backend 有 generation/journal/校验和/恢复，但 writer 所有权仅限单 Lisp 进程内，没有跨进程文件锁、压缩或 SQLite/FTS；搜索是线性扫描、无索引、不支持跨会话搜索。
 6. **控制协议限制**：事件、运行、审批、问题状态在 host 进程内存中，host 重启后不恢复；事件环溢出需要 snapshot/resync；本地 token 认证，无 TLS/多用户授权；TCP 仅 loopback；Emacs buffer 无实时推送。
 7. **工具与沙箱限制**：in-process handler 拥有宿主 Lisp 权限，边界辅助函数需显式使用；OS 沙箱只包裹子进程且为 best-effort（macOS seatbelt/Linux bwrap/Landlock，Windows 后端不可用则 fail-closed）；无 CPU/内存/fd 资源限制；超时/取消为协作式。
 8. **编排限制**：Workflow 顺序执行、不分支/不并行；approval hook 同步；计划/goal 为同会话建议性状态；job 调度为内存态、由调用方 tick 执行，重启不自动恢复；skills 是 `skill.sexp` 属性列表，不支持 Markdown front-matter/参数 schema。
-9. **MCP/LSP 限制**：MCP 不实现 prompt templates、elicitation、资源订阅、sampling、OAuth、MCP roots；LSP 仅 stdio 且只读导航/拉取诊断，不实现 didOpen/didChange、rename/completion/formatting/code action 或 push 诊断。
+9. **MCP/LSP 限制**：MCP 的 HTTP 服务端发起回调（elicitation/sampling/roots）不支持并 fail-closed；通知只在处理响应或显式 ping-poll 时捕获（无后台推送）；OAuth 仅支持配置的 token endpoint + 环境变量密钥（无浏览器 authorization-code/PKCE、metadata discovery 或持久 token 存储）；sampling 需显式处理器/provider 且仅文本；elicitation 仅扁平基础 schema 且无 question hook/处理器时 decline。LSP 仍仅 stdio/UTF-16，不实现 push 诊断/completion 或 workspace 文件 create/rename/delete 操作；服务端 `workspace/applyEdit` 需要显式授权 handler；高 risk apply 工具 handler 校验失败表现为 `tool-outcome-unknown`。
 10. **观测/发布限制**：OTLP 仅同步 HTTP JSON 日志（无 trace spans/metrics/protobuf/gRPC/重试队列）；覆盖率是 `sb-cover` 聚合行覆盖率；可复现归档优先依赖 GNU tar（`bsdtar` 为尽力回退）；独立可执行文件平台相关且未签名；已提供 `.github/workflows/check.yml` 镜像 `scripts/check.sh`（需联网安装 Quicklisp/FiveAM，尚未在托管 runner 验证）。
 
 ## 10. 相关文档
@@ -858,5 +912,6 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 15. **M25.1 外部协议限制**：`serve acp`/`serve sdk` 仅为本地 stdio 适配器并信任启动进程边界（内部使用 host token 调控制协议）；可选 Web Remote API（HTTP/WebSocket/SSE）尚未实现。ACP 仅支持文本 prompt 和工具审批权限桥：拒绝非空 `mcpServers`（MCP 走 profile/runtime 配置），不映射交互问题（自动返回不支持提示），`session/new` 的 `cwd` 仅记录不改变 profile workspace；不支持图片/resource link 内容块。SDK 端点无 HTTP/TLS 与额外外部鉴权。ACP prompt 在 SBCL 下使用线程异步执行并串行化 stdout 写入；非线程实现退化为同步。
 16. **M25.2 多模态附件限制**：附件是有界本地 base64/文件载荷：默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量（profile 可配），图片仅嗅探 PNG/JPEG/GIF/WebP（不支持 SVG/OCR/视觉分析），除 `attachment-store-clear` 外无淘汰机制；附件字节还会以 base64 `:data` 写入内容块与 session snapshot（约 4/3 膨胀并与文件 store 重复）；`read_image` 返回元数据/locator 而非模型可见 image block；CLI `--image`/`--file` 作用于 `run` 或 `chat` 的下一条 prompt（`--attach` 仍为纯文本且限制不变），chat 中途没有单独添加图片的 slash 命令；ACP prompt 仍仅支持文本；控制协议 `:agent/prompt :content-blocks` 的内联 base64 受 wire 字符串长度上限约束。
 17. **M25.3 高级执行限制**：terminal 工具捕获的是文本流（无完整终端仿真/屏幕模型/光标控制），session 在单个 runtime 内按 id 共享，PTY 仅支持 SBCL/POSIX（否则 pipe，需要 POSIX shell），等待/关闭为有界 sleep + 协作取消；`run_code` 只执行配置的外部语言可执行文件（默认发现依赖宿主是否存在 shell/SBCL/Python/Node），临时脚本位于 workspace 并在结束时清理，使用干净 `LANG=C` 环境，不提供回调 harness 工具的 live bridge（防止绕过审批）；browser/computer-use adapter 默认 disabled/fail-closed，仓库不捆绑浏览器引擎或真实桌面输入/显示驱动，需通过程序化注入可信 adapter，且 adapter 内部行为在沙箱之外；worktree 要求存在 `.git`，仅管理 workspace 相对目录下的当前 runtime 创建项（runtime 重启不恢复列表），enter/exit 不迁移 git hooks/config 或重载 workspace instructions，create/remove 需要高风险审批和 git 权限；高 risk side-effect 工具在 handler 内部校验失败时统一表现为 `tool-outcome-unknown`（cause 为具体 builtin 错误），权限/审批/沙箱拒绝/超时/取消保留各自条件。
+18. **M25.4 高级 MCP/LSP 限制**：MCP elicitation/sampling/roots 服务端请求仅 stdio 同步处理，HTTP 回调 fail-closed；MCP 通知无后台 reader 推送，只能在读取响应或 `poll_notifications`（带 timeout 时发送 ping）时获取，且队列上限 100；MCP sampling 默认 disabled，仅在显式配置处理器/provider 后声明，文本内容上限/64 消息/64 KiB systemPrompt，maxTokens 受限于 `:sampling-max-tokens`（最大 32768）；elicitation 仅支持扁平基础类型属性（最多 32）且需 question hook/处理器才能 accept；MCP roots 需显式配置/更新；OAuth bearer/OAuth 令牌只来自环境变量或注入凭据处理器，令牌仅进程内存缓存、不落盘，不提供交互式授权码/PKCE、动态客户端注册或受保护资源元数据发现，HTTP 401 仅自动重试一次。LSP 文档同步/编辑仅支持 UTF-16 位置与 stdio，apply 工具需审批及读写根目录，版本不匹配/重叠编辑/越界/超过 4 MiB/文件 create/rename/delete 均拒绝；服务端 `workspace/applyEdit` 默认拒绝，仅 authorized code-action command 路径可按授权应用；push 诊断/completion/非 stdio 传输未实现；高 risk side-effect apply 工具在 handler 内部校验失败时表现为 `tool-outcome-unknown`（cause 为 `lsp-edit-error`/`lsp-capability-error` 等），权限/审批/沙箱/超时/取消保留原条件。
 14. **M24 Profile/插件限制**：本地插件仓库为复制/清单模式，无包管理器、marketplace、下载签名校验或自动 watched reload；`plugin why/doctor` 的 ASDF/factory 检查依赖当前 Lisp image 已加载的系统和包；事务性 reload/restart 不能撤销任意插件副作用；profile 仅 `:context`/`:web` 深度合并，其余键覆盖，patch 不允许控制键；MCP/LSP reload 会整体重建 manager，未实现旧 prompt instruction section 退役；`--patch` 的相对路径相对 cwd，profile 内 `:extends`/`:patches` 相对 profile 文件目录；CI workflow 依赖网络 Quicklisp 且未在本次本地会话用托管 runner 实际运行。
 12. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

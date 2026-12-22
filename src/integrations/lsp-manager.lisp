@@ -123,6 +123,190 @@
              (%lsp-manager-configs manager))
     (copy-list roots)))
 
+(defun %lsp-authorize-write-path (config execution-context path)
+  (let ((canonical (authorize-tool-path execution-context path :write))
+        (permission (tool-execution-context-permission execution-context)))
+    (unless (some (lambda (root)
+                    (%pathname-under-directory-p canonical root))
+                  (lsp-server-config-workspace-roots config))
+      (error 'tool-permission-denied
+             :tool-id (and permission (tool-permission-tool-id permission))
+             :operation :filesystem-write
+             :target path
+             :reason "Path is outside the selected LSP server workspace roots."))
+    canonical))
+
+(defun %lsp-apply-workspace-edit (client config execution-context edit
+                                          &key (sync-documents-p t))
+  "Authorize and apply parsed LSP workspace EDIT, returning a result plist."
+  (check-type client <lsp-client>)
+  (when (getf edit :file-operations)
+    (error 'lsp-edit-error
+           :server-id (lsp-server-config-id config)
+           :reason "LSP workspace edit file create/rename/delete operations are not supported."))
+  (let ((plans '())
+        (files '())
+        (edit-count 0))
+    (dolist (group (getf edit :text-edits))
+      (let* ((path (getf group :path))
+             (canonical (%lsp-authorize-write-path config execution-context path))
+             (version (getf group :version))
+             (current-version (%lsp-client-document-version client canonical))
+             (plan (assoc canonical plans :test #'equal)))
+        (when (and version current-version (/= version current-version))
+          (error 'lsp-edit-error
+                 :server-id (lsp-server-config-id config)
+                 :reason (format nil "LSP edit document version ~D does not match open version ~D for ~A."
+                                 version current-version canonical)))
+        (incf edit-count (length (getf group :edits)))
+        (unless (member canonical files :test #'equal)
+          (push canonical files))
+        (let* ((base-text (if plan
+                              (cdr plan)
+                              (read-tool-file execution-context canonical)))
+               (new-text (%lsp-apply-text-edits
+                          base-text (getf group :edits)
+                          (format nil "LSP edit for ~A" canonical))))
+          (if plan
+              (setf (cdr plan) new-text)
+              (push (cons canonical new-text) plans)))))
+    (setf plans (nreverse plans)
+          files (nreverse files))
+    (dolist (plan plans)
+      (write-tool-file execution-context (car plan) (cdr plan) :if-exists :supersede))
+    (when sync-documents-p
+      (dolist (plan plans)
+        (when (%lsp-client-document-version client (car plan))
+          (lsp-client-sync-document
+           client (car plan) (cdr plan)
+           :timeout (lsp-server-config-timeout config)))))
+    (list :changed-p (not (null plans))
+          :edit-count edit-count
+          :files (mapcar #'namestring files))))
+
+(defun %lsp-server-apply-edit-handler (client config execution-context)
+  (lambda (edit-value)
+    (handler-case
+        (let ((edit (%lsp-parse-workspace-edit edit-value "LSP workspace/applyEdit")))
+          (if edit
+              (progn
+                (%lsp-apply-workspace-edit client config execution-context edit
+                                           :sync-documents-p nil)
+                (list :applied t))
+              (list :applied t)))
+      (error (condition)
+        (list :applied nil
+              :failure-reason (let ((text (princ-to-string condition)))
+                                (subseq text 0 (min 512 (length text)))))))))
+
+(defun %lsp-apply-result-json (result &key applied fallback-reason)
+  (make-json-object
+   (append
+    (list (cons "applied" (if applied :true :false))
+          (cons "changed" (if (getf result :changed-p) :true :false))
+          (cons "editCount" (or (getf result :edit-count) 0))
+          (cons "files"
+                (make-json-array
+                 (mapcar (lambda (file) file) (getf result :files)))))
+    (when fallback-reason
+      (list (cons "reason" fallback-reason))))))
+
+(defun lsp-edit-tool-definitions (&key (timeout +integration-default-timeout+))
+  "Return M25.4 LSP edit/document synchronization tool definitions."
+  (let ((server-param (make-tool-parameter :name :server_id :type 'string
+                                           :description "Registered LSP server id."
+                                           :required-p t))
+        (path-param (make-tool-parameter :name :path :type 'string
+                                         :description "Absolute path to a file inside the server workspace."
+                                         :required-p t)))
+    (flet ((definition (id description parameters &key side-effect-p)
+             (make-tool-definition
+              :id id
+              :description description
+              :parameters parameters
+              :output-type 'string
+              :timeout timeout
+              :host-mode :remote
+              :concurrency-safety :exclusive
+              :side-effect-p side-effect-p))
+           (pos-param (name description)
+             (make-tool-parameter :name name :type 'integer
+                                  :description description :required-p t)))
+      (list
+       (definition :lsp_open_document
+                   "Open/synchronize a document on the LSP server."
+                   (list server-param path-param))
+       (definition :lsp_change_document
+                   "Send a full-text document change to the LSP server (TEXT defaults to disk content)."
+                   (list server-param path-param
+                         (make-tool-parameter :name :text
+                                              :type '(or null string)
+                                              :description "Optional full document text."
+                                              :default nil)))
+       (definition :lsp_close_document
+                   "Close a synchronized document on the LSP server."
+                   (list server-param path-param))
+       (definition :lsp_format
+                   "Preview LSP formatting edits for a document without writing files."
+                   (list server-param path-param
+                         (make-tool-parameter :name :tab_size :type 'integer
+                                              :description "Tab size." :default 2)
+                         (make-tool-parameter :name :insert_spaces :type 'boolean
+                                              :description "Use spaces instead of tabs."
+                                              :default t)))
+       (definition :lsp_apply_format
+                   "Compute and apply LSP formatting edits to the document on disk."
+                   (list server-param path-param
+                         (make-tool-parameter :name :tab_size :type 'integer
+                                              :description "Tab size." :default 2)
+                         (make-tool-parameter :name :insert_spaces :type 'boolean
+                                              :description "Use spaces instead of tabs."
+                                              :default t))
+                   :side-effect-p t)
+       (definition :lsp_rename
+                   "Preview an LSP symbol rename WorkspaceEdit without writing files."
+                   (list server-param path-param
+                         (pos-param :line "Zero-based line number.")
+                         (pos-param :character "Zero-based UTF-16 character offset.")
+                         (make-tool-parameter :name :new_name :type 'string
+                                              :description "New symbol name."
+                                              :required-p t)))
+       (definition :lsp_apply_rename
+                   "Compute and apply an LSP symbol rename WorkspaceEdit."
+                   (list server-param path-param
+                         (pos-param :line "Zero-based line number.")
+                         (pos-param :character "Zero-based UTF-16 character offset.")
+                         (make-tool-parameter :name :new_name :type 'string
+                                              :description "New symbol name."
+                                              :required-p t))
+                   :side-effect-p t)
+       (definition :lsp_code_actions
+                   "List LSP code actions for a document range without applying them."
+                   (list server-param path-param
+                         (pos-param :start_line "Range start line.")
+                         (pos-param :start_character "Range start UTF-16 offset.")
+                         (pos-param :end_line "Range end line.")
+                         (pos-param :end_character "Range end UTF-16 offset.")
+                         (make-tool-parameter :name :only
+                                              :type '(or null string)
+                                              :description "Optional code action kind filter."
+                                              :default nil)))
+       (definition :lsp_apply_code_action
+                   "Apply the LSP code action at INDEX (edit or server command)."
+                   (list server-param path-param
+                         (pos-param :start_line "Range start line.")
+                         (pos-param :start_character "Range start UTF-16 offset.")
+                         (pos-param :end_line "Range end line.")
+                         (pos-param :end_character "Range end UTF-16 offset.")
+                         (make-tool-parameter :name :index :type 'integer
+                                              :description "Zero-based code action index."
+                                              :default 0)
+                         (make-tool-parameter :name :only
+                                              :type '(or null string)
+                                              :description "Optional code action kind filter."
+                                              :default nil))
+                   :side-effect-p t)))))
+
 (defun lsp-navigation-tool-definitions (&key (timeout +integration-default-timeout+))
   "Return the five LSP navigation tool definitions in deterministic order."
   (let* ((server-param (make-tool-parameter
@@ -304,6 +488,214 @@
             (tool-execution-context-cancellation-token execution-context)
             :timeout (%lsp-handler-timeout config execution-context))))))))
 
+(defun lsp-edit-tool-handlers (manager &key scope)
+  "Return a property list mapping M25.4 LSP edit tools to guarded handlers."
+  (declare (ignore scope))
+  (check-type manager <lsp-manager>)
+  (flet ((server-and-config (arguments)
+           (let* ((server-id (getf arguments :server_id))
+                  (config (%lsp-manager-config manager server-id)))
+             (values server-id config))))
+    (labels ((with-synced (arguments execution-context body)
+               (multiple-value-bind (server-id config)
+                   (server-and-config arguments)
+                 (let* ((canonical (%lsp-authorize-path config execution-context
+                                                         (getf arguments :path)))
+                        (text (read-tool-file execution-context canonical))
+                        (client (%lsp-ensure-client manager server-id))
+                        (token (tool-execution-context-cancellation-token execution-context))
+                        (timeout (%lsp-handler-timeout config execution-context))
+                        (document (lsp-client-sync-document
+                                   client canonical text
+                                   :cancellation-token token
+                                   :timeout timeout)))
+                   (funcall body client config canonical text token timeout document)))))
+      (list
+       :lsp_open_document
+       (lambda (arguments execution-context)
+         (with-synced arguments execution-context
+           (lambda (client config canonical text token timeout document)
+             (declare (ignore client config canonical text token timeout))
+             (%encode-json (%data->json document)))))
+       :lsp_change_document
+       (lambda (arguments execution-context)
+         (let* ((server-id (getf arguments :server_id))
+                (config (%lsp-manager-config manager server-id))
+                (canonical (%lsp-authorize-path config execution-context (getf arguments :path)))
+                (requested (getf arguments :text))
+                (text (if (stringp requested)
+                          (%lsp-check-text-bytes requested "LSP document text")
+                          (read-tool-file execution-context canonical)))
+                (client (%lsp-ensure-client manager server-id))
+                (token (tool-execution-context-cancellation-token execution-context))
+                (timeout (%lsp-handler-timeout config execution-context))
+                (document (lsp-client-sync-document client canonical text
+                                                    :cancellation-token token
+                                                    :timeout timeout)))
+           (%encode-json (%data->json document))))
+       :lsp_close_document
+       (lambda (arguments execution-context)
+         (multiple-value-bind (server-id config) (server-and-config arguments)
+           (declare (ignore server-id))
+           (let* ((canonical (%lsp-authorize-path config execution-context (getf arguments :path)))
+                  (client (%lsp-ensure-client manager (getf arguments :server_id)))
+                  (token (tool-execution-context-cancellation-token execution-context))
+                  (timeout (%lsp-handler-timeout config execution-context))
+                  (result (lsp-client-did-close client canonical
+                                                :cancellation-token token
+                                                :timeout timeout)))
+             (%encode-json (%data->json result)))))
+       :lsp_format
+       (lambda (arguments execution-context)
+         (with-synced arguments execution-context
+           (lambda (client config canonical text token timeout document)
+             (declare (ignore config text document))
+             (lsp-client-format-document
+              client canonical
+              :tab-size (getf arguments :tab_size)
+              :insert-spaces (not (null (getf arguments :insert_spaces)))
+              :cancellation-token token
+              :timeout timeout))))
+       :lsp_apply_format
+       (lambda (arguments execution-context)
+         (with-synced arguments execution-context
+           (lambda (client config canonical text token timeout document)
+             (declare (ignore text document))
+             (let* ((edits (lsp-client-format-edits
+                            client canonical
+                            (getf arguments :tab_size)
+                            (not (null (getf arguments :insert_spaces)))
+                            :cancellation-token token
+                            :timeout timeout))
+                    (edit (list :text-edits
+                                (if edits
+                                    (list (list :uri (%pathname->file-uri canonical)
+                                                :path canonical
+                                                :version nil
+                                                :edits edits))
+                                    '())
+                                :file-operations '()))
+                    (result (if edits
+                                (%lsp-apply-workspace-edit client config execution-context edit)
+                                (list :changed-p nil :edit-count 0 :files '()))))
+               (%encode-json (%lsp-apply-result-json result :applied t))))))
+       :lsp_rename
+       (lambda (arguments execution-context)
+         (with-synced arguments execution-context
+           (lambda (client config canonical text token timeout document)
+             (declare (ignore config text document))
+             (lsp-client-rename client canonical
+                                (getf arguments :line) (getf arguments :character)
+                                (getf arguments :new_name)
+                                :cancellation-token token
+                                :timeout timeout))))
+       :lsp_apply_rename
+       (lambda (arguments execution-context)
+         (with-synced arguments execution-context
+           (lambda (client config canonical text token timeout document)
+             (declare (ignore text document))
+             (let ((edit (lsp-client-rename-edit
+                          client canonical
+                          (getf arguments :line) (getf arguments :character)
+                          (getf arguments :new_name)
+                          :cancellation-token token
+                          :timeout timeout)))
+               (if (null edit)
+                   (%encode-json (%lsp-apply-result-json
+                                  (list :changed-p nil :edit-count 0 :files '())
+                                  :applied nil :fallback-reason "LSP rename returned no edit."))
+                   (let ((result (%lsp-apply-workspace-edit
+                                  client config execution-context edit)))
+                     (%encode-json (%lsp-apply-result-json result :applied t))))))))
+       :lsp_code_actions
+       (lambda (arguments execution-context)
+         (with-synced arguments execution-context
+           (lambda (client config canonical text token timeout document)
+             (declare (ignore config text document))
+             (lsp-client-code-actions
+              client canonical
+              (getf arguments :start_line)
+              (getf arguments :start_character)
+              (getf arguments :end_line)
+              (getf arguments :end_character)
+              :only (getf arguments :only)
+              :cancellation-token token
+              :timeout timeout))))
+       :lsp_apply_code_action
+       (lambda (arguments execution-context)
+         (with-synced arguments execution-context
+           (lambda (client config canonical text token timeout document)
+             (declare (ignore text document))
+             (let* ((actions (lsp-client-code-actions-data
+                              client canonical
+                              (getf arguments :start_line)
+                              (getf arguments :start_character)
+                              (getf arguments :end_line)
+                              (getf arguments :end_character)
+                              :only (getf arguments :only)
+                              :cancellation-token token
+                              :timeout timeout))
+                    (index (getf arguments :index))
+                    (action (and (integerp index) (>= index 0) (nth index actions))))
+               (unless action
+                 (error 'lsp-edit-error
+                        :server-id (lsp-server-config-id config)
+                        :reason (format nil "LSP code action index ~S is out of range." index)))
+               (when (getf action :disabled-p)
+                 (error 'lsp-edit-error
+                        :server-id (lsp-server-config-id config)
+                        :reason "Selected LSP code action is disabled."))
+               (cond
+                 ((getf action :edit)
+                  (let ((result (%lsp-apply-workspace-edit
+                                 client config execution-context (getf action :edit))))
+                    (%encode-json
+                     (make-json-object
+                      (list (cons "applied" :true)
+                            (cons "mode" "edit")
+                            (cons "actionIndex" index)
+                            (cons "title" (getf action :title))
+                            (cons "changed" (if (getf result :changed-p) :true :false))
+                            (cons "editCount" (getf result :edit-count))
+                            (cons "files"
+                                  (make-json-array
+                                   (mapcar (lambda (file) file) (getf result :files)))))))))
+                 ((getf action :command)
+                  (let* ((command-object (getf action :command))
+                         (command-name (json-object-get command-object "command"))
+                         (arguments-json (json-object-get command-object "arguments"
+                                                          (make-json-array nil)))
+                         (command-result
+                           (lsp-client-execute-command
+                            client command-name arguments-json
+                            :cancellation-token token
+                            :timeout timeout
+                            :apply-edit-handler
+                            (%lsp-server-apply-edit-handler
+                             client config execution-context))))
+                    (%encode-json
+                     (make-json-object
+                      (list (cons "applied" :true)
+                            (cons "mode" "command")
+                            (cons "actionIndex" index)
+                            (cons "title" (getf action :title))
+                            (cons "command" command-name)
+                            (cons "result" (%decode-json command-result)))))))
+                 (t
+                  (error 'lsp-edit-error
+                         :server-id (lsp-server-config-id config)
+                         :reason "Selected LSP code action has neither an edit nor a command.")))))))))))
+
+(defun lsp-tool-definitions (&key (timeout +integration-default-timeout+))
+  "Return all LSP tool definitions (navigation plus M25.4 edit tools)."
+  (append (lsp-navigation-tool-definitions :timeout timeout)
+          (lsp-edit-tool-definitions :timeout timeout)))
+
+(defun lsp-tool-handlers (manager &key scope)
+  "Return all LSP tool handlers (navigation plus M25.4 edit handlers)."
+  (append (lsp-navigation-tool-handlers manager :scope scope)
+          (lsp-edit-tool-handlers manager :scope scope)))
+
 (defun install-lsp-tools (manager registry executor &key scope)
   "Register LSP navigation tool definitions, handlers, and permissions."
   (check-type manager <lsp-manager>)
@@ -316,16 +708,22 @@
         (%lsp-manager-executor manager) executor
         (%lsp-manager-tool-scope manager) scope
         (%lsp-manager-tools-installed-p manager) t)
-  (let ((definitions (lsp-navigation-tool-definitions))
-        (handlers (lsp-navigation-tool-handlers manager))
+  (let ((definitions (lsp-tool-definitions))
+        (handlers (lsp-tool-handlers manager))
         (roots (%lsp-manager-read-roots manager)))
     (dolist (definition definitions)
       (let* ((tool-id (tool-definition-id definition))
              (handler (getf handlers tool-id))
-             (permission (make-tool-permission :tool-id tool-id
-                                               :filesystem-read-roots roots
-                                               :risk-level :low
-                                               :requires-approval-p nil)))
+             (write-tool-p (member tool-id
+                                   '(:lsp_apply_format :lsp_apply_rename
+                                     :lsp_apply_code_action)
+                                   :test #'eq))
+             (permission (make-tool-permission
+                          :tool-id tool-id
+                          :filesystem-read-roots roots
+                          :filesystem-write-roots (when write-tool-p roots)
+                          :risk-level (if write-tool-p :medium :low)
+                          :requires-approval-p (not (null write-tool-p)))))
         (unless handler
           (error 'invalid-integration-config
                  :reason (format nil "Missing LSP handler for ~S." tool-id)))
@@ -386,4 +784,5 @@
                 :initialized-p (and client (lsp-client-initialized-p client))
                 :capabilities (and client (lsp-client-capabilities client))
                 :server-info (and client (lsp-client-server-info client))
+                :open-documents (and client (lsp-client-open-documents client))
                 :last-error (gethash server-id (%lsp-manager-last-errors manager))))))

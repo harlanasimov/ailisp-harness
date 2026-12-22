@@ -57,7 +57,9 @@
    (next-id :initform 0 :accessor %lsp-client-next-id)
    (mutex :initarg :mutex :initform nil :accessor %lsp-client-mutex)
    (capabilities :initform nil :accessor lsp-client-capabilities)
-   (server-info :initform nil :accessor lsp-client-server-info))
+   (server-info :initform nil :accessor lsp-client-server-info)
+   (open-documents :initform (make-hash-table :test #'equal)
+                   :reader %lsp-client-open-documents))
   (:documentation "LSP JSON-RPC client over a local Content-Length framed subprocess."))
 
 (defun make-lsp-client (config)
@@ -218,7 +220,47 @@
                               (list (cons "id" request-id))))))
        :deadline (%deadline-from-timeout 0.2)))))
 
-(defun %lsp-response-server-request (client message deadline cancellation-token)
+(defun %lsp-apply-edit-result (client params apply-edit-handler)
+  (declare (ignore client))
+  (let ((edit (and (json-object-p params)
+                   (json-object-get params "edit" :missing))))
+    (cond
+      ((or (not (json-object-p edit)) (eq edit :missing))
+       (make-json-object (list (cons "applied" :false)
+                               (cons "failureReason" "LSP applyEdit params require an edit object."))))
+      ((null apply-edit-handler)
+       (make-json-object (list (cons "applied" :false)
+                               (cons "failureReason"
+                                     "Client did not authorize server-initiated workspace edits."))))
+      (t
+       (handler-case
+           (let ((result (funcall apply-edit-handler edit)))
+             (let ((applied (and (listp result) (getf result :applied)))
+                   (failure (and (listp result) (getf result :failure-reason))))
+               (make-json-object
+                (append (list (cons "applied" (if applied :true :false)))
+                        (when (and failure (stringp failure) (plusp (length failure)))
+                          (list (cons "failureReason"
+                                      (subseq (redact-secret failure nil)
+                                              0 (min 512 (length failure))))))))))
+         (error (condition)
+           (let ((reason (format nil "LSP applyEdit handler failed: ~A" condition)))
+             (make-json-object
+              (list (cons "applied" :false)
+                    (cons "failureReason" (subseq reason 0 (min 512 (length reason)))))))))))))
+
+(defun %lsp-workspace-folders-result (client)
+  (let ((roots (lsp-server-config-workspace-roots (%lsp-client-config client))))
+    (make-json-array
+     (mapcar (lambda (root)
+               (let ((name (pathname-name root)))
+                 (make-json-object
+                  (list (cons "uri" (%pathname->file-uri root))
+                        (cons "name" (if name (namestring name) "workspace"))))))
+             roots))))
+
+(defun %lsp-response-server-request (client message deadline cancellation-token
+                                            apply-edit-handler)
   (let ((id (json-object-get message "id"))
         (method (json-object-get message "method"))
         (params (json-object-get message "params" nil)))
@@ -233,6 +275,16 @@
                         (loop repeat (length (json-array-items items))
                               collect :null))
                        (make-json-array nil))))
+                ((string= method "workspace/applyEdit")
+                 (%lsp-apply-edit-result client params apply-edit-handler))
+                ((string= method "workspace/workspaceFolders")
+                 (%lsp-workspace-folders-result client))
+                ((string= method "client/registerCapability")
+                 (make-json-object nil))
+                ((string= method "client/unregisterCapability")
+                 (make-json-object nil))
+                ((string= method "window/workDoneProgress/create")
+                 :null)
                 (t :null))))
         (%lsp-write-message
          client
@@ -243,7 +295,8 @@
          :cancellation-token cancellation-token))
       t)))
 
-(defun %lsp-read-response (client request-id deadline cancellation-token)
+(defun %lsp-read-response (client request-id deadline cancellation-token
+                                  apply-edit-handler)
   (let ((process (%lsp-client-process client)))
     (unless process
       (error 'lsp-transport-error
@@ -266,7 +319,8 @@
                 (id (json-object-get message "id" nil)))
             (cond
               ((and method (not (%json-null-p id)))
-               (%lsp-response-server-request client message deadline cancellation-token))
+               (%lsp-response-server-request client message deadline cancellation-token
+                                             apply-edit-handler))
               (method nil)
               ((and id (eql id request-id))
                (return
@@ -276,7 +330,8 @@
                    (json-object-get message "result" :null))))
               (t nil))))))))
 
-(defun %lsp-request-unlocked (client method params &key cancellation-token timeout)
+(defun %lsp-request-unlocked (client method params &key cancellation-token timeout
+                                                         apply-edit-handler)
   (lsp-client-connect client)
   (let* ((deadline (%lsp-current-deadline client timeout))
          (params (%lsp-coerce-object params (format nil "LSP ~A params" method)))
@@ -291,7 +346,8 @@
           (%lsp-write-message client payload
                               :deadline deadline
                               :cancellation-token cancellation-token)
-          (%lsp-read-response client request-id deadline cancellation-token))
+          (%lsp-read-response client request-id deadline cancellation-token
+                              apply-edit-handler))
       (lsp-timeout (condition)
         (%lsp-send-cancel client request-id "request timed out")
         (error condition))
@@ -299,7 +355,8 @@
         (%lsp-send-cancel client request-id "request cancelled")
         (error condition)))))
 
-(defun lsp-client-request (client method params &key cancellation-token timeout)
+(defun lsp-client-request (client method params &key cancellation-token timeout
+                                                         apply-edit-handler)
   "Send one JSON-RPC request to CLIENT and return its decoded result value."
   (check-type client <lsp-client>)
   (unless (and (stringp method) (plusp (length method)))
@@ -310,7 +367,8 @@
     (%with-lsp-errors (client)
       (%lsp-request-unlocked client method params
                              :cancellation-token cancellation-token
-                             :timeout timeout))))
+                             :timeout timeout
+                             :apply-edit-handler apply-edit-handler))))
 
 (defun lsp-client-notify (client method params &key cancellation-token timeout)
   "Send one JSON-RPC notification to CLIENT."
@@ -340,19 +398,57 @@
          (capabilities
            (make-json-object
             (list
+             (cons "general"
+                   (make-json-object
+                    (list (cons "positionEncodings"
+                                (make-json-array (list "utf-16"))))))
              (cons "workspace"
                    (make-json-object
-                    (list (cons "symbol"
-                                (make-json-object nil)))))
+                    (list (cons "symbol" (make-json-object nil))
+                          (cons "applyEdit" :true)
+                          (cons "workspaceEdit"
+                                (make-json-object
+                                 (list (cons "documentChanges" :true))))
+                          (cons "workspaceFolders" :true)
+                          (cons "configuration" :true))))
+             (cons "window"
+                   (make-json-object (list (cons "workDoneProgress" :true))))
              (cons "textDocument"
                    (make-json-object
                     (list
+                     (cons "synchronization"
+                           (make-json-object
+                            (list (cons "dynamicRegistration" :false)
+                                  (cons "willSave" :false)
+                                  (cons "willSaveWaitUntil" :false)
+                                  (cons "didSave" :false))))
                      (cons "definition" (make-json-object nil))
                      (cons "references" (make-json-object nil))
                      (cons "documentSymbol"
                            (make-json-object
                             (list (cons "hierarchicalDocumentSymbolSupport" :true))))
-                     (cons "diagnostic" (make-json-object nil)))))))))
+                     (cons "diagnostic" (make-json-object nil))
+                     (cons "formatting" (make-json-object nil))
+                     (cons "rename"
+                           (make-json-object (list (cons "prepareSupport" :false))))
+                     (cons "codeAction"
+                           (make-json-object
+                            (list
+                             (cons "codeActionLiteralSupport"
+                                   (make-json-object
+                                    (list
+                                     (cons "codeActionKind"
+                                           (make-json-object
+                                            (list
+                                             (cons "valueSet"
+                                                   (make-json-array
+                                                    (list "" "quickfix" "refactor"
+                                                          "refactor.extract" "refactor.inline"
+                                                          "refactor.rewrite" "source"
+                                                          "source.organizeImports"))))))))))))
+                     (cons "publishDiagnostics"
+                           (make-json-object
+                            (list (cons "relatedInformation" :true)))))))))))
     (make-json-object
      (list
       (cons "processId" :null)

@@ -33,7 +33,7 @@ around an LLM API.
 **M22 — Headless automation, session lifecycle UX, and context visibility (complete)**
 **M23 — Orchestration productization: skills, planning, tasks, jobs, subagents, workflows (complete)**
 **M24 — Plugin/profile management, bundles/patches, and distribution UX (complete)**
-**M25 — External protocols, attachments, and advanced execution (in progress; M25.1, M25.2, and M25.3 complete)**
+**M25 — External protocols, attachments, and advanced execution (in progress; M25.1–M25.4 complete)**
 
 M1 delivers:
 
@@ -817,6 +817,70 @@ M25.3 delivers advanced execution tools and adapters over the existing runtime/t
   adapters/network policy/audit, worktree create/enter/exit/remove/symlink
   rejection, and advanced-tool output spill reuse.
 
+M25.4 delivers advanced LSP/MCP capabilities while preserving M17–M25.3 behavior:
+
+- **MCP prompt templates:** paginated `prompts/list` and `prompts/get` client
+  APIs (`mcp-client-list-prompts`, `mcp-client-get-prompt`) with validated
+  prompt descriptors/arguments and bounded text/resource content projection;
+  managers install `MCP__<SERVER>__LIST_PROMPTS` and `__GET_PROMPT` tools when
+  the server advertises the `prompts` capability, using the standard
+  permission/approval/audit/timeout pipeline.
+- **MCP resource subscriptions and notifications:** client capability
+  advertisement, `resources/subscribe`/`unsubscribe`, bounded notification
+  queue/accessors, best-effort `mcp-client-poll-notifications` (optionally
+  ping-flushing stdio input), and manager tools `SUBSCRIBE_RESOURCE`,
+  `UNSUBSCRIBE_RESOURCE`, and `POLL_NOTIFICATIONS` when the server advertises
+  subscription support. Update notifications are captured while reading
+  responses or during an explicit ping poll.
+- **MCP elicitation:** stdio server-initiated `elicitation/create` requests
+  validate the flat primitive `requestedSchema`, map to the standard tool
+  question hook when configured (`:elicitation-policy :ask`), accept validated
+  JSON object replies, and fail closed to `decline` with no hook; disabled
+  clients advertise no elicitation capability and return JSON-RPC `-32601`.
+- **MCP sampling:** opt-in `:sampling-policy :allow` + injected or
+  runtime-provider-backed sampling handler (bounded messages/systemPrompt/
+  maxTokens/temperature/stopSequences, text content only) advertises client
+  sampling capability; runtime builds a provider-registry-backed handler using
+  `:mcp-sampling-provider`/`:mcp-sampling-model` (profile provider/model by
+  default) and bounded completion requests. Disabled clients return `-32601`.
+- **MCP roots:** validated explicit `:roots` directories exposed as
+  `file://` URIs, roots capability advertisement, server `roots/list` replies,
+  and `mcp-client-set-roots`/`mcp-manager-set-roots` update notifications.
+- **MCP OAuth/remote authorization:** HTTP server `:authorization` configs for
+  environment bearer tokens, OAuth client-credentials, and refresh-token grants
+  (`:token-url`, `:client-id`, `:client-secret-env`, `:refresh-token-env`,
+  `:scope`, `:audience`, `:client-auth-method`, `:timeout`). Tokens are cached
+  with expiry, retried once on HTTP 401, and never exposed in diagnostics/
+  errors; secrets come only from environment references; conflicting raw
+  `Authorization` headers are rejected. HTTP server-initiated callbacks remain
+  fail-closed/unsupported.
+- **LSP document synchronization and guarded editing:** client
+  `didOpen`/`didChange`/`didClose`/sync tracking; formatting preview/apply;
+  rename preview/apply (`changes`/`documentChanges` text edits); code-action
+  listing and apply (workspace edit or `workspace/executeCommand`); workspace
+  edits are parsed with UTF-16 position conversion, overlap/bounds/version
+  checks, and write-path authorization under the selected server workspace and
+  active permission; file create/rename/delete operations are rejected. Server
+  `workspace/applyEdit` requests require an explicit per-call handler and
+  otherwise return `applied: false`.
+- **LSP tools:** 9 new guarded tools (`lsp_open_document`, `lsp_change_document`,
+  `lsp_close_document`, `lsp_format`, `lsp_apply_format`, `lsp_rename`,
+  `lsp_apply_rename`, `lsp_code_actions`, `lsp_apply_code_action`); apply tools
+  are medium risk with approval and read/write workspace roots; capability
+  checks return `lsp-capability-error`; diagnostics expose open documents.
+- **Config/runtime wiring:** MCP profile keys `:authorization`, `:roots`,
+  `:sampling-policy`, `:sampling-max-tokens`, `:elicitation-policy` normalize
+  and appear safely in effective config/schema/diagnostics; runtime accepts
+  `:mcp-sampling-handler`/`:mcp-sampling-provider`/`:mcp-sampling-model`,
+  exposes `runtime-mcp-sampling-handler`, preserves sampling handler across
+  MCP reload, and CLI profiles pass provider/model for sampling.
+- **Tests:** new `:lisp-harness.integrations.m25` suite (183 checks) covers
+  config validation/schema/redaction, bearer/OAuth providers and 401 retry,
+  prompts/manager tools, subscriptions/roots/callbacks, elicitation/sampling
+  (disabled/invalid/tool-question/runtime provider), LSP sync/format/rename/
+  code actions/UTF-16/approval/path/capability checks and unauthorized server
+  applyEdit.
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -1416,7 +1480,7 @@ lisp-harness/
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
     ├── json-events.md            # Headless NDJSON event schema, errors, exit codes
-    ├── release-notes.md          # 0.1.0/M18-M25.3 highlights, build/package, runtime dependencies
+    ├── release-notes.md          # 0.1.0/M18-M25.4 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1604,21 +1668,33 @@ lisp-harness/
   writes are workspace-contained and medium risk. The CLI wrapper launches SBCL
   per invocation and expects the repository ASDF systems to be available.
 - MCP integrations cover stdio and Streamable HTTP (JSON or SSE) with initialize
-  protocol negotiation, paginated tool/resource discovery, tool calls, and
-  server instructions. Prompt templates, elicitation, resource subscriptions,
-  sampling, OAuth/remote authorization, and arbitrary MCP roots are not
-  implemented; external processes require absolute existing commands/working
-  directories and receive explicit environments. MCP tools are only exposed
+  protocol negotiation, paginated tool/resource/prompt discovery, tool calls,
+  server instructions, prompts, resource subscriptions, elicitation, sampling,
+  roots, and OAuth bearer/client-credentials/refresh authorization. Remaining
+  limits: HTTP server-initiated callbacks (elicitation/sampling/roots) are not
+  supported and fail closed (stdio only); OAuth does not implement interactive
+  browser authorization-code/PKCE, metadata discovery, or token persistence
+  beyond process memory; subscriptions capture notifications encountered while
+  reading responses or via explicit ping-poll (no background reader push for
+  idle clients); sampling is disabled unless configured with a handler/provider
+  and supports text content only; elicitation supports flat primitive schemas
+  and requires a question hook or handler (otherwise declines); MCP roots are
+  explicit configured roots; stdio subprocesses require absolute existing
+  commands/directories and explicit environments. MCP tools are only exposed
   through manager registration and remain subject to the guarded pipeline;
   eager servers record startup failures in diagnostics rather than aborting
   other servers, and lazy servers install a loader tool on demand.
 - LSP integrations are stdio-only and cover definition, references, document
-  symbols, workspace symbols, and pull diagnostics with Content-Length JSON-RPC
-  framing and cooperative cancellation. They do not open/close documents
-  (`didOpen`/`didChange`), publish push diagnostics, or expose rename,
-  completion, formatting, or code-action edits; tool paths must be existing
-  files under the selected server's canonical workspace roots, and external
-  language server processes are trusted configured executables.
+  symbols, workspace symbols, pull diagnostics, document synchronization,
+  formatting, rename, and code actions/commands. Workspace edit file
+  create/rename/delete operations are rejected; only UTF-16 positions are
+  supported; push diagnostics/completion and non-stdio transports remain
+  unsupported; server `workspace/applyEdit` requests apply only through an
+  explicitly supplied handler (e.g. the code-action command path) and otherwise
+  return `applied: false`. Tool paths must be existing files under the selected
+  server's canonical workspace roots, apply tools require medium-risk approval
+  and read/write roots, and external language server processes are trusted
+  configured executables.
 - Skills are local property-list descriptors (`skill.sexp` with inline or
   bare-filename instruction files); there is no markdown front-matter parser or
   skill parameter schema yet.

@@ -28,7 +28,9 @@
 (defparameter +runtime-mcp-config-keys+
   '(:id :transport :command :arguments :environment :working-directory
     :url :headers :timeout :allow-tools :deny-tools :tool-loading-policy
-    :auto-approve-read-only-p :require-approval-for-writes-p))
+    :auto-approve-read-only-p :require-approval-for-writes-p
+    :authorization :roots :sampling-policy :sampling-max-tokens
+    :elicitation-policy))
 
 (defparameter +runtime-lsp-config-keys+
   '(:id :command :arguments :environment :working-directory
@@ -246,6 +248,19 @@
              (setf (getf plist :working-directory)
                    (namestring (%runtime-canonical-directory
                                 directory base "MCP working directory"))))))
+       (when (%runtime-plist-key-p plist :roots)
+         (let ((roots (getf plist :roots)))
+           (when roots
+             (unless (%runtime-proper-list-p roots)
+               (%runtime-invalid "MCP roots must be a list, got ~S." roots))
+             (setf (getf plist :roots)
+                   (mapcar (lambda (root)
+                             (if (and (stringp root)
+                                      (uiop:string-prefix-p "file://" root))
+                                 root
+                                 (namestring (%runtime-canonical-directory
+                                              root base "MCP root"))))
+                           roots)))))
        (handler-case
            (apply #'make-mcp-server-config plist)
          (invalid-runtime-config (condition) (error condition))
@@ -966,7 +981,13 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
                    :auto-approve-read-only-p
                    (mcp-server-config-auto-approve-read-only-p server)
                    :require-approval-for-writes-p
-                   (mcp-server-config-require-approval-for-writes-p server)))
+                   (mcp-server-config-require-approval-for-writes-p server)
+                   :authorization (copy-tree (mcp-server-config-authorization server))
+                   :roots (mapcar (lambda (root) (getf root :uri))
+                                  (mcp-server-config-roots server))
+                   :sampling-policy (mcp-server-config-sampling-policy server)
+                   :sampling-max-tokens (mcp-server-config-sampling-max-tokens server)
+                   :elicitation-policy (mcp-server-config-elicitation-policy server)))
            (runtime-config-mcp-servers config))
    :lsp-servers
    (mapcar (lambda (server)
