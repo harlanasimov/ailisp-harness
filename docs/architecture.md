@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M25.2) and the
+This document describes the current architecture of Lisp Harness (M25.3) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M25.2)
+## Current scope (M25.3)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -525,6 +525,22 @@ bypassing the tool/security pipeline:
   CLI `--image`/`--file` ingestion with `attachment.ingested` events, and
   control `:agent/prompt :content-blocks` support.
 
+M25.3 added advanced execution services over the existing tool pipeline:
+
+- new `lisp-harness/execution` system (`src/execution/`) with validated
+  terminal/run_code/worktree configs, executable discovery, persistent PTY/pipe
+  terminal manager, git worktree manager with per-agent active workspace state,
+  browser/computer-use adapter protocols, and an `<advanced-execution>` facade;
+- built-in tools (`src/builtins/advanced.lisp`) for terminal sessions,
+  sandboxed external `run_code`, browser/computer adapter actions, and worktree
+  create/enter/exit/list/remove;
+- runtime profile keys `:terminal`, `:run-code`, `:worktrees`, runtime
+  `:execution` injection/browser/computer adapters, `:execution` reporting in
+  effective config/schema/diagnostics, and active-worktree workspace resolution
+  for filesystem/image/bash/terminal/run_code tools;
+- all advanced tools flow through permissions, approval, fail-closed sandbox,
+  audit observer, timeout/cancellation, and M10 spill/artifact projection.
+
 ## Layered view
 
 ```text
@@ -545,9 +561,10 @@ bypassing the tool/security pipeline:
   │  prompt/instructions · token/compaction/spill│
   │  tool registry/executor · MCP/LSP managers   │
   │  bounded attachment store (M25.2)            │
+  │  advanced execution services (M25.3)         │
   ├─────────────────────────────────────────────┤
   │ Built-in tool catalog (M20)                 │
-  │  fs · image · bash · web · ask/artifact     │
+  │  fs · image · bash · advanced · web/ask     │
   ├─────────────────────────────────────────────┤
   │ Observability & distribution (M18)          │
   │  OTLP/HTTP JSON log exporter · version info │
@@ -618,6 +635,7 @@ plugins), never inside the kernel.
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, live agent/tool event bridge, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, legacy inspection |
 | `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log exporter, payload batching, export conditions |
+| `lisp-harness/execution` | `src/execution/` | Terminal/run_code/worktree config validation and executable discovery, persistent PTY/pipe terminal manager, git worktree manager/active workspace state, browser/computer-use adapter protocols, advanced execution facade/report |
 | `lisp-harness/attachments` | `src/attachments/` | Base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable attachments, bounded memory/file-backed store, image/file content-block adapters |
 | `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, attachment store/config wiring, effective config and diagnostics |
 | `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export commands, streaming one-shot/interactive runs, terminal approval/question prompts, slash commands, TUI facade, stdio serve, exit codes |
@@ -3221,6 +3239,84 @@ the next prompt with no mid-chat attachment command; ACP prompts stay text-only;
 OpenAI-compatible files without data degrade to text placeholders; control wire
 inline data is size-limited.
 
+## Advanced execution (M25.3)
+
+Advanced execution is a guarded capability layer over the existing tool,
+permission, approval, sandbox, audit, and output-projection pipeline without
+kernel changes:
+
+- **Terminal manager (`src/execution/terminal.lisp`):** `<terminal-config>`
+  bounds active sessions (default 4), pending output buffer (256 KiB), returned
+  output bytes (64 KiB), default wait timeout, mode (`:auto`/`:pty`/`:pipe`),
+  and optional shell. `<terminal-manager>` owns runtime-scoped sessions keyed by
+  `term-N`; `terminal_open` spawns a shell through `prepare-tool-process`
+  (permission allowlist/sandbox wrapper/authorized directory) using SBCL
+  `run-program :pty` with the PTY stream or pipes with stdin/stdout/stderr merge.
+  A background reader thread appends output into a bounded pending buffer
+  (dropping oldest characters with a truncation flag); `terminal_send` writes
+  input (optional newline), waits in bounded cancellation-aware slices, and
+  drains output; `terminal_read` drains; `terminal_list`/`terminal_close` expose
+  summaries/close process trees; `runtime-close` closes all sessions. PTY is
+  SBCL/POSIX-only; pipe mode requires a POSIX shell.
+- **run_code (`src/execution/config.lisp`, `src/builtins/advanced.lisp`):**
+  `<run-code-config>` validates enabled flag, source/timeout/output bounds,
+  default language, and a language allowlist (`:name`, absolute existing
+  `:executable`, `:arguments` containing `{script}`, safe `:extension`). Default
+  discovery adds `:shell`, external SBCL `:lisp` (explicit `--core` + script so
+  clean environments work), `:python3`, and `:node` only when present; profile
+  `:languages` entries merge/override by name. `run_code` writes a unique
+  temporary script under the active workspace via `write-tool-file` (permission +
+  sandbox write authorization), executes `[executable args... script ...extra]`
+  through `run-tool-process` (permission allowlist, fail-closed sandbox wrap,
+  clean `LANG=C` environment, timeout, cancellation, per-stream output bound),
+  formats `language`/`exit_code`/stdout/stderr, and deletes the script in
+  `unwind-protect`. Code is never evaluated in the harness Lisp image; no live
+  tool callback bridge is implemented.
+- **Browser/computer-use adapters (`src/execution/adapters.lisp`):**
+  `<browser-adapter>` exposes `open/navigate/snapshot/click/type/screenshot/close`
+  with explicit session ids; `<computer-use-adapter>` exposes
+  `screenshot/click/type/key`. Default disabled adapters fail closed with
+  unavailable conditions. Function adapters accept a validated plist of
+  functions for trusted injection (tests/users). `<advanced-execution>` tracks
+  the active browser session and validates HTTP(S) URLs, argument shapes, and
+  adapter availability; built-in `browser`/`computer` tools are high-risk/
+  approval-required, check sandbox `:allow-network-p` before browser network
+  actions, emit JSON results, and return no raw graphics payloads.
+- **Worktree manager (`src/execution/worktree.lisp`):**
+  `<worktree-config>` validates enabled flag, safe workspace-relative directory
+  (default `.lisp-harness/worktrees`), max worktrees (default 8), and git
+  executable discovery. `<worktree-manager>` canonicalizes workspace root,
+  rejects `.`/`..`/absolute traversal and symlink escapes, runs real
+  `git worktree add [--detach|-b branch]` and `git worktree remove --force`
+  through `run-tool-process` with approval-gated permissions, tracks entries and
+  per-agent active worktree state. `worktree_create/enter/exit/list/remove`
+  tools return JSON; active workspace resolution is injected into built-in
+  filesystem/image/bash/terminal/run_code handlers, so entering a worktree
+  redirects relative paths and child process working directories without
+  process-global chdir. Permissions remain rooted at the base workspace root
+  (worktrees live beneath it); macOS Seatbelt profile explicitly permits
+  `/dev/null` writes required by git.
+- **Runtime/profile wiring:** `:terminal`, `:run-code`, and `:worktrees` profile
+  plists normalize into config objects (`%runtime-validate-plist-keys` safe key
+  checks), appear in effective config and schema, and are validated fail-closed.
+  `make-runtime` accepts `:execution`, `:browser-adapter`, and
+  `:computer-use-adapter`, exposes `runtime-execution`, reports `:execution` in
+  diagnostics/effective config, and closes execution resources on runtime close.
+  Built-in registration shares the runtime execution facade and workspace
+  provider; all new tools remain filterable by `:enabled-tools`/
+  `:disabled-tools` and route through the centralized pipeline, including spill
+  projection for oversized terminal/run_code results.
+
+Known M25.3 limits: terminal capture is text-only with no full terminal
+emulation/screen model, sessions are runtime-local/shared by id, PTY is
+SBCL/POSIX-only, and waits use bounded polling; run_code depends on configured
+external interpreters and has no live tool-callback bridge; browser/computer-use
+adapters are disabled defaults requiring trusted programmatic injection (no
+bundled browser/desktop driver; adapter internals are outside the sandbox);
+worktrees require a git repository, are tracked only for the current runtime,
+do not migrate hooks/config/instructions, and create/remove require high-risk
+approval.
+
 ## Emacs-native interface (M7)
 
 The `lisp-harness/control` system provides a read-only control plane and
@@ -3648,6 +3744,18 @@ for provider errors).
   MCP servers/config, no image/resource-link blocks, no question mapping, `cwd`
   does not override profile workspace), SDK has no HTTP/TLS or external auth,
   and the optional Web Remote API is not implemented.
+- M25.3 advanced execution is a guarded local capability layer: persistent
+  terminals are text/capture sessions (SBCL/POSIX PTY or pipe, shared within one
+  runtime, no terminal emulator/screen model, bounded polling waits); run_code
+  executes only configured external language executables in child processes with
+  no live tool-callback bridge and transient workspace scripts; browser and
+  computer-use adapters default to disabled/fail-closed and require trusted
+  programmatic adapter injection (no bundled browser engine or real OS input
+  driver; adapter internals are outside the sandbox); worktrees require git,
+  live under a safe workspace-relative directory, track only current-runtime
+  entries, do not update hooks/config/workspace instructions on enter/exit, and
+  create/remove require high-risk approval. Sandboxed macOS Seatbelt commands
+  explicitly allow `/dev/null` writes for git compatibility.
 - M25.2 attachments are bounded local base64/file payloads: default store limits
   (8 files, 2 MiB/image, 1 MiB/file, 4 MiB total) are configurable, images are
   sniffed as PNG/JPEG/GIF/WebP only, payload bytes are embedded as base64

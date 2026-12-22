@@ -373,15 +373,16 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
       (when (probe-file out-path) (ignore-errors (delete-file out-path)))
       (when (probe-file err-path) (ignore-errors (delete-file err-path))))))
 
-(defun run-tool-process (execution-context program arguments &key directory environment timeout max-output-bytes)
-  "Run an allowlisted executable with explicit arguments in a permitted directory.
+(defun prepare-tool-process (execution-context program arguments
+                             &key directory environment timeout max-output-bytes)
+  "Validate and prepare an allowlisted process invocation under the active policy.
 
-PROGRAM must be an absolute executable path allowed by the active permission's
-PROCESS-EXECUTABLES. ARGUMENTS must be a list of strings; no shell is invoked.
-DIRECTORY is required and must be an allowed PROCESS-WORKING-DIRECTORY.
-ENVIRONMENT is an optional alist of (KEYWORD . STRING); when omitted a minimal
-clean environment containing only LANG=C is used and the parent environment is
-never inherited. Return a <TOOL-PROCESS-RESULT>."
+Returns a plist (:PROGRAM :ARGUMENTS :DIRECTORY :ENVIRONMENT :TIMEOUT
+:MAX-OUTPUT-BYTES :PERMISSION). PROGRAM must be an absolute executable allowed
+by the active permission's PROCESS-EXECUTABLES; DIRECTORY must be an allowed
+PROCESS-WORKING-DIRECTORY; ARGUMENTS must be strings without NUL. The active
+sandbox policy/backend wraps the effective program and arguments here and
+fails closed when no backend can enforce the policy."
   (check-type execution-context <tool-execution-context>)
   (let* ((permission (%active-tool-permission execution-context :process program))
          (allowed-executables (tool-permission-process-executables permission))
@@ -440,7 +441,7 @@ never inherited. Return a <TOOL-PROCESS-RESULT>."
               (effective-timeout (or timeout
                                      (tool-execution-context-timeout execution-context)))
               (effective-program (namestring true-program))
-              (effective-arguments arguments))
+              (effective-arguments (copy-list arguments)))
           (when (and effective-timeout
                      (not (and (realp effective-timeout) (plusp effective-timeout))))
             (error 'invalid-tool-pipeline
@@ -465,34 +466,71 @@ never inherited. Return a <TOOL-PROCESS-RESULT>."
                 (sandbox-backend-wrap-command
                  sandbox-backend sandbox-policy
                  (namestring true-program) arguments true-directory))))
-          (let ((result
-                  #+sbcl
-                  (%run-program-sbcl execution-context effective-program
-                                     effective-arguments true-directory
-                                     normalized-environment effective-timeout
-                                     max-output-bytes)
-                  #-sbcl
-                  (handler-case
-                      (multiple-value-bind (stdout stderr exit-code)
-                          (uiop:run-program (cons effective-program effective-arguments)
-                                            :force-shell nil
-                                            :output :string
-                                            :error-output :string
-                                            :ignore-error-status t
-                                            :directory true-directory
-                                            :env normalized-environment)
-                        (multiple-value-bind (bounded-stdout stdout-truncated)
-                            (%truncate-utf8-string (or stdout "") max-output-bytes)
-                          (multiple-value-bind (bounded-stderr stderr-truncated)
-                              (%truncate-utf8-string (or stderr "") max-output-bytes)
-                            (make-instance '<tool-process-result>
-                                           :exit-code exit-code
-                                           :stdout bounded-stdout
-                                           :stderr bounded-stderr
-                                           :stdout-truncated-p stdout-truncated
-                                           :stderr-truncated-p stderr-truncated))))
-                    (error (condition)
-                      (%process-error execution-context
-                                      (format nil "Failed to execute program ~S: ~A"
-                                              program condition))))))
-            result))))))
+          (list :program effective-program
+                :arguments effective-arguments
+                :directory true-directory
+                :environment normalized-environment
+                :timeout effective-timeout
+                :max-output-bytes max-output-bytes
+                :permission permission))))))
+
+(defun run-tool-process (execution-context program arguments
+                         &key directory environment timeout max-output-bytes)
+  "Run an allowlisted executable with explicit arguments in a permitted directory.
+
+PROGRAM must be an absolute executable path allowed by the active permission's
+PROCESS-EXECUTABLES. ARGUMENTS must be a list of strings; no shell is invoked.
+DIRECTORY is required and must be an allowed PROCESS-WORKING-DIRECTORY.
+ENVIRONMENT is an optional alist of (KEYWORD . STRING); when omitted a minimal
+clean environment containing only LANG=C is used and the parent environment is
+never inherited. Return a <TOOL-PROCESS-RESULT>."
+  (check-type execution-context <tool-execution-context>)
+  (let* ((prepared (prepare-tool-process execution-context program arguments
+                                         :directory directory
+                                         :environment environment
+                                         :timeout timeout
+                                         :max-output-bytes max-output-bytes))
+         (effective-program (getf prepared :program))
+         (effective-arguments (getf prepared :arguments))
+         (true-directory (getf prepared :directory))
+         (normalized-environment (getf prepared :environment))
+         (effective-timeout (getf prepared :timeout))
+         (effective-max-output (getf prepared :max-output-bytes)))
+    #+sbcl
+    (%run-program-sbcl execution-context effective-program
+                       effective-arguments true-directory
+                       normalized-environment effective-timeout
+                       effective-max-output)
+    #-sbcl
+    (handler-case
+        (multiple-value-bind (stdout stderr exit-code)
+            (uiop:run-program (cons effective-program effective-arguments)
+                              :force-shell nil
+                              :output :string
+                              :error-output :string
+                              :ignore-error-status t
+                              :directory true-directory
+                              :env normalized-environment)
+          (multiple-value-bind (bounded-stdout stdout-truncated)
+              (%truncate-utf8-string (or stdout "") effective-max-output)
+            (multiple-value-bind (bounded-stderr stderr-truncated)
+                (%truncate-utf8-string (or stderr "") effective-max-output)
+              (make-instance '<tool-process-result>
+                             :exit-code exit-code
+                             :stdout bounded-stdout
+                             :stderr bounded-stderr
+                             :stdout-truncated-p stdout-truncated
+                             :stderr-truncated-p stderr-truncated))))
+      (error (condition)
+        (%process-error execution-context
+                        (format nil "Failed to execute program ~S: ~A"
+                                program condition))))))
+
+(defun terminate-tool-process (process)
+  "Terminate PROCESS and its descendants when possible (best effort)."
+  #+sbcl
+  (when process
+    (%kill-process-tree process))
+  #-sbcl
+  (declare (ignore process))
+  process)

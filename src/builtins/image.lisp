@@ -35,7 +35,9 @@
 
 (defun %make-read-image-handler (workspace-directory attachment-store)
   (lambda (arguments execution-context)
-    (let* ((path (%resolve-workspace-path workspace-directory (getf arguments :path)))
+    (let* ((workspace-directory (%effective-workspace-directory
+                                 workspace-directory execution-context))
+           (path (%resolve-workspace-path workspace-directory (getf arguments :path)))
            (canonical (%authorized-regular-file execution-context path))
            (alt-text (getf arguments :alt-text)))
       (when (and alt-text (not (stringp alt-text)))

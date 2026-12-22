@@ -1,0 +1,302 @@
+(in-package #:lisp-harness.execution)
+
+;;; Advanced execution facade combining terminal, run_code, adapters, and worktrees
+
+(defun %validate-http-url (url description)
+  (unless (and (stringp url) (plusp (length url)) (<= (length url) 2048))
+    (error 'browser-adapter-error
+           :reason (format nil "~A must be a non-empty URL string." description)))
+  (when (or (position #\Null url)
+            (some (lambda (character)
+                    (member character '(#\Space #\Tab #\Newline #\Return)
+                            :test #'char=))
+                  url))
+    (error 'browser-adapter-error
+           :reason (format nil "~A must not contain whitespace or NUL characters." description)))
+  (let* ((lower (string-downcase url))
+         (scheme (cond
+                   ((uiop:string-prefix-p "https://" lower) "https://")
+                   ((uiop:string-prefix-p "http://" lower) "http://")
+                   (t nil))))
+    (unless scheme
+      (error 'browser-adapter-error
+             :reason (format nil "~A must use http:// or https://, got ~S."
+                             description url)))
+    (let ((rest (subseq url (length scheme))))
+      (when (or (zerop (length rest))
+                (char= (char rest 0) #\/))
+        (error 'browser-adapter-error
+               :reason (format nil "~A must include a host, got ~S." description url)))))
+  url)
+
+(defun %normalize-execution-action (action description)
+  (let ((key (cond
+               ((keywordp action) action)
+               ((and (stringp action) (plusp (length action)))
+                (intern (string-upcase (substitute #\- #\_ action)) :keyword))
+               ((and (symbolp action) action)
+                (intern (string-upcase (substitute #\- #\_ (symbol-name action))) :keyword))
+               (t nil))))
+    (unless key
+      (error 'execution-error
+             :reason (format nil "~A must be a keyword or string, got ~S."
+                             description action)))
+    key))
+
+(defun %adapter-ready (adapter)
+  (unless (browser-adapter-available-p adapter)
+    (error 'browser-adapter-unavailable
+           :reason (format nil "Browser adapter ~S is not available; inject a browser adapter."
+                           (browser-adapter-name adapter))))
+  adapter)
+
+(defun %computer-adapter-ready (adapter)
+  (unless (computer-use-adapter-available-p adapter)
+    (error 'computer-use-adapter-unavailable
+           :reason (format nil "Computer-use adapter ~S is not available; inject an adapter."
+                           (computer-use-adapter-name adapter))))
+  adapter)
+
+(defclass <advanced-execution> ()
+  ((workspace-root :initarg :workspace-root :reader advanced-execution-workspace-root)
+   (workspace-directory :initarg :workspace-directory
+                        :reader advanced-execution-workspace-directory)
+   (terminal-config :initarg :terminal-config
+                    :reader advanced-execution-terminal-config)
+   (run-code-config :initarg :run-code-config
+                    :reader advanced-execution-run-code-config)
+   (worktree-config :initarg :worktree-config
+                    :reader advanced-execution-worktree-config)
+   (terminal-manager :initarg :terminal-manager
+                     :reader advanced-execution-terminal-manager)
+   (worktree-manager :initarg :worktree-manager
+                     :reader advanced-execution-worktree-manager)
+   (browser-adapter :initarg :browser-adapter
+                    :reader advanced-execution-browser-adapter)
+   (computer-use-adapter :initarg :computer-use-adapter
+                         :reader advanced-execution-computer-use-adapter)
+   (browser-lock :initform (%make-lock "advanced-execution-browser")
+                 :reader %advanced-execution-browser-lock)
+   (browser-active-session :initform nil
+                           :accessor %advanced-execution-browser-active-session)
+   (closed-p :initform nil :accessor %advanced-execution-closed-p))
+  (:documentation "Runtime-owned advanced execution services (M25.3)."))
+
+(defun %canonical-directory (value description)
+  (handler-case
+      (let* ((directory (uiop:ensure-directory-pathname value))
+             (true (truename directory)))
+        (when (or (null true) (pathname-name true))
+          (error 'invalid-execution-config
+                 :reason (format nil "~A is not a directory: ~S" description value)))
+        (uiop:ensure-directory-pathname true))
+    (invalid-execution-config (condition) (error condition))
+    (error (condition)
+      (error 'invalid-execution-config
+             :reason (format nil "Invalid ~A ~S: ~A" description value condition)))))
+
+(defun make-advanced-execution (&key workspace-root workspace-directory
+                                     (terminal-config (make-terminal-config))
+                                     (run-code-config (make-run-code-config))
+                                     (worktree-config (make-worktree-config))
+                                     browser-adapter computer-use-adapter)
+  "Create an <ADVANCED-EXECUTION> service bundle for a runtime workspace."
+  (check-type terminal-config <terminal-config>)
+  (check-type run-code-config <run-code-config>)
+  (check-type worktree-config <worktree-config>)
+  (let* ((root (%canonical-directory workspace-root "Workspace root"))
+         (directory (%canonical-directory (or workspace-directory root)
+                                          "Workspace directory"))
+         (browser (or browser-adapter (make-disabled-browser-adapter)))
+         (computer (or computer-use-adapter (make-disabled-computer-use-adapter))))
+    (unless (typep browser '<browser-adapter>)
+      (error 'invalid-execution-config
+             :reason (format nil "Browser adapter must be a <BROWSER-ADAPTER>, got ~S."
+                             browser)))
+    (unless (typep computer '<computer-use-adapter>)
+      (error 'invalid-execution-config
+             :reason (format nil "Computer-use adapter must be a <COMPUTER-USE-ADAPTER>, got ~S."
+                             computer)))
+    (make-instance '<advanced-execution>
+                   :workspace-root root
+                   :workspace-directory directory
+                   :terminal-config terminal-config
+                   :run-code-config run-code-config
+                   :worktree-config worktree-config
+                   :terminal-manager
+                   (make-terminal-manager :config terminal-config)
+                   :worktree-manager
+                   (make-worktree-manager :workspace-root root
+                                          :config worktree-config)
+                   :browser-adapter browser
+                   :computer-use-adapter computer)))
+
+(defun advanced-execution-terminal-shell (execution)
+  (check-type execution <advanced-execution>)
+  (terminal-manager-shell (advanced-execution-terminal-manager execution)))
+
+(defun advanced-execution-code-executables (execution)
+  (check-type execution <advanced-execution>)
+  (mapcar (lambda (entry) (getf entry :executable))
+          (run-code-config-languages
+           (advanced-execution-run-code-config execution))))
+
+(defun advanced-execution-worktree-git-executable (execution)
+  (check-type execution <advanced-execution>)
+  (worktree-manager-git-executable
+   (advanced-execution-worktree-manager execution)))
+
+(defun advanced-execution-workspace-for (execution execution-context fallback)
+  "Resolve the active workspace directory for EXECUTION-CONTEXT."
+  (check-type execution <advanced-execution>)
+  (worktree-manager-effective-directory
+   (advanced-execution-worktree-manager execution)
+   execution-context
+   (or fallback (advanced-execution-workspace-directory execution))))
+
+(defun %browser-session-id (execution session-id)
+  (let ((id (or session-id
+                (%with-terminal-lock ((%advanced-execution-browser-lock execution))
+                  (%advanced-execution-browser-active-session execution)))))
+    (unless (and (stringp id) (plusp (length id)))
+      (error 'browser-adapter-error
+             :reason "No active browser session; call BROWSER open first or pass :SESSION-ID."))
+    id))
+
+(defun %browser-set-active-session (execution session-id)
+  (%with-terminal-lock ((%advanced-execution-browser-lock execution))
+    (setf (%advanced-execution-browser-active-session execution) session-id)))
+
+(defun %browser-clear-active-session (execution session-id)
+  (%with-terminal-lock ((%advanced-execution-browser-lock execution))
+    (when (or (null session-id)
+              (equal (%advanced-execution-browser-active-session execution) session-id))
+      (setf (%advanced-execution-browser-active-session execution) nil))))
+
+(defun advanced-execution-browser-action (execution action
+                                          &key session-id url selector text)
+  "Execute browser adapter ACTION and return a result plist.
+
+Actions: :OPEN :NAVIGATE :SNAPSHOT :CLICK :TYPE :SCREENSHOT :CLOSE."
+  (check-type execution <advanced-execution>)
+  (when (%advanced-execution-closed-p execution)
+    (error 'browser-adapter-error :reason "Advanced execution service is closed."))
+  (let* ((adapter (%adapter-ready (advanced-execution-browser-adapter execution)))
+         (action-key (%normalize-execution-action action "Browser action")))
+    (case action-key
+      (:open
+       (%validate-http-url url "Browser URL")
+       (let* ((result (browser-adapter-open adapter url))
+              (id (if (and (stringp result) (plusp (length result)))
+                      result
+                      (error 'browser-adapter-error
+                             :reason "Browser adapter open must return a non-empty session id string."))))
+         (%browser-set-active-session execution id)
+         (list :action :open :session-id id :result id)))
+      (:navigate
+       (let ((id (%browser-session-id execution session-id)))
+         (%validate-http-url url "Browser URL")
+         (list :action :navigate :session-id id
+               :result (browser-adapter-navigate adapter id url))))
+      (:snapshot
+       (let ((id (%browser-session-id execution session-id)))
+         (list :action :snapshot :session-id id
+               :result (browser-adapter-snapshot adapter id))))
+      (:click
+       (let ((id (%browser-session-id execution session-id)))
+         (unless (and (stringp selector) (plusp (length selector)))
+           (error 'browser-adapter-error :reason "Browser click requires a non-empty :SELECTOR."))
+         (list :action :click :session-id id
+               :result (browser-adapter-click adapter id selector))))
+      (:type
+       (let ((id (%browser-session-id execution session-id)))
+         (unless (and (stringp selector) (plusp (length selector)))
+           (error 'browser-adapter-error :reason "Browser type requires a non-empty :SELECTOR."))
+         (unless (stringp text)
+           (error 'browser-adapter-error :reason "Browser type requires a string :TEXT."))
+         (list :action :type :session-id id
+               :result (browser-adapter-type adapter id selector text))))
+      (:screenshot
+       (let ((id (%browser-session-id execution session-id)))
+         (list :action :screenshot :session-id id
+               :result (browser-adapter-screenshot adapter id))))
+      (:close
+       (let ((id (%browser-session-id execution session-id)))
+         (let ((result (browser-adapter-close adapter id)))
+           (%browser-clear-active-session execution id)
+           (list :action :close :session-id id :result result))))
+      (otherwise
+       (error 'browser-adapter-error
+              :reason (format nil "Unsupported browser action ~S." action))))))
+
+(defun advanced-execution-computer-action (execution action
+                                           &key x y button text key)
+  "Execute computer-use adapter ACTION and return a result plist.
+
+Actions: :SCREENSHOT :CLICK :TYPE :KEY."
+  (check-type execution <advanced-execution>)
+  (when (%advanced-execution-closed-p execution)
+    (error 'computer-use-adapter-error :reason "Advanced execution service is closed."))
+  (let* ((adapter (%computer-adapter-ready
+                   (advanced-execution-computer-use-adapter execution)))
+         (action-key (%normalize-execution-action action "Computer action")))
+    (case action-key
+      (:screenshot
+       (list :action :screenshot
+             :result (computer-use-adapter-screenshot adapter)))
+      (:click
+       (unless (and (integerp x) (>= x 0) (integerp y) (>= y 0))
+         (error 'computer-use-adapter-error
+                :reason "Computer click requires non-negative integer :X and :Y."))
+       (let ((effective-button (or button "left")))
+         (unless (and (stringp effective-button) (plusp (length effective-button)))
+           (error 'computer-use-adapter-error
+                  :reason "Computer click :BUTTON must be a non-empty string."))
+         (list :action :click
+               :result (computer-use-adapter-click adapter x y effective-button))))
+      (:type
+       (unless (stringp text)
+         (error 'computer-use-adapter-error
+                :reason "Computer type requires a string :TEXT."))
+       (list :action :type
+             :result (computer-use-adapter-type adapter text)))
+      (:key
+       (unless (and (stringp key) (plusp (length key)))
+         (error 'computer-use-adapter-error
+                :reason "Computer key requires a non-empty :KEY string."))
+       (list :action :key
+             :result (computer-use-adapter-key adapter key)))
+      (otherwise
+       (error 'computer-use-adapter-error
+              :reason (format nil "Unsupported computer action ~S." action))))))
+
+(defun advanced-execution-close (execution)
+  "Close terminal sessions, active browser session, and mark EXECUTION closed."
+  (check-type execution <advanced-execution>)
+  (unless (%advanced-execution-closed-p execution)
+    (let ((active (%with-terminal-lock ((%advanced-execution-browser-lock execution))
+                    (%advanced-execution-browser-active-session execution))))
+      (when active
+        (ignore-errors (browser-adapter-close
+                        (advanced-execution-browser-adapter execution) active))
+        (%browser-clear-active-session execution nil)))
+    (ignore-errors (terminal-manager-close-all
+                    (advanced-execution-terminal-manager execution)))
+    (setf (%advanced-execution-closed-p execution) t))
+  execution)
+
+(defun advanced-execution-report (execution)
+  (check-type execution <advanced-execution>)
+  (let ((browser (advanced-execution-browser-adapter execution))
+        (computer (advanced-execution-computer-use-adapter execution)))
+    (list :closed-p (%advanced-execution-closed-p execution)
+          :terminal (terminal-manager-summary
+                     (advanced-execution-terminal-manager execution))
+          :run-code (run-code-config-effective-plist
+                     (advanced-execution-run-code-config execution))
+          :worktrees (worktree-manager-summary
+                      (advanced-execution-worktree-manager execution))
+          :browser (list :name (browser-adapter-name browser)
+                         :available-p (browser-adapter-available-p browser))
+          :computer (list :name (computer-use-adapter-name computer)
+                          :available-p (computer-use-adapter-available-p computer)))))

@@ -74,6 +74,11 @@
         (%builtin-error "Path must name a file or directory."))
       (format nil "/~{~A~^/~}" (nreverse parts)))))
 
+(defun %effective-workspace-directory (workspace-directory execution-context)
+  (if (functionp workspace-directory)
+      (funcall workspace-directory execution-context)
+      workspace-directory))
+
 (defun %resolve-workspace-path (workspace-directory path)
   (pathname (%normalize-absolute-path-string path workspace-directory)))
 

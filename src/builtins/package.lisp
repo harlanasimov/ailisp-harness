@@ -59,11 +59,47 @@
                 #:json-decode
                 #:json-encode
                 #:make-json-object
+                #:make-json-array
                 #:json-object-p
                 #:json-object-get
                 #:json-array-p
                 #:json-array-items
                 #:json-error)
+  (:import-from #:lisp-harness.execution
+                #:<advanced-execution>
+                #:make-advanced-execution
+                #:advanced-execution-workspace-for
+                #:advanced-execution-report
+                #:advanced-execution-terminal-manager
+                #:advanced-execution-worktree-manager
+                #:advanced-execution-run-code-config
+                #:advanced-execution-terminal-shell
+                #:advanced-execution-code-executables
+                #:advanced-execution-worktree-git-executable
+                #:advanced-execution-browser-action
+                #:advanced-execution-computer-action
+                #:terminal-manager-open
+                #:terminal-manager-send
+                #:terminal-manager-read
+                #:terminal-manager-close
+                #:terminal-manager-list
+                #:terminal-error
+                #:browser-adapter-error
+                #:computer-use-adapter-error
+                #:worktree-manager-create
+                #:worktree-manager-enter
+                #:worktree-manager-exit
+                #:worktree-manager-list
+                #:worktree-manager-remove
+                #:worktree-manager-active
+                #:worktree-error
+                #:run-code-config-enabled-p
+                #:run-code-config-max-source-bytes
+                #:run-code-config-timeout
+                #:run-code-config-max-output-bytes
+                #:run-code-config-default-language
+                #:run-code-config-languages
+                #:run-code-config-language)
   (:documentation "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded pipeline.")
   (:export
    ;; Conditions

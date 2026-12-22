@@ -155,6 +155,10 @@
   :in :lisp-harness
   :description "M25.2 multimodal attachments, bounded store, read_image, and provider payload tests.")
 
+(def-suite :lisp-harness.execution.m25
+  :in :lisp-harness
+  :description "M25.3 persistent terminal/PTY, sandboxed run_code, browser/computer adapters, and worktree tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

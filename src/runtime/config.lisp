@@ -9,6 +9,7 @@
     :workflow-directories :subagent-max-active :subagent-max-depth
     :subagent-session-directory
     :enabled-tools :disabled-tools :web
+    :terminal :run-code :worktrees
     :bundles :disabled-bundles
     :attachment-directory :attachment-max-files :attachment-max-image-bytes
     :attachment-max-file-bytes :attachment-max-total-bytes
@@ -335,6 +336,103 @@
     (t
      (%runtime-invalid "Profile :WEB must be a plist or <WEB-CONFIG>, got ~S." value))))
 
+(defun %runtime-normalize-terminal-config (value)
+  (cond
+    ((null value) (make-terminal-config))
+    ((typep value '<terminal-config>) value)
+    ((listp value)
+     (%runtime-validate-plist-keys value +terminal-config-keys+ "Profile :TERMINAL")
+     (let ((args '()))
+       (flet ((maybe (key target)
+                (when (%runtime-plist-key-p value key)
+                  (setf args (append args (list target (getf value key)))))))
+         (maybe :enabled :enabled-p)
+         (maybe :max-sessions :max-sessions)
+         (maybe :max-buffer-bytes :max-buffer-bytes)
+         (maybe :max-output-bytes :max-output-bytes)
+         (maybe :default-timeout :default-timeout)
+         (maybe :default-mode :default-mode)
+         (maybe :shell :shell))
+       (handler-case
+           (apply #'make-terminal-config args)
+         (error (condition)
+           (%runtime-invalid "Invalid Profile :TERMINAL configuration: ~A" condition)))))
+    (t
+     (%runtime-invalid "Profile :TERMINAL must be a plist or <TERMINAL-CONFIG>, got ~S."
+                       value))))
+
+(defun %runtime-normalize-code-language (entry)
+  (unless (and (listp entry) (evenp (length entry)))
+    (%runtime-invalid "Profile :RUN-CODE language must be a plist, got ~S." entry))
+  (%runtime-validate-plist-keys entry +run-code-language-keys+
+                                "Profile :RUN-CODE language")
+  (let ((args '()))
+    (flet ((maybe (key target)
+             (when (%runtime-plist-key-p entry key)
+               (setf args (append args (list target (getf entry key)))))))
+      (maybe :name :name)
+      (maybe :executable :executable)
+      (maybe :arguments :arguments)
+      (maybe :extension :extension))
+    args))
+
+(defun %runtime-normalize-run-code-config (value)
+  (cond
+    ((null value) (make-run-code-config))
+    ((typep value '<run-code-config>) value)
+    ((listp value)
+     (%runtime-validate-plist-keys value +run-code-config-keys+
+                                   "Profile :RUN-CODE")
+     (let ((args '()))
+       (flet ((maybe (key target)
+                (when (%runtime-plist-key-p value key)
+                  (setf args (append args (list target (getf value key)))))))
+         (maybe :enabled :enabled-p)
+         (maybe :max-source-bytes :max-source-bytes)
+         (maybe :timeout :timeout)
+         (maybe :max-output-bytes :max-output-bytes)
+         (maybe :default-language :default-language)
+         (when (%runtime-plist-key-p value :languages)
+           (let ((languages (getf value :languages)))
+             (unless (listp languages)
+               (%runtime-invalid "Profile :RUN-CODE :LANGUAGES must be a list, got ~S."
+                                 languages))
+             (setf args
+                   (append args
+                           (list :languages
+                                 (mapcar #'%runtime-normalize-code-language
+                                         languages)))))))
+       (handler-case
+           (apply #'make-run-code-config args)
+         (error (condition)
+           (%runtime-invalid "Invalid Profile :RUN-CODE configuration: ~A" condition)))))
+    (t
+     (%runtime-invalid "Profile :RUN-CODE must be a plist or <RUN-CODE-CONFIG>, got ~S."
+                       value))))
+
+(defun %runtime-normalize-worktree-config (value)
+  (cond
+    ((null value) (make-worktree-config))
+    ((typep value '<worktree-config>) value)
+    ((listp value)
+     (%runtime-validate-plist-keys value +worktree-config-keys+
+                                   "Profile :WORKTREES")
+     (let ((args '()))
+       (flet ((maybe (key target)
+                (when (%runtime-plist-key-p value key)
+                  (setf args (append args (list target (getf value key)))))))
+         (maybe :enabled :enabled-p)
+         (maybe :directory :directory)
+         (maybe :max-worktrees :max-worktrees)
+         (maybe :git-executable :git-executable))
+       (handler-case
+           (apply #'make-worktree-config args)
+         (error (condition)
+           (%runtime-invalid "Invalid Profile :WORKTREES configuration: ~A" condition)))))
+    (t
+     (%runtime-invalid "Profile :WORKTREES must be a plist or <WORKTREE-CONFIG>, got ~S."
+                       value))))
+
 (defclass <runtime-config> ()
   ((id :initarg :id :reader runtime-config-id)
    (workspace-root :initarg :workspace-root :reader runtime-config-workspace-root)
@@ -391,6 +489,12 @@
                    :reader runtime-config-disabled-tools)
    (web :initarg :web :initform (make-web-config)
         :reader runtime-config-web)
+   (terminal :initarg :terminal :initform (make-terminal-config)
+             :reader runtime-config-terminal)
+   (run-code :initarg :run-code :initform (make-run-code-config)
+             :reader runtime-config-run-code)
+   (worktrees :initarg :worktrees :initform (make-worktree-config)
+              :reader runtime-config-worktrees)
    (context-window :initarg :context-window :initform 8192
                    :reader runtime-config-context-window)
    (output-reserve :initarg :output-reserve :initform 0
@@ -463,6 +567,9 @@
                                  (enabled-tools nil)
                                  (disabled-tools nil)
                                  web
+                                 terminal
+                                 run-code
+                                 worktrees
                                  (context-window 8192)
                                  (output-reserve 0)
                                  (pressure-threshold 0.75)
@@ -548,6 +655,9 @@
          (enabled (%runtime-normalize-tool-names enabled-tools ":ENABLED-TOOLS"))
          (disabled (%runtime-normalize-tool-names disabled-tools ":DISABLED-TOOLS"))
          (web-config (%runtime-normalize-web-config web))
+         (terminal-config (%runtime-normalize-terminal-config terminal))
+         (run-code-config (%runtime-normalize-run-code-config run-code))
+         (worktree-config (%runtime-normalize-worktree-config worktrees))
          (context-window (%runtime-integer-option context-window "Context window" :minimum 1))
          (output-reserve (%runtime-integer-option output-reserve "Output reserve" :minimum 0))
          (pressure-threshold (%runtime-real-option pressure-threshold "Pressure threshold"))
@@ -620,6 +730,9 @@
                    :enabled-tools enabled
                    :disabled-tools disabled
                    :web web-config
+                   :terminal terminal-config
+                   :run-code run-code-config
+                   :worktrees worktree-config
                    :context-window context-window
                    :output-reserve output-reserve
                    :pressure-threshold pressure-threshold
@@ -693,7 +806,10 @@
                 (%runtime-value plist :subagent-session-directory nil)
                 :enabled-tools (%runtime-value plist :enabled-tools nil)
                 :disabled-tools (%runtime-value plist :disabled-tools nil)
-                :web (%runtime-value plist :web nil))))
+                :web (%runtime-value plist :web nil)
+                :terminal (%runtime-value plist :terminal nil)
+                :run-code (%runtime-value plist :run-code nil)
+                :worktrees (%runtime-value plist :worktrees nil))))
       (when (%runtime-plist-key-p plist :bundles)
         (setf args (append args (list :bundles (getf plist :bundles)))))
       (when (%runtime-plist-key-p plist :disabled-bundles)
@@ -754,6 +870,9 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
            :enabled-tools (copy-list (runtime-config-enabled-tools config))
            :disabled-tools (copy-list (runtime-config-disabled-tools config))
            :web (runtime-config-web config)
+           :terminal (runtime-config-terminal config)
+           :run-code (runtime-config-run-code config)
+           :worktrees (runtime-config-worktrees config)
            :context-window (runtime-config-context-window config)
            :output-reserve (runtime-config-output-reserve config)
            :pressure-threshold (runtime-config-pressure-threshold config)
@@ -787,6 +906,9 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
    :enabled-tools (copy-list (runtime-config-enabled-tools config))
    :disabled-tools (copy-list (runtime-config-disabled-tools config))
    :web (web-config-effective-plist (runtime-config-web config))
+   :terminal (terminal-config-effective-plist (runtime-config-terminal config))
+   :run-code (run-code-config-effective-plist (runtime-config-run-code config))
+   :worktrees (worktree-config-effective-plist (runtime-config-worktrees config))
    :skill-directories (mapcar #'namestring (runtime-config-skill-directories config))
    :workflow-directories
    (mapcar #'namestring (runtime-config-workflow-directories config))
@@ -905,6 +1027,12 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
     (list :key :attachment-max-total-bytes :type "positive integer"
           :default +attachment-max-total-bytes+
           :description "Total attachment store byte bound.")
+    (list :key :terminal :type "plist"
+          :description "Persistent terminal session bounds, timeout, mode, and shell.")
+    (list :key :run-code :type "plist"
+          :description "External run_code language allowlist, source/output bounds, and timeout.")
+    (list :key :worktrees :type "plist"
+          :description "Git worktree directory, limits, and optional git executable.")
     (list :key :skill-directories :type "list of directory paths"
           :description "Directories containing skill.sexp descriptors.")
     (list :key :workflow-directories :type "list of directory paths"
@@ -957,6 +1085,31 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
     (list :key :search-api-key-env :type "environment variable name or NIL"
           :default nil)
     (list :key :allow-private-network-p :type "boolean" :default nil))
+   :terminal
+   (list
+    (list :key :enabled :type "boolean" :default t)
+    (list :key :max-sessions :type "integer in [1,64]" :default 4)
+    (list :key :max-buffer-bytes :type "integer in [1024,16777216]"
+          :default (* 256 1024))
+    (list :key :max-output-bytes :type "integer in [1,2097152]" :default 65536)
+    (list :key :default-timeout :type "real in (0,300]" :default 2.0)
+    (list :key :default-mode :type ":auto | :pty | :pipe" :default :auto)
+    (list :key :shell :type "absolute executable path or NIL" :default nil))
+   :run-code
+   (list
+    (list :key :enabled :type "boolean" :default t)
+    (list :key :max-source-bytes :type "integer in [1,1048576]" :default 65536)
+    (list :key :timeout :type "real in (0,3600]" :default 30)
+    (list :key :max-output-bytes :type "integer in [1,4194304]" :default 65536)
+    (list :key :default-language :type "configured language name" :default :shell)
+    (list :key :languages :type "list of language plists"
+          :description "Each language plist supports :name :executable :arguments :extension."))
+   :worktrees
+   (list
+    (list :key :enabled :type "boolean" :default t)
+    (list :key :directory :type "safe relative path" :default ".lisp-harness/worktrees")
+    (list :key :max-worktrees :type "integer in [1,64]" :default 8)
+    (list :key :git-executable :type "absolute executable path or NIL" :default nil))
    :mcp-server
    (mapcar (lambda (key) (list :key key))
            +runtime-mcp-config-keys+)

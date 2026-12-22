@@ -2665,3 +2665,73 @@ model rather than creating a separate media subsystem:
   support, `read_image` returns metadata/locator rather than a model-visible
   block, OpenAI file blocks without data degrade to text placeholders, ACP
   prompts remain text-only, and control wire inline payloads are size-limited.
+
+
+## ADR-0076: Guarded advanced execution services and adapter seams
+
+**Status:** Accepted (M25.3)
+
+**Context:** Users need persistent shell/PTY sessions, programmatic code
+execution, browser/computer-use automation, and git worktree workflows without
+turning the harness Lisp image into an arbitrary execution host or bypassing
+M20 permissions, approvals, sandboxing, audit, or M10 output capacity limits.
+External browser/desktop runtimes are optional and environment-specific, so the
+core must remain kernel-neutral and fail closed without them.
+
+**Decision:** Implement advanced execution as a runtime-owned service bundle
+plus built-in tools over the existing pipeline:
+
+- Add `lisp-harness/execution` (`src/execution/`) with validated
+  `<terminal-config>`, `<run-code-config>`, and `<worktree-config>`, executable
+  discovery, and `<advanced-execution>` facade. No kernel changes are required;
+  profiles configure `:terminal`, `:run-code`, and `:worktrees` and runtime
+  injection accepts `:execution`, `:browser-adapter`, `:computer-use-adapter`.
+- Implement persistent terminals in `terminal.lisp`: sessions spawn shells via
+  the exported `prepare-tool-process` boundary (active permission allowlist,
+  authorized working directory, sandbox wrapper) using SBCL `:pty` or pipes;
+  background reader threads gather output into bounded pending buffers; sends
+  wait in cancellation-aware bounded slices; closes terminate process trees and
+  runtime close closes all sessions. Tools return bounded JSON summaries and
+  rely on the standard output/spill pipeline for oversized results.
+- Implement `run_code` as an external-process-only boundary: supported languages
+  are explicit config entries (defaults: shell, external SBCL with explicit core,
+  Python/Node when present; profile entries merge/override by name) with
+  validated absolute executables and `{script}` argument templates. The handler
+  writes a transient script under the active workspace via `write-tool-file`,
+  runs the executable through `run-tool-process` (permission allowlist,
+  fail-closed sandbox, clean environment, timeout/cancellation, output bounds),
+  and always removes the script. No code is evaluated in the host Lisp image and
+  no live tool-callback bridge is exposed.
+- Define `<browser-adapter>` and `<computer-use-adapter>` protocols with
+  fail-closed disabled defaults and function-backed adapters for trusted
+  injection. `<advanced-execution>` tracks the active browser session, validates
+  HTTP(S) URLs and action argument shapes, and built-in `browser`/`computer`
+  tools are high-risk/approval-gated and check sandbox network policy before
+  browser network actions.
+- Implement `<worktree-manager>` for real git worktrees under a safe
+  workspace-relative directory with `.`/`..`/absolute/symlink escape rejection,
+  max-worktree bounds, per-agent active worktree state, and git commands routed
+  through `run-tool-process`. Runtime built-ins resolve active workspace through
+  the worktree manager so filesystem/image/bash/terminal/run_code follow enter/
+  exit without global chdir; permissions remain rooted at the base workspace.
+  The macOS Seatbelt profile explicitly allows writes to `/dev/null`, which git
+  requires even under workspace-write restrictions.
+- Export `prepare-tool-process`/`terminate-tool-process` from the tools boundary
+  module so persistent terminal spawning reuses the exact same permission,
+  working-directory, environment, and sandbox enforcement as one-shot processes.
+
+**Consequences:**
+
+- Persistent terminal/PTY sessions, sandboxed external code execution,
+  pluggable browser/computer-use adapters, and worktree enter/exit workflows are
+  available to agents/control/CLI through standard tools with permission,
+  approval, sandbox, audit, timeout/cancellation, and spill projection applied.
+- Everything is independently testable with fake adapters, temporary git repos,
+  and deterministic shell/Lisp scripts (`:lisp-harness.execution.m25`).
+- Limits are explicit: terminals capture text without emulation and are shared
+  per runtime; PTY is SBCL/POSIX-only; `run_code` has no live tool bridge and
+  depends on configured external interpreters; browser/computer-use adapters
+  ship disabled and require trusted injection (no bundled browser/OS driver;
+  adapter code executes outside the sandbox); worktrees require git and track
+  only current-runtime entries without changing git config/hooks or workspace
+  instructions.

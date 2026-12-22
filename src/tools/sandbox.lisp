@@ -243,9 +243,11 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
     (format stream "(version 1)~%(allow default)~%")
     (case (sandbox-policy-mode policy)
       (:read-only
-       (format stream "(deny file-write*)~%"))
+       (format stream "(deny file-write*)~%")
+       (format stream "(allow file-write* (literal \"/dev/null\"))~%"))
       (:workspace-write
        (format stream "(deny file-write*)~%")
+       (format stream "(allow file-write* (literal \"/dev/null\"))~%")
        (dolist (root (%sandbox-policy-workspace-roots policy))
          (format stream "(allow file-write* (subpath ~A))~%"
                  (%seatbelt-quote-path root))))

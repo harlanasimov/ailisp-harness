@@ -1539,7 +1539,7 @@ cannot undo arbitrary plugin side effects; only `:context`/`:web` deep-merge;
 MCP/LSP reload restarts managers without prompt-section retirement; CI workflow
 requires network Quicklisp setup and has not run on a hosted runner yet.
 
-### M25 — External protocols, attachments, and advanced execution (in progress; M25.1 and M25.2 complete, P2)
+### M25 — External protocols, attachments, and advanced execution (in progress; M25.1, M25.2, and M25.3 complete, P2)
 
 Type: Ecosystem/multimodal. Depends on M21 and M22. Priority: P2.
 
@@ -1554,7 +1554,7 @@ Tasks:
 2. **M25.2 Multimodal attachments (complete)** — user-side image/file content blocks,
    attachment storage/bounds, `read_image`, and provider adapter support where
    the wire API permits it.
-3. **M25.3 Advanced execution** — persistent terminal/PTY tools, PTC-style
+3. **M25.3 Advanced execution (complete)** — persistent terminal/PTY tools, PTC-style
    `run_code` in a sandboxed execution boundary, browser/computer-use adapters
    and worktree enter/exit tools; all reuse M20 permissions/sandbox/audit.
 4. **M25.4 Advanced LSP/MCP capabilities** — LSP document synchronization and
@@ -1660,6 +1660,45 @@ metadata/locator not a model-visible image block, CLI media options apply to
 `run`/next `chat` prompt while `--attach` stays text-only, ACP prompts remain
 text-only, OpenAI file blocks without data become text placeholders, and control
 wire inline data is limited by the control string bound.
+
+M25.3 delivered:
+
+- **Execution system (`src/execution/`):** new `lisp-harness/execution` system
+  with validated terminal/run_code/worktree configs and executable discovery,
+  persistent PTY/pipe terminal manager, git worktree manager with per-agent
+  active workspace state, browser/computer-use adapter protocols with fail-closed
+  defaults and function adapters, and the `<advanced-execution>` facade/report.
+- **Built-in tools (`src/builtins/advanced.lisp`):** `terminal_open`,
+  `terminal_send`, `terminal_read`, `terminal_close`, `terminal_list`, `run_code`,
+  `browser`, `computer`, `worktree_create`, `worktree_enter`, `worktree_exit`,
+  `worktree_list`, `worktree_remove`; high-risk approvals, permission allowlists,
+  fail-closed sandbox wrapping, cancellation/timeout, audit events, and spill
+  projection reused through the standard tool pipeline.
+- **run_code boundary:** configured external languages (default shell, external
+  SBCL with explicit core, Python/Node when available), transient workspace
+  script cleanup, explicit argv `:arguments`, source/output/timeout limits, and
+  no evaluation in the host Lisp image.
+- **Runtime/workspace wiring:** `:terminal`/`:run-code`/`:worktrees` profile keys,
+  runtime `:execution`/adapter injection, `runtime-execution` and `:execution`
+  diagnostics/effective config, active worktree resolution for filesystem/image/
+  bash/terminal/run_code tools, runtime-close cleanup, and Seatbelt `/dev/null`
+  write allowance for git.
+- **Tests:** new `:lisp-harness.execution.m25` suite (173 checks) covers config/
+  schema/wiring, terminal pipe/PTY state/bounds/policy/audit, run_code languages/
+  bounds/approval/sandbox/timeout/cleanup, browser/computer adapters/network
+  policy/audit, worktree lifecycle/symlink rejection/approval, and output spill.
+
+M25.3 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 5693 FiveAM checks (5691 passed, 2 opt-in live-provider skips, 0
+failures; `:lisp-harness.execution.m25` adds 173 checks), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage gate, and reproducible
+release/executable smoke checks. Known M25.3 limits: terminal capture is
+text-only without emulation and shared per runtime; PTY is SBCL/POSIX-only;
+run_code depends on external interpreters and has no live tool-callback bridge;
+browser/computer-use adapters default disabled and require trusted injection
+(no bundled browser/OS driver; adapter code runs outside the sandbox); worktrees
+require git, track only current-runtime entries, do not migrate config/hooks/
+instructions, and create/remove require high-risk approval.
 
 ## Out of scope for now
 

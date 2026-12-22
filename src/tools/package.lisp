@@ -179,7 +179,9 @@ tool definitions.")
    #:tool-process-result-stderr
    #:tool-process-result-stdout-truncated-p
    #:tool-process-result-stderr-truncated-p
+   #:prepare-tool-process
    #:run-tool-process
+   #:terminate-tool-process
    ;; Conditions
    #:tool-error
    #:invalid-tool-call

@@ -19,6 +19,7 @@
    (spill-policy :initarg :spill-policy :reader runtime-spill-policy)
    (content-store :initarg :content-store :reader runtime-content-store)
    (attachment-store :initarg :attachment-store :reader runtime-attachment-store)
+   (execution :initarg :execution :reader runtime-execution)
    (tool-registry :initarg :tool-registry :reader runtime-tool-registry)
    (tool-executor :initarg :tool-executor :reader runtime-tool-executor)
    (mcp-manager :initarg :mcp-manager :initform nil :reader runtime-mcp-manager)
@@ -163,7 +164,10 @@
                           question-hook
                           web-transport
                           web-search-function
-                          attachment-store)
+                          attachment-store
+                          execution
+                          browser-adapter
+                          computer-use-adapter)
   "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
   (check-type context <context>)
   (check-type config <runtime-config>)
@@ -184,6 +188,7 @@
         (spill-policy nil)
         (content-store nil)
         (effective-attachment-store attachment-store)
+        (effective-execution execution)
         (skill-catalog nil)
         (skill-registry nil)
         (workflow-registry nil)
@@ -222,6 +227,19 @@
           (unless (typep effective-attachment-store '<attachment-store>)
             (%runtime-invalid "Attachment store must satisfy <ATTACHMENT-STORE>, got ~S."
                               effective-attachment-store))
+          (unless effective-execution
+            (setf effective-execution
+                  (make-advanced-execution
+                   :workspace-root (runtime-config-workspace-root config)
+                   :workspace-directory (runtime-config-workspace-directory config)
+                   :terminal-config (runtime-config-terminal config)
+                   :run-code-config (runtime-config-run-code config)
+                   :worktree-config (runtime-config-worktrees config)
+                   :browser-adapter browser-adapter
+                   :computer-use-adapter computer-use-adapter)))
+          (unless (typep effective-execution '<advanced-execution>)
+            (%runtime-invalid "Execution runtime must satisfy <ADVANCED-EXECUTION>, got ~S."
+                              effective-execution))
           (setf budget-registry
                 (make-context-budget-registry
                  :default-budget
@@ -282,6 +300,7 @@
              :additional-roots (runtime-config-additional-roots config)
              :content-store content-store
              :attachment-store effective-attachment-store
+             :execution-runtime effective-execution
              :web-config (runtime-config-web config)
              :web-transport web-transport
              :web-search-function web-search-function))
@@ -323,6 +342,7 @@
                                  :spill-policy spill-policy
                                  :content-store content-store
                                  :attachment-store effective-attachment-store
+                                 :execution effective-execution
                                  :tool-registry tool-registry
                                  :tool-executor tool-executor
                                  :mcp-manager mcp-manager
@@ -347,10 +367,12 @@
       (invalid-runtime-config (condition)
         (when mcp-manager (ignore-errors (mcp-manager-close mcp-manager)))
         (when lsp-manager (ignore-errors (lsp-manager-close lsp-manager)))
+        (when effective-execution (ignore-errors (advanced-execution-close effective-execution)))
         (error condition))
       (error (condition)
         (when mcp-manager (ignore-errors (mcp-manager-close mcp-manager)))
         (when lsp-manager (ignore-errors (lsp-manager-close lsp-manager)))
+        (when effective-execution (ignore-errors (advanced-execution-close effective-execution)))
         (%runtime-invalid "Could not initialize runtime: ~A" condition)))))
 
 (defun %runtime-combine-system-prompt (runtime system-prompt)
@@ -464,6 +486,8 @@ session creation/checkpointing remains host-owned."
       (ignore-errors (mcp-manager-close (runtime-mcp-manager runtime))))
     (when (runtime-lsp-manager runtime)
       (ignore-errors (lsp-manager-close (runtime-lsp-manager runtime))))
+    (when (runtime-execution runtime)
+      (ignore-errors (advanced-execution-close (runtime-execution runtime))))
     (let ((manager (runtime-subagent-manager runtime)))
       (when manager
         (dolist (handle (subagent-manager-list manager))
@@ -526,6 +550,7 @@ session creation/checkpointing remains host-owned."
     :bundles (runtime-bundle-report runtime)
     :orchestration (runtime-orchestration-report runtime)
     :attachments (attachment-store-summary (runtime-attachment-store runtime))
+    :execution (advanced-execution-report (runtime-execution runtime))
     :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))))
 
@@ -572,6 +597,7 @@ session creation/checkpointing remains host-owned."
           :orchestration (runtime-orchestration-report runtime)
           :web (web-config-effective-plist (runtime-config-web (runtime-config runtime)))
           :attachments (attachment-store-summary (runtime-attachment-store runtime))
+          :execution (advanced-execution-report (runtime-execution runtime))
           :mcp mcp
           :lsp lsp
           :issues issues)))

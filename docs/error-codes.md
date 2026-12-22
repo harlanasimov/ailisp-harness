@@ -79,6 +79,30 @@ CLI `--image`/`--file` ingestion converts attachment failures into
 `builtin-tool-error` tool failures while path authorization failures remain
 `tool-permission-denied` from the executor permission pipeline.
 
+## Advanced execution conditions (M25.3)
+
+`lisp-harness.execution` defines `execution-error` with:
+
+- `invalid-execution-config` — invalid terminal/run_code/worktree config,
+  missing executables, invalid language templates, or unsafe worktree directory.
+- `terminal-error` and subtypes `terminal-not-found`, `terminal-limit-exceeded`,
+  `terminal-unavailable`, `terminal-closed` — persistent terminal session
+  failures, unsupported PTY mode, closed/already-exited sessions, or limits.
+- `code-execution-error` — run_code boundary/configuration failures.
+- `browser-adapter-error` / `browser-adapter-unavailable` and
+  `computer-use-adapter-error` / `computer-use-adapter-unavailable` — adapter
+  action/validation failures or disabled/unavailable adapters.
+- `worktree-error` / `worktree-not-found` — git worktree creation/removal,
+  containment, repository, approval-gated git, or unknown active worktree entry.
+
+Built-in advanced tools are often high-risk and `side-effect-p t`, so handler
+validation/execution failures on those tools are reported by the tool pipeline as
+`tool-outcome-unknown` with the underlying `builtin-tool-error` as cause;
+approval/permission/sandbox-denied/timeout/cancellation conditions are re-raised
+with their specific types. Read/list style tools surface `builtin-tool-error`
+directly. Worktree create/remove and terminal/run_code/browser/computer actions
+all emit normal permission/sandbox/approval/side-effect-intent audit events.
+
 ## CLI exit codes
 
 Defined in `src/cli/cli.lisp` (`+exit-ok+` … `+exit-config+`, exported from

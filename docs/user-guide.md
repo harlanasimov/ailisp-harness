@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.2 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.3 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -105,6 +105,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排（M23 产品化） | Skill 分层目录和懒加载（runtime 默认注入 catalog、`/skill`/`skills` CLI 重载）、任务 DAG（`task_*` 工具 + CAS/依赖）、todo/plan 模式/goal、后台 job 模板与 `job_run_due`、顺序 workflow（`workflow.sexp` 文件/工具/CLI/取消恢复）、managed subagent（spawn/fork/wait/message/cancel/interrupt、容量/深度限制、持久化子会话）、持久化投影与 TUI/控制协议展示 |
+| 高级执行（M25.3） | 持久 PTY/pipe terminal（`terminal_open/send/read/close/list`，运行时级会话、有界缓冲/输出、超时/取消、审批/沙箱/审计、runtime-close 清理）；外部 `run_code` 语言边界（默认发现 shell/lisp/python3/node 或 profile 配置语言，临时脚本写到 workspace 后清理、exec 外部进程、绝不在主 Lisp 镜像 eval、源/输出/超时边界、显式 argv）；`browser`/`computer` adapter 协议（默认 disabled/fail-closed，可注入 function adapter；HTTP(S) URL/网络策略校验、审批/审计）；git worktree `worktree_create/enter/exit/list/remove`（per-agent 活跃 worktree，后续文件/搜索/bash/terminal/run_code 自动切换 workspace，symlink/越界拒绝，高风险管理审批） |
 | 多模态附件（M25.2） | 有界图片/文件附件模型与 `attachment://` locator、内存/文件后端附件仓库（默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量，可配置）、PNG/JPEG/GIF/WebP 嗅探、base64 `:data` 内容块与 session 往返、DeepSeek/OpenAI-compatible 用户多模态载荷转换、`read_image` 内置工具、CLI `--image`/`--file` 与控制协议 `:content-blocks` |
 | 外部协议适配器（M25.1） | JSON-RPC 2.0 编解码/错误映射/最小 stdio client；ACP stdio server（`initialize`、`session/new`、`session/load` 回放、`session/prompt` 流式 `session/update`、`session/cancel`、`session/request_permission` 审批桥）；SDK JSON-RPC stdio 端点（`initialize`/`ping`/`shutdown`/`control/call`/直接 control 方法）；CLI `serve [control|acp|sdk]` |
 | Profile/Bundle/插件管理（M24） | 分层安全 profile（默认层、`headless`/`tui`/`serve` composition、`:extends`、`:patches`、CLI `--patch`）、`--dump-config`/`--dump-default-config`/`--dump-config-schema`、runtime capability bundles（`:bundles`/`:disabled-bundles`）、本地插件仓库（列表/安装/删除/why/doctor/reload/restart）、`health [--json]`、`reload [all|skills|mcp|lsp]`、CI workflow 与发布清单 release 元数据 |
@@ -372,6 +373,9 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 | `:attachment-max-image-bytes` | 单张图片最大字节数，默认 2 MiB（M25.2） |
 | `:attachment-max-file-bytes` | 单个普通文件最大字节数，默认 1 MiB（M25.2） |
 | `:attachment-max-total-bytes` | attachment store 总字节上限，默认 4 MiB（M25.2） |
+| `:terminal` | 持久终端配置 plist（M25.3）：`:enabled`、`:max-sessions`（默认 4）、`:max-buffer-bytes`（默认 256 KiB）、`:max-output-bytes`（默认 64 KiB）、`:default-timeout`（默认 2.0）、`:default-mode`（`:auto`/`:pty`/`:pipe`）、`:shell`（可选绝对 shell 路径） |
+| `:run-code` | 外部代码执行配置 plist（M25.3）：`:enabled`、`:max-source-bytes`（默认 65536）、`:timeout`（默认 30）、`:max-output-bytes`（默认 65536）、`:default-language`（默认 `:shell`）、`:languages`（可选语言 plist 列表，每项 `:name`/`:executable`/`:arguments`（必须含 `{script}`）/`:extension`；按名称合并/覆盖默认发现语言） |
+| `:worktrees` | git worktree 配置 plist（M25.3）：`:enabled`、`:directory`（安全的 workspace 相对路径，默认 `.lisp-harness/worktrees`）、`:max-worktrees`（默认 8）、`:git-executable`（可选绝对 git 路径） |
 | `:bundles` / `:disabled-bundles` | runtime capability bundle 白名单/禁用列表（M24），默认 `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`；未知名称报错 |
 | `:enabled-tools` / `:disabled-tools` | 运行时工具白名单/黑名单（名字不区分大小写） |
 | `:web` | Web 工具策略与搜索后端配置 plist（见下） |
@@ -709,6 +713,47 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - 控制 host：`:agent/prompt` 支持可选 `:content-blocks` 安全 wire plist（`:type` 为 `:text`/`:image`/`:file`，附带 `:uri`/`:media-type`/`:alt-text`/`:name`/`:size`/`:digest`/`:data` 等）；`control-host-start-agent-prompt`/`control-host-prompt` 支持 `:content-blocks` 内容块对象，存在内容块时允许空 prompt 字符串。控制 wire 的内联 base64 数据仍受控制协议字符串长度上限约束；进程内 CLI 路径不经过该限制。
 - 已知边界：附件是有界本地 base64/文件载荷（无 OCR/视觉分析/SVG/自动淘汰）；内联 `:data` 会同时出现在内容块与 session snapshot 中（约 4/3 膨胀并与文件 store 重复）；OpenAI 文件块无内联数据时降级为文本占位符；ACP prompt 仍仅支持文本。
 
+### 5.9 高级执行（M25.3）
+
+```lisp
+;; Profile/plist 示例（安全 S-expression，可放在 profile 中）
+;; (:terminal (:max-sessions 4 :max-buffer-bytes 262144 :max-output-bytes 65536
+;;             :default-mode :auto)
+;;  :run-code (:enabled t :timeout 30 :max-source-bytes 65536
+;;             :languages ((:name :python3 :executable "/usr/bin/python3"
+;;                          :arguments ("-I" "{script}") :extension "py")))
+;;  :worktrees (:directory ".lisp-harness/worktrees" :max-worktrees 8))
+
+;; 程序化注入 browser / computer-use adapter（默认 disabled fail-closed）
+(let* ((browser (lisp-harness.execution:make-function-browser-adapter
+                 :name :my-browser
+                 :functions
+                 (list :open (lambda (args) "session-1")
+                       :navigate (lambda (args) (list :url (getf args :url)))
+                       :snapshot (lambda (args) "snapshot")
+                       :click (lambda (args) "clicked")
+                       :type (lambda (args) "typed")
+                       :screenshot (lambda (args) (list :format "png"))
+                       :close (lambda (args) "closed"))))
+       (computer (lisp-harness.execution:make-function-computer-use-adapter
+                  :name :my-computer
+                  :functions (list :screenshot (lambda (args) "screen"))))
+       (runtime (lisp-harness.runtime:make-runtime
+                 :context context
+                 :config config
+                 :browser-adapter browser
+                 :computer-use-adapter computer)))
+  (lisp-harness.runtime:runtime-execution runtime))
+```
+
+- 新 `lisp-harness/execution` 系统（`src/execution/`）：`<terminal-config>`/`<terminal-manager>`、`<run-code-config>`、`<worktree-config>`/`<worktree-manager>`、`<browser-adapter>`/`<computer-use-adapter>` 协议与 function adapter、`<advanced-execution>` facade/report。
+- 新内置工具（`src/builtins/advanced.lisp`，均走统一权限/审批/沙箱/审计/超时取消/输出 spill 管线）：`terminal_open`、`terminal_send`、`terminal_read`、`terminal_close`、`terminal_list`、`run_code`、`browser`、`computer`、`worktree_create`、`worktree_enter`、`worktree_exit`、`worktree_list`、`worktree_remove`。
+- 终端：SBCL POSIX 支持时默认 `:auto` 使用 PTY，否则 pipe；每个 session 有后台 reader 线程和有界 pending buffer（满时丢弃最旧字符并标记 truncated），`terminal_send` 在可取消的分片等待后交付输出，`terminal_close`/`runtime-close` 清理进程树；输出超限可触发 M10 spill/artifact。
+- `run_code`：语言必须是配置中的绝对可执行文件 + `{script}` 参数模板；默认发现 `:shell`、外部 SBCL `:lisp`（显式 `--core` 以适配 clean env）、以及存在时的 `:python3`/`:node`。脚本临时写入活跃 workspace 的 `.lisp-harness-run-code-*` 文件并用 `unwind-protect` 删除；通过 `run-tool-process` 以干净 `LANG=C` 环境、权限 executable allowlist、fail-closed 沙箱、超时/取消执行，输出带 `language`/`exit_code`/stdout/stderr 边界标记。代码绝不在宿主 Lisp 镜像中 eval，也没有直接把工具回调桥接进子进程（避免绕过审批）。
+- Browser/computer：`browser` 工具通过 `:action` 执行 `open/navigate/snapshot/click/type/screenshot/close`（`:url`/`:selector`/`:text`/`:session-id`）；`computer` 执行 `screenshot/click/type/key`（`:x`/`:y`/`:button`/`:text`/`:key`）。默认 disabled adapter fail-closed；browser `open/navigate` 仅接受 HTTP(S) URL，并受 sandbox `:allow-network-p` 约束；两者高 risk 且需要审批；返回 JSON 结果。可通过 `make-function-browser-adapter` / `make-function-computer-use-adapter` 注入可信后端。
+- Worktree：`worktree_create`（可选 `:branch`）在安全 workspace 相对目录创建真实 git worktree；`worktree_enter`/`worktree_exit` 切换当前 agent 的活跃 workspace，之后文件/搜索/图片/bash/terminal/run_code 均按活跃 worktree 解析；`worktree_list`/`worktree_remove` 查看/删除；`worktree_create`/`remove` 高 risk 需审批；拒绝非 git 仓库、重复/非法名称、数量超限和 symlink 逃逸。
+- Runtime 配置：`:terminal`/`:run-code`/`:worktrees` 进入有效配置、schema 与 diagnostics（`:execution`）；`make-runtime` 支持 `:execution`/`:browser-adapter`/`:computer-use-adapter` 注入；`runtime-close` 关闭终端和活跃 browser session。macOS Seatbelt profile 额外允许 `/dev/null` 写入（git 运行需要）。
+
 ## 6. 控制协议与 Emacs
 
 ### 6.1 控制协议 v1
@@ -784,7 +829,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.2 完成时）：`check.sh` 通过，零编译警告，5520 FiveAM checks（5518 pass，2 个 opt-in live provider skip，0 fail；M25.2 新增 `:lisp-harness.multimodal.m25` 164 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M25.3 完成时）：`check.sh` 通过，零编译警告，5693 FiveAM checks（5691 pass，2 个 opt-in live provider skip，0 fail；M25.3 新增 `:lisp-harness.execution.m25` 173 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
@@ -812,5 +857,6 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 13. **M23 编排限制**：编排工具默认注册且多数为 medium risk，但本身不触发额外审批（底层文件/shell/web 工具仍走各自权限/审批/沙箱）；workflow 顺序执行、无分支/并行，`workflow.sexp` 描述文件不能携带自定义 Lisp output parser（需 `runtime-register-workflow` 程序化注册），且 descriptor/CLI 运行需显式 provider/model（工具/CLI 从当前 agent/profile 继承）；job schedule 为内存态、需 `job_run_due` 或调用方 tick，重启不恢复；plan 模式/goal 为同会话建议性状态；subagent 子会话默认内存 backend，需 `:subagent-session-directory` 才落盘；团队/角色协作限于 parent-child subagent + task DAG + 父会话事件，没有独立多 agent 聊天总线；skill catalog 为空时不会注入提示。
 15. **M25.1 外部协议限制**：`serve acp`/`serve sdk` 仅为本地 stdio 适配器并信任启动进程边界（内部使用 host token 调控制协议）；可选 Web Remote API（HTTP/WebSocket/SSE）尚未实现。ACP 仅支持文本 prompt 和工具审批权限桥：拒绝非空 `mcpServers`（MCP 走 profile/runtime 配置），不映射交互问题（自动返回不支持提示），`session/new` 的 `cwd` 仅记录不改变 profile workspace；不支持图片/resource link 内容块。SDK 端点无 HTTP/TLS 与额外外部鉴权。ACP prompt 在 SBCL 下使用线程异步执行并串行化 stdout 写入；非线程实现退化为同步。
 16. **M25.2 多模态附件限制**：附件是有界本地 base64/文件载荷：默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量（profile 可配），图片仅嗅探 PNG/JPEG/GIF/WebP（不支持 SVG/OCR/视觉分析），除 `attachment-store-clear` 外无淘汰机制；附件字节还会以 base64 `:data` 写入内容块与 session snapshot（约 4/3 膨胀并与文件 store 重复）；`read_image` 返回元数据/locator 而非模型可见 image block；CLI `--image`/`--file` 作用于 `run` 或 `chat` 的下一条 prompt（`--attach` 仍为纯文本且限制不变），chat 中途没有单独添加图片的 slash 命令；ACP prompt 仍仅支持文本；控制协议 `:agent/prompt :content-blocks` 的内联 base64 受 wire 字符串长度上限约束。
+17. **M25.3 高级执行限制**：terminal 工具捕获的是文本流（无完整终端仿真/屏幕模型/光标控制），session 在单个 runtime 内按 id 共享，PTY 仅支持 SBCL/POSIX（否则 pipe，需要 POSIX shell），等待/关闭为有界 sleep + 协作取消；`run_code` 只执行配置的外部语言可执行文件（默认发现依赖宿主是否存在 shell/SBCL/Python/Node），临时脚本位于 workspace 并在结束时清理，使用干净 `LANG=C` 环境，不提供回调 harness 工具的 live bridge（防止绕过审批）；browser/computer-use adapter 默认 disabled/fail-closed，仓库不捆绑浏览器引擎或真实桌面输入/显示驱动，需通过程序化注入可信 adapter，且 adapter 内部行为在沙箱之外；worktree 要求存在 `.git`，仅管理 workspace 相对目录下的当前 runtime 创建项（runtime 重启不恢复列表），enter/exit 不迁移 git hooks/config 或重载 workspace instructions，create/remove 需要高风险审批和 git 权限；高 risk side-effect 工具在 handler 内部校验失败时统一表现为 `tool-outcome-unknown`（cause 为具体 builtin 错误），权限/审批/沙箱拒绝/超时/取消保留各自条件。
 14. **M24 Profile/插件限制**：本地插件仓库为复制/清单模式，无包管理器、marketplace、下载签名校验或自动 watched reload；`plugin why/doctor` 的 ASDF/factory 检查依赖当前 Lisp image 已加载的系统和包；事务性 reload/restart 不能撤销任意插件副作用；profile 仅 `:context`/`:web` 深度合并，其余键覆盖，patch 不允许控制键；MCP/LSP reload 会整体重建 manager，未实现旧 prompt instruction section 退役；`--patch` 的相对路径相对 cwd，profile 内 `:extends`/`:patches` 相对 profile 文件目录；CI workflow 依赖网络 Quicklisp 且未在本次本地会话用托管 runner 实际运行。
 12. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

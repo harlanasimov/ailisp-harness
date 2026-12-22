@@ -4,6 +4,7 @@
   (append (builtin-filesystem-definitions)
           (builtin-image-definitions)
           (builtin-process-definitions)
+          (builtin-advanced-definitions)
           (builtin-web-definitions)
           (builtin-interaction-definitions)))
 
@@ -46,38 +47,93 @@
           (truename probe)))))
 
 (defun %builtin-permission-for (tool-id read-roots write-roots shell-executable
-                                workspace-root)
-  (case tool-id
-    ((:read :glob :grep :read_image)
-     (make-tool-permission :tool-id tool-id
-                           :filesystem-read-roots read-roots
-                           :risk-level :low
-                           :requires-approval-p nil))
-    ((:write :edit :apply_patch)
-     (make-tool-permission :tool-id tool-id
-                           :filesystem-read-roots read-roots
-                           :filesystem-write-roots write-roots
-                           :risk-level :medium
-                           :requires-approval-p nil))
-    (:bash
-     (make-tool-permission :tool-id tool-id
-                           :process-executables
-                           (if shell-executable (list shell-executable) '())
-                           :process-working-directories (list workspace-root)
-                           :risk-level :high
-                           :requires-approval-p t))
-    ((:web_fetch :web_search :ask_user_question :read_artifact)
-     (make-tool-permission :tool-id tool-id
-                           :risk-level :low
-                           :requires-approval-p nil))
-    (otherwise
-     (%builtin-error "No permission policy defined for built-in tool ~S." tool-id))))
+                                workspace-root execution-runtime)
+  (flet ((terminal-shell ()
+           (let ((shell (advanced-execution-terminal-shell execution-runtime)))
+             (if shell (list shell) '())))
+         (git-executable ()
+           (let ((git (advanced-execution-worktree-git-executable execution-runtime)))
+             (if git (list git) '())))
+         (code-executables ()
+           (advanced-execution-code-executables execution-runtime)))
+    (case tool-id
+      ((:read :glob :grep :read_image)
+       (make-tool-permission :tool-id tool-id
+                             :filesystem-read-roots read-roots
+                             :risk-level :low
+                             :requires-approval-p nil))
+      ((:write :edit :apply_patch)
+       (make-tool-permission :tool-id tool-id
+                             :filesystem-read-roots read-roots
+                             :filesystem-write-roots write-roots
+                             :risk-level :medium
+                             :requires-approval-p nil))
+      (:bash
+       (make-tool-permission :tool-id tool-id
+                             :process-executables
+                             (if shell-executable (list shell-executable) '())
+                             :process-working-directories (list workspace-root)
+                             :risk-level :high
+                             :requires-approval-p t))
+      ((:terminal_open :terminal_send)
+       (make-tool-permission :tool-id tool-id
+                             :filesystem-read-roots read-roots
+                             :process-executables (terminal-shell)
+                             :process-working-directories (list workspace-root)
+                             :risk-level :high
+                             :requires-approval-p t))
+      ((:terminal_read :terminal_close :terminal_list)
+       (make-tool-permission :tool-id tool-id
+                             :filesystem-read-roots read-roots
+                             :risk-level :low
+                             :requires-approval-p nil))
+      (:run_code
+       (make-tool-permission :tool-id tool-id
+                             :filesystem-read-roots read-roots
+                             :filesystem-write-roots write-roots
+                             :process-executables (code-executables)
+                             :process-working-directories (list workspace-root)
+                             :risk-level :high
+                             :requires-approval-p t))
+      (:browser
+       (make-tool-permission :tool-id tool-id
+                             :risk-level :high
+                             :requires-approval-p t))
+      (:computer
+       (make-tool-permission :tool-id tool-id
+                             :risk-level :high
+                             :requires-approval-p t))
+      ((:worktree_create :worktree_remove)
+       (make-tool-permission :tool-id tool-id
+                             :filesystem-read-roots read-roots
+                             :filesystem-write-roots write-roots
+                             :process-executables (git-executable)
+                             :process-working-directories (list workspace-root)
+                             :risk-level :high
+                             :requires-approval-p t))
+      ((:worktree_enter :worktree_exit)
+       (make-tool-permission :tool-id tool-id
+                             :filesystem-read-roots read-roots
+                             :risk-level :medium
+                             :requires-approval-p nil))
+      (:worktree_list
+       (make-tool-permission :tool-id tool-id
+                             :filesystem-read-roots read-roots
+                             :risk-level :low
+                             :requires-approval-p nil))
+      ((:web_fetch :web_search :ask_user_question :read_artifact)
+       (make-tool-permission :tool-id tool-id
+                             :risk-level :low
+                             :requires-approval-p nil))
+      (otherwise
+       (%builtin-error "No permission policy defined for built-in tool ~S." tool-id)))))
 
 (defun register-builtin-tools (registry executor
                                &key workspace-root workspace-directory
                                  (additional-roots '())
                                  content-store
                                  attachment-store
+                                 execution-runtime
                                  (web-config (make-web-config))
                                  web-transport
                                  web-search-function
@@ -114,10 +170,20 @@ tool pipeline, permissions, approval, and sandbox policy."
                       :test (lambda (left right)
                               (string= (namestring left) (namestring right)))))
          (write-roots (list workspace-root))
-         (handlers (append (make-filesystem-handlers workspace-directory)
-                           (make-image-handlers workspace-directory
+         (effective-execution
+           (or execution-runtime
+               (make-advanced-execution :workspace-root workspace-root
+                                        :workspace-directory workspace-directory)))
+         (workspace-provider
+           (lambda (execution-context)
+             (advanced-execution-workspace-for
+              effective-execution execution-context workspace-directory)))
+         (handlers (append (make-filesystem-handlers workspace-provider)
+                           (make-image-handlers workspace-provider
                                                 effective-attachment-store)
-                           (make-process-handlers workspace-directory shell)
+                           (make-process-handlers workspace-provider shell)
+                           (make-advanced-handlers workspace-provider
+                                                   effective-execution)
                            (make-web-handlers web-config effective-transport
                                               web-search-function)
                            (make-interaction-handlers effective-content-store))))
@@ -137,4 +203,5 @@ tool pipeline, permissions, approval, and sandbox policy."
         (tool-executor-register-permission
          executor
          (%builtin-permission-for tool-id read-roots write-roots
-                                  shell workspace-root))))))
+                                  shell workspace-root effective-execution))))
+))

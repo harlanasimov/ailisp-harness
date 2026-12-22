@@ -33,7 +33,7 @@ around an LLM API.
 **M22 — Headless automation, session lifecycle UX, and context visibility (complete)**
 **M23 — Orchestration productization: skills, planning, tasks, jobs, subagents, workflows (complete)**
 **M24 — Plugin/profile management, bundles/patches, and distribution UX (complete)**
-**M25 — External protocols, attachments, and advanced execution (in progress; M25.1 and M25.2 complete)**
+**M25 — External protocols, attachments, and advanced execution (in progress; M25.1, M25.2, and M25.3 complete)**
 
 M1 delivers:
 
@@ -762,6 +762,61 @@ M25.2 delivers multimodal attachments and bounded local attachment storage:
   roundtrips, DeepSeek/OpenAI payloads, CLI `--image`/`--file` (run and chat),
   control content blocks, and guarded `read_image` behavior.
 
+M25.3 delivers advanced execution tools and adapters over the existing runtime/tool pipeline:
+
+- New `lisp-harness/execution` system (`src/execution/`):
+  - `<terminal-config>` and `<terminal-manager>`: persistent shell sessions over
+    PTY (SBCL `run-program :pty`) or pipes with background reader threads,
+    bounded pending buffers/output bytes, cancellation-aware waits, session
+    limits, close/close-all, and safe session summaries.
+  - `<run-code-config>`: configured external language allowlist with default
+    shell/Lisp/Python/Node discovery (Python/Node only when present), source,
+    timeout, and output bounds; scripts always execute in child processes, never
+    in the harness Lisp image.
+  - `<worktree-config>` and `<worktree-manager>`: git worktrees under a safe
+    workspace-relative directory, per-agent active worktree state, create/
+    enter/exit/list/remove operations, counts/path/symlink containment, and
+    permission-gated git commands.
+  - `<browser-adapter>` / `<computer-use-adapter>` protocols with fail-closed
+    disabled defaults, function-backed adapters for trusted injection, HTTP(S)
+    URL validation, active browser session tracking, and action/argument checks.
+  - `<advanced-execution>` facade combining configs, managers, adapters,
+    workspace resolution, close, and safe execution report.
+- Built-in tools (`src/builtins/advanced.lisp`): `terminal_open`, `terminal_send`,
+  `terminal_read`, `terminal_close`, `terminal_list`, `run_code`, `browser`,
+  `computer`, `worktree_create`, `worktree_enter`, `worktree_exit`,
+  `worktree_list`, and `worktree_remove` (13 tools). High-risk process/computer/
+  git operations require approval; every tool runs through the existing
+  permission, approval, fail-closed sandbox, audit observer, timeout/cancellation,
+  output validation, and M10 spill/artifact pipeline.
+- Runtime/workspace integration: profile/runtime keys `:terminal`, `:run-code`,
+  and `:worktrees` validate into execution configs; `make-runtime` accepts
+  `:execution`, `:browser-adapter`, and `:computer-use-adapter`, shares
+  `runtime-execution`, reports `:execution` in effective config/schema/diagnostics,
+  and closes terminal/browser sessions on runtime close. Built-in filesystem,
+  image, bash, terminal, and run_code handlers resolve the active workspace
+  through the worktree manager, so `worktree_enter` redirects subsequent tool
+  calls without changing global process state.
+- `run_code` writes a uniquely named bounded script under the active workspace,
+  runs the configured executable through `prepare-tool-process`/`run-tool-process`
+  (permission allowlist, sandbox wrapper, clean environment, timeout/cancel,
+  output bounds), formats language/exit/stdout/stderr, and always cleans up the
+  script. `:arguments` appends explicit argv entries; unsupported languages are
+  rejected with the available language list.
+- Terminal tools return bounded JSON summaries/output and reuse spill artifacts
+  for oversized results; shell/TTY sessions are runtime-owned and terminated by
+  `runtime-close`. Browser/computer tools return JSON adapter results and remain
+  disabled/fail-closed unless a trusted adapter is injected.
+- Worktree tools create/remove real git worktrees with safe names, optional
+  branches, max-worktree limits, and per-agent active enter/exit switching;
+  worktree directories must remain under the workspace root and symlink escapes
+  fail closed.
+- New FiveAM suite `:lisp-harness.execution.m25` (173 checks) covers execution
+  config/schema/wiring, persistent pipe/PTY terminal state/bounds/policy,
+  run_code languages/bounds/approval/sandbox/timeout/cleanup, browser/computer
+  adapters/network policy/audit, worktree create/enter/exit/remove/symlink
+  rejection, and advanced-tool output spill reuse.
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -1161,6 +1216,7 @@ lisp-harness/
 │   │   ├── util.lisp               # Path/byte/regex/glob/safe-walk/env helpers
 │   │   ├── web-config.lisp         # Web policy and search backend configuration
 │   │   ├── filesystem.lisp         # read/write/edit/apply_patch/glob/grep tools
+│   │   ├── advanced.lisp           # terminal, run_code, browser/computer, worktree tool handlers
 │   │   ├── process.lisp            # Guarded one-shot bash tool
 │   │   ├── web.lisp                # web_fetch/web_search tools and transports
 │   │   ├── interaction.lisp        # ask_user_question and read_artifact tools
@@ -1254,6 +1310,14 @@ lisp-harness/
 │   │   ├── package.lisp            # Public observability exports
 │   │   ├── conditions.lisp         # OTLP configuration/export conditions
 │   │   └── otlp.lisp               # OTLP/HTTP JSON log payload, batching, export
+│   ├── execution/
+│   │   ├── package.lisp            # Public advanced execution exports
+│   │   ├── conditions.lisp         # Terminal/run_code/adapter/worktree conditions
+│   │   ├── config.lisp             # Terminal/run_code/worktree configs and executable discovery
+│   │   ├── adapters.lisp           # Browser/computer-use adapter protocols and function adapters
+│   │   ├── terminal.lisp           # Persistent PTY/pipe terminal manager and bounded output
+│   │   ├── worktree.lisp           # Git worktree manager and per-agent active state
+│   │   └── execution.lisp          # <advanced-execution> facade, browser/computer actions, report
 │   ├── attachments/
 │   │   ├── package.lisp            # Public attachment/bounds/store exports
 │   │   ├── conditions.lisp         # Attachment validation/limit/not-found conditions
@@ -1352,7 +1416,7 @@ lisp-harness/
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
     ├── json-events.md            # Headless NDJSON event schema, errors, exit codes
-    ├── release-notes.md          # 0.1.0/M18-M25.2 highlights, build/package, runtime dependencies
+    ├── release-notes.md          # 0.1.0/M18-M25.3 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1747,6 +1811,28 @@ lisp-harness/
   wire's bounded string limit for inline base64 data; in-process CLI paths are
   not. OpenAI-compatible file blocks without inline data fall back to a textual
   placeholder.
+- M25.3 advanced execution is a guarded local capability layer, not a complete
+  OS/desktop automation product: persistent terminals use SBCL POSIX PTY/pipe
+  support (PTY unavailable on non-SBCL/non-POSIX hosts; pipe fallback always
+  requires a POSIX shell), terminal sessions are shared within one runtime by id
+  and capture text output only (no terminal emulation/screen model/cursor
+  control), and wait/close helpers use bounded sleeps/cooperative cancellation.
+  `run_code` executes only externally configured language executables (default
+  shell/Lisp/Python/Node discovery when available) in child processes; there is
+  no live tool-callback bridge back into harness tools, scripts are transient
+  workspace files with clean `LANG=C` environments, and Python/Node default
+  availability depends on the host. Browser/computer-use adapters are disabled
+  by default and require trusted programmatic adapter injection—no bundled
+  Playwright/browser engine or real OS input/display driver is shipped; browser
+  HTTP(S) URL validation/network policy checks happen before adapter calls, and
+  adapter behavior itself is trusted code outside the sandbox. Worktrees require
+  a git repository with a `.git` entry (real `git worktree add/remove`),
+  live under a workspace-relative managed directory with symlink/escape checks,
+  track only entries created in the current runtime (restart does not recover
+  old entries), do not relocate git hooks/config or rewrite workspace
+  instructions for the entered worktree, and `worktree_create/remove` require
+  high-risk approval plus git permission. Sandboxed git operations on macOS
+  Seatbelt now explicitly permit writes to `/dev/null` (needed by git).
 - M24 plugin management is local and copy-based: `plugin add` copies a local
   directory containing `plugin.sexp` into the store (or writes a manifest for
   an existing ASDF system); there is no package manager/version solver,

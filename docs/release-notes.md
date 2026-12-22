@@ -1,5 +1,63 @@
 # Release Notes
 
+## 0.1.0 — M25.3: Advanced execution
+
+### Highlights
+
+- New `lisp-harness/execution` ASDF system (`src/execution/`):
+  `<terminal-config>`/`<terminal-manager>` persistent PTY/pipe shell sessions
+  with bounded pending buffers/output, cancellation-aware waits, limits, and
+  runtime-owned cleanup; `<run-code-config>` external language allowlist
+  (shell/Lisp/Python/Node discovery, validated executables/`{script}` args and
+  source/timeout/output bounds); `<worktree-config>`/`<worktree-manager>` real
+  git worktrees with safe directory/symlink containment and per-agent active
+  state; `<browser-adapter>`/`<computer-use-adapter>` protocols with fail-closed
+  disabled defaults and function-backed trusted adapters; `<advanced-execution>`
+  facade/report.
+- Built-in tools (`src/builtins/advanced.lisp`): `terminal_open`,
+  `terminal_send`, `terminal_read`, `terminal_close`, `terminal_list`, `run_code`,
+  `browser`, `computer`, `worktree_create`, `worktree_enter`, `worktree_exit`,
+  `worktree_list`, and `worktree_remove`. High-risk process/desktop/git tools
+  require approval; all reuse permissions, fail-closed sandbox wrapping,
+  cancellation/timeout, audit observer events, and M10 spill/artifact projection.
+- `run_code` always executes configured external executables in child processes
+  via the shared process boundary, writes/cleans transient workspace scripts, and
+  never evaluates model code in the harness Lisp image; `:arguments` appends
+  explicit argv entries.
+- Active worktree workspace resolution is wired into filesystem/image/bash/
+  terminal/run_code built-ins without global chdir; worktree paths stay under
+  the base workspace root and require git + approval for create/remove.
+- Runtime/profile config: `:terminal`, `:run-code`, and `:worktrees` plists
+  validate into configs and appear in effective config/schema/diagnostics
+  (`:execution`); `make-runtime` accepts `:execution`, `:browser-adapter`, and
+  `:computer-use-adapter`, exposes `runtime-execution`, and closes terminal/
+  browser resources on runtime close. macOS Seatbelt sandbox profile now allows
+  `/dev/null` writes required by git.
+- Browser network actions validate HTTP(S) URLs and require sandbox
+  `:allow-network-p`; adapter results are JSON, with no raw graphics payloads.
+- New FiveAM suite `:lisp-harness.execution.m25` (173 checks) covers config/
+  schema/wiring, persistent pipe/PTY terminal state/bounds/policy, run_code
+  languages/bounds/approval/sandbox/timeout/cleanup, browser/computer adapters/
+  network policy/audit, worktree create/enter/exit/remove/symlink rejection, and
+  output spill reuse.
+- Docs/ADR/roadmap/user guide updated for M25.3; M25.4 advanced LSP/MCP, M25.5
+  provider/session ecosystem extensions, and the optional Web Remote API remain
+  pending M25 tasks.
+
+### Verification (M25.3)
+
+`./scripts/check.sh` passes with zero compiler warnings, 5693 FiveAM checks
+(5691 passed, 2 opt-in live-provider skips, 0 failures), 173 checks in the new
+`:lisp-harness.execution.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+benchmark gate, coverage gate, and reproducible release/executable smoke checks.
+Known M25.3 limits: terminal tools capture text without terminal emulation and
+share sessions per runtime; PTY is SBCL/POSIX-only; `run_code` has no live
+tool-callback bridge and depends on configured external interpreters; browser/
+computer-use adapters are disabled by default requiring trusted injection (no
+bundled browser/OS driver; adapter internals are outside the sandbox); worktrees
+require git, are tracked only for the current runtime, do not migrate config/
+hooks/instructions, and create/remove need high-risk approval.
+
 ## 0.1.0 — M25.2: Multimodal attachments
 
 ### Highlights

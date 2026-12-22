@@ -202,6 +202,26 @@
                 #:lsp-manager-close
                 #:lsp-manager-diagnostics
                 #:lsp-navigation-tool-definitions)
+  (:import-from #:lisp-harness.execution
+                #:<advanced-execution>
+                #:make-advanced-execution
+                #:advanced-execution-close
+                #:advanced-execution-report
+                #:advanced-execution-browser-adapter
+                #:advanced-execution-computer-use-adapter
+                #:<terminal-config>
+                #:+terminal-config-keys+
+                #:make-terminal-config
+                #:terminal-config-effective-plist
+                #:<run-code-config>
+                #:+run-code-config-keys+
+                #:+run-code-language-keys+
+                #:make-run-code-config
+                #:run-code-config-effective-plist
+                #:<worktree-config>
+                #:+worktree-config-keys+
+                #:make-worktree-config
+                #:worktree-config-effective-plist)
   (:import-from #:lisp-harness.attachments
                 #:+attachment-max-files+
                 #:+attachment-max-image-bytes+
@@ -246,6 +266,9 @@
    #:runtime-config-attachment-max-image-bytes
    #:runtime-config-attachment-max-file-bytes
    #:runtime-config-attachment-max-total-bytes
+   #:runtime-config-terminal
+   #:runtime-config-run-code
+   #:runtime-config-worktrees
    #:runtime-config-bundle-enabled-p
    #:<runtime-config>
    #:make-runtime-config
@@ -326,6 +349,7 @@
    #:runtime-effective-config
    #:runtime-diagnostics
    #:runtime-attachment-store
+   #:runtime-execution
    #:runtime-reload-mcp
    #:runtime-reload-lsp
    #:runtime-reload-skills

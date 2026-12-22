@@ -62,7 +62,9 @@
   (lambda (arguments execution-context)
     (unless shell-executable
       (%builtin-error "No shell executable is available on this host."))
-    (let* ((command (getf arguments :command))
+    (let* ((workspace-directory (%effective-workspace-directory
+                                 workspace-directory execution-context))
+           (command (getf arguments :command))
            (requested-directory (getf arguments :working-directory))
            (directory (if requested-directory
                           (%resolve-workspace-path workspace-directory

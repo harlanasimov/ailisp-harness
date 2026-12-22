@@ -153,7 +153,9 @@
 
 (defun %make-read-handler (workspace-directory)
   (lambda (arguments execution-context)
-    (let* ((path (%resolve-workspace-path workspace-directory (getf arguments :path)))
+    (let* ((workspace-directory (%effective-workspace-directory
+                                 workspace-directory execution-context))
+           (path (%resolve-workspace-path workspace-directory (getf arguments :path)))
            (start-line (getf arguments :start-line))
            (max-lines (getf arguments :max-lines))
            (max-bytes (min (getf arguments :max-bytes) +builtin-max-read-bytes+))
@@ -169,7 +171,9 @@
 
 (defun %make-write-handler (workspace-directory)
   (lambda (arguments execution-context)
-    (let* ((path-string
+    (let* ((workspace-directory (%effective-workspace-directory
+                                 workspace-directory execution-context))
+           (path-string
              (if (pathnamep (getf arguments :path))
                  (namestring (getf arguments :path))
                  (getf arguments :path)))
@@ -186,7 +190,9 @@
 
 (defun %make-edit-handler (workspace-directory)
   (lambda (arguments execution-context)
-    (let* ((path (%resolve-workspace-path workspace-directory (getf arguments :path))))
+    (let* ((workspace-directory (%effective-workspace-directory
+                                 workspace-directory execution-context))
+           (path (%resolve-workspace-path workspace-directory (getf arguments :path))))
       (multiple-value-bind (canonical text)
           (%read-file-for-edit execution-context path)
         (multiple-value-bind (updated count)
@@ -221,7 +227,9 @@
 
 (defun %make-apply-patch-handler (workspace-directory)
   (lambda (arguments execution-context)
-    (let ((edits (getf arguments :edits)))
+    (let ((edits (getf arguments :edits))
+          (workspace-directory (%effective-workspace-directory
+                                workspace-directory execution-context)))
       (unless (and (listp edits) edits)
         (%builtin-error "Patch requires at least one edit."))
       (let* ((parsed (loop for edit in edits
@@ -255,7 +263,9 @@
 
 (defun %make-glob-handler (workspace-directory)
   (lambda (arguments execution-context)
-    (let* ((pattern (getf arguments :pattern))
+    (let* ((workspace-directory (%effective-workspace-directory
+                                 workspace-directory execution-context))
+           (pattern (getf arguments :pattern))
            (max-results (min (getf arguments :max-results) 5000))
            (base (%search-base-directory execution-context workspace-directory
                                          (getf arguments :path)))
@@ -292,7 +302,9 @@
 
 (defun %make-grep-handler (workspace-directory)
   (lambda (arguments execution-context)
-    (let* ((pattern (getf arguments :pattern))
+    (let* ((workspace-directory (%effective-workspace-directory
+                                 workspace-directory execution-context))
+           (pattern (getf arguments :pattern))
            (include (getf arguments :include))
            (fixed-strings (getf arguments :fixed-strings))
            (ignore-case (getf arguments :ignore-case))
