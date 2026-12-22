@@ -3,7 +3,10 @@
 English | [中文概览](roadmap.zh.md)
 
 The roadmap is organized into milestones. Each milestone is bounded so it can
-be planned, implemented, tested, and reviewed independently.
+be planned, implemented, tested, and reviewed independently. The execution plan
+for the architecture refactoring workstream is in the
+[Refactoring Roadmap (R0–R6)](refactoring-roadmap.md); product milestones that
+depend on refactored boundaries must wait for the corresponding gate.
 
 ## Current product scope
 
