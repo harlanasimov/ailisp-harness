@@ -85,3 +85,38 @@
                      (execution-profile-denied-operation condition)
                      (execution-profile-denied-reason condition))))
   (:documentation "Signaled when an execution profile does not allow the requested operation."))
+
+(define-condition execution-budget-exceeded (execution-protocol-error)
+  ((backend-id :initarg :backend-id
+               :initform nil
+               :reader execution-budget-exceeded-backend-id)
+   (resource :initarg :resource
+             :reader execution-budget-exceeded-resource)
+   (limit :initarg :limit
+          :reader execution-budget-exceeded-limit)
+   (used :initarg :used
+         :initform 0
+         :reader execution-budget-exceeded-used)
+   (requested :initarg :requested
+              :initform 0
+              :reader execution-budget-exceeded-requested)
+   (reason :initarg :reason
+           :initform "Backend execution budget exceeded."
+           :reader execution-budget-exceeded-reason))
+  (:report (lambda (condition stream)
+             (format stream "Execution backend ~S exceeded ~S budget: used ~A + requested ~A > limit ~A (~A)"
+                     (execution-budget-exceeded-backend-id condition)
+                     (execution-budget-exceeded-resource condition)
+                     (execution-budget-exceeded-used condition)
+                     (execution-budget-exceeded-requested condition)
+                     (execution-budget-exceeded-limit condition)
+                     (execution-budget-exceeded-reason condition))))
+  (:documentation "Signaled when a backend-level execution usage budget would be exceeded."))
+
+(define-condition invalid-execution-usage (execution-protocol-error)
+  ((reason :initarg :reason
+           :reader invalid-execution-usage-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid execution usage: ~A"
+                     (invalid-execution-usage-reason condition))))
+  (:documentation "Signaled when execution resource usage data is malformed."))

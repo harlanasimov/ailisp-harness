@@ -105,7 +105,47 @@
                 #:context-security-manager
                 #:invalid-security-request
                 #:invalid-security-policy
-                #:invalid-policy-decision)
+                #:invalid-policy-decision
+                #:capability-error
+                #:capability-error-capability-id
+                #:capability-error-reason
+                #:capability-invalid
+                #:capability-denied
+                #:capability-expired
+                #:capability-expired-expires-at
+                #:capability-expired-now
+                #:capability-revoked
+                #:capability-revoked-revocation-reason
+                #:capability-revoked-revoked-at
+                #:capability-revoked-ancestor-id
+                #:capability-delegation-denied
+                #:<capability>
+                #:make-capability
+                #:capability-id
+                #:capability-issuer
+                #:capability-subject
+                #:capability-resource
+                #:capability-actions
+                #:capability-constraints
+                #:capability-issued-at
+                #:capability-expires-at
+                #:capability-delegation-policy
+                #:capability-parent-id
+                #:capability-revocation-id
+                #:capability-revoked-p
+                #:capability-revoked-at
+                #:capability-revocation-reason
+                #:capability-metadata
+                #:capability-data
+                #:capability-active-p
+                #:register-capability
+                #:issue-capability
+                #:find-capability
+                #:list-capabilities
+                #:revoke-capability
+                #:delegate-capability
+                #:validate-capability
+                #:effective-capabilities)
   (:import-from #:lisp-harness.execution-protocol
                 #:<execution-profile>
                 #:make-execution-profile
@@ -147,6 +187,10 @@
                 #:execution-result-metadata
                 #:execution-result-success-p
                 #:execution-result-data
+                #:execution-result-resource-usage
+                #:execution-request-capability-token
+                #:copy-execution-result
+                #:execution-result-usage
                 #:<execution-backend>
                 #:execution-backend-id
                 #:execution-backend-name
@@ -177,6 +221,36 @@
                 #:execution-service-name
                 #:execution-service-default-profile
                 #:execution-service-security-manager
+                #:execution-service-usage-ledger
+                #:<execution-usage-ledger>
+                #:make-execution-usage-ledger
+                #:execution-usage-ledger-limits
+                #:execution-usage-ledger-default-limits
+                #:execution-usage-ledger-max-records
+                #:execution-usage-ledger-backend-usage
+                #:execution-usage-ledger-principal-usage
+                #:execution-usage-ledger-agent-usage
+                #:execution-usage-ledger-remaining
+                #:execution-usage-ledger-exhausted-p
+                #:execution-usage-ledger-check
+                #:execution-usage-ledger-reserve
+                #:execution-usage-ledger-record
+                #:execution-usage-ledger-records
+                #:execution-usage-ledger-snapshot
+                #:execution-usage-ledger-data
+                #:execution-usage-ledger-from-data
+                #:execution-usage-ledger-reset
+                #:normalize-execution-usage
+                #:+execution-usage-resources+
+                #:execution-budget-exceeded
+                #:execution-budget-exceeded-backend-id
+                #:execution-budget-exceeded-resource
+                #:execution-budget-exceeded-limit
+                #:execution-budget-exceeded-used
+                #:execution-budget-exceeded-requested
+                #:execution-budget-exceeded-reason
+                #:invalid-execution-usage
+                #:invalid-execution-usage-reason
                 #:execution-service-closed-p
                 #:execution-service-register-backend
                 #:execution-service-unregister-backend

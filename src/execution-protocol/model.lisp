@@ -41,6 +41,9 @@
    (principal :initarg :principal
               :initform nil
               :reader execution-request-principal)
+   (capability-token :initarg :capability-token
+                     :initform nil
+                     :reader execution-request-capability-token)
    (timeout :initarg :timeout
             :initform nil
             :reader execution-request-timeout)
@@ -78,6 +81,13 @@ execution service."))
   (unless (or (null (execution-request-parameters request))
               (%proper-plist-p (execution-request-parameters request)))
     (%execution-invalid-request "Execution request parameters must be NIL or a property list."))
+  (let ((token (execution-request-capability-token request)))
+    (unless (or (null token)
+                (typep token '<capability>)
+                (and (symbolp token) token)
+                (%non-empty-string-p token))
+      (%execution-invalid-request
+       "Execution request capability-token must be NIL, a <CAPABILITY>, or a capability id.")))
   (let ((tool-id (execution-request-tool-id request)))
     (unless (or (null tool-id) (and (symbolp tool-id) tool-id))
       (%execution-invalid-request "Execution request tool-id must be NIL or a non-nil symbol.")))
@@ -97,7 +107,7 @@ execution service."))
        "Execution request security-decision must be NIL or a <POLICY-DECISION>."))))
 
 (defun make-execution-request (&key id operation backend-id profile parameters context
-                                    tool-id tool-call-id principal timeout
+                                    tool-id tool-call-id principal capability-token timeout
                                     resource-limits cancellation-token metadata
                                     security-decision)
   "Create a validated <EXECUTION-REQUEST>."
@@ -111,6 +121,7 @@ execution service."))
                  :tool-id tool-id
                  :tool-call-id tool-call-id
                  :principal principal
+                 :capability-token capability-token
                  :timeout timeout
                  :resource-limits resource-limits
                  :cancellation-token cancellation-token
@@ -128,6 +139,12 @@ execution service."))
         :parameters (copy-tree (execution-request-parameters request))
         :tool-id (execution-request-tool-id request)
         :tool-call-id (execution-request-tool-call-id request)
+        :principal (let ((principal (execution-request-principal request)))
+                     (and principal (security-principal-id principal)))
+        :capability-token (let ((token (execution-request-capability-token request)))
+                            (if (typep token '<capability>)
+                                (capability-id token)
+                                token))
         :timeout (execution-request-timeout request)
         :resource-limits (copy-tree (execution-request-resource-limits request))
         :metadata (copy-tree (execution-request-metadata request))
@@ -174,6 +191,9 @@ execution service."))
    (duration :initarg :duration
              :initform nil
              :reader execution-result-duration)
+   (resource-usage :initarg :resource-usage
+                   :initform nil
+                   :reader execution-result-resource-usage)
    (metadata :initarg :metadata
              :initform nil
              :reader execution-result-metadata))
@@ -211,12 +231,22 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
       (%execution-invalid-request "Execution result duration must be NIL or a non-negative real.")))
   (unless (or (null (execution-result-metadata result))
               (%proper-plist-p (execution-result-metadata result)))
-    (%execution-invalid-request "Execution result metadata must be NIL or a property list.")))
+    (%execution-invalid-request "Execution result metadata must be NIL or a property list."))
+  (let ((usage (execution-result-resource-usage result)))
+    (unless (or (null usage) (%proper-plist-p usage))
+      (%execution-invalid-request "Execution result resource-usage must be NIL or a property list."))
+    (loop for (key value) on usage by #'cddr
+          do (unless (keywordp key)
+               (%execution-invalid-request "Execution result resource-usage keys must be keywords."))
+             (unless (and (realp value) (not (minusp value)))
+               (%execution-invalid-request
+                (format nil "Execution result resource-usage ~S must be a non-negative real, got ~S."
+                        key value))))))
 
 (defun make-execution-result (&key execution-id backend-id (status :completed) exit-code
                                    (stdout "") (stderr "") stdout-truncated-p
                                    stderr-truncated-p value condition started-at
-                                   completed-at duration metadata)
+                                   completed-at duration resource-usage metadata)
   "Create a validated <EXECUTION-RESULT>."
   (make-instance '<execution-result>
                  :execution-id execution-id
@@ -232,6 +262,7 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
                  :started-at started-at
                  :completed-at completed-at
                  :duration duration
+                 :resource-usage resource-usage
                  :metadata metadata))
 
 (defun coerce-execution-result (value request &key backend-id)
@@ -256,6 +287,10 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
       :stderr-truncated-p (getf value :stderr-truncated-p)
       :value (getf value :value)
       :condition (getf value :condition)
+      :started-at (getf value :started-at)
+      :completed-at (getf value :completed-at)
+      :duration (getf value :duration)
+      :resource-usage (getf value :resource-usage)
       :metadata (getf value :metadata)))
     (t
      (make-execution-result
@@ -263,6 +298,28 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
       :backend-id backend-id
       :status :completed
       :value value))))
+
+(defun copy-execution-result (result &key metadata resource-usage)
+  "Return a copy of RESULT, optionally replacing METADATA or RESOURCE-USAGE."
+  (check-type result <execution-result>)
+  (make-execution-result
+   :execution-id (execution-result-execution-id result)
+   :backend-id (execution-result-backend-id result)
+   :status (execution-result-status result)
+   :exit-code (execution-result-exit-code result)
+   :stdout (execution-result-stdout result)
+   :stderr (execution-result-stderr result)
+   :stdout-truncated-p (execution-result-stdout-truncated-p result)
+   :stderr-truncated-p (execution-result-stderr-truncated-p result)
+   :value (execution-result-value result)
+   :condition (execution-result-condition result)
+   :started-at (execution-result-started-at result)
+   :completed-at (execution-result-completed-at result)
+   :duration (execution-result-duration result)
+   :resource-usage (if resource-usage
+                       (copy-tree resource-usage)
+                       (execution-result-resource-usage result))
+   :metadata (if metadata (copy-tree metadata) (execution-result-metadata result))))
 
 (defun execution-result-success-p (result)
   "Return true when RESULT completed successfully with no nonzero exit code."
@@ -287,4 +344,5 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
         :started-at (execution-result-started-at result)
         :completed-at (execution-result-completed-at result)
         :duration (execution-result-duration result)
+        :resource-usage (copy-tree (execution-result-resource-usage result))
         :metadata (copy-tree (execution-result-metadata result))))

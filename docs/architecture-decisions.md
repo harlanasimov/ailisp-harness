@@ -3637,3 +3637,58 @@ feedback or persist groups, blackboards, and coordination runs for recovery.
 - Existing strategy/group/blackboard APIs remain compatible; persistence is
   opt-in through log/handle targets and older logs without snapshots still
   project their original audit fields.
+
+## ADR-0090: Execution backend usage ledger and capability lifecycle
+
+**Status:** Accepted (RFC-0006 follow-up)
+
+**Context:** RFC-0006 calls for capability-based authorization and resource
+accounting that can feed back into orchestration scheduling, while the current
+implementation only had policy decisions, principals, and per-result usage
+metadata without a backend ledger or a full capability lifecycle.
+
+**Decision:**
+
+- Add `src/security/capability.lisp` with `<capability>` and
+  `make-capability`, `issue-capability`, `register-capability`,
+  `find-capability`, `list-capabilities`, `validate-capability`,
+  `effective-capabilities`, `revoke-capability`, and `delegate-capability`.
+  Capabilities bind issuer/subject/resource/actions/constraints/issued-at/
+  expires-at/delegation policy/parent/revocation metadata; validation checks
+  subject/resource/action, constraints (`:operations`, `:resource-prefix`,
+  `:session-id`, `:task-id`, `:agent-id`), expiry, revocation, and ancestor
+  expiry/revocation; delegation narrows actions, constraints, expiry, and
+  delegation depth and forbids broadening authority; revocation can cascade.
+- Extend execution requests with `:capability-token` and results with
+  `:resource-usage`. `evaluate-execution-security`/`execute-with-service`
+  validate capability tokens (requiring registration for service execution)
+  before policy evaluation; capability failures signal structured conditions.
+- Add `src/execution-protocol/ledger.lisp` with thread-safe
+  `<execution-usage-ledger>`, standard resource keys (including
+  `:executions`, `:turns`, `:tool-calls`, `:tokens`, CPU/wall/memory/disk/
+  output/network/process/artifact metrics), per-backend/default limits,
+  per-backend/principal/agent attribution, bounded sequence-numbered records,
+  all-resource pre-checked recording (`execution-budget-exceeded`), check/
+  reserve helpers, snapshot/data/from-data/reset, and `execution-result-usage`
+  extraction. `<execution-service>` owns a ledger, pre-checks execution budget,
+  records actual result usage, and attaches `:execution-backend-id`,
+  `:execution-usage`, and `:execution-usage-sequence` metadata to results.
+- Connect RFC-0005 selection/budget feedback to ledger usage:
+  `coordination-result-usage` recognizes `:execution-usage`/backend and
+  resource usage metadata; strategies can pass an `:execution-ledger` context
+  and automatically sync new ledger records for an agent; add cursor-based
+  idempotent `coordination-budget-feedback-sync-execution-ledger`,
+  `coordination-budget-feedback-record-execution-result`, and
+  `coordinator-sync-execution-ledger`; coordinator optionally stores an
+  execution ledger and exposes it in reports. Orchestration depends on
+  `lisp-harness/execution-protocol` for this boundary.
+
+**Consequences:**
+
+- Execution backends can enforce per-backend budgets before/after dispatch and
+  usage can drive agent selection and root orchestration budgets without
+  duplicate counting (result sequence metadata or cursor-based sync).
+- Capability authorization is explicit, auditable, and fail-closed for local
+  service calls; capabilities and the ledger remain in-process (portable
+  snapshots for persistence, no signed remote tokens, shared ledger, or
+  OS-enforced quotas). Existing request/result/service APIs remain compatible.

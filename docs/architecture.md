@@ -50,10 +50,10 @@ session-level chat**:
 | --- | --- | --- | --- |
 | RFC-0001 Architecture | **Core implemented** | Small kernel/context/services/typed events/config/introspection, plugins, model gateway, agent/tools, session persistence/replay, security/execution, observability, CLI/control/Emacs | Memory/knowledge layers (M36/RFC-0007), DSL (M37), identity/governance (M39), image lifecycle/deployment/HA (M40), optional relational persistence (plan only) |
 | RFC-0002 Gateway/provider | **Core implemented, partial surface** | Provider-independent message/request/streaming v2 protocol, text/reasoning/image/file/audio/video/document/JSON/refusal/untrusted-text/tool-result/tool-call blocks, tool calling, retries/timeouts/cancellation, routing/fallback, capability catalog (including audio/video/documents), middleware, accounting/telemetry, DeepSeek Messages + OpenAI-compatible adapters with fail-closed unsupported-block handling | Per-request tool-choice control, Anthropic/Gemini adapters, model aliases, dedicated circuit breaker; DeepSeek native audio/video generation unsupported; no incremental multimodal stream deltas |
-| RFC-0003 Runtime/context | **Core implemented, partial selection/persistence** | Agent definitions/instances/runs, event-sourced loop/trace, tools, context governance/compaction, budgets, pause/resume, checkpoints/recovery, full RFC task lifecycle/transition table/results/errors, scheduler/recovery integration, handoff/delegation, middleware/scheduler | Advanced load/security/budget-aware selection; PostgreSQL persistence |
+| RFC-0003 Runtime/context | **Core implemented, partial selection/persistence** | Agent definitions/instances/runs, event-sourced loop/trace, tools, context governance/compaction, budgets, pause/resume, checkpoints/recovery, full RFC task lifecycle/transition table/results/errors, scheduler/recovery integration, handoff/delegation, middleware/scheduler, security/budget-feedback-aware selection using execution ledger usage | Distributed selection, PostgreSQL persistence |
 | RFC-0004 Plugin lifecycle | **Core implemented, ecosystem partial** | Manifest/schema/compatibility/dependencies, explicit resolve/install/dispose/health/migrate/upgrade, transactional replacement, services/effects/scopes/events/config/secret refs, local plugin store/management | External plugin protocol/trust/signing/marketplace, plugin DSL (M37), persisted relational plugin registry |
-| RFC-0005 Orchestration | **Core and collaboration strategies implemented, local security/budget selection and durable collaboration** | Versioned agent descriptors/registry, task DAG/store, scheduler, message router, handoffs, supervisor/restore, hierarchical budgets, coordinator/cancellation, sequential and versioned DAG workflows, durable projections, static/dynamic/hierarchical/peer agent groups with lifecycle/registry/audit, unified coordination strategy interface (sequential/parallel/hierarchical/supervisor-worker/debate-review/blackboard/dynamic), agent result aggregation and conflict resolution, versioned shared blackboard/shared context, Security Manager policy-evaluated agent selection with execution-budget feedback, durable agent-group/blackboard/coordination-run extension events with projection/restore and crash interruption detection | Distributed scheduling and multi-process/runtime blackboard, execution-backend resource accounting beyond result usage metadata |
-| RFC-0006 Execution/security | **Local core implemented, advanced backends deferred** | Security manager/principals/policies/decisions/approvals, execution profile/request/result/service protocol, function/local-process backends and terminal/browser/computer/worktree facades, filesystem/process/network/secret boundaries, sandbox backends, audit/telemetry | Capability grant/delegation/revocation/expiry model, container/remote-worker/GPU backends, remote protocol/mTLS, image supply-chain/signature management, best-effort network isolation for arbitrary processes |
+| RFC-0005 Orchestration | **Core and collaboration strategies implemented, local security/budget selection and durable collaboration** | Versioned agent descriptors/registry, task DAG/store, scheduler, message router, handoffs, supervisor/restore, hierarchical budgets, coordinator/cancellation, sequential and versioned DAG workflows, durable projections, static/dynamic/hierarchical/peer agent groups with lifecycle/registry/audit, unified coordination strategy interface (sequential/parallel/hierarchical/supervisor-worker/debate-review/blackboard/dynamic), agent result aggregation and conflict resolution, versioned shared blackboard/shared context, Security Manager policy-evaluated agent selection with execution-budget feedback and execution-backend ledger synchronization, durable agent-group/blackboard/coordination-run extension events with projection/restore and crash interruption detection | Distributed scheduling and multi-process/runtime blackboard; backend ledger is in-process/portable snapshot rather than distributed accounting |
+| RFC-0006 Execution/security | **Local core, capability lifecycle, and backend usage ledger implemented; advanced backends deferred** | Security manager/principals/policies/decisions/approvals, capability issue/validate/delegate/revoke/expire lifecycle, execution profile/request/result/service protocol, capability-token validation, execution usage ledger with per-backend budgets, function/local-process backends and terminal/browser/computer/worktree facades, filesystem/process/network/secret boundaries, sandbox backends, audit/telemetry | Cryptographically signed/remote capabilities, container/remote-worker/GPU backends, remote protocol/mTLS, image supply-chain/signature management, OS-enforced per-backend budgets, best-effort network isolation for arbitrary processes |
 
 The full per-capability audit, implementation file references, and known
 limitations are in
@@ -3006,6 +3006,18 @@ browser/computer, and worktree operation.
   executors, execution services, and advanced execution bundles. Policies are
   ordinary callbacks returning decisions or decision plists; failed decisions
   signal structured security conditions.
+- Capability lifecycle (`capability.lisp`): `<capability>` records id, issuer,
+  subject, resource, actions, constraints, issued/expiry timestamps, delegation
+  policy, parent/revocation ids, revocation state, and metadata. `issue-capability`,
+  `register-capability`, `find-capability`, `list-capabilities`,
+  `revoke-capability` (optionally cascading to descendants), `delegate-capability`
+  (narrower actions/constraints/expiry and bounded `:max-depth`/`:actions`
+  delegation policies), `validate-capability` (subject/resource/action,
+  operation/resource-prefix/session/task/agent constraints, expiry, revocation,
+  and ancestor revocation/expiry), and `effective-capabilities` are supported.
+  Conditions include `capability-invalid`, `capability-denied`,
+  `capability-expired`, `capability-revoked`, and
+  `capability-delegation-denied`.
 
 ### Execution protocol and service (`src/execution-protocol/`)
 
@@ -3024,13 +3036,26 @@ browser/computer, and worktree operation.
   unsupported operations, non-running/disposed/unavailable backends, and all
   backends share the same `execute :around` authorization gate, so a backend
   cannot grant itself permission.
-- `<execution-service>` owns a backend registry, default profile, and security
-  manager. `execute-with-service` validates the profile, evaluates or combines
-  the request's security decision with the service manager (restrictive
-  decisions fail closed), selects/auto-starts a backend, and routes execution.
-  `execution-service-health` and `close-execution-service` expose backend status
-  and dispose backends; `install-execution-service`/`context-execution-service`
-  inject the service into a kernel context.
+- `<execution-service>` owns a backend registry, default profile, security
+  manager, and `<execution-usage-ledger>`. `execute-with-service` validates the
+  profile, validates any request `capability-token` against the service
+  security manager, evaluates or combines the request's security decision with
+  the service manager (restrictive decisions fail closed), selects/auto-starts
+  a backend, pre-checks/reserves backend execution budget, routes execution, and
+  records normalized result usage back into the ledger. `execution-service-health`
+  and `close-execution-service` expose backend/ledger status and dispose
+  backends; `install-execution-service`/`context-execution-service` inject the
+  service into a kernel context.
+- `<execution-result>` carries optional `resource-usage`; `execution-result-usage`
+  extracts normalized `:executions :turns :tool-calls :tokens` plus backend
+  metrics (`:cpu-time :wall-clock-time :memory-bytes :disk-bytes :output-bytes
+  :network-bytes :process-count :artifacts`) from the slot or result metadata.
+  `<execution-usage-ledger>` (`ledger.lisp`) records per-backend, per-principal,
+  and per-agent usage with bounded sequence-numbered records, computes
+  remaining/exhausted backend budgets (`execution-budget-exceeded`), and exposes
+  `execution-usage-ledger-record/check/reserve/records/snapshot/data/from-data/reset`.
+  Service results include `:execution-backend-id`, `:execution-usage`, and
+  `:execution-usage-sequence` metadata for orchestration feedback.
 
 ### Tool pipeline and built-in execution migration
 
@@ -3078,6 +3103,13 @@ browser/computer, and worktree operation.
 - The existing OS sandbox, permission roots, and approval flow remain separate
   defense layers; Security Manager policy denial is an additional fail-closed
   gate, not a replacement for sandbox enforcement or OS isolation.
+- Capabilities are in-process values/ids validated by the Security Manager, not
+  signed remote tokens; delegation narrows actions/constraints/expiry/depth but
+  there is no external issuer/trust store or cross-process revocation channel.
+- Execution usage ledger is an in-process thread-safe ledger with portable
+  snapshot/data round-trips; it enforces backend budgets from reported usage
+  before/after backend dispatch, not OS cgroup/rlimit enforcement, and has no
+  remote/shared ledger. Records are bounded by `:max-records` (oldest dropped).
 
 ## Persistence, checkpoints, recovery, and leases (M33)
 
@@ -3376,9 +3408,13 @@ the sequential `<workflow>` API and M23 product tools.
   builds an `:agent-dispatch` security request (default resource = agent id,
   task/principal metadata included), `authorize-agent-selection` enforces
   allow/deny decisions, and `<coordination-budget-feedback>` records per-agent
-  usage/load/limits with exhaustion and snapshot helpers. Budget helpers charge
-  result usage metadata (`:turns`, `:tool-calls`, `:tokens`) to the root
-  orchestration budget and mark budget-exceeded results.
+  usage/load/limits with exhaustion, snapshot, and cursor-based
+  `coordination-budget-feedback-sync-execution-ledger` / coordinator sync
+  helpers. Budget helpers charge result usage metadata (`:turns`,
+  `:tool-calls`, `:tokens`, including execution-backend `:execution-usage`) to
+  the root orchestration budget and mark budget-exceeded results. When a
+  strategy context supplies an execution ledger, results carrying
+  backend/sequence metadata sync new ledger records automatically.
 - `coordination-run.lisp` persists `:coordination-run` extension events at
   planned/dispatched/finalized phases, projects runs (`project-coordination-runs`),
   and restores them (`restore-coordination-run`), marking non-finalized runs
@@ -3457,11 +3493,11 @@ the sequential `<workflow>` API and M23 product tools.
   there is no distributed/multi-process shared workspace or cross-process
   lease. Strategy agent executors, dynamic planners, reviewers, and
   human-approval callbacks are trusted in-process Lisp callbacks; selection
-  evaluates Security Manager policies and execution usage feedback from result
-  metadata, but execution-backend resource accounting and distributed
-  scheduling remain deferred. External agent messages/artifacts retain explicit
-  provenance and `:untrusted` trust level by default for the prompt-injection
-  boundary.
+  evaluates Security Manager policies and consumes execution ledger/backend
+  usage feedback via result metadata or explicit ledger sync, while distributed
+  scheduling and remote/shared execution ledgers remain deferred. External
+  agent messages/artifacts retain explicit provenance and `:untrusted` trust
+  level by default for the prompt-injection boundary.
 
 ## Control protocol, headless CLI, and protocol-backed Emacs (M16)
 
@@ -5040,8 +5076,7 @@ for provider errors).
 - Current early-version scope intentionally excludes cross-session memory,
   long-term project management, and personal knowledge bases; Memory & Knowledge
   is planned for RFC-0007 / M36. RFC-0001–RFC-0006 core gaps and deferred
-  advanced features (provider/content-block coverage, full Security
-  Manager/execution-backend-aware orchestration selection and durable
-  distributed coordination, capability delegation, container/remote execution
+  advanced features (provider/content-block coverage, distributed coordination
+  and shared ledgers, signed/remote capabilities, container/remote execution
   backends, and relational persistence) are catalogued in
   [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).

@@ -242,11 +242,19 @@
     (is (search "install-security-manager" runtime-source))
     (is (search "install-execution-service" runtime-source)))
   (dolist (symbol-name '("EVALUATE-POLICY" "EXPLAIN-POLICY-DECISION"
-                         "REGISTER-POLICY" "MAKE-SECURITY-MANAGER"))
+                         "REGISTER-POLICY" "MAKE-SECURITY-MANAGER"
+                         "ISSUE-CAPABILITY" "DELEGATE-CAPABILITY"
+                         "REVOKE-CAPABILITY" "VALIDATE-CAPABILITY"))
     (is (symbolp (find-symbol symbol-name :lisp-harness.security))))
   (dolist (symbol-name '("EXECUTE-WITH-SERVICE" "MAKE-EXECUTION-BACKEND"
-                         "EXECUTION-SERVICE-HEALTH" "EXECUTION-PROFILE-ALLOWS-OPERATION-P"))
+                         "EXECUTION-SERVICE-HEALTH" "EXECUTION-PROFILE-ALLOWS-OPERATION-P"
+                         "MAKE-EXECUTION-USAGE-LEDGER" "EXECUTION-USAGE-LEDGER-RECORD"
+                         "EXECUTION-SERVICE-USAGE-LEDGER"))
     (is (symbolp (find-symbol symbol-name :lisp-harness.execution-protocol))))
+  (dolist (path '("src/security/capability.lisp"
+                  "src/execution-protocol/ledger.lisp"))
+    (is (probe-file (merge-pathnames path
+                                     (asdf:system-source-directory "lisp-harness")))))
   (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :lisp-harness.tools)))
   (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :lisp-harness.tools)))
   (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
@@ -382,6 +390,7 @@
 (test m35-orchestration-runtime-and-workflow-boundaries
   (let ((orchestration-deps (%direct-system-dependencies "lisp-harness/orchestration")))
     (dolist (required '("lisp-harness" "lisp-harness/platform" "lisp-harness/security"
+                        "lisp-harness/execution-protocol"
                         "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent"
                         "lisp-harness/session"))
       (is (member required orchestration-deps :test #'string=)))

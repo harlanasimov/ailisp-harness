@@ -2376,3 +2376,119 @@
                 (getf state :coordination-runs)))
       (is (= 1 (length restored-runs)))
       (is (eq :completed (getf (first restored-runs) :status))))))
+
+(test rfc0005-execution-backend-ledger-selection-and-budget-feedback
+  (let* ((manager (make-security-manager :name "ledger-selection-manager"))
+         (principal-a (make-security-principal :id :a :kind :agent))
+         (principal-b (make-security-principal :id :b :kind :agent))
+         (cap-a (issue-capability manager :id "cap-a" :subject :a
+                                  :resource :work :actions '(:work)))
+         (cap-b (issue-capability manager :id "cap-b" :subject :b
+                                  :resource :work :actions '(:work)))
+         (ledger (make-execution-usage-ledger
+                  :limits '(:work (:executions 5 :tokens 100 :tool-calls 10))))
+         (service (make-execution-service
+                   :name "selection-ledger-service" :security-manager manager
+                   :usage-ledger ledger))
+         (seen '())
+         (backend
+           (make-function-execution-backend
+            :id :work :operations '(:work)
+            :handler
+            (lambda (backend request)
+              (declare (ignore backend request))
+              (list :value :ok
+                    :metadata (list :usage '(:tokens 10 :tool-calls 1 :turns 1))))))
+         (feedback
+           (make-coordination-budget-feedback
+            :limits '(:a (:tokens 10 :turns 2) :b (:tokens 20 :turns 2))))
+         (budget (make-orchestration-budget
+                  :id :ledger-root-budget :max-tokens 30 :max-turns 5))
+         (members
+           (list (make-agent-group-member :agent-id :a :role :worker)
+                 (make-agent-group-member :agent-id :b :role :worker)))
+         (strategy (make-sequential-coordination-strategy))
+         (context
+           (list
+            :members members :budget-feedback feedback
+            :execution-ledger ledger :budget budget
+            :executor
+            (lambda (agent task base-context)
+              (declare (ignore base-context))
+              (push (list agent (getf task :id)) seen)
+              (let* ((principal (if (eq agent :a) principal-a principal-b))
+                     (token (if (eq agent :a)
+                                (capability-id cap-a)
+                                (capability-id cap-b)))
+                     (request
+                       (make-execution-request
+                        :operation :work :backend-id :work
+                        :principal principal :capability-token token
+                        :metadata (list :agent-id agent :session-id "s1")))
+                     (result (execute-with-service service request)))
+                (list :output (execution-result-value result)
+                      :metadata (execution-result-metadata result)))))))
+    (execution-service-register-backend service backend)
+    (let* ((run (run-coordination-strategy
+                 strategy
+                 (list (list :id "t1") (list :id "t2"))
+                 context))
+           (assignments (getf (getf run :plan) :assignments)))
+      (is (eq :completed (getf run :status)))
+      (is (equal '((:a "t1") (:b "t2")) (reverse seen)))
+      (is (equal '(:a :b)
+                 (mapcar (lambda (assignment)
+                           (getf assignment :agent-id))
+                         assignments)))
+      (is (= 2 (getf (execution-usage-ledger-backend-usage ledger :work)
+                     :executions)))
+      (is (= 20 (getf (execution-usage-ledger-backend-usage ledger :work)
+                      :tokens)))
+      (is (= 2 (getf (execution-usage-ledger-backend-usage ledger :work)
+                     :tool-calls)))
+      (is (= 10 (getf (execution-usage-ledger-agent-usage ledger :a) :tokens)))
+      (is (= 10 (getf (execution-usage-ledger-agent-usage ledger :b) :tokens)))
+      (is (= 20 (budget-used budget :tokens)))
+      (is (= 2 (budget-used budget :turns)))
+      (is (= 2 (budget-used budget :tool-calls)))
+      (let* ((snapshot (coordination-budget-feedback-snapshot feedback))
+             (a-entry (find :a snapshot
+                            :key (lambda (entry) (getf entry :agent-id))))
+             (b-entry (find :b snapshot
+                            :key (lambda (entry) (getf entry :agent-id)))))
+        (is (getf a-entry :exhausted-p))
+        (is (= 10 (getf (getf a-entry :used) :tokens)))
+        (is (= 1 (getf (getf a-entry :used) :turns)))
+        (is (= 1 (getf a-entry :load)))
+        (is (not (getf b-entry :exhausted-p)))
+        (is (= 10 (getf (getf b-entry :used) :tokens))))
+      ;; Ledger synchronization is cursor-based and idempotent.
+      (coordination-budget-feedback-sync-execution-ledger
+       feedback ledger :a :backend-id :work)
+      (let* ((entry (find :a (coordination-budget-feedback-snapshot feedback)
+                         :key (lambda (item) (getf item :agent-id)))))
+        (is (= 10 (getf (getf entry :used) :tokens)))
+        (is (= 1 (getf entry :load))))
+      (signals agent-selection-denied
+        (run-coordination-strategy
+         strategy (list (list :id "t3" :agent-id :a)) context)))
+    ;; Coordinator synchronization and reporting use the same ledger feedback.
+    (let* ((registry
+             (make-agent-descriptor-registry
+              :descriptors
+              (list (make-agent-descriptor :id :a :capabilities '(:work))
+                    (make-agent-descriptor :id :b :capabilities '(:work)))))
+           (coordinator
+             (make-orchestration-coordinator
+              :id :ledger-coordinator :agent-registry registry
+              :execution-ledger ledger
+              :budget-feedback (make-coordination-budget-feedback)))
+           (synced
+             (coordinator-sync-execution-ledger
+              coordinator :agent-id :a :backend-id :work))
+           (entry (find :a (coordination-budget-feedback-snapshot synced)
+                        :key (lambda (item) (getf item :agent-id)))))
+      (is (= 10 (getf (getf entry :used) :tokens)))
+      (let ((report (coordinator-report coordinator)))
+        (is (= 2 (getf (getf report :execution-ledger) :record-count)))))
+    (close-execution-service service)))

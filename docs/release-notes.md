@@ -41,6 +41,31 @@
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
+### RFC-0006 execution usage ledger and capability lifecycle follow-up
+
+- **Capability lifecycle:** `src/security/capability.lisp` adds
+  `<capability>` issue/register/find/list/validate/effective/revoke/delegate
+  APIs with subject/resource/actions/constraints, expiry, ancestor/cascade
+  revocation, constrained delegation, and structured capability conditions.
+  Execution requests accept `:capability-token` and the execution service
+  validates it before policy evaluation.
+- **Execution usage ledger and backend budgets:**
+  `src/execution-protocol/ledger.lisp` adds `<execution-usage-ledger>` tracking
+  backend/principal/agent usage, bounded records, per-backend/default limits,
+  remaining/exhausted checks, atomic `execution-budget-exceeded` enforcement,
+  and portable data round-trips. `<execution-service>` records normalized
+  result usage and attaches `:execution-backend-id`/`:execution-usage`/
+  `:execution-usage-sequence` metadata.
+- **Selection/budget feedback integration:** orchestration recognizes execution
+  usage metadata and adds cursor-based `coordination-budget-feedback-sync-execution-ledger`,
+  `coordination-budget-feedback-record-execution-result`, and
+  `coordinator-sync-execution-ledger`; strategy contexts can supply
+  `:execution-ledger` for automatic per-agent sync, and root budgets charge
+  backend usage. M32 suite: 382 checks; M35 suite: 782 checks.
+- **Verification:** `./scripts/check.sh` passes with zero compiler warnings,
+  9306 FiveAM checks (9304 pass, 2 opt-in live-provider skips, 0 failures),
+  6 Emacs ERT tests, coverage gate (66.9%), and reproducible release checks.
+
 ### RFC-0005 advanced selection and persistent collaboration follow-up
 
 - **Security and budget-aware selection:** `selection.lisp` evaluates Security

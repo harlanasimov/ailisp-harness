@@ -107,7 +107,8 @@
   :serial t
   :components ((:file "package")
                (:file "conditions")
-               (:file "model")))
+               (:file "model")
+               (:file "capability")))
 
 (asdf:defsystem "lisp-harness/execution-protocol"
   :description "Unified execution backend protocol, execution profiles, request/result model, execution service, and fail-closed authorization enforcement."
@@ -119,6 +120,7 @@
                (:file "conditions")
                (:file "profile")
                (:file "model")
+               (:file "ledger")
                (:file "backend")
                (:file "service")))
 
@@ -329,6 +331,7 @@
   :description "Skill loading/selection, agent descriptors, task graphs, scheduling, handoffs, supervisors, versioned workflow graphs, and isolated budgeted subagent orchestration."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/platform" "lisp-harness/security"
+               "lisp-harness/execution-protocol"
                "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent"
                "lisp-harness/session")
   :pathname "src/orchestration"

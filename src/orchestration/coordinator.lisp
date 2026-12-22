@@ -17,6 +17,8 @@
               :reader coordinator-principal)
    (budget-feedback :initarg :budget-feedback :initform nil
                     :reader coordinator-budget-feedback)
+   (execution-ledger :initarg :execution-ledger :initform nil
+                     :reader coordinator-execution-ledger)
    (cancellation-token :initarg :cancellation-token
                        :reader coordinator-cancellation-token)
    (handoffs :initform (make-hash-table :test #'equal))
@@ -31,7 +33,7 @@
 (defun make-orchestration-coordinator (&key id log handle agent-registry scheduler
                                             message-router supervisor budget max-depth
                                             security-manager principal budget-feedback
-                                            cancellation-token)
+                                            execution-ledger cancellation-token)
   "Create an <ORCHESTRATION-COORDINATOR> over LOG/HANDLE or a fresh session log."
   (when (and log handle)
     (%coordinator-invalid "Specify at most one of :LOG or :HANDLE."))
@@ -76,6 +78,11 @@
       (%coordinator-invalid
        (format nil "Coordinator budget-feedback must be NIL or <COORDINATION-BUDGET-FEEDBACK>, got ~S."
                budget-feedback)))
+    (when (and execution-ledger
+               (not (typep execution-ledger '<execution-usage-ledger>)))
+      (%coordinator-invalid
+       (format nil "Coordinator execution-ledger must be NIL or <EXECUTION-USAGE-LEDGER>, got ~S."
+               execution-ledger)))
     (when (and cancellation-token (not (typep cancellation-token '<cancellation-token>)))
       (%coordinator-invalid
        (format nil "Coordinator cancellation token must be NIL or <CANCELLATION-TOKEN>, got ~S."
@@ -110,6 +117,7 @@
                      :principal principal
                      :budget-feedback
                      (or budget-feedback (make-coordination-budget-feedback))
+                     :execution-ledger execution-ledger
                      :cancellation-token
                      (or cancellation-token
                          (supervisor-cancellation-token effective-supervisor))))))
@@ -243,6 +251,50 @@
   (coordination-budget-feedback-record-usage
    (coordinator-budget-feedback coordinator) agent-id usage
    :load-delta load-delta))
+
+(defun coordinator-sync-execution-ledger (coordinator &rest options)
+  "Sync execution ledger records into COORDINATOR's selection budget feedback.
+
+Accepts `(coordinator ledger &key agent-id backend-id)` or
+`(coordinator &key ledger agent-id backend-id)`. When AGENT-ID is NIL, every
+agent entry in the ledger snapshot is synced."
+  (check-type coordinator <orchestration-coordinator>)
+  (let ((ledger nil)
+        (agent-id nil)
+        (backend-id nil))
+    (when (and options (not (keywordp (first options))))
+      (setf ledger (pop options)))
+    (loop while options
+          for key = (pop options)
+          for value = (if options (pop options)
+                           (%coordinator-invalid
+                            (format nil "Missing value for coordinator sync option ~S." key)))
+          do (case key
+               (:ledger (setf ledger value))
+               (:agent-id (setf agent-id value))
+               (:backend-id (setf backend-id value))
+               (otherwise
+                (%coordinator-invalid
+                 (format nil "Unknown coordinator sync option ~S." key)))))
+    (let* ((effective-ledger (or ledger (coordinator-execution-ledger coordinator)))
+           (feedback (coordinator-budget-feedback coordinator)))
+      (unless effective-ledger
+        (%coordinator-invalid
+         "Coordinator sync-execution-ledger requires a ledger argument or coordinator execution-ledger."))
+    (let ((agent-ids
+            (if agent-id
+                (list agent-id)
+                (let ((seen '()))
+                  (dolist (entry (getf (execution-usage-ledger-snapshot effective-ledger)
+                                       :agents))
+                    (let ((id (getf entry :agent-id)))
+                      (when (and id (not (member id seen :test #'equal)))
+                        (setf seen (append seen (list id))))))
+                  seen))))
+      (dolist (id agent-ids)
+        (coordination-budget-feedback-sync-execution-ledger
+         feedback effective-ledger id :backend-id backend-id))
+      feedback))))
 
 (defun coordinator-dispatch-task (coordinator task-id &key agent-id
                                                    required-capabilities
@@ -463,4 +515,7 @@
                                   (coordinator-security-manager coordinator)))
           :budget-feedback
           (coordination-budget-feedback-snapshot
-           (coordinator-budget-feedback coordinator)))))
+           (coordinator-budget-feedback coordinator))
+          :execution-ledger
+          (let ((ledger (coordinator-execution-ledger coordinator)))
+            (and ledger (execution-usage-ledger-snapshot ledger))))))

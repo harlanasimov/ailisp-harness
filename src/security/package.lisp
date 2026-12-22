@@ -7,7 +7,8 @@
                 #:context-set)
   (:import-from #:lisp-harness.platform
                 #:make-lock
-                #:with-lock)
+                #:with-lock
+                #:platform-universal-time)
   (:documentation "Explicit security manager, capability-aware policy decisions, and security decision records.")
   (:export
    ;; Conditions
@@ -19,6 +20,19 @@
    #:invalid-security-policy-reason
    #:invalid-policy-decision
    #:invalid-policy-decision-reason
+   #:capability-error
+   #:capability-error-capability-id
+   #:capability-error-reason
+   #:capability-invalid
+   #:capability-denied
+   #:capability-expired
+   #:capability-expired-expires-at
+   #:capability-expired-now
+   #:capability-revoked
+   #:capability-revoked-revocation-reason
+   #:capability-revoked-revoked-at
+   #:capability-revoked-ancestor-id
+   #:capability-delegation-denied
    ;; Principal and request
    #:<security-principal>
    #:make-security-principal
@@ -72,6 +86,34 @@
    #:explain-policy-decision
    #:default-security-manager
    #:security-manager-with-policies
+   ;; Capability lifecycle
+   #:<capability>
+   #:make-capability
+   #:capability-id
+   #:capability-issuer
+   #:capability-subject
+   #:capability-resource
+   #:capability-actions
+   #:capability-constraints
+   #:capability-issued-at
+   #:capability-expires-at
+   #:capability-delegation-policy
+   #:capability-parent-id
+   #:capability-revocation-id
+   #:capability-revoked-p
+   #:capability-revoked-at
+   #:capability-revocation-reason
+   #:capability-metadata
+   #:capability-data
+   #:capability-active-p
+   #:register-capability
+   #:issue-capability
+   #:find-capability
+   #:list-capabilities
+   #:revoke-capability
+   #:delegate-capability
+   #:validate-capability
+   #:effective-capabilities
    ;; Context injection
    #:+security-manager-context-key+
    #:install-security-manager

@@ -7,12 +7,19 @@
                 #:context-set)
   (:import-from #:lisp-harness.platform
                 #:make-lock
-                #:with-lock)
+                #:with-lock
+                #:platform-universal-time)
   (:import-from #:lisp-harness.security
+                #:<capability>
                 #:<policy-decision>
                 #:<security-manager>
+                #:<security-principal>
+                #:capability-id
+                #:capability-data
                 #:make-security-request
                 #:evaluate-policy
+                #:validate-capability
+                #:security-principal-id
                 #:policy-decision-allowed-p
                 #:policy-decision-decision
                 #:policy-decision-reason
@@ -43,6 +50,15 @@
    #:execution-security-denied
    #:execution-security-denied-decision
    #:execution-security-denied-reason
+   #:execution-budget-exceeded
+   #:execution-budget-exceeded-backend-id
+   #:execution-budget-exceeded-resource
+   #:execution-budget-exceeded-limit
+   #:execution-budget-exceeded-used
+   #:execution-budget-exceeded-requested
+   #:execution-budget-exceeded-reason
+   #:invalid-execution-usage
+   #:invalid-execution-usage-reason
    #:execution-profile-denied
    #:execution-profile-denied-profile-id
    #:execution-profile-denied-operation
@@ -79,6 +95,7 @@
    #:execution-request-tool-id
    #:execution-request-tool-call-id
    #:execution-request-principal
+   #:execution-request-capability-token
    #:execution-request-timeout
    #:execution-request-resource-limits
    #:execution-request-cancellation-token
@@ -101,9 +118,11 @@
    #:execution-result-started-at
    #:execution-result-completed-at
    #:execution-result-duration
+   #:execution-result-resource-usage
    #:execution-result-metadata
    #:execution-result-success-p
    #:execution-result-data
+   #:copy-execution-result
    ;; Backend protocol
    #:<execution-backend>
    #:execution-backend-id
@@ -136,6 +155,7 @@
    #:execution-service-name
    #:execution-service-default-profile
    #:execution-service-security-manager
+   #:execution-service-usage-ledger
    #:execution-service-closed-p
    #:execution-service-register-backend
    #:execution-service-unregister-backend
@@ -145,6 +165,28 @@
    #:execution-service-health
    #:execute-with-service
    #:evaluate-execution-security
+   #:<execution-usage-ledger>
+   #:execution-usage-ledger
+   #:make-execution-usage-ledger
+   #:execution-usage-ledger-limits
+   #:execution-usage-ledger-default-limits
+   #:execution-usage-ledger-max-records
+   #:execution-usage-ledger-backend-usage
+   #:execution-usage-ledger-principal-usage
+   #:execution-usage-ledger-agent-usage
+   #:execution-usage-ledger-remaining
+   #:execution-usage-ledger-exhausted-p
+   #:execution-usage-ledger-check
+   #:execution-usage-ledger-reserve
+   #:execution-usage-ledger-record
+   #:execution-usage-ledger-records
+   #:execution-usage-ledger-snapshot
+   #:execution-usage-ledger-data
+   #:execution-usage-ledger-from-data
+   #:execution-usage-ledger-reset
+   #:execution-result-usage
+   #:normalize-execution-usage
+   #:+execution-usage-resources+
    #:close-execution-service
    ;; Context injection
    #:+execution-service-context-key+

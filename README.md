@@ -23,8 +23,9 @@ orchestration modules with hierarchical budgets, durable supervision, handoffs,
 task scheduling, versioned DAG workflows, RFC-0002 multimodal content blocks,
 RFC-0003 task lifecycle, RFC-0005 agent groups/coordination strategies,
 result aggregation, versioned shared blackboards, Security Manager/budget-
-feedback-aware selection, and durable group/blackboard/coordination-run
-projection and crash recovery). See
+feedback-aware selection, durable group/blackboard/coordination-run projection
+and crash recovery, and RFC-0006 capability lifecycle with execution-backend
+usage ledger/backend budgets). See
 [Roadmap](docs/roadmap.md) and [Release notes](docs/release-notes.md) for
 details.
 
@@ -248,12 +249,12 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-9142 FiveAM checks (9140 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+9306 FiveAM checks (9304 pass, 2 opt-in live-provider skips), 6 Emacs ERT
 tests, coverage gate (66.9%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
-23 docs consistency checks, 250 M32 execution/security checks, 342 M33
+23 docs consistency checks, 382 M32 execution/security checks, 342 M33
 persistence/recovery checks, 203 M34 agent-runtime/plugin-lifecycle checks, and
-760 M35 orchestration/versioned-workflow checks.
+782 M35 orchestration/versioned-workflow checks.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 
@@ -314,20 +315,22 @@ lisp-harness/
   signals, approvals, compensation), and RFC-0005 adds in-process agent groups,
   unified coordination strategies, result aggregation/conflict resolution, and
   versioned shared blackboards. Agent/coordinator selection evaluates Security
-  Manager policies and execution-budget feedback, and group/blackboard/
-  coordination-run state is durable through session extension events with
-  projection/restore and crash-interruption detection. Distributed/multi-process
-  coordination and blackboards, execution-backend-level resource accounting
-  beyond result usage metadata, and cross-process scheduling remain deferred.
-  Background jobs/plan/goal state have in-memory or advisory limits; managed
-  subagents provide async waits but rely on the configured session backend.
+  Manager policies and execution-budget feedback (including the execution usage
+  ledger), group/blackboard/coordination-run state is durable through session
+  extension events with projection/restore and crash-interruption detection,
+  and capabilities have an issue/validate/delegate/revoke/expire lifecycle with
+  backend-level usage budgets. Distributed/multi-process coordination/
+  blackboards, shared/remote execution ledgers, OS-enforced quotas, and signed
+  remote capabilities remain deferred. Background jobs/plan/goal state have
+  in-memory or advisory limits; managed subagents provide async waits but rely
+  on the configured session backend.
 - This early version focuses on session-level chat: cross-session memory,
   long-term project management, and personal knowledge bases are not implemented
   (planned for RFC-0007 / M36). RFC-0001–RFC-0006 core paths are implemented
   with partial/deferred areas such as per-request tool-choice control,
-  Anthropic/Gemini adapters, execution-backend-level budget accounting and
-  distributed/multi-process coordination, capability delegation,
-  container/remote-worker backends, and relational persistence; see the
+  Anthropic/Gemini adapters, distributed/multi-process coordination, shared
+  execution ledgers, signed remote capabilities, container/remote-worker
+  backends, and relational persistence; see the
   [RFC core status](docs/rfc-0001-0006-core-status.md).
 - Local auth is a single-user bearer token; there is no TLS, multi-user
   authorization, or Web Remote API (ACP/SDK adapters are local stdio only).

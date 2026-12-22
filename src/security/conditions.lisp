@@ -30,3 +30,64 @@
              (format stream "Invalid policy decision: ~A"
                      (invalid-policy-decision-reason condition))))
   (:documentation "Signaled when a policy decision value is malformed."))
+
+(define-condition capability-error (security-error)
+  ((capability-id :initarg :capability-id
+                  :initform nil
+                  :reader capability-error-capability-id))
+  (:report (lambda (condition stream)
+             (format stream "Security capability error~@[ ~S~]: ~A"
+                     (capability-error-capability-id condition)
+                     (or (security-error-reason condition)
+                         "capability operation failed"))))
+  (:documentation "Base condition for capability lifecycle validation failures."))
+
+(define-condition capability-invalid (capability-error)
+  ()
+  (:documentation "Signaled when a capability is unknown, malformed, or does not cover the request."))
+
+(define-condition capability-denied (capability-invalid)
+  ()
+  (:documentation "Signaled when a capability does not authorize the requested subject/resource/action."))
+
+(define-condition capability-expired (capability-error)
+  ((expires-at :initarg :expires-at
+               :initform nil
+               :reader capability-expired-expires-at)
+   (now :initarg :now
+        :initform nil
+        :reader capability-expired-now))
+  (:report (lambda (condition stream)
+             (format stream "Capability ~S expired at ~A (now ~A)"
+                     (capability-error-capability-id condition)
+                     (capability-expired-expires-at condition)
+                     (capability-expired-now condition))))
+  (:documentation "Signaled when a capability or an ancestor capability has expired."))
+
+(define-condition capability-revoked (capability-error)
+  ((revocation-reason :initarg :revocation-reason
+                      :initform nil
+                      :reader capability-revoked-revocation-reason)
+   (revoked-at :initarg :revoked-at
+               :initform nil
+               :reader capability-revoked-revoked-at)
+   (ancestor-id :initarg :ancestor-id
+                :initform nil
+                :reader capability-revoked-ancestor-id))
+  (:report (lambda (condition stream)
+             (format stream "Capability ~S has been revoked~@[ (ancestor ~S)~]: ~A"
+                     (capability-error-capability-id condition)
+                     (capability-revoked-ancestor-id condition)
+                     (or (capability-revoked-revocation-reason condition)
+                         (security-error-reason condition)
+                         "revoked"))))
+  (:documentation "Signaled when a capability or an ancestor capability has been revoked."))
+
+(define-condition capability-delegation-denied (capability-error)
+  ()
+  (:documentation "Signaled when capability delegation would broaden authority or is not allowed."))
+
+(defun capability-error-reason (condition)
+  "Return the human-readable reason carried by CONDITION."
+  (check-type condition capability-error)
+  (security-error-reason condition))

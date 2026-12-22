@@ -385,6 +385,10 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
    (baseline-function :initarg :baseline-function
                       :initform nil
                       :reader %security-manager-baseline-function)
+   (capabilities :initform (make-hash-table :test #'equal)
+                 :reader %security-manager-capabilities)
+   (capability-order :initform nil
+                     :accessor %security-manager-capability-order)
    (lock :initform (make-lock :name "security-manager")
          :reader %security-manager-lock))
   (:documentation "Central Security Manager evaluating ordered policies and baseline restrictions."))

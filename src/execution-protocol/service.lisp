@@ -13,6 +13,9 @@
    (security-manager :initarg :security-manager
                      :initform nil
                      :accessor execution-service-security-manager)
+   (usage-ledger :initarg :usage-ledger
+                 :initform nil
+                 :accessor execution-service-usage-ledger)
    (closed-p :initform nil
              :accessor execution-service-closed-p)
    (lock :initform (make-lock :name "execution-service")
@@ -32,10 +35,17 @@
        "Execution service security manager must be NIL or a <SECURITY-MANAGER>."))
     (unless manager
       (setf (execution-service-security-manager service)
-            (default-security-manager)))))
+            (default-security-manager))))
+  (let ((ledger (execution-service-usage-ledger service)))
+    (unless (or (null ledger) (typep ledger '<execution-usage-ledger>))
+      (%execution-invalid-backend
+       "Execution service usage ledger must be NIL or an <EXECUTION-USAGE-LEDGER>."))
+    (unless ledger
+      (setf (execution-service-usage-ledger service)
+            (make-execution-usage-ledger)))))
 
 (defun make-execution-service (&key (name "execution-service") backends default-profile
-                                    security-manager)
+                                    security-manager usage-ledger)
   "Create an <EXECUTION-SERVICE> with optional initial BACKENDS."
   (when backends
     (unless (listp backends)
@@ -48,7 +58,8 @@
                  :name name
                  :backends (copy-list backends)
                  :default-profile default-profile
-                 :security-manager security-manager))
+                 :security-manager security-manager
+                 :usage-ledger usage-ledger))
 
 (defun execution-service-register-backend (service backend &key replace)
   "Register BACKEND in SERVICE."
@@ -142,6 +153,8 @@ operation; otherwise the first available backend supporting the operation is use
                              (and profile (execution-profile-id profile)))
           :security-manager (let ((manager (execution-service-security-manager service)))
                               (and manager (security-manager-name manager)))
+          :usage-ledger (execution-usage-ledger-snapshot
+                         (execution-service-usage-ledger service))
           :backends entries
           :backend-count (length entries)
           :healthy-p (and (not (execution-service-closed-p service))
@@ -154,28 +167,41 @@ Returns an allowed <POLICY-DECISION> or signals EXECUTION-SECURITY-DENIED."
   (check-type request <execution-request>)
   (let* ((manager (or security-manager (default-security-manager)))
          (metadata (execution-request-metadata request))
+         (principal (execution-request-principal request))
          (action (or (getf metadata :security-action)
                      (execution-request-operation request)))
-         (resource (getf metadata :security-resource))
-         (security-request
-           (make-security-request
-            :action action
-            :resource resource
-            :context (execution-request-context request)
-            :tool-id (execution-request-tool-id request)
-            :permission (getf metadata :permission)
-            :sandbox-policy (getf metadata :sandbox-policy)
-            :risk-level (getf metadata :risk-level)
-            :requires-approval-p (and (getf metadata :requires-approval-p) t)
-            :metadata (getf metadata :security-context)))
-         (decision (evaluate-policy manager security-request)))
-    (setf (execution-request-security-decision request) decision)
-    (unless (policy-decision-allowed-p decision)
-      (error 'execution-security-denied
-             :decision decision
-             :reason (or (policy-decision-reason decision)
-                         "Security policy denied execution request.")))
-    decision))
+         (resource (or (getf metadata :security-resource)
+                       (execution-request-backend-id request)
+                       (execution-request-operation request)))
+         (capability-token (execution-request-capability-token request)))
+    (when capability-token
+      (validate-capability
+       manager capability-token principal resource action
+       :context (list :session-id (getf metadata :session-id)
+                      :task-id (getf metadata :task-id)
+                      :agent-id (or (getf metadata :agent-id)
+                                    (and principal (security-principal-id principal))))
+       :require-registered t))
+    (let* ((security-request
+             (make-security-request
+              :principal principal
+              :action action
+              :resource resource
+              :context (execution-request-context request)
+              :tool-id (execution-request-tool-id request)
+              :permission (getf metadata :permission)
+              :sandbox-policy (getf metadata :sandbox-policy)
+              :risk-level (getf metadata :risk-level)
+              :requires-approval-p (and (getf metadata :requires-approval-p) t)
+              :metadata (getf metadata :security-context)))
+           (decision (evaluate-policy manager security-request)))
+      (setf (execution-request-security-decision request) decision)
+      (unless (policy-decision-allowed-p decision)
+        (error 'execution-security-denied
+               :decision decision
+               :reason (or (policy-decision-reason decision)
+                           "Security policy denied execution request.")))
+      decision)))
 
 (defun execute-with-service (service request &key security-manager)
   "Route REQUEST through SERVICE and execute it on the selected backend.
@@ -219,8 +245,43 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
                        evaluated)))))
       effective-decision)
     (let* ((backend (select-execution-backend service request))
-           (started (ensure-backend-started backend)))
-      (execute started request))))
+           (started (ensure-backend-started backend))
+           (ledger (execution-service-usage-ledger service))
+           (backend-id (execution-backend-id started))
+           (metadata (execution-request-metadata request))
+           (principal (execution-request-principal request))
+           (principal-id (and principal (security-principal-id principal)))
+           (agent-id (or (getf metadata :agent-id)
+                         (getf metadata :agent)
+                         principal-id)))
+      (execution-usage-ledger-reserve ledger backend-id)
+      (let* ((raw-result
+               (handler-case (execute started request)
+                 (error (condition)
+                   (ignore-errors
+                     (execution-usage-ledger-record
+                      ledger backend-id nil
+                      :principal-id principal-id
+                      :agent-id agent-id
+                      :execution-id (execution-request-id request)))
+                   (error condition))))
+             (record-usage (execution-result-usage raw-result :include-execution nil)))
+        (multiple-value-bind (updated-backend-usage sequence)
+            (execution-usage-ledger-record
+             ledger backend-id record-usage
+             :principal-id principal-id
+             :agent-id agent-id
+             :execution-id (or (execution-result-execution-id raw-result)
+                               (execution-request-id request)))
+          (declare (ignore updated-backend-usage))
+          (let ((ledger-usage (execution-result-usage raw-result :include-execution t)))
+            (copy-execution-result
+             raw-result
+             :metadata
+             (append (list :execution-backend-id backend-id
+                           :execution-usage ledger-usage
+                           :execution-usage-sequence sequence)
+                     (copy-tree (execution-result-metadata raw-result))))))))))
 
 (defun close-execution-service (service &key (dispose t))
   "Stop (and optionally dispose) all backends and mark SERVICE closed."

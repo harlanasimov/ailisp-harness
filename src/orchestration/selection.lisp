@@ -134,6 +134,8 @@ metadata included in the security request metadata."
   ((entries :initform (make-hash-table :test #'equal)
             :reader %feedback-entries)
    (order :initform '() :accessor %feedback-order)
+   (cursors :initform (make-hash-table :test #'equal)
+            :reader %feedback-cursors)
    (lock :initform (make-lock :name "coordination-budget-feedback")
          :reader %feedback-lock))
   (:documentation "Thread-safe per-agent execution usage and limit feedback used by agent selection."))
@@ -226,6 +228,16 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
                          (>= (getf used resource 0) limit))))
                 +budget-resources+))))
 
+(defun %selection-execution-ledger (context)
+  (let ((ledger (or (getf context :execution-ledger)
+                    (getf context :execution-usage-ledger))))
+    (when (and ledger
+               (not (typep ledger '<execution-usage-ledger>)))
+      (%selection-invalid
+       (format nil "Coordination execution ledger must be NIL or an <EXECUTION-USAGE-LEDGER>, got ~S."
+               ledger)))
+    ledger))
+
 (defun coordination-budget-feedback-agent-usage (feedback agent-id)
   "Return a portable usage plist for AGENT-ID in FEEDBACK."
   (check-type feedback <coordination-budget-feedback>)
@@ -292,6 +304,65 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
                 (%feedback-entry-data agent-id entry)))
             (copy-list (%feedback-order feedback)))))
 
+(defun %feedback-standard-from-ledger-usage (usage)
+  (list :turns (max 1 (getf usage :turns 0))
+        :tool-calls (getf usage :tool-calls 0)
+        :tokens (getf usage :tokens 0)))
+
+(defun %selection-usage-add (left right)
+  (let ((result (copy-list left)))
+    (loop for (key value) on right by #'cddr
+          do (setf (getf result key) (+ (getf result key 0) value)))
+    result))
+
+(defun coordination-budget-feedback-sync-execution-ledger (feedback ledger agent-id
+                                                            &key backend-id)
+  "Sync new execution ledger usage records for AGENT-ID into FEEDBACK.
+
+Tracks a per-feedback cursor so repeated synchronization is idempotent. Returns
+the updated feedback usage entry for AGENT-ID (or NIL when none exists)."
+  (check-type feedback <coordination-budget-feedback>)
+  (check-type ledger <execution-usage-ledger>)
+  (%selection-validate-id agent-id "Feedback agent id")
+  (let* ((cursor-key (list :ledger agent-id backend-id))
+         (cursor 0))
+    (with-lock ((%feedback-lock feedback))
+      (setf cursor (gethash cursor-key (%feedback-cursors feedback) 0)))
+    (let* ((records (execution-usage-ledger-records
+                     ledger :since cursor :agent-id agent-id
+                            :backend-id backend-id))
+           (aggregate nil)
+           (executions 0)
+           (max-sequence cursor))
+      (dolist (record records)
+        (let ((usage (getf record :usage)))
+          (setf aggregate
+                (%selection-usage-add aggregate
+                                      (list :turns (max 1 (getf usage :turns 0))
+                                            :tool-calls (getf usage :tool-calls 0)
+                                            :tokens (getf usage :tokens 0)))
+                executions (+ executions (max 1 (getf usage :executions 1)))
+                max-sequence (max max-sequence (getf record :sequence 0)))))
+      (when records
+        (coordination-budget-feedback-record-usage
+         feedback agent-id aggregate :load-delta executions)
+        (with-lock ((%feedback-lock feedback))
+          (setf (gethash cursor-key (%feedback-cursors feedback)) max-sequence)))
+      (coordination-budget-feedback-agent-usage feedback agent-id))))
+
+(defun coordination-budget-feedback-record-execution-result (feedback agent-id result
+                                                               &key (load-delta 1))
+  "Record usage from an <EXECUTION-RESULT> into FEEDBACK for AGENT-ID."
+  (check-type feedback <coordination-budget-feedback>)
+  (%selection-validate-id agent-id "Feedback agent id")
+  (let* ((usage (execution-result-usage result :include-execution t))
+         (budget-usage
+           (list :turns (max 1 (getf usage :turns 0))
+                 :tool-calls (getf usage :tool-calls 0)
+                 :tokens (getf usage :tokens 0))))
+    (coordination-budget-feedback-record-usage
+     feedback agent-id budget-usage :load-delta load-delta)))
+
 (defun %selection-clone-feedback (feedback)
   "Return a thread-safe copy of FEEDBACK for planning-time selection prediction."
   (check-type feedback <coordination-budget-feedback>)
@@ -302,7 +373,10 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
           (setf (gethash agent-id (%feedback-entries copy))
                 (%copy-data entry)
                 (%feedback-order copy)
-                (append (%feedback-order copy) (list agent-id))))))
+                (append (%feedback-order copy) (list agent-id)))))
+      (maphash (lambda (key value)
+                 (setf (gethash (copy-tree key) (%feedback-cursors copy)) value))
+               (%feedback-cursors feedback)))
     copy))
 
 (defun %selection-context-feedback (context)
@@ -369,7 +443,10 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
          (provenance (agent-result-provenance result))
          (usage-sources
            (remove nil
-                   (list (getf metadata :usage)
+                   (list (getf metadata :execution-usage)
+                         (getf metadata :backend-usage)
+                         (getf metadata :resource-usage)
+                         (getf metadata :usage)
                          (getf metadata :coordination-usage)
                          (getf provenance :usage)))))
     (dolist (source usage-sources)
@@ -393,15 +470,22 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
       usage)))
 
 (defun %selection-record-result-feedback (context agent-id result)
-  (let ((feedback (%selection-context-feedback context)))
+  (let ((feedback (%selection-context-feedback context))
+        (ledger (%selection-execution-ledger context)))
     (when feedback
-      (let* ((usage (coordination-result-usage result))
-             (effective-usage
-               (list :turns (max 1 (getf usage :turns 0))
-                     :tool-calls (getf usage :tool-calls 0)
-                     :tokens (getf usage :tokens 0))))
-        (coordination-budget-feedback-record-usage
-         feedback agent-id effective-usage :load-delta 1)))))
+      (let* ((metadata (agent-result-metadata result))
+             (backend-id (getf metadata :execution-backend-id))
+             (sequence (getf metadata :execution-usage-sequence)))
+        (if (and ledger backend-id sequence)
+            (coordination-budget-feedback-sync-execution-ledger
+             feedback ledger agent-id :backend-id backend-id)
+            (let* ((usage (coordination-result-usage result))
+                   (effective-usage
+                     (list :turns (max 1 (getf usage :turns 0))
+                           :tool-calls (getf usage :tool-calls 0)
+                           :tokens (getf usage :tokens 0))))
+              (coordination-budget-feedback-record-usage
+               feedback agent-id effective-usage :load-delta 1)))))))
 
 (defun %selection-charge-result-usage (budget usage &key (turn-already-charged 1))
   (when budget

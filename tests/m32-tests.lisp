@@ -887,3 +887,388 @@
                  (is (execution-backend-initialized-p backend)))))
         (when (and runtime (not (runtime-closed-p runtime)))
           (runtime-close runtime))))))
+
+(test rfc0006-capability-lifecycle-delegation-revocation-and-expiry
+  (let* ((manager (make-security-manager :name "cap-manager"))
+         (now 1000)
+         (alice (make-security-principal :id :alice :kind :agent))
+         (bob (make-security-principal :id :bob :kind :agent))
+         (root (issue-capability
+                manager :id "cap-root" :issuer :security-manager :subject :alice
+                :resource :execution :actions '(:execute :inspect)
+                :constraints '(:session-id "session-1" :max-bytes 1024)
+                :issued-at now :expires-at (+ now 100)
+                :delegation-policy '(:allowed t :max-depth 1)
+                :metadata '(:scope :test))))
+    (is (typep root '<capability>))
+    (is (equal "cap-root" (capability-id root)))
+    (is (eq :security-manager (capability-issuer root)))
+    (is (eq :alice (capability-subject root)))
+    (is (eq :execution (capability-resource root)))
+    (is (equal '(:execute :inspect) (capability-actions root)))
+    (is (equal '(:session-id "session-1" :max-bytes 1024)
+               (capability-constraints root)))
+    (is (= now (capability-issued-at root)))
+    (is (= (+ now 100) (capability-expires-at root)))
+    (is (equal '(:allowed t :max-depth 1)
+               (capability-delegation-policy root)))
+    (is (null (capability-parent-id root)))
+    (is (capability-revocation-id root))
+    (is (equal '(:scope :test) (capability-metadata root)))
+    (is (capability-active-p root :now now))
+    (is (eq root (find-capability manager "cap-root")))
+    (is (eq root (find-capability manager root)))
+    (is (= 1 (length (list-capabilities manager :subject :alice))))
+    (is (= 1 (length (list-capabilities manager :subject alice :active-only t
+                                          :now now))))
+    (is (equal '("cap-root")
+               (mapcar #'capability-id
+                       (effective-capabilities manager alice :now now))))
+    (is (= 1 (length (effective-capabilities manager alice
+                                              :resource :execution
+                                              :action :execute :now now))))
+    (is (null (effective-capabilities manager alice
+                                      :action :write :now now)))
+    (is (eq root (validate-capability manager root alice :execution :execute
+                                      :now now :context '(:session-id "session-1"))))
+    (is (eq root (validate-capability manager "cap-root" alice :execution :execute
+                                      :now now)))
+    (is (eq root (validate-capability manager root alice :execution :execute
+                                      :now now :context '(:session-id "session-1"))))
+    (signals capability-denied
+      (validate-capability manager root bob :execution :execute :now now))
+    (signals capability-denied
+      (validate-capability manager root alice :other :execute :now now))
+    (signals capability-denied
+      (validate-capability manager root alice :execution :write :now now))
+    (signals capability-denied
+      (validate-capability manager root alice :execution :execute :now now
+                            :context '(:session-id "session-2")))
+    (signals capability-invalid
+      (validate-capability manager "missing" alice :execution :execute :now now))
+    (signals capability-expired
+      (validate-capability manager root alice :execution :execute :now (+ now 100)))
+    (signals capability-expired
+      (delegate-capability manager root :bob :now (+ now 100)))
+    (signals capability-invalid
+      (make-capability :id nil :issuer :m :subject :alice
+                       :resource :execution :actions '(:execute)))
+    (signals capability-invalid
+      (make-capability :id "bad" :issuer :m :subject :alice
+                       :resource :execution :actions nil))
+    (signals capability-invalid
+      (make-capability :id "bad" :issuer :m :subject :alice
+                       :resource :execution :actions '(:execute)
+                       :constraints '(:odd)))
+    (let ((child
+            (delegate-capability
+             manager root :bob :actions '(:execute)
+             :constraints '(:max-bytes 512)
+             :delegation-policy '(:allowed nil)
+             :metadata '(:delegated :yes)
+             :now now)))
+      (is (typep child '<capability>))
+      (is (eq :bob (capability-subject child)))
+      (is (equal "cap-root" (capability-parent-id child)))
+      (is (eq :execution (capability-resource child)))
+      (is (equal '(:execute) (capability-actions child)))
+      (is (= 512 (getf (capability-constraints child) :max-bytes)))
+      (is (equal '(:allowed nil :max-depth 0)
+                 (capability-delegation-policy child)))
+      (is (equal '(:delegated-from "cap-root" :delegated :yes)
+                 (capability-metadata child)))
+      (is (eq child (validate-capability manager child bob :execution :execute
+                                         :now now)))
+      (signals capability-denied
+        (validate-capability manager child alice :execution :execute :now now))
+      (signals capability-delegation-denied
+        (delegate-capability manager child :carol :now now))
+      (signals capability-delegation-denied
+        (delegate-capability manager root :carol :actions '(:all) :now now))
+      (signals capability-delegation-denied
+        (delegate-capability manager root :carol
+                             :expires-at (+ now 200) :now now))
+      (signals capability-delegation-denied
+        (delegate-capability manager root :carol
+                             :constraints '(:max-bytes 2048) :now now))
+      (is (member "cap-root"
+                  (mapcar #'capability-id
+                          (effective-capabilities manager alice :now now))
+                  :test #'equal)))
+    ;; Parent revocation blocks delegated capabilities even without cascade.
+    (let ((child (delegate-capability manager root :bob :actions '(:execute)
+                                      :now now)))
+      (is (eq root (revoke-capability manager root :reason "compromised"
+                                      :cascade nil :now now)))
+      (is (capability-revoked-p root))
+      (is (string= "compromised" (capability-revocation-reason root)))
+      (is (not (capability-revoked-p child)))
+      (handler-case
+          (progn
+            (validate-capability manager child bob :execution :execute :now now)
+            (is nil "expected ancestor revocation"))
+        (capability-revoked (condition)
+          (is (equal "cap-root" (capability-revoked-ancestor-id condition)))
+          (is (string= "compromised"
+                       (capability-revoked-revocation-reason condition)))))
+      (signals capability-revoked
+        (validate-capability manager root alice :execution :inspect :now now))
+      (is (not (capability-active-p root :now now)))
+      (is (null (revoke-capability manager "missing")))
+      (let* ((cascaded (issue-capability manager :id "cap-cascade"
+                                         :subject :alice :resource :execution
+                                         :actions '(:execute)
+                                         :delegation-policy '(:allowed t)
+                                         :issued-at now :expires-at (+ now 50)))
+             (descendant (delegate-capability manager cascaded :dave
+                                              :actions '(:execute) :now now)))
+        (revoke-capability manager cascaded :reason "cascade" :now now)
+        (is (capability-revoked-p descendant))
+        (is (null (effective-capabilities manager :dave :now now)))))
+    ;; Constraint enforcement for operation lists and resource prefixes.
+    (let ((constrained (issue-capability
+                        manager :id "cap-constrained" :subject :alice
+                        :resource "execution:work"
+                        :actions '(:execute :inspect)
+                        :constraints '(:operations (:execute)
+                                       :resource-prefix "execution:")
+                        :issued-at now :expires-at (+ now 100))))
+      (is (eq constrained
+              (validate-capability manager constrained alice "execution:work"
+                                   :execute :now now)))
+      (signals capability-denied
+        (validate-capability manager constrained alice "execution:work"
+                             :inspect :now now))
+      (signals capability-denied
+        (validate-capability manager constrained alice "other:work"
+                             :execute :now now)))
+    ;; Unregistered capabilities can be validated explicitly, but require
+    ;; registration for execution-service style checks.
+    (let ((direct (make-capability :id "cap-direct" :issuer :test
+                                   :subject :alice :resource :execution
+                                   :actions '(:execute) :issued-at now)))
+      (is (eq direct (validate-capability manager direct alice :execution
+                                          :execute :now now)))
+      (signals capability-invalid
+        (validate-capability manager direct alice :execution :execute
+                             :now now :require-registered t))
+      (signals capability-invalid
+        (register-capability manager root)))))
+
+(test rfc0006-execution-usage-ledger-backend-budgets-and-service-integration
+  ;; Ledger normalization, per-backend budgets, records, snapshots, and reset.
+  (let* ((ledger (make-execution-usage-ledger
+                  :limits '(:work (:executions 2 :tokens 30 :tool-calls 5))
+                  :default-limits '(:cpu-time 10)))
+         (recorded (execution-usage-ledger-record
+                    ledger :work '(:tokens 10 :tool-calls 2 :turns 1)
+                    :principal-id :agent-a :agent-id :agent-a
+                    :execution-id :exec-1 :now 100)))
+    (is (typep ledger '<execution-usage-ledger>))
+    (is (equal '(:work (:executions 2 :tokens 30 :tool-calls 5))
+               (execution-usage-ledger-limits ledger)))
+    (is (equal '(:cpu-time 10)
+               (execution-usage-ledger-default-limits ledger)))
+    (is (= 1 (getf recorded :executions)))
+    (is (= 10 (getf recorded :tokens)))
+    (is (= 1 (getf (execution-usage-ledger-backend-usage ledger :work) :turns)))
+    (is (= 10 (getf (execution-usage-ledger-agent-usage ledger :agent-a) :tokens)))
+    (is (= 10
+           (getf (execution-usage-ledger-principal-usage ledger :agent-a) :tokens)))
+    (is (= 1 (execution-usage-ledger-remaining ledger :work :executions)))
+    (is (= 20 (execution-usage-ledger-remaining ledger :work :tokens)))
+    (is (= 3 (execution-usage-ledger-remaining ledger :work :tool-calls)))
+    (is (not (execution-usage-ledger-exhausted-p ledger :work)))
+    (let ((record (first (execution-usage-ledger-records ledger :agent-id :agent-a))))
+      (is (= 1 (getf record :sequence)))
+      (is (eq :work (getf record :backend-id)))
+      (is (eq :agent-a (getf record :agent-id)))
+      (is (= 10 (getf (getf record :usage) :tokens)))
+      (is (= 100 (getf record :recorded-at))))
+    (is (= 1 (length (execution-usage-ledger-records ledger :since 0))))
+    (is (null (execution-usage-ledger-records ledger :since 1)))
+    (is (= 15 (getf (execution-usage-ledger-record
+                     ledger :work '(:tokens 5) :count-execution nil) :tokens)))
+    (is (= 1 (getf (execution-usage-ledger-backend-usage ledger :work) :executions)))
+    (is (execution-usage-ledger-check ledger :work
+                                      :usage '(:tokens 15 :executions 1)))
+    (signals execution-budget-exceeded
+      (execution-usage-ledger-check ledger :work
+                                    :usage '(:tokens 16)))
+    (let ((snapshot (execution-usage-ledger-snapshot ledger)))
+      (is (= 2 (getf snapshot :record-count)))
+      (is (= 1 (length (getf snapshot :backends))))
+      (is (= 1 (length (getf snapshot :principals))))
+      (is (= 1 (length (getf snapshot :agents))))
+      (let ((restored (execution-usage-ledger-from-data
+                       (execution-usage-ledger-data ledger))))
+        (is (= 15 (getf (execution-usage-ledger-backend-usage restored :work)
+                        :tokens)))
+        (is (= 2 (length (execution-usage-ledger-records restored))))
+        (is (equal (execution-usage-ledger-limits ledger)
+                   (execution-usage-ledger-limits restored)))))
+    (is (eq ledger (execution-usage-ledger-reset ledger)))
+    (is (= 0 (getf (execution-usage-ledger-backend-usage ledger :work) :tokens)))
+    (is (null (execution-usage-ledger-records ledger)))
+    (is (= 2 (execution-usage-ledger-remaining ledger :work :executions)))
+    (signals invalid-execution-usage
+      (execution-usage-ledger-record ledger :work '(:tokens -1)))
+    (signals invalid-execution-usage
+      (normalize-execution-usage '(:odd)))
+    (signals invalid-execution-backend
+      (make-execution-usage-ledger :limits '(:work (:tokens -1)))))
+  ;; Service integration: ledger accounting, result metadata, backend budget,
+  ;; capability validation, and expiry/revocation denial.
+  (let* ((manager (make-security-manager :name "ledger-service-manager"))
+         (principal (make-security-principal :id :agent-a :kind :agent))
+         (other-principal (make-security-principal :id :agent-b :kind :agent))
+         (ledger (make-execution-usage-ledger
+                  :limits '(:work (:executions 2 :tokens 25 :tool-calls 5))))
+         (service (make-execution-service
+                   :name "ledger-service" :security-manager manager
+                   :usage-ledger ledger))
+         (calls 0)
+         (backend
+           (make-function-execution-backend
+            :id :work :name "Work" :operations '(:work)
+            :handler
+            (lambda (backend request)
+              (declare (ignore backend request))
+              (incf calls)
+              (list :value :ok
+                    :metadata (list :usage '(:tokens 12 :tool-calls 2 :turns 1))))))
+         (capability (issue-capability
+                      manager :id "cap-work" :subject :agent-a :resource :work
+                      :actions '(:work) :constraints '(:session-id "session-1"))))
+    (is (eq ledger (execution-service-usage-ledger service)))
+    (is (= 1000 (execution-usage-ledger-max-records ledger)))
+    (execution-service-register-backend service backend)
+    (let* ((request (make-execution-request
+                     :operation :work :backend-id :work :principal principal
+                     :capability-token (capability-id capability)
+                     :metadata '(:agent-id :agent-a :session-id "session-1")))
+           (result (execute-with-service service request)))
+      (is (execution-result-success-p result))
+      (is (eq :work (execution-result-backend-id result)))
+      (let ((metadata (execution-result-metadata result)))
+        (is (eq :work (getf metadata :execution-backend-id)))
+        (is (= 1 (getf metadata :execution-usage-sequence)))
+        (is (= 12 (getf (getf metadata :execution-usage) :tokens)))
+        (is (= 2 (getf (getf metadata :execution-usage) :tool-calls)))
+        (is (= 1 (getf (getf metadata :execution-usage) :executions))))
+      (is (= 1 (getf (execution-usage-ledger-backend-usage ledger :work)
+                     :executions)))
+      (is (= 12 (getf (execution-usage-ledger-agent-usage ledger :agent-a)
+                      :tokens)))
+      (is (= 12 (getf (execution-usage-ledger-principal-usage ledger :agent-a)
+                      :tokens)))
+      (is (equal "cap-work" (getf (execution-request-data request)
+                                  :capability-token))))
+    ;; Capability constraints and subject are enforced by the service.
+    (signals capability-denied
+      (execute-with-service
+       service
+       (make-execution-request
+        :operation :work :backend-id :work :principal principal
+        :capability-token capability
+        :metadata '(:agent-id :agent-a :session-id "wrong-session"))))
+    (signals capability-denied
+      (execute-with-service
+       service
+       (make-execution-request
+        :operation :work :backend-id :work :principal principal
+        :capability-token capability
+        :metadata '(:agent-id :agent-a))))
+    (signals capability-denied
+      (execute-with-service
+       service
+       (make-execution-request
+        :operation :work :backend-id :work :principal other-principal
+        :capability-token capability
+        :metadata '(:agent-id :agent-b :session-id "session-1"))))
+    (signals capability-invalid
+      (execute-with-service
+       service
+       (make-execution-request
+        :operation :work :backend-id :work :principal principal
+        :capability-token
+        (make-capability :id "forged" :issuer :attacker :subject :agent-a
+                         :resource :work :actions '(:work))
+        :metadata '(:agent-id :agent-a :session-id "session-1"))))
+    (let ((expired (issue-capability manager :id "cap-expired" :subject :agent-a
+                                     :resource :work :actions '(:work)
+                                     :issued-at 0 :expires-at 1)))
+      (signals capability-expired
+        (execute-with-service
+         service
+         (make-execution-request
+          :operation :work :backend-id :work :principal principal
+          :capability-token expired
+          :metadata '(:agent-id :agent-a :session-id "session-1")))))
+    (let ((revoked (issue-capability manager :id "cap-revoked" :subject :agent-a
+                                     :resource :work :actions '(:work))))
+      (revoke-capability manager revoked :reason "revoked for test")
+      (signals capability-revoked
+        (execute-with-service
+         service
+         (make-execution-request
+          :operation :work :backend-id :work :principal principal
+          :capability-token revoked
+          :metadata '(:agent-id :agent-a :session-id "session-1")))))
+    ;; Policy still applies on top of valid capability.
+    (register-policy manager
+                     (m32-policy :deny-work
+                                 (m32-policy-function :work
+                                                      (m32-deny-decision "no work"))))
+    (signals execution-security-denied
+      (execute-with-service
+       service
+       (make-execution-request
+        :operation :work :backend-id :work :principal principal
+        :capability-token capability
+        :metadata '(:agent-id :agent-a :session-id "session-1"))))
+    (remove-policy manager :deny-work)
+    ;; Second execution succeeds; third exceeds the backend execution budget
+    ;; before the handler runs.
+    (execute-with-service
+     service
+     (make-execution-request
+      :operation :work :backend-id :work :principal principal
+      :capability-token capability
+      :metadata '(:agent-id :agent-a :session-id "session-1")))
+    (is (= 2 calls))
+    (is (= 24 (getf (execution-usage-ledger-backend-usage ledger :work) :tokens)))
+    (is (= 1 (execution-usage-ledger-remaining ledger :work :tokens)))
+    (signals execution-budget-exceeded
+      (execute-with-service
+       service
+       (make-execution-request
+        :operation :work :backend-id :work :principal principal
+        :capability-token capability
+        :metadata '(:agent-id :agent-a :session-id "session-1"))))
+    (is (= 2 calls))
+    ;; A post-execution token overrun does not mutate ledger usage.
+    (let* ((small-ledger (make-execution-usage-ledger
+                          :default-limits '(:tokens 5)))
+           (small-service (make-execution-service
+                           :name "small-ledger" :usage-ledger small-ledger))
+           (small-calls 0))
+      (execution-service-register-backend
+       small-service
+       (make-function-execution-backend
+        :id :small :operations '(:work)
+        :handler (lambda (backend request)
+                   (declare (ignore backend request))
+                   (incf small-calls)
+                   (make-execution-result
+                    :backend-id :small :value :ok :resource-usage '(:tokens 10)))))
+      (signals execution-budget-exceeded
+        (execute-with-service
+         small-service (make-execution-request :operation :work :backend-id :small)))
+      (is (= 1 small-calls))
+      (is (= 0 (getf (execution-usage-ledger-backend-usage small-ledger :small)
+                     :tokens)))
+      (close-execution-service small-service))
+    (let ((health (execution-service-health service)))
+      (is (= 2 (getf (getf health :usage-ledger) :record-count))))
+    (close-execution-service service)))

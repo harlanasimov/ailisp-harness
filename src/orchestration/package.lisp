@@ -27,6 +27,13 @@
                 #:policy-decision-data
                 #:policy-decision-constraint
                 #:security-manager-name)
+  (:import-from #:lisp-harness.execution-protocol
+                #:<execution-usage-ledger>
+                #:execution-usage-ledger-records
+                #:execution-usage-ledger-agent-usage
+                #:execution-usage-ledger-principal-usage
+                #:execution-usage-ledger-snapshot
+                #:execution-result-usage)
   (:import-from #:lisp-harness.tools
                 #:<tool-executor>
                 #:make-tool-executor
@@ -835,6 +842,7 @@
    #:coordinator-security-manager
    #:coordinator-principal
    #:coordinator-budget-feedback
+   #:coordinator-execution-ledger
    #:coordinator-cancellation-token
    #:coordinator-handoffs
    #:coordinator-submit-task
@@ -1039,6 +1047,9 @@
    #:coordination-budget-feedback-agent-load
    #:coordination-budget-feedback-exhausted-p
    #:coordination-budget-feedback-snapshot
+   #:coordination-budget-feedback-sync-execution-ledger
+   #:coordination-budget-feedback-record-execution-result
+   #:coordinator-sync-execution-ledger
    #:evaluate-agent-selection-security
    #:authorize-agent-selection
    #:coordination-result-usage

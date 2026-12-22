@@ -2066,6 +2066,16 @@ worktree/local-process through registered backends while preserving telemetry;
 runtime installs manager/service and reports health. `:lisp-harness.m32` (250
 checks) and M32 architecture boundary checks pass; ADR-0085 records the design.
 
+RFC-0006 follow-up (complete): `capability.lisp` implements capability
+issue/register/validate/effective/delegate/revoke/expiry lifecycle with
+subject/resource/action/constraints and constrained delegation; execution
+requests accept capability tokens validated by the execution service.
+`ledger.lisp` implements `<execution-usage-ledger>` with per-backend budgets,
+principal/agent attribution, bounded records, portable data round-trips, and
+service integration; result metadata and cursor-based feedback sync connect
+backend usage to RFC-0005 selection/budget feedback. M32 suite now has 378
+checks; ADR-0090 records the design.
+
 ### M33 — Persistence, checkpoints, recovery, and leases (complete)
 
 Priority: P1. Depends on: M30, M29.
@@ -2207,8 +2217,8 @@ runs as `:interrupted`/`:recoverable-p`; group snapshots and blackboard
 artifact/version histories persist through `:agent-group`/`:blackboard`
 extension events with projection/restore across log serialization; tests cover
 permission denial, budget/token exhaustion, feedback-driven selection, recovery,
-and crash recovery. The M35 suite now has 760 checks; full gate baseline is
-9142 FiveAM checks (9140 pass, 2 opt-in live-provider skips).
+and crash recovery. The M35 suite now has 782 checks; full gate baseline is
+9306 FiveAM checks (9304 pass, 2 opt-in live-provider skips).
 
 ### M36 — Memory and knowledge subsystem (planned)
 
@@ -2304,9 +2314,9 @@ and data/execution recovery is verifiable without breaking single-node usage.
 - Advanced RFC-0001–RFC-0006 surface not yet implemented (for example
   per-request tool-choice control, incremental multimodal streaming deltas,
   Anthropic/Gemini adapters, distributed/multi-process coordination runs and
-  blackboards, execution-backend-level resource accounting beyond result usage
-  metadata, capability delegation, container/remote-worker/GPU execution
-  backends, and mandatory SQLite/PostgreSQL persistence); see
+  blackboards, shared/remote execution ledgers and OS-enforced quotas,
+  cryptographically signed/remote capabilities, container/remote-worker/GPU
+  execution backends, and mandatory SQLite/PostgreSQL persistence); see
   [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
 - Web UI and Desktop UI (terminal/TUI and protocol adapters come first;
   workbench read models are scheduled in M38).
