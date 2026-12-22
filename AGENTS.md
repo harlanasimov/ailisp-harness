@@ -70,7 +70,7 @@ documentation as part of the change.
 - Use one explicit package per module (`defpackage` with `#:` uninterned
   symbols), export only the public API, and qualify cross-module symbols
   instead of relying on accidental exports.
-- Follow existing naming conventions: `<class>`, `make-...`, `...-p`,
+- Follow existing naming conventions: lowercase kebab-case singular class nouns, `make-...`, `...-p`,
   `*special*`, `+constant+`, and `with-...`; prefer descriptive names over
   abbreviations.
 - Use Generic Functions for extensible behavior; document public package,

@@ -3,9 +3,9 @@
 (in-suite :ailh-llm-provider)
 
 (test provider-base-class-validates-id
-  (let ((provider (make-instance '<llm-provider> :id :test)))
+  (let ((provider (make-instance 'llm-provider :id :test)))
     (is (eq :test (provider-id provider))))
-  (signals type-error (make-instance '<llm-provider> :id nil)))
+  (signals type-error (make-instance 'llm-provider :id nil)))
 
 (test provider-registry-registration-and-lookup
   (let* ((alpha (make-fake-provider :id :alpha))
@@ -54,7 +54,7 @@
                                                 :completion-tokens 2)))))
          (request (make-test-request :model "m1"))
          (first (provider-complete provider request)))
-    (is (typep first '<completion-response>))
+    (is (typep first 'completion-response))
     (is (string= "first" (message-content (completion-response-message first))))
     (is (eq :stop (completion-response-finish-reason first)))
     (is (string= "m1" (completion-response-model first)))
@@ -127,15 +127,15 @@
                         :usage (list :prompt-tokens 1
                                      :completion-tokens 2)))))
          (stream (provider-stream provider (make-test-request))))
-    (is (typep stream '<llm-stream>))
+    (is (typep stream 'llm-stream))
     (multiple-value-bind (text finish usage events)
         (collect-llm-stream stream)
       (is (string= "Hello" text))
       (is (eq :stop finish))
       (is (= 3 (token-usage-total-tokens usage)))
       (is (= 3 (length events)))
-      (is (typep (first events) '<text-delta>))
-      (is (typep (third events) '<stream-finish>)))
+      (is (typep (first events) 'text-delta))
+      (is (typep (third events) 'stream-finish)))
     (is (null (llm-stream-next stream)))
     (let ((calls (fake-provider-calls provider)))
       (is (= 1 (length calls)))
@@ -178,8 +178,8 @@
                         :mid-error (list :kind :transient :message "boom")
                         :after 2))))
          (stream (provider-stream provider (make-test-request))))
-    (is (typep (llm-stream-next stream) '<text-delta>))
-    (is (typep (llm-stream-next stream) '<text-delta>))
+    (is (typep (llm-stream-next stream) 'text-delta))
+    (is (typep (llm-stream-next stream) 'text-delta))
     (handler-case
         (progn
           (llm-stream-next stream)

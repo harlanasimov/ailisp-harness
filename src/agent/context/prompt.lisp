@@ -3,7 +3,7 @@
 (defun %invalid-prompt (reason)
   (error 'invalid-prompt-section :reason reason))
 
-(defclass <prompt-section> ()
+(defclass prompt-section ()
   ((name :initarg :name
          :reader prompt-section-name)
    (content :initarg :content
@@ -23,7 +23,7 @@
     ((and content (symbolp content) (fboundp content)) (symbol-function content))
     (t nil)))
 
-(defmethod initialize-instance :after ((section <prompt-section>) &key)
+(defmethod initialize-instance :after ((section prompt-section) &key)
   (let ((name (prompt-section-name section))
         (content (prompt-section-content section))
         (cacheable (prompt-section-cacheable-p section))
@@ -44,8 +44,8 @@
           (slot-value section 'metadata) (copy-list metadata))))
 
 (defun make-prompt-section (&key name content (cacheable-p t) metadata)
-  "Create a validated <PROMPT-SECTION>."
-  (make-instance '<prompt-section>
+  "Create a validated PROMPT-SECTION."
+  (make-instance 'prompt-section
                  :name name
                  :content content
                  :cacheable-p cacheable-p
@@ -53,12 +53,12 @@
 
 (defun prompt-section-metadata (section)
   "Return a fresh copy of SECTION's metadata plist."
-  (check-type section <prompt-section>)
+  (check-type section prompt-section)
   (copy-list (%prompt-section-metadata section)))
 
 (defun prompt-section-resolve-text (section &optional context)
   "Resolve SECTION's text for CONTEXT, returning a string or NIL."
-  (check-type section <prompt-section>)
+  (check-type section prompt-section)
   (let ((content (prompt-section-content section)))
     (cond
       ((stringp content) content)
@@ -80,7 +80,7 @@
            :content (if (stringp content) content :dynamic)
            :cacheable-p (prompt-section-cacheable-p section)))))
 
-(defclass <prompt-section-registry> ()
+(defclass prompt-section-registry ()
   ((sections :initform '()
              :accessor %prompt-registry-sections)
    (notices :initform '()
@@ -90,17 +90,17 @@
           :accessor %prompt-registry-scope-slot))
   (:documentation "Ordered registry of prompt sections plus replacement/retirement notices.
 
-An optional <scope> layers :PROMPT contributions over local sections."))
+An optional scope layers :PROMPT contributions over local sections."))
 
 (defun prompt-registry-scope (registry)
-  "Return REGISTRY's attached <SCOPE>, or NIL."
-  (check-type registry <prompt-section-registry>)
+  "Return REGISTRY's attached SCOPE, or NIL."
+  (check-type registry prompt-section-registry)
   (%prompt-registry-scope-slot registry))
 
 (defun prompt-registry-attach-scope (registry scope)
   "Attach SCOPE to REGISTRY (when still unattached) and return REGISTRY."
-  (check-type registry <prompt-section-registry>)
-  (check-type scope <scope>)
+  (check-type registry prompt-section-registry)
+  (check-type scope scope)
   (when (prompt-registry-scope registry)
     (error 'invalid-prompt-registry
            :reason "Prompt registry already has an attached scope."))
@@ -112,24 +112,24 @@ An optional <scope> layers :PROMPT contributions over local sections."))
             :key #'prompt-section-name :test #'eq))
 
 (defun make-prompt-section-registry (&key sections scope)
-  "Create a <PROMPT-SECTION-REGISTRY> from optional ordered SECTIONS.
+  "Create a PROMPT-SECTION-REGISTRY from optional ordered SECTIONS.
 
 SCOPE, when supplied, layers :PROMPT contributions over local sections."
   (unless (%proper-list-p sections)
     (error 'invalid-prompt-registry
            :reason (format nil "Sections must be a proper list, got ~S." sections)))
-  (when (and scope (not (typep scope '<scope>)))
+  (when (and scope (not (typep scope 'scope)))
     (error 'invalid-prompt-registry
-           :reason (format nil "Prompt registry scope must be NIL or a <SCOPE>, got ~S."
+           :reason (format nil "Prompt registry scope must be NIL or a SCOPE, got ~S."
                            scope)))
-  (let ((registry (make-instance '<prompt-section-registry> :scope scope)))
+  (let ((registry (make-instance 'prompt-section-registry :scope scope)))
     (dolist (section sections registry)
       (prompt-registry-register registry section))))
 
 (defun %scoped-prompt-section (value name)
-  (unless (typep value '<prompt-section>)
+  (unless (typep value 'prompt-section)
     (error 'invalid-prompt-registry
-           :reason (format nil "Scoped :PROMPT contribution ~S is not a <PROMPT-SECTION>."
+           :reason (format nil "Scoped :PROMPT contribution ~S is not a PROMPT-SECTION."
                            name)))
   value)
 
@@ -138,7 +138,7 @@ SCOPE, when supplied, layers :PROMPT contributions over local sections."
 
 Scoped :PROMPT contributions override sections with the same name in place and
 append new sections in registration order."
-  (check-type registry <prompt-section-registry>)
+  (check-type registry prompt-section-registry)
   (let ((sections (copy-list (%prompt-registry-sections registry)))
         (scope (prompt-registry-scope registry)))
     (when scope
@@ -154,12 +154,12 @@ append new sections in registration order."
 
 (defun prompt-registry-notices (registry)
   "Return REGISTRY's section notices in chronological order as a fresh list."
-  (check-type registry <prompt-section-registry>)
+  (check-type registry prompt-section-registry)
   (mapcar #'copy-list (%prompt-registry-notices-slot registry)))
 
 (defun prompt-registry-clear-notices (registry)
   "Clear REGISTRY's notices and return REGISTRY."
-  (check-type registry <prompt-section-registry>)
+  (check-type registry prompt-section-registry)
   (setf (%prompt-registry-notices-slot registry) '())
   registry)
 
@@ -171,13 +171,13 @@ append new sections in registration order."
   "Append SECTION to REGISTRY and return SECTION.
 
 With :SCOPE supplied register a reversible :PROMPT contribution in that scope
-and return its <EFFECT> instead. Signals DUPLICATE-PROMPT-SECTION when the
+and return its EFFECT instead. Signals DUPLICATE-PROMPT-SECTION when the
 local name is already registered."
-  (check-type registry <prompt-section-registry>)
-  (check-type section <prompt-section>)
+  (check-type registry prompt-section-registry)
+  (check-type section prompt-section)
   (if scope
       (progn
-        (check-type scope <scope>)
+        (check-type scope scope)
         (scope-register scope :prompt (prompt-section-name section) section))
       (progn
         (when (%prompt-section-index registry (prompt-section-name section))
@@ -190,8 +190,8 @@ local name is already registered."
   "Replace an existing section with SECTION, preserving its order.
 
 Records a :REPLACED notice. Signals UNKNOWN-PROMPT-SECTION when absent."
-  (check-type registry <prompt-section-registry>)
-  (check-type section <prompt-section>)
+  (check-type registry prompt-section-registry)
+  (check-type section prompt-section)
   (let* ((sections (%prompt-registry-sections registry))
          (index (%prompt-section-index registry (prompt-section-name section))))
     (unless index
@@ -213,7 +213,7 @@ Records a :REPLACED notice. Signals UNKNOWN-PROMPT-SECTION when absent."
 
 (defun prompt-registry-retire (registry name &key reason)
   "Remove and return the section named NAME, recording a :RETIRED notice."
-  (check-type registry <prompt-section-registry>)
+  (check-type registry prompt-section-registry)
   (let* ((sections (%prompt-registry-sections registry))
          (index (%prompt-section-index registry name)))
     (unless index
@@ -233,7 +233,7 @@ Records a :REPLACED notice. Signals UNKNOWN-PROMPT-SECTION when absent."
   "Return the section named NAME, or NIL when absent.
 
 Scoped :PROMPT contributions override local sections."
-  (check-type registry <prompt-section-registry>)
+  (check-type registry prompt-section-registry)
   (let ((scope (prompt-registry-scope registry)))
     (if scope
         (multiple-value-bind (value found-p)
@@ -245,7 +245,7 @@ Scoped :PROMPT contributions override local sections."
         (let ((index (%prompt-section-index registry name)))
           (and index (nth index (%prompt-registry-sections registry)))))))
 
-(defclass <prompt-snapshot> ()
+(defclass prompt-snapshot ()
   ((sections :initarg :sections
              :reader %prompt-snapshot-sections)
    (text :initarg :text
@@ -261,7 +261,7 @@ section metadata, and notices so dynamic content changes invalidate caches."))
 
 (defun prompt-snapshot-sections (snapshot)
   "Return SNAPSHOT's section records as fresh plists."
-  (check-type snapshot <prompt-snapshot>)
+  (check-type snapshot prompt-snapshot)
   (mapcar (lambda (entry)
             (let ((copy (copy-list entry)))
               (when (getf copy :metadata)
@@ -272,12 +272,12 @@ section metadata, and notices so dynamic content changes invalidate caches."))
 
 (defun prompt-snapshot-notices (snapshot)
   "Return SNAPSHOT's notices as fresh plists."
-  (check-type snapshot <prompt-snapshot>)
+  (check-type snapshot prompt-snapshot)
   (mapcar #'copy-list (%prompt-snapshot-notices snapshot)))
 
 (defun render-prompt-snapshot (registry &optional context)
-  "Resolve REGISTRY for CONTEXT and return an immutable <PROMPT-SNAPSHOT>."
-  (check-type registry <prompt-section-registry>)
+  "Resolve REGISTRY for CONTEXT and return an immutable PROMPT-SNAPSHOT."
+  (check-type registry prompt-section-registry)
   (let ((sections '())
         (texts '()))
     (dolist (section (%prompt-registry-sections registry))
@@ -310,19 +310,19 @@ section metadata, and notices so dynamic content changes invalidate caches."))
                                                     :metadata (getf entry :metadata)))
                                             sections)
                           :notices notices))))
-      (make-instance '<prompt-snapshot>
+      (make-instance 'prompt-snapshot
                      :sections sections
                      :text text
                      :digest digest
                      :notices notices))))
 
 (defun assemble-prompt (registry &optional context)
-  "Render REGISTRY into a <PROMPT-SNAPSHOT> for CONTEXT."
+  "Render REGISTRY into a PROMPT-SNAPSHOT for CONTEXT."
   (render-prompt-snapshot registry context))
 
 (defun prompt-snapshot-message (snapshot &key (role :system))
-  "Build a <MESSAGE> carrying SNAPSHOT's assembled text, or NIL when empty."
-  (check-type snapshot <prompt-snapshot>)
+  "Build a MESSAGE carrying SNAPSHOT's assembled text, or NIL when empty."
+  (check-type snapshot prompt-snapshot)
   (unless (member role '(:system :developer :user) :test #'eq)
     (error 'invalid-prompt-registry
            :reason (format nil "Prompt message role must be :SYSTEM, :DEVELOPER, or :USER, got ~S."
@@ -332,20 +332,20 @@ section metadata, and notices so dynamic content changes invalidate caches."))
       (make-message role text))))
 
 (defconstant +prompt-registry-context-key+ :prompt-registry
-  "Context key for the default <PROMPT-SECTION-REGISTRY>.")
+  "Context key for the default PROMPT-SECTION-REGISTRY.")
 
 (defun install-prompt-registry (context registry)
   "Install REGISTRY in CONTEXT under +PROMPT-REGISTRY-CONTEXT-KEY+ and return REGISTRY."
-  (check-type context <context>)
-  (check-type registry <prompt-section-registry>)
+  (check-type context context)
+  (check-type registry prompt-section-registry)
   (context-set context +prompt-registry-context-key+ registry))
 
 (defun context-prompt-registry (context)
   "Return the prompt registry installed in CONTEXT."
-  (check-type context <context>)
+  (check-type context context)
   (let ((registry (context-get context +prompt-registry-context-key+)))
-    (unless (typep registry '<prompt-section-registry>)
+    (unless (typep registry 'prompt-section-registry)
       (error 'invalid-prompt-registry
-             :reason (format nil "Context entry ~S is ~S, not a <PROMPT-SECTION-REGISTRY>."
+             :reason (format nil "Context entry ~S is ~S, not a PROMPT-SECTION-REGISTRY."
                              +prompt-registry-context-key+ registry)))
     registry))

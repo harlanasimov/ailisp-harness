@@ -5,7 +5,7 @@
 (defparameter +workflow-activity-kinds+
   '(:agent :handler :timer :signal :approval))
 
-(defclass <workflow-activity> ()
+(defclass workflow-activity ()
   ((id :initarg :id :reader workflow-activity-id)
    (description :initarg :description :initform "" :reader workflow-activity-description)
    (kind :initarg :kind :initform :agent :reader workflow-activity-kind)
@@ -48,7 +48,7 @@
                                     retry-if timeout compensation skill-id
                                     max-turns output-parser metadata due-at
                                     signal-id approval-id run-after-skip-p output)
-  "Create and validate a <WORKFLOW-ACTIVITY>."
+  "Create and validate a WORKFLOW-ACTIVITY."
   (flet ((invalid (reason) (%activity-invalid reason)))
     (unless (and id (symbolp id))
       (invalid (format nil "Activity id must be a non-NIL symbol, got ~S." id)))
@@ -108,7 +108,7 @@
             (%normalize-workflow-output-parser output-parser)))
       (when (and (eq kind :handler) (null normalized-handler))
         (invalid "Handler activities require a callable :HANDLER."))
-      (make-instance '<workflow-activity>
+      (make-instance 'workflow-activity
                      :id id
                      :description description
                      :kind kind
@@ -136,37 +136,37 @@
 
 (defun workflow-activity-handler (activity)
   "Return ACTIVITY's handler function."
-  (check-type activity <workflow-activity>)
+  (check-type activity workflow-activity)
   (%workflow-activity-handler activity))
 
 (defun workflow-activity-depends-on (activity)
   "Return a fresh copy of ACTIVITY's dependency list."
-  (check-type activity <workflow-activity>)
+  (check-type activity workflow-activity)
   (copy-list (%workflow-activity-depends-on activity)))
 
 (defun workflow-activity-condition (activity)
   "Return ACTIVITY's condition function."
-  (check-type activity <workflow-activity>)
+  (check-type activity workflow-activity)
   (%workflow-activity-condition activity))
 
 (defun workflow-activity-retry-if (activity)
   "Return ACTIVITY's retry predicate function."
-  (check-type activity <workflow-activity>)
+  (check-type activity workflow-activity)
   (%workflow-activity-retry-if activity))
 
 (defun workflow-activity-compensation (activity)
   "Return ACTIVITY's compensation function."
-  (check-type activity <workflow-activity>)
+  (check-type activity workflow-activity)
   (%workflow-activity-compensation activity))
 
 (defun workflow-activity-output-parser (activity)
   "Return ACTIVITY's output parser function."
-  (check-type activity <workflow-activity>)
+  (check-type activity workflow-activity)
   (%workflow-activity-output-parser activity))
 
 (defun workflow-activity-metadata (activity)
   "Return a fresh copy of ACTIVITY's metadata plist."
-  (check-type activity <workflow-activity>)
+  (check-type activity workflow-activity)
   (%copy-data (%workflow-activity-metadata activity)))
 
 (defun %activity-canonical-data (activity)
@@ -192,7 +192,7 @@
         :run-after-skip-p (workflow-activity-run-after-skip-p activity)
         :output (workflow-activity-output activity)))
 
-(defclass <workflow-version> ()
+(defclass workflow-version ()
   ((id :initarg :id :reader workflow-version-id)
    (version :initarg :version :reader workflow-version-version)
    (description :initarg :description :initform ""
@@ -244,7 +244,7 @@
         :parallel-p (workflow-version-parallel-p workflow-version)
         :max-parallel (workflow-version-max-parallel workflow-version)))
 
-(defmethod initialize-instance :after ((workflow-version <workflow-version>) &key)
+(defmethod initialize-instance :after ((workflow-version workflow-version) &key)
   (let ((id (workflow-version-id workflow-version))
         (version (workflow-version-version workflow-version))
         (description (workflow-version-description workflow-version))
@@ -262,10 +262,10 @@
        (format nil "Workflow version description must be a string, got ~S." description)))
     (unless (and (%proper-list-p activities)
                  activities
-                 (every (lambda (activity) (typep activity '<workflow-activity>))
+                 (every (lambda (activity) (typep activity 'workflow-activity))
                         activities))
       (%workflow-version-invalid
-       "Workflow version activities must be a non-empty list of <WORKFLOW-ACTIVITY>."))
+       "Workflow version activities must be a non-empty list of WORKFLOW-ACTIVITY."))
     (unless (or (null max-turns) (and (integerp max-turns) (plusp max-turns)))
       (%workflow-version-invalid
        (format nil "Workflow version max turns must be NIL or a positive integer, got ~S."
@@ -313,7 +313,7 @@
                                    activities metadata max-turns
                                    parallel-p (max-parallel 1))
   "Create an immutable, versioned workflow activity graph."
-  (make-instance '<workflow-version>
+  (make-instance 'workflow-version
                  :id id
                  :version version
                  :description description
@@ -325,35 +325,35 @@
 
 (defun workflow-version-activities (workflow-version)
   "Return a fresh list of WORKFLOW-VERSION's activities."
-  (check-type workflow-version <workflow-version>)
+  (check-type workflow-version workflow-version)
   (copy-list (%workflow-version-activities workflow-version)))
 
 (defun workflow-version-metadata (workflow-version)
   "Return a fresh copy of WORKFLOW-VERSION's metadata plist."
-  (check-type workflow-version <workflow-version>)
+  (check-type workflow-version workflow-version)
   (%copy-data (%workflow-version-metadata workflow-version)))
 
 (defun workflow-version-activity (workflow-version activity-id)
   "Return the activity ACTIVITY-ID in WORKFLOW-VERSION, or NIL."
-  (check-type workflow-version <workflow-version>)
+  (check-type workflow-version workflow-version)
   (find activity-id (%workflow-version-activities workflow-version)
         :key #'workflow-activity-id :test #'eq))
 
 (defun workflow-version-activity-count (workflow-version)
   "Return the number of activities in WORKFLOW-VERSION."
-  (check-type workflow-version <workflow-version>)
+  (check-type workflow-version workflow-version)
   (length (%workflow-version-activities workflow-version)))
 
 (defun workflow-version-pin (workflow-version)
   "Return the immutable pin plist for WORKFLOW-VERSION."
-  (check-type workflow-version <workflow-version>)
+  (check-type workflow-version workflow-version)
   (list :workflow-id (workflow-version-id workflow-version)
         :version (workflow-version-version workflow-version)
         :content-hash (workflow-version-content-hash workflow-version)))
 
 (defun workflow-version-data (workflow-version)
   "Return a portable representation of WORKFLOW-VERSION for verification."
-  (check-type workflow-version <workflow-version>)
+  (check-type workflow-version workflow-version)
   (append (%workflow-version-canonical-data workflow-version)
           (list :content-hash (workflow-version-content-hash workflow-version))))
 
@@ -422,14 +422,14 @@
 
 (defun workflow-version-valid-p (workflow-version)
   "Return true when WORKFLOW-VERSION's content hash matches its content."
-  (and (typep workflow-version '<workflow-version>)
+  (and (typep workflow-version 'workflow-version)
        (string= (workflow-version-content-hash workflow-version)
                 (%orchestration-digest
                  (%workflow-version-canonical-data workflow-version)))))
 
 ;;; Workflow version registry
 
-(defclass <workflow-version-registry> ()
+(defclass workflow-version-registry ()
   ((entries :initform (make-hash-table :test #'equal)
             :reader %workflow-version-registry-entries)
    (versions :initform (make-hash-table :test #'eq)
@@ -441,14 +441,14 @@
 
 (defun make-workflow-version-registry (&key workflows)
   "Create a workflow version registry seeded with WORKFLOWS."
-  (let ((registry (make-instance '<workflow-version-registry>)))
+  (let ((registry (make-instance 'workflow-version-registry)))
     (dolist (workflow workflows registry)
       (workflow-version-register registry workflow))))
 
 (defun workflow-version-register (registry workflow-version)
   "Register WORKFLOW-VERSION, allowing idempotent identical re-registration."
-  (check-type registry <workflow-version-registry>)
-  (check-type workflow-version <workflow-version>)
+  (check-type registry workflow-version-registry)
+  (check-type workflow-version workflow-version)
   (let ((id (workflow-version-id workflow-version))
         (version (workflow-version-version workflow-version)))
     (with-lock ((%workflow-version-registry-lock registry))
@@ -473,7 +473,7 @@
 
 (defun workflow-version-find (registry id &key version)
   "Return WORKFLOW-VERSION for ID and VERSION (default latest)."
-  (check-type registry <workflow-version-registry>)
+  (check-type registry workflow-version-registry)
   (with-lock ((%workflow-version-registry-lock registry))
     (let* ((versions (gethash id (%workflow-version-registry-versions registry)))
            (effective
@@ -489,13 +489,13 @@
 
 (defun workflow-version-registry-versions (registry id)
   "Return registered versions for ID in registration order."
-  (check-type registry <workflow-version-registry>)
+  (check-type registry workflow-version-registry)
   (with-lock ((%workflow-version-registry-lock registry))
     (copy-list (gethash id (%workflow-version-registry-versions registry)))))
 
 (defun workflow-version-registry-ids (registry)
   "Return workflow ids in first-registration order."
-  (check-type registry <workflow-version-registry>)
+  (check-type registry workflow-version-registry)
   (let ((seen '()))
     (with-lock ((%workflow-version-registry-lock registry))
       (dolist (key (%workflow-version-registry-order registry) (nreverse seen))
@@ -504,7 +504,7 @@
 
 (defun workflow-version-registry-remove (registry id &key version)
   "Remove ID (or only VERSION) from REGISTRY and return removed workflows."
-  (check-type registry <workflow-version-registry>)
+  (check-type registry workflow-version-registry)
   (with-lock ((%workflow-version-registry-lock registry))
     (let ((removed '()))
       (dolist (key (copy-list (%workflow-version-registry-order registry)))

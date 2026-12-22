@@ -25,7 +25,7 @@ A plugin in status :REGISTERED or :STOPPED is accepted; a previously stopped
 plugin is initialized again before starting. Required dependencies must already
 be started. Return the plugin on success. If initialize or start fails, remove
 nothing and re-signal the plugin's condition."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:running) 'kernel-start-plugin)
   (let ((plugin (%require-plugin kernel plugin-id)))
     (%ensure-plugin-status plugin '(:registered :stopped) 'kernel-start-plugin)
@@ -63,9 +63,9 @@ nothing and re-signal the plugin's condition."
 Return a deterministic resolution plan plist. Does not change plugin status or
 run startup lifecycle methods. RUN-RESOLVER controls whether PLUGIN-RESOLVE is
 invoked."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-resolve-plugin)
-  (let ((plugin (if (typep plugin-or-id '<plugin>)
+  (let ((plugin (if (typep plugin-or-id 'plugin)
                     plugin-or-id
                     (%require-plugin kernel plugin-or-id))))
     (%ensure-plugin-runtime-compatible plugin)
@@ -96,8 +96,8 @@ invoked."
 PLUGIN must be in status :NEW. Resolution runs compatibility/dependency checks
 and PLUGIN-RESOLVE; PLUGIN-INSTALL runs before registration. Registration keeps
 the existing KERNEL-REGISTER-PLUGIN status semantics (:REGISTERED)."
-  (check-type kernel <kernel>)
-  (check-type plugin <plugin>)
+  (check-type kernel kernel)
+  (check-type plugin plugin)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-install-plugin)
   (%ensure-plugin-status plugin '(:new) 'kernel-install-plugin)
   (handler-case
@@ -115,7 +115,7 @@ the existing KERNEL-REGISTER-PLUGIN status semantics (:REGISTERED)."
 
 The final status is :DISPOSED. Rejected with PLUGIN-HAS-DEPENDENTS when other
 registered plugins depend on it."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-dispose-plugin)
   (let* ((plugin (%require-plugin kernel plugin-id))
          (context (kernel-context kernel)))
@@ -142,7 +142,7 @@ registered plugins depend on it."
 
 Calls PLUGIN-HEALTH for each selected plugin and isolates errors as
 :UNHEALTHY entries."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (let* ((plugins (if plugin-id
                       (list (%require-plugin kernel plugin-id))
                       (%kernel-plugins kernel)))
@@ -170,8 +170,8 @@ The new plugin version must be strictly greater than FROM-VERSION (or the
 current plugin version). PLUGIN-UPGRADE (which defaults to PLUGIN-MIGRATE) runs
 before transactional replacement; migration failures leave the old plugin
 untouched."
-  (check-type kernel <kernel>)
-  (check-type new-plugin <plugin>)
+  (check-type kernel kernel)
+  (check-type new-plugin plugin)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-upgrade-plugin)
   (let* ((old-plugin (%require-plugin kernel plugin-id))
          (effective-from (or from-version (plugin-version old-plugin)))
@@ -205,7 +205,7 @@ The plugin remains registered with status :STOPPED and can later be started
 again with KERNEL-START-PLUGIN or removed with KERNEL-UNLOAD-PLUGIN. Stopping
 is rejected with PLUGIN-HAS-DEPENDENTS when another started or initialized
 plugin requires this plugin. Return the plugin on success."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:running) 'kernel-stop-plugin)
   (let ((plugin (%require-plugin kernel plugin-id)))
     (%ensure-plugin-status plugin '(:initialized :started) 'kernel-stop-plugin)
@@ -223,7 +223,7 @@ in another kernel. Unloading is rejected with PLUGIN-HAS-DEPENDENTS when any
 other registered plugin requires this plugin. Plugin contributions/effects are
 disposed after a successful stop; if stopping fails, the context snapshot is
 restored and the plugin remains registered in its previous active status."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-unload-plugin)
   (let* ((plugin (%require-plugin kernel plugin-id))
          (context (kernel-context kernel))
@@ -294,8 +294,8 @@ and restarted, the old context snapshot is restored, and PLUGIN-REPLACE-ERROR
 is signaled with the new failure as cause. The old plugin ends :UNREGISTERED on
 commit; on rollback it is restored to :STARTED (or :FAILED if rollback restart
 fails). Transaction records are available through KERNEL-TRANSACTIONS."
-  (check-type kernel <kernel>)
-  (check-type new-plugin <plugin>)
+  (check-type kernel kernel)
+  (check-type new-plugin plugin)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-replace-plugin)
   (let ((old-plugin (%require-plugin kernel plugin-id)))
     (unless (eq (plugin-id new-plugin) plugin-id)

@@ -34,7 +34,7 @@
           for required-p = (member name required :test #'string=)
           for default-present = (%schema-default-present-p subschema)
           for default-value = (and default-present
-                                   (%json->cl-default
+                                   (%json-to-cl-default
                                     (json-object-get subschema "default")))
           collect
           (progn
@@ -52,8 +52,8 @@
                       (list :default default-value))))))))
 
 (defun mcp-tool-definition (remote-tool &key (timeout +integration-default-timeout+))
-  "Create a normal <TOOL-DEFINITION> for discovered MCP REMOTE-TOOL."
-  (check-type remote-tool <mcp-remote-tool>)
+  "Create a normal TOOL-DEFINITION for discovered MCP REMOTE-TOOL."
+  (check-type remote-tool mcp-remote-tool)
   (let* ((server-id (mcp-remote-tool-server-id remote-tool))
          (read-only (mcp-remote-tool-read-only-p remote-tool))
          (parameters (%mcp-parameters-from-schema
@@ -69,9 +69,9 @@
      :side-effect-p (not read-only))))
 
 (defun mcp-tool-permission (config remote-tool &optional (tool-id nil))
-  "Create the <TOOL-PERMISSION> declaration for an MCP REMOTE-TOOL."
-  (check-type config <mcp-server-config>)
-  (check-type remote-tool <mcp-remote-tool>)
+  "Create the TOOL-PERMISSION declaration for an MCP REMOTE-TOOL."
+  (check-type config mcp-server-config)
+  (check-type remote-tool mcp-remote-tool)
   (let* ((id (or tool-id (mcp-tool-id (mcp-remote-tool-server-id remote-tool)
                                       (mcp-remote-tool-name remote-tool))))
          (read-only (mcp-remote-tool-read-only-p remote-tool))
@@ -113,7 +113,7 @@
             :keyword)))
 
 (defun mcp-instructions-section (server-id instructions)
-  "Create a <PROMPT-SECTION> carrying MCP server instructions."
+  "Create a PROMPT-SECTION carrying MCP server instructions."
   (check-type server-id string)
   (unless (stringp instructions)
     (error 'invalid-integration-config
@@ -125,7 +125,7 @@
    :metadata (list :mcp-server server-id
                    :source :mcp-server-instructions)))
 
-(defclass <mcp-manager> ()
+(defclass mcp-manager ()
   ((configs :initform (make-hash-table :test #'equal)
             :reader %mcp-manager-configs)
    (server-order :initform '() :accessor %mcp-manager-server-order)
@@ -171,7 +171,7 @@
 
 (defun %coerce-mcp-config (config)
   (cond
-    ((typep config '<mcp-server-config>) config)
+    ((typep config 'mcp-server-config) config)
     ((%plist-p config)
      (handler-case
          (apply #'make-mcp-server-config config)
@@ -180,24 +180,24 @@
          (error 'invalid-integration-config
                 :reason (format nil "Invalid MCP server configuration: ~A" condition)))))
     (t (error 'invalid-integration-config
-              :reason "MCP server configuration must be an <MCP-SERVER-CONFIG> or plist."))))
+              :reason "MCP server configuration must be an MCP-SERVER-CONFIG or plist."))))
 
 (defun make-mcp-manager (&key servers http-transport prompt-registry prompt-scope
                                sampling-handler elicitation-handler)
-  "Create an <MCP-MANAGER> with optional initial server configurations."
-  (when (and http-transport (not (typep http-transport '<http-transport>)))
+  "Create an MCP-MANAGER with optional initial server configurations."
+  (when (and http-transport (not (typep http-transport 'http-transport)))
     (error 'invalid-integration-config
-           :reason "MCP manager :HTTP-TRANSPORT must be NIL or an <HTTP-TRANSPORT>."))
-  (when (and prompt-registry (not (typep prompt-registry '<prompt-section-registry>)))
+           :reason "MCP manager :HTTP-TRANSPORT must be NIL or an HTTP-TRANSPORT."))
+  (when (and prompt-registry (not (typep prompt-registry 'prompt-section-registry)))
     (error 'invalid-integration-config
-           :reason "MCP manager :PROMPT-REGISTRY must be NIL or a <PROMPT-SECTION-REGISTRY>."))
+           :reason "MCP manager :PROMPT-REGISTRY must be NIL or a PROMPT-SECTION-REGISTRY."))
   (when (and sampling-handler (not (functionp sampling-handler)))
     (error 'invalid-integration-config
            :reason "MCP manager :SAMPLING-HANDLER must be NIL or a function."))
   (when (and elicitation-handler (not (functionp elicitation-handler)))
     (error 'invalid-integration-config
            :reason "MCP manager :ELICITATION-HANDLER must be NIL or a function."))
-  (let ((manager (make-instance '<mcp-manager>
+  (let ((manager (make-instance 'mcp-manager
                                 :http-transport http-transport
                                 :prompt-registry prompt-registry
                                 :prompt-scope prompt-scope
@@ -208,7 +208,7 @@
 
 (defun mcp-manager-register-server (manager config)
   "Register an MCP server configuration and return the configuration."
-  (check-type manager <mcp-manager>)
+  (check-type manager mcp-manager)
   (let ((config (%coerce-mcp-config config)))
     (%with-mcp-manager-lock (manager)
       (let ((id (mcp-server-config-id config)))
@@ -224,7 +224,7 @@
 
 (defun mcp-manager-config (manager server-id)
   "Return the registered MCP config for SERVER-ID, or signal MCP-UNKNOWN-SERVER."
-  (check-type manager <mcp-manager>)
+  (check-type manager mcp-manager)
   (let ((id (cond ((stringp server-id) server-id)
                   ((symbolp server-id) (string-downcase (symbol-name server-id)))
                   (t server-id))))
@@ -238,7 +238,7 @@
 
 (defun mcp-manager-client (manager server-id)
   "Return the active MCP client for SERVER-ID, or NIL."
-  (check-type manager <mcp-manager>)
+  (check-type manager mcp-manager)
   (let ((id (cond ((stringp server-id) server-id)
                   ((symbolp server-id) (string-downcase (symbol-name server-id)))
                   (t server-id))))
@@ -251,7 +251,7 @@
 
 (defun mcp-manager-set-roots (manager server-id roots &key cancellation-token timeout)
   "Replace MCP roots on the active client for SERVER-ID and notify the server."
-  (check-type manager <mcp-manager>)
+  (check-type manager mcp-manager)
   (mcp-manager-config manager server-id)
   (let ((client (mcp-manager-client manager server-id)))
     (unless client
@@ -264,7 +264,7 @@
 
 (defun mcp-manager-tools (manager &optional server-id)
   "Return manager tool ids in registration order, optionally filtered by server."
-  (check-type manager <mcp-manager>)
+  (check-type manager mcp-manager)
   (%with-mcp-manager-lock (manager)
     (let ((ids (copy-list (%mcp-manager-tool-order manager))))
       (if server-id
@@ -448,7 +448,7 @@
                         (make-json-object
                          (list (cons "notifications"
                                      (make-json-array
-                                      (mapcar #'%data->json notifications)))
+                                      (mapcar #'%data-to-json notifications)))
                                (cons "count" (length notifications))))))))
                  permission :kind :notification-poll))))))
 
@@ -560,7 +560,7 @@
                       (resources (mcp-client-list-resources client
                                                             :cancellation-token token
                                                             :timeout timeout)))
-                 (%encode-json (%data->json resources)))))
+                 (%encode-json (%data-to-json resources)))))
            list-perm :kind :resource-list)
           (%mcp-register-tool
            manager server-id read-id read-def
@@ -586,7 +586,7 @@
      manager server-id tool-id definition
      (lambda (arguments execution-context)
        (let ((*mcp-active-execution-context* execution-context))
-         (let* ((json-args (%tool-args->json arguments schema))
+         (let* ((json-args (%tool-args-to-json arguments schema))
                 (token (tool-execution-context-cancellation-token execution-context))
                 (timeout (or (tool-execution-context-timeout execution-context)
                              (mcp-server-config-timeout config))))
@@ -640,7 +640,7 @@
 
 (defun mcp-manager-load-server (manager server-id)
   "Connect to SERVER-ID, negotiate MCP, discover/filter tools, and install them."
-  (check-type manager <mcp-manager>)
+  (check-type manager mcp-manager)
   (let ((config (mcp-manager-config manager server-id))
         (normalized (cond ((stringp server-id) server-id)
                           ((symbolp server-id) (string-downcase (symbol-name server-id)))
@@ -708,12 +708,12 @@
 Eager servers are initialized and have tools installed. Lazy servers expose a
 mcp__<server>__load_tools on-demand loader tool. Per-server errors are recorded
 in diagnostics rather than aborting other servers."
-  (check-type manager <mcp-manager>)
-  (check-type registry <tool-registry>)
-  (check-type executor <tool-executor>)
-  (when (and scope (not (typep scope '<scope>)))
+  (check-type manager mcp-manager)
+  (check-type registry tool-registry)
+  (check-type executor tool-executor)
+  (when (and scope (not (typep scope 'scope)))
     (error 'invalid-integration-config
-           :reason "MCP manager :SCOPE must be NIL or a <SCOPE>."))
+           :reason "MCP manager :SCOPE must be NIL or a SCOPE."))
   (%with-mcp-manager-lock (manager)
     (setf (%mcp-manager-registry manager) registry
           (%mcp-manager-executor manager) executor
@@ -736,7 +736,7 @@ in diagnostics rather than aborting other servers."
 
 (defun mcp-manager-close (manager)
   "Close all active MCP clients managed by MANAGER."
-  (check-type manager <mcp-manager>)
+  (check-type manager mcp-manager)
   (%with-mcp-manager-lock (manager)
     (maphash (lambda (server-id client)
                (declare (ignore server-id))
@@ -751,7 +751,7 @@ in diagnostics rather than aborting other servers."
 
 (defun mcp-manager-diagnostics (manager)
   "Return deterministic per-server diagnostics plists."
-  (check-type manager <mcp-manager>)
+  (check-type manager mcp-manager)
   (%with-mcp-manager-lock (manager)
     (loop for server-id in (%mcp-manager-server-order manager)
           for config = (gethash server-id (%mcp-manager-configs manager))

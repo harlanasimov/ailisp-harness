@@ -7,9 +7,9 @@
   (:import-from #:ailh-kernel
                 #:harness-error)
   (:import-from #:ailh-llm
-                #:<image-block>
+                #:image-block
                 #:make-image-block
-                #:<file-block>
+                #:file-block
                 #:make-file-block)
   (:import-from #:ailh-platform
                 #:make-lock
@@ -38,7 +38,7 @@
    #:supported-image-media-type-p
    #:media-type-from-filename
    ;; Attachment model and store
-   #:<attachment>
+   #:attachment
    #:make-attachment
    #:attachment-id
    #:attachment-kind
@@ -52,7 +52,7 @@
    #:attachment-descriptor
    #:attachment-image-p
    #:attachment-file-p
-   #:<attachment-store>
+   #:attachment-store
    #:make-attachment-store
    #:attachment-store-directory
    #:attachment-store-max-files
@@ -70,5 +70,5 @@
    #:attachment-store-ingest-file
    #:attachment-store-clear
    ;; Content-block adapters
-   #:attachment->image-block
-   #:attachment->file-block))
+   #:attachment-to-image-block
+   #:attachment-to-file-block))

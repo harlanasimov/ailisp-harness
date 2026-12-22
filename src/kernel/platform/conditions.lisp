@@ -36,4 +36,5 @@
   (:documentation "Signaled for invalid platform primitive arguments."))
 
 (defun invalid-platform-argument (reason)
+  "Signal an invalid platform argument error with REASON."
   (error 'invalid-platform-argument :reason reason))

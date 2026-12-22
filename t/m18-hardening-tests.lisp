@@ -64,20 +64,20 @@
       (session-handle-close handle)))
   session-directory)
 
-(defclass <m18-mock-transport> (<http-transport>)
+(defclass m18-mock-transport (http-transport)
   ((requests :initform nil :accessor m18-transport-requests)
    (status :initarg :status :initform 200 :accessor m18-transport-status)
    (body :initarg :body :initform "{}" :accessor m18-transport-body)
    (fail-p :initarg :fail-p :initform nil :accessor m18-transport-fail-p)))
 
-(defmethod http-transport-send ((transport <m18-mock-transport>) request)
+(defmethod http-transport-send ((transport m18-mock-transport) request)
   (push request (m18-transport-requests transport))
   (when (m18-transport-fail-p transport)
     (error 'http-transport-error
            :kind :connection
            :url (http-request-url request)
            :message "synthetic OTLP transport failure"))
-  (make-instance '<http-response>
+  (make-instance 'http-response
                  :status (m18-transport-status transport)
                  :headers '(("Content-Type" . "application/json"))
                  :body (m18-transport-body transport)
@@ -298,7 +298,7 @@
 (test m18-otlp-exporter-payload-batching-headers-and-errors
   (let* ((fixture (load-session-fixture (m18-fixture-path)))
          (events (session-log-events (session-fixture-log fixture)))
-         (transport (make-instance '<m18-mock-transport>))
+         (transport (make-instance 'm18-mock-transport))
          (exporter (make-otlp-exporter
                     :endpoint "http://collector.invalid/v1/logs"
                     :headers '(("X-Mock" . "yes"))
@@ -350,13 +350,13 @@
       (otlp-export-session-log
        (make-otlp-exporter
         :endpoint "http://collector.invalid"
-        :transport (make-instance '<m18-mock-transport> :status 500 :body "boom"))
+        :transport (make-instance 'm18-mock-transport :status 500 :body "boom"))
        (session-fixture-log fixture)))
     (signals otlp-export-error
       (otlp-export-session-log
        (make-otlp-exporter
         :endpoint "http://collector.invalid"
-        :transport (make-instance '<m18-mock-transport> :fail-p t))
+        :transport (make-instance 'm18-mock-transport :fail-p t))
        (session-fixture-log fixture)))))
 
 ;;; CLI projection/search/errors/diagnostics/export and version metadata

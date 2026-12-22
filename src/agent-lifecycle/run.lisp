@@ -3,7 +3,7 @@
 ;;; Portable message data
 
 (defun %tool-call-data (tool-call)
-  (check-type tool-call <tool-call>)
+  (check-type tool-call tool-call)
   (list :id (tool-call-id tool-call)
         :name (tool-call-name tool-call)
         :arguments (%copy-data (tool-call-arguments tool-call))))
@@ -19,7 +19,7 @@
 (defun agent-lifecycle-messages-data (messages)
   "Convert MESSAGES into a portable list of message plists."
   (mapcar (lambda (message)
-            (check-type message <message>)
+            (check-type message message)
             (list :role (message-role message)
                   :content (message-content message)
                   :tool-calls (mapcar #'%tool-call-data
@@ -29,7 +29,7 @@
           messages))
 
 (defun agent-lifecycle-messages-from-data (data)
-  "Convert portable message plists DATA into <MESSAGE> instances."
+  "Convert portable message plists DATA into MESSAGE instances."
   (unless (listp data)
     (error 'agent-lifecycle-recovery-error
            :reason "Stored message data must be a list."))
@@ -47,26 +47,28 @@
           data))
 
 (defun agent-run-result-data (result)
-  "Return a safe portable plist summary of <AGENT-RUN-RESULT> RESULT."
+  "Return a safe portable plist summary of AGENT-RUN-RESULT RESULT."
   (when result
     (list :stop-reason (agent-run-result-stop-reason result)
           :turns (agent-run-result-turns result)
           :final-message
           (let ((message (agent-run-result-final-message result)))
-            (and (typep message '<message>)
+            (and (typep message 'message)
                  (list :role (message-role message)
                        :content (message-content message)))))))
 
 (defun agent-run-paused-p (run)
-  (check-type run <agent-run>)
+  "Return true when RUN is paused."
+  (check-type run agent-run)
   (eq (agent-run-status run) :paused))
 
 (defun agent-run-completed-p (run)
-  (check-type run <agent-run>)
+  "Return true when RUN has completed."
+  (check-type run agent-run)
   (eq (agent-run-status run) :completed))
 
 (defun agent-lifecycle-build-resume-log (messages)
-  "Build a fresh session log seeded with <MESSAGE> instances MESSAGES."
+  "Build a fresh session log seeded with MESSAGE instances MESSAGES."
   (let ((log (make-session-log)))
     (dolist (message messages)
       (session-log-append log
@@ -111,7 +113,7 @@
                                   &key prompt event-log messages
                                     provider-id model system-prompt max-turns hooks
                                     pause-check checkpoint-function)
-  "Build the default <AGENT> for INSTANCE and RUN."
+  "Build the default AGENT for INSTANCE and RUN."
   (declare (ignore manager))
   (let* ((definition (agent-instance-definition instance))
          (model-policy (agent-definition-model-policy definition))
@@ -185,9 +187,9 @@
                 :system-prompt system-prompt :max-turns max-turns
                 :hooks hooks :pause-check pause-check
                 :checkpoint-function checkpoint-function))))
-    (unless (typep agent '<agent>)
+    (unless (typep agent 'agent)
       (error 'invalid-agent-definition
-             :reason (format nil "Agent builder returned ~S, not an <AGENT>." agent)))
+             :reason (format nil "Agent builder returned ~S, not an AGENT." agent)))
     (agent-set-pause-check agent pause-check)
     (setf (car agent-holder) agent)
     agent))
@@ -302,7 +304,7 @@
                      (%apply-run-result manager run instance agent result)))
                (agent-paused (condition)
                  (declare (ignore condition))
-                 (let ((result (make-instance '<agent-run-result>
+                 (let ((result (make-instance 'agent-run-result
                                               :stop-reason :paused
                                               :turns 0)))
                    (%apply-run-result manager run instance agent result)))
@@ -343,9 +345,9 @@
 
 (defun run-agent-run (manager run &key prompt event-log provider-id model
                                          system-prompt max-turns hooks middleware)
-  "Execute queued <AGENT-RUN> RUN through MANAGER and return RUN."
-  (check-type manager <agent-manager>)
-  (check-type run <agent-run>)
+  "Execute queued AGENT-RUN RUN through MANAGER and return RUN."
+  (check-type manager agent-manager)
+  (check-type run agent-run)
   (let* ((instance (find-agent-instance (agent-manager-registry manager)
                                         (agent-run-agent-id run)))
          (definition (find-managed-agent-definition
@@ -380,8 +382,8 @@
 
 (defun pause-agent-run (manager run &key reason)
   "Request a cooperative pause, or pause a queued run immediately."
-  (check-type manager <agent-manager>)
-  (check-type run <agent-run>)
+  (check-type manager agent-manager)
+  (check-type run agent-run)
   (let ((instance (find-agent-instance (agent-manager-registry manager)
                                        (agent-run-agent-id run))))
     (unless instance
@@ -421,8 +423,8 @@
 
 (defun resume-agent-run (manager run &key event-log max-turns hooks middleware)
   "Resume a paused RUN from its latest checkpoint and return RUN."
-  (check-type manager <agent-manager>)
-  (check-type run <agent-run>)
+  (check-type manager agent-manager)
+  (check-type run agent-run)
   (unless (eq (agent-run-status run) :paused)
     (error 'invalid-agent-run-transition
            :run-id (agent-run-id run)

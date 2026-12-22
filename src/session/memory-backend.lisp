@@ -1,6 +1,6 @@
 (in-package #:ailh-session)
 
-(defclass <memory-session-record> ()
+(defclass memory-session-record ()
   ((id :initarg :id
        :reader memory-session-record-id)
    (metadata :initarg :metadata
@@ -14,7 +14,7 @@
                :accessor %memory-session-record-generation))
   (:documentation "In-memory durable-session record."))
 
-(defclass <memory-session-backend> (<session-backend>)
+(defclass memory-session-backend (session-backend)
   ((records :initform (make-hash-table :test #'equal)
             :reader %memory-backend-records))
   (:documentation "In-memory event-session backend with the same handle semantics as file storage."))
@@ -22,14 +22,14 @@
 (defun make-memory-session-backend (&key sessions)
   "Create an empty memory session backend, optionally importing SESSIONS."
   (check-type sessions list)
-  (let ((backend (make-instance '<memory-session-backend>)))
+  (let ((backend (make-instance 'memory-session-backend)))
     (dolist (session sessions backend)
       (session-backend-import-session backend session :overwrite t))))
 
 (defun %memory-record (backend session-id)
   (gethash session-id (%memory-backend-records backend)))
 
-(defmethod %backend-load ((backend <memory-session-backend>) session-id &key truncate-torn-tail)
+(defmethod %backend-load ((backend memory-session-backend) session-id &key truncate-torn-tail)
   (declare (ignore truncate-torn-tail))
   (%validate-session-id session-id)
   (let ((record (%memory-record backend session-id)))
@@ -41,7 +41,7 @@
           :torn-tail-p nil
           :legacy-p nil)))
 
-(defmethod %backend-append-events ((backend <memory-session-backend>) session-id
+(defmethod %backend-append-events ((backend memory-session-backend) session-id
                                    generation events)
   (declare (ignore generation))
   (%validate-session-id session-id)
@@ -54,12 +54,12 @@
     (incf (%backend-append-count backend))
     events))
 
-(defmethod %backend-sync ((backend <memory-session-backend>) session-id generation)
+(defmethod %backend-sync ((backend memory-session-backend) session-id generation)
   (declare (ignore session-id generation))
   (incf (%backend-sync-count backend))
   t)
 
-(defmethod %backend-materialize-generation ((backend <memory-session-backend>)
+(defmethod %backend-materialize-generation ((backend memory-session-backend)
                                              session-id metadata base-generation events)
   (%validate-session-id session-id)
   (%validate-session-metadata metadata)
@@ -71,7 +71,7 @@
               (%memory-session-record-events record) (copy-list events)
               (%memory-session-record-generation record) new-generation)
         (setf (gethash session-id (%memory-backend-records backend))
-              (make-instance '<memory-session-record>
+              (make-instance 'memory-session-record
                              :id session-id
                              :metadata (copy-list metadata)
                              :events (copy-list events)
@@ -79,7 +79,7 @@
     (incf (%backend-materialization-count backend))
     new-generation))
 
-(defmethod session-backend-ids ((backend <memory-session-backend>))
+(defmethod session-backend-ids ((backend memory-session-backend))
   (let ((ids '()))
     (maphash (lambda (key value)
                (declare (ignore value))
@@ -87,7 +87,7 @@
              (%memory-backend-records backend))
     (sort ids #'string<)))
 
-(defmethod session-backend-delete ((backend <memory-session-backend>) session-id)
+(defmethod session-backend-delete ((backend memory-session-backend) session-id)
   (%validate-session-id session-id)
   (when (%backend-write-locked-p backend session-id)
     (error 'session-write-locked :session-id session-id))

@@ -1,30 +1,39 @@
 (in-package #:ailh-json)
 
-(defstruct (<json-object> (:constructor make-json-object (&optional entries))
+(defstruct (json-object (:constructor make-json-object (&optional entries))
                           (:copier nil)
                           (:predicate json-object-p)
                           (:conc-name json-object-))
+  "JSON object value wrapping ordered string-keyed entries."
   (entries nil :type list))
+(setf (documentation 'make-json-object 'function) "Create a JSON object from ordered ENTRIES.")
+(setf (documentation 'json-object-p 'function) "Return true when VALUE is a JSON object.")
+(setf (documentation 'json-object-entries 'function) "Return the ordered key/value entries of JSON-OBJECT.")
 
-(defstruct (<json-array> (:constructor make-json-array (&optional items))
+(defstruct (json-array (:constructor make-json-array (&optional items))
                          (:copier nil)
                          (:predicate json-array-p)
                          (:conc-name json-array-))
+  "JSON array value wrapping an ordered item list."
   (items nil :type list))
+(setf (documentation 'make-json-array 'function) "Create a JSON array containing ITEMS.")
+(setf (documentation 'json-array-p 'function) "Return true when VALUE is a JSON array object.")
+(setf (documentation 'json-array-items 'function) "Return the items stored in JSON-ARRAY.")
 
 (defun json-object-get (object key &optional default)
   "Return the value for string KEY in JSON OBJECT, or DEFAULT when absent."
-  (check-type object <json-object>)
+  (check-type object json-object)
   (check-type key string)
   (let ((entry (assoc key (json-object-entries object) :test #'string=)))
     (if entry (cdr entry) default)))
 
 (defun json-object-has-key-p (object key)
-  (check-type object <json-object>)
+  "Return true when JSON-OBJECT contains string KEY."
+  (check-type object json-object)
   (check-type key string)
   (not (null (assoc key (json-object-entries object) :test #'string=))))
 
-(defstruct (%json-input (:constructor %make-json-input (string max-depth)))
+(defstruct (json-input (:constructor %make-json-input (string max-depth)))
   (string "" :type string)
   (position 0 :type fixnum)
   (length 0 :type fixnum)
@@ -278,7 +287,7 @@
     (decf (slot-value input 'depth))))
 
 (defun json-decode (string &key (max-depth 128))
-  "Parse JSON STRING into <JSON-OBJECT>, <JSON-ARRAY>, strings, numbers, or literals.
+  "Parse JSON STRING into JSON-OBJECT, JSON-ARRAY, strings, numbers, or literals.
 
 Objects preserve entry order as string-keyed alists; arrays preserve order.
 Malformed JSON signals INVALID-JSON with a position."

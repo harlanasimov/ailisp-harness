@@ -9,7 +9,7 @@
           (builtin-interaction-definitions)))
 
 (defun builtin-tool-definitions ()
-  "Return fresh <TOOL-DEFINITION> descriptors for all built-in tools."
+  "Return fresh TOOL-DEFINITION descriptors for all built-in tools."
   (%builtin-definitions))
 
 (defun builtin-tool-ids ()
@@ -143,9 +143,9 @@
 Only the assembled runtime should call this; original tool definitions remain
 descriptive metadata and all execution still flows through the centralized
 tool pipeline, permissions, approval, and sandbox policy."
-  (check-type registry ailh-tools:<tool-registry>)
-  (check-type executor ailh-tools:<tool-executor>)
-  (check-type web-config <web-config>)
+  (check-type registry ailh-tools:tool-registry)
+  (check-type executor ailh-tools:tool-executor)
+  (check-type web-config web-config)
   (let* ((workspace-root
            (%canonical-workspace-directory
             (or workspace-root workspace-directory)
@@ -187,11 +187,11 @@ tool pipeline, permissions, approval, and sandbox policy."
                            (make-web-handlers web-config effective-transport
                                               web-search-function)
                            (make-interaction-handlers effective-content-store))))
-    (unless (typep effective-transport '<web-transport>)
-      (%builtin-error "Web transport must satisfy <WEB-TRANSPORT>, got ~S."
+    (unless (typep effective-transport 'web-transport)
+      (%builtin-error "Web transport must satisfy WEB-TRANSPORT, got ~S."
                       effective-transport))
-    (unless (typep effective-attachment-store '<attachment-store>)
-      (%builtin-error "Attachment store must satisfy <ATTACHMENT-STORE>, got ~S."
+    (unless (typep effective-attachment-store 'attachment-store)
+      (%builtin-error "Attachment store must satisfy ATTACHMENT-STORE, got ~S."
                       effective-attachment-store))
     (dolist (definition (%builtin-definitions) registry)
       (let* ((tool-id (tool-definition-id definition))

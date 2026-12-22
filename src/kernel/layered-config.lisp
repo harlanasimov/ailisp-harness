@@ -17,7 +17,7 @@
       (:local 40)
       (otherwise 100))))
 
-(defclass <config-layer> ()
+(defclass config-layer ()
   ((name :initarg :name
          :reader config-layer-name)
    (priority :initarg :priority
@@ -51,7 +51,7 @@
   (copy-list values))
 
 (defun make-config-layer (&key name values (priority nil priority-supplied-p))
-  "Create a validated <CONFIG-LAYER>.
+  "Create a validated CONFIG-LAYER.
 
 NAME is a symbol/string. VALUES is a property list. PRIORITY defaults from
 standard layer names (:defaults 0, :bundle 10, :profile 20, :project 30,
@@ -62,17 +62,17 @@ standard layer names (:defaults 0, :bundle 10, :profile 20, :project 30,
       (error 'invalid-config-layer
              :reason (format nil "Configuration layer priority must be an integer, got ~S."
                              priority)))
-    (make-instance '<config-layer>
+    (make-instance 'config-layer
                    :name name
                    :priority priority
                    :values (%validate-layer-values values))))
 
 (defun config-layer-values (layer)
   "Return a fresh copy of LAYER's configuration plist."
-  (check-type layer <config-layer>)
+  (check-type layer config-layer)
   (copy-list (%config-layer-values layer)))
 
-(defclass <layered-config> ()
+(defclass layered-config ()
   ((layers :initform '()
            :accessor %layered-config-layers)
    (schema :initarg :schema
@@ -130,26 +130,26 @@ standard layer names (:defaults 0, :bundle 10, :profile 20, :project 30,
                 normalized))))))
 
 (defun make-layered-config (&key layers schema)
-  "Create a <LAYERED-CONFIG> from optional LAYERS and SCHEMA.
+  "Create a LAYERED-CONFIG from optional LAYERS and SCHEMA.
 
-LAYERS is a list of <CONFIG-LAYER> objects applied through
+LAYERS is a list of CONFIG-LAYER objects applied through
 LAYERED-CONFIG-SET-LAYER, so a later layer with the same name replaces an
 earlier one."
   (check-type layers list)
-  (let ((config (make-instance '<layered-config>
+  (let ((config (make-instance 'layered-config
                                :schema (%normalize-layered-schema schema))))
     (dolist (layer layers config)
-      (check-type layer <config-layer>)
+      (check-type layer config-layer)
       (layered-config-set-layer config layer))))
 
 (defun layered-config-layers (config)
   "Return layers sorted from lowest to highest precedence as a fresh list."
-  (check-type config <layered-config>)
+  (check-type config layered-config)
   (copy-list (%layered-config-layers config)))
 
 (defun layered-config-schema (config)
   "Return CONFIG's normalized schema entries as a fresh list."
-  (check-type config <layered-config>)
+  (check-type config layered-config)
   (copy-tree (%layered-config-schema config)))
 
 (defun %config-schema-spec (config key)
@@ -181,8 +181,8 @@ earlier one."
 
 Layers are ordered by priority ascending; layers with equal priority keep
 insertion order (later layers win)."
-  (check-type config <layered-config>)
-  (check-type layer <config-layer>)
+  (check-type config layered-config)
+  (check-type layer config-layer)
   (%validate-layer-against-schema config layer)
   (let* ((name (config-layer-name layer))
          (existing (find name (%layered-config-layers config)
@@ -207,13 +207,13 @@ insertion order (later layers win)."
 
 (defun layered-config-layer (config name)
   "Return the layer named NAME in CONFIG, or NIL."
-  (check-type config <layered-config>)
+  (check-type config layered-config)
   (find name (%layered-config-layers config)
         :key #'config-layer-name :test #'equal))
 
 (defun layered-config-remove-layer (config name)
   "Remove layer NAME from CONFIG and return CONFIG."
-  (check-type config <layered-config>)
+  (check-type config layered-config)
   (setf (%layered-config-layers config)
         (remove name (%layered-config-layers config)
                 :key #'config-layer-name :test #'equal))
@@ -225,7 +225,7 @@ insertion order (later layers win)."
 Schema defaults are applied first, then layers in ascending priority order
 (later layers override earlier keys). Missing required keys signal
 MISSING-CONFIG-KEY."
-  (check-type config <layered-config>)
+  (check-type config layered-config)
   (let ((schema (%layered-config-schema config))
         (effective '()))
     (dolist (spec schema)
@@ -260,7 +260,7 @@ MISSING-CONFIG-KEY."
 
 (defun layered-config-schema-dump (config)
   "Return a deterministic, printable description of CONFIG's schema."
-  (check-type config <layered-config>)
+  (check-type config layered-config)
   (mapcar (lambda (spec)
             (let ((type (getf spec :type)))
               (list :key (getf spec :key)
@@ -273,7 +273,7 @@ MISSING-CONFIG-KEY."
 
 (defun layered-config-dump (config)
   "Return layers, effective values, and schema data for CONFIG as a plist."
-  (check-type config <layered-config>)
+  (check-type config layered-config)
   (list :layers (mapcar (lambda (layer)
                           (list :name (config-layer-name layer)
                                 :priority (config-layer-priority layer)

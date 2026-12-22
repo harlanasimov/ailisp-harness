@@ -6,7 +6,7 @@
                 #:harness-error
                 #:unknown-session
                 #:+cli-version+
-                #:<headless-profile>
+                #:headless-profile
                 #:make-headless-profile
                 #:load-headless-profile
                 #:headless-profile-id
@@ -32,7 +32,7 @@
                 #:resolve-service-profile
                 #:resolve-service-session-backend
                 #:close-service-runtimes
-                #:<application-service>
+                #:application-service
                 #:make-application-service
                 #:make-profile-application-service
                 #:ensure-application-service
@@ -185,8 +185,8 @@
                 #:make-json-array
                 #:json-object-p
                 #:json-array-p
-                #:json-key->string
-                #:lisp-value->json)
+                #:json-key-to-string
+                #:lisp-value-to-json)
   (:import-from #:ailh-event-registry
                 #:current-event-registry
                 #:register-event-handler
@@ -202,7 +202,7 @@
    #:+exit-usage+
    #:+exit-not-found+
    #:+exit-config+
-   #:<headless-profile>
+   #:headless-profile
    #:make-headless-profile
    #:load-headless-profile
    #:headless-profile-id
@@ -229,7 +229,7 @@
    #:invalid-cli-arguments
    #:invalid-headless-profile
    ;; Explicit CLI context and session state
-   #:<cli-context>
+   #:cli-context
    #:make-cli-context
    #:cli-context-options
    #:cli-context-profile-override
@@ -240,7 +240,7 @@
    #:cli-context-interactive-p
    #:cli-context-tty-p
    #:cli-context-json-mode-p
-   #:<cli-session>
+   #:cli-session
    #:make-cli-session
    #:cli-session-context
    #:cli-session-profile
@@ -250,16 +250,16 @@
    #:cli-session-renderer
    #:cli-session-cancel-state
    ;; Interactive UI / streaming / human commands
-   #:<cli-cancel-state>
+   #:cli-cancel-state
    #:make-cli-cancel-state
    #:request-cli-cancel
-   #:<cli-event-renderer>
+   #:cli-event-renderer
    #:make-cli-event-renderer
    #:cli-render-event
    #:run-cli-agent-prompt
-   #:<cli-tui>
+   #:cli-tui
    #:make-cli-tui
-   #:<cli-json-renderer>
+   #:cli-json-renderer
    #:make-cli-json-renderer
    #:cli-tui-enter
    #:cli-tui-leave
@@ -277,7 +277,7 @@
    #:cli-ui-write-line
    #:cli-ui-prompt-line
    #:cli-ui-present-final
-   #:<cli-command-state>
+   #:cli-command-state
    #:make-cli-command-state
    #:install-cli-human-commands
    #:cli-format-orchestration-state

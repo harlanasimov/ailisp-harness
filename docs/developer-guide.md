@@ -66,7 +66,7 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - Use `defpackage` and `#:...` to manage internal symbols that are not exported;
 - Only export stable public APIs;
 - Use qualified symbols for cross-module calls;
-- Press `<class>`, `make-...`, `...-p`, `*special*`, `+constant+`,
+- Use lowercase singular noun class names (for example `agent`, `tool`), `make-...`, `...-p`, `*special*`, `+constant+`,
   Existing convention naming such as `with-...`;
 - Extensible behavior using Generic Function; public classes, conditions, functions, and Generic Function
   Should be supplemented by documentation or `:documentation`;

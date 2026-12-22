@@ -28,10 +28,10 @@
     (write-string text stream))
   path)
 
-(defclass <orchestration-echo-provider> (<llm-provider>)
+(defclass orchestration-echo-provider (llm-provider)
   ())
 
-(defmethod provider-complete ((provider <orchestration-echo-provider>) request)
+(defmethod provider-complete ((provider orchestration-echo-provider) request)
   (declare (ignore provider))
   (let ((user-message (find :user
                             (reverse (completion-request-messages request))
@@ -47,7 +47,7 @@
     (install-provider-registry
      context
      (make-provider-registry
-      :providers (list (make-instance '<orchestration-echo-provider> :id :echo))))
+      :providers (list (make-instance 'orchestration-echo-provider :id :echo))))
     context))
 
 (defun orchestration-test-echo-definition ()
@@ -496,7 +496,7 @@
     (is (not (eq (second agents) (third agents))))
     (dolist (step-result step-results)
       (is (typep (workflow-step-result-agent-run-result step-result)
-                 '<agent-run-result>)))
+                 'agent-run-result)))
     (is (equal '(1 1 1)
                (mapcar (lambda (agent)
                          (length (agent-trace-steps (agent-trace agent))))
@@ -684,13 +684,13 @@
     (is (eq :fake (subagent-provider-id subagent)))
     (is (string= "test-model" (subagent-model subagent)))
     (is (null (subagent-system-prompt subagent)))
-    (is (typep (subagent-tool-registry subagent) '<tool-registry>))
-    (is (typep (subagent-tool-executor subagent) '<tool-executor>))
+    (is (typep (subagent-tool-registry subagent) 'tool-registry))
+    (is (typep (subagent-tool-executor subagent) 'tool-executor))
     (is (= 4 (subagent-max-turns subagent)))
     (is (= 8 (subagent-max-tool-calls subagent)))
     (is (null (subagent-temperature subagent)))
     (is (null (subagent-max-tokens subagent)))
-    (is (typep (subagent-retry-policy subagent) '<retry-policy>))
+    (is (typep (subagent-retry-policy subagent) 'retry-policy))
     (is (null (subagent-timeout subagent))))
   (let ((subagent (make-subagent :id :configured
                                  :provider-id :fake
@@ -738,7 +738,7 @@
     (make-subagent :id :x :provider-id :fake :model "m" :retry-policy 42))
   (signals invalid-subagent
     (make-subagent :id :x :provider-id :fake :model "m" :timeout 0))
-  (let* ((provider (make-instance '<orchestration-echo-provider> :id :echo))
+  (let* ((provider (make-instance 'orchestration-echo-provider :id :echo))
          (parent (make-context))
          (child (make-isolated-subagent-context parent)))
     (is (not (eq parent child)))
@@ -795,13 +795,13 @@
       (is (= 2 (subagent-run-result-turns result)))
       (is (= 1 (subagent-run-result-tool-call-count result)))
       (is (not (subagent-run-result-budget-exceeded-p result)))
-      (is (typep (subagent-run-result-agent-run-result result) '<agent-run-result>))
+      (is (typep (subagent-run-result-agent-run-result result) 'agent-run-result))
       (let ((context (subagent-run-result-context result)))
-        (is (typep context '<context>))
+        (is (typep context 'context))
         (is (not (eq parent context)))
         (is (not (eq (context-provider-registry parent)
                      (context-provider-registry context)))))
-      (is (typep (subagent-run-result-agent result) '<agent>))))
+      (is (typep (subagent-run-result-agent result) 'agent))))
   (let* ((provider
            (make-fake-provider
             :id :fake

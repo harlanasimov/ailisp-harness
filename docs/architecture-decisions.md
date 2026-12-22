@@ -83,7 +83,7 @@ about.
 ```
 
 The kernel owns all status transitions. `plugin-initialize`, `plugin-start`,
-and `plugin-stop` are generic functions with no-op defaults on `<plugin>`.
+and `plugin-stop` are generic functions with no-op defaults on `plugin`.
 Invalid operations signal `invalid-plugin-status` or `invalid-kernel-state`.
 
 **Consequences:**
@@ -102,7 +102,7 @@ Invalid operations signal `invalid-plugin-status` or `invalid-kernel-state`.
 **Context:** Global registries and special variables make tests order-dependent
 and hide dependencies between components.
 
-**Decision:** Each kernel owns a `<context>` mapping non-nil symbol keys to
+**Decision:** Each kernel owns a `context` mapping non-nil symbol keys to
 values. The context is passed explicitly to every plugin lifecycle method and
 is available via `kernel-context`. Core modules introduce no global mutable
 state.
@@ -203,7 +203,7 @@ identically across plugins.
 
 **Decision:** Plugins declare accepted keys through `plugin-config-spec`, using
 `make-config-spec` entries with optional type, default, and required flags.
-Before `initialize-instance :after` completes, `<plugin>` validates the `:config`
+Before `initialize-instance :after` completes, `plugin` validates the `:config`
 initarg, applies defaults, rejects unknown or duplicate keys, and stores a
 normalized plist. `plugin-config` returns a copy; `plugin-config-value` performs
 lookups with an optional default.
@@ -228,13 +228,13 @@ lookups with an optional default.
 visibility into lifecycle transitions. Hardwiring callbacks into the kernel
 would couple it to specific consumers.
 
-**Decision:** The kernel emits `<lifecycle-event>` objects with type, kernel,
+**Decision:** The kernel emits `lifecycle-event` objects with type, kernel,
 plugin, plugin id, and optional failure condition. Observers are arbitrary
 objects implementing the `observe-lifecycle-event` generic function and are
 registered per kernel, either at construction or via `kernel-add-observer`.
 Observer errors are isolated: they are recorded in `kernel-observer-errors`,
 reported through diagnostics, and never interrupt lifecycle operations. A
-built-in `<recording-observer>` supports tests and introspection.
+built-in `recording-observer` supports tests and introspection.
 
 **Consequences:**
 
@@ -261,7 +261,7 @@ observer failures.
 
 - Applications choose their logging backend by publishing a sink in the context.
 - Tests can capture diagnostics deterministically with
-  `<recording-diagnostics>`.
+  `recording-diagnostics`.
 - Diagnostics failures are swallowed by design; richer error reporting must use
   lifecycle events or conditions instead.
 - Structured logging libraries can be integrated later by implementing a sink.
@@ -278,8 +278,8 @@ during manifest parsing.
 manifest with `:id`, `:system`, `:factory`, and optional `:description`.
 `load-plugin-descriptor` reads exactly one form using `*read-eval*` NIL and
 standard IO syntax, validates its structure, and returns a
-`<plugin-descriptor>`. `discover-plugin-descriptors` scans immediate
-subdirectories of a plugins directory. A `<plugin-catalog>` maps ids to
+`plugin-descriptor`. `discover-plugin-descriptors` scans immediate
+subdirectories of a plugins directory. A `plugin-catalog` maps ids to
 descriptors. `catalog-load-plugin` loads the ASDF system (skipping systems
 already loaded in the image), resolves the factory (function, symbol, or
 package-qualified string read after loading), instantiates the plugin, validates
@@ -370,8 +370,8 @@ logic.
 for context and diagnostics. Model messages, token usage, completion requests,
 completion responses, and stream events as validated CLOS value objects.
 Expose generic functions `provider-complete` and `provider-stream` on
-`<llm-provider>` and a cursor-based stream protocol (`llm-stream-next`,
-`llm-stream-close`) with explicit `<text-delta>` and `<stream-finish>` events,
+`llm-provider` and a cursor-based stream protocol (`llm-stream-next`,
+`llm-stream-close`) with explicit `text-delta` and `stream-finish` events,
 plus `collect-llm-stream` for draining.
 
 **Consequences:**
@@ -390,9 +390,9 @@ plus `collect-llm-stream` for draining.
 **Context:** Provider selection must be explicit and testable, without global
 registries or provider instances baked into call sites.
 
-**Decision:** Provide `<provider-registry>` mapping non-nil symbol provider ids
+**Decision:** Provide `provider-registry` mapping non-nil symbol provider ids
 to provider instances and preserving registration order. Install a registry in
-a kernel `<context>` under `+provider-registry-context-key+` with
+a kernel `context` under `+provider-registry-context-key+` with
 `install-provider-registry`; resolve providers by id with `resolve-provider`,
 which signals `provider-registry-missing` or `unknown-provider`. Managed entry
 points `complete-with-context` and `stream-with-context` resolve through this
@@ -415,7 +415,7 @@ context path.
 access, while still exercising retries, errors, streaming, mid-stream failures,
 and timeouts.
 
-**Decision:** Implement `<fake-provider>` with separate scripted queues for
+**Decision:** Implement `fake-provider` with separate scripted queues for
 completion and stream behaviors. Behaviors may be strings, prebuilt response
 objects, condition instances, or plists describing content, finish reason,
 usage, delays, setup errors, mid-stream errors after an event count, chunk
@@ -449,7 +449,7 @@ canonical `provider-error` hierarchy with retryable subclasses
 maps HTTP-style status codes to these conditions; `make-provider-error` builds
 conditions by kind; `retryable-error-p` classifies them.
 
-`<retry-policy>` defines `max-attempts`, `base-delay`, `max-delay`, and
+`retry-policy` defines `max-attempts`, `base-delay`, `max-delay`, and
 `multiplier`; `retry-policy-delay` computes capped exponential backoff.
 `call-with-retry` applies per-attempt timeout (`sb-ext:with-timeout` on SBCL,
 mapped to `provider-timeout-error`), retries only retryable errors up to the
@@ -504,15 +504,15 @@ couple schemas to implementation details.
 **Decision:** Introduce a separate `ailh-tools` system (below LLM and
 agent) with:
 
-- `<tool-call>` for model-requested invocations (id, symbol name, arguments
+- `tool-call` for model-requested invocations (id, symbol name, arguments
   plist);
-- `<tool-parameter>` and `<tool-definition>` as pure metadata;
+- `tool-parameter` and `tool-definition` as pure metadata;
 - `validate-tool-arguments` for untrusted argument schema validation
   (required/type/defaults/unknown/duplicate keys);
-- `<tool-registry>` storing definitions only;
-- `<tool-executor>` storing handler functions separately, accessed exclusively
+- `tool-registry` storing definitions only;
+- `tool-executor` storing handler functions separately, accessed exclusively
   through the `execute-tool-call` generic function with
-  `<tool-execution-context>`.
+  `tool-execution-context`.
 
 Handlers receive `(normalized-arguments execution-context)`. Handler errors
 propagate to the caller (the agent loop converts them to observations).
@@ -536,8 +536,8 @@ explicit bounds, deterministic testability, and separation from persistent
 session state (M5).
 
 **Decision:** Introduce a separate `ailh-agent` system depending on
-kernel, tools, and LLM. An `<agent>` owns its context, provider id, model,
-`<conversation>`, tool registry/executor, `<agent-trace>`, turn budget
+kernel, tools, and LLM. An `agent` owns its context, provider id, model,
+`conversation`, tool registry/executor, `agent-trace-log`, turn budget
 (`max-turns`, default 8), request options (temperature/max-tokens), and
 retry/timeout settings. `run-agent` enforces a reentrancy guard, resets it in
 `unwind-protect`, and runs up to `max-turns` turns:
@@ -551,9 +551,9 @@ retry/timeout settings. `run-agent` enforces a reentrancy guard, resets it in
 5. finish with `:completed` when no tool calls remain, or `:max-turns` when the
    budget is exhausted.
 
-Provider failures record an errored `<model-step>` and are re-signaled. Tool
+Provider failures record an errored `model-step` and are re-signaled. Tool
 execution failures are converted into `"Tool error: ..."` observations and
-errored `<tool-step>`s so the model can react and the loop continues.
+errored `tool-step`s so the model can react and the loop continues.
 
 **Consequences:**
 
@@ -574,9 +574,9 @@ errored `<tool-step>`s so the model can react and the loop continues.
 **Context:** Debugging and later Emacs introspection need a structured record
 of what the agent did, not free-form logs.
 
-**Decision:** Model the trace as `<agent-trace>` containing indexed
-`<agent-step>` subclasses: `<model-step>` (`:model-call`, request/response) and
-`<tool-step>` (`:tool-call`, tool-call, raw arguments, observation result).
+**Decision:** Model the trace as `agent-trace-log` containing indexed
+`agent-step` subclasses: `model-step` (`:model-call`, request/response) and
+`tool-step` (`:tool-call`, tool-call, raw arguments, observation result).
 Each step carries 1-based `index`, `turn`, `status` (`:ok`/`:error`), and
 optional error `condition`. Trace operations return fresh step lists and support
 clearing.
@@ -598,9 +598,9 @@ calls plus correlate tool observations with calls. The tool layer already owns
 tool definitions; duplicating schemas in the LLM system would be redundant.
 
 **Decision:** Keep the tools system below the LLM system
-(`kernel ← tools ← llm ← agent`). Extend LLM `<message>` with assistant
+(`kernel ← tools ← llm ← agent`). Extend LLM `message` with assistant
 `tool-calls` and tool message `tool-call-id`/`tool-name` metadata; extend
-`<completion-request>` with an optional `tools` list of `<tool-definition>`
+`completion-request` with an optional `tools` list of `tool-definition`
 objects. Fake provider completion behaviors gain `:tool-calls` scripting
 support and default finish reason `:tool-calls` when calls are present.
 
@@ -611,7 +611,7 @@ support and default finish reason `:tool-calls` when calls are present.
 - LLM depends on tools; tools remain independent of LLM.
 - Existing M2 message/request constructors remain backward compatible through
   optional keyword arguments and NIL defaults.
-- Provider adapters must serialize `<tool-definition>` metadata to wire formats
+- Provider adapters must serialize `tool-definition` metadata to wire formats
   when implemented.
 
 ## ADR-0025: Explicit tool permissions and approval hooks
@@ -622,28 +622,28 @@ support and default finish reason `:tool-calls` when calls are present.
 invokes any registered handler with model-suggested arguments has no policy
 boundary. Filesystem roots, executable allowlists, and approval requirements
 must be declared explicitly and enforced by the execution layer without changing
-model-facing `<tool-definition>` metadata or the LLM protocol.
+model-facing `tool-definition` metadata or the LLM protocol.
 
 **Decision:**
 
-- Add `<tool-permission>` declarations keyed by tool id. A declaration carries
+- Add `tool-permission` declarations keyed by tool id. A declaration carries
   canonical absolute filesystem read roots, filesystem write roots, process
   executable paths, process working directories, a `risk-level`
   (`:low`/`:medium`/`:high`), and `requires-approval-p`. `:high` risk always
   requires approval. Invalid declarations signal `invalid-tool-permission`; all
   roots/executables are validated and canonicalized at construction.
-- Store permissions on `<tool-executor>` in a separate registry
+- Store permissions on `tool-executor` in a separate registry
   (`tool-executor-register-permission`, `tool-executor-find-permission`,
   `tool-executor-remove-permission`, `tool-executor-permissions`). Duplicate
   declarations signal `duplicate-tool-permission`.
-- Model approvals with `<approval-request>` (tool call, definition, permission,
-  normalized arguments, execution context), an extensible `<approval-hook>` base
+- Model approvals with `approval-request` (tool call, definition, permission,
+  normalized arguments, execution context), an extensible `approval-hook` base
   class, and the `request-tool-approval` generic function. Provide
-  `<function-approval-hook>`, `<allow-all-approver>`, and `<deny-all-approver>`.
+  `function-approval-hook`, `allow-all-approver`, and `deny-all-approver`.
   Hooks return true to approve or `(values nil reason)` to deny.
-- Extend `<tool-executor>` with an approval hook (`tool-executor-approval-hook`,
+- Extend `tool-executor` with an approval hook (`tool-executor-approval-hook`,
   `tool-executor-set-approval-hook`) and bind the active declaration into
-  `<tool-execution-context>` for the duration of each handler call using
+  `tool-execution-context` for the duration of each handler call using
   `unwind-protect`, restoring the previous value on success or error.
 - Enforce order in `execute-tool-call`: resolve handler → validate untrusted
   arguments against the definition → bind permission → if the permission
@@ -677,7 +677,7 @@ policy.
 **Decision:**
 
 - Provide boundary helpers in `ailh-tools` that read the active
-  permission from `<tool-execution-context>` and signal
+  permission from `tool-execution-context` and signal
   `tool-permission-denied` with operation, target, reason, and tool id.
 - Filesystem authorization (`authorize-tool-path`):
   - reject relative paths and NUL characters;
@@ -700,7 +700,7 @@ policy.
   - never inherit the parent environment: default to `((:lang . "C"))`, and
     validate any caller-supplied environment as `(keyword . string)` pairs
     without NUL;
-  - return `<tool-process-result>` with exit code, stdout, and stderr, and wrap
+  - return `tool-process-result` with exit code, stdout, and stderr, and wrap
     launch failures in `tool-process-error`.
 
 **Consequences:**
@@ -733,19 +733,19 @@ mutable state.
 - Introduce a separate `ailh-session` system above the agent runtime
   (`kernel ← tools ← llm ← agent ← session`), depending on agent, LLM, tools,
   and kernel.
-- Model `<session>` as an immutable snapshot with a validated safe string id
+- Model `session` as an immutable snapshot with a validated safe string id
   (ASCII letters/digits/`-`/`_`/`.`, length at most 128, excluding `.`/`..`), a
-  metadata plist, chronological `<message>` objects, and chronological
-  `<model-step>`/`<tool-step>` objects. Readers return fresh top-level lists;
+  metadata plist, chronological `message` objects, and chronological
+  `model-step`/`tool-step` objects. Readers return fresh top-level lists;
   `session-from-agent` captures conversation and trace without mutating the
   agent.
-- Define `<session-store>` and generic operations `session-store-save` (upsert),
+- Define `session-store` and generic operations `session-store-save` (upsert),
   `session-store-load`, `session-store-delete`, `session-store-ids`, and
   `session-store-contains-p`. Resolve stores through the kernel context under
   `+session-store-context-key+` (`install-session-store`,
   `context-session-store`).
-- Provide `<memory-session-store>` with insertion-order ids and
-  `<file-session-store>` rooted at a validated absolute directory, one `<id>.sexp`
+- Provide `memory-session-store` with insertion-order ids and
+  `file-session-store` rooted at a validated absolute directory, one `<id>.sexp`
   file per session, safe id-based filenames, atomic temp-file replacement using
   UIOP's rename overwrite helper, sorted listing, `unknown-session` on missing
   loads, and wrapped I/O failures (`session-persistence-error`).
@@ -790,10 +790,10 @@ trace state that callers can mutate without corrupting stored sessions.
   `invalid-session-data` rather than a raw reader/constructor error.
 - Serialize an error condition's class name and report text and reconstruct it
   as `session-replayed-condition`, an `error` subclass that satisfies
-  `<agent-step>` validation while preserving original type name and message.
-- `restore-session-conversation` creates a fresh `<conversation>`;
-  `restore-session-trace` clones steps into a fresh `<agent-trace>` with
-  chronological indexes; `replay-session` returns a `<session-replay>` holding
+  `agent-step` validation while preserving original type name and message.
+- `restore-session-conversation` creates a fresh `conversation`;
+  `restore-session-trace` clones steps into a fresh `agent-trace-log` with
+  chronological indexes; `replay-session` returns a `session-replay` holding
   id, metadata, conversation, and trace. Each replay produces fresh state so
   mutating one replay does not affect the session or other replays.
 - Provide deterministic inspection with `session-summary` (counts and metadata
@@ -823,9 +823,9 @@ dependencies or allowing untrusted descriptor content to execute code.
 
 **Decision:**
 
-- Add `ailh-orchestration` above the agent runtime and model `<skill>`
+- Add `ailh-orchestration` above the agent runtime and model `skill`
   with non-nil symbol id, non-empty name/instructions, description, keyword
-  symbols, and metadata plist. Provide an insertion-ordered `<skill-registry>`
+  symbols, and metadata plist. Provide an insertion-ordered `skill-registry`
   with duplicate/unknown conditions and context installation helpers.
 - Load skills from property-list `skill.sexp` descriptors read with
   `*read-eval*` NIL, a copied readtable, trailing-data rejection, strict key
@@ -859,10 +859,10 @@ concrete providers, tool setups, or global agent state.
 
 **Decision:**
 
-- Model `<workflow-step>` (`id`, `description`, `prompt`, optional `skill-id`,
-  optional `max-turns`, metadata) and `<workflow>` (id, description, unique
+- Model `workflow-step` (`id`, `description`, `prompt`, optional `skill-id`,
+  optional `max-turns`, metadata) and `workflow` (id, description, unique
   non-empty steps, optional `max-turns`, metadata), plus an insertion-ordered
-  `<workflow-registry>` with duplicate-workflow detection.
+  `workflow-registry` with duplicate-workflow detection.
 - Implement `render-workflow-prompt` for `{{input}}`, `{{previous}}`, and
   `{{step:ID}}` placeholders using explicit trimming and fail-closed errors for
   unknown/empty/unclosed placeholders.
@@ -872,8 +872,8 @@ concrete providers, tool setups, or global agent state.
   prefixes instructions via `render-skill-prompt`, appends a `:user` message
   with the rendered prompt, and runs the agent with effective
   `max-turns = (or step workflow default)`.
-- Record each step as `<workflow-step-result>` and stop on the first error,
-  returning `<workflow-run-result>` with stop reason `:error`, prior output,
+- Record each step as `workflow-step-result` and stop on the first error,
+  returning `workflow-run-result` with stop reason `:error`, prior output,
   step results, and condition; successful runs return `:completed` with final
   output.
 
@@ -897,19 +897,19 @@ should be visible in structured results and agent traces.
 
 **Decision:**
 
-- Model `<subagent>` with provider/model/system-prompt configuration, tool
+- Model `subagent` with provider/model/system-prompt configuration, tool
   registry/executor, `max-turns` (default 4), `max-tool-calls` (default 8, NIL
   unlimited), and agent request/retry options.
-- Provide `make-isolated-subagent-context` which creates a fresh `<context>`
+- Provide `make-isolated-subagent-context` which creates a fresh `context`
   and installs a new provider registry populated with the parent's providers
   when present; no other parent entries are copied. `run-subagent` accepts an
   optional `:context-factory (parent subagent)` override.
-- Wrap the subagent executor in an internal `<budgeted-tool-executor>` subclass
+- Wrap the subagent executor in an internal `budgeted-tool-executor` subclass
   whose `execute-tool-call` method counts allowed calls and signals
   `subagent-budget-exceeded` (kind, limit, used, tool-id) once the limit is
   reached, delegating to the inner executor otherwise. Agent `max-turns` remains
   the turn budget.
-- Return `<subagent-run-result>` with status (`:ok`/`:error`), condition,
+- Return `subagent-run-result` with status (`:ok`/`:error`), condition,
   agent-run-result, output, stop-reason, turns, tool-call-count,
   budget-exceeded-p, the created agent, and child context. Execution errors are
   captured in the result; invalid call arguments/factories fail validation.
@@ -940,7 +940,7 @@ objects are awkward to marshal and unsafe to assume.
 **Decision:**
 
 - Add `ailh-control` above kernel, tools, LLM, agent, and session,
-  providing an explicit `<control-plane>` with insertion-ordered registries for
+  providing an explicit `control-plane` with insertion-ordered registries for
   kernels, agents, and session stores. Registration validates ids (non-nil
   symbol or non-empty string) and object types; duplicates/unknown entries
   signal typed control conditions.
@@ -1021,15 +1021,15 @@ ambiguous.
 
 **Decision:**
 
-- Add serializable `<session-event>` classes covering turn/step boundaries,
+- Add serializable `session-event` classes covering turn/step boundaries,
   message events (including `:developer` role support), per-step tool-schema
   snapshots, assistant attempt/stream events, tool calls, permissions,
   approvals, side-effect intents, results, retries, interruptions, and closers.
-- Add an append-only `<session-log>` that assigns contiguous sequences,
+- Add an append-only `session-log` that assigns contiguous sequences,
   validates events, and freezes against further mutation. Model history and
   trace state are projections: only message events and tool result observations
   enter model messages; attempts/retries/interruptions/closers never do.
-- Make `<conversation>` and `<agent-trace>` compatibility views over a log when
+- Make `conversation` and `agent-trace-log` compatibility views over a log when
   attached to an agent; standalone instances retain local storage. Manual trace
   additions translate to events, and event-backed traces are not cleared.
 - Keep events and complete logs safely serializable as S-expressions in
@@ -1060,13 +1060,13 @@ durable attempt events.
 
 **Decision:**
 
-- Introduce `<agent-run-state>` phases (`:idle`, `:turn-start`, `:model-step`,
+- Introduce `agent-run-state` phases (`:idle`, `:turn-start`, `:model-step`,
   `:tool-step`, `:turn-end`, terminal states) and drive `run-agent` explicitly
   through them.
-- Add `<agent-hooks>` callbacks for `pre-step`, `prepare-request`,
+- Add `agent-hook-set` callbacks for `pre-step`, `prepare-request`,
   `request-error`, `assistant-stream`, and `turn-stopping`; all receive an info
   plist, and `prepare-request` may return a replacement request.
-- Add `<cancellation-token>` cooperative cancellation plus `<agent-inbox>`
+- Add `cancellation-token` cooperative cancellation plus `agent-inbox-queue`
   queues: `agent-inject-message` logs immediately, steer drains before the next
   model step, followup drains after a no-tool turn when budget remains.
 - Snapshot tool definitions after request preparation and reuse the same
@@ -1074,7 +1074,7 @@ durable attempt events.
   call single-attempt `complete-once-with-context` /
   `stream-once-with-context`; retry policy, backoff, diagnostics, attempt events,
   and cancellation checks live at the agent step boundary.
-- Add executor observer callbacks on `<tool-execution-context>` so the agent logs
+- Add executor observer callbacks on `tool-execution-context` so the agent logs
   permission, approval request/decision, and frozen-argument side-effect intent
   before handler execution; tool results record status/outcome/condition.
 - Keep `complete-with-context` and `stream-with-context` as standalone LLM retry
@@ -1088,7 +1088,7 @@ durable attempt events.
   the tool schema between retry attempts.
 - Hooks and cancellation tokens are single-threaded cooperative controls; no
   preemptive cancellation or thread-safety guarantees are introduced.
-- Streaming support at this stage records existing `<text-delta>`/`<stream-finish>`
+- Streaming support at this stage records existing `text-delta`/`stream-finish`
   events and projects completion responses into equivalent stream summaries;
   rich streaming protocol v2 is deferred to M12.
 
@@ -1104,12 +1104,12 @@ views and writers without coupling the agent loop to a specific store.
 
 **Decision:**
 
-- Introduce `<session-backend>` as the persistence capability seam with
+- Introduce `session-backend` as the persistence capability seam with
   low-level load/append/sync/materialize operations plus session listing,
   existence/delete/query/import operations. Backends track active write owners
   and reject a second writer with `session-write-locked`.
-- Introduce `<session-handle>` as the per-session durable interface with
-  `:read` and `:write` modes, shared `<session-log>`, generation metadata,
+- Introduce `session-handle` as the per-session durable interface with
+  `:read` and `:write` modes, shared `session-log`, generation metadata,
   bounded pending write batching, auto-flush, and explicit
   `session-handle-flush`/`session-handle-checkpoint`/
   `session-handle-materialize`/`session-handle-close` operations.
@@ -1143,7 +1143,7 @@ for deterministic replay.
 - Store each file-backed session under `<directory>/<session-id>/` as immutable
   `genN.sexp` generations plus an append-only `journal.sexp` of checksummed
   records tied to a base generation.
-- Use storage format version 2 for `<session-generation>` values
+- Use storage format version 2 for `session-generation` values
   (`:ailisp-harness-session :version 2 ...`) with deterministic canonical
   S-expression printing and FNV-1a 64 checksums; allow checksum omission only
   where explicitly requested.
@@ -1176,10 +1176,10 @@ untrusted model interactions as serializable data.
 
 **Decision:**
 
-- Add `<session-fixture>` values capturing a session id/metadata/log and an
+- Add `session-fixture` values capturing a session id/metadata/log and an
   optional provider fixture, with deterministic encode/write/save/load/refresh
   and replay helpers.
-- Add `<recording-provider>` and `<replay-provider>` (and stream wrappers) in
+- Add `recording-provider` and `replay-provider` (and stream wrappers) in
   `ailh-llm`. Recording serializes requests, complete responses,
   errors, and stream events as datums; replay matches request datums exactly
   and reconstructs responses, errors, or stream events through the standard
@@ -1209,16 +1209,16 @@ edits without mutating prior history.
 
 **Decision:**
 
-- Add `<prompt-section>` and `<prompt-section-registry>` with stable symbol
+- Add `prompt-section` and `prompt-section-registry` with stable symbol
   names, static or context-resolved content, cacheability metadata, ordered
-  rendering, replacement/retirement notices, and immutable `<prompt-snapshot>`
+  rendering, replacement/retirement notices, and immutable `prompt-snapshot`
   values whose deterministic digest covers resolved text and notices.
 - Add bounded workspace instruction chain loading from root to target directory
   (default `AGENTS.md`, `AGENTS.txt`, `AGENTS.lisp`), with canonical path/symlink
   containment, per-file and total budgets, refreshable loaders, and durable
-  `<instruction-event>` records that supersede prior instruction events and
+  `instruction-event` records that supersede prior instruction events and
   retire removed sources.
-- Add `<context-budget>`, `<context-budget-registry>`, and `<token-meter>`
+- Add `context-budget`, `context-budget-registry`, and `token-meter`
   using conservative message/tool/character heuristics plus provider usage
   anchors. Calibration ratios are clamped to >= 1.0 and anchors bounded, and
   pressure is classified as `:normal`, `:elevated`, or `:critical`.
@@ -1244,7 +1244,7 @@ overflow must be recoverable without losing the reason for compaction.
 
 **Decision:**
 
-- Add `<compaction-event>` records carrying strategy (`:region`, `:prune`,
+- Add `compaction-event` records carrying strategy (`:region`, `:prune`,
   `:overflow`, `:manual`), reason, optional summary range, summary message,
   pruned tool-result sequences, artifact references, and metadata. Append
   validation enforces valid sequence references, tool-result prune targets, and
@@ -1254,7 +1254,7 @@ overflow must be recoverable without losing the reason for compaction.
   instruction events, and substitute bounded placeholder tool messages for
   pruned tool results while preserving tool call correlation and artifact
   locators. Original events and trace projections remain untouched.
-- Add `<compaction-policy>`, deterministic extractive summarizer, generic
+- Add `compaction-policy`, deterministic extractive summarizer, generic
   `summarize-compaction-region` seam, `compact-region`, `prune-tool-results`,
   `compact-now`, and `compact-if-needed`.
 - Add `provider-context-overflow-error` and `:context-overflow` provider error
@@ -1284,18 +1284,18 @@ large payloads in every model message or event.
 
 **Decision:**
 
-- Add immutable `<artifact>` metadata with deterministic content-addressed
+- Add immutable `artifact` metadata with deterministic content-addressed
   `artifact://<id>` locators, kind, media type, size, digest, and metadata.
-- Define a `<content-store>` protocol with memory and atomic file-backed
+- Define a `content-store` protocol with memory and atomic file-backed
   implementations; content payloads live in the store while durable
-  `<artifact-event>` records hold locator/digest/size/kind and optional source
+  `artifact-event` records hold locator/digest/size/kind and optional source
   event sequence.
-- Add `<spill-policy>` and `spill-content`/`spill-tool-output`: content above
+- Add `spill-policy` and `spill-content`/`spill-tool-output`: content above
   the inline budget is stored as an artifact and replaced with bounded retrieval
   guidance plus a preview; inline content is returned unchanged.
 - Agent context-controller tool-output projection may return a replacement
   observation and artifact payload; the agent appends the tool-result event and
-  a following `<artifact-event>` linked by source sequence, preserving both
+  a following `artifact-event` linked by source sequence, preserving both
   through serialization, replay, and durable file sessions.
 
 **Consequences:**
@@ -1338,7 +1338,7 @@ arguments were executed. Retries and timeouts also had no unified semantics.
   without invoking hooks. Handler errors after a side-effecting definition,
   medium/high-risk permission, or process host mode signal
   `tool-outcome-unknown`; known security denials are re-signaled directly.
-- Extend `<tool-definition>` with output schema/validator/projector, timeout,
+- Extend `tool-definition` with output schema/validator/projector, timeout,
   host mode, concurrency safety, and side-effect metadata, and record
   deterministic executor metrics.
 
@@ -1368,20 +1368,20 @@ without enforcement would violate fail-closed expectations.
 
 **Decision:**
 
-- Introduce `<sandbox-policy>` with `:read-only`, `:workspace-write`, and
+- Introduce `sandbox-policy` with `:read-only`, `:workspace-write`, and
   `:danger-full-access` modes, canonical workspace and read-only additional
   roots, and `allow-network-p`. `sandbox-authorize-path` enforces read/write
   rules in boundary helpers.
-- Define `<sandbox-backend>` generics for name, availability, enforcement plist
+- Define `sandbox-backend` generics for name, availability, enforcement plist
   (`:level` `:full`/`:partial`/`:none`, `:mechanism`, `:available-p`), and
-  command wrapping. Provide `<unavailable-sandbox-backend>`, macOS Seatbelt,
+  command wrapping. Provide `unavailable-sandbox-backend`, macOS Seatbelt,
   Linux bwrap/Landlock, and Windows restricted-token backends; platform
   selection still reports availability explicitly.
 - Fail closed: an active policy without an available backend signals
   `sandbox-unavailable` before approval or handler execution and records a
   denied sandbox audit event. Process execution requires readable working
   directories under policy and wraps commands through the backend.
-- Move `<tool-execution-context>` to its own file with sandbox, cancellation,
+- Move `tool-execution-context` to its own file with sandbox, cancellation,
   timeout fields and a `tool-cancellation-requested-p` generic so agent tokens
   can drive cooperative tool cancellation without tools depending on agent.
 - Enforce handler timeouts (`sb-ext:with-timeout`), cancellable process polling,
@@ -1450,23 +1450,23 @@ legacy providers still had to remain compatible.
 
 **Decision:**
 
-- Add provider-neutral content blocks (`<text-block>`, `<reasoning-block>`,
-  `<image-block>`, `<file-block>`, `<tool-call-block>`) and carry ordered blocks
+- Add provider-neutral content blocks (`text-block`, `reasoning-block`,
+  `image-block`, `file-block`, `tool-call-block`) and carry ordered blocks
   on assistant messages while keeping the legacy string `content` field
   (derived from text blocks when omitted).
-- Define closed v2 stream chunks: numbered `<block-start>`/`<block-end>` pairs,
-  block-scoped text/reasoning/tool-call deltas, `<usage-event>`, and
-  `<stream-finish>` with a closed finish-reason set (including legacy `:length`
+- Define closed v2 stream chunks: numbered `block-start`/`block-end` pairs,
+  block-scoped text/reasoning/tool-call deltas, `usage-event`, and
+  `stream-finish` with a closed finish-reason set (including legacy `:length`
   and optional terminal error valid only with `:error`). Events carry optional
   index/elapsed timing metadata.
-- Implement `<stream-block-assembler>` and `<assistant-stream-accumulator>` to
+- Implement `stream-block-assembler` and `assistant-stream-accumulator` to
   validate sequencing fail-closed, merge tool-call argument fragments, collect
   usage/timing/raw events, and build deterministic content blocks, messages, or
   responses. Error finishes signal their condition or a structured response
   error; aborted finishes signal `llm-stream-cancelled`.
 - Preserve legacy text/finish streams with an implicit block 0 and provide
   `provider-stream-v2` whose default method wraps legacy streams in
-  `<legacy-stream-v2-adapter>` while passing native v2 chunks through. Keep
+  `legacy-stream-v2-adapter` while passing native v2 chunks through. Keep
   `collect-llm-stream` compatible and add
   `collect-llm-stream-accumulator`.
 - Extend session and recorded-provider serialization to preserve content blocks,
@@ -1500,7 +1500,7 @@ providers or library helpers would hide attempts from the durable event log.
   and `session-replayed-condition-metadata`.
 - Add `llm-stream-cancelled`, generic `llm-stream-cancel`, generic
   `llm-cancellation-requested-p` (with agent cancellation-token specialization),
-  and `<cancellable-llm-stream>` wrapping stream setup helpers with timeout and
+  and `cancellable-llm-stream` wrapping stream setup helpers with timeout and
   token checks before/after each chunk. Fake streams support cancel-after and
   cancellable stalls; agent stream cancellation/aborts become durable cancelled
   attempts/steps/turns.
@@ -1534,14 +1534,14 @@ not covered, making transport adapters hard to test deterministically.
 
 **Decision:**
 
-- Extend `<fake-provider>` completion and stream behaviors with content-block
+- Extend `fake-provider` completion and stream behaviors with content-block
   specs, tagged event plists, timings, `:tool-call-deltas`, `:empty-response`,
   `:malformed-data`, `:partial-disconnect`, `:mid-error` structured fields,
   `:cancel-after`, stall settings, and request ids.
 - Record stream events (including partial event lists for mid-stream failures and
   an `:error-phase :stream` marker) and structured provider error metadata in
-  `<recording-provider>` fixtures; reconstruct v2 events/blocks/usage/timings and
-  mid-stream errors in `<replay-provider>` at the same stream position.
+  `recording-provider` fixtures; reconstruct v2 events/blocks/usage/timings and
+  mid-stream errors in `replay-provider` at the same stream position.
 - Keep recorded fixture version 1 and make new metadata optional so existing
   fixtures and tests remain compatible.
 
@@ -1572,16 +1572,16 @@ with the M12 stream protocol without adding global state.
 - Add a separate `ailh-providers` system depending on kernel/tools/llm
   (not agent) containing concrete adapters, transport, JSON codec, credential
   resolution, capabilities, and declarative config/factory.
-- Model credentials as `<credential-reference>` objects
-  (`<environment-credential-reference>`, `<named-credential-reference>`),
-  resolved through an injected `<credential-provider>`
-  (`<environment-credential-provider>` with injectable getenv function or
-  `<memory-credential-provider>`). Configuration rejects raw secret strings and
+- Model credentials as `credential-reference` objects
+  (`environment-credential-reference`, `named-credential-reference`),
+  resolved through an injected `credential-provider`
+  (`environment-credential-provider` with injectable getenv function or
+  `memory-credential-provider`). Configuration rejects raw secret strings and
   invalid environment variable names without echoing values; missing/empty
   credentials signal `credential-not-found`, an authentication provider error
   carrying only the safe reference label. Context installation and credential
   provider key allow explicit local injection without globals.
-- Implement `<curl-http-transport>` invoking a configurable curl executable as
+- Implement `curl-http-transport` invoking a configurable curl executable as
   an isolated subprocess. Pass method/URL/headers/body through stdin curl config
   (`--config -`) instead of argv; create a private `0700` temporary directory
   per request for body/stderr files (body `0600`); parse HTTP status/headers/body
@@ -1621,8 +1621,8 @@ mock coverage and opt-in live verification.
 
 **Decision:**
 
-- Implement `<deepseek-provider>` and `<openai-compatible-provider>` as
-  protocol-specific subclasses of a shared `<http-llm-provider>` in
+- Implement `deepseek-provider` and `openai-compatible-provider` as
+  protocol-specific subclasses of a shared `http-llm-provider` in
   `ailh-providers`. Shared code handles validation, headers/attribution,
   timeouts, credential resolution, error mapping/redaction, model capabilities,
   diagnostics, and declarative config; subclasses own request encoding, response
@@ -1634,7 +1634,7 @@ mock coverage and opt-in live verification.
   incomplete streams fail closed with structured provider error codes
   (`:malformed-stream`, `:malformed-tool-arguments`, `:malformed-response`,
   `:incomplete-stream`).
-- Keep model capabilities advisory (`<model-capability>` catalog, fresh copies,
+- Keep model capabilities advisory (`model-capability` catalog, fresh copies,
   lookup helper; DeepSeek default catalog) and never send capability metadata
   on the wire. Convert tool definitions to provider JSON Schema using lowercase
   wire names and map incoming tool names/argument keys back to the request's
@@ -1674,8 +1674,8 @@ entries behind, and per-agent/per-subagent contributions needed isolation
 without introducing global mutable registries. A package-manager/HMR system
 would be disproportionate for the kernel.
 
-**Decision:** Model every reversible registration as an `<effect>` wrapping an
-idempotent disposer. `<scope>` objects own effects and namespaced contributions,
+**Decision:** Model every reversible registration as an `effect` wrapping an
+idempotent disposer. `scope` objects own effects and namespaced contributions,
 inherit from a parent scope with child overrides applied in place, keep sibling
 scopes isolated, and dispose children in reverse creation order then effects in
 reverse registration order. Disposal aggregates failures and optionally signals
@@ -1695,7 +1695,7 @@ symbols (used for plugin and run names).
 - Stop/unload/failed-start disposes plugin contributions in a deterministic
   LIFO order; failed disposers do not prevent remaining cleanup.
 - Callers that need historical unscoped behavior keep local registries;
-  scoped registrations return `<effect>` objects so disposal is explicit.
+  scoped registrations return `effect` objects so disposal is explicit.
 - Contributions only flow down a scope chain (children see ancestors); a plugin
   scope's contributions are not automatically visible to registries attached to
   the kernel root unless the contributor registers into the desired scope or
@@ -1710,13 +1710,13 @@ symbols (used for plugin and run names).
 published services by writing keys directly into context. That made dependency
 declarations, lifetimes, caching, and cleanup implicit and untestable.
 
-**Decision:** Add `<service-registry>` owned by each kernel. A definition
+**Decision:** Add `service-registry` owned by each kernel. A definition
 declares an id, dependency ids, optional `:inject` key→service mapping, and
 exactly one of `:factory` or `:value`, plus `:singleton` (default) or
 `:transient` lifetime. Factories receive the injected dependency plist and
 resolution context. Resolution validates unknown services, missing dependencies,
 dependency cycles, and factory failures with typed conditions, caches singleton
-values on the definition, and can be reset. Registration returns an `<effect>`
+values on the definition, and can be reset. Registration returns an `effect`
 so plugin-provided services are disposed with the plugin scope; `service-inject`
 resolves a list of ids to a plist. No global service locator is introduced.
 
@@ -1738,8 +1738,8 @@ future orchestration need extensible typed events with deterministic ordering,
 short-circuiting, concurrent fan-out, and scoped visibility without global
 hooks.
 
-**Decision:** Introduce `<runtime-event>`, `<event-context>`,
-`<event-listener>`, and `<event-registry>` with a closed set of dispatch modes:
+**Decision:** Introduce `runtime-event`, `event-context`,
+`event-listener`, and `event-registry` with a closed set of dispatch modes:
 `:emit` (isolated errors, all listeners), `:waterfall` (non-NIL return
 transforms value), `:serial` (all in order, non-NIL updates value, stops on
 explicit stop/error), `:bail` (stops on first non-NIL/stop/error), and
@@ -1768,7 +1768,7 @@ state or leaving partial contributions on failure.
 
 **Decision:**
 
-- Implement `<layered-config>` with named `<config-layer>` overlays ordered by
+- Implement `layered-config` with named `config-layer` overlays ordered by
   integer priority (defaults < bundle < profile < project < local), schema
   entries with types/defaults/required flags, validation on layer insertion and
   effective resolution, and deterministic dump/render functions. `kernel-start`
@@ -1776,7 +1776,7 @@ state or leaving partial contributions on failure.
   mutating kernel state on failure, and logs layer names/effective keys on
   success. Control-plane helpers expose config, service, and transaction data
   and renderers.
-- Implement transactional unload/replace with `<plugin-transaction>` audit
+- Implement transactional unload/replace with `plugin-transaction` audit
   records stored on the kernel. Validate replacement before mutation; snapshot
   context, plugin registry, and start order; on active replacement stop/dispose
   old, register/start new, and commit; on failure dispose/remove new, restore
@@ -1805,7 +1805,7 @@ keeping the agent event model independent of orchestration domain classes.
 Adding domain classes to the agent log would couple layers and require codec
 changes for every new feature.
 
-**Decision:** Add one generic `<extension-event>` session event carrying a
+**Decision:** Add one generic `extension-event` session event carrying a
 symbol `kind`, safe recursively serializable data (symbols/strings/reals/NIL/T
 and proper lists), and optional source. Extension events are log-only for model
 projection, ignored by recovery, validated on encode/decode, and supported by
@@ -1832,7 +1832,7 @@ made skill discovery flat. The harness needs deterministic layered precedence,
 scoped overrides, model-visible catalog state tracked durably in the session,
 and an on-demand loader tool without hiding the full skill registry API.
 
-**Decision:** Introduce `<skill-layer>`/`<skill-catalog>` with standard
+**Decision:** Introduce `skill-layer`/`skill-catalog` with standard
 priorities (`:bundled` 0, `:user` 10, `:local` 20, `:project` 30, unknown 100,
 explicit override), id-sorted deterministic registries, duplicate detection per
 layer, higher-layer override, and per-id provenance. The catalog owns a scoped
@@ -1863,12 +1863,12 @@ same session, and host-scheduled background jobs with observable output and
 settled lifecycle.
 
 **Decision:** Implement event-sourced projections over extension events:
-`<task-record>`/`<task-store>` with string ids, closed statuses, `blockedBy`
+`task-record`/`task-store` with string ids, closed statuses, `blockedBy`
 reference and cycle validation, owner, advisory write scopes, metadata, and
 compare-and-set `:expected-revision` updates; `:task_create`/`:task_update`/
 `:task_query` model tools. Implement todo-list write events, advisory soft plan
 mode with an `:exit_plan` tool, same-session goal events with continuation/
-completion/cancellation and continuation message helper, and `<job-manager>`
+completion/cancellation and continuation message helper, and `job-manager`
 with registered/started/settled events, bounded in-memory output ring, one-shot
 and recurring schedules fired by `run-due-jobs`, and job tools. All mutations
 validate untrusted tool/input data and flush handles.
@@ -1890,17 +1890,17 @@ no durable child session ownership, no fork history, no concurrency controls,
 and no wait/message/cancel lifecycle. External agent backends may later need an
 adapter seam.
 
-**Decision:** Add `<subagent-provider-registry>` and `<subagent-provider>` base
+**Decision:** Add `subagent-provider-registry` and `subagent-provider` base
 with local spawn/fork providers (defaults `:local`/`:fork`) plus adapter
 generics `subagent-provider-open-session` and `subagent-provider-run`.
-`<subagent-manager>` owns providers, a session backend, `max-active-subagents`,
+`subagent-manager` owns providers, a session backend, `max-active-subagents`,
 `max-depth`, defaults, and name/session-id handle maps. Spawn validates
 provider/parent/depth/capacity/uniqueness/live scope, synchronously opens a
 durable child write session (new session for spawn or `session-fork` with
 inherited history/lineage for fork), then runs a local provider in an SBCL
 thread (synchronous fallback). Local runs create an agent backed by the child
 session log with checkpointing, persist `:subagent` lifecycle extension events,
-flush/close the handle, and return extended `<subagent-run-result>` metadata
+flush/close the handle, and return extended `subagent-run-result` metadata
 (name/session-id/depth/forked-p). Handles support polling wait, cooperative
 cancel, interrupt, and durable message-event delivery.
 
@@ -1923,7 +1923,7 @@ durable step trace, structured output channel, cancellation/approval boundaries,
 or ability to continue after interruption, while a scripted PTC workflow engine
 is explicitly out of scope.
 
-**Decision:** Extend `<workflow-step>` with an optional output parser and
+**Decision:** Extend `workflow-step` with an optional output parser and
 results/run results with structured outputs and run id. `run-workflow` accepts
 optional event log/handle, run id, cancellation token, and synchronous approval
 hook, and records `:workflow` extension events (`run-started`, `run-resumed`,
@@ -1959,7 +1959,7 @@ protocol must be stable and client-neutral without coupling to one UI.
 safe bounded wire params; success/error responses carry structured error
 code/message/details. Decoding disables reader evaluation, reads in the keyword
 package, validates recursively, and rejects trailing forms/unsafe symbols.
-`<control-host>` maintains a monotonic event sequence and bounded in-memory
+`control-host` maintains a monotonic event sequence and bounded in-memory
 event ring. `control-host-follow` returns bounded ascending batches after a
 cursor with `:more-p` and `:latest-cursor`; stale cursors signal
 `control-resync-required` and ahead cursors `invalid-control-cursor`.
@@ -1985,7 +1985,7 @@ needs lifecycle operations, cancellation, approval handshakes that block tool
 execution, question waits, and consistent ordering across multiple clients.
 Existing agents are single-run state machines and the inbox was unsynchronized.
 
-**Decision:** `<control-host>` owns a control plane, durable session backend,
+**Decision:** `control-host` owns a control plane, durable session backend,
 context, mutex, run/approval/question tables, and event ring. It exposes session
 create/list/get/resume/query/delete over durable backends; agent
 create/register/remove and prompt/steer/followup/cancel; capability discovery,
@@ -1996,7 +1996,7 @@ pre-step/turn-stopping hook events). Agent inbox queue operations are
 mutex-serialized when threads are available, and cancellation flows through the
 existing M11 tool pipeline process cleanup.
 
-`<control-approval-hook>` routes `request-tool-approval` to the host: the host
+`control-approval-hook` routes `request-tool-approval` to the host: the host
 emits `approval.requested` with safe permission/arguments data and blocks
 polling until `approval/decide`, timeout, or active-run cancellation, then emits
 `approval.decided` and returns the decision to the pipeline. Questions use the
@@ -2086,8 +2086,8 @@ processes, protocols, and model-visible outputs are untrusted and must not bypas
 the M11 permission/approval/sandbox/audit boundaries or M10 output-size limits.
 
 **Decision:** Add a separate `ailh-integrations` ASDF system with
-`<mcp-server-config>` (stdio or Streamable HTTP), `<mcp-client>`, and
-`<mcp-manager>`. Stdio uses newline-delimited JSON over an interactive SBCL
+`mcp-server-config` (stdio or Streamable HTTP), `mcp-client`, and
+`mcp-manager`. Stdio uses newline-delimited JSON over an interactive SBCL
 subprocess with explicit arguments/environment and no shell; HTTP reuses the
 provider curl transport with JSON/SSE response parsing. Initialize negotiates
 `2025-03-26` (also returning `2024-11-05` accepted), validates schemas/results,
@@ -2096,7 +2096,7 @@ The manager validates allow/deny patterns (exact or trailing `*`), supports
 eager or lazy (`mcp__<server>__load_tools`) loading, installs resource tools
 when capabilities advertise resources, and turns server instructions into
 prompt sections. Every discovered tool is registered as a normal
-`<tool-definition>`/executor handler/permission with remote host mode, schema
+`tool-definition`/executor handler/permission with remote host mode, schema
 parameter projection, timeout, and approval defaults derived from annotations
 (read-only low-risk auto-approved by default; destructive/high-risk writes
 require approval). Outputs flow through standard pipeline and M10 spill.
@@ -2119,10 +2119,10 @@ require approval). Outputs flow through standard pipeline and M10 spill.
 language servers are long-lived subprocesses and file-position requests must be
 bounded by explicit workspace policy rather than implicit filesystem access.
 
-**Decision:** Add `<lsp-server-config>` (absolute command, explicit args/env/
+**Decision:** Add `lsp-server-config` (absolute command, explicit args/env/
 working directory, language id, timeout, canonical workspace roots),
-`<lsp-client>` with `Content-Length` framed JSON-RPC over stdio, and
-`<lsp-manager>` installing five read-only remote tools: `:lsp_definition`,
+`lsp-client` with `Content-Length` framed JSON-RPC over stdio, and
+`lsp-manager` installing five read-only remote tools: `:lsp_definition`,
 `:lsp_references`, `:lsp_document_symbols`, `:lsp_workspace_symbols`, and
 `:lsp_diagnostics`. Clients send `initialize`/`initialized`, answer server
 requests while waiting for matching responses, normalize/validate
@@ -2153,7 +2153,7 @@ enabling unsafe wire data.
 **Decision:** Add a static error-code reference in `ailh-control`
 covering control protocol codes, provider failure kinds, and CLI exit codes,
 with lookup by code; the reference returns fresh copies so callers cannot
-mutate shared state. Extend `<control-host>` with `:session/projection`,
+mutate shared state. Extend `control-host` with `:session/projection`,
 `:session/search`, `:errors`, `:inspect/error-codes`, and
 `:diagnostics/report`; projection message/trace payloads are included only when
 explicitly requested, search is a linear bounded event scan with optional case
@@ -2178,13 +2178,13 @@ without making observability a core dependency or weakening safe serialization
 and transport policies.
 
 **Decision:** Add a separate `ailh-observability` ASDF system depending
-on kernel, session, and providers. `<otlp-exporter>` validates absolute
+on kernel, session, and providers. `otlp-exporter` validates absolute
 `http(s)` endpoints, header names/values, service/scope metadata, positive
 batch limits/timeouts, and a transport. `otlp-log-payload` encodes each event
 as its canonical S-expression string body with event-type/sequence/session/
 turn/step attributes and optional timestamps into OTLP JSON `resourceLogs`;
 `otlp-export-events` batches bounded records and posts them through an injected
-`<http-transport>` or the default curl transport, requiring 2xx and mapping
+`http-transport` or the default curl transport, requiring 2xx and mapping
 failures to typed `otlp-export-error` conditions. The session log stays the
 durable source of truth; export is synchronous and best-effort.
 
@@ -2240,7 +2240,7 @@ boundaries.
 
 **Decision:** Add `ailh-runtime` as an assembly system above kernel,
 tools, LLM, agent, session, context, orchestration, integrations, and providers,
-with CLI depending on it. `<runtime-config>` parses and validates Profile v2
+with CLI depending on it. `runtime-configuration` parses and validates Profile v2
 runtime keys (workspace/instructions, additional roots, sandbox/approval/network,
 MCP/LSP configs, skill dirs, tool enable/disable, nested context budget/
 compaction/spill/artifact settings). `make-runtime` builds and wires prompt
@@ -2249,7 +2249,7 @@ registry, tool registry/executor with sandbox policy, and starts MCP/LSP
 managers with per-server error isolation. Runtime context keys expose the
 runtime, tool registry, and executor for plugin contributions. `runtime-create-
 agent` constructs agents with the runtime registry/executor, a per-model token
-meter and `<context-governor>`, combined prompt sections, and synced workspace
+meter and `context-governor`, combined prompt sections, and synced workspace
 instructions. Control-host `:agent-factory` handling is extended so the host
 prepares durable session handles/logs/hooks and passes them to factories; CLI
 `run`/`chat`/`serve` use `runtime-make-agent-factory`. CLI config/schema/
@@ -2291,10 +2291,10 @@ one-shot `/bin/sh -c` with a clean explicit environment, working-directory
 containment, timeout/cancellation, process-tree cleanup, and bounded output.
 Web tools validate URLs and enforce sandbox network access, domain allow/deny,
 private-host denial, bounded redirects/bytes/timeouts per hop, and wrap
-untrusted external content; `<web-transport>` is injectable for tests with a
+untrusted external content; `web-transport` is injectable for tests with a
 curl fallback, and search is explicit (`:none`, `:tavily` with an environment
 credential variable, or injected function) with no hardcoded credentials.
-`ask_user_question` uses a new generic `<question-hook>` bound by the control
+`ask_user_question` uses a new generic `question-hook` bound by the control
 host (blocking roundtrip with answer/timeout/run-cancellation); `read_artifact`
 exposes M10 spilled content. Built-in permissions default to low-risk reads/
 web/interaction, medium-risk workspace writes/edits, and high-risk `bash`
@@ -2331,12 +2331,12 @@ protocol-v1 events (`assistant.delta`, `assistant.tool-call-delta`,
 `tool.requested/started/finished/denied/failed`, run status). Events reuse the
 bounded sequence ring, cursor follow, resync, and safe wire-data conversion; no
 protocol-version bump is required because new event types/features are additive.
-The control host gains a UI-neutral `<human-command-registry>` and dispatch API
+The control host gains a UI-neutral `human-command-registry` and dispatch API
 that emits lifecycle events and appends `:human-command` extension events to the
 target session without touching model messages; `/compact` calls the
 provider-neutral context generic.
 
-The CLI splits rendering/input into `<cli-event-renderer>` and a `<cli-tui>`
+The CLI splits rendering/input into `cli-event-renderer` and a `cli-tui`
 subclass sharing one event renderer and an async run loop: assistants stream
 text, tool cards/progress/results and usage/status lines render from events;
 approval and question requests are answered through the existing control-host
@@ -2344,7 +2344,7 @@ roundtrips; non-interactive runs auto-deny approvals and auto-answer questions
 with a clear notice instead of blocking; SBCL SIGINT sets a cooperative cancel
 flag consumed by the loop; streaming defaults to TTY/`--stream` and non-TTY
 falls back to final text unless requested. `--permission-mode`,
-`--approval-policy`, and `--add-dir` rebuild a validated `<runtime-config>`
+`--approval-policy`, and `--add-dir` rebuild a validated `runtime-configuration`
 while preserving profile/session/provider setup. The TUI facade uses ANSI
 alternate-screen redraw with scrollback/status bar/tool cards and line-oriented
 input; history and slash completion helpers are exposed for tests/embedding.
@@ -2379,7 +2379,7 @@ control host behavior and risk coupling.
 **Decision:** Reuse the existing control event stream, session handles, context
 governor, runtime assembly, and providers package:
 
-- Add `<cli-json-renderer>` to render every control event as one versioned
+- Add `cli-json-renderer` to render every control event as one versioned
   `ailisp-harness.run.event` v1 envelope (`schema`, `version`, `type`,
   `sequence`, `run_id`, snake_case `data`). Errors become `cli.error`
   envelopes with matching exit codes; `run -` reads bounded stdin and
@@ -2401,9 +2401,9 @@ governor, runtime assembly, and providers package:
   safe summaries, prompt snapshot, and instruction chain. CLI `context`/`model`
   and slash `/context`/`/model` only format these reports. Provider config
   normalizes declarative `:model-capabilities` plists/strings into
-  `<model-capability>` and supports `:reasoning-effort` only on the
+  `model-capability` and supports `:reasoning-effort` only on the
   OpenAI-compatible adapter (request body + safe summary); DeepSeek rejects it
-  at config validation. Generic `<llm-provider>` defaults keep fake/custom
+  at config validation. Generic `llm-provider` defaults keep fake/custom
   providers safe.
 - Add bounded text attachments (`src/cli/attachments.lisp`): explicit
   `--attach` and whitespace `@path` tokens resolve relative to the workspace
@@ -2441,7 +2441,7 @@ boundaries.
 **Decision:** Keep orchestration engines unchanged and add one productization
 layer:
 
-- Introduce `<orchestration-runtime>` and `<orchestration-session-state>` in
+- Introduce `orchestration-runtime` and `orchestration-session-state` in
   `src/orchestration/product.lisp`. The runtime binds the M15 skill catalog,
   workflow registry, subagent manager, and the active runtime tool registry/
   executor; session states lazily create task stores/job managers over a
@@ -2520,7 +2520,7 @@ runtime/CLI seams:
   subagent assembly, and MCP/LSP managers without adding capability knowledge
   to the kernel. Reports/diagnostics list enabled/disabled definitions and
   unknown names fail validation.
-- Implement a local file-based `<plugin-store>` in
+- Implement a local file-based `plugin-store` in
   `src/control/management/plugins.lisp` (primary directory plus discovery extras):
   transactional directory copy for `plugin-add`, manifest writing for existing
   ASDF systems, safe removal, and why/doctor/reload/restart diagnostics through
@@ -2569,7 +2569,7 @@ kernel would violate kernel isolation.
 - Implement a strict line-delimited JSON-RPC 2.0 codec, standard error mapping,
   a minimal client, and JSON/control wire conversion in `src/control/protocols/`; open
   no sockets and add no new runtime dependency (reuse the M13 JSON codec).
-- Wrap every adapter call in `<control-adapter>` → `control-host-request` with
+- Wrap every adapter call in `control-adapter` → `control-host-request` with
   the host's local auth token, using existing control methods and preserving
   M16 session/agent/approval/question state and error envelopes. The only
   control protocol addition is the optional `:streaming-p` parameter on
@@ -2621,19 +2621,19 @@ changing historical request digests for existing text-only conversations.
 model rather than creating a separate media subsystem:
 
 - Add `ailh-attachments` (`src/session/attachments/`) with base64/digest
-  helpers, PNG/JPEG/GIF/WebP media sniffing, immutable `<attachment>` records
+  helpers, PNG/JPEG/GIF/WebP media sniffing, immutable `attachment` records
   (`att-<fnv1a64>` ids, `attachment://id` locators), and a bounded
-  `<attachment-store>` (memory or file-backed `.bytes`/`.meta` safe files;
+  `attachment-store` (memory or file-backed `.bytes`/`.meta` safe files;
   defaults 8 files, 2 MiB/image, 1 MiB/file, 4 MiB total; configurable via
   `:attachment-*` profile/runtime keys). Validate kind/media/limits/count/total
   and deduplicate by digest-derived id; reject kind/media conflicts on dedup.
   Store persisted metadata as safe S-expressions (`*read-eval* nil`).
-- Extend `<image-block>`/`<file-block>` with an optional non-empty base64
+- Extend `image-block`/`file-block` with an optional non-empty base64
   `:data` slot; allow ordered text/image/file blocks on user messages while
   keeping system/developer/tool block rejection. Preserve `:data` in session
   snapshots, recorded/fake providers, and request digests only when present so
-  existing fixtures/digests remain stable. `attachment->image-block`/
-  `attachment->file-block` embed bounded base64 by default.
+  existing fixtures/digests remain stable. `attachment-to-image-block`/
+  `attachment-to-file-block` embed bounded base64 by default.
 - Convert user blocks in the existing provider adapters: DeepSeek emits
   `text`/`image`/`document` parts with base64 `source` when data exists else URL
   source; OpenAI-compatible emits `text`, `image_url` (data URI or URI), and
@@ -2684,8 +2684,8 @@ core must remain kernel-neutral and fail closed without them.
 plus built-in tools over the existing pipeline:
 
 - Add `ailh-execution-adapters` (`src/tools/execution-adapters/`) with validated
-  `<terminal-config>`, `<run-code-config>`, and `<worktree-config>`, executable
-  discovery, and `<advanced-execution>` facade. No kernel changes are required;
+  `terminal-config`, `run-code-config`, and `worktree-config`, executable
+  discovery, and `advanced-execution` facade. No kernel changes are required;
   profiles configure `:terminal`, `:run-code`, and `:worktrees` and runtime
   injection accepts `:execution`, `:browser-adapter`, `:computer-use-adapter`.
 - Implement persistent terminals in `terminal.lisp`: sessions spawn shells via
@@ -2704,13 +2704,13 @@ plus built-in tools over the existing pipeline:
   fail-closed sandbox, clean environment, timeout/cancellation, output bounds),
   and always removes the script. No code is evaluated in the host Lisp image and
   no live tool-callback bridge is exposed.
-- Define `<browser-adapter>` and `<computer-use-adapter>` protocols with
+- Define `browser-adapter` and `computer-use-adapter` protocols with
   fail-closed disabled defaults and function-backed adapters for trusted
-  injection. `<advanced-execution>` tracks the active browser session, validates
+  injection. `advanced-execution` tracks the active browser session, validates
   HTTP(S) URLs and action argument shapes, and built-in `browser`/`computer`
   tools are high-risk/approval-gated and check sandbox network policy before
   browser network actions.
-- Implement `<worktree-manager>` for real git worktrees under a safe
+- Implement `worktree-manager` for real git worktrees under a safe
   workspace-relative directory with `.`/`..`/absolute/symlink escape rejection,
   max-worktree bounds, per-agent active worktree state, and git commands routed
   through `run-tool-process`. Runtime built-ins resolve active workspace through
@@ -2830,7 +2830,7 @@ M19–M25.4 behavior.
 
 **Decision:**
 
-- Extend `<model-capability>` with conservative advisory flags
+- Extend `model-capability` with conservative advisory flags
   (`supports-streaming-v2-p`, `supports-system-prompt-p`,
   `supports-temperature-p`, `supports-max-tokens-p`, `supports-tool-choice-p`,
   `supports-parallel-tool-calls-p`), feature queries/plists, and
@@ -2838,7 +2838,7 @@ M19–M25.4 behavior.
   credential availability, and safe summary. Runtime model reports and CLI
   `model` output include the catalog; config plists normalize the new flags.
   Capabilities remain descriptive metadata, never wire guarantees.
-- Implement routing as a provider composition (`<routing-provider>` in
+- Implement routing as a provider composition (`routing-provider` in
   `src/llm/providers/routing.lisp`) registered under a route id in the ordinary
   provider registry. Routes are ordered non-nested targets with optional model
   overrides and advisory feature requirements (`:requires`). Fallback occurs on
@@ -2850,7 +2850,7 @@ M19–M25.4 behavior.
   reason metadata. Profiles accept `:model-routes` installed after providers;
   route default models derive from the first target's explicit or configured
   model.
-- Add a single-user line-protocol `<control-client>` (`src/control/client.lisp`)
+- Add a single-user line-protocol `control-client` (`src/control/client.lisp`)
   over existing stdio-like streams or a loopback-only TCP socket
   (`127.0.0.1`/`localhost`, optional connect timeout). Client requests validate
   response envelopes and correlation; `control-client-call` maps remote `:ok nil`
@@ -2891,7 +2891,7 @@ M19–M25.4 behavior.
 
 **Context:** RFC-0002 requires the Model Gateway and provider adapters to stay
 independent of the Tool Runtime. The existing implementation defined
-`<tool-call>`, `<tool-parameter>`, and `<tool-definition>` in
+`tool-call`, `tool-parameter`, and `tool-definition` in
 `ailh-tools`, while `ailh-llm` and `ailh-providers`
 imported those symbols from tools, creating a `llm -> tools` (and
 `providers -> tools`) compile-time dependency.
@@ -2936,7 +2936,7 @@ require shared, bounded runtime infrastructure.
 **Decision:**
 
 - Add `ailh-json` (`src/foundation/json/`) as the shared low-level JSON system. It
-  owns the `<json-object>`/`<json-array>` model, parser/encoder, key/value
+  owns the `json-object`/`json-array` model, parser/encoder, key/value
   conversion, schema normalization, and bounded JSON Schema subset validation
   with `json-error`/`invalid-json`/`json-schema-error` conditions derived from
   `harness-error`. Providers, protocols, integrations, builtins, CLI, and
@@ -2946,9 +2946,9 @@ require shared, bounded runtime infrastructure.
   `ailh` and `ailh-json`. It owns JSON-RPC 2.0 conditions,
   message parsing/building, wire conversion, line-delimited message
   read/write, and the minimal JSON-RPC client; line and Content-Length framing;
-  `<transport-process>` launch/framing/close with deadline, cancellation
+  `transport-process` launch/framing/close with deadline, cancellation
   predicate, bounded frames, stderr capture, and process-tree termination; and
-  the generic `<http-request>`/`<http-response>`/`<http-transport>` plus curl
+  the generic `http-request`/`http-response`/`http-transport` plus curl
   buffered/streaming transport with stdin-config secret isolation, bounded
   headers/lines, timeout/cancellation cleanup, and cancellation via the generic
   `transport-cancellation-requested-p`.
@@ -2997,7 +2997,7 @@ assembly, and effective diagnostics to derive from one schema.
 **Decision:**
 
 - Add `ailh-config` (`src/foundation/config/`) depending only on the kernel. It
-  provides `<config-field>`, `<config-domain>`, `<config-schema-registry>`,
+  provides `config-field`, `config-domain`, `config-schema-registry`,
   domain registration with `:extends` inheritance, field metadata (key, type,
   type label, default/supplied-p, description, required/secret/
   secret-reference/control flags, choices, bounds, element/child/item domains,
@@ -3069,11 +3069,11 @@ preserving readability of older session logs.
 
 - Add the standalone `ailh-platform` system (`src/kernel/platform/`, no ASDF
   dependencies) as the lowest-level runtime abstraction. It defines
-  `<clock>`/deadline/sleeper protocol, thread-safe cancellation tokens,
-  priority-independent locks and atomics, `<platform-scheduler>` workers with a
+  `clock`/deadline/sleeper protocol, thread-safe cancellation tokens,
+  priority-independent locks and atomics, `platform-scheduler` workers with a
   manual FIFO fixture, process kill/alive operations, and file sync/directory/
-  metadata operations. `<native-platform>` implements these with SBCL/POSIX
-  primitives; `<fake-platform>` provides a deterministic clock, recorded sleeps,
+  metadata operations. `native-platform` implements these with SBCL/POSIX
+  primitives; `fake-platform` provides a deterministic clock, recorded sleeps,
   synchronous workers, and an injectable timeout hook. `*current-platform*` is
   dynamically bindable through `with-platform`; the main system depends on
   platform and core modules use platform wrappers rather than SBCL-specific
@@ -3125,7 +3125,7 @@ preserving readability of older session logs.
 
 **Status:** Accepted (M29)
 
-**Context:** `<control-host>` had grown to own session, approval/question,
+**Context:** `control-host` had grown to own session, approval/question,
 agent/run, orchestration, diagnostics, and protocol dispatch in one file, while
 the CLI mixed profile loading, argument parsing, command handlers, rendering,
 runtime/management/observability calls, and process-global `*cli-*` dynamic
@@ -3139,7 +3139,7 @@ boundary.
 - Introduce the `ailh-services` system under `src/control/services/`. Move the
   safe headless profile loader and CLI attachment policy there (CLI imports and
   re-exports the same symbols so existing package APIs remain compatible). Add
-  `<application-service>` with component objects for session, agent,
+  `application-service` with component objects for session, agent,
   approval/question, orchestration, management, diagnostics, event, transport,
   and export services. The facade wraps a control host, optional profile, and
   runtime and exposes `application-service-*` delegates for control, plugin
@@ -3151,8 +3151,8 @@ boundary.
   plus domain files under `src/control/host-services/` in the same package: session,
   approval, agent, orchestration, management, diagnostics, and protocol
   dispatch. Public control symbols and behavior are unchanged.
-- Split the CLI monolith into `context.lisp` (explicit `<cli-context>` and
-  `<cli-session>` classes replacing all `*cli-*` dynamic variables),
+- Split the CLI monolith into `context.lisp` (explicit `cli-context` and
+  `cli-session` classes replacing all `*cli-*` dynamic variables),
   `parser.lisp`, `render.lisp`, `session-handlers.lisp`,
   `agent-handlers.lisp`, `management-handlers.lisp`,
   `transport-handlers.lisp`, and a smaller `cli.lisp` dispatcher/entry point.
@@ -3200,9 +3200,9 @@ to the session-log format.
 
 - Add the standalone `ailh-telemetry` system (`src/foundation/telemetry/`) before
   `llm` and other runtime subsystems. It provides validated
-  `<telemetry-context>` correlation IDs with child/override propagation,
-  `<telemetry-span>`/`<telemetry-metric>`/`<telemetry-log>` records, a
-  thread-safe bounded `<telemetry-collector>` (drop counters, health, flush,
+  `telemetry-context` correlation IDs with child/override propagation,
+  `telemetry-span`/`telemetry-metric`/`telemetry-log` records, a
+  thread-safe bounded `telemetry-collector` (drop counters, health, flush,
   shutdown), generic exporter methods (`initialize-telemetry-exporter`,
   `export-telemetry-spans/metrics/logs`, health/dispose), and dynamically
   bindable `*telemetry-context*`/`*telemetry-collector*` helpers. The system
@@ -3213,8 +3213,8 @@ to the session-log format.
   (`src/llm/model-capability.lisp`, `src/llm/routing.lisp`); providers import
   and re-export the same symbols for compatibility, keeping concrete HTTP/SSE
   adapters thin.
-- Introduce `<model-gateway>` and `<model-request-context>` in
-  `ailh-llm` with normalized ordered middleware (`<model-middleware>`,
+- Introduce `model-gateway` and `model-request-context` in
+  `ailh-llm` with normalized ordered middleware (`model-middleware`,
   function adapters), default request-deadline validation, token budgets, and
   telemetry metadata middleware. Gateway completion/streaming resolves the
   provider, validates advisory model capabilities (feature support, context
@@ -3230,14 +3230,14 @@ to the session-log format.
   MCP and LSP requests record request spans; execution facades (browser,
   computer, terminal, worktree, run_code) record execution spans/metrics;
   runtime installs a model gateway in its context and MCP sampling uses the
-  gateway-backed helpers. `<session-event>` gains optional trace/span/
+  gateway-backed helpers. `session-event` gains optional trace/span/
   correlation slots stamped on append from the current telemetry context; the
   encoded session envelope emits these keys only when non-nil, preserving v1
   fixture bytes and decode compatibility.
 - Keep OTLP optional and provider-transport-independent: existing session-log
   OTLP logs/traces/metrics APIs remain unchanged, and
   `src/control/observability/telemetry-bridge.lisp` adds an
-  `<otlp-telemetry-exporter>` implementing the generic telemetry exporter
+  `otlp-telemetry-exporter` implementing the generic telemetry exporter
   protocol over the shared HTTP transport for collected spans, metrics, and
   logs. Observability gains only a `ailh-telemetry` dependency; no
   provider transport dependency is added.
@@ -3280,29 +3280,29 @@ would have required duplicating policy and lifecycle logic.
 **Decision:**
 
 - Add `ailh-security` before `tools`/`execution` and depending only on
-  the main system and platform. It provides `<security-principal>`,
-  `<security-request>`, `<policy-decision>` (`:allow`, `:deny`,
+  the main system and platform. It provides `security-principal`,
+  `security-request`, `policy-decision` (`:allow`, `:deny`,
   `:require-approval`, `:allow-with-constraints` with reason, matched rules,
-  obligations, approval flag, audit level), `<security-policy>`, and a
-  thread-safe `<security-manager>`. `evaluate-policy` combines baseline
+  obligations, approval flag, audit level), `security-policy`, and a
+  thread-safe `security-manager`. `evaluate-policy` combines baseline
   restrictions and prioritized policies using restrictive precedence, merging
   matched rules/obligations; `combine-policy-decisions`,
   `explain-policy-decision`, policy registration/removal/lookup, and context
   injection are public.
 - Add `ailh-execution-core` depending on the main system, platform,
-  and security. It defines `<execution-profile>` (isolation levels, allowed
+  and security. It defines `execution-profile` (isolation levels, allowed
   operations, filesystem/network/process/resource/secret/audit policy slots and
-  default profiles), `<execution-request>`, `<execution-result>`,
-  `<execution-backend>` lifecycle/operation generics, and a
-  `<function-execution-backend>` adapter. `execute :around` enforces an allowed
+  default profiles), `execution-request`, `execution-result`,
+  `execution-backend` lifecycle/operation generics, and a
+  `function-execution-backend` adapter. `execute :around` enforces an allowed
   security decision, profile operation allowance, backend operation support,
   running status, and availability before any backend primary method runs, so
-  backends cannot authorize themselves. `<execution-service>` registers
+  backends cannot authorize themselves. `execution-service` registers
   backends, selects and auto-starts them, evaluates/combines security decisions
   against the service manager (restrictive decisions fail closed), provides
   health/close lifecycle, and installs through the kernel context.
 - Add `ailh-tools` dependencies on security and execution-core.
-  `<tool-executor>`/`<tool-execution-context>` carry explicit security-manager,
+  `tool-executor`/`tool-execution-context` carry explicit security-manager,
   security-decision, and execution-service fields; `security-policy-denied`
   subclasses `tool-permission-denied` with the decision attached. The tool
   pipeline evaluates `:tool-call` policy decisions after pre-execute hooks and
@@ -3356,23 +3356,23 @@ explicit recovery decision or lease ownership boundary.
 
 - Add `ailh-persistence` depending only on the main system, platform,
   agent, and session (no control/runtime/orchestration dependency). It defines
-  `<persistent-entity>`/`<persistent-record>`, `<state-repository>` with
+  `persistent-entity`/`persistent-record`, `state-repository` with
   optimistic concurrency (`expected-version`, version transitions, filters,
   list/delete/restore), and memory/file S-expression implementations with
   `call-with-transaction` and `persist-state`.
-- Define `<persistent-event>` and `<event-store>` generics (`append-event`,
+- Define `persistent-event` and `event-store` generics (`append-event`,
   `get-event`, `query-events`, `get-event-position`, `replay-events`,
   `verify-event-chain`) with per-aggregate contiguous sequences, event-id and
   idempotency-key deduplication, query/replay filters, and chain verification.
-  `<memory-event-store>` provides the reference implementation.
-  `<session-event-store>` adapts an existing `<session-backend>` by writing
+  `memory-event-store` provides the reference implementation.
+  `session-event-store` adapts an existing `session-backend` by writing
   standard `:persistence-event` extension events with source `"persistence"`
   and opening handles with recovery disabled, so existing session formats,
   readers, and replay stay compatible; unsafe aggregate ids map deterministically
   to safe session ids.
-- Define checkpoints (`<agent-checkpoint>` with payload hash, schema/runtime
+- Define checkpoints (`agent-checkpoint` with payload hash, schema/runtime
   versions, definition snapshot reference, status and invalidation) and
-  immutable definition snapshots (`<definition-snapshot>` with content hash,
+  immutable definition snapshots (`definition-snapshot` with content hash,
   normalized content, dependencies, and conflict detection) with memory/file
   stores, validation, latest/restore/invalidate operations, and fallback to
   previous valid checkpoints when the latest is invalid or references a missing
@@ -3380,12 +3380,12 @@ explicit recovery decision or lease ownership boundary.
 - Define transactional outbox/inbox, idempotency records (`idempotency-begin`,
   `complete`, `fail`, `call-with-idempotency` with result replay, hash conflict,
   running/unknown suppression, failure retry, and expiration), reconciliation
-  records, and evidence-based decisions. `<persistence-service>` bundles the
+  records, and evidence-based decisions. `persistence-service` bundles the
   stores and provides `commit-state-transition` with optimistic state write,
   event append, outbox enqueue, and rollback on failure.
 - Define recovery policy, candidates/results, runtime leases with owner/epoch/
   expiration and fencing (`acquire`, `renew`, `release`, `runtime-lease-valid-p`),
-  and a `<recovery-manager>` that scans session logs, event stores, and state
+  and a `recovery-manager` that scans session logs, event stores, and state
   repositories for unfinished agent runs, tasks, workflows, and approvals;
   selects/restores checkpoints; records attempts and recovery events; and
   performs recovery without re-executing uncertain tool side effects (synthetic
@@ -3439,14 +3439,14 @@ not replace them.
   `turn-limit`, `:paused` phase, and `:initial-turn` loop/resume support.
 - Add `ailh-agent-lifecycle` depending only on main, platform, IR, LLM,
   agent, session, and persistence. It defines immutable/versioned
-  `<agent-definition>` records with normalized content/data serialization,
-  content hashes, and snapshot IDs; `<agent-registry>` definition discovery
-  (latest per id, capability/task filters); `<agent-instance>` and `<agent-run>`
+  `agent-definition` records with normalized content/data serialization,
+  content hashes, and snapshot IDs; `agent-registry` definition discovery
+  (latest per id, capability/task filters); `agent-instance` and `agent-run`
   records with explicit transition tables, history, and data round-trips.
-- Add `<agent-middleware>` normalization/ordering (order, name, original index)
-  and deterministic `run-agent-middleware-chain`; define `<agent-scheduler>`
+- Add `agent-middleware` normalization/ordering (order, name, original index)
+  and deterministic `run-agent-middleware-chain`; define `agent-scheduler`
   generics plus a synchronous reference scheduler and `run-with-agent-scheduler`.
-  Add `<agent-manager>` tying registry, persistence service, scheduler,
+  Add `agent-manager` tying registry, persistence service, scheduler,
   middleware, and agent builder together. It persists definition snapshots,
   state records, and run events, exposes create/initialize/run/pause/resume/
   checkpoint/recover operations, and restores definition snapshots during
@@ -3464,7 +3464,7 @@ not replace them.
   failure. Service definitions carry dotted numeric contract versions.
   Management plugin store serialization, why/doctor diagnostics, and
   `plugin-store-upgrade` expose the new metadata/operations.
-- Add a runtime capability registry and `<runtime-capability-plugin>` in
+- Add a runtime capability registry and `runtime-capability-plugin` in
   `ailh-runtime`. Capabilities are registered with versioned contracts
   and context-injected factories/values; capability plugins register on
   start, unregister on stop, and report health. `register-default-runtime-
@@ -3516,30 +3516,30 @@ existing sequential workflow APIs and M23 product tool behavior compatible.
 **Decision:**
 
 - Decompose orchestration into focused modules:
-  - `budget.lisp`: `<orchestration-budget>` with thread-safe resource limits
+  - `budget.lisp`: `orchestration-budget` with thread-safe resource limits
     (`:turns`, `:tool-calls`, `:tokens`), timeout/deadline inheritance,
     ancestor-propagated usage, `charge-budget`/`check-budget`, and portable
     snapshots.
-  - `agent-registry.lisp`: immutable versioned `<agent-descriptor>` records
+  - `agent-registry.lisp`: immutable versioned `agent-descriptor` records
     (capabilities, supported tasks, provider/model/tool hints, content hash)
     and a thread-safe registry with latest-version lookup and capability/task
     discovery.
-  - `message.lisp`: `<orchestration-message>` protocol record plus
-    `<message-router>` publish/subscribe with recipient/sender/kind patterns,
+  - `message.lisp`: `orchestration-message` protocol record plus
+    `message-router` publish/subscribe with recipient/sender/kind patterns,
     bounded history, sequence/timestamp stamping, and per-handler error
     isolation.
-  - `handoff.lisp`: immutable `<delegation-context>` depth chains with
-    `delegation-depth-exceeded`, `<handoff-request>` state machine
+  - `handoff.lisp`: immutable `delegation-context` depth chains with
+    `delegation-depth-exceeded`, `handoff-request` state machine
     (`:requested`/`:accepted`/`:rejected`/`:completed`/`:failed`/`:cancelled`),
     descriptor-routed `request-handoff`, and durable handoff projection.
-  - `scheduler.lisp`: `<orchestration-scheduler>` ready-task planning with
+  - `scheduler.lisp`: `orchestration-scheduler` ready-task planning with
     FIFO/priority policy, bounded concurrency (parallel callbacks via platform
     threads when available), task-status updates, and wave/task-graph runners.
-  - `supervisor.lisp`: `<supervisor>`/`<supervisor-child>` with delegation
+  - `supervisor.lisp`: `supervisor`/`supervisor-child` with delegation
     depth limits, child budgets, cancellation tokens, durable child lifecycle
     events, child execution, recursive cancellation propagation, projection,
     and recovery/restore.
-  - `coordinator.lisp`: `<orchestration-coordinator>` tying task store,
+  - `coordinator.lisp`: `orchestration-coordinator` tying task store,
     descriptor registry, scheduler, message router, supervisor, root budget,
     and handoffs together; descriptor dispatch creates handoffs; task and root
     cancellation propagate through dependent tasks, handoffs, and supervisor
@@ -3548,12 +3548,12 @@ existing sequential workflow APIs and M23 product tool behavior compatible.
     projection functions out of `product-runtime.lisp` and split M23 model tool
     wrappers into planning/subagent/workflow/job-task modules.
 - Introduce versioned workflow graphs alongside (not replacing) the existing
-  sequential `<workflow>` API:
-  - `<workflow-activity>` supports `:agent`, `:handler`, `:timer`, `:signal`,
+  sequential `workflow` API:
+  - `workflow-activity` supports `:agent`, `:handler`, `:timer`, `:signal`,
     and `:approval` kinds with DAG dependencies, branch conditions, output
     parsers, retry attempts/delay/predicate, timeout, compensation hooks, and
     skill/turn metadata.
-  - `<workflow-version>` validates unique activities, known dependencies, and
+  - `workflow-version` validates unique activities, known dependencies, and
     cycles (`workflow-activity-cycle`), computes a content hash, and pins
     identity/version/hash in a multi-version registry.
   - Execution in `workflow-version-activity.lisp`/`workflow-version-run.lisp`
@@ -3605,10 +3605,10 @@ feedback or persist groups, blackboards, and coordination runs for recovery.
 
 - Add `selection.lisp` as the orchestration-side selection policy seam:
   `evaluate-agent-selection-security` turns agent selection into a
-  `:agent-dispatch` `<security-request>` (agent id as resource, task/principal
+  `:agent-dispatch` `security-request` (agent id as resource, task/principal
   metadata included) and `authorize-agent-selection` maps non-allowed policy
   decisions to `agent-selection-denied` with the decision and denied ids.
-- Add thread-safe `<coordination-budget-feedback>` with per-agent limits
+- Add thread-safe `coordination-budget-feedback` with per-agent limits
   (`:turns`/`:tool-calls`/`:tokens`), recorded usage and load, exhaustion
   checks, and portable snapshots. Coordinator and strategies filter exhausted
   candidates, sort by load, and record policy decisions on plan assignments.
@@ -3651,7 +3651,7 @@ metadata without a backend ledger or a full capability lifecycle.
 
 **Decision:**
 
-- Add `src/execution/security/capability.lisp` with `<capability>` and
+- Add `src/execution/security/capability.lisp` with `capability` and
   `make-capability`, `issue-capability`, `register-capability`,
   `find-capability`, `list-capabilities`, `validate-capability`,
   `effective-capabilities`, `revoke-capability`, and `delegate-capability`.
@@ -3666,13 +3666,13 @@ metadata without a backend ledger or a full capability lifecycle.
   validate capability tokens (requiring registration for service execution)
   before policy evaluation; capability failures signal structured conditions.
 - Add `src/execution/execution-core/ledger.lisp` with thread-safe
-  `<execution-usage-ledger>`, standard resource keys (including
+  `execution-usage-ledger`, standard resource keys (including
   `:executions`, `:turns`, `:tool-calls`, `:tokens`, CPU/wall/memory/disk/
   output/network/process/artifact metrics), per-backend/default limits,
   per-backend/principal/agent attribution, bounded sequence-numbered records,
   all-resource pre-checked recording (`execution-budget-exceeded`), check/
   reserve helpers, snapshot/data/from-data/reset, and `execution-result-usage`
-  extraction. `<execution-service>` owns a ledger, pre-checks execution budget,
+  extraction. `execution-service` owns a ledger, pre-checks execution budget,
   records actual result usage, and attaches `:execution-backend-id`,
   `:execution-usage`, and `:execution-usage-sequence` metadata to results.
 - Connect RFC-0005 selection/budget feedback to ledger usage:
@@ -3712,7 +3712,7 @@ resource limits.
   evaluates `:capability-delegate` for the parent principal and
   `:capability-grant` for the target principal through the manager's policies
   and signals `capability-delegation-denied` carrying the denying
-  `<policy-decision>` (`capability-delegation-denied-decision`). Delegation
+  `policy-decision` (`capability-delegation-denied-decision`). Delegation
   inherits the parent revocation policy and supports `:session-id`/`:task-id`/
   `:agent-id` convenience constraints (also on make/issue), with
   `capability-constraint` as the reader.
@@ -3720,12 +3720,12 @@ resource limits.
   `:cancel-active`, `:terminate-active`) with `revoke-capability` accepting a
   per-call override and `register-capability-revocation-listener`/
   `unregister-capability-revocation-listener` notifying `(capability policy
-  reason)` after state commits. `<execution-service>` installs a listener that
+  reason)` after state commits. `execution-service` installs a listener that
   calls new `execution-service-cancel-capability`, which invokes backend
   `cancel-execution`/`terminate-execution` hooks for matching active requests
   and isolates per-backend errors.
 - Add ledger reservations: `execution-usage-ledger-reserve` atomically checks
-  and creates a pending `<execution-reservation>` whose usage counts against
+  and creates a pending `execution-reservation` whose usage counts against
   effective budgets (committed plus pending); `execution-usage-ledger-commit`
   removes the reservation and atomically records actual usage (rejecting
   over-budget actuals without recording, returning updated usage and record
@@ -3733,7 +3733,7 @@ resource limits.
   reservations are inspectable (`execution-usage-ledger-reserved-usage`,
   `execution-usage-ledger-reservations`) and included in snapshots but remain
   ephemeral across restore.
-- Track active executions in `<execution-service>`
+- Track active executions in `execution-service`
   (`execution-service-active-executions`), reserve/commit around backend
   execution (best-effort commit of one execution on backend error), attach
   result metadata, and enforce merged profile/request `:resource-limits`
@@ -3741,7 +3741,7 @@ resource limits.
   resource-limit entries are validated as keyword/non-negative-real pairs.
   Function backends measure wall-clock duration and attach `:wall-clock-time`;
   the local process handler reports duration, `:process-count`, and
-  `:output-bytes`; `<execution-result>` gains start/completion/duration fields.
+  `:output-bytes`; `execution-result` gains start/completion/duration fields.
 
 **Consequences:**
 
@@ -3775,7 +3775,7 @@ backends and the execution ledger compatible.
   (`:L0`–`:L5`), standard backend capability descriptors
   (`backend-declared-isolation-level`, `backend-declared-resource-enforcement`,
   `backend-enforces-resource-p`, `backend-isolation-descriptor`,
-  `backend-supports-isolation-level-p`), and `<execution-isolation-plan>`.
+  `backend-supports-isolation-level-p`), and `execution-isolation-plan`.
   `prepare-execution-isolation` is a generic backend hook; the default method
   splits effective profile/request limits into backend-enforced and
   service-enforced groups. `validate-execution-isolation` fails closed with
@@ -3785,24 +3785,24 @@ backends and the execution ledger compatible.
   required but unsupported. `execute-with-service` attaches the plan to the
   backend request via `copy-execution-request`, emits isolation metadata on
   results, and retains post-execution limit checks as defense-in-depth.
-- Add `src/execution/execution-core/container.lisp`: `<container-profile>` with RFC
+- Add `src/execution/execution-core/container.lisp`: `container-profile` with RFC
   security defaults (non-root, read-only root, restricted read-only mounts,
   network allowlist, CPU/memory/PID/FD/disk/timeout limits, safe capabilities,
   seccomp/AppArmor, digest pinning) and `validate-container-profile` signaling
-  `container-security-violation`. `<container-driver>` is the runtime adapter
-  boundary with function/unavailable implementations. `<container-execution-backend>`
+  `container-security-violation`. `container-driver` is the runtime adapter
+  boundary with function/unavailable implementations. `container-execution-backend`
   declares `:L3` isolation and native quota resources, rejects request overrides
   of security-sensitive fields, maps limits into the driver profile, enforces
   reported resource limits, tracks active containers, and guarantees stop/remove
   cleanup. Add `make-container-sandbox-execution-profile`.
-- Add `src/execution/execution-core/remote.lisp`: authenticated `<remote-worker>`
-  identities and `<worker-registry>` (`register-worker` rejects unauthenticated
+- Add `src/execution/execution-core/remote.lisp`: authenticated `remote-worker`
+  identities and `worker-registry` (`register-worker` rejects unauthenticated
   or fingerprint-less workers, `discover-workers` filters operation/profile/health,
-  capacity checks), versioned `<remote-execution-message>` envelopes with auth
+  capacity checks), versioned `remote-execution-message` envelopes with auth
   context/sequence/timestamp validation/replay protection, deterministic
   canonical payload integrity digests (`remote-execution-payload-digest`),
-  abstract `<remote-execution-channel>` with function adapters, and
-  `<remote-worker-execution-backend>` declaring `:L5` remote isolation/native
+  abstract `remote-execution-channel` with function adapters, and
+  `remote-worker-execution-backend` declaring `:L5` remote isolation/native
   quotas. The backend selects capable healthy workers, dispatches trust-bounded
   payloads, validates worker/execution/protocol/auth/replay/integrity/artifact/
   status/deadline/idempotency fields, rejects duplicate execution ids, routes

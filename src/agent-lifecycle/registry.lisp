@@ -46,7 +46,7 @@
     (:recovering :running)
     (:recovering :failed)))
 
-(defclass <agent-registry> ()
+(defclass agent-registry ()
   ((definitions :initform (make-hash-table :test #'equal)
                 :reader %registry-definitions)
    (definition-order :initform '()
@@ -66,8 +66,8 @@
   (:documentation "Thread-safe registry of agent definitions, instances, and runs."))
 
 (defun make-agent-registry (&key definitions)
-  "Create an <AGENT-REGISTRY>, optionally seeded with DEFINITIONS."
-  (let ((registry (make-instance '<agent-registry>)))
+  "Create an AGENT-REGISTRY, optionally seeded with DEFINITIONS."
+  (let ((registry (make-instance 'agent-registry)))
     (dolist (definition definitions registry)
       (register-agent-definition registry definition))
     registry))
@@ -81,9 +81,9 @@
 (defgeneric register-agent-definition (registry definition)
   (:documentation "Register DEFINITION in REGISTRY and return it."))
 
-(defmethod register-agent-definition ((registry <agent-registry>) definition)
-  (check-type registry <agent-registry>)
-  (check-type definition <agent-definition>)
+(defmethod register-agent-definition ((registry agent-registry) definition)
+  (check-type registry agent-registry)
+  (check-type definition agent-definition)
   (with-lock ((%registry-lock registry))
     (let* ((id (agent-definition-id definition))
            (version (agent-definition-version definition))
@@ -107,8 +107,8 @@
 (defgeneric unregister-agent-definition (registry id &key version)
   (:documentation "Remove definition ID (and optionally VERSION) from REGISTRY."))
 
-(defmethod unregister-agent-definition ((registry <agent-registry>) id &key version)
-  (check-type registry <agent-registry>)
+(defmethod unregister-agent-definition ((registry agent-registry) id &key version)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (let ((removed '()))
       (dolist (key (copy-list (%registry-definition-order registry)))
@@ -135,8 +135,8 @@
 (defgeneric find-agent-definition (registry id &key version)
   (:documentation "Find definition ID (optionally VERSION) in REGISTRY."))
 
-(defmethod find-agent-definition ((registry <agent-registry>) id &key version)
-  (check-type registry <agent-registry>)
+(defmethod find-agent-definition ((registry agent-registry) id &key version)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (let* ((effective-version
              (or version
@@ -148,7 +148,7 @@
 
 (defun list-agent-definitions (registry &key id)
   "Return registered definitions in registration order, optionally filtered by ID."
-  (check-type registry <agent-registry>)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (loop for key in (%registry-definition-order registry)
           for definition = (gethash key (%registry-definitions registry))
@@ -158,7 +158,7 @@
 (defgeneric discover-agents (registry &key capabilities task-type availability)
   (:documentation "Discover definitions matching capabilities, task type, and availability."))
 
-(defmethod discover-agents ((registry <agent-registry>)
+(defmethod discover-agents ((registry agent-registry)
                             &key capabilities task-type availability)
   (declare (ignore availability))
   (let* ((definitions (list-agent-definitions registry))
@@ -181,7 +181,7 @@
            for definition = (find-agent-definition registry id)
            when definition collect definition))))
 
-(defclass <agent-instance> ()
+(defclass agent-instance ()
   ((id :initarg :id :reader agent-instance-id)
    (definition :initarg :definition :reader agent-instance-definition)
    (state :initarg :state :initform :created :accessor agent-instance-state)
@@ -203,19 +203,21 @@
             :accessor agent-instance-history)
    (lock :initform (make-lock :name "agent-instance")
          :reader %agent-instance-lock))
-  (:documentation "Runtime instance of an immutable <AGENT-DEFINITION> with explicit lifecycle state."))
+  (:documentation "Runtime instance of an immutable AGENT-DEFINITION with explicit lifecycle state."))
 
 (defun agent-instance-definition-id (instance)
+  "Return the definition id associated with INSTANCE."
   (agent-definition-id (agent-instance-definition instance)))
 
 (defun agent-instance-definition-version (instance)
+  "Return the definition version associated with INSTANCE."
   (agent-definition-version (agent-instance-definition instance)))
 
 (defun make-agent-instance (&key id definition (state :created) current-run-id
                                  session-id runtime-context parent-id children
                                  created-at metadata history)
-  "Create a validated <AGENT-INSTANCE>."
-  (check-type definition <agent-definition>)
+  "Create a validated AGENT-INSTANCE."
+  (check-type definition agent-definition)
   (unless (%valid-id-p id)
     (error 'invalid-agent-definition
            :reason (format nil "Agent instance id must be a non-empty string or symbol, got ~S."
@@ -234,7 +236,7 @@
   (unless (or (null metadata) (%proper-plist-p metadata))
     (error 'invalid-agent-definition
            :reason "Agent instance metadata must be NIL or a property list."))
-  (make-instance '<agent-instance>
+  (make-instance 'agent-instance
                  :id id :definition definition :state state
                  :current-run-id current-run-id
                  :session-id session-id :runtime-context runtime-context
@@ -245,7 +247,7 @@
 
 (defun agent-instance-data (instance)
   "Return a portable plist representation of INSTANCE."
-  (check-type instance <agent-instance>)
+  (check-type instance agent-instance)
   (list :id (agent-instance-id instance)
         :definition-id (agent-instance-definition-id instance)
         :definition-version (agent-instance-definition-version instance)
@@ -258,7 +260,7 @@
         :metadata (%copy-data (agent-instance-metadata instance))))
 
 (defun agent-instance-from-data (definition data)
-  "Rebuild an <AGENT-INSTANCE> from portable plist DATA and DEFINITION."
+  "Rebuild an AGENT-INSTANCE from portable plist DATA and DEFINITION."
   (unless (%proper-plist-p data)
     (error 'invalid-agent-definition
            :reason "Agent instance data must be a property list."))
@@ -283,8 +285,8 @@
 (defgeneric transition-agent (instance new-state &key reason metadata)
   (:documentation "Transition INSTANCE to NEW-STATE and return INSTANCE."))
 
-(defmethod transition-agent ((instance <agent-instance>) new-state &key reason metadata)
-  (check-type instance <agent-instance>)
+(defmethod transition-agent ((instance agent-instance) new-state &key reason metadata)
+  (check-type instance agent-instance)
   (with-lock ((%agent-instance-lock instance))
     (let ((old-state (agent-instance-state instance)))
       (unless (valid-agent-transition-p instance old-state new-state)
@@ -302,8 +304,8 @@
 
 (defun register-agent-instance (registry instance)
   "Register INSTANCE in REGISTRY and return it."
-  (check-type registry <agent-registry>)
-  (check-type instance <agent-instance>)
+  (check-type registry agent-registry)
+  (check-type instance agent-instance)
   (with-lock ((%registry-lock registry))
     (when (nth-value 1 (gethash (agent-instance-id instance)
                                 (%registry-instances registry)))
@@ -319,7 +321,7 @@
 
 (defun unregister-agent-instance (registry id)
   "Remove agent instance ID from REGISTRY and return it or NIL."
-  (check-type registry <agent-registry>)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (let ((instance (gethash id (%registry-instances registry))))
       (when instance
@@ -330,20 +332,20 @@
 
 (defun find-agent-instance (registry id)
   "Find agent instance ID in REGISTRY, or NIL."
-  (check-type registry <agent-registry>)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (gethash id (%registry-instances registry))))
 
 (defun list-agent-instances (registry &key state)
   "Return agent instances in registration order, optionally filtered by STATE."
-  (check-type registry <agent-registry>)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (loop for id in (%registry-instance-order registry)
           for instance = (gethash id (%registry-instances registry))
           when (and instance (or (null state) (eq state (agent-instance-state instance))))
             collect instance)))
 
-(defclass <agent-run> ()
+(defclass agent-run ()
   ((id :initarg :id :reader agent-run-id)
    (agent-id :initarg :agent-id :reader agent-run-agent-id)
    (definition-id :initarg :definition-id :reader agent-run-definition-id)
@@ -378,7 +380,7 @@
              :accessor agent-run-metadata)
    (history :initarg :history :initform nil :accessor agent-run-history)
    (lock :initform (make-lock :name "agent-run") :reader %agent-run-lock))
-  (:documentation "One durable execution attempt of an <AGENT-INSTANCE>."))
+  (:documentation "One durable execution attempt of an AGENT-INSTANCE."))
 
 (defun make-agent-run (&key id agent-id definition-id definition-version
                             definition-snapshot-id session-id (status :queued)
@@ -386,7 +388,7 @@
                             checkpoint-id parent-run-id created-at started-at
                             ended-at pause-requested-p pause-reason
                             last-stop-reason last-error last-result metadata history)
-  "Create a validated <AGENT-RUN>."
+  "Create a validated AGENT-RUN."
   (unless (%valid-id-p id)
     (error 'invalid-agent-definition
            :reason (format nil "Agent run id must be a non-empty string or symbol, got ~S." id)))
@@ -408,7 +410,7 @@
   (unless (and (integerp remaining-turns) (>= remaining-turns 0))
     (error 'invalid-agent-definition
            :reason "Agent run remaining-turns must be a non-negative integer."))
-  (make-instance '<agent-run>
+  (make-instance 'agent-run
                  :id id :agent-id agent-id
                  :definition-id definition-id :definition-version definition-version
                  :definition-snapshot-id definition-snapshot-id
@@ -425,7 +427,7 @@
 
 (defun agent-run-data (run)
   "Return a portable plist representation of RUN."
-  (check-type run <agent-run>)
+  (check-type run agent-run)
   (list :run-id (agent-run-id run)
         :agent-id (agent-run-agent-id run)
         :definition-id (agent-run-definition-id run)
@@ -448,7 +450,7 @@
         :metadata (%copy-data (agent-run-metadata run))))
 
 (defun agent-run-from-data (data)
-  "Reconstruct an <AGENT-RUN> from portable plist DATA."
+  "Reconstruct an AGENT-RUN from portable plist DATA."
   (unless (%proper-plist-p data)
     (error 'invalid-agent-definition
            :reason "Agent run data must be a property list."))
@@ -480,7 +482,7 @@
 
 (defun transition-agent-run (run new-status &key reason)
   "Transition RUN to NEW-STATUS and return RUN."
-  (check-type run <agent-run>)
+  (check-type run agent-run)
   (with-lock ((%agent-run-lock run))
     (let ((old (agent-run-status run)))
       (unless (valid-agent-run-transition-p old new-status)
@@ -498,8 +500,8 @@
 
 (defun register-agent-run (registry run)
   "Register RUN in REGISTRY and return it."
-  (check-type registry <agent-registry>)
-  (check-type run <agent-run>)
+  (check-type registry agent-registry)
+  (check-type run agent-run)
   (with-lock ((%registry-lock registry))
     (when (nth-value 1 (gethash (agent-run-id run) (%registry-runs registry)))
       (error 'invalid-agent-definition
@@ -511,7 +513,7 @@
 
 (defun unregister-agent-run (registry run-id)
   "Remove run RUN-ID from REGISTRY and return it or NIL."
-  (check-type registry <agent-registry>)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (let ((run (gethash run-id (%registry-runs registry))))
       (when run
@@ -522,13 +524,13 @@
 
 (defun find-agent-run (registry run-id)
   "Find agent run RUN-ID in REGISTRY, or NIL."
-  (check-type registry <agent-registry>)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (gethash run-id (%registry-runs registry))))
 
 (defun list-agent-runs (registry &key agent-id status)
   "Return agent runs in registration order with optional filters."
-  (check-type registry <agent-registry>)
+  (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (loop for id in (%registry-run-order registry)
           for run = (gethash id (%registry-runs registry))

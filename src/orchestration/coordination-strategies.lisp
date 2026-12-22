@@ -2,19 +2,19 @@
 
 ;;; Sequential strategy
 
-(defmethod plan-coordination ((strategy <sequential-coordination-strategy>) task context)
+(defmethod plan-coordination ((strategy sequential-coordination-strategy) task context)
   (let ((assignments (%coordination-build-assignments
                       strategy task context :phase :execute)))
     (%coordination-plan strategy :sequential assignments)))
 
-(defmethod dispatch-coordination ((strategy <sequential-coordination-strategy>) plan context)
+(defmethod dispatch-coordination ((strategy sequential-coordination-strategy) plan context)
   (%coordination-dispatch-sequential-plan
    plan context
    :stop-on-error (%coordination-stop-on-error-p strategy context t)))
 
 ;;; Parallel strategy
 
-(defmethod plan-coordination ((strategy <parallel-coordination-strategy>) task context)
+(defmethod plan-coordination ((strategy parallel-coordination-strategy) task context)
   (let* ((assignments (%coordination-build-assignments
                        strategy task context :phase :execute))
          (max-concurrency (%coordination-max-concurrency
@@ -22,7 +22,7 @@
     (%coordination-plan strategy :parallel assignments
                         :extra (list :max-concurrency max-concurrency))))
 
-(defmethod dispatch-coordination ((strategy <parallel-coordination-strategy>) plan context)
+(defmethod dispatch-coordination ((strategy parallel-coordination-strategy) plan context)
   (let ((max-concurrency (or (getf plan :max-concurrency)
                              (%coordination-max-concurrency strategy context 2))))
     (%coordination-dispatch-parallel-plan plan context max-concurrency)))
@@ -49,7 +49,7 @@
                (lambda (left right)
                  (< (funcall key-function left) (funcall key-function right)))))
 
-(defmethod plan-coordination ((strategy <hierarchical-coordination-strategy>) task context)
+(defmethod plan-coordination ((strategy hierarchical-coordination-strategy) task context)
   (let* ((assignments (%coordination-build-assignments
                        strategy task context :phase :execute))
          (hierarchy (getf context :hierarchy))
@@ -78,7 +78,7 @@
                         :extra (list :hierarchy (and hierarchy (%copy-data hierarchy))
                                      :coordinator coordinator))))
 
-(defmethod dispatch-coordination ((strategy <hierarchical-coordination-strategy>)
+(defmethod dispatch-coordination ((strategy hierarchical-coordination-strategy)
                                   plan context)
   (%coordination-dispatch-sequential-plan
    plan context
@@ -105,7 +105,7 @@
                            '(:supervisor :coordinator) :test #'eq)
                 return (getf member :agent-id)))))
 
-(defmethod plan-coordination ((strategy <supervisor-worker-coordination-strategy>)
+(defmethod plan-coordination ((strategy supervisor-worker-coordination-strategy)
                               task context)
   (let* ((workers (%coordination-worker-members context))
          (assignments (%coordination-build-assignments
@@ -129,7 +129,7 @@
                     (%coordination-member-assignable-p member task context))
             return agent-id)))
 
-(defmethod dispatch-coordination ((strategy <supervisor-worker-coordination-strategy>)
+(defmethod dispatch-coordination ((strategy supervisor-worker-coordination-strategy)
                                   plan context)
   (let* ((policy (coordination-strategy-policy strategy))
          (reassign (if (%plist-has-key-p policy :reassign-failed-p)
@@ -174,7 +174,7 @@
             when (member (getf member :role) '(:reviewer :judge) :test #'eq)
               return (getf member :agent-id))))
 
-(defmethod plan-coordination ((strategy <debate-review-coordination-strategy>)
+(defmethod plan-coordination ((strategy debate-review-coordination-strategy)
                               task context)
   (let* ((tasks (%coordination-task-list task context))
          (members (%coordination-member-list context))
@@ -245,7 +245,7 @@
                                      (mapcar (lambda (member) (getf member :agent-id))
                                              proposer-members)))))
 
-(defmethod dispatch-coordination ((strategy <debate-review-coordination-strategy>)
+(defmethod dispatch-coordination ((strategy debate-review-coordination-strategy)
                                   plan context)
   (let* ((policy (coordination-strategy-policy strategy))
          (parallel-proposals
@@ -321,7 +321,7 @@
          :completed))
     (t :partial)))
 
-(defmethod aggregate-coordination-results ((strategy <debate-review-coordination-strategy>)
+(defmethod aggregate-coordination-results ((strategy debate-review-coordination-strategy)
                                           results context)
   (let* ((plan (getf context :coordination-plan))
          (reviewer-id (and (%plist-p plan) (getf plan :reviewer-id)))
@@ -429,7 +429,7 @@
       (create-shared-context
        (or (getf context :group-id) (format nil "group-~A" (gensym "G-"))))))
 
-(defmethod plan-coordination ((strategy <blackboard-coordination-strategy>) task context)
+(defmethod plan-coordination ((strategy blackboard-coordination-strategy) task context)
   (let* ((assignments (%coordination-build-assignments
                        strategy task context :phase :execute
                        :assignment-prefix "blackboard"))
@@ -443,7 +443,7 @@
                                      :blackboard-id (blackboard-id board)
                                      :blackboard-artifact-ids nil))))
 
-(defmethod dispatch-coordination ((strategy <blackboard-coordination-strategy>)
+(defmethod dispatch-coordination ((strategy blackboard-coordination-strategy)
                                   plan context)
   (let* ((board (%coordination-blackboard strategy context plan))
          (results '())
@@ -619,7 +619,7 @@
        (%coordination-invalid
         (format nil "Unhandled dynamic adjustment action ~S." action))))))
 
-(defmethod plan-coordination ((strategy <dynamic-coordination-strategy>) task context)
+(defmethod plan-coordination ((strategy dynamic-coordination-strategy) task context)
   (let ((assignments (%coordination-build-assignments
                       strategy task context :phase :execute
                       :assignment-prefix "dynamic")))
@@ -629,7 +629,7 @@
                                      (mapcar (lambda (member) (getf member :agent-id))
                                              (%coordination-member-list context))))))
 
-(defmethod dispatch-coordination ((strategy <dynamic-coordination-strategy>) plan context)
+(defmethod dispatch-coordination ((strategy dynamic-coordination-strategy) plan context)
   (let* ((planner (or (getf context :dynamic-planner)
                       (getf context :adjust-plan)))
          (results '())
@@ -679,7 +679,7 @@
 
 When the context provides :EVENT-LOG/:TARGET/:LOG/:HANDLE, :COORDINATION-RUN
 extension events are appended at plan, dispatch, and finalize phases."
-  (check-type strategy <coordination-strategy>)
+  (check-type strategy coordination-strategy)
   (let* ((initial-context (initialize-coordination strategy context))
          (run-id (or (getf initial-context :run-id)
                      (format nil "coord-run-~A" (gensym "RUN-"))))
@@ -705,7 +705,7 @@ extension events are appended at plan, dispatch, and finalize phases."
            (status (cond
                      (waiting-approval-p :waiting-approval)
                      (budget-exceeded-p :budget-exceeded)
-                     ((typep aggregated '<agent-result>)
+                     ((typep aggregated 'agent-result)
                       (agent-result-status aggregated))
                      (t :failed))))
       (%persist-coordination-run-event

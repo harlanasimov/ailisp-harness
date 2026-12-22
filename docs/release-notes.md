@@ -2,6 +2,34 @@
 
 English | [中文概览](release-notes.zh.md)
 
+## Unreleased — Naming unification (RFC-0000 Phase 2)
+
+### Changed
+
+- Removed angle brackets from all CLOS classes and structures, using lowercase
+  kebab-case singular nouns; resolved class/function collisions with explicit
+  renames such as `make-plugin-info`, `make-kernel-snapshot`, `task-result-of`,
+  `find-inbox-record`, `find-side-effect-record`, `default-native-platform`,
+  `find-agent-group-member`, `orchestration-session-state-for`, and
+  `runtime-capability-registry-of`; renamed colliding classes to
+  `agent-inbox-queue`, `agent-hook-set`, `agent-trace-log`,
+  `context-controller`, and `runtime-configuration` (keeping the
+  `runtime-config` accessor and profile keyword).
+- Renamed conversion helpers from `->` to `-to-`, internal status keywords to
+  `:in-progress`/`:not-started`, `%`-prefixed defstructs to kebab-case, and
+  documented external wire/protocol keyword, generated accessor docstring, and
+  `%` prefix exceptions in [naming exceptions](naming-exceptions.md).
+- Completed documentation strings for exported hand-written functions, classes,
+  conditions, and non-accessor generic functions; added an exported-symbol
+  naming compliance test.
+
+### Verification
+
+- `./scripts/check.sh` passes with zero compiler warnings, 9762 FiveAM checks
+  (9760 pass, 2 opt-in live-provider skips), 6 Emacs ERT tests, coverage gate
+  (66.5%), documentation consistency checks, and release manifest/executable
+  smoke checks; the repository compliance suite now has 65 checks.
+
 ## Unreleased — Repository and release compliance (RFC-0000 Phase 1)
 
 ### Added
@@ -35,14 +63,14 @@ English | [中文概览](release-notes.zh.md)
 ### Highlights
 
 - **Decomposed orchestration core:** explicit modules for hierarchical
-  `<orchestration-budget>` resources/deadlines (`budget.lisp`), versioned
-  immutable `<agent-descriptor>` registry/discovery (`agent-registry.lisp`),
-  typed orchestration messages and publish/subscribe `<message-router>`
-  (`message.lisp`), delegation contexts and `<handoff-request>` state machine/
+  `orchestration-budget` resources/deadlines (`budget.lisp`), versioned
+  immutable `agent-descriptor` registry/discovery (`agent-registry.lisp`),
+  typed orchestration messages and publish/subscribe `message-router`
+  (`message.lisp`), delegation contexts and `handoff-request` state machine/
   projection (`handoff.lisp`), priority/FIFO bounded-concurrency task
-  scheduling (`scheduler.lisp`), durable delegation `<supervisor>` with depth
+  scheduling (`scheduler.lisp`), durable delegation `supervisor` with depth
   limits/cancellation propagation/restore (`supervisor.lisp`), and a
-  `<orchestration-coordinator>` tying tasks, descriptors, handoffs, scheduler,
+  `orchestration-coordinator` tying tasks, descriptors, handoffs, scheduler,
   supervisor, budgets, and messages together (`coordinator.lisp`).
 - **Budgets, delegation, and cancellation:** hierarchical budgets propagate
   usage to ancestors, inherit the strictest deadline, reject over-limit charges
@@ -51,8 +79,8 @@ English | [中文概览](release-notes.zh.md)
   through task dependencies and handoffs; coordinator/supervisor cancellation
   cancels tokens, children, tasks, and handoffs; durable supervisor events
   project and restore state.
-- **Versioned workflow graphs:** immutable `<workflow-activity>` DAGs and
-  `<workflow-version>` definitions with content hashes, cycle validation,
+- **Versioned workflow graphs:** immutable `workflow-activity` DAGs and
+  `workflow-version` definitions with content hashes, cycle validation,
   multi-version registry, and pinning support `:agent`, `:handler`, `:timer`,
   `:signal`, and `:approval` activities. Execution supports branch conditions
   and skip propagation, optional bounded parallel waves, retries/retry
@@ -65,7 +93,7 @@ English | [中文概览](release-notes.zh.md)
   `projection.lisp`; M23 model tool wrappers split into focused
   `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
   `product-workflow-tools.lisp`, `product-job-task-tools.lisp`, and a small
-  combined `product-tools.lisp`. Existing sequential `<workflow>` and M23
+  combined `product-tools.lisp`. Existing sequential `workflow` and M23
   product tool APIs remain compatible.
 - **Tests/docs:** new `:ailh-m35` suite (339 checks) and M35
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
@@ -152,7 +180,7 @@ English | [中文概览](release-notes.zh.md)
 - **Isolation/quota plans:** `isolation.lisp` adds RFC-0006 isolation levels,
   backend capability descriptor fields (`backend-declared-isolation-level`,
   `backend-declared-resource-enforcement`, `backend-enforces-resource-p`,
-  `backend-isolation-descriptor`), `<execution-isolation-plan>`,
+  `backend-isolation-descriptor`), `execution-isolation-plan`,
   `prepare-execution-isolation`, and `validate-execution-isolation`. The
   execution service splits profile/request limits into backend-enforced and
   service-enforced groups, attaches plans to backend requests/results
@@ -160,18 +188,18 @@ English | [中文概览](release-notes.zh.md)
   `execution-isolation-unsupported`/`execution-quota-unsupported` when required
   isolation/backend quota enforcement is unavailable, and keeps local backends
   and ledger feedback compatible.
-- **Container backend boundary:** `container.lisp` adds `<container-profile>`
+- **Container backend boundary:** `container.lisp` adds `container-profile`
   with security validation (non-root, read-only root, restricted read-only
   mounts, network/capability/seccomp/digest/registry/runtime allowlists),
-  abstract `<container-driver>` lifecycle, function/unavailable drivers,
-  `<container-execution-backend>` with L3 isolation/native quota reporting,
+  abstract `container-driver` lifecycle, function/unavailable drivers,
+  `container-execution-backend` with L3 isolation/native quota reporting,
   request security-field override rejection, active container tracking, and
   guaranteed cleanup; add `make-container-sandbox-execution-profile`.
 - **Remote worker backend boundary:** `remote.lisp` adds authenticated
-  `<remote-worker>` identities, `<worker-registry>` registration/discovery/
-  capacity checks, versioned `<remote-execution-message>` validation with
+  `remote-worker` identities, `worker-registry` registration/discovery/
+  capacity checks, versioned `remote-execution-message` validation with
   auth/replay/deadline checks, canonical payload integrity digests, abstract
-  `<remote-execution-channel>`, and `<remote-worker-execution-backend>` with
+  `remote-execution-channel`, and `remote-worker-execution-backend` with
   L5 isolation/native quota reporting, duplicate-id rejection, cancel/
   terminate/status routing, and strict result validation; add
   `make-remote-worker-execution-profile`.
@@ -190,12 +218,12 @@ English | [中文概览](release-notes.zh.md)
   `:cancel-active`, `:terminate-active`), support `:session-id`/`:task-id`/
   `:agent-id` convenience constraints with `capability-constraint`, and expose
   revocation listeners (`register-capability-revocation-listener`/
-  `unregister-capability-revocation-listener`). `<execution-service>` listens
+  `unregister-capability-revocation-listener`). `execution-service` listens
   for revocations and cancels/terminates active execution requests through
   backend hooks (`execution-service-active-executions`,
   `execution-service-cancel-capability`), isolating backend errors.
 - **Reservations, active tracking, and resource limits:** the execution usage
-  ledger adds atomic `<execution-reservation>` reserve/commit/release capacity
+  ledger adds atomic `execution-reservation` reserve/commit/release capacity
   accounting (`execution-usage-ledger-reserve/commit/release`,
   `execution-usage-ledger-reserved-usage/reservations`) so pending reservations
   count against backend budgets; `execute-with-service` reserves before
@@ -203,7 +231,7 @@ English | [中文概览](release-notes.zh.md)
   enforces merged profile/request `:resource-limits` via
   `resource-limit-exceeded` after recording usage. Request limit entries are
   validated keyword/non-negative-real pairs. Function backends report
-  wall-clock duration and `<execution-result>` carries start/completion/duration
+  wall-clock duration and `execution-result` carries start/completion/duration
   fields; the local process handler reports wall-clock, process count, and
   output bytes.
 - **Tests/docs:** M32 suite had 467 checks after this step; ADR-0091 records the design and
@@ -212,16 +240,16 @@ English | [中文概览](release-notes.zh.md)
 ### RFC-0006 execution usage ledger and capability lifecycle follow-up
 
 - **Capability lifecycle:** `src/execution/security/capability.lisp` adds
-  `<capability>` issue/register/find/list/validate/effective/revoke/delegate
+  `capability` issue/register/find/list/validate/effective/revoke/delegate
   APIs with subject/resource/actions/constraints, expiry, ancestor/cascade
   revocation, constrained delegation, and structured capability conditions.
   Execution requests accept `:capability-token` and the execution service
   validates it before policy evaluation.
 - **Execution usage ledger and backend budgets:**
-  `src/execution/execution-core/ledger.lisp` adds `<execution-usage-ledger>` tracking
+  `src/execution/execution-core/ledger.lisp` adds `execution-usage-ledger` tracking
   backend/principal/agent usage, bounded records, per-backend/default limits,
   remaining/exhausted checks, atomic `execution-budget-exceeded` enforcement,
-  and portable data round-trips. `<execution-service>` records normalized
+  and portable data round-trips. `execution-service` records normalized
   result usage and attaches `:execution-backend-id`/`:execution-usage`/
   `:execution-usage-sequence` metadata.
 - **Selection/budget feedback integration:** orchestration recognizes execution
@@ -240,7 +268,7 @@ English | [中文概览](release-notes.zh.md)
   Manager `:agent-dispatch` policies with principals/task metadata for
   coordinator and strategy selection, records decisions on plan assignments,
   and signals `agent-selection-denied` with the policy decision/denied ids.
-  `<coordination-budget-feedback>` tracks per-agent limits/usage/load, filters
+  `coordination-budget-feedback` tracks per-agent limits/usage/load, filters
   exhausted candidates, and feeds strategy planning; root budgets pre-charge
   turns, charge normalized result usage, and propagate `:budget-exceeded`
   statuses. Coordinator exposes `coordinator-record-agent-usage` and feedback
@@ -275,14 +303,14 @@ release smoke checks.
 
 - **Agent lifecycle:** new `ailh-agent-lifecycle` system (main/platform/IR/
   LLM/agent/session/persistence only) splits immutable/versioned
-  `<agent-definition>` records (normalized data, content hash, snapshot IDs)
-  from `<agent-instance>` and `<agent-run>` state machines with explicit
-  transition tables/history/data round-trips. `<agent-registry>` supports
-  latest-definition lookup and capability/task discovery; `<agent-manager>`
+  `agent-definition` records (normalized data, content hash, snapshot IDs)
+  from `agent-instance` and `agent-run` state machines with explicit
+  transition tables/history/data round-trips. `agent-registry` supports
+  latest-definition lookup and capability/task discovery; `agent-manager`
   combines registry, scheduler, middleware, agent builder, and persistence
   (definition snapshots, state records, run events, checkpoints, recovery).
-- **Pause/resume, middleware, and scheduling:** `<agent-middleware>` runs
-  deterministic ordered `(lambda (context next) ...)` chains; `<agent-scheduler>`
+- **Pause/resume, middleware, and scheduling:** `agent-middleware` runs
+  deterministic ordered `(lambda (context next) ...)` chains; `agent-scheduler`
   defines schedule/await/cancel seams with a synchronous reference scheduler.
   The agent loop supports pause checks/checkpoint `:pause`, run-state turn
   limits, `:paused` phase, and `:initial-turn` continuation.
@@ -301,7 +329,7 @@ release smoke checks.
   expose the extended metadata/operations.
 - **Runtime capability provider registration:** `ailh-runtime` adds a
   version-checked capability registry with context-injected providers and
-  `<runtime-capability-plugin>` lifecycle registration/unregistration/health.
+  `runtime-capability-plugin` lifecycle registration/unregistration/health.
   `make-runtime` now resolves prompt registry, content/attachment stores,
   security manager, execution service/runtime, tool registry/executor, model
   gateway, and agent manager through capability providers (defaults registered
@@ -325,11 +353,11 @@ release smoke checks.
 ### Highlights
 
 - **Persistence system:** new `ailh-persistence` system (main/platform/
-  agent/session only) defines `<persistent-entity>`/`<persistent-record>`,
-  `<state-repository>` generics with optimistic concurrency and transaction
-  seams, memory/file state repositories, append-only `<event-store>` with
+  agent/session only) defines `persistent-entity`/`persistent-record`,
+  `state-repository` generics with optimistic concurrency and transaction
+  seams, memory/file state repositories, append-only `event-store` with
   sequence/idempotency dedup/query/replay/chain verification, memory event store,
-  and a `<session-event-store>` adapter writing standard `:persistence-event`
+  and a `session-event-store` adapter writing standard `:persistence-event`
   extension events into existing session logs without changing session formats.
 - **Checkpoints and definition snapshots:** memory/file checkpoint stores with
   payload hashes, schema/runtime metadata, definition snapshot references,
@@ -341,8 +369,8 @@ release smoke checks.
   (`inbox-process-once`), idempotency records (`call-with-idempotency` replay/
   conflict/running/unknown/failure/expiration), and side-effect reconciliation
   with evidence mapping to `:resume`/`:retry`/`:reconcile`/`:manual`.
-- **Recovery and leases:** `<runtime-lease>` with epochs/fencing/expiry,
-  `<recovery-manager>` with conservative policy, incomplete-run/task/workflow/
+- **Recovery and leases:** `runtime-lease` with epochs/fencing/expiry,
+  `recovery-manager` with conservative policy, incomplete-run/task/workflow/
   approval scanners over sessions/events/state repositories, checkpoint fallback
   and restore, recovery attempt/event recording, and session recovery without
   re-executing uncertain tool side effects. `commit-state-transition` provides
@@ -367,10 +395,10 @@ release smoke checks.
 ### Highlights
 
 - **Security Manager:** new `ailh-security` system (main + platform
-  only) defines `<security-principal>`, `<security-request>`,
-  `<policy-decision>` (`:allow`/`:deny`/`:require-approval`/
+  only) defines `security-principal`, `security-request`,
+  `policy-decision` (`:allow`/`:deny`/`:require-approval`/
   `:allow-with-constraints`, reason, matched rules, obligations, approval flag,
-  audit level), `<security-policy>`, and thread-safe `<security-manager>`.
+  audit level), `security-policy`, and thread-safe `security-manager`.
   `evaluate-policy` combines baseline restrictions with prioritized policies
   using restrictive precedence, merges matched policy ids/obligations,
   `combine-policy-decisions`, `explain-policy-decision`, policy
@@ -381,9 +409,9 @@ release smoke checks.
   resource/secret/audit policies plus default/trusted/restricted-shell/
   browser-sandbox profiles), execution requests/results, unified backend
   lifecycle/execute/cancel/status/terminate/collect/cleanup/health generics,
-  and a `<function-execution-backend>` adapter. `execute :around` fails closed
+  and a `function-execution-backend` adapter. `execute :around` fails closed
   on missing/denied decisions, profile violations, unsupported operations, and
-  non-running/unavailable/disposed backends; `<execution-service>` registers/
+  non-running/unavailable/disposed backends; `execution-service` registers/
   selects/auto-starts backends, evaluates or combines security decisions
   against its manager, reports backend health, closes/disposes backends, and
   installs through the context.
@@ -429,15 +457,15 @@ release smoke checks.
 ### Highlights
 
 - **Telemetry foundation:** new `ailh-telemetry` system provides
-  `<telemetry-context>` correlation (trace/span/parent/correlation/session/
-  agent/run/task/runtime/request IDs), child overrides, `<telemetry-span>`,
-  `<telemetry-metric>`, `<telemetry-log>`, a bounded thread-safe
-  `<telemetry-collector>` with drop counters/health/flush/shutdown, dynamic
+  `telemetry-context` correlation (trace/span/parent/correlation/session/
+  agent/run/task/runtime/request IDs), child overrides, `telemetry-span`,
+  `telemetry-metric`, `telemetry-log`, a bounded thread-safe
+  `telemetry-collector` with drop counters/health/flush/shutdown, dynamic
   context/collector binding helpers, and an optional exporter generic protocol.
   It depends only on the main system and platform.
 - **Model gateway:** `ailh-llm` now owns model capability metadata,
-  provider introspection, routing/fallback policy, `<model-request-context>`,
-  and `<model-gateway>` with ordered middleware (deadline validation, token
+  provider introspection, routing/fallback policy, `model-request-context`,
+  and `model-gateway` with ordered middleware (deadline validation, token
   budgets, telemetry metadata), capability validation, request lifecycle,
   retry/fallback, provider/estimated token accounting, user-configured pricing
   estimates, streaming metrics, and model request/attempt spans and metrics.
@@ -446,12 +474,12 @@ release smoke checks.
 - **Correlation propagation:** agent runs record run/turn/model-step/tool-step
   spans and metrics; tool execution, MCP/LSP requests, browser/computer/
   terminal/worktree/`run_code` execution record spans and metrics; parallel tool
-  workers inherit context/collector; `<session-event>` gains optional trace/
+  workers inherit context/collector; `session-event` gains optional trace/
   span/correlation fields stamped from the active telemetry context and encoded
   only when present (v1 fixture compatible). Runtime assembly installs a model
   gateway and reports its health; MCP sampling routes through it.
 - **Optional OTLP bridge:** existing session-log OTLP log/trace/metric APIs are
-  unchanged; `<otlp-telemetry-exporter>` (`src/control/observability/telemetry-bridge.lisp`)
+  unchanged; `otlp-telemetry-exporter` (`src/control/observability/telemetry-bridge.lisp`)
   implements the generic exporter protocol over the shared HTTP transport for
   collected spans, metrics, and logs without adding a provider/transport
   dependency to observability.
@@ -473,8 +501,8 @@ smoke checks.
 ### Highlights
 
 - **Application service facade:** new `ailh-services` system owns the
-  safe `<headless-profile>` loader, CLI attachment policy, and
-  `<application-service>` with session, agent, approval/question,
+  safe `headless-profile` loader, CLI attachment policy, and
+  `application-service` with session, agent, approval/question,
   orchestration, management, diagnostics, event, transport, and export
   components. `application-service-*` delegates, `make-application-service`,
   `make-profile-application-service`, `ensure-application-service`, and
@@ -483,13 +511,13 @@ smoke checks.
   observability internals. CLI re-exports the moved profile/attachment symbols
   for API compatibility.
 - **Control decomposition:** `src/control/host.lisp` now contains the
-  `<control-host>` core model/event/capability layer plus domain service files
+  `control-host` core model/event/capability layer plus domain service files
   under `src/control/host-services/` for session, approval/question, agent/run,
   orchestration, management, diagnostics, and protocol dispatch. Public control
   symbols and behavior are unchanged.
 - **Explicit CLI state:** all process-global `*cli-*` dynamic variables,
   including active-run/JSON flags, were removed. `run-cli` constructs a
-  `<cli-context>` and interactive/one-shot runs use `<cli-session>`; cancellation
+  `cli-context` and interactive/one-shot runs use `cli-session`; cancellation
   handlers capture explicit cancel state. CLI is split into context, parser,
   renderer, session/agent/management/transport handler, and dispatcher modules,
   and no longer depends directly on runtime, management, observability,
@@ -551,7 +579,7 @@ release smoke checks.
 ### Highlights
 
 - **Schema registry:** new `ailh-config` system with declarative
-  `<config-field>`/`<config-domain>`/`<config-schema-registry>` metadata,
+  `config-field`/`config-domain`/`config-schema-registry` metadata,
   domain inheritance, defaults, type/range/enum/required/control/secret flags,
   nested child/item domain validation, built-in normalizers, and effective
   value/schema dumps.
@@ -796,7 +824,7 @@ release/executable smoke checks.
   output include the richer catalog, and config normalization accepts the new
   flags.
 - **Model fallback/routing (`src/llm/providers/routing.lisp`):**
-  `<model-route-target>`/`<routing-provider>` with ordered targets, optional
+  `model-route-target`/`routing-provider` with ordered targets, optional
   model overrides, feature requirements (`:requires` checked against advisory
   model capabilities), configurable `:fallback-on` failure kinds, request/model
   rewriting, stream and stream-v2 setup fallback, attempt records, redacted
@@ -805,7 +833,7 @@ release/executable smoke checks.
   models derive from the first effective target; CLI/runtime diagnostics expose
   safe route summaries.
 - **Single-user remote control client (`src/control/client.lisp`):**
-  stream/socket `<control-client>`, `control-client-request`/`call` with
+  stream/socket `control-client`, `control-client-request`/`call` with
   response validation/correlation, typed `control-remote-error` (code/details/
   response) and transport errors, ping/capabilities/snapshot/follow helpers with
   cursor tracking, loopback-only socket connect with timeout, CLI `serve socket
@@ -901,14 +929,14 @@ failures surface as `tool-outcome-unknown`.
 ### Highlights
 
 - New `ailh-execution-adapters` ASDF system (`src/tools/execution-adapters/`):
-  `<terminal-config>`/`<terminal-manager>` persistent PTY/pipe shell sessions
+  `terminal-config`/`terminal-manager` persistent PTY/pipe shell sessions
   with bounded pending buffers/output, cancellation-aware waits, limits, and
-  runtime-owned cleanup; `<run-code-config>` external language allowlist
+  runtime-owned cleanup; `run-code-config` external language allowlist
   (shell/Lisp/Python/Node discovery, validated executables/`{script}` args and
-  source/timeout/output bounds); `<worktree-config>`/`<worktree-manager>` real
+  source/timeout/output bounds); `worktree-config`/`worktree-manager` real
   git worktrees with safe directory/symlink containment and per-agent active
-  state; `<browser-adapter>`/`<computer-use-adapter>` protocols with fail-closed
-  disabled defaults and function-backed trusted adapters; `<advanced-execution>`
+  state; `browser-adapter`/`computer-use-adapter` protocols with fail-closed
+  disabled defaults and function-backed trusted adapters; `advanced-execution`
   facade/report.
 - Built-in tools (`src/control/builtins/advanced.lisp`): `terminal_open`,
   `terminal_send`, `terminal_read`, `terminal_close`, `terminal_list`, `run_code`,
@@ -960,8 +988,8 @@ hooks/instructions, and create/remove need high-risk approval.
 
 - New `ailh-attachments` ASDF system (`src/session/attachments/`): base64
   encode/decode, FNV-1a digest, PNG/JPEG/GIF/WebP media sniffing, immutable
-  `<attachment>` records (`attachment://id` locators), and a bounded memory- or
-  file-backed `<attachment-store>` (defaults: 8 files, 2 MiB/image, 1 MiB/file,
+  `attachment` records (`attachment://id` locators), and a bounded memory- or
+  file-backed `attachment-store` (defaults: 8 files, 2 MiB/image, 1 MiB/file,
   4 MiB total; dedup and persisted `.bytes`/`.meta` safe files). Block adapters
   embed bounded base64 `:data`.
 - LLM content blocks/model: optional non-empty base64 `:data` on image/file
@@ -1022,7 +1050,7 @@ wire string bound.
 
 - New `ailh-protocols` ASDF system (`src/control/protocols/`): JSON-RPC 2.0
   codec, standard error/control-code mapping, minimal line-oriented
-  `<json-rpc-client>`, JSON/control wire conversion, and `<control-adapter>`
+  `json-rpc-client`, JSON/control wire conversion, and `control-adapter`
   authenticating internal calls through the M16 control host.
 - ACP stdio server (`make-acp-server`, `acp-serve-stream`):
   `initialize` capability advertisement, `session/new`, `session/load` with
@@ -1122,7 +1150,7 @@ setup and has not run on a hosted runner yet.
 ### Highlights
 
 - Orchestration runtime binding: new `src/orchestration/product.lisp` defines
-  `<orchestration-runtime>` and per-session `<orchestration-session-state>` and
+  `orchestration-runtime` and per-session `orchestration-session-state` and
   registers 28 model-facing orchestration tools by default through the standard
   tool registry/executor/permission/audit pipeline: `skill`; `todo_write`,
   `plan_enter`/`exit_plan_mode`, session goals; `task_create/update/query`;
@@ -1196,10 +1224,10 @@ archive/executable smoke checks.
 - Provider/model UX: `model [PROVIDER-ID]` and enhanced `/model` show safe
   provider summaries, credential availability, capability catalogs/context
   limits, and reasoning-effort health; declarative `:model-capabilities`
-  plists/strings normalize to `<model-capability>`; OpenAI-compatible accepts
+  plists/strings normalize to `model-capability`; OpenAI-compatible accepts
   validated `:reasoning-effort` (`:low`/`:medium`/`:high`) in config, request
   body, and summary while DeepSeek rejects it with a clear profile/config
-  error; generic `<llm-provider>` gains safe default report methods.
+  error; generic `llm-provider` gains safe default report methods.
 - Bounded text attachments and workspace completion: repeatable `--attach` and
   inline `@path` ingestion (max 4 files, 64 KiB each, 128 KiB total, UTF-8
   only, NUL/binary/invalid-UTF-8/outside-root/oversize rejection, canonical
@@ -1273,7 +1301,7 @@ archive/executable smoke checks.
 - Guarded one-shot `bash` (`/bin/sh -c`) with clean explicit environments,
   working-directory containment, timeouts, cooperative cancellation, process-
   tree cleanup, sandbox wrapping, and bounded stdout/stderr.
-- Web tools with `<web-transport>` injection and curl fallback, Profile v2
+- Web tools with `web-transport` injection and curl fallback, Profile v2
   `:web` domain/private-network/redirect/byte/timeout/search settings, sandbox
   network enforcement, untrusted external-content wrapping, and explicit
   Tavily search using an environment credential name (no hardcoded keys).
@@ -1296,7 +1324,7 @@ CLI smoke checks, benchmark gate, coverage 23023/36147 lines (63.7%, minimum
 
 ### Highlights
 
-- New `ailh-runtime` ASDF system: validated `<runtime-config>`, runtime
+- New `ailh-runtime` ASDF system: validated `runtime-configuration`, runtime
   assembly, context/tool/MCP/LSP wiring, default agent factory, effective
   config/diagnostics.
 - Safe Profile v2 keys for workspace/instructions, additional roots,

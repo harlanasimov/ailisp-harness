@@ -126,12 +126,12 @@
         (is (null (tool-permission-process-executables empty)))))))
 
 (test approval-hook-types-and-permission-registry
-  (let ((allow (make-instance '<allow-all-approver>))
-        (deny (make-instance '<deny-all-approver>))
+  (let ((allow (make-instance 'allow-all-approver))
+        (deny (make-instance 'deny-all-approver))
         (p1 (make-tool-permission :tool-id :one))
         (p2 (make-tool-permission :tool-id :two)))
-    (is (typep allow '<approval-hook>))
-    (is (typep deny '<approval-hook>))
+    (is (typep allow 'approval-hook))
+    (is (typep deny 'approval-hook))
     (is (eq t (request-tool-approval allow nil)))
     (multiple-value-bind (approved reason) (request-tool-approval deny nil)
       (is (null approved))
@@ -140,12 +140,12 @@
                  (lambda (request)
                    (declare (ignore request))
                    (values t "approved")))))
-      (is (typep hook '<function-approval-hook>))
+      (is (typep hook 'function-approval-hook))
       (is (functionp (function-approval-hook-function hook)))
       (multiple-value-bind (approved reason) (request-tool-approval hook nil)
         (is (eq t approved))
         (is (string= "approved" reason))))
-    (is (typep (make-function-approval-hook 'identity) '<function-approval-hook>))
+    (is (typep (make-function-approval-hook 'identity) 'function-approval-hook))
     (signals invalid-tool-approval-hook (make-function-approval-hook 42))
     (signals invalid-tool-approval-hook (make-function-approval-hook nil))
     (signals invalid-tool-approval-hook (make-tool-executor :approval-hook 42))
@@ -159,7 +159,7 @@
       (is (eq deny (tool-executor-set-approval-hook executor deny)))
       (is (eq deny (tool-executor-approval-hook executor)))
       (is (typep (tool-executor-set-approval-hook executor #'identity)
-                 '<function-approval-hook>))
+                 'function-approval-hook))
       (is (null (tool-executor-set-approval-hook executor nil)))
       (is (null (tool-executor-approval-hook executor)))
       (handler-case
@@ -231,7 +231,7 @@
                         (string-downcase (tool-approval-denied-reason condition))))))
         (is (null seen))
         (is (null (tool-execution-context-permission execution-context)))
-        (tool-executor-set-approval-hook executor (make-instance '<deny-all-approver>))
+        (tool-executor-set-approval-hook executor (make-instance 'deny-all-approver))
         (handler-case
             (progn
               (execute-tool-call executor call execution-context)
@@ -257,7 +257,7 @@
             (tool-approval-denied (condition)
               (is (string= "needs review"
                            (tool-approval-denied-reason condition)))))
-          (is (typep captured '<approval-request>))
+          (is (typep captured 'approval-request))
           (is (eq call (approval-request-tool-call captured)))
           (is (eq definition (approval-request-definition captured)))
           (is (eq permission (approval-request-permission captured)))
@@ -568,7 +568,7 @@
            (context (make-tool-execution-context :permission permission))
            (echo-result (run-tool-process context "/bin/echo" (list "hello" "world")
                                           :directory work-root)))
-      (is (typep echo-result '<tool-process-result>))
+      (is (typep echo-result 'tool-process-result))
       (is (= 0 (tool-process-result-exit-code echo-result)))
       (is (string= "hello world"
                    (security-trim-newlines (tool-process-result-stdout echo-result))))
@@ -741,7 +741,7 @@
         (tool-process-error (condition)
           (is (search "environment"
                       (string-downcase (tool-process-error-reason condition))))))
-      (let ((result (make-instance '<tool-process-result> :exit-code 0)))
+      (let ((result (make-instance 'tool-process-result :exit-code 0)))
         (is (= 0 (tool-process-result-exit-code result)))
         (is (string= "" (tool-process-result-stdout result)))
         (is (string= "" (tool-process-result-stderr result)))))))
@@ -796,7 +796,7 @@
         (is (search "Tool error:" (message-content observation)))
         (is (string= "c1" (message-tool-call-id observation))))
       (let ((tool-step (second (agent-trace-steps (agent-trace agent)))))
-        (is (typep tool-step '<tool-step>))
+        (is (typep tool-step 'tool-step))
         (is (eq :error (agent-step-status tool-step)))
         (is (typep (agent-step-condition tool-step) 'tool-approval-denied))))))
 

@@ -4,7 +4,7 @@
 
 (defparameter +outbox-statuses+ '(:pending :published :failed :dead-letter))
 
-(defclass <outbox-record> ()
+(defclass outbox-record ()
   ((id :initarg :id :reader outbox-record-id)
    (event-id :initarg :event-id :reader outbox-record-event-id)
    (destination :initarg :destination :reader outbox-record-destination)
@@ -21,7 +21,7 @@
    (last-error :initarg :last-error :initform nil :accessor outbox-record-last-error))
   (:documentation "Transactional outbox record for at-least-once event delivery."))
 
-(defmethod initialize-instance :after ((record <outbox-record>) &key)
+(defmethod initialize-instance :after ((record outbox-record) &key)
   (unless (%valid-id-p (outbox-record-id record))
     (%persistent-error 'outbox-error "Outbox record id must be a valid id."))
   (unless (%valid-id-p (outbox-record-event-id record))
@@ -46,7 +46,7 @@
               (stringp (outbox-record-last-error record)))
     (%persistent-error 'outbox-error "Outbox last-error must be NIL or a string.")))
 
-(defclass <outbox-store> ()
+(defclass outbox-store ()
   ()
   (:documentation "Outbox store protocol."))
 
@@ -71,7 +71,7 @@
 (defgeneric outbox-count (outbox)
   (:documentation "Return the number of records in the outbox."))
 
-(defclass <memory-outbox-store> (<outbox-store>)
+(defclass memory-outbox-store (outbox-store)
   ((records :initform (make-hash-table :test #'equal) :reader %outbox-records)
    (order :initform '() :accessor %outbox-order)
    (unique :initform (make-hash-table :test #'equal) :reader %outbox-unique)
@@ -79,18 +79,19 @@
   (:documentation "Thread-safe in-memory transactional outbox store."))
 
 (defun make-memory-outbox-store ()
-  (make-instance '<memory-outbox-store>))
+  "Create an in-memory outbox store."
+  (make-instance 'memory-outbox-store))
 
 (defun %outbox-unique-key (event-id destination)
   (list event-id destination))
 
 (defun %outbox-record-input-event-id (event)
   (cond
-    ((typep event '<persistent-event>) (persistent-event-id event))
+    ((typep event 'persistent-event) (persistent-event-id event))
     ((%valid-id-p event) event)
     (t (%persistent-error 'outbox-error "Outbox event must be a persistent event or valid id."))))
 
-(defmethod enqueue-outbox ((outbox <memory-outbox-store>) event destination)
+(defmethod enqueue-outbox ((outbox memory-outbox-store) event destination)
   (let ((event-id (%outbox-record-input-event-id event)))
     (unless (or (%non-empty-string-p destination) (and (symbolp destination) destination))
       (%persistent-error 'outbox-error "Outbox destination must be a non-empty string or symbol."))
@@ -100,7 +101,7 @@
             (gethash key (%outbox-unique outbox))
             (let* ((now (persistence-now))
                    (record
-                     (make-instance '<outbox-record>
+                     (make-instance 'outbox-record
                                     :id (format nil "outbox-~A" (gensym "O-"))
                                     :event-id event-id
                                     :destination destination
@@ -119,7 +120,7 @@
         for record = (gethash id (%outbox-records outbox))
         when record collect record))
 
-(defmethod outbox-records ((outbox <memory-outbox-store>) &key status destination)
+(defmethod outbox-records ((outbox memory-outbox-store) &key status destination)
   (with-lock ((%outbox-lock outbox))
     (remove-if-not
      (lambda (record)
@@ -127,7 +128,7 @@
             (or (null destination) (equal destination (outbox-record-destination record)))))
      (%outbox-ordered-records outbox))))
 
-(defmethod outbox-count ((outbox <memory-outbox-store>))
+(defmethod outbox-count ((outbox memory-outbox-store))
   (with-lock ((%outbox-lock outbox))
     (hash-table-count (%outbox-records outbox))))
 
@@ -144,11 +145,11 @@
            (%outbox-ordered-records outbox))))
     (if limit (subseq records 0 (min limit (length records))) records)))
 
-(defmethod outbox-pending ((outbox <memory-outbox-store>) &key limit (now (persistence-now)))
+(defmethod outbox-pending ((outbox memory-outbox-store) &key limit (now (persistence-now)))
   (with-lock ((%outbox-lock outbox))
     (%outbox-pending-unlocked outbox limit now)))
 
-(defmethod claim-outbox ((outbox <memory-outbox-store>) worker-id
+(defmethod claim-outbox ((outbox memory-outbox-store) worker-id
                         &key limit (now (persistence-now)) (lease-seconds 30))
   (unless (%valid-id-p worker-id)
     (%persistent-error 'outbox-error "Outbox worker id must be a valid id."))
@@ -166,7 +167,7 @@
       (%persistent-error 'outbox-error
                          (format nil "Unknown outbox record ~S." record-id))))
 
-(defmethod mark-outbox-published ((outbox <memory-outbox-store>) record-id
+(defmethod mark-outbox-published ((outbox memory-outbox-store) record-id
                                   &key (now (persistence-now)))
   (with-lock ((%outbox-lock outbox))
     (let ((record (%find-outbox-record outbox record-id)))
@@ -177,7 +178,7 @@
             (outbox-record-last-error record) nil)
       record)))
 
-(defmethod mark-outbox-failed ((outbox <memory-outbox-store>) record-id
+(defmethod mark-outbox-failed ((outbox memory-outbox-store) record-id
                                &key error (now (persistence-now)) max-attempts (backoff 0))
   (with-lock ((%outbox-lock outbox))
     (let ((record (%find-outbox-record outbox record-id)))
@@ -195,7 +196,7 @@
 
 (defparameter +inbox-statuses+ '(:received :processed :failed))
 
-(defclass <inbox-record> ()
+(defclass inbox-record ()
   ((consumer :initarg :consumer :reader inbox-record-consumer)
    (event-id :initarg :event-id :reader inbox-record-event-id)
    (status :initarg :status :initform :received :accessor inbox-record-status)
@@ -205,7 +206,7 @@
    (error :initarg :error :initform nil :accessor inbox-record-error))
   (:documentation "Inbox deduplication record for one consumer/event pair."))
 
-(defmethod initialize-instance :after ((record <inbox-record>) &key)
+(defmethod initialize-instance :after ((record inbox-record) &key)
   (unless (%valid-id-p (inbox-record-consumer record))
     (%persistent-error 'inbox-error "Inbox consumer must be a valid id."))
   (unless (%valid-id-p (inbox-record-event-id record))
@@ -220,7 +221,7 @@
   (unless (or (null (inbox-record-error record)) (stringp (inbox-record-error record)))
     (%persistent-error 'inbox-error "Inbox error must be NIL or a string.")))
 
-(defclass <inbox-store> ()
+(defclass inbox-store ()
   ()
   (:documentation "Inbox store protocol for idempotent consumer processing."))
 
@@ -233,7 +234,7 @@
 (defgeneric inbox-mark-failed (inbox consumer event-id &key error now)
   (:documentation "Mark a consumer/event pair failed with error detail."))
 
-(defgeneric inbox-record (inbox consumer event-id)
+(defgeneric find-inbox-record (inbox consumer event-id)
   (:documentation "Return the inbox record for consumer/event-id, or NIL."))
 
 (defgeneric inbox-records (inbox &key consumer status)
@@ -242,23 +243,24 @@
 (defgeneric inbox-process-once (inbox consumer event-id function &key now)
   (:documentation "Process EVENT-ID once for CONSUMER; duplicate processed records skip FUNCTION."))
 
-(defclass <memory-inbox-store> (<inbox-store>)
+(defclass memory-inbox-store (inbox-store)
   ((records :initform (make-hash-table :test #'equal) :reader %inbox-records)
    (order :initform '() :accessor %inbox-order)
    (lock :initform (%thread-lock "memory-inbox-store") :reader %inbox-lock))
   (:documentation "Thread-safe in-memory inbox store."))
 
 (defun make-memory-inbox-store ()
-  (make-instance '<memory-inbox-store>))
+  "Create an in-memory inbox store."
+  (make-instance 'memory-inbox-store))
 
 (defun %inbox-key (consumer event-id)
   (list consumer event-id))
 
-(defmethod inbox-record ((inbox <memory-inbox-store>) consumer event-id)
+(defmethod find-inbox-record ((inbox memory-inbox-store) consumer event-id)
   (with-lock ((%inbox-lock inbox))
     (values (gethash (%inbox-key consumer event-id) (%inbox-records inbox)))))
 
-(defmethod inbox-receive ((inbox <memory-inbox-store>) consumer event-id
+(defmethod inbox-receive ((inbox memory-inbox-store) consumer event-id
                           &key (now (persistence-now)))
   (with-lock ((%inbox-lock inbox))
     (let ((key (%inbox-key consumer event-id)))
@@ -266,7 +268,7 @@
           (gethash key (%inbox-records inbox))
         (if present-p
             (values existing nil)
-            (let ((record (make-instance '<inbox-record>
+            (let ((record (make-instance 'inbox-record
                                          :consumer consumer
                                          :event-id event-id
                                          :status :received
@@ -282,7 +284,7 @@
                          (format nil "No inbox record for consumer ~S event ~S."
                                  consumer event-id))))
 
-(defmethod inbox-mark-processed ((inbox <memory-inbox-store>) consumer event-id
+(defmethod inbox-mark-processed ((inbox memory-inbox-store) consumer event-id
                                  &key (now (persistence-now)))
   (with-lock ((%inbox-lock inbox))
     (let ((record (%find-inbox-record-or-error inbox consumer event-id)))
@@ -291,7 +293,7 @@
             (inbox-record-error record) nil)
       record)))
 
-(defmethod inbox-mark-failed ((inbox <memory-inbox-store>) consumer event-id
+(defmethod inbox-mark-failed ((inbox memory-inbox-store) consumer event-id
                               &key error (now (persistence-now)))
   (with-lock ((%inbox-lock inbox))
     (let ((record (%find-inbox-record-or-error inbox consumer event-id)))
@@ -300,7 +302,7 @@
             (inbox-record-error record) (and error (princ-to-string error)))
       record)))
 
-(defmethod inbox-records ((inbox <memory-inbox-store>) &key consumer status)
+(defmethod inbox-records ((inbox memory-inbox-store) &key consumer status)
   (with-lock ((%inbox-lock inbox))
     (loop for key in (%inbox-order inbox)
           for record = (gethash key (%inbox-records inbox))
@@ -309,7 +311,7 @@
                     (or (null status) (eq status (inbox-record-status record))))
             collect record)))
 
-(defmethod inbox-process-once ((inbox <memory-inbox-store>) consumer event-id
+(defmethod inbox-process-once ((inbox memory-inbox-store) consumer event-id
                                function &key (now (persistence-now)))
   (unless (functionp function)
     (%persistent-error 'inbox-error "inbox-process-once requires a function."))

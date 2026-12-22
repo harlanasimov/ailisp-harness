@@ -5,7 +5,7 @@
 (defparameter +builtin-max-advanced-output-bytes+ (* 4 1024 1024))
 
 (defun %advanced-json-key (key)
-  (json-key->string key))
+  (json-key-to-string key))
 
 (defun %advanced-json-value (value)
   (cond

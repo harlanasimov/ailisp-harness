@@ -13,7 +13,7 @@
 
 (defun control-host-register-human-command (host name &key description usage handler source)
   "Register a plugin/CLI human command on HOST's command registry."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (register-human-command (control-host-human-command-registry host)
                           name
                           :description description
@@ -26,7 +26,7 @@
 
 Emits :HUMAN-COMMAND.STARTED/:HUMAN-COMMAND.FINISHED/:HUMAN-COMMAND.FAILED
 events and records matching extension events in the attached agent session log."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp name) (plusp (length name)))
     (error 'invalid-control-request
            :reason "Human command name must be a non-empty string."))
@@ -74,7 +74,7 @@ events and records matching extension events in the attached agent session log."
 
 (defun control-host-compact-agent (host agent-id &key (reason "Manual context compaction."))
   "Request on-demand context compaction for AGENT-ID and return a safe result plist."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (multiple-value-bind (agent actual-id)
       (%lookup-control-entry (control-host-plane host) :agent agent-id)
     (let ((controller (agent-context-controller agent)))
@@ -90,7 +90,7 @@ events and records matching extension events in the attached agent session log."
 
 (defun control-host-agent-context (host agent-id)
   "Return a safe context/usage/compaction report for AGENT-ID and its session."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (multiple-value-bind (agent actual-id)
       (%lookup-control-entry (control-host-plane host) :agent agent-id)
     (let* ((controller (agent-context-controller agent))
@@ -139,7 +139,7 @@ events and records matching extension events in the attached agent session log."
 
 (defun control-host-agent-event-log (host agent-id)
   "Return the event log for attached control agent AGENT-ID."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (multiple-value-bind (agent actual)
       (%lookup-control-entry (control-host-plane host) :agent agent-id)
     (declare (ignore actual))
@@ -147,7 +147,7 @@ events and records matching extension events in the attached agent session log."
 
 (defun control-host-orchestration (host &key agent-id session-id)
   "Return safe orchestration state for an agent/session plus runtime report."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let* ((orchestration (%host-orchestration-runtime host))
          (runtime-report (and orchestration
                               (orchestration-runtime-report orchestration)))
@@ -180,7 +180,7 @@ events and records matching extension events in the attached agent session log."
 
 (defun control-host-reload-skills (host &key agent-id)
   "Reload the runtime skill catalog and refresh the attached agent instruction."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let* ((orchestration (%host-orchestration-runtime host))
          (agent nil)
          (actual-agent-id nil))
@@ -202,7 +202,7 @@ events and records matching extension events in the attached agent session log."
 
 (defun control-host-orchestration-subagents (host)
   "Return safe metadata for managed subagents in HOST's runtime."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let ((orchestration (%host-orchestration-runtime host)))
     (if orchestration
         (orchestration-runtime-subagent-list orchestration)
@@ -210,7 +210,7 @@ events and records matching extension events in the attached agent session log."
 
 (defun control-host-cancel-subagent (host identifier &key interrupt reason)
   "Cancel or interrupt managed subagent IDENTIFIER and return its status plist."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let* ((orchestration (%host-orchestration-runtime host))
          (manager (and orchestration
                        (orchestration-runtime-subagent-manager orchestration))))
@@ -263,7 +263,7 @@ events and records matching extension events in the attached agent session log."
                                                     agent-id session-id
                                                     provider-id model run-id)
   "Run WORKFLOW-ID against an agent session log or durable session handle."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let ((orchestration (%host-orchestration-runtime host)))
     (unless orchestration
       (error 'invalid-control-request
@@ -288,7 +288,7 @@ events and records matching extension events in the attached agent session log."
 (defun control-host-resume-workflow (host workflow-id run-id
                                      &key agent-id session-id provider-id model)
   "Resume durable workflow run RUN-ID for WORKFLOW-ID."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp run-id) (plusp (length run-id)))
     (error 'invalid-control-request
            :reason "Workflow resume requires a non-empty :RUN-ID."))

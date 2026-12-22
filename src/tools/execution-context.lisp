@@ -13,7 +13,7 @@ cancellation tokens specialize this generic in the agent system."))
 (defmethod tool-cancellation-requested-p ((token function))
   (funcall token))
 
-(defclass <tool-execution-context> ()
+(defclass tool-execution-context ()
   ((context :initarg :context
             :initform nil
             :reader tool-execution-context-context)
@@ -59,7 +59,7 @@ cancellation tokens specialize this generic in the agent system."))
   (:documentation "Per-call execution context passed to tool handlers.
 
 CONTEXT is an optional kernel context (for services and diagnostics).
-DEFINITION is the registered <TOOL-DEFINITION> used to validate arguments.
+DEFINITION is the registered TOOL-DEFINITION used to validate arguments.
 PERMISSION is the active permission declaration bound by the executor for the
 duration of the call; boundary helpers read it to authorize capabilities.
 OBSERVER, when non-NIL, is called with event plists for permission, guard,
@@ -68,7 +68,7 @@ SANDBOX-POLICY, SANDBOX-BACKEND, and SANDBOX-ENFORCEMENT describe the active
 sandbox for the call. CANCELLATION-TOKEN and TIMEOUT bound cooperative
 execution and process wrappers."))
 
-(defmethod initialize-instance :after ((execution-context <tool-execution-context>) &key)
+(defmethod initialize-instance :after ((execution-context tool-execution-context) &key)
   (let ((context (tool-execution-context-context execution-context))
         (definition (tool-execution-context-definition execution-context))
         (permission (tool-execution-context-permission execution-context))
@@ -77,25 +77,25 @@ execution and process wrappers."))
         (security-manager (tool-execution-context-security-manager execution-context))
         (security-decision (tool-execution-context-security-decision execution-context))
         (execution-service (tool-execution-context-execution-service execution-context)))
-    (check-type context (or null <context>))
-    (check-type definition (or null <tool-definition>))
-    (check-type permission (or null <tool-permission>))
+    (check-type context (or null context))
+    (check-type definition (or null tool-definition))
+    (check-type permission (or null tool-permission))
     (check-type observer (or null function))
     (unless (or (null timeout) (and (realp timeout) (plusp timeout)))
       (error 'invalid-tool-pipeline
              :reason (format nil "Execution timeout must be NIL or a positive real, got ~S."
                              timeout)))
-    (unless (or (null security-manager) (typep security-manager '<security-manager>))
+    (unless (or (null security-manager) (typep security-manager 'security-manager))
       (error 'invalid-tool-pipeline
-             :reason (format nil "Execution security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
+             :reason (format nil "Execution security manager must be NIL or a SECURITY-MANAGER, got ~S."
                              security-manager)))
-    (unless (or (null security-decision) (typep security-decision '<policy-decision>))
+    (unless (or (null security-decision) (typep security-decision 'policy-decision))
       (error 'invalid-tool-pipeline
-             :reason (format nil "Execution security decision must be NIL or a <POLICY-DECISION>, got ~S."
+             :reason (format nil "Execution security decision must be NIL or a POLICY-DECISION, got ~S."
                              security-decision)))
-    (unless (or (null execution-service) (typep execution-service '<execution-service>))
+    (unless (or (null execution-service) (typep execution-service 'execution-service))
       (error 'invalid-tool-pipeline
-             :reason (format nil "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+             :reason (format nil "Execution service must be NIL or an EXECUTION-SERVICE, got ~S."
                              execution-service)))))
 
 (defun make-tool-execution-context (&key context definition permission observer
@@ -104,8 +104,8 @@ execution and process wrappers."))
                                          question-hook timeout agent
                                          security-manager security-decision
                                          execution-service)
-  "Create a <TOOL-EXECUTION-CONTEXT>."
-  (make-instance '<tool-execution-context>
+  "Create a TOOL-EXECUTION-CONTEXT."
+  (make-instance 'tool-execution-context
                  :context context
                  :definition definition
                  :permission permission
@@ -123,7 +123,7 @@ execution and process wrappers."))
 
 (defun tool-execution-cancelled-p (execution-context)
   "Return true when EXECUTION-CONTEXT's cancellation token requests cancellation."
-  (check-type execution-context <tool-execution-context>)
+  (check-type execution-context tool-execution-context)
   (let ((token (tool-execution-context-cancellation-token execution-context)))
     (and token
          (handler-case

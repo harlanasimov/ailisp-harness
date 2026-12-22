@@ -57,7 +57,7 @@
                            (computer-use-adapter-name adapter))))
   adapter)
 
-(defclass <advanced-execution> ()
+(defclass advanced-execution ()
   ((workspace-root :initarg :workspace-root :reader advanced-execution-workspace-root)
    (workspace-directory :initarg :workspace-directory
                         :reader advanced-execution-workspace-directory)
@@ -105,23 +105,26 @@
 ;;; Advanced execution facade bodies
 
 (defun advanced-execution-terminal-shell (execution)
-  (check-type execution <advanced-execution>)
+  "Return the configured terminal shell."
+  (check-type execution advanced-execution)
   (terminal-manager-shell (advanced-execution-terminal-manager execution)))
 
 (defun advanced-execution-code-executables (execution)
-  (check-type execution <advanced-execution>)
+  "Return configured language executables for run_code."
+  (check-type execution advanced-execution)
   (mapcar (lambda (entry) (getf entry :executable))
           (run-code-config-languages
            (advanced-execution-run-code-config execution))))
 
 (defun advanced-execution-worktree-git-executable (execution)
-  (check-type execution <advanced-execution>)
+  "Return the git executable used for worktree operations."
+  (check-type execution advanced-execution)
   (worktree-manager-git-executable
    (advanced-execution-worktree-manager execution)))
 
 (defun advanced-execution-workspace-for (execution execution-context fallback)
   "Resolve the active workspace directory for EXECUTION-CONTEXT."
-  (check-type execution <advanced-execution>)
+  (check-type execution advanced-execution)
   (worktree-manager-effective-directory
    (advanced-execution-worktree-manager execution)
    execution-context
@@ -148,7 +151,7 @@
 
 (defun %advanced-execution-browser-action-body (execution action
                                                  &key session-id url selector text)
-  (check-type execution <advanced-execution>)
+  (check-type execution advanced-execution)
   (when (%advanced-execution-closed-p execution)
     (error 'browser-adapter-error :reason "Advanced execution service is closed."))
   (let* ((adapter (%adapter-ready (advanced-execution-browser-adapter execution)))
@@ -202,7 +205,7 @@
 
 (defun %advanced-execution-computer-action-body (execution action
                                                  &key x y button text key)
-  (check-type execution <advanced-execution>)
+  (check-type execution advanced-execution)
   (when (%advanced-execution-closed-p execution)
     (error 'computer-use-adapter-error :reason "Advanced execution service is closed."))
   (let* ((adapter (%computer-adapter-ready
@@ -417,6 +420,7 @@
 ;;; Telemetry-instrumented execution facade operations
 
 (defun terminal-manager-open (manager execution-context &key working-directory mode)
+  "Open a new terminal session through MANAGER."
   (call-with-telemetry-span
    "execution.terminal.open" :execution
    (lambda ()
@@ -435,6 +439,7 @@
 
 (defun terminal-manager-send (manager execution-context session-id input
                               &key (newline t) (wait-ms 200))
+  "Send INPUT to terminal session IDENTIFIER in MANAGER."
   (call-with-telemetry-span
    "execution.terminal.send" :execution
    (lambda ()
@@ -455,6 +460,7 @@
 
 (defun terminal-manager-read (manager execution-context session-id
                               &key (wait-ms 0))
+  "Read output from terminal session IDENTIFIER in MANAGER."
   (call-with-telemetry-span
    "execution.terminal.read" :execution
    (lambda ()
@@ -473,6 +479,7 @@
                                                :session-id session-id)))
 
 (defun terminal-manager-close (manager session-id &key execution-context)
+  "Close terminal session IDENTIFIER in MANAGER."
   (call-with-telemetry-span
    "execution.terminal.close" :execution
    (lambda ()
@@ -491,6 +498,7 @@
                                                :session-id session-id)))
 
 (defun worktree-manager-create (manager execution-context name &key branch)
+  "Create a worktree named NAME through MANAGER."
   (call-with-telemetry-span
    "execution.worktree.create" :execution
    (lambda ()
@@ -509,6 +517,7 @@
                                                :branch branch)))
 
 (defun worktree-manager-enter (manager execution-context name)
+  "Enter the worktree named NAME through MANAGER."
   (call-with-telemetry-span
    "execution.worktree.enter" :execution
    (lambda ()
@@ -525,6 +534,7 @@
    :attributes (%worktree-telemetry-attributes "enter" :name name)))
 
 (defun worktree-manager-exit (manager execution-context)
+  "Exit the current worktree through MANAGER."
   (call-with-telemetry-span
    "execution.worktree.exit" :execution
    (lambda ()
@@ -541,6 +551,7 @@
    :attributes (%worktree-telemetry-attributes "exit")))
 
 (defun worktree-manager-remove (manager execution-context name)
+  "Remove the worktree named NAME through MANAGER."
   (call-with-telemetry-span
    "execution.worktree.remove" :execution
    (lambda ()
@@ -612,17 +623,17 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
                                      (worktree-config (make-worktree-config))
                                      browser-adapter computer-use-adapter
                                      execution-service security-manager)
-  "Create an <ADVANCED-EXECUTION> service bundle for a runtime workspace."
-  (check-type terminal-config <terminal-config>)
-  (check-type run-code-config <run-code-config>)
-  (check-type worktree-config <worktree-config>)
-  (unless (or (null execution-service) (typep execution-service '<execution-service>))
+  "Create an ADVANCED-EXECUTION service bundle for a runtime workspace."
+  (check-type terminal-config terminal-config)
+  (check-type run-code-config run-code-config)
+  (check-type worktree-config worktree-config)
+  (unless (or (null execution-service) (typep execution-service 'execution-service))
     (error 'invalid-execution-config
-           :reason (format nil "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+           :reason (format nil "Execution service must be NIL or an EXECUTION-SERVICE, got ~S."
                            execution-service)))
-  (unless (or (null security-manager) (typep security-manager '<security-manager>))
+  (unless (or (null security-manager) (typep security-manager 'security-manager))
     (error 'invalid-execution-config
-           :reason (format nil "Security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
+           :reason (format nil "Security manager must be NIL or a SECURITY-MANAGER, got ~S."
                            security-manager)))
   (let* ((root (%canonical-directory workspace-root "Workspace root"))
          (directory (%canonical-directory (or workspace-directory root)
@@ -639,16 +650,16 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
            (or security-manager
                (execution-service-security-manager effective-service)
                (default-security-manager))))
-    (unless (typep browser '<browser-adapter>)
+    (unless (typep browser 'browser-adapter)
       (error 'invalid-execution-config
-             :reason (format nil "Browser adapter must be a <BROWSER-ADAPTER>, got ~S."
+             :reason (format nil "Browser adapter must be a BROWSER-ADAPTER, got ~S."
                              browser)))
-    (unless (typep computer '<computer-use-adapter>)
+    (unless (typep computer 'computer-use-adapter)
       (error 'invalid-execution-config
-             :reason (format nil "Computer-use adapter must be a <COMPUTER-USE-ADAPTER>, got ~S."
+             :reason (format nil "Computer-use adapter must be a COMPUTER-USE-ADAPTER, got ~S."
                              computer)))
     (%register-advanced-backends effective-service)
-    (make-instance '<advanced-execution>
+    (make-instance 'advanced-execution
                    :workspace-root root
                    :workspace-directory directory
                    :terminal-config terminal-config
@@ -672,7 +683,7 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
 
 (defun advanced-execution-close (execution)
   "Close terminal sessions, active browser session, and mark EXECUTION closed."
-  (check-type execution <advanced-execution>)
+  (check-type execution advanced-execution)
   (unless (%advanced-execution-closed-p execution)
     (let ((active (%with-terminal-lock ((%advanced-execution-browser-lock execution))
                     (%advanced-execution-browser-active-session execution))))
@@ -690,11 +701,12 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
 
 (defun advanced-execution-execution-health (execution)
   "Return unified execution service/backend health for EXECUTION."
-  (check-type execution <advanced-execution>)
+  (check-type execution advanced-execution)
   (execution-service-health (advanced-execution-execution-service execution)))
 
 (defun advanced-execution-report (execution)
-  (check-type execution <advanced-execution>)
+  "Return a summary report of configured advanced execution adapters."
+  (check-type execution advanced-execution)
   (let ((browser (advanced-execution-browser-adapter execution))
         (computer (advanced-execution-computer-use-adapter execution)))
     (list :closed-p (%advanced-execution-closed-p execution)

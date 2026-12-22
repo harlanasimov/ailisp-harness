@@ -3,16 +3,16 @@
 (in-suite :ailh-json)
 
 (test shared-json-key-and-value-conversion
-  (is (eq :SOME-KEY (json-key->keyword "some_key")))
-  (is (string= "some_key" (json-key->string :some-key)))
-  (is (string= "some-key" (json-key->string :some-key :underscore-p nil)))
+  (is (eq :SOME-KEY (json-key-to-keyword "some_key")))
+  (is (string= "some_key" (json-key-to-string :some-key)))
+  (is (string= "some-key" (json-key-to-string :some-key :underscore-p nil)))
   (let* ((object (make-json-object
                   (list (cons "some_key" :true)
                         (cons "values" (make-json-array (list 1 :false :null)))))))
     (is (equal '(:SOME-KEY t :VALUES (1 nil nil))
-               (json-value->lisp object)))
+               (json-value-to-lisp object)))
     (is (equal '(:SOME_KEY t :VALUES (1 nil nil))
-               (json-value->lisp object
+               (json-value-to-lisp object
                                  :key-function (lambda (key)
                                                  (intern (string-upcase key) :keyword))
                                  :true-value t
@@ -20,8 +20,8 @@
                                  :null-value nil)))))
 
 (test shared-json-lisp-to-json-conversion
-  (let ((json (lisp-value->json '(:some-key t :values (1 nil :true))
-                                :key-function #'json-key->string)))
+  (let ((json (lisp-value-to-json '(:some-key t :values (1 nil :true))
+                                :key-function #'json-key-to-string)))
     (is (json-object-p json))
     (is (eq t (json-object-get json "some_key")))
     (let ((values (json-object-get json "values")))
@@ -38,15 +38,15 @@
     (signals json-schema-error
       (validate-json-schema-value schema
                                   (json-decode "{\"name\":\"ok\",\"extra\":1}")))
-    (let ((converted (tool-args->json '(:name "ok" :count 2) schema)))
+    (let ((converted (tool-args-to-json '(:name "ok" :count 2) schema)))
       (is (json-object-p converted))
       (is (equal "ok" (json-object-get converted "name")))
       (is (= 2 (json-object-get converted "count")))
       (is (equal '(:name "ok" :count 2)
-                 (json->cl-default converted))))))
+                 (json-to-cl-default converted))))))
 
 (test shared-json-compatibility-and-dependencies
-  (dolist (name '("JSON-DECODE" "JSON-ENCODE" "<JSON-OBJECT>"
+  (dolist (name '("JSON-DECODE" "JSON-ENCODE" "JSON-OBJECT"
                   "JSON-ERROR" "INVALID-JSON"))
     (let ((json-symbol (find-symbol name :ailh-json))
           (provider-symbol (find-symbol name :ailh-llm-providers)))

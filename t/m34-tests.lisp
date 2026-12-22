@@ -210,19 +210,19 @@
     (is (not (null (getf (agent-manager-report manager) :definitions))))
     (is (= 1 (length (list-agent-instances (agent-manager-registry manager)))))))
 
-(defclass <m34-recording-scheduler> (<agent-scheduler>)
+(defclass m34-recording-scheduler (agent-scheduler)
   ((scheduled :initform '() :accessor m34-recording-scheduler-scheduled)
    (awaited :initform '() :accessor m34-recording-scheduler-awaited)))
 
-(defmethod schedule-agent-task ((scheduler <m34-recording-scheduler>) key function)
+(defmethod schedule-agent-task ((scheduler m34-recording-scheduler) key function)
   (push key (m34-recording-scheduler-scheduled scheduler))
   (list :key key :function function))
 
-(defmethod await-agent-task ((scheduler <m34-recording-scheduler>) handle)
+(defmethod await-agent-task ((scheduler m34-recording-scheduler) handle)
   (push (getf handle :key) (m34-recording-scheduler-awaited scheduler))
   (funcall (getf handle :function)))
 
-(defmethod cancel-agent-task ((scheduler <m34-recording-scheduler>) handle)
+(defmethod cancel-agent-task ((scheduler m34-recording-scheduler) handle)
   (declare (ignore scheduler handle))
   nil)
 
@@ -281,7 +281,7 @@
             (is (member :run-queued types))
             (is (member :run-started types))
             (is (member :run-completed types)))
-          (let ((scheduler (make-instance '<m34-recording-scheduler>))
+          (let ((scheduler (make-instance 'm34-recording-scheduler))
                 (scheduled-manager nil)
                 (scheduled-run nil))
             (declare (ignore scheduled-run))
@@ -397,7 +397,7 @@
                   (is (eq :completed (agent-run-status recovered-run))))))))))))
   )
 
-(defclass <m34-lifecycle-plugin> (<plugin>)
+(defclass m34-lifecycle-plugin (plugin)
   ((events :initform '() :accessor m34-lifecycle-plugin-events)
    (health :initarg :health :initform :healthy
            :accessor m34-lifecycle-plugin-health)
@@ -411,7 +411,7 @@
                                            depends-on (health :healthy)
                                            fail-migration-p
                                            (contract-version "2.0"))
-  (make-instance '<m34-lifecycle-plugin>
+  (make-instance 'm34-lifecycle-plugin
                  :id id
                  :name (format nil "M34 lifecycle ~A" id)
                  :version version
@@ -423,51 +423,51 @@
                  :fail-migration-p fail-migration-p
                  :contract-version contract-version))
 
-(defmethod plugin-resolve ((plugin <m34-lifecycle-plugin>) resolver)
+(defmethod plugin-resolve ((plugin m34-lifecycle-plugin) resolver)
   (declare (ignore resolver))
   (push :resolve (m34-lifecycle-plugin-events plugin))
   t)
 
-(defmethod plugin-install-resources ((plugin <m34-lifecycle-plugin>) context)
+(defmethod plugin-install-resources ((plugin m34-lifecycle-plugin) context)
   (declare (ignore context))
   (push :install (m34-lifecycle-plugin-events plugin))
   plugin)
 
-(defmethod plugin-initialize ((plugin <m34-lifecycle-plugin>) context)
+(defmethod plugin-initialize ((plugin m34-lifecycle-plugin) context)
   (declare (ignore context))
   (push :initialize (m34-lifecycle-plugin-events plugin))
   plugin)
 
-(defmethod plugin-start ((plugin <m34-lifecycle-plugin>) context)
+(defmethod plugin-start ((plugin m34-lifecycle-plugin) context)
   (push :start (m34-lifecycle-plugin-events plugin))
   (plugin-provide-service :m34-service
                           :contract-version (m34-lifecycle-plugin-contract-version plugin)
                           :value (list :plugin (plugin-id plugin)))
   plugin)
 
-(defmethod plugin-stop ((plugin <m34-lifecycle-plugin>) context)
+(defmethod plugin-stop ((plugin m34-lifecycle-plugin) context)
   (declare (ignore context))
   (push :stop (m34-lifecycle-plugin-events plugin))
   plugin)
 
-(defmethod plugin-dispose ((plugin <m34-lifecycle-plugin>) context)
+(defmethod plugin-dispose ((plugin m34-lifecycle-plugin) context)
   (declare (ignore context))
   (push :dispose (m34-lifecycle-plugin-events plugin))
   plugin)
 
-(defmethod plugin-health ((plugin <m34-lifecycle-plugin>) context)
+(defmethod plugin-health ((plugin m34-lifecycle-plugin) context)
   (declare (ignore context))
   (push :health (m34-lifecycle-plugin-events plugin))
   (m34-lifecycle-plugin-health plugin))
 
-(defmethod plugin-migrate ((plugin <m34-lifecycle-plugin>) from-version context)
+(defmethod plugin-migrate ((plugin m34-lifecycle-plugin) from-version context)
   (declare (ignore context))
   (push (list :migrate from-version) (m34-lifecycle-plugin-events plugin))
   (when (m34-lifecycle-plugin-fail-migration-p plugin)
     (error "migration failed"))
   t)
 
-(defmethod plugin-upgrade-instance ((plugin <m34-lifecycle-plugin>) from-version context)
+(defmethod plugin-upgrade-instance ((plugin m34-lifecycle-plugin) from-version context)
   (push (list :upgrade from-version) (m34-lifecycle-plugin-events plugin))
   (plugin-migrate plugin from-version context)
   plugin)
@@ -707,7 +707,7 @@
                (is (string= "plugin-gateway"
                             (model-gateway-name (runtime-model-gateway runtime))))
                (is (not (null (runtime-agent-manager runtime))))
-               (is (eq registry (runtime-capability-registry runtime)))
+               (is (eq registry (runtime-capability-registry-of runtime)))
                (is (member :tool-registry (runtime-capability-ids registry)))
                (is (member :agent-manager (runtime-capability-ids registry)))
                (is (member :model-gateway (runtime-capability-ids registry)))

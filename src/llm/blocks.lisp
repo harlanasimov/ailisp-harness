@@ -6,21 +6,21 @@
 (defgeneric content-block-text (block)
   (:documentation "Return the textual content of BLOCK, or NIL when not textual."))
 
-(defclass <content-block> ()
+(defclass content-block ()
   ()
   (:documentation "Base class for provider-neutral assistant content blocks."))
 
-(defclass <text-block> (<content-block>)
+(defclass text-block (content-block)
   ((text :initarg :text
          :reader text-block-text))
   (:documentation "A completed text content block."))
 
-(defclass <reasoning-block> (<content-block>)
+(defclass reasoning-block (content-block)
   ((text :initarg :text
          :reader reasoning-block-text))
   (:documentation "A completed reasoning content block."))
 
-(defclass <image-block> (<content-block>)
+(defclass image-block (content-block)
   ((uri :initarg :uri
         :reader image-block-uri)
    (media-type :initarg :media-type
@@ -34,7 +34,7 @@
          :reader image-block-data))
   (:documentation "An image content block referenced by URI with optional inline base64 DATA."))
 
-(defclass <file-block> (<content-block>)
+(defclass file-block (content-block)
   ((uri :initarg :uri
         :reader file-block-uri)
    (media-type :initarg :media-type
@@ -58,7 +58,7 @@
   '(:input :output :transcription :perception :speech-generation :text-audio)
   "Supported audio content modes from RFC-0002.")
 
-(defclass <audio-block> (<content-block>)
+(defclass audio-block (content-block)
   ((uri :initarg :uri
         :reader audio-block-uri)
    (media-type :initarg :media-type
@@ -84,7 +84,7 @@
          :reader audio-block-data))
   (:documentation "An audio input, output, transcription, or generated-speech content block."))
 
-(defclass <video-frame> ()
+(defclass video-frame ()
   ((timestamp :initarg :timestamp
               :reader video-frame-timestamp)
    (image :initarg :image
@@ -92,9 +92,9 @@
    (metadata :initarg :metadata
              :initform nil
              :reader %video-frame-metadata))
-  (:documentation "One timestamped image frame within a <VIDEO-BLOCK>."))
+  (:documentation "One timestamped image frame within a VIDEO-BLOCK."))
 
-(defclass <video-block> (<content-block>)
+(defclass video-block (content-block)
   ((frames :initarg :frames
            :reader %video-block-frames)
    (duration :initarg :duration
@@ -105,7 +105,7 @@
         :reader video-block-uri))
   (:documentation "A video content block represented as ordered timestamped image frames."))
 
-(defclass <document-block> (<content-block>)
+(defclass document-block (content-block)
   ((uri :initarg :uri
         :reader document-block-uri)
    (media-type :initarg :media-type
@@ -128,7 +128,7 @@
          :reader document-block-data))
   (:documentation "A document content block with original source/reference or extracted text."))
 
-(defclass <json-block> (<content-block>)
+(defclass json-block (content-block)
   ((value :initarg :value
           :reader %json-block-value)
    (schema :initarg :schema
@@ -136,12 +136,12 @@
            :reader %json-block-schema))
   (:documentation "Structured JSON content block with optional JSON schema metadata."))
 
-(defclass <refusal-block> (<content-block>)
+(defclass refusal-block (content-block)
   ((text :initarg :text
          :reader refusal-block-text))
   (:documentation "A model refusal content block."))
 
-(defclass <untrusted-text-block> (<content-block>)
+(defclass untrusted-text-block (content-block)
   ((text :initarg :text
          :reader untrusted-text-block-text)
    (source :initarg :source
@@ -149,7 +149,7 @@
            :reader untrusted-text-block-source))
   (:documentation "External untrusted text kept distinct from trusted instructions."))
 
-(defclass <tool-result-block> (<content-block>)
+(defclass tool-result-block (content-block)
   ((tool-call-id :initarg :tool-call-id
                  :reader tool-result-block-tool-call-id)
    (name :initarg :name
@@ -165,7 +165,7 @@
              :reader %tool-result-block-metadata))
   (:documentation "A tool-result content block correlated with a tool-call id."))
 
-(defclass <tool-call-block> (<content-block>)
+(defclass tool-call-block (content-block)
   ((tool-call :initarg :tool-call
               :reader tool-call-block-tool-call))
   (:documentation "A completed tool-call content block."))
@@ -234,35 +234,35 @@
 (defun %valid-tool-result-content-p (content)
   (or (stringp content)
       (and (%content-proper-list-p content)
-           (every (lambda (block) (typep block '<content-block>)) content))))
+           (every (lambda (block) (typep block 'content-block)) content))))
 
 (defun make-text-block (text)
-  "Create a <TEXT-BLOCK> containing TEXT."
+  "Create a TEXT-BLOCK containing TEXT."
   (unless (stringp text)
     (%invalid-content-block (format nil "Text block text must be a string, got ~S." text)))
-  (make-instance '<text-block> :text text))
+  (make-instance 'text-block :text text))
 
 (defun make-reasoning-block (text)
-  "Create a <REASONING-BLOCK> containing TEXT."
+  "Create a REASONING-BLOCK containing TEXT."
   (unless (stringp text)
     (%invalid-content-block (format nil "Reasoning block text must be a string, got ~S." text)))
-  (make-instance '<reasoning-block> :text text))
+  (make-instance 'reasoning-block :text text))
 
 (defun make-image-block (uri &key media-type alt-text data)
-  "Create an <IMAGE-BLOCK> for URI with optional base64 DATA."
+  "Create an IMAGE-BLOCK for URI with optional base64 DATA."
   (%validate-optional-string media-type "Image media type")
   (%validate-optional-string alt-text "Image alt text")
   (%validate-optional-string data "Image data" :non-empty t)
   (unless (and (stringp uri) (plusp (length uri)))
     (%invalid-content-block (format nil "Image URI must be a non-empty string, got ~S." uri)))
-  (make-instance '<image-block>
+  (make-instance 'image-block
                  :uri uri
                  :media-type media-type
                  :alt-text alt-text
                  :data data))
 
 (defun make-file-block (uri &key media-type name size digest data)
-  "Create a <FILE-BLOCK> for URI with optional base64 DATA."
+  "Create a FILE-BLOCK for URI with optional base64 DATA."
   (%validate-optional-string media-type "File media type")
   (%validate-optional-string name "File name")
   (%validate-optional-string digest "File digest")
@@ -272,7 +272,7 @@
   (unless (or (null size) (and (integerp size) (>= size 0)))
     (%invalid-content-block (format nil "File size must be NIL or a non-negative integer, got ~S."
                                     size)))
-  (make-instance '<file-block>
+  (make-instance 'file-block
                  :uri uri
                  :media-type media-type
                  :name name
@@ -282,7 +282,7 @@
 
 (defun make-audio-block (uri &key media-type format (mode :input) transcript
                                     duration speaker-id data)
-  "Create an <AUDIO-BLOCK> for URI with optional inline base64 DATA."
+  "Create an AUDIO-BLOCK for URI with optional inline base64 DATA."
   (%validate-optional-string media-type "Audio media type")
   (%validate-optional-string format "Audio format")
   (%validate-optional-string transcript "Audio transcript")
@@ -295,7 +295,7 @@
              +audio-block-modes+ mode)))
   (unless (and (stringp uri) (plusp (length uri)))
     (%invalid-content-block (format nil "Audio URI must be a non-empty string, got ~S." uri)))
-  (make-instance '<audio-block>
+  (make-instance 'audio-block
                  :uri uri
                  :media-type media-type
                  :format format
@@ -306,47 +306,47 @@
                  :data data))
 
 (defun make-video-frame (timestamp image &key metadata)
-  "Create a <VIDEO-FRAME> at TIMESTAMP containing IMAGE."
+  "Create a VIDEO-FRAME at TIMESTAMP containing IMAGE."
   (%validate-optional-duration timestamp "Video frame timestamp")
   (when (null timestamp)
     (%invalid-content-block "Video frame timestamp must be a non-negative real."))
-  (unless (typep image '<image-block>)
+  (unless (typep image 'image-block)
     (%invalid-content-block
-     (format nil "Video frame image must be an <IMAGE-BLOCK>, got ~S." image)))
+     (format nil "Video frame image must be an IMAGE-BLOCK, got ~S." image)))
   (%validate-optional-plist metadata "Video frame metadata")
-  (make-instance '<video-frame>
+  (make-instance 'video-frame
                  :timestamp timestamp
                  :image image
                  :metadata (copy-tree metadata)))
 
 (defun video-frame-metadata (frame)
   "Return a fresh copy of FRAME's metadata property list."
-  (check-type frame <video-frame>)
+  (check-type frame video-frame)
   (copy-tree (%video-frame-metadata frame)))
 
 (defun make-video-block (frames &key duration uri)
-  "Create a <VIDEO-BLOCK> from ordered timestamped FRAMES."
+  "Create a VIDEO-BLOCK from ordered timestamped FRAMES."
   (unless (and (listp frames)
                (not (null frames))
                (%content-proper-list-p frames)
-               (every (lambda (frame) (typep frame '<video-frame>)) frames))
+               (every (lambda (frame) (typep frame 'video-frame)) frames))
     (%invalid-content-block
-     "Video frames must be a non-empty proper list of <VIDEO-FRAME> instances."))
+     "Video frames must be a non-empty proper list of VIDEO-FRAME instances."))
   (%validate-optional-duration duration "Video duration")
   (%validate-optional-string uri "Video URI" :non-empty t)
-  (make-instance '<video-block>
+  (make-instance 'video-block
                  :frames (copy-list frames)
                  :duration duration
                  :uri uri))
 
 (defun video-block-frames (block)
   "Return a fresh list of BLOCK's video frames."
-  (check-type block <video-block>)
+  (check-type block video-block)
   (copy-list (%video-block-frames block)))
 
 (defun make-document-block (uri &key media-type filename name size digest
                                   text-extraction data)
-  "Create a <DOCUMENT-BLOCK> for URI with optional extracted text or DATA."
+  "Create a DOCUMENT-BLOCK for URI with optional extracted text or DATA."
   (%validate-optional-string media-type "Document media type")
   (%validate-optional-string filename "Document filename")
   (%validate-optional-string name "Document name")
@@ -363,7 +363,7 @@
     (unless (or (null size) (and (integerp size) (>= size 0)))
       (%invalid-content-block
        (format nil "Document size must be NIL or a non-negative integer, got ~S." size)))
-    (make-instance '<document-block>
+    (make-instance 'document-block
                    :uri uri
                    :media-type media-type
                    :filename effective-filename
@@ -373,43 +373,43 @@
                    :data data)))
 
 (defun make-json-block (value &key schema)
-  "Create a <JSON-BLOCK> containing structured VALUE and optional SCHEMA."
+  "Create a JSON-BLOCK containing structured VALUE and optional SCHEMA."
   (unless (%json-safe-content-value-p value)
     (%invalid-content-block
      "JSON block value must be serializable JSON-like data."))
   (unless (or (null schema) (%json-safe-content-value-p schema))
     (%invalid-content-block
      "JSON block schema must be NIL or serializable JSON-like data."))
-  (make-instance '<json-block>
+  (make-instance 'json-block
                  :value (%copy-json-safe-value value)
                  :schema (%copy-json-safe-value schema)))
 
 (defun json-block-value (block)
   "Return a fresh copy of BLOCK's structured JSON value."
-  (check-type block <json-block>)
+  (check-type block json-block)
   (%copy-json-safe-value (%json-block-value block)))
 
 (defun json-block-schema (block)
   "Return a fresh copy of BLOCK's optional JSON schema metadata."
-  (check-type block <json-block>)
+  (check-type block json-block)
   (%copy-json-safe-value (%json-block-schema block)))
 
 (defun make-refusal-block (text)
-  "Create a <REFUSAL-BLOCK> containing TEXT."
+  "Create a REFUSAL-BLOCK containing TEXT."
   (unless (stringp text)
     (%invalid-content-block (format nil "Refusal block text must be a string, got ~S." text)))
-  (make-instance '<refusal-block> :text text))
+  (make-instance 'refusal-block :text text))
 
 (defun make-untrusted-text-block (text &key source)
-  "Create an <UNTRUSTED-TEXT-BLOCK> containing TEXT and optional SOURCE."
+  "Create an UNTRUSTED-TEXT-BLOCK containing TEXT and optional SOURCE."
   (unless (stringp text)
     (%invalid-content-block
      (format nil "Untrusted text block text must be a string, got ~S." text)))
   (%validate-optional-string source "Untrusted text source" :non-empty t)
-  (make-instance '<untrusted-text-block> :text text :source source))
+  (make-instance 'untrusted-text-block :text text :source source))
 
 (defun make-tool-result-block (&key tool-call-id name content is-error metadata)
-  "Create a <TOOL-RESULT-BLOCK> correlated with TOOL-CALL-ID."
+  "Create a TOOL-RESULT-BLOCK correlated with TOOL-CALL-ID."
   (unless (and (stringp tool-call-id) (plusp (length tool-call-id)))
     (%invalid-content-block
      (format nil "Tool result tool-call-id must be a non-empty string, got ~S."
@@ -424,7 +424,7 @@
     (%invalid-content-block
      (format nil "Tool result is-error must be T or NIL, got ~S." is-error)))
   (%validate-optional-plist metadata "Tool result metadata")
-  (make-instance '<tool-result-block>
+  (make-instance 'tool-result-block
                  :tool-call-id tool-call-id
                  :name name
                  :content (if (stringp content) content (copy-list content))
@@ -433,16 +433,16 @@
 
 (defun tool-result-block-metadata (block)
   "Return a fresh copy of BLOCK's metadata."
-  (check-type block <tool-result-block>)
+  (check-type block tool-result-block)
   (copy-tree (%tool-result-block-metadata block)))
 
 (defun make-tool-call-block (&key tool-call id name arguments)
-  "Create a <TOOL-CALL-BLOCK> from TOOL-CALL or ID/NAME/ARGUMENTS."
+  "Create a TOOL-CALL-BLOCK from TOOL-CALL or ID/NAME/ARGUMENTS."
   (let ((call (cond
                 (tool-call
-                 (unless (typep tool-call '<tool-call>)
+                 (unless (typep tool-call 'tool-call)
                    (%invalid-content-block
-                    (format nil "Tool call block requires a <TOOL-CALL>, got ~S." tool-call)))
+                    (format nil "Tool call block requires a TOOL-CALL, got ~S." tool-call)))
                  (when (or id name arguments)
                    (%invalid-content-block
                     "Specify either :TOOL-CALL or :ID/:NAME/:ARGUMENTS, not both."))
@@ -452,75 +452,75 @@
                      (make-tool-call :id id :name name :arguments arguments)
                    (error (condition)
                      (%invalid-content-block (princ-to-string condition))))))))
-    (make-instance '<tool-call-block> :tool-call call)))
+    (make-instance 'tool-call-block :tool-call call)))
 
-(defmethod content-block-kind ((block <text-block>))
+(defmethod content-block-kind ((block text-block))
   (declare (ignore block))
   :text)
 
-(defmethod content-block-kind ((block <reasoning-block>))
+(defmethod content-block-kind ((block reasoning-block))
   (declare (ignore block))
   :reasoning)
 
-(defmethod content-block-kind ((block <image-block>))
+(defmethod content-block-kind ((block image-block))
   (declare (ignore block))
   :image)
 
-(defmethod content-block-kind ((block <file-block>))
+(defmethod content-block-kind ((block file-block))
   (declare (ignore block))
   :file)
 
-(defmethod content-block-kind ((block <audio-block>))
+(defmethod content-block-kind ((block audio-block))
   (declare (ignore block))
   :audio)
 
-(defmethod content-block-kind ((block <video-block>))
+(defmethod content-block-kind ((block video-block))
   (declare (ignore block))
   :video)
 
-(defmethod content-block-kind ((block <document-block>))
+(defmethod content-block-kind ((block document-block))
   (declare (ignore block))
   :document)
 
-(defmethod content-block-kind ((block <json-block>))
+(defmethod content-block-kind ((block json-block))
   (declare (ignore block))
   :json)
 
-(defmethod content-block-kind ((block <refusal-block>))
+(defmethod content-block-kind ((block refusal-block))
   (declare (ignore block))
   :refusal)
 
-(defmethod content-block-kind ((block <untrusted-text-block>))
+(defmethod content-block-kind ((block untrusted-text-block))
   (declare (ignore block))
   :untrusted-text)
 
-(defmethod content-block-kind ((block <tool-result-block>))
+(defmethod content-block-kind ((block tool-result-block))
   (declare (ignore block))
   :tool-result)
 
-(defmethod content-block-kind ((block <tool-call-block>))
+(defmethod content-block-kind ((block tool-call-block))
   (declare (ignore block))
   :tool-call)
 
-(defmethod content-block-text ((block <text-block>))
+(defmethod content-block-text ((block text-block))
   (text-block-text block))
 
-(defmethod content-block-text ((block <reasoning-block>))
+(defmethod content-block-text ((block reasoning-block))
   (reasoning-block-text block))
 
-(defmethod content-block-text ((block <audio-block>))
+(defmethod content-block-text ((block audio-block))
   (audio-block-transcript block))
 
-(defmethod content-block-text ((block <document-block>))
+(defmethod content-block-text ((block document-block))
   (document-block-text-extraction block))
 
-(defmethod content-block-text ((block <refusal-block>))
+(defmethod content-block-text ((block refusal-block))
   (refusal-block-text block))
 
-(defmethod content-block-text ((block <untrusted-text-block>))
+(defmethod content-block-text ((block untrusted-text-block))
   (untrusted-text-block-text block))
 
-(defmethod content-block-text ((block <tool-result-block>))
+(defmethod content-block-text ((block tool-result-block))
   (let ((content (tool-result-block-content block)))
     (if (stringp content)
         content
@@ -529,29 +529,29 @@
             (let ((text (content-block-text nested)))
               (when text (write-string text output))))))))
 
-(defmethod content-block-text ((block <content-block>))
+(defmethod content-block-text ((block content-block))
   (declare (ignore block))
   nil)
 
 (defun copy-content-block (block)
   "Return a fresh copy of BLOCK."
-  (check-type block <content-block>)
+  (check-type block content-block)
   (cond
-    ((typep block '<text-block>) (make-text-block (text-block-text block)))
-    ((typep block '<reasoning-block>) (make-reasoning-block (reasoning-block-text block)))
-    ((typep block '<image-block>)
+    ((typep block 'text-block) (make-text-block (text-block-text block)))
+    ((typep block 'reasoning-block) (make-reasoning-block (reasoning-block-text block)))
+    ((typep block 'image-block)
      (make-image-block (image-block-uri block)
                        :media-type (image-block-media-type block)
                        :alt-text (image-block-alt-text block)
                        :data (image-block-data block)))
-    ((typep block '<file-block>)
+    ((typep block 'file-block)
      (make-file-block (file-block-uri block)
                       :media-type (file-block-media-type block)
                       :name (file-block-name block)
                       :size (file-block-size block)
                       :digest (file-block-digest block)
                       :data (file-block-data block)))
-    ((typep block '<audio-block>)
+    ((typep block 'audio-block)
      (make-audio-block (audio-block-uri block)
                        :media-type (audio-block-media-type block)
                        :format (audio-block-format block)
@@ -560,7 +560,7 @@
                        :duration (audio-block-duration block)
                        :speaker-id (audio-block-speaker-id block)
                        :data (audio-block-data block)))
-    ((typep block '<video-block>)
+    ((typep block 'video-block)
      (make-video-block
       (mapcar (lambda (frame)
                 (make-video-frame (video-frame-timestamp frame)
@@ -569,7 +569,7 @@
               (video-block-frames block))
       :duration (video-block-duration block)
       :uri (video-block-uri block)))
-    ((typep block '<document-block>)
+    ((typep block 'document-block)
      (make-document-block (document-block-uri block)
                           :media-type (document-block-media-type block)
                           :filename (document-block-filename block)
@@ -577,15 +577,15 @@
                           :digest (document-block-digest block)
                           :text-extraction (document-block-text-extraction block)
                           :data (document-block-data block)))
-    ((typep block '<json-block>)
+    ((typep block 'json-block)
      (make-json-block (json-block-value block)
                       :schema (json-block-schema block)))
-    ((typep block '<refusal-block>)
+    ((typep block 'refusal-block)
      (make-refusal-block (refusal-block-text block)))
-    ((typep block '<untrusted-text-block>)
+    ((typep block 'untrusted-text-block)
      (make-untrusted-text-block (untrusted-text-block-text block)
                                 :source (untrusted-text-block-source block)))
-    ((typep block '<tool-result-block>)
+    ((typep block 'tool-result-block)
      (let ((content (tool-result-block-content block)))
        (make-tool-result-block
         :tool-call-id (tool-result-block-tool-call-id block)
@@ -595,7 +595,7 @@
                      (mapcar #'copy-content-block content))
         :is-error (tool-result-block-error-p block)
         :metadata (tool-result-block-metadata block))))
-    ((typep block '<tool-call-block>)
+    ((typep block 'tool-call-block)
      (let ((call (tool-call-block-tool-call block)))
        (make-tool-call-block
         :tool-call (make-tool-call :id (tool-call-id call)

@@ -22,7 +22,7 @@ NIL means not cancelled; function tokens are called with no arguments."))
   (declare (ignore token))
   nil)
 
-(defclass <transport-process> ()
+(defclass transport-process ()
   ((command :initarg :command :reader transport-process-command)
    (arguments :initarg :arguments :initform '()
               :reader transport-process-arguments)
@@ -129,7 +129,7 @@ NIL means not cancelled; function tokens are called with no arguments."))
                          (uiop:temporary-directory)))))
 
 (defun start-transport-process (&key command arguments working-directory environment)
-  "Launch an interactive external process and return a <TRANSPORT-PROCESS>.
+  "Launch an interactive external process and return a TRANSPORT-PROCESS.
 
 COMMAND must be an absolute existing file; no shell is invoked. ARGUMENTS are
 explicit strings. WORKING-DIRECTORY must be an existing absolute directory.
@@ -151,7 +151,7 @@ temporary file."
                                     :error error-path
                                     :directory (namestring directory)
                                     :env environment)))
-          (make-instance '<transport-process>
+          (make-instance 'transport-process
                          :command command-path
                          :arguments args
                          :working-directory directory
@@ -246,6 +246,7 @@ temporary file."
         "")))
 
 (defun transport-process-alive-p (process)
+  "Return true when transport PROCESS is alive."
   (let ((handle (%transport-process-handle process)))
     (and handle (sb-ext:process-alive-p handle))))
 
@@ -322,7 +323,7 @@ temporary file."
       (error protocol-condition
              :reason (format nil "External message is not valid UTF-8: ~A" condition)))))
 
-(defun %vector->list (vector end)
+(defun %vector-to-list (vector end)
   (let ((result (make-array end :element-type '(unsigned-byte 8))))
     (replace result vector :end1 end)
     result))
@@ -355,12 +356,12 @@ Return NIL at clean EOF; signal conditions for timeout/cancel or oversized data.
                (let ((end (fill-pointer bytes)))
                  (when (and (plusp end) (= (aref bytes (1- end)) 13))
                    (decf end))
-                 (return (%decode-utf8 (%vector->list bytes end) protocol-condition)))))
+                 (return (%decode-utf8 (%vector-to-list bytes end) protocol-condition)))))
           ((= byte 10)
            (let ((end (fill-pointer bytes)))
              (when (and (plusp end) (= (aref bytes (1- end)) 13))
                (decf end))
-             (return (%decode-utf8 (%vector->list bytes end) protocol-condition))))
+             (return (%decode-utf8 (%vector-to-list bytes end) protocol-condition))))
           (t
            (vector-push-extend byte bytes)
            (when (> (fill-pointer bytes) max-bytes)
@@ -373,6 +374,7 @@ Return NIL at clean EOF; signal conditions for timeout/cancel or oversized data.
                                             (cancel-condition 'transport-cancelled)
                                             (protocol-condition 'transport-protocol-error)
                                             (transport-condition 'transport-error))
+  "Read exactly COUNT bytes from transport STREAM, or return NIL on EOF."
   (let ((bytes (make-array count :element-type '(unsigned-byte 8))))
     (loop for index from 0 below count
           do (let ((byte (%read-byte process
@@ -393,6 +395,7 @@ Return NIL at clean EOF; signal conditions for timeout/cancel or oversized data.
                                              (timeout-condition 'transport-timeout)
                                              (cancel-condition 'transport-cancelled)
                                              (transport-condition 'transport-error))
+  "Write BYTES to transport STREAM with deadline and cancellation checks."
   (when (%cancelled-p cancellation-token cancellation-predicate)
     (error cancel-condition :reason "External request was cancelled."))
   (when (and deadline (deadline-expired-p deadline))
@@ -406,7 +409,7 @@ Return NIL at clean EOF; signal conditions for timeout/cancel or oversized data.
       (error transport-condition
              :reason (format nil "Could not write to external process: ~A" condition)))))
 
-(defun %string->octets (text)
+(defun %string-to-octets (text)
   (sb-ext:string-to-octets text :external-format :utf-8))
 
 (defun transport-write-line (process text &key deadline cancellation-token
@@ -414,7 +417,8 @@ Return NIL at clean EOF; signal conditions for timeout/cancel or oversized data.
                                           (timeout-condition 'transport-timeout)
                                           (cancel-condition 'transport-cancelled)
                                           (transport-condition 'transport-error))
-  (transport-write-bytes process (%string->octets (format nil "~A~%" text))
+  "Write TEXT followed by a newline to transport PROCESS."
+  (transport-write-bytes process (%string-to-octets (format nil "~A~%" text))
                          :deadline deadline
                          :cancellation-token cancellation-token
                          :cancellation-predicate cancellation-predicate
@@ -498,8 +502,9 @@ Return NIL at clean EOF before headers."
                                                          (timeout-condition 'transport-timeout)
                                                          (cancel-condition 'transport-cancelled)
                                                          (transport-condition 'transport-error))
-  (let* ((body (%string->octets text))
-         (header (%string->octets
+  "Write a Content-Length framed message BODY to transport STREAM."
+  (let* ((body (%string-to-octets text))
+         (header (%string-to-octets
                   (format nil "Content-Length: ~D~C~C~C~C"
                           (length body) #\Return #\Newline #\Return #\Newline))))
     (transport-write-bytes process header

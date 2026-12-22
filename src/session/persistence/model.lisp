@@ -2,7 +2,7 @@
 
 ;;; Persistent entities
 
-(defclass <persistent-entity> ()
+(defclass persistent-entity ()
   ((id :initarg :id
        :reader entity-id)
    (version :initarg :version
@@ -19,7 +19,7 @@
              :accessor entity-metadata))
   (:documentation "Base class for versioned persistent entities with stable ids."))
 
-(defmethod initialize-instance :after ((entity <persistent-entity>) &key)
+(defmethod initialize-instance :after ((entity persistent-entity) &key)
   (unless (%valid-id-p (entity-id entity))
     (%invalid-entity "Persistent entity id must be a non-empty string, keyword, or symbol."))
   (unless (and (integerp (entity-version entity)) (plusp (entity-version entity)))
@@ -34,13 +34,13 @@
   (setf (slot-value entity 'metadata) (copy-tree (entity-metadata entity))))
 
 (defun make-persistent-entity (&key id (version 1) created-at updated-at metadata)
-  "Create a validated <PERSISTENT-ENTITY>."
-  (make-instance '<persistent-entity>
+  "Create a validated PERSISTENT-ENTITY."
+  (make-instance 'persistent-entity
                  :id id :version version
                  :created-at created-at :updated-at updated-at
                  :metadata metadata))
 
-(defclass <persistent-record> (<persistent-entity>)
+(defclass persistent-record (persistent-entity)
   ((kind :initarg :kind
          :initform :record
          :reader persistent-record-kind)
@@ -50,9 +50,9 @@
   (:documentation "Generic persistent entity carrying a kind keyword and safe payload datum.
 
 This is the portable entity shape used by the file state repository; domain
-records may subclass <PERSISTENT-ENTITY> in memory repositories."))
+records may subclass PERSISTENT-ENTITY in memory repositories."))
 
-(defmethod initialize-instance :after ((record <persistent-record>) &key)
+(defmethod initialize-instance :after ((record persistent-record) &key)
   (unless (and (persistent-record-kind record)
                (symbolp (persistent-record-kind record)))
     (%invalid-entity "Persistent record kind must be a non-nil symbol."))
@@ -63,15 +63,15 @@ records may subclass <PERSISTENT-ENTITY> in memory repositories."))
 
 (defun make-persistent-record (&key id (version 1) (kind :record) payload
                                     created-at updated-at metadata)
-  "Create a validated <PERSISTENT-RECORD>."
-  (make-instance '<persistent-record>
+  "Create a validated PERSISTENT-RECORD."
+  (make-instance 'persistent-record
                  :id id :version version :kind kind :payload payload
                  :created-at created-at :updated-at updated-at
                  :metadata metadata))
 
 ;;; State repository interface
 
-(defclass <state-repository> ()
+(defclass state-repository ()
   ()
   (:documentation "Repository for versioned state entities with optimistic concurrency."))
 
@@ -93,13 +93,13 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 (defgeneric repository-exists-p (repository id)
   (:documentation "Return true when ID exists in REPOSITORY."))
 
-(defmethod repository-exists-p ((repository <state-repository>) id)
+(defmethod repository-exists-p ((repository state-repository) id)
   (not (null (repository-get repository id))))
 
 (defgeneric persist-state (repository entity &key expected-version)
   (:documentation "Persist ENTITY in REPOSITORY with optimistic concurrency and return it."))
 
-(defmethod persist-state ((repository <state-repository>) entity &key expected-version)
+(defmethod persist-state ((repository state-repository) entity &key expected-version)
   (repository-save repository entity :expected-version expected-version))
 
 (defgeneric call-with-transaction (database function &key isolation-level)
@@ -107,7 +107,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 
 (defun %entity-filter-value (entity key)
   (cond
-    ((typep entity '<persistent-record>)
+    ((typep entity 'persistent-record)
      (case key
        (:kind (persistent-record-kind entity))
        (:status (let ((payload (persistent-record-payload entity)))
@@ -131,7 +131,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
         (subseq after 0 (min limit (length after)))
         after)))
 
-(defclass <memory-state-repository> (<state-repository>)
+(defclass memory-state-repository (state-repository)
   ((entities :initform (make-hash-table :test #'equal)
              :reader %state-repository-entities)
    (order :initform '()
@@ -143,7 +143,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 (defun make-memory-state-repository (&key entities)
   "Create an in-memory state repository, optionally populated from ENTITIES."
   (check-type entities list)
-  (let ((repository (make-instance '<memory-state-repository>)))
+  (let ((repository (make-instance 'memory-state-repository)))
     (dolist (entity entities repository)
       (repository-save repository entity))))
 
@@ -153,14 +153,14 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
            :id id :expected expected :actual actual
            :reason "Aggregate version does not match expected-version.")))
 
-(defmethod repository-get ((repository <memory-state-repository>) id)
-  (check-type repository <memory-state-repository>)
+(defmethod repository-get ((repository memory-state-repository) id)
+  (check-type repository memory-state-repository)
   (with-lock ((%state-repository-lock repository))
     (values (gethash id (%state-repository-entities repository)))))
 
-(defmethod repository-save ((repository <memory-state-repository>) entity &key expected-version)
-  (check-type repository <memory-state-repository>)
-  (check-type entity <persistent-entity>)
+(defmethod repository-save ((repository memory-state-repository) entity &key expected-version)
+  (check-type repository memory-state-repository)
+  (check-type entity persistent-entity)
   (with-lock ((%state-repository-lock repository))
     (let* ((id (entity-id entity))
            (existing (gethash id (%state-repository-entities repository)))
@@ -184,8 +184,8 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
       (setf (gethash id (%state-repository-entities repository)) entity)
       entity)))
 
-(defmethod repository-delete ((repository <memory-state-repository>) id &key expected-version)
-  (check-type repository <memory-state-repository>)
+(defmethod repository-delete ((repository memory-state-repository) id &key expected-version)
+  (check-type repository memory-state-repository)
   (with-lock ((%state-repository-lock repository))
     (let ((existing (gethash id (%state-repository-entities repository))))
       (when existing
@@ -195,9 +195,9 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
               (remove id (%state-repository-order repository) :test #'equal))
         t))))
 
-(defmethod repository-list ((repository <memory-state-repository>)
+(defmethod repository-list ((repository memory-state-repository)
                              &key filters limit offset)
-  (check-type repository <memory-state-repository>)
+  (check-type repository memory-state-repository)
   (with-lock ((%state-repository-lock repository))
     (let ((entities
             (loop for id in (%state-repository-order repository)
@@ -206,11 +206,11 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
                     collect entity)))
       (%bounded-entities entities limit offset))))
 
-(defmethod repository-exists-p ((repository <memory-state-repository>) id)
+(defmethod repository-exists-p ((repository memory-state-repository) id)
   (with-lock ((%state-repository-lock repository))
     (nth-value 1 (gethash id (%state-repository-entities repository)))))
 
-(defmethod call-with-transaction ((repository <memory-state-repository>)
+(defmethod call-with-transaction ((repository memory-state-repository)
                                   function &key isolation-level)
   (declare (ignore isolation-level))
   (with-lock ((%state-repository-lock repository))
@@ -220,7 +220,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 
 (defun %entity-to-data (entity)
   (cond
-    ((typep entity '<persistent-record>)
+    ((typep entity 'persistent-record)
      (list :type :persistent-record
            :id (entity-id entity)
            :version (entity-version entity)
@@ -229,14 +229,14 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
            :metadata (copy-tree (entity-metadata entity))
            :kind (persistent-record-kind entity)
            :payload (copy-tree (persistent-record-payload entity))))
-    ((typep entity '<persistent-entity>)
+    ((typep entity 'persistent-entity)
      (list :type :persistent-entity
            :id (entity-id entity)
            :version (entity-version entity)
            :created-at (entity-created-at entity)
            :updated-at (entity-updated-at entity)
            :metadata (copy-tree (entity-metadata entity))))
-    (t (%invalid-entity "Value must be a <PERSISTENT-ENTITY>."))))
+    (t (%invalid-entity "Value must be a PERSISTENT-ENTITY."))))
 
 (defun %data-to-entity (data)
   (unless (%proper-plist-p data)
@@ -262,7 +262,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
      (error 'persistence-error
             :reason (format nil "Unsupported stored entity type ~S." (getf data :type))))))
 
-(defclass <file-state-repository> (<state-repository>)
+(defclass file-state-repository (state-repository)
   ((directory :initarg :directory
               :reader file-state-repository-directory)
    (lock :initform (%thread-lock "file-state-repository")
@@ -271,10 +271,10 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 
 (defun make-file-state-repository (&key directory)
   "Create a file-backed state repository rooted at absolute DIRECTORY."
-  (make-instance '<file-state-repository>
+  (make-instance 'file-state-repository
                  :directory (%canonical-directory directory "File state repository directory")))
 
-(defmethod initialize-instance :after ((repository <file-state-repository>) &key)
+(defmethod initialize-instance :after ((repository file-state-repository) &key)
   (setf (slot-value repository 'directory)
         (%canonical-directory (file-state-repository-directory repository)
                               "File state repository directory")))
@@ -282,7 +282,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 (defun %file-repository-path (repository id)
   (%digest-file-pathname (file-state-repository-directory repository) id))
 
-(defmethod repository-get ((repository <file-state-repository>) id)
+(defmethod repository-get ((repository file-state-repository) id)
   (with-lock ((%file-state-repository-lock repository))
     (let ((path (%file-repository-path repository id)))
       (when (probe-file path)
@@ -291,8 +291,8 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
             (error 'persistence-error :reason "Stored entity id does not match its file."))
           entity)))))
 
-(defmethod repository-save ((repository <file-state-repository>) entity &key expected-version)
-  (check-type entity <persistent-entity>)
+(defmethod repository-save ((repository file-state-repository) entity &key expected-version)
+  (check-type entity persistent-entity)
   (with-lock ((%file-state-repository-lock repository))
     (let* ((id (entity-id entity))
            (path (%file-repository-path repository id))
@@ -314,7 +314,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
       (%atomic-write-sexp path (%entity-to-data entity))
       entity)))
 
-(defmethod repository-delete ((repository <file-state-repository>) id &key expected-version)
+(defmethod repository-delete ((repository file-state-repository) id &key expected-version)
   (with-lock ((%file-state-repository-lock repository))
     (let ((path (%file-repository-path repository id)))
       (when (probe-file path)
@@ -323,7 +323,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
           (delete-file path)
           t)))))
 
-(defmethod repository-list ((repository <file-state-repository>)
+(defmethod repository-list ((repository file-state-repository)
                              &key filters limit offset)
   (with-lock ((%file-state-repository-lock repository))
     (let ((entities
@@ -335,11 +335,11 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
                            :key (lambda (entity) (princ-to-string (entity-id entity)))))
       (%bounded-entities entities limit offset))))
 
-(defmethod repository-exists-p ((repository <file-state-repository>) id)
+(defmethod repository-exists-p ((repository file-state-repository) id)
   (with-lock ((%file-state-repository-lock repository))
     (not (null (probe-file (%file-repository-path repository id))))))
 
-(defmethod call-with-transaction ((repository <file-state-repository>)
+(defmethod call-with-transaction ((repository file-state-repository)
                                   function &key isolation-level)
   (declare (ignore isolation-level))
   (with-lock ((%file-state-repository-lock repository))
@@ -349,7 +349,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 
 (defparameter +runtime-lease-statuses+ '(:active :released :expired))
 
-(defclass <runtime-lease> ()
+(defclass runtime-lease ()
   ((runtime-id :initarg :runtime-id
                :reader runtime-lease-runtime-id)
    (owner :initarg :owner
@@ -367,7 +367,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
            :accessor runtime-lease-status))
   (:documentation "Runtime lease with epoch fencing token and expiry/heartbeat times."))
 
-(defmethod initialize-instance :after ((lease <runtime-lease>) &key)
+(defmethod initialize-instance :after ((lease runtime-lease) &key)
   (unless (%valid-id-p (runtime-lease-runtime-id lease))
     (%invalid-config "Runtime lease runtime id must be a non-empty id."))
   (unless (%valid-id-p (runtime-lease-owner lease))
@@ -398,11 +398,11 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 (defgeneric runtime-lease-valid-p (store runtime-id epoch &key now)
   (:documentation "Return true when EPOCH is the active unexpired lease for RUNTIME-ID."))
 
-(defclass <runtime-lease-store> ()
+(defclass runtime-lease-store ()
   ()
   (:documentation "Store protocol for runtime epoch leases."))
 
-(defclass <memory-runtime-lease-store> (<runtime-lease-store>)
+(defclass memory-runtime-lease-store (runtime-lease-store)
   ((leases :initform (make-hash-table :test #'equal)
            :reader %runtime-lease-table)
    (lock :initform (%thread-lock "runtime-lease-store")
@@ -411,11 +411,11 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
 
 (defun make-memory-runtime-lease-store (&key leases)
   "Create an in-memory lease store, optionally seeded from LEASES."
-  (let ((store (make-instance '<memory-runtime-lease-store>)))
+  (let ((store (make-instance 'memory-runtime-lease-store)))
     (dolist (lease leases store)
       (setf (gethash (runtime-lease-runtime-id lease) (%runtime-lease-table store)) lease))))
 
-(defmethod current-runtime-lease ((store <memory-runtime-lease-store>) runtime-id)
+(defmethod current-runtime-lease ((store memory-runtime-lease-store) runtime-id)
   (with-lock ((%runtime-lease-lock store))
     (values (gethash runtime-id (%runtime-lease-table store)))))
 
@@ -424,7 +424,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
     (%invalid-config (format nil "Lease seconds must be a positive real, got ~S." value)))
   value)
 
-(defmethod acquire-runtime-lease ((store <memory-runtime-lease-store>) runtime-id
+(defmethod acquire-runtime-lease ((store memory-runtime-lease-store) runtime-id
                                  &key (owner runtime-id) (lease-seconds 30)
                                    (now (persistence-now)))
   (unless (%valid-id-p runtime-id)
@@ -446,7 +446,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
       (when expired-p
         (setf (runtime-lease-status existing) :expired))
       (let ((lease
-              (make-instance '<runtime-lease>
+              (make-instance 'runtime-lease
                              :runtime-id runtime-id
                              :owner owner
                              :epoch (if existing (1+ (runtime-lease-epoch existing)) 1)
@@ -457,7 +457,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
         (setf (gethash runtime-id (%runtime-lease-table store)) lease)
         lease))))
 
-(defmethod renew-runtime-lease ((store <memory-runtime-lease-store>) runtime-id epoch
+(defmethod renew-runtime-lease ((store memory-runtime-lease-store) runtime-id epoch
                                 &key (lease-seconds 30) (now (persistence-now)))
   (%validate-lease-seconds lease-seconds)
   (with-lock ((%runtime-lease-lock store))
@@ -476,7 +476,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
             (runtime-lease-expires-at lease) (+ now lease-seconds))
       lease)))
 
-(defmethod release-runtime-lease ((store <memory-runtime-lease-store>) runtime-id epoch
+(defmethod release-runtime-lease ((store memory-runtime-lease-store) runtime-id epoch
                                   &key (now (persistence-now)))
   (with-lock ((%runtime-lease-lock store))
     (let ((lease (gethash runtime-id (%runtime-lease-table store))))
@@ -490,7 +490,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
       (setf (runtime-lease-status lease) :released)
       lease)))
 
-(defmethod runtime-lease-valid-p ((store <memory-runtime-lease-store>) runtime-id epoch
+(defmethod runtime-lease-valid-p ((store memory-runtime-lease-store) runtime-id epoch
                                   &key (now (persistence-now)))
   (with-lock ((%runtime-lease-lock store))
     (let ((lease (gethash runtime-id (%runtime-lease-table store))))

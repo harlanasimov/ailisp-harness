@@ -3,15 +3,15 @@
 (defun %json-null-p (value)
   (json-null-p value))
 
-(defun %json-key->symbol (key)
-  (json-key->keyword key))
+(defun %json-key-to-symbol (key)
+  (json-key-to-keyword key))
 
-(defun %json-object->plist (object provider &key tool-definition)
+(defun %json-object-to-plist (object provider &key tool-definition)
   "Convert JSON OBJECT to a property list with symbol keys.
 
 When TOOL-DEFINITION is supplied, top-level keys matching parameter names use
 the parameter's exact symbol."
-  (check-type object <json-object>)
+  (check-type object json-object)
   (let ((plist '())
         (seen-key-strings '())
         (seen-symbols '()))
@@ -21,7 +21,7 @@ the parameter's exact symbol."
                               (loop for parameter in (tool-definition-parameters tool-definition)
                                     when (string-equal key (symbol-name (tool-parameter-name parameter)))
                                       return (tool-parameter-name parameter)))
-                         (%json-key->symbol key))))
+                         (%json-key-to-symbol key))))
         (when (or (member key seen-key-strings :test #'string=)
                   (member symbol seen-symbols :test #'eq))
           (error 'provider-response-error
@@ -32,29 +32,29 @@ the parameter's exact symbol."
         (push key seen-key-strings)
         (push symbol seen-symbols)
         (push symbol plist)
-        (push (%json-value->lisp (cdr entry) provider) plist)))))
+        (push (%json-value-to-lisp (cdr entry) provider) plist)))))
 
-(defun %json-value->lisp (value provider)
+(defun %json-value-to-lisp (value provider)
   (cond
-    ((json-object-p value) (%json-object->plist value provider))
+    ((json-object-p value) (%json-object-to-plist value provider))
     ((json-array-p value)
-     (mapcar (lambda (item) (%json-value->lisp item provider))
+     (mapcar (lambda (item) (%json-value-to-lisp item provider))
              (json-array-items value)))
     ((eq value :true) t)
     ((eq value :false) nil)
     ((eq value :null) nil)
     (t value)))
 
-(defun %lisp-value->json (value)
-  (lisp-value->json
+(defun %lisp-value-to-json (value)
+  (lisp-value-to-json
    value
-   :key-function (lambda (key) (json-key->string key :underscore-p nil))
+   :key-function (lambda (key) (json-key-to-string key :underscore-p nil))
    :symbol-function #'symbol-name
    :true-value :true
    :nil-value :null
    :preserve-json-keywords-p t))
 
-(defun %tool-arguments->json (arguments)
+(defun %tool-arguments-to-json (arguments)
   (if (null arguments)
       (make-json-object nil)
       (progn
@@ -65,7 +65,7 @@ the parameter's exact symbol."
         (make-json-object
          (loop for (key value) on arguments by #'cddr
                collect (cons (string-downcase (symbol-name key))
-                             (%lisp-value->json value)))))))
+                             (%lisp-value-to-json value)))))))
 
 (defun %tool-definition-wire-name (definition)
   (string-downcase (symbol-name (tool-definition-id definition))))
@@ -118,7 +118,7 @@ the parameter's exact symbol."
                :message "Tool call arguments JSON must decode to an object."))
       (let ((definition (find tool-name (completion-request-tools request)
                               :key #'tool-definition-id :test #'eq)))
-        (handler-case (%json-object->plist decoded provider :tool-definition definition)
+        (handler-case (%json-object-to-plist decoded provider :tool-definition definition)
           (provider-response-error (condition) (error condition))
           (error (condition)
             (error 'provider-response-error
@@ -141,7 +141,7 @@ the parameter's exact symbol."
     (when json-type
       (push (cons "type" json-type) entries))
     (when (tool-parameter-default-supplied-p parameter)
-      (push (cons "default" (%lisp-value->json (tool-parameter-default parameter))) entries))
+      (push (cons "default" (%lisp-value-to-json (tool-parameter-default parameter))) entries))
     (make-json-object (nreverse entries))))
 
 (defun %tool-definition-json-schema (definition)
@@ -170,7 +170,7 @@ the parameter's exact symbol."
                           (content-block-kind block))))
 
 (defun %json-block-wire-text (block)
-  (json-encode (%lisp-value->json (json-block-value block))))
+  (json-encode (%lisp-value-to-json (json-block-value block))))
 
 (defun %message-block-text-for-wire (provider message)
   "Flatten text-like MESSAGE blocks for wire fields that only accept text.
@@ -180,23 +180,23 @@ Unsupported multimodal blocks fail closed instead of being silently dropped."
       (with-output-to-string (output)
         (dolist (block (message-content-blocks message))
           (cond
-            ((or (typep block '<text-block>)
-                 (typep block '<refusal-block>)
-                 (typep block '<untrusted-text-block>))
+            ((or (typep block 'text-block)
+                 (typep block 'refusal-block)
+                 (typep block 'untrusted-text-block))
              (write-string (content-block-text block) output))
-            ((typep block '<document-block>)
+            ((typep block 'document-block)
              (let ((text (document-block-text-extraction block)))
                (unless text
                  (%unsupported-content-block-error provider block))
                (write-string text output)))
-            ((typep block '<audio-block>)
+            ((typep block 'audio-block)
              (let ((text (audio-block-transcript block)))
                (unless text
                  (%unsupported-content-block-error provider block))
                (write-string text output)))
-            ((typep block '<json-block>)
+            ((typep block 'json-block)
              (write-string (%json-block-wire-text block) output))
-            ((typep block '<tool-result-block>)
+            ((typep block 'tool-result-block)
              (write-string (content-block-text block) output))
             (t
              (%unsupported-content-block-error provider block)))))

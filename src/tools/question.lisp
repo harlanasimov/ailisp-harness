@@ -1,6 +1,6 @@
 (in-package #:ailh-tools)
 
-(defclass <question-request> ()
+(defclass question-request ()
   ((tool-call :initarg :tool-call
               :initform nil
               :reader question-request-tool-call)
@@ -28,10 +28,10 @@
 
 (defun make-question-request (&key tool-call definition permission arguments
                                    prompt options context execution-context)
-  "Create and validate a <QUESTION-REQUEST>."
-  (check-type tool-call (or null <tool-call>))
-  (check-type definition (or null <tool-definition>))
-  (check-type permission (or null <tool-permission>))
+  "Create and validate a QUESTION-REQUEST."
+  (check-type tool-call (or null tool-call))
+  (check-type definition (or null tool-definition))
+  (check-type permission (or null tool-permission))
   (check-type arguments list)
   (unless (and (stringp prompt) (plusp (length prompt)))
     (error 'invalid-tool-pipeline
@@ -39,7 +39,7 @@
   (when (and options (not (listp options)))
     (error 'invalid-tool-pipeline
            :reason "Question options must be NIL or a list."))
-  (make-instance '<question-request>
+  (make-instance 'question-request
                  :tool-call tool-call
                  :definition definition
                  :permission permission
@@ -49,14 +49,14 @@
                  :context (copy-tree context)
                  :execution-context execution-context))
 
-(defclass <question-hook> ()
+(defclass question-hook ()
   ()
   (:documentation "Base class for hooks that obtain user answers for tool questions."))
 
-(defclass <function-question-hook> (<question-hook>)
+(defclass function-question-hook (question-hook)
   ((function :initarg :function
              :reader function-question-hook-function))
-  (:documentation "Question hook delegating to a function of one <QUESTION-REQUEST>."))
+  (:documentation "Question hook delegating to a function of one QUESTION-REQUEST."))
 
 (defgeneric request-user-question (hook request)
   (:documentation "Ask the user a question described by REQUEST and return the answer.
@@ -64,7 +64,7 @@
 Implementations block until answered or fail with TOOL-QUESTION-ERROR."))
 
 (defun make-function-question-hook (function)
-  "Wrap FUNCTION as a <QUESTION-HOOK>."
+  "Wrap FUNCTION as a QUESTION-HOOK."
   (let ((handler (cond
                    ((functionp function) function)
                    ((and (symbolp function) (fboundp function))
@@ -74,13 +74,13 @@ Implementations block until answered or fail with TOOL-QUESTION-ERROR."))
                            :reason
                            (format nil "Question hook must be a function or fbound symbol, got ~S."
                                    function))))))
-    (make-instance '<function-question-hook> :function handler)))
+    (make-instance 'function-question-hook :function handler)))
 
-(defmethod request-user-question ((hook <function-question-hook>) request)
+(defmethod request-user-question ((hook function-question-hook) request)
   (funcall (function-question-hook-function hook) request))
 
 (defun %normalize-question-hook (hook)
   (cond
     ((null hook) nil)
-    ((typep hook '<question-hook>) hook)
+    ((typep hook 'question-hook) hook)
     (t (make-function-question-hook hook))))

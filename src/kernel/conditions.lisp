@@ -337,7 +337,7 @@
              (format stream "Factory for plugin ~S returned ~S, which is not a plugin instance."
                      (invalid-plugin-instance-plugin-id condition)
                      (invalid-plugin-instance-value condition))))
-  (:documentation "Signaled when a plugin factory does not return a <PLUGIN> instance."))
+  (:documentation "Signaled when a plugin factory does not return a PLUGIN instance."))
 
 ;;; M14: effects, scopes, services, typed events, layered configuration, and transactions
 

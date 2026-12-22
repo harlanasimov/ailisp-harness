@@ -25,7 +25,7 @@
          :on-timeout :query-backend
          :on-unavailable-backend :manual)))
 
-(defclass <recovery-policy> ()
+(defclass recovery-policy ()
   ((settings :initarg :settings :reader %recovery-policy-settings))
   (:documentation "Conservative recovery policy mapping crash/unknown-outcome states to recovery actions."))
 
@@ -42,7 +42,7 @@
                                approval
                                external-execution
                                settings)
-  "Create a <RECOVERY-POLICY>, optionally overriding section plists."
+  "Create a RECOVERY-POLICY, optionally overriding section plists."
   (let* ((base (or settings (%default-policy-settings)))
          (merged
            (list :agent-run (if agent-run
@@ -65,7 +65,7 @@
                      (%merge-policy-section
                       (getf base :external-execution) external-execution)
                      (copy-list (getf base :external-execution))))))
-    (make-instance '<recovery-policy> :settings merged)))
+    (make-instance 'recovery-policy :settings merged)))
 
 (defun default-recovery-policy ()
   "Return a fresh default conservative recovery policy."
@@ -73,13 +73,13 @@
 
 (defun recovery-policy-value (policy section key &optional default)
   "Return KEY from SECTION of POLICY, or DEFAULT."
-  (check-type policy <recovery-policy>)
+  (check-type policy recovery-policy)
   (let ((section-data (getf (%recovery-policy-settings policy) section)))
     (if section-data (getf section-data key default) default)))
 
 ;;; Candidates and results
 
-(defclass <recovery-candidate> ()
+(defclass recovery-candidate ()
   ((kind :initarg :kind :reader recovery-candidate-kind)
    (id :initarg :id :reader recovery-candidate-id)
    (session-id :initarg :session-id :initform nil :reader recovery-candidate-session-id)
@@ -95,7 +95,7 @@
    (data :initarg :data :initform nil :accessor recovery-candidate-data))
   (:documentation "One unfinished unit of work discovered by recovery scanning."))
 
-(defmethod initialize-instance :after ((candidate <recovery-candidate>) &key)
+(defmethod initialize-instance :after ((candidate recovery-candidate) &key)
   (unless (member (recovery-candidate-kind candidate)
                   '(:agent-run :task :workflow :approval) :test #'eq)
     (%persistent-error 'recovery-error
@@ -126,14 +126,14 @@
 (defun make-recovery-candidate (&key kind id session-id (status :incomplete)
                                      decision reason checkpoint-id event-position
                                      metadata data)
-  "Create a validated <RECOVERY-CANDIDATE>."
-  (make-instance '<recovery-candidate>
+  "Create a validated RECOVERY-CANDIDATE."
+  (make-instance 'recovery-candidate
                  :kind kind :id id :session-id session-id :status status
                  :decision decision :reason reason
                  :checkpoint-id checkpoint-id :event-position event-position
                  :metadata metadata :data data))
 
-(defclass <recovery-result> ()
+(defclass recovery-result ()
   ((kind :initarg :kind :reader recovery-result-kind)
    (id :initarg :id :reader recovery-result-id)
    (session-id :initarg :session-id :initform nil :reader recovery-result-session-id)
@@ -147,7 +147,7 @@
    (data :initarg :data :initform nil :accessor recovery-result-data))
   (:documentation "Result of recovering or classifying one recovery candidate."))
 
-(defmethod initialize-instance :after ((result <recovery-result>) &key)
+(defmethod initialize-instance :after ((result recovery-result) &key)
   (unless (member (recovery-result-kind result)
                   '(:agent-run :task :workflow :approval :external-execution)
                   :test #'eq)
@@ -168,15 +168,15 @@
 
 (defun make-recovery-result (&key kind id session-id decision status reason
                                    checkpoint-id metadata data)
-  "Create a validated <RECOVERY-RESULT>."
-  (make-instance '<recovery-result>
+  "Create a validated RECOVERY-RESULT."
+  (make-instance 'recovery-result
                  :kind kind :id id :session-id session-id :decision decision
                  :status status :reason reason :checkpoint-id checkpoint-id
                  :metadata metadata :data data))
 
 ;;; Recovery manager
 
-(defclass <recovery-manager> ()
+(defclass recovery-manager ()
   ((runtime-id :initarg :runtime-id :reader recovery-manager-runtime-id)
    (owner :initarg :owner :initarg :owner :reader %recovery-manager-owner)
    (session-backend :initarg :session-backend :initform nil
@@ -219,28 +219,28 @@
                                 runtime-lease-store
                                 (recovery-policy (make-recovery-policy))
                                 (lease-seconds 30))
-  "Create a <RECOVERY-MANAGER> for startup recovery and lease ownership."
-  (unless (or (null session-backend) (typep session-backend '<session-backend>))
-    (%invalid-config "Recovery session-backend must be NIL or a <SESSION-BACKEND>."))
-  (unless (or (null event-store) (typep event-store '<event-store>))
-    (%invalid-config "Recovery event-store must be NIL or an <EVENT-STORE>."))
-  (unless (or (null state-repository) (typep state-repository '<state-repository>))
-    (%invalid-config "Recovery state-repository must be NIL or a <STATE-REPOSITORY>."))
-  (unless (or (null checkpoint-store) (typep checkpoint-store '<checkpoint-store>))
-    (%invalid-config "Recovery checkpoint-store must be NIL or a <CHECKPOINT-STORE>."))
+  "Create a RECOVERY-MANAGER for startup recovery and lease ownership."
+  (unless (or (null session-backend) (typep session-backend 'session-backend))
+    (%invalid-config "Recovery session-backend must be NIL or a SESSION-BACKEND."))
+  (unless (or (null event-store) (typep event-store 'event-store))
+    (%invalid-config "Recovery event-store must be NIL or an EVENT-STORE."))
+  (unless (or (null state-repository) (typep state-repository 'state-repository))
+    (%invalid-config "Recovery state-repository must be NIL or a STATE-REPOSITORY."))
+  (unless (or (null checkpoint-store) (typep checkpoint-store 'checkpoint-store))
+    (%invalid-config "Recovery checkpoint-store must be NIL or a CHECKPOINT-STORE."))
   (unless (or (null definition-store)
-              (typep definition-store '<definition-snapshot-store>))
-    (%invalid-config "Recovery definition-store must be NIL or a <DEFINITION-SNAPSHOT-STORE>."))
+              (typep definition-store 'definition-snapshot-store))
+    (%invalid-config "Recovery definition-store must be NIL or a DEFINITION-SNAPSHOT-STORE."))
   (unless (or (null reconciliation-service)
-              (typep reconciliation-service '<reconciliation-service>))
-    (%invalid-config "Recovery reconciliation-service must be NIL or a <RECONCILIATION-SERVICE>."))
+              (typep reconciliation-service 'reconciliation-service))
+    (%invalid-config "Recovery reconciliation-service must be NIL or a RECONCILIATION-SERVICE."))
   (unless (or (null runtime-lease-store)
-              (typep runtime-lease-store '<runtime-lease-store>))
-    (%invalid-config "Recovery runtime-lease-store must be NIL or a <RUNTIME-LEASE-STORE>."))
-  (check-type recovery-policy <recovery-policy>)
+              (typep runtime-lease-store 'runtime-lease-store))
+    (%invalid-config "Recovery runtime-lease-store must be NIL or a RUNTIME-LEASE-STORE."))
+  (check-type recovery-policy recovery-policy)
   (unless (and (realp lease-seconds) (plusp lease-seconds))
     (%invalid-config "Recovery lease-seconds must be positive."))
-  (make-instance '<recovery-manager>
+  (make-instance 'recovery-manager
                  :runtime-id runtime-id
                  :owner (or owner runtime-id)
                  :session-backend session-backend
@@ -255,27 +255,27 @@
 
 (defun recovery-runtime-epoch (manager)
   "Return MANAGER's acquired runtime lease epoch, or NIL."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%recovery-runtime-epoch manager))
 
 (defun recovery-lease (manager)
   "Return MANAGER's current runtime lease, or NIL."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%recovery-lease manager))
 
 (defun recovery-attempts (manager)
   "Return MANAGER's recorded recovery attempts in chronological order."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (copy-list (%recovery-attempts manager)))
 
 (defun recovery-last-report (manager)
   "Return MANAGER's most recent recovery cycle report, or NIL."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%recovery-last-report manager))
 
 (defun initialize-recovery-manager (manager &key now lease-seconds)
   "Acquire a new runtime epoch lease and enter the recovery-ready state."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (let* ((now (or now (persistence-now)))
          (seconds (or lease-seconds (%recovery-manager-lease-seconds manager)))
          (store (recovery-manager-runtime-lease-store manager))
@@ -322,7 +322,7 @@
   (case kind
     (:agent-run (member status '(:queued :running :waiting :paused :recovering
                                  :incomplete) :test #'eq))
-    (:task (member status '(:pending :in_progress :blocked
+    (:task (member status '(:pending :in-progress :blocked
                             :created :queued :assigned :running :waiting :paused)
                     :test #'eq))
     (:workflow (member status '(:running :paused :queued :interrupted
@@ -350,7 +350,7 @@
         (let ((value (recovery-policy-value (recovery-manager-recovery-policy manager)
                                             :task :on-crash :requeue-if-unstarted)))
           (if (eq value :requeue-if-unstarted) :retry value)))
-       ((:in_progress :running :waiting :paused)
+       ((:in-progress :running :waiting :paused)
         (let ((value (recovery-policy-value (recovery-manager-recovery-policy manager)
                                             :task :on-running :reconcile)))
           (if (member value '(:reconcile :manual :abort :retry) :test #'eq)
@@ -406,9 +406,9 @@
                      event)
                (remhash (approval-event-tool-call-id event) pending-approvals)))
           (:extension
-           (let ((kind (and (typep event '<extension-event>)
+           (let ((kind (and (typep event 'extension-event)
                             (extension-event-kind event)))
-                 (data (and (typep event '<extension-event>)
+                 (data (and (typep event 'extension-event)
                             (extension-event-data event))))
              (case kind
                (:task
@@ -587,7 +587,7 @@
         (candidates '()))
     (when repository
       (dolist (entity (repository-list repository))
-        (let* ((record-p (typep entity '<persistent-record>))
+        (let* ((record-p (typep entity 'persistent-record))
                (record-kind (when record-p (persistent-record-kind entity)))
                (payload (when record-p (persistent-record-payload entity)))
                (status (and (%proper-plist-p payload) (getf payload :status))))
@@ -624,27 +624,27 @@
 
 (defun scan-incomplete-runs (manager)
   "Return unfinished agent-run recovery candidates."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%scan-kind manager :agent-run))
 
 (defun scan-incomplete-tasks (manager)
   "Return unfinished task recovery candidates."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%scan-kind manager :task))
 
 (defun scan-incomplete-workflows (manager)
   "Return unfinished workflow recovery candidates."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%scan-kind manager :workflow))
 
 (defun scan-incomplete-approvals (manager)
   "Return pending approval recovery candidates."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%scan-kind manager :approval))
 
 (defun scan-incomplete-work (manager)
   "Return all unfinished work candidates across runs, tasks, workflows, and approvals."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (append (scan-incomplete-runs manager)
           (scan-incomplete-tasks manager)
           (scan-incomplete-workflows manager)
@@ -654,8 +654,8 @@
 
 (defun validate-recovery-candidate (manager candidate)
   "Validate CANDIDATE and return it, or signal RECOVERY-ERROR."
-  (check-type manager <recovery-manager>)
-  (check-type candidate <recovery-candidate>)
+  (check-type manager recovery-manager)
+  (check-type candidate recovery-candidate)
   (when (null (recovery-candidate-decision candidate))
     (setf (recovery-candidate-decision candidate)
           (%recovery-decision-for-status manager
@@ -671,15 +671,15 @@
 
 (defun %candidate-run-id (run)
   (cond
-    ((typep run '<recovery-candidate>) (recovery-candidate-id run))
+    ((typep run 'recovery-candidate) (recovery-candidate-id run))
     ((%valid-id-p run) run)
     ((%proper-plist-p run) (or (getf run :run-id) (getf run :id)))
-    ((typep run '<persistent-entity>) (entity-id run))
+    ((typep run 'persistent-entity) (entity-id run))
     (t nil)))
 
 (defun select-recovery-checkpoint (manager run)
   "Select the latest valid checkpoint for RUN, falling back to previous valid checkpoints."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (let* ((store (recovery-manager-checkpoint-store manager))
          (run-id (%candidate-run-id run))
          (definition-store (recovery-manager-definition-store manager)))
@@ -708,7 +708,7 @@
 
 (defun restore-agent-run (manager run checkpoint)
   "Validate CHECKPOINT and return its restorable context for RUN."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (let ((store (recovery-manager-checkpoint-store manager)))
     (unless store
       (%persistent-error 'recovery-error "Recovery manager has no checkpoint store."))
@@ -845,7 +845,7 @@
 
 (defun recover-agent-run (manager run-id)
   "Recover unfinished agent run RUN-ID (session id) and return a recovery result or NIL."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%ensure-active-lease manager)
   (let ((candidate (find-if (lambda (candidate)
                               (or (equal run-id (recovery-candidate-id candidate))
@@ -856,7 +856,7 @@
 
 (defun recover-task (manager task-id)
   "Recover unfinished task TASK-ID and return a recovery result or NIL."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%ensure-active-lease manager)
   (let ((candidate (find-if (lambda (candidate)
                               (equal task-id (recovery-candidate-id candidate)))
@@ -866,7 +866,7 @@
 
 (defun recover-workflow (manager workflow-run-id)
   "Recover unfinished workflow run WORKFLOW-RUN-ID and return a recovery result or NIL."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%ensure-active-lease manager)
   (let ((candidate (find-if (lambda (candidate)
                               (equal workflow-run-id (recovery-candidate-id candidate)))
@@ -876,7 +876,7 @@
 
 (defun recover-approval (manager approval-id)
   "Recover pending approval APPROVAL-ID and return a recovery result or NIL."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (%ensure-active-lease manager)
   (let ((candidate (find-if (lambda (candidate)
                               (equal approval-id (recovery-candidate-id candidate)))
@@ -884,10 +884,10 @@
     (when candidate
       (%recover-candidate manager candidate))))
 
-(defmethod reconcile-external-execution ((manager <recovery-manager>) execution-id)
+(defmethod reconcile-external-execution ((manager recovery-manager) execution-id)
   "Classify/reconcile side-effect EXECUTION-ID using MANAGER's reconciliation service."
   (let* ((service (recovery-manager-reconciliation-service manager))
-         (record (and service (side-effect-record service execution-id))))
+         (record (and service (find-side-effect-record service execution-id))))
     (unless service
       (%persistent-error 'recovery-error "Recovery manager has no reconciliation service."))
     (unless record
@@ -922,7 +922,7 @@
 
 (defun run-recovery-cycle (manager &key now)
   "Run a full startup recovery cycle over runs, tasks, workflows, approvals, and external effects."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (let ((now (or now (persistence-now))))
     (when (null (%recovery-lease manager))
       (initialize-recovery-manager manager :now now))
@@ -980,7 +980,7 @@
 
 (defun recovery-status (manager)
   "Return a deterministic status plist for MANAGER."
-  (check-type manager <recovery-manager>)
+  (check-type manager recovery-manager)
   (let ((store (recovery-manager-runtime-lease-store manager))
         (lease (%recovery-lease manager)))
     (list :state (%recovery-state manager)

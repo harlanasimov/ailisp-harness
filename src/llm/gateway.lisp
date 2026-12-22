@@ -7,7 +7,7 @@
   (error 'model-gateway-error :reason reason :code code))
 
 (defun %gateway-check-open (gateway)
-  (check-type gateway <model-gateway>)
+  (check-type gateway model-gateway)
   (when (eq (gateway-state gateway) :closed)
     (%gateway-invalid "Model gateway is closed." :closed)))
 
@@ -76,7 +76,7 @@
 (defun %pricing-value (value provider-id model)
   (cond
     ((null value) nil)
-    ((typep value '<model-pricing>) value)
+    ((typep value 'model-pricing) value)
     ((and (listp value) (keywordp (first value))
           (not (null (getf value :input-per-million))))
      (apply #'make-model-pricing value))
@@ -89,7 +89,7 @@
   (let ((pricing (model-gateway-pricing gateway)))
     (cond
       ((null pricing) nil)
-      ((typep pricing '<model-pricing>) pricing)
+      ((typep pricing 'model-pricing) pricing)
       ((functionp pricing)
        (%pricing-value (funcall pricing provider-id model) provider-id model))
       ((listp pricing)
@@ -227,11 +227,11 @@
       (dolist (message (completion-request-messages request))
         (dolist (block (message-content-blocks message))
           (cond
-            ((typep block '<image-block>) (need :images))
-            ((typep block '<file-block>) (need :files))
-            ((typep block '<audio-block>) (need :audio))
-            ((typep block '<video-block>) (need :video))
-            ((typep block '<document-block>) (need :documents))))))
+            ((typep block 'image-block) (need :images))
+            ((typep block 'file-block) (need :files))
+            ((typep block 'audio-block) (need :audio))
+            ((typep block 'video-block) (need :video))
+            ((typep block 'document-block) (need :documents))))))
     (nreverse features)))
 
 (defun %request-feature-p (request operation feature)
@@ -278,17 +278,17 @@
 (defun %gateway-validate-response (provider-id operation result)
   (ecase operation
     (:complete
-     (unless (typep result '<completion-response>)
+     (unless (typep result 'completion-response)
        (error 'provider-response-error
               :provider-id provider-id
-              :message (format nil "Provider ~S returned ~S, which is not a <COMPLETION-RESPONSE>."
+              :message (format nil "Provider ~S returned ~S, which is not a COMPLETION-RESPONSE."
                                provider-id result))))
     ((:stream :stream-v2)
-     (unless (typep result '<llm-stream>)
+     (unless (typep result 'llm-stream)
        (error 'provider-response-error
               :provider-id provider-id
               :code (if (eq operation :stream-v2) :invalid-stream :response)
-              :message (format nil "Provider ~S returned ~S, which is not an <LLM-STREAM>."
+              :message (format nil "Provider ~S returned ~S, which is not an LLM-STREAM."
                                provider-id result)))))
   result)
 
@@ -336,7 +336,7 @@
                          timeout cancellation-token context)))
             (setf (request-context-selected-provider context) provider-id
                   (request-context-selected-model context)
-                  (or (and (typep result '<completion-response>)
+                  (or (and (typep result 'completion-response)
                            (completion-response-model result))
                       model))
             (%gateway-record-attempt
@@ -521,7 +521,7 @@
 
 (defun %gateway-invoke-selected (gateway provider request context operation
                                  timeout cancellation-token)
-  (if (typep provider '<routing-provider>)
+  (if (typep provider 'routing-provider)
       (%gateway-invoke-route gateway provider request context operation
                              timeout cancellation-token)
       (%gateway-invoke-direct-provider gateway provider request context
@@ -690,7 +690,7 @@
 
 ;;; Gateway stream wrapper
 
-(defclass <gateway-llm-stream> (<llm-stream>)
+(defclass gateway-llm-stream (llm-stream)
   ((inner :initarg :inner :reader gateway-llm-stream-inner)
    (gateway :initarg :gateway :reader gateway-llm-stream-gateway)
    (context :initarg :context :reader gateway-llm-stream-context-slot)
@@ -708,8 +708,8 @@
   (:documentation "Instrumented LLM stream wrapper owned by a model gateway request."))
 
 (defun gateway-stream-request-context (stream)
-  "Return the <MODEL-REQUEST-CONTEXT> associated with gateway STREAM, or NIL."
-  (and (typep stream '<gateway-llm-stream>)
+  "Return the MODEL-REQUEST-CONTEXT associated with gateway STREAM, or NIL."
+  (and (typep stream 'gateway-llm-stream)
        (gateway-llm-stream-context-slot stream)))
 
 (defun %gateway-stream-metrics (stream)
@@ -823,15 +823,15 @@
     (when (null (%gateway-stream-first-event-at stream))
       (setf (%gateway-stream-first-event-at stream) (platform-now)))
     (typecase event
-      (<text-delta>
+      (text-delta
        (incf (%gateway-stream-text-characters stream)
              (length (or (text-delta-text event) ""))))
-      (<reasoning-delta>
+      (reasoning-delta
        (incf (%gateway-stream-text-characters stream)
              (length (or (reasoning-delta-text event) ""))))
-      (<usage-event>
+      (usage-event
        (setf (%gateway-stream-usage stream) (usage-event-usage event)))
-      (<stream-finish>
+      (stream-finish
        (when (stream-finish-usage event)
          (setf (%gateway-stream-usage stream) (stream-finish-usage event)))
        (setf (%gateway-stream-finish-reason stream)
@@ -844,7 +844,7 @@
                                :error (stream-finish-error event)))))
   event)
 
-(defmethod llm-stream-next ((stream <gateway-llm-stream>))
+(defmethod llm-stream-next ((stream gateway-llm-stream))
   (when (%gateway-stream-closed-p stream)
     (return-from llm-stream-next nil))
   (let ((*telemetry-context* (request-context-telemetry-context
@@ -859,7 +859,7 @@
                                 :error condition)
         (error condition)))))
 
-(defmethod llm-stream-close ((stream <gateway-llm-stream>))
+(defmethod llm-stream-close ((stream gateway-llm-stream))
   (unless (%gateway-stream-closed-p stream)
     (setf (%gateway-stream-closed-p stream) t)
     (ignore-errors (llm-stream-close (gateway-llm-stream-inner stream)))
@@ -867,7 +867,7 @@
       (%gateway-finish-stream stream :status :ok)))
   nil)
 
-(defmethod llm-stream-cancel ((stream <gateway-llm-stream>))
+(defmethod llm-stream-cancel ((stream gateway-llm-stream))
   (setf (%gateway-stream-closed-p stream) t)
   (ignore-errors (llm-stream-cancel (gateway-llm-stream-inner stream)))
   (unless (%gateway-stream-finished-p stream)
@@ -880,7 +880,7 @@
   nil)
 
 (defun %make-gateway-llm-stream (gateway request context inner span operation)
-  (make-instance '<gateway-llm-stream>
+  (make-instance 'gateway-llm-stream
                  :inner inner
                  :gateway gateway
                  :context context
@@ -896,8 +896,8 @@
                                              cancellation-token request-context policy
                                              sleep-function deadline)
   "Complete REQUEST through GATEWAY. Returns (values response request-context)."
-  (check-type gateway <model-gateway>)
-  (check-type request <completion-request>)
+  (check-type gateway model-gateway)
+  (check-type request completion-request)
   (%gateway-check-open gateway)
   (let* ((provider (%gateway-top-provider gateway provider-id))
          (retry (if retry-policy-supplied-p
@@ -921,10 +921,10 @@
                  (with-telemetry-context
                      ((request-context-telemetry-context context))
                    (%gateway-run-middleware gateway request context terminal))))
-          (unless (typep response '<completion-response>)
+          (unless (typep response 'completion-response)
             (error 'provider-response-error
                    :provider-id (provider-id provider)
-                   :message (format nil "Gateway received ~S, not a <COMPLETION-RESPONSE>."
+                   :message (format nil "Gateway received ~S, not a COMPLETION-RESPONSE."
                                     response)))
           (multiple-value-bind (usage usage-source cost)
               (%gateway-account-complete gateway context request response)
@@ -950,8 +950,8 @@
                                            cancellation-token request-context policy
                                            sleep-function deadline stream-v2)
   "Start a streamed REQUEST through GATEWAY. Returns (values stream request-context)."
-  (check-type gateway <model-gateway>)
-  (check-type request <completion-request>)
+  (check-type gateway model-gateway)
+  (check-type request completion-request)
   (%gateway-check-open gateway)
   (let* ((provider (%gateway-top-provider gateway provider-id))
          (retry (if retry-policy-supplied-p
@@ -976,10 +976,10 @@
                 (with-telemetry-context
                     ((request-context-telemetry-context context))
                   (%gateway-run-middleware gateway request context terminal)))
-          (unless (typep stream '<llm-stream>)
+          (unless (typep stream 'llm-stream)
             (error 'provider-response-error
                    :provider-id (provider-id provider)
-                   :message (format nil "Gateway received ~S, not an <LLM-STREAM>."
+                   :message (format nil "Gateway received ~S, not an LLM-STREAM."
                                     stream)))
           (let ((wrapped (%make-gateway-llm-stream
                           gateway request context stream span operation)))
@@ -1001,7 +1001,7 @@
 
 MODEL-REFERENCE may be a plist (:PROVIDER-ID ... :MODEL ...), a provider id
 symbol, or a model id string shared by a registered provider."
-  (check-type gateway <model-gateway>)
+  (check-type gateway model-gateway)
   (%gateway-check-open gateway)
   (let* ((registry (%gateway-effective-registry gateway))
          (provider-id nil)
@@ -1051,11 +1051,11 @@ symbol, or a model id string shared by a registered provider."
             :provider provider
             :model effective-model
             :capability capability
-            :route-p (typep provider '<routing-provider>)))))
+            :route-p (typep provider 'routing-provider)))))
 
 (defun gateway-health (gateway)
   "Return a safe health/diagnostic plist for GATEWAY."
-  (check-type gateway <model-gateway>)
+  (check-type gateway model-gateway)
   (let ((registry (handler-case (%gateway-effective-registry gateway)
                     (error () nil)))
         (collector (%gateway-collector gateway)))
@@ -1067,10 +1067,10 @@ symbol, or a model id string shared by a registered provider."
           :route-provider-ids
           (and registry
                (loop for provider in (provider-registry-providers registry)
-                     when (typep provider '<routing-provider>)
+                     when (typep provider 'routing-provider)
                        collect (provider-id provider)))
           :middleware (mapcar (lambda (middleware)
-                                (if (typep middleware '<model-middleware>)
+                                (if (typep middleware 'model-middleware)
                                     (list :name (model-middleware-name middleware)
                                           :priority (model-middleware-priority middleware))
                                     (list :name :function :priority 100)))
@@ -1081,26 +1081,26 @@ symbol, or a model id string shared by a registered provider."
 
 (defun gateway-close (gateway)
   "Close GATEWAY, rejecting subsequent calls."
-  (check-type gateway <model-gateway>)
+  (check-type gateway model-gateway)
   (setf (gateway-state gateway) :closed)
   gateway)
 
 (defun gateway-pricing (gateway provider-id model)
-  "Return the resolved <MODEL-PRICING> for GATEWAY/PROVIDER-ID/MODEL, or NIL."
-  (check-type gateway <model-gateway>)
+  "Return the resolved MODEL-PRICING for GATEWAY/PROVIDER-ID/MODEL, or NIL."
+  (check-type gateway model-gateway)
   (%gateway-resolve-pricing gateway provider-id model))
 
 ;;; Context installation helpers
 
 (defun install-model-gateway (context gateway)
   "Install GATEWAY in CONTEXT and return GATEWAY."
-  (check-type context <context>)
-  (check-type gateway <model-gateway>)
+  (check-type context context)
+  (check-type gateway model-gateway)
   (context-set context +model-gateway-context-key+ gateway))
 
 (defun context-model-gateway (context &key (create t))
   "Return GATEWAY installed in CONTEXT; when CREATE is true create and install a default gateway."
-  (check-type context <context>)
+  (check-type context context)
   (or (context-get context +model-gateway-context-key+ nil)
       (when create
         (install-model-gateway context
@@ -1112,8 +1112,8 @@ symbol, or a model id string shared by a registered provider."
 
 ;;; Routing provider adapter methods delegate to the gateway route engine
 
-(defmethod provider-complete ((provider <routing-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-complete ((provider routing-provider) request)
+  (check-type request completion-request)
   (let* ((registry (%routing-provider-registry provider))
          (gateway (make-model-gateway :provider-registry registry
                                       :middleware nil)))
@@ -1121,8 +1121,8 @@ symbol, or a model id string shared by a registered provider."
                       :provider-id (provider-id provider)
                       :retry-policy nil)))
 
-(defmethod provider-stream ((provider <routing-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-stream ((provider routing-provider) request)
+  (check-type request completion-request)
   (let* ((registry (%routing-provider-registry provider))
          (gateway (make-model-gateway :provider-registry registry
                                       :middleware nil)))
@@ -1130,8 +1130,8 @@ symbol, or a model id string shared by a registered provider."
                     :provider-id (provider-id provider)
                     :retry-policy nil)))
 
-(defmethod provider-stream-v2 ((provider <routing-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-stream-v2 ((provider routing-provider) request)
+  (check-type request completion-request)
   (let* ((registry (%routing-provider-registry provider))
          (gateway (make-model-gateway :provider-registry registry
                                       :middleware nil)))

@@ -23,7 +23,7 @@
 
 ;;; Principal
 
-(defclass <security-principal> ()
+(defclass security-principal ()
   ((id :initarg :id
        :reader security-principal-id)
    (kind :initarg :kind
@@ -34,7 +34,7 @@
                :reader security-principal-attributes))
   (:documentation "Stable identity for a security policy request."))
 
-(defmethod initialize-instance :after ((principal <security-principal>) &key)
+(defmethod initialize-instance :after ((principal security-principal) &key)
   (unless (or (keywordp (security-principal-id principal))
               (and (security-principal-id principal)
                    (symbolp (security-principal-id principal)))
@@ -51,15 +51,15 @@
                        "Security principal attributes must be NIL or a property list.")))
 
 (defun make-security-principal (&key id (kind :agent) attributes)
-  "Create a validated <SECURITY-PRINCIPAL>."
-  (make-instance '<security-principal>
+  "Create a validated SECURITY-PRINCIPAL."
+  (make-instance 'security-principal
                  :id id
                  :kind kind
                  :attributes (copy-tree attributes)))
 
 ;;; Request
 
-(defclass <security-request> ()
+(defclass security-request ()
   ((principal :initarg :principal
               :initform nil
               :reader security-request-principal)
@@ -96,15 +96,15 @@ ACTION is a keyword such as :TOOL-CALL, :FILESYSTEM-READ, :FILESYSTEM-WRITE,
 RESOURCE is the target object/path/program/URL/tool id. CONTEXT is opaque to
 the security package and may carry an execution context or runtime context."))
 
-(defmethod initialize-instance :after ((request <security-request>) &key)
+(defmethod initialize-instance :after ((request security-request) &key)
   (unless (and (security-request-action request)
                (symbolp (security-request-action request)))
     (%security-invalid 'invalid-security-request
                        "Security request action must be a non-nil symbol."))
   (when (security-request-principal request)
-    (unless (typep (security-request-principal request) '<security-principal>)
+    (unless (typep (security-request-principal request) 'security-principal)
       (%security-invalid 'invalid-security-request
-                         "Security request principal must be NIL or a <SECURITY-PRINCIPAL>.")))
+                         "Security request principal must be NIL or a SECURITY-PRINCIPAL.")))
   (when (security-request-tool-id request)
     (unless (and (symbolp (security-request-tool-id request))
                  (security-request-tool-id request))
@@ -128,8 +128,8 @@ the security package and may carry an execution context or runtime context."))
 
 (defun make-security-request (&key principal action resource context tool-id permission
                                   sandbox-policy risk-level requires-approval-p metadata)
-  "Create a validated <SECURITY-REQUEST>."
-  (make-instance '<security-request>
+  "Create a validated SECURITY-REQUEST."
+  (make-instance 'security-request
                  :principal principal
                  :action action
                  :resource resource
@@ -143,7 +143,7 @@ the security package and may carry an execution context or runtime context."))
 
 (defun security-request-data (request)
   "Return a safe plist representation of REQUEST."
-  (check-type request <security-request>)
+  (check-type request security-request)
   (list :principal (let ((principal (security-request-principal request)))
                      (and principal
                           (list :id (security-principal-id principal)
@@ -159,7 +159,7 @@ the security package and may carry an execution context or runtime context."))
 
 ;;; Policy decisions
 
-(defclass <policy-decision> ()
+(defclass policy-decision ()
   ((decision :initarg :decision
              :reader policy-decision-decision)
    (reason :initarg :reason
@@ -183,7 +183,7 @@ DECISION is :ALLOW, :DENY, :REQUIRE-APPROVAL, or :ALLOW-WITH-CONSTRAINTS.
 OBLIGATIONS is a property list of constraints (for example :MAX-OUTPUT-BYTES)
 that callers may enforce; it never expands permissions."))
 
-(defmethod initialize-instance :after ((decision-object <policy-decision>) &key)
+(defmethod initialize-instance :after ((decision-object policy-decision) &key)
   (let ((decision (policy-decision-decision decision-object))
         (reason (policy-decision-reason decision-object))
         (matched (policy-decision-matched-rules decision-object))
@@ -219,8 +219,8 @@ that callers may enforce; it never expands permissions."))
 
 (defun make-policy-decision (&key decision reason matched-rules obligations
                                  approval-required-p (audit-level :standard))
-  "Create a validated <POLICY-DECISION>."
-  (make-instance '<policy-decision>
+  "Create a validated POLICY-DECISION."
+  (make-instance 'policy-decision
                  :decision decision
                  :reason reason
                  :matched-rules (copy-list matched-rules)
@@ -233,24 +233,24 @@ that callers may enforce; it never expands permissions."))
 
 :REQUIRE-APPROVAL is not considered allowed until an independent approval flow
 has approved it and the policy is re-evaluated."
-  (check-type decision <policy-decision>)
+  (check-type decision policy-decision)
   (member (policy-decision-decision decision)
           '(:allow :allow-with-constraints)
           :test #'eq))
 
 (defun policy-decision-denied-p (decision)
   "Return true when DECISION is an explicit deny."
-  (check-type decision <policy-decision>)
+  (check-type decision policy-decision)
   (eq :deny (policy-decision-decision decision)))
 
 (defun policy-decision-constraint (decision key &optional default)
   "Return constraint KEY from DECISION's obligations plist, or DEFAULT."
-  (check-type decision <policy-decision>)
+  (check-type decision policy-decision)
   (getf (policy-decision-obligations decision) key default))
 
 (defun policy-decision-data (decision)
   "Return a safe plist representation of DECISION."
-  (check-type decision <policy-decision>)
+  (check-type decision policy-decision)
   (list :decision (policy-decision-decision decision)
         :reason (policy-decision-reason decision)
         :matched-rules (copy-list (policy-decision-matched-rules decision))
@@ -260,7 +260,7 @@ has approved it and the policy is re-evaluated."
 
 (defun policy-decision-explanation (decision)
   "Return a deterministic human-readable explanation for DECISION."
-  (check-type decision <policy-decision>)
+  (check-type decision policy-decision)
   (with-output-to-string (stream)
     (format stream "decision=~A reason=~A matched-rules=~S obligations=~S approval-required=~A audit-level=~A"
             (policy-decision-decision decision)
@@ -272,7 +272,7 @@ has approved it and the policy is re-evaluated."
 
 ;;; Policies
 
-(defclass <security-policy> ()
+(defclass security-policy ()
   ((id :initarg :id
        :reader security-policy-id)
    (name :initarg :name
@@ -287,12 +287,12 @@ has approved it and the policy is re-evaluated."
    (function :initarg :function
              :initform nil
              :reader %security-policy-function))
-  (:documentation "Named security policy rule evaluated by a <SECURITY-MANAGER>.
+  (:documentation "Named security policy rule evaluated by a SECURITY-MANAGER.
 
 Subclasses may implement APPLY-SECURITY-POLICY directly; function policies are
 created with MAKE-SECURITY-POLICY."))
 
-(defmethod initialize-instance :after ((policy <security-policy>) &key)
+(defmethod initialize-instance :after ((policy security-policy) &key)
   (unless (%valid-policy-id-p (security-policy-id policy))
     (%security-invalid 'invalid-security-policy
                        "Policy id must be a keyword, symbol, or non-empty string."))
@@ -312,14 +312,14 @@ created with MAKE-SECURITY-POLICY."))
                          "Policy function must be NIL or a function."))))
 
 (defun make-security-policy (&key id name (priority 0) (enabled-p t) function)
-  "Create a validated function-backed <SECURITY-POLICY>.
+  "Create a validated function-backed SECURITY-POLICY.
 
 FUNCTION is called with (MANAGER REQUEST) and may return NIL, a
-<POLICY-DECISION>, or a decision plist with :DECISION/:REASON/:OBLIGATIONS/... keys."
+POLICY-DECISION, or a decision plist with :DECISION/:REASON/:OBLIGATIONS/... keys."
   (unless (or (null function) (functionp function))
     (%security-invalid 'invalid-security-policy
                        "Policy function must be NIL or a function."))
-  (make-instance '<security-policy>
+  (make-instance 'security-policy
                  :id id
                  :name name
                  :priority priority
@@ -329,10 +329,10 @@ FUNCTION is called with (MANAGER REQUEST) and may return NIL, a
 (defgeneric apply-security-policy (policy manager request)
   (:documentation "Evaluate POLICY for MANAGER/REQUEST.
 
-Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
+Returns NIL or a POLICY-DECISION (or a decision plist accepted by
 %COERCE-POLICY-DECISION)."))
 
-(defmethod apply-security-policy ((policy <security-policy>) manager request)
+(defmethod apply-security-policy ((policy security-policy) manager request)
   (let ((function (%security-policy-function policy)))
     (and function (funcall function manager request))))
 
@@ -345,7 +345,7 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
 (defun %coerce-policy-decision (value source)
   (cond
     ((null value) nil)
-    ((typep value '<policy-decision>)
+    ((typep value 'policy-decision)
      (make-policy-decision
       :decision (policy-decision-decision value)
       :reason (policy-decision-reason value)
@@ -370,12 +370,12 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
         :audit-level (or (getf value :audit-level) :standard))))
     (t
      (%security-invalid 'invalid-policy-decision
-                        (format nil "Policy ~S returned ~S, expected NIL, a <POLICY-DECISION>, or a decision plist."
+                        (format nil "Policy ~S returned ~S, expected NIL, a POLICY-DECISION, or a decision plist."
                                 source value)))))
 
 ;;; Security manager
 
-(defclass <security-manager> ()
+(defclass security-manager ()
   ((name :initarg :name
          :initform "security-manager"
          :reader security-manager-name)
@@ -395,7 +395,7 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
          :reader %security-manager-lock))
   (:documentation "Central Security Manager evaluating ordered policies and baseline restrictions."))
 
-(defmethod initialize-instance :after ((manager <security-manager>) &key)
+(defmethod initialize-instance :after ((manager security-manager) &key)
   (unless (%non-empty-string-p (security-manager-name manager))
     (%security-invalid 'invalid-security-policy
                        "Security manager name must be a non-empty string."))
@@ -405,23 +405,23 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
                        "Security manager baseline function must be NIL or a function.")))
 
 (defun make-security-manager (&key (name "security-manager") policies baseline-function)
-  "Create a <SECURITY-MANAGER> with optional initial POLICIES."
+  "Create a SECURITY-MANAGER with optional initial POLICIES."
   (unless (listp policies)
     (%security-invalid 'invalid-security-policy
                        "Security manager policies must be a list."))
   (dolist (policy policies)
-    (unless (typep policy '<security-policy>)
+    (unless (typep policy 'security-policy)
       (%security-invalid 'invalid-security-policy
-                         (format nil "Security policy must be a <SECURITY-POLICY>, got ~S."
+                         (format nil "Security policy must be a SECURITY-POLICY, got ~S."
                                  policy))))
-  (make-instance '<security-manager>
+  (make-instance 'security-manager
                  :name name
                  :policies (copy-list policies)
                  :baseline-function baseline-function))
 
 (defun security-manager-policies (manager)
   "Return MANAGER's enabled policies ordered by descending priority."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (with-lock ((%security-manager-lock manager))
     (stable-sort (remove-if-not #'security-policy-enabled-p
                                 (copy-list (%security-manager-policies manager)))
@@ -429,15 +429,15 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
 
 (defun find-policy (manager policy-id)
   "Return POLICY-ID's policy in MANAGER, or NIL."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (with-lock ((%security-manager-lock manager))
     (find policy-id (%security-manager-policies manager)
           :key #'security-policy-id :test #'equal)))
 
 (defun register-policy (manager policy &key replace)
   "Register POLICY in MANAGER, replacing same-id policy when REPLACE is true."
-  (check-type manager <security-manager>)
-  (check-type policy <security-policy>)
+  (check-type manager security-manager)
+  (check-type policy security-policy)
   (with-lock ((%security-manager-lock manager))
     (let* ((id (security-policy-id policy))
            (existing (find id (%security-manager-policies manager)
@@ -458,7 +458,7 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
 
 (defun remove-policy (manager policy-id)
   "Remove POLICY-ID from MANAGER and return true when removed."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (with-lock ((%security-manager-lock manager))
     (let ((before (length (%security-manager-policies manager))))
       (setf (%security-manager-policies manager)
@@ -531,14 +531,14 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
   (%combine-policy-decisions decisions))
 
 (defgeneric evaluate-policy (engine request)
-  (:documentation "Evaluate REQUEST against security ENGINE and return a <POLICY-DECISION>.
+  (:documentation "Evaluate REQUEST against security ENGINE and return a POLICY-DECISION.
 
-The default <SECURITY-MANAGER> method combines baseline and enabled policies;
+The default SECURITY-MANAGER method combines baseline and enabled policies;
 restrictive decisions (:DENY, :REQUIRE-APPROVAL) take precedence over permissive
 decisions, and obligations are merged without expanding authorization."))
 
-(defmethod evaluate-policy ((manager <security-manager>) request)
-  (check-type request <security-request>)
+(defmethod evaluate-policy ((manager security-manager) request)
+  (check-type request security-request)
   (let ((decisions (list (%baseline-policy-decision manager request))))
     (dolist (policy (security-manager-policies manager))
       (push (%coerce-policy-decision
@@ -550,47 +550,47 @@ decisions, and obligations are merged without expanding authorization."))
 (defgeneric explain-policy-decision (engine &optional decision)
   (:documentation "Return a human-readable explanation of DECISION for ENGINE.
 
-ENGINE may be a <SECURITY-MANAGER> (or NIL) with DECISION, or DECISION itself
+ENGINE may be a SECURITY-MANAGER (or NIL) with DECISION, or DECISION itself
 when called with a single argument."))
 
-(defmethod explain-policy-decision ((manager <security-manager>) &optional decision)
+(defmethod explain-policy-decision ((manager security-manager) &optional decision)
   (declare (ignore manager))
-  (check-type decision <policy-decision>)
+  (check-type decision policy-decision)
   (policy-decision-explanation decision))
 
 (defmethod explain-policy-decision ((manager null) &optional decision)
   (declare (ignore manager))
-  (check-type decision <policy-decision>)
+  (check-type decision policy-decision)
   (policy-decision-explanation decision))
 
-(defmethod explain-policy-decision ((decision <policy-decision>) &optional ignored)
+(defmethod explain-policy-decision ((decision policy-decision) &optional ignored)
   (declare (ignore ignored))
   (policy-decision-explanation decision))
 
 (defun default-security-manager ()
-  "Return a fresh default <SECURITY-MANAGER> with no custom policies."
+  "Return a fresh default SECURITY-MANAGER with no custom policies."
   (make-security-manager :name "default-security-manager"))
 
 (defun security-manager-with-policies (policies &key (name "security-manager"))
-  "Return a fresh <SECURITY-MANAGER> containing POLICIES."
+  "Return a fresh SECURITY-MANAGER containing POLICIES."
   (make-security-manager :name name :policies policies))
 
 ;;; Context injection
 
 (defparameter +security-manager-context-key+ :ailh-security/manager
-  "Context key under which an installed <SECURITY-MANAGER> is stored.")
+  "Context key under which an installed SECURITY-MANAGER is stored.")
 
 (defun install-security-manager (context manager)
   "Install MANAGER in kernel CONTEXT and return MANAGER."
-  (check-type context <context>)
-  (check-type manager <security-manager>)
+  (check-type context context)
+  (check-type manager security-manager)
   (context-set context +security-manager-context-key+ manager))
 
 (defun context-security-manager (context &key (create t))
-  "Return the <SECURITY-MANAGER> installed in CONTEXT.
+  "Return the SECURITY-MANAGER installed in CONTEXT.
 
 When CREATE is true, install and return a fresh default manager if none exists."
-  (check-type context <context>)
+  (check-type context context)
   (or (context-get context +security-manager-context-key+ nil)
       (when create
         (install-security-manager context (default-security-manager)))))

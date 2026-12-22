@@ -3,15 +3,15 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
-                #:<context>
-                #:<scope>
+                #:context
+                #:scope
                 #:scope-register)
   (:import-from #:ailh-tools
-                #:<tool-call>
+                #:tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
-                #:<tool-definition>
+                #:tool-definition
                 #:make-tool-definition
                 #:tool-definition-id
                 #:tool-definition-description
@@ -20,30 +20,30 @@
                 #:tool-definition-host-mode
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p
-                #:<tool-parameter>
+                #:tool-parameter
                 #:make-tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
                 #:tool-parameter-description
                 #:tool-parameter-required-p
-                #:<tool-registry>
+                #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-register
                 #:tool-registry-find
                 #:tool-registry-ids
                 #:tool-registry-definitions
-                #:<tool-executor>
+                #:tool-executor
                 #:make-tool-executor
                 #:tool-executor-register
                 #:tool-executor-register-permission
                 #:tool-executor-find
                 #:tool-executor-find-permission
-                #:<tool-permission>
+                #:tool-permission
                 #:make-tool-permission
                 #:tool-permission-tool-id
                 #:tool-permission-risk-level
                 #:tool-permission-requires-approval-p
-                #:<tool-execution-context>
+                #:tool-execution-context
                 #:tool-execution-context-permission
                 #:tool-execution-context-definition
                 #:tool-execution-context-cancellation-token
@@ -59,20 +59,20 @@
                 #:request-user-question
                 #:tool-permission-denied)
   (:import-from #:ailh-context
-                #:<prompt-section>
-                #:<prompt-section-registry>
+                #:prompt-section
+                #:prompt-section-registry
                 #:make-prompt-section
                 #:prompt-section-name
                 #:prompt-registry-register
                 #:prompt-registry-find)
   (:import-from #:ailh-json
-                #:<json-object>
+                #:json-object
                 #:make-json-object
                 #:json-object-p
                 #:json-object-entries
                 #:json-object-get
                 #:json-object-has-key-p
-                #:<json-array>
+                #:json-array
                 #:make-json-array
                 #:json-array-p
                 #:json-array-items
@@ -82,16 +82,16 @@
                 #:json-error-message
                 #:json-schema-error
                 #:json-schema-error-reason
-                #:json-key->keyword
-                #:json-key->string
+                #:json-key-to-keyword
+                #:json-key-to-string
                 #:json-null-p
                 #:json-boolean-p
                 #:json-type-matches-p
                 #:json-equal-p
-                #:json-value->lisp
+                #:json-value-to-lisp
                 #:json-plist-with-symbol-keys-p
-                #:lisp-value->json
-                #:json->cl-default
+                #:lisp-value-to-json
+                #:json-to-cl-default
                 #:schema-field
                 #:schema-type-list
                 #:schema-single-type
@@ -101,8 +101,8 @@
                 #:schema-default-present-p
                 #:schema-cl-type
                 #:validate-json-schema-value
-                #:cl-value->json
-                #:tool-args->json)
+                #:cl-value-to-json
+                #:tool-args-to-json)
   (:import-from #:ailh-config
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
@@ -120,12 +120,12 @@
                 #:transport-process-alive-p
                 #:transport-process-close)
   (:import-from #:ailh-llm-providers
-                #:<http-transport>
+                #:http-transport
                 #:http-transport-send
-                #:<curl-http-transport>
+                #:curl-http-transport
                 #:make-curl-http-transport
                 #:make-http-request
-                #:<http-response>
+                #:http-response
                 #:http-response-status
                 #:http-response-headers
                 #:http-response-body
@@ -195,7 +195,7 @@
    #:lsp-capability-error
    #:lsp-edit-error
    ;; MCP config, client, manager
-   #:<mcp-server-config>
+   #:mcp-server-config
    #:make-mcp-server-config
    #:mcp-server-config-id
    #:mcp-server-config-transport
@@ -218,11 +218,11 @@
    #:mcp-server-config-elicitation-policy
    #:mcp-authorization-configuration
    #:mcp-authorization-description
-   #:<mcp-authorization-provider>
+   #:mcp-authorization-provider
    #:make-mcp-authorization-provider
    #:mcp-authorization-headers
    #:mcp-authorization-invalidate
-   #:<mcp-remote-tool>
+   #:mcp-remote-tool
    #:mcp-remote-tool-name
    #:mcp-remote-tool-description
    #:mcp-remote-tool-input-schema
@@ -230,7 +230,7 @@
    #:mcp-remote-tool-server-id
    #:mcp-remote-tool-read-only-p
    #:mcp-remote-tool-destructive-p
-   #:<mcp-client>
+   #:mcp-client
    #:make-mcp-client
    #:mcp-client-connect
    #:mcp-client-initialize
@@ -254,7 +254,7 @@
    #:mcp-client-roots
    #:mcp-client-set-roots
    #:mcp-client-request
-   #:<mcp-manager>
+   #:mcp-manager
    #:make-mcp-manager
    #:mcp-manager-register-server
    #:mcp-manager-start
@@ -271,7 +271,7 @@
    #:mcp-instructions-section
    #:mcp-tool-id
    ;; LSP config, client, manager, tools
-   #:<lsp-server-config>
+   #:lsp-server-config
    #:make-lsp-server-config
    #:lsp-server-config-id
    #:lsp-server-config-command
@@ -281,7 +281,7 @@
    #:lsp-server-config-language-id
    #:lsp-server-config-workspace-roots
    #:lsp-server-config-timeout
-   #:<lsp-client>
+   #:lsp-client
    #:make-lsp-client
    #:lsp-client-connect
    #:lsp-client-initialize
@@ -309,7 +309,7 @@
    #:lsp-client-code-actions
    #:lsp-client-execute-command
    #:lsp-client-apply-edit-handler
-   #:<lsp-manager>
+   #:lsp-manager
    #:make-lsp-manager
    #:lsp-manager-register-server
    #:lsp-manager-start

@@ -2,7 +2,7 @@
 
 ;;; UI-neutral, plugin-extensible human command registry
 
-(defclass <human-command> ()
+(defclass human-command ()
   ((name :initarg :name :reader human-command-name)
    (description :initarg :description :reader human-command-description)
    (usage :initarg :usage :initform nil :reader human-command-usage)
@@ -10,7 +10,7 @@
    (source :initarg :source :initform nil :reader human-command-source))
   (:documentation "A slash/human command that is dispatched outside the model conversation."))
 
-(defclass <human-command-registry> ()
+(defclass human-command-registry ()
   ((commands :initform (make-hash-table :test #'equal) :reader %human-command-table)
    (order :initform '() :accessor %human-command-order))
   (:documentation "Ordered registry of human commands keyed by normalized command name."))
@@ -23,7 +23,7 @@
     (string-downcase (string-left-trim "/" (string-trim '(#\Space #\Tab #\Return) text)))))
 
 (defun make-human-command (&key name description usage handler source)
-  "Create a validated <HUMAN-COMMAND>."
+  "Create a validated HUMAN-COMMAND."
   (unless (and (stringp name) (plusp (length name)))
     (error 'invalid-control-request
            :reason (format nil "Human command name must be a non-empty string, got ~S." name)))
@@ -37,7 +37,7 @@
   (when (and usage (not (stringp usage)))
     (error 'invalid-control-request
            :reason "Human command usage must be NIL or a string."))
-  (make-instance '<human-command>
+  (make-instance 'human-command
                  :name (%normalize-human-command-name name)
                  :description description
                  :usage usage
@@ -45,13 +45,13 @@
                  :source source))
 
 (defun make-human-command-registry ()
-  "Create an empty <HUMAN-COMMAND-REGISTRY>."
-  (make-instance '<human-command-registry>))
+  "Create an empty HUMAN-COMMAND-REGISTRY."
+  (make-instance 'human-command-registry))
 
 (defun register-human-command (registry name &key description usage handler source)
   "Register a human command in REGISTRY, replacing an existing command with the same name."
-  (check-type registry <human-command-registry>)
-  (let ((command (if (typep name '<human-command>)
+  (check-type registry human-command-registry)
+  (let ((command (if (typep name 'human-command)
                      name
                      (make-human-command
                       :name name
@@ -67,19 +67,19 @@
     command))
 
 (defun find-human-command (registry name)
-  "Return the <HUMAN-COMMAND> named NAME in REGISTRY, or NIL."
-  (check-type registry <human-command-registry>)
+  "Return the HUMAN-COMMAND named NAME in REGISTRY, or NIL."
+  (check-type registry human-command-registry)
   (when (and name (or (stringp name) (symbolp name)))
     (gethash (%normalize-human-command-name name) (%human-command-table registry))))
 
 (defun human-command-names (registry)
   "Return registered command names in deterministic registration order."
-  (check-type registry <human-command-registry>)
+  (check-type registry human-command-registry)
   (copy-list (%human-command-order registry)))
 
 (defun human-command-descriptions (registry)
   "Return a list of command summary plists for help rendering."
-  (check-type registry <human-command-registry>)
+  (check-type registry human-command-registry)
   (loop for name in (%human-command-order registry)
         for command = (gethash name (%human-command-table registry))
         collect (list :name name
@@ -112,7 +112,7 @@ The result is (:NAME \"help\" :ARGUMENTS \"session list\" :RAW \"/help session l
 
 Returns the handler's result plist. Signals INVALID-CONTROL-REQUEST for an
 unknown command or malformed handler result."
-  (check-type registry <human-command-registry>)
+  (check-type registry human-command-registry)
   (let ((command (find-human-command registry name)))
     (unless command
       (error 'invalid-control-request

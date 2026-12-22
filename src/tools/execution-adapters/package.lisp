@@ -9,7 +9,7 @@
   (:import-from #:ailh-kernel
                 #:harness-error)
   (:import-from #:ailh-tools
-                #:<tool-execution-context>
+                #:tool-execution-context
                 #:make-tool-execution-context
                 #:tool-execution-context-agent
                 #:tool-execution-context-context
@@ -32,10 +32,10 @@
                 #:tool-process-result-stdout-truncated-p
                 #:tool-process-result-stderr-truncated-p)
   (:import-from #:ailh-security
-                #:<security-manager>
+                #:security-manager
                 #:default-security-manager)
   (:import-from #:ailh-execution-core
-                #:<execution-service>
+                #:execution-service
                 #:make-execution-service
                 #:make-default-execution-profile
                 #:make-execution-request
@@ -91,7 +91,7 @@
    #:+run-code-config-keys+
    #:+run-code-language-keys+
    #:+worktree-config-keys+
-   #:<terminal-config>
+   #:terminal-config
    #:make-terminal-config
    #:terminal-config-enabled-p
    #:terminal-config-max-sessions
@@ -101,7 +101,7 @@
    #:terminal-config-default-mode
    #:terminal-config-shell
    #:terminal-config-effective-plist
-   #:<run-code-config>
+   #:run-code-config
    #:make-run-code-config
    #:run-code-config-enabled-p
    #:run-code-config-max-source-bytes
@@ -111,7 +111,7 @@
    #:run-code-config-languages
    #:run-code-config-language
    #:run-code-config-effective-plist
-   #:<worktree-config>
+   #:worktree-config
    #:make-worktree-config
    #:worktree-config-enabled-p
    #:worktree-config-directory
@@ -120,7 +120,7 @@
    #:worktree-config-effective-plist
    ;; Persistent terminal/PTY
    #:terminal-pty-supported-p
-   #:<terminal-manager>
+   #:terminal-manager
    #:make-terminal-manager
    #:terminal-manager-config
    #:terminal-manager-shell
@@ -134,7 +134,7 @@
    #:terminal-manager-execution-service
    #:terminal-manager-security-manager
    ;; Browser and computer-use adapters
-   #:<browser-adapter>
+   #:browser-adapter
    #:browser-adapter-name
    #:browser-adapter-available-p
    #:browser-adapter-open
@@ -145,9 +145,9 @@
    #:browser-adapter-screenshot
    #:browser-adapter-close
    #:make-disabled-browser-adapter
-   #:<function-browser-adapter>
+   #:function-browser-adapter
    #:make-function-browser-adapter
-   #:<computer-use-adapter>
+   #:computer-use-adapter
    #:computer-use-adapter-name
    #:computer-use-adapter-available-p
    #:computer-use-adapter-screenshot
@@ -155,10 +155,10 @@
    #:computer-use-adapter-type
    #:computer-use-adapter-key
    #:make-disabled-computer-use-adapter
-   #:<function-computer-use-adapter>
+   #:function-computer-use-adapter
    #:make-function-computer-use-adapter
    ;; Worktree manager
-   #:<worktree-manager>
+   #:worktree-manager
    #:make-worktree-manager
    #:worktree-manager-workspace-root
    #:worktree-manager-directory
@@ -174,7 +174,7 @@
    #:worktree-manager-execution-service
    #:worktree-manager-security-manager
    ;; Advanced execution facade
-   #:<advanced-execution>
+   #:advanced-execution
    #:make-advanced-execution
    #:advanced-execution-workspace-root
    #:advanced-execution-workspace-directory

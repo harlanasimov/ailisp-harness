@@ -36,9 +36,9 @@
 
 (defun orchestration-register-tools (orchestration-runtime registry executor)
   "Register orchestration tool definitions, handlers, and permissions."
-  (check-type orchestration-runtime <orchestration-runtime>)
-  (check-type registry <tool-registry>)
-  (check-type executor <tool-executor>)
+  (check-type orchestration-runtime orchestration-runtime)
+  (check-type registry tool-registry)
+  (check-type executor tool-executor)
   (let ((handlers (%product-handlers orchestration-runtime)))
     (dolist (definition (orchestration-tool-definitions) registry)
       (let* ((tool-id (ailh-tools:tool-definition-id definition))
@@ -100,7 +100,7 @@
 
 (defun orchestration-skill-text (orchestration-runtime identifier)
   "Return full lazy-loaded instructions for skill IDENTIFIER or signal UNKNOWN-SKILL."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type orchestration-runtime orchestration-runtime)
   (let* ((catalog (orchestration-runtime-skill-catalog orchestration-runtime))
          (name (%product-symbol-name identifier))
          (skill (and catalog
@@ -114,7 +114,7 @@
 
 (defun orchestration-register-workflow (orchestration-runtime workflow)
   "Register or replace WORKFLOW in ORCHESTRATION-RUNTIME's workflow registry."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type orchestration-runtime orchestration-runtime)
   (let ((registry (orchestration-runtime-workflow-registry orchestration-runtime)))
     (unless registry
       (error 'invalid-workflow-execution

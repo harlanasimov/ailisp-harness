@@ -81,7 +81,7 @@ Node.js 作为核心运行时依赖项。
                          └── failure ────┴──► :failed
 ```
 内核拥有所有状态转换。 `plugin-initialize`、`plugin-start`、
-和 `plugin-stop` 是通用函数，`<plugin>` 上默认无操作。
+和 `plugin-stop` 是通用函数，`plugin` 上默认无操作。
 无效操作信号`invalid-plugin-status`或`invalid-kernel-state`。
 
 **后果：**
@@ -100,7 +100,7 @@ Node.js 作为核心运行时依赖项。
 **上下文：** 全局注册表和特殊变量使测试依赖于顺序
 并隐藏组件之间的依赖关系。
 
-**决定：** 每个内核都拥有一个 `<context>` 将非零符号键映射到
+**决定：** 每个内核都拥有一个 `context` 将非零符号键映射到
 价值观。上下文显式传递给每个插件生命周期方法，并且
 可通过`kernel-context`获取。核心模块不引入全局可变
 状态。
@@ -201,7 +201,7 @@ LLM 生成的代码。
 
 **决定：** 插件通过 `plugin-config-spec` 声明接受的密钥，使用
 `make-config-spec` 具有可选类型、默认值和必需标志的条目。
-在`initialize-instance :after`完成之前，`<plugin>`验证`:config`
+在`initialize-instance :after`完成之前，`plugin`验证`:config`
 initarg，应用默认值，拒绝未知或重复的键，并存储
 标准化 plist。 `plugin-config` 返回一份副本； `plugin-config-value`表演
 具有可选默认值的查找。
@@ -226,13 +226,13 @@ initarg，应用默认值，拒绝未知或重复的键，并存储
 生命周期转换的可见性。将回调硬连线到内核中
 会将其与特定的消费者结合起来。
 
-**决策：** 内核发出 `<lifecycle-event>` 个对象，其类型、内核、
+**决策：** 内核发出 `lifecycle-event` 个对象，其类型、内核、
 插件、插件 ID 和可选的失败条件。观察者是任意的
 实现 `observe-lifecycle-event` 通用函数的对象是
 每个内核注册，无论是在构建时还是通过`kernel-add-observer`。
 观察者错误是隔离的：它们记录在`kernel-observer-errors`中，
 通过诊断报告，并且永远不会中断生命周期操作。一个
-内置`<recording-observer>`支持测试和内省。
+内置`recording-observer`支持测试和内省。
 
 **后果：**
 
@@ -259,7 +259,7 @@ null、流和记录接收器。 `diagnostics-emit` 查找可选接收器
 
 - 应用程序通过在上下文中发布接收器来选择其日志记录后端。
 - 测试可以确定性地捕获诊断信息
-  `<recording-diagnostics>`。
+  `recording-diagnostics`。
 - 诊断故障被设计所吞噬；必须使用更丰富的错误报告
   相反，生命周期事件或条件。
 - 稍后可以通过实现接收器来集成结构化日志记录库。
@@ -276,8 +276,8 @@ null、流和记录接收器。 `diagnostics-emit` 查找可选接收器
 清单包含 `:id`、`:system`、`:factory` 和可选的 `:description`。
 `load-plugin-descriptor` 使用 `*read-eval*` NIL 精确读取一种形式，并且
 标准 IO 语法，验证其结构，并返回
-`<plugin-descriptor>`。 `discover-plugin-descriptors` 立即扫描
-插件目录的子目录。 A `<plugin-catalog>` 将 id 映射到
+`plugin-descriptor`。 `discover-plugin-descriptors` 立即扫描
+插件目录的子目录。 A `plugin-catalog` 将 id 映射到
 描述符。 `catalog-load-plugin` 加载 ASDF 系统（跳过系统
 已经加载到图像中），解析工厂（函数、符号或
 加载后读取的包限定字符串），实例化插件，验证
@@ -367,8 +367,8 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 用于上下文和诊断。模型消息、令牌使用、完成请求、
 完成响应，并将事件流作为经过验证的 CLOS 值对象。
 公开通用函数 `provider-complete` 和 `provider-stream`
-`<llm-provider>` 和基于游标的流协议（`llm-stream-next`，
-`llm-stream-close`) 具有显式 `<text-delta>` 和 `<stream-finish>` 事件，
+`llm-provider` 和基于游标的流协议（`llm-stream-next`，
+`llm-stream-close`) 具有显式 `text-delta` 和 `stream-finish` 事件，
 加`collect-llm-stream`用于排水。
 
 **后果：**
@@ -387,9 +387,9 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 **上下文：** 提供商选择必须是明确的且可测试的，没有全局性
 注册中心或提供商实例融入调用站点。
 
-**决定：** 提供 `<provider-registry>` 映射非零符号提供者 ID
+**决定：** 提供 `provider-registry` 映射非零符号提供者 ID
 提供者实例并保留注册顺序。安装注册表在
-`+provider-registry-context-key+`下的内核`<context>`
+`+provider-registry-context-key+`下的内核`context`
 `install-provider-registry`；通过 id 和 `resolve-provider` 解析提供商，
 表示`provider-registry-missing`或`unknown-provider`。受管理的条目
 点`complete-with-context`和`stream-with-context`通过此解决
@@ -412,7 +412,7 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 访问，同时仍然进行重试、错误、流式传输、中流故障，
 和超时。
 
-**决定：** 使用单独的脚本队列实现 `<fake-provider>`
+**决定：** 使用单独的脚本队列实现 `fake-provider`
 完成和流行为。行为可以是字符串、预先构建的响应
 对象、条件实例或描述内容的 plist、完成原因、
 使用情况、延迟、设置错误、事件计数后的中流错误、块
@@ -446,7 +446,7 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 将 HTTP 样式的状态代码映射到这些条件； `make-provider-error` 构建
 按种类划分的条件； `retryable-error-p` 对它们进行分类。
 
-`<retry-policy>` 定义 `max-attempts`、`base-delay`、`max-delay` 和
+`retry-policy` 定义 `max-attempts`、`base-delay`、`max-delay` 和
 `multiplier`； `retry-policy-delay` 计算上限指数退避。
 `call-with-retry` 应用每次尝试超时（SBCL 上`sb-ext:with-timeout`，
 映射到`provider-timeout-error`），仅重试可重试的错误，直到
@@ -500,15 +500,15 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 **决定：** 引入一个单独的`ailh-tools`系统（低于LLM和
 代理）与：
 
-- `<tool-call>` 用于模型请求的调用（id、符号名称、参数
+- `tool-call` 用于模型请求的调用（id、符号名称、参数
   plist）；
-- `<tool-parameter>`和`<tool-definition>`作为纯元数据；
+- `tool-parameter`和`tool-definition`作为纯元数据；
 - `validate-tool-arguments` 用于不受信任的参数模式验证
   （必需/类型/默认/未知/重复键）；
-- `<tool-registry>` 仅存储定义；
-- `<tool-executor>` 单独存储处理函数，独占访问
+- `tool-registry` 仅存储定义；
+- `tool-executor` 单独存储处理函数，独占访问
   通过 `execute-tool-call` 通用函数
-  `<tool-execution-context>`。
+  `tool-execution-context`。
 
 处理人员收到 `(normalized-arguments execution-context)`。处理程序错误
 传播给调用者（代理循环将它们转换为观察结果）。
@@ -532,8 +532,8 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 会话状态（M5）。
 
 **决定：** 引入单独的`ailh-agent`系统，具体取决于
-内核、工具和法学硕士。 `<agent>` 拥有其上下文、提供者 ID、模型、
-`<conversation>`，工具注册/执行器，`<agent-trace>`，转弯预算
+内核、工具和法学硕士。 `agent` 拥有其上下文、提供者 ID、模型、
+`conversation`，工具注册/执行器，`agent-trace-log`，转弯预算
 （`max-turns`，默认 8），请求选项（温度/最大令牌），以及
 重试/超时设置。 `run-agent` 强制重入保护，将其重置为
 `unwind-protect`，并运行至 `max-turns` 圈：
@@ -547,9 +547,9 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 5. 当没有工具调用剩余时，以`:completed`结束，或者当剩余的工具调用结束时，以`:max-turns`结束。
    预算已用完。
 
-提供者失败会记录错误的 `<model-step>` 并重新发出信号。工具
+提供者失败会记录错误的 `model-step` 并重新发出信号。工具
 执行失败被转换为 `"Tool error: ..."` 观察值并且
-错误 `<tool-step>`s，以便模型可以做出反应并继续循环。
+错误 `tool-step`s，以便模型可以做出反应并继续循环。
 **后果：**
 
 - 代理状态位于内存中且仅限于实例范围；没有全局状态；会话可以
@@ -569,9 +569,9 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 **上下文：** 调试和后来的 Emacs 自省需要结构化记录
 代理所做的事情，而不是自由格式的日志。
 
-**决策：** 将迹线建模为包含索引的 `<agent-trace>`
-`<agent-step>`子类：`<model-step>`（`:model-call`，请求/响应）和
-`<tool-step>`（`:tool-call`，工具调用，原始参数，观察结果）。
+**决策：** 将迹线建模为包含索引的 `agent-trace-log`
+`agent-step`子类：`model-step`（`:model-call`，请求/响应）和
+`tool-step`（`:tool-call`，工具调用，原始参数，观察结果）。
 每个步骤包含基于 1 的 `index`、`turn`、`status` (`:ok`/`:error`)，以及
 可选错误`condition`。跟踪操作返回新的步骤列表和支持
 清算。
@@ -593,9 +593,9 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 工具定义；在 LLM 系统中重复模式是多余的。
 
 **决定：** 将工具系统保留在LLM系统之下
-（`kernel ← tools ← llm ← agent`）。与助理一起扩展法学硕士`<message>`
+（`kernel ← tools ← llm ← agent`）。与助理一起扩展法学硕士`message`
 `tool-calls`和工具消息`tool-call-id`/`tool-name`元数据；延长
-`<completion-request>` 以及可选的 `tools` `<tool-definition>` 列表
+`completion-request` 以及可选的 `tools` `tool-definition` 列表
 对象。虚假提供者完成行为获得 `:tool-calls` 脚本
 当有呼叫时，支持和默认结束原因`:tool-calls`。
 
@@ -606,7 +606,7 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 - LLM依赖于工具；工具仍然独立于法学硕士。
 - 现有的 M2 消息/请求构造函数通过以下方式保持向后兼容
   可选关键字参数和 NIL 默认值。
-- 提供者适配器必须将 `<tool-definition>` 元数据序列化为有线格式
+- 提供者适配器必须将 `tool-definition` 元数据序列化为有线格式
   实施时。
 
 ## ADR-0025：显式工具权限和批准挂钩
@@ -617,28 +617,28 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 使用模型建议的参数调用任何已注册的处理程序没有策略
 边界。文件系统根、可执行许可列表和批准要求
 必须显式声明并由执行层强制执行而不进行更改
-面向模型的`<tool-definition>`元数据或LLM协议。
+面向模型的`tool-definition`元数据或LLM协议。
 
 **决定：**
 
-- 添加按工具 ID 键控的 `<tool-permission>` 声明。声明载有
+- 添加按工具 ID 键控的 `tool-permission` 声明。声明载有
   规范绝对文件系统读根、文件系统写根、进程
   可执行路径、进程工作目录、`risk-level`
   （`:low`/`:medium`/`:high`）和`requires-approval-p`。 `:high` 风险始终存在
   需要批准。无效声明信号`invalid-tool-permission`；全部
   根/可执行文件在构建时经过验证和规范化。
-- 将`<tool-executor>`的权限存储在单独的注册表中
+- 将`tool-executor`的权限存储在单独的注册表中
   （`tool-executor-register-permission`、`tool-executor-find-permission`、
   `tool-executor-remove-permission`、`tool-executor-permissions`）。重复
   声明信号`duplicate-tool-permission`。
-- `<approval-request>` 的模型批准（工具调用、定义、许可、
-  规范化参数，执行上下文），可扩展的 `<approval-hook>` 基础
+- `approval-request` 的模型批准（工具调用、定义、许可、
+  规范化参数，执行上下文），可扩展的 `approval-hook` 基础
   类，以及 `request-tool-approval` 泛型函数。提供
-  `<function-approval-hook>`、`<allow-all-approver>`、`<deny-all-approver>`。
+  `function-approval-hook`、`allow-all-approver`、`deny-all-approver`。
   Hooks 返回 true 表示批准，返回 `(values nil reason)` 表示拒绝。
-- 使用批准钩扩展`<tool-executor>`（`tool-executor-approval-hook`，
+- 使用批准钩扩展`tool-executor`（`tool-executor-approval-hook`，
   `tool-executor-set-approval-hook`) 并将活动声明绑定到
-  `<tool-execution-context>` 在每个处理程序调用期间使用
+  `tool-execution-context` 在每个处理程序调用期间使用
   `unwind-protect`，成功或错误时恢复之前的值。
 - 在`execute-tool-call`中执行命令：解析处理程序→验证不受信任
   反对定义的参数 → 绑定权限 → 如果权限
@@ -672,7 +672,7 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 **决定：**
 
 - 在`ailh-tools`中提供读取活动的边界助手
-  来自`<tool-execution-context>`的许可和信号
+  来自`tool-execution-context`的许可和信号
 `tool-permission-denied` 包含操作、目标、原因和工具 ID。
 - 文件系统授权（`authorize-tool-path`）：
   - 拒绝相对路径和NUL字符；
@@ -695,7 +695,7 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
   - 从不继承父环境：默认为`((:lang . "C"))`，并且
     将任何调用者提供的环境验证为 `(keyword . string)` 对
     没有 NUL；
-  - 返回 `<tool-process-result>` 以及退出代码、stdout 和 stderr，并换行
+  - 返回 `tool-process-result` 以及退出代码、stdout 和 stderr，并换行
     `tool-process-error`发射失败。
 
 **后果：**
@@ -728,19 +728,19 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 - 在代理运行时之上引入一个单独的`ailh-session`系统
   (`kernel ← tools ← llm ← agent ← session`)，取决于代理、LLM、工具、
   和内核。
-- 将`<session>`模型作为具有经过验证的安全字符串ID的不可变快照
+- 将`session`模型作为具有经过验证的安全字符串ID的不可变快照
   （ASCII字母/数字/`-`/`_`/`.`，长度最多128，不包括`.`/`..`），
-元数据 plist、按时间顺序排列的 `<message>` 对象和按时间顺序排列
-  `<model-step>`/`<tool-step>` 对象。读者返回新的顶级列表；
+元数据 plist、按时间顺序排列的 `message` 对象和按时间顺序排列
+  `model-step`/`tool-step` 对象。读者返回新的顶级列表；
   `session-from-agent` 捕获对话和跟踪而不改变
   代理。
-- 定义`<session-store>`和通用操作`session-store-save`（更新插入），
+- 定义`session-store`和通用操作`session-store-save`（更新插入），
   `session-store-load`、`session-store-delete`、`session-store-ids`、以及
   `session-store-contains-p`。通过内核上下文解决存储
   `+session-store-context-key+` (`install-session-store`,
   `context-session-store`）。
-- 为 `<memory-session-store>` 提供插入订单 ID 和
-  `<file-session-store>` 植根于经过验证的绝对目录，其中一个 `<id>.sexp`
+- 为 `memory-session-store` 提供插入订单 ID 和
+  `file-session-store` 植根于经过验证的绝对目录，其中一个 `<id>.sexp`
   每个会话的文件、基于 ID 的安全文件名、原子临时文件替换
   UIOP 的重命名覆盖助手，排序列表，`unknown-session` 缺失
   负载和包装 I/O 故障 (`session-persistence-error`)。
@@ -785,10 +785,10 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
   `invalid-session-data` 而不是原始的读取器/构造函数错误。
 - 序列化错误条件的类名和报告文本并重建它
   作为 `session-replayed-condition`，`error` 子类满足
-`<agent-step>` 验证，同时保留原始类型名称和消息。
-- `restore-session-conversation`创造了一个新的`<conversation>`；
-  `restore-session-trace`克隆进入新的`<agent-trace>`
-  按时间顺序排列的索引； `replay-session` 返回 `<session-replay>` 持有
+`agent-step` 验证，同时保留原始类型名称和消息。
+- `restore-session-conversation`创造了一个新的`conversation`；
+  `restore-session-trace`克隆进入新的`agent-trace-log`
+  按时间顺序排列的索引； `replay-session` 返回 `session-replay` 持有
   id、元数据、对话和跟踪。每次重播都会产生新的状态，因此
   改变一个重播不会影响会话或其他重播。
 - 提供确定性检查`session-summary`（计数和元数据
@@ -818,9 +818,9 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 
 **决定：**
 
-- 在代理运行时和模型上方添加`ailh-orchestration`和模型`<skill>`
+- 在代理运行时和模型上方添加`ailh-orchestration`和模型`skill`
   具有非零符号 id、非空名称/指令、描述、关键字
-  符号和元数据 plist。提供插入顺序 `<skill-registry>`
+  符号和元数据 plist。提供插入顺序 `skill-registry`
   具有重复/未知条件和上下文安装帮助程序。
 - 从读取的属性列表`skill.sexp`描述符中加载技能
   `*read-eval*` NIL，复制的可读表，尾随数据拒绝，严格密钥
@@ -854,10 +854,10 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 
 **决定：**
 
-- 型号`<workflow-step>`（`id`、`description`、`prompt`、可选`skill-id`、
-  可选 `max-turns`，元数据）和 `<workflow>`（id，描述，唯一
+- 型号`workflow-step`（`id`、`description`、`prompt`、可选`skill-id`、
+  可选 `max-turns`，元数据）和 `workflow`（id，描述，唯一
   非空步骤，可选 `max-turns`，元数据），加上插入顺序
-  `<workflow-registry>` 具有重复工作流程检测功能。
+  `workflow-registry` 具有重复工作流程检测功能。
 - 为`{{input}}`、`{{previous}}`实施`render-workflow-prompt`，以及
   `{{step:ID}}` 占位符使用显式修剪和失败关闭错误
   未知/空/未封闭的占位符。
@@ -867,8 +867,8 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
   通过`render-skill-prompt`为指令添加前缀，附加`:user`消息
   使用呈现的提示符，并以有效的方式运行代理
   `max-turns = (or step workflow default)`。
-- 将每个步骤记录为 `<workflow-step-result>` 并在出现第一个错误时停止，
-  返回 `<workflow-run-result>` 并停止原因 `:error`，之前的输出，
+- 将每个步骤记录为 `workflow-step-result` 并在出现第一个错误时停止，
+  返回 `workflow-run-result` 并停止原因 `:error`，之前的输出，
   步骤结果和条件；成功运行返回 `:completed` 最终结果
   输出。
 
@@ -892,19 +892,19 @@ plists `(:id ID :min-version STRING :max-version STRING)` 使用包容性
 
 **决定：**
 
-- 模型`<subagent>`，带有提供程序/模型/系统提示配置、工具
+- 模型`subagent`，带有提供程序/模型/系统提示配置、工具
   注册表/执行器，`max-turns`（默认 4），`max-tool-calls`（默认 8，NIL
   无限制）和代理请求/重试选项。
-- 提供`make-isolated-subagent-context`，从而创建新的`<context>`
+- 提供`make-isolated-subagent-context`，从而创建新的`context`
   并安装一个新的提供程序注册表，其中填充了父级的提供程序
   当存在时；不复制其他父条目。 `run-subagent` 接受
   可选的`:context-factory (parent subagent)`覆盖。
-- 将子代理执行器包装在内部`<budgeted-tool-executor>`子类中
+- 将子代理执行器包装在内部`budgeted-tool-executor`子类中
 其 `execute-tool-call` 方法对允许的调用和信号进行计数
   `subagent-budget-exceeded`（种类、限制、已使用、工具 ID）一旦达到限制
   达到，否则委托给内部执行者。特工`max-turns`依然存在
   回合预算。
-- 返回 `<subagent-run-result>` 以及状态 (`:ok`/`:error`)、条件、
+- 返回 `subagent-run-result` 以及状态 (`:ok`/`:error`)、条件、
   代理运行结果、输出、停止原因、轮次、工具调用计数、
   Budget-exceeded-p、创建的代理和子上下文。执行错误有
   结果中捕获；无效的调用参数/工厂验证失败。
@@ -935,7 +935,7 @@ eval 传输可靠地承载简单的字符串/列表，而任意 CLOS
 **决定：**
 
 - 在内核、工具、LLM、代理和会话之上添加`ailh-control`，
-  提供显式的 `<control-plane>` 以及按插入顺序排列的注册表
+  提供显式的 `control-plane` 以及按插入顺序排列的注册表
   内核、代理和会话存储。注册验证 ids（非零
   符号或非空字符串）和对象类型；重复/未知条目
   信号类型控制条件。
@@ -1016,15 +1016,15 @@ eval 传输可靠地承载简单的字符串/列表，而任意 CLOS
 
 **决定：**
 
-- 添加可序列化的`<session-event>`类，涵盖转弯/步骤边界，
+- 添加可序列化的`session-event`类，涵盖转弯/步骤边界，
   消息事件（包括`:developer`角色支持），每步工具架构
   快照、助理尝试/流事件、工具调用、权限、
   批准、副作用意图、结果、重试、中断和结束。
-- 添加一个仅附加的 `<session-log>` 来分配连续序列，
+- 添加一个仅附加的 `session-log` 来分配连续序列，
   验证事件，并冻结以防止进一步的突变。模型历史和
   跟踪状态是投影：仅消息事件和工具结果观察
   输入模型消息；尝试/重试/中断/关闭永远不会这样做。
-- 在日志上创建`<conversation>`和`<agent-trace>`兼容性视图
+- 在日志上创建`conversation`和`agent-trace-log`兼容性视图
   附属于代理人；独立实例保留本地存储。手动追踪
   添加会转化为事件，并且事件支持的跟踪不会被清除。
 - 将事件和完整日志安全地序列化为 S 表达式
@@ -1055,13 +1055,13 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 引入`<agent-run-state>`阶段（`:idle`、`:turn-start`、`:model-step`、
+- 引入`agent-run-state`阶段（`:idle`、`:turn-start`、`:model-step`、
   `:tool-step`、`:turn-end`、终端状态）并显式驱动`run-agent`
   通过他们。
-- 为`pre-step`、`prepare-request`添加`<agent-hooks>`回调，
+- 为`pre-step`、`prepare-request`添加`agent-hook-set`回调，
   `request-error`、`assistant-stream`、`turn-stopping`；所有人都收到信息
   plist，并且`prepare-request`可能会返回替换请求。
-- 添加`<cancellation-token>`合作取消加`<agent-inbox>`
+- 添加`cancellation-token`合作取消加`agent-inbox-queue`
   队列：`agent-inject-message`立即记录，在下一个之前引导排水管
   模型步骤，在预算剩余的情况下，在无工具转向后后续工作就会耗尽。
 - 请求准备后的快照工具定义并重复使用
@@ -1069,7 +1069,7 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
   调用单次尝试 `complete-once-with-context` /
 `stream-once-with-context`；重试策略、退避、诊断、尝试事件、
   取消检查位于代理步骤边界。
-- 在`<tool-execution-context>`上添加执行者观察者回调，以便代理记录
+- 在`tool-execution-context`上添加执行者观察者回调，以便代理记录
   许可、批准请求/决定和冻结参数副作用意图
   在处理程序执行之前；工具结果记录状态/结果/条件。
 - 保留`complete-with-context`和`stream-with-context`作为独立的LLM重试
@@ -1083,7 +1083,7 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
   重试尝试之间的工具架构。
 - Hooks和取消令牌是单线程协作控制；不
   引入了抢先取消或线程安全保证。
-- 现阶段流媒体支持记录现有`<text-delta>`/`<stream-finish>`
+- 现阶段流媒体支持记录现有`text-delta`/`stream-finish`
   事件和项目完成响应纳入同等流摘要；
   丰富的流媒体协议 v2 被推迟到 M12。
 
@@ -1099,12 +1099,12 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 引入`<session-backend>`作为持久性能力接缝
+- 引入`session-backend`作为持久性能力接缝
   低级加载/追加/同步/实现操作以及会话列表，
   存在/删除/查询/导入操作。后端跟踪活跃的写入所有者
   并用 `session-write-locked` 拒绝第二个作者。
-- 引入 `<session-handle>` 作为每会话持久接口
-  `:read`和`:write`模式，共享`<session-log>`，生成元数据，
+- 引入 `session-handle` 作为每会话持久接口
+  `:read`和`:write`模式，共享`session-log`，生成元数据，
   有界挂起写入批处理、自动刷新和显式
   `session-handle-flush`/`session-handle-checkpoint`/
   `session-handle-materialize`/`session-handle-close` 操作。
@@ -1137,7 +1137,7 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 - 将每个文件支持的会话存储在 `<directory>/<session-id>/` 下作为不可变的
   `genN.sexp` 代加上仅附加的 `journal.sexp` 校验和
   与基础一代相关的记录。
-- 对 `<session-generation>` 值使用存储格式版本 2
+- 对 `session-generation` 值使用存储格式版本 2
   (`:ailisp-harness-session :version 2 ...`) 具有确定性规范
   S-表情打印和FNV-1a 64校验和；仅允许省略校验和
   明确要求的地方。
@@ -1170,10 +1170,10 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 添加 `<session-fixture>` 值来捕获会话 ID/元数据/日志和
+- 添加 `session-fixture` 值来捕获会话 ID/元数据/日志和
   可选的提供者固定装置，具有确定性编码/写入/保存/加载/刷新
   和重播助手。
-- 添加`<recording-provider>`和`<replay-provider>`（和流包装器）
+- 添加`recording-provider`和`replay-provider`（和流包装器）
   `ailh-llm`。记录序列化请求、完整响应，
   错误和流事件作为数据；重播与请求数据完全匹配
   并通过标准重建响应、错误或流事件
@@ -1203,16 +1203,16 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 添加具有稳定符号的`<prompt-section>`和`<prompt-section-registry>`
+- 添加具有稳定符号的`prompt-section`和`prompt-section-registry`
   名称、静态或上下文解析内容、可缓存性元数据、有序
-  渲染、替换/退役通知和不可变 `<prompt-snapshot>`
+  渲染、替换/退役通知和不可变 `prompt-snapshot`
   其确定性摘要涵盖已解析文本和通知的值。
 - 添加从根目录加载到目标目录的有界工作区指令链
   （默认`AGENTS.md`、`AGENTS.txt`、`AGENTS.lisp`），带有规范路径/符号链接
   遏制、每个文件和总预算、可刷新加载程序和耐用
-  `<instruction-event>` 取代先前指令事件的记录以及
+  `instruction-event` 取代先前指令事件的记录以及
   退休已删除的来源。
-- 添加`<context-budget>`、`<context-budget-registry>`和`<token-meter>`
+- 添加`context-budget`、`context-budget-registry`和`token-meter`
   使用保守的消息/工具/字符启发法加上提供程序的使用
   锚点。校准比率被限制为 >= 1.0 且锚点受到限制，并且
   压力分为 `:normal`、`:elevated` 或 `:critical`。
@@ -1238,7 +1238,7 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 添加`<compaction-event>`记录携带策略（`:region`、`:prune`、
+- 添加`compaction-event`记录携带策略（`:region`、`:prune`、
   `:overflow`、`:manual`)、原因、可选摘要范围、摘要消息、
   修剪的工具结果序列、工件引用和元数据。追加
   验证强制执行有效的序列引用、工具结果修剪目标，以及
@@ -1248,7 +1248,7 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
   指令事件，并替换有界占位符工具消息
   修剪工具结果，同时保留工具调用相关性和工件
 定位器。原始事件和轨迹投影保持不变。
-- 添加`<compaction-policy>`，确定性提取摘要器，通用
+- 添加`compaction-policy`，确定性提取摘要器，通用
   `summarize-compaction-region`接缝，`compact-region`，`prune-tool-results`，
   `compact-now`和`compact-if-needed`。
 - 添加`provider-context-overflow-error`和`:context-overflow`提供商错误
@@ -1278,18 +1278,18 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 添加具有确定性内容寻址的不可变 `<artifact>` 元数据
+- 添加具有确定性内容寻址的不可变 `artifact` 元数据
   `artifact://<id>` 定位器、种类、媒体类型、大小、摘要和元数据。
-- 定义一个具有内存和原子文件支持的`<content-store>`协议
+- 定义一个具有内存和原子文件支持的`content-store`协议
   实施；内容有效负载驻留在商店中且持久
-  `<artifact-event>` 记录保存定位器/摘要/大小/种类和可选来源
+  `artifact-event` 记录保存定位器/摘要/大小/种类和可选来源
   事件顺序。
-- 添加`<spill-policy>`和`spill-content`/`spill-tool-output`：以上内容
+- 添加`spill-policy`和`spill-content`/`spill-tool-output`：以上内容
   内联预算作为工件存储并替换为有界检索
   指导加预览；内联内容原样返回。
 - 代理上下文控制器工具输出投影可能会返回替换值
   观察和工件有效载荷；代理附加工具结果事件并
-  接下来的`<artifact-event>`由源序列链接，保留两者
+  接下来的`artifact-event`由源序列链接，保留两者
   通过序列化、重播和持久文件会话。
 
 **后果：**
@@ -1332,7 +1332,7 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
   不调用钩子。副作用定义后的处理程序错误，
   中/高风险权限，或处理主机模式信号
   `tool-outcome-unknown`；已知的安全拒绝将直接重新发出信号。
-- 使用输出模式/验证器/投影仪、超时扩展`<tool-definition>`，
+- 使用输出模式/验证器/投影仪、超时扩展`tool-definition`，
   主机模式、并发安全、副作用元数据和记录
   确定性执行器指标。
 
@@ -1362,20 +1362,20 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 将 `<sandbox-policy>` 与 `:read-only`、`:workspace-write` 一起引入，以及
+- 将 `sandbox-policy` 与 `:read-only`、`:workspace-write` 一起引入，以及
   `:danger-full-access` 模式、规范工作空间和只读附加功能
 根，以及 `allow-network-p`。 `sandbox-authorize-path` 强制读/写
   边界助手中的规则。
-- 定义 `<sandbox-backend>` 名称、可用性、执行 plist 的泛型
+- 定义 `sandbox-backend` 名称、可用性、执行 plist 的泛型
   （`:level``:full`/`:partial`/`:none`、`:mechanism`、`:available-p`），以及
-  命令包装。提供`<unavailable-sandbox-backend>`，macOS安全带，
+  命令包装。提供`unavailable-sandbox-backend`，macOS安全带，
   Linux bwrap/Landlock 和 Windows 限制令牌后端；平台
   选择仍然明确报告可用性。
 - 失败关闭：没有可用后端信号的活动策略
   `sandbox-unavailable` 在批准或处理程序执行之前并记录
   拒绝沙箱审核事件。流程执行需要可读的工作
   策略下的目录并通过后端包装命令。
-- 通过沙盒、取消将`<tool-execution-context>`移动到自己的文件，
+- 通过沙盒、取消将`tool-execution-context`移动到自己的文件，
   超时字段和 `tool-cancellation-requested-p` 通用 so 代理令牌
   可以驱动协作工具取消，无需依赖代理的工具。
 - 强制处理程序超时（`sb-ext:with-timeout`），可取消的进程轮询，
@@ -1444,23 +1444,23 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 添加与提供商无关的内容块（`<text-block>`、`<reasoning-block>`、
-  `<image-block>`、`<file-block>`、`<tool-call-block>`）并进位有序块
+- 添加与提供商无关的内容块（`text-block`、`reasoning-block`、
+  `image-block`、`file-block`、`tool-call-block`）并进位有序块
   在助理消息上，同时保留旧字符串 `content` 字段
   （省略时源自文本块）。
-- 定义封闭的 v2 流块：编号为 `<block-start>`/`<block-end>` 对，
-  块范围文本/推理/工具调用增量，`<usage-event>`，以及
-  `<stream-finish>` 具有封闭的完成原因集（包括遗留的 `:length`
+- 定义封闭的 v2 流块：编号为 `block-start`/`block-end` 对，
+  块范围文本/推理/工具调用增量，`usage-event`，以及
+  `stream-finish` 具有封闭的完成原因集（包括遗留的 `:length`
   和可选的终端错误仅对 `:error` 有效）。活动可选
   索引/经过的计时元数据。
-- 实施`<stream-block-assembler>`和`<assistant-stream-accumulator>`
+- 实施`stream-block-assembler`和`assistant-stream-accumulator`
   验证排序失败关闭、合并工具调用参数片段、收集
   使用/计时/原始事件，并构建确定性内容块、消息或
   回应。错误完成表明其状况或结构化响应
   错误；中止完成信号`llm-stream-cancelled`。
 - 使用隐式块 0 保留传统文本/结束流并提供
   `provider-stream-v2` 其默认方法将遗留流包装在
-  `<legacy-stream-v2-adapter>` 同时传递原生 v2 块。保留
+  `legacy-stream-v2-adapter` 同时传递原生 v2 块。保留
   `collect-llm-stream`兼容并添加
   `collect-llm-stream-accumulator`。
 - 扩展会话和记录提供者序列化以保留内容块，
@@ -1494,7 +1494,7 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
   和`session-replayed-condition-metadata`。
 - 添加`llm-stream-cancelled`，通用`llm-stream-cancel`，通用
   `llm-cancellation-requested-p`（代理取消令牌专门化），
-  和 `<cancellable-llm-stream>` 包装流设置助手，并设置超时和
+  和 `cancellable-llm-stream` 包装流设置助手，并设置超时和
   每个块之前/之后的令牌检查。假流支持取消后和
   可取消的摊位；代理流取消/中止变为持久取消
   尝试/步骤/回合。
@@ -1528,14 +1528,14 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 
 **决定：**
 
-- 使用内容块扩展`<fake-provider>`完成和流行为
+- 使用内容块扩展`fake-provider`完成和流行为
 规格、标记事件 plist、计时、`:tool-call-deltas`、`:empty-response`、
   `:malformed-data`、`:partial-disconnect`、`:mid-error`结构化字段，
   `:cancel-after`，停顿设置和请求 ID。
 - 记录流事件（包括中流故障的部分事件列表和
   `:error-phase :stream` 标记）和结构化提供者错误元数据
-  `<recording-provider>`固定装置；重建 v2 事件/块/使用/计时以及
-  `<replay-provider>` 中相同流位置的中流错误。
+  `recording-provider`固定装置；重建 v2 事件/块/使用/计时以及
+  `replay-provider` 中相同流位置的中流错误。
 - 保留记录的夹具版本 1 并使新的元数据可选，以便现有
   夹具和测试保持兼容。
 
@@ -1566,16 +1566,16 @@ LLM 客户帮手。 M8 需要可观察的步骤边界，转向/注入/
 - 根据 kernel/tools/llm 添加单独的 `ailh-providers` 系统
   （不是代理）包含具体适配器、传输、JSON 编解码器、凭证
   分辨率、功能和声明性配置/工厂。
-- 将凭证建模为 `<credential-reference>` 对象
-  （`<environment-credential-reference>`、`<named-credential-reference>`）、
-  通过注入`<credential-provider>`解决
-  （`<environment-credential-provider>` 带有可注入的 getenv 函数或
-  `<memory-credential-provider>`）。配置拒绝原始秘密字符串并且
+- 将凭证建模为 `credential-reference` 对象
+  （`environment-credential-reference`、`named-credential-reference`）、
+  通过注入`credential-provider`解决
+  （`environment-credential-provider` 带有可注入的 getenv 函数或
+  `memory-credential-provider`）。配置拒绝原始秘密字符串并且
   没有回显值的无效环境变量名称；缺失/空
   凭证信号`credential-not-found`，身份验证提供程序错误
   仅携带安全参考标签。上下文安装和凭据
   提供程序密钥允许在没有全局变量的情况下显式本地注入。
-- 实现`<curl-http-transport>`调用可配置的curl可执行文件作为
+- 实现`curl-http-transport`调用可配置的curl可执行文件作为
   一个孤立的子进程。通过标准输入curl配置传递方法/URL/标头/主体
   (`--config -`)代替argv；创建一个私有的`0700`临时目录
   每个请求 body/stderr 文件（body `0600`）；解析 HTTP 状态/标头/正文
@@ -1615,8 +1615,8 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 
 **决定：**
 
-- 将`<deepseek-provider>`和`<openai-compatible-provider>`实施为
-  共享 `<http-llm-provider>` 的协议特定子类
+- 将`deepseek-provider`和`openai-compatible-provider`实施为
+  共享 `http-llm-provider` 的协议特定子类
   `ailh-providers`。共享代码处理验证、标题/属性、
   超时、凭证解析、错误映射/编辑、模型功能、
   诊断和声明性配置；子类自己的请求编码、响应
@@ -1628,7 +1628,7 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
   不完整的流无法关闭，并显示结构化提供程序错误代码
   （`:malformed-stream`、`:malformed-tool-arguments`、`:malformed-response`、
   `:incomplete-stream`）。
-- 保留模型功能咨询（`<model-capability>`目录、新副本、
+- 保留模型功能咨询（`model-capability`目录、新副本、
   查找助手； DeepSeek 默认目录）并且从不发送功能元数据
   在电线上。使用小写字母将工具定义转换为提供者 JSON 架构
 连线名称并将传入工具名称/参数键映射回请求的
@@ -1668,8 +1668,8 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 无需引入全局可变注册表。包管理器/HMR 系统
 对于内核来说是不成比例的。
 
-**决定：** 将每个可逆注册建模为 `<effect>` 包装
-幂等处理器。 `<scope>` 对象拥有自己的效果和命名空间贡献，
+**决定：** 将每个可逆注册建模为 `effect` 包装
+幂等处理器。 `scope` 对象拥有自己的效果和命名空间贡献，
 从父作用域继承，并应用子覆盖，保留同级
 范围被隔离，并以相反的创建顺序处理子项，然后影响
 反向注册顺序。处置聚合故障和可选信号
@@ -1689,7 +1689,7 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 - 停止/卸载/失败启动确定性地处置插件贡献
   后进先出顺序；失败的处理器不会阻止剩余的清理工作。
 - 需要历史未范围行为的调用者保留本地注册表；
-  作用域注册返回 `<effect>` 对象，因此处置是明确的。
+  作用域注册返回 `effect` 对象，因此处置是明确的。
 - 贡献仅沿着作用域链流动（孩子们看到祖先）；一个插件
   范围的贡献不会自动对附加到的注册表可见
   内核根除非贡献者注册到所需的范围或
@@ -1704,13 +1704,13 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 通过将密钥直接写入上下文来发布服务。这造成了依赖性
 声明、生命周期、缓存和清理都是隐式且不可测试的。
 
-**决定：** 添加每个内核拥有的`<service-registry>`。一个定义
+**决定：** 添加每个内核拥有的`service-registry`。一个定义
 声明一个 id、依赖项 id、可选的 `:inject` key→service 映射，以及
 恰好是`:factory`或`:value`之一，加上`:singleton`（默认）或
 `:transient` 寿命。工厂接收注入的依赖 plist 并
 分辨率上下文。解决方案验证未知服务、缺少依赖项、
 依赖循环、类型化条件下的工厂故障、缓存单例
-定义上的值，并且可以重置。注册返回`<effect>`
+定义上的值，并且可以重置。注册返回`effect`
 因此插件提供的服务是在插件范围内处理的； `service-inject`
 将 ids 列表解析为 plist。没有引入全局服务定位器。
 
@@ -1732,8 +1732,8 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 短路、并发扇出和无全局范围的可见性
 钩子。
 
-**决定：**引入`<runtime-event>`、`<event-context>`、
-`<event-listener>`和`<event-registry>`具有一组封闭的调度模式：
+**决定：**引入`runtime-event`、`event-context`、
+`event-listener`和`event-registry`具有一组封闭的调度模式：
 `:emit`（孤立错误，所有侦听器），`:waterfall`（非 NIL 返回
 变换值），`:serial`（全部按顺序，非 NIL 更新值，停止于
 显式停止/错误），`:bail`（在第一个非 NIL/停止/错误时停止），以及
@@ -1762,7 +1762,7 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 
 **决定：**
 
-- 使用按顺序排列的命名 `<config-layer>` 覆盖层实现 `<layered-config>`
+- 使用按顺序排列的命名 `config-layer` 覆盖层实现 `layered-config`
   整数优先级（默认值 < 捆绑包 < 配置文件 < 项目 < 本地），模式
   具有类型/默认值/必需标志的条目，层插入验证和
   有效的分辨率和确定性转储/渲染功能。 `kernel-start`
@@ -1770,7 +1770,7 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
   发生故障时改变内核状态，并记录层名称/有效键
   成功。控制平面助手公开配置、服务和事务数据
   和渲染器。
-- 通过 `<plugin-transaction>` 审计实施事务卸载/替换
+- 通过 `plugin-transaction` 审计实施事务卸载/替换
   记录存储在内核上。突变前验证替换；快照
   上下文、插件注册表和启动顺序；主动更换 停止/处置
   旧的，注册/开始新的，并提交；失败时处置/删除新的，恢复
@@ -1799,7 +1799,7 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 将域类添加到代理日志会耦合层并需要编解码器
 每个新功能都会发生变化。
 
-**决定：** 添加一个通用 `<extension-event>` 会话事件，携带
+**决定：** 添加一个通用 `extension-event` 会话事件，携带
 符号`kind`，安全递归序列化数据（符号/字符串/实数/NIL/T
 和适当的列表）和可选来源。扩展事件仅记录模型
 投影，被恢复忽略，在编码/解码时验证，并由
@@ -1826,7 +1826,7 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 范围覆盖，在会话中持久跟踪模型可见的目录状态，
 以及一个按需加载工具，无需隐藏完整的技能注册表 API。
 
-**决定：** 引入`<skill-layer>`/`<skill-catalog>` 标准
+**决定：** 引入`skill-layer`/`skill-catalog` 标准
 优先级（`:bundled` 0、`:user` 10、`:local` 20、`:project` 30、未知 100、
 显式覆盖）、ID 排序的确定性注册表、重复检测
 层、更高层覆盖和每个 id 来源。该目录拥有一个范围
@@ -1857,12 +1857,12 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 确定的生命周期。
 
 **决定：** 对扩展事件实施事件源预测：
-`<task-record>`/`<task-store>` 带字符串 ID、关闭状态、`blockedBy`
+`task-record`/`task-store` 带字符串 ID、关闭状态、`blockedBy`
 参考和周期验证、所有者、咨询写入范围、元数据和
 比较并设置`:expected-revision`更新； `:task_create`/`:task_update`/
 `:task_query` 模型工具。实施待办事项列表写入事件、咨询软计划
 使用 `:exit_plan` 工具的模式，具有延续性的同一会话目标事件/
-完成/取消和继续消息助手，以及 `<job-manager>`
+完成/取消和继续消息助手，以及 `job-manager`
 具有已注册/已启动/已解决的事件，有界内存输出环，一次性
 以及由 `run-due-jobs` 触发的定期计划，以及工作工具。所有突变
 验证不受信任的工具/输入数据并刷新句柄。
@@ -1884,17 +1884,17 @@ LLM 模型必须保持提供商中立，而真正的适配器需要确定性
 并且没有等待/消息/取消生命周期。外部代理后端稍后可能需要
 适配器接缝。
 
-**决定：** 添加 `<subagent-provider-registry>` 和 `<subagent-provider>` 基数
+**决定：** 添加 `subagent-provider-registry` 和 `subagent-provider` 基数
 与本地spawn/fork提供者（默认`:local`/`:fork`）加上适配器
 仿制药`subagent-provider-open-session`和`subagent-provider-run`。
-`<subagent-manager>` 拥有提供者、会话后端、`max-active-subagents`、
+`subagent-manager` 拥有提供者、会话后端、`max-active-subagents`、
 `max-depth`、默认值和名称/会话 ID 句柄映射。生成验证
 provider/parent/深度/容量/唯一性/生存范围，同步打开一个
 持久的子进程写入会话（spawn 的新会话或 `session-fork` ）
 继承了 fork 的历史/血统），然后在 SBCL 中运行本地提供程序
 线程（同步回退）。本地运行创建一个由子进程支持的代理
 带有检查点的会话日志，持久保存`:subagent`生命周期扩展事件，
-刷新/关闭句柄，并返回扩展的`<subagent-run-result>`元数据
+刷新/关闭句柄，并返回扩展的`subagent-run-result`元数据
 （名称/会话 ID/深度/分叉-p）。句柄支持轮询等待，协作
 取消、中断和持久的消息事件传递。
 
@@ -1916,7 +1916,7 @@ provider/parent/深度/容量/唯一性/生存范围，同步打开一个
 或在中断后继续的能力，而脚本化的 PTC 工作流引擎
 明确超出范围。
 
-**决定：** 使用可选的输出解析器扩展 `<workflow-step>` 并
+**决定：** 使用可选的输出解析器扩展 `workflow-step` 并
 结果/运行结果，带有结构化输出和运行 ID。 `run-workflow`接受
 可选的事件日志/句柄、运行 ID、取消令牌和同步批准
 钩子，记录`:workflow`扩展事件（`run-started`、`run-resumed`、
@@ -1952,7 +1952,7 @@ provider/parent/深度/容量/唯一性/生存范围，同步打开一个
 安全有界线参数；成功/错误响应携带结构化错误
 代码/消息/详细信息。解码禁用读者评估，读入关键字
 打包，递归验证，并拒绝尾随形式/不安全符号。
-`<control-host>` 维护单调事件序列和有界内存
+`control-host` 维护单调事件序列和有界内存
 事件环。 `control-host-follow` 在 a 之后返回有界升序批次
 带有`:more-p`和`:latest-cursor`的光标；陈旧的光标信号
 `control-resync-required` 和前进光标 `invalid-control-cursor`。
@@ -1978,7 +1978,7 @@ provider/parent/深度/容量/唯一性/生存范围，同步打开一个
 执行、问题等待以及跨多个客户端的一致排序。
 现有代理是单运行状态机，收件箱不同步。
 
-**决定：** `<control-host>` 拥有一个控制平面、持久的会话后端，
+**决定：** `control-host` 拥有一个控制平面、持久的会话后端，
 上下文、互斥体、运行/批准/问题表和事件环。它暴露了会话
 在持久后端上创建/列表/获取/恢复/查询/删除；代理人
 创建/注册/删除和提示/引导/跟踪/取消；能力发现，
@@ -1989,7 +1989,7 @@ provider/parent/深度/容量/唯一性/生存范围，同步打开一个
 当线程可用时互斥序列化，并且取消流过
 现有M11工具管道流程清理。
 
-`<control-approval-hook>`将`request-tool-approval`路由到主机：主机
+`control-approval-hook`将`request-tool-approval`路由到主机：主机
 发出带有安全权限/参数数据和块的 `approval.requested`
 轮询直到 `approval/decide`、超时或主动运行取消，然后发出
 `approval.decided` 并将决策返回给管道。问题使用
@@ -2078,8 +2078,8 @@ ids/models 可以来自配置文件或 CLI 覆盖。 `scripts/ailisp-harness`
 M11 许可/批准/沙箱/审核边界或 M10 输出大小限制。
 
 **决定：** 添加一个单独的 `ailh-integrations` ASDF 系统
-`<mcp-server-config>`（stdio 或 Streamable HTTP）、`<mcp-client>` 和
-`<mcp-manager>`。 Stdio 通过交互式 SBCL 使用换行符分隔的 JSON
+`mcp-server-config`（stdio 或 Streamable HTTP）、`mcp-client` 和
+`mcp-manager`。 Stdio 通过交互式 SBCL 使用换行符分隔的 JSON
 具有显式参数/环境且没有 shell 的子进程； HTTP 重用了
 具有 JSON/SSE 响应解析的提供程序curl 传输。初始化协商
 `2025-03-26`（也返回接受的`2024-11-05`），验证模式/结果，
@@ -2088,7 +2088,7 @@ M11 许可/批准/沙箱/审核边界或 M10 输出大小限制。
 急切或懒惰（`mcp__<server>__load_tools`）加载，安装资源工具
 当功能通告资源时，并将服务器指令转换为
 提示部分。每个发现的工具都被注册为普通工具
-`<tool-definition>`/执行程序处理程序/具有远程主机模式的权限，模式
+`tool-definition`/执行程序处理程序/具有远程主机模式的权限，模式
 从注释派生的参数投影、超时和批准默认值
 （默认情况下只读低风险自动批准；破坏性/高风险写入
 需要批准）。输出流经标准管道和 M10 泄漏。
@@ -2111,10 +2111,10 @@ M11 许可/批准/沙箱/审核边界或 M10 输出大小限制。
 语言服务器是长期存在的子进程，文件位置请求必须是
 受显式工作区策略而非隐式文件系统访问的限制。
 
-**决定：** 添加 `<lsp-server-config>` （绝对命令，显式 args/env/
+**决定：** 添加 `lsp-server-config` （绝对命令，显式 args/env/
 工作目录、语言 ID、超时、规范工作空间根）、
-`<lsp-client>` 和 `Content-Length` 通过 stdio 构建 JSON-RPC，以及
-`<lsp-manager>` 安装五个只读远程工具：`:lsp_definition`，
+`lsp-client` 和 `Content-Length` 通过 stdio 构建 JSON-RPC，以及
+`lsp-manager` 安装五个只读远程工具：`:lsp_definition`，
 `:lsp_references`、`:lsp_document_symbols`、`:lsp_workspace_symbols`、以及
 `:lsp_diagnostics`。客户端发送`initialize`/`initialized`，应答服务器
 在等待匹配响应时请求，规范化/验证
@@ -2145,7 +2145,7 @@ M11 许可/批准/沙箱/审核边界或 M10 输出大小限制。
 **决定：** 在 `ailh-control` 中添加静态错误代码引用
 涵盖控制协议代码、提供程序故障类型和 CLI 退出代码，
 通过代码查找；引用返回新的副本，因此调用者无法
-改变共享状态。用 `:session/projection` 扩展 `<control-host>`，
+改变共享状态。用 `:session/projection` 扩展 `control-host`，
 `:session/search`、`:errors`、`:inspect/error-codes`、以及
 `:diagnostics/report`；仅当以下情况时才包含投影消息/跟踪有效负载
 明确请求，搜索是具有可选情况的线性有界事件扫描
@@ -2170,13 +2170,13 @@ M11 许可/批准/沙箱/审核边界或 M10 输出大小限制。
 和交通政策。
 
 **决定：** 添加一个单独的 `ailh-observability` ASDF 系统，具体取决于
-关于内核、会话和提供程序。 `<otlp-exporter>` 验证绝对值
+关于内核、会话和提供程序。 `otlp-exporter` 验证绝对值
 `http(s)` 端点、标头名称/值、服务/范围元数据、正值
 批次限制/超时和传输。 `otlp-log-payload` 对每个事件进行编码
 作为其规范的 S 表达式字符串主体，其中包含 event-type/sequence/session/
 将/步骤属性和可选时间戳转换为 OTLP JSON `resourceLogs`；
 `otlp-export-events` 批处理有界记录并通过注入的方式发布它们
-`<http-transport>` 或默认的curl传输，需要2xx和映射
+`http-transport` 或默认的curl传输，需要2xx和映射
 未能输入 `otlp-export-error` 条件。会话日志保留
 持久的事实来源；导出是同步且尽力而为的。
 **后果：**
@@ -2231,7 +2231,7 @@ CLI 烟雾、基准测试、覆盖率和发布检查。运行时/版本元数据
 
 **决定：** 添加`ailh-runtime`作为内核之上的汇编系统，
 工具、LLM、代理、会话、上下文、编排、集成和提供商，
-CLI 取决于它。 `<runtime-config>` 解析并验证Profile v2
+CLI 取决于它。 `runtime-configuration` 解析并验证Profile v2
 运行时密钥（工作空间/指令、附加根、沙箱/批准/网络、
 MCP/LSP 配置、技能目录、工具启用/禁用、嵌套上下文预算/
 压实/溢出/工件设置）。 `make-runtime` 构建和连线提示
@@ -2240,7 +2240,7 @@ MCP/LSP 配置、技能目录、工具启用/禁用、嵌套上下文预算/
 具有每服务器错误隔离功能的管理器。运行时上下文键公开
 运行时、工具注册表和插件贡献的执行器。 `runtime-create-
 agent` 使用运行时注册表/执行器（每个模型的令牌）构造代理
-仪表和 `<context-governor>`、组合提示部分和同步工作区
+仪表和 `context-governor`、组合提示部分和同步工作区
 说明。控制主机`:agent-factory`处理被扩展，因此主机
 准备持久会话句柄/日志/挂钩并将它们传递给工厂；命令行界面
 `run`/`chat`/`serve`使用`runtime-make-agent-factory`。 CLI 配置/架构/
@@ -2282,10 +2282,10 @@ agent` 使用运行时注册表/执行器（每个模型的令牌）构造代理
 遏制、超时/取消、进程树清理和有界输出。
 Web 工具验证 URL 并强制执行沙箱网络访问、域允许/拒绝、
 私有主机拒绝、每跳有界重定向/字节/超时和换行
-不受信任的外部内容； `<web-transport>` 可注射用于测试
+不受信任的外部内容； `web-transport` 可注射用于测试
 curl 回退，并且搜索是显式的（`:none`、`:tavily` 具有环境
 凭证变量或注入函数），没有硬编码凭证。
-`ask_user_question` 使用由控件绑定的新通用 `<question-hook>`
+`ask_user_question` 使用由控件绑定的新通用 `question-hook`
 主机（通过应答/超时/运行取消阻止往返）； `read_artifact`
 暴露 M10 泄漏内容。内置权限默认为低风险读取/
 网络/交互、中等风险工作区写入/编辑和高风险 `bash`
@@ -2322,12 +2322,12 @@ curl 回退，并且搜索是显式的（`:none`、`:tavily` 具有环境
 `tool.requested/started/finished/denied/failed`，运行状态）。事件重用
 有界序列环、光标跟随、重新同步和安全线数据转换；不
 协议版本升级是必需的，因为新的事件类型/功能是附加的。
-控制主机获得 UI 中立的 `<human-command-registry>` 和调度 API
+控制主机获得 UI 中立的 `human-command-registry` 和调度 API
 发出生命周期事件并将 `:human-command` 扩展事件附加到
 目标会话而不触及模型消息； `/compact` 呼叫
 提供者中立的上下文通用。
 
-CLI 将渲染/输入拆分为 `<cli-event-renderer>` 和 `<cli-tui>`
+CLI 将渲染/输入拆分为 `cli-event-renderer` 和 `cli-tui`
 子类共享一个事件渲染器和一个异步运行循环：助手流
 从事件中呈现的文本、工具卡/进度/结果和使用情况/状态行；
 通过现有的控制主机回答批准和问题请求
@@ -2335,7 +2335,7 @@ CLI 将渲染/输入拆分为 `<cli-event-renderer>` 和 `<cli-tui>`
 有明确的通知而不是封锁； SBCL SIGINT 设置合作取消
 循环消耗的标志；流媒体默认为 TTY/`--stream` 和非 TTY
 除非有要求，否则将退回到最终文本。 `--permission-mode`,
-`--approval-policy`和`--add-dir`重建经过验证的`<runtime-config>`
+`--approval-policy`和`--add-dir`重建经过验证的`runtime-configuration`
 同时保留配置文件/会话/提供商设置。 TUI 外观使用 ANSI
 具有回滚/状态栏/工具卡和面向行的交替屏幕重绘
 输入；历史记录和斜线完成帮助程序公开用于测试/嵌入。
@@ -2370,7 +2370,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
 **决定：** 重用现有的控制事件流、会话句柄、上下文
 调控器、运行时程序集和提供程序包：
 
-- 添加`<cli-json-renderer>`将每个控制事件呈现为一个版本
+- 添加`cli-json-renderer`将每个控制事件呈现为一个版本
   `ailisp-harness.run.event` v1 信封（`schema`、`version`、`type`、
   `sequence`、`run_id`、snake_case `data`）。错误变为`cli.error`
   带有匹配退出代码的信封； `run -` 读取有界标准输入并
@@ -2392,9 +2392,9 @@ CLI 中的无头运行时或特定于提供者的分支会重复
   安全摘要、提示快照和指令链。 CLI `context`/`model`
   和斜杠 `/context`/`/model` 仅格式化这些报告。提供商配置
   将声明性 `:model-capabilities` plists/string 规范化为
-  `<model-capability>` 并仅支持 `:reasoning-effort`
+  `model-capability` 并仅支持 `:reasoning-effort`
   OpenAI兼容适配器（请求正文+安全摘要）； DeepSeek 拒绝了
-  在配置验证时。通用`<llm-provider>`默认保留假/自定义
+  在配置验证时。通用`llm-provider`默认保留假/自定义
   提供商安全。
 - 添加有界文本附件 (`src/cli/attachments.lisp`)：显式
   `--attach` 和空白 `@path` 标记相对于工作空间解析
@@ -2432,7 +2432,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
 **决定：** 保持编排引擎不变并添加一项产品化
 层：
 
-- 引入`<orchestration-runtime>`和`<orchestration-session-state>`
+- 引入`orchestration-runtime`和`orchestration-session-state`
   `src/orchestration/product.lisp`。运行时绑定M15技能目录，
   工作流注册表、子代理管理器和活动运行时工具注册表/
   执行人；会话状态通过延迟创建任务存储/作业管理器
@@ -2511,7 +2511,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
   子代理组装和 MCP/LSP 管理器，无需添加功能知识
   到内核。报告/诊断列出启用/禁用的定义和
   未知名称无法验证。
-- 实现基于本地文件的`<plugin-store>`
+- 实现基于本地文件的`plugin-store`
   `src/control/management/plugins.lisp`（主目录加上发现额外内容）：
   `plugin-add`的事务目录副本，现有的清单写入
   ASDF 系统、安全移除以及原因/医生/重新加载/重新启动诊断
@@ -2560,7 +2560,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
 - 实现严格的行分隔 JSON-RPC 2.0 编解码器、标准错误映射、
   一个最小的客户端，以及 `src/control/protocols/` 中的 JSON/控制线转换；打开
   没有套接字并且不添加新的运行时依赖项（重用 M13 JSON 编解码器）。
-- 将 `<control-adapter>` → `control-host-request` 中的每个适配器调用包装为
+- 将 `control-adapter` → `control-host-request` 中的每个适配器调用包装为
   主机的本地身份验证令牌，使用现有的控制方法并保留
   M16 会话/代理/批准/问题状态和错误信封。唯一的
   控制协议添加是可选的`:streaming-p`参数
@@ -2611,19 +2611,19 @@ CLI 中的无头运行时或特定于提供者的分支会重复
 模型而不是创建单独的媒体子系统：
 
 - 添加 `ailh-attachments` (`src/session/attachments/`) 和 base64/digest
-  助手、PNG/JPEG/GIF/WebP 媒体嗅探、不可变 `<attachment>` 记录
+  助手、PNG/JPEG/GIF/WebP 媒体嗅探、不可变 `attachment` 记录
   （`att-<fnv1a64>` id，`attachment://id` 定位器）和有界
-  `<attachment-store>`（内存或文件支持的`.bytes`/`.meta`安全文件；
+  `attachment-store`（内存或文件支持的`.bytes`/`.meta`安全文件；
   默认 8 个文件，2 MiB/图像，1 MiB/文件，总共 4 MiB；可配置通过
   `:attachment-*` 配置文件/运行时密钥）。验证种类/媒体/限制/计数/总计
   并通过摘要派生的 id 进行重复数据删除；拒绝重复数据删除上的种类/介质冲突。
   将持久元数据存储为安全 S 表达式 (`*read-eval* nil`)。
-- 使用可选的非空 base64 扩展 `<image-block>`/`<file-block>`
+- 使用可选的非空 base64 扩展 `image-block`/`file-block`
   `:data`槽；允许用户消息上的有序文本/图像/文件块，同时
   保持系统/开发人员/工具块拒绝。在会话中保留 `:data`
   快照、记录的/假的提供者和请求摘要仅在存在时才存在
-  现有固定装置/摘要保持稳定。 `attachment->image-block`/
-  `attachment->file-block` 默认嵌入有界的 base64。
+  现有固定装置/摘要保持稳定。 `attachment-to-image-block`/
+  `attachment-to-file-block` 默认嵌入有界的 base64。
 - 转换现有提供者适配器中的用户块：DeepSeek 发出
   `text`/`image`/`document` 当数据存在时使用 base64 `source` 其他 URL
   来源； OpenAI 兼容发出 `text`、`image_url`（数据 URI 或 URI），以及
@@ -2674,8 +2674,8 @@ core 必须保持内核中立，没有它们就无法关闭。
 加上现有管道的内置工具：
 
 - 添加`ailh-execution-adapters` (`src/tools/execution-adapters/`) 并经过验证
-  `<terminal-config>`、`<run-code-config>` 和 `<worktree-config>`，可执行
-  发现和`<advanced-execution>`立面。无需更改内核；
+  `terminal-config`、`run-code-config` 和 `worktree-config`，可执行
+  发现和`advanced-execution`立面。无需更改内核；
   配置文件配置 `:terminal`、`:run-code`、`:worktrees` 和运行时
   注入接受`:execution`、`:browser-adapter`、`:computer-use-adapter`。
 - 在 `terminal.lisp` 中实现持久终端：会话通过以下方式生成 shell
@@ -2694,13 +2694,13 @@ core 必须保持内核中立，没有它们就无法关闭。
   失败关闭沙箱、干净环境、超时/取消、输出边界）、
   并始终删除脚本。主机 Lisp 映像中不会评估任何代码，并且
   没有暴露实时工具回调桥。
-- 定义`<browser-adapter>`和`<computer-use-adapter>`协议
+- 定义`browser-adapter`和`computer-use-adapter`协议
   故障关闭禁用默认值和受信任的功能支持适配器
-  注射。 `<advanced-execution>` 跟踪活动浏览器会话，验证
+  注射。 `advanced-execution` 跟踪活动浏览器会话，验证
   HTTP(S) URL 和操作参数形状，以及内置 `browser`/`computer`
   工具具有高风险/审批门控，请先检查沙盒网络策略
   浏览器网络操作。
-- 在安全的情况下为真正的 git 工作树实现 `<worktree-manager>`
+- 在安全的情况下为真正的 git 工作树实现 `worktree-manager`
   工作区相对目录，具有 `.`/`..`/absolute/symlink 转义拒绝，
   最大工作树边界、每个代理活动工作树状态和路由的 git 命令
   到`run-tool-process`。运行时内置程序通过以下方式解析活动工作区
@@ -2820,7 +2820,7 @@ M19–M25.4 行为。
 
 **决定：**
 
-- 使用保守的咨询标志扩展`<model-capability>`
+- 使用保守的咨询标志扩展`model-capability`
   （`supports-streaming-v2-p`、`supports-system-prompt-p`、
   `supports-temperature-p`、`supports-max-tokens-p`、`supports-tool-choice-p`、
   `supports-parallel-tool-calls-p`），功能查询/plists，以及
@@ -2828,7 +2828,7 @@ M19–M25.4 行为。
   凭证可用性和安全摘要。运行时模型报告和 CLI
 `model` 输出包含目录；配置 plist 规范化新标志。
   功能仍然是描述性元数据，从不提供保证。
-- 将路由实现为提供者组合（`<routing-provider>` in
+- 将路由实现为提供者组合（`routing-provider` in
   `src/llm/providers/routing.lisp`) 在普通的路由id下注册
   提供商注册表。路由是带有可选模型的有序非嵌套目标
   覆盖和咨询功能要求 (`:requires`)。回退发生于
@@ -2840,7 +2840,7 @@ M19–M25.4 行为。
   原因元数据。配置文件接受在提供商之后安装的`:model-routes`；
   路由默认模型源自第一个目标的显式或配置
   模型。
-- 添加单用户线路协议`<control-client>` (`src/control/client.lisp`)
+- 添加单用户线路协议`control-client` (`src/control/client.lisp`)
   通过现有的类似 stdio 的流或仅环回 TCP 套接字
   （`127.0.0.1`/`localhost`，可选连接超时）。客户端请求验证
   响应包络线和相关性； `control-client-call` 映射远程 `:ok nil`
@@ -2881,7 +2881,7 @@ M19–M25.4 行为。
 
 **上下文：** RFC-0002 要求保留模型网关和提供商适配器
 独立于工具运行时。现有的实现定义
-`<tool-call>`、`<tool-parameter>` 和 `<tool-definition>` 中
+`tool-call`、`tool-parameter` 和 `tool-definition` 中
 `ailh-tools`，而`ailh-llm`和`ailh-providers`
 从工具中导入这些符号，创建一个 `llm -> tools` （并且
 `providers -> tools`) 编译时依赖。
@@ -2926,7 +2926,7 @@ M19–M25.4 行为。
 **决定：**
 
 - 添加 `ailh-json` (`src/foundation/json/`) 作为共享的低级 JSON 系统。它
-  拥有`<json-object>`/`<json-array>`模型、解析器/编码器、键/值
+  拥有`json-object`/`json-array`模型、解析器/编码器、键/值
   转换、模式标准化和有界 JSON 模式子集验证
   `json-error`/`invalid-json`/`json-schema-error` 条件源自
   `harness-error`。提供程序、协议、集成、内置、CLI 和
@@ -2936,9 +2936,9 @@ M19–M25.4 行为。
   `ailh`和`ailh-json`。它拥有JSON-RPC 2.0条件，
   消息解析/构建、线转换、行分隔消息
   读/写，以及最小的 JSON-RPC 客户端；行和内容长度框架；
-  `<transport-process>` 启动/框架/在截止日期前关闭、取消
+  `transport-process` 启动/框架/在截止日期前关闭、取消
   谓词、有界帧、stderr 捕获和进程树终止；和
-  通用 `<http-request>`/`<http-response>`/`<http-transport>` 加旋度
+  通用 `http-request`/`http-response`/`http-transport` 加旋度
   具有标准输入配置秘密隔离的缓冲/流传输，有界
   标头/行、超时/取消清理以及通过通用取消
   `transport-cancellation-requested-p`。
@@ -2987,7 +2987,7 @@ M28 路线图需要 `--dump-config-schema`、配置文件加载、运行时
 **决定：**
 
 - 仅根据内核添加 `ailh-config` (`src/foundation/config/`)。它
-  提供`<config-field>`、`<config-domain>`、`<config-schema-registry>`、
+  提供`config-field`、`config-domain`、`config-schema-registry`、
   具有 `:extends` 继承、字段元数据（键、类型、
   类型标签，默认/提供-p，描述，必需/秘密/
   秘密引用/控制标志、选择、边界、元素/子/项目域，
@@ -3059,11 +3059,11 @@ sleep 调用分散在直接 `sb-thread` 的核心模块中，
 
 - 添加独立的`ailh-platform`系统（`src/kernel/platform/`，无ASDF
   依赖项）作为最低级别的运行时抽象。它定义了
-  `<clock>`/deadline/sleeper 协议，线程安全取消令牌，
-  与优先级无关的锁和原子，`<platform-scheduler>` 工作人员
+  `clock`/deadline/sleeper 协议，线程安全取消令牌，
+  与优先级无关的锁和原子，`platform-scheduler` 工作人员
   手动 FIFO 固定装置、进程终止/活动操作和文件同步/目录/
-  元数据操作。 `<native-platform>` 使用 SBCL/POSIX 实现这些
-  基元； `<fake-platform>` 提供确定性时钟，记录睡眠，
+  元数据操作。 `native-platform` 使用 SBCL/POSIX 实现这些
+  基元； `fake-platform` 提供确定性时钟，记录睡眠，
   同步工作线程和可注入的超时挂钩。 `*current-platform*` 是
   可通过`with-platform`动态绑定；主系统取决于
   平台和核心模块使用平台包装器而不是特定于 SBCL 的
@@ -3115,7 +3115,7 @@ sleep 调用分散在直接 `sb-thread` 的核心模块中，
 
 **状态：** 已接受 (M29)
 
-**上下文：** `<control-host>` 已经成长为自己的会议、批准/问题，
+**上下文：** `control-host` 已经成长为自己的会议、批准/问题，
 代理/运行、编排、诊断和协议调度在一个文件中，同时
 CLI 混合配置文件加载、参数解析、命令处理程序、渲染、
 运行时/管理/可观察性调用，以及进程全局`*cli-*`动态
@@ -3129,7 +3129,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 - 在`src/control/services/`下引入`ailh-services`系统。移动
   那里有安全的无头配置文件加载器和 CLI 附件策略（CLI 导入和
   重新导出相同的符号，以便现有的包 API 保持兼容）。添加
-  `<application-service>` 带有会话、代理的组件对象，
+  `application-service` 带有会话、代理的组件对象，
 批准/问题、编排、管理、诊断、事件、运输、
   和出口服务。外观包含控制主机、可选配置文件和
   运行时并公开 `application-service-*` 委托用于控制、插件
@@ -3141,8 +3141,8 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   加上同一包中`src/control/host-services/`下的域文件：session，
   审批、代理、编排、管理、诊断和协议
   派遣。公共控制符号和行为保持不变。
-- 将 CLI 整体拆分为 `context.lisp`（显式 `<cli-context>` 和
-  `<cli-session>`类替换所有`*cli-*`动态变量），
+- 将 CLI 整体拆分为 `context.lisp`（显式 `cli-context` 和
+  `cli-session`类替换所有`*cli-*`动态变量），
   `parser.lisp`、`render.lisp`、`session-handlers.lisp`、
   `agent-handlers.lisp`、`management-handlers.lisp`、
   `transport-handlers.lisp`，以及较小的`cli.lisp` 调度程序/入口点。
@@ -3190,9 +3190,9 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 
 - 之前添加独立的`ailh-telemetry`系统（`src/foundation/telemetry/`）
   `llm` 和其他运行时子系统。它提供经过验证的
-  `<telemetry-context>` 与子/覆盖传播相关的 ID，
-  `<telemetry-span>`/`<telemetry-metric>`/`<telemetry-log>` 条记录，一个
-  线程安全有界 `<telemetry-collector>`（丢弃计数器、运行状况、刷新、
+  `telemetry-context` 与子/覆盖传播相关的 ID，
+  `telemetry-span`/`telemetry-metric`/`telemetry-log` 条记录，一个
+  线程安全有界 `telemetry-collector`（丢弃计数器、运行状况、刷新、
   shutdown），通用导出器方法（`initialize-telemetry-exporter`，
   `export-telemetry-spans/metrics/logs`，健康/处置），并且动态
   可绑定的`*telemetry-context*`/`*telemetry-collector*`助手。系统
@@ -3203,8 +3203,8 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   （`src/llm/model-capability.lisp`，`src/llm/routing.lisp`）；供应商进口
   并重新导出相同的符号以实现兼容性，保持具体的 HTTP/SSE
   适配器薄。
-- 引入`<model-gateway>`和`<model-request-context>`
-  `ailh-llm` 具有标准化有序中间件 (`<model-middleware>`,
+- 引入`model-gateway`和`model-request-context`
+  `ailh-llm` 具有标准化有序中间件 (`model-middleware`,
   函数适配器）、默认请求截止日期验证、代币预算以及
   遥测元数据中间件。网关完成/流式处理解决了
   提供商，验证咨询模型功能（功能支持、上下文
@@ -3220,14 +3220,14 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   MCP和LSP请求记录请求跨度；执行门面（浏览器，
   计算机、终端、工作树、run_code）记录执行跨度/指标；
   运行时在其上下文中安装模型网关，MCP 采样使用
-  网关支持的助手。 `<session-event>` 获得可选的迹线/跨度/
+  网关支持的助手。 `session-event` 获得可选的迹线/跨度/
   来自当前遥测上下文的附加标记的相关槽；的
   编码的会话信封仅在非零时发出这些密钥，保留 v1
   固定字节和解码兼容性。
 - 保持 OTLP 可选且独立于提供商传输：现有会话日志
   OTLP 日志/跟踪/指标 API 保持不变，并且
 `src/control/observability/telemetry-bridge.lisp` 添加一个
-  `<otlp-telemetry-exporter>` 实现通用遥测导出器
+  `otlp-telemetry-exporter` 实现通用遥测导出器
   基于共享 HTTP 传输的协议，用于收集的跨度、指标和
   日志。可观察性仅获得 `ailh-telemetry` 依赖；不
   添加了提供者传输依赖性。
@@ -3270,29 +3270,29 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 **决定：**
 
 - 在`tools`/`execution`之前添加`ailh-security`并且仅取决于
-  主要系统和平台。它提供`<security-principal>`，
-  `<security-request>`、`<policy-decision>`（`:allow`、`:deny`、
+  主要系统和平台。它提供`security-principal`，
+  `security-request`、`policy-decision`（`:allow`、`:deny`、
   `:require-approval`、`:allow-with-constraints` 有道理、有匹配规则、
-  义务、批准标志、审核级别），`<security-policy>`，以及
-  线程安全`<security-manager>`。 `evaluate-policy` 结合基线
+  义务、批准标志、审核级别），`security-policy`，以及
+  线程安全`security-manager`。 `evaluate-policy` 结合基线
   使用限制性优先、合并的限制和优先策略
   匹配的规则/义务； `combine-policy-decisions`,
 `explain-policy-decision`，策略注册/删除/查找，以及上下文
   注射是公开的。
 - 根据主系统、平台添加`ailh-execution-core`，
-  和安全。它定义了`<execution-profile>`（隔离级别，允许
+  和安全。它定义了`execution-profile`（隔离级别，允许
   操作、文件系统/网络/进程/资源/秘密/审核策略槽和
-  默认配置文件）、`<execution-request>`、`<execution-result>`、
-  `<execution-backend>` 生命周期/操作泛型，以及
-  `<function-execution-backend>` 适配器。 `execute :around` 强制执行允许的
+  默认配置文件）、`execution-request`、`execution-result`、
+  `execution-backend` 生命周期/操作泛型，以及
+  `function-execution-backend` 适配器。 `execute :around` 强制执行允许的
   安全决策、配置文件操作津贴、后端操作支持、
   任何后端主要方法运行之前的运行状态和可用性，因此
-  后端无法自行授权。 `<execution-service>`寄存器
+  后端无法自行授权。 `execution-service`寄存器
   后端，选择并自动启动它们，评估/组合安全决策
   针对服务经理（限制性决策失败关闭），提供
   health/close 生命周期，并通过内核上下文安装。
 - 添加`ailh-tools`对安全性和执行核心的依赖。
-  `<tool-executor>`/`<tool-execution-context>`携带显式安全管理器，
+  `tool-executor`/`tool-execution-context`携带显式安全管理器，
   安全决策和执行服务领域； `security-policy-denied`
   子类 `tool-permission-denied` 并附有决定。工具
   管道在预执行挂钩后评估 `:tool-call` 策略决策
@@ -3346,23 +3346,23 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 
 - 仅根据主系统、平台添加`ailh-persistence`，
   代理和会话（无控制/运行时/编排依赖性）。它定义了
-  `<persistent-entity>`/`<persistent-record>`, `<state-repository>` 与
+  `persistent-entity`/`persistent-record`, `state-repository` 与
   乐观并发（`expected-version`、版本转换、过滤器、
   列表/删除/恢复），以及内存/文件 S 表达式实现
   `call-with-transaction`和`persist-state`。
-- 定义`<persistent-event>`和`<event-store>`泛型（`append-event`，
+- 定义`persistent-event`和`event-store`泛型（`append-event`，
   `get-event`、`query-events`、`get-event-position`、`replay-events`、
   `verify-event-chain`) 具有每个聚合的连续序列、事件 ID 和
   幂等键重复数据删除、查询/重放过滤器和链验证。
-  `<memory-event-store>`提供参考实现。
-  `<session-event-store>` 通过编写来适应现有的`<session-backend>`
+  `memory-event-store`提供参考实现。
+  `session-event-store` 通过编写来适应现有的`session-backend`
   带有源 `"persistence"` 的标准 `:persistence-event` 扩展事件
   并在禁用恢复的情况下打开句柄，因此现有的会话格式，
   读者和重播保持兼容；不安全的聚合 ID 确定性映射
   到安全会话 ID。
-- 定义检查点（`<agent-checkpoint>`，带有有效负载哈希、模式/运行时
+- 定义检查点（`agent-checkpoint`，带有有效负载哈希、模式/运行时
   版本、定义快照参考、状态和失效）以及
-  不可变的定义快照（带有内容哈希的`<definition-snapshot>`，
+  不可变的定义快照（带有内容哈希的`definition-snapshot`，
   规范化内容、依赖关系和冲突检测）与内存/文件
   存储、验证、最新/恢复/无效操作以及回退到
   当最新的检查点无效或引用缺失时，之前的有效检查点
@@ -3370,12 +3370,12 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 - 定义事务发件箱/收件箱、幂等性记录（`idempotency-begin`、
   `complete`、`fail`、`call-with-idempotency`，带结果重播、哈希冲突、
   运行/未知抑制、失败重试和过期）、协调
-  记录和基于证据的决策。 `<persistence-service>` 捆绑
+  记录和基于证据的决策。 `persistence-service` 捆绑
 存储并提供 `commit-state-transition` 乐观状态写入，
   事件追加、发件箱排队和失败时回滚。
 - 与所有者/纪元/一起定义恢复策略、候选者/结果、运行时租约
   过期和屏蔽（`acquire`、`renew`、`release`、`runtime-lease-valid-p`），
-  以及扫描会话日志、事件存储和状态的 `<recovery-manager>`
+  以及扫描会话日志、事件存储和状态的 `recovery-manager`
   未完成的代理运行、任务、工作流程和批准的存储库；
   选择/恢复检查点；记录尝试和恢复事件；和
   执行恢复而不重新执行不确定的工具副作用（合成
@@ -3429,14 +3429,14 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   `turn-limit`、`:paused` 阶段和 `:initial-turn` 循环/恢复支持。
 - 添加`ailh-agent-lifecycle`仅取决于主要、平台、IR、LLM、
   代理、会话和持久性。它定义了不可变/版本化
-  `<agent-definition>` 具有标准化内容/数据序列化的记录，
-  内容哈希值和快照 ID； `<agent-registry>`定义发现
-  （每个 ID 最新、功能/任务过滤器）； `<agent-instance>` 和 `<agent-run>`
+  `agent-definition` 具有标准化内容/数据序列化的记录，
+  内容哈希值和快照 ID； `agent-registry`定义发现
+  （每个 ID 最新、功能/任务过滤器）； `agent-instance` 和 `agent-run`
   具有显式转换表、历史记录和数据往返的记录。
-- 添加`<agent-middleware>`标准化/排序（顺序、名称、原始索引）
-  和确定性`run-agent-middleware-chain`；定义`<agent-scheduler>`
+- 添加`agent-middleware`标准化/排序（顺序、名称、原始索引）
+  和确定性`run-agent-middleware-chain`；定义`agent-scheduler`
   泛型加上同步参考调度程序和 `run-with-agent-scheduler`。
-  添加`<agent-manager>`绑定注册表、持久化服务、调度程序、
+  添加`agent-manager`绑定注册表、持久化服务、调度程序、
   中间件和代理构建器一起。它保留定义快照，
   状态记录和运行事件，公开创建/初始化/运行/暂停/恢复/
   检查点/恢复操作，并在期间恢复定义快照
@@ -3454,7 +3454,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   失败。服务定义带有点数字合同版本。
   管理插件存储序列化、原因/医生诊断以及
   `plugin-store-upgrade` 公开新的元数据/操作。
-- 添加运行时能力注册表和`<runtime-capability-plugin>`
+- 添加运行时能力注册表和`runtime-capability-plugin`
   `ailh-runtime`。功能通过版本化合约进行注册
   和上下文注入的工厂/值；功能插件注册于
   启动、停止时取消注册并报告运行状况。 `register-default-runtime-
@@ -3506,30 +3506,30 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 **决定：**
 
 - 将编排分解为重点模块：
-  - `budget.lisp`: `<orchestration-budget>` 具有线程安全资源限制
+  - `budget.lisp`: `orchestration-budget` 具有线程安全资源限制
     (`:turns`、`:tool-calls`、`:tokens`)、超时/截止日期继承、
     祖先传播的用法，`charge-budget`/`check-budget`，并且可移植
     快照。
-  - `agent-registry.lisp`：不可变版本的`<agent-descriptor>`记录
+  - `agent-registry.lisp`：不可变版本的`agent-descriptor`记录
     （功能、支持的任务、提供者/模型/工具提示、内容哈希）
     以及具有最新版本查找和功能/任务的线程安全注册表
     发现。
-  - `message.lisp`：`<orchestration-message>`协议记录加
-    `<message-router>` 使用收件人/发件人/种类模式发布/订阅，
+  - `message.lisp`：`orchestration-message`协议记录加
+    `message-router` 使用收件人/发件人/种类模式发布/订阅，
     有界历史记录、序列/时间戳标记和每个处理程序错误
 隔离。
-  - `handoff.lisp`：不可变的`<delegation-context>`深度链
-    `delegation-depth-exceeded`、`<handoff-request>`状态机
+  - `handoff.lisp`：不可变的`delegation-context`深度链
+    `delegation-depth-exceeded`、`handoff-request`状态机
     (`:requested`/`:accepted`/`:rejected`/`:completed`/`:failed`/`:cancelled`),
     描述符路由`request-handoff`，以及持久的切换投影。
-  - `scheduler.lisp`：`<orchestration-scheduler>` 准备任务计划
+  - `scheduler.lisp`：`orchestration-scheduler` 准备任务计划
     先进先出/优先级策略，有界并发（通过平台并行回调
     线程（如果可用）、任务状态更新和波形/任务图运行程序。
-  - `supervisor.lisp`: `<supervisor>`/`<supervisor-child>` 带代表团
+  - `supervisor.lisp`: `supervisor`/`supervisor-child` 带代表团
     深度限制、子预算、取消令牌、持久子生命周期
     事件、子执行、递归取消传播、投影、
     和恢复/恢复。
-  - `coordinator.lisp`：`<orchestration-coordinator>`绑定任务商店，
+  - `coordinator.lisp`：`orchestration-coordinator`绑定任务商店，
     描述符注册表、调度程序、消息路由器、主管、根预算、
     并一起交接；描述符调度创建切换；任务和根
     取消通过相关任务、切换和主管传播
@@ -3538,12 +3538,12 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
     `product-runtime.lisp` 的投影功能和分割 M23 模型工具
     包装成计划/子代理/工作流程/作业任务模块。
 - 引入版本化工作流程图以及（而不是替换）现有的工作流程图
-  顺序`<workflow>` API：
-  - `<workflow-activity>`支持`:agent`、`:handler`、`:timer`、`:signal`、
+  顺序`workflow` API：
+  - `workflow-activity`支持`:agent`、`:handler`、`:timer`、`:signal`、
     以及`:approval`种具有DAG依赖性、分支条件、输出
     解析器、重试尝试/延迟/谓词、超时、补偿挂钩和
     技能/回合元数据。
-  - `<workflow-version>` 验证独特的活动、已知的依赖关系，以及
+  - `workflow-version` 验证独特的活动、已知的依赖关系，以及
     循环 (`workflow-activity-cycle`)，计算内容哈希，并固定
     多版本注册表中的身份/版本/哈希。
   - `workflow-version-activity.lisp`/`workflow-version-run.lisp`执行
@@ -3595,10 +3595,10 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 
 - 添加`selection.lisp`作为编排端选择策略接缝：
   `evaluate-agent-selection-security` 将代理选择变成
-  `:agent-dispatch` `<security-request>`（代理 ID 作为资源、任务/主体
+  `:agent-dispatch` `security-request`（代理 ID 作为资源、任务/主体
   包括元数据）和 `authorize-agent-selection` 映射不允许的策略
   `agent-selection-denied` 的决策以及决策和被拒绝的 ID。
-- 添加具有每个代理限制的线程安全`<coordination-budget-feedback>`
+- 添加具有每个代理限制的线程安全`coordination-budget-feedback`
   (`:turns`/`:tool-calls`/`:tokens`)，记录使用情况和负载、耗尽情况
   检查和便携式快照。协调器和策略过滤器已耗尽
   候选人，按负载排序，并记录有关计划任务的政策决策。
@@ -3641,7 +3641,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 
 **决定：**
 
-- 添加 `src/execution/security/capability.lisp` 和 `<capability>` 并
+- 添加 `src/execution/security/capability.lisp` 和 `capability` 并
   `make-capability`、`issue-capability`、`register-capability`、
   `find-capability`、`list-capabilities`、`validate-capability`、
   `effective-capabilities`、`revoke-capability`、`delegate-capability`。
@@ -3656,13 +3656,13 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   验证功能令牌（需要注册才能执行服务）
   政策评估之前；能力失败标志着结构化条件。
 - 添加`src/execution/execution-core/ledger.lisp`，线程安全
-  `<execution-usage-ledger>`，标准资源键（包括
+  `execution-usage-ledger`，标准资源键（包括
   `:executions`、`:turns`、`:tool-calls`、`:tokens`、CPU/墙壁/内存/磁盘/
   输出/网络/进程/工件指标），每个后端/默认限制，
   每个后端/委托人/代理归因，有界序列编号记录，
   全资源预检录音（`execution-budget-exceeded`），检查/
   保留助手、快照/数据/来自数据/重置和 `execution-result-usage`
-  提取。 `<execution-service>`拥有账本，预先检查执行预算，
+  提取。 `execution-service`拥有账本，预先检查执行预算，
   记录实际结果使用情况，并附上`:execution-backend-id`，
   `:execution-usage` 和 `:execution-usage-sequence` 元数据到结果。
 - 将 RFC-0005 选择/预算反馈连接到分类帐使用情况：
@@ -3702,7 +3702,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   评估父主体的`:capability-delegate`并且
   通过经理的政策为目标主体提供`:capability-grant`
   和信号`capability-delegation-denied`携带否认
-  `<policy-decision>`（`capability-delegation-denied-decision`）。代表团
+  `policy-decision`（`capability-delegation-denied-decision`）。代表团
   继承父撤销策略，支持`:session-id`/`:task-id`/
   `:agent-id` 便利性约束（也关于制造/发行），
   `capability-constraint` 作为读者。
@@ -3710,12 +3710,12 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   `:cancel-active`, `:terminate-active`) 与 `revoke-capability` 接受
   每次调用覆盖和 `register-capability-revocation-listener`/
   状态提交后`unregister-capability-revocation-listener`通知`(capability policy
-  reason)`。 `<execution-service>` 安装一个监听器
+  reason)`。 `execution-service` 安装一个监听器
   调用 new `execution-service-cancel-capability`，调用后端
   用于匹配活动请求的`cancel-execution`/`terminate-execution`钩子
   并隔离每个后端的错误。
 - 添加账本预留：`execution-usage-ledger-reserve` 原子检查
-  并创建一个待处理的 `<execution-reservation>` ，其使用计数
+  并创建一个待处理的 `execution-reservation` ，其使用计数
   有效的预算（已承诺的预算和待定的预算）； `execution-usage-ledger-commit`
 删除保留并自动记录实际使用情况（拒绝
   超出预算的实际值，无需记录，返回更新的使用情况和记录
@@ -3723,7 +3723,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   预订可检查（`execution-usage-ledger-reserved-usage`，
   `execution-usage-ledger-reservations`）并包含在快照中但仍保留
   恢复过程中短暂的。
-- 跟踪 `<execution-service>` 中的活跃执行情况
+- 跟踪 `execution-service` 中的活跃执行情况
   (`execution-service-active-executions`)，在后端保留/提交
   执行（在后端错误时尽力提交一次执行），附加
   结果元数据，并强制合并配置文件/请求`:resource-limits`
@@ -3731,7 +3731,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   资源限制条目被验证为关键字/非负实数对。
   函数后端测量挂钟持续时间并附加 `:wall-clock-time`；
   本地进程处理程序报告持续时间，`:process-count`，以及
-  `:output-bytes`； `<execution-result>` 获得开始/完成/持续时间字段。
+  `:output-bytes`； `execution-result` 获得开始/完成/持续时间字段。
 
 **后果：**
 
@@ -3765,7 +3765,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   (`:L0`–`:L5`)，标准后端能力描述符
   （`backend-declared-isolation-level`、`backend-declared-resource-enforcement`、
   `backend-enforces-resource-p`、`backend-isolation-descriptor`、
-  `backend-supports-isolation-level-p`）和`<execution-isolation-plan>`。
+  `backend-supports-isolation-level-p`）和`execution-isolation-plan`。
   `prepare-execution-isolation`是一个通用的后端钩子；默认方法
   将有效的配置文件/请求限制分为后端强制执行和
 服务强制团体。 `validate-execution-isolation` 未能关闭
@@ -3775,24 +3775,24 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   必需但不受支持。 `execute-with-service` 将计划附加到
   通过 `copy-execution-request` 的后端请求，发出隔离元数据
   结果，并保留执行后限制检查作为纵深防御。
-- 通过 RFC 添加 `src/execution/execution-core/container.lisp`: `<container-profile>`
+- 通过 RFC 添加 `src/execution/execution-core/container.lisp`: `container-profile`
   安全默认值（非 root、只读 root、受限只读挂载、
   网络白名单、CPU/内存/PID/FD/磁盘/超时限制、安全功能、
   seccomp/AppArmor、摘要固定）和 `validate-container-profile` 信令
-  `container-security-violation`。 `<container-driver>` 是运行时适配器
-  与功能/不可用实现的边界。 `<container-execution-backend>`
+  `container-security-violation`。 `container-driver` 是运行时适配器
+  与功能/不可用实现的边界。 `container-execution-backend`
   声明 `:L3` 隔离和本机配额资源，拒绝请求覆盖
   安全敏感字段，将限制映射到驱动程序配置文件中，强制执行
   报告资源限制、跟踪活动容器并保证停止/删除
   清理。添加`make-container-sandbox-execution-profile`。
-- 添加`src/execution/execution-core/remote.lisp`：已验证`<remote-worker>`
-  身份和`<worker-registry>`（`register-worker`拒绝未经身份验证的
+- 添加`src/execution/execution-core/remote.lisp`：已验证`remote-worker`
+  身份和`worker-registry`（`register-worker`拒绝未经身份验证的
   或无指纹工人，`discover-workers`过滤操作/个人资料/健康状况，
-  容量检查），带有授权的版本 `<remote-execution-message>` 信封
+  容量检查），带有授权的版本 `remote-execution-message` 信封
   上下文/序列/时间戳验证/重放保护，确定性
   规范有效负载完整性摘要 (`remote-execution-payload-digest`)，
-  带有函数适配器的抽象`<remote-execution-channel>`，以及
-  `<remote-worker-execution-backend>`声明`:L5`远程隔离/原生
+  带有函数适配器的抽象`remote-execution-channel`，以及
+  `remote-worker-execution-backend`声明`:L5`远程隔离/原生
   配额。后端选择有能力的健康工人，派遣信任范围内的人员
   有效负载，验证worker/execution/protocol/auth/replay/integrity/artifact/
   状态/截止日期/幂等字段，拒绝重复的执行 ID、路由

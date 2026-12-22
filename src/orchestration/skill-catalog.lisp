@@ -15,7 +15,7 @@
       (:project 30)
       (otherwise 100))))
 
-(defclass <skill-layer> ()
+(defclass skill-layer ()
   ((name :initarg :name
          :reader skill-layer-name)
    (directory :initarg :directory
@@ -25,7 +25,7 @@
   (:documentation "One named skill discovery layer with deterministic override priority."))
 
 (defun make-skill-layer (&key name directory (priority nil priority-supplied-p))
-  "Create a validated <SKILL-LAYER>.
+  "Create a validated SKILL-LAYER.
 
 Standard layer priorities are :BUNDLED 0, :USER 10, :LOCAL 20, :PROJECT 30;
 unknown names default to 100 unless PRIORITY is supplied."
@@ -51,12 +51,12 @@ unknown names default to 100 unless PRIORITY is supplied."
       (unless (integerp effective-priority)
         (invalid (format nil "Skill layer priority must be an integer, got ~S."
                          effective-priority)))
-      (make-instance '<skill-layer>
+      (make-instance 'skill-layer
                      :name name
                      :directory effective-directory
                      :priority effective-priority))))
 
-(defclass <skill-catalog> ()
+(defclass skill-catalog ()
   ((layers :initform '()
            :accessor %skill-catalog-layers)
    (registry :initarg :registry
@@ -71,20 +71,20 @@ unknown names default to 100 unless PRIORITY is supplied."
   (:documentation "Layered, scoped skill catalog with revisioned visibility.
 
 Layers are scanned from highest priority to lowest when resolving duplicate
-skill ids. The catalog owns a <SKILL-REGISTRY> attached to its optional scope
+skill ids. The catalog owns a SKILL-REGISTRY attached to its optional scope
 and records the winning layer provenance per skill."))
 
 (defun make-skill-catalog (&key layers scope)
-  "Create an empty <SKILL-CATALOG>, optionally adding LAYERS and reloading."
-  (when (and scope (not (typep scope '<scope>)))
+  "Create an empty SKILL-CATALOG, optionally adding LAYERS and reloading."
+  (when (and scope (not (typep scope 'scope)))
     (error 'invalid-skill-layer
-           :reason (format nil "Skill catalog scope must be NIL or a <SCOPE>, got ~S."
+           :reason (format nil "Skill catalog scope must be NIL or a SCOPE, got ~S."
                            scope)))
-  (let ((catalog (make-instance '<skill-catalog>
+  (let ((catalog (make-instance 'skill-catalog
                                 :scope scope
                                 :registry (make-skill-registry :scope scope))))
     (dolist (layer layers catalog)
-      (check-type layer <skill-layer>)
+      (check-type layer skill-layer)
       (setf (%skill-catalog-layers catalog)
             (append (%skill-catalog-layers catalog) (list layer))))
     (setf (%skill-catalog-layers catalog)
@@ -96,23 +96,23 @@ and records the winning layer provenance per skill."))
 
 (defun skill-catalog-layers (catalog)
   "Return CATALOG's layers from lowest to highest priority."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (copy-list (%skill-catalog-layers catalog)))
 
 (defun skill-catalog-registry (catalog)
-  "Return CATALOG's current <SKILL-REGISTRY>."
-  (check-type catalog <skill-catalog>)
+  "Return CATALOG's current SKILL-REGISTRY."
+  (check-type catalog skill-catalog)
   (%skill-catalog-registry catalog))
 
 (defun skill-catalog-revision (catalog)
   "Return CATALOG's monotonic visibility revision."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (%skill-catalog-revision catalog))
 
 (defun skill-catalog-add-layer (catalog layer)
   "Add or replace LAYER by name, sort layers by priority, and return CATALOG."
-  (check-type catalog <skill-catalog>)
-  (check-type layer <skill-layer>)
+  (check-type catalog skill-catalog)
+  (check-type layer skill-layer)
   (setf (%skill-catalog-layers catalog)
         (remove (skill-layer-name layer) (%skill-catalog-layers catalog)
                 :key #'skill-layer-name :test #'equal))
@@ -124,7 +124,7 @@ and records the winning layer provenance per skill."))
 
 (defun skill-catalog-remove-layer (catalog name)
   "Remove layer NAME from CATALOG, increment revision, and return CATALOG."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (let ((before (length (%skill-catalog-layers catalog))))
     (setf (%skill-catalog-layers catalog)
           (remove name (%skill-catalog-layers catalog)
@@ -138,7 +138,7 @@ and records the winning layer provenance per skill."))
 
 Higher-priority layers override lower-priority layers for the same skill id.
 Duplicate skill ids within a single layer signal DUPLICATE-SKILL."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (let ((winners (make-hash-table :test #'eq))
         (provenance (make-hash-table :test #'eq)))
     (dolist (layer (%skill-catalog-layers catalog))
@@ -163,7 +163,7 @@ Duplicate skill ids within a single layer signal DUPLICATE-SKILL."
 
 (defun skill-catalog-invalidate (catalog)
   "Invalidate CATALOG visibility state by incrementing its revision."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (incf (%skill-catalog-revision catalog))
   catalog)
 
@@ -181,12 +181,12 @@ Duplicate skill ids within a single layer signal DUPLICATE-SKILL."
 
 (defun skill-catalog-layer-of (catalog skill-id)
   "Return the winning layer name for SKILL-ID, or NIL."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (values (gethash skill-id (%skill-catalog-provenance catalog))))
 
 (defun render-skill-catalog (catalog)
   "Render the model-facing skill catalog summary (metadata only, lazy loading)."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (let ((skills (skill-catalog-skills catalog)))
     (with-output-to-string (stream)
       (format stream "Available skills (load full instructions with the skill tool):~%")
@@ -202,8 +202,8 @@ Duplicate skill ids within a single layer signal DUPLICATE-SKILL."
                             (skill-keywords skill))))))))
 
 (defun skill-catalog-message (catalog)
-  "Return a system <MESSAGE> containing the model-facing catalog summary."
-  (check-type catalog <skill-catalog>)
+  "Return a system MESSAGE containing the model-facing catalog summary."
+  (check-type catalog skill-catalog)
   (make-system-message (render-skill-catalog catalog)))
 
 (defun %skill-catalog-digest (catalog)
@@ -215,7 +215,7 @@ Duplicate skill ids within a single layer signal DUPLICATE-SKILL."
 (defun %latest-skill-catalog-instruction (target)
   (let ((found nil))
     (dolist (event (%orchestration-log-events target) found)
-      (when (and (typep event '<instruction-event>)
+      (when (and (typep event 'instruction-event)
                  (equal "skill-catalog" (instruction-event-source event)))
         (setf found event)))))
 
@@ -231,9 +231,9 @@ Duplicate skill ids within a single layer signal DUPLICATE-SKILL."
 (defun inject-skill-catalog (catalog target &key force)
   "Ensure TARGET (session log or handle) has the current model-facing catalog logged.
 
-Appends an <INSTRUCTION-EVENT> when missing/stale or FORCE is true, superseding
+Appends an INSTRUCTION-EVENT when missing/stale or FORCE is true, superseding
 the previous catalog instruction. Returns the current or newly appended event."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (let* ((latest (%latest-skill-catalog-instruction target))
          (digest (%skill-catalog-digest catalog))
          (current-p
@@ -267,7 +267,7 @@ the previous catalog instruction. Returns the current or newly appended event."
 ;;; Lazy skill loader tool
 
 (defun skill-loader-tool-definition ()
-  "Return the <TOOL-DEFINITION> for the lazy :SKILL loader tool."
+  "Return the TOOL-DEFINITION for the lazy :SKILL loader tool."
   (make-tool-definition
    :id :skill
    :description "Load skill instructions."
@@ -279,7 +279,7 @@ the previous catalog instruction. Returns the current or newly appended event."
 
 (defun skill-loader-handler (catalog)
   "Return a tool handler that lazily resolves a skill id from CATALOG."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (lambda (arguments execution-context)
     (declare (ignore execution-context))
     (let ((raw (getf arguments :id)))
@@ -298,9 +298,9 @@ the previous catalog instruction. Returns the current or newly appended event."
 
 (defun install-skill-loader (catalog registry &key scope)
   "Register the lazy :SKILL loader definition in REGISTRY and return the result."
-  (check-type catalog <skill-catalog>)
+  (check-type catalog skill-catalog)
   (tool-registry-register registry (skill-loader-tool-definition) :scope scope))
 
 (defun make-skill-loader-executor (catalog)
-  "Create a <TOOL-EXECUTOR> with the lazy :SKILL handler bound to CATALOG."
+  "Create a TOOL-EXECUTOR with the lazy :SKILL handler bound to CATALOG."
   (make-tool-executor :handlers (list :skill (skill-loader-handler catalog))))

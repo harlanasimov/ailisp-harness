@@ -14,7 +14,7 @@
       (and (symbolp value) value)
       (and (stringp value) (plusp (length value)))))
 
-(defclass <execution-request> ()
+(defclass execution-request ()
   ((id :initarg :id
        :initform nil
        :reader execution-request-id)
@@ -59,13 +59,13 @@
    (security-decision :initarg :security-decision
                       :initform nil
                       :accessor execution-request-security-decision))
-  (:documentation "Request passed to an <EXECUTION-BACKEND>.
+  (:documentation "Request passed to an EXECUTION-BACKEND.
 
-Every backend execution must carry an allowed <POLICY-DECISION>; requests built
+Every backend execution must carry an allowed POLICY-DECISION; requests built
 directly by callers remain inert until evaluated by a security manager or
 execution service."))
 
-(defmethod initialize-instance :after ((request <execution-request>) &key)
+(defmethod initialize-instance :after ((request execution-request) &key)
   (unless (or (execution-request-id request)
               (setf (slot-value request 'id) (gensym "EXECUTION-REQUEST-")))
     (%execution-invalid-request "Execution request id could not be generated."))
@@ -76,18 +76,18 @@ execution service."))
     (unless (or (null backend-id) (%valid-id-p backend-id))
       (%execution-invalid-request "Execution request backend-id must be NIL or a valid identifier.")))
   (let ((profile (execution-request-profile request)))
-    (unless (or (null profile) (typep profile '<execution-profile>))
-      (%execution-invalid-request "Execution request profile must be NIL or an <EXECUTION-PROFILE>.")))
+    (unless (or (null profile) (typep profile 'execution-profile))
+      (%execution-invalid-request "Execution request profile must be NIL or an EXECUTION-PROFILE.")))
   (unless (or (null (execution-request-parameters request))
               (%proper-plist-p (execution-request-parameters request)))
     (%execution-invalid-request "Execution request parameters must be NIL or a property list."))
   (let ((token (execution-request-capability-token request)))
     (unless (or (null token)
-                (typep token '<capability>)
+                (typep token 'capability)
                 (and (symbolp token) token)
                 (%non-empty-string-p token))
       (%execution-invalid-request
-       "Execution request capability-token must be NIL, a <CAPABILITY>, or a capability id.")))
+       "Execution request capability-token must be NIL, a CAPABILITY, or a capability id.")))
   (let ((tool-id (execution-request-tool-id request)))
     (unless (or (null tool-id) (and (symbolp tool-id) tool-id))
       (%execution-invalid-request "Execution request tool-id must be NIL or a non-nil symbol.")))
@@ -109,16 +109,16 @@ execution service."))
               (%proper-plist-p (execution-request-metadata request)))
     (%execution-invalid-request "Execution request metadata must be NIL or a property list."))
   (let ((decision (execution-request-security-decision request)))
-    (unless (or (null decision) (typep decision '<policy-decision>))
+    (unless (or (null decision) (typep decision 'policy-decision))
       (%execution-invalid-request
-       "Execution request security-decision must be NIL or a <POLICY-DECISION>."))))
+       "Execution request security-decision must be NIL or a POLICY-DECISION."))))
 
 (defun make-execution-request (&key id operation backend-id profile parameters context
                                     tool-id tool-call-id principal capability-token timeout
                                     resource-limits cancellation-token metadata
                                     security-decision)
-  "Create a validated <EXECUTION-REQUEST>."
-  (make-instance '<execution-request>
+  "Create a validated EXECUTION-REQUEST."
+  (make-instance 'execution-request
                  :id id
                  :operation operation
                  :backend-id backend-id
@@ -138,7 +138,7 @@ execution service."))
 (defun copy-execution-request (request &key profile metadata security-decision
                                                   resource-limits)
   "Return a copy of REQUEST, optionally replacing PROFILE, METADATA, decision, or limits."
-  (check-type request <execution-request>)
+  (check-type request execution-request)
   (make-execution-request
    :id (execution-request-id request)
    :operation (execution-request-operation request)
@@ -163,7 +163,7 @@ execution service."))
 
 (defun execution-request-data (request)
   "Return a safe plist representation of REQUEST."
-  (check-type request <execution-request>)
+  (check-type request execution-request)
   (list :id (execution-request-id request)
         :operation (execution-request-operation request)
         :backend-id (execution-request-backend-id request)
@@ -175,7 +175,7 @@ execution service."))
         :principal (let ((principal (execution-request-principal request)))
                      (and principal (security-principal-id principal)))
         :capability-token (let ((token (execution-request-capability-token request)))
-                            (if (typep token '<capability>)
+                            (if (typep token 'capability)
                                 (capability-id token)
                                 token))
         :timeout (execution-request-timeout request)
@@ -184,7 +184,7 @@ execution service."))
         :security-decision (let ((decision (execution-request-security-decision request)))
                              (and decision (policy-decision-data decision)))))
 
-(defclass <execution-result> ()
+(defclass execution-result ()
   ((execution-id :initarg :execution-id
                  :initform nil
                  :reader execution-result-execution-id)
@@ -235,7 +235,7 @@ execution service."))
 STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
 :INDETERMINATE, or :RUNNING."))
 
-(defmethod initialize-instance :after ((result <execution-result>) &key)
+(defmethod initialize-instance :after ((result execution-result) &key)
   (unless (member (execution-result-status result)
                   '(:completed :failed :cancelled :timed-out :rejected
                     :indeterminate :running)
@@ -280,8 +280,8 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
                                    (stdout "") (stderr "") stdout-truncated-p
                                    stderr-truncated-p value condition started-at
                                    completed-at duration resource-usage metadata)
-  "Create a validated <EXECUTION-RESULT>."
-  (make-instance '<execution-result>
+  "Create a validated EXECUTION-RESULT."
+  (make-instance 'execution-result
                  :execution-id execution-id
                  :backend-id backend-id
                  :status status
@@ -299,9 +299,9 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
                  :metadata metadata))
 
 (defun coerce-execution-result (value request &key backend-id)
-  "Coerce backend handler VALUE into an <EXECUTION-RESULT>."
+  "Coerce backend handler VALUE into an EXECUTION-RESULT."
   (cond
-    ((typep value '<execution-result>) value)
+    ((typep value 'execution-result) value)
     ((and (listp value)
           (handler-case (progn (length value) t)
             (type-error () nil))
@@ -335,7 +335,7 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
 (defun copy-execution-result (result &key metadata resource-usage
                                               started-at completed-at duration)
   "Return a copy of RESULT, optionally replacing metadata, usage, or timing."
-  (check-type result <execution-result>)
+  (check-type result execution-result)
   (make-execution-result
    :execution-id (execution-result-execution-id result)
    :backend-id (execution-result-backend-id result)
@@ -357,14 +357,14 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
 
 (defun execution-result-success-p (result)
   "Return true when RESULT completed successfully with no nonzero exit code."
-  (check-type result <execution-result>)
+  (check-type result execution-result)
   (and (eq (execution-result-status result) :completed)
        (let ((exit-code (execution-result-exit-code result)))
          (or (null exit-code) (zerop exit-code)))))
 
 (defun execution-result-data (result)
   "Return a safe plist representation of RESULT."
-  (check-type result <execution-result>)
+  (check-type result execution-result)
   (list :execution-id (execution-result-execution-id result)
         :backend-id (execution-result-backend-id result)
         :status (execution-result-status result)

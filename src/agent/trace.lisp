@@ -1,6 +1,6 @@
 (in-package #:ailh-agent)
 
-(defclass <agent-step> ()
+(defclass agent-step ()
   ((index :initarg :index
           :initform 0
           :accessor agent-step-index)
@@ -16,7 +16,7 @@
               :reader agent-step-condition))
   (:documentation "Base class for structured agent execution steps."))
 
-(defmethod initialize-instance :after ((step <agent-step>) &key)
+(defmethod initialize-instance :after ((step agent-step) &key)
   (let ((turn (agent-step-turn step))
         (kind (agent-step-kind step))
         (status (agent-step-status step))
@@ -37,7 +37,7 @@
              :reason (format nil "Step condition must be NIL or an error condition, got ~S."
                              condition)))))
 
-(defclass <model-step> (<agent-step>)
+(defclass model-step (agent-step)
   ((request :initarg :request
             :initform nil
             :reader model-step-request)
@@ -47,13 +47,13 @@
   (:documentation "Trace step for one model completion call."))
 
 (defun make-model-step (&key turn request response (status :ok) condition)
-  "Create a <MODEL-STEP> with kind :MODEL-CALL."
+  "Create a MODEL-STEP with kind :MODEL-CALL."
   (check-type status (member :ok :error :cancelled :unknown))
-  (unless (or (null response) (typep response '<completion-response>))
+  (unless (or (null response) (typep response 'completion-response))
     (error 'invalid-agent-configuration
-           :reason (format nil "Model step response must be NIL or a <COMPLETION-RESPONSE>, got ~S."
+           :reason (format nil "Model step response must be NIL or a COMPLETION-RESPONSE, got ~S."
                            response)))
-  (make-instance '<model-step>
+  (make-instance 'model-step
                  :kind :model-call
                  :turn turn
                  :request request
@@ -61,7 +61,7 @@
                  :status status
                  :condition condition))
 
-(defclass <tool-step> (<agent-step>)
+(defclass tool-step (agent-step)
   ((tool-call :initarg :tool-call
               :reader tool-step-tool-call)
    (arguments :initarg :arguments
@@ -73,13 +73,13 @@
   (:documentation "Trace step for one tool invocation and its observation."))
 
 (defun make-tool-step (&key turn tool-call arguments result (status :ok) condition)
-  "Create a <TOOL-STEP> with kind :TOOL-CALL."
+  "Create a TOOL-STEP with kind :TOOL-CALL."
   (check-type status (member :ok :error :cancelled :unknown))
-  (check-type tool-call <tool-call>)
+  (check-type tool-call tool-call)
   (unless (or (null result) (stringp result))
     (error 'invalid-agent-configuration
            :reason (format nil "Tool step result must be NIL or a string, got ~S." result)))
-  (make-instance '<tool-step>
+  (make-instance 'tool-step
                  :kind :tool-call
                  :turn turn
                  :tool-call tool-call
@@ -136,7 +136,7 @@
                                      (getf builder :result-condition))))))
 
 (defun %session-log-project-steps (log)
-  (check-type log <session-log>)
+  (check-type log session-log)
   (let ((builders (make-hash-table :test #'equal))
         (steps '()))
     (flet ((add-step (step)
@@ -144,7 +144,7 @@
              (push step steps)))
       (dolist (event (session-log-events log))
         (cond
-          ((typep event '<step-start-event>)
+          ((typep event 'step-start-event)
            (let ((key (%trace-event-key event)))
              (%trace-builder-put
               builders key
@@ -158,7 +158,7 @@
                     :attempt-status nil
                     :attempt-response nil
                     :attempt-condition nil))))
-          ((typep event '<assistant-attempt-end-event>)
+          ((typep event 'assistant-attempt-end-event)
            (%trace-builder-update
             builders (%trace-event-key event)
             (lambda (builder)
@@ -175,7 +175,7 @@
                          (getf builder :attempt-condition)
                          (assistant-attempt-end-event-condition event)))))
               builder)))
-          ((typep event '<tool-call-event>)
+          ((typep event 'tool-call-event)
            (%trace-builder-update
             builders (%trace-event-key event)
             (lambda (builder)
@@ -185,7 +185,7 @@
                       (getf builder :tool-call-id) (tool-call-id call)
                       (getf builder :tool-name) (tool-call-name call)))
               builder)))
-          ((typep event '<permission-event>)
+          ((typep event 'permission-event)
            (%trace-builder-update
             builders (%trace-event-key event)
             (lambda (builder)
@@ -194,7 +194,7 @@
                     (getf builder :tool-name)
                     (permission-event-tool-id event))
               builder)))
-          ((typep event '<approval-event>)
+          ((typep event 'approval-event)
            (%trace-builder-update
             builders (%trace-event-key event)
             (lambda (builder)
@@ -203,7 +203,7 @@
                     (getf builder :tool-name)
                     (approval-event-tool-id event))
               builder)))
-          ((typep event '<tool-intent-event>)
+          ((typep event 'tool-intent-event)
            (%trace-builder-update
             builders (%trace-event-key event)
             (lambda (builder)
@@ -212,7 +212,7 @@
                     (getf builder :tool-name)
                     (tool-intent-event-tool-id event))
               builder)))
-          ((typep event '<tool-result-event>)
+          ((typep event 'tool-result-event)
            (%trace-builder-update
             builders (%trace-event-key event)
             (lambda (builder)
@@ -225,7 +225,7 @@
                     (getf builder :tool-name)
                     (tool-result-event-tool-name event))
               builder)))
-          ((typep event '<step-end-event>)
+          ((typep event 'step-end-event)
            (let* ((key (%trace-event-key event))
                   (builder (gethash key builders)))
              (when builder
@@ -238,7 +238,7 @@
                (remhash key builders)))))))
     (nreverse steps)))
 
-(defclass <agent-trace> ()
+(defclass agent-trace-log ()
   ((steps :initform (make-array 0 :adjustable t :fill-pointer 0)
           :reader %agent-trace-steps)
    (event-log :initarg :event-log
@@ -246,23 +246,23 @@
               :accessor %agent-trace-event-log))
   (:documentation "Chronological structured trace of agent model and tool steps.
 
-When attached to a <SESSION-LOG>, AGENT-TRACE-STEPS is projected from events.
+When attached to a SESSION-LOG, AGENT-TRACE-STEPS is projected from events.
 Standalone traces retain the local step vector."))
 
 (defun make-agent-trace (&key event-log)
-  "Create an empty <AGENT-TRACE>, optionally projected from EVENT-LOG."
+  "Create an empty AGENT-TRACE-LOG, optionally projected from EVENT-LOG."
   (when event-log
-    (check-type event-log <session-log>))
-  (make-instance '<agent-trace> :event-log event-log))
+    (check-type event-log session-log))
+  (make-instance 'agent-trace-log :event-log event-log))
 
 (defun session-log-project-trace (log)
-  "Project LOG into a fresh <AGENT-TRACE> of model and tool steps."
-  (check-type log <session-log>)
-  (let ((trace (make-instance '<agent-trace>)))
+  "Project LOG into a fresh AGENT-TRACE-LOG of model and tool steps."
+  (check-type log session-log)
+  (let ((trace (make-instance 'agent-trace-log)))
     (dolist (step (%session-log-project-steps log) trace)
       (vector-push-extend step (%agent-trace-steps trace)))))
 
-(defclass <session-log-replay> ()
+(defclass session-log-replay ()
   ((log :initarg :log
         :reader %session-log-replay-log)
    (conversation :initarg :conversation
@@ -272,26 +272,26 @@ Standalone traces retain the local step vector."))
   (:documentation "Reconstructed conversation and trace derived from a session log."))
 
 (defun replay-session-log (log)
-  "Replay LOG into a fresh <SESSION-LOG-REPLAY> with derived conversation and trace."
-  (check-type log <session-log>)
-  (make-instance '<session-log-replay>
+  "Replay LOG into a fresh SESSION-LOG-REPLAY with derived conversation and trace."
+  (check-type log session-log)
+  (make-instance 'session-log-replay
                  :log log
                  :conversation (session-log-conversation log)
                  :trace (session-log-project-trace log)))
 
 (defun session-log-replay-log (replay)
   "Return the source log of REPLAY."
-  (check-type replay <session-log-replay>)
+  (check-type replay session-log-replay)
   (%session-log-replay-log replay))
 
 (defun session-log-replay-conversation (replay)
-  "Return REPLAY's reconstructed <CONVERSATION>."
-  (check-type replay <session-log-replay>)
+  "Return REPLAY's reconstructed CONVERSATION."
+  (check-type replay session-log-replay)
   (%session-log-replay-conversation replay))
 
 (defun session-log-replay-trace (replay)
-  "Return REPLAY's reconstructed <AGENT-TRACE>."
-  (check-type replay <session-log-replay>)
+  "Return REPLAY's reconstructed AGENT-TRACE-LOG."
+  (check-type replay session-log-replay)
   (%session-log-replay-trace replay))
 
 (defun %next-trace-step-number-for-turn (log turn)
@@ -307,7 +307,7 @@ Standalone traces retain the local step vector."))
          (status (agent-step-status step))
          (condition (agent-step-condition step)))
     (cond
-      ((typep step '<model-step>)
+      ((typep step 'model-step)
        (session-log-append
         log
         (make-step-start-event :turn turn :step step-number :kind :model
@@ -352,7 +352,7 @@ Standalone traces retain the local step vector."))
         log
         (make-step-end-event :turn turn :step step-number :kind :model
                              :status status :condition condition)))
-      ((typep step '<tool-step>)
+      ((typep step 'tool-step)
        (let* ((call (tool-step-tool-call step))
               (arguments (tool-step-arguments step))
               (call-id (tool-call-id call))
@@ -395,8 +395,8 @@ Standalone traces retain the local step vector."))
 
 For event-backed traces STEP is translated into session events so the trace
 projection remains the source of truth."
-  (check-type trace <agent-trace>)
-  (check-type step <agent-step>)
+  (check-type trace agent-trace-log)
+  (check-type step agent-step)
   (let ((log (%agent-trace-event-log trace)))
     (if log
         (progn
@@ -410,7 +410,7 @@ projection remains the source of truth."
 
 (defun agent-trace-steps (trace)
   "Return TRACE's steps in chronological order as a fresh list."
-  (check-type trace <agent-trace>)
+  (check-type trace agent-trace-log)
   (let ((log (%agent-trace-event-log trace)))
     (if log
         (%session-log-project-steps log)
@@ -418,7 +418,7 @@ projection remains the source of truth."
 
 (defun agent-trace-length (trace)
   "Return the number of steps in TRACE."
-  (check-type trace <agent-trace>)
+  (check-type trace agent-trace-log)
   (length (agent-trace-steps trace)))
 
 (defun agent-trace-clear (trace)
@@ -426,7 +426,7 @@ projection remains the source of truth."
 
 Event-backed traces are append-only; clearing them signals
 INVALID-AGENT-CONFIGURATION."
-  (check-type trace <agent-trace>)
+  (check-type trace agent-trace-log)
   (when (%agent-trace-event-log trace)
     (error 'invalid-agent-configuration
            :reason "Cannot clear an event-backed agent trace."))

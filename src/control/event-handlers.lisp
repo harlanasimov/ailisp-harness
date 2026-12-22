@@ -152,7 +152,7 @@
                      :attempt attempt)))
     (handler-case
         (cond
-          ((typep event '<text-delta>)
+          ((typep event 'text-delta)
            (control-host-emit host :assistant.delta
                               (append base
                                       (list :kind :text-delta
@@ -160,7 +160,7 @@
                                             :block-index (text-delta-block-index event)
                                             :index (stream-event-index event)
                                             :elapsed-seconds (stream-event-elapsed-seconds event)))))
-          ((typep event '<reasoning-delta>)
+          ((typep event 'reasoning-delta)
            (control-host-emit host :assistant.delta
                               (append base
                                       (list :kind :reasoning-delta
@@ -168,7 +168,7 @@
                                             :block-index (reasoning-delta-block-index event)
                                             :index (stream-event-index event)
                                             :elapsed-seconds (stream-event-elapsed-seconds event)))))
-          ((typep event '<tool-call-delta>)
+          ((typep event 'tool-call-delta)
            (control-host-emit host :assistant.tool-call-delta
                               (append base
                                       (list :block-index (tool-call-delta-block-index event)
@@ -177,7 +177,7 @@
                                             :arguments-delta (copy-tree (tool-call-delta-arguments-delta event))
                                             :index (stream-event-index event)
                                             :elapsed-seconds (stream-event-elapsed-seconds event)))))
-          ((typep event '<usage-event>)
+          ((typep event 'usage-event)
            (let* ((usage (usage-event-usage event))
                   (usage-data (%control-usage-data usage)))
              (when run
@@ -185,7 +185,7 @@
                  (%host-note-usage-locked run usage)))
              (control-host-emit host :assistant.usage
                                 (append base (list :usage usage-data)))))
-          ((typep event '<stream-finish>)
+          ((typep event 'stream-finish)
            (let* ((usage (stream-finish-usage event))
                   (usage-data (%control-usage-data usage))
                   (error (stream-finish-error event)))
@@ -204,12 +204,12 @@
              (control-host-emit host :step.finished
                                 (append base (list :kind :model
                                                    :finish-reason (stream-finish-finish-reason event))))))
-          ((typep event '<block-start>)
+          ((typep event 'block-start)
            (control-host-emit host :assistant.block
                               (append base (list :phase :start
                                                  :block-index (block-start-block-index event)
                                                  :block-type (block-start-block-type event)))))
-          ((typep event '<block-end>)
+          ((typep event 'block-end)
            (control-host-emit host :assistant.block
                               (append base (list :phase :end
                                                  :block-index (block-end-block-index event)

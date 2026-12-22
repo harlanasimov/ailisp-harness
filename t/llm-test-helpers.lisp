@@ -17,16 +17,16 @@
 (defun approx= (first second &optional (epsilon 1d-9))
   (< (abs (- first second)) epsilon))
 
-(defclass <bad-complete-provider> (<llm-provider>)
+(defclass bad-complete-provider (llm-provider)
   ())
 
-(defmethod provider-complete ((provider <bad-complete-provider>) request)
+(defmethod provider-complete ((provider bad-complete-provider) request)
   (declare (ignore provider request))
   42)
 
-(defclass <bad-stream-provider> (<llm-provider>)
+(defclass bad-stream-provider (llm-provider)
   ())
 
-(defmethod provider-stream ((provider <bad-stream-provider>) request)
+(defmethod provider-stream ((provider bad-stream-provider) request)
   (declare (ignore provider request))
   42)

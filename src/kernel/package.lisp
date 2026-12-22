@@ -13,7 +13,7 @@ introspection, diagnostics, and plugin loading.")
    #:ailisp-harness-version-string
    #:ailisp-harness-runtime-info
    ;; Kernel
-   #:<kernel>
+   #:kernel
    #:make-kernel
    #:kernel-context
    #:kernel-state
@@ -32,7 +32,7 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-observers
    #:kernel-observer-errors
    ;; Plugin protocol
-   #:<plugin>
+   #:plugin
    #:plugin-id
    #:plugin-name
    #:plugin-version
@@ -64,7 +64,7 @@ introspection, diagnostics, and plugin loading.")
    ;; Plugin configuration
    #:make-config-spec
    ;; Context
-   #:<context>
+   #:context
    #:make-context
    #:context-set
    #:context-get
@@ -74,32 +74,32 @@ introspection, diagnostics, and plugin loading.")
    ;; Versions
    #:compare-versions
    ;; Lifecycle events
-   #:<lifecycle-event>
+   #:lifecycle-event
    #:lifecycle-event-type
    #:lifecycle-event-kernel
    #:lifecycle-event-plugin
    #:lifecycle-event-plugin-id
    #:lifecycle-event-condition
    #:observe-lifecycle-event
-   #:<recording-observer>
+   #:recording-observer
    #:make-recording-observer
    #:recording-observer-events
    #:recording-observer-clear
    ;; Diagnostics
    #:+diagnostics-context-key+
-   #:<diagnostics-sink>
+   #:diagnostics-sink
    #:diagnostics-write
-   #:<null-diagnostics>
-   #:<stream-diagnostics>
+   #:null-diagnostics
+   #:stream-diagnostics
    #:diagnostics-stream
-   #:<recording-diagnostics>
+   #:recording-diagnostics
    #:make-recording-diagnostics
    #:recording-diagnostics-entries
    #:recording-diagnostics-clear
    #:diagnostics-emit
    ;; Introspection
-   #:<plugin-info>
    #:plugin-info
+   #:make-plugin-info
    #:plugin-info-id
    #:plugin-info-name
    #:plugin-info-version
@@ -109,8 +109,8 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-info-version-requirements
    #:plugin-info-config
    #:plugin-info-class-name
-   #:<kernel-snapshot>
    #:kernel-snapshot
+   #:make-kernel-snapshot
    #:kernel-snapshot-state
    #:kernel-snapshot-plugins
    #:kernel-snapshot-start-order
@@ -118,7 +118,7 @@ introspection, diagnostics, and plugin loading.")
    #:describe-plugin
    #:describe-kernel
    ;; Plugin descriptors, catalog, and loader
-   #:<plugin-descriptor>
+   #:plugin-descriptor
    #:make-plugin-descriptor
    #:plugin-descriptor-id
    #:plugin-descriptor-system
@@ -139,7 +139,7 @@ introspection, diagnostics, and plugin loading.")
    #:validate-plugin-bundle
    #:load-plugin-descriptor
    #:discover-plugin-descriptors
-   #:<plugin-catalog>
+   #:plugin-catalog
    #:make-plugin-catalog
    #:catalog-register-descriptor
    #:catalog-find-descriptor
@@ -149,7 +149,7 @@ introspection, diagnostics, and plugin loading.")
    #:catalog-load-plugin-system
    #:catalog-load-plugin
    ;; M14: effects, scopes, and active plugin context
-   #:<effect>
+   #:effect
    #:make-effect
    #:effect-dispose
    #:effect-disposed-p
@@ -158,7 +158,7 @@ introspection, diagnostics, and plugin loading.")
    #:effect-description
    #:effect-owner
    #:dispose-effects
-   #:<scope>
+   #:scope
    #:make-scope
    #:scope-name
    #:scope-parent
@@ -180,8 +180,8 @@ introspection, diagnostics, and plugin loading.")
    #:current-plugin-id
    #:current-plugin-scope
    ;; M14: named services
-   #:<service-definition>
-   #:<service-registry>
+   #:service-definition
+   #:service-registry
    #:make-service-registry
    #:service-registry-register
    #:service-registry-find
@@ -200,13 +200,13 @@ introspection, diagnostics, and plugin loading.")
    #:service-definition-owner
    #:service-definition-contract-version
    ;; M14: typed events and dispatch
-   #:<runtime-event>
+   #:runtime-event
    #:make-runtime-event
    #:runtime-event-type
    #:runtime-event-data
    #:runtime-event-source
    #:runtime-event-kernel
-   #:<event-context>
+   #:event-context
    #:event-context-event
    #:event-context-value
    #:event-context-results
@@ -216,14 +216,14 @@ introspection, diagnostics, and plugin loading.")
    #:event-context-kernel
    #:event-context-scope
    #:event-context-stop
-   #:<event-listener>
+   #:event-listener
    #:event-listener-type
    #:event-listener-handler
    #:event-listener-priority
    #:event-listener-once-p
    #:event-listener-scope
    #:event-listener-owner
-   #:<event-registry>
+   #:event-registry
    #:make-event-registry
    #:event-registry-register
    #:event-registry-listeners
@@ -234,12 +234,12 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-dispatch-event
    #:kernel-emit-event
    ;; M14: layered configuration
-   #:<config-layer>
+   #:config-layer
    #:make-config-layer
    #:config-layer-name
    #:config-layer-priority
    #:config-layer-values
-   #:<layered-config>
+   #:layered-config
    #:make-layered-config
    #:layered-config-layers
    #:layered-config-schema
@@ -265,7 +265,7 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-contribute
    #:plugin-provide-service
    #:plugin-listen-event
-   #:<plugin-transaction>
+   #:plugin-transaction
    #:plugin-transaction-operation
    #:plugin-transaction-plugin-id
    #:plugin-transaction-status

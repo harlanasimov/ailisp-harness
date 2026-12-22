@@ -1,6 +1,6 @@
 (in-package #:ailh-kernel)
 
-(defclass <effect> ()
+(defclass effect ()
   ((function :initarg :function
              :reader %effect-function)
    (description :initarg :description
@@ -23,7 +23,7 @@ repeated disposal is idempotent. A failing disposer records its condition and
 re-signals it; aggregators such as scope disposal collect failures."))
 
 (defun make-effect (function &key description owner)
-  "Create an <EFFECT> from FUNCTION.
+  "Create an EFFECT from FUNCTION.
 
 FUNCTION must be a function or fbound symbol. DESCRIPTION is optional
 human-readable metadata and OWNER is an optional symbol/string identifying the
@@ -40,19 +40,19 @@ contributor."
     (unless (or (null description) (stringp description))
       (error 'invalid-effect
              :reason "Effect description must be NIL or a string."))
-    (make-instance '<effect>
+    (make-instance 'effect
                    :function fn
                    :description description
                    :owner owner)))
 
 (defun effect-disposed-p (effect)
   "Return true when EFFECT has already been disposed or failed during disposal."
-  (check-type effect <effect>)
+  (check-type effect effect)
   (%effect-disposed-p effect))
 
 (defun effect-failed-p (effect)
   "Return true when EFFECT's disposer signaled an error."
-  (check-type effect <effect>)
+  (check-type effect effect)
   (%effect-failed-p effect))
 
 (defun effect-dispose (effect)
@@ -61,7 +61,7 @@ contributor."
 Signals INVALID-EFFECT for non-effects. Repeated calls are no-ops returning NIL.
 If the disposer signals, the error is recorded and re-signaled after marking
 the effect disposed and failed."
-  (check-type effect <effect>)
+  (check-type effect effect)
   (when (%effect-disposed-p effect)
     (return-from effect-dispose nil))
   (setf (%effect-disposed-p effect) t)

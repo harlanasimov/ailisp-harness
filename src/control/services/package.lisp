@@ -5,8 +5,8 @@
                 #:+ailisp-harness-version+
                 #:make-context
                 #:make-kernel
-                #:<kernel>
-                #:<context>
+                #:kernel
+                #:context
                 #:kernel-start
                 #:make-plugin-catalog
                 #:discover-plugin-descriptors
@@ -25,10 +25,10 @@
   (:import-from #:ailh-llm-providers
                 #:install-provider-from-config
                 #:install-model-routes-from-config
-                #:<routing-provider>
+                #:routing-provider
                 #:routing-provider-default-model)
   (:import-from #:ailh-session
-                #:<session-backend>
+                #:session-backend
                 #:make-memory-session-backend
                 #:make-file-session-backend
                 #:open-session-handle
@@ -47,7 +47,7 @@
                 #:estimate-request-tokens
                 #:context-budget-pressure)
   (:import-from #:ailh-attachments
-                #:<attachment-store>
+                #:attachment-store
                 #:attachment-error
                 #:attachment-id
                 #:attachment-kind
@@ -56,8 +56,8 @@
                 #:attachment-name
                 #:attachment-size
                 #:attachment-store-ingest-file
-                #:attachment->image-block
-                #:attachment->file-block)
+                #:attachment-to-image-block
+                #:attachment-to-file-block)
   (:import-from #:ailh-observability
                 #:make-otlp-exporter
                 #:otlp-export-session-handle
@@ -71,12 +71,12 @@
                 #:invalid-plugin-store
                 #:plugin-store-error
                 #:plugin-store-error-plugin-id
-                #:<profile-layer>
+                #:profile-layer
                 #:profile-layer-name
                 #:profile-layer-priority
                 #:profile-layer-source
                 #:profile-layer-values
-                #:<profile-composition>
+                #:profile-composition
                 #:profile-composition-layers
                 #:profile-composition-effective
                 #:profile-composition-path
@@ -94,7 +94,7 @@
                 #:profile-plugin-directories
                 #:profile-directory-value
                 #:default-plugin-directory
-                #:<plugin-store>
+                #:plugin-store
                 #:make-plugin-store
                 #:plugin-store-directory
                 #:plugin-store-directories
@@ -115,8 +115,8 @@
                 #:format-health-report
                 #:format-plugin-report)
   (:import-from #:ailh-runtime
-                #:<runtime>
-                #:<runtime-config>
+                #:runtime
+                #:runtime-configuration
                 #:make-runtime
                 #:make-runtime-config
                 #:runtime-config-from-profile-plist
@@ -155,7 +155,7 @@
                 #:project-todos
                 #:write-todos
                 #:make-todo-item
-                #:orchestration-session-state
+                #:orchestration-session-state-for
                 #:orchestration-session-job-manager
                 #:job-manager-find
                 #:job-manager-run-job
@@ -168,11 +168,11 @@
                 #:make-recovery-policy
                 #:default-recovery-policy)
   (:import-from #:ailh-control
-                #:<control-plane>
+                #:control-plane
                 #:make-control-plane
                 #:control-kernel-register
                 #:control-kernel-ids
-                #:<control-host>
+                #:control-host
                 #:make-control-host
                 #:control-host-plane
                 #:control-host-auth-token
@@ -247,7 +247,7 @@
   (:export
    ;; Headless profile and CLI service conditions/constants
    #:+cli-version+
-   #:<headless-profile>
+   #:headless-profile
    #:make-headless-profile
    #:load-headless-profile
    #:headless-profile-id
@@ -276,7 +276,7 @@
    #:resolve-service-session-backend
    #:close-service-runtimes
    ;; Application service facade
-   #:<application-service>
+   #:application-service
    #:make-application-service
    #:make-profile-application-service
    #:ensure-application-service

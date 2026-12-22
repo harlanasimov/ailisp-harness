@@ -113,7 +113,7 @@
    :attributes (%agent-telemetry-attributes state :agent.turn turn)))
 
 (defun make-agent-run-result (state)
-  (make-instance '<agent-run-result>
+  (make-instance 'agent-run-result
                  :final-message (agent-run-state-last-assistant-message state)
                  :stop-reason (agent-run-state-stop-reason state)
                  :turns (agent-run-state-turns state)
@@ -159,10 +159,10 @@
                                (initial-turn 1))
   "Run AGENT through the explicit event-sourced turn/step state machine.
 
-Each turn logs a <TURN-START-EVENT>, drains queued steer messages, runs one
+Each turn logs a TURN-START-EVENT, drains queued steer messages, runs one
 model step (with per-step tool-schema snapshot and durable retry/attempt
 events), executes requested tool steps through the guarded executor with
-permission/approval/intent events, and logs a <TURN-END-EVENT>. Injected
+permission/approval/intent events, and logs a TURN-END-EVENT. Injected
 messages are logged immediately; steer messages are delivered at the next model
 step; followup messages are delivered after a turn completes when budget
 remains. Cancellation tokens and interrupt events stop the run cooperatively.
@@ -173,7 +173,7 @@ The event log is the source of truth for conversation messages and trace steps.
 Provider failures are re-signaled after durable attempt and step error events
 are recorded; tool failures become error observations so the model can
 continue."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (when (and max-turns (not (and (integerp max-turns) (plusp max-turns))))
     (error 'invalid-agent-configuration
            :reason (format nil "Max turns must be NIL or a positive integer, got ~S."
@@ -183,9 +183,9 @@ continue."
            :reason (format nil "Initial turn must be a positive integer, got ~S."
                            initial-turn)))
   (when hooks
-    (check-type hooks <agent-hooks>))
+    (check-type hooks agent-hook-set))
   (when cancellation-token
-    (check-type cancellation-token <cancellation-token>))
+    (check-type cancellation-token cancellation-token))
   (when (%agent-running-p agent)
     (error 'agent-already-running))
   (let* ((effective-max-turns (or max-turns (agent-max-turns agent)))

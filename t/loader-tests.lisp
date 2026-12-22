@@ -82,7 +82,7 @@
   (let* ((catalog (example-catalog))
          (kernel (make-kernel))
          (plugin (catalog-load-plugin catalog :example :kernel kernel)))
-    (is (typep plugin '<example-plugin>))
+    (is (typep plugin 'example-plugin))
     (is (eq :example (plugin-id plugin)))
     (is (eq :registered (plugin-status plugin)))
     (is (eq :created (kernel-state kernel)))

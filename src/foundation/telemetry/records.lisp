@@ -9,7 +9,7 @@
 (defun %level-p (level)
   (member level '(:debug :info :warn :error :fatal) :test #'eq))
 
-(defclass <telemetry-span> ()
+(defclass telemetry-span ()
   ((context :initarg :context :reader telemetry-span-context)
    (name :initarg :name :reader telemetry-span-name)
    (kind :initarg :kind :initform :internal :reader telemetry-span-kind)
@@ -28,7 +28,7 @@
    (finished-p :initform nil :accessor telemetry-span-finished-p))
   (:documentation "One trace span recorded by runtime instrumentation."))
 
-(defmethod initialize-instance :after ((span <telemetry-span>) &key)
+(defmethod initialize-instance :after ((span telemetry-span) &key)
   (let ((name (telemetry-span-name span))
         (kind (telemetry-span-kind span))
         (context (telemetry-span-context span))
@@ -37,7 +37,7 @@
       (%invalid "Telemetry span name must be a non-empty string."))
     (unless (and (symbolp kind) kind)
       (%invalid "Telemetry span kind must be a non-nil symbol."))
-    (check-type context <telemetry-context>)
+    (check-type context telemetry-context)
     (unless (%metadata-p attributes)
       (%invalid "Telemetry span attributes must be a property list."))
     (unless (%span-status-p (telemetry-span-status span))
@@ -49,7 +49,7 @@
                                    start-universal-time end-universal-time
                                    duration-seconds)
   "Create a validated telemetry span."
-  (make-instance '<telemetry-span>
+  (make-instance 'telemetry-span
                  :context (or context (make-telemetry-context))
                  :name name
                  :kind kind
@@ -67,7 +67,7 @@
 (defun finish-telemetry-span (span &key (status nil status-supplied-p)
                                        error ended-at end-universal-time)
   "Mark SPAN finished, recording duration/status/error, and return SPAN."
-  (check-type span <telemetry-span>)
+  (check-type span telemetry-span)
   (unless (telemetry-span-finished-p span)
     (let* ((start (telemetry-span-started-at span))
            (end (or ended-at (platform-now))))
@@ -88,7 +88,7 @@
 
 (defun telemetry-span-data (span)
   "Return a safe plist representation of SPAN."
-  (check-type span <telemetry-span>)
+  (check-type span telemetry-span)
   (append
    (list :trace-id (telemetry-context-trace-id (telemetry-span-context span))
          :span-id (telemetry-context-span-id (telemetry-span-context span))
@@ -116,7 +116,7 @@
    (when (telemetry-span-error span)
      (list :error (telemetry-span-error span)))))
 
-(defclass <telemetry-metric> ()
+(defclass telemetry-metric ()
   ((context :initarg :context :initform nil :reader telemetry-metric-context)
    (name :initarg :name :reader telemetry-metric-name)
    (kind :initarg :kind :initform :counter :reader telemetry-metric-kind)
@@ -128,7 +128,7 @@
                              :reader telemetry-metric-timestamp-universal-time))
   (:documentation "One metric sample recorded by runtime instrumentation."))
 
-(defmethod initialize-instance :after ((metric <telemetry-metric>) &key)
+(defmethod initialize-instance :after ((metric telemetry-metric) &key)
   (let ((name (telemetry-metric-name metric))
         (kind (telemetry-metric-kind metric))
         (value (telemetry-metric-value metric))
@@ -140,8 +140,8 @@
       (%invalid "Telemetry metric kind must be :COUNTER, :GAUGE, or :HISTOGRAM."))
     (unless (realp value)
       (%invalid (format nil "Telemetry metric value must be a real number, got ~S." value)))
-    (unless (or (null context) (typep context '<telemetry-context>))
-      (%invalid "Telemetry metric context must be NIL or a <TELEMETRY-CONTEXT>."))
+    (unless (or (null context) (typep context 'telemetry-context))
+      (%invalid "Telemetry metric context must be NIL or a TELEMETRY-CONTEXT."))
     (unless (%metadata-p attributes)
       (%invalid "Telemetry metric attributes must be a property list."))
     (setf (slot-value metric 'attributes) (copy-tree attributes))))
@@ -149,7 +149,7 @@
 (defun make-telemetry-metric (&key context name (kind :counter) value unit
                                    attributes timestamp timestamp-universal-time)
   "Create a validated metric sample."
-  (make-instance '<telemetry-metric>
+  (make-instance 'telemetry-metric
                  :context (or context (current-telemetry-context))
                  :name name
                  :kind kind
@@ -162,7 +162,7 @@
 
 (defun telemetry-metric-data (metric)
   "Return a safe plist representation of METRIC."
-  (check-type metric <telemetry-metric>)
+  (check-type metric telemetry-metric)
   (append (list :name (telemetry-metric-name metric)
                 :kind (telemetry-metric-kind metric)
                 :value (telemetry-metric-value metric)
@@ -174,7 +174,7 @@
           (when (telemetry-metric-context metric)
             (list :context (telemetry-context-data (telemetry-metric-context metric))))))
 
-(defclass <telemetry-log> ()
+(defclass telemetry-log ()
   ((context :initarg :context :initform nil :reader telemetry-log-context)
    (level :initarg :level :initform :info :reader telemetry-log-level)
    (message :initarg :message :reader telemetry-log-message)
@@ -184,7 +184,7 @@
                              :reader telemetry-log-timestamp-universal-time))
   (:documentation "One structured telemetry log record."))
 
-(defmethod initialize-instance :after ((record <telemetry-log>) &key)
+(defmethod initialize-instance :after ((record telemetry-log) &key)
   (let ((level (telemetry-log-level record))
         (message (telemetry-log-message record))
         (attributes (telemetry-log-attributes record))
@@ -195,14 +195,14 @@
       (%invalid "Telemetry log message must be a string."))
     (unless (%metadata-p attributes)
       (%invalid "Telemetry log attributes must be a property list."))
-    (unless (or (null context) (typep context '<telemetry-context>))
-      (%invalid "Telemetry log context must be NIL or a <TELEMETRY-CONTEXT>."))
+    (unless (or (null context) (typep context 'telemetry-context))
+      (%invalid "Telemetry log context must be NIL or a TELEMETRY-CONTEXT."))
     (setf (slot-value record 'attributes) (copy-tree attributes))))
 
 (defun make-telemetry-log (&key context (level :info) message attributes timestamp
                                 timestamp-universal-time)
   "Create a validated telemetry log record."
-  (make-instance '<telemetry-log>
+  (make-instance 'telemetry-log
                  :context (or context (current-telemetry-context))
                  :level level
                  :message message
@@ -213,7 +213,7 @@
 
 (defun telemetry-log-data (record)
   "Return a safe plist representation of LOG RECORD."
-  (check-type record <telemetry-log>)
+  (check-type record telemetry-log)
   (append (list :level (telemetry-log-level record)
                 :message (telemetry-log-message record)
                 :timestamp (telemetry-log-timestamp record)

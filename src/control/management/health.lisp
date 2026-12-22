@@ -4,7 +4,7 @@
 
 (defun runtime-health-report (runtime)
   "Return a safe health report for RUNTIME."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let* ((diagnostics (runtime-diagnostics runtime))
          (issues (copy-list (getf diagnostics :issues)))
          (closed (runtime-closed-p runtime)))
@@ -30,7 +30,7 @@
            :issues (copy-tree (getf control-diagnostics :issues))
            :config (copy-tree (getf control-diagnostics :config))))
     (kernel
-     (let* ((snapshot (kernel-snapshot kernel))
+     (let* ((snapshot (make-kernel-snapshot kernel))
             (plugins (mapcar (lambda (info)
                                (list :id (plugin-info-id info)
                                      :name (plugin-info-name info)
@@ -59,7 +59,7 @@
 
 (defun %composition-health-summary (composition)
   (when composition
-    (check-type composition <profile-composition>)
+    (check-type composition profile-composition)
     (list :composition (profile-composition-name composition)
           :profile (and (profile-composition-path composition)
                         (namestring (profile-composition-path composition)))
@@ -74,7 +74,7 @@
 (defun management-health-report (runtime &key kernel control-diagnostics
                                             plugin-store composition)
   "Return a combined health report for runtime, kernel/plugins, and profile."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let* ((runtime-report (runtime-health-report runtime))
          (kernel-summary (%kernel-health-summary kernel control-diagnostics))
          (plugin-report (and plugin-store
@@ -96,7 +96,7 @@
 
 (defun runtime-reload-all (runtime &key (skills t) (mcp t) (lsp t))
   "Manually reload runtime layers: skill catalog, MCP servers, and LSP servers."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let* ((skill-result
            (when skills
              (handler-case

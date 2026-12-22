@@ -2,7 +2,7 @@
 
 (defun control-host-snapshot (host)
   "Return a full UI-neutral snapshot plus the current event cursor."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let* ((plane (control-host-plane host))
            (kernel-ids (control-kernel-ids plane))
@@ -255,7 +255,7 @@
   "Validate REQUEST and return a versioned response envelope.
 
 Errors become structured :OK NIL responses; HOST never mutates untrusted input."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let* ((raw-id (and (listp request) (getf request :id)))
          (request-id (and (stringp raw-id) raw-id)))
     (handler-case
@@ -272,19 +272,19 @@ Errors become structured :OK NIL responses; HOST never mutates untrusted input."
                  (result (%dispatch-control-method host method params)))
             (control-success-response request-id result)))
       (control-protocol-error (condition)
-        (let* ((error (condition->control-error condition)))
+        (let* ((error (condition-to-control-error condition)))
           (control-error-response request-id
                                   (getf error :code)
                                   (getf error :message)
                                   :details (getf error :details))))
       (harness-error (condition)
-        (let* ((error (condition->control-error condition)))
+        (let* ((error (condition-to-control-error condition)))
           (control-error-response request-id
                                   (getf error :code)
                                   (getf error :message)
                                   :details (getf error :details))))
       (error (condition)
-        (let* ((error (condition->control-error condition)))
+        (let* ((error (condition-to-control-error condition)))
           (control-error-response request-id
                                   (getf error :code)
                                   (getf error :message)
@@ -295,7 +295,7 @@ Errors become structured :OK NIL responses; HOST never mutates untrusted input."
 
 When TOKEN is NIL HOST's local token is used; transport clients must send the
 token explicitly in their request envelope."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let ((id (%with-host-lock (host)
               (format nil "req-~D" (incf (%host-request-counter host)))))
         (effective-token (or token (control-host-auth-token host))))

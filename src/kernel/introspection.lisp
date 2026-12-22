@@ -1,6 +1,6 @@
 (in-package #:ailh-kernel)
 
-(defclass <plugin-info> ()
+(defclass plugin-info ()
   ((id :initarg :id
        :reader plugin-info-id)
    (name :initarg :name
@@ -21,10 +21,10 @@
                :reader plugin-info-class-name))
   (:documentation "Detached snapshot describing one plugin's metadata and state."))
 
-(defun plugin-info (plugin)
-  "Return a detached <PLUGIN-INFO> snapshot of PLUGIN."
-  (check-type plugin <plugin>)
-  (make-instance '<plugin-info>
+(defun make-plugin-info (plugin)
+  "Return a detached PLUGIN-INFO snapshot of PLUGIN."
+  (check-type plugin plugin)
+  (make-instance 'plugin-info
                  :id (plugin-id plugin)
                  :name (plugin-name plugin)
                  :version (plugin-version plugin)
@@ -36,7 +36,7 @@
                  :config (plugin-config plugin)
                  :class-name (class-name (class-of plugin))))
 
-(defclass <kernel-snapshot> ()
+(defclass kernel-snapshot ()
   ((state :initarg :state
           :reader kernel-snapshot-state)
    (plugins :initarg :plugins
@@ -47,15 +47,15 @@
                  :reader kernel-snapshot-context-keys))
   (:documentation "Read-only snapshot of a kernel's state and plugins."))
 
-(defun kernel-snapshot (kernel)
-  "Return a detached <KERNEL-SNAPSHOT> of KERNEL.
+(defun make-kernel-snapshot (kernel)
+  "Return a detached KERNEL-SNAPSHOT of KERNEL.
 
 The snapshot holds copied metadata, plugin infos in registration order,
 started plugin ids in start order, and sorted context keys."
-  (check-type kernel <kernel>)
-  (make-instance '<kernel-snapshot>
+  (check-type kernel kernel)
+  (make-instance 'kernel-snapshot
                  :state (kernel-state kernel)
-                 :plugins (mapcar #'plugin-info (%kernel-plugins kernel))
+                 :plugins (mapcar #'make-plugin-info (%kernel-plugins kernel))
                  :start-order (mapcar #'plugin-id (%kernel-start-order kernel))
                  :context-keys (sort (copy-list (context-keys (kernel-context kernel)))
                                      #'string<
@@ -63,7 +63,7 @@ started plugin ids in start order, and sorted context keys."
 
 (defun describe-plugin (plugin &optional (stream *standard-output*))
   "Write a human-readable description of PLUGIN to STREAM and return PLUGIN."
-  (check-type plugin <plugin>)
+  (check-type plugin plugin)
   (format stream
           "Plugin ~S~%  name: ~A~%  version: ~A~%  class: ~S~%  status: ~S~%  dependencies: ~{~S~^, ~}~%  optional dependencies: ~{~S~^, ~}~%  version requirements: ~S~%  config: ~S~%"
           (plugin-id plugin)
@@ -79,8 +79,8 @@ started plugin ids in start order, and sorted context keys."
 
 (defun describe-kernel (kernel &optional (stream *standard-output*))
   "Write a human-readable description of KERNEL to STREAM and return KERNEL."
-  (check-type kernel <kernel>)
-  (let ((snapshot (kernel-snapshot kernel)))
+  (check-type kernel kernel)
+  (let ((snapshot (make-kernel-snapshot kernel)))
     (format stream
             "Kernel~%  state: ~S~%  context keys: ~{~S~^, ~}~%  start order: ~{~S~^, ~}~%  plugins:~%"
             (kernel-snapshot-state snapshot)

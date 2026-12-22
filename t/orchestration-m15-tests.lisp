@@ -51,7 +51,7 @@
                      (skill-instructions (skill-catalog-find catalog :shared)))))
       (let* ((first-event (inject-skill-catalog catalog log))
              (rendered (render-skill-catalog catalog)))
-        (is (typep first-event '<instruction-event>))
+        (is (typep first-event 'instruction-event))
         (is (search "Available skills" rendered))
         (is (search "SHARED" rendered))
         (is (not (search "LOCAL_INSTRUCTIONS" rendered)))
@@ -65,7 +65,7 @@
                   (session-log-model-messages log)))
         (let ((second-event (invalidate-skill-catalog-visibility catalog log)))
           (is (= 2 (session-log-length log)))
-          (is (typep second-event '<instruction-event>))
+          (is (typep second-event 'instruction-event))
           (is (equal (list (session-event-sequence first-event))
                      (instruction-event-supersedes second-event)))
           (is (skill-catalog-injected-p catalog log))
@@ -166,11 +166,11 @@
       (signals unknown-task
         (task-store-update store "missing" :expected-revision 1 :title "x"))
       (let* ((in-progress (task-store-update store "b" :expected-revision 1
-                                                          :status :in_progress
+                                                          :status :in-progress
                                                           :owner "carol"))
              (projection (task-projection handle)))
         (is (= 2 (task-revision in-progress)))
-        (is (eq :in_progress (task-status in-progress)))
+        (is (eq :in-progress (task-status in-progress)))
         (is (string= "carol" (task-owner in-progress)))
         (is (= 3 (length projection)))
         (is (equal projection (task-projection handle)))
@@ -199,7 +199,7 @@
           (is (string= "dave" (task-owner (task-store-find store "d")))))
         (let* ((definition (funcall by-id :task_update))
                (context (make-tool-execution-context :definition definition)))
-          (is (search "IN_PROGRESS"
+          (is (search "IN-PROGRESS"
                       (execute-tool-call
                        executor
                        (make-tool-call
@@ -207,7 +207,7 @@
                         :arguments (list :id "d" :expected_revision 1
                                          :status "in_progress"))
                        context)))
-          (is (eq :in_progress (task-status (task-store-find store "d")))))
+          (is (eq :in-progress (task-status (task-store-find store "d")))))
         (let* ((definition (funcall by-id :task_query))
                (context (make-tool-execution-context :definition definition)))
           (is (search "c" (execute-tool-call
@@ -356,7 +356,7 @@
                   (make-tool-execution-context :definition run-def))))
         (is (search "SETTLED" ran))))
     (let ((events (remove-if-not (lambda (event)
-                                   (and (typep event '<extension-event>)
+                                   (and (typep event 'extension-event)
                                         (eq :job (extension-event-kind event))))
                                  (session-log-events log))))
       (is (>= (length events) 5))
@@ -423,7 +423,7 @@
                                          (managed-subagent-session-id handle)
                                          :mode :read)))
         (is (some (lambda (event)
-                    (and (typep event '<message-event>)
+                    (and (typep event 'message-event)
                          (string= "steer now"
                                   (message-content (message-event-message event)))
                          (eq :steer (message-event-delivery event))))

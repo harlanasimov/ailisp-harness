@@ -11,6 +11,26 @@
 - 验证门禁与基线；
 - 安全、凭据和部署限制。
 
+## 未发布 — 命名统一（RFC-0000 阶段 2）
+
+- 移除所有 CLOS 类和结构体名称中的尖括号，统一采用 lowercase kebab-case 单数名词；
+  通过显式重命名解决类/函数冲突，例如 `make-plugin-info`、`make-kernel-snapshot`、
+  `task-result-of`、`find-inbox-record`、`find-side-effect-record`、
+  `default-native-platform`、`find-agent-group-member`、
+  `orchestration-session-state-for` 和 `runtime-capability-registry-of`；
+  冲突类重命名为 `agent-inbox-queue`、`agent-hook-set`、`agent-trace-log`、
+  `context-controller` 和 `runtime-configuration`（保留 `runtime-config`
+  访问器与 profile keyword）。
+- 转换函数由 `->` 重命名为 `-to-`，内部状态 keyword 统一为 `:in-progress`/
+  `:not-started`，`%` 前缀 defstruct 改为 kebab-case；外部线协议 keyword、生成
+  访问器 docstring 和 `%` 前缀例外记录在 [命名例外](naming-exceptions.md)。
+- 为所有导出的手写函数、类、条件和重要泛型函数补齐 docstring，并新增导出符号命名
+  合规测试。
+
+验证：`./scripts/check.sh` 通过，零编译警告，9762 项 FiveAM 检查（9760 项通过，
+2 项可选 live provider 跳过），6 项 Emacs ERT 测试，覆盖率门禁 66.5%，文档一致性
+检查与发布 manifest/可执行文件 smoke 检查通过；仓库合规套件现有 65 项检查。
+
 ## 未发布 — 仓库与发布合规（RFC-0000 阶段 1）
 
 - 新增 GNU Affero General Public License v3.0 only（`LICENSE`），并在所有

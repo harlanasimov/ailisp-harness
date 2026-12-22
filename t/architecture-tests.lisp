@@ -24,9 +24,9 @@
     (is (not (member "ailh-llm" tools-deps :test #'string=)))))
 
 (test shared-ir-symbols-remain-compatible
-  (dolist (name '("<TOOL-CALL>" "MAKE-TOOL-CALL" "TOOL-CALL-ID"
-                  "<TOOL-PARAMETER>" "MAKE-TOOL-PARAMETER"
-                  "<TOOL-DEFINITION>" "MAKE-TOOL-DEFINITION"
+  (dolist (name '("TOOL-CALL" "MAKE-TOOL-CALL" "TOOL-CALL-ID"
+                  "TOOL-PARAMETER" "MAKE-TOOL-PARAMETER"
+                  "TOOL-DEFINITION" "MAKE-TOOL-DEFINITION"
                   "TOOL-ERROR" "INVALID-TOOL-CALL" "INVALID-TOOL-PARAMETER"
                   "INVALID-TOOL-DEFINITION"))
     (let ((ir-symbol (find-symbol name :ailh-ir))
@@ -350,7 +350,7 @@
     (is (symbolp (find-symbol symbol-name :ailh-kernel))))
   (dolist (symbol-name '("MAKE-RUNTIME-CAPABILITY-REGISTRY" "RUNTIME-CAPABILITY-REGISTER"
                          "RUNTIME-CAPABILITY-RESOLVE" "MAKE-RUNTIME-CAPABILITY-PLUGIN"
-                         "RUNTIME-AGENT-MANAGER" "RUNTIME-CAPABILITY-REGISTRY"))
+                         "RUNTIME-AGENT-MANAGER" "RUNTIME-CAPABILITY-REGISTRY-OF"))
     (is (symbolp (find-symbol symbol-name :ailh-runtime)))))
 
 (test m35-orchestration-runtime-and-workflow-boundaries

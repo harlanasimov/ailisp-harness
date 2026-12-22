@@ -16,14 +16,14 @@
         (setf (gethash tool-id table) entry)
         entry)))
 
-(defclass <tool-usage-projection> ()
+(defclass tool-usage-projection ()
   ((table :initform (make-hash-table :test #'eq) :reader %tool-usage-table)
    (order :initform '() :accessor %tool-usage-order)
    (total-calls :initform 0 :accessor %tool-usage-total-calls)
    (total-results :initform 0 :accessor %tool-usage-total-results)))
 
 (defun %tool-usage-projection-state ()
-  (make-instance '<tool-usage-projection>))
+  (make-instance 'tool-usage-projection))
 
 (defun %project-tool-call-usage (event state)
   (let* ((call (tool-call-event-tool-call event))
@@ -73,7 +73,7 @@
                                 (%tool-usage-total-results state)))
           :by-tool by-tool)))
 
-(defclass <token-usage-projection> ()
+(defclass token-usage-projection ()
   ((prompt :initform 0 :accessor %token-usage-prompt)
    (completion :initform 0 :accessor %token-usage-completion)
    (total :initform 0 :accessor %token-usage-total)
@@ -81,7 +81,7 @@
    (without-usage :initform 0 :accessor %token-usage-without-usage)))
 
 (defun %token-usage-projection-state ()
-  (make-instance '<token-usage-projection>))
+  (make-instance 'token-usage-projection))
 
 (defun %project-token-usage (event state)
   (when (eq (assistant-attempt-end-event-status event) :ok)
@@ -122,11 +122,11 @@
         :artifact-references (copy-list (compaction-event-artifact-references event))
         :metadata (copy-list (compaction-event-metadata event))))
 
-(defclass <compaction-projection> ()
+(defclass compaction-projection ()
   ((events :initform '() :accessor %compaction-projection-events)))
 
 (defun %compaction-projection-state ()
-  (make-instance '<compaction-projection>))
+  (make-instance 'compaction-projection))
 
 (defun %project-compaction (event state)
   (setf (%compaction-projection-events state)
@@ -156,14 +156,14 @@
 
 (defun session-log-tool-usage (log &optional (registry (current-event-registry)))
   "Project tool call/result usage counts from LOG deterministically."
-  (check-type log <session-log>)
+  (check-type log session-log)
   (let ((state (%tool-usage-projection-state)))
     (%project-log-events registry :tool-usage (session-log-events log) state)
     (%finish-tool-usage-projection state)))
 
 (defun session-log-token-usage (log &optional (registry (current-event-registry)))
   "Project token usage totals from successful assistant attempt responses in LOG."
-  (check-type log <session-log>)
+  (check-type log session-log)
   (let ((state (%token-usage-projection-state)))
     (%project-log-events registry :token-usage (session-log-events log) state)
     (%finish-token-usage-projection state)))
@@ -174,9 +174,9 @@
 
 When METADATA contains :COMPACTION-STATE, that explicit state plist is
 preserved for compatibility with external writers. Otherwise state is derived
-from <COMPACTION-EVENT> records in LOG: the last summary message, compaction
+from COMPACTION-EVENT records in LOG: the last summary message, compaction
 count, total pruned tool-result count, and per-event details."
-  (check-type log <session-log>)
+  (check-type log session-log)
   (let ((state (and metadata (getf metadata +compaction-state-metadata-key+))))
     (unless (or (null state) (and (%proper-list-p state) (evenp (length state))))
       (error 'invalid-session
@@ -210,7 +210,7 @@ count, total pruned tool-result count, and per-event details."
 
 (defun project-session-log (log &key metadata)
   "Return deterministic projections for LOG and optional METADATA."
-  (check-type log <session-log>)
+  (check-type log session-log)
   (let* ((messages (session-log-model-messages log))
          (trace (session-log-project-trace log))
          (steps (agent-trace-steps trace)))
@@ -224,7 +224,7 @@ count, total pruned tool-result count, and per-event details."
 
 (defun project-session-handle (handle &key (include-messages t) (include-trace t))
   "Return projections for HANDLE, optionally omitting heavy message/trace lists."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%check-handle-open handle)
   (let* ((log (session-handle-log handle))
          (projection (project-session-log

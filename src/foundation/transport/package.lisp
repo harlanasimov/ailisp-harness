@@ -3,13 +3,13 @@
   (:import-from #:ailh-kernel
                 #:harness-error)
   (:import-from #:ailh-json
-                #:<json-object>
+                #:json-object
                 #:make-json-object
                 #:json-object-p
                 #:json-object-entries
                 #:json-object-get
                 #:json-object-has-key-p
-                #:<json-array>
+                #:json-array
                 #:make-json-array
                 #:json-array-p
                 #:json-array-items
@@ -20,10 +20,10 @@
                 #:json-error-position
                 #:invalid-json
                 #:json-null-p
-                #:json-key->keyword
-                #:json-key->string
-                #:json-value->lisp
-                #:lisp-value->json)
+                #:json-key-to-keyword
+                #:json-key-to-string
+                #:json-value-to-lisp
+                #:lisp-value-to-json)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:current-platform
@@ -70,8 +70,8 @@
    ;; JSON conversion
    #:transport-json-key
    #:transport-json-keyword
-   #:json->transport-data
-   #:transport-data->json
+   #:json-to-transport-data
+   #:transport-data-to-json
    ;; JSON-RPC 2.0 codec and minimal client
    #:+json-rpc-version+
    #:+json-rpc-parse-error-code+
@@ -82,7 +82,7 @@
    #:+json-rpc-server-error-code+
    #:+json-rpc-not-found-code+
    #:+json-rpc-auth-required-code+
-   #:<json-rpc-message>
+   #:json-rpc-message
    #:json-rpc-message-kind
    #:json-rpc-message-id
    #:json-rpc-message-method
@@ -98,7 +98,7 @@
    #:json-rpc-encode-line
    #:json-rpc-write-message
    #:json-rpc-read-message
-   #:<json-rpc-client>
+   #:json-rpc-client
    #:make-json-rpc-client
    #:json-rpc-client-notify
    #:json-rpc-client-request
@@ -108,7 +108,7 @@
    #:json-rpc-client-clear-notifications
    ;; Process runner and framing
    #:transport-cancellation-requested-p
-   #:<transport-process>
+   #:transport-process
    #:transport-process-command
    #:transport-process-arguments
    #:transport-process-working-directory
@@ -127,7 +127,7 @@
    #:transport-read-content-length-message
    #:transport-write-content-length-message
    ;; HTTP transport
-   #:<http-request>
+   #:http-request
    #:make-http-request
    #:http-request-method
    #:http-request-url
@@ -138,13 +138,13 @@
    #:http-request-cancellation-token
    #:http-request-provider-id
    #:http-header-value
-   #:<http-response>
+   #:http-response
    #:http-response-status
    #:http-response-headers
    #:http-response-body
    #:http-response-url
    #:http-response-header
-   #:<http-response-stream>
+   #:http-response-stream
    #:http-stream-status
    #:http-stream-headers
    #:http-stream-url
@@ -152,10 +152,10 @@
    #:http-stream-next-line
    #:http-stream-close
    #:http-stream-cancel
-   #:<http-transport>
+   #:http-transport
    #:http-transport-send
    #:http-transport-open-stream
-   #:<curl-http-transport>
+   #:curl-http-transport
    #:make-curl-http-transport
    #:curl-http-transport-executable
    #:curl-config-quote

@@ -5,7 +5,7 @@
 
 (defparameter +checkpoint-statuses+ '(:active :invalidated :expired))
 
-(defclass <agent-checkpoint> ()
+(defclass agent-checkpoint ()
   ((id :initarg :id :reader checkpoint-id)
    (run-id :initarg :run-id :reader checkpoint-run-id)
    (sequence-no :initarg :sequence-no :reader checkpoint-sequence-no)
@@ -44,7 +44,7 @@
                :reader checkpoint-created-at))
   (:documentation "Recoverable execution checkpoint with payload hash, schema/runtime version, and definition snapshot reference."))
 
-(defmethod initialize-instance :after ((checkpoint <agent-checkpoint>) &key)
+(defmethod initialize-instance :after ((checkpoint agent-checkpoint) &key)
   (unless (%valid-id-p (checkpoint-id checkpoint))
     (%persistent-error 'checkpoint-invalid "Checkpoint id must be a non-empty id."))
   (unless (%valid-id-p (checkpoint-run-id checkpoint))
@@ -92,8 +92,8 @@
                                    payload-reference payload-hash payload
                                    (status :active) reason invalidated-reason
                                    created-at)
-  "Create a validated <AGENT-CHECKPOINT>."
-  (make-instance '<agent-checkpoint>
+  "Create a validated AGENT-CHECKPOINT."
+  (make-instance 'agent-checkpoint
                  :id id :run-id run-id :sequence-no sequence-no
                  :event-position event-position
                  :aggregate-version aggregate-version
@@ -110,7 +110,7 @@
 
 (defun checkpoint-data (checkpoint)
   "Return a portable plist representation of CHECKPOINT."
-  (check-type checkpoint <agent-checkpoint>)
+  (check-type checkpoint agent-checkpoint)
   (list :id (checkpoint-id checkpoint)
         :run-id (checkpoint-run-id checkpoint)
         :sequence-no (checkpoint-sequence-no checkpoint)
@@ -147,7 +147,7 @@
    :invalidated-reason (getf data :invalidated-reason)
    :created-at (getf data :created-at)))
 
-(defclass <checkpoint-store> ()
+(defclass checkpoint-store ()
   ()
   (:documentation "Checkpoint store protocol for recoverable agent run snapshots."))
 
@@ -173,7 +173,7 @@
   (:documentation "Return checkpoints, optionally filtered by RUN-ID, in deterministic order."))
 
 (defun %checkpoint-store-valid-checkpoint (checkpoint)
-  (check-type checkpoint <agent-checkpoint>)
+  (check-type checkpoint agent-checkpoint)
   (unless (eq (checkpoint-status checkpoint) :active)
     (%persistent-error 'checkpoint-invalid
                        (format nil "Checkpoint ~S is not active (status ~S)."
@@ -195,9 +195,9 @@
 (defun %run-plist-get (run key &optional default)
   (cond
     ((%proper-plist-p run) (getf run key default))
-    ((typep run '<persistent-record>)
+    ((typep run 'persistent-record)
      (getf (persistent-record-payload run) key default))
-    ((typep run '<persistent-entity>)
+    ((typep run 'persistent-entity)
      (getf (entity-metadata run) key default))
     (t default)))
 
@@ -205,7 +205,7 @@
   (cond
     ((%valid-id-p run) run)
     ((%proper-plist-p run) (or (getf run :run-id) (getf run :id)))
-    ((typep run '<persistent-entity>) (entity-id run))
+    ((typep run 'persistent-entity) (entity-id run))
     (t nil)))
 
 (defun %make-checkpoint-from-run (store run reason &key (checkpoints :compute))
@@ -247,7 +247,7 @@
       (%checkpoint-store-valid-checkpoint checkpoint)
       checkpoint)))
 
-(defclass <memory-checkpoint-store> (<checkpoint-store>)
+(defclass memory-checkpoint-store (checkpoint-store)
   ((checkpoints :initform (make-hash-table :test #'equal)
                 :reader %checkpoint-table)
    (lock :initform (%thread-lock "memory-checkpoint-store")
@@ -256,11 +256,11 @@
 
 (defun make-memory-checkpoint-store (&key checkpoints)
   "Create an in-memory checkpoint store, optionally seeded with CHECKPOINTS."
-  (let ((store (make-instance '<memory-checkpoint-store>)))
+  (let ((store (make-instance 'memory-checkpoint-store)))
     (dolist (checkpoint checkpoints store)
       (setf (gethash (checkpoint-id checkpoint) (%checkpoint-table store)) checkpoint))))
 
-(defmethod create-checkpoint ((store <memory-checkpoint-store>) run &key reason)
+(defmethod create-checkpoint ((store memory-checkpoint-store) run &key reason)
   (with-lock ((%checkpoint-lock store))
     (let* ((run-id (%run-id-from-value run))
            (existing (loop for checkpoint being the hash-values
@@ -273,30 +273,30 @@
       (setf (gethash (checkpoint-id checkpoint) (%checkpoint-table store)) checkpoint)
       checkpoint)))
 
-(defmethod load-checkpoint ((store <memory-checkpoint-store>) checkpoint-id)
+(defmethod load-checkpoint ((store memory-checkpoint-store) checkpoint-id)
   (with-lock ((%checkpoint-lock store))
     (or (gethash checkpoint-id (%checkpoint-table store))
         (%persistent-error 'checkpoint-invalid
                            (format nil "Unknown checkpoint ~S." checkpoint-id)))))
 
-(defmethod checkpoint-store-list ((store <memory-checkpoint-store>) &key run-id)
+(defmethod checkpoint-store-list ((store memory-checkpoint-store) &key run-id)
   (with-lock ((%checkpoint-lock store))
     (let ((items (loop for checkpoint being the hash-values of (%checkpoint-table store)
                        when (or (null run-id) (equal run-id (checkpoint-run-id checkpoint)))
                          collect checkpoint)))
       (sort items #'< :key #'checkpoint-sequence-no))))
 
-(defmethod latest-checkpoint ((store <memory-checkpoint-store>) run-id)
+(defmethod latest-checkpoint ((store memory-checkpoint-store) run-id)
   (let ((items (remove-if-not (lambda (checkpoint)
                                 (eq (checkpoint-status checkpoint) :active))
                               (checkpoint-store-list store :run-id run-id))))
     (car (last items))))
 
-(defmethod validate-checkpoint ((store <memory-checkpoint-store>) checkpoint)
+(defmethod validate-checkpoint ((store memory-checkpoint-store) checkpoint)
   (declare (ignore store))
   (%checkpoint-store-valid-checkpoint checkpoint))
 
-(defmethod restore-checkpoint ((store <memory-checkpoint-store>) run checkpoint)
+(defmethod restore-checkpoint ((store memory-checkpoint-store) run checkpoint)
   (declare (ignore run))
   (%checkpoint-store-valid-checkpoint checkpoint)
   (list :checkpoint-id (checkpoint-id checkpoint)
@@ -306,7 +306,7 @@
         :definition-snapshot-id (checkpoint-definition-snapshot-id checkpoint)
         :payload (copy-tree (checkpoint-payload checkpoint))))
 
-(defmethod invalidate-checkpoint ((store <memory-checkpoint-store>) checkpoint-id reason)
+(defmethod invalidate-checkpoint ((store memory-checkpoint-store) checkpoint-id reason)
   (with-lock ((%checkpoint-lock store))
     (let ((checkpoint (gethash checkpoint-id (%checkpoint-table store))))
       (unless checkpoint
@@ -316,7 +316,7 @@
             (slot-value checkpoint 'invalidated-reason) reason)
       checkpoint)))
 
-(defclass <file-checkpoint-store> (<checkpoint-store>)
+(defclass file-checkpoint-store (checkpoint-store)
   ((directory :initarg :directory
               :reader file-checkpoint-store-directory)
    (lock :initform (%thread-lock "file-checkpoint-store")
@@ -324,10 +324,11 @@
   (:documentation "File-backed checkpoint store using portable S-expression payloads."))
 
 (defun make-file-checkpoint-store (&key directory)
-  (make-instance '<file-checkpoint-store>
+  "Create a file-backed checkpoint store at DIRECTORY."
+  (make-instance 'file-checkpoint-store
                  :directory (%canonical-directory directory "File checkpoint store directory")))
 
-(defmethod initialize-instance :after ((store <file-checkpoint-store>) &key)
+(defmethod initialize-instance :after ((store file-checkpoint-store) &key)
   (setf (slot-value store 'directory)
         (%canonical-directory (file-checkpoint-store-directory store)
                               "File checkpoint store directory")))
@@ -339,7 +340,7 @@
   (loop for path in (%sexp-files (file-checkpoint-store-directory store))
         collect (%checkpoint-from-data (%read-sexp-file path))))
 
-(defmethod create-checkpoint ((store <file-checkpoint-store>) run &key reason)
+(defmethod create-checkpoint ((store file-checkpoint-store) run &key reason)
   (with-lock ((%file-checkpoint-lock store))
     (let* ((run-id (%run-id-from-value run))
            (existing (remove-if-not
@@ -363,11 +364,11 @@
         (%persistent-error 'checkpoint-invalid "Stored checkpoint id mismatch."))
       checkpoint)))
 
-(defmethod load-checkpoint ((store <file-checkpoint-store>) checkpoint-id)
+(defmethod load-checkpoint ((store file-checkpoint-store) checkpoint-id)
   (with-lock ((%file-checkpoint-lock store))
     (%file-load-checkpoint store checkpoint-id)))
 
-(defmethod checkpoint-store-list ((store <file-checkpoint-store>) &key run-id)
+(defmethod checkpoint-store-list ((store file-checkpoint-store) &key run-id)
   (with-lock ((%file-checkpoint-lock store))
     (let ((items
             (remove-if-not
@@ -376,17 +377,17 @@
              (%file-checkpoint-items store))))
       (sort items #'< :key #'checkpoint-sequence-no))))
 
-(defmethod latest-checkpoint ((store <file-checkpoint-store>) run-id)
+(defmethod latest-checkpoint ((store file-checkpoint-store) run-id)
   (let ((items (remove-if-not (lambda (checkpoint)
                                 (eq (checkpoint-status checkpoint) :active))
                               (checkpoint-store-list store :run-id run-id))))
     (car (last items))))
 
-(defmethod validate-checkpoint ((store <file-checkpoint-store>) checkpoint)
+(defmethod validate-checkpoint ((store file-checkpoint-store) checkpoint)
   (declare (ignore store))
   (%checkpoint-store-valid-checkpoint checkpoint))
 
-(defmethod restore-checkpoint ((store <file-checkpoint-store>) run checkpoint)
+(defmethod restore-checkpoint ((store file-checkpoint-store) run checkpoint)
   (declare (ignore run))
   (%checkpoint-store-valid-checkpoint checkpoint)
   (list :checkpoint-id (checkpoint-id checkpoint)
@@ -396,7 +397,7 @@
         :definition-snapshot-id (checkpoint-definition-snapshot-id checkpoint)
         :payload (copy-tree (checkpoint-payload checkpoint))))
 
-(defmethod invalidate-checkpoint ((store <file-checkpoint-store>) checkpoint-id reason)
+(defmethod invalidate-checkpoint ((store file-checkpoint-store) checkpoint-id reason)
   (with-lock ((%file-checkpoint-lock store))
     (let* ((checkpoint (%file-load-checkpoint store checkpoint-id)))
       (setf (slot-value checkpoint 'status) :invalidated
@@ -407,7 +408,7 @@
 
 ;;; Definition snapshots
 
-(defclass <definition-snapshot> ()
+(defclass definition-snapshot ()
   ((id :initarg :id :initform nil :reader snapshot-id)
    (definition-id :initarg :definition-id :reader snapshot-definition-id)
    (definition-version :initarg :definition-version :reader snapshot-definition-version)
@@ -422,7 +423,7 @@
    (created-at :initarg :created-at :initform nil :reader snapshot-created-at))
   (:documentation "Immutable, content-addressed definition snapshot pinned by runs."))
 
-(defmethod initialize-instance :after ((snapshot <definition-snapshot>) &key)
+(defmethod initialize-instance :after ((snapshot definition-snapshot) &key)
   (unless (%valid-id-p (snapshot-definition-id snapshot))
     (%invalid-entity "Definition snapshot definition-id must be a valid id."))
   (unless (%valid-id-p (snapshot-definition-version snapshot))
@@ -458,8 +459,8 @@
                                       content-hash (schema-version 1)
                                       source-reference normalized-content
                                       dependencies created-at)
-  "Create a validated <DEFINITION-SNAPSHOT>."
-  (make-instance '<definition-snapshot>
+  "Create a validated DEFINITION-SNAPSHOT."
+  (make-instance 'definition-snapshot
                  :id id
                  :definition-id definition-id
                  :definition-version definition-version
@@ -472,7 +473,7 @@
 
 (defun snapshot-data (snapshot)
   "Return a portable plist representation of SNAPSHOT."
-  (check-type snapshot <definition-snapshot>)
+  (check-type snapshot definition-snapshot)
   (list :id (snapshot-id snapshot)
         :definition-id (snapshot-definition-id snapshot)
         :definition-version (snapshot-definition-version snapshot)
@@ -497,7 +498,7 @@
    :dependencies (getf data :dependencies)
    :created-at (getf data :created-at)))
 
-(defclass <definition-snapshot-store> ()
+(defclass definition-snapshot-store ()
   ()
   (:documentation "Store protocol for immutable content-addressed definition snapshots."))
 
@@ -518,7 +519,7 @@
 
 (defun %snapshot-from-definition (definition)
   (cond
-    ((typep definition '<definition-snapshot>) definition)
+    ((typep definition 'definition-snapshot) definition)
     ((%proper-plist-p definition)
      (make-definition-snapshot
       :id (getf definition :id)
@@ -533,7 +534,7 @@
     (t (%invalid-entity "Definition snapshot input must be a snapshot or property list."))))
 
 (defun %verify-snapshot (snapshot)
-  (check-type snapshot <definition-snapshot>)
+  (check-type snapshot definition-snapshot)
   (when (> (snapshot-schema-version snapshot) 1)
     (%persistent-error 'invalid-persistent-entity
                        (format nil "Definition snapshot schema version ~D is unsupported."
@@ -545,7 +546,7 @@
                                  (snapshot-id snapshot)))))
   snapshot)
 
-(defclass <memory-definition-snapshot-store> (<definition-snapshot-store>)
+(defclass memory-definition-snapshot-store (definition-snapshot-store)
   ((by-id :initform (make-hash-table :test #'equal) :reader %snapshot-by-id)
    (by-definition :initform (make-hash-table :test #'equal) :reader %snapshot-by-definition)
    (lock :initform (%thread-lock "memory-definition-snapshot-store")
@@ -553,12 +554,13 @@
   (:documentation "Thread-safe in-memory immutable definition snapshot store."))
 
 (defun make-memory-definition-snapshot-store ()
-  (make-instance '<memory-definition-snapshot-store>))
+  "Create an in-memory definition snapshot store."
+  (make-instance 'memory-definition-snapshot-store))
 
 (defun %snapshot-definition-key (definition-id version)
   (list definition-id version))
 
-(defmethod create-definition-snapshot ((store <memory-definition-snapshot-store>) definition)
+(defmethod create-definition-snapshot ((store memory-definition-snapshot-store) definition)
   (with-lock ((%snapshot-store-lock store))
     (let* ((snapshot (%snapshot-from-definition definition))
            (key (%snapshot-definition-key (snapshot-definition-id snapshot)
@@ -585,30 +587,30 @@
             (gethash key (%snapshot-by-definition store)) snapshot)
       snapshot)))
 
-(defmethod load-definition-snapshot ((store <memory-definition-snapshot-store>) snapshot-id)
+(defmethod load-definition-snapshot ((store memory-definition-snapshot-store) snapshot-id)
   (with-lock ((%snapshot-store-lock store))
     (or (gethash snapshot-id (%snapshot-by-id store))
         (%persistent-error 'invalid-persistent-entity
                            (format nil "Unknown definition snapshot ~S." snapshot-id)))))
 
-(defmethod find-definition-snapshot ((store <memory-definition-snapshot-store>)
+(defmethod find-definition-snapshot ((store memory-definition-snapshot-store)
                                     definition-id version)
   (with-lock ((%snapshot-store-lock store))
     (values (gethash (%snapshot-definition-key definition-id version)
                      (%snapshot-by-definition store)))))
 
-(defmethod verify-definition-snapshot ((store <memory-definition-snapshot-store>) snapshot)
+(defmethod verify-definition-snapshot ((store memory-definition-snapshot-store) snapshot)
   (declare (ignore store))
   (%verify-snapshot snapshot))
 
-(defmethod resolve-definition-dependencies ((store <memory-definition-snapshot-store>) snapshot)
+(defmethod resolve-definition-dependencies ((store memory-definition-snapshot-store) snapshot)
   (let ((dependencies (snapshot-dependencies snapshot)))
     (dolist (dependency dependencies)
       (when (and (%proper-plist-p dependency) (getf dependency :snapshot-id))
         (load-definition-snapshot store (getf dependency :snapshot-id))))
     (copy-tree dependencies)))
 
-(defclass <file-definition-snapshot-store> (<definition-snapshot-store>)
+(defclass file-definition-snapshot-store (definition-snapshot-store)
   ((directory :initarg :directory
               :reader file-definition-snapshot-store-directory)
    (lock :initform (%thread-lock "file-definition-snapshot-store")
@@ -616,10 +618,11 @@
   (:documentation "File-backed immutable definition snapshot store."))
 
 (defun make-file-definition-snapshot-store (&key directory)
-  (make-instance '<file-definition-snapshot-store>
+  "Create a file-backed definition snapshot store at DIRECTORY."
+  (make-instance 'file-definition-snapshot-store
                  :directory (%canonical-directory directory "File definition snapshot store directory")))
 
-(defmethod initialize-instance :after ((store <file-definition-snapshot-store>) &key)
+(defmethod initialize-instance :after ((store file-definition-snapshot-store) &key)
   (setf (slot-value store 'directory)
         (%canonical-directory (file-definition-snapshot-store-directory store)
                               "File definition snapshot store directory")))
@@ -631,7 +634,7 @@
   (loop for path in (%sexp-files (file-definition-snapshot-store-directory store))
         collect (%snapshot-from-data (%read-sexp-file path))))
 
-(defmethod create-definition-snapshot ((store <file-definition-snapshot-store>) definition)
+(defmethod create-definition-snapshot ((store file-definition-snapshot-store) definition)
   (with-lock ((%file-snapshot-store-lock store))
     (let* ((snapshot (%snapshot-from-definition definition))
            (existing-version
@@ -655,7 +658,7 @@
                           (snapshot-data snapshot))
       snapshot)))
 
-(defmethod load-definition-snapshot ((store <file-definition-snapshot-store>) snapshot-id)
+(defmethod load-definition-snapshot ((store file-definition-snapshot-store) snapshot-id)
   (with-lock ((%file-snapshot-store-lock store))
     (let ((path (%snapshot-path store snapshot-id)))
       (unless (probe-file path)
@@ -666,7 +669,7 @@
           (%persistent-error 'invalid-persistent-entity "Stored snapshot id mismatch."))
         snapshot))))
 
-(defmethod find-definition-snapshot ((store <file-definition-snapshot-store>)
+(defmethod find-definition-snapshot ((store file-definition-snapshot-store)
                                     definition-id version)
   (with-lock ((%file-snapshot-store-lock store))
     (values (find-if (lambda (candidate)
@@ -674,11 +677,11 @@
                             (equal (snapshot-definition-version candidate) version)))
                      (%file-snapshot-list store)))))
 
-(defmethod verify-definition-snapshot ((store <file-definition-snapshot-store>) snapshot)
+(defmethod verify-definition-snapshot ((store file-definition-snapshot-store) snapshot)
   (declare (ignore store))
   (%verify-snapshot snapshot))
 
-(defmethod resolve-definition-dependencies ((store <file-definition-snapshot-store>) snapshot)
+(defmethod resolve-definition-dependencies ((store file-definition-snapshot-store) snapshot)
   (let ((dependencies (snapshot-dependencies snapshot)))
     (dolist (dependency dependencies)
       (when (and (%proper-plist-p dependency) (getf dependency :snapshot-id))

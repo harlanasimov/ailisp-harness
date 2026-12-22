@@ -251,10 +251,10 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-9761 FiveAM checks (9759 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+9762 FiveAM checks (9760 pass, 2 opt-in live-provider skips), 6 Emacs ERT
 tests, coverage gate (66.5%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
-23 docs consistency checks, 64 repository compliance checks, 682 M32
+23 docs consistency checks, 65 repository compliance checks, 682 M32
 execution/security checks, 342 M33 persistence/recovery checks, 203 M34
 agent-lifecycle/plugin-lifecycle checks, and 782 M35
 orchestration/versioned-workflow checks.
@@ -293,6 +293,7 @@ ailisp-harness/
 | Document | Contents |
 | --- | --- |
 | [Developer guide](docs/developer-guide.md) | Repository layout, architecture boundaries, development workflow, tests, and contribution checklist |
+| [Naming exceptions](docs/naming-exceptions.md) | Recorded RFC-0000 naming exceptions for wire identifiers, generated accessors, and internal prefixes |
 | [Contributing guide](CONTRIBUTING.md) | Contribution workflow, coding rules, validation gates, and license terms |
 | [Changelog](CHANGELOG.md) | Notable project changes and release history |
 | [User guide](docs/user-guide.md) | CLI, profile reference, Lisp API, workflows, limits |

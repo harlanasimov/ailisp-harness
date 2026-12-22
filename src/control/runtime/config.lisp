@@ -201,7 +201,7 @@
 
 (defun %runtime-normalize-mcp-config-item (item base)
   (cond
-    ((typep item '<mcp-server-config>) item)
+    ((typep item 'mcp-server-config) item)
     ((not (listp item))
      (%runtime-invalid "MCP server configuration must be a plist, got ~S." item))
     (t
@@ -241,7 +241,7 @@
 
 (defun %runtime-normalize-lsp-config-item (item base)
   (cond
-    ((typep item '<lsp-server-config>) item)
+    ((typep item 'lsp-server-config) item)
     ((not (listp item))
      (%runtime-invalid "LSP server configuration must be a plist, got ~S." item))
     (t
@@ -284,7 +284,7 @@
         (ids (make-hash-table :test #'equal)))
     (dolist (item value (nreverse configs))
       (let ((config (funcall constructor item base)))
-        (let ((id (if (typep config '<mcp-server-config>)
+        (let ((id (if (typep config 'mcp-server-config)
                       (mcp-server-config-id config)
                       (lsp-server-config-id config))))
           (when (nth-value 1 (gethash id ids))
@@ -295,7 +295,7 @@
 (defun %runtime-normalize-web-config (value)
   (cond
     ((null value) (make-web-config))
-    ((typep value '<web-config>) value)
+    ((typep value 'web-config) value)
     ((listp value)
      (%runtime-validate-domain-plist value :web "Profile :WEB")
      (let ((args '()))
@@ -319,12 +319,12 @@
          (error (condition)
            (%runtime-invalid "Invalid Profile :WEB configuration: ~A" condition)))))
     (t
-     (%runtime-invalid "Profile :WEB must be a plist or <WEB-CONFIG>, got ~S." value))))
+     (%runtime-invalid "Profile :WEB must be a plist or WEB-CONFIG, got ~S." value))))
 
 (defun %runtime-normalize-terminal-config (value)
   (cond
     ((null value) (make-terminal-config))
-    ((typep value '<terminal-config>) value)
+    ((typep value 'terminal-config) value)
     ((listp value)
      (%runtime-validate-domain-plist value :terminal "Profile :TERMINAL")
      (let ((args '()))
@@ -343,7 +343,7 @@
          (error (condition)
            (%runtime-invalid "Invalid Profile :TERMINAL configuration: ~A" condition)))))
     (t
-     (%runtime-invalid "Profile :TERMINAL must be a plist or <TERMINAL-CONFIG>, got ~S."
+     (%runtime-invalid "Profile :TERMINAL must be a plist or TERMINAL-CONFIG, got ~S."
                        value))))
 
 (defun %runtime-normalize-code-language (entry)
@@ -364,7 +364,7 @@
 (defun %runtime-normalize-run-code-config (value)
   (cond
     ((null value) (make-run-code-config))
-    ((typep value '<run-code-config>) value)
+    ((typep value 'run-code-config) value)
     ((listp value)
      (%runtime-validate-domain-plist value :run-code "Profile :RUN-CODE")
      (let ((args '()))
@@ -391,13 +391,13 @@
          (error (condition)
            (%runtime-invalid "Invalid Profile :RUN-CODE configuration: ~A" condition)))))
     (t
-     (%runtime-invalid "Profile :RUN-CODE must be a plist or <RUN-CODE-CONFIG>, got ~S."
+     (%runtime-invalid "Profile :RUN-CODE must be a plist or RUN-CODE-CONFIG, got ~S."
                        value))))
 
 (defun %runtime-normalize-worktree-config (value)
   (cond
     ((null value) (make-worktree-config))
-    ((typep value '<worktree-config>) value)
+    ((typep value 'worktree-config) value)
     ((listp value)
      (%runtime-validate-domain-plist value :worktree "Profile :WORKTREES")
      (let ((args '()))
@@ -413,10 +413,10 @@
          (error (condition)
            (%runtime-invalid "Invalid Profile :WORKTREES configuration: ~A" condition)))))
     (t
-     (%runtime-invalid "Profile :WORKTREES must be a plist or <WORKTREE-CONFIG>, got ~S."
+     (%runtime-invalid "Profile :WORKTREES must be a plist or WORKTREE-CONFIG, got ~S."
                        value))))
 
-(defclass <runtime-config> ()
+(defclass runtime-configuration ()
   ((id :initarg :id :reader runtime-config-id)
    (workspace-root :initarg :workspace-root :reader runtime-config-workspace-root)
    (workspace-directory :initarg :workspace-directory
@@ -567,7 +567,7 @@
                                  (spill-enabled-p t)
                                  artifact-directory
                                  (base-directory (uiop:getcwd)))
-  "Create and validate a <RUNTIME-CONFIG>."
+  "Create and validate a RUNTIME-CONFIGURATION."
   (unless (and (stringp id) (plusp (length id)))
     (%runtime-invalid "Runtime id must be a non-empty string, got ~S." id))
   (let* ((base (or (and (pathnamep base-directory) base-directory)
@@ -685,7 +685,7 @@
       (invalid-runtime-config (condition) (error condition))
       (error (condition)
         (%runtime-invalid "Invalid context budget/policy configuration: ~A" condition)))
-    (make-instance '<runtime-config>
+    (make-instance 'runtime-configuration
                    :id id
                    :workspace-root root
                    :workspace-directory directory
@@ -756,7 +756,7 @@
 
 (defun runtime-config-from-profile-plist (plist &key (base-directory (uiop:getcwd))
                                                 (id "default"))
-  "Parse runtime-related keys from a validated profile PLIST into a <RUNTIME-CONFIG>."
+  "Parse runtime-related keys from a validated profile PLIST into a RUNTIME-CONFIGURATION."
   (unless (%runtime-proper-plist-p plist :allow-nil t)
     (%runtime-invalid "Profile must be a property list."))
   (validate-config-keys (default-config-schema-registry) :profile plist
@@ -813,11 +813,11 @@
                                                           (approval-policy nil approval-policy-p)
                                                           (add-directories '())
                                                           (allow-network-p nil allow-network-p-p))
-  "Return a new <RUNTIME-CONFIG> based on CONFIG with permission overrides.
+  "Return a new RUNTIME-CONFIGURATION based on CONFIG with permission overrides.
 
 ADD-DIRECTORIES are appended to CONFIG's existing additional roots. Supplied
 mode and policy values are validated by MAKE-RUNTIME-CONFIG."
-  (check-type config <runtime-config>)
+  (check-type config runtime-configuration)
   (unless (or (null add-directories) (listp add-directories))
     (%runtime-invalid "Additional directories must be a list, got ~S." add-directories))
   (apply #'make-runtime-config
@@ -878,7 +878,7 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
 
 (defun runtime-config-effective-plist (config)
   "Return a sanitized, deterministic plist describing CONFIG."
-  (check-type config <runtime-config>)
+  (check-type config runtime-configuration)
   (list
    :id (runtime-config-id config)
    :workspace-root (namestring (runtime-config-workspace-root config))
@@ -997,14 +997,14 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
 
 (defun runtime-config-enabled-bundles (config)
   "Return CONFIG's enabled bundle ids in declared order."
-  (check-type config <runtime-config>)
+  (check-type config runtime-configuration)
   (let ((disabled (runtime-config-disabled-bundles config)))
     (remove-if (lambda (bundle) (member bundle disabled :test #'eq))
                (copy-list (runtime-config-bundles config)))))
 
 (defun runtime-config-bundle-enabled-p (config bundle-id)
   "Return true when BUNDLE-ID is enabled in CONFIG."
-  (check-type config <runtime-config>)
+  (check-type config runtime-configuration)
   (let ((bundle (cond
                   ((keywordp bundle-id) bundle-id)
                   ((stringp bundle-id)

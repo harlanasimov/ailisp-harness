@@ -1,6 +1,6 @@
 (in-package #:ailh-agent)
 
-(defclass <agent> ()
+(defclass agent ()
   ((context :initarg :context
             :initform nil
             :reader agent-context)
@@ -79,7 +79,7 @@
               :accessor %agent-running-p))
   (:documentation "Agent state and configuration for a bounded tool-calling loop."))
 
-(defmethod initialize-instance :after ((agent <agent>) &key)
+(defmethod initialize-instance :after ((agent agent) &key)
   (flet ((invalid (reason)
            (error 'invalid-agent-configuration :reason reason)))
     (let ((context (agent-context agent))
@@ -106,29 +106,29 @@
           (max-tokens (agent-max-tokens agent))
           (retry-policy (agent-retry-policy agent))
           (timeout (agent-timeout agent)))
-      (unless (typep context '<context>)
-        (invalid (format nil "Context must be a <CONTEXT>, got ~S." context)))
+      (unless (typep context 'context)
+        (invalid (format nil "Context must be a CONTEXT, got ~S." context)))
       (unless (and provider-id (symbolp provider-id))
         (invalid (format nil "Provider id must be a non-nil symbol, got ~S." provider-id)))
       (unless (and (stringp model) (plusp (length model)))
         (invalid (format nil "Model must be a non-empty string, got ~S." model)))
-      (unless (typep conversation '<conversation>)
-        (invalid (format nil "Conversation must be a <CONVERSATION>, got ~S." conversation)))
+      (unless (typep conversation 'conversation)
+        (invalid (format nil "Conversation must be a CONVERSATION, got ~S." conversation)))
       (when scope
-        (unless (and (typep scope '<scope>) (not (scope-disposed-p scope)))
-          (invalid (format nil "Scope must be a live <SCOPE>, got ~S." scope))))
-      (unless (typep tool-registry '<tool-registry>)
-        (invalid (format nil "Tool registry must be a <TOOL-REGISTRY>, got ~S." tool-registry)))
-      (unless (typep tool-executor '<tool-executor>)
-        (invalid (format nil "Tool executor must be a <TOOL-EXECUTOR>, got ~S." tool-executor)))
-      (unless (typep trace '<agent-trace>)
-        (invalid (format nil "Trace must be an <AGENT-TRACE>, got ~S." trace)))
-      (unless (typep event-log '<session-log>)
-        (invalid (format nil "Event log must be a <SESSION-LOG>, got ~S." event-log)))
-      (unless (typep inbox '<agent-inbox>)
-        (invalid (format nil "Inbox must be an <AGENT-INBOX>, got ~S." inbox)))
-      (unless (typep hooks '<agent-hooks>)
-        (invalid (format nil "Hooks must be an <AGENT-HOOKS>, got ~S." hooks)))
+        (unless (and (typep scope 'scope) (not (scope-disposed-p scope)))
+          (invalid (format nil "Scope must be a live SCOPE, got ~S." scope))))
+      (unless (typep tool-registry 'tool-registry)
+        (invalid (format nil "Tool registry must be a TOOL-REGISTRY, got ~S." tool-registry)))
+      (unless (typep tool-executor 'tool-executor)
+        (invalid (format nil "Tool executor must be a TOOL-EXECUTOR, got ~S." tool-executor)))
+      (unless (typep trace 'agent-trace-log)
+        (invalid (format nil "Trace must be an AGENT-TRACE-LOG, got ~S." trace)))
+      (unless (typep event-log 'session-log)
+        (invalid (format nil "Event log must be a SESSION-LOG, got ~S." event-log)))
+      (unless (typep inbox 'agent-inbox-queue)
+        (invalid (format nil "Inbox must be an AGENT-INBOX-QUEUE, got ~S." inbox)))
+      (unless (typep hooks 'agent-hook-set)
+        (invalid (format nil "Hooks must be an AGENT-HOOK-SET, got ~S." hooks)))
       (unless (member streaming-p '(t nil))
         (invalid (format nil "Streaming flag must be T or NIL, got ~S." streaming-p)))
       (unless (functionp sleep-function)
@@ -141,8 +141,8 @@
         (invalid (format nil "Pause check must be NIL or a function, got ~S."
                          pause-check)))
       (unless (or (null context-controller)
-                  (typep context-controller '<agent-context-controller>))
-        (invalid (format nil "Context controller must be NIL or an <AGENT-CONTEXT-CONTROLLER>, got ~S."
+                  (typep context-controller 'context-controller))
+        (invalid (format nil "Context controller must be NIL or an CONTEXT-CONTROLLER, got ~S."
                          context-controller)))
       (unless (and (integerp max-context-recoveries)
                    (>= max-context-recoveries 0))
@@ -151,8 +151,8 @@
       (unless (member parallel-tool-execution-p '(t nil))
         (invalid (format nil "Parallel tool execution flag must be T or NIL, got ~S."
                          parallel-tool-execution-p)))
-      (unless (typep cancellation-token '<cancellation-token>)
-        (invalid (format nil "Cancellation token must be a <CANCELLATION-TOKEN>, got ~S."
+      (unless (typep cancellation-token 'cancellation-token)
+        (invalid (format nil "Cancellation token must be a CANCELLATION-TOKEN, got ~S."
                          cancellation-token)))
       (unless (and (integerp max-turns) (plusp max-turns))
         (invalid (format nil "Max turns must be a positive integer, got ~S." max-turns)))
@@ -164,8 +164,8 @@
                   (and (integerp max-tokens) (plusp max-tokens)))
         (invalid (format nil "Max tokens must be NIL or a positive integer, got ~S."
                          max-tokens)))
-      (unless (typep retry-policy '<retry-policy>)
-        (invalid (format nil "Retry policy must be a <RETRY-POLICY>, got ~S." retry-policy)))
+      (unless (typep retry-policy 'retry-policy)
+        (invalid (format nil "Retry policy must be a RETRY-POLICY, got ~S." retry-policy)))
       (unless (or (null timeout)
                   (and (realp timeout) (plusp timeout)))
         (invalid (format nil "Timeout must be NIL or a positive real, got ~S." timeout))))))
@@ -216,10 +216,10 @@
                         cancellation-token
                         (max-turns 8) temperature max-tokens
                         (retry-policy (make-retry-policy)) timeout)
-  "Create and validate an <AGENT>.
+  "Create and validate an AGENT.
 
 CONTEXT and PROVIDER-ID resolve the LLM provider at run time. When CONVERSATION
-is NIL a new <CONVERSATION> is created, optionally seeded with SYSTEM-PROMPT.
+is NIL a new CONVERSATION is created, optionally seeded with SYSTEM-PROMPT.
 Supplying both CONVERSATION and SYSTEM-PROMPT signals
 INVALID-AGENT-CONFIGURATION.
 
@@ -230,7 +230,7 @@ INBOX, HOOKS, STREAMING-P, SLEEP-FUNCTION, CHECKPOINT-FUNCTION, and
 CANCELLATION-TOKEN configure runtime controls. CHECKPOINT-FUNCTION, when
 non-NIL, is called with checkpoint info plists before model requests and tool
 side effects. CONTEXT-CONTROLLER, when non-NIL, is an
-<AGENT-CONTEXT-CONTROLLER> consulted before model requests, after model
+CONTEXT-CONTROLLER consulted before model requests, after model
 responses, for context-overflow recovery, and before logging tool outputs.
 MAX-CONTEXT-RECOVERIES bounds context-overflow recovery retries per run.
 PARALLEL-TOOL-EXECUTION-P schedules consecutive :PARALLEL-SAFE tool calls
@@ -240,9 +240,9 @@ always run sequentially."
     (error 'invalid-agent-configuration
            :reason "Specify either :CONVERSATION or :SYSTEM-PROMPT, not both."))
   (when scope
-    (unless (and (typep scope '<scope>) (not (scope-disposed-p scope)))
+    (unless (and (typep scope 'scope) (not (scope-disposed-p scope)))
       (error 'invalid-agent-configuration
-             :reason (format nil "Scope must be a live <SCOPE>, got ~S." scope))))
+             :reason (format nil "Scope must be a live SCOPE, got ~S." scope))))
   (let* ((effective-tool-registry
            (if tool-registry-supplied-p
                tool-registry
@@ -263,7 +263,7 @@ always run sequentially."
        (error 'invalid-agent-configuration
               :reason "Conversation messages do not match the supplied event log.")))
     (%attach-conversation-log effective-conversation log)
-    (make-instance '<agent>
+    (make-instance 'agent
                    :context context
                    :provider-id provider-id
                    :model model
@@ -292,7 +292,7 @@ always run sequentially."
 
 (defun agent-set-pause-check (agent function)
   "Install FUNCTION as AGENT's cooperative pause-check callback and return it."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (unless (or (null function) (functionp function))
     (error 'invalid-agent-configuration
            :reason (format nil "Pause check must be NIL or a function, got ~S."
@@ -302,17 +302,17 @@ always run sequentially."
 
 (defun agent-cancellation-token (agent)
   "Return AGENT's current cancellation token."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (%agent-cancellation-token-slot agent))
 
 (defun agent-cancel (agent &optional reason)
   "Cancel AGENT's current run cooperatively and return its cancellation token."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (cancel-cancellation-token (agent-cancellation-token agent) reason))
 
 (defun agent-reset-cancellation (agent)
   "Install a fresh uncancelled token on AGENT and return it."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (let ((token (make-cancellation-token)))
     (setf (slot-value agent 'cancellation-token) token)
     token))
@@ -321,7 +321,7 @@ always run sequentially."
   (declare (ignore agent))
   (cond
     ((stringp value) (make-user-message value))
-    ((and (typep value '<message>)
+    ((and (typep value 'message)
           (eq (message-role value) :user))
      value)
     (t
@@ -332,9 +332,9 @@ always run sequentially."
 (defun agent-inject-message (agent message)
   "Immediately log MESSAGE as an injected user message and return it.
 
-MESSAGE may be a string or a :USER <MESSAGE>. The message is visible to the
+MESSAGE may be a string or a :USER MESSAGE. The message is visible to the
 next model request and to conversation inspection immediately."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (let ((message (%coerce-control-message agent message)))
     (session-log-append (agent-event-log agent)
                         (make-message-event :message message :delivery :inject))
@@ -342,22 +342,22 @@ next model request and to conversation inspection immediately."
 
 (defun agent-steer-message (agent message)
   "Queue MESSAGE for delivery at the next model-step boundary and return it."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (let ((message (%coerce-control-message agent message)))
     (agent-inbox-enqueue (agent-inbox agent) :steer message)))
 
 (defun agent-followup-message (agent message)
   "Queue MESSAGE for delivery after the active turn completes and return it."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (let ((message (%coerce-control-message agent message)))
     (agent-inbox-enqueue (agent-inbox agent) :followup message)))
 
 (defun agent-running-p (agent)
   "Return true when AGENT is currently executing RUN-AGENT."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (%agent-running-p agent))
 
-(defclass <agent-run-result> ()
+(defclass agent-run-result ()
   ((final-message :initarg :final-message
                   :initform nil
                   :reader agent-run-result-final-message)

@@ -1,6 +1,6 @@
 (in-package #:ailh-context)
 
-(defclass <artifact> ()
+(defclass artifact ()
   ((id :initarg :id
        :reader artifact-id)
    (kind :initarg :kind
@@ -18,9 +18,9 @@
    (metadata :initarg :metadata
              :initform nil
              :reader %artifact-metadata))
-  (:documentation "Immutable metadata record for content held in a <CONTENT-STORE>."))
+  (:documentation "Immutable metadata record for content held in a CONTENT-STORE."))
 
-(defmethod initialize-instance :after ((artifact <artifact>) &key)
+(defmethod initialize-instance :after ((artifact artifact) &key)
   (let ((id (artifact-id artifact))
         (kind (artifact-kind artifact))
         (locator (artifact-locator artifact))
@@ -46,8 +46,8 @@
     (setf (slot-value artifact 'metadata) (copy-list metadata))))
 
 (defun make-artifact (&key id kind locator (media-type "text/plain") size digest metadata)
-  "Create a validated <ARTIFACT>."
-  (make-instance '<artifact>
+  "Create a validated ARTIFACT."
+  (make-instance 'artifact
                  :id id
                  :kind kind
                  :locator locator
@@ -58,12 +58,12 @@
 
 (defun artifact-metadata (artifact)
   "Return a fresh copy of ARTIFACT's metadata plist."
-  (check-type artifact <artifact>)
+  (check-type artifact artifact)
   (copy-list (%artifact-metadata artifact)))
 
 (defun artifact-reference (artifact)
   "Return a serializable plist reference to ARTIFACT."
-  (check-type artifact <artifact>)
+  (check-type artifact artifact)
   (list :artifact-id (artifact-id artifact)
         :kind (artifact-kind artifact)
         :locator (artifact-locator artifact)
@@ -72,9 +72,9 @@
         :digest (artifact-digest artifact)
         :metadata (artifact-metadata artifact)))
 
-(defun artifact->plist (artifact)
+(defun artifact-to-plist (artifact)
   "Return the agent artifact-event payload plist for ARTIFACT."
-  (check-type artifact <artifact>)
+  (check-type artifact artifact)
   (list :id (artifact-id artifact)
         :kind (artifact-kind artifact)
         :locator (artifact-locator artifact)
@@ -83,9 +83,9 @@
         :digest (artifact-digest artifact)
         :metadata (artifact-metadata artifact)))
 
-(defun artifact->event (artifact &key source-sequence turn step metadata)
-  "Create an <ARTIFACT-EVENT> referencing ARTIFACT."
-  (check-type artifact <artifact>)
+(defun artifact-to-event (artifact &key source-sequence turn step metadata)
+  "Create an ARTIFACT-EVENT referencing ARTIFACT."
+  (check-type artifact artifact)
   (make-artifact-event
    :artifact-id (artifact-id artifact)
    :kind (artifact-kind artifact)
@@ -109,7 +109,7 @@
 
 (defun %artifact-locator-id (locator-or-artifact)
   (cond
-    ((typep locator-or-artifact '<artifact>)
+    ((typep locator-or-artifact 'artifact)
      (artifact-id locator-or-artifact))
     ((stringp locator-or-artifact)
      (if (%string-prefix-p "artifact://" locator-or-artifact)
@@ -132,15 +132,15 @@
      :digest (%context-digest (list :content content))
      :metadata metadata)))
 
-(defclass <content-store> ()
+(defclass content-store ()
   ()
   (:documentation "Base class for immutable content stores mapping artifacts to payloads."))
 
 (defgeneric content-store-put (store content &key kind media-type metadata)
-  (:documentation "Store immutable CONTENT in STORE and return its <ARTIFACT>."))
+  (:documentation "Store immutable CONTENT in STORE and return its ARTIFACT."))
 
 (defgeneric content-store-get (store artifact-or-locator)
-  (:documentation "Return stored content as a string for an <ARTIFACT> or locator."))
+  (:documentation "Return stored content as a string for an ARTIFACT or locator."))
 
 (defgeneric content-store-exists-p (store artifact-or-locator)
   (:documentation "Return true when STORE contains the artifact."))
@@ -149,19 +149,19 @@
   (:documentation "Remove the artifact from STORE and return true when removed."))
 
 (defun content-store-attach (store content &key (kind :attachment) media-type metadata)
-  "Attach CONTENT to STORE and return its <ARTIFACT>."
+  "Attach CONTENT to STORE and return its ARTIFACT."
   (content-store-put store content :kind kind :media-type media-type :metadata metadata))
 
-(defclass <memory-content-store> (<content-store>)
+(defclass memory-content-store (content-store)
   ((entries :initform (make-hash-table :test #'equal)
             :reader %memory-content-store-entries))
   (:documentation "In-memory immutable content store for tests and embedded runs."))
 
 (defun make-memory-content-store ()
-  "Create an empty <MEMORY-CONTENT-STORE>."
-  (make-instance '<memory-content-store>))
+  "Create an empty MEMORY-CONTENT-STORE."
+  (make-instance 'memory-content-store))
 
-(defmethod content-store-put ((store <memory-content-store>) content
+(defmethod content-store-put ((store memory-content-store) content
                               &key kind media-type metadata)
   (unless (stringp content)
     (error 'invalid-content-store
@@ -179,31 +179,31 @@
                   (cons artifact content))
             artifact)))))
 
-(defmethod content-store-get ((store <memory-content-store>) artifact-or-locator)
+(defmethod content-store-get ((store memory-content-store) artifact-or-locator)
   (let* ((id (%artifact-locator-id artifact-or-locator))
          (entry (and id (gethash id (%memory-content-store-entries store)))))
     (unless entry
       (error 'artifact-not-found
-             :locator (if (typep artifact-or-locator '<artifact>)
+             :locator (if (typep artifact-or-locator 'artifact)
                           (artifact-locator artifact-or-locator)
                           artifact-or-locator)))
     (cdr entry)))
 
-(defmethod content-store-exists-p ((store <memory-content-store>) artifact-or-locator)
+(defmethod content-store-exists-p ((store memory-content-store) artifact-or-locator)
   (let ((id (%artifact-locator-id artifact-or-locator)))
     (and id (nth-value 1 (gethash id (%memory-content-store-entries store))))))
 
-(defmethod content-store-delete ((store <memory-content-store>) artifact-or-locator)
+(defmethod content-store-delete ((store memory-content-store) artifact-or-locator)
   (let ((id (%artifact-locator-id artifact-or-locator)))
     (and id (remhash id (%memory-content-store-entries store)))))
 
-(defclass <file-content-store> (<content-store>)
+(defclass file-content-store (content-store)
   ((directory :initarg :directory
               :reader file-content-store-directory))
   (:documentation "File-backed immutable content store with opaque content-addressed files."))
 
 (defun make-file-content-store (&key directory)
-  "Create a <FILE-CONTENT-STORE> rooted at DIRECTORY."
+  "Create a FILE-CONTENT-STORE rooted at DIRECTORY."
   (unless directory
     (error 'invalid-content-store
            :reason "File content store requires a :DIRECTORY."))
@@ -216,13 +216,13 @@
               (error 'invalid-content-store
                      :reason (format nil "Could not resolve content store directory ~S: ~A"
                                      directory condition))))))
-    (make-instance '<file-content-store> :directory canonical)))
+    (make-instance 'file-content-store :directory canonical)))
 
 (defun %file-content-path (store id)
   (merge-pathnames (format nil "~A.content" id)
                    (file-content-store-directory store)))
 
-(defmethod content-store-put ((store <file-content-store>) content
+(defmethod content-store-put ((store file-content-store) content
                               &key kind media-type metadata)
   (unless (stringp content)
     (error 'invalid-content-store
@@ -266,35 +266,35 @@
         (let ((octets (make-array (file-length stream)
                                   :element-type '(unsigned-byte 8))))
           (let ((count (read-sequence octets stream)))
-            (%octets->string (subseq octets 0 count)))))
+            (%octets-to-string (subseq octets 0 count)))))
     (error (condition)
       (error 'invalid-content-store
              :reason (format nil "Could not read artifact file ~A: ~A" path condition)))))
 
-(defmethod content-store-get ((store <file-content-store>) artifact-or-locator)
+(defmethod content-store-get ((store file-content-store) artifact-or-locator)
   (let* ((id (%artifact-locator-id artifact-or-locator))
          (valid-p (%valid-artifact-id-p id))
          (path (and valid-p (%file-content-path store id))))
     (unless (and valid-p (probe-file path))
       (error 'artifact-not-found
-             :locator (if (typep artifact-or-locator '<artifact>)
+             :locator (if (typep artifact-or-locator 'artifact)
                           (artifact-locator artifact-or-locator)
                           artifact-or-locator)))
     (%read-file-content path)))
 
-(defmethod content-store-exists-p ((store <file-content-store>) artifact-or-locator)
+(defmethod content-store-exists-p ((store file-content-store) artifact-or-locator)
   (let ((id (%artifact-locator-id artifact-or-locator)))
     (and (%valid-artifact-id-p id)
          (not (null (probe-file (%file-content-path store id)))))))
 
-(defmethod content-store-delete ((store <file-content-store>) artifact-or-locator)
+(defmethod content-store-delete ((store file-content-store) artifact-or-locator)
   (let ((id (%artifact-locator-id artifact-or-locator)))
     (when (and (%valid-artifact-id-p id)
                (probe-file (%file-content-path store id)))
       (delete-file (%file-content-path store id))
       t)))
 
-(defclass <spill-policy> ()
+(defclass spill-policy ()
   ((max-inline-bytes :initarg :max-inline-bytes
                      :initform 2048
                      :reader spill-policy-max-inline-bytes)
@@ -308,7 +308,7 @@
 
 (defun make-spill-policy (&key (max-inline-bytes 2048) (preview-bytes 256)
                                (enabled-p t))
-  "Create a validated <SPILL-POLICY>."
+  "Create a validated SPILL-POLICY."
   (unless (and (integerp max-inline-bytes) (plusp max-inline-bytes))
     (error 'invalid-context-budget
            :reason (format nil "Max inline bytes must be a positive integer, got ~S."
@@ -321,14 +321,14 @@
   (unless (member enabled-p '(t nil))
     (error 'invalid-context-budget
            :reason (format nil "Spill enabled flag must be T or NIL, got ~S." enabled-p)))
-  (make-instance '<spill-policy>
+  (make-instance 'spill-policy
                  :max-inline-bytes max-inline-bytes
                  :preview-bytes preview-bytes
                  :enabled-p enabled-p))
 
 (defun artifact-retrieval-guidance (artifact &key preview)
   "Return deterministic retrieval guidance for an artifact."
-  (check-type artifact <artifact>)
+  (check-type artifact artifact)
   (format nil
           "[Oversized content spilled to artifact ~A (~D bytes, ~A); locator ~A. Retrieve with CONTENT-STORE-GET using the locator.~@[ Preview: ~A~]]"
           (artifact-id artifact)
@@ -343,10 +343,10 @@
 
 Returns (values artifact observation). When content fits inline, returns
 (values NIL content)."
-  (check-type policy <spill-policy>)
-  (unless (typep store '<content-store>)
+  (check-type policy spill-policy)
+  (unless (typep store 'content-store)
     (error 'invalid-content-store
-           :reason (format nil "Store must be a <CONTENT-STORE>, got ~S." store)))
+           :reason (format nil "Store must be a CONTENT-STORE, got ~S." store)))
   (unless (stringp content)
     (error 'invalid-content-store
            :reason (format nil "Content must be a string, got ~S." content)))

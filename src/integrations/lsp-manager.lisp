@@ -4,7 +4,7 @@
 
 (defun %coerce-lsp-config (config)
   (cond
-    ((typep config '<lsp-server-config>) config)
+    ((typep config 'lsp-server-config) config)
     ((%plist-p config)
      (handler-case
          (apply #'make-lsp-server-config config)
@@ -13,9 +13,9 @@
          (error 'invalid-integration-config
                 :reason (format nil "Invalid LSP server configuration: ~A" condition)))))
     (t (error 'invalid-integration-config
-              :reason "LSP server configuration must be an <LSP-SERVER-CONFIG> or plist."))))
+              :reason "LSP server configuration must be an LSP-SERVER-CONFIG or plist."))))
 
-(defclass <lsp-manager> ()
+(defclass lsp-manager ()
   ((configs :initform (make-hash-table :test #'equal)
             :reader %lsp-manager-configs)
    (server-order :initform '() :accessor %lsp-manager-server-order)
@@ -37,14 +37,14 @@
      ,@body))
 
 (defun make-lsp-manager (&key servers)
-  "Create an <LSP-MANAGER> with optional initial server configurations."
-  (let ((manager (make-instance '<lsp-manager>)))
+  "Create an LSP-MANAGER with optional initial server configurations."
+  (let ((manager (make-instance 'lsp-manager)))
     (dolist (config (or servers '()) manager)
       (lsp-manager-register-server manager config))))
 
 (defun lsp-manager-register-server (manager config)
   "Register an LSP server configuration and return the configuration."
-  (check-type manager <lsp-manager>)
+  (check-type manager lsp-manager)
   (let ((config (%coerce-lsp-config config)))
     (%with-lsp-manager-lock (manager)
       (let ((id (lsp-server-config-id config)))
@@ -65,7 +65,7 @@
     (t server-id)))
 
 (defun %lsp-manager-config (manager server-id)
-  (check-type manager <lsp-manager>)
+  (check-type manager lsp-manager)
   (let ((id (%lsp-normalize-server-id server-id)))
     (multiple-value-bind (config present-p)
         (gethash id (%lsp-manager-configs manager))
@@ -77,11 +77,11 @@
 
 (defun lsp-manager-client (manager server-id)
   "Return the active LSP client for SERVER-ID, or NIL."
-  (check-type manager <lsp-manager>)
+  (check-type manager lsp-manager)
   (gethash (%lsp-normalize-server-id server-id) (%lsp-manager-clients manager)))
 
 (defun %lsp-ensure-client (manager server-id)
-  (check-type manager <lsp-manager>)
+  (check-type manager lsp-manager)
   (let ((config (%lsp-manager-config manager server-id))
         (id (%lsp-normalize-server-id server-id)))
     (multiple-value-bind (existing present-p)
@@ -133,7 +133,7 @@
 (defun %lsp-apply-workspace-edit (client config execution-context edit
                                           &key (sync-documents-p t))
   "Authorize and apply parsed LSP workspace EDIT, returning a result plist."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (when (getf edit :file-operations)
     (error 'lsp-edit-error
            :server-id (lsp-server-config-id config)
@@ -406,7 +406,7 @@
 (defun lsp-navigation-tool-handlers (manager &key scope)
   "Return a property list mapping LSP tool ids to guarded handler functions."
   (declare (ignore scope))
-  (check-type manager <lsp-manager>)
+  (check-type manager lsp-manager)
   (flet ((server-and-config (arguments)
            (let* ((server-id (getf arguments :server_id))
                   (config (%lsp-manager-config manager server-id)))
@@ -485,7 +485,7 @@
 (defun lsp-edit-tool-handlers (manager &key scope)
   "Return a property list mapping M25.4 LSP edit tools to guarded handlers."
   (declare (ignore scope))
-  (check-type manager <lsp-manager>)
+  (check-type manager lsp-manager)
   (flet ((server-and-config (arguments)
            (let* ((server-id (getf arguments :server_id))
                   (config (%lsp-manager-config manager server-id)))
@@ -510,7 +510,7 @@
          (with-synced arguments execution-context
            (lambda (client config canonical text token timeout document)
              (declare (ignore client config canonical text token timeout))
-             (%encode-json (%data->json document)))))
+             (%encode-json (%data-to-json document)))))
        :lsp_change_document
        (lambda (arguments execution-context)
          (let* ((server-id (getf arguments :server_id))
@@ -526,7 +526,7 @@
                 (document (lsp-client-sync-document client canonical text
                                                     :cancellation-token token
                                                     :timeout timeout)))
-           (%encode-json (%data->json document))))
+           (%encode-json (%data-to-json document))))
        :lsp_close_document
        (lambda (arguments execution-context)
          (multiple-value-bind (server-id config) (server-and-config arguments)
@@ -538,7 +538,7 @@
                   (result (lsp-client-did-close client canonical
                                                 :cancellation-token token
                                                 :timeout timeout)))
-             (%encode-json (%data->json result)))))
+             (%encode-json (%data-to-json result)))))
        :lsp_format
        (lambda (arguments execution-context)
          (with-synced arguments execution-context
@@ -563,7 +563,7 @@
                             :timeout timeout))
                     (edit (list :text-edits
                                 (if edits
-                                    (list (list :uri (%pathname->file-uri canonical)
+                                    (list (list :uri (%pathname-to-file-uri canonical)
                                                 :path canonical
                                                 :version nil
                                                 :edits edits))
@@ -692,12 +692,12 @@
 
 (defun install-lsp-tools (manager registry executor &key scope)
   "Register LSP navigation tool definitions, handlers, and permissions."
-  (check-type manager <lsp-manager>)
-  (check-type registry <tool-registry>)
-  (check-type executor <tool-executor>)
-  (when (and scope (not (typep scope '<scope>)))
+  (check-type manager lsp-manager)
+  (check-type registry tool-registry)
+  (check-type executor tool-executor)
+  (when (and scope (not (typep scope 'scope)))
     (error 'invalid-integration-config
-           :reason "LSP tool :SCOPE must be NIL or a <SCOPE>."))
+           :reason "LSP tool :SCOPE must be NIL or a SCOPE."))
   (setf (%lsp-manager-registry manager) registry
         (%lsp-manager-executor manager) executor
         (%lsp-manager-tool-scope manager) scope
@@ -728,11 +728,11 @@
 
 (defun lsp-manager-start (manager &key registry executor scope)
   "Start configured LSP servers and optionally install navigation tools."
-  (check-type manager <lsp-manager>)
-  (when (or (and registry (not (typep registry '<tool-registry>)))
-            (and executor (not (typep executor '<tool-executor>))))
+  (check-type manager lsp-manager)
+  (when (or (and registry (not (typep registry 'tool-registry)))
+            (and executor (not (typep executor 'tool-executor))))
     (error 'invalid-integration-config
-           :reason "LSP manager :REGISTRY and :EXECUTOR must be a <TOOL-REGISTRY> and <TOOL-EXECUTOR>."))
+           :reason "LSP manager :REGISTRY and :EXECUTOR must be a TOOL-REGISTRY and TOOL-EXECUTOR."))
   (when (and (or registry executor) (not (and registry executor)))
     (error 'invalid-integration-config
            :reason "LSP manager requires both :REGISTRY and :EXECUTOR to install tools."))
@@ -747,7 +747,7 @@
 
 (defun lsp-manager-close (manager)
   "Close all active LSP clients managed by MANAGER."
-  (check-type manager <lsp-manager>)
+  (check-type manager lsp-manager)
   (%with-lsp-manager-lock (manager)
     (maphash (lambda (server-id client)
                (declare (ignore server-id))
@@ -762,7 +762,7 @@
 
 (defun lsp-manager-diagnostics (manager)
   "Return deterministic per-server diagnostics plists."
-  (check-type manager <lsp-manager>)
+  (check-type manager lsp-manager)
   (%with-lsp-manager-lock (manager)
     (loop for server-id in (%lsp-manager-server-order manager)
           for config = (gethash server-id (%lsp-manager-configs manager))

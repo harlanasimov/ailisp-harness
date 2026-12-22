@@ -38,9 +38,9 @@
                 #:session-handle-export-markdown
                 #:project-session-handle)
   (:import-from #:ailh-agent
-                #:<tool-call-event>
+                #:tool-call-event
                 #:tool-call-event-tool-call
-                #:<tool-result-event>
+                #:tool-result-event
                 #:tool-result-event-tool-name
                 #:tool-result-event-status)
   (:import-from #:ailh-tools
@@ -316,12 +316,12 @@
                     (mcp-failures '()))
                (dolist (event session-events)
                  (cond
-                   ((typep event '<tool-call-event>)
+                   ((typep event 'tool-call-event)
                     (let* ((call (tool-call-event-tool-call event))
                            (name (tool-call-name call)))
                       (when (%mcp-tool-name-p name)
                         (push (%tool-name-string name) mcp-calls))))
-                   ((typep event '<tool-result-event>)
+                   ((typep event 'tool-result-event)
                     (let ((name (tool-result-event-tool-name event))
                           (status (tool-result-event-status event)))
                       (when (%mcp-tool-name-p name)

@@ -19,7 +19,7 @@
   (:default-initargs :exit-code 4)
   (:documentation "Signaled for invalid headless profile files or plugin/provider setup."))
 
-(defclass <headless-profile> ()
+(defclass headless-profile ()
   ((id :initarg :id :reader headless-profile-id)
    (context :initarg :context :reader headless-profile-context)
    (kernel :initarg :kernel :initform nil :reader headless-profile-kernel)
@@ -56,14 +56,14 @@
                                    composition
                                    (plugin-directories '())
                                    effective-plist)
-  "Create a validated <HEADLESS-PROFILE>."
+  "Create a validated HEADLESS-PROFILE."
   (unless (and (stringp id) (plusp (length id)))
     (error 'invalid-headless-profile
            :reason "Headless profile id must be a non-empty string."))
-  (check-type context <context>)
-  (check-type plane <control-plane>)
-  (check-type session-backend <session-backend>)
-  (when kernel (check-type kernel <kernel>))
+  (check-type context context)
+  (check-type plane control-plane)
+  (check-type session-backend session-backend)
+  (when kernel (check-type kernel kernel))
   (when (and auth-token (not (stringp auth-token)))
     (error 'invalid-headless-profile
            :reason "Headless profile auth token must be NIL or a string."))
@@ -79,9 +79,9 @@
   (unless (and (integerp max-turns) (plusp max-turns))
     (error 'invalid-headless-profile
            :reason "Headless profile max-turns must be a positive integer."))
-  (when (and composition (not (typep composition '<profile-composition>)))
+  (when (and composition (not (typep composition 'profile-composition)))
     (error 'invalid-headless-profile
-           :reason "Headless profile :COMPOSITION must be a <PROFILE-COMPOSITION> or NIL."))
+           :reason "Headless profile :COMPOSITION must be a PROFILE-COMPOSITION or NIL."))
   (unless (listp plugin-directories)
     (error 'invalid-headless-profile
            :reason "Headless profile plugin directories must be a list."))
@@ -96,8 +96,8 @@
                (make-runtime :context context
                              :config (or runtime-config
                                          (make-runtime-config :id id))))))
-    (check-type effective-runtime <runtime>)
-    (make-instance '<headless-profile>
+    (check-type effective-runtime runtime)
+    (make-instance 'headless-profile
                    :id id
                    :context context
                    :kernel kernel
@@ -259,7 +259,7 @@ discovered and loaded (started when :START-PLUGINS is true)."
                               (let ((registry (context-provider-registry context)))
                                 (provider-registry-find registry provider-id))
                             (provider-registry-missing () nil)))))
-              (when (typep route-provider '<routing-provider>)
+              (when (typep route-provider 'routing-provider)
                 (setf model (routing-provider-default-model route-provider)))))
           (when (null model)
             (setf model (and first-provider (getf first-provider :model))))

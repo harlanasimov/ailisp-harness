@@ -137,7 +137,7 @@
                      (%replace-chat-agent
                       service agent-id state provider-id new-model
                       new-session system-prompt max-turns streaming-p)
-                     (when (typep renderer '<cli-tui>)
+                     (when (typep renderer 'cli-tui)
                        (cli-tui-set-status-field renderer :session new-session)
                        (cli-tui-set-status-field renderer :model new-model)))
                  (error (condition)
@@ -150,7 +150,7 @@
 
 (defun %handle-chat-prompt (context service agent-id renderer trimmed
                             max-turns cancel-state &key content-blocks)
-  (when (typep renderer '<cli-tui>)
+  (when (typep renderer 'cli-tui)
     (cli-ui-write-line renderer (format nil "> ~A" trimmed) :kind :user))
   (let ((summary (run-cli-agent-prompt service agent-id trimmed renderer
                                        :max-turns max-turns
@@ -233,7 +233,7 @@
              :tui tui-p
              :command-names (human-command-names
                              (application-service-human-command-registry service))))
-      (when (typep renderer '<cli-tui>)
+      (when (typep renderer 'cli-tui)
         (cli-tui-set-status-field renderer :session effective-session-id)
         (cli-tui-set-status-field renderer :model model)
         (cli-tui-set-status-field renderer :permission-mode
@@ -255,7 +255,7 @@
                                      (string-trim '(#\Space #\Tab #\Return) line))))
                   (when (eq line :eof)
                     (return-from chat-loop nil))
-                  (when (and (typep renderer '<cli-tui>) (stringp line))
+                  (when (and (typep renderer 'cli-tui) (stringp line))
                     (cli-tui-record-input renderer line))
                   (cond
                     ((zerop (length trimmed)) nil)

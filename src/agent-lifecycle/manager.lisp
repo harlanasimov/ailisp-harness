@@ -1,6 +1,6 @@
 (in-package #:ailh-agent-lifecycle)
 
-(defclass <agent-manager> ()
+(defclass agent-manager ()
   ((registry :initarg :registry :initform nil :reader agent-manager-registry)
    (checkpoint-store :initarg :checkpoint-store
                      :reader agent-manager-checkpoint-store)
@@ -33,16 +33,16 @@
                              agent-builder
                              (runtime-id "agent-lifecycle")
                              persistence-service)
-  "Create an <AGENT-MANAGER>.
+  "Create an AGENT-MANAGER.
 
 Stores default to the M33 in-memory persistence implementations. When
 PERSISTENCE-SERVICE is supplied its stores are used unless a store argument is
 explicitly provided."
   (when (and persistence-service
              (not (typep persistence-service
-                         'ailh-persistence:<persistence-service>)))
+                         'ailh-persistence:persistence-service)))
     (error 'invalid-agent-definition
-           :reason "Persistence service must be NIL or a <PERSISTENCE-SERVICE>."))
+           :reason "Persistence service must be NIL or a PERSISTENCE-SERVICE."))
   (let* ((effective-checkpoint
            (or checkpoint-store
                (and persistence-service
@@ -64,26 +64,26 @@ explicitly provided."
            (or event-store
                (and persistence-service
                     (persistence-service-event-store persistence-service)))))
-    (unless (typep effective-checkpoint '<checkpoint-store>)
+    (unless (typep effective-checkpoint 'checkpoint-store)
       (error 'invalid-agent-definition
-             :reason "Checkpoint store must satisfy <CHECKPOINT-STORE>."))
-    (unless (typep effective-definition '<definition-snapshot-store>)
+             :reason "Checkpoint store must satisfy CHECKPOINT-STORE."))
+    (unless (typep effective-definition 'definition-snapshot-store)
       (error 'invalid-agent-definition
-             :reason "Definition store must satisfy <DEFINITION-SNAPSHOT-STORE>."))
-    (unless (typep effective-repository '<state-repository>)
+             :reason "Definition store must satisfy DEFINITION-SNAPSHOT-STORE."))
+    (unless (typep effective-repository 'state-repository)
       (error 'invalid-agent-definition
-             :reason "State repository must satisfy <STATE-REPOSITORY>."))
+             :reason "State repository must satisfy STATE-REPOSITORY."))
     (unless (or (null effective-event-store)
-                (typep effective-event-store '<event-store>))
+                (typep effective-event-store 'event-store))
       (error 'invalid-agent-definition
-             :reason "Event store must be NIL or satisfy <EVENT-STORE>."))
-    (unless (typep scheduler '<agent-scheduler>)
+             :reason "Event store must be NIL or satisfy EVENT-STORE."))
+    (unless (typep scheduler 'agent-scheduler)
       (error 'invalid-agent-definition
-             :reason "Scheduler must satisfy <AGENT-SCHEDULER>."))
+             :reason "Scheduler must satisfy AGENT-SCHEDULER."))
     (when (and agent-builder (not (functionp agent-builder)))
       (error 'invalid-agent-definition
              :reason "Agent builder must be NIL or a function."))
-    (make-instance '<agent-manager>
+    (make-instance 'agent-manager
                    :registry (make-agent-registry)
                    :checkpoint-store effective-checkpoint
                    :definition-store effective-definition
@@ -129,7 +129,7 @@ explicitly provided."
 
 (defun agent-definition-snapshot-for (manager definition)
   "Return the definition snapshot id for DEFINITION, creating it when needed."
-  (check-type manager <agent-manager>)
+  (check-type manager agent-manager)
   (let* ((key (list (agent-definition-id definition)
                     (agent-definition-version definition)))
          (existing (gethash key (%manager-definition-snapshots manager))))
@@ -148,8 +148,8 @@ explicitly provided."
 
 (defun register-managed-agent-definition (manager definition &key replace)
   "Register DEFINITION in MANAGER, persist a definition snapshot, and return it."
-  (check-type manager <agent-manager>)
-  (check-type definition <agent-definition>)
+  (check-type manager agent-manager)
+  (check-type definition agent-definition)
   (with-lock ((%agent-manager-lock manager))
     (let* ((registry (agent-manager-registry manager))
            (existing (find-agent-definition
@@ -186,7 +186,7 @@ explicitly provided."
 
 (defun find-managed-agent-definition (manager id &key version)
   "Find a definition in MANAGER, restoring it from persistence when needed."
-  (check-type manager <agent-manager>)
+  (check-type manager agent-manager)
   (or (find-agent-definition (agent-manager-registry manager) id :version version)
       ;; Fall back to persisted definition records.
       (let ((records (repository-list (agent-manager-state-repository manager)
@@ -205,12 +205,12 @@ explicitly provided."
 
 (defun list-managed-agent-definitions (manager)
   "Return definitions registered in MANAGER."
-  (check-type manager <agent-manager>)
+  (check-type manager agent-manager)
   (list-agent-definitions (agent-manager-registry manager)))
 
 (defun restore-agent-definition (manager snapshot-id)
   "Restore and register an agent definition from definition snapshot SNAPSHOT-ID."
-  (check-type manager <agent-manager>)
+  (check-type manager agent-manager)
   (let* ((snapshot (load-definition-snapshot
                     (agent-manager-definition-store manager) snapshot-id))
          (data (snapshot-normalized-content snapshot))
@@ -222,10 +222,10 @@ explicitly provided."
                                                              runtime-context parent-id
                                                              metadata)
   "Create and register an agent instance for DEFINITION-OR-ID in MANAGER."
-  (check-type manager <agent-manager>)
+  (check-type manager agent-manager)
   (let* ((definition
            (cond
-             ((typep definition-or-id '<agent-definition>)
+             ((typep definition-or-id 'agent-definition)
               (or (find-agent-definition
                    (agent-manager-registry manager)
                    (agent-definition-id definition-or-id)
@@ -258,8 +258,8 @@ explicitly provided."
 
 (defun initialize-agent-instance (manager instance)
   "Run the instance lifecycle CREATED -> INITIALIZING -> READY."
-  (check-type manager <agent-manager>)
-  (check-type instance <agent-instance>)
+  (check-type manager agent-manager)
+  (check-type instance agent-instance)
   (when (eq (agent-instance-state instance) :created)
     (transition-agent instance :initializing :reason "initialize")
     (transition-agent instance :ready :reason "ready"))
@@ -269,11 +269,11 @@ explicitly provided."
 
 (defun create-agent-run (manager instance-or-id &key run-id session-id
                                                    max-turns metadata)
-  "Create a queued <AGENT-RUN> for an instance in MANAGER."
-  (check-type manager <agent-manager>)
+  "Create a queued AGENT-RUN for an instance in MANAGER."
+  (check-type manager agent-manager)
   (let* ((instance
            (cond
-             ((typep instance-or-id '<agent-instance>) instance-or-id)
+             ((typep instance-or-id 'agent-instance) instance-or-id)
              ((%valid-id-p instance-or-id)
               (or (find-agent-instance (agent-manager-registry manager) instance-or-id)
                   (let* ((data (%load-persisted-entity manager :agent-instance
@@ -336,8 +336,8 @@ explicitly provided."
 
 (defun checkpoint-agent-run (manager run &key reason payload)
   "Create a persistence checkpoint for RUN and record it on the run."
-  (check-type manager <agent-manager>)
-  (check-type run <agent-run>)
+  (check-type manager agent-manager)
+  (check-type run agent-run)
   (let* ((effective-payload
            (or payload
                (list :run-id (agent-run-id run)
@@ -421,7 +421,7 @@ explicitly provided."
 
 (defun recover-managed-agent-run (manager run-id &key checkpoint-id)
   "Recover RUN-ID from persistence/checkpoint state and return a recovery plist."
-  (check-type manager <agent-manager>)
+  (check-type manager agent-manager)
   (let ((run (find-agent-run (agent-manager-registry manager) run-id)))
     (unless run
       (let ((data (%load-persisted-entity manager :agent-run run-id)))
@@ -481,7 +481,7 @@ explicitly provided."
 
 (defun agent-manager-report (manager)
   "Return a deterministic status report for MANAGER."
-  (check-type manager <agent-manager>)
+  (check-type manager agent-manager)
   (let ((registry (agent-manager-registry manager)))
     (list :runtime-id (agent-manager-runtime-id manager)
           :definitions (mapcar (lambda (definition)

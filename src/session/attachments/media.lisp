@@ -30,6 +30,7 @@
     (t nil)))
 
 (defun supported-image-media-type-p (media-type)
+  "Return true when MEDIA-TYPE is a supported image media type."
   (and (stringp media-type)
        (member (string-downcase media-type)
                +attachment-supported-image-media-types+

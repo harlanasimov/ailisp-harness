@@ -196,7 +196,7 @@
     (let ((context (make-context)))
       (is (null (context-security-manager context :create nil)))
       (let ((default (context-security-manager context :create t)))
-        (is (typep default '<security-manager>))
+        (is (typep default 'security-manager))
         (is (eq default (context-security-manager context))))
       (is (eq manager (install-security-manager context manager)))
       (is (eq manager (context-security-manager context :create nil)))
@@ -392,7 +392,7 @@
     (signals execution-backend-unavailable
       (start-backend backend)))
   ;; Base backend signals unsupported lifecycle operations.
-  (let* ((base (make-instance '<execution-backend> :id :base :name "Base"
+  (let* ((base (make-instance 'execution-backend :id :base :name "Base"
                               :capabilities '(:operations (:echo))))
          (allowed (m32-allow-decision)))
     (start-backend base)
@@ -542,7 +542,7 @@
                                                    nil))))
     ;; Service default security manager when omitted.
     (let ((default-service (make-execution-service :name "default-manager")))
-      (is (typep (execution-service-security-manager default-service) '<security-manager>))
+      (is (typep (execution-service-security-manager default-service) 'security-manager))
       (close-execution-service default-service))
     ;; Context injection.
     (let ((context (make-context))
@@ -552,7 +552,7 @@
       (is (eq installed (context-execution-service context)))
       (is (eq installed (context-get context +execution-service-context-key+)))
       (let ((created (context-execution-service (make-context) :create t)))
-        (is (typep created '<execution-service>)))
+        (is (typep created 'execution-service)))
       (close-execution-service installed)))
   ;; evaluate-execution-security builds decisions from request metadata.
   (let* ((manager (make-security-manager :name "eval-manager"))
@@ -648,7 +648,7 @@
        executor
        (lambda (request)
          (incf hook-calls)
-         (is (typep request '<approval-request>))
+         (is (typep request 'approval-request))
          (is (eq :secure-echo
                  (tool-permission-tool-id (approval-request-permission request))))
          t))
@@ -661,7 +661,7 @@
                                             "should-not-run"))
              :permissions (list permission)
              :security-manager manager
-             :approval-hook (make-instance '<deny-all-approver>))))
+             :approval-hook (make-instance 'deny-all-approver))))
       (signals tool-approval-denied
         (execute-tool-call denied-executor call
                            (make-tool-execution-context :definition definition)))))
@@ -738,7 +738,7 @@
                                  :permission permission
                                  :security-manager (make-security-manager :name "local")
                                  :execution-service service)))
-          (is (typep backend '<function-execution-backend>))
+          (is (typep backend 'function-execution-backend))
           (is (eq :stopped (execution-backend-status backend)))
           (signals execution-security-denied
             (execute backend
@@ -783,14 +783,14 @@
                      :start-managers nil
                      :security-manager manager
                      :browser-adapter browser-adapter
-                     :approval-hook (make-instance '<allow-all-approver>))))
+                     :approval-hook (make-instance 'allow-all-approver))))
       (unwind-protect
            (let* ((service (runtime-execution-service runtime))
                   (execution (runtime-execution runtime))
                   (executor (runtime-tool-executor runtime)))
-             (is (typep runtime '<runtime>))
+             (is (typep runtime 'runtime))
              (is (eq manager (runtime-security-manager runtime)))
-             (is (typep service '<execution-service>))
+             (is (typep service 'execution-service))
              (is (eq manager (execution-service-security-manager service)))
              (is (eq manager (context-security-manager context :create nil)))
              (is (eq service (context-execution-service context)))
@@ -867,7 +867,7 @@
                      :config config
                      :start-managers nil
                      :browser-adapter browser-adapter
-                     :approval-hook (make-instance '<allow-all-approver>))))
+                     :approval-hook (make-instance 'allow-all-approver))))
       (unwind-protect
            (let* ((executor (runtime-tool-executor runtime))
                   (service (runtime-execution-service runtime))
@@ -900,7 +900,7 @@
                 :issued-at now :expires-at (+ now 100)
                 :delegation-policy '(:allowed t :max-depth 1)
                 :metadata '(:scope :test))))
-    (is (typep root '<capability>))
+    (is (typep root 'capability))
     (is (equal "cap-root" (capability-id root)))
     (is (eq :security-manager (capability-issuer root)))
     (is (eq :alice (capability-subject root)))
@@ -967,7 +967,7 @@
              :delegation-policy '(:allowed nil)
              :metadata '(:delegated :yes)
              :now now)))
-      (is (typep child '<capability>))
+      (is (typep child 'capability))
       (is (eq :bob (capability-subject child)))
       (is (equal "cap-root" (capability-parent-id child)))
       (is (eq :execution (capability-resource child)))
@@ -1064,7 +1064,7 @@
                     ledger :work '(:tokens 10 :tool-calls 2 :turns 1)
                     :principal-id :agent-a :agent-id :agent-a
                     :execution-id :exec-1 :now 100)))
-    (is (typep ledger '<execution-usage-ledger>))
+    (is (typep ledger 'execution-usage-ledger))
     (is (equal '(:work (:executions 2 :tokens 30 :tool-calls 5))
                (execution-usage-ledger-limits ledger)))
     (is (equal '(:cpu-time 10)
@@ -1386,7 +1386,7 @@
          (reservation (execution-usage-ledger-reserve
                        ledger :work :usage '(:executions 1)
                        :principal-id :agent-a :agent-id :agent-a)))
-    (is (typep reservation '<execution-reservation>))
+    (is (typep reservation 'execution-reservation))
     (is (execution-reservation-active-p reservation))
     (is (eq :work (execution-reservation-backend-id reservation)))
     (is (= 1 (getf (execution-usage-ledger-reserved-usage ledger :work)

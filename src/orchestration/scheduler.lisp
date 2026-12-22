@@ -2,7 +2,7 @@
 
 ;;; Task graph scheduler
 
-(defclass <orchestration-scheduler> ()
+(defclass orchestration-scheduler ()
   ((max-concurrent :initarg :max-concurrent :initform 1
                    :reader scheduler-max-concurrent)
    (policy :initarg :policy :initform :fifo :reader scheduler-policy)
@@ -15,7 +15,7 @@
   (error 'invalid-orchestration-scheduler :reason reason))
 
 (defun make-orchestration-scheduler (&key (max-concurrent 1) (policy :fifo))
-  "Create an <ORCHESTRATION-SCHEDULER> with bounded concurrency and policy."
+  "Create an ORCHESTRATION-SCHEDULER with bounded concurrency and policy."
   (unless (and (integerp max-concurrent) (plusp max-concurrent))
     (%scheduler-invalid
      (format nil "Scheduler max-concurrent must be a positive integer, got ~S."
@@ -23,13 +23,13 @@
   (unless (member policy '(:fifo :priority) :test #'eq)
     (%scheduler-invalid (format nil "Scheduler policy must be :FIFO or :PRIORITY, got ~S."
                                 policy)))
-  (make-instance '<orchestration-scheduler>
+  (make-instance 'orchestration-scheduler
                  :max-concurrent max-concurrent
                  :policy policy))
 
 (defun scheduler-history (scheduler)
   "Return a copy of SCHEDULER's completed wave history."
-  (check-type scheduler <orchestration-scheduler>)
+  (check-type scheduler orchestration-scheduler)
   (with-lock ((%scheduler-lock scheduler))
     (copy-tree (%scheduler-history scheduler))))
 
@@ -41,8 +41,8 @@
   "Return ready tasks ordered according to SCHEDULER's policy.
 
 LIMIT optionally caps the number of returned tasks."
-  (check-type scheduler <orchestration-scheduler>)
-  (check-type store <task-store>)
+  (check-type scheduler orchestration-scheduler)
+  (check-type store task-store)
   (when (and limit (not (and (integerp limit) (>= limit 0))))
     (%scheduler-invalid
      (format nil "Scheduler plan limit must be NIL or a non-negative integer, got ~S."
@@ -123,7 +123,7 @@ LIMIT optionally caps the number of returned tasks."
 (defun %scheduler-begin-task (store task)
   "Move TASK into an execution state before invoking its callback.
 
-Legacy :PENDING/:IN_PROGRESS tasks retain the M35 behavior; RFC lifecycle tasks
+Legacy :PENDING/:IN-PROGRESS tasks retain the M35 behavior; RFC lifecycle tasks
 are advanced through :CREATED -> :QUEUED -> :ASSIGNED -> :RUNNING."
   (labels ((advance (current status)
              (task-store-update store (task-id current)
@@ -131,8 +131,8 @@ are advanced through :CREATED -> :QUEUED -> :ASSIGNED -> :RUNNING."
                                 :status status
                                 :reason "scheduler-start")))
     (case (task-status task)
-      ((:pending :in_progress)
-       (advance task :in_progress))
+      ((:pending :in-progress)
+       (advance task :in-progress))
       ((:running)
        task)
       ((:waiting :paused :assigned)
@@ -153,15 +153,15 @@ are advanced through :CREATED -> :QUEUED -> :ASSIGNED -> :RUNNING."
 (defun %scheduler-complete-task (store task result)
   (let* ((current (task-store-find store (task-id task)))
          (task-id (task-id current))
-         (task-result
-           (if (typep result '<task-result>)
+         (task-result-of
+           (if (typep result 'task-result)
                result
                (make-task-result :task-id task-id :status :completed
                                  :content result))))
     (task-store-update store task-id
                        :expected-revision (task-revision current)
                        :status :completed
-                       :result task-result
+                       :result task-result-of
                        :reason "scheduler-completed")))
 
 (defun %scheduler-cancel-task (store task reason)
@@ -196,17 +196,17 @@ are advanced through :CREATED -> :QUEUED -> :ASSIGNED -> :RUNNING."
 FUNCTION is called as (funcall function task context). Context contains
 :SCHEDULER, :STORE, :TASK, :TASK-ID, :WAVE, :BUDGET, and
 :CANCELLATION-TOKEN. Returns a wave summary plist."
-  (check-type scheduler <orchestration-scheduler>)
-  (check-type store <task-store>)
+  (check-type scheduler orchestration-scheduler)
+  (check-type store task-store)
   (unless (functionp function)
     (%scheduler-invalid (format nil "Scheduler task function must be a function, got ~S."
                                 function)))
-  (when (and budget (not (typep budget '<orchestration-budget>)))
-    (%scheduler-invalid (format nil "Scheduler budget must be NIL or <ORCHESTRATION-BUDGET>, got ~S."
+  (when (and budget (not (typep budget 'orchestration-budget)))
+    (%scheduler-invalid (format nil "Scheduler budget must be NIL or ORCHESTRATION-BUDGET, got ~S."
                                 budget)))
-  (when (and cancellation-token (not (typep cancellation-token '<cancellation-token>)))
+  (when (and cancellation-token (not (typep cancellation-token 'cancellation-token)))
     (%scheduler-invalid
-     (format nil "Scheduler cancellation token must be NIL or <CANCELLATION-TOKEN>, got ~S."
+     (format nil "Scheduler cancellation token must be NIL or CANCELLATION-TOKEN, got ~S."
              cancellation-token)))
   (let* ((cancelled-p (%scheduler-cancelled-token-p cancellation-token))
          (budget-expired-p (and budget (budget-expired-p budget)))
@@ -329,8 +329,8 @@ FUNCTION is called as (funcall function task context). Context contains
 
 Returns a summary plist with :STATUS (:COMPLETED, :BLOCKED, :CANCELLED, or
 :BUDGET-EXCEEDED), :WAVES, :RESULTS, and :REMAINING task ids."
-  (check-type scheduler <orchestration-scheduler>)
-  (check-type store <task-store>)
+  (check-type scheduler orchestration-scheduler)
+  (check-type store task-store)
   (when (and max-waves-supplied-p max-waves
              (not (and (integerp max-waves) (plusp max-waves))))
     (%scheduler-invalid

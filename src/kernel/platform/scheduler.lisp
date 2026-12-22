@@ -1,43 +1,47 @@
 (in-package #:ailh-platform)
 
-(defclass <scheduler-task> ()
+(defclass scheduler-task ()
   ((name :initarg :name :initform "worker" :reader %scheduler-task-name)
    (function :initarg :function :reader %scheduler-task-function)
    (manual-p :initarg :manual-p :reader %scheduler-task-manual-p)
    (completed-p :initform nil :accessor %scheduler-task-completed-p)
    (result :initform nil :accessor %scheduler-task-result-slot)
    (error :initform nil :accessor %scheduler-task-error-slot)
-   (thread :initform nil :accessor %scheduler-task-thread)))
+   (thread :initform nil :accessor %scheduler-task-thread))
+  (:documentation "Queued or completed task tracked by a platform scheduler."))
 
-(defclass <platform-scheduler> ()
+(defclass platform-scheduler ()
   ((name :initarg :name :initform "platform-scheduler" :reader %scheduler-name)
    (platform :initarg :platform :reader %scheduler-platform)
    (manual-p :initarg :manual-p :initform nil :reader %scheduler-manual-p)
    (lock :initarg :lock :reader %scheduler-lock)
    (tasks :initform '() :accessor %scheduler-tasks)
    (workers :initform '() :accessor %scheduler-workers)
-   (stopped-p :initform nil :accessor %scheduler-stopped-p-slot)))
+   (stopped-p :initform nil :accessor %scheduler-stopped-p-slot))
+  (:documentation "Abstract platform worker scheduler protocol object."))
 
 (defun %make-platform-scheduler (platform name manual-p)
-  (make-instance '<platform-scheduler>
+  (make-instance 'platform-scheduler
                  :name name
                  :platform platform
                  :manual-p manual-p
                  :lock (platform-make-lock platform :name (format nil "~A-lock" name))))
 
-(defmethod make-platform-scheduler ((platform <native-platform>) &key (name "platform-scheduler"))
+(defmethod make-platform-scheduler ((platform native-platform) &key (name "platform-scheduler"))
   (%make-platform-scheduler platform name nil))
 
-(defmethod make-platform-scheduler ((platform <fake-platform>) &key (name "platform-scheduler"))
+(defmethod make-platform-scheduler ((platform fake-platform) &key (name "platform-scheduler"))
   (%make-platform-scheduler platform name t))
 
 (defun scheduler-stopped-p (scheduler)
-  (check-type scheduler <platform-scheduler>)
+  "Return true when SCHEDULER has stopped."
+  (check-type scheduler platform-scheduler)
   (call-with-platform-lock (%scheduler-lock scheduler)
     (lambda () (%scheduler-stopped-p-slot scheduler))))
 
 (defun scheduler-pending-count (scheduler)
-  (check-type scheduler <platform-scheduler>)
+  "Return the number of pending tasks in SCHEDULER."
+  (check-type scheduler platform-scheduler)
   (call-with-platform-lock (%scheduler-lock scheduler)
     (lambda ()
       (if (%scheduler-manual-p scheduler)
@@ -45,7 +49,8 @@
           (count-if-not #'%scheduler-task-completed-p (%scheduler-workers scheduler))))))
 
 (defun scheduler-worker-count (scheduler)
-  (check-type scheduler <platform-scheduler>)
+  "Return the number of worker threads in SCHEDULER."
+  (check-type scheduler platform-scheduler)
   (call-with-platform-lock (%scheduler-lock scheduler)
     (lambda () (length (%scheduler-workers scheduler)))))
 
@@ -68,11 +73,11 @@
     task))
 
 (defun scheduler-submit (scheduler function &key (name "worker"))
-  "Submit FUNCTION to SCHEDULER and return a <SCHEDULER-TASK> handle."
-  (check-type scheduler <platform-scheduler>)
+  "Submit FUNCTION to SCHEDULER and return a SCHEDULER-TASK handle."
+  (check-type scheduler platform-scheduler)
   (unless (functionp function)
     (invalid-platform-argument (format nil "Scheduler task must be callable, got ~S." function)))
-  (let ((task (make-instance '<scheduler-task>
+  (let ((task (make-instance 'scheduler-task
                              :name name
                              :function function
                              :manual-p (%scheduler-manual-p scheduler))))
@@ -104,7 +109,7 @@
 
 (defun scheduler-run-once (scheduler)
   "Execute one queued manual task or return NIL."
-  (check-type scheduler <platform-scheduler>)
+  (check-type scheduler platform-scheduler)
   (let ((task
           (call-with-platform-lock (%scheduler-lock scheduler)
             (lambda ()
@@ -119,21 +124,24 @@
 
 (defun scheduler-drain (scheduler)
   "Execute all queued manual tasks in FIFO order and return the count."
-  (check-type scheduler <platform-scheduler>)
+  (check-type scheduler platform-scheduler)
   (loop for task = (scheduler-run-once scheduler)
         while task
         count task))
 
 (defun scheduler-task-completed-p (task)
-  (check-type task <scheduler-task>)
+  "Return true when TASK has completed."
+  (check-type task scheduler-task)
   (%scheduler-task-completed-p task))
 
 (defun scheduler-task-error (task)
-  (check-type task <scheduler-task>)
+  "Return the error recorded for TASK, or NIL."
+  (check-type task scheduler-task)
   (%scheduler-task-error-slot task))
 
 (defun scheduler-task-result (task)
-  (check-type task <scheduler-task>)
+  "Return TASK's result, signaling its recorded error when present."
+  (check-type task scheduler-task)
   (let ((error (%scheduler-task-error-slot task)))
     (if error
         (error error)
@@ -141,7 +149,7 @@
 
 (defun scheduler-wait (scheduler &key timeout)
   "Wait for submitted tasks, joining native workers and draining manual queues."
-  (check-type scheduler <platform-scheduler>)
+  (check-type scheduler platform-scheduler)
   (scheduler-drain scheduler)
   (let ((workers
           (call-with-platform-lock (%scheduler-lock scheduler)
@@ -158,7 +166,7 @@
 
 (defun scheduler-stop (scheduler)
   "Wait for submitted tasks and prevent further submissions."
-  (check-type scheduler <platform-scheduler>)
+  (check-type scheduler platform-scheduler)
   (scheduler-wait scheduler)
   (call-with-platform-lock (%scheduler-lock scheduler)
     (lambda () (setf (%scheduler-stopped-p-slot scheduler) t)))

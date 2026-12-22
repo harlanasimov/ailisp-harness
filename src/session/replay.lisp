@@ -1,30 +1,30 @@
 (in-package #:ailh-session)
 
 (defun session-from-agent (session-id agent &key metadata)
-  "Capture AGENT's current conversation and trace as a <SESSION>.
+  "Capture AGENT's current conversation and trace as a SESSION.
 
 The session is a snapshot: later conversation or trace changes on AGENT do not
 affect it."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (make-session :id session-id
                 :metadata metadata
                 :messages (conversation-messages (agent-conversation agent))
                 :steps (agent-trace-steps (agent-trace agent))))
 
 (defun restore-session-conversation (session)
-  "Return a fresh <CONVERSATION> containing SESSION's messages in order."
-  (check-type session <session>)
+  "Return a fresh CONVERSATION containing SESSION's messages in order."
+  (check-type session session)
   (make-conversation :messages (session-messages session)))
 
 (defun %clone-step (step)
   (cond
-    ((typep step '<model-step>)
+    ((typep step 'model-step)
      (make-model-step :turn (agent-step-turn step)
                       :request (model-step-request step)
                       :response (model-step-response step)
                       :status (agent-step-status step)
                       :condition (agent-step-condition step)))
-    ((typep step '<tool-step>)
+    ((typep step 'tool-step)
      (make-tool-step :turn (agent-step-turn step)
                      :tool-call (tool-step-tool-call step)
                      :arguments (copy-list (tool-step-arguments step))
@@ -36,15 +36,15 @@ affect it."
             :reason (format nil "Unsupported session step ~S." step)))))
 
 (defun restore-session-trace (session)
-  "Return a fresh <AGENT-TRACE> reconstructed from SESSION's steps.
+  "Return a fresh AGENT-TRACE-LOG reconstructed from SESSION's steps.
 
 Steps are cloned and assigned chronological 1-based indexes by the trace."
-  (check-type session <session>)
+  (check-type session session)
   (let ((trace (make-agent-trace)))
     (dolist (step (session-steps session) trace)
       (agent-trace-add-step trace (%clone-step step)))))
 
-(defclass <session-replay> ()
+(defclass session-replay ()
   ((session-id :initarg :session-id
                :reader %session-replay-session-id)
    (metadata :initarg :metadata
@@ -57,9 +57,9 @@ Steps are cloned and assigned chronological 1-based indexes by the trace."
   (:documentation "Reconstructed agent state from a persisted session."))
 
 (defun replay-session (session)
-  "Replay SESSION into a fresh <SESSION-REPLAY> with conversation and trace."
-  (check-type session <session>)
-  (make-instance '<session-replay>
+  "Replay SESSION into a fresh SESSION-REPLAY with conversation and trace."
+  (check-type session session)
+  (make-instance 'session-replay
                  :session-id (session-id session)
                  :metadata (session-metadata session)
                  :conversation (restore-session-conversation session)
@@ -67,34 +67,34 @@ Steps are cloned and assigned chronological 1-based indexes by the trace."
 
 (defun session-replay-session-id (replay)
   "Return the id of the session replayed in REPLAY."
-  (check-type replay <session-replay>)
+  (check-type replay session-replay)
   (%session-replay-session-id replay))
 
 (defun session-replay-metadata (replay)
   "Return a fresh copy of REPLAY's session metadata."
-  (check-type replay <session-replay>)
+  (check-type replay session-replay)
   (copy-list (%session-replay-metadata replay)))
 
 (defun session-replay-conversation (replay)
-  "Return REPLAY's reconstructed <CONVERSATION>."
-  (check-type replay <session-replay>)
+  "Return REPLAY's reconstructed CONVERSATION."
+  (check-type replay session-replay)
   (%session-replay-conversation replay))
 
 (defun session-replay-trace (replay)
-  "Return REPLAY's reconstructed <AGENT-TRACE>."
-  (check-type replay <session-replay>)
+  "Return REPLAY's reconstructed AGENT-TRACE-LOG."
+  (check-type replay session-replay)
   (%session-replay-trace replay))
 
 (defun session-summary (session)
   "Return a deterministic inspection plist describing SESSION."
-  (check-type session <session>)
+  (check-type session session)
   (let ((model-count 0)
         (tool-count 0)
         (error-count 0))
     (dolist (step (session-steps session))
-      (when (typep step '<model-step>)
+      (when (typep step 'model-step)
         (incf model-count))
-      (when (typep step '<tool-step>)
+      (when (typep step 'tool-step)
         (incf tool-count))
       (when (eq (agent-step-status step) :error)
         (incf error-count)))
@@ -108,7 +108,7 @@ Steps are cloned and assigned chronological 1-based indexes by the trace."
 
 (defun describe-session (session &optional (stream *standard-output*))
   "Write a human-readable description of SESSION to STREAM and return SESSION."
-  (check-type session <session>)
+  (check-type session session)
   (let ((summary (session-summary session)))
     (format stream
             "Session ~S~%  metadata: ~S~%  messages: ~D~%  steps: ~D (model=~D, tool=~D, error=~D)~%"

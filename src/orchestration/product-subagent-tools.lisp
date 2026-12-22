@@ -3,8 +3,8 @@
 (defun orchestration-worker-spec (orchestration-runtime execution-context
                                  &key system-prompt (max-turns 4)
                                       (max-tool-calls 8) timeout)
-  "Build a bounded <SUBAGENT> specification using the current agent's model."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  "Build a bounded SUBAGENT specification using the current agent's model."
+  (check-type orchestration-runtime orchestration-runtime)
   (let* ((agent (%execution-agent execution-context))
          (registry (orchestration-runtime-tool-registry orchestration-runtime))
          (executor (orchestration-runtime-tool-executor orchestration-runtime)))

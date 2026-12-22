@@ -2,16 +2,16 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
+                #:context
                 #:context-get
                 #:context-set)
   (:import-from #:ailh-tools
-                #:<tool-call>
+                #:tool-call
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
-                #:<tool-definition>
+                #:tool-definition
                 #:make-tool-definition
                 #:tool-definition-id
                 #:tool-definition-description
@@ -21,7 +21,7 @@
                 #:tool-definition-host-mode
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p
-                #:<tool-parameter>
+                #:tool-parameter
                 #:make-tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
@@ -30,7 +30,7 @@
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
   (:import-from #:ailh-llm
-                #:<message>
+                #:message
                 #:make-message
                 #:message-role
                 #:message-content
@@ -38,38 +38,38 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
-                #:<token-usage>
+                #:token-usage
                 #:make-token-usage
                 #:token-usage-prompt-tokens
                 #:token-usage-completion-tokens
                 #:token-usage-total-tokens
-                #:<completion-request>
+                #:completion-request
                 #:make-completion-request
                 #:completion-request-model
                 #:completion-request-messages
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
-                #:<completion-response>
+                #:completion-response
                 #:make-completion-response
                 #:completion-response-message
                 #:completion-response-finish-reason
                 #:completion-response-model
                 #:completion-response-usage
-                #:<content-block>
-                #:<text-block>
+                #:content-block
+                #:text-block
                 #:make-text-block
                 #:text-block-text
-                #:<reasoning-block>
+                #:reasoning-block
                 #:make-reasoning-block
                 #:reasoning-block-text
-                #:<image-block>
+                #:image-block
                 #:make-image-block
                 #:image-block-uri
                 #:image-block-media-type
                 #:image-block-alt-text
                 #:image-block-data
-                #:<file-block>
+                #:file-block
                 #:make-file-block
                 #:file-block-uri
                 #:file-block-media-type
@@ -77,7 +77,7 @@
                 #:file-block-size
                 #:file-block-digest
                 #:file-block-data
-                #:<audio-block>
+                #:audio-block
                 #:make-audio-block
                 #:audio-block-uri
                 #:audio-block-media-type
@@ -87,17 +87,17 @@
                 #:audio-block-duration
                 #:audio-block-speaker-id
                 #:audio-block-data
-                #:<video-frame>
+                #:video-frame
                 #:make-video-frame
                 #:video-frame-timestamp
                 #:video-frame-image
                 #:video-frame-metadata
-                #:<video-block>
+                #:video-block
                 #:make-video-block
                 #:video-block-frames
                 #:video-block-duration
                 #:video-block-uri
-                #:<document-block>
+                #:document-block
                 #:make-document-block
                 #:document-block-uri
                 #:document-block-media-type
@@ -106,59 +106,59 @@
                 #:document-block-digest
                 #:document-block-text-extraction
                 #:document-block-data
-                #:<json-block>
+                #:json-block
                 #:make-json-block
                 #:json-block-value
                 #:json-block-schema
-                #:<refusal-block>
+                #:refusal-block
                 #:make-refusal-block
                 #:refusal-block-text
-                #:<untrusted-text-block>
+                #:untrusted-text-block
                 #:make-untrusted-text-block
                 #:untrusted-text-block-text
                 #:untrusted-text-block-source
-                #:<tool-result-block>
+                #:tool-result-block
                 #:make-tool-result-block
                 #:tool-result-block-tool-call-id
                 #:tool-result-block-name
                 #:tool-result-block-content
                 #:tool-result-block-error-p
                 #:tool-result-block-metadata
-                #:<tool-call-block>
+                #:tool-call-block
                 #:make-tool-call-block
                 #:tool-call-block-tool-call
                 #:content-block-kind
-                #:<stream-event>
+                #:stream-event
                 #:stream-event-index
                 #:stream-event-elapsed-seconds
-                #:<text-delta>
+                #:text-delta
                 #:make-text-delta
                 #:text-delta-text
                 #:text-delta-block-index
-                #:<block-start>
+                #:block-start
                 #:make-block-start
                 #:block-start-block-index
                 #:block-start-block-type
                 #:block-start-metadata
-                #:<block-end>
+                #:block-end
                 #:make-block-end
                 #:block-end-block-index
                 #:block-end-block-type
                 #:block-end-content-block
-                #:<reasoning-delta>
+                #:reasoning-delta
                 #:make-reasoning-delta
                 #:reasoning-delta-text
                 #:reasoning-delta-block-index
-                #:<tool-call-delta>
+                #:tool-call-delta
                 #:make-tool-call-delta
                 #:tool-call-delta-block-index
                 #:tool-call-delta-tool-call-id
                 #:tool-call-delta-tool-call-name
                 #:tool-call-delta-arguments-delta
-                #:<usage-event>
+                #:usage-event
                 #:make-usage-event
                 #:usage-event-usage
-                #:<stream-finish>
+                #:stream-finish
                 #:make-stream-finish
                 #:stream-finish-finish-reason
                 #:stream-finish-usage
@@ -173,35 +173,35 @@
                 #:provider-rate-limit-error-retry-after
                 #:make-replay-provider)
   (:import-from #:ailh-agent
-                #:<conversation>
+                #:conversation
                 #:make-conversation
                 #:conversation-messages
-                #:<agent>
+                #:agent
                 #:agent-conversation
                 #:agent-trace
                 #:agent-event-log
                 #:replay-session-log
-                #:<agent-step>
+                #:agent-step
                 #:agent-step-index
                 #:agent-step-turn
                 #:agent-step-kind
                 #:agent-step-status
                 #:agent-step-condition
-                #:<model-step>
+                #:model-step
                 #:make-model-step
                 #:model-step-request
                 #:model-step-response
-                #:<tool-step>
+                #:tool-step
                 #:make-tool-step
                 #:tool-step-tool-call
                 #:tool-step-arguments
                 #:tool-step-result
-                #:<agent-trace>
+                #:agent-trace-log
                 #:make-agent-trace
                 #:agent-trace-add-step
                 #:agent-trace-steps
                 ;; M8 events and logs
-                #:<session-event>
+                #:session-event
                 #:session-event-type
                 #:session-event-sequence
                 #:session-event-turn
@@ -209,53 +209,53 @@
                 #:session-event-trace-id
                 #:session-event-span-id
                 #:session-event-correlation-id
-                #:<message-event>
+                #:message-event
                 #:make-message-event
                 #:message-event-message
                 #:message-event-delivery
-                #:<turn-start-event>
+                #:turn-start-event
                 #:make-turn-start-event
-                #:<turn-end-event>
+                #:turn-end-event
                 #:make-turn-end-event
                 #:turn-end-event-status
                 #:turn-end-event-stop-reason
                 #:turn-end-event-condition
-                #:<step-start-event>
+                #:step-start-event
                 #:make-step-start-event
                 #:step-start-event-kind
                 #:step-start-event-request
-                #:<step-end-event>
+                #:step-end-event
                 #:make-step-end-event
                 #:step-end-event-kind
                 #:step-end-event-status
                 #:step-end-event-condition
-                #:<tool-schema-snapshot-event>
+                #:tool-schema-snapshot-event
                 #:make-tool-schema-snapshot-event
                 #:tool-schema-snapshot-event-definitions
-                #:<assistant-attempt-start-event>
+                #:assistant-attempt-start-event
                 #:make-assistant-attempt-start-event
                 #:assistant-attempt-start-event-attempt
-                #:<assistant-attempt-end-event>
+                #:assistant-attempt-end-event
                 #:make-assistant-attempt-end-event
                 #:assistant-attempt-end-event-attempt
                 #:assistant-attempt-end-event-status
                 #:assistant-attempt-end-event-response
                 #:assistant-attempt-end-event-condition
-                #:<assistant-stream-event>
+                #:assistant-stream-event
                 #:make-assistant-stream-event
                 #:assistant-stream-event-attempt
                 #:assistant-stream-event-stream-event
-                #:<tool-call-event>
+                #:tool-call-event
                 #:make-tool-call-event
                 #:tool-call-event-tool-call
-                #:<permission-event>
+                #:permission-event
                 #:make-permission-event
                 #:permission-event-tool-call-id
                 #:permission-event-tool-id
                 #:permission-event-arguments
                 #:permission-event-permission-summary
                 #:permission-event-outcome
-                #:<approval-event>
+                #:approval-event
                 #:make-approval-event
                 #:approval-event-tool-call-id
                 #:approval-event-tool-id
@@ -263,13 +263,13 @@
                 #:approval-event-approved-p
                 #:approval-event-reason
                 #:approval-event-arguments
-                #:<tool-intent-event>
+                #:tool-intent-event
                 #:make-tool-intent-event
                 #:tool-intent-event-tool-call-id
                 #:tool-intent-event-tool-id
                 #:tool-intent-event-arguments
                 #:tool-intent-event-side-effect-p
-                #:<tool-result-event>
+                #:tool-result-event
                 #:make-tool-result-event
                 #:tool-result-event-tool-call-id
                 #:tool-result-event-tool-name
@@ -277,21 +277,21 @@
                 #:tool-result-event-status
                 #:tool-result-event-outcome
                 #:tool-result-event-condition
-                #:<retry-event>
+                #:retry-event
                 #:make-retry-event
                 #:retry-event-attempt
                 #:retry-event-delay
                 #:retry-event-condition
-                #:<interruption-event>
+                #:interruption-event
                 #:make-interruption-event
                 #:interruption-event-kind
                 #:interruption-event-reason
-                #:<closer-event>
+                #:closer-event
                 #:make-closer-event
                 #:closer-event-target
                 #:closer-event-status
                 #:closer-event-reason
-                #:<tool-guard-event>
+                #:tool-guard-event
                 #:make-tool-guard-event
                 #:tool-guard-event-tool-call-id
                 #:tool-guard-event-tool-id
@@ -299,7 +299,7 @@
                 #:tool-guard-event-allowed-p
                 #:tool-guard-event-reason
                 #:tool-guard-event-arguments
-                #:<sandbox-event>
+                #:sandbox-event
                 #:make-sandbox-event
                 #:sandbox-event-tool-call-id
                 #:sandbox-event-tool-id
@@ -310,7 +310,7 @@
                 #:sandbox-event-reason
                 #:sandbox-event-policy-summary
                 #:sandbox-event-arguments
-                #:<compaction-event>
+                #:compaction-event
                 #:make-compaction-event
                 #:compaction-event-strategy
                 #:compaction-event-reason
@@ -320,7 +320,7 @@
                 #:compaction-event-pruned-sequences
                 #:compaction-event-artifact-references
                 #:compaction-event-metadata
-                #:<artifact-event>
+                #:artifact-event
                 #:make-artifact-event
                 #:artifact-event-artifact-id
                 #:artifact-event-kind
@@ -330,7 +330,7 @@
                 #:artifact-event-digest
                 #:artifact-event-source-sequence
                 #:artifact-event-metadata
-                #:<instruction-event>
+                #:instruction-event
                 #:make-instruction-event
                 #:instruction-event-source
                 #:instruction-event-digest
@@ -338,12 +338,12 @@
                 #:instruction-event-truncated-p
                 #:instruction-event-supersedes
                 #:instruction-event-metadata
-                #:<extension-event>
+                #:extension-event
                 #:make-extension-event
                 #:extension-event-kind
                 #:extension-event-data
                 #:extension-event-source
-                #:<session-log>
+                #:session-log
                 #:make-session-log
                 #:session-log-events
                 #:session-log-length
@@ -378,7 +378,7 @@ structured trace steps. Stores persist sessions behind generic operations,
 with in-memory and S-expression file implementations.")
   (:export
    ;; Session model
-   #:<session>
+   #:session
    #:make-session
    #:session-id
    #:session-metadata
@@ -392,14 +392,14 @@ with in-memory and S-expression file implementations.")
    #:describe-session
    #:restore-session-conversation
    #:restore-session-trace
-   #:<session-replay>
+   #:session-replay
    #:replay-session
    #:session-replay-session-id
    #:session-replay-metadata
    #:session-replay-conversation
    #:session-replay-trace
    ;; Stores and context resolution
-   #:<session-store>
+   #:session-store
    #:session-store-save
    #:session-store-load
    #:session-store-delete
@@ -408,9 +408,9 @@ with in-memory and S-expression file implementations.")
    #:+session-store-context-key+
    #:context-session-store
    #:install-session-store
-   #:<memory-session-store>
+   #:memory-session-store
    #:make-memory-session-store
-   #:<file-session-store>
+   #:file-session-store
    #:make-file-session-store
    #:file-session-store-directory
    #:save-session-with-context
@@ -423,7 +423,7 @@ with in-memory and S-expression file implementations.")
    #:encode-session-log
    #:decode-session-log
    ;; Durable backends and handles
-   #:<session-backend>
+   #:session-backend
    #:open-session-handle
    #:session-backend-ids
    #:session-backend-exists-p
@@ -433,7 +433,7 @@ with in-memory and S-expression file implementations.")
    #:session-backend-sync-count
    #:session-backend-append-count
    #:session-backend-materialization-count
-   #:<session-handle>
+   #:session-handle
    #:session-handle-backend
    #:session-handle-id
    #:session-handle-mode
@@ -465,9 +465,9 @@ with in-memory and S-expression file implementations.")
    #:session-handle-fork
    #:session-fork
    #:session-lineage
-   #:<memory-session-backend>
+   #:memory-session-backend
    #:make-memory-session-backend
-   #:<file-session-backend>
+   #:file-session-backend
    #:make-file-session-backend
    #:file-session-backend-directory
    #:file-session-backend-checksum-p
@@ -475,7 +475,7 @@ with in-memory and S-expression file implementations.")
    #:+session-storage-format-version+
    #:encode-session-snapshot
    #:decode-session-snapshot
-   #:<session-generation>
+   #:session-generation
    #:make-session-generation
    #:session-generation-id
    #:session-generation-metadata
@@ -499,7 +499,7 @@ with in-memory and S-expression file implementations.")
    #:session-handle-export-markdown
    #:+compaction-state-metadata-key+
    ;; Replay fixtures
-   #:<session-fixture>
+   #:session-fixture
    #:make-session-fixture
    #:session-fixture-id
    #:session-fixture-metadata

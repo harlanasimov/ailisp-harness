@@ -12,7 +12,7 @@
                 (or (digit-char-p character) (char= character #\.)))
               version)))
 
-(defclass <runtime-capability-definition> ()
+(defclass runtime-capability-definition ()
   ((id :initarg :id :reader runtime-capability-id)
    (contract-version :initarg :contract-version :initform "1.0"
                      :reader runtime-capability-contract-version)
@@ -28,7 +28,7 @@
              :reader runtime-capability-metadata))
   (:documentation "Registered provider definition for one runtime capability."))
 
-(defclass <runtime-capability-registry> ()
+(defclass runtime-capability-registry ()
   ((definitions :initform (make-hash-table :test #'eq)
                 :reader %runtime-capability-definitions)
    (order :initform '()
@@ -38,19 +38,19 @@
   (:documentation "Thread-safe registry of runtime capability providers."))
 
 (defun make-runtime-capability-registry ()
-  "Create an empty <RUNTIME-CAPABILITY-REGISTRY>."
-  (make-instance '<runtime-capability-registry>))
+  "Create an empty RUNTIME-CAPABILITY-REGISTRY."
+  (make-instance 'runtime-capability-registry))
 
 (defgeneric runtime-capability-register (registry id &key contract-version
                                                           factory value
                                                           owner metadata replace)
   (:documentation "Register capability provider ID in REGISTRY and return its definition."))
 
-(defmethod runtime-capability-register ((registry <runtime-capability-registry>) id
+(defmethod runtime-capability-register ((registry runtime-capability-registry) id
                                         &key (contract-version "1.0") factory
                                           (value nil value-supplied-p)
                                           owner metadata replace)
-  (check-type registry <runtime-capability-registry>)
+  (check-type registry runtime-capability-registry)
   (unless (and id (symbolp id))
     (error 'invalid-runtime-config
            :reason (format nil "Capability id must be a non-nil symbol, got ~S." id)))
@@ -77,7 +77,7 @@
         (error 'invalid-runtime-config
                :reason (format nil "Runtime capability ~S is already registered." id)))
       (let ((definition
-              (make-instance '<runtime-capability-definition>
+              (make-instance 'runtime-capability-definition
                              :id id :contract-version contract-version
                              :factory factory :value value
                              :value-supplied-p value-supplied-p
@@ -91,8 +91,8 @@
 (defgeneric runtime-capability-unregister (registry id)
   (:documentation "Remove capability ID from REGISTRY and return its definition or NIL."))
 
-(defmethod runtime-capability-unregister ((registry <runtime-capability-registry>) id)
-  (check-type registry <runtime-capability-registry>)
+(defmethod runtime-capability-unregister ((registry runtime-capability-registry) id)
+  (check-type registry runtime-capability-registry)
   (with-lock ((%runtime-capability-lock registry))
     (let ((definition (gethash id (%runtime-capability-definitions registry))))
       (when definition
@@ -104,16 +104,16 @@
 (defgeneric runtime-capability-find (registry id)
   (:documentation "Return the capability definition ID in REGISTRY, or NIL."))
 
-(defmethod runtime-capability-find ((registry <runtime-capability-registry>) id)
-  (check-type registry <runtime-capability-registry>)
+(defmethod runtime-capability-find ((registry runtime-capability-registry) id)
+  (check-type registry runtime-capability-registry)
   (with-lock ((%runtime-capability-lock registry))
     (gethash id (%runtime-capability-definitions registry))))
 
 (defgeneric runtime-capability-ids (registry)
   (:documentation "Return registered capability ids in registration order."))
 
-(defmethod runtime-capability-ids ((registry <runtime-capability-registry>))
-  (check-type registry <runtime-capability-registry>)
+(defmethod runtime-capability-ids ((registry runtime-capability-registry))
+  (check-type registry runtime-capability-registry)
   (with-lock ((%runtime-capability-lock registry))
     (copy-list (%runtime-capability-order registry))))
 
@@ -123,9 +123,9 @@
 When REQUIRE-VERSION is supplied the registered contract version must be at
 least that version."))
 
-(defmethod runtime-capability-resolve ((registry <runtime-capability-registry>) id
+(defmethod runtime-capability-resolve ((registry runtime-capability-registry) id
                                        &key context require-version)
-  (check-type registry <runtime-capability-registry>)
+  (check-type registry runtime-capability-registry)
   (let ((definition (runtime-capability-find registry id)))
     (unless definition
       (error 'invalid-runtime-config
@@ -148,17 +148,17 @@ least that version."))
 
 (defun install-runtime-capability-registry (context registry)
   "Install REGISTRY into CONTEXT and return REGISTRY."
-  (check-type context <context>)
-  (check-type registry <runtime-capability-registry>)
+  (check-type context context)
+  (check-type registry runtime-capability-registry)
   (context-set context +runtime-capability-registry-context-key+ registry))
 
 (defun context-runtime-capability-registry (context)
-  "Return the <RUNTIME-CAPABILITY-REGISTRY> installed in CONTEXT, or NIL."
-  (check-type context <context>)
+  "Return the RUNTIME-CAPABILITY-REGISTRY installed in CONTEXT, or NIL."
+  (check-type context context)
   (let ((registry (context-get context +runtime-capability-registry-context-key+ nil)))
-    (and (typep registry '<runtime-capability-registry>) registry)))
+    (and (typep registry 'runtime-capability-registry) registry)))
 
-(defclass <runtime-capability-plugin> (<plugin>)
+(defclass runtime-capability-plugin (plugin)
   ((capability-id :initarg :capability-id :reader runtime-capability-plugin-id)
    (capability-contract-version :initarg :capability-contract-version
                                 :initform "1.0"
@@ -186,7 +186,7 @@ least that version."))
   (unless (functionp factory)
     (error 'invalid-runtime-config
            :reason "Runtime capability plugin requires a function :FACTORY."))
-  (make-instance '<runtime-capability-plugin>
+  (make-instance 'runtime-capability-plugin
                  :id id
                  :name (or name (format nil "Runtime capability ~S" capability-id))
                  :version (or version +ailisp-harness-version+)
@@ -200,7 +200,7 @@ least that version."))
                  :capability-replace replace
                  :metadata metadata))
 
-(defmethod plugin-start ((plugin <runtime-capability-plugin>) context)
+(defmethod plugin-start ((plugin runtime-capability-plugin) context)
   (let ((registry (or (context-runtime-capability-registry context)
                       (error 'invalid-runtime-config
                              :reason "Runtime capability plugin requires a capability registry in context."))))
@@ -214,14 +214,14 @@ least that version."))
     (setf (%runtime-capability-plugin-registered-p plugin) t)
     plugin))
 
-(defmethod plugin-stop ((plugin <runtime-capability-plugin>) context)
+(defmethod plugin-stop ((plugin runtime-capability-plugin) context)
   (let ((registry (context-runtime-capability-registry context)))
     (when (and registry (%runtime-capability-plugin-registered-p plugin))
       (runtime-capability-unregister registry (runtime-capability-plugin-id plugin))
       (setf (%runtime-capability-plugin-registered-p plugin) nil)))
   plugin)
 
-(defmethod plugin-health ((plugin <runtime-capability-plugin>) context)
+(defmethod plugin-health ((plugin runtime-capability-plugin) context)
   (let ((registry (context-runtime-capability-registry context)))
     (if (and registry (runtime-capability-find
                        registry (runtime-capability-plugin-id plugin)))

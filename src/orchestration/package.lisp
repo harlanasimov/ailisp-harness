@@ -2,12 +2,12 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
+                #:context
                 #:make-context
                 #:context-get
                 #:context-set
                 #:compare-versions
-                #:<scope>
+                #:scope
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register
@@ -15,9 +15,9 @@
                 #:scope-disposed-p
                 #:scope-dispose)
   (:import-from #:ailh-security
-                #:<security-manager>
-                #:<security-request>
-                #:<security-principal>
+                #:security-manager
+                #:security-request
+                #:security-principal
                 #:make-security-request
                 #:evaluate-policy
                 #:policy-decision-allowed-p
@@ -28,22 +28,22 @@
                 #:policy-decision-constraint
                 #:security-manager-name)
   (:import-from #:ailh-execution-core
-                #:<execution-usage-ledger>
+                #:execution-usage-ledger
                 #:execution-usage-ledger-records
                 #:execution-usage-ledger-agent-usage
                 #:execution-usage-ledger-principal-usage
                 #:execution-usage-ledger-snapshot
                 #:execution-result-usage)
   (:import-from #:ailh-tools
-                #:<tool-executor>
+                #:tool-executor
                 #:make-tool-executor
-                #:<tool-registry>
+                #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-register
                 #:make-tool-definition
                 #:make-tool-parameter
                 #:tool-definition-id
-                #:<tool-call>
+                #:tool-call
                 #:tool-call-name
                 #:tool-registry-definitions
                 #:tool-registry-scope
@@ -57,10 +57,10 @@
                 #:tool-executor-register-permission
                 #:execute-tool-call)
   (:import-from #:ailh-llm
-                #:<message>
+                #:message
                 #:make-user-message
                 #:message-content
-                #:<retry-policy>
+                #:retry-policy
                 #:make-retry-policy
                 #:context-provider-registry
                 #:provider-registry-providers
@@ -68,10 +68,10 @@
                 #:make-provider-registry
                 #:install-provider-registry)
   (:import-from #:ailh-agent
-                #:<agent>
+                #:agent
                 #:make-agent
                 #:run-agent
-                #:<agent-run-result>
+                #:agent-run-result
                 #:agent-run-result-final-message
                 #:agent-run-result-stop-reason
                 #:agent-run-result-turns
@@ -87,19 +87,19 @@
                 #:instruction-event-metadata
                 #:instruction-event-supersedes
                 #:session-event-sequence
-                #:<instruction-event>
-                #:<extension-event>
+                #:instruction-event
+                #:extension-event
                 #:make-extension-event
                 #:extension-event-kind
                 #:extension-event-data
                 #:extension-event-source
-                #:<session-log>
+                #:session-log
                 #:make-session-log
                 #:session-log-append
                 #:session-log-events
                 #:session-log-length
                 #:session-log-model-messages
-                #:<cancellation-token>
+                #:cancellation-token
                 #:make-cancellation-token
                 #:cancel-cancellation-token
                 #:cancellation-token-cancelled-p
@@ -110,7 +110,7 @@
                 #:agent-run-result-stop-reason
                 #:agent-run-result-turns)
   (:import-from #:ailh-session
-                #:<session-handle>
+                #:session-handle
                 #:make-session-checkpoint-function
                 #:session-handle-log
                 #:session-handle-append-event
@@ -123,8 +123,8 @@
                 #:session-fork
                 #:session-backend-exists-p
                 #:session-lineage
-                #:<session-backend>
-                #:<memory-session-backend>
+                #:session-backend
+                #:memory-session-backend
                 #:make-memory-session-backend)
   (:import-from #:ailh-platform
                 #:platform-sleep
@@ -143,7 +143,7 @@
   (:documentation "Skills, workflow definitions/execution, and bounded subagent orchestration.")
   (:export
    ;; Skills
-   #:<skill>
+   #:skill
    #:make-skill
    #:skill-id
    #:skill-name
@@ -151,7 +151,7 @@
    #:skill-instructions
    #:skill-keywords
    #:skill-metadata
-   #:<skill-registry>
+   #:skill-registry
    #:make-skill-registry
    #:skill-registry-register
    #:skill-registry-find
@@ -171,7 +171,7 @@
    #:context-skill-registry
    #:install-skill-registry
    ;; Workflows
-   #:<workflow-step>
+   #:workflow-step
    #:make-workflow-step
    #:workflow-step-id
    #:workflow-step-description
@@ -179,7 +179,7 @@
    #:workflow-step-skill-id
    #:workflow-step-max-turns
    #:workflow-step-metadata
-   #:<workflow>
+   #:workflow
    #:make-workflow
    #:workflow-id
    #:workflow-description
@@ -188,7 +188,7 @@
    #:workflow-max-turns
    #:workflow-find-step
    #:workflow-step-count
-   #:<workflow-registry>
+   #:workflow-registry
    #:make-workflow-registry
    #:workflow-registry-register
    #:workflow-registry-find
@@ -196,7 +196,7 @@
    #:workflow-registry-workflows
    #:workflow-registry-ids
    #:render-workflow-prompt
-   #:<workflow-step-result>
+   #:workflow-step-result
    #:workflow-step-result-step
    #:workflow-step-result-step-id
    #:workflow-step-result-index
@@ -205,7 +205,7 @@
    #:workflow-step-result-agent-run-result
    #:workflow-step-result-status
    #:workflow-step-result-condition
-   #:<workflow-run-result>
+   #:workflow-run-result
    #:workflow-run-result-workflow-id
    #:workflow-run-result-stop-reason
    #:workflow-run-result-step-results
@@ -213,7 +213,7 @@
    #:workflow-run-result-condition
    #:run-workflow
    ;; Subagents
-   #:<subagent>
+   #:subagent
    #:make-subagent
    #:subagent-id
    #:subagent-provider-id
@@ -228,7 +228,7 @@
    #:subagent-max-tokens
    #:subagent-retry-policy
    #:subagent-timeout
-   #:<subagent-run-result>
+   #:subagent-run-result
    #:subagent-run-result-subagent-id
    #:subagent-run-result-task
    #:subagent-run-result-status
@@ -249,12 +249,12 @@
    #:subagent-run-result-depth
    #:subagent-run-result-forked-p
    ;; M15 skills catalog
-   #:<skill-layer>
+   #:skill-layer
    #:make-skill-layer
    #:skill-layer-name
    #:skill-layer-directory
    #:skill-layer-priority
-   #:<skill-catalog>
+   #:skill-catalog
    #:make-skill-catalog
    #:skill-catalog-layers
    #:skill-catalog-registry
@@ -291,7 +291,7 @@
    #:+task-statuses+
    #:+task-terminal-statuses+
    #:+task-transition-table+
-   #:<task-result>
+   #:task-result
    #:make-task-result
    #:task-result-task-id
    #:task-result-status
@@ -300,7 +300,7 @@
    #:task-result-metadata
    #:task-result-to-plist
    #:task-result-from-plist
-   #:<task-record>
+   #:task-record
    #:make-task-record
    #:task-id
    #:task-title
@@ -312,7 +312,7 @@
    #:task-parent-task-id
    #:task-blocked-by
    #:task-owner
-   #:task-result
+   #:task-result-of
    #:task-error
    #:task-budget
    #:task-deadline
@@ -326,7 +326,7 @@
    #:task-record-from-plist
    #:project-tasks
    #:task-projection
-   #:<task-store>
+   #:task-store
    #:make-task-store
    #:task-store-log
    #:task-store-create
@@ -369,7 +369,7 @@
    #:complete-session-goal
    #:cancel-session-goal
    #:goal-continuation-message
-   #:<background-job>
+   #:background-job
    #:job-id
    #:job-kind
    #:job-status
@@ -380,11 +380,11 @@
    #:job-metadata
    #:job-failed-p
    #:job-emit-output
-   #:<job-schedule>
+   #:job-schedule
    #:job-schedule-job-id
    #:job-schedule-due-at
    #:job-schedule-interval
-   #:<job-manager>
+   #:job-manager
    #:make-job-manager
    #:job-manager-target
    #:job-manager-register
@@ -400,7 +400,7 @@
    #:+orchestration-runtime-context-key+
    #:context-orchestration-runtime
    #:install-orchestration-runtime
-   #:<orchestration-runtime>
+   #:orchestration-runtime
    #:make-orchestration-runtime
    #:orchestration-runtime-skill-catalog
    #:orchestration-runtime-workflow-registry
@@ -413,7 +413,7 @@
    #:orchestration-inject-skill-catalog
    #:orchestration-register-job
    #:orchestration-run-due-jobs
-   #:orchestration-session-state
+   #:orchestration-session-state-for
    #:orchestration-session-job-manager
    #:orchestration-session-task-store
    #:orchestration-tool-definitions
@@ -442,19 +442,19 @@
    #:product-subagent-tool-definitions
    #:product-workflow-tool-definitions
    ;; M15 managed subagents
-   #:<subagent-provider>
-   #:<local-subagent-provider>
+   #:subagent-provider
+   #:local-subagent-provider
    #:make-local-subagent-provider
    #:subagent-provider-id
    #:subagent-provider-fork-p
    #:subagent-provider-open-session
    #:subagent-provider-run
-   #:<subagent-provider-registry>
+   #:subagent-provider-registry
    #:make-subagent-provider-registry
    #:subagent-provider-register
    #:subagent-provider-find
    #:subagent-provider-ids
-   #:<managed-subagent>
+   #:managed-subagent
    #:managed-subagent-name
    #:managed-subagent-session-id
    #:managed-subagent-provider-id
@@ -471,7 +471,7 @@
    #:managed-subagent-scope
    #:managed-subagent-cancellation-token
    #:managed-subagent-interrupted-p
-   #:<subagent-manager>
+   #:subagent-manager
    #:make-subagent-manager
    #:subagent-manager-register-provider
    #:subagent-manager-provider
@@ -591,7 +591,7 @@
    #:duplicate-managed-subagent
    #:duplicate-managed-subagent-identifier
    ;; M35 budgets and deadlines
-   #:<orchestration-budget>
+   #:orchestration-budget
    #:make-orchestration-budget
    #:budget-id
    #:budget-name
@@ -615,7 +615,7 @@
    #:orchestration-budget-exceeded-used
    #:orchestration-budget-exceeded-requested
    ;; M35 agent descriptors
-   #:<agent-descriptor>
+   #:agent-descriptor
    #:make-agent-descriptor
    #:agent-descriptor-id
    #:agent-descriptor-name
@@ -633,7 +633,7 @@
    #:agent-descriptor-data
    #:agent-descriptor-from-data
    #:agent-descriptor-valid-p
-   #:<agent-descriptor-registry>
+   #:agent-descriptor-registry
    #:make-agent-descriptor-registry
    #:register-agent-descriptor
    #:unregister-agent-descriptor
@@ -642,7 +642,7 @@
    #:discover-agent-descriptors
    #:agent-descriptor-registry-ids
    ;; M35 message protocol/router
-   #:<orchestration-message>
+   #:orchestration-message
    #:make-orchestration-message
    #:orchestration-message-id
    #:orchestration-message-sender
@@ -653,11 +653,11 @@
    #:orchestration-message-timestamp
    #:orchestration-message-sequence
    #:orchestration-message-metadata
-   #:<message-subscription>
+   #:message-subscription
    #:message-subscription-id
    #:message-subscription-pattern
    #:message-subscription-handler
-   #:<message-router>
+   #:message-router
    #:make-message-router
    #:message-router-subscribe
    #:message-router-unsubscribe
@@ -665,7 +665,7 @@
    #:message-router-history
    #:message-router-subscriptions
    ;; M35 delegation and handoffs
-   #:<delegation-context>
+   #:delegation-context
    #:make-delegation-context
    #:delegation-context-id
    #:delegation-context-parent
@@ -677,7 +677,7 @@
    #:delegation-context-can-delegate-p
    #:delegation-context-chain
    #:delegation-context-data
-   #:<handoff-request>
+   #:handoff-request
    #:make-handoff-request
    #:request-handoff
    #:handoff-id
@@ -702,7 +702,7 @@
    #:handoff-request-data
    #:project-handoffs
    ;; M35 orchestration scheduler
-   #:<orchestration-scheduler>
+   #:orchestration-scheduler
    #:make-orchestration-scheduler
    #:scheduler-max-concurrent
    #:scheduler-policy
@@ -711,7 +711,7 @@
    #:scheduler-run-wave
    #:scheduler-run-task-graph
    ;; M35 supervisor
-   #:<supervisor-child>
+   #:supervisor-child
    #:supervisor-child-id
    #:supervisor-child-parent-id
    #:supervisor-child-agent-id
@@ -724,7 +724,7 @@
    #:supervisor-child-condition-text
    #:supervisor-child-metadata
    #:supervisor-child-data
-   #:<supervisor>
+   #:supervisor
    #:make-supervisor
    #:supervisor-id
    #:supervisor-target
@@ -744,7 +744,7 @@
    #:project-supervisors
    #:restore-supervisor
    ;; M35 versioned workflow graph
-   #:<workflow-activity>
+   #:workflow-activity
    #:make-workflow-activity
    #:workflow-activity-id
    #:workflow-activity-description
@@ -767,7 +767,7 @@
    #:workflow-activity-approval-id
    #:workflow-activity-run-after-skip-p
    #:workflow-activity-output
-   #:<workflow-version>
+   #:workflow-version
    #:make-workflow-version
    #:workflow-version-id
    #:workflow-version-version
@@ -784,14 +784,14 @@
    #:workflow-version-data
    #:workflow-version-from-data
    #:workflow-version-valid-p
-   #:<workflow-version-registry>
+   #:workflow-version-registry
    #:make-workflow-version-registry
    #:workflow-version-register
    #:workflow-version-find
    #:workflow-version-registry-versions
    #:workflow-version-registry-ids
    #:workflow-version-registry-remove
-   #:<workflow-activity-result>
+   #:workflow-activity-result
    #:workflow-activity-result-activity
    #:workflow-activity-result-activity-id
    #:workflow-activity-result-index
@@ -805,7 +805,7 @@
    #:workflow-activity-result-agent-run-result
    #:workflow-activity-result-waiting-kind
    #:workflow-activity-result-waiting-for
-   #:<workflow-version-run-result>
+   #:workflow-version-run-result
    #:workflow-version-run-result-workflow-id
    #:workflow-version-run-result-version
    #:workflow-version-run-result-definition-hash
@@ -830,7 +830,7 @@
    #:workflow-version-approval-decision
    #:workflow-version-signal-payload
    ;; M35 coordinator
-   #:<orchestration-coordinator>
+   #:orchestration-coordinator
    #:make-orchestration-coordinator
    #:coordinator-id
    #:coordinator-task-store
@@ -909,7 +909,7 @@
    #:invalid-coordinator
    #:invalid-coordinator-reason
    ;; RFC-0005 result aggregation
-   #:<agent-result>
+   #:agent-result
    #:make-agent-result
    #:agent-result-id
    #:agent-result-task-id
@@ -932,7 +932,7 @@
    #:resolve-result-conflicts
    #:aggregate-results
    ;; RFC-0005 shared blackboard
-   #:<shared-artifact>
+   #:shared-artifact
    #:make-shared-artifact
    #:shared-artifact-id
    #:shared-artifact-version
@@ -945,7 +945,7 @@
    #:shared-artifact-updated-at
    #:shared-artifact-content
    #:shared-artifact-metadata
-   #:<blackboard>
+   #:blackboard
    #:make-blackboard
    #:blackboard-id
    #:blackboard-default-access-policy
@@ -963,14 +963,14 @@
    #:update-shared-context
    ;; RFC-0005 coordination strategies
    #:+coordination-strategy-kinds+
-   #:<coordination-strategy>
-   #:<sequential-coordination-strategy>
-   #:<parallel-coordination-strategy>
-   #:<hierarchical-coordination-strategy>
-   #:<supervisor-worker-coordination-strategy>
-   #:<debate-review-coordination-strategy>
-   #:<blackboard-coordination-strategy>
-   #:<dynamic-coordination-strategy>
+   #:coordination-strategy
+   #:sequential-coordination-strategy
+   #:parallel-coordination-strategy
+   #:hierarchical-coordination-strategy
+   #:supervisor-worker-coordination-strategy
+   #:debate-review-coordination-strategy
+   #:blackboard-coordination-strategy
+   #:dynamic-coordination-strategy
    #:make-sequential-coordination-strategy
    #:make-parallel-coordination-strategy
    #:make-hierarchical-coordination-strategy
@@ -993,7 +993,7 @@
    ;; RFC-0005 agent groups
    #:+agent-group-types+
    #:+agent-group-states+
-   #:<agent-group-member>
+   #:agent-group-member
    #:make-agent-group-member
    #:agent-group-member-agent-id
    #:agent-group-member-role
@@ -1003,7 +1003,7 @@
    #:agent-group-member-metadata
    #:agent-group-member-to-plist
    #:agent-group-member-from-plist
-   #:<agent-group>
+   #:agent-group
    #:make-agent-group
    #:create-agent-group
    #:agent-group-id
@@ -1011,7 +1011,7 @@
    #:agent-group-type
    #:agent-group-members
    #:agent-group-member-ids
-   #:agent-group-member
+   #:find-agent-group-member
    #:agent-group-coordinator
    #:agent-group-strategy
    #:agent-group-policy
@@ -1032,7 +1032,7 @@
    #:dispose-agent-group
    #:agent-group-report
    #:coordinate-agent-group
-   #:<agent-group-registry>
+   #:agent-group-registry
    #:make-agent-group-registry
    #:register-agent-group
    #:find-agent-group
@@ -1040,7 +1040,7 @@
    #:agent-group-registry-ids
    #:unregister-agent-group
    ;; RFC-0005 security-aware selection and execution budget feedback
-   #:<coordination-budget-feedback>
+   #:coordination-budget-feedback
    #:make-coordination-budget-feedback
    #:coordination-budget-feedback-record-usage
    #:coordination-budget-feedback-agent-usage

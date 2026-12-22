@@ -2,7 +2,7 @@
 
 ;;; SDK JSON-RPC 2.0 stdio endpoint over the control protocol
 
-(defclass <sdk-server> ()
+(defclass sdk-server ()
   ((adapter :initarg :adapter)
    (shutdown-p :initform nil :accessor %sdk-server-shutdown-p))
   (:documentation "Minimal JSON-RPC 2.0 stdio endpoint exposing the M16 control protocol."))
@@ -15,14 +15,14 @@
   (unless (or host service adapter)
     (error 'protocol-adapter-error
            :reason "SDK server requires :HOST, :SERVICE, or :ADAPTER."))
-  (make-instance '<sdk-server>
+  (make-instance 'sdk-server
                  :adapter (or adapter
                               (make-control-adapter
                                :host (unless service host)
                                :service service))))
 
 (defun %sdk-server-adapter (server)
-  (check-type server <sdk-server>)
+  (check-type server sdk-server)
   (slot-value server 'adapter))
 
 (defun %sdk-method-string (method)
@@ -62,7 +62,7 @@
   "Convert JSON params to a control plist for CONTEXT."
   (cond
     ((member params '(:null nil) :test #'eq) nil)
-    ((json-object-p params) (json->protocol-data params))
+    ((json-object-p params) (json-to-protocol-data params))
     ((json-array-p params)
      (error 'json-rpc-invalid-params
             :message (format nil "~A params must be a JSON object." context)))
@@ -120,7 +120,7 @@
                                                 (json-rpc-message-method message)
                                                 (json-rpc-message-params message)))
          (error (condition)
-           (condition->json-rpc-error condition (json-rpc-message-id message)))))
+           (condition-to-json-rpc-error condition (json-rpc-message-id message)))))
       (:notification
        (ignore-errors
          (%sdk-dispatch server
@@ -131,7 +131,7 @@
 
 (defun sdk-handle-line (server line)
   "Handle one JSON-RPC line for SERVER and return a response object or :NO-RESPONSE."
-  (check-type server <sdk-server>)
+  (check-type server sdk-server)
   (handler-case
       (%sdk-handle-decoded server
                            (handler-case (json-decode line)
@@ -142,13 +142,13 @@
                                                            "parse error"))
                                       :data (list :position (json-error-position condition))))))
     (json-rpc-error (condition)
-      (condition->json-rpc-error condition :null))
+      (condition-to-json-rpc-error condition :null))
     (error (condition)
-      (condition->json-rpc-error condition :null))))
+      (condition-to-json-rpc-error condition :null))))
 
 (defun sdk-serve-stream (server &key (input *standard-input*) (output *standard-output*))
   "Serve JSON-RPC 2.0 line-delimited requests for SERVER from INPUT to OUTPUT."
-  (check-type server <sdk-server>)
+  (check-type server sdk-server)
   (loop
     (let ((line (read-line input nil :eof)))
       (when (eq line :eof)

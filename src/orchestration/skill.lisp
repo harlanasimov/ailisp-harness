@@ -2,7 +2,7 @@
 
 ;;; Skill model
 
-(defclass <skill> ()
+(defclass skill ()
   ((id :initarg :id
        :reader skill-id)
    (name :initarg :name
@@ -21,7 +21,7 @@
 
 (defun make-skill (&key id (name nil name-supplied-p) (description "") instructions
                         keywords metadata)
-  "Create and validate a <SKILL>."
+  "Create and validate a SKILL."
   (flet ((invalid (reason)
            (error 'invalid-skill :reason reason)))
     (unless (and id (symbolp id))
@@ -40,7 +40,7 @@
                                      (lambda (reason) (invalid reason))))
             (validated-metadata
               (%validate-metadata metadata (lambda (reason) (invalid reason)))))
-        (make-instance '<skill>
+        (make-instance 'skill
                        :id id
                        :name effective-name
                        :description (or description "")
@@ -50,17 +50,17 @@
 
 (defun skill-keywords (skill)
   "Return a fresh copy of SKILL's keyword symbols."
-  (check-type skill <skill>)
+  (check-type skill skill)
   (copy-list (%skill-keywords skill)))
 
 (defun skill-metadata (skill)
   "Return a fresh copy of SKILL's metadata plist."
-  (check-type skill <skill>)
+  (check-type skill skill)
   (copy-list (%skill-metadata skill)))
 
 ;;; Skill registry
 
-(defclass <skill-registry> ()
+(defclass skill-registry ()
   ((skills :initform (make-hash-table :test #'eq)
            :reader %skill-registry-table)
    (order :initform '()
@@ -70,17 +70,17 @@
           :accessor %skill-registry-scope-slot))
   (:documentation "Registry of skills keyed by skill id in registration order.
 
-An optional <scope> layers :SKILL contributions over local skills."))
+An optional scope layers :SKILL contributions over local skills."))
 
 (defun skill-registry-scope (registry)
-  "Return REGISTRY's attached <SCOPE>, or NIL."
-  (check-type registry <skill-registry>)
+  "Return REGISTRY's attached SCOPE, or NIL."
+  (check-type registry skill-registry)
   (%skill-registry-scope-slot registry))
 
 (defun skill-registry-attach-scope (registry scope)
   "Attach SCOPE to REGISTRY (when still unattached) and return REGISTRY."
-  (check-type registry <skill-registry>)
-  (check-type scope <scope>)
+  (check-type registry skill-registry)
+  (check-type scope scope)
   (when (skill-registry-scope registry)
     (error 'invalid-skill
            :reason "Skill registry already has an attached scope."))
@@ -92,11 +92,11 @@ An optional <scope> layers :SKILL contributions over local skills."))
 
 SCOPE, when supplied, layers :SKILL contributions over local skills."
   (check-type skills list)
-  (when (and scope (not (typep scope '<scope>)))
+  (when (and scope (not (typep scope 'scope)))
     (error 'invalid-skill
-           :reason (format nil "Skill registry scope must be NIL or a <SCOPE>, got ~S."
+           :reason (format nil "Skill registry scope must be NIL or a SCOPE, got ~S."
                            scope)))
-  (let ((registry (make-instance '<skill-registry> :scope scope)))
+  (let ((registry (make-instance 'skill-registry :scope scope)))
     (dolist (skill skills registry)
       (skill-registry-register registry skill))))
 
@@ -104,14 +104,14 @@ SCOPE, when supplied, layers :SKILL contributions over local skills."
   "Register SKILL in REGISTRY and return SKILL.
 
 With :SCOPE supplied register a reversible :SKILL contribution in that scope
-and return its <EFFECT> instead. Signal DUPLICATE-SKILL when the local id is
+and return its EFFECT instead. Signal DUPLICATE-SKILL when the local id is
 already registered."
-  (check-type registry <skill-registry>)
-  (check-type skill <skill>)
+  (check-type registry skill-registry)
+  (check-type skill skill)
   (let ((id (skill-id skill)))
     (if scope
         (progn
-          (check-type scope <scope>)
+          (check-type scope scope)
           (scope-register scope :skill id skill))
         (progn
           (when (nth-value 1 (gethash id (%skill-registry-table registry)))
@@ -122,9 +122,9 @@ already registered."
           skill))))
 
 (defun %scoped-skill (value skill-id)
-  (unless (typep value '<skill>)
+  (unless (typep value 'skill)
     (error 'invalid-skill
-           :reason (format nil "Scoped :SKILL contribution ~S is not a <SKILL>."
+           :reason (format nil "Scoped :SKILL contribution ~S is not a SKILL."
                            skill-id)))
   value)
 
@@ -132,7 +132,7 @@ already registered."
   "Return the skill with SKILL-ID in REGISTRY, or NIL.
 
 Scoped :SKILL contributions override local skills."
-  (check-type registry <skill-registry>)
+  (check-type registry skill-registry)
   (let ((scope (skill-registry-scope registry)))
     (if scope
         (multiple-value-bind (value found-p)
@@ -146,7 +146,7 @@ Scoped :SKILL contributions override local skills."
   "Remove SKILL-ID from REGISTRY's local skills.
 
 Return true when a skill was removed, NIL otherwise."
-  (check-type registry <skill-registry>)
+  (check-type registry skill-registry)
   (when (nth-value 1 (gethash skill-id (%skill-registry-table registry)))
     (remhash skill-id (%skill-registry-table registry))
     (setf (%skill-registry-order registry)
@@ -169,7 +169,7 @@ Return true when a skill was removed, NIL otherwise."
 
 (defun skill-registry-skills (registry)
   "Return REGISTRY's effective skills in deterministic order as a fresh list."
-  (check-type registry <skill-registry>)
+  (check-type registry skill-registry)
   (%merge-skills-with-scope registry))
 
 (defun skill-registry-ids (registry)
@@ -180,7 +180,7 @@ Return true when a skill was removed, NIL otherwise."
   "Return the skill named SKILL-ID in REGISTRY.
 
 Signal UNKNOWN-SKILL when it is not registered."
-  (check-type registry <skill-registry>)
+  (check-type registry skill-registry)
   (unless (and skill-id (symbolp skill-id))
     (error 'invalid-skill-selection
            :reason (format nil "Skill id must be a non-nil symbol, got ~S." skill-id)))
@@ -208,7 +208,7 @@ Signal UNKNOWN-SKILL when it is not registered."
 Scores combine keyword matches (weight 2), id substring matches, and name
 substring matches. Ties preserve registration order. LIMIT, when non-NIL, must
 be a positive integer capping the returned list."
-  (check-type registry <skill-registry>)
+  (check-type registry skill-registry)
   (unless (stringp prompt)
     (error 'invalid-skill-selection
            :reason (format nil "Selection prompt must be a string, got ~S." prompt)))
@@ -236,7 +236,7 @@ be a positive integer capping the returned list."
 
 (defun render-skill-prompt (skill prompt)
   "Return PROMPT prefixed with SKILL's name and instructions."
-  (check-type skill <skill>)
+  (check-type skill skill)
   (unless (stringp prompt)
     (error 'invalid-skill-selection
            :reason (format nil "Skill prompt must be a string, got ~S." prompt)))
@@ -349,7 +349,7 @@ be a positive integer capping the returned list."
                (format nil "~A" (invalid-skill-reason condition))))))))))
 
 (defun load-skill-file (pathname)
-  "Load and validate one <SKILL> from a descriptor file.
+  "Load and validate one SKILL from a descriptor file.
 
 Descriptors are property lists read with *READ-EVAL* disabled. They require
 :ID and exactly one of :INSTRUCTIONS or :INSTRUCTIONS-FILE, plus optional
@@ -395,7 +395,7 @@ not exist or has no descriptors."
   "Discover and load skills under DIRECTORY into REGISTRY and return REGISTRY.
 
 Skills are registered sorted by skill id for deterministic order."
-  (check-type registry <skill-registry>)
+  (check-type registry skill-registry)
   (let* ((files (discover-skill-files directory))
          (skills (sort (mapcar #'load-skill-file files) #'string<
                        :key (lambda (skill) (symbol-name (skill-id skill))))))
@@ -405,19 +405,19 @@ Skills are registered sorted by skill id for deterministic order."
 ;;; Skill registry in kernel context
 
 (defconstant +skill-registry-context-key+ :ailh-orchestration/skill-registry
-  "Context key under which a <SKILL-REGISTRY> is stored.")
+  "Context key under which a SKILL-REGISTRY is stored.")
 
 (defun context-skill-registry (context)
   "Return the skill registry installed in CONTEXT.
 
 Signal SKILL-REGISTRY-MISSING when none is installed."
-  (check-type context <context>)
+  (check-type context context)
   (or (context-get context +skill-registry-context-key+ nil)
       (error 'skill-registry-missing)))
 
 (defun install-skill-registry (context registry)
   "Install REGISTRY in CONTEXT and return REGISTRY."
-  (check-type context <context>)
-  (check-type registry <skill-registry>)
+  (check-type context context)
+  (check-type registry skill-registry)
   (context-set context +skill-registry-context-key+ registry)
   registry)

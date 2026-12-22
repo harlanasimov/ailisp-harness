@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
+                #:context
                 #:context-get
                 #:context-set)
   (:import-from #:ailh-platform
@@ -12,7 +12,7 @@
                 #:current-platform
                 #:platform-sync-file)
   (:import-from #:ailh-session
-                #:<session-backend>
+                #:session-backend
                 #:session-backend-ids
                 #:session-backend-exists-p
                 #:open-session-handle
@@ -27,29 +27,29 @@
                 #:session-handle-read-events)
   (:import-from #:ailh-agent
                 #:session-event-type
-                #:<session-event>
-                #:<extension-event>
+                #:session-event
+                #:extension-event
                 #:make-extension-event
                 #:extension-event-kind
                 #:extension-event-data
                 #:extension-event-source
-                #:<approval-event>
+                #:approval-event
                 #:approval-event-tool-call-id
                 #:approval-event-tool-id
                 #:approval-event-phase
                 #:approval-event-approved-p
                 #:approval-event-reason
-                #:<tool-intent-event>
+                #:tool-intent-event
                 #:tool-intent-event-tool-call-id
                 #:tool-intent-event-tool-id
                 #:tool-intent-event-arguments
                 #:tool-intent-event-side-effect-p
-                #:<tool-result-event>
+                #:tool-result-event
                 #:tool-result-event-tool-call-id
-                #:<turn-start-event>
-                #:<turn-end-event>
-                #:<step-start-event>
-                #:<step-end-event>
+                #:turn-start-event
+                #:turn-end-event
+                #:step-start-event
+                #:step-end-event
                 #:session-event-turn
                 #:session-event-step)
   (:documentation "Persistence protocol: state/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, runtime leases, and startup recovery.")
@@ -94,32 +94,32 @@
    #:recovery-error
    #:recovery-error-reason
    ;; Persistent entities and state repositories
-   #:<persistent-entity>
+   #:persistent-entity
    #:make-persistent-entity
    #:entity-id
    #:entity-version
    #:entity-created-at
    #:entity-updated-at
    #:entity-metadata
-   #:<persistent-record>
+   #:persistent-record
    #:make-persistent-record
    #:persistent-record-kind
    #:persistent-record-payload
-   #:<state-repository>
+   #:state-repository
    #:repository-get
    #:repository-save
    #:repository-delete
    #:repository-list
    #:repository-exists-p
    #:persist-state
-   #:<memory-state-repository>
+   #:memory-state-repository
    #:make-memory-state-repository
-   #:<file-state-repository>
+   #:file-state-repository
    #:make-file-state-repository
    #:file-state-repository-directory
    ;; Runtime lease
    #:+runtime-lease-statuses+
-   #:<runtime-lease>
+   #:runtime-lease
    #:runtime-lease-runtime-id
    #:runtime-lease-owner
    #:runtime-lease-epoch
@@ -127,8 +127,8 @@
    #:runtime-lease-heartbeat-at
    #:runtime-lease-expires-at
    #:runtime-lease-status
-   #:<runtime-lease-store>
-   #:<memory-runtime-lease-store>
+   #:runtime-lease-store
+   #:memory-runtime-lease-store
    #:make-memory-runtime-lease-store
    #:acquire-runtime-lease
    #:renew-runtime-lease
@@ -136,7 +136,7 @@
    #:current-runtime-lease
    #:runtime-lease-valid-p
    ;; Event store
-   #:<persistent-event>
+   #:persistent-event
    #:make-persistent-event
    #:persistent-event-id
    #:persistent-event-aggregate-type
@@ -151,21 +151,21 @@
    #:persistent-event-causation-id
    #:persistent-event-correlation-id
    #:persistent-event-data
-   #:<event-store>
+   #:event-store
    #:append-event
    #:get-event
    #:query-events
    #:get-event-position
    #:replay-events
    #:verify-event-chain
-   #:<memory-event-store>
+   #:memory-event-store
    #:make-memory-event-store
-   #:<session-event-store>
+   #:session-event-store
    #:make-session-event-store
    #:session-event-store-backend
    ;; Checkpoints
    #:+checkpoint-statuses+
-   #:<agent-checkpoint>
+   #:agent-checkpoint
    #:make-agent-checkpoint
    #:checkpoint-id
    #:checkpoint-run-id
@@ -183,7 +183,7 @@
    #:checkpoint-invalidated-reason
    #:checkpoint-created-at
    #:checkpoint-data
-   #:<checkpoint-store>
+   #:checkpoint-store
    #:create-checkpoint
    #:load-checkpoint
    #:latest-checkpoint
@@ -192,13 +192,13 @@
    #:invalidate-checkpoint
    #:checkpoint-store-list
    #:+checkpoint-schema-version+
-   #:<memory-checkpoint-store>
+   #:memory-checkpoint-store
    #:make-memory-checkpoint-store
-   #:<file-checkpoint-store>
+   #:file-checkpoint-store
    #:make-file-checkpoint-store
    #:file-checkpoint-store-directory
    ;; Definition snapshots
-   #:<definition-snapshot>
+   #:definition-snapshot
    #:make-definition-snapshot
    #:snapshot-id
    #:snapshot-definition-id
@@ -210,20 +210,20 @@
    #:snapshot-dependencies
    #:snapshot-created-at
    #:snapshot-data
-   #:<definition-snapshot-store>
+   #:definition-snapshot-store
    #:create-definition-snapshot
    #:load-definition-snapshot
    #:find-definition-snapshot
    #:verify-definition-snapshot
    #:resolve-definition-dependencies
-   #:<memory-definition-snapshot-store>
+   #:memory-definition-snapshot-store
    #:make-memory-definition-snapshot-store
-   #:<file-definition-snapshot-store>
+   #:file-definition-snapshot-store
    #:make-file-definition-snapshot-store
    #:file-definition-snapshot-store-directory
    ;; Outbox
    #:+outbox-statuses+
-   #:<outbox-record>
+   #:outbox-record
    #:outbox-record-id
    #:outbox-record-event-id
    #:outbox-record-destination
@@ -235,8 +235,8 @@
    #:outbox-record-created-at
    #:outbox-record-published-at
    #:outbox-record-last-error
-   #:<outbox-store>
-   #:<memory-outbox-store>
+   #:outbox-store
+   #:memory-outbox-store
    #:make-memory-outbox-store
    #:enqueue-outbox
    #:outbox-pending
@@ -247,25 +247,25 @@
    #:outbox-count
    ;; Inbox
    #:+inbox-statuses+
-   #:<inbox-record>
+   #:inbox-record
    #:inbox-record-consumer
    #:inbox-record-event-id
    #:inbox-record-status
    #:inbox-record-received-at
    #:inbox-record-processed-at
    #:inbox-record-error
-   #:<inbox-store>
-   #:<memory-inbox-store>
+   #:inbox-store
+   #:memory-inbox-store
    #:make-memory-inbox-store
    #:inbox-receive
    #:inbox-mark-processed
    #:inbox-mark-failed
-   #:inbox-record
+   #:find-inbox-record
    #:inbox-records
    #:inbox-process-once
    ;; Idempotency
    #:+idempotency-statuses+
-   #:<idempotency-record>
+   #:idempotency-record
    #:idempotency-record-scope
    #:idempotency-record-key
    #:idempotency-record-request-hash
@@ -274,8 +274,8 @@
    #:idempotency-record-result-ref
    #:idempotency-record-created-at
    #:idempotency-record-expires-at
-   #:<idempotency-store>
-   #:<memory-idempotency-store>
+   #:idempotency-store
+   #:memory-idempotency-store
    #:make-memory-idempotency-store
    #:idempotency-lookup
    #:idempotency-begin
@@ -285,7 +285,7 @@
    #:idempotency-records
    ;; Reconciliation
    #:+side-effect-statuses+
-   #:<side-effect-record>
+   #:side-effect-record
    #:side-effect-record-id
    #:side-effect-record-idempotency-key
    #:side-effect-record-tool-call-id
@@ -295,11 +295,11 @@
    #:side-effect-record-result
    #:side-effect-record-created-at
    #:side-effect-record-updated-at
-   #:<reconciliation-service>
+   #:reconciliation-service
    #:make-reconciliation-service
    #:record-side-effect-intent
    #:record-side-effect-result
-   #:side-effect-record
+   #:find-side-effect-record
    #:side-effect-records
    #:unresolved-side-effects
    #:reconcile-side-effect
@@ -310,7 +310,7 @@
    #:persistence-digest
    #:call-with-transaction
    #:commit-state-transition
-   #:<persistence-service>
+   #:persistence-service
    #:make-persistence-service
    #:persistence-service-event-store
    #:persistence-service-checkpoint-store
@@ -326,12 +326,12 @@
    #:install-persistence-service
    #:context-persistence-service
    ;; Recovery
-   #:<recovery-policy>
+   #:recovery-policy
    #:make-recovery-policy
    #:recovery-policy-value
    #:default-recovery-policy
    #:+recovery-decisions+
-   #:<recovery-candidate>
+   #:recovery-candidate
    #:make-recovery-candidate
    #:recovery-candidate-kind
    #:recovery-candidate-id
@@ -343,7 +343,7 @@
    #:recovery-candidate-event-position
    #:recovery-candidate-metadata
    #:recovery-candidate-data
-   #:<recovery-result>
+   #:recovery-result
    #:make-recovery-result
    #:recovery-result-kind
    #:recovery-result-id
@@ -354,7 +354,7 @@
    #:recovery-result-checkpoint-id
    #:recovery-result-metadata
    #:recovery-result-data
-   #:<recovery-manager>
+   #:recovery-manager
    #:make-recovery-manager
    #:recovery-manager-runtime-id
    #:recovery-manager-session-backend

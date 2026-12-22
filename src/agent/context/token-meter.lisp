@@ -1,6 +1,6 @@
 (in-package #:ailh-context)
 
-(defclass <context-budget> ()
+(defclass context-budget ()
   ((name :initarg :name
          :initform nil
          :reader context-budget-name)
@@ -21,7 +21,7 @@
 (defun make-context-budget (&key name (context-window 8192) (output-reserve 0)
                                (pressure-threshold 0.75)
                                (critical-threshold 0.9))
-  "Create a validated <CONTEXT-BUDGET>."
+  "Create a validated CONTEXT-BUDGET."
   (flet ((invalid (reason)
            (error 'invalid-context-budget :reason reason)))
     (unless (and (integerp context-window) (plusp context-window))
@@ -40,52 +40,52 @@
                  (>= critical-threshold pressure-threshold))
       (invalid (format nil "Critical threshold must be in [pressure-threshold, 1], got ~S."
                        critical-threshold)))
-    (make-instance '<context-budget>
+    (make-instance 'context-budget
                    :name name
                    :context-window context-window
                    :output-reserve output-reserve
                    :pressure-threshold pressure-threshold
                    :critical-threshold critical-threshold)))
 
-(defclass <context-budget-registry> ()
+(defclass context-budget-registry ()
   ((default-budget :initarg :default-budget
                    :reader context-budget-registry-default)
    (entries :initform '()
             :accessor %context-budget-registry-entries))
-  (:documentation "Registry mapping model names to <CONTEXT-BUDGET> values."))
+  (:documentation "Registry mapping model names to CONTEXT-BUDGET values."))
 
 (defun make-context-budget-registry (&key (default-budget (make-context-budget)) budgets)
-  "Create a <CONTEXT-BUDGET-REGISTRY>.
+  "Create a CONTEXT-BUDGET-REGISTRY.
 
-BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
-  (check-type default-budget <context-budget>)
+BUDGETS is an association list of (MODEL-STRING . CONTEXT-BUDGET) entries."
+  (check-type default-budget context-budget)
   (unless (and (%proper-list-p budgets)
                (every (lambda (entry)
                         (and (consp entry)
                              (stringp (car entry))
                              (plusp (length (car entry)))
-                             (typep (cdr entry) '<context-budget>)))
+                             (typep (cdr entry) 'context-budget)))
                       budgets))
     (error 'invalid-context-budget
-           :reason "Budget entries must be a list of (model-string . <CONTEXT-BUDGET>) pairs."))
-  (let ((registry (make-instance '<context-budget-registry>
+           :reason "Budget entries must be a list of (model-string . CONTEXT-BUDGET) pairs."))
+  (let ((registry (make-instance 'context-budget-registry
                                  :default-budget default-budget)))
     (dolist (entry budgets registry)
       (context-budget-register registry (car entry) (cdr entry)))))
 
 (defun context-budget-entries (registry)
   "Return REGISTRY's model budget entries as a fresh association list."
-  (check-type registry <context-budget-registry>)
+  (check-type registry context-budget-registry)
   (mapcar (lambda (entry) (cons (car entry) (cdr entry)))
           (%context-budget-registry-entries registry)))
 
 (defun context-budget-register (registry model budget)
   "Associate MODEL with BUDGET in REGISTRY and return BUDGET."
-  (check-type registry <context-budget-registry>)
+  (check-type registry context-budget-registry)
   (unless (%non-empty-string-p model)
     (error 'invalid-context-budget
            :reason (format nil "Budget model must be a non-empty string, got ~S." model)))
-  (check-type budget <context-budget>)
+  (check-type budget context-budget)
   (let ((entries (%context-budget-registry-entries registry))
         (found nil))
     (setf entries
@@ -102,7 +102,7 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
 
 (defun context-budget-for-model (registry model)
   "Return the exact budget for MODEL or REGISTRY's default budget."
-  (check-type registry <context-budget-registry>)
+  (check-type registry context-budget-registry)
   (unless (%non-empty-string-p model)
     (error 'invalid-context-budget
            :reason (format nil "Model name must be a non-empty string, got ~S." model)))
@@ -110,7 +110,7 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
                       :test #'string=)))
     (if entry (cdr entry) (context-budget-registry-default registry))))
 
-(defclass <token-meter> ()
+(defclass token-meter ()
   ((model :initarg :model
           :reader token-meter-model)
    (budget :initarg :budget
@@ -130,13 +130,13 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
 
 (defun make-token-meter (&key model budget (chars-per-token 4)
                               (message-overhead 4) estimator)
-  "Create a validated <TOKEN-METER> for MODEL and BUDGET."
+  "Create a validated TOKEN-METER for MODEL and BUDGET."
   (flet ((invalid (reason)
            (error 'invalid-token-meter :reason reason)))
     (unless (%non-empty-string-p model)
       (invalid (format nil "Token meter model must be a non-empty string, got ~S." model)))
-    (unless (typep budget '<context-budget>)
-      (invalid (format nil "Token meter budget must be a <CONTEXT-BUDGET>, got ~S." budget)))
+    (unless (typep budget 'context-budget)
+      (invalid (format nil "Token meter budget must be a CONTEXT-BUDGET, got ~S." budget)))
     (unless (and (realp chars-per-token) (plusp chars-per-token))
       (invalid (format nil "Chars per token must be a positive real, got ~S."
                        chars-per-token)))
@@ -148,7 +148,7 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
                 (and (symbolp estimator) (fboundp estimator)))
       (invalid (format nil "Estimator must be NIL, a function, or an fbound symbol, got ~S."
                        estimator)))
-    (make-instance '<token-meter>
+    (make-instance 'token-meter
                    :model model
                    :budget budget
                    :chars-per-token chars-per-token
@@ -158,7 +158,7 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
                                     (t (symbol-function estimator))))))
 
 (defun make-token-meter-for-model (registry model &rest keys)
-  "Create a <TOKEN-METER> using the budget resolved for MODEL from REGISTRY."
+  "Create a TOKEN-METER using the budget resolved for MODEL from REGISTRY."
   (apply #'make-token-meter
          :model model
          :budget (context-budget-for-model registry model)
@@ -166,18 +166,18 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
 
 (defun token-meter-anchors (meter)
   "Return a fresh copy of METER's provider usage anchors, newest first."
-  (check-type meter <token-meter>)
+  (check-type meter token-meter)
   (mapcar #'copy-list (%token-meter-anchors meter)))
 
 (defun token-meter-reset-anchors (meter)
   "Clear METER's usage anchors and return METER."
-  (check-type meter <token-meter>)
+  (check-type meter token-meter)
   (setf (%token-meter-anchors meter) '())
   meter)
 
 (defun estimate-text-tokens (meter text &key (minimum 0))
   "Return a conservative token estimate for TEXT using METER."
-  (check-type meter <token-meter>)
+  (check-type meter token-meter)
   (unless (stringp text)
     (error 'invalid-token-meter
            :reason (format nil "Text must be a string, got ~S." text)))
@@ -207,8 +207,8 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
 
 (defun estimate-message-tokens (meter message)
   "Return a conservative token estimate for MESSAGE with METER."
-  (check-type meter <token-meter>)
-  (check-type message <message>)
+  (check-type meter token-meter)
+  (check-type message message)
   (let ((tokens (%token-meter-message-overhead meter)))
     (incf tokens (estimate-text-tokens meter (message-content message)))
     (when (message-tool-call-id message)
@@ -221,8 +221,8 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
 
 (defun estimate-tool-definition-tokens (meter definition)
   "Return a conservative token estimate for tool DEFINITION with METER."
-  (check-type meter <token-meter>)
-  (check-type definition <tool-definition>)
+  (check-type meter token-meter)
+  (check-type definition tool-definition)
   (let ((form
           (list :tool-definition
                 (tool-definition-id definition)
@@ -236,8 +236,8 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
     (estimate-text-tokens meter (%canonical-sexp-string form) :minimum 1)))
 
 (defun %estimate-request-heuristic (meter request)
-  (check-type meter <token-meter>)
-  (check-type request <completion-request>)
+  (check-type meter token-meter)
+  (check-type request completion-request)
   (let ((tokens (%token-meter-message-overhead meter)))
     (dolist (message (completion-request-messages request))
       (incf tokens (estimate-message-tokens meter message)))
@@ -256,8 +256,8 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
 
 (defun estimate-request-tokens (meter request)
   "Return a conservative token estimate for REQUEST, calibrated by usage anchors."
-  (check-type meter <token-meter>)
-  (check-type request <completion-request>)
+  (check-type meter token-meter)
+  (check-type request completion-request)
   (let* ((heuristic (%estimate-request-heuristic meter request))
          (factor (%token-meter-calibration-factor meter)))
     (max 1 (ceiling (* heuristic factor)))))
@@ -288,11 +288,11 @@ BUDGETS is an association list of (MODEL-STRING . <CONTEXT-BUDGET>) entries."
 Only prompt token usage calibrates input estimates. The calibration factor is
 clamped to at least 1.0 so provider anchors never make estimates less
 conservative than the heuristic baseline."
-  (check-type meter <token-meter>)
-  (check-type request <completion-request>)
-  (unless (typep usage '<token-usage>)
+  (check-type meter token-meter)
+  (check-type request completion-request)
+  (unless (typep usage 'token-usage)
     (error 'invalid-token-meter
-           :reason (format nil "Usage must be a <TOKEN-USAGE>, got ~S." usage)))
+           :reason (format nil "Usage must be a TOKEN-USAGE, got ~S." usage)))
   (unless (and (integerp max-anchors) (plusp max-anchors))
     (error 'invalid-token-meter
            :reason (format nil "Max anchors must be a positive integer, got ~S."
@@ -314,7 +314,7 @@ conservative than the heuristic baseline."
 
 (defun context-budget-pressure (budget estimated-tokens &key request-max-tokens)
   "Classify token pressure for ESTIMATED-TOKENS under BUDGET."
-  (check-type budget <context-budget>)
+  (check-type budget context-budget)
   (unless (and (integerp estimated-tokens) (>= estimated-tokens 0))
     (error 'invalid-context-budget
            :reason (format nil "Estimated tokens must be a non-negative integer, got ~S."
@@ -347,8 +347,8 @@ conservative than the heuristic baseline."
 
 (defun token-meter-pressure (meter request)
   "Return a pressure plist for REQUEST under METER's budget."
-  (check-type meter <token-meter>)
-  (check-type request <completion-request>)
+  (check-type meter token-meter)
+  (check-type request completion-request)
   (context-budget-pressure
    (token-meter-budget meter)
    (estimate-request-tokens meter request)

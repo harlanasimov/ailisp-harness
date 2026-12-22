@@ -9,12 +9,12 @@ NEXT is a function accepting the (possibly transformed) request and returning
 the terminal result (a completion response or stream). Middleware must not
 execute tools."))
 
-(defclass <model-middleware> ()
+(defclass model-middleware ()
   ((name :initarg :name :initform "middleware" :reader model-middleware-name)
    (priority :initarg :priority :initform 100 :reader model-middleware-priority))
   (:documentation "Base class for deterministic model gateway middleware."))
 
-(defmethod initialize-instance :after ((middleware <model-middleware>) &key)
+(defmethod initialize-instance :after ((middleware model-middleware) &key)
   (unless (and (symbolp (model-middleware-name middleware))
                (model-middleware-name middleware))
     (error 'model-gateway-error
@@ -25,7 +25,7 @@ execute tools."))
            :reason "Middleware priority must be an integer."
            :code :invalid-gateway-config)))
 
-(defclass <function-model-middleware> (<model-middleware>)
+(defclass function-model-middleware (model-middleware)
   ((function :initarg :function :reader function-model-middleware-function))
   (:documentation "Adapter for function middleware (GATEWAY REQUEST CONTEXT NEXT)."))
 
@@ -35,31 +35,32 @@ execute tools."))
     (error 'model-gateway-error
            :reason "Middleware function must be a function."
            :code :invalid-gateway-config))
-  (make-instance '<function-model-middleware>
+  (make-instance 'function-model-middleware
                  :name name
                  :priority priority
                  :function function))
 
-(defmethod process-model-request ((middleware <model-middleware>)
+(defmethod process-model-request ((middleware model-middleware)
                                   gateway request context next)
   (declare (ignore middleware gateway context))
   (funcall next request))
 
-(defmethod process-model-request ((middleware <function-model-middleware>)
+(defmethod process-model-request ((middleware function-model-middleware)
                                   gateway request context next)
   (funcall (function-model-middleware-function middleware)
            gateway request context next))
 
-(defclass <request-validation-middleware> (<model-middleware>)
+(defclass request-validation-middleware (model-middleware)
   ()
   (:documentation "Validates request deadline state before provider invocation."))
 
 (defun make-request-validation-middleware (&key (priority 10))
-  (make-instance '<request-validation-middleware>
+  "Create model gateway middleware validating requests."
+  (make-instance 'request-validation-middleware
                  :name :request-validation
                  :priority priority))
 
-(defmethod process-model-request ((middleware <request-validation-middleware>)
+(defmethod process-model-request ((middleware request-validation-middleware)
                                   gateway request context next)
   (declare (ignore middleware gateway))
   (let ((deadline (request-context-deadline context))
@@ -74,16 +75,17 @@ execute tools."))
              :message "Model request deadline expired before dispatch.")))
   (funcall next request))
 
-(defclass <budget-middleware> (<model-middleware>)
+(defclass budget-middleware (model-middleware)
   ()
   (:documentation "Rejects requests exceeding configured prompt/cumulative token budgets."))
 
 (defun make-budget-middleware (&key (priority 20))
-  (make-instance '<budget-middleware>
+  "Create model gateway middleware enforcing a token/cost budget."
+  (make-instance 'budget-middleware
                  :name :budget
                  :priority priority))
 
-(defmethod process-model-request ((middleware <budget-middleware>)
+(defmethod process-model-request ((middleware budget-middleware)
                                   gateway request context next)
   (declare (ignore middleware))
   (let ((provider-id (or (request-context-provider-id context) :unknown-provider))
@@ -115,16 +117,17 @@ execute tools."))
                  :observed observed)))))
   (funcall next request))
 
-(defclass <telemetry-middleware> (<model-middleware>)
+(defclass telemetry-middleware (model-middleware)
   ()
   (:documentation "Annotates request context metadata with correlation attributes."))
 
 (defun make-telemetry-middleware (&key (priority 30))
-  (make-instance '<telemetry-middleware>
+  "Create model gateway middleware recording telemetry."
+  (make-instance 'telemetry-middleware
                  :name :telemetry
                  :priority priority))
 
-(defmethod process-model-request ((middleware <telemetry-middleware>)
+(defmethod process-model-request ((middleware telemetry-middleware)
                                   gateway request context next)
   (declare (ignore middleware gateway))
   (setf (request-context-metadata context)
@@ -154,22 +157,22 @@ execute tools."))
 
 (defun %middleware-sort-key (middleware)
   (cond
-    ((typep middleware '<model-middleware>) (model-middleware-priority middleware))
+    ((typep middleware 'model-middleware) (model-middleware-priority middleware))
     (t 100)))
 
 (defun %normalize-gateway-middleware (middleware)
   (let ((items (or middleware (default-model-middleware))))
     (unless (and (listp items)
                  (every (lambda (item)
-                          (or (typep item '<model-middleware>)
+                          (or (typep item 'model-middleware)
                               (functionp item)))
                         items))
       (error 'model-gateway-error
-             :reason "Gateway middleware must be a list of <MODEL-MIDDLEWARE> instances or functions."
+             :reason "Gateway middleware must be a list of MODEL-MIDDLEWARE instances or functions."
              :code :invalid-gateway-config))
     (stable-sort
      (mapcar (lambda (item)
-               (if (typep item '<model-middleware>)
+               (if (typep item 'model-middleware)
                    item
                    (make-function-middleware item)))
              items)
@@ -179,34 +182,34 @@ execute tools."))
                                 context provider-registry middleware configuration
                                 pricing telemetry-collector default-retry-policy
                                 default-timeout max-prompt-tokens max-total-tokens)
-  "Create a validated <MODEL-GATEWAY>."
+  "Create a validated MODEL-GATEWAY."
   (unless (%gateway-id-string-p name)
     (error 'model-gateway-error
            :reason "Gateway name must be a non-empty single-line string."
            :code :invalid-gateway-config))
-  (when (and context (not (typep context '<context>)))
+  (when (and context (not (typep context 'context)))
     (error 'model-gateway-error
-           :reason "Gateway :CONTEXT must be NIL or a <CONTEXT>."
+           :reason "Gateway :CONTEXT must be NIL or a CONTEXT."
            :code :invalid-gateway-config))
-  (when (and provider-registry (not (typep provider-registry '<provider-registry>)))
+  (when (and provider-registry (not (typep provider-registry 'provider-registry)))
     (error 'model-gateway-error
-           :reason "Gateway :PROVIDER-REGISTRY must be NIL or a <PROVIDER-REGISTRY>."
+           :reason "Gateway :PROVIDER-REGISTRY must be NIL or a PROVIDER-REGISTRY."
            :code :invalid-gateway-config))
-  (when (and default-retry-policy (not (typep default-retry-policy '<retry-policy>)))
+  (when (and default-retry-policy (not (typep default-retry-policy 'retry-policy)))
     (error 'model-gateway-error
-           :reason "Gateway :DEFAULT-RETRY-POLICY must be NIL or a <RETRY-POLICY>."
+           :reason "Gateway :DEFAULT-RETRY-POLICY must be NIL or a RETRY-POLICY."
            :code :invalid-gateway-config))
   (when (and default-timeout (not (and (realp default-timeout) (plusp default-timeout))))
     (error 'model-gateway-error
            :reason "Gateway :DEFAULT-TIMEOUT must be NIL or a positive real."
            :code :invalid-gateway-config))
   (when (and telemetry-collector
-             (not (typep telemetry-collector '<telemetry-collector>)))
+             (not (typep telemetry-collector 'telemetry-collector)))
     (error 'model-gateway-error
-           :reason "Gateway :TELEMETRY-COLLECTOR must be NIL or a <TELEMETRY-COLLECTOR>."
+           :reason "Gateway :TELEMETRY-COLLECTOR must be NIL or a TELEMETRY-COLLECTOR."
            :code :invalid-gateway-config))
   (when (and pricing
-             (not (or (typep pricing '<model-pricing>)
+             (not (or (typep pricing 'model-pricing)
                       (functionp pricing)
                       (and (listp pricing)
                            (handler-case (progn (length pricing) t)
@@ -222,9 +225,9 @@ execute tools."))
                                                  (consp (car entry)))))
                                       pricing))))))
     (error 'model-gateway-error
-           :reason "Gateway :PRICING must be NIL, a <MODEL-PRICING>, a function, a pricing plist, or an alist."
+           :reason "Gateway :PRICING must be NIL, a MODEL-PRICING, a function, a pricing plist, or an alist."
            :code :invalid-gateway-config))
-  (make-instance '<model-gateway>
+  (make-instance 'model-gateway
                  :name name
                  :context context
                  :provider-registry provider-registry

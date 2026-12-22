@@ -1,6 +1,6 @@
 (in-package #:ailh-kernel)
 
-(defclass <kernel> ()
+(defclass kernel ()
   ((context :initarg :context
             :reader kernel-context)
    (observers :initarg :observers
@@ -33,16 +33,16 @@
 
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
 kernel's dependency-injection container. OBSERVERS is an optional list of
-lifecycle observers invoked in order. CONFIG is an optional <LAYERED-CONFIG>;
+lifecycle observers invoked in order. CONFIG is an optional LAYERED-CONFIG;
 a fresh empty layered config is created when omitted."
-  (check-type context (or null <context>))
+  (check-type context (or null context))
   (check-type observers list)
-  (unless (or (null config) (typep config '<layered-config>))
+  (unless (or (null config) (typep config 'layered-config))
     (error 'invalid-config-layer
-           :reason (format nil "Kernel :CONFIG must be NIL or a <LAYERED-CONFIG>, got ~S."
+           :reason (format nil "Kernel :CONFIG must be NIL or a LAYERED-CONFIG, got ~S."
                            config)))
   (let ((effective-config (or config (make-layered-config))))
-    (make-instance '<kernel>
+    (make-instance 'kernel
                    :context (or context (make-context))
                    :observers (copy-list observers)
                    :scope (make-scope :name :kernel)
@@ -51,50 +51,50 @@ a fresh empty layered config is created when omitted."
                    :config effective-config)))
 
 (defun kernel-root-scope (kernel)
-  "Return KERNEL's root <SCOPE>."
-  (check-type kernel <kernel>)
+  "Return KERNEL's root SCOPE."
+  (check-type kernel kernel)
   (%kernel-root-scope kernel))
 
 (defun kernel-scope (kernel)
-  "Return KERNEL's root <SCOPE>."
-  (check-type kernel <kernel>)
+  "Return KERNEL's root SCOPE."
+  (check-type kernel kernel)
   (kernel-root-scope kernel))
 
 (defun kernel-effective-config (kernel)
   "Resolve and return KERNEL's effective configuration plist."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (effective-config (kernel-config kernel)))
 
 (defun kernel-transactions (kernel)
   "Return KERNEL's transaction records in chronological order."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (copy-list (%kernel-transactions kernel)))
 
 (defun kernel-running-p (kernel)
   "Return true when KERNEL is in state :RUNNING."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (eq (kernel-state kernel) :running))
 
 (defun kernel-plugins (kernel)
   "Return the plugins registered in KERNEL in registration order."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (copy-list (%kernel-plugins kernel)))
 
 (defun kernel-find-plugin (kernel plugin-id)
   "Return the plugin registered in KERNEL with id PLUGIN-ID, or NIL."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (find plugin-id (%kernel-plugins kernel)
         :key #'plugin-id
         :test #'eq))
 
 (defun kernel-observers (kernel)
   "Return a copy of KERNEL's lifecycle observers in invocation order."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (copy-list (%kernel-observers kernel)))
 
 (defun kernel-add-observer (kernel observer)
   "Append OBSERVER to KERNEL's observer list and return OBSERVER."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (setf (%kernel-observers kernel)
         (append (%kernel-observers kernel) (list observer)))
   observer)
@@ -103,7 +103,7 @@ a fresh empty layered config is created when omitted."
   "Remove all occurrences of OBSERVER from KERNEL.
 
 Return true when at least one observer was removed, NIL otherwise."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (let ((before (%kernel-observers kernel)))
     (setf (%kernel-observers kernel)
           (remove observer before :test #'eq))
@@ -113,7 +113,7 @@ Return true when at least one observer was removed, NIL otherwise."
   "Return observer failures recorded by KERNEL as (OBSERVER . CONDITION) pairs.
 
 Pairs are returned in chronological order."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (copy-list (%kernel-observer-errors kernel)))
 
 (defun %ensure-kernel-state (kernel allowed-states operation)
@@ -141,7 +141,7 @@ Pairs are returned in chronological order."
 Observer errors are isolated, recorded in KERNEL, and reported through
 diagnostics; they never interrupt kernel lifecycle operations."
   (let* ((plugin-id (plugin-id plugin))
-         (event (make-instance '<lifecycle-event>
+         (event (make-instance 'lifecycle-event
                                :type type
                                :kernel kernel
                                :plugin plugin
@@ -175,8 +175,8 @@ diagnostics; they never interrupt kernel lifecycle operations."
 Registration requires KERNEL in state :CREATED or :RUNNING and PLUGIN in
 status :NEW. A plugin registered in a running kernel stays :REGISTERED until
 started explicitly with KERNEL-START-PLUGIN."
-  (check-type kernel <kernel>)
-  (check-type plugin <plugin>)
+  (check-type kernel kernel)
+  (check-type plugin plugin)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-register-plugin)
   (%ensure-plugin-status plugin '(:new) 'kernel-register-plugin)
   (when (kernel-find-plugin kernel (plugin-id plugin))
@@ -271,8 +271,8 @@ method runs."
     (nreverse ordered)))
 
 (defun kernel-plugin-scope (kernel plugin-id)
-  "Return the active <SCOPE> for PLUGIN-ID in KERNEL, or NIL."
-  (check-type kernel <kernel>)
+  "Return the active SCOPE for PLUGIN-ID in KERNEL, or NIL."
+  (check-type kernel kernel)
   (gethash plugin-id (%kernel-plugin-scopes kernel)))
 
 (defun %ensure-plugin-scope (kernel plugin)
@@ -326,7 +326,7 @@ contributions; stopping, unloading, or failed start disposes them."
                                          (value nil value-supplied-p)
                                          (scope :singleton) (contract-version "1.0"))
   "Register service ID in the current kernel and attach its disposer to the
-current plugin scope. Returns the <SERVICE-DEFINITION>."
+current plugin scope. Returns the SERVICE-DEFINITION."
   (let ((kernel (or *current-kernel*
                     (error 'invalid-service-definition
                            :reason "plugin-provide-service requires an active kernel.")))
@@ -346,7 +346,7 @@ current plugin scope. Returns the <SERVICE-DEFINITION>."
 
 (defun plugin-listen-event (type handler &key (priority 0) once-p)
   "Register a global typed event listener whose disposer is owned by the current
-plugin scope. Returns the listener <EFFECT>."
+plugin scope. Returns the listener EFFECT."
   (let ((kernel (or *current-kernel*
                     (error 'invalid-event-handler
                            :reason "plugin-listen-event requires an active kernel.")))
@@ -436,7 +436,7 @@ PLUGINS must be ordered newest-first. Return the list of stop errors."
 Return KERNEL on success. If any plugin fails to initialize or start, stop all
 plugins that were initialized during this call (best effort) and put KERNEL
 into state :STOPPED before re-signaling the original condition."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created) 'kernel-start)
   (let* ((context (kernel-context kernel))
          (effective-config
@@ -490,7 +490,7 @@ into state :STOPPED before re-signaling the original condition."
 Return KERNEL on success. If any plugin fails to stop, the remaining plugins
 are still stopped, KERNEL is put into state :STOPPED, and KERNEL-STOP-ERROR is
 signaled with the collected conditions."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-stop)
   (let ((errors (%stop-plugins kernel (reverse (%kernel-start-order kernel)))))
     (setf (kernel-state kernel) :stopped)
@@ -508,7 +508,7 @@ signaled with the collected conditions."
 
 ;;; Plugin transactions
 
-(defclass <plugin-transaction> ()
+(defclass plugin-transaction ()
   ((operation :initarg :operation
               :reader plugin-transaction-operation)
    (plugin-id :initarg :plugin-id
@@ -531,7 +531,7 @@ signaled with the collected conditions."
   (:documentation "Audit record for a transactional plugin replace/unload operation."))
 
 (defun %begin-plugin-transaction (kernel operation plugin-id &key plugin new-plugin)
-  (let ((transaction (make-instance '<plugin-transaction>
+  (let ((transaction (make-instance 'plugin-transaction
                                     :operation operation
                                     :plugin-id plugin-id
                                     :plugin plugin

@@ -1,6 +1,6 @@
 (in-package #:ailh-tools)
 
-(defclass <approval-request> ()
+(defclass approval-request ()
   ((tool-call :initarg :tool-call
               :reader approval-request-tool-call)
    (definition :initarg :definition
@@ -18,29 +18,29 @@
 
 (defun make-approval-request (&key tool-call definition permission arguments
                                    execution-context)
-  "Create and validate an <APPROVAL-REQUEST>."
-  (check-type tool-call <tool-call>)
-  (check-type permission <tool-permission>)
-  (check-type definition (or null <tool-definition>))
+  "Create and validate an APPROVAL-REQUEST."
+  (check-type tool-call tool-call)
+  (check-type permission tool-permission)
+  (check-type definition (or null tool-definition))
   (check-type arguments list)
-  (make-instance '<approval-request>
+  (make-instance 'approval-request
                  :tool-call tool-call
                  :definition definition
                  :permission permission
                  :arguments arguments
                  :execution-context execution-context))
 
-(defclass <approval-hook> ()
+(defclass approval-hook ()
   ()
   (:documentation "Base class for approval hooks consulted before high-risk tools execute."))
 
-(defclass <function-approval-hook> (<approval-hook>)
+(defclass function-approval-hook (approval-hook)
   ((function :initarg :function
              :reader function-approval-hook-function))
-  (:documentation "Approval hook that delegates to a function of one <APPROVAL-REQUEST>."))
+  (:documentation "Approval hook that delegates to a function of one APPROVAL-REQUEST."))
 
 (defun make-function-approval-hook (function)
-  "Wrap FUNCTION as an <APPROVAL-HOOK>."
+  "Wrap FUNCTION as an APPROVAL-HOOK."
   (let ((handler (cond
                    ((functionp function) function)
                    ((and (symbolp function) (fboundp function))
@@ -49,29 +49,29 @@
                     (error 'invalid-tool-approval-hook
                            :reason (format nil "Approval hook must be a function or fbound symbol, got ~S."
                                            function))))))
-    (make-instance '<function-approval-hook> :function handler)))
+    (make-instance 'function-approval-hook :function handler)))
 
-(defmethod request-tool-approval ((hook <function-approval-hook>) request)
+(defmethod request-tool-approval ((hook function-approval-hook) request)
   (funcall (function-approval-hook-function hook) request))
 
-(defclass <allow-all-approver> (<approval-hook>)
+(defclass allow-all-approver (approval-hook)
   ()
   (:documentation "Approval hook that approves every request."))
 
-(defmethod request-tool-approval ((hook <allow-all-approver>) request)
+(defmethod request-tool-approval ((hook allow-all-approver) request)
   (declare (ignore hook request))
   t)
 
-(defclass <deny-all-approver> (<approval-hook>)
+(defclass deny-all-approver (approval-hook)
   ()
   (:documentation "Approval hook that denies every request."))
 
-(defmethod request-tool-approval ((hook <deny-all-approver>) request)
+(defmethod request-tool-approval ((hook deny-all-approver) request)
   (declare (ignore hook request))
   (values nil "Denied by the deny-all approver."))
 
 (defun %normalize-approval-hook (hook)
   (cond
     ((null hook) nil)
-    ((typep hook '<approval-hook>) hook)
+    ((typep hook 'approval-hook) hook)
     (t (make-function-approval-hook hook))))

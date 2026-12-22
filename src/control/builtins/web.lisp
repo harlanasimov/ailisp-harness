@@ -201,7 +201,7 @@
 
 ;;; Web request/response and transport protocol
 
-(defclass <web-request> ()
+(defclass web-request ()
   ((method :initarg :method :initform :get :reader web-request-method)
    (url :initarg :url :reader web-request-url)
    (headers :initarg :headers :initform nil :reader web-request-headers)
@@ -210,7 +210,7 @@
    (max-bytes :initarg :max-bytes :initform 65536 :reader web-request-max-bytes)
    (cancellation-token :initarg :cancellation-token :initform nil
                        :reader web-request-cancellation-token))
-  (:documentation "Validated HTTP request presented to a <WEB-TRANSPORT>."))
+  (:documentation "Validated HTTP request presented to a WEB-TRANSPORT."))
 
 (defun %validate-web-headers (headers)
   (unless (and (listp headers)
@@ -233,7 +233,7 @@
 
 (defun make-web-request (&key (method :get) url headers body timeout max-bytes
                               cancellation-token)
-  "Create and validate a <WEB-REQUEST>."
+  "Create and validate a WEB-REQUEST."
   (unless (member method '(:get :head :post :put :patch :delete) :test #'eq)
     (%builtin-error "Web request method is invalid: ~S." method))
   (%parse-http-url url)
@@ -245,7 +245,7 @@
     (%builtin-error "Web request timeout must be positive, got ~S." timeout))
   (when (and max-bytes (not (and (integerp max-bytes) (plusp max-bytes))))
     (%builtin-error "Web request max-bytes must be positive, got ~S." max-bytes))
-  (make-instance '<web-request>
+  (make-instance 'web-request
                  :method method
                  :url url
                  :headers (%validate-web-headers (or headers '()))
@@ -254,7 +254,7 @@
                  :max-bytes (or max-bytes 65536)
                  :cancellation-token cancellation-token))
 
-(defclass <web-response> ()
+(defclass web-response ()
   ((status :initarg :status :reader web-response-status)
    (headers :initarg :headers :initform nil :reader web-response-headers)
    (body :initarg :body :initform "" :reader web-response-body)
@@ -263,12 +263,12 @@
   (:documentation "Buffered HTTP response returned by WEB-TRANSPORT-FETCH."))
 
 (defun make-web-response (&key status headers body url truncated-p)
-  "Create and validate a <WEB-RESPONSE>."
+  "Create and validate a WEB-RESPONSE."
   (unless (and (integerp status) (<= 100 status) (<= status 599))
     (%builtin-error "Web response status must be an integer in [100,599], got ~S." status))
   (unless (stringp body)
     (%builtin-error "Web response body must be a string, got ~S." body))
-  (make-instance '<web-response>
+  (make-instance 'web-response
                  :status status
                  :headers (%validate-web-headers (or headers '()))
                  :body body
@@ -277,34 +277,34 @@
 
 (defun web-response-header (response name)
   "Return header NAME from RESPONSE case-insensitively, or NIL."
-  (check-type response <web-response>)
+  (check-type response web-response)
   (let ((entry (assoc name (web-response-headers response) :test #'string-equal)))
     (and entry (cdr entry))))
 
-(defclass <web-transport> ()
+(defclass web-transport ()
   ()
   (:documentation "Protocol for HTTP transports used by built-in web tools."))
 
 (defgeneric web-transport-fetch (transport request)
-  (:documentation "Send REQUEST and return a <WEB-RESPONSE>."))
+  (:documentation "Send REQUEST and return a WEB-RESPONSE."))
 
-(defclass <function-web-transport> (<web-transport>)
+(defclass function-web-transport (web-transport)
   ((function :initarg :function :reader %function-web-transport-function))
   (:documentation "Injectable web transport backed by a Lisp function for tests/embedding."))
 
 (defun make-function-web-transport (function)
-  "Create a <WEB-TRANSPORT> calling FUNCTION with one <WEB-REQUEST>."
+  "Create a WEB-TRANSPORT calling FUNCTION with one WEB-REQUEST."
   (let ((handler (cond
                    ((functionp function) function)
                    ((and (symbolp function) (fboundp function))
                     (symbol-function function))
                    (t (%builtin-error "Web transport function must be callable, got ~S."
                                       function)))))
-    (make-instance '<function-web-transport> :function handler)))
+    (make-instance 'function-web-transport :function handler)))
 
 (defun %coerce-web-response (value)
   (cond
-    ((typep value '<web-response>) value)
+    ((typep value 'web-response) value)
     ((listp value)
      (make-web-response :status (getf value :status)
                         :headers (getf value :headers)
@@ -312,24 +312,24 @@
                         :url (getf value :url)
                         :truncated-p (getf value :truncated-p)))
     (t
-     (%builtin-error "Web transport returned ~S, expected <WEB-RESPONSE> or plist." value))))
+     (%builtin-error "Web transport returned ~S, expected WEB-RESPONSE or plist." value))))
 
-(defmethod web-transport-fetch ((transport <function-web-transport>) request)
-  (check-type request <web-request>)
+(defmethod web-transport-fetch ((transport function-web-transport) request)
+  (check-type request web-request)
   (%coerce-web-response (funcall (%function-web-transport-function transport) request)))
 
 ;;; Curl fallback transport over the shared HTTP transport
 
-(defclass <curl-web-transport> (<web-transport>)
+(defclass curl-web-transport (web-transport)
   ((executable :initarg :executable :initform "/usr/bin/curl"
                :reader curl-web-transport-executable))
   (:documentation "Web transport implemented by the shared curl HTTP transport without redirects."))
 
 (defun make-curl-web-transport (&key (executable "/usr/bin/curl"))
-  "Create a curl-backed <WEB-TRANSPORT>."
+  "Create a curl-backed WEB-TRANSPORT."
   (unless (and (stringp executable) (plusp (length executable)))
     (%builtin-error "Curl executable must be a non-empty path string."))
-  (make-instance '<curl-web-transport> :executable executable))
+  (make-instance 'curl-web-transport :executable executable))
 
 (defun %web-read-bounded-stream-body (stream max-bytes)
   (let ((parts '())
@@ -370,8 +370,8 @@
      (%builtin-error "Curl failed: ~A"
                      (http-transport-error-message condition)))))
 
-(defmethod web-transport-fetch ((transport <curl-web-transport>) request)
-  (check-type request <web-request>)
+(defmethod web-transport-fetch ((transport curl-web-transport) request)
+  (check-type request web-request)
   (let* ((url (web-request-url request))
          (method (web-request-method request))
          (headers (web-request-headers request))

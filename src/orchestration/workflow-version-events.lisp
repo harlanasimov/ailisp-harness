@@ -2,7 +2,7 @@
 
 ;;; Versioned workflow DAG execution, retries, compensation, and durable waits
 
-(defclass <workflow-activity-result> ()
+(defclass workflow-activity-result ()
   ((activity :initarg :activity :initform nil
              :reader workflow-activity-result-activity)
    (activity-id :initarg :activity-id
@@ -30,7 +30,7 @@
                 :reader workflow-activity-result-waiting-for))
   (:documentation "Result of one versioned workflow activity execution."))
 
-(defclass <workflow-version-run-result> ()
+(defclass workflow-version-run-result ()
   ((workflow-id :initarg :workflow-id
                 :reader workflow-version-run-result-workflow-id)
    (version :initarg :version
@@ -126,9 +126,9 @@
 
 (defun workflow-version-decide (target run-id activity-id approved-p &key reason)
   "Append a durable approval decision for RUN-ID/ACTIVITY-ID."
-  (unless (or (typep target '<session-log>) (typep target '<session-handle>))
+  (unless (or (typep target 'session-log) (typep target 'session-handle))
     (error 'invalid-orchestration-target
-           :reason (format nil "Expected a <SESSION-LOG> or <SESSION-HANDLE>, got ~S."
+           :reason (format nil "Expected a SESSION-LOG or SESSION-HANDLE, got ~S."
                            target)))
   (unless (%orchestration-non-empty-string-p run-id)
     (error 'invalid-workflow-execution
@@ -150,9 +150,9 @@
 
 (defun workflow-version-signal (target run-id signal-id payload)
   "Append a durable signal delivery for RUN-ID/SIGNAL-ID with safe PAYLOAD."
-  (unless (or (typep target '<session-log>) (typep target '<session-handle>))
+  (unless (or (typep target 'session-log) (typep target 'session-handle))
     (error 'invalid-orchestration-target
-           :reason (format nil "Expected a <SESSION-LOG> or <SESSION-HANDLE>, got ~S."
+           :reason (format nil "Expected a SESSION-LOG or SESSION-HANDLE, got ~S."
                            target)))
   (unless (%orchestration-non-empty-string-p run-id)
     (error 'invalid-workflow-execution

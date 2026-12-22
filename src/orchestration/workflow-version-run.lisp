@@ -76,7 +76,7 @@
 
 (defun %wv-activity-result-object (workflow-version result)
   (let ((activity-id (getf result :activity-id)))
-    (make-instance '<workflow-activity-result>
+    (make-instance 'workflow-activity-result
                    :activity (workflow-version-activity workflow-version activity-id)
                    :activity-id activity-id
                    :index (getf result :index 0)
@@ -100,7 +100,7 @@
     (let ((results (mapcar (lambda (result)
                              (%wv-activity-result-object workflow-version result))
                            (%wv-results-list workflow-version results-map))))
-      (make-instance '<workflow-version-run-result>
+      (make-instance 'workflow-version-run-result
                      :workflow-id (workflow-version-id workflow-version)
                      :version (workflow-version-version workflow-version)
                      :definition-hash (workflow-version-content-hash workflow-version)
@@ -152,23 +152,23 @@
 
 (defun %wv-validate-common (workflow-version input event-log run-id
                                            cancellation-token approval-hook now)
-  (check-type workflow-version <workflow-version>)
+  (check-type workflow-version workflow-version)
   (unless (stringp input)
     (error 'invalid-workflow-execution
            :reason (format nil "Workflow input must be a string, got ~S." input)))
   (when (and event-log
-             (not (or (typep event-log '<session-log>)
-                      (typep event-log '<session-handle>))))
+             (not (or (typep event-log 'session-log)
+                      (typep event-log 'session-handle))))
     (error 'invalid-workflow-execution
-           :reason (format nil "Workflow event log must be NIL, a <SESSION-LOG>, or a <SESSION-HANDLE>, got ~S."
+           :reason (format nil "Workflow event log must be NIL, a SESSION-LOG, or a SESSION-HANDLE, got ~S."
                            event-log)))
   (when (and run-id (not (%orchestration-non-empty-string-p run-id)))
     (error 'invalid-workflow-execution
            :reason (format nil "Workflow run id must be NIL or a non-empty string, got ~S."
                            run-id)))
-  (when (and cancellation-token (not (typep cancellation-token '<cancellation-token>)))
+  (when (and cancellation-token (not (typep cancellation-token 'cancellation-token)))
     (error 'invalid-workflow-execution
-           :reason (format nil "Cancellation token must be NIL or a <CANCELLATION-TOKEN>, got ~S."
+           :reason (format nil "Cancellation token must be NIL or a CANCELLATION-TOKEN, got ~S."
                            cancellation-token)))
   (when (and now (not (realp now)))
     (error 'invalid-workflow-execution
@@ -591,17 +591,17 @@
 (defun run-workflow-version (workflow-version
                              &key (input "") agent-factory skill-registry event-log
                                   run-id cancellation-token approval-hook now budget)
-  "Execute a versioned DAG workflow and return a <WORKFLOW-VERSION-RUN-RESULT>."
+  "Execute a versioned DAG workflow and return a WORKFLOW-VERSION-RUN-RESULT."
   (let ((effective-run-id (or run-id (%wv-next-run-id workflow-version event-log))))
     (%wv-validate-common workflow-version input event-log effective-run-id
                          cancellation-token approval-hook now)
-    (when (and skill-registry (not (typep skill-registry '<skill-registry>)))
+    (when (and skill-registry (not (typep skill-registry 'skill-registry)))
       (error 'invalid-workflow-execution
-             :reason (format nil "Skill registry must be NIL or <SKILL-REGISTRY>, got ~S."
+             :reason (format nil "Skill registry must be NIL or SKILL-REGISTRY, got ~S."
                              skill-registry)))
-    (when (and budget (not (typep budget '<orchestration-budget>)))
+    (when (and budget (not (typep budget 'orchestration-budget)))
       (error 'invalid-workflow-execution
-             :reason (format nil "Workflow budget must be NIL or <ORCHESTRATION-BUDGET>, got ~S."
+             :reason (format nil "Workflow budget must be NIL or ORCHESTRATION-BUDGET, got ~S."
                              budget)))
     (%wv-append event-log
                 (list :action :run-started
@@ -630,20 +630,20 @@
 
 The workflow version and content hash must match the pinned definition recorded
 when the run started."
-  (check-type workflow-version <workflow-version>)
+  (check-type workflow-version workflow-version)
   (unless event-log
     (error 'invalid-workflow-execution
            :reason "RESUME-WORKFLOW-VERSION requires :EVENT-LOG."))
   (unless (%orchestration-non-empty-string-p run-id)
     (error 'invalid-workflow-execution
            :reason "RESUME-WORKFLOW-VERSION requires a non-empty :RUN-ID."))
-  (when (and skill-registry (not (typep skill-registry '<skill-registry>)))
+  (when (and skill-registry (not (typep skill-registry 'skill-registry)))
     (error 'invalid-workflow-execution
-           :reason (format nil "Skill registry must be NIL or <SKILL-REGISTRY>, got ~S."
+           :reason (format nil "Skill registry must be NIL or SKILL-REGISTRY, got ~S."
                            skill-registry)))
-  (when (and budget (not (typep budget '<orchestration-budget>)))
+  (when (and budget (not (typep budget 'orchestration-budget)))
     (error 'invalid-workflow-execution
-           :reason (format nil "Workflow budget must be NIL or <ORCHESTRATION-BUDGET>, got ~S."
+           :reason (format nil "Workflow budget must be NIL or ORCHESTRATION-BUDGET, got ~S."
                            budget)))
   (let ((state (project-workflow-version-run event-log run-id)))
     (unless state

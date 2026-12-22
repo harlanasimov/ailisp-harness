@@ -2,7 +2,7 @@
 
 ;;; Browser adapter protocol
 
-(defclass <browser-adapter> ()
+(defclass browser-adapter ()
   ()
   (:documentation "Pluggable browser automation adapter protocol.
 
@@ -29,80 +29,80 @@ runtimes should be injected through MAKE-RUNTIME/MAKE-ADVANCED-EXECUTION."))
 (defgeneric browser-adapter-close (adapter session-id)
   (:documentation "Close SESSION-ID."))
 
-(defmethod browser-adapter-name ((adapter <browser-adapter>))
+(defmethod browser-adapter-name ((adapter browser-adapter))
   (declare (ignore adapter))
   :disabled)
 
-(defmethod browser-adapter-available-p ((adapter <browser-adapter>))
+(defmethod browser-adapter-available-p ((adapter browser-adapter))
   (declare (ignore adapter))
   nil)
 
-(defmethod browser-adapter-open ((adapter <browser-adapter>) url)
+(defmethod browser-adapter-open ((adapter browser-adapter) url)
   (declare (ignore url))
   (error 'browser-adapter-unavailable
          :reason (format nil "Browser adapter ~S is not available; inject a browser adapter."
                          (browser-adapter-name adapter))))
 
-(defmethod browser-adapter-navigate ((adapter <browser-adapter>) session-id url)
+(defmethod browser-adapter-navigate ((adapter browser-adapter) session-id url)
   (declare (ignore session-id url))
   (error 'browser-adapter-unavailable
          :reason (format nil "Browser adapter ~S is not available; inject a browser adapter."
                          (browser-adapter-name adapter))))
 
-(defmethod browser-adapter-snapshot ((adapter <browser-adapter>) session-id)
+(defmethod browser-adapter-snapshot ((adapter browser-adapter) session-id)
   (declare (ignore session-id))
   (error 'browser-adapter-unavailable
          :reason (format nil "Browser adapter ~S is not available; inject a browser adapter."
                          (browser-adapter-name adapter))))
 
-(defmethod browser-adapter-click ((adapter <browser-adapter>) session-id selector)
+(defmethod browser-adapter-click ((adapter browser-adapter) session-id selector)
   (declare (ignore session-id selector))
   (error 'browser-adapter-unavailable
          :reason (format nil "Browser adapter ~S is not available; inject a browser adapter."
                          (browser-adapter-name adapter))))
 
-(defmethod browser-adapter-type ((adapter <browser-adapter>) session-id selector text)
+(defmethod browser-adapter-type ((adapter browser-adapter) session-id selector text)
   (declare (ignore session-id selector text))
   (error 'browser-adapter-unavailable
          :reason (format nil "Browser adapter ~S is not available; inject a browser adapter."
                          (browser-adapter-name adapter))))
 
-(defmethod browser-adapter-screenshot ((adapter <browser-adapter>) session-id)
+(defmethod browser-adapter-screenshot ((adapter browser-adapter) session-id)
   (declare (ignore session-id))
   (error 'browser-adapter-unavailable
          :reason (format nil "Browser adapter ~S is not available; inject a browser adapter."
                          (browser-adapter-name adapter))))
 
-(defmethod browser-adapter-close ((adapter <browser-adapter>) session-id)
+(defmethod browser-adapter-close ((adapter browser-adapter) session-id)
   (declare (ignore session-id))
   (error 'browser-adapter-unavailable
          :reason (format nil "Browser adapter ~S is not available; inject a browser adapter."
                          (browser-adapter-name adapter))))
 
-(defclass <disabled-browser-adapter> (<browser-adapter>)
+(defclass disabled-browser-adapter (browser-adapter)
   ((name :initarg :name :initform :disabled :reader %adapter-name)
    (reason :initarg :reason :initform "Browser adapter is disabled."
            :reader %adapter-reason))
   (:documentation "Fail-closed browser adapter that rejects every operation."))
 
-(defmethod browser-adapter-name ((adapter <disabled-browser-adapter>))
+(defmethod browser-adapter-name ((adapter disabled-browser-adapter))
   (%adapter-name adapter))
 
-(defmethod browser-adapter-open ((adapter <disabled-browser-adapter>) url)
+(defmethod browser-adapter-open ((adapter disabled-browser-adapter) url)
   (declare (ignore url))
   (error 'browser-adapter-unavailable
          :reason (format nil "Browser adapter ~S is unavailable: ~A"
                          (%adapter-name adapter) (%adapter-reason adapter))))
 
-(defclass <function-browser-adapter> (<browser-adapter>)
+(defclass function-browser-adapter (browser-adapter)
   ((name :initarg :name :initform :function :reader %adapter-name)
    (functions :initarg :functions :initform '() :reader %adapter-functions))
   (:documentation "Browser adapter delegating actions to a function plist."))
 
-(defmethod browser-adapter-name ((adapter <function-browser-adapter>))
+(defmethod browser-adapter-name ((adapter function-browser-adapter))
   (%adapter-name adapter))
 
-(defmethod browser-adapter-available-p ((adapter <function-browser-adapter>))
+(defmethod browser-adapter-available-p ((adapter function-browser-adapter))
   (declare (ignore adapter))
   t)
 
@@ -113,30 +113,30 @@ runtimes should be injected through MAKE-RUNTIME/MAKE-ADVANCED-EXECUTION."))
              :reason (format nil "Browser adapter does not implement action ~S." action)))
     (funcall function arguments)))
 
-(defmethod browser-adapter-open ((adapter <function-browser-adapter>) url)
+(defmethod browser-adapter-open ((adapter function-browser-adapter) url)
   (%function-adapter-call (%adapter-functions adapter) :open (list :url url)))
 
-(defmethod browser-adapter-navigate ((adapter <function-browser-adapter>) session-id url)
+(defmethod browser-adapter-navigate ((adapter function-browser-adapter) session-id url)
   (%function-adapter-call (%adapter-functions adapter) :navigate
                           (list :session-id session-id :url url)))
 
-(defmethod browser-adapter-snapshot ((adapter <function-browser-adapter>) session-id)
+(defmethod browser-adapter-snapshot ((adapter function-browser-adapter) session-id)
   (%function-adapter-call (%adapter-functions adapter) :snapshot
                           (list :session-id session-id)))
 
-(defmethod browser-adapter-click ((adapter <function-browser-adapter>) session-id selector)
+(defmethod browser-adapter-click ((adapter function-browser-adapter) session-id selector)
   (%function-adapter-call (%adapter-functions adapter) :click
                           (list :session-id session-id :selector selector)))
 
-(defmethod browser-adapter-type ((adapter <function-browser-adapter>) session-id selector text)
+(defmethod browser-adapter-type ((adapter function-browser-adapter) session-id selector text)
   (%function-adapter-call (%adapter-functions adapter) :type
                           (list :session-id session-id :selector selector :text text)))
 
-(defmethod browser-adapter-screenshot ((adapter <function-browser-adapter>) session-id)
+(defmethod browser-adapter-screenshot ((adapter function-browser-adapter) session-id)
   (%function-adapter-call (%adapter-functions adapter) :screenshot
                           (list :session-id session-id)))
 
-(defmethod browser-adapter-close ((adapter <function-browser-adapter>) session-id)
+(defmethod browser-adapter-close ((adapter function-browser-adapter) session-id)
   (%function-adapter-call (%adapter-functions adapter) :close
                           (list :session-id session-id)))
 
@@ -153,11 +153,12 @@ runtimes should be injected through MAKE-RUNTIME/MAKE-ADVANCED-EXECUTION."))
 
 (defun make-disabled-browser-adapter (&key (name :disabled)
                                            (reason "Browser adapter is disabled."))
+  "Create a fail-closed disabled browser adapter."
   (unless (and name (symbolp name))
     (%config-invalid "Browser adapter name must be a symbol, got ~S." name))
   (unless (and (stringp reason) (plusp (length reason)))
     (%config-invalid "Browser adapter reason must be a non-empty string."))
-  (make-instance '<disabled-browser-adapter> :name name :reason reason))
+  (make-instance 'disabled-browser-adapter :name name :reason reason))
 
 (defun make-function-browser-adapter (&key (name :function) functions)
   "Create a browser adapter backed by a function plist of actions.
@@ -166,7 +167,7 @@ Supported action keys: :OPEN :NAVIGATE :SNAPSHOT :CLICK :TYPE :SCREENSHOT :CLOSE
 Each function receives a plist of arguments and returns a string or plist."
   (unless (and name (symbolp name))
     (%config-invalid "Browser adapter name must be a symbol, got ~S." name))
-  (make-instance '<function-browser-adapter>
+  (make-instance 'function-browser-adapter
                  :name name
                  :functions
                  (%validate-adapter-functions
@@ -176,22 +177,28 @@ Each function receives a plist of arguments and returns a string or plist."
 
 ;;; Computer-use adapter protocol
 
-(defclass <computer-use-adapter> ()
+(defclass computer-use-adapter ()
   ()
   (:documentation "Pluggable desktop computer-use adapter protocol; defaults to disabled/fail-closed."))
 
-(defgeneric computer-use-adapter-name (adapter))
-(defgeneric computer-use-adapter-available-p (adapter))
-(defgeneric computer-use-adapter-screenshot (adapter))
-(defgeneric computer-use-adapter-click (adapter x y button))
-(defgeneric computer-use-adapter-type (adapter text))
-(defgeneric computer-use-adapter-key (adapter key))
+(defgeneric computer-use-adapter-name (adapter)
+  (:documentation "Return the display name of computer-use ADAPTER."))
+(defgeneric computer-use-adapter-available-p (adapter)
+  (:documentation "Return true when ADAPTER can execute computer-use actions."))
+(defgeneric computer-use-adapter-screenshot (adapter)
+  (:documentation "Capture a screenshot through computer-use ADAPTER."))
+(defgeneric computer-use-adapter-click (adapter x y button)
+  (:documentation "Perform a click at X/Y with optional BUTTON through ADAPTER."))
+(defgeneric computer-use-adapter-type (adapter text)
+  (:documentation "Type TEXT through computer-use ADAPTER."))
+(defgeneric computer-use-adapter-key (adapter key)
+  (:documentation "Send KEY through computer-use ADAPTER."))
 
-(defmethod computer-use-adapter-name ((adapter <computer-use-adapter>))
+(defmethod computer-use-adapter-name ((adapter computer-use-adapter))
   (declare (ignore adapter))
   :disabled)
 
-(defmethod computer-use-adapter-available-p ((adapter <computer-use-adapter>))
+(defmethod computer-use-adapter-available-p ((adapter computer-use-adapter))
   (declare (ignore adapter))
   nil)
 
@@ -200,39 +207,39 @@ Each function receives a plist of arguments and returns a string or plist."
          :reason (format nil "Computer-use adapter ~S is not available; inject an adapter."
                          (computer-use-adapter-name adapter))))
 
-(defmethod computer-use-adapter-screenshot ((adapter <computer-use-adapter>))
+(defmethod computer-use-adapter-screenshot ((adapter computer-use-adapter))
   (%computer-unavailable adapter))
 
-(defmethod computer-use-adapter-click ((adapter <computer-use-adapter>) x y button)
+(defmethod computer-use-adapter-click ((adapter computer-use-adapter) x y button)
   (declare (ignore x y button))
   (%computer-unavailable adapter))
 
-(defmethod computer-use-adapter-type ((adapter <computer-use-adapter>) text)
+(defmethod computer-use-adapter-type ((adapter computer-use-adapter) text)
   (declare (ignore text))
   (%computer-unavailable adapter))
 
-(defmethod computer-use-adapter-key ((adapter <computer-use-adapter>) key)
+(defmethod computer-use-adapter-key ((adapter computer-use-adapter) key)
   (declare (ignore key))
   (%computer-unavailable adapter))
 
-(defclass <disabled-computer-use-adapter> (<computer-use-adapter>)
+(defclass disabled-computer-use-adapter (computer-use-adapter)
   ((name :initarg :name :initform :disabled :reader %adapter-name)
    (reason :initarg :reason :initform "Computer-use adapter is disabled."
            :reader %adapter-reason))
   (:documentation "Fail-closed computer-use adapter."))
 
-(defmethod computer-use-adapter-name ((adapter <disabled-computer-use-adapter>))
+(defmethod computer-use-adapter-name ((adapter disabled-computer-use-adapter))
   (%adapter-name adapter))
 
-(defclass <function-computer-use-adapter> (<computer-use-adapter>)
+(defclass function-computer-use-adapter (computer-use-adapter)
   ((name :initarg :name :initform :function :reader %adapter-name)
    (functions :initarg :functions :initform '() :reader %adapter-functions))
   (:documentation "Computer-use adapter delegating actions to a function plist."))
 
-(defmethod computer-use-adapter-name ((adapter <function-computer-use-adapter>))
+(defmethod computer-use-adapter-name ((adapter function-computer-use-adapter))
   (%adapter-name adapter))
 
-(defmethod computer-use-adapter-available-p ((adapter <function-computer-use-adapter>))
+(defmethod computer-use-adapter-available-p ((adapter function-computer-use-adapter))
   (declare (ignore adapter))
   t)
 
@@ -243,26 +250,27 @@ Each function receives a plist of arguments and returns a string or plist."
              :reason (format nil "Computer-use adapter does not implement action ~S." action)))
     (funcall function arguments)))
 
-(defmethod computer-use-adapter-screenshot ((adapter <function-computer-use-adapter>))
+(defmethod computer-use-adapter-screenshot ((adapter function-computer-use-adapter))
   (%computer-function-call adapter :screenshot '()))
 
-(defmethod computer-use-adapter-click ((adapter <function-computer-use-adapter>) x y button)
+(defmethod computer-use-adapter-click ((adapter function-computer-use-adapter) x y button)
   (%computer-function-call adapter :click
                            (list :x x :y y :button button)))
 
-(defmethod computer-use-adapter-type ((adapter <function-computer-use-adapter>) text)
+(defmethod computer-use-adapter-type ((adapter function-computer-use-adapter) text)
   (%computer-function-call adapter :type (list :text text)))
 
-(defmethod computer-use-adapter-key ((adapter <function-computer-use-adapter>) key)
+(defmethod computer-use-adapter-key ((adapter function-computer-use-adapter) key)
   (%computer-function-call adapter :key (list :key key)))
 
 (defun make-disabled-computer-use-adapter (&key (name :disabled)
                                                 (reason "Computer-use adapter is disabled."))
+  "Create a fail-closed disabled computer-use adapter."
   (unless (and name (symbolp name))
     (%config-invalid "Computer-use adapter name must be a symbol, got ~S." name))
   (unless (and (stringp reason) (plusp (length reason)))
     (%config-invalid "Computer-use adapter reason must be a non-empty string."))
-  (make-instance '<disabled-computer-use-adapter> :name name :reason reason))
+  (make-instance 'disabled-computer-use-adapter :name name :reason reason))
 
 (defun make-function-computer-use-adapter (&key (name :function) functions)
   "Create a computer-use adapter backed by a function plist.
@@ -270,7 +278,7 @@ Each function receives a plist of arguments and returns a string or plist."
 Supported action keys: :SCREENSHOT :CLICK :TYPE :KEY; each receives an args plist."
   (unless (and name (symbolp name))
     (%config-invalid "Computer-use adapter name must be a symbol, got ~S." name))
-  (make-instance '<function-computer-use-adapter>
+  (make-instance 'function-computer-use-adapter
                  :name name
                  :functions
                  (%validate-adapter-functions

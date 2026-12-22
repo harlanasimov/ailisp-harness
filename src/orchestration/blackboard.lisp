@@ -45,7 +45,7 @@
       (format nil "Blackboard access policy must be an access mode or plist, got ~S."
               policy)))))
 
-(defclass <shared-artifact> ()
+(defclass shared-artifact ()
   ((id :initarg :id :reader shared-artifact-id)
    (version :initarg :version :initform 1 :reader shared-artifact-version)
    (owner :initarg :owner :reader shared-artifact-owner)
@@ -65,7 +65,7 @@
 (defun make-shared-artifact (&key id (version 1) owner (access-policy :group)
                                   schema provenance (trust-level :untrusted)
                                   created-at updated-at content metadata)
-  "Create a validated immutable <SHARED-ARTIFACT>."
+  "Create a validated immutable SHARED-ARTIFACT."
   (%validate-blackboard-id id "Shared artifact id")
   (unless (and (integerp version) (plusp version))
     (%blackboard-invalid
@@ -96,7 +96,7 @@
     (%require-safe-data metadata "Shared artifact metadata"
                         (lambda (reason) (%blackboard-invalid reason)))
     (let ((now (or updated-at created-at (platform-monotonic-seconds))))
-      (make-instance '<shared-artifact>
+      (make-instance 'shared-artifact
                      :id (%validate-blackboard-id id "Shared artifact id")
                      :version version
                      :owner (%validate-blackboard-id owner "Shared artifact owner")
@@ -111,32 +111,32 @@
 
 (defun shared-artifact-access-policy (artifact)
   "Return a fresh copy of ARTIFACT's access policy."
-  (check-type artifact <shared-artifact>)
+  (check-type artifact shared-artifact)
   (%copy-data (%shared-artifact-access-policy artifact)))
 
 (defun shared-artifact-schema (artifact)
   "Return ARTIFACT's validation schema."
-  (check-type artifact <shared-artifact>)
+  (check-type artifact shared-artifact)
   (%shared-artifact-schema artifact))
 
 (defun shared-artifact-provenance (artifact)
   "Return a fresh copy of ARTIFACT's provenance plist."
-  (check-type artifact <shared-artifact>)
+  (check-type artifact shared-artifact)
   (%copy-data (%shared-artifact-provenance artifact)))
 
 (defun shared-artifact-content (artifact)
   "Return a fresh copy of ARTIFACT's content."
-  (check-type artifact <shared-artifact>)
+  (check-type artifact shared-artifact)
   (%copy-data (%shared-artifact-content artifact)))
 
 (defun shared-artifact-metadata (artifact)
   "Return a fresh copy of ARTIFACT's metadata plist."
-  (check-type artifact <shared-artifact>)
+  (check-type artifact shared-artifact)
   (%copy-data (%shared-artifact-metadata artifact)))
 
 (defun shared-artifact-to-plist (artifact)
   "Serialize ARTIFACT to a portable safe plist for durable projection."
-  (check-type artifact <shared-artifact>)
+  (check-type artifact shared-artifact)
   (let ((schema (%shared-artifact-schema artifact)))
     (list :id (shared-artifact-id artifact)
           :version (shared-artifact-version artifact)
@@ -151,7 +151,7 @@
           :metadata (shared-artifact-metadata artifact))))
 
 (defun shared-artifact-from-plist (plist)
-  "Restore a <SHARED-ARTIFACT> from a portable plist."
+  "Restore a SHARED-ARTIFACT from a portable plist."
   (unless (%plist-p plist)
     (%blackboard-invalid
      (format nil "Shared artifact data must be a plist, got ~S." plist)))
@@ -193,7 +193,7 @@
              (let ((writers (getf policy :writers)))
                (and writers writer (member writer writers :test #'equal)))))))
 
-(defclass <blackboard> ()
+(defclass blackboard ()
   ((id :initarg :id :reader blackboard-id)
    (default-access-policy :initarg :default-access-policy :initform :group
                           :reader %blackboard-default-access-policy)
@@ -210,15 +210,15 @@
 
 (defun make-blackboard (&key id (default-access-policy :group) metadata
                              target log handle)
-  "Create an empty versioned <BLACKBOARD>, optionally auditing to a session target."
+  "Create an empty versioned BLACKBOARD, optionally auditing to a session target."
   (when (and log handle)
     (%blackboard-invalid "Specify at most one of :LOG or :HANDLE."))
   (let ((effective-target (or target log handle)))
     (when (and effective-target
-               (not (or (typep effective-target '<session-log>)
-                        (typep effective-target '<session-handle>))))
+               (not (or (typep effective-target 'session-log)
+                        (typep effective-target 'session-handle))))
       (%blackboard-invalid
-       (format nil "Blackboard target must be NIL, a <SESSION-LOG>, or <SESSION-HANDLE>, got ~S."
+       (format nil "Blackboard target must be NIL, a SESSION-LOG, or SESSION-HANDLE, got ~S."
                effective-target)))
     (let ((effective-id (or id (format nil "blackboard-~A" (gensym "BB-")))))
       (%validate-blackboard-id effective-id "Blackboard id")
@@ -226,18 +226,20 @@
         (%validate-metadata metadata (lambda (reason) (%blackboard-invalid reason)))
         (%require-safe-data metadata "Blackboard metadata"
                             (lambda (reason) (%blackboard-invalid reason)))
-        (make-instance '<blackboard>
+        (make-instance 'blackboard
                        :id (%validate-blackboard-id effective-id "Blackboard id")
                        :default-access-policy policy
                        :metadata (%copy-data metadata)
                        :target effective-target)))))
 
 (defun blackboard-default-access-policy (blackboard)
-  (check-type blackboard <blackboard>)
+  "Return a copy of BLACKBOARD's default access policy."
+  (check-type blackboard blackboard)
   (%copy-data (%blackboard-default-access-policy blackboard)))
 
 (defun blackboard-metadata (blackboard)
-  (check-type blackboard <blackboard>)
+  "Return a fresh copy of BLACKBOARD's metadata plist."
+  (check-type blackboard blackboard)
   (%copy-data (%blackboard-metadata blackboard)))
 
 (defun %blackboard-find-version (board artifact-id version)
@@ -251,7 +253,7 @@
 
 (defun blackboard-artifact (board artifact-id &key reader version)
   "Return the immutable artifact ARTIFACT-ID from BOARD, optionally at VERSION."
-  (check-type board <blackboard>)
+  (check-type board blackboard)
   (%validate-blackboard-id artifact-id "Blackboard artifact id")
   (when (and version (not (and (integerp version) (plusp version))))
     (%blackboard-invalid
@@ -271,7 +273,7 @@
 
 (defun blackboard-artifacts (board &key reader)
   "Return current artifacts in creation order, filtered by READER access when supplied."
-  (check-type board <blackboard>)
+  (check-type board blackboard)
   (with-lock ((%blackboard-lock board))
     (let ((artifacts
             (mapcar (lambda (id) (gethash id (%blackboard-artifact-table board)))
@@ -288,7 +290,7 @@
 
 (defun blackboard-artifact-history (board artifact-id &key reader)
   "Return all versions of ARTIFACT-ID in order."
-  (check-type board <blackboard>)
+  (check-type board blackboard)
   (blackboard-artifact board artifact-id :reader reader)
   (with-lock ((%blackboard-lock board))
     (copy-list (gethash artifact-id (%blackboard-history-table board)))))
@@ -310,7 +312,7 @@
 (defun blackboard-publish (board &key id owner content (access-policy nil access-policy-supplied-p)
                                      schema provenance (trust-level :untrusted) metadata)
   "Publish a new version-1 artifact to BOARD."
-  (check-type board <blackboard>)
+  (check-type board blackboard)
   (let* ((effective-id (or id (format nil "artifact-~A" (gensym "ART-"))))
          (effective-policy
            (if access-policy-supplied-p
@@ -337,7 +339,7 @@
                                                owner provenance schema access-policy
                                                trust-level metadata writer)
   "Update ARTIFACT-ID using optimistic concurrency control on EXPECTED-VERSION."
-  (check-type board <blackboard>)
+  (check-type board blackboard)
   (%validate-blackboard-id artifact-id "Blackboard artifact id")
   (unless (and (integerp expected-version) (plusp expected-version))
     (%blackboard-invalid
@@ -399,7 +401,7 @@
 (defmethod publish-task-artifact (store task-id artifact
                                   &key artifact-id owner schema provenance
                                        (trust-level :untrusted) access-policy)
-  (check-type store <blackboard>)
+  (check-type store blackboard)
   (%validate-blackboard-id task-id "Task id")
   (let ((effective-id
           (or artifact-id
@@ -420,7 +422,7 @@
   (:documentation "Retrieve ARTIFACT-ID associated with TASK-ID from shared context STORE."))
 
 (defmethod retrieve-task-artifact (store task-id artifact-id &key reader)
-  (check-type store <blackboard>)
+  (check-type store blackboard)
   (%validate-blackboard-id task-id "Task id")
   (let ((artifact (blackboard-artifact store artifact-id :reader reader)))
     (unless (equal task-id (getf (shared-artifact-metadata artifact) :task-id))
@@ -441,8 +443,8 @@
 
 (defmethod share-agent-context (source target policy
                                 &key artifact-id owner metadata)
-  (check-type source <blackboard>)
-  (check-type target <blackboard>)
+  (check-type source blackboard)
+  (check-type target blackboard)
   (let* ((access-policy (%validate-blackboard-access-policy policy))
          (snapshot
            (mapcar (lambda (artifact)
@@ -469,9 +471,9 @@
                                   &key expected-version writer owner provenance
                                        schema access-policy trust-level metadata
                                        content)
-  (check-type context <blackboard>)
+  (check-type context blackboard)
   (cond
-    ((typep artifact '<shared-artifact>)
+    ((typep artifact 'shared-artifact)
      (blackboard-update
       context
       (shared-artifact-id artifact)
@@ -514,7 +516,7 @@
 
 (defun blackboard-to-plist (board)
   "Serialize BOARD into a portable plist including current artifacts and version history."
-  (check-type board <blackboard>)
+  (check-type board blackboard)
   (with-lock ((%blackboard-lock board))
     (let ((artifacts
             (mapcar (lambda (id)
@@ -532,7 +534,7 @@
             :history history))))
 
 (defun blackboard-from-plist (plist &key target)
-  "Restore a <BLACKBOARD> from portable PLIST, preserving artifact version history."
+  "Restore a BLACKBOARD from portable PLIST, preserving artifact version history."
   (unless (%plist-p plist)
     (%blackboard-invalid
      (format nil "Blackboard data must be a plist, got ~S." plist)))

@@ -56,17 +56,17 @@
     (write-string text stream))
   path)
 
-(defclass <m255-catalog-provider> (<fake-provider>)
+(defclass m255-catalog-provider (fake-provider)
   ((model-capabilities :initarg :model-capabilities
                        :initform nil
                        :reader m255-provider-model-capabilities))
   (:documentation "Fake provider with an advisory model capability catalog for routing tests."))
 
-(defmethod provider-model-capabilities ((provider <m255-catalog-provider>))
+(defmethod provider-model-capabilities ((provider m255-catalog-provider))
   (copy-list (m255-provider-model-capabilities provider)))
 
 (defun m255-make-provider (&key id responses stream-responses capabilities)
-  (make-instance '<m255-catalog-provider>
+  (make-instance 'm255-catalog-provider
                  :id id
                  :responses (copy-list responses)
                  :stream-responses (copy-list stream-responses)
@@ -77,19 +77,19 @@
     (unwind-protect
          (loop for event = (llm-stream-next stream)
                while event
-               when (typep event '<text-delta>)
+               when (typep event 'text-delta)
                  do (push (text-delta-text event) parts))
       (llm-stream-close stream))
     (apply #'concatenate 'string (nreverse parts))))
 
-(defclass <m255-mock-transport> (<http-transport>)
+(defclass m255-mock-transport (http-transport)
   ((requests :initform nil :accessor m255-transport-requests)
    (status :initarg :status :initform 200 :accessor m255-transport-status)
    (body :initarg :body :initform "{}" :accessor m255-transport-body)))
 
-(defmethod http-transport-send ((transport <m255-mock-transport>) request)
+(defmethod http-transport-send ((transport m255-mock-transport) request)
   (push request (m255-transport-requests transport))
-  (make-instance '<http-response>
+  (make-instance 'http-response
                  :status (m255-transport-status transport)
                  :headers '(("Content-Type" . "application/json"))
                  :body (m255-transport-body transport)
@@ -445,7 +445,7 @@
                                               (make-completion-request
                                                :model "request-model"
                                                :messages (list (make-user-message "hi"))))))
-      (is (typep stream '<llm-stream>))
+      (is (typep stream 'llm-stream))
       (m255-drain-stream stream))))
 
 (test m255-model-route-error-policy-and-feature-routing
@@ -614,7 +614,7 @@
                     (catalog (getf report :provider-catalog)))
                (is (eq :auto (headless-profile-provider-id loaded)))
                (is (string= "m1" (headless-profile-model loaded)))
-               (is (typep provider '<routing-provider>))
+               (is (typep provider 'routing-provider))
                (is (string= "m1" (routing-provider-default-model provider)))
                (is (eq :routing (getf summary :kind)))
                (is (equal '(:timeout :transient) (getf summary :fallback-on)))
@@ -976,7 +976,7 @@
 
 (test m255-otlp-export-traces-metrics-and-cli-signals
   (let* ((events (m255-telemetry-events))
-         (transport (make-instance '<m255-mock-transport>))
+         (transport (make-instance 'm255-mock-transport))
          (exporter (make-otlp-exporter
                     :endpoint "http://collector.invalid/v1/logs"
                     :transport transport))

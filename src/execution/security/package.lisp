@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
+                #:context
                 #:context-get
                 #:context-set)
   (:import-from #:ailh-platform
@@ -35,12 +35,12 @@
    #:capability-delegation-denied
    #:capability-delegation-denied-decision
    ;; Principal and request
-   #:<security-principal>
+   #:security-principal
    #:make-security-principal
    #:security-principal-id
    #:security-principal-kind
    #:security-principal-attributes
-   #:<security-request>
+   #:security-request
    #:make-security-request
    #:security-request-principal
    #:security-request-action
@@ -54,7 +54,7 @@
    #:security-request-metadata
    #:security-request-data
    ;; Policy decisions
-   #:<policy-decision>
+   #:policy-decision
    #:make-policy-decision
    #:policy-decision-decision
    #:policy-decision-reason
@@ -68,14 +68,14 @@
    #:policy-decision-data
    #:policy-decision-explanation
    ;; Policies and manager
-   #:<security-policy>
+   #:security-policy
    #:make-security-policy
    #:security-policy-id
    #:security-policy-name
    #:security-policy-priority
    #:security-policy-enabled-p
    #:apply-security-policy
-   #:<security-manager>
+   #:security-manager
    #:make-security-manager
    #:security-manager-name
    #:security-manager-policies
@@ -88,7 +88,7 @@
    #:default-security-manager
    #:security-manager-with-policies
    ;; Capability lifecycle
-   #:<capability>
+   #:capability
    #:make-capability
    #:capability-id
    #:capability-issuer

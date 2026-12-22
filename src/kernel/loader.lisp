@@ -100,7 +100,7 @@
            :reason "Manifest version must be a positive integer."))
   value)
 
-(defclass <plugin-descriptor> ()
+(defclass plugin-descriptor ()
   ((id :initarg :id
        :reader plugin-descriptor-id)
    (system :initarg :system
@@ -196,7 +196,7 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
                                         (getf requirement :max-version))
                       0))
           (invalid "Version requirement minimum exceeds maximum.")))
-      (make-instance '<plugin-descriptor>
+      (make-instance 'plugin-descriptor
                      :id id
                      :system system
                      :factory factory
@@ -215,7 +215,7 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
 (defun plugin-descriptor-compatibility-report
     (descriptor &key (runtime-version +ailisp-harness-version+))
   "Return a compatibility report for DESCRIPTOR against RUNTIME-VERSION."
-  (check-type descriptor <plugin-descriptor>)
+  (check-type descriptor plugin-descriptor)
   (let ((issues '()))
     (when (> (plugin-descriptor-manifest-version descriptor)
              +supported-plugin-manifest-version+)
@@ -272,7 +272,7 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
 
 (defun plugin-bundle-report (descriptor)
   "Return bundle structure/compatibility report for DESCRIPTOR."
-  (check-type descriptor <plugin-descriptor>)
+  (check-type descriptor plugin-descriptor)
   (let* ((source (plugin-descriptor-source descriptor))
          (bundle-directory
            (and source
@@ -403,7 +403,7 @@ does not exist or contains no descriptors."
                        (symbol-name (plugin-descriptor-id descriptor)))))
         '())))
 
-(defclass <plugin-catalog> ()
+(defclass plugin-catalog ()
   ((descriptors :initform (make-hash-table :test #'eq)
                 :reader %catalog-descriptors)
    (order :initform '()
@@ -413,14 +413,14 @@ does not exist or contains no descriptors."
 (defun make-plugin-catalog (&key descriptors)
   "Create a plugin catalog containing DESCRIPTORS and return it."
   (check-type descriptors list)
-  (let ((catalog (make-instance '<plugin-catalog>)))
+  (let ((catalog (make-instance 'plugin-catalog)))
     (dolist (descriptor descriptors catalog)
       (catalog-register-descriptor catalog descriptor))))
 
 (defun catalog-register-descriptor (catalog descriptor)
   "Register DESCRIPTOR in CATALOG and return DESCRIPTOR."
-  (check-type catalog <plugin-catalog>)
-  (check-type descriptor <plugin-descriptor>)
+  (check-type catalog plugin-catalog)
+  (check-type descriptor plugin-descriptor)
   (let ((id (plugin-descriptor-id descriptor)))
     (when (nth-value 1 (gethash id (%catalog-descriptors catalog)))
       (error 'duplicate-plugin-descriptor :plugin-id id))
@@ -431,12 +431,12 @@ does not exist or contains no descriptors."
 
 (defun catalog-find-descriptor (catalog plugin-id)
   "Return the descriptor for PLUGIN-ID in CATALOG, or NIL."
-  (check-type catalog <plugin-catalog>)
+  (check-type catalog plugin-catalog)
   (gethash plugin-id (%catalog-descriptors catalog)))
 
 (defun catalog-descriptors (catalog)
   "Return CATALOG's descriptors in registration order."
-  (check-type catalog <plugin-catalog>)
+  (check-type catalog plugin-catalog)
   (copy-list (%catalog-order catalog)))
 
 (defun catalog-plugin-ids (catalog)
@@ -448,7 +448,7 @@ does not exist or contains no descriptors."
 
 Systems already loaded in the current image are not reloaded. Errors signaled
 while resolving or loading the system are wrapped in PLUGIN-LOAD-ERROR."
-  (check-type descriptor <plugin-descriptor>)
+  (check-type descriptor plugin-descriptor)
   (let ((system (plugin-descriptor-system descriptor)))
     (handler-case
         (unless (asdf:component-loaded-p system)
@@ -462,7 +462,7 @@ while resolving or loading the system are wrapped in PLUGIN-LOAD-ERROR."
 
 (defun catalog-load-plugin-system (catalog plugin-id)
   "Load the ASDF system for PLUGIN-ID from CATALOG and return its descriptor."
-  (check-type catalog <plugin-catalog>)
+  (check-type catalog plugin-catalog)
   (let ((descriptor (catalog-find-descriptor catalog plugin-id)))
     (unless descriptor
       (error 'unknown-plugin-descriptor :plugin-id plugin-id))
@@ -502,11 +502,11 @@ while resolving or loading the system are wrapped in PLUGIN-LOAD-ERROR."
 
 The descriptor's ASDF system is loaded, its factory is resolved, and the
 factory is called with INITARGS (a property list). The resulting instance must
-be a <PLUGIN> whose id equals PLUGIN-ID. When KERNEL is supplied the plugin is
+be a PLUGIN whose id equals PLUGIN-ID. When KERNEL is supplied the plugin is
 registered with it but never started automatically.
 
 Return the new plugin instance."
-  (check-type catalog <plugin-catalog>)
+  (check-type catalog plugin-catalog)
   (check-type initargs list)
   (let ((descriptor (catalog-find-descriptor catalog plugin-id)))
     (unless descriptor
@@ -517,13 +517,13 @@ Return the new plugin instance."
     (load-plugin-system descriptor)
     (let* ((factory (%resolve-plugin-factory descriptor))
            (plugin (apply factory initargs)))
-      (unless (typep plugin '<plugin>)
+      (unless (typep plugin 'plugin)
         (error 'invalid-plugin-instance
                :plugin-id plugin-id
                :value plugin))
       (unless (eq (plugin-id plugin) plugin-id)
         (error 'plugin-id-mismatch :plugin plugin :expected-id plugin-id))
       (when kernel
-        (check-type kernel <kernel>)
+        (check-type kernel kernel)
         (kernel-register-plugin kernel plugin))
       plugin)))

@@ -38,10 +38,10 @@
                                       metadata allow-require-approval-p security-manager)
   "Evaluate ACTION/RESOURCE through EXECUTION-CONTEXT's Security Manager.
 
-Returns an allowed <POLICY-DECISION>. Signals SECURITY-POLICY-DENIED when the
+Returns an allowed POLICY-DECISION. Signals SECURITY-POLICY-DENIED when the
 decision is :DENY, or when approval is required and ALLOW-REQUIRE-APPROVAL-P is
 false. Resource metadata is passed to policies as :METADATA."
-  (check-type execution-context <tool-execution-context>)
+  (check-type execution-context tool-execution-context)
   (let* ((action-key (cond
                        ((keywordp action) action)
                        ((and (symbolp action) action) action)
@@ -195,7 +195,7 @@ false. Resource metadata is passed to policies as :METADATA."
 PATH must be an absolute pathname/string. Symlinks and parent directories are
 canonicalized before containment checks. Return the canonical target pathname;
 signal TOOL-PERMISSION-DENIED when denied."
-  (check-type execution-context <tool-execution-context>)
+  (check-type execution-context tool-execution-context)
   (check-type mode (member :read :write))
   (let* ((operation (if (eq mode :read) :filesystem-read :filesystem-write))
          (permission (%active-tool-permission execution-context operation path))
@@ -228,7 +228,7 @@ signal TOOL-PERMISSION-DENIED when denied."
 (defun read-tool-file (execution-context path)
   "Read and return the UTF-8 text content of PATH if permitted for read access."
 
-  (check-type execution-context <tool-execution-context>)
+  (check-type execution-context tool-execution-context)
   (let ((canonical (authorize-tool-path execution-context path :read)))
     (when (null (pathname-name canonical))
       (%permission-denied execution-context :filesystem-read path
@@ -243,7 +243,7 @@ signal TOOL-PERMISSION-DENIED when denied."
   "Write CONTENT as UTF-8 text to PATH if permitted for write access.
 
 Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
-  (check-type execution-context <tool-execution-context>)
+  (check-type execution-context tool-execution-context)
   (check-type content string)
   (check-type if-exists (member :error :supersede :append))
   (let ((canonical (authorize-tool-path execution-context path :write)))
@@ -258,7 +258,7 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
       (write-string content stream))
     canonical))
 
-(defclass <tool-process-result> ()
+(defclass tool-process-result ()
   ((exit-code :initarg :exit-code
               :reader tool-process-result-exit-code)
    (stdout :initarg :stdout
@@ -455,7 +455,7 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                    (setf exit-code (or (sb-ext:process-exit-code process) -1))
                    (return))
                  (platform-sleep 0.01))
-               (make-instance '<tool-process-result>
+               (make-instance 'tool-process-result
                               :exit-code exit-code
                               :stdout stdout
                               :stderr stderr
@@ -487,7 +487,7 @@ by the active permission's PROCESS-EXECUTABLES; DIRECTORY must be an allowed
 PROCESS-WORKING-DIRECTORY; ARGUMENTS must be strings without NUL. The active
 sandbox policy/backend wraps the effective program and arguments here and
 fails closed when no backend can enforce the policy."
-  (check-type execution-context <tool-execution-context>)
+  (check-type execution-context tool-execution-context)
   (let* ((permission (%active-tool-permission execution-context :process program))
          (allowed-executables (tool-permission-process-executables permission))
          (allowed-directories (tool-permission-process-working-directories permission))
@@ -593,7 +593,7 @@ fails closed when no backend can enforce the policy."
                 :security-decision security-decision))))))
 
 (defun %execute-prepared-tool-process (execution-context prepared)
-  "Execute an already validated/prepared process invocation and return <TOOL-PROCESS-RESULT>."
+  "Execute an already validated/prepared process invocation and return TOOL-PROCESS-RESULT."
   (let ((effective-program (getf prepared :program))
         (effective-arguments (getf prepared :arguments))
         (true-directory (getf prepared :directory))
@@ -619,7 +619,7 @@ fails closed when no backend can enforce the policy."
               (%truncate-utf8-string (or stdout "") effective-max-output)
             (multiple-value-bind (bounded-stderr stderr-truncated)
                 (%truncate-utf8-string (or stderr "") effective-max-output)
-              (make-instance '<tool-process-result>
+              (make-instance 'tool-process-result
                              :exit-code exit-code
                              :stdout bounded-stdout
                              :stderr bounded-stderr
@@ -675,7 +675,7 @@ fails closed when no backend can enforce the policy."
     (&key (name "local-process-execution-service")
           (security-manager nil)
           (default-profile (make-default-execution-profile)))
-  "Create a fresh <EXECUTION-SERVICE> with a registered local-process backend."
+  "Create a fresh EXECUTION-SERVICE with a registered local-process backend."
   (let ((service (make-execution-service
                   :name name
                   :default-profile default-profile
@@ -693,9 +693,9 @@ PROCESS-EXECUTABLES. ARGUMENTS must be a list of strings; no shell is invoked.
 DIRECTORY is required and must be an allowed PROCESS-WORKING-DIRECTORY.
 ENVIRONMENT is an optional alist of (KEYWORD . STRING); when omitted a minimal
 clean environment containing only LANG=C is used and the parent environment is
-never inherited. Returns a <TOOL-PROCESS-RESULT> after security policy
+never inherited. Returns a TOOL-PROCESS-RESULT after security policy
 evaluation and execution through the local process backend."
-  (check-type execution-context <tool-execution-context>)
+  (check-type execution-context tool-execution-context)
   (let* ((prepared (prepare-tool-process execution-context program arguments
                                          :directory directory
                                          :environment environment
@@ -723,7 +723,7 @@ evaluation and execution through the local process backend."
                                     execution-context))
                    :security-decision decision))
          (result (execute-with-service service request)))
-    (make-instance '<tool-process-result>
+    (make-instance 'tool-process-result
                    :exit-code (or (execution-result-exit-code result) -1)
                    :stdout (or (execution-result-stdout result) "")
                    :stderr (or (execution-result-stderr result) "")

@@ -1,6 +1,6 @@
 (in-package #:ailh-agent)
 
-(defclass <agent-context-controller> ()
+(defclass context-controller ()
   ()
   (:documentation "Base protocol object for context governance integrated into the agent loop.
 
@@ -12,7 +12,7 @@ runtime depend on a concrete context implementation."))
 (defgeneric agent-context-prepare-request (controller state request)
   (:documentation "Prepare or replace REQUEST before it is logged and sent.
 
-Must return a <COMPLETION-REQUEST>. The default method returns REQUEST
+Must return a COMPLETION-REQUEST. The default method returns REQUEST
 unchanged."))
 
 (defgeneric agent-context-recover-request (controller state request condition
@@ -20,7 +20,7 @@ unchanged."))
   (:documentation "Attempt context recovery after a model attempt failed with CONDITION.
 
 Return NIL to leave normal retry/error handling in place, or a replacement
-<COMPLETION-REQUEST> to retry immediately after logging a zero-delay retry
+COMPLETION-REQUEST to retry immediately after logging a zero-delay retry
 event."))
 
 (defgeneric agent-context-observe-response (controller state request response)
@@ -45,32 +45,32 @@ compaction summary plist when compaction was attempted."))
 
 Returns a plist with :OBSERVATION (the string to log) and :ARTIFACT (NIL or a
 proper plist with :ID, :KIND, :LOCATOR, :MEDIA-TYPE, :SIZE, :DIGEST, and
-optional :METADATA) that the agent records as a following <ARTIFACT-EVENT>."))
+optional :METADATA) that the agent records as a following ARTIFACT-EVENT."))
 
-(defmethod agent-context-prepare-request ((controller <agent-context-controller>)
+(defmethod agent-context-prepare-request ((controller context-controller)
                                           state request)
   (declare (ignore controller state))
   request)
 
-(defmethod agent-context-recover-request ((controller <agent-context-controller>)
+(defmethod agent-context-recover-request ((controller context-controller)
                                           state request condition &key attempt)
   (declare (ignore controller state request condition attempt))
   nil)
 
-(defmethod agent-context-observe-response ((controller <agent-context-controller>)
+(defmethod agent-context-observe-response ((controller context-controller)
                                            state request response)
   (declare (ignore controller state request response))
   nil)
 
-(defmethod agent-context-report ((controller <agent-context-controller>) agent &key request)
+(defmethod agent-context-report ((controller context-controller) agent &key request)
   (declare (ignore controller agent request))
   nil)
 
-(defmethod agent-compact-context ((controller <agent-context-controller>) agent &key reason)
+(defmethod agent-compact-context ((controller context-controller) agent &key reason)
   (declare (ignore controller agent reason))
   nil)
 
-(defmethod agent-context-project-tool-output ((controller <agent-context-controller>)
+(defmethod agent-context-project-tool-output ((controller context-controller)
                                               state tool-call-id tool-name observation)
   (declare (ignore controller state tool-call-id tool-name))
   (list :observation observation :artifact nil))

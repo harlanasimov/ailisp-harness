@@ -9,7 +9,7 @@
       (getf context :handle)))
 
 (defun %coordination-result-data (result)
-  (check-type result <agent-result>)
+  (check-type result agent-result)
   (let ((schema (agent-result-output-schema result)))
     (%require-safe-data
      (list :id (agent-result-id result)
@@ -45,7 +45,7 @@
                 (cond
                   ((null value) nil)
                   ((and (%proper-list-p value)
-                        (every (lambda (item) (typep item '<agent-result>)) value))
+                        (every (lambda (item) (typep item 'agent-result)) value))
                    (setf result
                          (append result
                                  (list key
@@ -54,7 +54,7 @@
                    (setf result
                          (append result
                                  (list key (%coordination-safe-value value)))))))
-               ((and value (typep value '<blackboard>))
+               ((and value (typep value 'blackboard))
                 (setf result
                       (append result (list key (list :id (blackboard-id value))))))
                (t

@@ -253,6 +253,7 @@ Binary, NUL-containing, invalid-UTF-8, and oversized files are rejected."
 ;;; Multimodal image/file attachments
 
 (defun cli-multimodal-attachment-record (attachment canonical source roots)
+  "Build a safe CLI attachment record from parsed multimodal input."
   (list :name (or (attachment-name attachment) (file-namestring canonical))
         :path (enough-namestring canonical (first roots))
         :bytes (attachment-size attachment)
@@ -288,8 +289,8 @@ enforced by the attachment store. Duplicate paths/content are deduplicated."
                        (unless (gethash id seen-ids)
                          (setf (gethash id seen-ids) t)
                          (push (if (eq kind :image)
-                                   (attachment->image-block attachment :include-data t)
-                                   (attachment->file-block attachment :include-data t))
+                                   (attachment-to-image-block attachment :include-data t)
+                                   (attachment-to-file-block attachment :include-data t))
                                blocks)
                          (push (cli-multimodal-attachment-record
                                 attachment canonical source roots)

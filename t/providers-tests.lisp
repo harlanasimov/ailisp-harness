@@ -73,7 +73,7 @@
 
 ;;; Mock HTTP/SSE server
 
-(defclass <mock-http-server> ()
+(defclass mock-http-server ()
   ((listener :initarg :listener :reader %mock-listener)
    (port :initarg :port :reader mock-server-port)
    (handler :initarg :handler :reader %mock-handler)
@@ -154,7 +154,7 @@
     (sb-bsd-sockets:socket-listen listener 16)
     (multiple-value-bind (address port) (sb-bsd-sockets:socket-name listener)
       (declare (ignore address))
-      (let ((server (make-instance '<mock-http-server>
+      (let ((server (make-instance 'mock-http-server
                                    :listener listener
                                    :port port
                                    :handler handler)))
@@ -426,7 +426,7 @@
                           :idle-timeout 5)
                     :credential-provider memory
                     :diagnostics recording)))
-    (is (typep provider '<deepseek-provider>))
+    (is (typep provider 'deepseek-provider))
     (is (eq :configured (provider-id provider)))
     (is (string= "http://127.0.0.1:9" (http-provider-base-url provider)))
     (is (string= "deepseek-chat" (http-provider-model provider)))
@@ -466,7 +466,7 @@
                               :model "gpt-test"
                               :credential-name "CONFIG_KEY"
                               :include-stream-usage nil))))
-        (is (typep installed '<openai-compatible-provider>))
+        (is (typep installed 'openai-compatible-provider))
         (is (eq installed (resolve-provider context :installed-openai)))
         (is (eq context-diagnostics (http-provider-diagnostics installed)))
         (is (not (null (context-credential-provider context))))
@@ -1255,7 +1255,7 @@
                        :max-tokens 16
                        :messages (list (make-user-message "Reply with the single word: ok"))))
              (response (provider-complete provider request)))
-        (is (typep (completion-response-message response) '<message>))
+        (is (typep (completion-response-message response) 'message))
         (is (plusp (length (message-content (completion-response-message response)))))
         (let* ((stream (provider-stream provider request))
                (accumulator (collect-llm-stream-accumulator stream)))
@@ -1278,7 +1278,7 @@
                        :max-tokens 16
                        :messages (list (make-user-message "Reply with the single word: ok"))))
              (response (provider-complete provider request)))
-        (is (typep (completion-response-message response) '<message>))
+        (is (typep (completion-response-message response) 'message))
         (is (plusp (length (message-content (completion-response-message response))))))))
 
 

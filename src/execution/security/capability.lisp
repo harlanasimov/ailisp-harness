@@ -17,7 +17,7 @@
 
 (defun %capability-principal-id (value description)
   (cond
-    ((typep value '<security-principal>) (security-principal-id value))
+    ((typep value 'security-principal) (security-principal-id value))
     ((%capability-id-p value) value)
     (t (%security-invalid 'capability-invalid
                           (format nil "~A must be a principal or capability id, got ~S."
@@ -109,7 +109,7 @@
       (setf (getf result :agent-id) agent-id))
     result))
 
-(defclass <capability> ()
+(defclass capability ()
   ((id :initarg :id :reader capability-id)
    (issuer :initarg :issuer :reader capability-issuer)
    (subject :initarg :subject :reader capability-subject)
@@ -132,7 +132,7 @@
          :reader %capability-lock))
   (:documentation "Issued authorization credential bound to subject, resource, actions, constraints, expiry, delegation policy, and revocation state."))
 
-(defmethod initialize-instance :after ((capability <capability>) &key)
+(defmethod initialize-instance :after ((capability capability) &key)
   (let ((id (capability-id capability))
         (issuer (capability-issuer capability))
         (subject (%capability-principal-id (capability-subject capability)
@@ -169,8 +169,8 @@
                             issued-at expires-at delegation-policy parent-id
                             revocation-id revocation-policy metadata
                             session-id task-id agent-id)
-  "Create a validated <CAPABILITY> without registering it in a manager."
-  (make-instance '<capability>
+  "Create a validated CAPABILITY without registering it in a manager."
+  (make-instance 'capability
                  :id id
                  :issuer issuer
                  :subject subject
@@ -188,43 +188,51 @@
                  :metadata metadata))
 
 (defun capability-actions (capability)
-  (check-type capability <capability>)
+  "Return a fresh copy of CAPABILITY's allowed action ids."
+  (check-type capability capability)
   (copy-list (%capability-actions capability)))
 
 (defun capability-constraints (capability)
-  (check-type capability <capability>)
+  "Return a fresh copy of CAPABILITY's constraint plist."
+  (check-type capability capability)
   (copy-tree (%capability-constraints capability)))
 
 (defun capability-delegation-policy (capability)
-  (check-type capability <capability>)
+  "Return a fresh copy of CAPABILITY's delegation policy plist."
+  (check-type capability capability)
   (copy-tree (%capability-delegation-policy capability)))
 
 (defun capability-metadata (capability)
-  (check-type capability <capability>)
+  "Return a fresh copy of CAPABILITY's metadata plist."
+  (check-type capability capability)
   (copy-tree (%capability-metadata capability)))
 
 (defun capability-revoked-p (capability)
-  (check-type capability <capability>)
+  "Return true when CAPABILITY has been revoked."
+  (check-type capability capability)
   (with-lock ((%capability-lock capability))
     (and (%capability-revoked-p capability) t)))
 
 (defun capability-revocation-reason (capability)
-  (check-type capability <capability>)
+  "Return the reason recorded when CAPABILITY was revoked, if any."
+  (check-type capability capability)
   (with-lock ((%capability-lock capability))
     (%capability-revocation-reason capability)))
 
 (defun capability-revocation-policy (capability)
-  (check-type capability <capability>)
+  "Return CAPABILITY's revocation policy keyword."
+  (check-type capability capability)
   (with-lock ((%capability-lock capability))
     (%capability-revocation-policy capability)))
 
 (defun capability-constraint (capability key &optional default)
-  (check-type capability <capability>)
+  "Return CAPABILITY's value for a single constraint KEY, if present."
+  (check-type capability capability)
   (getf (capability-constraints capability) key default))
 
 (defun capability-data (capability)
   "Return a safe plist representation of CAPABILITY including revocation state."
-  (check-type capability <capability>)
+  (check-type capability capability)
   (with-lock ((%capability-lock capability))
     (list :id (capability-id capability)
           :issuer (capability-issuer capability)
@@ -264,7 +272,7 @@
 
 (defun capability-active-p (capability &key now)
   "Return true when CAPABILITY itself is neither revoked nor expired."
-  (check-type capability <capability>)
+  (check-type capability capability)
   (let ((now (or now (platform-universal-time)))
         (revoked nil)
         (expires (capability-expires-at capability)))
@@ -295,8 +303,8 @@
 
 (defun register-capability (manager capability &key replace)
   "Register CAPABILITY in MANAGER's capability registry."
-  (check-type manager <security-manager>)
-  (check-type capability <capability>)
+  (check-type manager security-manager)
+  (check-type capability capability)
   (with-lock ((%security-manager-lock manager))
     (let* ((id (capability-id capability))
            (existing (gethash id (%security-manager-capabilities manager))))
@@ -319,7 +327,7 @@ SUBJECT must be a principal or principal id. Defaults: issuer is the manager
 name, actions are normalized to a list, issued-at is the current universal
 time, and delegation-policy defaults to NIL (delegation allowed unless
 `:allowed nil` or `:delegable nil`)."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (let* ((subject-id (%capability-principal-id subject "Capability subject"))
          (effective-issued-at (or issued-at (platform-universal-time)))
          (capability
@@ -342,8 +350,8 @@ time, and delegation-policy defaults to NIL (delegation allowed unless
 
 (defun find-capability (manager capability-id)
   "Return the registered capability for CAPABILITY-ID (or capability object id), or NIL."
-  (check-type manager <security-manager>)
-  (let ((id (if (typep capability-id '<capability>)
+  (check-type manager security-manager)
+  (let ((id (if (typep capability-id 'capability)
                 (capability-id capability-id)
                 capability-id)))
     (with-lock ((%security-manager-lock manager))
@@ -351,7 +359,7 @@ time, and delegation-policy defaults to NIL (delegation allowed unless
 
 (defun list-capabilities (manager &key subject active-only (now (platform-universal-time)))
   "Return capabilities registered in MANAGER in issuance order."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (let ((subject-id (and subject (%capability-principal-id subject "Capability subject")))
         (caps nil))
     (with-lock ((%security-manager-lock manager))
@@ -391,7 +399,7 @@ time, and delegation-policy defaults to NIL (delegation allowed unless
 
 Listeners receive `(capability policy reason)` after revocation state is
 committed. Returns FUNCTION."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (unless (functionp function)
     (%security-invalid 'capability-invalid "Capability revocation listener must be a function."))
   (with-lock ((%security-manager-lock manager))
@@ -402,7 +410,7 @@ committed. Returns FUNCTION."
 
 (defun unregister-capability-revocation-listener (manager function)
   "Remove FUNCTION from MANAGER's capability revocation listeners."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (with-lock ((%security-manager-lock manager))
     (let ((before (length (%security-manager-capability-listeners manager))))
       (setf (%security-manager-capability-listeners manager)
@@ -429,10 +437,10 @@ REVOCATION-POLICY is supplied it must be one of `:prevent-new`,
 `:cancel-active`, or `:terminate-active`; otherwise each capability keeps its
 own policy. Registered listeners are notified after state is committed. Returns
 the revoked capability or NIL when it is not registered."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (when revocation-policy
     (%normalize-capability-revocation-policy revocation-policy))
-  (let* ((id (if (typep capability '<capability>)
+  (let* ((id (if (typep capability 'capability)
                  (capability-id capability)
                  capability))
          (target (find-capability manager id)))
@@ -619,8 +627,8 @@ the revoked capability or NIL when it is not registered."
 
 Signals capability-delegation-denied when delegation is disallowed or would
 broaden the parent's authority."
-  (check-type manager <security-manager>)
-  (let* ((parent (if (typep capability '<capability>)
+  (check-type manager security-manager)
+  (let* ((parent (if (typep capability 'capability)
                      (or (find-capability manager (capability-id capability)) capability)
                      (or (find-capability manager capability)
                          (%security-invalid 'capability-invalid
@@ -735,15 +743,15 @@ broaden the parent's authority."
 (defun validate-capability (manager capability principal resource action
                             &key (now (platform-universal-time)) context
                               require-registered)
-  "Validate CAPABILITY (id or <CAPABILITY>) for PRINCIPAL, RESOURCE, and ACTION.
+  "Validate CAPABILITY (id or CAPABILITY) for PRINCIPAL, RESOURCE, and ACTION.
 
 Signals capability-invalid/capability-denied, capability-expired, or
 capability-revoked. With :REQUIRE-REGISTERED true, a capability object must be
 registered in MANAGER."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (let* ((capability
            (cond
-             ((typep capability '<capability>)
+             ((typep capability 'capability)
               (let ((registered (find-capability manager (capability-id capability))))
                 (if require-registered
                     (or registered
@@ -772,7 +780,7 @@ registered in MANAGER."
 (defun effective-capabilities (manager principal &key resource action
                                                     (now (platform-universal-time)) context)
   "Return active capabilities held by PRINCIPAL, optionally filtered by RESOURCE/ACTION."
-  (check-type manager <security-manager>)
+  (check-type manager security-manager)
   (let ((principal-id (%capability-principal-id principal "Effective capability principal")))
     (remove-if-not
      (lambda (capability)

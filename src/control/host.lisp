@@ -3,14 +3,14 @@
 ;;; UI-neutral control host
 
 (defvar *control-host* nil
-  "Optional default <CONTROL-HOST> used by SLY/SLIME/Emacs bridge calls.
+  "Optional default CONTROL-HOST used by SLY/SLIME/Emacs bridge calls.
 
 Bind or install it explicitly; core modules never read it.")
 
 (defvar *control-current-run* nil
-  "Dynamically bound <CONTROL-RUN> while an agent run executes in a control host.")
+  "Dynamically bound CONTROL-RUN while an agent run executes in a control host.")
 
-(defclass <control-run> ()
+(defclass control-run ()
   ((run-id :initarg :run-id :reader control-run-id)
    (agent-id :initarg :agent-id :reader control-run-agent-id)
    (agent :initarg :agent :reader control-run-agent)
@@ -27,9 +27,10 @@ Bind or install it explicitly; core modules never read it.")
    (usage-completion-tokens :initform nil :accessor %control-run-usage-completion-tokens)
    (usage-total-tokens :initform nil :accessor %control-run-usage-total-tokens)
    (token :initarg :token :reader control-run-token)
-   (thread :initarg :thread :initform nil :accessor control-run-thread)))
+   (thread :initarg :thread :initform nil :accessor control-run-thread))
+  (:documentation "Tracked agent run managed by a control host."))
 
-(defclass <control-approval> ()
+(defclass control-approval ()
   ((request-id :initarg :request-id :reader control-approval-request-id)
    (status :initarg :status :initform :pending :accessor control-approval-status)
    (approved-p :initarg :approved-p :initform nil :accessor control-approval-approved-p)
@@ -43,7 +44,7 @@ Bind or install it explicitly; core modules never read it.")
    (arguments :initarg :arguments :initform nil :reader control-approval-arguments)
    (permission :initarg :permission :initform nil :reader control-approval-permission)))
 
-(defclass <control-question> ()
+(defclass control-question ()
   ((request-id :initarg :request-id :reader control-question-request-id)
    (prompt :initarg :prompt :reader control-question-prompt)
    (options :initarg :options :initform nil :reader control-question-options)
@@ -53,14 +54,14 @@ Bind or install it explicitly; core modules never read it.")
    (timed-out-p :initform nil :accessor control-question-timed-out-p)
    (cancelled-p :initform nil :accessor control-question-cancelled-p)))
 
-(defclass <control-subscription> ()
+(defclass control-subscription ()
   ((host :initarg :host :reader control-subscription-host)
    (cursor :initarg :cursor :accessor %control-subscription-cursor)
    (limit :initarg :limit :initform +control-default-follow-limit+
           :reader control-subscription-limit)
    (closed-p :initarg :closed-p :initform nil :accessor control-subscription-closed-p)))
 
-(defclass <control-host> ()
+(defclass control-host ()
   ((plane :initarg :plane :reader control-host-plane)
    (auth-token :initarg :auth-token :reader control-host-auth-token)
    (session-backend :initarg :session-backend :reader control-host-session-backend)
@@ -105,7 +106,7 @@ Bind or install it explicitly; core modules never read it.")
                                (context (make-context))
                                agent-factory
                                (human-commands (make-human-command-registry)))
-  "Create a <CONTROL-HOST>.
+  "Create a CONTROL-HOST.
 
 AUTH-TOKEN defaults to a random token; a non-empty explicit token is allowed
 for local clients/CLI. Approvals and questions are bounded by their timeouts
@@ -119,14 +120,14 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
   (when (and agent-factory (not (functionp agent-factory)))
     (error 'invalid-control-request
            :reason "Control host agent factory must be NIL or a function."))
-  (check-type plane <control-plane>)
-  (check-type session-backend <session-backend>)
-  (check-type context <context>)
-  (check-type human-commands <human-command-registry>)
+  (check-type plane control-plane)
+  (check-type session-backend session-backend)
+  (check-type context context)
+  (check-type human-commands human-command-registry)
   (let ((token (if auth-token
                    (%validate-control-auth-token auth-token)
                    (make-control-auth-token))))
-    (make-instance '<control-host>
+    (make-instance 'control-host
                    :plane plane
                    :session-backend session-backend
                    :context context
@@ -139,7 +140,7 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
 
 (defun install-control-host (host)
   "Install HOST as the optional default control host and return HOST."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (setf *control-host* host))
 
 (defun default-control-host ()
@@ -206,7 +207,7 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
 
 (defun control-host-emit (host type data)
   "Append a typed event to HOST's ordered bounded event stream and return it."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (%host-emit-locked host type data)))
 
@@ -215,7 +216,7 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
 
 (defun control-host-current-cursor (host)
   "Return the latest event sequence cursor for HOST."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (%host-current-cursor-locked host)))
 
@@ -242,7 +243,7 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
 Result plist: :CURSOR (cursor to send on next follow), :LATEST-CURSOR,
 :EVENTS ascending, and :MORE-P. When AFTER predates retained events,
 CONTROL-RESYNC-REQUIRED is signaled so clients request a fresh snapshot."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (multiple-value-bind (effective-after effective-limit)
       (%validate-follow-args after limit)
     (%with-host-lock (host)
@@ -270,26 +271,26 @@ CONTROL-RESYNC-REQUIRED is signaled so clients request a fresh snapshot."
 
 (defun control-host-subscribe (host &key after (limit +control-default-follow-limit+))
   "Create a polling subscription over HOST's ordered event stream."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (multiple-value-bind (effective-after effective-limit)
       (%validate-follow-args after limit)
     (let ((result (control-host-follow host :after effective-after :limit 1)))
       (declare (ignore result))
-      (make-instance '<control-subscription>
+      (make-instance 'control-subscription
                      :host host
                      :cursor effective-after
                      :limit effective-limit))))
 
 (defun control-subscription-cursor (subscription)
   "Return SUBSCRIPTION's next cursor."
-  (check-type subscription <control-subscription>)
+  (check-type subscription control-subscription)
   (%control-subscription-cursor subscription))
 
 (defun control-subscription-poll (subscription &key (limit nil))
   "Poll SUBSCRIPTION, update its cursor, and return the follow result.
 
 A closed subscription signals INVALID-CONTROL-REQUEST."
-  (check-type subscription <control-subscription>)
+  (check-type subscription control-subscription)
   (when (control-subscription-closed-p subscription)
     (error 'invalid-control-request
            :reason "Control subscription is closed."))
@@ -302,7 +303,7 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
 
 (defun control-subscription-close (subscription)
   "Close SUBSCRIPTION and mark it inactive."
-  (check-type subscription <control-subscription>)
+  (check-type subscription control-subscription)
   (setf (control-subscription-closed-p subscription) t)
   subscription)
 
@@ -328,7 +329,7 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
 
 (defun control-host-capabilities (host)
   "Return capability discovery data for HOST."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (list :protocol-version +control-protocol-version+
         :methods (copy-list +control-methods+)
         :features '(:snapshot :cursor-follow :reconnect :bounded-events

@@ -38,7 +38,7 @@
                    session-id)))
   session-id)
 
-(defclass <session> ()
+(defclass session ()
   ((id :initarg :id
        :reader session-id)
    (metadata :initarg :metadata
@@ -52,8 +52,8 @@
           :reader %session-steps))
   (:documentation "Immutable snapshot of conversation messages and agent trace steps.
 
-Messages are chronological <MESSAGE> objects. Steps are chronological
-<MODEL-STEP>/<TOOL-STEP> objects. Metadata is a property list of non-NIL symbol
+Messages are chronological MESSAGE objects. Steps are chronological
+MODEL-STEP/TOOL-STEP objects. Metadata is a property list of non-NIL symbol
 keys to arbitrary values. Readers return fresh top-level lists."))
 
 (defun %validate-session-metadata (metadata)
@@ -66,7 +66,7 @@ keys to arbitrary values. Readers return fresh top-level lists."))
                     :reason (format nil "Session metadata key ~S must be a non-nil symbol." key))))
   metadata)
 
-(defmethod initialize-instance :after ((session <session>) &key)
+(defmethod initialize-instance :after ((session session) &key)
   (let ((id (session-id session))
         (metadata (%session-metadata session))
         (messages (%session-messages session))
@@ -74,27 +74,27 @@ keys to arbitrary values. Readers return fresh top-level lists."))
     (%validate-session-id id)
     (%validate-session-metadata metadata)
     (unless (and (%proper-list-p messages)
-                 (every (lambda (message) (typep message '<message>)) messages))
+                 (every (lambda (message) (typep message 'message)) messages))
       (error 'invalid-session
-             :reason "Session messages must be a list of <MESSAGE> instances."))
+             :reason "Session messages must be a list of MESSAGE instances."))
     (unless (and (%proper-list-p steps)
                  (every (lambda (step)
-                          (or (typep step '<model-step>)
-                              (typep step '<tool-step>)))
+                          (or (typep step 'model-step)
+                              (typep step 'tool-step)))
                         steps))
       (error 'invalid-session
-             :reason "Session steps must be a list of <MODEL-STEP> or <TOOL-STEP> instances."))
+             :reason "Session steps must be a list of MODEL-STEP or TOOL-STEP instances."))
     (setf (slot-value session 'metadata) (copy-list metadata)
           (slot-value session 'messages) (copy-list messages)
           (slot-value session 'steps) (copy-list steps))))
 
 (defun make-session (&key id metadata messages steps)
-  "Create and validate an immutable <SESSION> snapshot.
+  "Create and validate an immutable SESSION snapshot.
 
 ID must be a safe non-empty string. METADATA is an optional property list.
-MESSAGES is a chronological list of <MESSAGE> objects. STEPS is a chronological
-list of <MODEL-STEP>/<TOOL-STEP> objects."
-  (make-instance '<session>
+MESSAGES is a chronological list of MESSAGE objects. STEPS is a chronological
+list of MODEL-STEP/TOOL-STEP objects."
+  (make-instance 'session
                  :id id
                  :metadata metadata
                  :messages messages
@@ -102,25 +102,25 @@ list of <MODEL-STEP>/<TOOL-STEP> objects."
 
 (defun session-metadata (session)
   "Return a fresh copy of SESSION's metadata property list."
-  (check-type session <session>)
+  (check-type session session)
   (copy-list (%session-metadata session)))
 
 (defun session-messages (session)
   "Return SESSION's chronological messages as a fresh list."
-  (check-type session <session>)
+  (check-type session session)
   (copy-list (%session-messages session)))
 
 (defun session-steps (session)
   "Return SESSION's chronological steps as a fresh list."
-  (check-type session <session>)
+  (check-type session session)
   (copy-list (%session-steps session)))
 
 (defun session-message-count (session)
   "Return the number of messages in SESSION."
-  (check-type session <session>)
+  (check-type session session)
   (length (%session-messages session)))
 
 (defun session-step-count (session)
   "Return the number of trace steps in SESSION."
-  (check-type session <session>)
+  (check-type session session)
   (length (%session-steps session)))

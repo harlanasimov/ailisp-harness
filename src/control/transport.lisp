@@ -10,24 +10,24 @@
   "Decode one request LINE, dispatch it, and return a response envelope.
 
 Malformed wire data yields a structured :INVALID-REQUEST response with a NIL id."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (handler-case
       (let ((form (decode-control-message line)))
         (control-host-dispatch host form))
     (control-protocol-error (condition)
-      (let ((error (condition->control-error condition)))
+      (let ((error (condition-to-control-error condition)))
         (control-error-response nil
                                 (getf error :code)
                                 (getf error :message)
                                 :details (getf error :details))))
     (harness-error (condition)
-      (let ((error (condition->control-error condition)))
+      (let ((error (condition-to-control-error condition)))
         (control-error-response nil
                                 (getf error :code)
                                 (getf error :message)
                                 :details (getf error :details))))
     (error (condition)
-      (let ((error (condition->control-error condition)))
+      (let ((error (condition-to-control-error condition)))
         (control-error-response nil
                                 (getf error :code)
                                 (getf error :message)
@@ -37,7 +37,7 @@ Malformed wire data yields a structured :INVALID-REQUEST response with a NIL id.
   "Serve line-delimited control requests from INPUT and write responses to OUTPUT.
 
 Returns NIL at end of input. Blank lines are ignored."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (loop
     (let ((line (read-line input nil :eof)))
       (when (eq line :eof)
@@ -51,7 +51,7 @@ Returns NIL at end of input. Blank lines are ignored."
   (control-serve-stream host :input input :output output))
 
 #+sbcl
-(defclass <control-socket-server> ()
+(defclass control-socket-server ()
   ((host :initarg :host :reader control-socket-server-host)
    (listener :initarg :listener :reader %control-socket-server-listener)
    (port :initarg :port :reader control-socket-server-port)
@@ -95,7 +95,7 @@ Returns NIL at end of input. Blank lines are ignored."
 
 Only 127.0.0.1 is accepted; the bound port is available from
 CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (string= host-address "127.0.0.1")
     (error 'control-transport-unavailable
            :transport :socket
@@ -114,7 +114,7 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
               (sb-bsd-sockets:socket-name listener)
             (declare (ignore address))
             (let ((server
-                    (make-instance '<control-socket-server>
+                    (make-instance 'control-socket-server
                                    :host host
                                    :listener listener
                                    :port bound-port
@@ -163,7 +163,7 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
 #+sbcl
 (defun control-socket-server-running-p (server)
   "Return true while SERVER is listening."
-  (check-type server <control-socket-server>)
+  (check-type server control-socket-server)
   (let ((thread (%control-socket-server-thread server)))
     (and (not (%control-socket-server-stopped-p server))
          thread
@@ -172,7 +172,7 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
 #+sbcl
 (defun stop-control-socket-server (server)
   "Stop SERVER, close its listener and client connections, and return SERVER."
-  (check-type server <control-socket-server>)
+  (check-type server control-socket-server)
   (setf (%control-socket-server-stopped-p server) t)
   (ignore-errors (sb-bsd-sockets:socket-close (%control-socket-server-listener server)))
   (let ((thread (%control-socket-server-thread server)))

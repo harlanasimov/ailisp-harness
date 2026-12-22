@@ -3,7 +3,7 @@
 (defconstant +diagnostics-context-key+ :ailh-kernel/diagnostics
   "Context key under which an optional diagnostics sink is stored.")
 
-(defclass <diagnostics-sink> ()
+(defclass diagnostics-sink ()
   ()
   (:documentation "Base class for diagnostics sinks injected through the context."))
 
@@ -13,21 +13,21 @@
 LEVEL is one of :DEBUG, :INFO, :WARN, or :ERROR. DATA is an optional plist
 of structured details."))
 
-(defclass <null-diagnostics> (<diagnostics-sink>)
+(defclass null-diagnostics (diagnostics-sink)
   ()
   (:documentation "Diagnostics sink that discards every message."))
 
-(defmethod diagnostics-write ((sink <null-diagnostics>) level message &key data)
+(defmethod diagnostics-write ((sink null-diagnostics) level message &key data)
   (declare (ignore sink level message data))
   nil)
 
-(defclass <stream-diagnostics> (<diagnostics-sink>)
+(defclass stream-diagnostics (diagnostics-sink)
   ((stream :initarg :stream
            :initform *error-output*
            :reader diagnostics-stream))
   (:documentation "Diagnostics sink that prints messages to a character stream."))
 
-(defmethod diagnostics-write ((sink <stream-diagnostics>) level message &key data)
+(defmethod diagnostics-write ((sink stream-diagnostics) level message &key data)
   (let ((stream (diagnostics-stream sink)))
     (format stream "[~A] ~A~@[ ~S~]~%"
             (string-upcase level)
@@ -35,16 +35,16 @@ of structured details."))
             data)
     message))
 
-(defclass <recording-diagnostics> (<diagnostics-sink>)
+(defclass recording-diagnostics (diagnostics-sink)
   ((entries :initform (make-array 0 :adjustable t :fill-pointer 0)
             :reader %recording-diagnostics-entries))
   (:documentation "Diagnostics sink that records entries in memory for tests and introspection."))
 
 (defun make-recording-diagnostics ()
   "Create and return an empty recording diagnostics sink."
-  (make-instance '<recording-diagnostics>))
+  (make-instance 'recording-diagnostics))
 
-(defmethod diagnostics-write ((sink <recording-diagnostics>) level message &key data)
+(defmethod diagnostics-write ((sink recording-diagnostics) level message &key data)
   (vector-push-extend (list :level level :message message :data data)
                       (%recording-diagnostics-entries sink))
   message)
@@ -54,13 +54,13 @@ of structured details."))
 
 Each entry is a fresh plist of the form (:LEVEL level :MESSAGE message
 :DATA data)."
-  (check-type sink <recording-diagnostics>)
+  (check-type sink recording-diagnostics)
   (mapcar #'copy-list
           (coerce (%recording-diagnostics-entries sink) 'list)))
 
 (defun recording-diagnostics-clear (sink)
   "Remove all recorded entries from SINK and return SINK."
-  (check-type sink <recording-diagnostics>)
+  (check-type sink recording-diagnostics)
   (setf (fill-pointer (%recording-diagnostics-entries sink)) 0)
   sink)
 
@@ -70,7 +70,7 @@ Each entry is a fresh plist of the form (:LEVEL level :MESSAGE message
 Return true when a sink handled the message, or NIL when no sink is registered
 or the sink signaled an error. Diagnostics are best-effort and must never
 interrupt kernel operation."
-  (check-type context <context>)
+  (check-type context context)
   (check-type level (member :debug :info :warn :error))
   (check-type message string)
   (let ((sink (context-get context +diagnostics-context-key+ nil)))

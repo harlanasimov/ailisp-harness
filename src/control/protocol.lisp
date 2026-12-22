@@ -181,7 +181,7 @@ structures, and oversized values are rejected."
                    :reason "Control error :MESSAGE must be a string."))))
     response))
 
-(defun condition->control-error (condition)
+(defun condition-to-control-error (condition)
   "Convert CONDITION into a safe protocol error plist."
   (cond
     ((typep condition 'control-protocol-error)

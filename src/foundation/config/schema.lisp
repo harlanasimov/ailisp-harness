@@ -2,7 +2,7 @@
 
 (defparameter +config-schema-version+ 1)
 
-(defclass <config-field> ()
+(defclass config-field ()
   ((key :initarg :key :reader config-field-key)
    (type :initarg :type :initform :any :reader config-field-type)
    (type-label :initarg :type-label :initform nil :reader %config-field-type-label)
@@ -38,7 +38,7 @@
                 :reader config-field-allow-nil-p))
   (:documentation "Declarative metadata and normalization rules for one configuration key."))
 
-(defclass <config-domain> ()
+(defclass config-domain ()
   ((name :initarg :name :reader config-domain-name)
    (description :initarg :description :initform nil :reader config-domain-description)
    (fields :initarg :fields :initform '() :reader %config-domain-own-fields)
@@ -46,14 +46,14 @@
    (registry :initarg :registry :initform nil :reader %config-domain-registry))
   (:documentation "Named configuration domain with fields and optional parent domains."))
 
-(defclass <config-schema-registry> ()
+(defclass config-schema-registry ()
   ((domains :initform (make-hash-table :test #'eq) :reader %config-registry-domains)
    (order :initform '() :accessor %config-registry-order))
   (:documentation "Registry of named declarative configuration domains."))
 
 (defun make-config-schema-registry ()
   "Create an empty configuration schema registry."
-  (make-instance '<config-schema-registry>))
+  (make-instance 'config-schema-registry))
 
 (defun %plist-has-key-p (plist key)
   (loop for (candidate nil) on plist by #'cddr
@@ -148,7 +148,7 @@
       (%schema-invalid 'invalid-config-field
                        :domain domain :key key
                        :reason (format nil "Default value ~S does not satisfy type ~S." default type)))
-    (make-instance '<config-field>
+    (make-instance 'config-field
                    :key key
                    :type type
                    :type-label (getf raw :type-label)
@@ -228,7 +228,7 @@
 FIELDS is a list of field spec plists. EXTENDS names already-registered
 domains whose fields are inherited after this domain's own fields. Duplicate
 keys within the domain or inherited from parents fail closed."
-  (check-type registry <config-schema-registry>)
+  (check-type registry config-schema-registry)
   (unless (keywordp name)
     (%schema-invalid 'invalid-config-domain :domain name
                      :reason "Configuration domain name must be a keyword."))
@@ -242,7 +242,7 @@ keys within the domain or inherited from parents fail closed."
                          :domain name :key (config-field-key field)
                          :reason "Duplicate configuration field key."))
       (setf (gethash (config-field-key field) keys) field))
-    (let ((domain (make-instance '<config-domain>
+    (let ((domain (make-instance 'config-domain
                                  :name name
                                  :description description
                                  :fields normalized-fields
@@ -257,23 +257,24 @@ keys within the domain or inherited from parents fail closed."
 
 (defun config-schema-domain (registry name)
   "Return the registered configuration domain NAME in REGISTRY."
-  (check-type registry <config-schema-registry>)
+  (check-type registry config-schema-registry)
   (or (gethash name (%config-registry-domains registry))
       (%schema-invalid 'invalid-config-domain :domain name
                        :reason "Configuration domain is not registered.")))
 
 (defun config-schema-domains (registry)
   "Return domains in registration order."
-  (check-type registry <config-schema-registry>)
+  (check-type registry config-schema-registry)
   (mapcar (lambda (name) (config-schema-domain registry name))
           (copy-list (%config-registry-order registry))))
 
 (defun config-schema-domain-names (registry)
+  "Return the registered configuration domain names."
   (mapcar #'config-domain-name (config-schema-domains registry)))
 
 (defun config-domain-fields (domain &optional registry)
   "Return the effective ordered fields of DOMAIN, including inherited fields."
-  (check-type domain <config-domain>)
+  (check-type domain config-domain)
   (let ((registry (or registry (%config-domain-registry domain))))
     (if registry
         (%effective-domain-fields registry (config-domain-name domain))
@@ -294,7 +295,7 @@ keys within the domain or inherited from parents fail closed."
 
 (defun config-field-type-label (field)
   "Return a human-readable type label for FIELD."
-  (check-type field <config-field>)
+  (check-type field config-field)
   (or (%config-field-type-label field)
       (let ((type (config-field-type field))
             (minimum (config-field-minimum field))
@@ -352,7 +353,7 @@ keys within the domain or inherited from parents fail closed."
 
 (defun config-field-dump (field)
   "Return a deterministic safe plist description of FIELD."
-  (check-type field <config-field>)
+  (check-type field config-field)
   (append
    (list :key (config-field-key field)
          :type (config-field-type field)
@@ -394,7 +395,7 @@ keys within the domain or inherited from parents fail closed."
 
 (defun config-field-schema-plist (field)
   "Return a compact schema plist compatible with the CLI schema dump."
-  (check-type field <config-field>)
+  (check-type field config-field)
   (append
    (list :key (config-field-key field)
          :type (config-field-type-label field))
@@ -421,7 +422,8 @@ keys within the domain or inherited from parents fail closed."
                                :registry registry))
 
 (defun config-domain-dump (domain &key registry)
-  (check-type domain <config-domain>)
+  "Return a safe data dump of config DOMAIN."
+  (check-type domain config-domain)
   (list :name (config-domain-name domain)
         :description (config-domain-description domain)
         :extends (copy-list (config-domain-extends domain))
@@ -431,7 +433,7 @@ keys within the domain or inherited from parents fail closed."
 
 (defun config-schema-dump (registry &key domain)
   "Return a deterministic printable schema dump for REGISTRY or one DOMAIN."
-  (check-type registry <config-schema-registry>)
+  (check-type registry config-schema-registry)
   (if domain
       (config-domain-dump (config-schema-domain registry domain) :registry registry)
       (list :version +config-schema-version+
@@ -807,7 +809,7 @@ Returns a fresh property list with normalized values, preserving supplied key
 order, then appending schema defaults when INCLUDE-DEFAULTS is true. Unknown,
 duplicate, non-keyword, control, or invalid values fail closed through
 ERROR-FUNCTION or INVALID-CONFIGURATION."
-  (check-type registry <config-schema-registry>)
+  (check-type registry config-schema-registry)
   (let* ((dom (config-schema-domain registry domain))
          (label (or description domain)))
     (%validate-plist-shape plist domain error-function)
@@ -864,7 +866,7 @@ ERROR-FUNCTION or INVALID-CONFIGURATION."
 (defun validate-config-keys (registry domain plist
                              &key (allow-control-p t) error-function description)
   "Validate only PLIST shape/keys/duplicates against DOMAIN, returning PLIST."
-  (check-type registry <config-schema-registry>)
+  (check-type registry config-schema-registry)
   (let* ((dom (config-schema-domain registry domain))
          (label (or description domain))
          (seen (make-hash-table :test #'eq)))
@@ -890,7 +892,7 @@ ERROR-FUNCTION or INVALID-CONFIGURATION."
                                 &key error-function (allow-control-p t)
                                   base-directory)
   "Return schema-ordered effective values: defaults overlaid with SUPPLIED."
-  (check-type registry <config-schema-registry>)
+  (check-type registry config-schema-registry)
   (let* ((dom (config-schema-domain registry domain))
          (normalized (validate-config-plist registry domain supplied
                                             :error-function error-function

@@ -27,7 +27,7 @@
 
 (defun %workflow-make-run-result (workflow run-id stop-reason results final-output
                                           condition structured-outputs)
-  (make-instance '<workflow-run-result>
+  (make-instance 'workflow-run-result
                  :workflow-id (workflow-id workflow)
                  :run-id run-id
                  :stop-reason stop-reason
@@ -39,7 +39,7 @@
 (defun %workflow-step-result-from-projection (workflow result)
   (let* ((step-id (getf result :step-id))
          (step (workflow-find-step workflow step-id)))
-    (make-instance '<workflow-step-result>
+    (make-instance 'workflow-step-result
                    :step step
                    :step-id step-id
                    :index (getf result :index)
@@ -144,7 +144,7 @@
                                                :step-id (workflow-step-id step)
                                                :reason reason))
                              (step-result
-                               (make-instance '<workflow-step-result>
+                               (make-instance 'workflow-step-result
                                               :step step
                                               :step-id (workflow-step-id step)
                                               :index index
@@ -203,10 +203,10 @@
                       (%workflow-make-run-result workflow run-id :cancelled results
                                                  previous condition structured-outputs))))
                 (let* ((agent (funcall factory step rendered-prompt)))
-                  (unless (typep agent '<agent>)
+                  (unless (typep agent 'agent)
                     (error 'invalid-workflow-execution
                            :reason
-                           (format nil "Agent factory for step ~S returned ~S, not an <AGENT>."
+                           (format nil "Agent factory for step ~S returned ~S, not an AGENT."
                                    (workflow-step-id step) agent)))
                   (conversation-append-message (agent-conversation agent)
                                                (make-user-message rendered-prompt))
@@ -222,17 +222,17 @@
                                    (run-agent agent :max-turns max-turns)
                                    (run-agent agent))))
                          (stop-reason (agent-run-result-stop-reason run-result)))
-                    (unless (typep run-result '<agent-run-result>)
+                    (unless (typep run-result 'agent-run-result)
                       (error 'invalid-workflow-execution
                              :reason
-                             (format nil "RUN-AGENT for step ~S returned ~S, not an <AGENT-RUN-RESULT>."
+                             (format nil "RUN-AGENT for step ~S returned ~S, not an AGENT-RUN-RESULT."
                                      (workflow-step-id step) run-result)))
                     (when (or (eq stop-reason :cancelled)
                               (%workflow-cancelled-token-p cancellation-token))
                       (let ((condition (%workflow-cancelled-condition cancellation-token)))
                         (setf results
                               (append results
-                                      (list (make-instance '<workflow-step-result>
+                                      (list (make-instance 'workflow-step-result
                                                            :step step
                                                            :step-id (workflow-step-id step)
                                                            :index index
@@ -287,7 +287,7 @@
                                                 structured-output))))
                       (setf results
                             (append results
-                                    (list (make-instance '<workflow-step-result>
+                                    (list (make-instance 'workflow-step-result
                                                          :step step
                                                          :step-id (workflow-step-id step)
                                                          :index index
@@ -302,7 +302,7 @@
               (let ((cancelled (%workflow-cancelled-condition cancellation-token)))
                 (setf results
                       (append results
-                              (list (make-instance '<workflow-step-result>
+                              (list (make-instance 'workflow-step-result
                                                    :step step
                                                    :step-id (workflow-step-id step)
                                                    :index index
@@ -335,7 +335,7 @@
             (error (condition)
               (setf results
                     (append results
-                            (list (make-instance '<workflow-step-result>
+                            (list (make-instance 'workflow-step-result
                                                  :step step
                                                  :step-id (workflow-step-id step)
                                                  :index index
@@ -387,37 +387,37 @@
 
 (defun run-workflow (workflow &key (input "") agent-factory skill-registry
                              event-log run-id cancellation-token approval-hook)
-  "Execute WORKFLOW sequentially and return a <WORKFLOW-RUN-RESULT>.
+  "Execute WORKFLOW sequentially and return a WORKFLOW-RUN-RESULT.
 
 AGENT-FACTORY is called as (funcall agent-factory step prompt) and must return
-a fresh <AGENT>. Step prompts support {{input}}, {{previous}}, and {{step:ID}}.
-Optional EVENT-LOG (<SESSION-LOG> or <SESSION-HANDLE>) records durable workflow
+a fresh AGENT. Step prompts support {{input}}, {{previous}}, and {{step:ID}}.
+Optional EVENT-LOG (SESSION-LOG or SESSION-HANDLE) records durable workflow
 run/step extension events. CANCELLATION-TOKEN cooperatively stops execution;
 APPROVAL-HOOK is called before each step with a context plist and may deny by
 returning NIL or (VALUES NIL reason). Step OUTPUT-PARSER functions produce
 structured outputs persisted in results/events."
-  (check-type workflow <workflow>)
+  (check-type workflow workflow)
   (unless (stringp input)
     (error 'invalid-workflow-execution
            :reason (format nil "Workflow input must be a string, got ~S." input)))
   (when skill-registry
-    (unless (typep skill-registry '<skill-registry>)
+    (unless (typep skill-registry 'skill-registry)
       (error 'invalid-workflow-execution
-             :reason (format nil "Skill registry must be NIL or a <SKILL-REGISTRY>, got ~S."
+             :reason (format nil "Skill registry must be NIL or a SKILL-REGISTRY, got ~S."
                              skill-registry))))
   (when (and event-log
-             (not (or (typep event-log '<session-log>)
-                      (typep event-log '<session-handle>))))
+             (not (or (typep event-log 'session-log)
+                      (typep event-log 'session-handle))))
     (error 'invalid-workflow-execution
-           :reason (format nil "Workflow event log must be NIL, a <SESSION-LOG>, or a <SESSION-HANDLE>, got ~S."
+           :reason (format nil "Workflow event log must be NIL, a SESSION-LOG, or a SESSION-HANDLE, got ~S."
                            event-log)))
   (when (and run-id (not (and (stringp run-id) (plusp (length run-id)))))
     (error 'invalid-workflow-execution
            :reason (format nil "Workflow run id must be NIL or a non-empty string, got ~S."
                            run-id)))
-  (when (and cancellation-token (not (typep cancellation-token '<cancellation-token>)))
+  (when (and cancellation-token (not (typep cancellation-token 'cancellation-token)))
     (error 'invalid-workflow-execution
-           :reason (format nil "Cancellation token must be NIL or a <CANCELLATION-TOKEN>, got ~S."
+           :reason (format nil "Cancellation token must be NIL or a CANCELLATION-TOKEN, got ~S."
                            cancellation-token)))
   (let ((effective-run-id (or run-id (%next-workflow-run-id workflow event-log))))
     (when event-log
@@ -445,16 +445,16 @@ structured outputs persisted in results/events."
 EVENT-LOG and RUN-ID are required. Prior completed steps are included in the
 returned result and their outputs/structured outputs feed remaining prompts.
 Cancelled, approval-denied, error, or interrupted running runs can be resumed."
-  (check-type workflow <workflow>)
+  (check-type workflow workflow)
   (unless event-log
     (error 'invalid-workflow-execution :reason "RESUME-WORKFLOW requires :EVENT-LOG."))
   (unless (and (stringp run-id) (plusp (length run-id)))
     (error 'invalid-workflow-execution
            :reason (format nil "RESUME-WORKFLOW requires a non-empty :RUN-ID, got ~S."
                            run-id)))
-  (when (and cancellation-token (not (typep cancellation-token '<cancellation-token>)))
+  (when (and cancellation-token (not (typep cancellation-token 'cancellation-token)))
     (error 'invalid-workflow-execution
-           :reason (format nil "Cancellation token must be NIL or a <CANCELLATION-TOKEN>, got ~S."
+           :reason (format nil "Cancellation token must be NIL or a CANCELLATION-TOKEN, got ~S."
                            cancellation-token)))
   (let ((state (project-workflow-run event-log run-id)))
     (unless state

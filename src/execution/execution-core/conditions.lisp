@@ -14,7 +14,7 @@
   (:report (lambda (condition stream)
              (format stream "Invalid execution request: ~A"
                      (invalid-execution-request-reason condition))))
-  (:documentation "Signaled when an <EXECUTION-REQUEST> is malformed."))
+  (:documentation "Signaled when an EXECUTION-REQUEST is malformed."))
 
 (define-condition invalid-execution-profile (execution-core-error)
   ((reason :initarg :reason
@@ -22,7 +22,7 @@
   (:report (lambda (condition stream)
              (format stream "Invalid execution profile: ~A"
                      (invalid-execution-profile-reason condition))))
-  (:documentation "Signaled when an <EXECUTION-PROFILE> is malformed."))
+  (:documentation "Signaled when an EXECUTION-PROFILE is malformed."))
 
 (define-condition invalid-execution-backend (execution-core-error)
   ((reason :initarg :reason
@@ -30,7 +30,7 @@
   (:report (lambda (condition stream)
              (format stream "Invalid execution backend: ~A"
                      (invalid-execution-backend-reason condition))))
-  (:documentation "Signaled when an <EXECUTION-BACKEND> or registration is malformed."))
+  (:documentation "Signaled when an EXECUTION-BACKEND or registration is malformed."))
 
 (define-condition execution-backend-unavailable (execution-core-error)
   ((backend-id :initarg :backend-id

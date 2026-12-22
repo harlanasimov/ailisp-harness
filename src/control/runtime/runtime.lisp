@@ -6,7 +6,7 @@
 (defparameter +runtime-tool-registry-context-key+ :ailh-runtime/tool-registry)
 (defparameter +runtime-tool-executor-context-key+ :ailh-runtime/tool-executor)
 
-(defclass <runtime> ()
+(defclass runtime ()
   ((config :initarg :config :reader runtime-config)
    (context :initarg :context :reader runtime-context)
    (prompt-registry :initarg :prompt-registry :reader runtime-prompt-registry)
@@ -38,33 +38,34 @@
    (model-gateway :initarg :model-gateway :initform nil
                   :reader runtime-model-gateway)
    (capability-registry :initarg :capability-registry :initform nil
-                        :reader runtime-capability-registry)
+                        :reader runtime-capability-registry-of)
    (agent-manager :initarg :agent-manager :initform nil
                   :reader runtime-agent-manager)
    (closed-p :initform nil :accessor %runtime-closed-p))
   (:documentation "Assembled default runtime shared by CLI/control agents."))
 
 (defun runtime-closed-p (runtime)
-  (check-type runtime <runtime>)
+  "Return true when RUNTIME has been closed."
+  (check-type runtime runtime)
   (%runtime-closed-p runtime))
 
 (defun context-runtime (context)
-  "Return the <RUNTIME> installed in CONTEXT, or NIL."
-  (check-type context <context>)
+  "Return the RUNTIME installed in CONTEXT, or NIL."
+  (check-type context context)
   (let ((runtime (context-get context +runtime-context-key+ nil)))
-    (and (typep runtime '<runtime>) runtime)))
+    (and (typep runtime 'runtime) runtime)))
 
 (defun context-runtime-tool-registry (context)
   "Return the runtime tool registry installed in CONTEXT, or NIL."
-  (check-type context <context>)
+  (check-type context context)
   (let ((registry (context-get context +runtime-tool-registry-context-key+ nil)))
-    (and (typep registry '<tool-registry>) registry)))
+    (and (typep registry 'tool-registry) registry)))
 
 (defun context-runtime-tool-executor (context)
   "Return the runtime tool executor installed in CONTEXT, or NIL."
-  (check-type context <context>)
+  (check-type context context)
   (let ((executor (context-get context +runtime-tool-executor-context-key+ nil)))
-    (and (typep executor '<tool-executor>) executor)))
+    (and (typep executor 'tool-executor) executor)))
 
 (defun %runtime-name-string (value)
   (cond
@@ -103,9 +104,9 @@
       (install-security-manager context (runtime-security-manager runtime)))
     (when (runtime-execution-service runtime)
       (install-execution-service context (runtime-execution-service runtime)))
-    (when (runtime-capability-registry runtime)
+    (when (runtime-capability-registry-of runtime)
       (install-runtime-capability-registry context
-                                          (runtime-capability-registry runtime)))
+                                          (runtime-capability-registry-of runtime)))
     (when (runtime-agent-manager runtime)
       (context-set context +runtime-agent-manager-context-key+
                    (runtime-agent-manager runtime)))
@@ -246,8 +247,8 @@
                           agent-manager
                           persistence-service)
   "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
-  (check-type context <context>)
-  (check-type config <runtime-config>)
+  (check-type context context)
+  (check-type config runtime-configuration)
   (unless (member start-managers '(t nil) :test #'eq)
     (%runtime-invalid "Start-managers must be T or NIL, got ~S." start-managers))
   (when (and mcp-sampling-handler (not (functionp mcp-sampling-handler)))
@@ -299,16 +300,16 @@
         (effective-persistence-service persistence-service)
         (build-context nil))
     (when (and effective-security-manager
-               (not (typep effective-security-manager '<security-manager>)))
-      (%runtime-invalid "Security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
+               (not (typep effective-security-manager 'security-manager)))
+      (%runtime-invalid "Security manager must be NIL or a SECURITY-MANAGER, got ~S."
                         effective-security-manager))
     (when (and effective-execution-service
-               (not (typep effective-execution-service '<execution-service>)))
-      (%runtime-invalid "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+               (not (typep effective-execution-service 'execution-service)))
+      (%runtime-invalid "Execution service must be NIL or an EXECUTION-SERVICE, got ~S."
                         effective-execution-service))
     (when (and effective-agent-manager
-               (not (typep effective-agent-manager '<agent-manager>)))
-      (%runtime-invalid "Agent manager must be NIL or an <AGENT-MANAGER>, got ~S."
+               (not (typep effective-agent-manager 'agent-manager)))
+      (%runtime-invalid "Agent manager must be NIL or an AGENT-MANAGER, got ~S."
                         effective-agent-manager))
     (register-default-runtime-capabilities effective-capability-registry)
     (setf build-context
@@ -352,8 +353,8 @@
                                               :attachment-store
                                               :context build-context
                                               :require-version "1.0")))
-          (unless (typep effective-attachment-store '<attachment-store>)
-            (%runtime-invalid "Attachment store must satisfy <ATTACHMENT-STORE>, got ~S."
+          (unless (typep effective-attachment-store 'attachment-store)
+            (%runtime-invalid "Attachment store must satisfy ATTACHMENT-STORE, got ~S."
                               effective-attachment-store))
           (setf effective-security-manager
                 (or effective-security-manager
@@ -385,8 +386,8 @@
           (setf (getf build-context :security-manager) effective-security-manager
                 (getf build-context :execution-service) effective-execution-service
                 (getf build-context :execution) effective-execution)
-          (unless (typep effective-execution '<advanced-execution>)
-            (%runtime-invalid "Execution runtime must satisfy <ADVANCED-EXECUTION>, got ~S."
+          (unless (typep effective-execution 'advanced-execution)
+            (%runtime-invalid "Execution runtime must satisfy ADVANCED-EXECUTION, got ~S."
                               effective-execution))
           (setf budget-registry
                 (make-context-budget-registry
@@ -490,7 +491,7 @@
                                               :context build-context
                                               :require-version "1.0")))
           (let ((runtime
-                  (make-instance '<runtime>
+                  (make-instance 'runtime
                                  :config config
                                  :context context
                                  :prompt-registry prompt-registry
@@ -583,16 +584,16 @@
                                (max-turns 8)
                                (streaming-p nil)
                                hooks)
-  "Create an <AGENT> assembled from RUNTIME's tools, context, and managers.
+  "Create an AGENT assembled from RUNTIME's tools, context, and managers.
 
 EVENT-LOG and SESSION-HANDLE are supplied by the control host so durable
 session creation/checkpointing remains host-owned."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (when (%runtime-closed-p runtime)
     (error 'runtime-error :reason "Runtime has been closed."))
   (unless context
     (setf context (runtime-context runtime)))
-  (check-type context <context>)
+  (check-type context context)
   (let* ((log (or event-log (make-session-log)))
          (effective-system (%runtime-combine-system-prompt runtime system-prompt))
          (agent-system (%runtime-prepare-system-prompt log effective-system))
@@ -628,7 +629,7 @@ session creation/checkpointing remains host-owned."
 
 (defun runtime-make-agent-factory (runtime)
   "Return an agent factory closure suitable for MAKE-CONTROL-HOST :AGENT-FACTORY."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (lambda (info)
     (runtime-create-agent
      runtime
@@ -644,7 +645,7 @@ session creation/checkpointing remains host-owned."
 
 (defun runtime-close (runtime)
   "Close runtime managers and mark RUNTIME closed. Idempotent."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (unless (%runtime-closed-p runtime)
     (when (runtime-mcp-manager runtime)
       (ignore-errors (mcp-manager-close (runtime-mcp-manager runtime))))
@@ -705,7 +706,7 @@ session creation/checkpointing remains host-owned."
 
 (defun runtime-effective-config (runtime)
   "Return the effective configuration and live wiring summary for RUNTIME."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (append
    (runtime-config-effective-plist (runtime-config runtime))
    (list
@@ -736,14 +737,14 @@ session creation/checkpointing remains host-owned."
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime))
     :model-gateway (and (runtime-model-gateway runtime)
                         (gateway-health (runtime-model-gateway runtime)))
-    :capabilities (and (runtime-capability-registry runtime)
-                       (runtime-capability-ids (runtime-capability-registry runtime)))
+    :capabilities (and (runtime-capability-registry-of runtime)
+                       (runtime-capability-ids (runtime-capability-registry-of runtime)))
     :agent-manager (and (runtime-agent-manager runtime)
                         (agent-manager-report (runtime-agent-manager runtime))))))
 
 (defun runtime-diagnostics (runtime)
   "Return deterministic, safe diagnostics for RUNTIME and its managers."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let* ((mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime)))
          (lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))
          (issues
@@ -809,7 +810,7 @@ session creation/checkpointing remains host-owned."
 PROVIDER-ID defaults to the first registered provider. MODEL defaults to the
 provider's configured model when discoverable. No credential material is
 included; only availability is reported."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((registered '())
         (registry nil))
     (handler-case
@@ -896,7 +897,7 @@ included; only availability is reported."
   "Return a safe report of assembled prompt sections and instruction sources.
 
 When REFRESH is true, workspace instruction files are reloaded before reporting."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let* ((config (runtime-config runtime))
          (snapshot (assemble-prompt (runtime-prompt-registry runtime)
                                     (runtime-context runtime)))
@@ -948,25 +949,25 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
 
 (defun runtime-workflow-registry (runtime)
   "Return RUNTIME's workflow registry, or NIL."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((orchestration (runtime-orchestration runtime)))
     (and orchestration (orchestration-runtime-workflow-registry orchestration))))
 
 (defun runtime-subagent-manager (runtime)
   "Return RUNTIME's managed subagent manager, or NIL."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((orchestration (runtime-orchestration runtime)))
     (and orchestration (orchestration-runtime-subagent-manager orchestration))))
 
 (defun runtime-orchestration-report (runtime)
   "Return a safe orchestration report for RUNTIME, or NIL."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((orchestration (runtime-orchestration runtime)))
     (and orchestration (orchestration-runtime-report orchestration))))
 
 (defun runtime-reload-skill-catalog (runtime)
   "Reload RUNTIME's layered skill catalog and return RUNTIME."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((orchestration (runtime-orchestration runtime)))
     (when orchestration
       (orchestration-reload-skill-catalog orchestration)))
@@ -980,7 +981,7 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
                                                    (output-limit 20) metadata
                                                    due-at interval)
   "Register a background job template on RUNTIME for session job managers."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((orchestration (runtime-orchestration runtime)))
     (unless orchestration
       (%runtime-invalid "Runtime has no orchestration runtime."))
@@ -991,7 +992,7 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
 
 (defun runtime-orchestration-state (runtime target)
   "Return durable orchestration projections for TARGET under RUNTIME."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((orchestration (runtime-orchestration runtime)))
     (unless orchestration
       (%runtime-invalid "Runtime has no orchestration runtime."))
@@ -1000,7 +1001,7 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
 
 (defun runtime-skill-text (runtime identifier)
   "Return full instruction text for skill IDENTIFIER, or signal UNKNOWN-SKILL."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((orchestration (runtime-orchestration runtime)))
     (unless orchestration
       (%runtime-invalid "Runtime has no orchestration runtime."))
@@ -1009,7 +1010,7 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
 
 (defun runtime-register-workflow (runtime workflow)
   "Register or replace WORKFLOW in RUNTIME's workflow registry and return it."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let ((orchestration (runtime-orchestration runtime)))
     (unless orchestration
       (%runtime-invalid "Runtime has no orchestration runtime."))
@@ -1017,7 +1018,7 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
 
 (defun runtime-bundle-report (runtime)
   "Return enabled/disabled bundle metadata for RUNTIME."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let* ((config (runtime-config runtime))
          (enabled (runtime-config-enabled-bundles config))
          (disabled (runtime-config-disabled-bundles config)))
@@ -1057,7 +1058,7 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
 The previous manager is closed only after its tools are removed; if creating
 the replacement manager signals an error, the previous configuration is started
 again and a safe reload report is returned."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let* ((config (runtime-config runtime))
          (server-configs (runtime-config-mcp-servers config))
          (old-manager (runtime-mcp-manager runtime)))
@@ -1106,7 +1107,7 @@ again and a safe reload report is returned."
 
 (defun runtime-reload-lsp (runtime)
   "Reload configured LSP servers, replacing the manager and navigation tools."
-  (check-type runtime <runtime>)
+  (check-type runtime runtime)
   (let* ((config (runtime-config runtime))
          (server-configs (runtime-config-lsp-servers config))
          (old-manager (runtime-lsp-manager runtime))

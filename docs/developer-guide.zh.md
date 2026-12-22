@@ -112,7 +112,7 @@ Common Lisp 模块一般遵循：
 - 使用 `defpackage`，用 `#:...` 管理不导出的内部符号；
 - 只导出稳定公共 API；
 - 跨模块调用使用限定符号；
-- 按 `<class>`、`make-...`、`...-p`、`*special*`、`+constant+`、
+- 类名采用 lowercase kebab-case 单数名词（例如 `agent`、`tool`），并遵循 `make-...`、`...-p`、`*special*`、`+constant+`、
   `with-...` 等现有惯例命名；
 - 可扩展行为使用 Generic Function；公共类、条件、函数和 Generic Function
   应补充文档或 `:documentation`；

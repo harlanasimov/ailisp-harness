@@ -11,7 +11,7 @@
             :reason (format nil "~A hook must be NIL, a function, or an fbound symbol, got ~S."
                             name function)))))
 
-(defclass <agent-hooks> ()
+(defclass agent-hook-set ()
   ((pre-step :initarg :pre-step
              :initform nil
              :reader agent-hooks-pre-step)
@@ -33,13 +33,13 @@
   (:documentation "Observation and preparation hooks around agent state transitions.
 
 All hook functions accept one event info property list. PREPARE-REQUEST may
-return a replacement <COMPLETION-REQUEST>; returning NIL keeps the current
+return a replacement COMPLETION-REQUEST; returning NIL keeps the current
 request. Other hook return values are ignored."))
 
 (defun make-agent-hooks (&key pre-step prepare-request request-error
                               assistant-stream tool-event turn-stopping)
-  "Create an <AGENT-HOOKS> object from optional function designators."
-  (make-instance '<agent-hooks>
+  "Create an AGENT-HOOK-SET object from optional function designators."
+  (make-instance 'agent-hook-set
                  :pre-step (%normalize-agent-hook "Pre-step" pre-step)
                  :prepare-request (%normalize-agent-hook "Prepare-request" prepare-request)
                  :request-error (%normalize-agent-hook "Request-error" request-error)
@@ -58,7 +58,7 @@ request. Other hook return values are ignored."))
 
 (defun %call-agent-hook (hooks name info)
   (when hooks
-    (check-type hooks <agent-hooks>)
+    (check-type hooks agent-hook-set)
     (let ((function (%agent-hook-function hooks name)))
       (when function
         (funcall function info)))))

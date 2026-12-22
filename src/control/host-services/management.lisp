@@ -2,7 +2,7 @@
 
 (defun control-host-diagnostics (host &key kernel-id)
   "Return plugin/kernel/config diagnostics for CLI and control clients."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let* ((plane (control-host-plane host))
            (kernel (kernel-data plane kernel-id))

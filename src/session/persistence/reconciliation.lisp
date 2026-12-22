@@ -3,7 +3,7 @@
 (defparameter +side-effect-statuses+
   '(:intent :completed :failed :retry-safe :indeterminate :manual :reconciled))
 
-(defclass <side-effect-record> ()
+(defclass side-effect-record ()
   ((id :initarg :id :reader side-effect-record-id)
    (idempotency-key :initarg :idempotency-key :initform nil
                     :reader side-effect-record-idempotency-key)
@@ -18,7 +18,7 @@
    (updated-at :initarg :updated-at :initform nil :accessor side-effect-record-updated-at))
   (:documentation "Tracks a potentially uncertain external side effect for reconciliation."))
 
-(defmethod initialize-instance :after ((record <side-effect-record>) &key)
+(defmethod initialize-instance :after ((record side-effect-record) &key)
   (unless (%valid-id-p (side-effect-record-id record))
     (%persistent-error 'invalid-persistent-entity "Side-effect record id must be a valid id."))
   (unless (member (side-effect-record-status record) +side-effect-statuses+ :test #'eq)
@@ -43,7 +43,7 @@
   (setf (slot-value record 'evidence)
         (copy-tree (side-effect-record-evidence record))))
 
-(defclass <reconciliation-service> ()
+(defclass reconciliation-service ()
   ((records :initform (make-hash-table :test #'equal) :reader %reconciliation-records)
    (order :initform '() :accessor %reconciliation-order)
    (idempotency :initform (make-hash-table :test #'equal) :reader %reconciliation-idempotency)
@@ -52,7 +52,8 @@
   (:documentation "In-memory side-effect intent/result registry and reconciliation policy evaluator."))
 
 (defun make-reconciliation-service ()
-  (make-instance '<reconciliation-service>))
+  "Create an in-memory side-effect reconciliation service."
+  (make-instance 'reconciliation-service))
 
 (defgeneric record-side-effect-intent (service &key id idempotency-key tool-call-id
                                                 session-id evidence)
@@ -61,7 +62,7 @@
 (defgeneric record-side-effect-result (service id &key status result evidence)
   (:documentation "Record a known side-effect result/failure for an existing intent."))
 
-(defgeneric side-effect-record (service id)
+(defgeneric find-side-effect-record (service id)
   (:documentation "Return a side-effect record by id or idempotency key, or NIL."))
 
 (defgeneric side-effect-records (service &key status session-id)
@@ -79,7 +80,7 @@
 (defgeneric reconcile-external-execution (manager execution-id)
   (:documentation "Reconcile an external execution through MANAGER's reconciliation service."))
 
-(defmethod record-side-effect-intent ((service <reconciliation-service>)
+(defmethod record-side-effect-intent ((service reconciliation-service)
                                       &key id idempotency-key tool-call-id
                                         session-id evidence)
   (with-lock ((%reconciliation-lock service))
@@ -88,7 +89,7 @@
         (when existing
           (return-from record-side-effect-intent existing))))
     (let* ((now (persistence-now))
-           (record (make-instance '<side-effect-record>
+           (record (make-instance 'side-effect-record
                                   :id (or id (format nil "effect-~A" (gensym "E-")))
                                   :idempotency-key idempotency-key
                                   :tool-call-id tool-call-id
@@ -108,7 +109,7 @@
   (or (gethash id (%reconciliation-records service))
       (gethash id (%reconciliation-idempotency service))))
 
-(defmethod side-effect-record ((service <reconciliation-service>) id)
+(defmethod find-side-effect-record ((service reconciliation-service) id)
   (with-lock ((%reconciliation-lock service))
     (%side-effect-record-unlocked service id)))
 
@@ -117,7 +118,7 @@
       (%persistent-error 'invalid-persistent-entity
                          (format nil "Unknown side-effect record ~S." id))))
 
-(defmethod record-side-effect-result ((service <reconciliation-service>) id
+(defmethod record-side-effect-result ((service reconciliation-service) id
                                       &key (status :completed) result evidence)
   (unless (member status '(:completed :failed :indeterminate :manual :reconciled) :test #'eq)
     (%persistent-error 'invalid-persistent-entity
@@ -140,12 +141,12 @@
                       (equal session-id (side-effect-record-session-id record))))
           collect record))
 
-(defmethod side-effect-records ((service <reconciliation-service>)
+(defmethod side-effect-records ((service reconciliation-service)
                                 &key status session-id)
   (with-lock ((%reconciliation-lock service))
     (%side-effect-records-unlocked service status session-id)))
 
-(defmethod unresolved-side-effects ((service <reconciliation-service>))
+(defmethod unresolved-side-effects ((service reconciliation-service))
   (with-lock ((%reconciliation-lock service))
     (remove-if-not (lambda (record)
                      (member (side-effect-record-status record)
@@ -161,19 +162,19 @@
 (defun %decision-for-observed-status (observed)
   (case observed
     ((:completed :succeeded :success) :resume)
-    ((:not-executed :not_started :absent) :retry)
+    ((:not-executed :not-started :absent) :retry)
     ((:failed :error :cancelled) :retry)
     ((:running :pending :unknown :indeterminate) :reconcile)
     ((:manual) :manual)
     (otherwise :reconcile)))
 
-(defmethod reconciliation-decision ((service <reconciliation-service>) id
+(defmethod reconciliation-decision ((service reconciliation-service) id
                                     &key evidence)
   (let* ((record (%find-side-effect service id))
          (effective-evidence (or evidence (side-effect-record-evidence record))))
     (%decision-for-observed-status (%evidence-observed-status effective-evidence))))
 
-(defmethod reconcile-side-effect ((service <reconciliation-service>) id evidence)
+(defmethod reconcile-side-effect ((service reconciliation-service) id evidence)
   (when (and evidence (not (%proper-plist-p evidence)))
     (%persistent-error 'invalid-persistent-entity
                        "Reconciliation evidence must be a property list."))

@@ -90,7 +90,7 @@
                                         key value)))))
   (copy-tree limits))
 
-(defclass <execution-reservation> ()
+(defclass execution-reservation ()
   ((id :initarg :id :reader execution-reservation-id)
    (backend-id :initarg :backend-id :reader execution-reservation-backend-id)
    (usage :initarg :usage :reader %execution-reservation-usage)
@@ -102,14 +102,16 @@
   (:documentation "Pending backend budget reservation created before execution and committed or released afterwards."))
 
 (defun execution-reservation-usage (reservation)
-  (check-type reservation <execution-reservation>)
+  "Return the usage recorded for RESERVATION."
+  (check-type reservation execution-reservation)
   (copy-tree (%execution-reservation-usage reservation)))
 
 (defun execution-reservation-active-p (reservation)
-  (check-type reservation <execution-reservation>)
+  "Return true when RESERVATION is still active."
+  (check-type reservation execution-reservation)
   (and (%execution-reservation-active-p reservation) t))
 
-(defclass <execution-usage-ledger> ()
+(defclass execution-usage-ledger ()
   ((limits :initarg :limits :initform nil :accessor %execution-usage-ledger-limits)
    (default-limits :initarg :default-limits :initform nil
                    :accessor %execution-usage-ledger-default-limits)
@@ -134,7 +136,7 @@
          :reader %ledger-lock))
   (:documentation "Thread-safe execution resource usage ledger with per-backend budgets and bounded execution records."))
 
-(defmethod initialize-instance :after ((ledger <execution-usage-ledger>) &key)
+(defmethod initialize-instance :after ((ledger execution-usage-ledger) &key)
   (let ((limits (execution-usage-ledger-limits ledger))
         (default-limits (execution-usage-ledger-default-limits ledger))
         (max-records (execution-usage-ledger-max-records ledger)))
@@ -158,23 +160,25 @@
                        "Execution ledger max-records must be a positive integer."))))
 
 (defun make-execution-usage-ledger (&key limits default-limits (max-records 1000))
-  "Create an <EXECUTION-USAGE-LEDGER>.
+  "Create an EXECUTION-USAGE-LEDGER.
 
 LIMITS maps backend ids to resource limit plists (for example
 `(:echo (:executions 5 :tokens 1000))`); a flat resource plist or
 DEFAULT-LIMITS applies to all backends. Explicit per-backend limits override
 default resources."
-  (make-instance '<execution-usage-ledger>
+  (make-instance 'execution-usage-ledger
                  :limits limits
                  :default-limits default-limits
                  :max-records max-records))
 
 (defun execution-usage-ledger-limits (ledger)
-  (check-type ledger <execution-usage-ledger>)
+  "Return a copy of LEDGER's configured budget limits."
+  (check-type ledger execution-usage-ledger)
   (copy-tree (%execution-usage-ledger-limits ledger)))
 
 (defun execution-usage-ledger-default-limits (ledger)
-  (check-type ledger <execution-usage-ledger>)
+  "Return the default budget limits for an execution usage ledger."
+  (check-type ledger execution-usage-ledger)
   (copy-tree (%execution-usage-ledger-default-limits ledger)))
 
 (defun %ledger-effective-limits (ledger backend-id)
@@ -193,7 +197,7 @@ default resources."
 
 (defun execution-usage-ledger-backend-usage (ledger backend-id)
   "Return the cumulative usage plist for BACKEND-ID (zero-filled for standard resources)."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (with-lock ((%ledger-lock ledger))
     (%ledger-lookup-usage (%ledger-backend-usage ledger) backend-id)))
 
@@ -208,13 +212,13 @@ default resources."
 
 (defun execution-usage-ledger-principal-usage (ledger principal-id &key backend-id)
   "Return cumulative usage attributed to PRINCIPAL-ID, optionally for BACKEND-ID."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (with-lock ((%ledger-lock ledger))
     (%ledger-principal-usage-locked ledger principal-id backend-id)))
 
 (defun execution-usage-ledger-agent-usage (ledger agent-id &key backend-id)
   "Return cumulative usage attributed to AGENT-ID, optionally for BACKEND-ID."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (let ((aggregate nil))
     (with-lock ((%ledger-lock ledger))
       (maphash (lambda (key usage)
@@ -228,7 +232,7 @@ default resources."
   "Return remaining backend budget for RESOURCE, or a plist of limited resources.
 
 NIL is returned when unbounded. A limited exhausted resource returns 0."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (with-lock ((%ledger-lock ledger))
     (let* ((limits (%ledger-effective-limits ledger backend-id))
            (used (%ledger-effective-used-locked ledger backend-id)))
@@ -243,7 +247,7 @@ NIL is returned when unbounded. A limited exhausted resource returns 0."
 
 (defun execution-usage-ledger-exhausted-p (ledger backend-id &optional resource)
   "Return true when BACKEND-ID reached a backend budget resource limit."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (with-lock ((%ledger-lock ledger))
     (let* ((limits (%ledger-effective-limits ledger backend-id))
            (used (%ledger-effective-used-locked ledger backend-id)))
@@ -329,7 +333,7 @@ NIL is returned when unbounded. A limited exhausted resource returns 0."
   "Check whether adding USAGE to BACKEND-ID would exceed its budget.
 
 Returns true when allowed; signals EXECUTION-BUDGET-EXCEEDED when ENFORCE is true."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (let ((normalized (%usage-normalize usage "Execution usage check")))
     (with-lock ((%ledger-lock ledger))
       (let ((used (%ledger-effective-used-locked ledger backend-id)))
@@ -344,7 +348,7 @@ Returns true when allowed; signals EXECUTION-BUDGET-EXCEEDED when ENFORCE is tru
 
 Pending reservations count against backend budgets until committed via
 EXECUTION-USAGE-LEDGER-COMMIT or released via EXECUTION-USAGE-LEDGER-RELEASE."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (let ((normalized (%usage-normalize usage "Execution reservation usage"))
         (reservation nil))
     (with-lock ((%ledger-lock ledger))
@@ -353,7 +357,7 @@ EXECUTION-USAGE-LEDGER-COMMIT or released via EXECUTION-USAGE-LEDGER-RELEASE."
           (%ledger-check-additional ledger backend-id effective normalized)))
       (let ((id (format nil "reservation-~D" (%ledger-next-reservation ledger))))
         (setf (%ledger-next-reservation ledger) (1+ (%ledger-next-reservation ledger))
-              reservation (make-instance '<execution-reservation>
+              reservation (make-instance 'execution-reservation
                                          :id id
                                          :backend-id backend-id
                                          :usage normalized
@@ -374,8 +378,8 @@ EXECUTION-USAGE-LEDGER-COMMIT or released via EXECUTION-USAGE-LEDGER-RELEASE."
 When USAGE is NIL the reserved usage is committed. Returns the updated backend
 usage plist and new record sequence. Signals EXECUTION-BUDGET-EXCEEDED without
 recording when actual usage would exceed a backend limit."
-  (check-type ledger <execution-usage-ledger>)
-  (check-type reservation <execution-reservation>)
+  (check-type ledger execution-usage-ledger)
+  (check-type reservation execution-reservation)
   (with-lock ((%ledger-lock ledger))
     (unless (gethash (execution-reservation-id reservation) (%ledger-reservations ledger))
       (%ledger-invalid 'invalid-execution-usage
@@ -399,20 +403,20 @@ recording when actual usage would exceed a backend limit."
 
 (defun execution-usage-ledger-release (ledger reservation)
   "Release a pending RESERVATION without recording usage. Returns true when released."
-  (check-type ledger <execution-usage-ledger>)
-  (check-type reservation <execution-reservation>)
+  (check-type ledger execution-usage-ledger)
+  (check-type reservation execution-reservation)
   (with-lock ((%ledger-lock ledger))
     (and (%ledger-remove-reservation-locked ledger reservation) t)))
 
 (defun execution-usage-ledger-reserved-usage (ledger backend-id)
   "Return pending reserved usage for BACKEND-ID."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (with-lock ((%ledger-lock ledger))
     (%usage-with-standard-zeros (gethash backend-id (%ledger-reserved ledger)))))
 
 (defun execution-usage-ledger-reservations (ledger &key backend-id)
   "Return active reservation summary plists for LEDGER."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (with-lock ((%ledger-lock ledger))
     (let (result)
       (dolist (id (%ledger-reservation-order ledger))
@@ -437,7 +441,7 @@ recording when actual usage would exceed a backend limit."
 
 When COUNT-EXECUTION is true (default) one :EXECUTIONS is added to USAGE.
 Returns the updated cumulative backend usage plist."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (let ((normalized (%usage-normalize usage "Execution usage")))
     (when count-execution
       (setf (getf normalized :executions) (1+ (getf normalized :executions 0))))
@@ -453,7 +457,7 @@ Returns the updated cumulative backend usage plist."
 
 SINCE is an exclusive lower bound on record sequence (records with sequence >
 SINCE are returned)."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (let (result)
     (with-lock ((%ledger-lock ledger))
       (dolist (record (%ledger-records ledger))
@@ -469,7 +473,7 @@ SINCE are returned)."
 
 (defun execution-usage-ledger-snapshot (ledger)
   "Return a portable deterministic snapshot plist of LEDGER."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (with-lock ((%ledger-lock ledger))
     (let ((backends nil)
           (principals nil)
@@ -529,7 +533,7 @@ SINCE are returned)."
   (execution-usage-ledger-snapshot ledger))
 
 (defun execution-usage-ledger-from-data (data)
-  "Restore an <EXECUTION-USAGE-LEDGER> from DATA produced by EXECUTION-USAGE-LEDGER-DATA."
+  "Restore an EXECUTION-USAGE-LEDGER from DATA produced by EXECUTION-USAGE-LEDGER-DATA."
   (unless (or (null data) (%proper-plist-p data))
     (%ledger-invalid 'invalid-execution-backend
                      "Execution ledger data must be NIL or a property list."))
@@ -573,7 +577,7 @@ SINCE are returned)."
 
 (defun execution-usage-ledger-reset (ledger)
   "Clear usage, records, and sequence counters while preserving limits."
-  (check-type ledger <execution-usage-ledger>)
+  (check-type ledger execution-usage-ledger)
   (with-lock ((%ledger-lock ledger))
     (maphash (lambda (id reservation)
                (declare (ignore id))
@@ -602,7 +606,7 @@ Sources in precedence order: RESULT's RESOURCE-USAGE slot, metadata
 `:EXECUTION-USAGE`, `:RESOURCE-USAGE`, `:USAGE`, and `:COORDINATION-USAGE`.
 Missing duration and output size are derived from the result when available.
 When INCLUDE-EXECUTION is true (default), `:EXECUTIONS 1` is added if absent."
-  (check-type result <execution-result>)
+  (check-type result execution-result)
   (let* ((metadata (execution-result-metadata result))
          (sources
            (list (execution-result-resource-usage result)

@@ -49,13 +49,13 @@
 
 (defun control-host-session-summaries (host &key id metadata limit)
   "Return deterministic durable session summaries from HOST's backend."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (%host-session-summaries-locked host :id id :metadata metadata :limit limit)))
 
 (defun control-host-session-detail (host session-id)
   "Return detailed messages/trace/projections for durable SESSION-ID."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (stringp session-id)
     (error 'invalid-control-request
            :reason "Session id must be a string."))
@@ -95,7 +95,7 @@
 When INCLUDE-MESSAGES or INCLUDE-TRACE is true, the corresponding normalized
 message/trace data is included; otherwise only counts and usage/compaction
 projections are returned."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (stringp session-id)
     (error 'invalid-control-request
            :reason "Session id must be a string."))
@@ -107,7 +107,7 @@ projections are returned."
 (defun control-host-session-search (host session-id text
                                          &key (case-sensitive nil) limit)
   "Search durable SESSION-ID events for TEXT and return safe match plists."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (stringp session-id)
     (error 'invalid-control-request
            :reason "Session id must be a string."))
@@ -133,7 +133,7 @@ projections are returned."
 
 (defun control-host-session-create (host &key id metadata title)
   "Create a durable session record and emit :SESSION.CREATED."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let* ((backend (control-host-session-backend host))
            (session-id (or id (%host-generate-session-id host))))
@@ -161,7 +161,7 @@ projections are returned."
                                                  (metadata nil metadata-supplied-p)
                                                  (title nil title-supplied-p))
   "Update durable SESSION-ID metadata/title and emit :SESSION.UPDATED."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let ((handle (open-session-handle (control-host-session-backend host)
                                        session-id :mode :write)))
@@ -177,7 +177,7 @@ projections are returned."
 
 (defun control-host-session-fork (host source-id new-id &key cut-sequence metadata title)
   "Fork durable SOURCE-ID into NEW-ID and emit :SESSION.FORKED."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp new-id) (plusp (length new-id)))
     (error 'invalid-control-request
            :reason "Fork :NEW-ID must be a non-empty string."))
@@ -204,7 +204,7 @@ projections are returned."
 
 (defun control-host-session-export (host session-id &key (format :json) cut-sequence)
   "Export durable SESSION-ID transcript as safe data or Markdown."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let ((handle (open-session-handle (control-host-session-backend host)
                                        session-id :mode :read)))
@@ -226,7 +226,7 @@ projections are returned."
 
 (defun control-host-session-replay (host session-id)
   "Reconstruct durable SESSION-ID event log for replay/inspection and emit :SESSION.REPLAYED."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let ((handle (open-session-handle (control-host-session-backend host)
                                        session-id :mode :read)))
@@ -252,7 +252,7 @@ projections are returned."
 
 (defun control-host-session-resume (host session-id)
   "Resume/read durable SESSION-ID and emit :SESSION.RESUMED."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let ((detail (%host-session-detail-locked host session-id)))
       (%host-emit-locked host :session.resumed
@@ -263,7 +263,7 @@ projections are returned."
 
 (defun control-host-session-delete (host session-id)
   "Delete durable SESSION-ID and emit :SESSION.DELETED."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let ((backend (control-host-session-backend host)))
       (unless (session-backend-exists-p backend session-id)
@@ -275,7 +275,7 @@ projections are returned."
 
 (defun control-host-session-query (host &key id metadata limit)
   "Query durable sessions in HOST's backend by id/metadata filters."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (%host-session-summaries-locked host :id id :metadata metadata :limit limit)))
 

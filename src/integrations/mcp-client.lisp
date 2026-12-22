@@ -1,6 +1,6 @@
 (in-package #:ailh-integrations)
 
-(defclass <mcp-client> ()
+(defclass mcp-client ()
   ((config :initarg :config :reader %mcp-client-config)
    (http-transport :initarg :http-transport :initform nil
                    :accessor %mcp-client-http-transport)
@@ -30,11 +30,11 @@
 (defun make-mcp-client (config &key http-transport sampling-handler
                                    elicitation-handler authorization-provider
                                    getenv)
-  "Create an <MCP-CLIENT> for CONFIG with optional transport, capability handlers, and auth."
-  (check-type config <mcp-server-config>)
-  (when (and http-transport (not (typep http-transport '<http-transport>)))
+  "Create an MCP-CLIENT for CONFIG with optional transport, capability handlers, and auth."
+  (check-type config mcp-server-config)
+  (when (and http-transport (not (typep http-transport 'http-transport)))
     (error 'invalid-integration-config
-           :reason "MCP :HTTP-TRANSPORT must be NIL or an <HTTP-TRANSPORT>."))
+           :reason "MCP :HTTP-TRANSPORT must be NIL or an HTTP-TRANSPORT."))
   (when (and sampling-handler (not (functionp sampling-handler)))
     (error 'invalid-integration-config
            :reason "MCP :SAMPLING-HANDLER must be NIL or a function."))
@@ -45,9 +45,9 @@
     (error 'invalid-integration-config
            :reason "MCP :GETENV must be NIL or a function."))
   (when (and authorization-provider
-             (not (typep authorization-provider '<mcp-authorization-provider>)))
+             (not (typep authorization-provider 'mcp-authorization-provider)))
     (error 'invalid-integration-config
-           :reason "MCP :AUTHORIZATION-PROVIDER must be NIL or an <MCP-AUTHORIZATION-PROVIDER>."))
+           :reason "MCP :AUTHORIZATION-PROVIDER must be NIL or an MCP-AUTHORIZATION-PROVIDER."))
   (let ((provider (or authorization-provider
                       (and (mcp-server-config-authorization config)
                            (make-mcp-authorization-provider
@@ -55,7 +55,7 @@
                             :server-id (mcp-server-config-id config)
                             :http-transport http-transport
                             :getenv getenv)))))
-    (make-instance '<mcp-client>
+    (make-instance 'mcp-client
                    :config config
                    :http-transport http-transport
                    :authorization-provider provider
@@ -64,7 +64,8 @@
                    :elicitation-handler elicitation-handler)))
 
 (defun mcp-client-initialized-p (client)
-  (check-type client <mcp-client>)
+  "Return true when MCP CLIENT completed initialization."
+  (check-type client mcp-client)
   (%mcp-client-initialized-p-slot client))
 
 (defun %mcp-server-id (client)
@@ -105,7 +106,7 @@
 
 (defun mcp-client-close (client)
   "Close CLIENT's transport and terminate any child process."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (when (%mcp-client-process client)
     (integration-process-close (%mcp-client-process client))
     (setf (%mcp-client-process client) nil))
@@ -115,7 +116,7 @@
 
 (defun mcp-client-connect (client)
   "Establish the configured transport for CLIENT (stdio process or HTTP)."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (when (%mcp-client-closed-p client)
     (error 'mcp-transport-error
            :server-id (%mcp-server-id client)
@@ -150,7 +151,7 @@
     ((json-object-p value) value)
     ((and (%plist-p value)
           (loop for (key nil) on value by #'cddr always (symbolp key)))
-     (%data->json value))
+     (%data-to-json value))
     (t (%data-error "~A must be a JSON object or property list, got ~S." context value))))
 
 (defun %mcp-current-deadline (client timeout)
@@ -209,7 +210,7 @@
            (message (let ((message (json-object-get error-object "message" "")))
                       (if (stringp message) message "MCP JSON-RPC error.")))
            (data (let ((data (json-object-get error-object "data" :null)))
-                   (unless (eq data :null) (%json->data data)))))
+                   (unless (eq data :null) (%json-to-data data)))))
       (error 'mcp-json-rpc-error
              :server-id (%mcp-server-id client)
              :code code
@@ -231,7 +232,7 @@
       (let ((entry (list :method method
                          :params (if (%json-null-p params)
                                      nil
-                                     (%json->data params)))))
+                                     (%json-to-data params)))))
         (setf (%mcp-client-notification-queue client)
               (cons entry (%mcp-client-notification-queue client)))
         (when (> (length (%mcp-client-notification-queue client)) 100)
@@ -473,7 +474,7 @@
             :max-tokens max-tokens
             :temperature temperature
             :stop-sequences (and stop-sequences (copy-list (json-array-items stop-sequences)))
-            :model-preferences (and model-preferences (%json->data model-preferences))))))
+            :model-preferences (and model-preferences (%json-to-data model-preferences))))))
 
 (defun %mcp-handler-result-get (result key &optional default)
   (cond
@@ -919,7 +920,7 @@ Return true when MESSAGE is a response (no method)."
 
 (defun mcp-client-request (client method params &key cancellation-token timeout)
   "Send one JSON-RPC request and return its decoded result value."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (call-with-telemetry-span
    "mcp.request" :client
    (lambda ()
@@ -940,12 +941,12 @@ Return true when MESSAGE is a response (no method)."
 
 (defun mcp-client-roots (client)
   "Return a copy of CLIENT's configured MCP roots plist entries."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (copy-tree (%mcp-client-roots-slot client)))
 
 (defun mcp-client-set-roots (client roots &key cancellation-token timeout)
   "Replace CLIENT's MCP roots, notify the server when initialized, and return the new roots."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (let ((normalized (%normalize-mcp-roots roots)))
     (%with-mcp-client-lock (client)
       (setf (%mcp-client-roots-slot client) normalized)

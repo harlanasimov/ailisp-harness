@@ -1,6 +1,6 @@
 (in-package #:ailh-agent)
 
-(defclass <agent-run-state> ()
+(defclass agent-run-state ()
   ((agent :initarg :agent
           :reader agent-run-state-agent)
    (max-turns :initarg :max-turns
@@ -40,10 +40,10 @@ Phases progress through :IDLE, :TURN-START, :MODEL-STEP, :TOOL-STEP,
 
 (defun make-agent-run-state (&key agent max-turns hooks cancellation-token
                                     (initial-turn 1))
-  "Create an <AGENT-RUN-STATE>."
-  (check-type agent <agent>)
-  (check-type hooks <agent-hooks>)
-  (check-type cancellation-token <cancellation-token>)
+  "Create an AGENT-RUN-STATE."
+  (check-type agent agent)
+  (check-type hooks agent-hook-set)
+  (check-type cancellation-token cancellation-token)
   (unless (and (integerp max-turns) (plusp max-turns))
     (error 'invalid-agent-configuration
            :reason (format nil "Max turns must be a positive integer, got ~S." max-turns)))
@@ -51,7 +51,7 @@ Phases progress through :IDLE, :TURN-START, :MODEL-STEP, :TOOL-STEP,
     (error 'invalid-agent-configuration
            :reason (format nil "Initial turn must be a positive integer, got ~S."
                            initial-turn)))
-  (make-instance '<agent-run-state>
+  (make-instance 'agent-run-state
                  :agent agent
                  :max-turns max-turns
                  :turn-limit (+ initial-turn max-turns -1)
@@ -60,7 +60,7 @@ Phases progress through :IDLE, :TURN-START, :MODEL-STEP, :TOOL-STEP,
 
 (defun %transition-run-state (state phase &key turn step kind stop-reason condition)
   "Move STATE to PHASE, updating optional turn/step context, and return STATE."
-  (check-type state <agent-run-state>)
+  (check-type state agent-run-state)
   (unless (member phase
                   '(:idle :turn-start :model-step :tool-step :turn-end
                     :paused :completed :max-turns :cancelled :error)

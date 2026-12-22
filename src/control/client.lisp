@@ -6,7 +6,7 @@
 
 ;;; Single-user line-delimited control client
 
-(defclass <control-client> ()
+(defclass control-client ()
   ((input :initarg :input :reader %control-client-input)
    (output :initarg :output :reader %control-client-output)
    (socket :initarg :socket :initform nil :reader %control-client-socket)
@@ -30,14 +30,14 @@
   token)
 
 (defun make-control-stream-client (&key input output token (close-streams-p nil))
-  "Create a <CONTROL-CLIENT> over existing INPUT/OUTPUT streams.
+  "Create a CONTROL-CLIENT over existing INPUT/OUTPUT streams.
 
 When CLOSE-STREAMS-P is true, CONTROL-CLIENT-CLOSE closes the streams."
   (unless (and input output)
     (error 'invalid-control-request
            :reason "A stream control client requires :INPUT and :OUTPUT streams."))
   (%control-client-validate-token token)
-  (make-instance '<control-client>
+  (make-instance 'control-client
                  :input input
                  :output output
                  :token token
@@ -62,7 +62,7 @@ When CLOSE-STREAMS-P is true, CONTROL-CLIENT-CLOSE closes the streams."
 
 #+sbcl
 (defun connect-control-socket-client (&key (host "127.0.0.1") port token timeout)
-  "Connect a <CONTROL-CLIENT> to a loopback control socket server.
+  "Connect a CONTROL-CLIENT to a loopback control socket server.
 
 HOST must be 127.0.0.1 or localhost. PORT is the listener port. TIMEOUT,
 when non-NIL, bounds connection setup in seconds. The client owns and closes
@@ -89,7 +89,7 @@ the socket/stream."
                          :output t
                          :buffering :none
                          :external-format :utf-8)))
-            (make-instance '<control-client>
+            (make-instance 'control-client
                            :input stream
                            :output stream
                            :socket socket
@@ -117,7 +117,7 @@ the socket/stream."
 
 (defun control-client-connected-p (client)
   "Return true while CLIENT has not been closed."
-  (check-type client <control-client>)
+  (check-type client control-client)
   (not (%control-client-closed-p client)))
 
 (defun %control-client-next-request-id (client)
@@ -144,7 +144,7 @@ Signals CONTROL-CLIENT-TRANSPORT-ERROR for transport failures and
 CONTROL-CLIENT-ERROR for malformed/correlated response failures. Remote :OK NIL
 responses are returned as envelopes; use CONTROL-CLIENT-CALL to signal
 CONTROL-REMOTE-ERROR."
-  (check-type client <control-client>)
+  (check-type client control-client)
   (when (%control-client-closed-p client)
     (error 'control-client-transport-error
            :reason "Control client is closed."))
@@ -213,7 +213,7 @@ CONTROL-REMOTE-ERROR."
 
 (defun control-client-close (client)
   "Close CLIENT and release owned streams/socket. Idempotent; returns NIL."
-  (check-type client <control-client>)
+  (check-type client control-client)
   (unless (%control-client-closed-p client)
     (setf (%control-client-closed-p client) t)
     (when (%control-client-owns-streams-p client)

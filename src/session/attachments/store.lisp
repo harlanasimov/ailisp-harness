@@ -41,7 +41,7 @@
      (every (lambda (item) (%safe-metadata-p item (1+ depth))) value))
     (t nil)))
 
-(defclass <attachment> ()
+(defclass attachment ()
   ((id :initarg :id :reader attachment-id)
    (kind :initarg :kind :reader attachment-kind)
    (media-type :initarg :media-type :reader attachment-media-type)
@@ -50,9 +50,9 @@
    (digest :initarg :digest :reader attachment-digest)
    (bytes :initarg :bytes :reader %attachment-bytes)
    (metadata :initarg :metadata :initform nil :reader %attachment-metadata))
-  (:documentation "Immutable bounded local attachment stored in an <ATTACHMENT-STORE>."))
+  (:documentation "Immutable bounded local attachment stored in an ATTACHMENT-STORE."))
 
-(defmethod initialize-instance :after ((attachment <attachment>) &key)
+(defmethod initialize-instance :after ((attachment attachment) &key)
   (let ((id (attachment-id attachment))
         (kind (attachment-kind attachment))
         (media-type (attachment-media-type attachment))
@@ -88,8 +88,8 @@
           (slot-value attachment 'metadata) (copy-tree metadata))))
 
 (defun make-attachment (&key id kind media-type name size digest bytes metadata)
-  "Create a validated immutable <ATTACHMENT>."
-  (make-instance '<attachment>
+  "Create a validated immutable ATTACHMENT."
+  (make-instance 'attachment
                  :id id
                  :kind kind
                  :media-type media-type
@@ -101,29 +101,32 @@
 
 (defun attachment-bytes (attachment)
   "Return a fresh octet copy of ATTACHMENT's bytes."
-  (check-type attachment <attachment>)
+  (check-type attachment attachment)
   (copy-seq (%attachment-bytes attachment)))
 
 (defun attachment-metadata (attachment)
-  (check-type attachment <attachment>)
+  "Return a fresh copy of ATTACHMENT's metadata plist."
+  (check-type attachment attachment)
   (copy-tree (%attachment-metadata attachment)))
 
 (defun attachment-locator (attachment)
   "Return the stable attachment:// locator for ATTACHMENT."
-  (check-type attachment <attachment>)
+  (check-type attachment attachment)
   (format nil "attachment://~A" (attachment-id attachment)))
 
 (defun attachment-image-p (attachment)
-  (check-type attachment <attachment>)
+  "Return true when ATTACHMENT is an image attachment."
+  (check-type attachment attachment)
   (eq (attachment-kind attachment) :image))
 
 (defun attachment-file-p (attachment)
-  (check-type attachment <attachment>)
+  "Return true when ATTACHMENT is a file attachment."
+  (check-type attachment attachment)
   (eq (attachment-kind attachment) :file))
 
 (defun attachment-descriptor (attachment)
   "Return a safe metadata plist for ATTACHMENT (does not include raw bytes)."
-  (check-type attachment <attachment>)
+  (check-type attachment attachment)
   (list :attachment-id (attachment-id attachment)
         :kind (attachment-kind attachment)
         :locator (attachment-locator attachment)
@@ -135,7 +138,7 @@
 
 ;;; Store
 
-(defclass <attachment-store> ()
+(defclass attachment-store ()
   ((directory :initarg :directory :initform nil
               :reader attachment-store-directory)
    (entries :initform (make-hash-table :test #'equal)
@@ -305,7 +308,7 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
                 (error 'invalid-attachment
                        :reason (format nil "Invalid attachment directory ~S: ~A"
                                        directory condition)))))))
-    (let ((store (make-instance '<attachment-store>
+    (let ((store (make-instance 'attachment-store
                                 :directory canonical
                                 :max-files max-files
                                 :max-image-bytes max-image-bytes
@@ -315,17 +318,20 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
       store))))
 
 (defun attachment-store-count (store)
-  (check-type store <attachment-store>)
+  "Return the number of attachments stored in STORE."
+  (check-type store attachment-store)
   (%with-attachment-lock (store)
     (hash-table-count (%attachment-store-entries store))))
 
 (defun attachment-store-total-bytes (store)
-  (check-type store <attachment-store>)
+  "Return the total stored byte count in STORE."
+  (check-type store attachment-store)
   (%with-attachment-lock (store)
     (%attachment-store-total-bytes store)))
 
 (defun attachment-store-summary (store)
-  (check-type store <attachment-store>)
+  "Return a safe summary plist for STORE."
+  (check-type store attachment-store)
   (list :directory (and (attachment-store-directory store)
                         (namestring (attachment-store-directory store)))
         :count (attachment-store-count store)
@@ -337,7 +343,7 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
 
 (defun %attachment-locator-id (locator-or-attachment)
   (cond
-    ((typep locator-or-attachment '<attachment>)
+    ((typep locator-or-attachment 'attachment)
      (attachment-id locator-or-attachment))
     ((and (stringp locator-or-attachment)
           (uiop:string-prefix-p "attachment://" locator-or-attachment))
@@ -347,15 +353,15 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
     (t nil)))
 
 (defun attachment-store-find (store locator-or-attachment)
-  "Return the <ATTACHMENT> for LOCATOR-OR-ATTACHMENT, or NIL."
-  (check-type store <attachment-store>)
+  "Return the ATTACHMENT for LOCATOR-OR-ATTACHMENT, or NIL."
+  (check-type store attachment-store)
   (let ((id (%attachment-locator-id locator-or-attachment)))
     (and (%valid-attachment-id-p id)
          (%with-attachment-lock (store)
            (gethash id (%attachment-store-entries store))))))
 
 (defun attachment-store-get-attachment (store locator-or-attachment)
-  "Return the <ATTACHMENT> for LOCATOR-OR-ATTACHMENT or signal ATTACHMENT-NOT-FOUND."
+  "Return the ATTACHMENT for LOCATOR-OR-ATTACHMENT or signal ATTACHMENT-NOT-FOUND."
   (or (attachment-store-find store locator-or-attachment)
       (error 'attachment-not-found :locator locator-or-attachment)))
 
@@ -364,6 +370,7 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
   (attachment-bytes (attachment-store-get-attachment store locator-or-attachment)))
 
 (defun attachment-store-exists-p (store locator-or-attachment)
+  "Return true when attachment ID exists in STORE."
   (not (null (attachment-store-find store locator-or-attachment))))
 
 (defun %image-media-type-matches-p (declared detected)
@@ -373,8 +380,8 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
 
 (defun attachment-store-ingest-bytes (store bytes
                                       &key kind media-type name metadata)
-  "Validate, bound, digest, and store octet vector BYTES; return the <ATTACHMENT>."
-  (check-type store <attachment-store>)
+  "Validate, bound, digest, and store octet vector BYTES; return the ATTACHMENT."
+  (check-type store attachment-store)
   (%check-octets bytes)
   (let* ((detected (image-media-type-from-bytes bytes))
          (effective-kind (or kind (if detected :image :file)))
@@ -461,8 +468,8 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
 
 (defun attachment-store-ingest-file (store path
                                      &key kind media-type (name nil name-supplied-p) metadata)
-  "Read a bounded local file into STORE and return the <ATTACHMENT>."
-  (check-type store <attachment-store>)
+  "Read a bounded local file into STORE and return the ATTACHMENT."
+  (check-type store attachment-store)
   (unless (or (stringp path) (pathnamep path))
     (error 'invalid-attachment
            :reason (format nil "Attachment path must be a string or pathname, got ~S." path)))
@@ -514,7 +521,7 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
 
 (defun attachment-store-clear (store)
   "Remove all attachments from STORE (and its directory when file-backed)."
-  (check-type store <attachment-store>)
+  (check-type store attachment-store)
   (%with-attachment-lock (store)
     (when (attachment-store-directory store)
       (dolist (suffix '("*.meta" "*.bytes"))
@@ -533,23 +540,23 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
   (when include-data
     (base64-encode-bytes (%attachment-bytes attachment))))
 
-(defun attachment->image-block (attachment &key alt-text (include-data t))
-  "Create an <IMAGE-BLOCK> referencing ATTACHMENT with optional inline base64 DATA."
-  (check-type attachment <attachment>)
+(defun attachment-to-image-block (attachment &key alt-text (include-data t))
+  "Create an IMAGE-BLOCK referencing ATTACHMENT with optional inline base64 DATA."
+  (check-type attachment attachment)
   (unless (attachment-image-p attachment)
     (error 'invalid-attachment
-           :reason "attachment->image-block requires an :IMAGE attachment."))
+           :reason "attachment-to-image-block requires an :IMAGE attachment."))
   (make-image-block (attachment-locator attachment)
                     :media-type (attachment-media-type attachment)
                     :alt-text (or alt-text (attachment-name attachment))
                     :data (%attachment-data-string attachment include-data)))
 
-(defun attachment->file-block (attachment &key (include-data t))
-  "Create a <FILE-BLOCK> referencing ATTACHMENT with optional inline base64 DATA."
-  (check-type attachment <attachment>)
+(defun attachment-to-file-block (attachment &key (include-data t))
+  "Create a FILE-BLOCK referencing ATTACHMENT with optional inline base64 DATA."
+  (check-type attachment attachment)
   (unless (attachment-file-p attachment)
     (error 'invalid-attachment
-           :reason "attachment->file-block requires a :FILE attachment."))
+           :reason "attachment-to-file-block requires a :FILE attachment."))
   (make-file-block (attachment-locator attachment)
                    :media-type (attachment-media-type attachment)
                    :name (attachment-name attachment)

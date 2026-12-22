@@ -21,7 +21,7 @@
                                        description))))
           value))
 
-(defclass <tool-executor> ()
+(defclass tool-executor ()
   ((handlers :initform (make-hash-table :test #'eq)
              :reader %tool-executor-handlers)
    (order :initform '()
@@ -84,7 +84,7 @@
                 :accessor %tool-executor-retry-count))
   (:documentation "Execution layer mapping tool ids to handler functions.
 
-Handlers are registered independently of <TOOL-REGISTRY> definitions. A handler
+Handlers are registered independently of TOOL-REGISTRY definitions. A handler
 is called with (arguments execution-context), where ARGUMENTS is the validated,
 frozen, and copied property list. Execution is always routed through
 EXECUTE-TOOL-CALL and the centralized execution pipeline."))
@@ -108,8 +108,8 @@ EXECUTE-TOOL-CALL and the centralized execution pipeline."))
   "Create a tool executor and configure its centralized execution pipeline.
 
 HANDLERS is a property list of tool ids to handler functions or fbound symbols.
-PERMISSIONS is a list of <TOOL-PERMISSION> declarations. APPROVAL-HOOK may be
-NIL, an <APPROVAL-HOOK>, or a function designator accepting an approval request.
+PERMISSIONS is a list of TOOL-PERMISSION declarations. APPROVAL-HOOK may be
+NIL, an APPROVAL-HOOK, or a function designator accepting an approval request.
 APPROVAL-POLICY is :ASK (one-shot callback) or :NEVER (fail-closed without
 asking). PRE-EXECUTE-HOOKS run in a waterfall before guards/approval and may
 return NIL or a plist with replacement :ARGUMENTS. GUARDS are monotonic
@@ -125,9 +125,9 @@ RETRY-P configure handler retry wrappers (default single attempt)."
     (error 'invalid-tool-pipeline
            :reason (format nil "Approval policy must be :ASK or :NEVER, got ~S."
                            approval-policy)))
-  (unless (or (null sandbox-policy) (typep sandbox-policy '<sandbox-policy>))
+  (unless (or (null sandbox-policy) (typep sandbox-policy 'sandbox-policy))
     (error 'invalid-sandbox-policy
-           :reason (format nil "Sandbox policy must be NIL or a <SANDBOX-POLICY>, got ~S."
+           :reason (format nil "Sandbox policy must be NIL or a SANDBOX-POLICY, got ~S."
                            sandbox-policy)))
   (let ((backend (%normalize-sandbox-backend sandbox-backend)))
     (when (and sandbox-policy (null backend))
@@ -136,13 +136,13 @@ RETRY-P configure handler retry wrappers (default single attempt)."
       (error 'invalid-tool-pipeline
              :reason (format nil "Tool timeout must be NIL or a positive real, got ~S."
                              timeout)))
-    (unless (or (null security-manager) (typep security-manager '<security-manager>))
+    (unless (or (null security-manager) (typep security-manager 'security-manager))
       (error 'invalid-tool-pipeline
-             :reason (format nil "Security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
+             :reason (format nil "Security manager must be NIL or a SECURITY-MANAGER, got ~S."
                              security-manager)))
-    (unless (or (null execution-service) (typep execution-service '<execution-service>))
+    (unless (or (null execution-service) (typep execution-service 'execution-service))
       (error 'invalid-tool-pipeline
-             :reason (format nil "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+             :reason (format nil "Execution service must be NIL or an EXECUTION-SERVICE, got ~S."
                              execution-service)))
     (let ((effective-security-manager
             (or security-manager (default-security-manager))))
@@ -151,7 +151,7 @@ RETRY-P configure handler retry wrappers (default single attempt)."
              :reason (format nil "Max attempts must be a positive integer, got ~S."
                              max-attempts)))
     (let ((executor
-            (make-instance '<tool-executor>
+            (make-instance 'tool-executor
                            :approval-hook (%normalize-approval-hook approval-hook)
                            :question-hook (%normalize-question-hook question-hook)
                            :approval-policy approval-policy
@@ -176,7 +176,7 @@ RETRY-P configure handler retry wrappers (default single attempt)."
 
 Signals INVALID-TOOL-HANDLER for a bad id or handler and
 DUPLICATE-TOOL-HANDLER when TOOL-ID is already handled."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (unless (and tool-id (symbolp tool-id))
     (error 'invalid-tool-handler
            :tool-id tool-id
@@ -191,14 +191,14 @@ DUPLICATE-TOOL-HANDLER when TOOL-ID is already handled."
 
 (defun tool-executor-find (executor tool-id)
   "Return the handler function for TOOL-ID in EXECUTOR, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (gethash tool-id (%tool-executor-handlers executor)))
 
 (defun tool-executor-unregister (executor tool-id)
   "Remove TOOL-ID's handler from EXECUTOR.
 
 Return true when a handler was removed, NIL otherwise."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (when (nth-value 1 (gethash tool-id (%tool-executor-handlers executor)))
     (remhash tool-id (%tool-executor-handlers executor))
     (setf (%tool-executor-order executor)
@@ -207,15 +207,15 @@ Return true when a handler was removed, NIL otherwise."
 
 (defun tool-executor-ids (executor)
   "Return EXECUTOR's tool ids in registration order."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (copy-list (%tool-executor-order executor)))
 
 (defun tool-executor-register-permission (executor permission)
   "Register permission declaration PERMISSION in EXECUTOR and return it.
 
 Signals DUPLICATE-TOOL-PERMISSION when the tool id already has a declaration."
-  (check-type executor <tool-executor>)
-  (check-type permission <tool-permission>)
+  (check-type executor tool-executor)
+  (check-type permission tool-permission)
   (let ((tool-id (tool-permission-tool-id permission)))
     (when (nth-value 1 (gethash tool-id (%tool-executor-permissions executor)))
       (error 'duplicate-tool-permission :tool-id tool-id))
@@ -226,14 +226,14 @@ Signals DUPLICATE-TOOL-PERMISSION when the tool id already has a declaration."
 
 (defun tool-executor-find-permission (executor tool-id)
   "Return the permission declaration for TOOL-ID in EXECUTOR, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (gethash tool-id (%tool-executor-permissions executor)))
 
 (defun tool-executor-remove-permission (executor tool-id)
   "Remove TOOL-ID's permission declaration from EXECUTOR.
 
 Return true when a declaration was removed, NIL otherwise."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (when (nth-value 1 (gethash tool-id (%tool-executor-permissions executor)))
     (remhash tool-id (%tool-executor-permissions executor))
     (setf (%tool-executor-permission-order executor)
@@ -242,113 +242,113 @@ Return true when a declaration was removed, NIL otherwise."
 
 (defun tool-executor-permissions (executor)
   "Return EXECUTOR's permission declarations in registration order."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (mapcar (lambda (tool-id)
             (gethash tool-id (%tool-executor-permissions executor)))
           (copy-list (%tool-executor-permission-order executor))))
 
 (defun tool-executor-approval-hook (executor)
   "Return EXECUTOR's approval hook object, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-approval-hook executor))
 
 (defun tool-executor-set-approval-hook (executor approval-hook)
   "Set EXECUTOR's approval hook and return the normalized hook (or NIL)."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (setf (%tool-executor-approval-hook executor)
         (%normalize-approval-hook approval-hook)))
 
 (defun tool-executor-question-hook (executor)
   "Return EXECUTOR's question hook object, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-question-hook executor))
 
 (defun tool-executor-set-question-hook (executor question-hook)
   "Set EXECUTOR's question hook and return the normalized hook (or NIL)."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (setf (%tool-executor-question-hook executor)
         (%normalize-question-hook question-hook)))
 
 (defun tool-executor-pre-execute-hooks (executor)
   "Return EXECUTOR's pre-execute waterfall hooks in order."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (copy-list (%tool-executor-pre-execute-hooks executor)))
 
 (defun tool-executor-guards (executor)
   "Return EXECUTOR's monotonic deny-only guards in order."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (copy-list (%tool-executor-guards executor)))
 
 (defun tool-executor-approval-policy (executor)
   "Return EXECUTOR's approval policy (:ASK or :NEVER)."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-approval-policy executor))
 
 (defun tool-executor-sandbox-policy (executor)
   "Return EXECUTOR's sandbox policy, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-sandbox-policy executor))
 
 (defun tool-executor-sandbox-backend (executor)
   "Return EXECUTOR's sandbox backend, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-sandbox-backend executor))
 
 (defun tool-executor-security-manager (executor)
   "Return EXECUTOR's security manager."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-security-manager executor))
 
 (defun tool-executor-set-security-manager (executor security-manager)
   "Set EXECUTOR's security manager and return it."
-  (check-type executor <tool-executor>)
-  (check-type security-manager <security-manager>)
+  (check-type executor tool-executor)
+  (check-type security-manager security-manager)
   (setf (%tool-executor-security-manager executor) security-manager))
 
 (defun tool-executor-execution-service (executor)
   "Return EXECUTOR's execution service, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-execution-service executor))
 
 (defun tool-executor-set-execution-service (executor execution-service)
-  "Set EXECUTOR's execution service (NIL or an <EXECUTION-SERVICE>) and return it."
-  (check-type executor <tool-executor>)
-  (unless (or (null execution-service) (typep execution-service '<execution-service>))
+  "Set EXECUTOR's execution service (NIL or an EXECUTION-SERVICE) and return it."
+  (check-type executor tool-executor)
+  (unless (or (null execution-service) (typep execution-service 'execution-service))
     (error 'invalid-tool-pipeline
-           :reason (format nil "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+           :reason (format nil "Execution service must be NIL or an EXECUTION-SERVICE, got ~S."
                            execution-service)))
   (setf (%tool-executor-execution-service executor) execution-service))
 
 (defun tool-executor-timeout (executor)
   "Return EXECUTOR's execution timeout, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-timeout executor))
 
 (defun tool-executor-max-attempts (executor)
   "Return EXECUTOR's maximum handler attempts."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-max-attempts executor))
 
 (defun tool-executor-retry-p (executor)
   "Return EXECUTOR's retry predicate, or NIL."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (%tool-executor-retry-p executor))
 
 (defun tool-executor-set-pre-execute-hooks (executor hooks)
   "Replace EXECUTOR's pre-execute hooks and return the normalized list."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (setf (%tool-executor-pre-execute-hooks executor)
         (%normalize-pipeline-callback-list hooks "Pre-execute hooks")))
 
 (defun tool-executor-set-guards (executor guards)
   "Replace EXECUTOR's guards and return the normalized list."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (setf (%tool-executor-guards executor)
         (%normalize-pipeline-callback-list guards "Guards")))
 
 (defun tool-executor-set-approval-policy (executor policy)
   "Set EXECUTOR's approval policy (:ASK or :NEVER) and return it."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (unless (member policy '(:ask :never) :test #'eq)
     (error 'invalid-tool-pipeline
            :reason (format nil "Approval policy must be :ASK or :NEVER, got ~S." policy)))
@@ -356,10 +356,10 @@ Return true when a declaration was removed, NIL otherwise."
 
 (defun tool-executor-set-sandbox (executor policy backend)
   "Set EXECUTOR's sandbox POLICY and BACKEND and return the backend."
-  (check-type executor <tool-executor>)
-  (unless (or (null policy) (typep policy '<sandbox-policy>))
+  (check-type executor tool-executor)
+  (unless (or (null policy) (typep policy 'sandbox-policy))
     (error 'invalid-sandbox-policy
-           :reason (format nil "Sandbox policy must be NIL or a <SANDBOX-POLICY>, got ~S."
+           :reason (format nil "Sandbox policy must be NIL or a SANDBOX-POLICY, got ~S."
                            policy)))
   (let ((normalized-backend (%normalize-sandbox-backend backend)))
     (when (and policy (null normalized-backend))
@@ -369,7 +369,7 @@ Return true when a declaration was removed, NIL otherwise."
 
 (defun tool-executor-reset-metrics (executor)
   "Reset EXECUTOR's execution metrics and return EXECUTOR."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (setf (%tool-executor-execution-count executor) 0
         (%tool-executor-success-count executor) 0
         (%tool-executor-error-count executor) 0
@@ -382,7 +382,7 @@ Return true when a declaration was removed, NIL otherwise."
 
 (defun tool-executor-metrics (executor)
   "Return EXECUTOR's deterministic execution metrics plist."
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (list :executions (%tool-executor-execution-count executor)
         :successes (%tool-executor-success-count executor)
         :errors (%tool-executor-error-count executor)
@@ -393,7 +393,7 @@ Return true when a declaration was removed, NIL otherwise."
         :retries (%tool-executor-retry-count executor)))
 
 (defun %tool-executor-record-metric (executor metric)
-  (check-type executor <tool-executor>)
+  (check-type executor tool-executor)
   (case metric
     (:execution (incf (%tool-executor-execution-count executor)))
     (:success (incf (%tool-executor-success-count executor)))

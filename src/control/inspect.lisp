@@ -52,11 +52,11 @@
                 :condition (%condition-text (agent-step-condition step))
                 :condition-type (%condition-type (agent-step-condition step)))))
     (cond
-      ((typep step '<model-step>)
+      ((typep step 'model-step)
        (append base
                (list :request (%request-data (model-step-request step))
                      :response (%response-data (model-step-response step)))))
-      ((typep step '<tool-step>)
+      ((typep step 'tool-step)
        (let ((call (tool-step-tool-call step)))
          (append base
                  (list :tool-call-id (tool-call-id call)
@@ -106,7 +106,7 @@ NIL. Selecting an unknown kernel signals UNKNOWN-CONTROL-ENTRY."
   (let ((plane (%ensure-control-plane plane)))
     (multiple-value-bind (kernel actual-id)
         (%lookup-control-entry plane :kernel kernel-id)
-      (let ((snapshot (kernel-snapshot kernel)))
+      (let ((snapshot (make-kernel-snapshot kernel)))
         (list :id actual-id
               :state (kernel-snapshot-state snapshot)
               :start-order (copy-list (kernel-snapshot-start-order snapshot))
@@ -275,7 +275,7 @@ When AGENT-ID is NIL the first registered agent is selected."
                   (princ-to-string (agent-step-condition step))
                   (prin1-to-string (type-of (agent-step-condition step)))))
         (cond
-          ((typep step '<model-step>)
+          ((typep step 'model-step)
            (let ((request (model-step-request step))
                  (response (model-step-response step)))
              (when request
@@ -288,7 +288,7 @@ When AGENT-ID is NIL the first registered agent is selected."
                (format stream " response=~S finish=~S"
                        (message-content (completion-response-message response))
                        (completion-response-finish-reason response)))))
-          ((typep step '<tool-step>)
+          ((typep step 'tool-step)
            (let ((call (tool-step-tool-call step)))
              (format stream " tool=~S id=~S args=~S result=~S"
                      (tool-call-name call)

@@ -2,7 +2,7 @@
 
 ;;; Control plane registries
 
-(defclass <control-plane> ()
+(defclass control-plane ()
   ((kernels :initform (make-hash-table :test #'equal)
             :reader %control-plane-kernels)
    (kernel-order :initform '()
@@ -21,11 +21,11 @@ Control planes hold no global state themselves; an optional default plane is
 only used when command callers omit an explicit plane."))
 
 (defun make-control-plane ()
-  "Create an empty <CONTROL-PLANE>."
-  (make-instance '<control-plane>))
+  "Create an empty CONTROL-PLANE."
+  (make-instance 'control-plane))
 
 (defvar *control-plane* nil
-  "Optional default <CONTROL-PLANE> used by Emacs/SLY control commands.
+  "Optional default CONTROL-PLANE used by Emacs/SLY control commands.
 
 Bind or set this explicitly in the Lisp image; core modules never read it.")
 
@@ -36,12 +36,12 @@ Bind or set this explicitly in the Lisp image; core modules never read it.")
 
 (defun install-control-plane (plane)
   "Install PLANE as the default control plane and return PLANE."
-  (check-type plane <control-plane>)
+  (check-type plane control-plane)
   (setf *control-plane* plane))
 
 (defun %ensure-control-plane (plane)
   (let ((effective (or plane (default-control-plane))))
-    (check-type effective <control-plane>)
+    (check-type effective control-plane)
     effective))
 
 (defun %valid-control-id-p (id)
@@ -132,7 +132,7 @@ Bind or set this explicitly in the Lisp image; core modules never read it.")
 
 (defun control-kernel-register (plane id kernel)
   "Register KERNEL under ID in PLANE and return KERNEL."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (%control-register plane :kernel id kernel))
 
 (defun control-kernel-find (plane id)
@@ -151,7 +151,7 @@ Bind or set this explicitly in the Lisp image; core modules never read it.")
 
 (defun control-agent-register (plane id agent)
   "Register AGENT under ID in PLANE and return AGENT."
-  (check-type agent <agent>)
+  (check-type agent agent)
   (%control-register plane :agent id agent))
 
 (defun control-agent-find (plane id)
@@ -170,7 +170,7 @@ Bind or set this explicitly in the Lisp image; core modules never read it.")
 
 (defun control-store-register (plane id store)
   "Register session STORE under ID in PLANE and return STORE."
-  (check-type store <session-store>)
+  (check-type store session-store)
   (%control-register plane :session-store id store))
 
 (defun control-store-find (plane id)

@@ -11,7 +11,7 @@
       (platform-sync-directory (current-platform) directory)
     (error () nil)))
 
-(defclass <file-session-backend> (<session-backend>)
+(defclass file-session-backend (session-backend)
   ((directory :initarg :directory
               :reader file-session-backend-directory)
    (checksum-p :initarg :checksum-p
@@ -29,7 +29,7 @@ new generation and resets the journal header."))
   (unless (member checksum-p '(t nil))
     (error 'invalid-session-store
            :reason (format nil "Checksum flag must be T or NIL, got ~S." checksum-p)))
-  (make-instance '<file-session-backend>
+  (make-instance 'file-session-backend
                  :directory (%canonical-store-directory directory)
                  :checksum-p checksum-p))
 
@@ -297,7 +297,7 @@ new generation and resets the journal header."))
             :torn-tail-p nil
             :legacy-p t))))
 
-(defmethod %backend-load ((backend <file-session-backend>) session-id &key
+(defmethod %backend-load ((backend file-session-backend) session-id &key
                           truncate-torn-tail)
   (%validate-session-id session-id)
   (let ((generation-files (%generation-files backend session-id)))
@@ -330,7 +330,7 @@ new generation and resets the journal header."))
                       :torn-tail-p torn-tail-p
                       :legacy-p nil))))))))
 
-(defmethod %backend-append-events ((backend <file-session-backend>) session-id
+(defmethod %backend-append-events ((backend file-session-backend) session-id
                                    generation events)
   (%validate-session-id session-id)
   (check-type events list)
@@ -363,7 +363,7 @@ new generation and resets the journal header."))
        (incf (%backend-append-count backend))
        events))))
 
-(defmethod %backend-sync ((backend <file-session-backend>) session-id generation)
+(defmethod %backend-sync ((backend file-session-backend) session-id generation)
   (declare (ignore generation))
   (let ((journal (%file-journal-path backend session-id)))
     (%call-store-io
@@ -374,7 +374,7 @@ new generation and resets the journal header."))
        (incf (%backend-sync-count backend))
        t))))
 
-(defmethod %backend-materialize-generation ((backend <file-session-backend>)
+(defmethod %backend-materialize-generation ((backend file-session-backend)
                                              session-id metadata base-generation events)
   (%validate-session-id session-id)
   (%validate-session-metadata metadata)
@@ -397,7 +397,7 @@ new generation and resets the journal header."))
     (incf (%backend-materialization-count backend))
     new-generation))
 
-(defmethod session-backend-ids ((backend <file-session-backend>))
+(defmethod session-backend-ids ((backend file-session-backend))
   (let* ((directory (%file-directory backend))
          (probe (probe-file directory))
          (ids (make-hash-table :test #'equal)))
@@ -428,7 +428,7 @@ new generation and resets the journal header."))
   (or (probe-file (%file-legacy-path backend session-id))
       (probe-file (%file-session-directory backend session-id))))
 
-(defmethod session-backend-delete ((backend <file-session-backend>) session-id)
+(defmethod session-backend-delete ((backend file-session-backend) session-id)
   (%validate-session-id session-id)
   (when (%backend-write-locked-p backend session-id)
     (error 'session-write-locked :session-id session-id))

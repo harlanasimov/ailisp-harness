@@ -18,24 +18,24 @@
 
 (defun %selection-context-security-manager (context)
   (let ((manager (getf context :security-manager)))
-    (when (and manager (not (typep manager '<security-manager>)))
+    (when (and manager (not (typep manager 'security-manager)))
       (%selection-invalid
-       (format nil "Coordination :SECURITY-MANAGER must be NIL or <SECURITY-MANAGER>, got ~S."
+       (format nil "Coordination :SECURITY-MANAGER must be NIL or SECURITY-MANAGER, got ~S."
                manager)))
     manager))
 
 (defun %selection-context-principal (context)
   (let ((principal (or (getf context :principal)
                        (getf context :security-principal))))
-    (when (and principal (not (typep principal '<security-principal>)))
+    (when (and principal (not (typep principal 'security-principal)))
       (%selection-invalid
-       (format nil "Coordination :PRINCIPAL must be NIL or <SECURITY-PRINCIPAL>, got ~S."
+       (format nil "Coordination :PRINCIPAL must be NIL or SECURITY-PRINCIPAL, got ~S."
                principal)))
     principal))
 
 (defun %selection-task-data (task)
   (cond
-    ((typep task '<task-record>)
+    ((typep task 'task-record)
      (let ((metadata (task-metadata task)))
        (list :id (task-id task)
              :title (task-title task)
@@ -62,18 +62,18 @@
                                                context metadata)
   "Evaluate Security Manager policy for selecting AGENT-ID for TASK.
 
-Returns NIL when no security manager is supplied, otherwise a <POLICY-DECISION>.
+Returns NIL when no security manager is supplied, otherwise a POLICY-DECISION.
 The default action is :AGENT-DISPATCH with AGENT-ID as the resource and task
 metadata included in the security request metadata."
   (%selection-validate-id agent-id "Agent selection security agent-id")
   (when (and security-manager
-             (not (typep security-manager '<security-manager>)))
+             (not (typep security-manager 'security-manager)))
     (%selection-invalid
-     (format nil "Security manager must be NIL or <SECURITY-MANAGER>, got ~S."
+     (format nil "Security manager must be NIL or SECURITY-MANAGER, got ~S."
              security-manager)))
-  (when (and principal (not (typep principal '<security-principal>)))
+  (when (and principal (not (typep principal 'security-principal)))
     (%selection-invalid
-     (format nil "Security principal must be NIL or <SECURITY-PRINCIPAL>, got ~S."
+     (format nil "Security principal must be NIL or SECURITY-PRINCIPAL, got ~S."
              principal)))
   (when (and metadata (not (%plist-p metadata)))
     (%selection-invalid
@@ -130,7 +130,7 @@ metadata included in the security request metadata."
 
 ;;; Execution budget feedback
 
-(defclass <coordination-budget-feedback> ()
+(defclass coordination-budget-feedback ()
   ((entries :initform (make-hash-table :test #'equal)
             :reader %feedback-entries)
    (order :initform '() :accessor %feedback-order)
@@ -178,7 +178,7 @@ metadata included in the security request metadata."
               description limits)))))
 
 (defun make-coordination-budget-feedback (&key limits)
-  "Create a <COORDINATION-BUDGET-FEEDBACK>.
+  "Create a COORDINATION-BUDGET-FEEDBACK.
 
 LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
 :TOKENS N), or a non-negative integer interpreted as a :TURNS limit."
@@ -186,7 +186,7 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
     (%selection-invalid
      (format nil "Feedback limits must be a plist mapping agent ids to budgets, got ~S."
              limits)))
-  (let ((feedback (make-instance '<coordination-budget-feedback>)))
+  (let ((feedback (make-instance 'coordination-budget-feedback)))
     (loop for (agent-id agent-limits) on limits by #'cddr
           do (%selection-validate-id agent-id "Feedback agent id")
              (let ((normalized (%selection-normalize-agent-limits
@@ -232,15 +232,15 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
   (let ((ledger (or (getf context :execution-ledger)
                     (getf context :execution-usage-ledger))))
     (when (and ledger
-               (not (typep ledger '<execution-usage-ledger>)))
+               (not (typep ledger 'execution-usage-ledger)))
       (%selection-invalid
-       (format nil "Coordination execution ledger must be NIL or an <EXECUTION-USAGE-LEDGER>, got ~S."
+       (format nil "Coordination execution ledger must be NIL or an EXECUTION-USAGE-LEDGER, got ~S."
                ledger)))
     ledger))
 
 (defun coordination-budget-feedback-agent-usage (feedback agent-id)
   "Return a portable usage plist for AGENT-ID in FEEDBACK."
-  (check-type feedback <coordination-budget-feedback>)
+  (check-type feedback coordination-budget-feedback)
   (%selection-validate-id agent-id "Feedback agent id")
   (with-lock ((%feedback-lock feedback))
     (let ((entry (%feedback-entry-locked feedback agent-id)))
@@ -249,7 +249,7 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
 
 (defun coordination-budget-feedback-agent-load (feedback agent-id)
   "Return the recorded execution load for AGENT-ID in FEEDBACK."
-  (check-type feedback <coordination-budget-feedback>)
+  (check-type feedback coordination-budget-feedback)
   (%selection-validate-id agent-id "Feedback agent id")
   (with-lock ((%feedback-lock feedback))
     (let ((entry (%feedback-entry-locked feedback agent-id)))
@@ -257,7 +257,7 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
 
 (defun coordination-budget-feedback-exhausted-p (feedback agent-id)
   "Return true when AGENT-ID has reached any configured feedback budget."
-  (check-type feedback <coordination-budget-feedback>)
+  (check-type feedback coordination-budget-feedback)
   (%selection-validate-id agent-id "Feedback agent id")
   (with-lock ((%feedback-lock feedback))
     (let ((entry (%feedback-entry-locked feedback agent-id)))
@@ -271,7 +271,7 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
 (defun coordination-budget-feedback-record-usage (feedback agent-id usage
                                                   &key (load-delta 1))
   "Record execution USAGE for AGENT-ID and increment its load; return usage data."
-  (check-type feedback <coordination-budget-feedback>)
+  (check-type feedback coordination-budget-feedback)
   (%selection-validate-id agent-id "Feedback agent id")
   (unless (and (integerp load-delta) (>= load-delta 0))
     (%selection-invalid
@@ -297,7 +297,7 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
 
 (defun coordination-budget-feedback-snapshot (feedback)
   "Return a deterministic portable snapshot of FEEDBACK."
-  (check-type feedback <coordination-budget-feedback>)
+  (check-type feedback coordination-budget-feedback)
   (with-lock ((%feedback-lock feedback))
     (mapcar (lambda (agent-id)
               (let ((entry (%feedback-entry-locked feedback agent-id)))
@@ -321,8 +321,8 @@ LIMITS maps agent ids to per-agent budgets as a plist (:TURNS N :TOOL-CALLS N
 
 Tracks a per-feedback cursor so repeated synchronization is idempotent. Returns
 the updated feedback usage entry for AGENT-ID (or NIL when none exists)."
-  (check-type feedback <coordination-budget-feedback>)
-  (check-type ledger <execution-usage-ledger>)
+  (check-type feedback coordination-budget-feedback)
+  (check-type ledger execution-usage-ledger)
   (%selection-validate-id agent-id "Feedback agent id")
   (let* ((cursor-key (list :ledger agent-id backend-id))
          (cursor 0))
@@ -352,8 +352,8 @@ the updated feedback usage entry for AGENT-ID (or NIL when none exists)."
 
 (defun coordination-budget-feedback-record-execution-result (feedback agent-id result
                                                                &key (load-delta 1))
-  "Record usage from an <EXECUTION-RESULT> into FEEDBACK for AGENT-ID."
-  (check-type feedback <coordination-budget-feedback>)
+  "Record usage from an EXECUTION-RESULT into FEEDBACK for AGENT-ID."
+  (check-type feedback coordination-budget-feedback)
   (%selection-validate-id agent-id "Feedback agent id")
   (let* ((usage (execution-result-usage result :include-execution t))
          (budget-usage
@@ -365,8 +365,8 @@ the updated feedback usage entry for AGENT-ID (or NIL when none exists)."
 
 (defun %selection-clone-feedback (feedback)
   "Return a thread-safe copy of FEEDBACK for planning-time selection prediction."
-  (check-type feedback <coordination-budget-feedback>)
-  (let ((copy (make-instance '<coordination-budget-feedback>)))
+  (check-type feedback coordination-budget-feedback)
+  (let ((copy (make-instance 'coordination-budget-feedback)))
     (with-lock ((%feedback-lock feedback))
       (dolist (agent-id (copy-list (%feedback-order feedback)))
         (let ((entry (%feedback-entry-locked feedback agent-id)))
@@ -383,9 +383,9 @@ the updated feedback usage entry for AGENT-ID (or NIL when none exists)."
   (let ((feedback (or (getf context :budget-feedback)
                       (getf context :coordination-budget-feedback))))
     (when (and feedback
-               (not (typep feedback '<coordination-budget-feedback>)))
+               (not (typep feedback 'coordination-budget-feedback)))
       (%selection-invalid
-       (format nil "Coordination :BUDGET-FEEDBACK must be NIL or <COORDINATION-BUDGET-FEEDBACK>, got ~S."
+       (format nil "Coordination :BUDGET-FEEDBACK must be NIL or COORDINATION-BUDGET-FEEDBACK, got ~S."
                feedback)))
     feedback))
 
@@ -405,9 +405,9 @@ the updated feedback usage entry for AGENT-ID (or NIL when none exists)."
 (defun %selection-root-budget (context)
   (let ((budget (or (getf context :budget)
                     (getf context :orchestration-budget))))
-    (when (and budget (not (typep budget '<orchestration-budget>)))
+    (when (and budget (not (typep budget 'orchestration-budget)))
       (%selection-invalid
-       (format nil "Coordination budget must be NIL or <ORCHESTRATION-BUDGET>, got ~S."
+       (format nil "Coordination budget must be NIL or ORCHESTRATION-BUDGET, got ~S."
                budget)))
     budget))
 
@@ -438,7 +438,7 @@ the updated feedback usage entry for AGENT-ID (or NIL when none exists)."
 
 (defun coordination-result-usage (result)
   "Extract normalized execution usage (:TURNS :TOOL-CALLS :TOKENS) from RESULT."
-  (check-type result <agent-result>)
+  (check-type result agent-result)
   (let* ((metadata (agent-result-metadata result))
          (provenance (agent-result-provenance result))
          (usage-sources
@@ -511,7 +511,7 @@ the updated feedback usage entry for AGENT-ID (or NIL when none exists)."
 
 (defun coordination-result-budget-exceeded-p (result)
   "Return true when RESULT records an orchestration budget failure."
-  (and (typep result '<agent-result>)
+  (and (typep result 'agent-result)
        (let ((metadata (agent-result-metadata result)))
          (or (getf metadata :budget-exceeded-p)
              (getf metadata :coordination-budget-exceeded)

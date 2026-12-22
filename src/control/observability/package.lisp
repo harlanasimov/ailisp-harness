@@ -4,8 +4,8 @@
                 #:harness-error
                 #:+ailisp-harness-version+)
   (:import-from #:ailh-session
-                #:<session-log>
-                #:<session-handle>
+                #:session-log
+                #:session-handle
                 #:session-log-events
                 #:session-handle-log
                 #:session-handle-id
@@ -19,12 +19,12 @@
                 #:make-json-array
                 #:json-encode)
   (:import-from #:ailh-transport
-                #:<http-transport>
-                #:<curl-http-transport>
+                #:http-transport
+                #:curl-http-transport
                 #:make-curl-http-transport
                 #:http-transport-send
                 #:make-http-request
-                #:<http-response>
+                #:http-response
                 #:http-response-status
                 #:http-response-body
                 #:http-transport-error)
@@ -35,11 +35,11 @@
                 #:find-event-handler
                 #:dispatch-event-handlers)
   (:import-from #:ailh-telemetry
-                #:<telemetry-span>
+                #:telemetry-span
                 #:telemetry-span-data
-                #:<telemetry-metric>
+                #:telemetry-metric
                 #:telemetry-metric-data
-                #:<telemetry-log>
+                #:telemetry-log
                 #:telemetry-log-data
                 #:initialize-telemetry-exporter
                 #:export-telemetry-spans
@@ -54,7 +54,7 @@
    #:invalid-otlp-config
    #:otlp-export-error
    #:otlp-export-error-status
-   #:<otlp-exporter>
+   #:otlp-exporter
    #:make-otlp-exporter
    #:otlp-exporter-endpoint
    #:otlp-exporter-service-name
@@ -78,7 +78,7 @@
    #:otlp-export-session-metrics
    #:otlp-export-session-handle-traces
    #:otlp-export-session-handle-metrics
-   #:<otlp-telemetry-exporter>
+   #:otlp-telemetry-exporter
    #:make-otlp-telemetry-exporter
    #:otlp-telemetry-exporter-exporter
    #:otlp-telemetry-span-payload

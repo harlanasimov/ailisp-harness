@@ -16,7 +16,7 @@
 (defgeneric mcp-authorization-description (provider)
   (:documentation "Return a safe configuration plist for PROVIDER without secret values."))
 
-(defclass <mcp-authorization-provider> ()
+(defclass mcp-authorization-provider ()
   ((server-id :initarg :server-id :initform nil :reader %mcp-auth-server-id)
    (configuration :initarg :configuration :reader %mcp-auth-configuration-slot)
    (getenv :initarg :getenv :initform #'uiop:getenv :reader %mcp-auth-getenv))
@@ -24,7 +24,7 @@
 
 (defun mcp-authorization-configuration (provider)
   "Return PROVIDER's normalized safe authorization configuration plist."
-  (check-type provider <mcp-authorization-provider>)
+  (check-type provider mcp-authorization-provider)
   (copy-tree (%mcp-auth-configuration-slot provider)))
 
 (defun %mcp-env-var-name-p (value)
@@ -37,7 +37,7 @@
 
 (defun %mcp-auth-error (provider format-control &rest arguments)
   (error 'mcp-authorization-error
-         :server-id (and (typep provider '<mcp-authorization-provider>)
+         :server-id (and (typep provider 'mcp-authorization-provider)
                          (%mcp-auth-server-id provider))
          :reason (apply #'format nil format-control arguments)))
 
@@ -149,18 +149,18 @@
       (%mcp-auth-error provider "MCP authorization value from ~A is malformed." variable))
     value))
 
-(defclass <mcp-bearer-authorization-provider> (<mcp-authorization-provider>)
+(defclass mcp-bearer-authorization-provider (mcp-authorization-provider)
   ()
   (:documentation "Static bearer token resolved from an environment variable."))
 
-(defmethod mcp-authorization-description ((provider <mcp-bearer-authorization-provider>))
+(defmethod mcp-authorization-description ((provider mcp-bearer-authorization-provider))
   (mcp-authorization-configuration provider))
 
-(defmethod mcp-authorization-invalidate ((provider <mcp-bearer-authorization-provider>))
+(defmethod mcp-authorization-invalidate ((provider mcp-bearer-authorization-provider))
   (declare (ignore provider))
   nil)
 
-(defmethod mcp-authorization-headers ((provider <mcp-bearer-authorization-provider>))
+(defmethod mcp-authorization-headers ((provider mcp-bearer-authorization-provider))
   (let* ((configuration (mcp-authorization-configuration provider))
          (token-env (getf configuration :token-env))
          (token (%mcp-auth-resolve-env provider token-env)))
@@ -170,7 +170,7 @@
   (format nil "Basic ~A"
           (%base64-encode-string (format nil "~A:~A" client-id (or client-secret "")))))
 
-(defclass <mcp-oauth-authorization-provider> (<mcp-authorization-provider>)
+(defclass mcp-oauth-authorization-provider (mcp-authorization-provider)
   ((http-transport :initarg :http-transport :initform nil
                    :accessor %mcp-oauth-http-transport)
    (token :initform nil :accessor %mcp-oauth-token)
@@ -183,10 +183,10 @@
   `(with-lock ((%mcp-oauth-mutex ,provider))
      ,@body))
 
-(defmethod mcp-authorization-description ((provider <mcp-oauth-authorization-provider>))
+(defmethod mcp-authorization-description ((provider mcp-oauth-authorization-provider))
   (mcp-authorization-configuration provider))
 
-(defmethod mcp-authorization-invalidate ((provider <mcp-oauth-authorization-provider>))
+(defmethod mcp-authorization-invalidate ((provider mcp-oauth-authorization-provider))
   (%with-mcp-oauth-lock (provider)
     (setf (%mcp-oauth-token provider) nil
           (%mcp-oauth-expires-at provider) nil))
@@ -310,7 +310,7 @@
           (%mcp-oauth-request-token provider)
           (%mcp-oauth-token provider)))))
 
-(defmethod mcp-authorization-headers ((provider <mcp-oauth-authorization-provider>))
+(defmethod mcp-authorization-headers ((provider mcp-oauth-authorization-provider))
   (%with-mcp-oauth-lock (provider)
     (list (cons "Authorization"
                 (format nil "Bearer ~A" (%mcp-oauth-ensure-token provider nil))))))
@@ -320,9 +320,9 @@
   (unless (or (null configuration) (listp configuration))
     (error 'invalid-integration-config
            :reason "MCP authorization configuration must be NIL or a normalized plist."))
-  (when (and http-transport (not (typep http-transport '<http-transport>)))
+  (when (and http-transport (not (typep http-transport 'http-transport)))
     (error 'invalid-integration-config
-           :reason "MCP authorization :HTTP-TRANSPORT must be NIL or an <HTTP-TRANSPORT>."))
+           :reason "MCP authorization :HTTP-TRANSPORT must be NIL or an HTTP-TRANSPORT."))
   (when (and getenv (not (functionp getenv)))
     (error 'invalid-integration-config
            :reason "MCP authorization :GETENV must be NIL or a function."))
@@ -330,12 +330,12 @@
     (when normalized
       (ecase (getf normalized :type)
         (:bearer
-         (make-instance '<mcp-bearer-authorization-provider>
+         (make-instance 'mcp-bearer-authorization-provider
                         :server-id server-id
                         :configuration normalized
                         :getenv (or getenv #'uiop:getenv)))
         ((:oauth-client-credentials :oauth-refresh)
-         (make-instance '<mcp-oauth-authorization-provider>
+         (make-instance 'mcp-oauth-authorization-provider
                         :server-id server-id
                         :configuration normalized
                         :http-transport http-transport

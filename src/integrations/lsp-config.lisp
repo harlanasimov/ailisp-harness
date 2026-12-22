@@ -2,7 +2,7 @@
 
 ;;; LSP server configuration and Content-Length JSON-RPC client
 
-(defclass <lsp-server-config> ()
+(defclass lsp-server-config ()
   ((id :initarg :id :reader lsp-server-config-id)
    (command :initarg :command :reader lsp-server-config-command)
    (arguments :initarg :arguments :initform '() :reader lsp-server-config-arguments)
@@ -17,7 +17,7 @@
 (defun make-lsp-server-config (&key id command arguments environment working-directory
                                     (language-id "plaintext") workspace-roots
                                     (timeout +integration-default-timeout+))
-  "Create and validate an <LSP-SERVER-CONFIG>."
+  "Create and validate an LSP-SERVER-CONFIG."
   (validate-config-plist
    (default-config-schema-registry) :lsp-server
    (list :id id
@@ -54,7 +54,7 @@
                               (%validate-string-list workspace-roots
                                                      "LSP workspace roots"))
                       (list directory))))
-      (make-instance '<lsp-server-config>
+      (make-instance 'lsp-server-config
                      :id normalized-id
                      :command (namestring command-path)
                      :arguments args
@@ -64,7 +64,7 @@
                      :workspace-roots roots
                      :timeout normalized-timeout))))
 
-(defclass <lsp-client> ()
+(defclass lsp-client ()
   ((config :initarg :config :reader %lsp-client-config)
    (process :initform nil :accessor %lsp-client-process)
    (closed-p :initform nil :accessor %lsp-client-closed-p)
@@ -78,13 +78,14 @@
   (:documentation "LSP JSON-RPC client over a local Content-Length framed subprocess."))
 
 (defun make-lsp-client (config)
-  "Create an <LSP-CLIENT> for CONFIG."
-  (check-type config <lsp-server-config>)
-  (make-instance '<lsp-client>
+  "Create an LSP-CLIENT for CONFIG."
+  (check-type config lsp-server-config)
+  (make-instance 'lsp-client
                  :config config))
 
 (defun lsp-client-initialized-p (client)
-  (check-type client <lsp-client>)
+  "Return true when LSP CLIENT completed initialization."
+  (check-type client lsp-client)
   (%lsp-client-initialized-p-slot client))
 
 (defun %lsp-server-id (client)
@@ -122,7 +123,7 @@
 
 (defun lsp-client-connect (client)
   "Launch CLIENT's configured language server process if not already running."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (when (%lsp-client-closed-p client)
     (error 'lsp-transport-error
            :server-id (%lsp-server-id client)
@@ -144,7 +145,7 @@
 
 (defun lsp-client-close (client)
   "Shut down and close CLIENT's language server process."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (when (%lsp-client-process client)
     (when (and (%lsp-client-initialized-p-slot client)
                (integration-process-alive-p (%lsp-client-process client)))
@@ -184,7 +185,7 @@
     ((json-object-p value) value)
     ((and (%plist-p value)
           (loop for (key nil) on value by #'cddr always (symbolp key)))
-     (%data->json value))
+     (%data-to-json value))
     (t (%data-error "~A must be a JSON object or property list, got ~S." context value))))
 
 (defun %lsp-write-message (client object &key deadline cancellation-token)
@@ -213,7 +214,7 @@
             :server-id (%lsp-server-id client)
             :code code-value
             :message message-value
-            :data (%json->data data-value)
+            :data (%json-to-data data-value)
             :reason (format nil "JSON-RPC error ~D: ~A" code-value message-value))))
 
 (defun %lsp-send-cancel (client request-id &optional reason)
@@ -265,7 +266,7 @@
      (mapcar (lambda (root)
                (let ((name (pathname-name root)))
                  (make-json-object
-                  (list (cons "uri" (%pathname->file-uri root))
+                  (list (cons "uri" (%pathname-to-file-uri root))
                         (cons "name" (if name (namestring name) "workspace"))))))
              roots))))
 
@@ -368,7 +369,7 @@
 (defun lsp-client-request (client method params &key cancellation-token timeout
                                                          apply-edit-handler)
   "Send one JSON-RPC request to CLIENT and return its decoded result value."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (call-with-telemetry-span
    "lsp.request" :client
    (lambda ()
@@ -387,7 +388,7 @@
 
 (defun lsp-client-notify (client method params &key cancellation-token timeout)
   "Send one JSON-RPC notification to CLIENT."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (unless (and (stringp method) (plusp (length method)))
     (error 'lsp-protocol-error
            :server-id (%lsp-server-id client)

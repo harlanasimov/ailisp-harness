@@ -31,7 +31,7 @@
 
 ;;; Worker identity and registry
 
-(defclass <remote-worker> ()
+(defclass remote-worker ()
   ((id :initarg :id
        :reader remote-worker-id)
    (certificate-fingerprint :initarg :certificate-fingerprint
@@ -72,7 +72,7 @@
                                 (software-version +ailisp-harness-version+)
                                 (health-status :healthy)
                                 authenticated-p endpoint metadata)
-  "Create a validated <REMOTE-WORKER>.
+  "Create a validated REMOTE-WORKER.
 
 Registration requires AUTHENTICATED-P true and a non-empty certificate
 fingerprint; missing/string-only claims are not trusted."
@@ -114,7 +114,7 @@ fingerprint; missing/string-only claims are not trusted."
     (%remote-invalid-worker "Remote worker endpoint must be NIL or a string."))
   (unless (or (null metadata) (%proper-plist-p metadata))
     (%remote-invalid-worker "Remote worker metadata must be NIL or a property list."))
-  (make-instance '<remote-worker>
+  (make-instance 'remote-worker
                  :id id
                  :certificate-fingerprint certificate-fingerprint
                  :runtime-id runtime-id
@@ -132,7 +132,7 @@ fingerprint; missing/string-only claims are not trusted."
 (defgeneric worker-health (worker)
   (:documentation "Return a health plist for a remote WORKER."))
 
-(defmethod worker-health ((worker <remote-worker>))
+(defmethod worker-health ((worker remote-worker))
   (list :worker-id (remote-worker-id worker)
         :status (remote-worker-health-status worker)
         :healthy-p (eq (remote-worker-health-status worker) :healthy)
@@ -142,7 +142,7 @@ fingerprint; missing/string-only claims are not trusted."
 (defgeneric worker-capabilities (worker)
   (:documentation "Return a capability/identity plist for a remote WORKER."))
 
-(defmethod worker-capabilities ((worker <remote-worker>))
+(defmethod worker-capabilities ((worker remote-worker))
   (list :worker-id (remote-worker-id worker)
         :runtime-id (remote-worker-runtime-id worker)
         :operations (if (listp (remote-worker-operations worker))
@@ -158,14 +158,14 @@ fingerprint; missing/string-only claims are not trusted."
 
 (defun worker-supports-operation-p (worker operation)
   "Return true when WORKER supports OPERATION."
-  (check-type worker <remote-worker>)
+  (check-type worker remote-worker)
   (let ((operations (remote-worker-operations worker)))
     (or (eq operations :all)
         (member operation operations :test #'eq))))
 
 (defun worker-supports-profile-p (worker profile-id)
   "Return true when WORKER supports PROFILE-ID (NIL means no restriction)."
-  (check-type worker <remote-worker>)
+  (check-type worker remote-worker)
   (let ((profiles (remote-worker-supported-profiles worker)))
     (or (null profile-id)
         (eq profiles :all)
@@ -173,13 +173,13 @@ fingerprint; missing/string-only claims are not trusted."
 
 (defun worker-has-capacity-p (worker limits)
   "Return true when WORKER's resource capacity covers normalized LIMITS."
-  (check-type worker <remote-worker>)
+  (check-type worker remote-worker)
   (let ((capacity (remote-worker-resource-capacity worker)))
     (loop for (resource limit) on limits by #'cddr
           always (let ((available (getf capacity resource :missing)))
                    (and (realp available) (<= limit available))))))
 
-(defclass <worker-registry> ()
+(defclass worker-registry ()
   ((workers :initform (make-hash-table :test #'equal)
             :reader %worker-registry-workers)
    (order :initform nil
@@ -189,14 +189,14 @@ fingerprint; missing/string-only claims are not trusted."
   (:documentation "Registry of authenticated remote workers."))
 
 (defun make-worker-registry ()
-  "Create an empty <WORKER-REGISTRY>."
-  (make-instance '<worker-registry>))
+  "Create an empty WORKER-REGISTRY."
+  (make-instance 'worker-registry))
 
 (defgeneric register-worker (registry worker)
   (:documentation "Register an authenticated WORKER in REGISTRY."))
 
-(defmethod register-worker ((registry <worker-registry>) worker)
-  (check-type worker <remote-worker>)
+(defmethod register-worker ((registry worker-registry) worker)
+  (check-type worker remote-worker)
   (unless (remote-worker-authenticated-p worker)
     (error 'remote-worker-untrusted
            :worker-id (remote-worker-id worker)
@@ -217,7 +217,7 @@ fingerprint; missing/string-only claims are not trusted."
 (defgeneric unregister-worker (registry worker-id)
   (:documentation "Remove WORKER-ID from REGISTRY and return true when removed."))
 
-(defmethod unregister-worker ((registry <worker-registry>) worker-id)
+(defmethod unregister-worker ((registry worker-registry) worker-id)
   (with-lock ((%worker-registry-lock registry))
     (let ((existing (gethash worker-id (%worker-registry-workers registry))))
       (when existing
@@ -228,13 +228,13 @@ fingerprint; missing/string-only claims are not trusted."
 
 (defun find-remote-worker (registry worker-id)
   "Return WORKER-ID's worker in REGISTRY, or NIL."
-  (check-type registry <worker-registry>)
+  (check-type registry worker-registry)
   (with-lock ((%worker-registry-lock registry))
     (gethash worker-id (%worker-registry-workers registry))))
 
 (defun list-remote-workers (registry)
   "Return all registered workers in registration order."
-  (check-type registry <worker-registry>)
+  (check-type registry worker-registry)
   (with-lock ((%worker-registry-lock registry))
     (loop for id in (%worker-registry-order registry)
           for worker = (gethash id (%worker-registry-workers registry))
@@ -243,7 +243,7 @@ fingerprint; missing/string-only claims are not trusted."
 (defgeneric discover-workers (registry &key capabilities profile healthy-only)
   (:documentation "Return workers matching required CAPABILITIES, PROFILE, and health."))
 
-(defmethod discover-workers ((registry <worker-registry>) &key capabilities profile
+(defmethod discover-workers ((registry worker-registry) &key capabilities profile
                                                               (healthy-only t))
   (let ((required (if (listp capabilities) capabilities (and capabilities (list capabilities)))))
     (loop for worker in (list-remote-workers registry)
@@ -257,7 +257,7 @@ fingerprint; missing/string-only claims are not trusted."
 
 ;;; Remote execution protocol messages
 
-(defclass <remote-execution-message> ()
+(defclass remote-execution-message ()
   ((type :initarg :type
          :reader remote-message-type)
    (protocol-version :initarg :protocol-version
@@ -293,7 +293,7 @@ fingerprint; missing/string-only claims are not trusted."
                                           (sequence 1)
                                           (timestamp (platform-universal-time))
                                           auth-context payload)
-  "Create a validated <REMOTE-EXECUTION-MESSAGE>."
+  "Create a validated REMOTE-EXECUTION-MESSAGE."
   (unless (member type +remote-message-types+ :test #'eq)
     (%remote-protocol-error (format nil "Unknown remote message type ~S." type)
                             :worker-id worker-id :execution-id execution-id))
@@ -325,7 +325,7 @@ fingerprint; missing/string-only claims are not trusted."
   (unless (or (null payload) (%proper-plist-p payload))
     (%remote-protocol-error "Remote message payload must be NIL or a property list."
                             :worker-id worker-id :execution-id execution-id))
-  (make-instance '<remote-execution-message>
+  (make-instance 'remote-execution-message
                  :type type
                  :protocol-version protocol-version
                  :worker-id worker-id
@@ -339,7 +339,7 @@ fingerprint; missing/string-only claims are not trusted."
 
 (defun remote-message-data (message)
   "Return a safe plist representation of MESSAGE."
-  (check-type message <remote-execution-message>)
+  (check-type message remote-execution-message)
   (list :type (remote-message-type message)
         :protocol-version (remote-message-protocol-version message)
         :worker-id (remote-message-worker-id message)
@@ -353,7 +353,7 @@ fingerprint; missing/string-only claims are not trusted."
 
 (defun remote-auth-context (worker)
   "Return the authentication context payload for authenticated WORKER."
-  (check-type worker <remote-worker>)
+  (check-type worker remote-worker)
   (list :certificate-fingerprint (remote-worker-certificate-fingerprint worker)
         :authenticated-p (and (remote-worker-authenticated-p worker) t)
         :runtime-id (remote-worker-runtime-id worker)
@@ -367,7 +367,7 @@ fingerprint; missing/string-only claims are not trusted."
 
 Signals REMOTE-PROTOCOL-ERROR on protocol version, worker/auth mismatch,
 identity mismatch, stale/duplicate sequence, or expired timestamp."
-  (check-type message <remote-execution-message>)
+  (check-type message remote-execution-message)
   (let ((worker-id (remote-message-worker-id message))
         (execution-id (remote-message-execution-id message)))
     (unless (string= (remote-message-protocol-version message)
@@ -377,7 +377,7 @@ identity mismatch, stale/duplicate sequence, or expired timestamp."
                (remote-message-protocol-version message))
        :worker-id worker-id :execution-id execution-id))
     (when worker
-      (check-type worker <remote-worker>)
+      (check-type worker remote-worker)
       (unless (equal (remote-worker-id worker) worker-id)
         (%remote-protocol-error
          (format nil "Message worker-id ~S does not match worker ~S."
@@ -503,7 +503,7 @@ The digest is computed over the canonicalized payload excluding :INTEGRITY."
 
 ;;; Remote execution channel
 
-(defclass <remote-execution-channel> ()
+(defclass remote-execution-channel ()
   ((id :initarg :id
        :initform :remote-channel
        :reader remote-channel-id))
@@ -512,14 +512,14 @@ The digest is computed over the canonicalized payload excluding :INTEGRITY."
 (defgeneric remote-channel-available-p (channel worker)
   (:documentation "Return true when CHANNEL can reach WORKER."))
 
-(defmethod remote-channel-available-p ((channel <remote-execution-channel>) worker)
+(defmethod remote-channel-available-p ((channel remote-execution-channel) worker)
   (declare (ignore channel worker))
   t)
 
 (defgeneric remote-channel-submit (channel message)
   (:documentation "Submit MESSAGE and return the worker response message or plist."))
 
-(defmethod remote-channel-submit ((channel <remote-execution-channel>) message)
+(defmethod remote-channel-submit ((channel remote-execution-channel) message)
   (declare (ignore message))
   (%remote-protocol-error
    (format nil "Remote channel ~S does not implement submit." (remote-channel-id channel))))
@@ -527,25 +527,25 @@ The digest is computed over the canonicalized payload excluding :INTEGRITY."
 (defgeneric remote-channel-status (channel message)
   (:documentation "Request execution status using MESSAGE."))
 
-(defmethod remote-channel-status ((channel <remote-execution-channel>) message)
+(defmethod remote-channel-status ((channel remote-execution-channel) message)
   (declare (ignore channel message))
   nil)
 
 (defgeneric remote-channel-cancel (channel message)
   (:documentation "Request cancellation using MESSAGE."))
 
-(defmethod remote-channel-cancel ((channel <remote-execution-channel>) message)
+(defmethod remote-channel-cancel ((channel remote-execution-channel) message)
   (declare (ignore channel message))
   nil)
 
 (defgeneric remote-channel-terminate (channel message)
   (:documentation "Request termination using MESSAGE."))
 
-(defmethod remote-channel-terminate ((channel <remote-execution-channel>) message)
+(defmethod remote-channel-terminate ((channel remote-execution-channel) message)
   (declare (ignore channel message))
   nil)
 
-(defclass <function-remote-channel> (<remote-execution-channel>)
+(defclass function-remote-channel (remote-execution-channel)
   ((availability-function :initarg :availability-function
                           :initform nil
                           :reader %function-remote-channel-availability)
@@ -580,7 +580,7 @@ Hooks: SUBMIT-FUNCTION `(lambda (channel message))`, STATUS/CANCEL/TERMINATE
       (unless (or (null value) (functionp value))
         (%remote-protocol-error
          (format nil "Remote channel ~A hook must be NIL or a function." (car pair))))))
-  (make-instance '<function-remote-channel>
+  (make-instance 'function-remote-channel
                  :id id
                  :availability-function availability-function
                  :submit-function submit-function
@@ -588,28 +588,28 @@ Hooks: SUBMIT-FUNCTION `(lambda (channel message))`, STATUS/CANCEL/TERMINATE
                  :cancel-function cancel-function
                  :terminate-function terminate-function))
 
-(defmethod remote-channel-available-p ((channel <function-remote-channel>) worker)
+(defmethod remote-channel-available-p ((channel function-remote-channel) worker)
   (let ((hook (%function-remote-channel-availability channel)))
     (if hook (and (funcall hook channel worker) t) t)))
 
-(defmethod remote-channel-submit ((channel <function-remote-channel>) message)
+(defmethod remote-channel-submit ((channel function-remote-channel) message)
   (funcall (%function-remote-channel-submit channel) channel message))
 
-(defmethod remote-channel-status ((channel <function-remote-channel>) message)
+(defmethod remote-channel-status ((channel function-remote-channel) message)
   (let ((hook (%function-remote-channel-status channel)))
     (and hook (funcall hook channel message))))
 
-(defmethod remote-channel-cancel ((channel <function-remote-channel>) message)
+(defmethod remote-channel-cancel ((channel function-remote-channel) message)
   (let ((hook (%function-remote-channel-cancel channel)))
     (and hook (funcall hook channel message))))
 
-(defmethod remote-channel-terminate ((channel <function-remote-channel>) message)
+(defmethod remote-channel-terminate ((channel function-remote-channel) message)
   (let ((hook (%function-remote-channel-terminate channel)))
     (and hook (funcall hook channel message))))
 
 ;;; Remote worker execution backend
 
-(defclass <remote-worker-execution-backend> (<execution-backend>)
+(defclass remote-worker-execution-backend (execution-backend)
   ((registry :initarg :registry
              :reader remote-execution-backend-registry)
    (channel :initarg :channel
@@ -635,13 +635,13 @@ Hooks: SUBMIT-FUNCTION `(lambda (channel message))`, STATUS/CANCEL/TERMINATE
                                                    registry channel
                                                    (max-timestamp-skew nil)
                                                    capabilities configuration)
-  "Create a <REMOTE-WORKER-EXECUTION-BACKEND>.
+  "Create a REMOTE-WORKER-EXECUTION-BACKEND.
 
 The backend declares L5 remote isolation and native resource quota enforcement."
-  (unless (typep registry '<worker-registry>)
-    (%execution-invalid-backend "Remote execution backend requires a <worker-registry>."))
-  (unless (typep channel '<remote-execution-channel>)
-    (%execution-invalid-backend "Remote execution backend requires a <remote-execution-channel>."))
+  (unless (typep registry 'worker-registry)
+    (%execution-invalid-backend "Remote execution backend requires a worker-registry."))
+  (unless (typep channel 'remote-execution-channel)
+    (%execution-invalid-backend "Remote execution backend requires a remote-execution-channel."))
   (when (and max-timestamp-skew
              (not (and (realp max-timestamp-skew) (plusp max-timestamp-skew))))
     (%execution-invalid-backend "Remote backend max-timestamp-skew must be NIL or a positive real."))
@@ -653,7 +653,7 @@ The backend declares L5 remote isolation and native resource quota enforcement."
                         :artifact-transfer t
                         :enforced-resources (copy-list +remote-enforced-resources+))
                   (copy-tree capabilities))))
-    (make-instance '<remote-worker-execution-backend>
+    (make-instance 'remote-worker-execution-backend
                    :id id
                    :name name
                    :registry registry
@@ -662,14 +662,14 @@ The backend declares L5 remote isolation and native resource quota enforcement."
                    :capabilities declared-capabilities
                    :configuration configuration)))
 
-(defmethod backend-isolation-descriptor ((backend <remote-worker-execution-backend>))
+(defmethod backend-isolation-descriptor ((backend remote-worker-execution-backend))
   (append (call-next-method)
           (list :remote-protocol-version +remote-execution-protocol-version+
                 :remote-worker-registry-p t)))
 
 (defun remote-backend-active-executions (backend)
   "Return active remote execution summaries for BACKEND."
-  (check-type backend <remote-worker-execution-backend>)
+  (check-type backend remote-worker-execution-backend)
   (let (result)
     (with-lock ((%remote-backend-lock backend))
       (dolist (execution-id (%remote-backend-active-order backend))
@@ -727,7 +727,7 @@ The backend declares L5 remote isolation and native resource quota enforcement."
                                  "No authenticated healthy remote worker supports the request.")))))))
 
 (defun %coerce-remote-message (value)
-  (if (typep value '<remote-execution-message>)
+  (if (typep value 'remote-execution-message)
       value
       (if (%proper-plist-p value)
           (make-remote-execution-message
@@ -821,7 +821,7 @@ The backend declares L5 remote isolation and native resource quota enforcement."
   (declare (ignore backend))
   (let* ((profile (execution-request-profile request))
          (token (execution-request-capability-token request))
-         (capability (cond ((typep token '<capability>) (capability-data token))
+         (capability (cond ((typep token 'capability) (capability-data token))
                            (token token)
                            (t nil)))
          (limits (execution-isolation-plan-limits plan)))
@@ -899,7 +899,7 @@ The backend declares L5 remote isolation and native resource quota enforcement."
                                  :remote-idempotency-key (getf payload :idempotency-key))
                            (getf payload :metadata)))))))
 
-(defmethod execute ((backend <remote-worker-execution-backend>) request)
+(defmethod execute ((backend remote-worker-execution-backend) request)
   (let* ((execution-id (execution-request-id request))
          (profile (execution-request-profile request))
          (plan (or (execution-request-isolation-plan request)
@@ -945,7 +945,7 @@ The backend declares L5 remote isolation and native resource quota enforcement."
                (error condition)))
         (%remote-backend-unregister-active backend execution-id)))))
 
-(defmethod cancel-execution ((backend <remote-worker-execution-backend>) execution-id
+(defmethod cancel-execution ((backend remote-worker-execution-backend) execution-id
                              &key reason)
   (let ((entry (%remote-backend-active-entry backend execution-id)))
     (when entry
@@ -956,7 +956,7 @@ The backend declares L5 remote isolation and native resource quota enforcement."
           (remote-channel-cancel (remote-execution-backend-channel backend) message)
           t)))))
 
-(defmethod terminate-execution ((backend <remote-worker-execution-backend>) execution-id
+(defmethod terminate-execution ((backend remote-worker-execution-backend) execution-id
                                 &key reason)
   (let ((entry (%remote-backend-active-entry backend execution-id)))
     (when entry
@@ -968,7 +968,7 @@ The backend declares L5 remote isolation and native resource quota enforcement."
           (remote-channel-terminate (remote-execution-backend-channel backend) message)
           t)))))
 
-(defmethod execution-status ((backend <remote-worker-execution-backend>) execution-id)
+(defmethod execution-status ((backend remote-worker-execution-backend) execution-id)
   (let ((entry (%remote-backend-active-entry backend execution-id)))
     (if entry
         (let ((message (%remote-backend-next-message
@@ -979,19 +979,19 @@ The backend declares L5 remote isolation and native resource quota enforcement."
         (let ((seen (%remote-backend-seen-execution backend execution-id)))
           (if seen (getf seen :state) :not-found)))))
 
-(defmethod cleanup-execution ((backend <remote-worker-execution-backend>) execution-id)
+(defmethod cleanup-execution ((backend remote-worker-execution-backend) execution-id)
   (let ((entry (%remote-backend-active-entry backend execution-id)))
     (when entry
       (%remote-backend-unregister-active backend execution-id)
       t)))
 
-(defmethod stop-backend ((backend <remote-worker-execution-backend>))
+(defmethod stop-backend ((backend remote-worker-execution-backend))
   (with-lock ((%remote-backend-lock backend))
     (setf (%remote-backend-active-executions backend)
           (make-hash-table :test #'equal)
           (%remote-backend-active-order backend) nil))
   (call-next-method))
 
-(defmethod dispose-backend ((backend <remote-worker-execution-backend>))
+(defmethod dispose-backend ((backend remote-worker-execution-backend))
   (stop-backend backend)
   (call-next-method))

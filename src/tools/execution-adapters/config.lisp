@@ -76,7 +76,7 @@
 (defparameter +terminal-config-keys+
   (config-schema-domain-keys (default-config-schema-registry) :terminal))
 
-(defclass <terminal-config> ()
+(defclass terminal-config ()
   ((enabled-p :initarg :enabled-p :reader terminal-config-enabled-p)
    (max-sessions :initarg :max-sessions :reader terminal-config-max-sessions)
    (max-buffer-bytes :initarg :max-buffer-bytes
@@ -95,7 +95,7 @@
                                   (default-timeout 2.0)
                                   (default-mode :auto)
                                   shell)
-  "Create and validate a <TERMINAL-CONFIG>."
+  "Create and validate a TERMINAL-CONFIG."
   (let* ((normalized
            (normalize-config-plist
             (default-config-schema-registry) :terminal
@@ -112,7 +112,7 @@
                        (or (%executable-file-p shell-value)
                            (%config-invalid "Terminal shell does not exist: ~S"
                                             shell-value)))))
-    (make-instance '<terminal-config>
+    (make-instance 'terminal-config
                    :enabled-p (getf normalized :enabled)
                    :max-sessions (getf normalized :max-sessions)
                    :max-buffer-bytes (getf normalized :max-buffer-bytes)
@@ -122,7 +122,8 @@
                    :shell shell-path)))
 
 (defun terminal-config-effective-plist (config)
-  (check-type config <terminal-config>)
+  "Return the effective terminal configuration as a plist."
+  (check-type config terminal-config)
   (list :enabled (terminal-config-enabled-p config)
         :max-sessions (terminal-config-max-sessions config)
         :max-buffer-bytes (terminal-config-max-buffer-bytes config)
@@ -140,7 +141,7 @@
 (defparameter +run-code-language-keys+
   (config-schema-domain-keys (default-config-schema-registry) :run-code-language))
 
-(defclass <run-code-config> ()
+(defclass run-code-config ()
   ((enabled-p :initarg :enabled-p :reader run-code-config-enabled-p)
    (max-source-bytes :initarg :max-source-bytes
                      :reader run-code-config-max-source-bytes)
@@ -153,11 +154,13 @@
   (:documentation "Validated configuration for external run_code languages."))
 
 (defun run-code-config-languages (config)
-  (check-type config <run-code-config>)
+  "Return the configured run_code language definitions."
+  (check-type config run-code-config)
   (copy-tree (%run-code-config-languages config)))
 
 (defun run-code-config-language (config name)
-  (check-type config <run-code-config>)
+  "Return the configured run_code language entry for NAME."
+  (check-type config run-code-config)
   (let ((key (cond ((keywordp name) name)
                    ((stringp name)
                     (intern (string-upcase (substitute #\- #\_ name)) :keyword))
@@ -274,7 +277,7 @@
                                   (max-output-bytes 65536)
                                   (default-language :shell)
                                   languages)
-  "Create and validate a <RUN-CODE-CONFIG>."
+  "Create and validate a RUN-CODE-CONFIG."
   (let* ((schema-values
            (normalize-config-plist
             (default-config-schema-registry) :run-code
@@ -292,7 +295,7 @@
                   :key (lambda (entry) (getf entry :name)) :test #'eq)
       (%config-invalid "Run-code default language ~S is not configured."
                        requested-default))
-    (make-instance '<run-code-config>
+    (make-instance 'run-code-config
                    :enabled-p (getf schema-values :enabled)
                    :max-source-bytes (getf schema-values :max-source-bytes)
                    :timeout (getf schema-values :timeout)
@@ -301,7 +304,8 @@
                    :languages normalized-languages)))
 
 (defun run-code-config-effective-plist (config)
-  (check-type config <run-code-config>)
+  "Return the effective run_code configuration as a plist."
+  (check-type config run-code-config)
   (list :enabled (run-code-config-enabled-p config)
         :max-source-bytes (run-code-config-max-source-bytes config)
         :timeout (run-code-config-timeout config)
@@ -319,7 +323,7 @@
 (defparameter +worktree-config-keys+
   (config-schema-domain-keys (default-config-schema-registry) :worktree))
 
-(defclass <worktree-config> ()
+(defclass worktree-config ()
   ((enabled-p :initarg :enabled-p :reader worktree-config-enabled-p)
    (directory :initarg :directory :reader worktree-config-directory)
    (max-worktrees :initarg :max-worktrees :reader worktree-config-max-worktrees)
@@ -331,7 +335,7 @@
                                   (directory ".ailisp-harness/worktrees")
                                   (max-worktrees 8)
                                   git-executable)
-  "Create and validate a <WORKTREE-CONFIG>."
+  "Create and validate a WORKTREE-CONFIG."
   (let* ((normalized
            (normalize-config-plist
             (default-config-schema-registry) :worktree
@@ -346,14 +350,15 @@
                       (%config-invalid "Worktree git executable does not exist: ~S"
                                        git-value))
                   (%find-executable-default "git"))))
-    (make-instance '<worktree-config>
+    (make-instance 'worktree-config
                    :enabled-p (getf normalized :enabled)
                    :directory (getf normalized :directory)
                    :max-worktrees (getf normalized :max-worktrees)
                    :git-executable git)))
 
 (defun worktree-config-effective-plist (config)
-  (check-type config <worktree-config>)
+  "Return the effective worktree configuration as a plist."
+  (check-type config worktree-config)
   (list :enabled (worktree-config-enabled-p config)
         :directory (worktree-config-directory config)
         :max-worktrees (worktree-config-max-worktrees config)

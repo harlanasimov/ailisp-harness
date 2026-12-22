@@ -101,10 +101,10 @@
 (defun lsp-client-did-open (client path &key text language-id version
                                           cancellation-token timeout)
   "Send textDocument/didOpen for PATH and remember the open document."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (let* ((canonical (%canonical-existing-file path "LSP document"))
          (config (%lsp-client-config client))
-         (uri (%pathname->file-uri canonical))
+         (uri (%pathname-to-file-uri canonical))
          (language (or language-id (lsp-server-config-language-id config)))
          (content (%lsp-check-text-bytes (or text (%lsp-read-source-text canonical))
                                          "LSP document text"))
@@ -129,11 +129,11 @@
 (defun lsp-client-did-change (client path &key text version
                                              cancellation-token timeout)
   "Send full-text textDocument/didChange for an open PATH."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (unless (lsp-client-initialized-p client)
     (lsp-client-initialize client))
   (let* ((canonical (%canonical-existing-file path "LSP document"))
-         (uri (%pathname->file-uri canonical))
+         (uri (%pathname-to-file-uri canonical))
          (content (%lsp-check-text-bytes (or text (%lsp-read-source-text canonical))
                                          "LSP document text")))
     (%with-lsp-client-lock (client)
@@ -156,9 +156,9 @@
 
 (defun lsp-client-did-close (client path &key cancellation-token timeout)
   "Send textDocument/didClose for PATH when open."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (let* ((canonical (%canonical-existing-file path "LSP document"))
-         (uri (%pathname->file-uri canonical)))
+         (uri (%pathname-to-file-uri canonical)))
     (%with-lsp-client-lock (client)
       (%with-lsp-errors (client)
         (multiple-value-bind (entry present-p)
@@ -173,7 +173,7 @@
 
 (defun lsp-client-open-documents (client)
   "Return sorted summaries of documents currently synchronized with CLIENT."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%with-lsp-client-lock (client)
     (let ((entries '()))
       (maphash (lambda (uri entry)
@@ -184,9 +184,9 @@
 
 (defun lsp-client-sync-document (client path text &key cancellation-token timeout)
   "Open or update PATH on CLIENT so the server sees TEXT."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (let* ((canonical (%canonical-existing-file path "LSP document"))
-         (uri (%pathname->file-uri canonical))
+         (uri (%pathname-to-file-uri canonical))
          (content (%lsp-check-text-bytes text "LSP document text")))
     (unless (lsp-client-initialized-p client)
       (lsp-client-initialize client))
@@ -212,7 +212,7 @@
 
 (defun %lsp-client-document-version (client path)
   (let* ((canonical (%canonical-existing-file path "LSP document"))
-         (uri (%pathname->file-uri canonical))
+         (uri (%pathname-to-file-uri canonical))
          (entry (gethash uri (%lsp-client-open-documents client))))
     (and entry (getf entry :version))))
 
@@ -286,7 +286,7 @@
   (unless (and (stringp uri) (uiop:string-prefix-p "file://" uri))
     (error 'lsp-edit-error
            :reason (format nil "~A must use a local file:// URI, got ~S." context uri)))
-  (let* ((path (%file-uri->pathname uri))
+  (let* ((path (%file-uri-to-pathname uri))
          (probe (probe-file path)))
     (unless probe
       (error 'lsp-edit-error
@@ -357,7 +357,7 @@
        (list :text-edits (nreverse groups)
              :file-operations (nreverse operations))))))
 
-(defun %lsp-workspace-edit->json (edit)
+(defun %lsp-workspace-edit-to-json (edit)
   (if (null edit)
       :null
       (make-json-object
@@ -435,7 +435,7 @@
                               context character units)))
       (t index))))
 
-(defun %lsp-position->index (text line-starts line character context)
+(defun %lsp-position-to-index (text line-starts line character context)
   (let ((count (length line-starts)))
     (unless (and (integerp line) (>= line 0) (< line count))
       (error 'lsp-edit-error
@@ -451,11 +451,11 @@
          (resolved
            (mapcar
             (lambda (edit)
-              (let ((start (%lsp-position->index text line-starts
+              (let ((start (%lsp-position-to-index text line-starts
                                                  (getf edit :start-line)
                                                  (getf edit :start-character)
                                                  context))
-                    (end (%lsp-position->index text line-starts
+                    (end (%lsp-position-to-index text line-starts
                                                (getf edit :end-line)
                                                (getf edit :end-character)
                                                context)))
@@ -495,7 +495,7 @@
     (let* ((params
              (make-json-object
               (list (cons "textDocument"
-                          (make-json-object (list (cons "uri" (%pathname->file-uri canonical)))))
+                          (make-json-object (list (cons "uri" (%pathname-to-file-uri canonical)))))
                     (cons "options"
                           (make-json-object (list (cons "tabSize" tab-size)
                                                   (cons "insertSpaces"
@@ -508,7 +508,7 @@
 (defun lsp-client-format-edits (client path tab-size insert-spaces
                                       &key cancellation-token timeout)
   "Return normalized LSP formatting text edits for PATH."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (unless (lsp-client-initialized-p client)
     (lsp-client-initialize client))
   (%with-lsp-client-lock (client)
@@ -520,7 +520,7 @@
 (defun lsp-client-format-document (client path &key (tab-size 2) (insert-spaces t)
                                                 cancellation-token timeout)
   "Return JSON for LSP formatting edits of PATH."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%with-lsp-errors (client)
     (let ((edits (lsp-client-format-edits client path tab-size insert-spaces
                                            :cancellation-token cancellation-token
@@ -547,7 +547,7 @@
     (let* ((params
              (make-json-object
               (list (cons "textDocument"
-                          (make-json-object (list (cons "uri" (%pathname->file-uri canonical)))))
+                          (make-json-object (list (cons "uri" (%pathname-to-file-uri canonical)))))
                     (cons "position"
                           (make-json-object (list (cons "line" line)
                                                   (cons "character" character))))
@@ -560,7 +560,7 @@
 (defun lsp-client-rename-edit (client path line character new-name
                                      &key cancellation-token timeout)
   "Return the parsed WorkspaceEdit for renaming the symbol at PATH POSITION."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (unless (lsp-client-initialized-p client)
     (lsp-client-initialize client))
   (%with-lsp-client-lock (client)
@@ -572,14 +572,14 @@
 (defun lsp-client-rename (client path line character new-name
                                 &key cancellation-token timeout)
   "Return JSON for the LSP rename WorkspaceEdit at PATH POSITION."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%with-lsp-errors (client)
     (let ((edit (lsp-client-rename-edit client path line character new-name
                                         :cancellation-token cancellation-token
                                         :timeout timeout))
           (json nil))
       (setf json (%encode-json
-                  (make-json-object (list (cons "edit" (%lsp-workspace-edit->json edit))))))
+                  (make-json-object (list (cons "edit" (%lsp-workspace-edit-to-json edit))))))
       (%lsp-check-result-bytes client json))))
 
 (defun %lsp-parse-code-action-command (value context)
@@ -646,7 +646,7 @@
              (make-json-object
               (append
                (list (cons "textDocument"
-                           (make-json-object (list (cons "uri" (%pathname->file-uri canonical)))))
+                           (make-json-object (list (cons "uri" (%pathname-to-file-uri canonical)))))
                      (cons "range" range-object)
                      (cons "context" context-object))
                (when (and only (stringp only) (plusp (length only)))
@@ -669,7 +669,7 @@
                                            end-line end-character
                                            &key only cancellation-token timeout)
   "Return parsed LSP code actions for the given range."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (unless (lsp-client-initialized-p client)
     (lsp-client-initialize client))
   (%with-lsp-client-lock (client)
@@ -716,7 +716,7 @@
                                        end-line end-character
                                        &key only cancellation-token timeout)
   "Return JSON summarizing LSP code actions for the requested range."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%with-lsp-errors (client)
     (let* ((actions (lsp-client-code-actions-data
                      client path start-line start-character end-line end-character
@@ -733,7 +733,7 @@
                                           &key cancellation-token timeout
                                                apply-edit-handler)
   "Execute LSP workspace command COMMAND with JSON ARGUMENTS."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (unless (and (stringp command) (plusp (length command)))
     (%data-error "LSP command must be a non-empty string."))
   (let ((args-json
@@ -741,7 +741,7 @@
             ((null arguments) (make-json-array nil))
             ((json-array-p arguments) arguments)
             ((listp arguments)
-             (make-json-array (mapcar #'%data->json arguments)))
+             (make-json-array (mapcar #'%data-to-json arguments)))
             (t (%data-error "LSP command arguments must be NIL, a list, or a JSON array.")))))
     (unless (lsp-client-initialized-p client)
       (lsp-client-initialize client))

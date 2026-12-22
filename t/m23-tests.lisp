@@ -63,11 +63,11 @@
      (make-provider-registry :providers (list provider)))
     context))
 
-(defclass <m23-function-provider> (<llm-provider>)
+(defclass m23-function-provider (llm-provider)
   ((responder :initarg :responder :reader m23-function-provider-responder)
    (requests :initform '() :accessor m23-function-provider-requests)))
 
-(defmethod provider-complete ((provider <m23-function-provider>) request)
+(defmethod provider-complete ((provider m23-function-provider) request)
   (push request (m23-function-provider-requests provider))
   (funcall (m23-function-provider-responder provider) request))
 
@@ -185,7 +185,7 @@
       (m23-write-skill profile-skills "profile-only" "PROFILE_ONLY_INSTRUCTIONS")
       (let* ((provider
                (make-instance
-                '<m23-function-provider>
+                'm23-function-provider
                 :id :fake
                 :responder
                 (lambda (request)
@@ -286,7 +286,7 @@
                           (is (= 0 code))
                           (is (search "workspace-only" (string-downcase output))))
                         (let ((control-provider
-                                (make-instance '<m23-function-provider>
+                                (make-instance 'm23-function-provider
                                                :id :fake
                                                :responder (lambda (request)
                                                             (m23-text-completion request "ok")))))
@@ -474,7 +474,7 @@
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (provider
              (make-instance
-              '<m23-function-provider>
+              'm23-function-provider
               :id :fake
               :responder
               (lambda (request)
@@ -620,7 +620,7 @@
              ;; Nested spawn over max-depth is rejected and surfaced to parent.
              (let* ((depth-config (m23-runtime-config workspace :subagent-max-depth 0))
                     (depth-provider
-                      (make-instance '<m23-function-provider>
+                      (make-instance 'm23-function-provider
                                      :id :fake
                                      :responder
                                      (lambda (request)
@@ -705,7 +705,7 @@
          (:id :second :description \"Second profile step\" :prompt \"Second {{previous}}\"))")
       (let* ((provider
                (make-instance
-                '<m23-function-provider>
+                'm23-function-provider
                 :id :fake
                 :responder
                 (lambda (request)
@@ -878,7 +878,7 @@
                    (ignore-errors (runtime-close (headless-profile-runtime profile)))))
                ;; Control protocol workflow/run + result projection.
                (let* ((control-provider
-                        (make-instance '<m23-function-provider>
+                        (make-instance 'm23-function-provider
                                        :id :fake
                                        :responder
                                        (lambda (request)
@@ -1007,7 +1007,7 @@
          (:id :second :description \"Second\" :prompt \"Second {{previous}}\"))")
       (let* ((config (m23-runtime-config workspace))
              (provider
-               (make-instance '<m23-function-provider>
+               (make-instance 'm23-function-provider
                               :id :fake
                               :responder #'m23-orchestration-responder))
              (backend (make-file-session-backend :directory sessions))
@@ -1133,7 +1133,7 @@
                ;; Control protocol orchestration projection, capabilities, and TUI.
                (let* ((control-provider
                         (make-instance
-                         '<m23-function-provider>
+                         'm23-function-provider
                          :id :fake
                          :responder
                          (lambda (request)

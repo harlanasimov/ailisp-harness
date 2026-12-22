@@ -8,7 +8,7 @@
 (defconstant +exit-not-found+ 3)
 (defconstant +exit-config+ 4)
 
-(defclass <cli-context> ()
+(defclass cli-context ()
   ((options :initarg :options :initform nil :accessor cli-context-options)
    (profile-override :initarg :profile-override :initform nil
                      :reader cli-context-profile-override)
@@ -33,7 +33,8 @@
                               owned-runtimes (track-runtimes-p t)
                               interactive-p tty-p on-event workspace-root
                               json-mode-p)
-  (make-instance '<cli-context>
+  "Create a CLI execution context with the given options."
+  (make-instance 'cli-context
                  :options options
                  :profile-override profile-override
                  :input input
@@ -68,7 +69,7 @@
                                       :require-auth require-auth
                                       :auth-token token)))
 
-(defclass <cli-session> ()
+(defclass cli-session ()
   ((context :initarg :context :reader cli-session-context)
    (profile :initarg :profile :reader cli-session-profile)
    (service :initarg :service :reader cli-session-service)
@@ -82,7 +83,8 @@
 
 (defun make-cli-session (&key context profile service agent-id run-id
                               session-id renderer cancel-state)
-  (make-instance '<cli-session>
+  "Create a CLI session wrapper around a durable session handle."
+  (make-instance 'cli-session
                  :context context
                  :profile profile
                  :service service

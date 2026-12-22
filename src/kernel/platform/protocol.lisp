@@ -10,7 +10,7 @@
              :operation :current-platform
              :reason "No current platform is installed.")))
 
-(defclass <clock> ()
+(defclass clock ()
   ()
   (:documentation "Abstract monotonic/wall clock and sleeper."))
 
@@ -23,14 +23,17 @@
 (defgeneric clock-sleep (clock seconds)
   (:documentation "Wait SECONDS on CLOCK."))
 
-(defclass <platform> ()
+(defclass platform ()
   ((clock :initarg :clock
           :reader platform-clock))
   (:documentation "Injectable collection of runtime primitives used by core modules."))
 
-(defclass <platform-lock> () ())
-(defclass <platform-atomic> () ())
-(defclass <platform-thread> () ())
+(defclass platform-lock () ()
+  (:documentation "Abstract platform mutual-exclusion lock protocol object."))
+(defclass platform-atomic () ()
+  (:documentation "Abstract platform atomic cell protocol object."))
+(defclass platform-thread () ()
+  (:documentation "Abstract platform worker thread handle protocol object."))
 (defgeneric platform-call-with-timeout (platform timeout function)
   (:documentation "Call FUNCTION, enforcing TIMEOUT seconds when non-NIL."))
 

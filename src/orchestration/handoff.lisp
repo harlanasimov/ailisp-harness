@@ -2,7 +2,7 @@
 
 ;;; Delegation contexts and handoff requests
 
-(defclass <delegation-context> ()
+(defclass delegation-context ()
   ((id :initarg :id :reader delegation-context-id)
    (parent :initarg :parent :initform nil :reader delegation-context-parent)
    (root-id :initarg :root-id :reader delegation-context-root-id)
@@ -24,7 +24,7 @@
 Child depth is parent depth + 1 and signals DELEGATION-DEPTH-EXCEEDED when the
 parent's remaining delegation capacity is exhausted."
   (when parent
-    (check-type parent <delegation-context>)
+    (check-type parent delegation-context)
     (setf depth (1+ (delegation-context-depth parent))
           max-depth (or max-depth (delegation-context-max-depth parent))
           root-id (or root-id (delegation-context-root-id parent))))
@@ -42,7 +42,7 @@ parent's remaining delegation capacity is exhausted."
         (%delegation-invalid
          (format nil "Delegation context id must be a symbol or non-empty string, got ~S."
                  id)))
-      (make-instance '<delegation-context>
+      (make-instance 'delegation-context
                      :id effective-id
                      :parent parent
                      :root-id (or root-id effective-id)
@@ -55,18 +55,18 @@ parent's remaining delegation capacity is exhausted."
 
 (defun delegation-context-metadata (context)
   "Return a fresh copy of CONTEXT's metadata plist."
-  (check-type context <delegation-context>)
+  (check-type context delegation-context)
   (%copy-data (%delegation-context-metadata context)))
 
 (defun delegation-context-can-delegate-p (context)
   "Return true when CONTEXT still permits another delegation step."
-  (check-type context <delegation-context>)
+  (check-type context delegation-context)
   (< (delegation-context-depth context)
      (delegation-context-max-depth context)))
 
 (defun delegation-context-child (context &key id metadata)
   "Create a child delegation context beneath CONTEXT."
-  (check-type context <delegation-context>)
+  (check-type context delegation-context)
   (unless (delegation-context-can-delegate-p context)
     (error 'delegation-depth-exceeded
            :depth (1+ (delegation-context-depth context))
@@ -75,13 +75,13 @@ parent's remaining delegation capacity is exhausted."
 
 (defun delegation-context-chain (context)
   "Return the delegation chain from CONTEXT up to its root."
-  (check-type context <delegation-context>)
+  (check-type context delegation-context)
   (loop for current = context then (delegation-context-parent current)
         while current collect current))
 
 (defun delegation-context-data (context)
   "Return a portable plist representation of CONTEXT."
-  (check-type context <delegation-context>)
+  (check-type context delegation-context)
   (list :id (delegation-context-id context)
         :parent-id (and (delegation-context-parent context)
                         (delegation-context-id (delegation-context-parent context)))
@@ -100,7 +100,7 @@ parent's remaining delegation capacity is exhausted."
     (:accepted :failed)
     (:accepted :cancelled)))
 
-(defclass <handoff-request> ()
+(defclass handoff-request ()
   ((id :initarg :id :reader handoff-id)
    (from-agent :initarg :from-agent :reader handoff-from-agent)
    (to-agent :initarg :to-agent :reader handoff-to-agent)
@@ -143,20 +143,20 @@ parent's remaining delegation capacity is exhausted."
   (unless (and (%proper-list-p artifacts) (every #'%safe-data-p artifacts))
     (%handoff-invalid
      (format nil "Handoff artifacts must be a proper list of safe data, got ~S." artifacts)))
-  (when (and budget (not (typep budget '<orchestration-budget>)))
+  (when (and budget (not (typep budget 'orchestration-budget)))
     (%handoff-invalid
-     (format nil "Handoff budget must be NIL or <ORCHESTRATION-BUDGET>, got ~S." budget)))
+     (format nil "Handoff budget must be NIL or ORCHESTRATION-BUDGET, got ~S." budget)))
   (when (and delegation-context
-             (not (typep delegation-context '<delegation-context>)))
+             (not (typep delegation-context 'delegation-context)))
     (%handoff-invalid
-     (format nil "Handoff delegation context must be NIL or <DELEGATION-CONTEXT>, got ~S."
+     (format nil "Handoff delegation context must be NIL or DELEGATION-CONTEXT, got ~S."
              delegation-context)))
   (let ((effective-status (or status :requested)))
     (unless (member effective-status '(:requested :accepted :completed :failed
                                        :rejected :cancelled)
                     :test #'eq)
       (%handoff-invalid (format nil "Unknown handoff status ~S." effective-status)))
-    (make-instance '<handoff-request>
+    (make-instance 'handoff-request
                    :id (or id (format nil "handoff-~A" (gensym "H-")))
                    :from-agent from-agent
                    :to-agent to-agent
@@ -177,22 +177,22 @@ parent's remaining delegation capacity is exhausted."
 
 (defun handoff-context (handoff)
   "Return a fresh copy of HANDOFF's context plist."
-  (check-type handoff <handoff-request>)
+  (check-type handoff handoff-request)
   (%copy-data (%handoff-context handoff)))
 
 (defun handoff-artifacts (handoff)
   "Return a fresh copy of HANDOFF's artifacts."
-  (check-type handoff <handoff-request>)
+  (check-type handoff handoff-request)
   (%copy-data (%handoff-artifacts handoff)))
 
 (defun handoff-metadata (handoff)
   "Return a fresh copy of HANDOFF's metadata plist."
-  (check-type handoff <handoff-request>)
+  (check-type handoff handoff-request)
   (%copy-data (%handoff-metadata handoff)))
 
 (defun handoff-history (handoff)
   "Return a fresh copy of HANDOFF's transition history."
-  (check-type handoff <handoff-request>)
+  (check-type handoff handoff-request)
   (copy-tree (%handoff-history handoff)))
 
 (defun handoff-transition-valid-p (from to)
@@ -201,7 +201,7 @@ parent's remaining delegation capacity is exhausted."
 (defun handoff-request-transition (handoff status &key reason result metadata
                                                    target)
   "Transition HANDOFF to STATUS, recording history and optional durable event."
-  (check-type handoff <handoff-request>)
+  (check-type handoff handoff-request)
   (let ((from (handoff-status handoff)))
     (unless (handoff-transition-valid-p from status)
       (error 'invalid-handoff-transition
@@ -250,7 +250,7 @@ parent's remaining delegation capacity is exhausted."
 
 (defun handoff-request-data (handoff)
   "Return a portable plist snapshot of HANDOFF."
-  (check-type handoff <handoff-request>)
+  (check-type handoff handoff-request)
   (list :id (handoff-id handoff)
         :from-agent (handoff-from-agent handoff)
         :to-agent (handoff-to-agent handoff)
@@ -282,7 +282,7 @@ DELEGATION-CONTEXT is supplied, a child context is created (enforcing the parent
 depth limit); otherwise a root context with MAX-DEPTH (default 2) is created."
   (let* ((descriptor
            (cond
-             ((typep to-agent-or-descriptor '<agent-descriptor>)
+             ((typep to-agent-or-descriptor 'agent-descriptor)
               to-agent-or-descriptor)
              ((and to-agent-or-descriptor registry)
               (or (find-agent-descriptor registry to-agent-or-descriptor)

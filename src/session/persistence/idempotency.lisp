@@ -2,7 +2,7 @@
 
 (defparameter +idempotency-statuses+ '(:running :completed :failed :unknown))
 
-(defclass <idempotency-record> ()
+(defclass idempotency-record ()
   ((scope :initarg :scope :reader idempotency-record-scope)
    (key :initarg :key :reader idempotency-record-key)
    (request-hash :initarg :request-hash :reader idempotency-record-request-hash)
@@ -13,7 +13,7 @@
    (expires-at :initarg :expires-at :initform nil :accessor idempotency-record-expires-at))
   (:documentation "Idempotency record keyed by explicit scope and idempotency key."))
 
-(defmethod initialize-instance :after ((record <idempotency-record>) &key)
+(defmethod initialize-instance :after ((record idempotency-record) &key)
   (unless (%valid-id-p (idempotency-record-scope record))
     (error 'idempotency-conflict
            :scope (idempotency-record-scope record)
@@ -37,7 +37,7 @@
       (%persistent-error 'invalid-persistence-config
                          (format nil "Idempotency ~A must be NIL or a real." (cdr entry))))))
 
-(defclass <idempotency-store> ()
+(defclass idempotency-store ()
   ()
   (:documentation "Idempotency record store protocol."))
 
@@ -59,23 +59,24 @@
 (defgeneric idempotency-records (store &key scope status)
   (:documentation "Return idempotency records in deterministic order."))
 
-(defclass <memory-idempotency-store> (<idempotency-store>)
+(defclass memory-idempotency-store (idempotency-store)
   ((records :initform (make-hash-table :test #'equal) :reader %idempotency-table)
    (order :initform '() :accessor %idempotency-order)
    (lock :initform (%thread-lock "memory-idempotency-store") :reader %idempotency-lock))
   (:documentation "Thread-safe in-memory idempotency store."))
 
 (defun make-memory-idempotency-store ()
-  (make-instance '<memory-idempotency-store>))
+  "Create an in-memory idempotency store."
+  (make-instance 'memory-idempotency-store))
 
 (defun %idempotency-record-index-key (scope key)
   (list scope key))
 
-(defmethod idempotency-lookup ((store <memory-idempotency-store>) scope key)
+(defmethod idempotency-lookup ((store memory-idempotency-store) scope key)
   (with-lock ((%idempotency-lock store))
     (values (gethash (%idempotency-record-index-key scope key) (%idempotency-table store)))))
 
-(defmethod idempotency-begin ((store <memory-idempotency-store>) scope key request-hash
+(defmethod idempotency-begin ((store memory-idempotency-store) scope key request-hash
                               &key result result-ref (status :running)
                                 (now (persistence-now)) expires-at)
   (with-lock ((%idempotency-lock store))
@@ -94,7 +95,7 @@
                  :scope scope :key key
                  :reason "The same idempotency key was reused with a different request hash."))
         (return-from idempotency-begin (values existing nil)))
-      (let ((record (make-instance '<idempotency-record>
+      (let ((record (make-instance 'idempotency-record
                                    :scope scope :key key
                                    :request-hash request-hash
                                    :status status :result result :result-ref result-ref
@@ -109,7 +110,7 @@
       (%persistent-error 'invalid-persistence-config
                          (format nil "No idempotency record for ~S/~S." scope key))))
 
-(defmethod idempotency-complete ((store <memory-idempotency-store>) scope key result
+(defmethod idempotency-complete ((store memory-idempotency-store) scope key result
                                  &key result-ref (now (persistence-now)))
   (declare (ignore now))
   (with-lock ((%idempotency-lock store))
@@ -119,7 +120,7 @@
             (idempotency-record-result-ref record) result-ref)
       record)))
 
-(defmethod idempotency-fail ((store <memory-idempotency-store>) scope key
+(defmethod idempotency-fail ((store memory-idempotency-store) scope key
                              &key reason (status :failed) (now (persistence-now)))
   (declare (ignore now))
   (when (eq status :completed)
@@ -133,7 +134,7 @@
               (princ-to-string reason)))
       record)))
 
-(defmethod call-with-idempotency ((store <memory-idempotency-store>) scope key
+(defmethod call-with-idempotency ((store memory-idempotency-store) scope key
                                   request-hash function &key (now (persistence-now)) expires-at)
   (unless (functionp function)
     (%persistent-error 'invalid-persistence-config
@@ -157,7 +158,7 @@
         (idempotency-fail store scope key :reason condition :status :failed :now now)
         (error condition)))))
 
-(defmethod idempotency-records ((store <memory-idempotency-store>) &key scope status)
+(defmethod idempotency-records ((store memory-idempotency-store) &key scope status)
   (with-lock ((%idempotency-lock store))
     (loop for index-key in (%idempotency-order store)
           for record = (gethash index-key (%idempotency-table store))

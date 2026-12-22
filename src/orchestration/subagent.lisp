@@ -2,7 +2,7 @@
 
 ;;; Subagent specification
 
-(defclass <subagent> ()
+(defclass subagent ()
   ((id :initarg :id
        :reader subagent-id)
    (provider-id :initarg :provider-id
@@ -41,7 +41,7 @@
             :reader subagent-timeout))
   (:documentation "Reusable configuration for an isolated, budgeted subagent run."))
 
-(defmethod initialize-instance :after ((subagent <subagent>) &key)
+(defmethod initialize-instance :after ((subagent subagent) &key)
   (flet ((invalid (reason)
            (error 'invalid-subagent :reason reason)))
     (let ((id (subagent-id subagent))
@@ -66,13 +66,13 @@
       (unless (or (null system-prompt) (stringp system-prompt))
         (invalid (format nil "System prompt must be NIL or a string, got ~S." system-prompt)))
       (when scope
-        (unless (and (typep scope '<scope>) (not (scope-disposed-p scope)))
-          (invalid (format nil "Scope must be a live <SCOPE>, got ~S." scope))))
-      (unless (typep tool-registry '<tool-registry>)
-        (invalid (format nil "Tool registry must be a <TOOL-REGISTRY>, got ~S."
+        (unless (and (typep scope 'scope) (not (scope-disposed-p scope)))
+          (invalid (format nil "Scope must be a live SCOPE, got ~S." scope))))
+      (unless (typep tool-registry 'tool-registry)
+        (invalid (format nil "Tool registry must be a TOOL-REGISTRY, got ~S."
                          tool-registry)))
-      (unless (typep tool-executor '<tool-executor>)
-        (invalid (format nil "Tool executor must be a <TOOL-EXECUTOR>, got ~S."
+      (unless (typep tool-executor 'tool-executor)
+        (invalid (format nil "Tool executor must be a TOOL-EXECUTOR, got ~S."
                          tool-executor)))
       (unless (and (integerp max-turns) (plusp max-turns))
         (invalid (format nil "Max turns must be a positive integer, got ~S." max-turns)))
@@ -88,8 +88,8 @@
                   (and (integerp max-tokens) (plusp max-tokens)))
         (invalid (format nil "Max tokens must be NIL or a positive integer, got ~S."
                          max-tokens)))
-      (unless (typep retry-policy '<retry-policy>)
-        (invalid (format nil "Retry policy must be a <RETRY-POLICY>, got ~S."
+      (unless (typep retry-policy 'retry-policy)
+        (invalid (format nil "Retry policy must be a RETRY-POLICY, got ~S."
                          retry-policy)))
       (unless (or (null timeout)
                   (and (realp timeout) (plusp timeout)))
@@ -103,20 +103,20 @@
                            (max-tool-calls 8)
                            temperature max-tokens
                            (retry-policy (make-retry-policy)) timeout)
-  "Create and validate a <SUBAGENT> specification.
+  "Create and validate a SUBAGENT specification.
 
 MAX-TURNS bounds agent model calls (default 4). MAX-TOOL-CALLS bounds executed
 tool calls (default 8; NIL means unlimited). SCOPE optionally scopes the
 subagent and its default tool registry."
   (when scope
-    (unless (and (typep scope '<scope>) (not (scope-disposed-p scope)))
+    (unless (and (typep scope 'scope) (not (scope-disposed-p scope)))
       (error 'invalid-subagent
-             :reason (format nil "Scope must be a live <SCOPE>, got ~S." scope))))
+             :reason (format nil "Scope must be a live SCOPE, got ~S." scope))))
   (let ((effective-tool-registry
           (if tool-registry-supplied-p
               tool-registry
               (make-tool-registry :scope scope))))
-    (make-instance '<subagent>
+    (make-instance 'subagent
                  :id id
                  :provider-id provider-id
                  :model model
@@ -134,12 +134,12 @@ subagent and its default tool registry."
 ;;; Isolated context and budgeted execution
 
 (defun make-isolated-subagent-context (parent-context)
-  "Create a fresh isolated <CONTEXT> for a subagent run.
+  "Create a fresh isolated CONTEXT for a subagent run.
 
 The child context contains a fresh provider registry populated with the parent
 context's providers when available; other parent context entries are not
 copied, and mutations to the child do not affect the parent."
-  (check-type parent-context <context>)
+  (check-type parent-context context)
   (let ((child (make-context)))
     (handler-case
         (let* ((registry (context-provider-registry parent-context))
@@ -151,7 +151,7 @@ copied, and mutations to the child do not affect the parent."
         nil))
     child))
 
-(defclass <budgeted-tool-executor> (<tool-executor>)
+(defclass budgeted-tool-executor (tool-executor)
   ((inner :initarg :inner
           :reader %budgeted-tool-executor-inner)
    (max-tool-calls :initarg :max-tool-calls
@@ -163,7 +163,7 @@ copied, and mutations to the child do not affect the parent."
                :accessor %budgeted-tool-executor-exceeded-p))
   (:documentation "Internal tool executor wrapper enforcing a subagent tool-call budget."))
 
-(defmethod execute-tool-call ((executor <budgeted-tool-executor>) tool-call execution-context)
+(defmethod execute-tool-call ((executor budgeted-tool-executor) tool-call execution-context)
   (let ((limit (%budgeted-tool-executor-max-tool-calls executor))
         (used (%budgeted-tool-executor-used executor)))
     (when (and limit (>= used limit))
@@ -180,7 +180,7 @@ copied, and mutations to the child do not affect the parent."
 
 ;;; Subagent results
 
-(defclass <subagent-run-result> ()
+(defclass subagent-run-result ()
   ((subagent-id :initarg :subagent-id
                 :reader subagent-run-result-subagent-id)
    (task :initarg :task
@@ -246,7 +246,7 @@ copied, and mutations to the child do not affect the parent."
                           (max-tool-calls nil max-tool-calls-supplied-p)
                           (context-factory nil context-factory-supplied-p)
                           (scope nil scope-supplied-p))
-  "Run SUBAGENT for TASK in a fresh isolated context and return a <SUBAGENT-RUN-RESULT>.
+  "Run SUBAGENT for TASK in a fresh isolated context and return a SUBAGENT-RUN-RESULT.
 
 PARENT-CONTEXT supplies providers for the default isolated context; the child
 context is fresh and mutations do not leak to the parent. MAX-TURNS defaults to
@@ -254,8 +254,8 @@ SUBAGENT-MAX-TURNS and MAX-TOOL-CALLS defaults to SUBAGENT-MAX-TOOL-CALLS.
 SCOPE optionally supplies a parent scope for a per-run child scope (disposed
 after the run); otherwise SUBAGENT-SCOPE is used. Execution errors are captured
 in the returned result with status :ERROR rather than re-signaled."
-  (check-type parent-context <context>)
-  (check-type subagent <subagent>)
+  (check-type parent-context context)
+  (check-type subagent subagent)
   (unless (stringp task)
     (error 'invalid-subagent-execution
            :reason (format nil "Subagent task must be a string, got ~S." task)))
@@ -271,9 +271,9 @@ in the returned result with status :ERROR rather than re-signaled."
                #'%default-subagent-context-factory))
          (scope-parent (if scope-supplied-p scope (subagent-scope subagent)))
          (run-scope (when scope-parent
-                      (unless (typep scope-parent '<scope>)
+                      (unless (typep scope-parent 'scope)
                         (error 'invalid-subagent-execution
-                               :reason (format nil "Subagent scope must be NIL or a <SCOPE>, got ~S."
+                               :reason (format nil "Subagent scope must be NIL or a SCOPE, got ~S."
                                                scope-parent)))
                       (scope-child scope-parent
                                    :name (list (subagent-id subagent) :run)))))
@@ -293,12 +293,12 @@ in the returned result with status :ERROR rather than re-signaled."
       (unwind-protect
            (handler-case
                (let* ((context (funcall resolved-context-factory parent-context subagent)))
-                 (unless (typep context '<context>)
+                 (unless (typep context 'context)
                    (error 'invalid-subagent-execution
-                          :reason (format nil "Context factory returned ~S, not a <CONTEXT>."
+                          :reason (format nil "Context factory returned ~S, not a CONTEXT."
                                           context)))
                  (setf child-context context
-                       budgeted (make-instance '<budgeted-tool-executor>
+                       budgeted (make-instance 'budgeted-tool-executor
                                                :inner (subagent-tool-executor subagent)
                                                :max-tool-calls effective-max-tool-calls))
                  (let* ((tool-registry
@@ -333,7 +333,7 @@ in the returned result with status :ERROR rather than re-signaled."
                           (tool-calls (%budgeted-tool-executor-used budgeted))
                           (exceeded-p (or (%budgeted-tool-executor-exceeded-p budgeted)
                                           (eq stop-reason :max-turns))))
-                     (make-instance '<subagent-run-result>
+                     (make-instance 'subagent-run-result
                                     :subagent-id (subagent-id subagent)
                                     :task task
                                     :status :ok
@@ -347,7 +347,7 @@ in the returned result with status :ERROR rather than re-signaled."
                                     :agent agent
                                     :context context))))
              (error (condition)
-               (make-instance '<subagent-run-result>
+               (make-instance 'subagent-run-result
                               :subagent-id (subagent-id subagent)
                               :task task
                               :status :error
@@ -377,9 +377,9 @@ in the returned result with status :ERROR rather than re-signaled."
   "Run TASKS sequentially as separate isolated subagent executions.
 
 Each task receives a fresh isolated context and fresh budgets. Return the list
-of <SUBAGENT-RUN-RESULT> objects in task order."
-  (check-type parent-context <context>)
-  (check-type subagent <subagent>)
+of SUBAGENT-RUN-RESULT objects in task order."
+  (check-type parent-context context)
+  (check-type subagent subagent)
   (unless (and (%proper-list-p tasks) (every #'stringp tasks))
     (error 'invalid-subagent-execution
            :reason (format nil "Subagent tasks must be a list of strings, got ~S." tasks)))

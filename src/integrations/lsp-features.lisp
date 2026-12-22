@@ -65,13 +65,13 @@
             (make-json-object
              (list (cons "name" "ailisp-harness")
                    (cons "version" +ailisp-harness-version+))))
-      (cons "rootUri" (if root (%pathname->file-uri root) :null))
+      (cons "rootUri" (if root (%pathname-to-file-uri root) :null))
       (cons "workspaceFolders"
             (if roots
                 (make-json-array
                  (mapcar (lambda (root)
                            (make-json-object
-                            (list (cons "uri" (%pathname->file-uri root))
+                            (list (cons "uri" (%pathname-to-file-uri root))
                                   (cons "name"
                                         (let ((name (pathname-name root)))
                                           (if name (namestring name) "workspace"))))))
@@ -81,7 +81,7 @@
 
 (defun lsp-client-initialize (client)
   "Initialize CLIENT by negotiating LSP capabilities and sending initialized."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%with-lsp-client-lock (client)
     (when (%lsp-client-initialized-p-slot client)
       (return-from lsp-client-initialize client))
@@ -95,8 +95,8 @@
               (%data-error "LSP initialize capabilities must be a JSON object."))
             (when (and server-info (not (json-object-p server-info)))
               (%data-error "LSP initialize serverInfo must be a JSON object."))
-            (setf (lsp-client-capabilities client) (%json->data capabilities)
-                  (lsp-client-server-info client) (%json->data server-info))))
+            (setf (lsp-client-capabilities client) (%json-to-data capabilities)
+                  (lsp-client-server-info client) (%json-to-data server-info))))
         (%lsp-write-message
          client
          (make-json-object
@@ -298,13 +298,13 @@
   (make-json-object
    (list (cons "textDocument"
                (make-json-object
-                (list (cons "uri" (%pathname->file-uri path))))))))
+                (list (cons "uri" (%pathname-to-file-uri path))))))))
 
 (defun %lsp-position-params (path line character)
   (make-json-object
    (list (cons "textDocument"
                (make-json-object
-                (list (cons "uri" (%pathname->file-uri path)))))
+                (list (cons "uri" (%pathname-to-file-uri path)))))
          (cons "position"
                (make-json-object (list (cons "line" line)
                                        (cons "character" character)))))))
@@ -318,7 +318,7 @@
 (defun lsp-client-definition (client path line character
                                      &key cancellation-token timeout)
   "Return JSON for LSP definitions at PATH LINE CHARACTER."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%lsp-require-position line character)
   (%with-lsp-client-lock (client)
     (%with-lsp-errors (client)
@@ -336,7 +336,7 @@
 (defun lsp-client-references (client path line character &key include-declaration
                                                                  cancellation-token timeout)
   "Return JSON for LSP references at PATH LINE CHARACTER."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%lsp-require-position line character)
   (%with-lsp-client-lock (client)
     (%with-lsp-errors (client)
@@ -345,7 +345,7 @@
                (make-json-object
                 (list (cons "textDocument"
                             (make-json-object
-                             (list (cons "uri" (%pathname->file-uri path)))))
+                             (list (cons "uri" (%pathname-to-file-uri path)))))
                       (cons "position"
                             (make-json-object (list (cons "line" line)
                                                     (cons "character" character))))
@@ -364,7 +364,7 @@
 
 (defun lsp-client-document-symbols (client path &key cancellation-token timeout)
   "Return JSON for LSP document symbols in PATH."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%with-lsp-client-lock (client)
     (%with-lsp-errors (client)
       (%lsp-ensure-initialized client)
@@ -380,7 +380,7 @@
 
 (defun lsp-client-workspace-symbols (client query &key cancellation-token timeout)
   "Return JSON for LSP workspace symbols matching QUERY."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (unless (stringp query)
     (%data-error "LSP workspace symbol query must be a string."))
   (%with-lsp-client-lock (client)
@@ -398,7 +398,7 @@
 
 (defun lsp-client-diagnostics (client path &key cancellation-token timeout)
   "Return JSON for LSP pull diagnostics of PATH."
-  (check-type client <lsp-client>)
+  (check-type client lsp-client)
   (%with-lsp-client-lock (client)
     (%with-lsp-errors (client)
       (%lsp-ensure-initialized client)

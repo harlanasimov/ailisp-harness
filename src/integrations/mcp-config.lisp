@@ -87,7 +87,7 @@
                       (error 'invalid-integration-config
                              :reason "MCP root must not contain NUL characters."))
                     (if (uiop:string-prefix-p "file://" root)
-                        (%file-uri->pathname root)
+                        (%file-uri-to-pathname root)
                         root))
                    (t (error 'invalid-integration-config
                              :reason (format nil "MCP root must be a string or pathname, got ~S." root)))))
@@ -99,7 +99,7 @@
                                :reason (integration-error-reason condition)))))
          (parts (pathname-directory directory))
          (name (or (and parts (car (last parts))) "root")))
-    (list :uri (%pathname->file-uri directory)
+    (list :uri (%pathname-to-file-uri directory)
           :name (if (stringp name) name (princ-to-string name)))))
 
 (defun %normalize-mcp-roots (roots)
@@ -118,7 +118,7 @@
           (push entry entries))))
     (nreverse entries)))
 
-(defclass <mcp-server-config> ()
+(defclass mcp-server-config ()
   ((id :initarg :id :reader mcp-server-config-id)
    (transport :initarg :transport :reader mcp-server-config-transport)
    (command :initarg :command :initform nil :reader mcp-server-config-command)
@@ -159,7 +159,7 @@
                                      (sampling-policy :disabled)
                                      (sampling-max-tokens 1024)
                                      (elicitation-policy :disabled))
-  "Create and validate an <MCP-SERVER-CONFIG>."
+  "Create and validate an MCP-SERVER-CONFIG."
   (validate-config-plist
    (default-config-schema-registry) :mcp-server
    (list :id id
@@ -229,7 +229,7 @@
              (directory (%canonical-directory (or working-directory (uiop:getcwd))
                                               "MCP stdio working directory"))
              (env (%normalize-environment environment)))
-         (make-instance '<mcp-server-config>
+         (make-instance 'mcp-server-config
                         :id normalized-id
                         :transport normalized-transport
                         :command (namestring command-path)
@@ -259,7 +259,7 @@
                     (assoc "Authorization" normalized-headers :test #'string-equal))
            (error 'invalid-integration-config
                   :reason "MCP :HEADERS cannot include Authorization when :AUTHORIZATION is configured."))
-         (make-instance '<mcp-server-config>
+         (make-instance 'mcp-server-config
                         :id normalized-id
                         :transport normalized-transport
                         :url (%validate-http-url url "MCP HTTP")
@@ -276,7 +276,7 @@
                         :sampling-max-tokens sampling-max-tokens
                         :elicitation-policy normalized-elicitation-policy))))))
 
-(defclass <mcp-remote-tool> ()
+(defclass mcp-remote-tool ()
   ((name :initarg :name :reader mcp-remote-tool-name)
    (description :initarg :description :initform "" :reader mcp-remote-tool-description)
    (input-schema :initarg :input-schema :reader mcp-remote-tool-input-schema)
@@ -324,7 +324,7 @@
                           name)))
       (%data-error "MCP tool name ~S contains unsupported characters." name))
     (%schema-properties schema)
-    (make-instance '<mcp-remote-tool>
+    (make-instance 'mcp-remote-tool
                    :name name
                    :description description
                    :input-schema schema

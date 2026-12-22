@@ -2,7 +2,7 @@
 
 ;;; Persistence capability seam
 
-(defclass <session-backend> ()
+(defclass session-backend ()
   ((writers :initform (make-hash-table :test #'equal)
             :reader %backend-writers)
    (append-count :initform 0
@@ -45,23 +45,23 @@ number."))
 (defgeneric session-backend-delete (backend session-id)
   (:documentation "Delete all durable data for SESSION-ID; return true when removed."))
 
-(defmethod session-backend-exists-p ((backend <session-backend>) session-id)
+(defmethod session-backend-exists-p ((backend session-backend) session-id)
   (%validate-session-id session-id)
   (not (null (member session-id (session-backend-ids backend) :test #'string=))))
 
 (defun session-backend-sync-count (backend)
   "Return the number of backend sync operations performed."
-  (check-type backend <session-backend>)
+  (check-type backend session-backend)
   (%backend-sync-count backend))
 
 (defun session-backend-append-count (backend)
   "Return the number of append batches written by BACKEND."
-  (check-type backend <session-backend>)
+  (check-type backend session-backend)
   (%backend-append-count backend))
 
 (defun session-backend-materialization-count (backend)
   "Return the number of immutable generations materialized by BACKEND."
-  (check-type backend <session-backend>)
+  (check-type backend session-backend)
   (%backend-materialization-count backend))
 
 (defun %claim-backend-writer (backend session-id)
@@ -80,9 +80,9 @@ number."))
 
 (defgeneric open-session-handle (backend session-id &key mode metadata
                                  max-pending-events auto-flush recover)
-  (:documentation "Open SESSION-ID through BACKEND and return a <SESSION-HANDLE>."))
+  (:documentation "Open SESSION-ID through BACKEND and return a SESSION-HANDLE."))
 
-(defclass <session-handle> ()
+(defclass session-handle ()
   ((backend :initarg :backend
             :reader session-handle-backend)
    (id :initarg :id
@@ -122,7 +122,7 @@ number."))
                           :accessor %session-handle-materialization-count)
    (owned-writer-p :initform nil
                    :accessor %session-handle-owned-writer-p))
-  (:documentation "Per-session durable read/write handle over a <SESSION-LOG>.
+  (:documentation "Per-session durable read/write handle over a SESSION-LOG.
 
 Write handles own the backend's single-writer lock. Events are appended to the
 shared log immediately and flushed in bounded write-behind batches; checkpoint
@@ -130,58 +130,58 @@ calls flush before model requests and tool side effects."))
 
 (defun session-handle-metadata (handle)
   "Return a fresh copy of HANDLE's metadata plist."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (copy-list (%session-handle-metadata handle)))
 
 (defun session-handle-generation (handle)
   "Return HANDLE's current immutable generation number."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%session-handle-generation handle))
 
 (defun session-handle-flushed-sequence (handle)
   "Return the highest event sequence already durably flushed by HANDLE."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%session-handle-flushed-sequence handle))
 
 (defun session-handle-pending-count (handle)
   "Return the number of in-memory events not yet flushed by HANDLE."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (- (session-log-length (session-handle-log handle))
      (session-handle-flushed-sequence handle)))
 
 (defun session-handle-closed-p (handle)
   "Return true when HANDLE has been closed."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%session-handle-closed-p handle))
 
 (defun session-handle-writable-p (handle)
   "Return true when HANDLE is an open write handle."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (and (not (session-handle-closed-p handle))
        (eq (session-handle-mode handle) :write)))
 
 (defun session-handle-flush-count (handle)
   "Return the number of non-empty flush operations performed by HANDLE."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%session-handle-flush-count handle))
 
 (defun session-handle-checkpoint-count (handle)
   "Return the number of checkpoints recorded by HANDLE."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%session-handle-checkpoint-count handle))
 
 (defun session-handle-last-checkpoint-reason (handle)
   "Return the reason of HANDLE's most recent checkpoint, or NIL."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%session-handle-last-checkpoint-reason handle))
 
 (defun session-handle-materialization-count (handle)
   "Return the number of explicit materializations performed through HANDLE."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%session-handle-materialization-count handle))
 
 (defun %check-handle-open (handle)
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (when (%session-handle-closed-p handle)
     (error 'session-handle-closed :session-id (session-handle-id handle)))
   handle)
@@ -207,13 +207,13 @@ calls flush before model requests and tool side effects."))
     (error 'invalid-session-store
            :reason (format nil "Recover flag must be T or NIL, got ~S." recover))))
 
-(defmethod open-session-handle ((backend <session-backend>) session-id &key
+(defmethod open-session-handle ((backend session-backend) session-id &key
                                 (mode :read)
                                 metadata
                                 (max-pending-events 32)
                                 (auto-flush t)
                                 (recover t))
-  "Open SESSION-ID through BACKEND and return a <SESSION-HANDLE>.
+  "Open SESSION-ID through BACKEND and return a SESSION-HANDLE.
 
 READ handles load the current generation plus journal and allow bounded reads.
 WRITE handles acquire single-writer ownership, create missing sessions (with
@@ -263,7 +263,7 @@ true."
                           (session-log-events log))
                          flushed (session-log-length log)))
                  (let* ((handle
-                          (make-instance '<session-handle>
+                          (make-instance 'session-handle
                                          :backend backend
                                          :id session-id
                                          :mode mode
@@ -362,7 +362,7 @@ caller diagnostics."
 
 (defun make-session-checkpoint-function (handle)
   "Return an agent checkpoint callback flushing HANDLE for each checkpoint info."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (lambda (info)
     (session-handle-checkpoint handle (getf info :reason) :info info)))
 
@@ -393,7 +393,7 @@ HANDLE with an incremented generation number."
   "Flush (when writable), release writer ownership, and close HANDLE.
 
 Closing a closed handle is a no-op. Returns HANDLE."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (unless (%session-handle-closed-p handle)
     (unwind-protect
          (when (%session-handle-owned-writer-p handle)
@@ -447,13 +447,19 @@ caps the result count. Invalid bounds signal INVALID-SESSION-QUERY."
 
 ;;; Snapshot import compatibility
 
-(defmethod session-backend-import-session ((backend <session-backend>) session
+(defgeneric session-backend-import-session (backend session &key overwrite)
+  (:documentation "Import a legacy SESSION snapshot into BACKEND as an event session.
+
+Returns the imported session id. Signals SESSION-ALREADY-EXISTS when the id is
+present and OVERWRITE is NIL."))
+
+(defmethod session-backend-import-session ((backend session-backend) session
                                           &key (overwrite nil))
-  "Import a legacy <SESSION> snapshot as a durable event session.
+  "Import a legacy SESSION snapshot as a durable event session.
 
 Returns the imported session id. Signals SESSION-ALREADY-EXISTS when the id is
 present and OVERWRITE is NIL."
-  (check-type session <session>)
+  (check-type session session)
   (let ((id (session-id session)))
     (when (session-backend-exists-p backend id)
       (if overwrite
@@ -489,7 +495,7 @@ present and OVERWRITE is NIL."
 Events up to and including CUT-SEQUENCE (default: all events) are copied. The
 forked log is balanced with synthetic unknown closers before being persisted,
 and metadata receives :FORKED-FROM and :FORK-SEQUENCE lineage keys. The source
-session is not modified. Returns the new open write <SESSION-HANDLE>."
+session is not modified. Returns the new open write SESSION-HANDLE."
   (%validate-session-id source-id)
   (%validate-session-id new-id)
   (when (string= source-id new-id)
@@ -529,7 +535,7 @@ session is not modified. Returns the new open write <SESSION-HANDLE>."
 
 (defun session-handle-fork (handle new-id &key cut-sequence metadata)
   "Fork HANDLE's session into NEW-ID on its backend and return the new handle."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (session-fork (session-handle-backend handle)
                 (session-handle-id handle)
                 new-id
@@ -539,9 +545,9 @@ session is not modified. Returns the new open write <SESSION-HANDLE>."
 (defun session-lineage (handle-or-metadata)
   "Return (:FORKED-FROM id :FORK-SEQUENCE n) lineage when present, else NIL."
   (let ((metadata (cond
-                    ((typep handle-or-metadata '<session-handle>)
+                    ((typep handle-or-metadata 'session-handle)
                      (session-handle-metadata handle-or-metadata))
-                    ((typep handle-or-metadata '<session>)
+                    ((typep handle-or-metadata 'session)
                      (session-metadata handle-or-metadata))
                     (t
                      (%validate-session-metadata handle-or-metadata)

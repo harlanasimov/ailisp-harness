@@ -393,9 +393,9 @@ Security Manager policy decision -> permission audit -> monotonic deny-only
 guards -> fail-closed sandbox -> one-shot approval (:ASK/:NEVER) -> frozen
 argument intent -> timeout/retry/cancellation wrappers -> output
 validation/content projection."
-  (check-type executor <tool-executor>)
-  (check-type tool-call <tool-call>)
-  (check-type execution-context <tool-execution-context>)
+  (check-type executor tool-executor)
+  (check-type tool-call tool-call)
+  (check-type execution-context tool-execution-context)
   (let* ((tool-id (tool-call-name tool-call))
          (handler (or (tool-executor-find executor tool-id)
                       (error 'unknown-tool-handler :tool-id tool-id)))
@@ -495,9 +495,9 @@ validation/content projection."
     :attributes (list :tool.id (string-downcase (symbol-name tool-id))
                       :tool.status status))))
 
-(defmethod execute-tool-call ((executor <tool-executor>) tool-call execution-context)
-  (check-type tool-call <tool-call>)
-  (check-type execution-context <tool-execution-context>)
+(defmethod execute-tool-call ((executor tool-executor) tool-call execution-context)
+  (check-type tool-call tool-call)
+  (check-type execution-context tool-execution-context)
   (%tool-executor-record-metric executor :execution)
   (let ((tool-id (tool-call-name tool-call))
         (tool-call-id (tool-call-id tool-call)))

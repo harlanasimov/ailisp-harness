@@ -12,7 +12,7 @@
       (position #\Newline value)
       (position #\Return value)))
 
-(defclass <http-request> ()
+(defclass http-request ()
   ((method :initarg :method
            :initform :post
            :reader http-request-method)
@@ -36,9 +36,9 @@
    (provider-id :initarg :provider-id
                 :initform nil
                 :reader http-request-provider-id))
-  (:documentation "Provider-neutral HTTP request value passed to an <HTTP-TRANSPORT>."))
+  (:documentation "Provider-neutral HTTP request value passed to an HTTP-TRANSPORT."))
 
-(defmethod initialize-instance :after ((request <http-request>) &key)
+(defmethod initialize-instance :after ((request http-request) &key)
   (let ((method (http-request-method request))
         (url (http-request-url request))
         (headers (http-request-headers request))
@@ -95,9 +95,9 @@
                                (timeout 60) (idle-timeout 30)
                                cancellation-token provider-id
                                (error-condition *http-configuration-error-condition*))
-  "Create and validate an <HTTP-REQUEST>."
+  "Create and validate an HTTP-REQUEST."
   (let ((*http-configuration-error-condition* error-condition))
-    (make-instance '<http-request>
+    (make-instance 'http-request
                    :method method
                    :url url
                    :headers headers
@@ -114,7 +114,7 @@
   (let ((entry (assoc name headers :test #'string-equal)))
     (and entry (cdr entry))))
 
-(defclass <http-response> ()
+(defclass http-response ()
   ((status :initarg :status
            :reader http-response-status)
    (headers :initarg :headers
@@ -130,10 +130,10 @@
 
 (defun http-response-header (response name)
   "Return header NAME from HTTP RESPONSE, compared case-insensitively."
-  (check-type response <http-response>)
+  (check-type response http-response)
   (http-header-value (http-response-headers response) name))
 
-(defclass <http-response-stream> ()
+(defclass http-response-stream ()
   ((status :initarg :status
            :reader http-stream-status)
    (headers :initarg :headers
@@ -146,7 +146,7 @@
 
 (defun http-stream-header (stream name)
   "Return header NAME from HTTP STREAM, compared case-insensitively."
-  (check-type stream <http-response-stream>)
+  (check-type stream http-response-stream)
   (http-header-value (http-stream-headers stream) name))
 
 (defgeneric http-stream-next-line (stream)
@@ -160,19 +160,19 @@ Signals HTTP-TRANSPORT-ERROR on timeout, cancellation, protocol, or transfer fai
 (defgeneric http-stream-cancel (stream)
   (:documentation "Cooperatively cancel HTTP response STREAM and unblock pending reads."))
 
-(defclass <http-transport> ()
+(defclass http-transport ()
   ()
   (:documentation "Protocol for concrete HTTP transports used by provider adapters."))
 
 (defgeneric http-transport-send (transport request)
-  (:documentation "Send REQUEST and return a buffered <HTTP-RESPONSE>."))
+  (:documentation "Send REQUEST and return a buffered HTTP-RESPONSE."))
 
 (defgeneric http-transport-open-stream (transport request)
-  (:documentation "Open REQUEST as an <HTTP-RESPONSE-STREAM>, returning after headers are parsed."))
+  (:documentation "Open REQUEST as an HTTP-RESPONSE-STREAM, returning after headers are parsed."))
 
 ;;; Curl transport
 
-(defclass <curl-http-transport> (<http-transport>)
+(defclass curl-http-transport (http-transport)
   ((executable :initarg :executable
                :initform "/usr/bin/curl"
                :reader curl-http-transport-executable))
@@ -186,9 +186,9 @@ on the command line or in logs."))
   (unless (and (stringp executable) (plusp (length executable)))
     (error *http-configuration-error-condition*
            :reason "Curl executable must be a non-empty path string."))
-  (make-instance '<curl-http-transport> :executable executable))
+  (make-instance 'curl-http-transport :executable executable))
 
-(defstruct (%line-reader
+(defstruct (line-reader
             (:constructor %make-line-reader (stream mutex queue tail closed-p error thread)))
   stream
   mutex
@@ -201,7 +201,7 @@ on the command line or in logs."))
 (defun %start-line-reader (stream)
   (let* ((mutex (make-lock :name "http-line-reader"))
          (reader (%make-line-reader stream mutex nil nil nil nil nil)))
-    (setf (%line-reader-thread reader)
+    (setf (line-reader-thread reader)
           (spawn-thread
            (lambda ()
              (unwind-protect
@@ -211,33 +211,34 @@ on the command line or in logs."))
                             do (when (and (plusp (length line))
                                           (char= (char line (1- (length line))) #\Return))
                                  (setf line (subseq line 0 (1- (length line)))))
-                               (with-lock ((%line-reader-mutex reader))
+                               (with-lock ((line-reader-mutex reader))
                                  (let ((cell (list line)))
-                                   (if (%line-reader-tail reader)
-                                       (setf (cdr (%line-reader-tail reader)) cell
-                                             (%line-reader-tail reader) cell)
-                                       (setf (%line-reader-queue reader) cell
-                                             (%line-reader-tail reader) cell)))))
+                                   (if (line-reader-tail reader)
+                                       (setf (cdr (line-reader-tail reader)) cell
+                                             (line-reader-tail reader) cell)
+                                       (setf (line-reader-queue reader) cell
+                                             (line-reader-tail reader) cell)))))
                     (error (condition)
-                      (with-lock ((%line-reader-mutex reader))
-                        (setf (%line-reader-error reader) condition))))
-               (with-lock ((%line-reader-mutex reader))
-                 (setf (%line-reader-closed-p reader) t))))
+                      (with-lock ((line-reader-mutex reader))
+                        (setf (line-reader-error reader) condition))))
+               (with-lock ((line-reader-mutex reader))
+                 (setf (line-reader-closed-p reader) t))))
            :name "http-line-reader"))
     reader))
 
-(defun %line-reader-pop (reader)
-  (with-lock ((%line-reader-mutex reader))
-    (let ((queue (%line-reader-queue reader)))
+(defun line-reader-pop (reader)
+  (with-lock ((line-reader-mutex reader))
+    (let ((queue (line-reader-queue reader)))
       (if queue
           (let ((line (car queue)))
-            (setf (%line-reader-queue reader) (cdr queue))
-            (when (null (%line-reader-queue reader))
-              (setf (%line-reader-tail reader) nil))
-            (values line t (%line-reader-closed-p reader) (%line-reader-error reader)))
-          (values nil nil (%line-reader-closed-p reader) (%line-reader-error reader))))))
+            (setf (line-reader-queue reader) (cdr queue))
+            (when (null (line-reader-queue reader))
+              (setf (line-reader-tail reader) nil))
+            (values line t (line-reader-closed-p reader) (line-reader-error reader)))
+          (values nil nil (line-reader-closed-p reader) (line-reader-error reader))))))
 
 (defun curl-config-quote (value)
+  "Quote VALUE for safe use in a curl configuration file."
   (with-output-to-string (output)
     (write-char #\" output)
     (loop for char across value
@@ -351,7 +352,7 @@ on the command line or in logs."))
                              (string-trim '(#\Space #\Tab #\Newline #\Return) stderr-text))
                         (format nil "curl exited with code ~D." exit-code)))))
 
-(defclass <curl-http-stream> (<http-response-stream>)
+(defclass curl-http-stream (http-response-stream)
   ((process :initarg :process
             :reader %curl-http-stream-process)
    (output-stream :initarg :output-stream
@@ -422,7 +423,7 @@ on the command line or in logs."))
     (let ((output (%curl-http-stream-output stream)))
       (when output
         (ignore-errors (close output))))
-    (let ((thread (%line-reader-thread (%curl-http-stream-reader stream))))
+    (let ((thread (line-reader-thread (%curl-http-stream-reader stream))))
       (when (and thread (thread-alive-p thread))
         (handler-case
             (join-thread thread :timeout 0.5)
@@ -430,10 +431,10 @@ on the command line or in logs."))
     (%curl-stream-cleanup-files stream))
   nil)
 
-(defmethod http-stream-close ((stream <curl-http-stream>))
+(defmethod http-stream-close ((stream curl-http-stream))
   (%close-curl-stream stream :kill t))
 
-(defmethod http-stream-cancel ((stream <curl-http-stream>))
+(defmethod http-stream-cancel ((stream curl-http-stream))
   (setf (%curl-http-stream-cancel-requested-p stream) t)
   (when (%curl-http-stream-process stream)
     (%terminate-process (%curl-http-stream-process stream)))
@@ -479,7 +480,7 @@ on the command line or in logs."))
                :url (http-stream-url stream)
                :message "HTTP request was cancelled."))
       (multiple-value-bind (line found closed reader-error)
-          (%line-reader-pop reader)
+          (line-reader-pop reader)
         (cond
           (found
            (return line))
@@ -508,10 +509,11 @@ on the command line or in logs."))
               (format nil "HTTP request exceeded total timeout ~As." timeout)))
            (platform-sleep 0.01)))))))
 
-(defmethod http-stream-next-line ((stream <curl-http-stream>))
+(defmethod http-stream-next-line ((stream curl-http-stream))
   (%curl-stream-next-raw-line stream))
 
 (defun parse-http-status-line (line)
+  "Parse an HTTP status LINE into status and reason values."
   (let ((trimmed (string-trim '(#\Space #\Tab) line)))
     (unless (uiop:string-prefix-p "HTTP/" trimmed)
       (error 'http-transport-error
@@ -531,6 +533,7 @@ on the command line or in logs."))
         status))))
 
 (defun parse-http-header-line (line)
+  "Parse one HTTP header LINE into a name/value pair."
   (let ((colon (position #\: line)))
     (unless colon
       (error 'http-transport-error
@@ -571,8 +574,8 @@ on the command line or in logs."))
                   (slot-value stream 'headers) (nreverse headers))
             (return status)))))))
 
-(defmethod http-transport-open-stream ((transport <curl-http-transport>) request)
-  (check-type request <http-request>)
+(defmethod http-transport-open-stream ((transport curl-http-transport) request)
+  (check-type request http-request)
   (let ((executable (curl-http-transport-executable transport)))
     (unless (and (stringp executable) (probe-file executable))
       (error 'http-transport-unavailable
@@ -607,7 +610,7 @@ on the command line or in logs."))
           (setf input-stream nil)
           (let ((reader (%start-line-reader output-stream)))
             (setf stream
-                  (make-instance '<curl-http-stream>
+                  (make-instance 'curl-http-stream
                                  :status nil
                                  :headers nil
                                  :url (http-request-url request)
@@ -645,21 +648,22 @@ on the command line or in logs."))
                    :message (format nil "Could not start HTTP transport: ~A" condition)))))))
 
 (defun join-response-lines (lines)
+  "Join HTTP response LINES into a single string."
   (with-output-to-string (output)
     (loop for line in lines
           for first = t then nil
           do (unless first (write-char #\Newline output))
              (write-string line output))))
 
-(defmethod http-transport-send ((transport <curl-http-transport>) request)
-  (check-type request <http-request>)
+(defmethod http-transport-send ((transport curl-http-transport) request)
+  (check-type request http-request)
   (let ((stream (http-transport-open-stream transport request)))
     (unwind-protect
          (let ((lines '()))
            (loop for line = (http-stream-next-line stream)
                  while line
                  do (push line lines))
-           (make-instance '<http-response>
+           (make-instance 'http-response
                           :status (http-stream-status stream)
                           :headers (http-stream-headers stream)
                           :body (join-response-lines (nreverse lines))

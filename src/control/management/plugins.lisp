@@ -6,7 +6,7 @@
   "Return the default per-user local plugin directory (~/.ailisp-harness/plugins/)."
   (merge-pathnames ".ailisp-harness/plugins/" (user-homedir-pathname)))
 
-(defclass <plugin-store> ()
+(defclass plugin-store ()
   ((directory :initarg :directory :reader plugin-store-directory)
    (directories :initarg :directories :initform nil
                 :accessor %plugin-store-directory-list))
@@ -34,7 +34,7 @@ DIRECTORIES) are additional discovery-only directories."
                                 item
                                 (merge-pathnames item (uiop:getcwd)))))
                          (or directories extra-directories))))
-    (make-instance '<plugin-store>
+    (make-instance 'plugin-store
                    :directory primary
                    :directories (remove-duplicates
                                  (cons primary extras)
@@ -60,12 +60,13 @@ DIRECTORIES) are additional discovery-only directories."
       name)))
 
 (defun plugin-store-directories (store)
-  (check-type store <plugin-store>)
+  "Return a fresh copy of STORE's plugin directories."
+  (check-type store plugin-store)
   (copy-list (%plugin-store-directory-list store)))
 
 (defun plugin-store-descriptors (store)
   "Return all descriptors discovered in STORE's directories, rejecting duplicate ids."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (let ((descriptors '())
         (seen (make-hash-table :test #'eq)))
     (dolist (directory (plugin-store-directories store) (nreverse descriptors))
@@ -114,7 +115,7 @@ DIRECTORIES) are additional discovery-only directories."
 (defun plugin-install (store source &key force)
   "Install a local plugin directory or plugin.sexp into STORE.
 SOURCE must contain a valid plugin.sexp manifest. Returns the installed descriptor."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (unless (or (stringp source) (pathnamep source))
     (error 'invalid-plugin-store
            :reason (format nil "Plugin source must be a path, got ~S." source)))
@@ -202,7 +203,7 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
                                          version-requirements service-contracts)
   "Install a plugin manifest referencing an existing ASDF SYSTEM local plugin.
 ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (unless (and id system (stringp system) (plusp (length system))
                (stringp factory) (plusp (length factory)))
     (error 'invalid-plugin-store
@@ -240,7 +241,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
 
 (defun plugin-remove (store id)
   "Remove installed plugin ID from STORE's primary directory and return its pathname."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (let* ((name (%plugin-id-directory-name id))
          (target (merge-pathnames (format nil "~A/" name)
                                   (plugin-store-directory store))))
@@ -276,7 +277,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
 
 (defun plugin-why (store id &key kernel)
   "Explain descriptor/system/factory/runtime status for plugin ID in STORE."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (let* ((descriptor (%ensure-plugin-descriptor store id))
          (system (plugin-descriptor-system descriptor))
          (asdf-system (handler-case (asdf:find-system system nil) (error () nil)))
@@ -291,7 +292,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
       (let* ((kernel-plugin (and kernel
                                  (kernel-find-plugin
                                   kernel (plugin-descriptor-id descriptor))))
-             (kernel-info (and kernel-plugin (plugin-info kernel-plugin)))
+             (kernel-info (and kernel-plugin (make-plugin-info kernel-plugin)))
              (compatibility (plugin-descriptor-compatibility-report descriptor))
              (bundle (plugin-bundle-report descriptor))
              (issues '()))
@@ -375,7 +376,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               :issues (nreverse issues))))))
 (defun plugin-doctor (store &key kernel)
   "Validate all installed plugins in STORE and return a deterministic report."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (let* ((descriptors (plugin-store-descriptors store))
          (plugins (mapcar (lambda (descriptor)
                             (plugin-why store (plugin-descriptor-id descriptor)
@@ -388,7 +389,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
     ;; Kernel plugins registered but not present in the store are still health-relevant.
     (when kernel
       (dolist (plugin (kernel-plugins kernel))
-        (let ((info (plugin-info plugin)))
+        (let ((info (make-plugin-info plugin)))
           (when (and (kernel-running-p kernel)
                      (not (eq (plugin-info-status info) :started)))
             (push (list :plugin-id (plugin-info-id info)
@@ -405,7 +406,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
 
 (defun plugin-reload (store id &key kernel initargs)
   "Reload plugin ID from its manifest, replacing it transactionally when registered."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (let* ((descriptor (%ensure-plugin-descriptor store id))
          (catalog (make-plugin-catalog :descriptors (list descriptor)))
          (plugin-id (plugin-descriptor-id descriptor))
@@ -416,11 +417,11 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
        (list :reloaded-p t
              :replaced-p nil
              :plugin-id plugin-id
-             :status (plugin-info-status (plugin-info new-plugin))
+             :status (plugin-info-status (make-plugin-info new-plugin))
              :transaction-status nil))
       (registered-p
        (kernel-replace-plugin kernel plugin-id new-plugin)
-       (let* ((info (plugin-info new-plugin))
+       (let* ((info (make-plugin-info new-plugin))
               (transaction (car (last (kernel-transactions kernel)))))
          (list :reloaded-p t
                :replaced-p t
@@ -433,12 +434,12 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
        (list :reloaded-p t
              :replaced-p nil
              :plugin-id plugin-id
-             :status (plugin-info-status (plugin-info new-plugin))
+             :status (plugin-info-status (make-plugin-info new-plugin))
              :transaction-status nil)))))
 
 (defun plugin-restart (kernel id)
   "Restart plugin ID in a running KERNEL (stop then start when active)."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (let* ((plugin-id
            (cond
              ((keywordp id) id)
@@ -453,14 +454,14 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                             :plugin-id plugin-id
                             :reason (format nil "Plugin ~S is not registered in the kernel."
                                             plugin-id)))))
-    (let* ((info (plugin-info plugin))
+    (let* ((info (make-plugin-info plugin))
            (status (plugin-info-status info))
            (stopped-p nil))
       (when (eq status :started)
         (kernel-stop-plugin kernel (plugin-info-id info))
         (setf stopped-p t))
       (kernel-start-plugin kernel (plugin-info-id info))
-      (let ((after (plugin-info plugin)))
+      (let ((after (make-plugin-info plugin)))
         (list :restarted-p t
               :stopped-p stopped-p
               :plugin-id (plugin-info-id after)
@@ -468,7 +469,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
 
 (defun plugin-store-upgrade (store id source &key kernel force from-version)
   "Upgrade installed plugin ID from SOURCE, optionally through KERNEL replacement."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (let* ((old-descriptor (%ensure-plugin-descriptor store id))
          (old-version (or from-version (plugin-descriptor-version old-descriptor)))
          (new-descriptor (plugin-install store source :force (or force t)))
@@ -495,7 +496,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
 
 (defun plugin-store-directory-report (store)
   "Return safe metadata for STORE's directories and descriptors."
-  (check-type store <plugin-store>)
+  (check-type store plugin-store)
   (list :directory (namestring (plugin-store-directory store))
         :directories (mapcar #'namestring (plugin-store-directories store))
         :plugins (mapcar #'plugin-descriptor-id (plugin-store-descriptors store))))

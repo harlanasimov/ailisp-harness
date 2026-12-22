@@ -2,7 +2,7 @@
 
 ;;; Agent inbox controls
 
-(defclass <agent-inbox> ()
+(defclass agent-inbox-queue ()
   ((steer :initform '()
           :accessor %inbox-steer)
    (followup :initform '()
@@ -20,8 +20,8 @@ serialized through the platform lock."))
      ,@body))
 
 (defun make-agent-inbox ()
-  "Create an empty <AGENT-INBOX>."
-  (make-instance '<agent-inbox>))
+  "Create an empty AGENT-INBOX-QUEUE."
+  (make-instance 'agent-inbox-queue))
 
 (defun %inbox-queue-slot (delivery)
   (ecase delivery
@@ -40,8 +40,8 @@ serialized through the platform lock."))
 
 (defun agent-inbox-enqueue (inbox delivery message)
   "Queue MESSAGE in INBOX for DELIVERY (:STEER or :FOLLOWUP) and return MESSAGE."
-  (check-type inbox <agent-inbox>)
-  (check-type message <message>)
+  (check-type inbox agent-inbox-queue)
+  (check-type message message)
   (unless (member delivery '(:steer :followup) :test #'eq)
     (error 'invalid-agent-configuration
            :reason (format nil "Inbox delivery must be :STEER or :FOLLOWUP, got ~S."
@@ -53,7 +53,7 @@ serialized through the platform lock."))
 
 (defun agent-inbox-drain (inbox delivery)
   "Remove and return queued messages for DELIVERY in chronological order."
-  (check-type inbox <agent-inbox>)
+  (check-type inbox agent-inbox-queue)
   (%with-inbox-lock (inbox)
     (let ((messages (%inbox-queue inbox delivery)))
       (%set-inbox-queue inbox delivery '())
@@ -61,22 +61,22 @@ serialized through the platform lock."))
 
 (defun agent-inbox-pending-messages (inbox delivery)
   "Return a fresh chronological list of queued messages for DELIVERY."
-  (check-type inbox <agent-inbox>)
+  (check-type inbox agent-inbox-queue)
   (%with-inbox-lock (inbox)
     (copy-list (%inbox-queue inbox delivery))))
 
 (defun agent-inbox-pending-count (inbox delivery)
   "Return the number of queued messages for DELIVERY."
-  (check-type inbox <agent-inbox>)
+  (check-type inbox agent-inbox-queue)
   (%with-inbox-lock (inbox)
     (length (%inbox-queue inbox delivery))))
 
 
-(defmethod tool-cancellation-requested-p ((token <cancellation-token>))
+(defmethod tool-cancellation-requested-p ((token cancellation-token))
   (cancellation-token-cancelled-p token))
 
-(defmethod llm-cancellation-requested-p ((token <cancellation-token>))
+(defmethod llm-cancellation-requested-p ((token cancellation-token))
   (cancellation-token-cancelled-p token))
 
-(defmethod transport-cancellation-requested-p ((token <cancellation-token>))
+(defmethod transport-cancellation-requested-p ((token cancellation-token))
   (cancellation-token-cancelled-p token))

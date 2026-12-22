@@ -4,7 +4,7 @@
 
 ;;; Test plugin helpers
 
-(defclass <kernel-v2-plugin> (<plugin>)
+(defclass kernel-v2-plugin (plugin)
   ((on-initialize :initarg :on-initialize
                   :initform nil
                   :reader kernel-v2-plugin-on-initialize)
@@ -20,7 +20,7 @@
 
 (defun make-kernel-v2-plugin (id &key depends-on (version "0.2.0")
                                       on-initialize on-start on-stop events)
-  (make-instance '<kernel-v2-plugin>
+  (make-instance 'kernel-v2-plugin
                  :id id
                  :version version
                  :depends-on depends-on
@@ -34,19 +34,19 @@
     (when events
       (vector-push-extend (cons (plugin-id plugin) event) events))))
 
-(defmethod plugin-initialize ((plugin <kernel-v2-plugin>) context)
+(defmethod plugin-initialize ((plugin kernel-v2-plugin) context)
   (kernel-v2-record-plugin-event plugin :initialize)
   (when (kernel-v2-plugin-on-initialize plugin)
     (funcall (kernel-v2-plugin-on-initialize plugin) plugin context))
   plugin)
 
-(defmethod plugin-start ((plugin <kernel-v2-plugin>) context)
+(defmethod plugin-start ((plugin kernel-v2-plugin) context)
   (kernel-v2-record-plugin-event plugin :start)
   (when (kernel-v2-plugin-on-start plugin)
     (funcall (kernel-v2-plugin-on-start plugin) plugin context))
   plugin)
 
-(defmethod plugin-stop ((plugin <kernel-v2-plugin>) context)
+(defmethod plugin-stop ((plugin kernel-v2-plugin) context)
   (kernel-v2-record-plugin-event plugin :stop)
   (when (kernel-v2-plugin-on-stop plugin)
     (funcall (kernel-v2-plugin-on-stop plugin) plugin context))
@@ -347,7 +347,7 @@
     (signals unknown-service
       (service-registry-resolve registry :absent)))
   (let ((registry (make-service-registry)))
-    (is (typep (service-registry-register registry :base :value 1) '<effect>))
+    (is (typep (service-registry-register registry :base :value 1) 'effect))
     (signals duplicate-service
       (service-registry-register registry :base :value 2))
     (signals unknown-service
@@ -413,7 +413,7 @@
     (is (= 3 (event-registry-listener-count registry)))
     (let ((listeners (event-registry-listeners registry :type :demo)))
       (is (= 3 (length listeners)))
-      (is (typep (first listeners) '<event-listener>))
+      (is (typep (first listeners) 'event-listener))
       (is (= 10 (event-listener-priority (first listeners))))
       (is (= 0 (event-listener-priority (second listeners))))
       (is (= 0 (event-listener-priority (third listeners))))
@@ -883,7 +883,7 @@
              (run-scope (agent-scope agent)))
         (is (eq :ok (subagent-run-result-status result)))
         (is (string= "done" (subagent-run-result-output result)))
-        (is (typep run-scope '<scope>))
+        (is (typep run-scope 'scope))
         (is (not (eq scope run-scope)))
         (is (eq scope (scope-parent run-scope)))
         (is (scope-disposed-p run-scope))
@@ -899,7 +899,7 @@
                                      :provider-id :fake
                                      :model "test-model")))
         (is (null (subagent-scope unscoped)))
-        (is (typep (subagent-tool-registry unscoped) '<tool-registry>))))))
+        (is (typep (subagent-tool-registry unscoped) 'tool-registry))))))
 
 ;;; Plugin contributions, lifecycle, and transactions
 
@@ -918,7 +918,7 @@
               (is (eq :contrib (current-plugin-id)))
               (let ((plugin-scope (current-plugin-scope)))
                 (setf captured-scope plugin-scope)
-                (is (typep plugin-scope '<scope>))
+                (is (typep plugin-scope 'scope))
                 (is (eq plugin-scope (kernel-plugin-scope kernel :contrib)))
                 (plugin-register-effect (lambda () (push :effect log))
                                         :description "plugin effect")

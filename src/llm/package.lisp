@@ -6,23 +6,23 @@
                 #:validate-config-keys)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
+                #:context
                 #:context-get
                 #:context-set
                 #:diagnostics-emit
                 #:+diagnostics-context-key+
                 #:diagnostics-write
-                #:<scope>
+                #:scope
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
   (:import-from #:ailh-ir
-                #:<tool-call>
+                #:tool-call
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
-                #:<tool-definition>
+                #:tool-definition
                 #:make-tool-definition
                 #:tool-definition-id
                 #:tool-definition-description
@@ -34,7 +34,7 @@
                 #:tool-definition-host-mode
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p
-                #:<tool-parameter>
+                #:tool-parameter
                 #:make-tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
@@ -43,7 +43,7 @@
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
   (:import-from #:ailh-telemetry
-                #:<telemetry-context>
+                #:telemetry-context
                 #:make-telemetry-context
                 #:telemetry-context-trace-id
                 #:telemetry-context-span-id
@@ -59,7 +59,7 @@
                 #:*telemetry-context*
                 #:current-telemetry-context
                 #:with-telemetry-context
-                #:<telemetry-collector>
+                #:telemetry-collector
                 #:make-telemetry-collector
                 #:telemetry-collector-health
                 #:telemetry-collector-record-span
@@ -70,13 +70,13 @@
                 #:current-telemetry-collector
                 #:record-telemetry-span
                 #:record-telemetry-metric
-                #:<telemetry-span>
+                #:telemetry-span
                 #:make-telemetry-span
                 #:finish-telemetry-span
                 #:telemetry-span-attributes
                 #:telemetry-span-context
                 #:telemetry-span-status
-                #:<telemetry-metric>
+                #:telemetry-metric
                 #:make-telemetry-metric
                 #:make-span-id
                 #:call-with-telemetry-span)
@@ -93,7 +93,7 @@
 streaming protocol, provider registry, retry/timeout handling, and fake provider.")
   (:export
    ;; Messages and model
-   #:<message>
+   #:message
    #:make-message
    #:make-system-message
    #:make-developer-message
@@ -109,22 +109,22 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:message-tool-name
    #:make-assistant-message-from-blocks
    ;; Content blocks
-   #:<content-block>
+   #:content-block
    #:content-block-kind
    #:content-block-text
-   #:<text-block>
+   #:text-block
    #:make-text-block
    #:text-block-text
-   #:<reasoning-block>
+   #:reasoning-block
    #:make-reasoning-block
    #:reasoning-block-text
-   #:<image-block>
+   #:image-block
    #:make-image-block
    #:image-block-uri
    #:image-block-media-type
    #:image-block-alt-text
    #:image-block-data
-   #:<file-block>
+   #:file-block
    #:make-file-block
    #:file-block-uri
    #:file-block-media-type
@@ -133,7 +133,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:file-block-digest
    #:file-block-data
    #:+audio-block-modes+
-   #:<audio-block>
+   #:audio-block
    #:make-audio-block
    #:audio-block-uri
    #:audio-block-media-type
@@ -143,17 +143,17 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:audio-block-duration
    #:audio-block-speaker-id
    #:audio-block-data
-   #:<video-frame>
+   #:video-frame
    #:make-video-frame
    #:video-frame-timestamp
    #:video-frame-image
    #:video-frame-metadata
-   #:<video-block>
+   #:video-block
    #:make-video-block
    #:video-block-frames
    #:video-block-duration
    #:video-block-uri
-   #:<document-block>
+   #:document-block
    #:make-document-block
    #:document-block-uri
    #:document-block-media-type
@@ -162,41 +162,41 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:document-block-digest
    #:document-block-text-extraction
    #:document-block-data
-   #:<json-block>
+   #:json-block
    #:make-json-block
    #:json-block-value
    #:json-block-schema
-   #:<refusal-block>
+   #:refusal-block
    #:make-refusal-block
    #:refusal-block-text
-   #:<untrusted-text-block>
+   #:untrusted-text-block
    #:make-untrusted-text-block
    #:untrusted-text-block-text
    #:untrusted-text-block-source
-   #:<tool-result-block>
+   #:tool-result-block
    #:make-tool-result-block
    #:tool-result-block-tool-call-id
    #:tool-result-block-name
    #:tool-result-block-content
    #:tool-result-block-error-p
    #:tool-result-block-metadata
-   #:<tool-call-block>
+   #:tool-call-block
    #:make-tool-call-block
    #:tool-call-block-tool-call
    #:copy-content-block
-   #:<token-usage>
+   #:token-usage
    #:make-token-usage
    #:token-usage-prompt-tokens
    #:token-usage-completion-tokens
    #:token-usage-total-tokens
-   #:<completion-request>
+   #:completion-request
    #:make-completion-request
    #:completion-request-model
    #:completion-request-messages
    #:completion-request-temperature
    #:completion-request-max-tokens
    #:completion-request-tools
-   #:<completion-response>
+   #:completion-response
    #:make-completion-response
    #:completion-response-message
    #:completion-response-finish-reason
@@ -206,50 +206,50 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:freeze-completion-request
    #:completion-request-digest
    ;; Streaming
-   #:<stream-event>
+   #:stream-event
    #:stream-event-index
    #:stream-event-elapsed-seconds
    #:stream-event-kind
-   #:<text-delta>
+   #:text-delta
    #:make-text-delta
    #:text-delta-text
    #:text-delta-block-index
-   #:<block-start>
+   #:block-start
    #:make-block-start
    #:block-start-block-index
    #:block-start-block-type
    #:block-start-metadata
-   #:<block-end>
+   #:block-end
    #:make-block-end
    #:block-end-block-index
    #:block-end-block-type
    #:block-end-content-block
-   #:<reasoning-delta>
+   #:reasoning-delta
    #:make-reasoning-delta
    #:reasoning-delta-text
    #:reasoning-delta-block-index
-   #:<tool-call-delta>
+   #:tool-call-delta
    #:make-tool-call-delta
    #:tool-call-delta-block-index
    #:tool-call-delta-tool-call-id
    #:tool-call-delta-tool-call-name
    #:tool-call-delta-arguments-delta
-   #:<usage-event>
+   #:usage-event
    #:make-usage-event
    #:usage-event-usage
-   #:<stream-finish>
+   #:stream-finish
    #:make-stream-finish
    #:stream-finish-finish-reason
    #:stream-finish-usage
    #:stream-finish-error
-   #:<llm-stream>
+   #:llm-stream
    #:llm-stream-next
    #:llm-stream-close
    #:llm-stream-cancel
    #:llm-cancellation-requested-p
    #:collect-llm-stream
    #:collect-llm-stream-accumulator
-   #:<stream-block-assembler>
+   #:stream-block-assembler
    #:make-stream-block-assembler
    #:stream-block-assembler-feed
    #:stream-block-assembler-blocks
@@ -260,7 +260,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:stream-block-assembler-timing
    #:stream-block-assembler-event-count
    #:stream-block-assembler-terminal-p
-   #:<assistant-stream-accumulator>
+   #:assistant-stream-accumulator
    #:make-assistant-stream-accumulator
    #:assistant-stream-accumulate
    #:assistant-stream-accumulator-events
@@ -273,18 +273,18 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:assistant-stream-accumulator-finish
    #:assistant-stream-accumulator-message
    #:assistant-stream-accumulator-response
-   #:<legacy-stream-v2-adapter>
+   #:legacy-stream-v2-adapter
    #:make-legacy-stream-v2-adapter
-   #:<cancellable-llm-stream>
+   #:cancellable-llm-stream
    #:make-cancellable-llm-stream
    ;; Provider protocol and registry
-   #:<llm-provider>
+   #:llm-provider
    #:provider-id
    #:provider-complete
    #:provider-stream
    #:provider-stream-v2
    #:+provider-registry-context-key+
-   #:<provider-registry>
+   #:provider-registry
    #:make-provider-registry
    #:provider-registry-register
    #:provider-registry-find
@@ -297,7 +297,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:install-provider-registry
    #:resolve-provider
    ;; Retry, timeout, and client helpers
-   #:<retry-policy>
+   #:retry-policy
    #:make-retry-policy
    #:retry-policy-max-attempts
    #:retry-policy-base-delay
@@ -315,18 +315,18 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:map-provider-status
    #:make-provider-error
    ;; Fake provider
-   #:<fake-provider>
+   #:fake-provider
    #:make-fake-provider
    #:fake-provider-calls
    #:fake-provider-clear-calls
    ;; Recording and recorded replay providers
-   #:<recording-provider>
+   #:recording-provider
    #:make-recording-provider
    #:recording-provider-inner
    #:recording-provider-calls
    #:recording-provider-fixture
    #:recording-provider-reset
-   #:<replay-provider>
+   #:replay-provider
    #:make-replay-provider
    #:replay-provider-fixture
    #:replay-provider-remaining
@@ -375,7 +375,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:recorded-replay-exhausted
    #:recorded-replay-exhausted-reason
    ;; Model capability metadata and provider introspection
-   #:<model-capability>
+   #:model-capability
    #:make-model-capability
    #:model-capability-model
    #:model-capability-context-window
@@ -407,7 +407,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-capability-catalog
    ;; Model routing and fallback
    #:invalid-model-route
-   #:<model-route-target>
+   #:model-route-target
    #:make-model-route-target
    #:model-route-target-provider-id
    #:model-route-target-model
@@ -418,7 +418,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:+model-route-fallback-kinds+
    #:+model-route-default-fallback-on+
    #:+model-route-max-targets+
-   #:<routing-provider>
+   #:routing-provider
    #:make-routing-provider
    #:make-routing-provider-from-config
    #:routing-provider-targets
@@ -433,7 +433,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:invalid-provider-config
    ;; Model gateway and request lifecycle
    #:+model-gateway-context-key+
-   #:<model-request-context>
+   #:model-request-context
    #:make-model-request-context
    #:request-context-id
    #:request-context-started-at
@@ -467,7 +467,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:request-context-stream-metrics
    #:request-context-ended-p
    #:model-request-context-data
-   #:<model-gateway>
+   #:model-gateway
    #:make-model-gateway
    #:model-gateway-name
    #:model-gateway-context
@@ -493,7 +493,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:install-model-gateway
    #:context-model-gateway
    ;; Middleware
-   #:<model-middleware>
+   #:model-middleware
    #:model-middleware-name
    #:model-middleware-priority
    #:make-function-middleware
@@ -503,7 +503,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:make-telemetry-middleware
    #:default-model-middleware
    ;; Pricing and accounting
-   #:<model-pricing>
+   #:model-pricing
    #:make-model-pricing
    #:model-pricing-input-per-million
    #:model-pricing-output-per-million

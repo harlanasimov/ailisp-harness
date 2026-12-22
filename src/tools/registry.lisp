@@ -1,6 +1,6 @@
 (in-package #:ailh-tools)
 
-(defclass <tool-registry> ()
+(defclass tool-registry ()
   ((definitions :initform (make-hash-table :test #'eq)
                 :reader %tool-registry-definitions)
    (order :initform '()
@@ -8,20 +8,20 @@
    (scope :initarg :scope
           :initform nil
           :accessor %tool-registry-scope-slot))
-  (:documentation "Registry of <TOOL-DEFINITION> metadata keyed by tool id.
+  (:documentation "Registry of TOOL-DEFINITION metadata keyed by tool id.
 
 The registry is descriptive only; it does not execute tools. An optional
-<scope> layers :TOOL contributions over local definitions."))
+scope layers :TOOL contributions over local definitions."))
 
 (defun tool-registry-scope (registry)
-  "Return REGISTRY's attached <SCOPE>, or NIL."
-  (check-type registry <tool-registry>)
+  "Return REGISTRY's attached SCOPE, or NIL."
+  (check-type registry tool-registry)
   (%tool-registry-scope-slot registry))
 
 (defun tool-registry-attach-scope (registry scope)
   "Attach SCOPE to REGISTRY (when still unattached) and return REGISTRY."
-  (check-type registry <tool-registry>)
-  (check-type scope <scope>)
+  (check-type registry tool-registry)
+  (check-type scope scope)
   (when (tool-registry-scope registry)
     (error 'invalid-tool-definition
            :reason "Tool registry already has an attached scope."))
@@ -30,9 +30,9 @@ The registry is descriptive only; it does not execute tools. An optional
 
 (defun %validate-tool-registry-scope (scope)
   (when scope
-    (unless (typep scope '<scope>)
+    (unless (typep scope 'scope)
       (error 'invalid-tool-definition
-             :reason (format nil "Tool registry scope must be NIL or a <SCOPE>, got ~S."
+             :reason (format nil "Tool registry scope must be NIL or a SCOPE, got ~S."
                              scope))))
   scope)
 
@@ -42,14 +42,14 @@ The registry is descriptive only; it does not execute tools. An optional
 SCOPE, when supplied, layers :TOOL contributions over local definitions."
   (check-type definitions list)
   (%validate-tool-registry-scope scope)
-  (let ((registry (make-instance '<tool-registry> :scope scope)))
+  (let ((registry (make-instance 'tool-registry :scope scope)))
     (dolist (definition definitions registry)
       (tool-registry-register registry definition))))
 
 (defun %scoped-tool-definition (value tool-id)
-  (unless (typep value '<tool-definition>)
+  (unless (typep value 'tool-definition)
     (error 'invalid-tool-definition
-           :reason (format nil "Scoped :TOOL contribution ~S is not a <TOOL-DEFINITION>."
+           :reason (format nil "Scoped :TOOL contribution ~S is not a TOOL-DEFINITION."
                            tool-id)))
   value)
 
@@ -57,13 +57,13 @@ SCOPE, when supplied, layers :TOOL contributions over local definitions."
   "Register DEFINITION in REGISTRY and return DEFINITION.
 
 With :SCOPE supplied, register a reversible :TOOL contribution in that scope
-and return its <EFFECT> instead. Signals DUPLICATE-TOOL when a local id is
+and return its EFFECT instead. Signals DUPLICATE-TOOL when a local id is
 already registered."
-  (check-type registry <tool-registry>)
-  (check-type definition <tool-definition>)
+  (check-type registry tool-registry)
+  (check-type definition tool-definition)
   (if scope
       (progn
-        (check-type scope <scope>)
+        (check-type scope scope)
         (scope-register scope :tool (tool-definition-id definition) definition))
       (let ((id (tool-definition-id definition)))
         (when (nth-value 1 (gethash id (%tool-registry-definitions registry)))
@@ -77,7 +77,7 @@ already registered."
   "Return the definition for TOOL-ID in REGISTRY, or NIL.
 
 Scoped :TOOL contributions override local definitions."
-  (check-type registry <tool-registry>)
+  (check-type registry tool-registry)
   (let ((scope (tool-registry-scope registry)))
     (if scope
         (multiple-value-bind (value found-p)
@@ -91,7 +91,7 @@ Scoped :TOOL contributions override local definitions."
   "Remove TOOL-ID from REGISTRY's local definitions.
 
 Return true when a definition was removed, NIL otherwise."
-  (check-type registry <tool-registry>)
+  (check-type registry tool-registry)
   (let ((definition (gethash tool-id (%tool-registry-definitions registry))))
     (when definition
       (remhash tool-id (%tool-registry-definitions registry))
@@ -116,7 +116,7 @@ Return true when a definition was removed, NIL otherwise."
 
 (defun tool-registry-definitions (registry)
   "Return REGISTRY's effective definitions in deterministic order."
-  (check-type registry <tool-registry>)
+  (check-type registry tool-registry)
   (%merge-tool-definitions-with-scope registry))
 
 (defun tool-registry-ids (registry)

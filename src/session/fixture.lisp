@@ -3,7 +3,7 @@
 (defconstant +session-fixture-format-version+ 1
   "Version marker for serialized session replay fixtures.")
 
-(defclass <session-fixture> ()
+(defclass session-fixture ()
   ((id :initarg :id
        :reader session-fixture-id)
    (metadata :initarg :metadata
@@ -24,7 +24,7 @@
   provider-fixture)
 
 (defun make-session-fixture (&key id metadata log session events provider-fixture)
-  "Create a validated <SESSION-FIXTURE>.
+  "Create a validated SESSION-FIXTURE.
 
 Supply options from ID, METADATA, LOG, SESSION, or EVENTS plus optional
 PROVIDER-FIXTURE. SESSION snapshots are converted to event logs when LOG/EVENTS
@@ -43,8 +43,8 @@ are absent."
     (%validate-session-id resolved-id)
     (%validate-session-metadata resolved-metadata)
     (%validate-provider-fixture provider-fixture)
-    (check-type resolved-log <session-log>)
-    (make-instance '<session-fixture>
+    (check-type resolved-log session-log)
+    (make-instance 'session-fixture
                    :id resolved-id
                    :metadata (copy-list resolved-metadata)
                    :log resolved-log
@@ -52,17 +52,17 @@ are absent."
 
 (defun session-fixture-metadata (fixture)
   "Return a fresh copy of FIXTURE's metadata plist."
-  (check-type fixture <session-fixture>)
+  (check-type fixture session-fixture)
   (copy-list (%session-fixture-metadata fixture)))
 
 (defun session-fixture-provider-fixture (fixture)
   "Return FIXTURE's recorded provider fixture plist, or NIL."
-  (check-type fixture <session-fixture>)
+  (check-type fixture session-fixture)
   (copy-list (%session-fixture-provider-fixture fixture)))
 
 (defun capture-session-fixture (handle &key provider-fixture)
-  "Capture an open session HANDLE as a deterministic <SESSION-FIXTURE>."
-  (check-type handle <session-handle>)
+  "Capture an open session HANDLE as a deterministic SESSION-FIXTURE."
+  (check-type handle session-handle)
   (%check-handle-open handle)
   (make-session-fixture :id (session-handle-id handle)
                         :metadata (session-handle-metadata handle)
@@ -70,8 +70,8 @@ are absent."
                         :provider-fixture provider-fixture))
 
 (defun capture-agent-session-fixture (id agent &key metadata provider-fixture)
-  "Capture AGENT's event log as a deterministic <SESSION-FIXTURE>."
-  (check-type agent <agent>)
+  "Capture AGENT's event log as a deterministic SESSION-FIXTURE."
+  (check-type agent agent)
   (%validate-session-id id)
   (make-session-fixture :id id
                         :metadata metadata
@@ -80,7 +80,7 @@ are absent."
 
 (defun encode-session-fixture (fixture)
   "Encode FIXTURE as a deterministic, readable S-expression datum."
-  (check-type fixture <session-fixture>)
+  (check-type fixture session-fixture)
   (list :ailisp-harness-session-fixture
         :version +session-fixture-format-version+
         :id (session-fixture-id fixture)
@@ -90,7 +90,7 @@ are absent."
         :provider-fixture (session-fixture-provider-fixture fixture)))
 
 (defun decode-session-fixture (form)
-  "Decode and validate a <SESSION-FIXTURE> from FORM."
+  "Decode and validate a SESSION-FIXTURE from FORM."
   (handler-case
       (let ((plist (%require-tag form :ailisp-harness-session-fixture "session fixture")))
         (unless (eql (getf plist :version) +session-fixture-format-version+)
@@ -119,7 +119,7 @@ are absent."
 
 (defun write-session-fixture (pathname fixture)
   "Atomically write FIXTURE to PATHNAME with byte-deterministic encoding."
-  (check-type fixture <session-fixture>)
+  (check-type fixture session-fixture)
   (unless (or (stringp pathname) (pathnamep pathname))
     (error 'invalid-session-fixture
            :reason (format nil "Fixture path must be a string or pathname, got ~S."
@@ -132,7 +132,7 @@ are absent."
   (write-session-fixture pathname fixture))
 
 (defun load-session-fixture (pathname)
-  "Load and decode a <SESSION-FIXTURE> from PATHNAME."
+  "Load and decode a SESSION-FIXTURE from PATHNAME."
   (unless (or (stringp pathname) (pathnamep pathname))
     (error 'invalid-session-fixture
            :reason (format nil "Fixture path must be a string or pathname, got ~S."
@@ -149,13 +149,13 @@ are absent."
     fixture))
 
 (defun session-fixture-replay (fixture)
-  "Replay FIXTURE's event log into a fresh <SESSION-LOG-REPLAY>."
-  (check-type fixture <session-fixture>)
+  "Replay FIXTURE's event log into a fresh SESSION-LOG-REPLAY."
+  (check-type fixture session-fixture)
   (replay-session-log (session-fixture-log fixture)))
 
 (defun make-fixture-replay-provider (fixture &key (id :replay))
   "Create a deterministic LLM replay provider from FIXTURE's provider data."
-  (check-type fixture <session-fixture>)
+  (check-type fixture session-fixture)
   (let ((provider-fixture (session-fixture-provider-fixture fixture)))
     (unless provider-fixture
       (error 'invalid-session-fixture

@@ -2,7 +2,7 @@
 
 ;;; Protocol-specific JSON-RPC condition mapping over the shared codec.
 
-(defun %control-code->json-rpc-code (code)
+(defun %control-code-to-json-rpc-code (code)
   (case code
     (:invalid-request +json-rpc-invalid-params-code+)
     (:unknown-method +json-rpc-method-not-found-code+)
@@ -10,7 +10,7 @@
     (:unauthorized +json-rpc-auth-required-code+)
     (otherwise +json-rpc-server-error-code+)))
 
-(defun condition->json-rpc-error (condition &optional id)
+(defun condition-to-json-rpc-error (condition &optional id)
   "Convert CONDITION into a JSON-RPC error response object for ID."
   (cond
     ((typep condition 'json-rpc-error)
@@ -25,7 +25,7 @@
     ((typep condition 'protocol-control-error)
      (make-json-rpc-error
       id
-      (%control-code->json-rpc-code (protocol-control-error-code condition))
+      (%control-code-to-json-rpc-code (protocol-control-error-code condition))
       (protocol-control-error-message condition)
       :data (list :control-code
                   (string-downcase

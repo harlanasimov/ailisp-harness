@@ -61,7 +61,7 @@
                            (allow-network-p t)
                            web
                            spill-context
-                           (approval-hook (make-instance '<allow-all-approver>))
+                           (approval-hook (make-instance 'allow-all-approver))
                            web-transport
                            web-search-function
                            mcp-servers
@@ -279,11 +279,11 @@
                      result (run-agent agent :max-turns 3))
                (let* ((tool-result
                         (find-if (lambda (event)
-                                   (typep event '<tool-result-event>))
+                                   (typep event 'tool-result-event))
                                  (session-log-events log)))
                       (artifact-event
                         (find-if (lambda (event)
-                                   (typep event '<artifact-event>))
+                                   (typep event 'artifact-event))
                                  (session-log-events log))))
                  (is (eq :completed (agent-run-result-stop-reason result)))
                  (is (not (null tool-result)))
@@ -820,7 +820,7 @@
                                           :timeout 5))
                              :base-directory directory)
                     :start-managers t
-                    :approval-hook (make-instance '<allow-all-approver>)
+                    :approval-hook (make-instance 'allow-all-approver)
                     :web-transport transport))
              (is (member :MCP__QUANT__MARKET_QUOTE
                          (tool-registry-ids (runtime-tool-registry runtime))))
@@ -852,25 +852,25 @@
                     (let ((quote (find :MCP__QUANT__MARKET_QUOTE
                                        events
                                        :key (lambda (event)
-                                              (and (typep event '<tool-result-event>)
+                                              (and (typep event 'tool-result-event)
                                                    (tool-result-event-tool-name event)))
                                        :test #'eq))
                           (news (find :MCP__QUANT__MARKET_NEWS
                                       events
                                       :key (lambda (event)
-                                             (and (typep event '<tool-result-event>)
+                                             (and (typep event 'tool-result-event)
                                                   (tool-result-event-tool-name event)))
                                       :test #'eq))
                           (web (find :web_fetch
                                      events
                                      :key (lambda (event)
-                                            (and (typep event '<tool-result-event>)
+                                            (and (typep event 'tool-result-event)
                                                  (tool-result-event-tool-name event)))
                                      :test #'eq))
                           (calc (find :bash
                                       events
                                       :key (lambda (event)
-                                             (and (typep event '<tool-result-event>)
+                                             (and (typep event 'tool-result-event)
                                                   (tool-result-event-tool-name event)))
                                       :test #'eq))
                           (replay (replay-session-log (session-handle-log reader))))
@@ -927,7 +927,7 @@
                       (let ((denied
                               (find-if
                                (lambda (event)
-                                 (and (typep event '<tool-result-event>)
+                                 (and (typep event 'tool-result-event)
                                       (eq (tool-result-event-tool-name event) :write)))
                                (session-log-events deny-log))))
                         (is (not (null denied)))
@@ -1016,7 +1016,7 @@
                       (let ((result
                               (find-if
                                (lambda (event)
-                                 (typep event '<tool-result-event>))
+                                 (typep event 'tool-result-event))
                                (session-log-events (session-handle-log handle)))))
                         (is (not (null result)))
                         (is (search "timed out"

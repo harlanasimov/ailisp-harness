@@ -22,7 +22,7 @@
       (%sandbox-invalid-policy
        (format nil "Invalid sandbox root ~S: ~A" value condition)))))
 
-(defclass <sandbox-policy> ()
+(defclass sandbox-policy ()
   ((mode :initarg :mode
          :initform :workspace-write
          :reader sandbox-policy-mode)
@@ -43,7 +43,7 @@ root lists are readable in read-only/workspace-write modes."))
 
 (defun make-sandbox-policy (&key (mode :workspace-write) workspace-roots
                                       additional-roots (allow-network-p nil))
-  "Create a validated <SANDBOX-POLICY>."
+  "Create a validated SANDBOX-POLICY."
   (unless (member mode '(:read-only :workspace-write :danger-full-access) :test #'eq)
     (%sandbox-invalid-policy
      (format nil "Sandbox mode must be :READ-ONLY, :WORKSPACE-WRITE, or :DANGER-FULL-ACCESS, got ~S."
@@ -54,7 +54,7 @@ root lists are readable in read-only/workspace-write modes."))
     (%sandbox-invalid-policy "Additional roots must be a list."))
   (unless (member allow-network-p '(t nil))
     (%sandbox-invalid-policy "Allow-network flag must be T or NIL."))
-  (make-instance '<sandbox-policy>
+  (make-instance 'sandbox-policy
                  :mode mode
                  :workspace-roots (mapcar #'%canonical-sandbox-root workspace-roots)
                  :additional-roots (mapcar #'%canonical-sandbox-root additional-roots)
@@ -62,17 +62,17 @@ root lists are readable in read-only/workspace-write modes."))
 
 (defun sandbox-policy-workspace-roots (policy)
   "Return POLICY's workspace roots as a fresh list."
-  (check-type policy <sandbox-policy>)
+  (check-type policy sandbox-policy)
   (copy-list (%sandbox-policy-workspace-roots policy)))
 
 (defun sandbox-policy-additional-roots (policy)
   "Return POLICY's additional read-only roots as a fresh list."
-  (check-type policy <sandbox-policy>)
+  (check-type policy sandbox-policy)
   (copy-list (%sandbox-policy-additional-roots policy)))
 
 (defun sandbox-policy-summary (policy)
   "Return a deterministic serializable summary plist for POLICY."
-  (check-type policy <sandbox-policy>)
+  (check-type policy sandbox-policy)
   (list :mode (sandbox-policy-mode policy)
         :workspace-roots (mapcar #'namestring
                                  (%sandbox-policy-workspace-roots policy))
@@ -96,7 +96,7 @@ root lists are readable in read-only/workspace-write modes."))
   "Authorize canonical PATH for :READ or :WRITE under POLICY.
 
 Signals SANDBOX-DENIED when policy forbids the operation."
-  (check-type policy <sandbox-policy>)
+  (check-type policy sandbox-policy)
   (check-type mode (member :read :write))
   (let ((policy-mode (sandbox-policy-mode policy)))
     (cond
@@ -129,14 +129,14 @@ Signals SANDBOX-DENIED when policy forbids the operation."
                   :mode policy-mode
                   :reason "Path is outside the sandbox workspace-write roots."))))))
 
-(defclass <sandbox-backend> ()
+(defclass sandbox-backend ()
   ()
   (:documentation "Protocol base class for best-effort sandbox backends."))
 
 (defun %normalize-sandbox-backend (backend)
-  (unless (or (null backend) (typep backend '<sandbox-backend>))
+  (unless (or (null backend) (typep backend 'sandbox-backend))
     (error 'invalid-sandbox-backend
-           :reason (format nil "Sandbox backend must be NIL or a <SANDBOX-BACKEND>, got ~S."
+           :reason (format nil "Sandbox backend must be NIL or a SANDBOX-BACKEND, got ~S."
                            backend)))
   backend)
 
@@ -154,7 +154,7 @@ Signals SANDBOX-DENIED when policy forbids the operation."
 for running PROGRAM with ARGUMENTS in DIRECTORY under POLICY, or signal
 SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
 
-(defmethod sandbox-backend-wrap-command ((backend <sandbox-backend>) policy
+(defmethod sandbox-backend-wrap-command ((backend sandbox-backend) policy
                                         program arguments directory)
   (declare (ignore policy directory))
   (values program arguments (sandbox-backend-enforcement backend)))
@@ -165,7 +165,7 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
         (and probe (pathname-name (truename probe)) t))
     (error () nil)))
 
-(defclass <unavailable-sandbox-backend> (<sandbox-backend>)
+(defclass unavailable-sandbox-backend (sandbox-backend)
   ((reason :initarg :reason
            :initform "Sandbox backend is unavailable on this host."
            :reader unavailable-sandbox-backend-reason))
@@ -176,23 +176,23 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
   (unless (stringp reason)
     (error 'invalid-sandbox-backend
            :reason "Unavailable backend reason must be a string."))
-  (make-instance '<unavailable-sandbox-backend> :reason reason))
+  (make-instance 'unavailable-sandbox-backend :reason reason))
 
-(defmethod sandbox-backend-name ((backend <unavailable-sandbox-backend>))
+(defmethod sandbox-backend-name ((backend unavailable-sandbox-backend))
   (declare (ignore backend))
   :unavailable)
 
-(defmethod sandbox-backend-available-p ((backend <unavailable-sandbox-backend>))
+(defmethod sandbox-backend-available-p ((backend unavailable-sandbox-backend))
   (declare (ignore backend))
   nil)
 
-(defmethod sandbox-backend-enforcement ((backend <unavailable-sandbox-backend>))
+(defmethod sandbox-backend-enforcement ((backend unavailable-sandbox-backend))
   (list :level :none
         :mechanism :unavailable
         :available-p nil
         :reason (unavailable-sandbox-backend-reason backend)))
 
-(defmethod sandbox-backend-wrap-command ((backend <unavailable-sandbox-backend>)
+(defmethod sandbox-backend-wrap-command ((backend unavailable-sandbox-backend)
                                         policy program arguments directory)
   (declare (ignore policy program arguments directory))
   (error 'sandbox-unavailable
@@ -208,7 +208,7 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
              (write-char character stream))
     (write-char #\" stream)))
 
-(defclass <macos-seatbelt-sandbox-backend> (<sandbox-backend>)
+(defclass macos-seatbelt-sandbox-backend (sandbox-backend)
   ((executable :initarg :executable
                :initform "/usr/bin/sandbox-exec"
                :reader macos-seatbelt-sandbox-backend-executable))
@@ -217,16 +217,16 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
 (defun make-macos-seatbelt-sandbox-backend
     (&key (executable "/usr/bin/sandbox-exec"))
   "Create a macOS Seatbelt sandbox backend using EXECUTABLE."
-  (make-instance '<macos-seatbelt-sandbox-backend> :executable executable))
+  (make-instance 'macos-seatbelt-sandbox-backend :executable executable))
 
-(defmethod sandbox-backend-name ((backend <macos-seatbelt-sandbox-backend>))
+(defmethod sandbox-backend-name ((backend macos-seatbelt-sandbox-backend))
   (declare (ignore backend))
   :macos-seatbelt)
 
-(defmethod sandbox-backend-available-p ((backend <macos-seatbelt-sandbox-backend>))
+(defmethod sandbox-backend-available-p ((backend macos-seatbelt-sandbox-backend))
   (%sandbox-file-executable-p (macos-seatbelt-sandbox-backend-executable backend)))
 
-(defmethod sandbox-backend-enforcement ((backend <macos-seatbelt-sandbox-backend>))
+(defmethod sandbox-backend-enforcement ((backend macos-seatbelt-sandbox-backend))
   (if (sandbox-backend-available-p backend)
       (list :level :full
             :mechanism :seatbelt
@@ -254,7 +254,7 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
       (:danger-full-access
        (format stream "(allow file-write*)~%")))))
 
-(defmethod sandbox-backend-wrap-command ((backend <macos-seatbelt-sandbox-backend>)
+(defmethod sandbox-backend-wrap-command ((backend macos-seatbelt-sandbox-backend)
                                         policy program arguments directory)
   (declare (ignore directory))
   (unless (sandbox-backend-available-p backend)
@@ -266,7 +266,7 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
             (append (list "-p" profile "--" program) arguments)
             (sandbox-backend-enforcement backend))))
 
-(defclass <linux-bwrap-sandbox-backend> (<sandbox-backend>)
+(defclass linux-bwrap-sandbox-backend (sandbox-backend)
   ((executable :initarg :executable
                :initform "/usr/bin/bwrap"
                :reader linux-bwrap-sandbox-backend-executable))
@@ -274,16 +274,16 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
 
 (defun make-linux-bwrap-sandbox-backend (&key (executable "/usr/bin/bwrap"))
   "Create a Linux bubblewrap sandbox backend using EXECUTABLE."
-  (make-instance '<linux-bwrap-sandbox-backend> :executable executable))
+  (make-instance 'linux-bwrap-sandbox-backend :executable executable))
 
-(defmethod sandbox-backend-name ((backend <linux-bwrap-sandbox-backend>))
+(defmethod sandbox-backend-name ((backend linux-bwrap-sandbox-backend))
   (declare (ignore backend))
   :linux-bwrap)
 
-(defmethod sandbox-backend-available-p ((backend <linux-bwrap-sandbox-backend>))
+(defmethod sandbox-backend-available-p ((backend linux-bwrap-sandbox-backend))
   (%sandbox-file-executable-p (linux-bwrap-sandbox-backend-executable backend)))
 
-(defmethod sandbox-backend-enforcement ((backend <linux-bwrap-sandbox-backend>))
+(defmethod sandbox-backend-enforcement ((backend linux-bwrap-sandbox-backend))
   (if (sandbox-backend-available-p backend)
       (list :level :full
             :mechanism :bwrap
@@ -295,7 +295,7 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
             :executable (linux-bwrap-sandbox-backend-executable backend)
             :reason "bwrap executable is not available.")))
 
-(defmethod sandbox-backend-wrap-command ((backend <linux-bwrap-sandbox-backend>)
+(defmethod sandbox-backend-wrap-command ((backend linux-bwrap-sandbox-backend)
                                         policy program arguments directory)
   (unless (sandbox-backend-available-p backend)
     (error 'sandbox-unavailable
@@ -316,7 +316,7 @@ SANDBOX-UNAVAILABLE when BACKEND cannot enforce policy."))
             args
             (sandbox-backend-enforcement backend))))
 
-(defclass <linux-landlock-sandbox-backend> (<sandbox-backend>)
+(defclass linux-landlock-sandbox-backend (sandbox-backend)
   ((executable :initarg :executable
                :initform "/usr/bin/landlock-restrict"
                :reader linux-landlock-sandbox-backend-executable))
@@ -328,16 +328,16 @@ unavailable and execution fails closed."))
 
 (defun make-linux-landlock-sandbox-backend (&key (executable "/usr/bin/landlock-restrict"))
   "Create a Linux Landlock sandbox backend using EXECUTABLE."
-  (make-instance '<linux-landlock-sandbox-backend> :executable executable))
+  (make-instance 'linux-landlock-sandbox-backend :executable executable))
 
-(defmethod sandbox-backend-name ((backend <linux-landlock-sandbox-backend>))
+(defmethod sandbox-backend-name ((backend linux-landlock-sandbox-backend))
   (declare (ignore backend))
   :linux-landlock)
 
-(defmethod sandbox-backend-available-p ((backend <linux-landlock-sandbox-backend>))
+(defmethod sandbox-backend-available-p ((backend linux-landlock-sandbox-backend))
   (%sandbox-file-executable-p (linux-landlock-sandbox-backend-executable backend)))
 
-(defmethod sandbox-backend-enforcement ((backend <linux-landlock-sandbox-backend>))
+(defmethod sandbox-backend-enforcement ((backend linux-landlock-sandbox-backend))
   (if (sandbox-backend-available-p backend)
       (list :level :partial
             :mechanism :landlock
@@ -349,7 +349,7 @@ unavailable and execution fails closed."))
             :executable (linux-landlock-sandbox-backend-executable backend)
             :reason "Landlock helper executable is not available.")))
 
-(defmethod sandbox-backend-wrap-command ((backend <linux-landlock-sandbox-backend>)
+(defmethod sandbox-backend-wrap-command ((backend linux-landlock-sandbox-backend)
                                         policy program arguments directory)
   (declare (ignore policy directory))
   (unless (sandbox-backend-available-p backend)
@@ -360,23 +360,23 @@ unavailable and execution fails closed."))
           (append (list "--" program) arguments)
           (sandbox-backend-enforcement backend)))
 
-(defclass <windows-restricted-token-sandbox-backend> (<sandbox-backend>)
+(defclass windows-restricted-token-sandbox-backend (sandbox-backend)
   ()
   (:documentation "Placeholder Windows restricted-token backend that fails closed when unavailable."))
 
 (defun make-windows-restricted-token-sandbox-backend ()
   "Create a Windows restricted-token backend stub (currently unavailable)."
-  (make-instance '<windows-restricted-token-sandbox-backend>))
+  (make-instance 'windows-restricted-token-sandbox-backend))
 
-(defmethod sandbox-backend-name ((backend <windows-restricted-token-sandbox-backend>))
+(defmethod sandbox-backend-name ((backend windows-restricted-token-sandbox-backend))
   (declare (ignore backend))
   :windows-restricted-token)
 
-(defmethod sandbox-backend-available-p ((backend <windows-restricted-token-sandbox-backend>))
+(defmethod sandbox-backend-available-p ((backend windows-restricted-token-sandbox-backend))
   (declare (ignore backend))
   nil)
 
-(defmethod sandbox-backend-enforcement ((backend <windows-restricted-token-sandbox-backend>))
+(defmethod sandbox-backend-enforcement ((backend windows-restricted-token-sandbox-backend))
   (declare (ignore backend))
   (list :level :none
         :mechanism :windows-restricted-token

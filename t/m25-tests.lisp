@@ -65,11 +65,11 @@
     (is (equal "req-1" (json-rpc-message-id parsed)))
     (is (equal "session/prompt" (json-rpc-message-method parsed)))
     (is (json-object-p (json-rpc-message-params parsed)))
-    (let ((plist (json->protocol-data (json-rpc-message-params parsed))))
+    (let ((plist (json-to-protocol-data (json-rpc-message-params parsed))))
       (is (equal "s1" (getf plist :session-id)))
       (is (eq t (getf plist :flag)))
       (is (equal '("a" "b") (getf plist :items))))
-    (let* ((converted (protocol-data->json
+    (let* ((converted (protocol-data-to-json
                        (list :ok t :methods '(:ping :session/create)
                              :session-id "s1")))
            (encoded (json-decode (json-encode converted))))
@@ -93,7 +93,7 @@
   (let* ((response-message
            (make-json-rpc-result "1" (make-json-object (list (cons "ok" t)))))
          (error-object
-           (condition->json-rpc-error
+           (condition-to-json-rpc-error
             (make-condition 'protocol-control-error
                             :method :session/get
                             :control-code :not-found

@@ -3,11 +3,11 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
-                #:<context>
+                #:context
                 #:context-set
                 #:context-get
                 #:compare-versions
-                #:<plugin>
+                #:plugin
                 #:plugin-id
                 #:plugin-status
                 #:plugin-start
@@ -18,7 +18,7 @@
                 #:make-lock
                 #:with-lock)
   (:import-from #:ailh-agent-lifecycle
-                #:<agent-manager>
+                #:agent-manager
                 #:make-agent-manager
                 #:register-managed-agent-definition
                 #:create-agent-instance
@@ -30,7 +30,7 @@
                 #:checkpoint-agent-run
                 #:recover-managed-agent-run
                 #:agent-manager-report
-                #:<agent-definition>
+                #:agent-definition
                 #:make-agent-definition
                 #:agent-run-id
                 #:agent-run-status
@@ -49,16 +49,16 @@
                 #:validate-config-keys
                 #:validate-config-plist)
   (:import-from #:ailh-tools
-                #:<tool-registry>
+                #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-ids
                 #:tool-registry-remove
                 #:tool-definition-id
-                #:<tool-executor>
+                #:tool-executor
                 #:make-tool-executor
                 #:tool-executor-unregister
                 #:tool-executor-remove-permission
-                #:<sandbox-policy>
+                #:sandbox-policy
                 #:make-sandbox-policy
                 #:sandbox-policy-summary)
   (:import-from #:ailh-llm
@@ -73,7 +73,7 @@
                 #:completion-response-model
                 #:completion-response-finish-reason
                 #:context-provider-registry
-                #:<model-gateway>
+                #:model-gateway
                 #:make-model-gateway
                 #:install-model-gateway
                 #:gateway-health
@@ -83,7 +83,7 @@
                 #:provider-registry-missing
                 #:unknown-provider)
   (:import-from #:ailh-agent
-                #:<agent>
+                #:agent
                 #:make-agent
                 #:make-session-log
                 #:session-log-length
@@ -103,7 +103,7 @@
                 #:invalid-compaction
                 #:invalid-content-store
                 #:invalid-artifact
-                #:<prompt-section-registry>
+                #:prompt-section-registry
                 #:make-prompt-section-registry
                 #:prompt-registry-sections
                 #:prompt-registry-find
@@ -114,7 +114,7 @@
                 #:prompt-snapshot-digest
                 #:prompt-snapshot-notices
                 #:install-prompt-registry
-                #:<workspace-instruction-loader>
+                #:workspace-instruction-loader
                 #:make-workspace-instruction-loader
                 #:workspace-instruction-loader-last-chain
                 #:sync-workspace-instructions
@@ -131,32 +131,32 @@
                 #:workspace-instruction-chain-digest
                 #:workspace-instruction-chain-truncated-p
                 #:refresh-workspace-instructions
-                #:<context-budget>
+                #:context-budget
                 #:make-context-budget
-                #:<context-budget-registry>
+                #:context-budget-registry
                 #:make-context-budget-registry
                 #:make-token-meter-for-model
-                #:<compaction-policy>
+                #:compaction-policy
                 #:make-compaction-policy
-                #:<spill-policy>
+                #:spill-policy
                 #:make-spill-policy
-                #:<content-store>
+                #:content-store
                 #:make-memory-content-store
                 #:make-file-content-store
                 #:file-content-store-directory
                 #:make-context-governor)
   (:import-from #:ailh-orchestration
-                #:<skill-registry>
+                #:skill-registry
                 #:make-skill-registry
                 #:load-skill-registry
                 #:install-skill-registry
                 #:skill-registry-ids
-                #:<skill-layer>
+                #:skill-layer
                 #:make-skill-layer
                 #:skill-layer-name
                 #:skill-layer-priority
                 #:skill-layer-directory
-                #:<skill-catalog>
+                #:skill-catalog
                 #:make-skill-catalog
                 #:skill-catalog-registry
                 #:skill-catalog-reload
@@ -165,7 +165,7 @@
                 #:skill-catalog-skills
                 #:skill-catalog-revision
                 #:inject-skill-catalog
-                #:<workflow-registry>
+                #:workflow-registry
                 #:make-workflow-registry
                 #:load-workflow-registry
                 #:workflow-registry-ids
@@ -173,13 +173,13 @@
                 #:workflow-id
                 #:workflow-description
                 #:workflow-step-count
-                #:<subagent-manager>
+                #:subagent-manager
                 #:make-subagent-manager
                 #:subagent-manager-list
                 #:subagent-manager-active-count
                 #:managed-subagent-status
                 #:subagent-cancel
-                #:<orchestration-runtime>
+                #:orchestration-runtime
                 #:make-orchestration-runtime
                 #:orchestration-runtime-skill-catalog
                 #:orchestration-runtime-workflow-registry
@@ -192,7 +192,7 @@
                 #:orchestration-reload-skill-catalog
                 #:orchestration-register-tools
                 #:orchestration-register-job
-                #:orchestration-session-state
+                #:orchestration-session-state-for
                 #:orchestration-run-due-jobs
                 #:orchestration-skill-text
                 #:orchestration-register-workflow
@@ -224,7 +224,7 @@
   (:import-from #:ailh-integrations
                 #:integration-error
                 #:invalid-integration-config
-                #:<mcp-server-config>
+                #:mcp-server-config
                 #:make-mcp-server-config
                 #:mcp-server-config-id
                 #:mcp-server-config-transport
@@ -245,13 +245,13 @@
                 #:mcp-server-config-sampling-policy
                 #:mcp-server-config-sampling-max-tokens
                 #:mcp-server-config-elicitation-policy
-                #:<mcp-manager>
+                #:mcp-manager
                 #:make-mcp-manager
                 #:mcp-manager-start
                 #:mcp-manager-close
                 #:mcp-manager-tools
                 #:mcp-manager-diagnostics
-                #:<lsp-server-config>
+                #:lsp-server-config
                 #:make-lsp-server-config
                 #:lsp-server-config-id
                 #:lsp-server-config-command
@@ -261,7 +261,7 @@
                 #:lsp-server-config-language-id
                 #:lsp-server-config-workspace-roots
                 #:lsp-server-config-timeout
-                #:<lsp-manager>
+                #:lsp-manager
                 #:make-lsp-manager
                 #:lsp-manager-start
                 #:lsp-manager-close
@@ -269,16 +269,16 @@
                 #:lsp-navigation-tool-definitions
                 #:lsp-tool-definitions)
   (:import-from #:ailh-security
-                #:<security-manager>
+                #:security-manager
                 #:default-security-manager
                 #:install-security-manager
                 #:security-manager-name)
   (:import-from #:ailh-execution-core
-                #:<execution-service>
+                #:execution-service
                 #:install-execution-service
                 #:execution-service-health)
   (:import-from #:ailh-execution-adapters
-                #:<advanced-execution>
+                #:advanced-execution
                 #:make-advanced-execution
                 #:advanced-execution-close
                 #:advanced-execution-report
@@ -286,16 +286,16 @@
                 #:advanced-execution-execution-service
                 #:advanced-execution-browser-adapter
                 #:advanced-execution-computer-use-adapter
-                #:<terminal-config>
+                #:terminal-config
                 #:+terminal-config-keys+
                 #:make-terminal-config
                 #:terminal-config-effective-plist
-                #:<run-code-config>
+                #:run-code-config
                 #:+run-code-config-keys+
                 #:+run-code-language-keys+
                 #:make-run-code-config
                 #:run-code-config-effective-plist
-                #:<worktree-config>
+                #:worktree-config
                 #:+worktree-config-keys+
                 #:make-worktree-config
                 #:worktree-config-effective-plist)
@@ -304,11 +304,11 @@
                 #:+attachment-max-image-bytes+
                 #:+attachment-max-file-bytes+
                 #:+attachment-max-total-bytes+
-                #:<attachment-store>
+                #:attachment-store
                 #:make-attachment-store
                 #:attachment-store-summary)
   (:import-from #:ailh-builtins
-                #:<web-config>
+                #:web-config
                 #:make-web-config
                 #:web-config-enabled-p
                 #:web-config-allowed-domains
@@ -347,7 +347,7 @@
    #:runtime-config-run-code
    #:runtime-config-worktrees
    #:runtime-config-bundle-enabled-p
-   #:<runtime-config>
+   #:runtime-configuration
    #:make-runtime-config
    #:runtime-config-from-profile-plist
    #:runtime-config-with-permission-overrides
@@ -404,7 +404,7 @@
    #:context-runtime
    #:context-runtime-tool-registry
    #:context-runtime-tool-executor
-   #:<runtime>
+   #:runtime
    #:make-runtime
    #:runtime-config
    #:runtime-context
@@ -432,11 +432,11 @@
    #:runtime-execution-service
    #:runtime-model-gateway
    #:runtime-agent-manager
-   #:runtime-capability-registry
+   #:runtime-capability-registry-of
    #:+runtime-capability-registry-context-key+
    #:+runtime-agent-manager-context-key+
-   #:<runtime-capability-definition>
-   #:<runtime-capability-registry>
+   #:runtime-capability-definition
+   #:runtime-capability-registry
    #:make-runtime-capability-registry
    #:runtime-capability-id
    #:runtime-capability-contract-version
@@ -450,7 +450,7 @@
    #:runtime-capability-resolve
    #:install-runtime-capability-registry
    #:context-runtime-capability-registry
-   #:<runtime-capability-plugin>
+   #:runtime-capability-plugin
    #:make-runtime-capability-plugin
    #:runtime-capability-plugin-id
    #:runtime-capability-plugin-contract-version

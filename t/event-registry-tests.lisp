@@ -2,12 +2,12 @@
 
 (in-suite :ailh-event-registry)
 
-(defclass <m30-versioned-event> (<session-event>)
+(defclass m30-versioned-event (session-event)
   ((label :initarg :label :reader m30-event-label)
    (count :initarg :count :initform 0 :reader m30-event-count)
    (normalized :initarg :normalized :initform nil :reader m30-event-normalized)))
 
-(defmethod session-event-type ((event <m30-versioned-event>))
+(defmethod session-event-type ((event m30-versioned-event))
   (declare (ignore event))
   :m30-versioned)
 
@@ -19,7 +19,7 @@
 
 (defun %m30-versioned-decoder (form sequence turn step)
   (let ((plist (rest form)))
-    (make-instance '<m30-versioned-event>
+    (make-instance 'm30-versioned-event
                    :sequence sequence
                    :turn turn
                    :step step
@@ -34,7 +34,7 @@
            (register-event-type registry
                                 :type :m30-versioned
                                 :version 2
-                                :class-name '<m30-versioned-event>
+                                :class-name 'm30-versioned-event
                                 :encoder #'%m30-versioned-encoder
                                 :decoder #'%m30-versioned-decoder
                                 :metadata '(:owner :m30 :audience :session)
@@ -47,10 +47,10 @@
                                                       :label (getf plist :label)
                                                       :count (getf plist :count 0)
                                                       :normalized t))))))))
-    (is (typep descriptor '<event-descriptor>))
+    (is (typep descriptor 'event-descriptor))
     (is (eq :m30-versioned (event-descriptor-type descriptor)))
     (is (= 2 (event-descriptor-version descriptor)))
-    (is (eq '<m30-versioned-event> (event-descriptor-class-name descriptor)))
+    (is (eq 'm30-versioned-event (event-descriptor-class-name descriptor)))
     (is (equal '(:owner :m30 :audience :session)
                (event-descriptor-metadata descriptor)))
     (is (= 1 (length (event-descriptor-upcasters descriptor))))
@@ -80,7 +80,7 @@
     (register-event-type registry
                          :type :m30-versioned
                          :version 2
-                         :class-name '<m30-versioned-event>
+                         :class-name 'm30-versioned-event
                          :encoder #'%m30-versioned-encoder
                          :decoder #'%m30-versioned-decoder
                          :upcasters
@@ -92,7 +92,7 @@
                                                :label (getf plist :label)
                                                :count (getf plist :count 0)
                                                :normalized t))))))
-    (let ((event (make-instance '<m30-versioned-event>
+    (let ((event (make-instance 'm30-versioned-event
                                 :sequence 0 :turn 1 :step 1
                                 :label "new" :count 7 :normalized nil)))
       (multiple-value-bind (payload version)
@@ -103,7 +103,7 @@
              (decoded (decode-session-event encoded :registry registry)))
         (is (eq :m30-versioned (getf (rest encoded) :type)))
         (is (= 2 (getf (rest encoded) :version)))
-        (is (typep decoded '<m30-versioned-event>))
+        (is (typep decoded 'm30-versioned-event))
         (is (string= "new" (m30-event-label decoded)))
         (is (= 7 (m30-event-count decoded)))
         (is (null (m30-event-normalized decoded)))))
@@ -116,7 +116,7 @@
                    :payload (list :m30-versioned :label "old" :count 3)))
            (decoded (decode-session-event legacy :registry registry)))
       (is (= 1 upcast-count))
-      (is (typep decoded '<m30-versioned-event>))
+      (is (typep decoded 'm30-versioned-event))
       (is (string= "old" (m30-event-label decoded)))
       (is (= 3 (m30-event-count decoded)))
       (is (m30-event-normalized decoded)))
@@ -126,7 +126,7 @@
   (let* ((registry (ailh-event-registry:make-event-registry))
          (decoder (lambda (form sequence turn step)
                     (declare (ignore form))
-                    (make-instance '<m30-versioned-event>
+                    (make-instance 'm30-versioned-event
                                    :sequence (or sequence 0)
                                    :turn (or turn 1)
                                    :step (or step 1)
@@ -146,7 +146,7 @@
       (decode-event-payload registry :m30-broken '(:m30-broken) :version 0))
     (register-event-upcaster registry :m30-broken 2 (lambda (payload) payload))
     (is (typep (decode-event-payload registry :m30-broken '(:m30-broken) :version 2)
-               '<m30-versioned-event>))
+               'm30-versioned-event))
     (signals invalid-event-registry-entry
       (register-event-upcaster registry :m30-broken 2 (lambda (payload) payload)))))
 
@@ -202,7 +202,7 @@
                     :interruption :closer :tool-guard :sandbox
                     :compaction :artifact :instruction :extension))
       (let ((descriptor (find-event-descriptor registry type)))
-        (is (typep descriptor '<event-descriptor>))
+        (is (typep descriptor 'event-descriptor))
         (is (not (null (event-descriptor-encoder descriptor))))
         (is (not (null (event-descriptor-decoder descriptor)))
             )))

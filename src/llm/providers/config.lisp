@@ -64,7 +64,7 @@
        (let ((value (getf config :credential-reference)))
          (unless (credential-reference-p value)
            (error 'invalid-credential-reference
-                  :reason "Provider :credential-reference must be a <CREDENTIAL-REFERENCE>, not a raw secret value."))
+                  :reason "Provider :credential-reference must be a CREDENTIAL-REFERENCE, not a raw secret value."))
          value))
       (has-env
        (let ((variable (getf config :credential-env)))
@@ -113,7 +113,7 @@
 
 (defun %normalize-model-capability-entry (entry)
   (cond
-    ((typep entry '<model-capability>) entry)
+    ((typep entry 'model-capability) entry)
     ((stringp entry) (make-model-capability :model entry))
     ((and (listp entry) (evenp (length entry)) (or (null entry) (keywordp (car entry))))
      (validate-config-plist (default-config-schema-registry) :model-capability entry
@@ -127,7 +127,7 @@
                   append (list key value))))
     (t
      (error 'invalid-provider-config
-            :reason "Provider :model-capabilities must contain <MODEL-CAPABILITY> instances, plists, or model strings."))))
+            :reason "Provider :model-capabilities must contain MODEL-CAPABILITY instances, plists, or model strings."))))
 
 (defun %normalize-model-capabilities (value)
   (if (null value)
@@ -171,18 +171,18 @@ raw secret values are rejected without echoing them."
               ((%config-has-key-p config :credential-provider)
                (getf config :credential-provider))
               (t (make-environment-credential-provider)))))
-      (unless (typep credential-provider '<credential-provider>)
+      (unless (typep credential-provider 'credential-provider)
         (error 'invalid-credential-reference
-               :reason "Provider :credential-provider must be a <CREDENTIAL-PROVIDER>."))
+               :reason "Provider :credential-provider must be a CREDENTIAL-PROVIDER."))
       (setf args (%append-config-option args :credential-provider credential-provider)))
     (let ((transport
             (cond
               (transport-supplied-p transport)
               ((%config-has-key-p config :transport) (getf config :transport))
               (t (make-curl-http-transport)))))
-      (unless (typep transport '<http-transport>)
+      (unless (typep transport 'http-transport)
         (error 'invalid-provider-config
-               :reason "Provider :transport must be an <HTTP-TRANSPORT>."))
+               :reason "Provider :transport must be an HTTP-TRANSPORT."))
       (setf args (%append-config-option args :transport transport)))
     (when (%config-has-key-p config :headers)
       (setf args (%append-config-option args :headers (getf config :headers))))
@@ -200,9 +200,9 @@ raw secret values are rejected without echoing them."
               (diagnostics-supplied-p diagnostics)
               ((%config-has-key-p config :diagnostics) (getf config :diagnostics))
               (t nil))))
-      (when (and diagnostics (not (typep diagnostics '<diagnostics-sink>)))
+      (when (and diagnostics (not (typep diagnostics 'diagnostics-sink)))
         (error 'invalid-provider-config
-               :reason "Provider :diagnostics must be NIL or a <DIAGNOSTICS-SINK>."))
+               :reason "Provider :diagnostics must be NIL or a DIAGNOSTICS-SINK."))
       (setf args (%append-config-option args :diagnostics diagnostics)))
     (case kind
       (:deepseek
@@ -232,7 +232,7 @@ raw secret values are rejected without echoing them."
 Credential provider precedence: explicit keyword, config entry, context
 credential provider, then environment provider. Diagnostics default to the
 context's diagnostics sink. Returns the installed provider."
-  (check-type context <context>)
+  (check-type context context)
   (unless (%config-plist-p config)
     (error 'invalid-provider-config
            :reason "Provider configuration must be an even-length property list."))
@@ -247,9 +247,9 @@ context's diagnostics sink. Returns the installed provider."
              (getf effective-config :credential-provider))
             (t (or (context-credential-provider context)
                    (make-environment-credential-provider)))))
-    (unless (typep resolved-credential-provider '<credential-provider>)
+    (unless (typep resolved-credential-provider 'credential-provider)
       (error 'invalid-credential-reference
-             :reason "Credential provider must be a <CREDENTIAL-PROVIDER>."))
+             :reason "Credential provider must be a CREDENTIAL-PROVIDER."))
     (setf effective-config
           (%replace-config-key effective-config :credential-provider
                                resolved-credential-provider))
@@ -259,9 +259,9 @@ context's diagnostics sink. Returns the installed provider."
             (if transport-supplied-p
                 transport
                 (getf effective-config :transport)))
-      (unless (typep resolved-transport '<http-transport>)
+      (unless (typep resolved-transport 'http-transport)
         (error 'invalid-provider-config
-               :reason "Provider transport must be an <HTTP-TRANSPORT>."))
+               :reason "Provider transport must be an HTTP-TRANSPORT."))
       (setf effective-config
             (%replace-config-key effective-config :transport resolved-transport)))
     (setf resolved-diagnostics
@@ -271,9 +271,9 @@ context's diagnostics sink. Returns the installed provider."
              (getf effective-config :diagnostics))
             (t (context-get context +diagnostics-context-key+ nil))))
     (when (and resolved-diagnostics
-               (not (typep resolved-diagnostics '<diagnostics-sink>)))
+               (not (typep resolved-diagnostics 'diagnostics-sink)))
       (error 'invalid-provider-config
-             :reason "Diagnostics sink must be NIL or a <DIAGNOSTICS-SINK>."))
+             :reason "Diagnostics sink must be NIL or a DIAGNOSTICS-SINK."))
     (setf effective-config
           (%replace-config-key effective-config :diagnostics resolved-diagnostics))
     (let* ((provider (make-provider-from-config effective-config))

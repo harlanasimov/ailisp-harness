@@ -289,7 +289,7 @@
   (let* ((schema (json-decode
                   "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\",\"description\":\"A\"},\"b\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"a\"]}"))
          (annotations (json-decode "{\"readOnlyHint\":false,\"destructiveHint\":true}"))
-         (remote (make-instance '<mcp-remote-tool>
+         (remote (make-instance 'mcp-remote-tool
                                 :name "add"
                                 :description "Add."
                                 :input-schema schema
@@ -820,14 +820,14 @@
                (is (eq :completed (agent-run-result-stop-reason result)))
                (let* ((events (session-log-events (agent-event-log agent)))
                       (tool-result (find-if (lambda (event)
-                                              (typep event '<tool-result-event>))
+                                              (typep event 'tool-result-event))
                                             events))
                       (artifact-event (find-if (lambda (event)
-                                                 (typep event '<artifact-event>))
+                                                 (typep event 'artifact-event))
                                                events))
                       (observation (tool-result-event-observation tool-result)))
-                 (is (typep tool-result '<tool-result-event>))
-                 (is (typep artifact-event '<artifact-event>))
+                 (is (typep tool-result 'tool-result-event))
+                 (is (typep artifact-event 'artifact-event))
                  (is (search "artifact://" observation))
                  (is (search "BIG:" (content-store-get
                                      content-store
@@ -844,10 +844,10 @@
                                (replayed-events (session-log-events replayed-log))
                                (replayed-artifact
                                  (find-if (lambda (event)
-                                            (typep event '<artifact-event>))
+                                            (typep event 'artifact-event))
                                           replayed-events))
                                (messages (session-log-model-messages replayed-log)))
-                          (is (typep replayed-artifact '<artifact-event>))
+                          (is (typep replayed-artifact 'artifact-event))
                           (is (string= (artifact-event-locator artifact-event)
                                        (artifact-event-locator replayed-artifact)))
                           (is (some (lambda (message)

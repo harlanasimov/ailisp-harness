@@ -15,29 +15,29 @@ CLI, builtins, and observability.")
    #:json-schema-error
    #:json-schema-error-reason
    ;; JSON value model and codec
-   #:<json-object>
+   #:json-object
    #:make-json-object
    #:json-object-p
    #:json-object-entries
    #:json-object-get
    #:json-object-has-key-p
-   #:<json-array>
+   #:json-array
    #:make-json-array
    #:json-array-p
    #:json-array-items
    #:json-decode
    #:json-encode
    ;; Conversion helpers
-   #:json-key->keyword
-   #:json-key->string
+   #:json-key-to-keyword
+   #:json-key-to-string
    #:json-null-p
    #:json-boolean-p
    #:json-type-matches-p
    #:json-equal-p
-   #:json-value->lisp
+   #:json-value-to-lisp
    #:json-plist-with-symbol-keys-p
-   #:lisp-value->json
-   #:json->cl-default
+   #:lisp-value-to-json
+   #:json-to-cl-default
    #:schema-field
    #:schema-type-list
    #:schema-single-type
@@ -47,5 +47,5 @@ CLI, builtins, and observability.")
    #:schema-default-present-p
    #:schema-cl-type
    #:validate-json-schema-value
-   #:cl-value->json
-   #:tool-args->json))
+   #:cl-value-to-json
+   #:tool-args-to-json))

@@ -53,30 +53,30 @@
 
 
 (defun %append-orchestration-event (target event &key flush)
-  "Append EVENT to a <SESSION-LOG> or write <SESSION-HANDLE> TARGET."
+  "Append EVENT to a SESSION-LOG or write SESSION-HANDLE TARGET."
   (cond
-    ((typep target '<session-handle>)
+    ((typep target 'session-handle)
      (session-handle-append-event target event)
      (when flush
        (session-handle-flush target))
      event)
-    ((typep target '<session-log>)
+    ((typep target 'session-log)
      (session-log-append target event))
     (t
      (error 'invalid-orchestration-target
-            :reason (format nil "Expected a <SESSION-LOG> or <SESSION-HANDLE>, got ~S."
+            :reason (format nil "Expected a SESSION-LOG or SESSION-HANDLE, got ~S."
                             target)))))
 
 (defun %orchestration-log-events (target)
-  "Return chronological events from a <SESSION-LOG> or <SESSION-HANDLE> TARGET."
+  "Return chronological events from a SESSION-LOG or SESSION-HANDLE TARGET."
   (cond
-    ((typep target '<session-handle>)
+    ((typep target 'session-handle)
      (session-log-events (session-handle-log target)))
-    ((typep target '<session-log>)
+    ((typep target 'session-log)
      (session-log-events target))
     (t
      (error 'invalid-orchestration-target
-            :reason (format nil "Expected a <SESSION-LOG> or <SESSION-HANDLE>, got ~S."
+            :reason (format nil "Expected a SESSION-LOG or SESSION-HANDLE, got ~S."
                             target)))))
 
 (defun %append-extension (target kind data &key source flush)
@@ -90,7 +90,7 @@
   "Return extension events from TARGET, optionally filtered by KIND."
   (remove-if-not
    (lambda (event)
-     (and (typep event '<extension-event>)
+     (and (typep event 'extension-event)
           (or (null kind) (eq kind (extension-event-kind event)))))
    (%orchestration-log-events target)))
 

@@ -10,8 +10,8 @@
         #:ailh-agent-lifecycle)
   (:import-from #:ailh-plugin-example
                 #:+greeting-service-key+
-                #:<example-plugin>
-                #:<greeting-service>
+                #:example-plugin
+                #:greeting-service
                 #:example-plugin-greeting
                 #:greeting-message
                 #:make-example-plugin)
@@ -54,23 +54,23 @@
                 #:platform-threading-supported-p
                 #:fake-platform-spawn-count
                 #:fake-platform-timeout-function
-                #:native-platform
+                #:default-native-platform
                 #:make-platform-scheduler
                 #:invalid-platform-argument
                 #:platform-unavailable)
   (:import-from #:ailh-security
-                #:<security-principal>
+                #:security-principal
                 #:make-security-principal
                 #:security-principal-id
                 #:security-principal-kind
                 #:security-principal-attributes
-                #:<security-request>
+                #:security-request
                 #:make-security-request
                 #:security-request-action
                 #:security-request-resource
                 #:security-request-tool-id
                 #:security-request-data
-                #:<policy-decision>
+                #:policy-decision
                 #:make-policy-decision
                 #:policy-decision-decision
                 #:policy-decision-reason
@@ -83,13 +83,13 @@
                 #:policy-decision-constraint
                 #:policy-decision-data
                 #:policy-decision-explanation
-                #:<security-policy>
+                #:security-policy
                 #:make-security-policy
                 #:security-policy-id
                 #:security-policy-name
                 #:security-policy-enabled-p
                 #:apply-security-policy
-                #:<security-manager>
+                #:security-manager
                 #:make-security-manager
                 #:security-manager-name
                 #:security-manager-policies
@@ -120,7 +120,7 @@
                 #:capability-revoked-ancestor-id
                 #:capability-delegation-denied
                 #:capability-delegation-denied-decision
-                #:<capability>
+                #:capability
                 #:make-capability
                 #:capability-id
                 #:capability-issuer
@@ -152,7 +152,7 @@
                 #:register-capability-revocation-listener
                 #:unregister-capability-revocation-listener)
   (:import-from #:ailh-execution-core
-                #:<execution-profile>
+                #:execution-profile
                 #:make-execution-profile
                 #:execution-profile-id
                 #:execution-profile-name
@@ -164,7 +164,7 @@
                 #:make-trusted-internal-execution-profile
                 #:make-restricted-shell-execution-profile
                 #:make-browser-sandbox-execution-profile
-                #:<execution-request>
+                #:execution-request
                 #:make-execution-request
                 #:execution-request-id
                 #:execution-request-operation
@@ -176,7 +176,7 @@
                 #:execution-request-metadata
                 #:execution-request-security-decision
                 #:execution-request-data
-                #:<execution-result>
+                #:execution-result
                 #:make-execution-result
                 #:coerce-execution-result
                 #:execution-result-execution-id
@@ -199,7 +199,7 @@
                 #:execution-request-capability-token
                 #:copy-execution-result
                 #:execution-result-usage
-                #:<execution-backend>
+                #:execution-backend
                 #:execution-backend-id
                 #:execution-backend-name
                 #:execution-backend-capabilities
@@ -221,16 +221,16 @@
                 #:terminate-execution
                 #:collect-execution-output
                 #:cleanup-execution
-                #:<function-execution-backend>
+                #:function-execution-backend
                 #:make-function-execution-backend
                 #:function-execution-backend-operations
-                #:<execution-service>
+                #:execution-service
                 #:make-execution-service
                 #:execution-service-name
                 #:execution-service-default-profile
                 #:execution-service-security-manager
                 #:execution-service-usage-ledger
-                #:<execution-usage-ledger>
+                #:execution-usage-ledger
                 #:make-execution-usage-ledger
                 #:execution-usage-ledger-limits
                 #:execution-usage-ledger-default-limits
@@ -248,7 +248,7 @@
                 #:execution-usage-ledger-data
                 #:execution-usage-ledger-from-data
                 #:execution-usage-ledger-reset
-                #:<execution-reservation>
+                #:execution-reservation
                 #:execution-reservation-id
                 #:execution-reservation-backend-id
                 #:execution-reservation-usage
@@ -291,7 +291,7 @@
                 #:make-container-sandbox-execution-profile
                 #:make-remote-worker-execution-profile
                 #:+container-enforced-resources+
-                #:<container-profile>
+                #:container-profile
                 #:make-container-profile
                 #:container-profile-id
                 #:container-profile-image
@@ -311,7 +311,7 @@
                 #:container-profile-runtime
                 #:container-profile-data
                 #:validate-container-profile
-                #:<container-driver>
+                #:container-driver
                 #:container-driver-create
                 #:container-driver-start
                 #:container-driver-wait
@@ -320,7 +320,7 @@
                 #:container-driver-remove
                 #:make-function-container-driver
                 #:make-unavailable-container-driver
-                #:<container-execution-backend>
+                #:container-execution-backend
                 #:make-container-execution-backend
                 #:container-execution-backend-active-containers
                 #:invalid-container-profile
@@ -332,7 +332,7 @@
                 #:container-runtime-error-reason
                 #:+remote-execution-protocol-version+
                 #:+remote-enforced-resources+
-                #:<remote-worker>
+                #:remote-worker
                 #:make-remote-worker
                 #:remote-worker-id
                 #:remote-worker-certificate-fingerprint
@@ -349,14 +349,14 @@
                 #:worker-supports-operation-p
                 #:worker-supports-profile-p
                 #:worker-has-capacity-p
-                #:<worker-registry>
+                #:worker-registry
                 #:make-worker-registry
                 #:register-worker
                 #:unregister-worker
                 #:find-remote-worker
                 #:list-remote-workers
                 #:discover-workers
-                #:<remote-execution-message>
+                #:remote-execution-message
                 #:make-remote-execution-message
                 #:remote-message-data
                 #:remote-message-type
@@ -372,14 +372,14 @@
                 #:remote-auth-context
                 #:validate-remote-execution-message
                 #:remote-execution-payload-digest
-                #:<remote-execution-channel>
+                #:remote-execution-channel
                 #:remote-channel-available-p
                 #:remote-channel-submit
                 #:remote-channel-status
                 #:remote-channel-cancel
                 #:remote-channel-terminate
                 #:make-function-remote-channel
-                #:<remote-worker-execution-backend>
+                #:remote-worker-execution-backend
                 #:make-remote-worker-execution-backend
                 #:remote-execution-backend-registry
                 #:remote-execution-backend-channel
@@ -437,7 +437,7 @@
                 #:execution-security-denied-reason
                 #:execution-profile-denied)
   (:import-from #:ailh-event-registry
-                #:<event-descriptor>
+                #:event-descriptor
                 #:event-descriptor-type
                 #:event-descriptor-version
                 #:event-descriptor-class-name
@@ -445,7 +445,7 @@
                 #:event-descriptor-decoder
                 #:event-descriptor-upcasters
                 #:event-descriptor-metadata
-                #:<event-handler>
+                #:event-handler
                 #:event-handler-kind
                 #:event-handler-type
                 #:event-handler-name
@@ -472,7 +472,7 @@
                 #:invalid-event-version)
   (:import-from #:ailh-telemetry
                 #:invalid-telemetry-record
-                #:<telemetry-context>
+                #:telemetry-context
                 #:make-telemetry-context
                 #:make-trace-id
                 #:make-span-id

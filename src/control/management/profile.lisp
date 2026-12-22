@@ -33,7 +33,7 @@
                        :approval-policy :never)))
   "Shipped profile compositions selectable with --composition or :composition.")
 
-(defclass <profile-layer> ()
+(defclass profile-layer ()
   ((name :initarg :name :reader profile-layer-name)
    (priority :initarg :priority :reader profile-layer-priority)
    (source :initarg :source :reader profile-layer-source)
@@ -41,10 +41,11 @@
   (:documentation "One ordered safe profile configuration layer."))
 
 (defun profile-layer-values (layer)
-  (check-type layer <profile-layer>)
+  "Return a fresh copy of LAYER's values plist."
+  (check-type layer profile-layer)
   (copy-tree (%profile-layer-values layer)))
 
-(defclass <profile-composition> ()
+(defclass profile-composition ()
   ((layers :initarg :layers :reader %profile-layers)
    (effective :initarg :effective :reader %profile-effective)
    (path :initarg :path :initform nil :reader profile-composition-path)
@@ -56,11 +57,13 @@
   (:documentation "Resolved layered profile with effective plist and provenance."))
 
 (defun profile-composition-layers (composition)
-  (check-type composition <profile-composition>)
+  "Return the ordered layers of COMPOSITION."
+  (check-type composition profile-composition)
   (copy-list (%profile-layers composition)))
 
 (defun profile-composition-effective (composition)
-  (check-type composition <profile-composition>)
+  "Return the effective merged profile plist for COMPOSITION."
+  (check-type composition profile-composition)
   (copy-tree (%profile-effective composition)))
 
 (defun shipped-profile-compositions ()
@@ -72,6 +75,7 @@
           +shipped-profile-compositions+))
 
 (defun profile-composition-names ()
+  "Return the names of available profile compositions."
   (mapcar (lambda (entry) (getf entry :name))
           +shipped-profile-compositions+))
 
@@ -275,7 +279,7 @@
 PROFILE-PATH may be NIL (defaults + composition + patches only). PATCHES is a
 list of patch file paths resolved against BASE-DIRECTORY and applied last.
 Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
-:HEADLESS. Returns a validated <PROFILE-COMPOSITION>."
+:HEADLESS. Returns a validated PROFILE-COMPOSITION."
   (let* ((cwd (uiop:ensure-directory-pathname base-directory))
          (profile-true nil)
          (profile-base cwd)
@@ -303,13 +307,13 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
                            :allow-network-p nil
                            :bundles (copy-list +runtime-default-bundles+)
                            :disabled-bundles nil)))
-      (push (make-instance '<profile-layer>
+      (push (make-instance 'profile-layer
                            :name :defaults :priority priority
                            :source "shipped defaults"
                            :values defaults)
             layers)
       (setf priority 5)
-      (push (make-instance '<profile-layer>
+      (push (make-instance 'profile-layer
                            :name :composition :priority priority
                            :source (format nil "shipped composition ~(~A~)" composition-name)
                            :values (copy-tree (getf entry :values)))
@@ -336,7 +340,7 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
                              (progn
                                (incf patch-index)
                                (intern (format nil "PATCH-~D" patch-index) :keyword)))))
-              (push (make-instance '<profile-layer>
+              (push (make-instance 'profile-layer
                                    :name name :priority priority
                                    :source (getf spec :source)
                                    :values (copy-tree (getf spec :values)))
@@ -348,7 +352,7 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
           (incf patch-number)
           (let ((entry (%load-patch-file-as-entry patch cwd)))
             (setf patch-paths (append patch-paths (list (getf entry :source))))
-            (push (make-instance '<profile-layer>
+            (push (make-instance 'profile-layer
                                  :name (intern (format nil "PATCH-OVERLAY-~D" patch-number)
                                                :keyword)
                                  :priority priority
@@ -363,7 +367,7 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
                              effective (profile-layer-values layer))))
           (validate-profile-plist effective :allow-control-keys nil
                                   :source "effective profile")
-          (make-instance '<profile-composition>
+          (make-instance 'profile-composition
                          :layers ordered
                          :effective effective
                          :path profile-true
@@ -374,7 +378,7 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
 
 (defun profile-composition-dump (composition)
   "Return a safe deterministic dump of COMPOSITION layers and effective values."
-  (check-type composition <profile-composition>)
+  (check-type composition profile-composition)
   (list :profile (and (profile-composition-path composition)
                       (namestring (profile-composition-path composition)))
         :base-directory (namestring (profile-composition-base-directory composition))
@@ -412,7 +416,7 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
 
 (defun profile-plugin-directories (composition)
   "Return configured plugin directories resolved against COMPOSITION's base."
-  (check-type composition <profile-composition>)
+  (check-type composition profile-composition)
   (let* ((effective (profile-composition-effective composition))
          (base (profile-composition-base-directory composition))
          (single (getf effective :plugin-directory))

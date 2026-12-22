@@ -16,6 +16,11 @@ and the project uses Semantic Versioning. Detailed release notes live in
 - Added Git commit, Lisp implementation/version, ASDF version, dependency
   version, build configuration, and target platform metadata to the
   reproducible release manifest.
+- Added documentation strings for all exported hand-written functions, classes,
+  conditions, and non-accessor generic functions; generated slot accessors are
+  covered by the documented exception.
+- Documented RFC-0000 naming exceptions in `docs/naming-exceptions.md`.
+- Added an exported-symbol naming compliance test.
 
 ### Changed
 
@@ -23,6 +28,20 @@ and the project uses Semantic Versioning. Detailed release notes live in
   updated `ailh-tests`, test fixtures, scripts, and documentation.
 - Every production ASDF system now exposes an ASDF `test-op` that delegates to
   the `ailh-tests` suite.
+- Unified public symbol naming on RFC-0000: removed angle brackets from CLOS
+  classes/structures, renamed conversion helpers from `->` to `-to-`, renamed
+  internal status keywords to kebab-case, and renamed `%`-prefixed defstruct
+  names to kebab-case.
+- Resolved symbol collisions by renaming `plugin-info` to `make-plugin-info`,
+  `kernel-snapshot` to `make-kernel-snapshot`, `task-result` to
+  `task-result-of`, `inbox-record` to `find-inbox-record`,
+  `side-effect-record` to `find-side-effect-record`, `native-platform` to
+  `default-native-platform`, `agent-group-member` to `find-agent-group-member`,
+  `orchestration-session-state` to `orchestration-session-state-for`, and the
+  runtime capability accessor to `runtime-capability-registry-of`; renamed
+  colliding classes to `agent-inbox-queue`, `agent-trace-log`, `agent-hook-set`,
+  `context-controller`, and `runtime-configuration` (keeping the
+  `runtime-config` accessor and profile keyword).
 
 ## [0.2.0] - 2026-12-23
 

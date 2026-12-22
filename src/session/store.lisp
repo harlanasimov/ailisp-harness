@@ -1,9 +1,9 @@
 (in-package #:ailh-session)
 
 (defconstant +session-store-context-key+ :ailh-session/store
-  "Context key under which a <SESSION-STORE> is stored.")
+  "Context key under which a SESSION-STORE is stored.")
 
-(defclass <session-store> ()
+(defclass session-store ()
   ()
   (:documentation "Base class for pluggable session stores.
 
@@ -16,7 +16,7 @@ SESSION-STORE-DELETE, and SESSION-STORE-IDS."))
 Saving an existing session id replaces the stored snapshot."))
 
 (defgeneric session-store-load (store session-id)
-  (:documentation "Load and return the <SESSION> stored under SESSION-ID.
+  (:documentation "Load and return the SESSION stored under SESSION-ID.
 
 Signal UNKNOWN-SESSION when SESSION-ID is not present."))
 
@@ -31,7 +31,7 @@ Return true when a stored session was removed, NIL otherwise."))
 (defgeneric session-store-contains-p (store session-id)
   (:documentation "Return true when SESSION-ID exists in STORE."))
 
-(defmethod session-store-contains-p ((store <session-store>) session-id)
+(defmethod session-store-contains-p ((store session-store) session-id)
   (handler-case
       (progn
         (session-store-load store session-id)
@@ -42,20 +42,20 @@ Return true when a stored session was removed, NIL otherwise."))
   "Return the session store installed in CONTEXT.
 
 Signal SESSION-STORE-MISSING when none is installed."
-  (check-type context <context>)
+  (check-type context context)
   (or (context-get context +session-store-context-key+ nil)
       (error 'session-store-missing)))
 
 (defun install-session-store (context store)
   "Install STORE in CONTEXT and return STORE."
-  (check-type context <context>)
-  (check-type store <session-store>)
+  (check-type context context)
+  (check-type store session-store)
   (context-set context +session-store-context-key+ store)
   store)
 
 ;;; In-memory store
 
-(defclass <memory-session-store> (<session-store>)
+(defclass memory-session-store (session-store)
   ((sessions :initform (make-hash-table :test #'equal)
              :reader %memory-session-table)
    (order :initform '()
@@ -65,13 +65,13 @@ Signal SESSION-STORE-MISSING when none is installed."
 (defun make-memory-session-store (&key sessions)
   "Create a memory store and optionally save SESSIONS in order."
   (check-type sessions list)
-  (let ((store (make-instance '<memory-session-store>)))
+  (let ((store (make-instance 'memory-session-store)))
     (dolist (session sessions store)
       (session-store-save store session))))
 
-(defmethod session-store-save ((store <memory-session-store>) session)
-  (check-type store <memory-session-store>)
-  (check-type session <session>)
+(defmethod session-store-save ((store memory-session-store) session)
+  (check-type store memory-session-store)
+  (check-type session session)
   (let ((id (%validate-session-id (session-id session))))
     (unless (nth-value 1 (gethash id (%memory-session-table store)))
       (setf (%memory-session-order store)
@@ -79,8 +79,8 @@ Signal SESSION-STORE-MISSING when none is installed."
     (setf (gethash id (%memory-session-table store)) session)
     session))
 
-(defmethod session-store-load ((store <memory-session-store>) session-id)
-  (check-type store <memory-session-store>)
+(defmethod session-store-load ((store memory-session-store) session-id)
+  (check-type store memory-session-store)
   (%validate-session-id session-id)
   (multiple-value-bind (session present-p)
       (gethash session-id (%memory-session-table store))
@@ -88,8 +88,8 @@ Signal SESSION-STORE-MISSING when none is installed."
         session
         (error 'unknown-session :session-id session-id))))
 
-(defmethod session-store-delete ((store <memory-session-store>) session-id)
-  (check-type store <memory-session-store>)
+(defmethod session-store-delete ((store memory-session-store) session-id)
+  (check-type store memory-session-store)
   (%validate-session-id session-id)
   (when (nth-value 1 (gethash session-id (%memory-session-table store)))
     (remhash session-id (%memory-session-table store))
@@ -97,8 +97,8 @@ Signal SESSION-STORE-MISSING when none is installed."
           (remove session-id (%memory-session-order store) :test #'string=))
     t))
 
-(defmethod session-store-ids ((store <memory-session-store>))
-  (check-type store <memory-session-store>)
+(defmethod session-store-ids ((store memory-session-store))
+  (check-type store memory-session-store)
   (copy-list (%memory-session-order store)))
 
 ;;; File store
@@ -129,18 +129,18 @@ Signal SESSION-STORE-MISSING when none is installed."
       (error 'invalid-session-store
              :reason (format nil "Invalid session store directory ~S: ~A" directory condition)))))
 
-(defclass <file-session-store> (<session-store>)
+(defclass file-session-store (session-store)
   ((directory :initarg :directory
               :reader file-session-store-directory))
   (:documentation "File-backed session store using one readably printed S-expression per session."))
 
-(defmethod initialize-instance :after ((store <file-session-store>) &key)
+(defmethod initialize-instance :after ((store file-session-store) &key)
   (setf (slot-value store 'directory)
         (%canonical-store-directory (file-session-store-directory store))))
 
 (defun make-file-session-store (&key directory)
   "Create a file session store rooted at the absolute DIRECTORY pathname."
-  (make-instance '<file-session-store> :directory directory))
+  (make-instance 'file-session-store :directory directory))
 
 (defun %session-file-pathname (store session-id)
   (merge-pathnames (format nil "~A.sexp" session-id)
@@ -178,9 +178,9 @@ Signal SESSION-STORE-MISSING when none is installed."
            (%invalid-data
             (format nil "Could not parse session file ~A: ~A" pathname condition))))))))
 
-(defmethod session-store-save ((store <file-session-store>) session)
-  (check-type store <file-session-store>)
-  (check-type session <session>)
+(defmethod session-store-save ((store file-session-store) session)
+  (check-type store file-session-store)
+  (check-type session session)
   (let* ((id (%validate-session-id (session-id session)))
          (directory (file-session-store-directory store))
          (final (%session-file-pathname store id))
@@ -205,8 +205,8 @@ Signal SESSION-STORE-MISSING when none is installed."
          (when (probe-file temporary)
            (ignore-errors (delete-file temporary))))))))
 
-(defmethod session-store-load ((store <file-session-store>) session-id)
-  (check-type store <file-session-store>)
+(defmethod session-store-load ((store file-session-store) session-id)
+  (check-type store file-session-store)
   (let* ((id (%validate-session-id session-id))
          (file (%session-file-pathname store id)))
     (unless (%call-store-io
@@ -220,8 +220,8 @@ Signal SESSION-STORE-MISSING when none is installed."
                  id (session-id session))))
       session)))
 
-(defmethod session-store-delete ((store <file-session-store>) session-id)
-  (check-type store <file-session-store>)
+(defmethod session-store-delete ((store file-session-store) session-id)
+  (check-type store file-session-store)
   (let* ((id (%validate-session-id session-id))
          (file (%session-file-pathname store id)))
     (%call-store-io
@@ -233,8 +233,8 @@ Signal SESSION-STORE-MISSING when none is installed."
              t)
            nil)))))
 
-(defmethod session-store-ids ((store <file-session-store>))
-  (check-type store <file-session-store>)
+(defmethod session-store-ids ((store file-session-store))
+  (check-type store file-session-store)
   (%call-store-io
    "Could not list sessions"
    (lambda ()
@@ -261,7 +261,7 @@ Signal SESSION-STORE-MISSING when none is installed."
 
 (defun persist-agent-session (store session-id agent &key metadata)
   "Capture AGENT as a session named SESSION-ID and save it in STORE."
-  (check-type store <session-store>)
+  (check-type store session-store)
   (session-store-save store
                       (session-from-agent session-id agent :metadata metadata)))
 

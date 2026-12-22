@@ -113,11 +113,11 @@
 
 ;;; Extended workloads: runtime assembly, agent loop, durable persistence, telemetry
 
-(defclass <benchmark-provider> (<llm-provider>)
+(defclass benchmark-provider (llm-provider)
   ()
   (:documentation "Deterministic provider driving one read tool call then a final answer."))
 
-(defmethod provider-complete ((provider <benchmark-provider>) request)
+(defmethod provider-complete ((provider benchmark-provider) request)
   (declare (ignore provider))
   (let* ((messages (completion-request-messages request))
          (last-message (car (last messages)))
@@ -161,7 +161,7 @@
   workspace)
 
 (defun run-agent-loop-workload (workspace cycles)
-  (let* ((provider (make-instance '<benchmark-provider> :id :benchmark))
+  (let* ((provider (make-instance 'benchmark-provider :id :benchmark))
          (context (make-context))
          (runtime nil)
          (results '()))

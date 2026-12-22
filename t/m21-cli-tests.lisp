@@ -631,7 +631,7 @@
       (unwind-protect
            (let ((extension-events
                    (remove-if-not (lambda (event)
-                                    (and (typep event '<extension-event>)
+                                    (and (typep event 'extension-event)
                                          (eq (extension-event-kind event) :human-command)))
                                   (session-log-events (session-handle-log handle)))))
              (is (>= (length extension-events) 2))

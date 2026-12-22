@@ -2,10 +2,10 @@
 
 (in-suite :ailh-diagnostics)
 
-(defclass <failing-diagnostics> (<diagnostics-sink>)
+(defclass failing-diagnostics (diagnostics-sink)
   ())
 
-(defmethod diagnostics-write ((sink <failing-diagnostics>) level message &key data)
+(defmethod diagnostics-write ((sink failing-diagnostics) level message &key data)
   (declare (ignore sink level message data))
   (error "Synthetic diagnostics failure."))
 
@@ -32,20 +32,20 @@
 (test stream-diagnostics-formats-message
   (let ((output
           (with-output-to-string (stream)
-            (let ((sink (make-instance '<stream-diagnostics> :stream stream)))
+            (let ((sink (make-instance 'stream-diagnostics :stream stream)))
               (diagnostics-write sink :warn "careful" :data (list :k 1))))))
     (is (search "WARN" output))
     (is (search "careful" output))
     (is (search ":K" output))))
 
 (test null-diagnostics-discards
-  (is (null (diagnostics-write (make-instance '<null-diagnostics>)
+  (is (null (diagnostics-write (make-instance 'null-diagnostics)
                                :error "boom"))))
 
 (test failing-diagnostics-sink-is-isolated
   (let ((context (make-context)))
     (context-set context +diagnostics-context-key+
-                 (make-instance '<failing-diagnostics>))
+                 (make-instance 'failing-diagnostics))
     (is (null (diagnostics-emit context :error "boom")))))
 
 (test diagnostics-validates-level

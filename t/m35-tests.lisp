@@ -1081,13 +1081,13 @@
                     (let ((completed (task-store-complete store "life" result
                                                           :reason "done")))
                       (is (eq :completed (task-status completed)))
-                      (is (eq :completed (task-result-status (task-result completed))))
+                      (is (eq :completed (task-result-status (task-result-of completed))))
                       (is (equal (list :answer 42)
-                                 (task-result-content (task-result completed))))
+                                 (task-result-content (task-result-of completed))))
                       (is (equal (list "report.txt")
-                                 (task-result-artifacts (task-result completed))))
+                                 (task-result-artifacts (task-result-of completed))))
                       (is (equal (list :source :test)
-                                 (task-result-metadata (task-result completed))))
+                                 (task-result-metadata (task-result-of completed))))
                       (is (not (valid-task-transition-p completed :completed :running)))
                       (signals invalid-task-transition
                         (task-store-update store "life"
@@ -1101,7 +1101,7 @@
                       (let ((task-events
                               (remove-if-not
                                (lambda (event)
-                                 (and (typep event '<extension-event>)
+                                 (and (typep event 'extension-event)
                                       (eq (extension-event-kind event) :task)))
                                (session-log-events log))))
                         (is (some (lambda (event)
@@ -1155,9 +1155,9 @@
       (is (eq :completed (getf (first (getf summary :results)) :status)))
       (let ((task (task-store-find store "rfc-ok")))
         (is (eq :completed (task-status task)))
-        (is (typep (task-result task) '<task-result>))
+        (is (typep (task-result-of task) 'task-result))
         (is (equal (list :processed "rfc-ok")
-                   (task-result-content (task-result task))))))
+                   (task-result-content (task-result-of task))))))
     (task-store-create store :id "rfc-bad" :title "RFC Bad" :status :created)
     (let ((summary (scheduler-run-wave
                     scheduler store
@@ -1202,15 +1202,15 @@
     (is (equal '(:mode :group) (agent-group-member-communication-policy lead)))
     (is (equal '(:max-tasks 2) (agent-group-member-task-assignment-policy lead)))
     (is (equal '(:seniority 10) (agent-group-member-metadata lead)))
-    (let* ((analyst-member (agent-group-member group :analyst))
+    (let* ((analyst-member (find-agent-group-member group :analyst))
            (plist (agent-group-member-to-plist analyst-member))
            (restored (agent-group-member-from-plist plist)))
-      (is (typep analyst-member '<agent-group-member>))
+      (is (typep analyst-member 'agent-group-member))
       (is (eq :worker (agent-group-member-role analyst-member)))
       (is (equal '(:research :market)
                  (agent-group-member-allowed-capabilities analyst-member)))
       (is (equal plist (agent-group-member-to-plist restored))))
-    (is (typep (agent-group-strategy group) '<coordination-strategy>))
+    (is (typep (agent-group-strategy group) 'coordination-strategy))
     (is (eq :sequential (coordination-strategy-kind (agent-group-strategy group))))
     (is (eq :sequential (coordination-strategy-name (agent-group-strategy group))))
     (is (equal '(:access :group) (agent-group-policy group)))
@@ -1274,7 +1274,7 @@
            (audit-events
              (remove-if-not
               (lambda (event)
-                (and (typep event '<extension-event>)
+                (and (typep event 'extension-event)
                      (eq (extension-event-kind event) :agent-group)))
               (session-log-events log))))
       (is (eq :team (getf report :id)))
@@ -2014,7 +2014,7 @@
         (is (eq :blocked (agent-selection-denied-agent-id condition)))
         (is (equal "s2" (agent-selection-denied-task-id condition)))
         (is (equal '(:blocked) (agent-selection-denied-denied-agent-ids condition)))
-        (is (typep (agent-selection-denied-decision condition) '<policy-decision>))
+        (is (typep (agent-selection-denied-decision condition) 'policy-decision))
         (is (search "blocked" (agent-selection-denied-reason condition)))))
     ;; When every candidate is denied the failure lists all denied agents.
     (handler-case
@@ -2095,7 +2095,7 @@
         (agent-selection-denied (condition)
           (is (eq :blocked (agent-selection-denied-agent-id condition)))
           (is (equal "ct2" (agent-selection-denied-task-id condition)))
-          (is (typep (agent-selection-denied-decision condition) '<policy-decision>))))
+          (is (typep (agent-selection-denied-decision condition) 'policy-decision))))
       (let ((report (coordinator-report coordinator)))
         (is (equal "rfc0005-selection-manager"
                    (getf report :security-manager)))

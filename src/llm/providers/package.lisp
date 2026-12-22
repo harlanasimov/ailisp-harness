@@ -3,34 +3,34 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
-                #:<context>
+                #:context
                 #:context-get
                 #:context-set
                 #:+diagnostics-context-key+
-                #:<diagnostics-sink>
+                #:diagnostics-sink
                 #:diagnostics-write)
   (:import-from #:ailh-json
                 #:json-error
                 #:json-error-position
                 #:json-error-message
                 #:invalid-json
-                #:<json-object>
+                #:json-object
                 #:make-json-object
                 #:json-object-p
                 #:json-object-entries
                 #:json-object-get
                 #:json-object-has-key-p
-                #:<json-array>
+                #:json-array
                 #:make-json-array
                 #:json-array-p
                 #:json-array-items
                 #:json-decode
                 #:json-encode
-                #:json-key->keyword
-                #:json-key->string
+                #:json-key-to-keyword
+                #:json-key-to-string
                 #:json-null-p
                 #:json-plist-with-symbol-keys-p
-                #:lisp-value->json)
+                #:lisp-value-to-json)
   (:import-from #:ailh-config
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
@@ -38,7 +38,7 @@
                 #:validate-config-keys)
   (:import-from #:ailh-transport
                 #:transport-error-reason
-                #:<http-request>
+                #:http-request
                 #:http-request-method
                 #:http-request-url
                 #:http-request-headers
@@ -46,13 +46,13 @@
                 #:http-request-timeout
                 #:http-request-idle-timeout
                 #:http-request-cancellation-token
-                #:<http-response>
+                #:http-response
                 #:http-response-status
                 #:http-response-headers
                 #:http-response-body
                 #:http-response-url
                 #:http-response-header
-                #:<http-response-stream>
+                #:http-response-stream
                 #:http-stream-status
                 #:http-stream-headers
                 #:http-stream-url
@@ -60,10 +60,10 @@
                 #:http-stream-next-line
                 #:http-stream-close
                 #:http-stream-cancel
-                #:<http-transport>
+                #:http-transport
                 #:http-transport-send
                 #:http-transport-open-stream
-                #:<curl-http-transport>
+                #:curl-http-transport
                 #:make-curl-http-transport
                 #:curl-http-transport-executable
                 #:http-header-value
@@ -75,16 +75,16 @@
                 #:http-transport-error-url
                 #:http-transport-error-message)
   (:import-from #:ailh-ir
-                #:<tool-call>
+                #:tool-call
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
-                #:<tool-definition>
+                #:tool-definition
                 #:tool-definition-id
                 #:tool-definition-description
                 #:tool-definition-parameters
-                #:<tool-parameter>
+                #:tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
                 #:tool-parameter-description
@@ -115,7 +115,7 @@
                 #:make-provider-error
                 #:map-provider-status
                 #:llm-cancellation-requested-p
-                #:<message>
+                #:message
                 #:make-message
                 #:make-system-message
                 #:make-developer-message
@@ -129,12 +129,12 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
-                #:<token-usage>
+                #:token-usage
                 #:make-token-usage
                 #:token-usage-prompt-tokens
                 #:token-usage-completion-tokens
                 #:token-usage-total-tokens
-                #:<completion-request>
+                #:completion-request
                 #:completion-request-model
                 #:completion-request-messages
                 #:completion-request-temperature
@@ -142,26 +142,26 @@
                 #:completion-request-tools
                 #:make-completion-request
                 #:unknown-provider
-                #:<completion-response>
+                #:completion-response
                 #:make-completion-response
                 #:completion-response-message
                 #:completion-response-finish-reason
                 #:completion-response-model
                 #:completion-response-usage
-                #:<content-block>
-                #:<text-block>
+                #:content-block
+                #:text-block
                 #:make-text-block
                 #:text-block-text
-                #:<reasoning-block>
+                #:reasoning-block
                 #:make-reasoning-block
                 #:reasoning-block-text
-                #:<image-block>
+                #:image-block
                 #:make-image-block
                 #:image-block-uri
                 #:image-block-media-type
                 #:image-block-alt-text
                 #:image-block-data
-                #:<file-block>
+                #:file-block
                 #:make-file-block
                 #:file-block-uri
                 #:file-block-media-type
@@ -169,7 +169,7 @@
                 #:file-block-size
                 #:file-block-digest
                 #:file-block-data
-                #:<audio-block>
+                #:audio-block
                 #:make-audio-block
                 #:audio-block-uri
                 #:audio-block-media-type
@@ -179,14 +179,14 @@
                 #:audio-block-duration
                 #:audio-block-speaker-id
                 #:audio-block-data
-                #:<video-block>
+                #:video-block
                 #:make-video-block
                 #:video-block-duration
                 #:video-block-uri
                 #:video-frame-timestamp
                 #:video-frame-image
                 #:video-frame-metadata
-                #:<document-block>
+                #:document-block
                 #:make-document-block
                 #:document-block-uri
                 #:document-block-media-type
@@ -195,30 +195,30 @@
                 #:document-block-digest
                 #:document-block-text-extraction
                 #:document-block-data
-                #:<json-block>
+                #:json-block
                 #:make-json-block
                 #:json-block-value
                 #:json-block-schema
-                #:<refusal-block>
+                #:refusal-block
                 #:make-refusal-block
                 #:refusal-block-text
-                #:<untrusted-text-block>
+                #:untrusted-text-block
                 #:make-untrusted-text-block
                 #:untrusted-text-block-text
                 #:untrusted-text-block-source
-                #:<tool-result-block>
+                #:tool-result-block
                 #:make-tool-result-block
                 #:tool-result-block-tool-call-id
                 #:tool-result-block-name
                 #:tool-result-block-content
                 #:tool-result-block-error-p
                 #:tool-result-block-metadata
-                #:<tool-call-block>
+                #:tool-call-block
                 #:make-tool-call-block
                 #:tool-call-block-tool-call
                 #:content-block-kind
                 #:content-block-text
-                #:<stream-event>
+                #:stream-event
                 #:make-block-start
                 #:make-block-end
                 #:make-text-delta
@@ -230,17 +230,17 @@
                 #:stream-finish-usage
                 #:stream-finish-error
                 #:stream-event-kind
-                #:<llm-stream>
+                #:llm-stream
                 #:llm-stream-next
                 #:llm-stream-close
                 #:llm-stream-cancel
-                #:<llm-provider>
+                #:llm-provider
                 #:provider-id
                 #:provider-complete
                 #:provider-stream
                 #:provider-stream-v2
                 #:+provider-registry-context-key+
-                #:<provider-registry>
+                #:provider-registry
                 #:make-provider-registry
                 #:provider-registry-register
                 #:provider-registry-find
@@ -250,7 +250,7 @@
                 #:provider-adapter-error-reason
                 #:invalid-provider-config
                 #:invalid-model-route
-                #:<model-capability>
+                #:model-capability
                 #:make-model-capability
                 #:model-capability-model
                 #:model-capability-context-window
@@ -280,7 +280,7 @@
                 #:provider-credential-available-p
                 #:provider-adapter-features
                 #:provider-capability-catalog
-                #:<model-route-target>
+                #:model-route-target
                 #:make-model-route-target
                 #:model-route-target-provider-id
                 #:model-route-target-model
@@ -291,7 +291,7 @@
                 #:+model-route-fallback-kinds+
                 #:+model-route-default-fallback-on+
                 #:+model-route-max-targets+
-                #:<routing-provider>
+                #:routing-provider
                 #:make-routing-provider
                 #:make-routing-provider-from-config
                 #:routing-provider-targets
@@ -324,44 +324,44 @@
    #:json-error-message
    #:invalid-json
    ;; JSON
-   #:<json-object>
+   #:json-object
    #:make-json-object
    #:json-object-p
    #:json-object-entries
    #:json-object-get
    #:json-object-has-key-p
-   #:<json-array>
+   #:json-array
    #:make-json-array
    #:json-array-p
    #:json-array-items
    #:json-decode
    #:json-encode
    ;; Credentials
-   #:<credential-reference>
+   #:credential-reference
    #:credential-reference-p
    #:credential-reference-description
    #:credential-reference-label
-   #:<environment-credential-reference>
+   #:environment-credential-reference
    #:make-environment-credential-reference
    #:environment-credential-reference-variable
-   #:<named-credential-reference>
+   #:named-credential-reference
    #:make-named-credential-reference
    #:named-credential-reference-name
-   #:<credential-provider>
+   #:credential-provider
    #:credential-provider-resolve
    #:resolve-credential
    #:redact-secret
    #:redact-secrets
-   #:<environment-credential-provider>
+   #:environment-credential-provider
    #:make-environment-credential-provider
    #:environment-credential-provider-getenv
-   #:<memory-credential-provider>
+   #:memory-credential-provider
    #:make-memory-credential-provider
    #:+credential-provider-context-key+
    #:install-credential-provider
    #:context-credential-provider
    ;; HTTP transport
-   #:<http-request>
+   #:http-request
    #:make-http-request
    #:http-request-method
    #:http-request-url
@@ -370,13 +370,13 @@
    #:http-request-timeout
    #:http-request-idle-timeout
    #:http-request-cancellation-token
-   #:<http-response>
+   #:http-response
    #:http-response-status
    #:http-response-headers
    #:http-response-body
    #:http-response-url
    #:http-response-header
-   #:<http-response-stream>
+   #:http-response-stream
    #:http-stream-status
    #:http-stream-headers
    #:http-stream-url
@@ -384,15 +384,15 @@
    #:http-stream-next-line
    #:http-stream-close
    #:http-stream-cancel
-   #:<http-transport>
+   #:http-transport
    #:http-transport-send
    #:http-transport-open-stream
-   #:<curl-http-transport>
+   #:curl-http-transport
    #:make-curl-http-transport
    #:curl-http-transport-executable
    #:http-header-value
    ;; Model capabilities
-   #:<model-capability>
+   #:model-capability
    #:make-model-capability
    #:model-capability-model
    #:model-capability-context-window
@@ -426,7 +426,7 @@
    #:provider-credential-available-p
    #:provider-diagnostics
    ;; Concrete adapters
-   #:<http-llm-provider>
+   #:http-llm-provider
    #:http-provider-base-url
    #:http-provider-endpoint
    #:http-provider-model
@@ -439,16 +439,16 @@
    #:http-provider-attribution-headers
    #:http-provider-model-capabilities
    #:http-provider-diagnostics
-   #:<deepseek-provider>
+   #:deepseek-provider
    #:make-deepseek-provider
-   #:<openai-compatible-provider>
+   #:openai-compatible-provider
    #:make-openai-compatible-provider
    ;; Config/factory
    #:make-provider-from-config
    #:install-provider-from-config
    ;; Model routing and fallback
    #:invalid-model-route
-   #:<model-route-target>
+   #:model-route-target
    #:make-model-route-target
    #:model-route-target-provider-id
    #:model-route-target-model
@@ -459,7 +459,7 @@
    #:+model-route-fallback-kinds+
    #:+model-route-default-fallback-on+
    #:+model-route-max-targets+
-   #:<routing-provider>
+   #:routing-provider
    #:make-routing-provider
    #:make-routing-provider-from-config
    #:routing-provider-targets

@@ -2,24 +2,26 @@
 
 ;;; Streaming terminal UI, cooperative cancellation, approvals/questions, and TUI facade
 
-(defclass <cli-cancel-state> ()
+(defclass cli-cancel-state ()
   ((requested-p :initform nil :accessor cli-cancel-state-requested-p)
    (host :initform nil :accessor cli-cancel-state-host)
    (agent-id :initform nil :accessor cli-cancel-state-agent-id)
    (run-id :initform nil :accessor cli-cancel-state-run-id)
-   (reason :initform "Interrupted by Ctrl-C." :accessor cli-cancel-state-reason)))
+   (reason :initform "Interrupted by Ctrl-C." :accessor cli-cancel-state-reason))
+  (:documentation "Mutable cancellation state shared by the interactive CLI TUI."))
 
 (defun make-cli-cancel-state ()
-  (make-instance '<cli-cancel-state>))
+  "Create an empty CLI cancel state."
+  (make-instance 'cli-cancel-state))
 
 (defun request-cli-cancel (state &key (reason "Interrupted by Ctrl-C."))
   "Request cooperative cancellation of STATE's active CLI run."
-  (check-type state <cli-cancel-state>)
+  (check-type state cli-cancel-state)
   (setf (cli-cancel-state-reason state) reason
         (cli-cancel-state-requested-p state) t)
   state)
 
-(defclass <cli-event-renderer> ()
+(defclass cli-event-renderer ()
   ((input :initarg :input :reader cli-renderer-input)
    (output :initarg :output :reader cli-renderer-output)
    (error-output :initarg :error-output :reader cli-renderer-error-output)
@@ -33,7 +35,8 @@
    (streamed-text :initform (make-string-output-stream)
                   :reader %cli-renderer-streamed-stream)
    (last-usage :initform nil :accessor cli-renderer-last-usage)
-   (last-event :initform nil :accessor cli-renderer-last-event)))
+   (last-event :initform nil :accessor cli-renderer-last-event))
+  (:documentation "Base class for streaming CLI event renderers."))
 
 (defun cli-renderer-streamed-text (renderer)
   (get-output-stream-string (%cli-renderer-streamed-stream renderer)))
@@ -64,21 +67,21 @@
       (terpri stream))
     (finish-output stream)))
 
-(defmethod cli-ui-write-text ((renderer <cli-event-renderer>) text)
+(defmethod cli-ui-write-text ((renderer cli-event-renderer) text)
   (when (and (stringp text) (plusp (length text)))
     (setf (cli-renderer-saw-text-p renderer) t)
     (write-string text (%cli-renderer-streamed-stream renderer))
     (when (cli-renderer-streaming-p renderer)
       (%ui-write-text (cli-renderer-output renderer) text))))
 
-(defmethod cli-ui-write-line ((renderer <cli-event-renderer>) text &key kind)
+(defmethod cli-ui-write-line ((renderer cli-event-renderer) text &key kind)
   (when (or (cli-renderer-status-p renderer)
             (member kind '(:approval :question :error :cancel :cancelled
                            :orchestration)
                     :test #'eq))
     (%ui-write-line (cli-renderer-error-output renderer) text)))
 
-(defmethod cli-ui-prompt-line ((renderer <cli-event-renderer>) prompt)
+(defmethod cli-ui-prompt-line ((renderer cli-event-renderer) prompt)
   (let ((stream (cli-renderer-error-output renderer))
         (input (cli-renderer-input renderer)))
     (when (and (stringp prompt) (plusp (length prompt)))
@@ -86,7 +89,7 @@
       (finish-output stream))
     (read-line input nil :eof)))
 
-(defmethod cli-ui-present-final ((renderer <cli-event-renderer>) final-message)
+(defmethod cli-ui-present-final ((renderer cli-event-renderer) final-message)
   (let ((message (or final-message "")))
     (if (and (cli-renderer-streaming-p renderer)
              (cli-renderer-saw-text-p renderer))
@@ -96,7 +99,7 @@
             (%ui-write-text (cli-renderer-output renderer) (string #\Newline))))
         (%ui-write-line (cli-renderer-output renderer) message))))
 
-(defmethod cli-ui-stop ((renderer <cli-event-renderer>))
+(defmethod cli-ui-stop ((renderer cli-event-renderer))
   (declare (ignore renderer))
   nil)
 
@@ -104,7 +107,8 @@
                                      streaming-p interactive-p tty-p
                                      (status-p nil status-p-supplied-p)
                                      tool-cards-p on-event)
-  (make-instance '<cli-event-renderer>
+  "Create a streaming CLI event renderer."
+  (make-instance 'cli-event-renderer
                  :input input
                  :output output
                  :error-output error-output
@@ -119,7 +123,7 @@
 
 ;;; TUI facade
 
-(defclass <cli-tui> (<cli-event-renderer>)
+(defclass cli-tui (cli-event-renderer)
   ((lines :initform nil :accessor cli-tui-lines)
    (line-limit :initarg :line-limit :initform 400 :reader cli-tui-line-limit)
    (current-text :initform "" :accessor cli-tui-current-text)
@@ -132,7 +136,8 @@
    (ansi-p :initarg :ansi-p :initform nil :reader cli-tui-ansi-p)
    (visible-lines :initarg :visible-lines :initform 24 :reader cli-tui-visible-lines)
    (workspace-root :initarg :workspace-root :initform nil
-                   :reader cli-tui-workspace-root)))
+                   :reader cli-tui-workspace-root))
+  (:documentation "Interactive terminal UI with rendering, status, and input state."))
 
 (defun make-cli-tui (&key input output error-output
                          streaming-p interactive-p tty-p
@@ -140,7 +145,8 @@
                          workspace-root
                          (ansi-p tty-p)
                          (visible-lines 24))
-  (make-instance '<cli-tui>
+  "Create an interactive CLI TUI object."
+  (make-instance 'cli-tui
                  :input input
                  :output output
                  :error-output error-output
@@ -174,20 +180,22 @@
 
 (defun cli-tui-add-line (tui text)
   "Append TEXT (splitting newlines) to TUI scrollback and return TUI."
-  (check-type tui <cli-tui>)
+  (check-type tui cli-tui)
   (dolist (line (%split-lines (or text "")))
     (%tui-add-line tui line))
   tui)
 
 (defun cli-tui-set-status (tui message &key fields)
-  (check-type tui <cli-tui>)
+  "Update the TUI status message for STATE."
+  (check-type tui cli-tui)
   (setf (cli-tui-status tui) (or message "ready"))
   (when fields
     (setf (cli-tui-status-fields tui) (copy-list fields)))
   tui)
 
 (defun cli-tui-set-status-field (tui key value)
-  (check-type tui <cli-tui>)
+  "Update one field of the TUI status for STATE."
+  (check-type tui cli-tui)
   (let ((fields (copy-list (cli-tui-status-fields tui))))
     (setf (getf fields key) value)
     (setf (cli-tui-status-fields tui) fields))
@@ -195,7 +203,7 @@
 
 (defun cli-tui-record-input (tui line)
   "Record a non-empty input LNINE in TUI history."
-  (check-type tui <cli-tui>)
+  (check-type tui cli-tui)
   (when (and (stringp line)
              (plusp (length (string-trim '(#\Space #\Tab #\Return) line))))
     (let ((trimmed (string-trim '(#\Space #\Tab #\Return) line)))
@@ -206,7 +214,7 @@
 
 (defun cli-tui-complete-input (tui input &key (commands nil))
   "Return slash-command or @file completions for INPUT in deterministic order."
-  (check-type tui <cli-tui>)
+  (check-type tui cli-tui)
   (let ((effective (or commands (cli-tui-command-names tui)))
         (text (or input "")))
     (cond
@@ -226,6 +234,7 @@
       (t nil))))
 
 (defun cli-tui-status-string (tui)
+  "Return a rendered TUI status string for STATE."
   (let* ((fields (cli-tui-status-fields tui))
          (parts '()))
     (dolist (key '(:session :model :permission-mode :approval-policy :tool :tokens
@@ -243,7 +252,7 @@
 
 (defun cli-tui-snapshot (tui &key (max-lines nil))
   "Return a deterministic plain-text snapshot of TUI scrollback, status bar, and prompt."
-  (check-type tui <cli-tui>)
+  (check-type tui cli-tui)
   (let* ((lines (cli-tui-lines tui))
          (current (cli-tui-current-text tui))
          (shown (if max-lines (last lines (max 1 max-lines)) lines))
@@ -277,7 +286,7 @@
 
 (defun cli-tui-enter (tui)
   "Enter the full-screen TUI facade when backed by a terminal."
-  (check-type tui <cli-tui>)
+  (check-type tui cli-tui)
   (unless (cli-tui-active-p tui)
     (setf (cli-tui-active-p tui) t)
     (when (cli-tui-ansi-p tui)
@@ -288,7 +297,7 @@
 
 (defun cli-tui-leave (tui)
   "Leave the full-screen TUI facade and restore the terminal."
-  (check-type tui <cli-tui>)
+  (check-type tui cli-tui)
   (when (cli-tui-active-p tui)
     (setf (cli-tui-active-p tui) nil)
     (when (cli-tui-ansi-p tui)
@@ -297,7 +306,7 @@
     (finish-output (cli-renderer-output tui)))
   tui)
 
-(defmethod cli-ui-write-text ((tui <cli-tui>) text)
+(defmethod cli-ui-write-text ((tui cli-tui) text)
   (when (and (stringp text) (plusp (length text)))
     (setf (cli-renderer-saw-text-p tui) t)
     (write-string text (%cli-renderer-streamed-stream tui))
@@ -344,13 +353,13 @@
                 (t nil))))
     (format nil "+-- tool ~A [~A]~A~%" tool-id phase (or rest ""))))
 
-(defmethod cli-ui-write-line ((tui <cli-tui>) text &key kind)
+(defmethod cli-ui-write-line ((tui cli-tui) text &key kind)
   (declare (ignore kind))
   (dolist (line (%split-lines (or text "")))
     (%tui-add-line tui line))
   (%tui-redraw tui))
 
-(defmethod cli-ui-prompt-line ((tui <cli-tui>) prompt)
+(defmethod cli-ui-prompt-line ((tui cli-tui) prompt)
   (setf (cli-tui-prompt tui) (or prompt "> "))
   (%tui-redraw tui)
   (unwind-protect
@@ -358,7 +367,7 @@
     (setf (cli-tui-prompt tui) "> ")
     (%tui-redraw tui)))
 
-(defmethod cli-ui-present-final ((tui <cli-tui>) final-message)
+(defmethod cli-ui-present-final ((tui cli-tui) final-message)
   (if (and (cli-renderer-streaming-p tui)
            (cli-renderer-saw-text-p tui))
       (unless (zerop (length (cli-tui-current-text tui)))
@@ -368,33 +377,33 @@
         (%tui-add-line tui line)))
   (%tui-redraw tui))
 
-(defmethod cli-ui-stop ((tui <cli-tui>))
+(defmethod cli-ui-stop ((tui cli-tui))
   (cli-tui-leave tui))
 
 ;;; NDJSON renderer
 
-(defclass <cli-json-renderer> (<cli-event-renderer>)
+(defclass cli-json-renderer (cli-event-renderer)
   ()
   (:documentation "Line-delimited JSON renderer emitting versioned control event envelopes."))
 
-(defmethod cli-ui-write-text ((renderer <cli-json-renderer>) text)
+(defmethod cli-ui-write-text ((renderer cli-json-renderer) text)
   (when (and (stringp text) (plusp (length text)))
     (setf (cli-renderer-saw-text-p renderer) t)
     (write-string text (%cli-renderer-streamed-stream renderer))))
 
-(defmethod cli-ui-write-line ((renderer <cli-json-renderer>) text &key kind)
+(defmethod cli-ui-write-line ((renderer cli-json-renderer) text &key kind)
   (declare (ignore renderer text kind))
   nil)
 
-(defmethod cli-ui-present-final ((renderer <cli-json-renderer>) final-message)
+(defmethod cli-ui-present-final ((renderer cli-json-renderer) final-message)
   (declare (ignore renderer final-message))
   nil)
 
-(defmethod cli-ui-prompt-line ((renderer <cli-json-renderer>) prompt)
+(defmethod cli-ui-prompt-line ((renderer cli-json-renderer) prompt)
   (declare (ignore prompt))
   :eof)
 
-(defmethod cli-render-event ((renderer <cli-json-renderer>) event)
+(defmethod cli-render-event ((renderer cli-json-renderer) event)
   (setf (cli-renderer-last-event renderer) event)
   (when (eq (getf event :type) :assistant.usage)
     (setf (cli-renderer-last-usage renderer) (getf (getf event :data) :usage)))
@@ -403,7 +412,8 @@
   event)
 
 (defun make-cli-json-renderer (&key input output error-output on-event)
-  (make-instance '<cli-json-renderer>
+  "Create a JSON event renderer for headless CLI output."
+  (make-instance 'cli-json-renderer
                  :input input
                  :output output
                  :error-output error-output
@@ -420,7 +430,7 @@
   (cli-ui-write-line renderer text :kind kind))
 
 (defun %tui-update-status (renderer type data)
-  (when (typep renderer '<cli-tui>)
+  (when (typep renderer 'cli-tui)
     (case type
       (:run.started
        (cli-tui-set-status-field renderer :status "running"))
@@ -436,7 +446,7 @@
                                    (getf usage :total-tokens))))
       (t nil))))
 
-(defmethod cli-render-event ((renderer <cli-event-renderer>) event)
+(defmethod cli-render-event ((renderer cli-event-renderer) event)
   (let* ((type (getf event :type))
          (data (getf event :data)))
     (setf (cli-renderer-last-event renderer) event)
@@ -572,7 +582,7 @@
                                         '(:settled :error :cancelled)
                                         :test #'eq))
                               subagents)))
-         (when (typep renderer '<cli-tui>)
+         (when (typep renderer 'cli-tui)
            (cli-tui-set-status-field renderer :todos (length todos))
            (cli-tui-set-status-field renderer :tasks (length tasks))
            (cli-tui-set-status-field renderer :jobs (length jobs))

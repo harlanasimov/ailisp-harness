@@ -11,7 +11,7 @@
 
 ;;; Block assembler
 
-(defclass <stream-block-entry> ()
+(defclass stream-block-entry ()
   ((index :initarg :index
           :reader stream-block-entry-index)
    (type :initarg :type
@@ -49,7 +49,7 @@
                    (setf result (append result (list key value))))))
     result))
 
-(defclass <stream-block-assembler> ()
+(defclass stream-block-assembler ()
   ((entries :initform (make-hash-table :test #'eql))
    (order :initform '())
    (event-count :initform 0
@@ -65,8 +65,8 @@
   (:documentation "Validates and assembles v2 stream chunks into ordered content blocks."))
 
 (defun make-stream-block-assembler ()
-  "Create an empty <STREAM-BLOCK-ASSEMBLER>."
-  (make-instance '<stream-block-assembler>))
+  "Create an empty STREAM-BLOCK-ASSEMBLER."
+  (make-instance 'stream-block-assembler))
 
 (defun %assembler-entry (assembler index)
   (gethash index (slot-value assembler 'entries)))
@@ -74,7 +74,7 @@
 (defun %assembler-open-entry (assembler index type metadata implicit-p)
   (when (%assembler-entry assembler index)
     (%invalid-stream-sequence "Block index ~D was already opened." index))
-  (let ((entry (make-instance '<stream-block-entry>
+  (let ((entry (make-instance 'stream-block-entry
                               :index index
                               :type type
                               :metadata metadata
@@ -101,8 +101,8 @@
 
 Returns EVENT. Invalid block ordering or malformed chunks signal
 INVALID-STREAM-EVENT fail-closed."
-  (check-type assembler <stream-block-assembler>)
-  (check-type event <stream-event>)
+  (check-type assembler stream-block-assembler)
+  (check-type event stream-event)
   (when (%stream-block-assembler-finished-p assembler)
     (%invalid-stream-sequence "Received ~S after terminal stream finish."
                               (stream-event-kind event)))
@@ -122,13 +122,13 @@ INVALID-STREAM-EVENT fail-closed."
                 :elapsed-seconds effective-elapsed)
           (%stream-block-assembler-timing-reversed assembler)))
   (cond
-    ((typep event '<block-start>)
+    ((typep event 'block-start)
      (%assembler-open-entry assembler
                             (block-start-block-index event)
                             (block-start-block-type event)
                             (block-start-metadata event)
                             nil))
-    ((typep event '<text-delta>)
+    ((typep event 'text-delta)
      (let* ((explicit-index (text-delta-block-index event))
             (block-index (or explicit-index 0))
             (entry (or (%assembler-entry assembler block-index)
@@ -141,12 +141,12 @@ INVALID-STREAM-EVENT fail-closed."
        (when (%stream-block-entry-closed-p entry)
          (%invalid-stream-sequence "Text delta targets closed block index ~D." block-index))
        (push (text-delta-text event) (%stream-block-entry-parts entry))))
-    ((typep event '<reasoning-delta>)
+    ((typep event 'reasoning-delta)
      (let* ((block-index (reasoning-delta-block-index event))
             (entry (%assembler-require-open-entry assembler block-index :reasoning
                                                   "Reasoning delta")))
        (push (reasoning-delta-text event) (%stream-block-entry-parts entry))))
-    ((typep event '<tool-call-delta>)
+    ((typep event 'tool-call-delta)
      (let* ((block-index (tool-call-delta-block-index event))
             (entry (%assembler-require-open-entry assembler block-index :tool-call
                                                   "Tool-call delta"))
@@ -169,7 +169,7 @@ INVALID-STREAM-EVENT fail-closed."
          (setf (%stream-block-entry-arguments entry)
                (%stream-block-merge-arguments
                 (%stream-block-entry-arguments entry) arguments)))))
-    ((typep event '<block-end>)
+    ((typep event 'block-end)
      (let* ((block-index (block-end-block-index event))
             (block-type (block-end-block-type event))
             (entry (%assembler-entry assembler block-index)))
@@ -184,9 +184,9 @@ INVALID-STREAM-EVENT fail-closed."
          (setf (%stream-block-entry-content-block entry)
                (block-end-content-block event)))
        (setf (%stream-block-entry-closed-p entry) t)))
-    ((typep event '<usage-event>)
+    ((typep event 'usage-event)
      (setf (%stream-block-assembler-usage-event assembler) event))
-    ((typep event '<stream-finish>)
+    ((typep event 'stream-finish)
      (dolist (block-index (slot-value assembler 'order))
        (let ((entry (%assembler-entry assembler block-index)))
          (when (and (not (%stream-block-entry-closed-p entry))
@@ -206,7 +206,7 @@ INVALID-STREAM-EVENT fail-closed."
      (%invalid-stream-sequence "Unsupported stream event ~S." event)))
   event)
 
-(defun %stream-block-entry->content-block (entry)
+(defun %stream-block-entry-to-content-block (entry)
   (let ((explicit (%stream-block-entry-content-block entry))
         (type (stream-block-entry-type entry)))
     (unless (or (%stream-block-entry-closed-p entry)
@@ -217,7 +217,7 @@ INVALID-STREAM-EVENT fail-closed."
       (unless (eq (content-block-kind explicit) type)
         (%invalid-stream-sequence "Explicit content block kind ~S does not match ~S."
                                   (content-block-kind explicit) type))
-      (return-from %stream-block-entry->content-block explicit))
+      (return-from %stream-block-entry-to-content-block explicit))
     (let ((text (with-output-to-string (output)
                   (dolist (part (reverse (%stream-block-entry-parts entry)))
                     (write-string part output)))))
@@ -243,16 +243,16 @@ INVALID-STREAM-EVENT fail-closed."
   "Return ASSEMBLER's assembled content blocks in open order.
 
 Blocks must be closed (legacy implicit text blocks are auto-closed at finish)."
-  (check-type assembler <stream-block-assembler>)
+  (check-type assembler stream-block-assembler)
   (loop for block-index in (slot-value assembler 'order)
         for entry = (%assembler-entry assembler block-index)
-        collect (%stream-block-entry->content-block entry)))
+        collect (%stream-block-entry-to-content-block entry)))
 
 (defun stream-block-assembler-finish (assembler)
   "Validate that ASSEMBLER saw a terminal finish and return ASSEMBLER."
-  (check-type assembler <stream-block-assembler>)
+  (check-type assembler stream-block-assembler)
   (unless (%stream-block-assembler-finished-p assembler)
-    (%invalid-stream-sequence "Stream ended without a <STREAM-FINISH> event."))
+    (%invalid-stream-sequence "Stream ended without a STREAM-FINISH event."))
   (let ((open-blocks
           (loop for block-index in (slot-value assembler 'order)
                 for entry = (%assembler-entry assembler block-index)
@@ -264,17 +264,20 @@ Blocks must be closed (legacy implicit text blocks are auto-closed at finish)."
   assembler)
 
 (defun stream-block-assembler-finish-reason (assembler)
-  (check-type assembler <stream-block-assembler>)
+  "Return the finish reason recorded on ASSEMBLER, or NIL."
+  (check-type assembler stream-block-assembler)
   (let ((finish (%stream-block-assembler-finish-event assembler)))
     (and finish (stream-finish-finish-reason finish))))
 
 (defun stream-block-assembler-finish-error (assembler)
-  (check-type assembler <stream-block-assembler>)
+  "Return the terminal stream error recorded on ASSEMBLER, or NIL."
+  (check-type assembler stream-block-assembler)
   (let ((finish (%stream-block-assembler-finish-event assembler)))
     (and finish (stream-finish-error finish))))
 
 (defun stream-block-assembler-usage (assembler)
-  (check-type assembler <stream-block-assembler>)
+  "Return token usage collected by ASSEMBLER."
+  (check-type assembler stream-block-assembler)
   (let* ((finish (%stream-block-assembler-finish-event assembler))
          (finish-usage (and finish (stream-finish-usage finish)))
          (usage-event (%stream-block-assembler-usage-event assembler)))
@@ -283,20 +286,22 @@ Blocks must be closed (legacy implicit text blocks are auto-closed at finish)."
 
 (defun stream-block-assembler-timing (assembler)
   "Return chronological timing metadata plists recorded by ASSEMBLER."
-  (check-type assembler <stream-block-assembler>)
+  (check-type assembler stream-block-assembler)
   (reverse (%stream-block-assembler-timing-reversed assembler)))
 
 (defun stream-block-assembler-event-count (assembler)
-  (check-type assembler <stream-block-assembler>)
+  "Return the number of stream events processed by ASSEMBLER."
+  (check-type assembler stream-block-assembler)
   (%stream-block-assembler-event-count assembler))
 
 (defun stream-block-assembler-terminal-p (assembler)
-  (check-type assembler <stream-block-assembler>)
+  "Return true when ASSEMBLER reached a terminal state."
+  (check-type assembler stream-block-assembler)
   (%stream-block-assembler-finished-p assembler))
 
 ;;; Assistant stream accumulator
 
-(defclass <assistant-stream-accumulator> ()
+(defclass assistant-stream-accumulator ()
   ((assembler :initarg :assembler
               :initform (make-stream-block-assembler)
               :reader assistant-stream-accumulator-assembler)
@@ -305,13 +310,13 @@ Blocks must be closed (legacy implicit text blocks are auto-closed at finish)."
   (:documentation "Accumulates stream chunks, blocks, timing, and terminal state for an assistant attempt."))
 
 (defun make-assistant-stream-accumulator ()
-  "Create an empty <ASSISTANT-STREAM-ACCUMULATOR>."
-  (make-instance '<assistant-stream-accumulator>))
+  "Create an empty ASSISTANT-STREAM-ACCUMULATOR."
+  (make-instance 'assistant-stream-accumulator))
 
 (defun assistant-stream-accumulate (accumulator event &key index elapsed-seconds)
   "Feed one stream EVENT into ACCUMULATOR and return EVENT."
-  (check-type accumulator <assistant-stream-accumulator>)
-  (check-type event <stream-event>)
+  (check-type accumulator assistant-stream-accumulator)
+  (check-type event stream-event)
   (stream-block-assembler-feed (assistant-stream-accumulator-assembler accumulator)
                                event
                                :index index
@@ -321,45 +326,50 @@ Blocks must be closed (legacy implicit text blocks are auto-closed at finish)."
 
 (defun assistant-stream-accumulator-events (accumulator)
   "Return raw events accumulated so far in chronological order."
-  (check-type accumulator <assistant-stream-accumulator>)
+  (check-type accumulator assistant-stream-accumulator)
   (reverse (%assistant-stream-accumulator-events-reversed accumulator)))
 
 (defun assistant-stream-accumulator-timing (accumulator)
-  (check-type accumulator <assistant-stream-accumulator>)
+  "Return timing measurements collected by ACCUMULATOR."
+  (check-type accumulator assistant-stream-accumulator)
   (stream-block-assembler-timing (assistant-stream-accumulator-assembler accumulator)))
 
 (defun assistant-stream-accumulator-blocks (accumulator)
   "Return accumulated content blocks in open order."
-  (check-type accumulator <assistant-stream-accumulator>)
+  (check-type accumulator assistant-stream-accumulator)
   (stream-block-assembler-blocks (assistant-stream-accumulator-assembler accumulator)))
 
 (defun assistant-stream-accumulator-terminal-p (accumulator)
-  (check-type accumulator <assistant-stream-accumulator>)
+  "Return true when ACCUMULATOR reached a terminal state."
+  (check-type accumulator assistant-stream-accumulator)
   (stream-block-assembler-terminal-p (assistant-stream-accumulator-assembler accumulator)))
 
 (defun assistant-stream-accumulator-finish-reason (accumulator)
-  (check-type accumulator <assistant-stream-accumulator>)
+  "Return the finish reason recorded on ACCUMULATOR, or NIL."
+  (check-type accumulator assistant-stream-accumulator)
   (stream-block-assembler-finish-reason
    (assistant-stream-accumulator-assembler accumulator)))
 
 (defun assistant-stream-accumulator-usage (accumulator)
-  (check-type accumulator <assistant-stream-accumulator>)
+  "Return token usage collected by ACCUMULATOR."
+  (check-type accumulator assistant-stream-accumulator)
   (stream-block-assembler-usage (assistant-stream-accumulator-assembler accumulator)))
 
 (defun assistant-stream-accumulator-finish-error (accumulator)
-  (check-type accumulator <assistant-stream-accumulator>)
+  "Return the terminal stream error recorded on ACCUMULATOR, or NIL."
+  (check-type accumulator assistant-stream-accumulator)
   (stream-block-assembler-finish-error
    (assistant-stream-accumulator-assembler accumulator)))
 
 (defun assistant-stream-accumulator-finish (accumulator)
   "Validate terminal finish/unclosed blocks and return ACCUMULATOR."
-  (check-type accumulator <assistant-stream-accumulator>)
+  (check-type accumulator assistant-stream-accumulator)
   (stream-block-assembler-finish (assistant-stream-accumulator-assembler accumulator))
   accumulator)
 
 (defun assistant-stream-accumulator-message (accumulator)
-  "Build the assembled assistant <MESSAGE> from ACCUMULATOR."
-  (check-type accumulator <assistant-stream-accumulator>)
+  "Build the assembled assistant MESSAGE from ACCUMULATOR."
+  (check-type accumulator assistant-stream-accumulator)
   (assistant-stream-accumulator-finish accumulator)
   (let ((blocks (assistant-stream-accumulator-blocks accumulator)))
     (if blocks
@@ -367,13 +377,13 @@ Blocks must be closed (legacy implicit text blocks are auto-closed at finish)."
         (make-assistant-message ""))))
 
 (defun assistant-stream-accumulator-response (accumulator request &key model)
-  "Build a <COMPLETION-RESPONSE> from ACCUMULATOR for REQUEST.
+  "Build a COMPLETION-RESPONSE from ACCUMULATOR for REQUEST.
 
 Signals the terminal finish error (or PROVIDER-RESPONSE-ERROR with code
 :STREAM-FINISH-ERROR) for :ERROR finishes, and LLM-STREAM-CANCELLED for
 :ABORTED finishes."
-  (check-type accumulator <assistant-stream-accumulator>)
-  (check-type request <completion-request>)
+  (check-type accumulator assistant-stream-accumulator)
+  (check-type request completion-request)
   (assistant-stream-accumulator-finish accumulator)
   (let ((finish-reason (assistant-stream-accumulator-finish-reason accumulator)))
     (cond
@@ -400,10 +410,10 @@ Signals the terminal finish error (or PROVIDER-RESPONSE-ERROR with code
 (defun collect-llm-stream (stream &key (close t))
   "Drain STREAM and return (values text finish-reason usage events).
 
-TEXT concatenates every <TEXT-DELTA>. FINISH-REASON and USAGE come from the
+TEXT concatenates every TEXT-DELTA. FINISH-REASON and USAGE come from the
 terminal finish or usage event, or NIL when absent. EVENTS is chronological.
 When CLOSE is true, LLM-STREAM-CLOSE is called even on error."
-  (check-type stream <llm-stream>)
+  (check-type stream llm-stream)
   (let ((accumulator (make-assistant-stream-accumulator)))
     (unwind-protect
          (loop for event = (llm-stream-next stream)
@@ -413,7 +423,7 @@ When CLOSE is true, LLM-STREAM-CLOSE is called even on error."
         (llm-stream-close stream)))
     (let ((pieces '()))
       (dolist (event (assistant-stream-accumulator-events accumulator))
-        (when (typep event '<text-delta>)
+        (when (typep event 'text-delta)
           (push (text-delta-text event) pieces)))
       (values (with-output-to-string (output)
                 (dolist (piece (nreverse pieces))
@@ -423,12 +433,12 @@ When CLOSE is true, LLM-STREAM-CLOSE is called even on error."
               (assistant-stream-accumulator-events accumulator)))))
 
 (defun collect-llm-stream-accumulator (stream &key (close t))
-  "Drain STREAM into an <ASSISTANT-STREAM-ACCUMULATOR> and return it.
+  "Drain STREAM into an ASSISTANT-STREAM-ACCUMULATOR and return it.
 
 When CLOSE is true, LLM-STREAM-CLOSE is called even on error. The stream is
 allowed to end without a terminal finish; use
 ASSISTANT-STREAM-ACCUMULATOR-FINISH to require one."
-  (check-type stream <llm-stream>)
+  (check-type stream llm-stream)
   (let ((accumulator (make-assistant-stream-accumulator)))
     (unwind-protect
          (loop for event = (llm-stream-next stream)
@@ -440,7 +450,7 @@ ASSISTANT-STREAM-ACCUMULATOR-FINISH to require one."
 
 ;;; Legacy to v2 stream adapter
 
-(defclass <legacy-stream-v2-adapter> (<llm-stream>)
+(defclass legacy-stream-v2-adapter (llm-stream)
   ((inner :initarg :inner
           :reader legacy-stream-v2-adapter-inner)
    (provider-id :initarg :provider-id
@@ -462,8 +472,8 @@ Native v2 events pass through unchanged."))
 
 (defun make-legacy-stream-v2-adapter (&key inner provider-id)
   "Wrap INNER stream as a v2 stream adapter."
-  (check-type inner <llm-stream>)
-  (make-instance '<legacy-stream-v2-adapter>
+  (check-type inner llm-stream)
+  (make-instance 'legacy-stream-v2-adapter
                  :inner inner
                  :provider-id provider-id))
 
@@ -484,7 +494,7 @@ Native v2 events pass through unchanged."))
                    :index (stream-event-index event)
                    :elapsed-seconds (stream-event-elapsed-seconds event)))
 
-(defmethod llm-stream-next ((adapter <legacy-stream-v2-adapter>))
+(defmethod llm-stream-next ((adapter legacy-stream-v2-adapter))
   (when (%legacy-stream-v2-adapter-closed-p adapter)
     (return-from llm-stream-next nil))
   (or (%adapter-pop-pending adapter)
@@ -500,7 +510,7 @@ Native v2 events pass through unchanged."))
                   (return (make-block-end 0 :text)))
                 (return nil)))
           (cond
-            ((and (typep event '<text-delta>)
+            ((and (typep event 'text-delta)
                   (null (text-delta-block-index event)))
              (if (%legacy-stream-v2-adapter-legacy-open-p adapter)
                  (return (%adapter-copy-text-delta event 0))
@@ -510,7 +520,7 @@ Native v2 events pass through unchanged."))
                     adapter
                     (list (%adapter-copy-text-delta event 0)))
                    (return (make-block-start 0 :text)))))
-            ((typep event '<stream-finish>)
+            ((typep event 'stream-finish)
              (when (%legacy-stream-v2-adapter-legacy-open-p adapter)
                (setf (%legacy-stream-v2-adapter-legacy-open-p adapter) nil)
                (let ((to-queue
@@ -536,14 +546,14 @@ Native v2 events pass through unchanged."))
                    (return (make-block-end 0 :text)))
                  (return event))))))))
 
-(defmethod llm-stream-close ((adapter <legacy-stream-v2-adapter>))
+(defmethod llm-stream-close ((adapter legacy-stream-v2-adapter))
   (unless (%legacy-stream-v2-adapter-closed-p adapter)
     (setf (%legacy-stream-v2-adapter-closed-p adapter) t
           (%legacy-stream-v2-adapter-pending adapter) nil)
     (llm-stream-close (legacy-stream-v2-adapter-inner adapter)))
   nil)
 
-(defmethod llm-stream-cancel ((adapter <legacy-stream-v2-adapter>))
+(defmethod llm-stream-cancel ((adapter legacy-stream-v2-adapter))
   (unless (%legacy-stream-v2-adapter-closed-p adapter)
     (setf (%legacy-stream-v2-adapter-closed-p adapter) t
           (%legacy-stream-v2-adapter-pending adapter) nil)
@@ -552,7 +562,7 @@ Native v2 events pass through unchanged."))
 
 ;;; Cancellable stream wrapper
 
-(defclass <cancellable-llm-stream> (<llm-stream>)
+(defclass cancellable-llm-stream (llm-stream)
   ((inner :initarg :inner
           :reader cancellable-llm-stream-inner)
    (token :initarg :token
@@ -571,8 +581,8 @@ Native v2 events pass through unchanged."))
 
 (defun make-cancellable-llm-stream (&key inner token provider-id)
   "Wrap INNER stream so TOKEN cancellation cancels and closes it."
-  (check-type inner <llm-stream>)
-  (make-instance '<cancellable-llm-stream>
+  (check-type inner llm-stream)
+  (make-instance 'cancellable-llm-stream
                  :inner inner
                  :token token
                  :provider-id provider-id))
@@ -592,7 +602,7 @@ Native v2 events pass through unchanged."))
            :reason "Stream execution was cancelled."))
   nil)
 
-(defmethod llm-stream-next ((stream <cancellable-llm-stream>))
+(defmethod llm-stream-next ((stream cancellable-llm-stream))
   (when (%cancellable-llm-stream-closed-p stream)
     (return-from llm-stream-next nil))
   (when (%cancellable-llm-stream-cancelled-p stream)
@@ -611,25 +621,25 @@ Native v2 events pass through unchanged."))
        (%maybe-cancel-cancellable-stream stream)
        event))))
 
-(defmethod llm-stream-close ((stream <cancellable-llm-stream>))
+(defmethod llm-stream-close ((stream cancellable-llm-stream))
   (unless (%cancellable-llm-stream-closed-p stream)
     (setf (%cancellable-llm-stream-closed-p stream) t)
     (llm-stream-close (cancellable-llm-stream-inner stream)))
   nil)
 
-(defmethod llm-stream-cancel ((stream <cancellable-llm-stream>))
+(defmethod llm-stream-cancel ((stream cancellable-llm-stream))
   (%cancel-cancellable-stream stream "Stream was cancelled explicitly."))
 
 ;;; Provider v2 adapter default method
 
-(defmethod provider-stream-v2 ((provider <llm-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-stream-v2 ((provider llm-provider) request)
+  (check-type request completion-request)
   (let ((stream (provider-stream provider request)))
-    (unless (typep stream '<llm-stream>)
+    (unless (typep stream 'llm-stream)
       (error 'provider-response-error
              :provider-id (provider-id provider)
              :code :invalid-stream
-             :message (format nil "Provider ~S returned ~S, which is not an <LLM-STREAM>."
+             :message (format nil "Provider ~S returned ~S, which is not an LLM-STREAM."
                               (provider-id provider) stream)))
     (make-legacy-stream-v2-adapter :inner stream
                                    :provider-id (provider-id provider))))

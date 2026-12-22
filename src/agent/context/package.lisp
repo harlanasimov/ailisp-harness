@@ -2,26 +2,26 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
+                #:context
                 #:context-get
                 #:context-set
-                #:<scope>
+                #:scope
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
   (:import-from #:ailh-tools
-                #:<tool-definition>
+                #:tool-definition
                 #:tool-definition-id
                 #:tool-definition-description
                 #:tool-definition-parameters
-                #:<tool-parameter>
+                #:tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
                 #:tool-parameter-description
                 #:tool-parameter-required-p
                 #:tool-registry-definitions)
   (:import-from #:ailh-llm
-                #:<message>
+                #:message
                 #:make-message
                 #:make-system-message
                 #:make-developer-message
@@ -32,22 +32,22 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
-                #:<tool-call>
+                #:tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
-                #:<token-usage>
+                #:token-usage
                 #:token-usage-prompt-tokens
                 #:token-usage-completion-tokens
                 #:token-usage-total-tokens
-                #:<completion-request>
+                #:completion-request
                 #:make-completion-request
                 #:completion-request-model
                 #:completion-request-messages
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
-                #:<completion-response>
+                #:completion-response
                 #:completion-response-message
                 #:completion-response-usage
                 #:provider-error
@@ -55,25 +55,25 @@
                 #:provider-error-status-code
                 #:provider-context-overflow-error)
   (:import-from #:ailh-agent
-                #:<session-event>
+                #:session-event
                 #:session-event-type
                 #:session-event-sequence
                 #:session-event-turn
                 #:session-event-step
-                #:<message-event>
+                #:message-event
                 #:make-message-event
                 #:message-event-message
-                #:<turn-end-event>
+                #:turn-end-event
                 #:turn-end-event-status
-                #:<tool-call-event>
+                #:tool-call-event
                 #:tool-call-event-tool-call
-                #:<tool-result-event>
+                #:tool-result-event
                 #:make-tool-result-event
                 #:tool-result-event-tool-call-id
                 #:tool-result-event-tool-name
                 #:tool-result-event-observation
                 #:tool-result-event-status
-                #:<compaction-event>
+                #:compaction-event
                 #:make-compaction-event
                 #:compaction-event-strategy
                 #:compaction-event-reason
@@ -83,7 +83,7 @@
                 #:compaction-event-pruned-sequences
                 #:compaction-event-artifact-references
                 #:compaction-event-metadata
-                #:<artifact-event>
+                #:artifact-event
                 #:make-artifact-event
                 #:artifact-event-artifact-id
                 #:artifact-event-kind
@@ -93,7 +93,7 @@
                 #:artifact-event-digest
                 #:artifact-event-source-sequence
                 #:artifact-event-metadata
-                #:<instruction-event>
+                #:instruction-event
                 #:make-instruction-event
                 #:instruction-event-source
                 #:instruction-event-digest
@@ -101,7 +101,7 @@
                 #:instruction-event-truncated-p
                 #:instruction-event-supersedes
                 #:instruction-event-metadata
-                #:<session-log>
+                #:session-log
                 #:session-log-append
                 #:session-log-append-many
                 #:session-log-events
@@ -117,7 +117,7 @@
                 #:conversation-messages
                 #:agent-context-report
                 #:agent-compact-context
-                #:<agent-context-controller>
+                #:context-controller
                 #:agent-context-prepare-request
                 #:agent-context-recover-request
                 #:agent-context-observe-response
@@ -152,14 +152,14 @@
    #:artifact-not-found
    #:artifact-not-found-locator
    ;; Prompt sections
-   #:<prompt-section>
+   #:prompt-section
    #:make-prompt-section
    #:prompt-section-name
    #:prompt-section-content
    #:prompt-section-cacheable-p
    #:prompt-section-metadata
    #:prompt-section-resolve-text
-   #:<prompt-section-registry>
+   #:prompt-section-registry
    #:make-prompt-section-registry
    #:prompt-registry-register
    #:prompt-registry-replace
@@ -170,7 +170,7 @@
    #:prompt-registry-attach-scope
    #:prompt-registry-notices
    #:prompt-registry-clear-notices
-   #:<prompt-snapshot>
+   #:prompt-snapshot
    #:prompt-snapshot-sections
    #:prompt-snapshot-text
    #:prompt-snapshot-digest
@@ -182,7 +182,7 @@
    #:install-prompt-registry
    #:context-prompt-registry
    ;; Workspace instructions
-   #:<workspace-instruction>
+   #:workspace-instruction
    #:workspace-instruction-path
    #:workspace-instruction-name
    #:workspace-instruction-content
@@ -190,7 +190,7 @@
    #:workspace-instruction-size
    #:workspace-instruction-truncated-p
    #:workspace-instruction-metadata
-   #:<workspace-instruction-chain>
+   #:workspace-instruction-chain
    #:workspace-instruction-chain-root
    #:workspace-instruction-chain-directory
    #:workspace-instruction-chain-instructions
@@ -198,26 +198,26 @@
    #:workspace-instruction-chain-truncated-p
    #:load-workspace-instruction-chain
    #:workspace-instruction-message
-   #:<workspace-instruction-loader>
+   #:workspace-instruction-loader
    #:make-workspace-instruction-loader
    #:workspace-instruction-loader-last-chain
    #:refresh-workspace-instructions
    #:record-instruction-chain
    #:sync-workspace-instructions
    ;; Token budgets and meter
-   #:<context-budget>
+   #:context-budget
    #:make-context-budget
    #:context-budget-name
    #:context-budget-context-window
    #:context-budget-output-reserve
    #:context-budget-pressure-threshold
    #:context-budget-critical-threshold
-   #:<context-budget-registry>
+   #:context-budget-registry
    #:make-context-budget-registry
    #:context-budget-register
    #:context-budget-for-model
    #:context-budget-entries
-   #:<token-meter>
+   #:token-meter
    #:make-token-meter
    #:make-token-meter-for-model
    #:token-meter-model
@@ -234,7 +234,7 @@
    #:token-meter-pressure
    #:context-budget-pressure
    ;; Artifacts and spill storage
-   #:<artifact>
+   #:artifact
    #:make-artifact
    #:artifact-id
    #:artifact-kind
@@ -244,20 +244,20 @@
    #:artifact-digest
    #:artifact-metadata
    #:artifact-reference
-   #:artifact->plist
-   #:artifact->event
-   #:<content-store>
+   #:artifact-to-plist
+   #:artifact-to-event
+   #:content-store
    #:content-store-put
    #:content-store-get
    #:content-store-exists-p
    #:content-store-delete
    #:content-store-attach
-   #:<memory-content-store>
+   #:memory-content-store
    #:make-memory-content-store
-   #:<file-content-store>
+   #:file-content-store
    #:make-file-content-store
    #:file-content-store-directory
-   #:<spill-policy>
+   #:spill-policy
    #:make-spill-policy
    #:spill-policy-max-inline-bytes
    #:spill-policy-preview-bytes
@@ -266,7 +266,7 @@
    #:spill-content
    #:spill-tool-output
    ;; Compaction
-   #:<compaction-policy>
+   #:compaction-policy
    #:make-compaction-policy
    #:compaction-policy-keep-recent-turns
    #:compaction-policy-keep-recent-events
@@ -275,7 +275,7 @@
    #:compaction-policy-max-summary-chars
    #:compaction-policy-summary-prefix
    #:compaction-policy-summarizer
-   #:<compaction-result>
+   #:compaction-result
    #:compaction-result-compacted-p
    #:compaction-result-strategy
    #:compaction-result-reason
@@ -295,7 +295,7 @@
    ;; Context governor
    #:context-overflow-kind
    #:context-overflow-condition-p
-   #:<context-governor>
+   #:context-governor
    #:make-context-governor
    #:context-governor-token-meter
    #:context-governor-compaction-policy

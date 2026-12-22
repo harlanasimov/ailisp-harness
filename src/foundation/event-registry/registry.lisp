@@ -10,7 +10,7 @@
        (handler-case (progn (length value) (evenp (length value)))
          (type-error () nil))))
 
-(defclass <event-descriptor> ()
+(defclass event-descriptor ()
   ((type :initarg :type
          :reader event-descriptor-type)
    (version :initarg :version
@@ -33,10 +33,11 @@
   (:documentation "Versioned metadata and codec for one registered event type."))
 
 (defun event-descriptor-upcasters (descriptor)
-  (check-type descriptor <event-descriptor>)
+  "Return the ordered upcasters registered on DESCRIPTOR."
+  (check-type descriptor event-descriptor)
   (reverse (copy-list (%event-descriptor-upcasters descriptor))))
 
-(defclass <event-handler> ()
+(defclass event-handler ()
   ((kind :initarg :kind
          :reader event-handler-kind)
    (type :initarg :type
@@ -54,7 +55,7 @@
              :reader event-handler-metadata))
   (:documentation "Registered consumer handler for projections, telemetry, control, NDJSON, or extensions."))
 
-(defclass <event-registry> ()
+(defclass event-registry ()
   ((descriptors :initform (make-hash-table :test #'eq)
                 :reader %event-descriptors)
    (handlers :initform (make-hash-table :test #'equal)
@@ -62,8 +63,8 @@
   (:documentation "Event type descriptors, upcasters, and consumer handlers."))
 
 (defun make-event-registry ()
-  "Create an empty <EVENT-REGISTRY>."
-  (make-instance '<event-registry>))
+  "Create an empty EVENT-REGISTRY."
+  (make-instance 'event-registry))
 
 (defvar *event-registry* (make-event-registry)
   "Default event registry populated by built-in and loaded subsystem registrations.")
@@ -78,7 +79,7 @@
      ,@body))
 
 (defun %registry (registry)
-  (check-type registry <event-registry>)
+  (check-type registry event-registry)
   registry)
 
 (defun %validate-metadata (metadata type)
@@ -102,7 +103,7 @@
 
 (defun register-event-type (registry &key type version class-name encoder decoder
                                           upcasters metadata (replace nil))
-  "Register event TYPE in REGISTRY and return its <EVENT-DESCRIPTOR>."
+  "Register event TYPE in REGISTRY and return its EVENT-DESCRIPTOR."
   (%registry registry)
   (unless (and type (keywordp type))
     (%invalid-entry type "Event type must be a keyword, got ~S." type))
@@ -120,7 +121,7 @@
       (when (and existing (not replace))
         (%invalid-entry type "Event type ~S is already registered." type)))
     (let ((descriptor
-            (make-instance '<event-descriptor>
+            (make-instance 'event-descriptor
                            :type type
                            :version effective-version
                            :class-name class-name
@@ -162,6 +163,7 @@
       (error 'unknown-event-type :type type)))
 
 (defun event-registry-descriptor-count (registry)
+  "Return the number of event descriptors in REGISTRY."
   (%registry registry)
   (hash-table-count (%event-descriptors registry)))
 
@@ -187,7 +189,7 @@
 
 (defun register-event-handler (registry kind type function &key name (priority 0)
                                                              metadata (replace t))
-  "Register consumer FUNCTION for KIND and event TYPE, returning its <EVENT-HANDLER>."
+  "Register consumer FUNCTION for KIND and event TYPE, returning its EVENT-HANDLER."
   (%registry registry)
   (unless (and kind (keywordp kind))
     (%invalid-entry type "Handler kind must be a keyword, got ~S." kind))
@@ -200,7 +202,7 @@
   (%validate-metadata metadata type)
   (let* ((key (%handler-key kind type))
          (existing (gethash key (%event-handlers registry)))
-         (handler (make-instance '<event-handler>
+         (handler (make-instance 'event-handler
                                  :kind kind
                                  :type type
                                  :name name
@@ -239,6 +241,7 @@
         (first (event-registry-handlers registry kind :default :name name)))))
 
 (defun event-registry-handler-count (registry &key kind type)
+  "Return the number of live handlers in REGISTRY."
   (%registry registry)
   (let ((count 0))
     (maphash (lambda (key handlers)

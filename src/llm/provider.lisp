@@ -1,9 +1,9 @@
 (in-package #:ailh-llm)
 
 (defconstant +provider-registry-context-key+ :ailh-llm/provider-registry
-  "Context key under which a <PROVIDER-REGISTRY> is stored.")
+  "Context key under which a PROVIDER-REGISTRY is stored.")
 
-(defclass <llm-provider> ()
+(defclass llm-provider ()
   ((id :initarg :id
        :reader provider-id))
   (:documentation "Base class for LLM providers.
@@ -11,11 +11,11 @@
 Subclasses implement PROVIDER-COMPLETE and PROVIDER-STREAM. Provider ids are
 non-nil symbols, with keywords recommended."))
 
-(defmethod initialize-instance :after ((provider <llm-provider>) &key)
+(defmethod initialize-instance :after ((provider llm-provider) &key)
   (let ((id (provider-id provider)))
     (check-type id (and symbol (not null)))))
 
-(defclass <provider-registry> ()
+(defclass provider-registry ()
   ((providers :initform (make-hash-table :test #'eq)
               :reader %provider-registry-providers)
    (order :initform '()
@@ -25,17 +25,17 @@ non-nil symbols, with keywords recommended."))
           :accessor %provider-registry-scope-slot))
   (:documentation "Registry mapping provider ids to provider instances in registration order.
 
-An optional <scope> layers :PROVIDER contributions over local registrations."))
+An optional scope layers :PROVIDER contributions over local registrations."))
 
 (defun provider-registry-scope (registry)
-  "Return REGISTRY's attached <SCOPE>, or NIL."
-  (check-type registry <provider-registry>)
+  "Return REGISTRY's attached SCOPE, or NIL."
+  (check-type registry provider-registry)
   (%provider-registry-scope-slot registry))
 
 (defun provider-registry-attach-scope (registry scope)
   "Attach SCOPE to REGISTRY (when still unattached) and return REGISTRY."
-  (check-type registry <provider-registry>)
-  (check-type scope <scope>)
+  (check-type registry provider-registry)
+  (check-type scope scope)
   (when (provider-registry-scope registry)
     (error 'provider-error
            :message "Provider registry already has an attached scope."
@@ -49,13 +49,13 @@ An optional <scope> layers :PROVIDER contributions over local registrations."))
 
 SCOPE, when supplied, layers :PROVIDER contributions over local providers."
   (check-type providers list)
-  (when (and scope (not (typep scope '<scope>)))
+  (when (and scope (not (typep scope 'scope)))
     (error 'provider-error
-           :message (format nil "Provider registry scope must be NIL or a <SCOPE>, got ~S."
+           :message (format nil "Provider registry scope must be NIL or a SCOPE, got ~S."
                             scope)
            :kind :unexpected
            :code :invalid-registry-scope))
-  (let ((registry (make-instance '<provider-registry> :scope scope)))
+  (let ((registry (make-instance 'provider-registry :scope scope)))
     (dolist (provider providers registry)
       (provider-registry-register registry provider))))
 
@@ -63,14 +63,14 @@ SCOPE, when supplied, layers :PROVIDER contributions over local providers."
   "Register PROVIDER in REGISTRY under PROVIDER-ID and return PROVIDER.
 
 With :SCOPE supplied, register a reversible :PROVIDER contribution in that
-scope and return its <EFFECT> instead. Signals DUPLICATE-PROVIDER when a local
+scope and return its EFFECT instead. Signals DUPLICATE-PROVIDER when a local
 id is already registered."
-  (check-type registry <provider-registry>)
+  (check-type registry provider-registry)
   (let ((id (provider-id provider)))
     (check-type id (and symbol (not null)))
     (if scope
         (progn
-          (check-type scope <scope>)
+          (check-type scope scope)
           (scope-register scope :provider id provider))
         (progn
           (when (nth-value 1 (gethash id (%provider-registry-providers registry)))
@@ -81,9 +81,9 @@ id is already registered."
           provider))))
 
 (defun %scoped-provider (value provider-id)
-  (unless (typep value '<llm-provider>)
+  (unless (typep value 'llm-provider)
     (error 'provider-error
-           :message (format nil "Scoped :PROVIDER contribution ~S is not an <LLM-PROVIDER>."
+           :message (format nil "Scoped :PROVIDER contribution ~S is not an LLM-PROVIDER."
                             provider-id)
            :kind :unexpected
            :code :invalid-scoped-provider))
@@ -93,7 +93,7 @@ id is already registered."
   "Return the provider registered in REGISTRY with PROVIDER-ID, or NIL.
 
 Scoped :PROVIDER contributions override local providers."
-  (check-type registry <provider-registry>)
+  (check-type registry provider-registry)
   (let ((scope (provider-registry-scope registry)))
     (if scope
         (multiple-value-bind (value found-p)
@@ -107,7 +107,7 @@ Scoped :PROVIDER contributions override local providers."
   "Remove PROVIDER-ID from REGISTRY's local registrations.
 
 Return true when a provider was removed, NIL otherwise."
-  (check-type registry <provider-registry>)
+  (check-type registry provider-registry)
   (let ((provider (gethash provider-id (%provider-registry-providers registry))))
     (when provider
       (remhash provider-id (%provider-registry-providers registry))
@@ -131,7 +131,7 @@ Return true when a provider was removed, NIL otherwise."
 
 (defun provider-registry-providers (registry)
   "Return REGISTRY's effective providers in registration order."
-  (check-type registry <provider-registry>)
+  (check-type registry provider-registry)
   (%merge-providers-with-scope registry))
 
 (defun provider-registry-ids (registry)
@@ -142,14 +142,14 @@ Return true when a provider was removed, NIL otherwise."
   "Return the provider registry installed in CONTEXT.
 
 Signal PROVIDER-REGISTRY-MISSING when none is installed."
-  (check-type context <context>)
+  (check-type context context)
   (or (context-get context +provider-registry-context-key+ nil)
       (error 'provider-registry-missing)))
 
 (defun install-provider-registry (context registry)
   "Install REGISTRY in CONTEXT and return REGISTRY."
-  (check-type context <context>)
-  (check-type registry <provider-registry>)
+  (check-type context context)
+  (check-type registry provider-registry)
   (context-set context +provider-registry-context-key+ registry))
 
 (defun resolve-provider (context provider-id)
@@ -157,7 +157,7 @@ Signal PROVIDER-REGISTRY-MISSING when none is installed."
 
 Signal PROVIDER-REGISTRY-MISSING when CONTEXT has no registry and
 UNKNOWN-PROVIDER when PROVIDER-ID is not registered."
-  (check-type context <context>)
+  (check-type context context)
   (check-type provider-id (and symbol (not null)))
   (let ((provider (provider-registry-find (context-provider-registry context)
                                           provider-id)))

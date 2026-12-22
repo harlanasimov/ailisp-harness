@@ -2,7 +2,7 @@
 
 ;;; Named subagent providers
 
-(defclass <subagent-provider> ()
+(defclass subagent-provider ()
   ((id :initarg :id
        :reader subagent-provider-id)
    (fork-p :initarg :fork-p
@@ -10,7 +10,7 @@
            :reader subagent-provider-fork-p))
   (:documentation "Base adapter for named subagent providers (local or external)."))
 
-(defclass <local-subagent-provider> (<subagent-provider>)
+(defclass local-subagent-provider (subagent-provider)
   ()
   (:documentation "Local in-process subagent provider using the harness agent runtime."))
 
@@ -19,25 +19,25 @@
   (unless (and id (symbolp id))
     (error 'invalid-subagent-provider
            :reason (format nil "Provider id must be a non-nil symbol, got ~S." id)))
-  (make-instance '<local-subagent-provider> :id id :fork-p fork-p))
+  (make-instance 'local-subagent-provider :id id :fork-p fork-p))
 
 (defgeneric subagent-provider-open-session (provider manager handle)
   (:documentation "Prepare durable child session state for HANDLE; return a write handle or NIL."))
 
 (defgeneric subagent-provider-run (provider manager handle)
-  (:documentation "Execute HANDLE's subagent using PROVIDER and return <SUBAGENT-RUN-RESULT>."))
+  (:documentation "Execute HANDLE's subagent using PROVIDER and return SUBAGENT-RUN-RESULT."))
 
-(defmethod subagent-provider-open-session ((provider <subagent-provider>) manager handle)
+(defmethod subagent-provider-open-session ((provider subagent-provider) manager handle)
   (declare (ignore provider manager handle))
   nil)
 
-(defmethod subagent-provider-run ((provider <subagent-provider>) manager handle)
+(defmethod subagent-provider-run ((provider subagent-provider) manager handle)
   (declare (ignore manager handle))
   (error 'invalid-subagent-execution
          :reason (format nil "Subagent provider ~S does not implement SUBAGENT-PROVIDER-RUN."
                          (subagent-provider-id provider))))
 
-(defclass <subagent-provider-registry> ()
+(defclass subagent-provider-registry ()
   ((providers :initform (make-hash-table :test #'eq))
    (order :initform '()))
   (:documentation "Named registry of subagent providers."))
@@ -45,14 +45,14 @@
 (defun make-subagent-provider-registry (&key providers)
   "Create a provider registry, optionally registering PROVIDERS in order."
   (check-type providers list)
-  (let ((registry (make-instance '<subagent-provider-registry>)))
+  (let ((registry (make-instance 'subagent-provider-registry)))
     (dolist (provider providers registry)
       (subagent-provider-register registry provider))))
 
 (defun subagent-provider-register (registry provider)
   "Register PROVIDER by id and return PROVIDER."
-  (check-type registry <subagent-provider-registry>)
-  (check-type provider <subagent-provider>)
+  (check-type registry subagent-provider-registry)
+  (check-type provider subagent-provider)
   (let ((id (subagent-provider-id provider)))
     (unless (and id (symbolp id))
       (error 'invalid-subagent-provider
@@ -66,17 +66,17 @@
 
 (defun subagent-provider-find (registry provider-id)
   "Return provider PROVIDER-ID, or NIL."
-  (check-type registry <subagent-provider-registry>)
+  (check-type registry subagent-provider-registry)
   (gethash provider-id (slot-value registry 'providers)))
 
 (defun subagent-provider-ids (registry)
   "Return registered provider ids in registration order."
-  (check-type registry <subagent-provider-registry>)
+  (check-type registry subagent-provider-registry)
   (copy-list (slot-value registry 'order)))
 
 ;;; Managed subagent handles
 
-(defclass <managed-subagent> ()
+(defclass managed-subagent ()
   ((name :initarg :name :reader managed-subagent-name)
    (session-id :initarg :session-id :reader managed-subagent-session-id)
    (provider-id :initarg :provider-id :reader managed-subagent-provider-id)
@@ -100,7 +100,7 @@
    (thread :initform nil :accessor %managed-subagent-thread))
   (:documentation "Handle for one asynchronous named managed subagent run with durable session ownership."))
 
-(defclass <subagent-manager> ()
+(defclass subagent-manager ()
   ((providers :initarg :providers :reader subagent-manager-providers)
    (backend :initarg :backend :reader subagent-manager-backend)
    (max-active-subagents :initarg :max-active-subagents
@@ -134,10 +134,10 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
            :reason (format nil "Max depth must be a non-negative integer, got ~S."
                            max-depth)))
   (when (and default-scope
-             (not (and (typep default-scope '<scope>)
+             (not (and (typep default-scope 'scope)
                        (not (scope-disposed-p default-scope)))))
     (error 'invalid-subagent
-           :reason (format nil "Default scope must be a live <SCOPE>, got ~S."
+           :reason (format nil "Default scope must be a live SCOPE, got ~S."
                            default-scope)))
   (let* ((registry (make-subagent-provider-registry :providers providers))
          (effective-registry registry))
@@ -146,7 +146,7 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
        effective-registry (make-local-subagent-provider :id :local :fork-p nil))
       (subagent-provider-register
        effective-registry (make-local-subagent-provider :id :fork :fork-p t)))
-    (make-instance '<subagent-manager>
+    (make-instance 'subagent-manager
                    :providers effective-registry
                    :backend (or backend (make-memory-session-backend))
                    :max-active-subagents max-active-subagents
@@ -156,41 +156,41 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
 
 (defun subagent-manager-register-provider (manager provider)
   "Register PROVIDER in MANAGER's named provider registry and return it."
-  (check-type manager <subagent-manager>)
+  (check-type manager subagent-manager)
   (subagent-provider-register (subagent-manager-providers manager) provider))
 
 (defun subagent-manager-provider (manager provider-id)
   "Return provider PROVIDER-ID or signal UNKNOWN-SUBAGENT-PROVIDER."
-  (check-type manager <subagent-manager>)
+  (check-type manager subagent-manager)
   (or (subagent-provider-find (subagent-manager-providers manager) provider-id)
       (error 'unknown-subagent-provider :provider-id provider-id)))
 
 (defun subagent-manager-active-count (manager)
   "Return the number of registered/running managed subagents."
-  (check-type manager <subagent-manager>)
+  (check-type manager subagent-manager)
   (count-if (lambda (handle)
               (member (managed-subagent-status handle) '(:registered :running) :test #'eq))
             (subagent-manager-list manager)))
 
 (defun subagent-manager-list (manager)
   "Return managed subagent handles in spawn order."
-  (check-type manager <subagent-manager>)
+  (check-type manager subagent-manager)
   (mapcar (lambda (id) (gethash id (slot-value manager 'handles)))
           (slot-value manager 'order)))
 
 (defun subagent-manager-names (manager)
   "Return managed subagent names in spawn order."
-  (check-type manager <subagent-manager>)
+  (check-type manager subagent-manager)
   (mapcar #'managed-subagent-name (subagent-manager-list manager)))
 
 (defun subagent-manager-session-ids (manager)
   "Return managed subagent session ids in spawn order."
-  (check-type manager <subagent-manager>)
+  (check-type manager subagent-manager)
   (mapcar #'managed-subagent-session-id (subagent-manager-list manager)))
 
 (defun subagent-manager-find (manager identifier)
   "Find a managed subagent by name or session id, returning NIL when absent."
-  (check-type manager <subagent-manager>)
+  (check-type manager subagent-manager)
   (or (gethash identifier (slot-value manager 'handles))
       (gethash identifier (slot-value manager 'by-session))))
 
@@ -216,7 +216,7 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
         (setf result (subagent-provider-run provider manager handle))
       (error (condition)
         (setf result
-              (make-instance '<subagent-run-result>
+              (make-instance 'subagent-run-result
                              :subagent-id (subagent-id (managed-subagent-spec handle))
                              :task (managed-subagent-task handle)
                              :status (if (or (typep condition 'agent-cancelled)
@@ -248,8 +248,8 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
 (defun %spawn-managed-subagent (manager name task spec provider-id
                                 &key parent-name parent-context context-factory
                                      scope session-id metadata forked-from)
-  (check-type manager <subagent-manager>)
-  (check-type spec <subagent>)
+  (check-type manager subagent-manager)
+  (check-type spec subagent)
   (unless (and (stringp name) (plusp (length name)))
     (error 'invalid-subagent
            :reason (format nil "Managed subagent name must be a non-empty string, got ~S."
@@ -283,10 +283,10 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
       (error 'duplicate-managed-subagent
              :identifier (if (%managed-identifier-used-p manager name)
                              name effective-session-id)))
-    (when (and effective-scope (not (and (typep effective-scope '<scope>)
+    (when (and effective-scope (not (and (typep effective-scope 'scope)
                                          (not (scope-disposed-p effective-scope)))))
       (error 'invalid-subagent
-             :reason (format nil "Subagent scope must be a live <SCOPE>, got ~S."
+             :reason (format nil "Subagent scope must be a live SCOPE, got ~S."
                              effective-scope)))
     (when (and context-factory
                (not (or (functionp context-factory)
@@ -297,7 +297,7 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
                                   (subagent-manager-default-context manager)
                                   (make-context)))
            (handle
-             (make-instance '<managed-subagent>
+             (make-instance 'managed-subagent
                             :name name
                             :session-id effective-session-id
                             :provider-id provider-id
@@ -343,7 +343,7 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
                                                        session-id metadata)
   "Spawn a managed subagent NAME for TASK from SPEC using provider PROVIDER.
 
-Returns immediately with a <MANAGED-SUBAGENT> handle running in a background
+Returns immediately with a MANAGED-SUBAGENT handle running in a background
 thread. Metadata and session state are owned through the manager backend."
   (%spawn-managed-subagent manager name task spec provider
                            :parent-name parent-name
@@ -361,7 +361,7 @@ thread. Metadata and session state are owned through the manager backend."
 
 The child session starts by copying FROM-SESSION-ID history via session-fork
 and runs independently using SPEC."
-  (check-type manager <subagent-manager>)
+  (check-type manager subagent-manager)
   (unless (and (stringp from-session-id) (plusp (length from-session-id)))
     (error 'invalid-subagent-execution
            :reason (format nil "Fork source session id must be a non-empty string, got ~S."
@@ -381,7 +381,7 @@ and runs independently using SPEC."
 
 ;;; Local provider implementation
 
-(defmethod subagent-provider-open-session ((provider <local-subagent-provider>)
+(defmethod subagent-provider-open-session ((provider local-subagent-provider)
                                            manager handle)
   (let* ((backend (subagent-manager-backend manager))
          (sid (managed-subagent-session-id handle))
@@ -411,7 +411,7 @@ and runs independently using SPEC."
         (parent (%managed-subagent-parent-context handle)))
     (funcall factory parent spec)))
 
-(defmethod subagent-provider-run ((provider <local-subagent-provider>)
+(defmethod subagent-provider-run ((provider local-subagent-provider)
                                   manager handle)
   (declare (ignore provider))
   (let* ((spec (managed-subagent-spec handle))
@@ -437,12 +437,12 @@ and runs independently using SPEC."
                   (make-message-event :message (make-system-message system-prompt)
                                       :delivery :normal)))
                (setf context (%managed-subagent-context handle spec))
-               (unless (typep context '<context>)
+               (unless (typep context 'context)
                  (error 'invalid-subagent-execution
-                        :reason (format nil "Subagent context factory returned ~S, not a <CONTEXT>."
+                        :reason (format nil "Subagent context factory returned ~S, not a CONTEXT."
                                         context)))
                (setf budgeted
-                     (make-instance '<budgeted-tool-executor>
+                     (make-instance 'budgeted-tool-executor
                                     :inner (subagent-tool-executor spec)
                                     :max-tool-calls (subagent-max-tool-calls spec)))
                (let* ((tool-registry
@@ -495,7 +495,7 @@ and runs independently using SPEC."
                                                      (or (cancellation-token-reason token)
                                                          "Subagent cancelled."))))
                         (result
-                          (make-instance '<subagent-run-result>
+                          (make-instance 'subagent-run-result
                                          :subagent-id (subagent-id spec)
                                          :task task
                                          :status status
@@ -544,7 +544,7 @@ and runs independently using SPEC."
                          :condition-text (format nil "~A" condition))
                    :source "subagent-manager"
                    :flush t)))
-               (make-instance '<subagent-run-result>
+               (make-instance 'subagent-run-result
                               :subagent-id (subagent-id spec)
                               :task task
                               :status status
@@ -572,24 +572,24 @@ and runs independently using SPEC."
 
 (defun subagent-status (handle)
   "Return a managed subagent's lifecycle status."
-  (check-type handle <managed-subagent>)
+  (check-type handle managed-subagent)
   (managed-subagent-status handle))
 
 (defun subagent-result (handle)
   "Return a managed subagent's structured result, or NIL before settlement."
-  (check-type handle <managed-subagent>)
+  (check-type handle managed-subagent)
   (managed-subagent-result handle))
 
 (defun subagent-wait (handle)
-  "Wait until HANDLE settles and return its structured <SUBAGENT-RUN-RESULT>."
-  (check-type handle <managed-subagent>)
+  "Wait until HANDLE settles and return its structured SUBAGENT-RUN-RESULT."
+  (check-type handle managed-subagent)
   (loop until (eq (managed-subagent-status handle) :settled)
         do (platform-sleep 0.005))
   (managed-subagent-result handle))
 
 (defun subagent-cancel (handle &optional reason)
   "Cancel HANDLE's run cooperatively and return HANDLE."
-  (check-type handle <managed-subagent>)
+  (check-type handle managed-subagent)
   (unless (eq (managed-subagent-status handle) :settled)
     (cancel-cancellation-token (managed-subagent-cancellation-token handle)
                                (or reason "Subagent cancelled.")))
@@ -597,7 +597,7 @@ and runs independently using SPEC."
 
 (defun subagent-interrupt (handle &optional reason)
   "Interrupt HANDLE's run (sets interrupted flag and cancels) and return HANDLE."
-  (check-type handle <managed-subagent>)
+  (check-type handle managed-subagent)
   (setf (managed-subagent-interrupted-p handle) t)
   (subagent-cancel handle (or reason "Subagent interrupted.")))
 
@@ -606,7 +606,7 @@ and runs independently using SPEC."
 
 DELIVERY is one of :NORMAL, :INJECT, :STEER, :FOLLOWUP. Signals
 INVALID-SUBAGENT-EXECUTION when HANDLE is not active."
-  (check-type handle <managed-subagent>)
+  (check-type handle managed-subagent)
   (unless (stringp message)
     (error 'invalid-subagent-execution
            :reason (format nil "Subagent message must be a string, got ~S." message)))
@@ -630,7 +630,7 @@ INVALID-SUBAGENT-EXECUTION when HANDLE is not active."
 
 (defun subagent-lineage (handle)
   "Return durable fork lineage for HANDLE when available, or NIL."
-  (check-type handle <managed-subagent>)
+  (check-type handle managed-subagent)
   (let ((session-handle (managed-subagent-session-handle handle)))
     (when session-handle
       (session-lineage (session-handle-metadata session-handle)))))

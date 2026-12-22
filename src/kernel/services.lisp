@@ -1,6 +1,6 @@
 (in-package #:ailh-kernel)
 
-(defclass <service-definition> ()
+(defclass service-definition ()
   ((id :initarg :id
        :reader service-definition-id)
    (dependencies :initarg :dependencies
@@ -78,7 +78,7 @@ dependency values."))
      (error 'invalid-service-definition
             :reason "Service :INJECT must be a property list mapping keys to dependency ids."))))
 
-(defclass <service-registry> ()
+(defclass service-registry ()
   ((definitions :initform (make-hash-table :test #'eq)
                 :reader %service-registry-definitions)
    (order :initform '()
@@ -92,7 +92,7 @@ DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
   (when definitions
     (error 'invalid-service-definition
            :reason "Use SERVICE-REGISTRY-REGISTER to add service definitions."))
-  (make-instance '<service-registry>))
+  (make-instance 'service-registry))
 
 (defun %normalize-service-factory (factory)
   (cond
@@ -111,7 +111,7 @@ DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
                                                (value nil value-supplied-p)
                                                (scope :singleton) owner
                                                (contract-version "1.0"))
-  "Register a service definition ID in REGISTRY and return an <EFFECT> that
+  "Register a service definition ID in REGISTRY and return an EFFECT that
 unregisters it when disposed.
 
 DEPENDENCIES is a list of service ids resolved before this service. INJECT,
@@ -121,7 +121,7 @@ default each dependency is injected under its own id. FACTORY is called with
 exactly one. SCOPE is :SINGLETON (cached first resolution) or :TRANSIENT
 (resolved on every lookup). OWNER is optional metadata (for example a plugin
 id)."
-  (check-type registry <service-registry>)
+  (check-type registry service-registry)
   (unless (and id (symbolp id))
     (error 'invalid-service-definition
            :reason (format nil "Service id must be a non-nil symbol, got ~S." id)))
@@ -150,7 +150,7 @@ id)."
     (let* ((dependencies (%validate-service-dependencies dependencies))
            (inject (%normalize-service-inject inject dependencies))
            (definition
-             (make-instance '<service-definition>
+             (make-instance 'service-definition
                             :id id
                             :dependencies dependencies
                             :inject inject
@@ -177,22 +177,22 @@ id)."
 
 (defun service-definition-value-supplied-p (definition)
   "Return true when DEFINITION supplies a constant :VALUE rather than a factory."
-  (check-type definition <service-definition>)
+  (check-type definition service-definition)
   (%service-definition-value-supplied-p definition))
 
 (defun service-registry-find (registry id)
-  "Return the <SERVICE-DEFINITION> for ID in REGISTRY, or NIL."
-  (check-type registry <service-registry>)
+  "Return the SERVICE-DEFINITION for ID in REGISTRY, or NIL."
+  (check-type registry service-registry)
   (gethash id (%service-registry-definitions registry)))
 
 (defun service-registry-ids (registry)
   "Return service ids in registration order."
-  (check-type registry <service-registry>)
+  (check-type registry service-registry)
   (copy-list (%service-registry-order registry)))
 
 (defun service-registry-unregister (registry id)
   "Unregister service ID from REGISTRY, returning true when removed."
-  (check-type registry <service-registry>)
+  (check-type registry service-registry)
   (let ((definition (service-registry-find registry id)))
     (if definition
         (let ((effect (make-effect
@@ -222,7 +222,7 @@ missing dependency, SERVICE-DEPENDENCY-CYCLE on cycles, and
 SERVICE-FACTORY-ERROR when a factory fails. :SINGLETON values are cached on
 the definition; :TRANSIENT values are recomputed each call. STACK is internal
 cycle tracking."
-  (check-type registry <service-registry>)
+  (check-type registry service-registry)
   (let ((definition (service-registry-find registry id)))
     (unless definition
       (error 'unknown-service :service-id id))
@@ -262,7 +262,7 @@ cycle tracking."
 
 (defun service-inject (registry ids &key context)
   "Resolve IDS and return a plist mapping each id to its service value."
-  (check-type registry <service-registry>)
+  (check-type registry service-registry)
   (unless (listp ids)
     (error 'invalid-service-definition
            :reason (format nil "Service injection ids must be a list, got ~S." ids)))
@@ -271,7 +271,7 @@ cycle tracking."
 
 (defun service-registry-reset-cache (registry)
   "Clear cached singleton values in REGISTRY and return REGISTRY."
-  (check-type registry <service-registry>)
+  (check-type registry service-registry)
   (maphash (lambda (id definition)
              (declare (ignore id))
              (setf (%service-definition-cached-p definition) nil

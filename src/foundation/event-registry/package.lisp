@@ -15,7 +15,7 @@
    #:invalid-event-version-value
    #:invalid-event-version-current
    ;; Descriptors and handlers
-   #:<event-descriptor>
+   #:event-descriptor
    #:event-descriptor-type
    #:event-descriptor-version
    #:event-descriptor-class-name
@@ -23,7 +23,7 @@
    #:event-descriptor-decoder
    #:event-descriptor-upcasters
    #:event-descriptor-metadata
-   #:<event-handler>
+   #:event-handler
    #:event-handler-kind
    #:event-handler-type
    #:event-handler-name
@@ -31,7 +31,7 @@
    #:event-handler-priority
    #:event-handler-metadata
    ;; Registry
-   #:<event-registry>
+   #:event-registry
    #:make-event-registry
    #:*event-registry*
    #:current-event-registry

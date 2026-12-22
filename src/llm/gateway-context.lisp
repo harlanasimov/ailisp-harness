@@ -3,7 +3,7 @@
 ;;; Model gateway request context and gateway class
 
 (defconstant +model-gateway-context-key+ :ailh-llm/model-gateway
-  "Context key under which an installed <MODEL-GATEWAY> is stored.")
+  "Context key under which an installed MODEL-GATEWAY is stored.")
 
 (defun %gateway-id-string-p (value)
   (and (stringp value)
@@ -24,7 +24,7 @@
           (platform-universal-time)
           (round (* 1000000 (platform-now)))))
 
-(defclass <model-request-context> ()
+(defclass model-request-context ()
   ((request-id :initarg :request-id :reader request-context-id)
    (started-at :initarg :started-at :reader request-context-started-at)
    (started-universal-time :initarg :started-universal-time
@@ -72,11 +72,11 @@
                                         runtime-id session-id provider-id
                                         selected-provider selected-model metadata
                                         stream-p)
-  "Create a structured <MODEL-REQUEST-CONTEXT>."
+  "Create a structured MODEL-REQUEST-CONTEXT."
   (let* ((id (or request-id (%make-request-id)))
          (base (cond
                  (telemetry-context
-                  (check-type telemetry-context <telemetry-context>)
+                  (check-type telemetry-context telemetry-context)
                   telemetry-context)
                  ((or trace-id span-id correlation-id)
                   (make-telemetry-context
@@ -102,7 +102,7 @@
                    :request-id id
                    :correlation-id correlation-id
                    :metadata metadata))))
-         (context (make-instance '<model-request-context>
+         (context (make-instance 'model-request-context
                                  :request-id id
                                  :started-at (platform-now)
                                  :started-universal-time (platform-universal-time)
@@ -133,8 +133,8 @@
     context))
 
 (defun %request-context-set-telemetry (context telemetry-context)
-  (check-type context <model-request-context>)
-  (check-type telemetry-context <telemetry-context>)
+  (check-type context model-request-context)
+  (check-type telemetry-context telemetry-context)
   (setf (slot-value context 'telemetry-context) telemetry-context
         (request-context-trace-id context)
         (telemetry-context-trace-id telemetry-context)
@@ -153,7 +153,7 @@
 
 (defun model-request-context-data (context)
   "Return a safe plist summary for REQUEST CONTEXT."
-  (check-type context <model-request-context>)
+  (check-type context model-request-context)
   (list :request-id (request-context-id context)
         :started-at (request-context-started-at context)
         :duration-seconds (request-context-duration-seconds context)
@@ -182,7 +182,7 @@
         :stream-metrics (copy-tree (request-context-stream-metrics context))
         :metadata (copy-tree (request-context-metadata context))))
 
-(defclass <model-gateway> ()
+(defclass model-gateway ()
   ((name :initarg :name :initform "model-gateway" :reader model-gateway-name)
    (context :initarg :context :initform nil :reader model-gateway-context)
    (provider-registry :initarg :provider-registry :initform nil
@@ -212,7 +212,7 @@
 
 (defun model-gateway-stats (gateway)
   "Return a snapshot plist of gateway counters."
-  (check-type gateway <model-gateway>)
+  (check-type gateway model-gateway)
   (with-lock ((%gateway-stats-lock gateway))
     (let ((stats (%gateway-stats gateway)))
       (list :requests (getf stats :requests)

@@ -16,14 +16,14 @@
 (defgeneric dispose-telemetry-exporter (exporter)
   (:documentation "Dispose resources held by EXPORTER."))
 
-(defclass <telemetry-exporter> ()
+(defclass telemetry-exporter ()
   ((id :initarg :id :reader telemetry-exporter-id)
    (type :initarg :type :initform :custom :reader telemetry-exporter-type)
    (configuration :initarg :configuration :initform nil
                   :reader telemetry-exporter-configuration))
   (:documentation "Optional telemetry exporter base class; exporters may also be plain objects implementing the generic protocol."))
 
-(defclass <telemetry-collector> ()
+(defclass telemetry-collector ()
   ((id :initarg :id :initform "telemetry-collector" :reader telemetry-collector-id)
    (max-spans :initarg :max-spans :initform 1024 :reader telemetry-collector-max-spans)
    (max-metrics :initarg :max-metrics :initform 4096 :reader telemetry-collector-max-metrics)
@@ -58,7 +58,7 @@
   (%positive-count max-spans "Collector max-spans")
   (%positive-count max-metrics "Collector max-metrics")
   (%positive-count max-logs "Collector max-logs")
-  (let ((collector (make-instance '<telemetry-collector>
+  (let ((collector (make-instance 'telemetry-collector
                                   :id id
                                   :max-spans max-spans
                                   :max-metrics max-metrics
@@ -70,26 +70,26 @@
 
 (defun telemetry-collector-spans (collector)
   "Return a snapshot list of collected spans in chronological order."
-  (check-type collector <telemetry-collector>)
+  (check-type collector telemetry-collector)
   (with-lock ((%telemetry-collector-lock collector))
     (mapcar #'telemetry-span-data (reverse (%telemetry-collector-spans collector)))))
 
 (defun telemetry-collector-metrics (collector)
   "Return a snapshot list of collected metric samples in chronological order."
-  (check-type collector <telemetry-collector>)
+  (check-type collector telemetry-collector)
   (with-lock ((%telemetry-collector-lock collector))
     (mapcar #'telemetry-metric-data (reverse (%telemetry-collector-metrics collector)))))
 
 (defun telemetry-collector-logs (collector)
   "Return a snapshot list of collected log records in chronological order."
-  (check-type collector <telemetry-collector>)
+  (check-type collector telemetry-collector)
   (with-lock ((%telemetry-collector-lock collector))
     (mapcar #'telemetry-log-data (reverse (%telemetry-collector-logs collector)))))
 
 (defun telemetry-collector-record-span (collector span)
   "Record SPAN if the bounded span buffer has capacity; return SPAN or NIL."
-  (check-type collector <telemetry-collector>)
-  (check-type span <telemetry-span>)
+  (check-type collector telemetry-collector)
+  (check-type span telemetry-span)
   (with-lock ((%telemetry-collector-lock collector))
     (cond
       ((telemetry-collector-closed-p collector) nil)
@@ -103,8 +103,8 @@
 
 (defun telemetry-collector-record-metric (collector metric)
   "Record METRIC if the bounded metric buffer has capacity; return METRIC or NIL."
-  (check-type collector <telemetry-collector>)
-  (check-type metric <telemetry-metric>)
+  (check-type collector telemetry-collector)
+  (check-type metric telemetry-metric)
   (with-lock ((%telemetry-collector-lock collector))
     (cond
       ((telemetry-collector-closed-p collector) nil)
@@ -118,8 +118,8 @@
 
 (defun telemetry-collector-record-log (collector record)
   "Record LOG RECORD if the bounded log buffer has capacity; return RECORD or NIL."
-  (check-type collector <telemetry-collector>)
-  (check-type record <telemetry-log>)
+  (check-type collector telemetry-collector)
+  (check-type record telemetry-log)
   (with-lock ((%telemetry-collector-lock collector))
     (cond
       ((telemetry-collector-closed-p collector) nil)
@@ -133,7 +133,7 @@
 
 (defun telemetry-collector-clear (collector)
   "Clear buffered records and return COLLECTOR."
-  (check-type collector <telemetry-collector>)
+  (check-type collector telemetry-collector)
   (with-lock ((%telemetry-collector-lock collector))
     (setf (%telemetry-collector-spans collector) nil
           (%telemetry-collector-metrics collector) nil
@@ -142,7 +142,7 @@
 
 (defun telemetry-collector-drop-counts (collector)
   "Return a plist of dropped record counters."
-  (check-type collector <telemetry-collector>)
+  (check-type collector telemetry-collector)
   (with-lock ((%telemetry-collector-lock collector))
     (list :spans (%telemetry-collector-dropped-spans collector)
           :metrics (%telemetry-collector-dropped-metrics collector)
@@ -150,7 +150,7 @@
 
 (defun telemetry-collector-health (collector)
   "Return a safe health plist for COLLECTOR."
-  (check-type collector <telemetry-collector>)
+  (check-type collector telemetry-collector)
   (with-lock ((%telemetry-collector-lock collector))
     (list :ok (not (telemetry-collector-closed-p collector))
           :id (telemetry-collector-id collector)
@@ -169,7 +169,7 @@
 
 (defun telemetry-collector-flush (collector)
   "Flush buffered telemetry to configured exporters, catching exporter errors."
-  (check-type collector <telemetry-collector>)
+  (check-type collector telemetry-collector)
   (let (spans metrics logs exporters)
     (with-lock ((%telemetry-collector-lock collector))
       (when (telemetry-collector-closed-p collector)
@@ -219,7 +219,7 @@
 
 (defun telemetry-collector-shutdown (collector)
   "Dispose exporters, mark COLLECTOR closed, and return its final health plist."
-  (check-type collector <telemetry-collector>)
+  (check-type collector telemetry-collector)
   (let ((exporters (progn
                      (with-lock ((%telemetry-collector-lock collector))
                        (setf (telemetry-collector-closed-p collector) t))
@@ -239,7 +239,7 @@
 
 (defun record-telemetry-span (span &optional collector)
   "Record SPAN to COLLECTOR (or the dynamically bound collector) and return SPAN."
-  (check-type span <telemetry-span>)
+  (check-type span telemetry-span)
   (let ((target (or collector (current-telemetry-collector))))
     (when target
       (telemetry-collector-record-span target span)))
@@ -247,7 +247,7 @@
 
 (defun record-telemetry-metric (metric &optional collector)
   "Record METRIC to COLLECTOR (or the dynamically bound collector) and return METRIC."
-  (check-type metric <telemetry-metric>)
+  (check-type metric telemetry-metric)
   (let ((target (or collector (current-telemetry-collector))))
     (when target
       (telemetry-collector-record-metric target metric)))
@@ -255,7 +255,7 @@
 
 (defun record-telemetry-log (record &optional collector)
   "Record LOG RECORD to COLLECTOR (or the dynamically bound collector) and return RECORD."
-  (check-type record <telemetry-log>)
+  (check-type record telemetry-log)
   (let ((target (or collector (current-telemetry-collector))))
     (when target
       (telemetry-collector-record-log target record)))

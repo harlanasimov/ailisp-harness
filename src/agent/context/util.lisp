@@ -46,7 +46,7 @@
   #-sbcl
   (map '(vector (unsigned-byte 8)) #'char-code string))
 
-(defun %octets->string (octets)
+(defun %octets-to-string (octets)
   #+sbcl
   (sb-ext:octets-to-string octets :external-format :utf-8)
   #-sbcl

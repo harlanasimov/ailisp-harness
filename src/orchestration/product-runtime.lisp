@@ -4,9 +4,9 @@
 
 (defparameter +orchestration-runtime-context-key+
   :ailh-orchestration/runtime
-  "Kernel context key for the assembled <ORCHESTRATION-RUNTIME>.")
+  "Kernel context key for the assembled ORCHESTRATION-RUNTIME.")
 
-(defclass <orchestration-session-state> ()
+(defclass orchestration-session-state ()
   ((target :initarg :target :reader orchestration-session-target)
    (task-store :initarg :task-store :reader orchestration-session-task-store)
    (job-manager :initarg :job-manager :reader orchestration-session-job-manager)
@@ -14,7 +14,7 @@
                   :reader orchestration-session-job-templates))
   (:documentation "Lazy per-session task/job state over a session log or handle."))
 
-(defclass <orchestration-runtime> ()
+(defclass orchestration-runtime ()
   ((context :initarg :context :initform nil :reader orchestration-runtime-context)
    (tool-registry :initarg :tool-registry :initform nil
                   :reader orchestration-runtime-tool-registry)
@@ -37,8 +37,8 @@
 (defun make-orchestration-runtime (&key context tool-registry tool-executor
                                          skill-catalog workflow-registry
                                          subagent-manager workflow-agent-factory)
-  "Create an <ORCHESTRATION-RUNTIME> with explicit components."
-  (make-instance '<orchestration-runtime>
+  "Create an ORCHESTRATION-RUNTIME with explicit components."
+  (make-instance 'orchestration-runtime
                  :context context
                  :tool-registry tool-registry
                  :tool-executor tool-executor
@@ -49,15 +49,15 @@
 
 (defun install-orchestration-runtime (context orchestration-runtime)
   "Install ORCHESTRATION-RUNTIME in CONTEXT and return it."
-  (check-type context <context>)
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type context context)
+  (check-type orchestration-runtime orchestration-runtime)
   (context-set context +orchestration-runtime-context-key+ orchestration-runtime))
 
 (defun context-orchestration-runtime (context)
-  "Return the <ORCHESTRATION-RUNTIME> installed in CONTEXT, or NIL."
-  (check-type context <context>)
+  "Return the ORCHESTRATION-RUNTIME installed in CONTEXT, or NIL."
+  (check-type context context)
   (let ((value (context-get context +orchestration-runtime-context-key+ nil)))
-    (and (typep value '<orchestration-runtime>) value)))
+    (and (typep value 'orchestration-runtime) value)))
 
 ;;; IDs and projection helpers
 
@@ -246,7 +246,7 @@
 
 Later directories override earlier definitions for the same workflow id.
 Returns REGISTRY."
-  (check-type registry <workflow-registry>)
+  (check-type registry workflow-registry)
   (dolist (directory directories registry)
     (dolist (file (discover-workflow-files directory))
       (let ((workflow (%load-workflow-file-safe file)))
@@ -257,7 +257,7 @@ Returns REGISTRY."
 
 (defun orchestration-reload-skill-catalog (orchestration-runtime)
   "Reload the runtime skill catalog and return ORCHESTRATION-RUNTIME."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type orchestration-runtime orchestration-runtime)
   (let ((catalog (orchestration-runtime-skill-catalog orchestration-runtime)))
     (when catalog
       (skill-catalog-reload catalog)))
@@ -266,7 +266,7 @@ Returns REGISTRY."
 (defun orchestration-inject-skill-catalog (orchestration-runtime target
                                            &key force)
   "Inject the runtime catalog into TARGET when it has skills; return event or NIL."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type orchestration-runtime orchestration-runtime)
   (let ((catalog (orchestration-runtime-skill-catalog orchestration-runtime)))
     (when (and catalog (skill-catalog-skills catalog))
       (inject-skill-catalog catalog target :force force))))
@@ -290,22 +290,22 @@ Returns REGISTRY."
                                   :interval (getf template :interval)))))))
   state)
 
-(defun orchestration-session-state (orchestration-runtime target)
+(defun orchestration-session-state-for (orchestration-runtime target)
   "Return (creating lazily) the session task/job state for TARGET."
-  (check-type orchestration-runtime <orchestration-runtime>)
-  (unless (or (typep target '<session-log>) (typep target '<session-handle>))
+  (check-type orchestration-runtime orchestration-runtime)
+  (unless (or (typep target 'session-log) (typep target 'session-handle))
     (error 'invalid-orchestration-target
-           :reason (format nil "Expected a <SESSION-LOG> or <SESSION-HANDLE>, got ~S."
+           :reason (format nil "Expected a SESSION-LOG or SESSION-HANDLE, got ~S."
                            target)))
   (let ((table (%orchestration-session-states orchestration-runtime)))
     (or (gethash target table)
-        (let* ((task-store (if (typep target '<session-handle>)
+        (let* ((task-store (if (typep target 'session-handle)
                                (make-task-store :handle target)
                                (make-task-store :log target)))
-               (job-manager (if (typep target '<session-handle>)
+               (job-manager (if (typep target 'session-handle)
                                 (make-job-manager :handle target)
                                 (make-job-manager :log target)))
-               (state (make-instance '<orchestration-session-state>
+               (state (make-instance 'orchestration-session-state
                                      :target target
                                      :task-store task-store
                                      :job-manager job-manager)))
@@ -316,7 +316,7 @@ Returns REGISTRY."
                                    &key (kind :task) (output-limit 20)
                                         metadata due-at interval)
   "Register a runtime job template ID; existing session managers are updated."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type orchestration-runtime orchestration-runtime)
   (when (find id (%orchestration-job-templates orchestration-runtime)
               :key (lambda (template) (getf template :id))
               :test #'equal)
@@ -337,7 +337,7 @@ Returns REGISTRY."
 
 (defun orchestration-run-due-jobs (orchestration-runtime target &key (now 0))
   "Run due runtime jobs for TARGET at NOW and return settled jobs."
-  (let* ((state (orchestration-session-state orchestration-runtime target))
+  (let* ((state (orchestration-session-state-for orchestration-runtime target))
          (manager (orchestration-session-job-manager state)))
     (job-manager-run-due-jobs manager :now now)))
 
@@ -356,7 +356,7 @@ Returns REGISTRY."
 
 (defun orchestration-runtime-report (orchestration-runtime)
   "Return a safe deterministic report of ORCHESTRATION-RUNTIME components."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type orchestration-runtime orchestration-runtime)
   (let* ((catalog (orchestration-runtime-skill-catalog orchestration-runtime))
          (workflows (orchestration-runtime-workflow-registry orchestration-runtime))
          (manager (orchestration-runtime-subagent-manager orchestration-runtime)))

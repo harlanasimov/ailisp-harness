@@ -3,7 +3,7 @@
 (defun %invalid-instructions (reason)
   (error 'invalid-workspace-instructions :reason reason))
 
-(defclass <workspace-instruction> ()
+(defclass workspace-instruction ()
   ((path :initarg :path
          :reader workspace-instruction-path)
    (name :initarg :name
@@ -22,7 +22,7 @@
              :reader %workspace-instruction-metadata))
   (:documentation "One bounded instruction file loaded from the workspace chain."))
 
-(defmethod initialize-instance :after ((instruction <workspace-instruction>) &key)
+(defmethod initialize-instance :after ((instruction workspace-instruction) &key)
   (let ((path (workspace-instruction-path instruction))
         (name (workspace-instruction-name instruction))
         (content (workspace-instruction-content instruction))
@@ -49,10 +49,10 @@
 
 (defun workspace-instruction-metadata (instruction)
   "Return a fresh copy of INSTRUCTION's metadata plist."
-  (check-type instruction <workspace-instruction>)
+  (check-type instruction workspace-instruction)
   (copy-list (%workspace-instruction-metadata instruction)))
 
-(defclass <workspace-instruction-chain> ()
+(defclass workspace-instruction-chain ()
   ((root :initarg :root
          :reader workspace-instruction-chain-root)
    (directory :initarg :directory
@@ -67,7 +67,7 @@
 
 (defun workspace-instruction-chain-instructions (chain)
   "Return CHAIN's instructions as a fresh list."
-  (check-type chain <workspace-instruction-chain>)
+  (check-type chain workspace-instruction-chain)
   (copy-list (%workspace-instruction-chain-instructions chain)))
 
 (defun %instruction-directory (path description)
@@ -183,7 +183,7 @@ Canonical paths and symlink targets must remain inside ROOT."
                                                   :content content
                                                   :truncated-p instruction-truncated-p)))
                                    (instruction
-                                     (make-instance '<workspace-instruction>
+                                     (make-instance 'workspace-instruction
                                                     :path (namestring file)
                                                     :name filename
                                                     :content content
@@ -205,7 +205,7 @@ Canonical paths and symlink targets must remain inside ROOT."
                                       :digest (workspace-instruction-digest instruction)
                                       :truncated-p (workspace-instruction-truncated-p instruction)))
                               instructions))))
-        (make-instance '<workspace-instruction-chain>
+        (make-instance 'workspace-instruction-chain
                        :root canonical-root
                        :directory canonical-directory
                        :instructions instructions
@@ -214,7 +214,7 @@ Canonical paths and symlink targets must remain inside ROOT."
 
 (defun workspace-instruction-message (instruction &key (role :developer))
   "Create a sourced message for INSTRUCTION with ROLE (:SYSTEM, :DEVELOPER, or :USER)."
-  (check-type instruction <workspace-instruction>)
+  (check-type instruction workspace-instruction)
   (unless (member role '(:system :developer :user) :test #'eq)
     (error 'invalid-workspace-instructions
            :reason (format nil "Instruction message role must be :SYSTEM, :DEVELOPER, or :USER, got ~S."
@@ -231,8 +231,8 @@ Canonical paths and symlink targets must remain inside ROOT."
     (make-message role content)))
 
 (defun record-instruction-chain (log chain &key (role :developer))
-  "Append sourced <INSTRUCTION-EVENT>s for CHAIN to LOG and return them."
-  (check-type chain <workspace-instruction-chain>)
+  "Append sourced INSTRUCTION-EVENTs for CHAIN to LOG and return them."
+  (check-type chain workspace-instruction-chain)
   (let ((events '()))
     (dolist (instruction (%workspace-instruction-chain-instructions chain))
       (let ((event
@@ -247,7 +247,7 @@ Canonical paths and symlink targets must remain inside ROOT."
         (setf events (append events (list event)))))
     events))
 
-(defclass <workspace-instruction-loader> ()
+(defclass workspace-instruction-loader ()
   ((root :initarg :root
          :reader workspace-instruction-loader-root)
    (directory :initarg :directory
@@ -271,7 +271,7 @@ Canonical paths and symlink targets must remain inside ROOT."
           (max-file-bytes 16384)
           (max-total-bytes 65536)
           (role :developer))
-  "Create a <WORKSPACE-INSTRUCTION-LOADER>."
+  "Create a WORKSPACE-INSTRUCTION-LOADER."
   (unless (member role '(:system :developer :user) :test #'eq)
     (%invalid-instructions
      (format nil "Instruction role must be :SYSTEM, :DEVELOPER, or :USER, got ~S." role)))
@@ -279,7 +279,7 @@ Canonical paths and symlink targets must remain inside ROOT."
          (canonical-directory
            (%instruction-directory (or directory canonical-root)
                                    "Instruction directory")))
-    (make-instance '<workspace-instruction-loader>
+    (make-instance 'workspace-instruction-loader
                    :root canonical-root
                    :directory canonical-directory
                    :filenames (%validate-instruction-filenames filenames)
@@ -289,12 +289,12 @@ Canonical paths and symlink targets must remain inside ROOT."
 
 (defun workspace-instruction-loader-last-chain (loader)
   "Return LOADER's most recently loaded chain, or NIL."
-  (check-type loader <workspace-instruction-loader>)
+  (check-type loader workspace-instruction-loader)
   (%workspace-instruction-loader-last-chain loader))
 
 (defun refresh-workspace-instructions (loader)
   "Reload LOADER's chain and return (values chain changed-p)."
-  (check-type loader <workspace-instruction-loader>)
+  (check-type loader workspace-instruction-loader)
   (let* ((chain (load-workspace-instruction-chain
                  (workspace-instruction-loader-root loader)
                  :directory (workspace-instruction-loader-directory loader)
@@ -313,10 +313,10 @@ Canonical paths and symlink targets must remain inside ROOT."
         (active (make-hash-table :test #'equal))
         (order '()))
     (dolist (event (session-log-events log))
-      (when (typep event '<instruction-event>)
+      (when (typep event 'instruction-event)
         (setf superseded (append superseded (instruction-event-supersedes event)))))
     (dolist (event (session-log-events log))
-      (when (and (typep event '<instruction-event>)
+      (when (and (typep event 'instruction-event)
                  (not (member (session-event-sequence event) superseded :test #'=)))
         (let ((source (instruction-event-source event)))
           (unless (nth-value 1 (gethash source active))
@@ -333,8 +333,8 @@ Canonical paths and symlink targets must remain inside ROOT."
 Only changed instruction sources produce new events. Each replacement event
 supersedes prior active events for that source; disappeared sources receive a
 retirement instruction event that supersedes their prior active messages.
-Returns the newly appended <INSTRUCTION-EVENT> list."
-  (check-type loader <workspace-instruction-loader>)
+Returns the newly appended INSTRUCTION-EVENT list."
+  (check-type loader workspace-instruction-loader)
   (multiple-value-bind (chain changed-p)
       (refresh-workspace-instructions loader)
     (declare (ignore changed-p))

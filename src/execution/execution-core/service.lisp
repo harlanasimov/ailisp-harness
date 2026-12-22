@@ -1,6 +1,6 @@
 (in-package #:ailh-execution-core)
 
-(defclass <execution-service> ()
+(defclass execution-service ()
   ((name :initarg :name
          :initform "execution-service"
          :reader execution-service-name)
@@ -30,7 +30,7 @@
 
 (defun %execution-request-capability-id (request)
   (let ((token (execution-request-capability-token request)))
-    (if (typep token '<capability>)
+    (if (typep token 'capability)
         (capability-id token)
         token)))
 
@@ -43,7 +43,7 @@
 
 (defun execution-service-active-executions (service)
   "Return a snapshot list of currently active execution summaries."
-  (check-type service <execution-service>)
+  (check-type service execution-service)
   (with-lock ((%execution-service-lock service))
     (mapcar (lambda (id)
               (%execution-service-active-summary
@@ -79,8 +79,8 @@
 
 Returns the list of execution ids for which backend cancellation was invoked
 without error. Backend cancellation failures are isolated per execution."
-  (check-type service <execution-service>)
-  (let* ((cap-id (if (typep capability-id '<capability>)
+  (check-type service execution-service)
+  (let* ((cap-id (if (typep capability-id 'capability)
                      (capability-id capability-id)
                      capability-id))
          (targets '()))
@@ -131,24 +131,24 @@ without error. Backend cancellation failures are isolated per execution."
       (unregister-capability-revocation-listener (car entry) (cdr entry))))
   (setf (%execution-service-revocation-listener service) nil))
 
-(defmethod initialize-instance :after ((service <execution-service>) &key)
+(defmethod initialize-instance :after ((service execution-service) &key)
   (unless (%non-empty-string-p (execution-service-name service))
     (%execution-invalid-backend "Execution service name must be a non-empty string."))
   (let ((profile (execution-service-default-profile service)))
-    (unless (or (null profile) (typep profile '<execution-profile>))
+    (unless (or (null profile) (typep profile 'execution-profile))
       (%execution-invalid-backend
-       "Execution service default profile must be NIL or an <EXECUTION-PROFILE>.")))
+       "Execution service default profile must be NIL or an EXECUTION-PROFILE.")))
   (let ((manager (execution-service-security-manager service)))
-    (unless (or (null manager) (typep manager '<security-manager>))
+    (unless (or (null manager) (typep manager 'security-manager))
       (%execution-invalid-backend
-       "Execution service security manager must be NIL or a <SECURITY-MANAGER>."))
+       "Execution service security manager must be NIL or a SECURITY-MANAGER."))
     (unless manager
       (setf (execution-service-security-manager service)
             (default-security-manager))))
   (let ((ledger (execution-service-usage-ledger service)))
-    (unless (or (null ledger) (typep ledger '<execution-usage-ledger>))
+    (unless (or (null ledger) (typep ledger 'execution-usage-ledger))
       (%execution-invalid-backend
-       "Execution service usage ledger must be NIL or an <EXECUTION-USAGE-LEDGER>."))
+       "Execution service usage ledger must be NIL or an EXECUTION-USAGE-LEDGER."))
     (unless ledger
       (setf (execution-service-usage-ledger service)
             (make-execution-usage-ledger))))
@@ -156,15 +156,15 @@ without error. Backend cancellation failures are isolated per execution."
 
 (defun make-execution-service (&key (name "execution-service") backends default-profile
                                     security-manager usage-ledger)
-  "Create an <EXECUTION-SERVICE> with optional initial BACKENDS."
+  "Create an EXECUTION-SERVICE with optional initial BACKENDS."
   (when backends
     (unless (listp backends)
       (%execution-invalid-backend "Execution service backends must be a list."))
     (dolist (backend backends)
-      (unless (typep backend '<execution-backend>)
+      (unless (typep backend 'execution-backend)
         (%execution-invalid-backend
-         (format nil "Expected an <EXECUTION-BACKEND>, got ~S." backend)))))
-  (make-instance '<execution-service>
+         (format nil "Expected an EXECUTION-BACKEND, got ~S." backend)))))
+  (make-instance 'execution-service
                  :name name
                  :backends (copy-list backends)
                  :default-profile default-profile
@@ -173,8 +173,8 @@ without error. Backend cancellation failures are isolated per execution."
 
 (defun execution-service-register-backend (service backend &key replace)
   "Register BACKEND in SERVICE."
-  (check-type service <execution-service>)
-  (check-type backend <execution-backend>)
+  (check-type service execution-service)
+  (check-type backend execution-backend)
   (with-lock ((%execution-service-lock service))
     (when (execution-service-closed-p service)
       (error 'execution-backend-unavailable
@@ -198,7 +198,7 @@ without error. Backend cancellation failures are isolated per execution."
 
 (defun execution-service-unregister-backend (service backend-id)
   "Remove BACKEND-ID from SERVICE and return true when removed."
-  (check-type service <execution-service>)
+  (check-type service execution-service)
   (with-lock ((%execution-service-lock service))
     (let ((before (length (%execution-service-backends service))))
       (setf (%execution-service-backends service)
@@ -208,14 +208,14 @@ without error. Backend cancellation failures are isolated per execution."
 
 (defun execution-service-find-backend (service backend-id)
   "Return BACKEND-ID's backend in SERVICE, or NIL."
-  (check-type service <execution-service>)
+  (check-type service execution-service)
   (with-lock ((%execution-service-lock service))
     (find backend-id (%execution-service-backends service)
           :key #'execution-backend-id :test #'equal)))
 
 (defun execution-service-backends (service)
   "Return a snapshot list of backends registered in SERVICE."
-  (check-type service <execution-service>)
+  (check-type service execution-service)
   (with-lock ((%execution-service-lock service))
     (copy-list (%execution-service-backends service))))
 
@@ -224,8 +224,8 @@ without error. Backend cancellation failures are isolated per execution."
 
 When REQUEST specifies :BACKEND-ID, that backend must exist and support the
 operation; otherwise the first available backend supporting the operation is used."
-  (check-type service <execution-service>)
-  (check-type request <execution-request>)
+  (check-type service execution-service)
+  (check-type request execution-request)
   (let ((operation (execution-request-operation request))
         (requested-id (execution-request-backend-id request)))
     (if requested-id
@@ -254,7 +254,7 @@ operation; otherwise the first available backend supporting the operation is use
 
 (defun execution-service-health (service)
   "Return a plist summarizing SERVICE and all backend health entries."
-  (check-type service <execution-service>)
+  (check-type service execution-service)
   (let* ((backends (execution-service-backends service))
          (entries (mapcar #'backend-health backends)))
     (list :name (execution-service-name service)
@@ -273,8 +273,8 @@ operation; otherwise the first available backend supporting the operation is use
 (defun evaluate-execution-security (request &key security-manager)
   "Evaluate REQUEST against SECURITY-MANAGER (defaulting to a fresh default manager).
 
-Returns an allowed <POLICY-DECISION> or signals EXECUTION-SECURITY-DENIED."
-  (check-type request <execution-request>)
+Returns an allowed POLICY-DECISION or signals EXECUTION-SECURITY-DENIED."
+  (check-type request execution-request)
   (let* ((manager (or security-manager (default-security-manager)))
          (metadata (execution-request-metadata request))
          (principal (execution-request-principal request))
@@ -319,8 +319,8 @@ Returns an allowed <POLICY-DECISION> or signals EXECUTION-SECURITY-DENIED."
 Profile restrictions and security authorization are enforced fail-closed before
 the backend is started or invoked. When REQUEST has no security decision, the
 service evaluates it using SECURITY-MANAGER or the service's security manager."
-  (check-type service <execution-service>)
-  (check-type request <execution-request>)
+  (check-type service execution-service)
+  (check-type request execution-request)
   (when (execution-service-closed-p service)
     (error 'execution-backend-unavailable :reason "Execution service is closed."))
   (let ((profile (or (execution-request-profile request)
@@ -420,7 +420,7 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
 
 (defun close-execution-service (service &key (dispose t))
   "Stop (and optionally dispose) all backends and mark SERVICE closed."
-  (check-type service <execution-service>)
+  (check-type service execution-service)
   (let ((backends (execution-service-backends service)))
     (dolist (backend backends)
       (handler-case
@@ -434,19 +434,19 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
     service))
 
 (defparameter +execution-service-context-key+ :ailh-execution-core/service
-  "Context key under which an installed <EXECUTION-SERVICE> is stored.")
+  "Context key under which an installed EXECUTION-SERVICE is stored.")
 
 (defun install-execution-service (context service)
   "Install SERVICE in kernel CONTEXT and return SERVICE."
-  (check-type context <context>)
-  (check-type service <execution-service>)
+  (check-type context context)
+  (check-type service execution-service)
   (context-set context +execution-service-context-key+ service))
 
 (defun context-execution-service (context &key (create nil) (security-manager nil))
-  "Return the <EXECUTION-SERVICE> installed in CONTEXT.
+  "Return the EXECUTION-SERVICE installed in CONTEXT.
 
 When CREATE is true, install a fresh service if none exists."
-  (check-type context <context>)
+  (check-type context context)
   (or (context-get context +execution-service-context-key+ nil)
       (when create
         (install-execution-service

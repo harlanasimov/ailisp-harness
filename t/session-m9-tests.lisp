@@ -25,13 +25,13 @@
       (let ((count (read-sequence contents stream)))
         (subseq contents 0 count)))))
 
-(defclass <m9-checkpoint-probe-provider> (<llm-provider>)
+(defclass m9-checkpoint-probe-provider (llm-provider)
   ((inner :initarg :inner :reader m9-probe-inner)
    (events :initarg :events :reader m9-probe-events)
    (backend :initarg :backend :reader m9-probe-backend)
    (handle :initarg :handle :reader m9-probe-handle)))
 
-(defmethod provider-complete ((provider <m9-checkpoint-probe-provider>) request)
+(defmethod provider-complete ((provider m9-checkpoint-probe-provider) request)
   (let ((handle (m9-probe-handle provider)))
     (vector-push-extend
      (list :provider
@@ -204,13 +204,13 @@
           (let* ((events (session-log-events (session-handle-log reopened)))
                  (unknown-result
                    (find-if (lambda (event)
-                              (and (typep event '<tool-result-event>)
+                              (and (typep event 'tool-result-event)
                                    (eq :unknown (tool-result-event-status event))))
                             events))
                  (closers (remove-if-not (lambda (event)
-                                           (typep event '<closer-event>))
+                                           (typep event 'closer-event))
                                          events)))
-            (is (typep unknown-result '<tool-result-event>))
+            (is (typep unknown-result 'tool-result-event))
             (is (eq :unknown (tool-result-event-outcome unknown-result)))
             (is (search "unknown"
                         (string-downcase
@@ -308,7 +308,7 @@
                (let* ((log (session-handle-log handle))
                       (events (session-log-events log))
                       (intent-p (some (lambda (event)
-                                        (typep event '<tool-intent-event>))
+                                        (typep event 'tool-intent-event))
                                       events)))
                  (vector-push-extend
                   (list :handler
@@ -330,7 +330,7 @@
                                                  :arguments (list :text "hi"))))
                                "done")))
            (provider
-             (make-instance '<m9-checkpoint-probe-provider>
+             (make-instance 'm9-checkpoint-probe-provider
                             :id :fake
                             :inner inner
                             :events order
@@ -389,7 +389,7 @@
       (let ((reader (open-session-handle backend "checkpoint-1" :mode :read)))
         (is (= (length (session-log-events (session-handle-log reader)))
                (length (session-log-events (session-handle-log handle)))))
-        (is (some (lambda (event) (typep event '<tool-intent-event>))
+        (is (some (lambda (event) (typep event 'tool-intent-event))
                   (session-log-events (session-handle-log reader))))
         (session-handle-close reader)))))
 
@@ -422,10 +422,10 @@
       (is (equal (mapcar #'agent-step-turn (session-steps session))
                  (mapcar #'agent-step-turn steps)))
       (is (equal (mapcar #'tool-step-result
-                         (remove-if-not (lambda (step) (typep step '<tool-step>))
+                         (remove-if-not (lambda (step) (typep step 'tool-step))
                                         (session-steps session)))
                  (mapcar #'tool-step-result
-                         (remove-if-not (lambda (step) (typep step '<tool-step>))
+                         (remove-if-not (lambda (step) (typep step 'tool-step))
                                         steps))))
       (is (equal v2-form (migrate-session-data v2-form)))
       (signals unsupported-session-version
@@ -592,7 +592,7 @@
           (is (equal '(5 6)
                      (mapcar #'session-event-sequence tail)))
           (is (typep (session-handle-read-event-at reader 1)
-                     '<turn-start-event>)))
+                     'turn-start-event)))
         (session-handle-close reader))
       (let ((source (open-session-handle
                      backend "fork-src" :mode :write
@@ -621,25 +621,25 @@
                    (session-lineage forked)))
         (let* ((events (session-log-events (session-handle-log forked)))
                (unknown (find-if (lambda (event)
-                                   (and (typep event '<tool-result-event>)
+                                   (and (typep event 'tool-result-event)
                                         (eq :unknown
                                             (tool-result-event-status event))))
                                  events)))
-          (is (typep unknown '<tool-result-event>))
+          (is (typep unknown 'tool-result-event))
           (is (= 1 (count-if (lambda (event)
-                               (typep event '<step-start-event>))
+                               (typep event 'step-start-event))
                              events)))
           (is (= 1 (count-if (lambda (event)
-                               (typep event '<step-end-event>))
+                               (typep event 'step-end-event))
                              events)))
           (is (= 1 (count-if (lambda (event)
-                               (typep event '<turn-start-event>))
+                               (typep event 'turn-start-event))
                              events)))
           (is (= 1 (count-if (lambda (event)
-                               (typep event '<turn-end-event>))
+                               (typep event 'turn-end-event))
                              events)))
           (is (some (lambda (event)
-                      (and (typep event '<closer-event>)
+                      (and (typep event 'closer-event)
                            (eq :turn (closer-event-target event))))
                     events))
           (is (eq (session-handle-log forked)
@@ -649,7 +649,7 @@
             (forked (open-session-handle backend "fork-dst" :mode :read)))
         (is (= 4 (session-log-length (session-handle-log source))))
         (is (null (some (lambda (event)
-                          (typep event '<tool-result-event>))
+                          (typep event 'tool-result-event))
                         (session-log-events (session-handle-log source)))))
         (is (> (session-log-length (session-handle-log forked)) 4))
         (is (equal (list :forked-from "fork-src" :fork-sequence 4)

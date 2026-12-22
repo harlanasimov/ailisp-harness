@@ -1,6 +1,6 @@
 (in-package #:ailh-persistence)
 
-(defclass <persistence-service> ()
+(defclass persistence-service ()
   ((event-store :initarg :event-store :reader persistence-service-event-store)
    (checkpoint-store :initarg :checkpoint-store :reader persistence-service-checkpoint-store)
    (definition-store :initarg :definition-store :reader persistence-service-definition-store)
@@ -28,25 +28,25 @@
                                    (reconciliation-service (make-reconciliation-service))
                                    (state-repository (make-memory-state-repository))
                                    state-repositories)
-  "Create a <PERSISTENCE-SERVICE>, defaulting all stores to in-memory implementations."
-  (unless (typep event-store '<event-store>)
-    (%invalid-config "Persistence event-store must satisfy <EVENT-STORE>."))
-  (unless (typep checkpoint-store '<checkpoint-store>)
-    (%invalid-config "Persistence checkpoint-store must satisfy <CHECKPOINT-STORE>."))
-  (unless (typep definition-store '<definition-snapshot-store>)
-    (%invalid-config "Persistence definition-store must satisfy <DEFINITION-SNAPSHOT-STORE>."))
-  (unless (typep outbox '<outbox-store>)
-    (%invalid-config "Persistence outbox must satisfy <OUTBOX-STORE>."))
-  (unless (typep inbox '<inbox-store>)
-    (%invalid-config "Persistence inbox must satisfy <INBOX-STORE>."))
-  (unless (typep idempotency-store '<idempotency-store>)
-    (%invalid-config "Persistence idempotency-store must satisfy <IDEMPOTENCY-STORE>."))
-  (unless (typep reconciliation-service '<reconciliation-service>)
-    (%invalid-config "Persistence reconciliation-service must satisfy <RECONCILIATION-SERVICE>."))
-  (unless (or (null state-repository) (typep state-repository '<state-repository>))
-    (%invalid-config "Persistence state-repository must be NIL or a <STATE-REPOSITORY>."))
+  "Create a PERSISTENCE-SERVICE, defaulting all stores to in-memory implementations."
+  (unless (typep event-store 'event-store)
+    (%invalid-config "Persistence event-store must satisfy EVENT-STORE."))
+  (unless (typep checkpoint-store 'checkpoint-store)
+    (%invalid-config "Persistence checkpoint-store must satisfy CHECKPOINT-STORE."))
+  (unless (typep definition-store 'definition-snapshot-store)
+    (%invalid-config "Persistence definition-store must satisfy DEFINITION-SNAPSHOT-STORE."))
+  (unless (typep outbox 'outbox-store)
+    (%invalid-config "Persistence outbox must satisfy OUTBOX-STORE."))
+  (unless (typep inbox 'inbox-store)
+    (%invalid-config "Persistence inbox must satisfy INBOX-STORE."))
+  (unless (typep idempotency-store 'idempotency-store)
+    (%invalid-config "Persistence idempotency-store must satisfy IDEMPOTENCY-STORE."))
+  (unless (typep reconciliation-service 'reconciliation-service)
+    (%invalid-config "Persistence reconciliation-service must satisfy RECONCILIATION-SERVICE."))
+  (unless (or (null state-repository) (typep state-repository 'state-repository))
+    (%invalid-config "Persistence state-repository must be NIL or a STATE-REPOSITORY."))
   (let ((service
-          (make-instance '<persistence-service>
+          (make-instance 'persistence-service
                          :event-store event-store
                          :checkpoint-store checkpoint-store
                          :definition-store definition-store
@@ -62,8 +62,8 @@
 
 (defun register-state-repository (service key repository &key replace)
   "Register REPOSITORY under repository KEY in SERVICE and return REPOSITORY."
-  (check-type service <persistence-service>)
-  (check-type repository <state-repository>)
+  (check-type service persistence-service)
+  (check-type repository state-repository)
   (with-lock ((%persistence-service-lock service))
     (let ((existing (gethash key (%persistence-service-repositories service))))
       (when (and existing (not replace) (not (eq existing repository)))
@@ -76,7 +76,7 @@
 
 (defun find-state-repository (service &optional (key :default))
   "Return the state repository registered under KEY in SERVICE, or NIL."
-  (check-type service <persistence-service>)
+  (check-type service persistence-service)
   (with-lock ((%persistence-service-lock service))
     (values (gethash key (%persistence-service-repositories service)))))
 
@@ -85,7 +85,7 @@
   (or (find-state-repository service key)
       (%invalid-config (format nil "No state repository registered under ~S." key))))
 
-(defmethod call-with-transaction ((service <persistence-service>)
+(defmethod call-with-transaction ((service persistence-service)
                                   function &key isolation-level)
   (declare (ignore isolation-level))
   (with-lock ((%persistence-service-lock service))
@@ -95,7 +95,7 @@
 
 (defgeneric %repository-restore (repository id previous))
 
-(defmethod %repository-restore ((repository <memory-state-repository>) id previous)
+(defmethod %repository-restore ((repository memory-state-repository) id previous)
   (with-lock ((%state-repository-lock repository))
     (let* ((table (%state-repository-entities repository))
            (present-p (nth-value 1 (gethash id table))))
@@ -110,7 +110,7 @@
             (setf (%state-repository-order repository)
                   (remove id (%state-repository-order repository) :test #'equal)))))))
 
-(defmethod %repository-restore ((repository <file-state-repository>) id previous)
+(defmethod %repository-restore ((repository file-state-repository) id previous)
   (with-lock ((%file-state-repository-lock repository))
     (let ((path (%file-repository-path repository id)))
       (if previous
@@ -126,11 +126,11 @@
 Returns NEW-STATE, EVENT, and the outbox record (or NIL) as multiple values.
 On failure after the state write the previous repository state is restored."
   (declare (ignore aggregate))
-  (check-type service <persistence-service>)
-  (unless (typep new-state '<persistent-entity>)
-    (%invalid-entity "commit-state-transition requires a <PERSISTENT-ENTITY> new state."))
-  (unless (typep event '<persistent-event>)
-    (%invalid-event "commit-state-transition requires a <PERSISTENT-EVENT>."))
+  (check-type service persistence-service)
+  (unless (typep new-state 'persistent-entity)
+    (%invalid-entity "commit-state-transition requires a PERSISTENT-ENTITY new state."))
+  (unless (typep event 'persistent-event)
+    (%invalid-event "commit-state-transition requires a PERSISTENT-EVENT."))
   (when outbox-destination
     (unless (or (%non-empty-string-p outbox-destination)
                 (and (symbolp outbox-destination) outbox-destination))
@@ -168,17 +168,17 @@ On failure after the state write the previous repository state is restored."
 
 (defparameter +persistence-service-context-key+
   :ailh-persistence/service
-  "Context key under which a <PERSISTENCE-SERVICE> is stored.")
+  "Context key under which a PERSISTENCE-SERVICE is stored.")
 
 (defun install-persistence-service (context service)
   "Install SERVICE in kernel CONTEXT and return SERVICE."
-  (check-type context <context>)
-  (check-type service <persistence-service>)
+  (check-type context context)
+  (check-type service persistence-service)
   (context-set context +persistence-service-context-key+ service))
 
 (defun context-persistence-service (context &key (create nil))
-  "Return the <PERSISTENCE-SERVICE> installed in CONTEXT, optionally creating one."
-  (check-type context <context>)
+  "Return the PERSISTENCE-SERVICE installed in CONTEXT, optionally creating one."
+  (check-type context context)
   (or (context-get context +persistence-service-context-key+ nil)
       (when create
         (install-persistence-service context (make-persistence-service)))))

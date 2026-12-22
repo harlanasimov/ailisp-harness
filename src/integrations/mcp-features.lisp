@@ -27,7 +27,7 @@
                   (list (cons "name" "ailisp-harness")
                         (cons "version" +ailisp-harness-version+))))))))
 
-(defun %mcp-capabilities->data (capabilities)
+(defun %mcp-capabilities-to-data (capabilities)
   (when capabilities
     (%json-object capabilities "MCP initialize capabilities")
     (loop for (key . value) in (json-object-entries capabilities)
@@ -35,11 +35,11 @@
                        (if (and (json-object-p value)
                                 (null (json-object-entries value)))
                            t
-                           (%json->data value))))))
+                           (%json-to-data value))))))
 
 (defun mcp-client-initialize (client)
   "Initialize CLIENT, negotiate the protocol version, and send initialized."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (%with-mcp-client-lock (client)
     (when (%mcp-client-initialized-p-slot client)
       (return-from mcp-client-initialize client))
@@ -65,8 +65,8 @@
           (when (and instructions (not (stringp instructions)))
             (%data-error "MCP initialize instructions must be a string."))
           (setf (mcp-client-protocol-version client) version
-                (mcp-client-server-info client) (%json->data server-info)
-                (mcp-client-capabilities client) (%mcp-capabilities->data capabilities)
+                (mcp-client-server-info client) (%json-to-data server-info)
+                (mcp-client-capabilities client) (%mcp-capabilities-to-data capabilities)
                 (mcp-client-instructions client) instructions)
           (%mcp-send-notification client "notifications/initialized" (%mcp-empty-object))
           (setf (%mcp-client-initialized-p-slot client) t)))))
@@ -125,7 +125,7 @@
 
 (defun mcp-client-list-tools (client)
   "Discover all tools from CLIENT with pagination and schema validation."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (%mcp-ensure-initialized client)
   (%with-mcp-errors (client)
     (let ((tools
@@ -206,7 +206,7 @@
 (defun mcp-client-call-tool (client tool-name arguments
                                      &key cancellation-token timeout)
   "Call MCP TOOL-NAME with JSON ARGUMENTS and return projected text content."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (unless (and (stringp tool-name) (plusp (length tool-name)))
     (error 'mcp-protocol-error
            :server-id (%mcp-server-id client)
@@ -224,7 +224,7 @@
 
 (defun mcp-client-list-resources (client &key cancellation-token timeout)
   "List MCP resources from CLIENT, with pagination and validation."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (%mcp-ensure-initialized client)
   (%mcp-list-pages client "resources/list" "resources" #'%mcp-parse-resource
                    :cancellation-token cancellation-token
@@ -232,7 +232,7 @@
 
 (defun mcp-client-read-resource (client uri &key cancellation-token timeout)
   "Read MCP resource URI and return its textual content."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (unless (and (stringp uri) (plusp (length uri)))
     (error 'mcp-protocol-error
            :server-id (%mcp-server-id client)
@@ -272,13 +272,13 @@
 
 (defun mcp-client-notifications (client)
   "Return queued server notifications in chronological order without clearing them."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (%with-mcp-client-lock (client)
     (reverse (copy-list (%mcp-client-notification-queue client)))))
 
 (defun mcp-client-clear-notifications (client)
   "Clear CLIENT's queued server notifications and return CLIENT."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (%with-mcp-client-lock (client)
     (setf (%mcp-client-notification-queue client) '()))
   client)
@@ -289,7 +289,7 @@
 For stdio, a positive TIMEOUT sends a bounded MCP ping request to flush
 pending input before collecting notifications; timeout/JSON-RPC method errors
 are swallowed so polling remains best effort."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (let ((effective-timeout (or timeout 0)))
     (unless (and (realp effective-timeout)
                  (<= 0 effective-timeout)
@@ -312,7 +312,7 @@ are swallowed so polling remains best effort."
 
 (defun mcp-client-subscribe-resource (client uri &key cancellation-token timeout)
   "Subscribe to updates for resource URI on CLIENT."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (unless (and (stringp uri) (plusp (length uri)))
     (error 'mcp-protocol-error
            :server-id (%mcp-server-id client)
@@ -327,7 +327,7 @@ are swallowed so polling remains best effort."
 
 (defun mcp-client-unsubscribe-resource (client uri &key cancellation-token timeout)
   "Unsubscribe from updates for resource URI on CLIENT."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (unless (and (stringp uri) (plusp (length uri)))
     (error 'mcp-protocol-error
            :server-id (%mcp-server-id client)
@@ -377,7 +377,7 @@ are swallowed so polling remains best effort."
 
 (defun mcp-client-list-prompts (client &key cancellation-token timeout)
   "List MCP prompt templates exposed by CLIENT with pagination and validation."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (%mcp-ensure-initialized client)
   (%with-mcp-errors (client)
     (%mcp-list-pages client "prompts/list" "prompts" #'%mcp-parse-prompt
@@ -485,7 +485,7 @@ are swallowed so polling remains best effort."
 
 (defun mcp-client-get-prompt (client name &key arguments cancellation-token timeout)
   "Fetch MCP prompt template NAME with string ARGUMENTS and return projected text."
-  (check-type client <mcp-client>)
+  (check-type client mcp-client)
   (unless (and (stringp name) (plusp (length name)))
     (error 'mcp-protocol-error
            :server-id (%mcp-server-id client)

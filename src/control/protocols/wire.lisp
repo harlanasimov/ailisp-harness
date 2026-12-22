@@ -13,10 +13,10 @@
       (error 'protocol-adapter-error
              :reason (json-schema-error-reason condition)))))
 
-(defun json->protocol-data (value)
+(defun json-to-protocol-data (value)
   "Convert parsed JSON VALUE into safe Lisp control wire data."
-  (json->transport-data value))
+  (json-to-transport-data value))
 
-(defun protocol-data->json (value)
+(defun protocol-data-to-json (value)
   "Convert safe Lisp control data VALUE into JSON encoder values."
-  (transport-data->json value))
+  (transport-data-to-json value))

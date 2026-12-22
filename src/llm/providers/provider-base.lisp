@@ -148,7 +148,7 @@ must not contain credentials or control characters."
                              value)))
     normalized))
 
-(defclass <http-llm-provider> (<llm-provider>)
+(defclass http-llm-provider (llm-provider)
   ((base-url :initarg :base-url
              :reader http-provider-base-url)
    (endpoint :initarg :endpoint
@@ -194,7 +194,7 @@ Subclasses implement protocol-specific request encoding, response parsing, and
 stream event translation. Provider instances hold credential references and
 injected collaborators, never resolved secret values."))
 
-(defmethod initialize-instance :after ((provider <http-llm-provider>) &key)
+(defmethod initialize-instance :after ((provider http-llm-provider) &key)
   (let ((base-url (%validate-base-url (http-provider-base-url provider)))
         (endpoint (%validate-endpoint (http-provider-endpoint provider)))
         (model (http-provider-model provider))
@@ -216,23 +216,23 @@ injected collaborators, never resolved secret values."))
     (unless (credential-reference-p credential-ref)
       (error 'invalid-credential-reference
              :reason "Provider configuration must use a credential reference, not a raw secret value."))
-    (unless (typep credential-provider '<credential-provider>)
+    (unless (typep credential-provider 'credential-provider)
       (error 'invalid-credential-reference
-             :reason "Provider credential provider must be a <CREDENTIAL-PROVIDER>."))
-    (unless (typep transport '<http-transport>)
+             :reason "Provider credential provider must be a CREDENTIAL-PROVIDER."))
+    (unless (typep transport 'http-transport)
       (error 'invalid-provider-config
-             :reason "Provider transport must be an <HTTP-TRANSPORT>."))
+             :reason "Provider transport must be an HTTP-TRANSPORT."))
     (%validate-timeouts timeout idle-timeout)
     (let ((validated-headers (%validate-header-alist headers "Provider headers" :reject-sensitive t))
           (validated-attribution (%validate-header-alist
                                   attribution "Provider attribution headers" :reject-sensitive t)))
       (unless (and (listp capabilities)
-                   (every (lambda (capability) (typep capability '<model-capability>)) capabilities))
+                   (every (lambda (capability) (typep capability 'model-capability)) capabilities))
         (error 'invalid-provider-config
-               :reason "Provider model capabilities must be a list of <MODEL-CAPABILITY> instances."))
-      (when (and diagnostics (not (typep diagnostics '<diagnostics-sink>)))
+               :reason "Provider model capabilities must be a list of MODEL-CAPABILITY instances."))
+      (when (and diagnostics (not (typep diagnostics 'diagnostics-sink)))
         (error 'invalid-provider-config
-               :reason "Provider diagnostics must be NIL or a <DIAGNOSTICS-SINK>."))
+               :reason "Provider diagnostics must be NIL or a DIAGNOSTICS-SINK."))
       (unless (and (integerp default-max-tokens) (plusp default-max-tokens))
         (error 'invalid-provider-config
                :reason "Provider default max tokens must be a positive integer."))
@@ -251,10 +251,10 @@ injected collaborators, never resolved secret values."))
             (slot-value provider 'auth-prefix)
             (or (%http-provider-auth-prefix provider) "")))))
 
-(defmethod provider-model-capabilities ((provider <http-llm-provider>))
+(defmethod provider-model-capabilities ((provider http-llm-provider))
   (copy-list (http-provider-model-capabilities provider)))
 
-(defmethod provider-model-capability ((provider <http-llm-provider>) model)
+(defmethod provider-model-capability ((provider http-llm-provider) model)
   (check-type model string)
   (find model (provider-model-capabilities provider)
         :key #'model-capability-model
@@ -263,15 +263,15 @@ injected collaborators, never resolved secret values."))
 (defgeneric %provider-kind (provider)
   (:documentation "Return the configuration kind keyword for PROVIDER."))
 
-(defmethod %provider-kind ((provider <http-llm-provider>))
+(defmethod %provider-kind ((provider http-llm-provider))
   (declare (ignore provider))
   :http-llm)
 
-(defmethod %provider-kind ((provider <llm-provider>))
+(defmethod %provider-kind ((provider llm-provider))
   (declare (ignore provider))
   :llm)
 
-(defmethod provider-config-summary ((provider <http-llm-provider>))
+(defmethod provider-config-summary ((provider http-llm-provider))
   (list :kind (%provider-kind provider)
         :provider-id (provider-id provider)
         :model (http-provider-model provider)
@@ -286,7 +286,7 @@ injected collaborators, never resolved secret values."))
         :model-capabilities (mapcar #'model-capability-model
                                     (provider-model-capabilities provider))))
 
-(defmethod provider-credential-available-p ((provider <http-llm-provider>))
+(defmethod provider-credential-available-p ((provider http-llm-provider))
   (handler-case
       (let ((secret (resolve-credential (http-provider-credential-provider provider)
                                         (http-provider-credential-reference provider)
@@ -294,7 +294,7 @@ injected collaborators, never resolved secret values."))
         (and (stringp secret) (plusp (length secret))))
     (error () nil)))
 
-(defmethod provider-adapter-features ((provider <http-llm-provider>))
+(defmethod provider-adapter-features ((provider http-llm-provider))
   (declare (ignore provider))
   '(:streaming :streaming-v2 :tools :system-prompt :temperature :max-tokens
     :images :files :documents))
@@ -304,7 +304,7 @@ injected collaborators, never resolved secret values."))
 
 Callers must pass only safe, already-redacted data."))
 
-(defmethod provider-diagnostics ((provider <http-llm-provider>) level message &key data)
+(defmethod provider-diagnostics ((provider http-llm-provider) level message &key data)
   (let ((sink (http-provider-diagnostics provider)))
     (when sink
       (handler-case
@@ -315,7 +315,7 @@ Callers must pass only safe, already-redacted data."))
 
 (defun %emit-provider-diagnostic (provider level message &key data)
   (handler-case
-      (when (typep provider '<http-llm-provider>)
+      (when (typep provider 'http-llm-provider)
         (provider-diagnostics provider level message :data data))
     (error () nil)))
 
@@ -324,7 +324,7 @@ Callers must pass only safe, already-redacted data."))
 (defgeneric %provider-extra-http-headers (provider)
   (:documentation "Return provider/API-version specific headers as an alist."))
 
-(defmethod %provider-extra-http-headers ((provider <http-llm-provider>))
+(defmethod %provider-extra-http-headers ((provider http-llm-provider))
   (declare (ignore provider))
   nil)
 
@@ -453,7 +453,7 @@ Callers must pass only safe, already-redacted data."))
 
 (defun %json-object-message (object)
   (cond
-    ((typep object '<json-object>)
+    ((typep object 'json-object)
      (let ((value (json-object-get object "message")))
        (and (stringp value) value)))
     ((stringp object) object)
@@ -462,7 +462,7 @@ Callers must pass only safe, already-redacted data."))
 (defun %extract-error-message-and-code (body)
   (handler-case
       (let ((decoded (json-decode body)))
-        (when (typep decoded '<json-object>)
+        (when (typep decoded 'json-object)
           (let* ((error-object (json-object-get decoded "error"))
                  (message (or (%json-object-message error-object)
                               (let ((candidate (json-object-get decoded "message")))
@@ -470,7 +470,7 @@ Callers must pass only safe, already-redacted data."))
                               (let ((candidate (json-object-get decoded "detail")))
                                 (and (stringp candidate) candidate))))
                  (code-raw (cond
-                             ((typep error-object '<json-object>)
+                             ((typep error-object 'json-object)
                               (or (json-object-get error-object "code")
                                   (json-object-get error-object "type")))
                              (t (json-object-get decoded "code"))))

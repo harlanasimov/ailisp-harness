@@ -1,12 +1,12 @@
 (in-package #:ailh-llm-providers)
 
-(defclass <deepseek-provider> (<http-llm-provider>)
+(defclass deepseek-provider (http-llm-provider)
   ((api-version :initarg :api-version
                 :initform "2023-06-01"
                 :reader deepseek-provider-api-version))
   (:documentation "DeepSeek Messages (Anthropic-compatible) HTTP/SSE provider adapter."))
 
-(defmethod initialize-instance :after ((provider <deepseek-provider>) &key)
+(defmethod initialize-instance :after ((provider deepseek-provider) &key)
   (let ((version (deepseek-provider-api-version provider)))
     (unless (and (stringp version) (plusp (length version))
                  (not (%contains-control-char-p version))
@@ -14,11 +14,11 @@
       (error 'invalid-provider-config
              :reason "DeepSeek anthropic-version must be a non-empty single-line string."))))
 
-(defmethod %provider-kind ((provider <deepseek-provider>))
+(defmethod %provider-kind ((provider deepseek-provider))
   (declare (ignore provider))
   :deepseek)
 
-(defmethod %provider-extra-http-headers ((provider <deepseek-provider>))
+(defmethod %provider-extra-http-headers ((provider deepseek-provider))
   (list (cons "anthropic-version" (deepseek-provider-api-version provider))))
 
 (defun make-deepseek-provider (&key
@@ -45,7 +45,7 @@
 
 Only credential references (not raw secrets) are accepted. The default
 environment reference is DEEPSEEK_API_KEY."
-  (make-instance '<deepseek-provider>
+  (make-instance 'deepseek-provider
                  :id id
                  :base-url base-url
                  :endpoint endpoint
@@ -81,7 +81,7 @@ environment reference is DEEPSEEK_API_KEY."
    (list (cons "type" "tool_use")
          (cons "id" (tool-call-id call))
          (cons "name" (string-downcase (symbol-name (tool-call-name call))))
-         (cons "input" (%tool-arguments->json (tool-call-arguments call))))))
+         (cons "input" (%tool-arguments-to-json (tool-call-arguments call))))))
 
 (defun %deepseek-media-source (uri media-type data &key (default-media-type "application/octet-stream"))
   (if data
@@ -137,42 +137,42 @@ environment reference is DEEPSEEK_API_KEY."
 
 (defun %deepseek-assistant-content-block (provider block)
   (cond
-    ((typep block '<text-block>)
+    ((typep block 'text-block)
      (%deepseek-text-content-block (text-block-text block)))
-    ((typep block '<tool-call-block>)
+    ((typep block 'tool-call-block)
      (%deepseek-tool-use-block (tool-call-block-tool-call block)))
-    ((typep block '<image-block>)
+    ((typep block 'image-block)
      (%deepseek-image-content-block block))
-    ((typep block '<file-block>)
+    ((typep block 'file-block)
      (%deepseek-file-content-block block))
-    ((typep block '<document-block>)
+    ((typep block 'document-block)
      (%deepseek-document-content-block block))
-    ((typep block '<json-block>)
+    ((typep block 'json-block)
      (%deepseek-json-content-block block))
-    ((typep block '<refusal-block>)
+    ((typep block 'refusal-block)
      (%deepseek-text-content-block (refusal-block-text block)))
-    ((typep block '<untrusted-text-block>)
+    ((typep block 'untrusted-text-block)
      (%deepseek-text-content-block (untrusted-text-block-text block)))
-    ((typep block '<reasoning-block>)
+    ((typep block 'reasoning-block)
      nil)
     (t
      (%unsupported-content-block-error provider block))))
 
 (defun %deepseek-user-content-block (provider block)
   (cond
-    ((typep block '<text-block>)
+    ((typep block 'text-block)
      (%deepseek-text-content-block (text-block-text block)))
-    ((typep block '<image-block>)
+    ((typep block 'image-block)
      (%deepseek-image-content-block block))
-    ((typep block '<file-block>)
+    ((typep block 'file-block)
      (%deepseek-file-content-block block))
-    ((typep block '<document-block>)
+    ((typep block 'document-block)
      (%deepseek-document-content-block block))
-    ((typep block '<json-block>)
+    ((typep block 'json-block)
      (%deepseek-json-content-block block))
-    ((typep block '<refusal-block>)
+    ((typep block 'refusal-block)
      (%deepseek-text-content-block (refusal-block-text block)))
-    ((typep block '<untrusted-text-block>)
+    ((typep block 'untrusted-text-block)
      (%deepseek-text-content-block (untrusted-text-block-text block)))
     (t
      (%unsupported-content-block-error provider block))))
@@ -183,7 +183,7 @@ environment reference is DEEPSEEK_API_KEY."
     (if blocks
         (let ((encoded '())
               (has-text-block
-                (some (lambda (block) (typep block '<text-block>)) blocks)))
+                (some (lambda (block) (typep block 'text-block)) blocks)))
           (when (and (plusp (length text)) (not has-text-block))
             (push (%deepseek-user-content-block
                    provider (make-text-block text))
@@ -330,7 +330,7 @@ environment reference is DEEPSEEK_API_KEY."
     ((and (eq object :null)) nil)
     ((json-object-p object)
      (let ((definition (%find-tool-definition request name)))
-       (%json-object->plist object provider :tool-definition definition)))
+       (%json-object-to-plist object provider :tool-definition definition)))
     (t
      (error 'provider-response-error
             :provider-id (provider-id provider)
@@ -456,7 +456,7 @@ environment reference is DEEPSEEK_API_KEY."
         (dolist (item (json-array-items content))
           (let ((block (%deepseek-content-block-to-content provider request item)))
             (when block
-              (when (typep block '<tool-call-block>)
+              (when (typep block 'tool-call-block)
                 (setf has-tool-call t))
               (push block blocks))))
         (setf blocks (nreverse blocks))
@@ -475,8 +475,8 @@ environment reference is DEEPSEEK_API_KEY."
                                     :model model
                                     :usage usage))))))
 
-(defmethod provider-complete ((provider <deepseek-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-complete ((provider deepseek-provider) request)
+  (check-type request completion-request)
   (%provider-diagnostic-request provider :complete)
   (let* ((secret (%provider-resolve-secret provider))
          (body (%deepseek-request-body provider request nil))
@@ -492,7 +492,7 @@ environment reference is DEEPSEEK_API_KEY."
 
 ;;; Streaming translation
 
-(defstruct (%deepseek-block-state
+(defstruct (deepseek-block-state
             (:constructor %make-deepseek-block-state
                 (&key index type tool-call-id tool-call-name start-input partial-json)))
   index
@@ -503,7 +503,7 @@ environment reference is DEEPSEEK_API_KEY."
   (partial-json "")
   (open-p t))
 
-(defclass <deepseek-stream> (<sse-http-stream>)
+(defclass deepseek-stream (sse-http-stream)
   ((blocks :initform (make-hash-table :test #'eql)
            :accessor %deepseek-stream-blocks)
   (model :initform nil
@@ -780,7 +780,7 @@ environment reference is DEEPSEEK_API_KEY."
                  :code :malformed-stream))
     type))
 
-(defmethod %sse-dispatch-event ((stream <deepseek-stream>) event-name data)
+(defmethod %sse-dispatch-event ((stream deepseek-stream) event-name data)
   (declare (ignore event-name))
   (let* ((decoded (%sse-decode-json stream data))
          (data (%deepseek-require-object stream decoded "event payload")))
@@ -798,8 +798,8 @@ environment reference is DEEPSEEK_API_KEY."
          (%sse-fail stream (format nil "Unknown DeepSeek SSE event type ~S." type)
                     :code :malformed-stream))))))
 
-(defmethod provider-stream ((provider <deepseek-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-stream ((provider deepseek-provider) request)
+  (check-type request completion-request)
   (%provider-diagnostic-request provider :stream)
   (let* ((secret (%provider-resolve-secret provider))
          (body (%deepseek-request-body provider request t))
@@ -817,7 +817,7 @@ environment reference is DEEPSEEK_API_KEY."
                  (error () ""))))
         (ignore-errors (http-stream-close http-stream))
         (error (%map-http-provider-error provider
-                                         (make-instance '<http-response>
+                                         (make-instance 'http-response
                                                         :status status
                                                         :headers headers
                                                         :body response-body
@@ -825,7 +825,7 @@ environment reference is DEEPSEEK_API_KEY."
                                          response-body
                                          :secret secret))))
     (%provider-diagnostic-response provider :stream status)
-    (make-instance '<deepseek-stream>
+    (make-instance 'deepseek-stream
                    :provider provider
                    :http-stream http-stream
                    :request request

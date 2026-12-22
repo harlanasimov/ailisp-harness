@@ -254,7 +254,7 @@
     (signals unknown-provider
       (complete-with-context context :missing (make-test-request))))
   (let* ((context (make-context))
-         (provider (make-instance '<bad-complete-provider> :id :bad)))
+         (provider (make-instance 'bad-complete-provider :id :bad)))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
     (signals provider-response-error
       (complete-with-context context :bad (make-test-request)))))
@@ -309,7 +309,7 @@
                    context :fake (make-test-request)
                    :retry-policy (make-retry-policy :max-attempts 3 :base-delay 0.5)
                    :sleep-function (lambda (delay) (log-sleep sleeps delay)))))
-      (is (typep (llm-stream-next stream) '<text-delta>))
+      (is (typep (llm-stream-next stream) 'text-delta))
       (handler-case
           (progn
             (llm-stream-next stream)
@@ -337,7 +337,7 @@
         (provider-timeout-error (condition)
           (is (eq :fake (provider-error-provider-id condition)))))))
   (let* ((context (make-context))
-         (provider (make-instance '<bad-stream-provider> :id :bad)))
+         (provider (make-instance 'bad-stream-provider :id :bad)))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
     (signals provider-response-error
       (stream-with-context context :bad (make-test-request)))))

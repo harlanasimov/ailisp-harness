@@ -3,7 +3,7 @@
 (defun control-host-run-summary (host run)
   "Return a safe summary plist for control RUN."
   (declare (ignore host))
-  (check-type run <control-run>)
+  (check-type run control-run)
   (list :run-id (control-run-id run)
         :agent-id (control-run-agent-id run)
         :session-id (control-run-session-id run)
@@ -100,10 +100,10 @@
   "Register AGENT under ID in HOST's plane and install host approval interception.
 
 When CONTROL-APPROVALS is true the agent executor's approval hook is replaced
-with a <CONTROL-APPROVAL-HOOK> bound to HOST so UI clients receive approval
+with a CONTROL-APPROVAL-HOOK bound to HOST so UI clients receive approval
 requests. SESSION-ID records optional session association for diagnostics."
-  (check-type host <control-host>)
-  (check-type agent <agent>)
+  (check-type host control-host)
+  (check-type agent agent)
   (when session-id
     (unless (stringp session-id)
       (error 'invalid-control-request
@@ -169,12 +169,12 @@ requests. SESSION-ID records optional session association for diagnostics."
   "Create and register a control-host agent, optionally bound to a durable session.
 
 When HOST has an agent factory it is called with a creation plist and must
-return an <AGENT>. The host prepares the durable event log/session handle and
+return an AGENT. The host prepares the durable event log/session handle and
 passes :EVENT-LOG, :SESSION-HANDLE, :HOOKS, and :SESSION-CREATED-P so assembled
 agents keep host-owned session persistence. Otherwise a default agent is
 constructed in HOST's context with empty tool registry/executor, durable
 session event log when SESSION-ID is supplied, and host hooks/checkpointing."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (%valid-control-id-p id)
     (error 'invalid-control-request
            :reason "Agent :ID must be a non-empty symbol or string."))
@@ -234,9 +234,9 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
                           :checkpoint-function (and handle
                                                     (make-session-checkpoint-function handle))
                           :max-turns max-turns)))))
-            (unless (typep agent '<agent>)
+            (unless (typep agent 'agent)
               (error 'invalid-control-request
-                     :reason "Control host agent factory did not return an <AGENT>."))
+                     :reason "Control host agent factory did not return an AGENT."))
             (%with-host-lock (host)
               (when (and session-id (%host-attached-session-p host session-id))
                 (error 'invalid-control-request
@@ -371,17 +371,17 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
 
 PROMPT is a string; optional CONTENT-BLOCKS may carry user text/image/file
 blocks (the prompt string remains the textual message content)."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp prompt)
                (or (plusp (length prompt)) content-blocks))
     (error 'invalid-control-request
            :reason "Agent prompt must be a non-empty string or include content blocks."))
   (when (and content-blocks
              (not (and (listp content-blocks)
-                       (every (lambda (block) (typep block '<content-block>))
+                       (every (lambda (block) (typep block 'content-block))
                               content-blocks))))
     (error 'invalid-control-request
-           :reason "Agent prompt content blocks must be a list of <CONTENT-BLOCK> instances."))
+           :reason "Agent prompt content blocks must be a list of CONTENT-BLOCK instances."))
   (when (and max-turns (not (and (integerp max-turns) (plusp max-turns))))
     (error 'invalid-control-request
            :reason "Agent :MAX-TURNS must be NIL or a positive integer."))
@@ -400,7 +400,7 @@ blocks (the prompt string remains the textual message content)."
            (if content-blocks
                (make-user-message prompt :content-blocks content-blocks)
                prompt))
-          (setf run (make-instance '<control-run>
+          (setf run (make-instance 'control-run
                                    :run-id run-id
                                    :agent-id actual-id
                                    :agent agent
@@ -429,7 +429,7 @@ blocks (the prompt string remains the textual message content)."
 
 (defun control-host-wait-for-run (host run-id &key timeout)
   "Wait for RUN-ID to settle and return its summary, or signal CONTROL-WAIT-TIMEOUT."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp run-id) (plusp (length run-id)))
     (error 'invalid-control-request
            :reason "Run id must be a non-empty string."))
@@ -458,7 +458,7 @@ blocks (the prompt string remains the textual message content)."
 
 (defun control-host-cancel-agent (host agent-id &key reason)
   "Request cooperative cancellation of AGENT-ID's active run."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (or (null reason) (stringp reason))
     (error 'invalid-control-request
            :reason "Cancellation reason must be NIL or a string."))
@@ -482,7 +482,7 @@ blocks (the prompt string remains the textual message content)."
 
 (defun control-host-steer-agent (host agent-id message)
   "Queue MESSAGE for delivery at agent AGENT-ID's next model step."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp message) (plusp (length message)))
     (error 'invalid-control-request
            :reason "Steer message must be a non-empty string."))
@@ -496,7 +496,7 @@ blocks (the prompt string remains the textual message content)."
 
 (defun control-host-followup-agent (host agent-id message)
   "Queue MESSAGE as a followup for agent AGENT-ID."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp message) (plusp (length message)))
     (error 'invalid-control-request
            :reason "Followup message must be a non-empty string."))
@@ -510,7 +510,7 @@ blocks (the prompt string remains the textual message content)."
 
 (defun control-host-unregister-agent (host id)
   "Cancel, unregister, and detach resources for agent ID; return true when removed."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (multiple-value-bind (agent actual-id)
         (%lookup-control-entry (control-host-plane host) :agent id)

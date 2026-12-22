@@ -2,7 +2,7 @@
 
 (setf *current-platform* *native-platform*)
 
-(defun native-platform ()
+(defun default-native-platform ()
   "Return the shared default native platform instance."
   *native-platform*)
 
@@ -13,7 +13,7 @@
 
 (defun call-with-platform (platform function)
   "Invoke FUNCTION with PLATFORM dynamically bound as the current platform."
-  (check-type platform <platform>)
+  (check-type platform platform)
   (check-type function function)
   (with-platform (platform)
     (funcall function)))

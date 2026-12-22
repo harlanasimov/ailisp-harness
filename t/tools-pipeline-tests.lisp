@@ -67,17 +67,17 @@
      (make-provider-registry :providers (list provider)))
     context))
 
-(defclass <pipeline-fake-sandbox-backend> (<sandbox-backend>)
+(defclass pipeline-fake-sandbox-backend (sandbox-backend)
   ((available-p :initarg :available-p :initform t :reader pipeline-fake-backend-available-p)))
 
-(defmethod sandbox-backend-name ((backend <pipeline-fake-sandbox-backend>))
+(defmethod sandbox-backend-name ((backend pipeline-fake-sandbox-backend))
   (declare (ignore backend))
   :pipeline-fake)
 
-(defmethod sandbox-backend-available-p ((backend <pipeline-fake-sandbox-backend>))
+(defmethod sandbox-backend-available-p ((backend pipeline-fake-sandbox-backend))
   (pipeline-fake-backend-available-p backend))
 
-(defmethod sandbox-backend-enforcement ((backend <pipeline-fake-sandbox-backend>))
+(defmethod sandbox-backend-enforcement ((backend pipeline-fake-sandbox-backend))
   (if (sandbox-backend-available-p backend)
       (list :level :partial :mechanism :pipeline-fake :available-p t)
       (list :level :none :mechanism :pipeline-fake :available-p nil)))
@@ -569,7 +569,7 @@
                                   "ok"))
                 :sandbox-policy workspace-write
                 :sandbox-backend
-                (make-instance '<pipeline-fake-sandbox-backend> :available-p t))))
+                (make-instance 'pipeline-fake-sandbox-backend :available-p t))))
         (is (string= "ok"
                      (execute-tool-call
                       executor
@@ -598,7 +598,7 @@
         (signals sandbox-denied (write-tool-file context new-file "blocked"))
         (is (string= "additional" (read-tool-file context additional-file))))
       (let ((platform (make-platform-sandbox-backend)))
-        (is (typep platform '<sandbox-backend>))
+        (is (typep platform 'sandbox-backend))
         (is (member :level (sandbox-backend-enforcement platform)))
         (let ((seatbelt (make-macos-seatbelt-sandbox-backend)))
           (is (eq :macos-seatbelt (sandbox-backend-name seatbelt)))
@@ -624,7 +624,7 @@
                        :permission permission
                        :sandbox-policy workspace-write
                        :sandbox-backend
-                       (make-instance '<pipeline-fake-sandbox-backend>
+                       (make-instance 'pipeline-fake-sandbox-backend
                                       :available-p t))))
         (let ((result (run-tool-process context "/bin/echo" '("hello") :directory workspace)))
           (is (= 0 (tool-process-result-exit-code result)))
@@ -785,7 +785,7 @@
                                t)
               :sandbox-policy sandbox-policy
               :sandbox-backend
-              (make-instance '<pipeline-fake-sandbox-backend> :available-p t)))
+              (make-instance 'pipeline-fake-sandbox-backend :available-p t)))
            (agent (make-agent :context context
                               :provider-id :fake
                               :model "m"
@@ -799,25 +799,25 @@
       (is (eq :completed (agent-run-result-stop-reason result)))
       (is (string= "done" (message-content (agent-run-result-final-message result))))
       (let ((permission-event
-              (find-if (lambda (event) (typep event '<permission-event>)) events))
+              (find-if (lambda (event) (typep event 'permission-event)) events))
             (guard-event
-              (find-if (lambda (event) (typep event '<tool-guard-event>)) events))
+              (find-if (lambda (event) (typep event 'tool-guard-event)) events))
             (sandbox-event
-              (find-if (lambda (event) (typep event '<sandbox-event>)) events))
+              (find-if (lambda (event) (typep event 'sandbox-event)) events))
             (request-event
               (find-if (lambda (event)
-                         (and (typep event '<approval-event>)
+                         (and (typep event 'approval-event)
                               (eq :requested (approval-event-phase event))))
                        events))
             (decision-event
               (find-if (lambda (event)
-                         (and (typep event '<approval-event>)
+                         (and (typep event 'approval-event)
                               (eq :decided (approval-event-phase event))))
                        events))
             (intent-event
-              (find-if (lambda (event) (typep event '<tool-intent-event>)) events))
+              (find-if (lambda (event) (typep event 'tool-intent-event)) events))
             (tool-result
-              (find-if (lambda (event) (typep event '<tool-result-event>)) events)))
+              (find-if (lambda (event) (typep event 'tool-result-event)) events)))
         (is (not (null permission-event)))
         (is (eq :allowed (permission-event-outcome permission-event)))
         (is (equal '(:text "rewritten") (permission-event-arguments permission-event)))
@@ -849,13 +849,13 @@
                  (decode-session-log (read-from-string (write-to-string encoded)))))
              (decoded (session-log-events roundtripped)))
         (let ((permission-event
-                (find-if (lambda (event) (typep event '<permission-event>)) decoded))
+                (find-if (lambda (event) (typep event 'permission-event)) decoded))
               (guard-event
-                (find-if (lambda (event) (typep event '<tool-guard-event>)) decoded))
+                (find-if (lambda (event) (typep event 'tool-guard-event)) decoded))
               (sandbox-event
-                (find-if (lambda (event) (typep event '<sandbox-event>)) decoded))
+                (find-if (lambda (event) (typep event 'sandbox-event)) decoded))
               (tool-result
-                (find-if (lambda (event) (typep event '<tool-result-event>)) decoded)))
+                (find-if (lambda (event) (typep event 'tool-result-event)) decoded)))
           (is (eq :allowed (permission-event-outcome permission-event)))
           (is (equal '(:text "rewritten") (permission-event-arguments permission-event)))
           (is (eq t (tool-guard-event-allowed-p guard-event)))
@@ -909,9 +909,9 @@
       (is (string= "after" (message-content (agent-run-result-final-message result))))
       (is (not handler-called))
       (let ((sandbox-event
-              (find-if (lambda (event) (typep event '<sandbox-event>)) events))
+              (find-if (lambda (event) (typep event 'sandbox-event)) events))
             (tool-result
-              (find-if (lambda (event) (typep event '<tool-result-event>)) events)))
+              (find-if (lambda (event) (typep event 'tool-result-event)) events)))
         (is (not (null sandbox-event)))
         (is (eq nil (sandbox-event-allowed-p sandbox-event)))
         (is (eq :unavailable (sandbox-event-backend-name sandbox-event)))
@@ -952,9 +952,9 @@
     (is (eq :completed (agent-run-result-stop-reason result)))
     (is (not handler-called))
     (let ((guard-event
-            (find-if (lambda (event) (typep event '<tool-guard-event>)) events))
+            (find-if (lambda (event) (typep event 'tool-guard-event)) events))
           (tool-result
-            (find-if (lambda (event) (typep event '<tool-result-event>)) events)))
+            (find-if (lambda (event) (typep event 'tool-result-event)) events)))
       (is (not (null guard-event)))
       (is (eq nil (tool-guard-event-allowed-p guard-event)))
       (is (string= "agent guard blocked" (tool-guard-event-reason guard-event)))
@@ -988,7 +988,7 @@
          (result (run-agent agent))
          (events (session-log-events (agent-event-log agent)))
          (tool-result
-           (find-if (lambda (event) (typep event '<tool-result-event>)) events)))
+           (find-if (lambda (event) (typep event 'tool-result-event)) events)))
     (is (eq :completed (agent-run-result-stop-reason result)))
     (is (string= "recovered" (message-content (agent-run-result-final-message result))))
     (is (not (null tool-result)))
@@ -1001,7 +1001,7 @@
                    (*print-readably* t))
                (decode-session-log (read-from-string (write-to-string encoded)))))
            (decoded-result
-             (find-if (lambda (event) (typep event '<tool-result-event>))
+             (find-if (lambda (event) (typep event 'tool-result-event))
                       (session-log-events roundtripped))))
       (is (eq :unknown (tool-result-event-status decoded-result)))
       (is (eq :unknown (tool-result-event-outcome decoded-result)))
@@ -1069,9 +1069,9 @@
     (is (string= "p2" (message-tool-call-id (fourth messages))))
     (is (string= "handled:two" (message-content (fourth messages))))
     (let ((tool-call-events
-            (remove-if-not (lambda (event) (typep event '<tool-call-event>)) events))
+            (remove-if-not (lambda (event) (typep event 'tool-call-event)) events))
           (tool-results
-            (remove-if-not (lambda (event) (typep event '<tool-result-event>)) events)))
+            (remove-if-not (lambda (event) (typep event 'tool-result-event)) events)))
       (is (equal '("p1" "p2")
                  (mapcar (lambda (event)
                            (tool-call-id (tool-call-event-tool-call event)))
@@ -1084,7 +1084,7 @@
                  (mapcar #'tool-result-event-outcome tool-results))))
     (let* ((trace (agent-trace agent))
            (tool-steps
-             (remove-if-not (lambda (step) (typep step '<tool-step>))
+             (remove-if-not (lambda (step) (typep step 'tool-step))
                             (agent-trace-steps trace))))
       (is (= 2 (length tool-steps)))
       (is (equal '("p1" "p2")
@@ -1195,7 +1195,7 @@
       (is (eq :cancelled (agent-run-result-stop-reason result)))
       (let* ((events (session-log-events (agent-event-log agent)))
              (tool-result
-               (find-if (lambda (event) (typep event '<tool-result-event>)) events)))
+               (find-if (lambda (event) (typep event 'tool-result-event)) events)))
         (is (not (null tool-result)))
         (is (eq :cancelled (tool-result-event-status tool-result)))
         (is (eq :cancelled (tool-result-event-outcome tool-result)))

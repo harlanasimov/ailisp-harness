@@ -4,7 +4,7 @@
 
 (defparameter +budget-resources+ '(:turns :tool-calls :tokens))
 
-(defclass <orchestration-budget> ()
+(defclass orchestration-budget ()
   ((id :initarg :id :reader budget-id)
    (name :initarg :name :initform nil :reader budget-name)
    (limits :initarg :limits :initform nil :reader %budget-limits)
@@ -61,7 +61,7 @@
                                         (deadline nil deadline-supplied-p)
                                         parent metadata
                                         (now (platform-monotonic-seconds)))
-  "Create a hierarchical <ORCHESTRATION-BUDGET>.
+  "Create a hierarchical ORCHESTRATION-BUDGET.
 
 Limits are non-negative integer capacities for :TURNS, :TOOL-CALLS, and
 :TOKENS. :TIMEOUT is a non-negative duration measured against NOW; :DEADLINE is
@@ -70,8 +70,8 @@ consume resources beyond any ancestor's remaining capacity."
   (unless (%budget-id-valid-p id)
     (%budget-invalid (format nil "Budget id must be a non-empty string or symbol, got ~S." id)))
   (when parent
-    (unless (typep parent '<orchestration-budget>)
-      (%budget-invalid (format nil "Budget parent must be NIL or <ORCHESTRATION-BUDGET>, got ~S."
+    (unless (typep parent 'orchestration-budget)
+      (%budget-invalid (format nil "Budget parent must be NIL or ORCHESTRATION-BUDGET, got ~S."
                                parent))))
   (when (and timeout-supplied-p (not (and (realp timeout) (>= timeout 0))))
     (%budget-invalid (format nil "Budget timeout must be a non-negative real, got ~S." timeout)))
@@ -98,7 +98,7 @@ consume resources beyond any ancestor's remaining capacity."
         (setf own-deadline
               (if own-deadline (min own-deadline candidate) candidate))))
     (let ((budget
-            (make-instance '<orchestration-budget>
+            (make-instance 'orchestration-budget
                            :id id
                            :name name
                            :limits limits
@@ -116,20 +116,20 @@ consume resources beyond any ancestor's remaining capacity."
 
 (defun budget-children (budget)
   "Return BUDGET's direct children in creation order."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (with-lock ((%budget-lock budget))
     (reverse (copy-list (%budget-children budget)))))
 
 (defun budget-limit (budget resource)
   "Return BUDGET's own limit for RESOURCE, or NIL when unbounded."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (unless (member resource +budget-resources+ :test #'eq)
     (%budget-invalid (format nil "Unknown budget resource ~S." resource)))
   (getf (%budget-limits budget) resource))
 
 (defun budget-used (budget resource)
   "Return aggregate usage recorded on BUDGET for RESOURCE."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (unless (member resource +budget-resources+ :test #'eq)
     (%budget-invalid (format nil "Unknown budget resource ~S." resource)))
   (with-lock ((%budget-lock budget))
@@ -137,14 +137,14 @@ consume resources beyond any ancestor's remaining capacity."
 
 (defun budget-deadline (budget)
   "Return the effective monotonic deadline for BUDGET, inheriting from parents."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (%budget-effective-deadline-unlocked budget))
 
 (defun budget-remaining (budget resource &key now)
   "Return remaining capacity for RESOURCE, bounded by all ancestors.
 
 For :DEADLINE return remaining seconds or NIL when unbounded."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (if (eq resource :deadline)
       (let ((deadline (budget-deadline budget)))
         (and deadline
@@ -165,14 +165,14 @@ For :DEADLINE return remaining seconds or NIL when unbounded."
 
 (defun budget-expired-p (budget &key now)
   "Return true when BUDGET's effective deadline has expired."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (let ((deadline (budget-deadline budget)))
     (and deadline
          (>= (or now (platform-monotonic-seconds)) deadline))))
 
 (defun budget-exceeded-p (budget &key now)
   "Return true when BUDGET has exceeded a limit or its deadline."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (or (not (null (budget-exceeded-info budget)))
       (budget-expired-p budget :now now)
       (some (lambda (resource)
@@ -193,7 +193,7 @@ For :DEADLINE return remaining seconds or NIL when unbounded."
 
 Signals ORCHESTRATION-BUDGET-EXCEEDED without mutating usage when any limit or
 the effective deadline would be exceeded."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (unless (member resource +budget-resources+ :test #'eq)
     (%budget-invalid (format nil "Unknown budget resource ~S." resource)))
   (unless (and (integerp amount) (>= amount 0))
@@ -227,7 +227,7 @@ the effective deadline would be exceeded."
   "Signal ORCHESTRATION-BUDGET-EXCEEDED when BUDGET is exceeded or expired.
 
 Return BUDGET when healthy."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (let ((info (budget-exceeded-info budget)))
     (when info
       (%budget-signal-exceeded budget
@@ -253,7 +253,7 @@ Return BUDGET when healthy."
                                 metadata
                                 (now (platform-monotonic-seconds)))
   "Create a child budget attached to PARENT with inherited constraints."
-  (check-type parent <orchestration-budget>)
+  (check-type parent orchestration-budget)
   (apply #'make-orchestration-budget
          :id (or id (format nil "~A-child-~D" (budget-id parent)
                             (1+ (length (budget-children parent)))))
@@ -290,6 +290,6 @@ Return BUDGET when healthy."
 
 (defun budget-data (budget)
   "Return a portable snapshot plist for BUDGET and its descendants."
-  (check-type budget <orchestration-budget>)
+  (check-type budget orchestration-budget)
   (with-lock ((%budget-lock budget))
     (%budget-data-unlocked budget)))

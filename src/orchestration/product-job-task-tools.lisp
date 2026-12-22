@@ -15,7 +15,7 @@
 (defun %product-job-handlers (orchestration-runtime)
   (flet ((manager (execution-context)
            (let* ((target (%execution-target execution-context))
-                  (state (orchestration-session-state orchestration-runtime target)))
+                  (state (orchestration-session-state-for orchestration-runtime target)))
              (orchestration-session-job-manager state))))
     (list
      :job_list (lambda (arguments execution-context)
@@ -43,7 +43,7 @@
 (defun %product-task-handlers (orchestration-runtime)
   (flet ((handlers (execution-context)
            (let* ((target (%execution-target execution-context))
-                  (state (orchestration-session-state orchestration-runtime target)))
+                  (state (orchestration-session-state-for orchestration-runtime target)))
              (task-tool-handlers (orchestration-session-task-store state)))))
     (list
      :task_create (lambda (arguments execution-context)

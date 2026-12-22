@@ -1,6 +1,6 @@
 (in-package #:ailh-builtins)
 
-(defclass <web-config> ()
+(defclass web-config ()
   ((enabled-p :initarg :enabled-p :reader web-config-enabled-p)
    (allowed-domains :initarg :allowed-domains :reader %web-config-allowed-domains)
    (denied-domains :initarg :denied-domains :reader %web-config-denied-domains)
@@ -17,19 +17,19 @@
 
 (defun web-config-allowed-domains (config)
   "Return WEB-CONFIG's allowed domains as a fresh list."
-  (check-type config <web-config>)
+  (check-type config web-config)
   (copy-list (%web-config-allowed-domains config)))
 
 (defun web-config-denied-domains (config)
   "Return WEB-CONFIG's denied domains as a fresh list."
-  (check-type config <web-config>)
+  (check-type config web-config)
   (copy-list (%web-config-denied-domains config)))
 
 (defun make-web-config (&key (enabled-p t) (allowed-domains '()) (denied-domains '())
                              (max-redirects 3) (max-bytes 65536) (timeout 15)
                              (search-backend :none) search-endpoint search-api-key-env
                              (allow-private-network-p nil))
-  "Create and validate a <WEB-CONFIG> using the shared configuration schema."
+  "Create and validate a WEB-CONFIG using the shared configuration schema."
   (let* ((normalized
            (normalize-config-plist
             (default-config-schema-registry) :web
@@ -50,7 +50,7 @@
     (when (and (eq backend :tavily)
                (or (null endpoint) (null env-name)))
       (%builtin-error "Tavily search backend requires :SEARCH-ENDPOINT and :SEARCH-API-KEY-ENV."))
-    (make-instance '<web-config>
+    (make-instance 'web-config
                    :enabled-p (getf normalized :enabled)
                    :allowed-domains (getf normalized :allowed-domains)
                    :denied-domains (getf normalized :denied-domains)
@@ -64,7 +64,7 @@
 
 (defun web-config-effective-plist (config)
   "Return a sanitized deterministic description of WEB-CONFIG."
-  (check-type config <web-config>)
+  (check-type config web-config)
   (list :enabled-p (web-config-enabled-p config)
         :allowed-domains (web-config-allowed-domains config)
         :denied-domains (web-config-denied-domains config)

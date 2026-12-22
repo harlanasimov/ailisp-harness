@@ -333,4 +333,5 @@
     registry))
 
 (defun config-schema-version ()
+  "Return the configuration schema version string."
   +config-schema-version+)

@@ -2,14 +2,14 @@
 
 ;;; Agent Client Protocol (ACP) line-delimited JSON-RPC stdio server
 
-(defclass <acp-session> ()
+(defclass acp-session ()
   ((id :initarg :id :reader acp-session-id)
    (agent-id :initarg :agent-id :reader acp-session-agent-id)
    (cwd :initarg :cwd :initform nil :reader acp-session-cwd)
    (active-run-id :initform nil :accessor %acp-session-active-run-id))
   (:documentation "ACP session mapped to a control-host session/agent pair."))
 
-(defclass <acp-server> ()
+(defclass acp-server ()
   ((adapter :initarg :adapter :reader %acp-server-adapter)
    (sessions :initform (make-hash-table :test #'equal) :reader %acp-server-sessions-table)
    (counter :initform 0 :accessor %acp-server-counter)
@@ -43,7 +43,7 @@
   (unless (or host service adapter)
     (error 'protocol-adapter-error
            :reason "ACP server requires :HOST, :SERVICE, or :ADAPTER."))
-  (make-instance '<acp-server>
+  (make-instance 'acp-server
                  :adapter (or adapter
                               (make-control-adapter
                                :host (unless service host)
@@ -55,7 +55,7 @@
 
 (defun acp-server-sessions (server)
   "Return the ACP session ids registered in SERVER."
-  (check-type server <acp-server>)
+  (check-type server acp-server)
   (%with-acp-lock (server)
     (loop for key being the hash-keys of (%acp-server-sessions-table server)
           collect key)))
@@ -72,7 +72,7 @@
   (make-json-object nil))
 
 (defun %acp-write (server message)
-  (check-type server <acp-server>)
+  (check-type server acp-server)
   (let ((output (%acp-server-output server)))
     (unless output
       (error 'protocol-adapter-error
@@ -210,7 +210,7 @@
       (handler-case
           (progn
             (%acp-create-agent server session-id agent-id)
-            (let ((session (make-instance '<acp-session>
+            (let ((session (make-instance 'acp-session
                                           :id session-id
                                           :agent-id agent-id
                                           :cwd cwd)))
@@ -238,7 +238,7 @@
                (agent-id (format nil "acp-load-~A" session-id))
                (messages (getf detail :messages)))
           (%acp-create-agent server session-id agent-id)
-          (let ((session (make-instance '<acp-session>
+          (let ((session (make-instance 'acp-session
                                         :id session-id
                                         :agent-id agent-id
                                         :cwd cwd)))
@@ -467,7 +467,7 @@
                    (%acp-json-object "stopReason" stop-reason))))))))
       (error (condition)
         (setf (%acp-session-active-run-id session) nil)
-        (%acp-write server (condition->json-rpc-error condition request-id))))))
+        (%acp-write server (condition-to-json-rpc-error condition request-id))))))
 
 (defun %acp-start-prompt-worker (server session run-id cursor request-id)
   (let ((launch (lambda ()
@@ -577,7 +577,7 @@
 
 Returns a JSON response object, :NO-RESPONSE, or signals nothing (errors are
 converted to JSON-RPC error responses)."
-  (check-type server <acp-server>)
+  (check-type server acp-server)
   (handler-case
       (let* ((decoded
                (handler-case (json-decode line)
@@ -593,7 +593,7 @@ converted to JSON-RPC error responses)."
            (handler-case
                (%acp-handle-request server message)
              (error (condition)
-               (condition->json-rpc-error condition (json-rpc-message-id message)))))
+               (condition-to-json-rpc-error condition (json-rpc-message-id message)))))
           (:notification
            (handler-case
                (%acp-handle-notification server message)
@@ -603,9 +603,9 @@ converted to JSON-RPC error responses)."
            (%acp-deliver-client-response server message)
            :no-response)))
     (json-rpc-error (condition)
-      (condition->json-rpc-error condition :null))
+      (condition-to-json-rpc-error condition :null))
     (error (condition)
-      (condition->json-rpc-error condition :null))))
+      (condition-to-json-rpc-error condition :null))))
 
 (defun %acp-close-and-join (server)
   (%with-acp-lock (server)
@@ -622,7 +622,7 @@ converted to JSON-RPC error responses)."
 
 (defun acp-serve-stream (server &key (input *standard-input*) (output *standard-output*))
   "Serve ACP line-delimited JSON-RPC requests for SERVER from INPUT to OUTPUT."
-  (check-type server <acp-server>)
+  (check-type server acp-server)
   (setf (%acp-server-output server) output)
   (unwind-protect
        (loop

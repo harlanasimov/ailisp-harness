@@ -12,7 +12,7 @@
   (or (and key (symbolp key))
       (and (stringp key) (plusp (length key)))))
 
-(defstruct (%scope-entry
+(defstruct (scope-entry
             (:constructor %make-scope-entry (namespace id value owner token effect)))
   namespace
   id
@@ -21,7 +21,7 @@
   token
   effect)
 
-(defclass <scope> ()
+(defclass scope ()
   ((name :initarg :name
          :reader scope-name)
    (parent :initarg :parent
@@ -44,18 +44,18 @@ Disposing a scope disposes children first, then runs effects in reverse
 registration order, removes all contributions, and is idempotent."))
 
 (defun make-scope (&key parent (name :scope))
-  "Create and return a <SCOPE>, optionally attached to PARENT.
+  "Create and return a SCOPE, optionally attached to PARENT.
 
 NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols."
   (when parent
-    (check-type parent <scope>)
+    (check-type parent scope)
     (when (%scope-disposed-p parent)
       (error 'scope-disposed :scope parent :operation 'make-scope)))
   (unless (%valid-scope-name-p name)
     (error 'invalid-scope
            :reason (format nil "Scope name must be a non-nil symbol, non-empty string, or non-empty list of symbols, got ~S."
                            name)))
-  (let ((scope (make-instance '<scope> :name name :parent parent)))
+  (let ((scope (make-instance 'scope :name name :parent parent)))
     (when parent
       (setf (%scope-children parent)
             (append (%scope-children parent) (list scope))))
@@ -63,24 +63,24 @@ NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols."
 
 (defun scope-disposed-p (scope)
   "Return true when SCOPE has been disposed."
-  (check-type scope <scope>)
+  (check-type scope scope)
   (%scope-disposed-p scope))
 
 (defun %require-live-scope (scope operation)
-  (check-type scope <scope>)
+  (check-type scope scope)
   (when (%scope-disposed-p scope)
     (error 'scope-disposed :scope scope :operation operation))
   scope)
 
 (defun scope-children (scope)
   "Return SCOPE's direct child scopes in creation order."
-  (check-type scope <scope>)
+  (check-type scope scope)
   (copy-list (%scope-children scope)))
 
 (defun scope-ancestor-p (ancestor scope)
   "Return true when ANCESTOR is SCOPE or one of its ancestors."
-  (check-type ancestor <scope>)
-  (check-type scope <scope>)
+  (check-type ancestor scope)
+  (check-type scope scope)
   (loop for current = scope then (scope-parent current)
         while current
         thereis (eq current ancestor)))
@@ -93,7 +93,7 @@ NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols."
 (defun scope-add-effect (scope effect)
   "Attach EFFECT to SCOPE for disposal and return EFFECT."
   (%require-live-scope scope 'scope-add-effect)
-  (check-type effect <effect>)
+  (check-type effect effect)
   (%scope-add-effect-internal scope effect))
 
 (defun scope-effect (scope function &key description owner)
@@ -102,11 +102,11 @@ NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols."
                                        :description description
                                        :owner owner)))
 
-(defun %scope-entry-key (namespace id)
+(defun scope-entry-key (namespace id)
   (list namespace id))
 
 (defun %remove-scope-entry-by-token (scope namespace id token)
-  (let* ((key (%scope-entry-key namespace id))
+  (let* ((key (scope-entry-key namespace id))
          (table (%scope-contributions scope))
          (entry (gethash key table)))
     (when (and entry (eq (slot-value entry 'token) token))
@@ -118,7 +118,7 @@ NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols."
 (defun scope-register (scope namespace id value &key owner replace)
   "Register VALUE as contribution ID in NAMESPACE within SCOPE.
 
-Returns an <EFFECT> whose disposal removes the contribution (if it is still
+Returns an EFFECT whose disposal removes the contribution (if it is still
 current). Replacing an existing contribution keeps its order position; the
 previous contribution's disposer becomes a no-op. Signals
 DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true."
@@ -136,7 +136,7 @@ DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true."
       (error 'invalid-scope
              :reason (format nil "Scope contribution owner must be NIL, a non-nil symbol, or a non-empty string, got ~S."
                              owner))))
-  (let* ((key (%scope-entry-key namespace id))
+  (let* ((key (scope-entry-key namespace id))
          (table (%scope-contributions scope))
          (existing (gethash key table)))
     (when (and existing (not replace))
@@ -170,7 +170,7 @@ Returns (values value found-p). Signals SCOPE-DISPOSED when SCOPE is disposed."
                            id)))
   (loop for current = scope then (scope-parent current)
         while current
-        do (let ((entry (gethash (%scope-entry-key namespace id)
+        do (let ((entry (gethash (scope-entry-key namespace id)
                                  (%scope-contributions current))))
              (when entry
                (return-from scope-find
@@ -191,7 +191,7 @@ Signals MISSING-SCOPE-CONTRIBUTION if absent and no DEFAULT was supplied."
 
 Returns true when a contribution was removed, NIL otherwise."
   (%require-live-scope scope 'scope-remove)
-  (let ((entry (gethash (%scope-entry-key namespace id)
+  (let ((entry (gethash (scope-entry-key namespace id)
                         (%scope-contributions scope))))
     (if entry
         (progn
@@ -286,7 +286,7 @@ Children are disposed in reverse creation order before this scope's effects,
 which run in reverse registration order. Returns the list of collected error
 plists (:SCOPE/:CONDITION or :EFFECT/:CONDITION). When SIGNAL-ERRORS is true
 and errors occurred, signals SCOPE-DISPOSAL-ERROR after all disposers ran."
-  (check-type scope <scope>)
+  (check-type scope scope)
   (when (%scope-disposed-p scope)
     (return-from scope-dispose '()))
   (setf (%scope-disposed-p scope) t)
@@ -296,7 +296,7 @@ and errors occurred, signals SCOPE-DISPOSAL-ERROR after all disposers ran."
     errors))
 
 (defmacro with-scope ((var &rest initargs) &body body)
-  "Execute BODY with VAR bound to a fresh <SCOPE>, disposing it afterwards."
+  "Execute BODY with VAR bound to a fresh SCOPE, disposing it afterwards."
   `(let ((,var (make-scope ,@initargs)))
      (unwind-protect
           (progn ,@body)

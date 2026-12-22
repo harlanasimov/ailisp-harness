@@ -61,7 +61,7 @@
         "0000000000000001"
         (%hex value 16))))
 
-(defclass <telemetry-context> ()
+(defclass telemetry-context ()
   ((trace-id :initarg :trace-id :initform nil :reader telemetry-context-trace-id)
    (span-id :initarg :span-id :initform nil :reader telemetry-context-span-id)
    (parent-span-id :initarg :parent-span-id :initform nil
@@ -77,7 +77,7 @@
    (metadata :initarg :metadata :initform nil :reader telemetry-context-metadata))
   (:documentation "Correlation context propagated across runtime, gateway, tools, and sessions."))
 
-(defmethod initialize-instance :after ((context <telemetry-context>) &key)
+(defmethod initialize-instance :after ((context telemetry-context) &key)
   (let ((trace-id (or (telemetry-context-trace-id context)
                       (make-trace-id)))
         (span-id (or (telemetry-context-span-id context)
@@ -107,7 +107,7 @@
                                     session-id agent-id run-id task-id runtime-id
                                     request-id metadata)
   "Create a validated telemetry correlation context."
-  (make-instance '<telemetry-context>
+  (make-instance 'telemetry-context
                  :trace-id trace-id
                  :span-id span-id
                  :parent-span-id parent-span-id
@@ -127,7 +127,7 @@
   "Create a child context preserving trace/correlation identity and linking parent spans.
 
 Optional identity keys override inherited values; omitted keys preserve the parent."
-  (check-type context <telemetry-context>)
+  (check-type context telemetry-context)
   (make-telemetry-context
    :trace-id (or trace-id (telemetry-context-trace-id context))
    :span-id (or span-id (make-span-id (list :child (telemetry-context-trace-id context)
@@ -147,7 +147,7 @@ Optional identity keys override inherited values; omitted keys preserve the pare
 (defun telemetry-context-data (context)
   "Return a safe plist representation of CONTEXT."
   (when context
-    (check-type context <telemetry-context>)
+    (check-type context telemetry-context)
     (list :trace-id (telemetry-context-trace-id context)
           :span-id (telemetry-context-span-id context)
           :parent-span-id (telemetry-context-parent-span-id context)

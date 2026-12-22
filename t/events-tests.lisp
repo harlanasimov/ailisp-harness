@@ -2,11 +2,11 @@
 
 (in-suite :ailh-events)
 
-(defclass <failing-observer> ()
+(defclass failing-observer ()
   ((calls :initform 0
           :accessor failing-observer-calls)))
 
-(defmethod observe-lifecycle-event ((observer <failing-observer>) event)
+(defmethod observe-lifecycle-event ((observer failing-observer) event)
   (declare (ignore event))
   (incf (failing-observer-calls observer))
   (error "Synthetic observer failure."))
@@ -69,7 +69,7 @@
     (is (null (kernel-observers kernel)))))
 
 (test observer-errors-are-isolated-and-recorded
-  (let* ((bad (make-instance '<failing-observer>))
+  (let* ((bad (make-instance 'failing-observer))
          (good (make-recording-observer))
          (kernel (make-kernel :observers (list bad good)))
          (plugin (make-recording-plugin :alpha)))

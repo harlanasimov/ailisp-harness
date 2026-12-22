@@ -30,13 +30,13 @@
     (%json-schema-fail "~A must be a JSON array, got ~S." context value))
   value)
 
-(defun json-key->keyword (key)
+(defun json-key-to-keyword (key)
   "Convert a JSON object string KEY to an uppercase hyphenated keyword."
   (unless (stringp key)
     (%json-schema-fail "JSON object key must be a string, got ~S." key))
   (intern (string-upcase (substitute #\- #\_ key)) :keyword))
 
-(defun json-key->string (key &key (underscore-p t))
+(defun json-key-to-string (key &key (underscore-p t))
   "Convert a Lisp KEY (keyword, symbol, or string) to a lowercase JSON key."
   (let ((name (cond
                 ((keywordp key) (symbol-name key))
@@ -52,9 +52,11 @@
   (or (null value) (eq value :null)))
 
 (defun json-boolean-p (value)
+  "Return true when VALUE is a JSON boolean (T or :FALSE)."
   (member value '(:true :false t nil) :test #'eq))
 
 (defun json-type-matches-p (type value)
+  "Return true when JSON TYPE matches VALUE's runtime type."
   (cond
     ((string= type "object") (json-object-p value))
     ((string= type "array") (json-array-p value))
@@ -70,6 +72,7 @@
     (t nil)))
 
 (defun json-equal-p (left right)
+  "Return true when LEFT and RIGHT are structurally equal JSON values."
   (cond
     ((and (numberp left) (numberp right)) (= left right))
     ((and (stringp left) (stringp right)) (string= left right))
@@ -85,8 +88,8 @@
        (evenp (length value))
        (loop for (key nil) on value by #'cddr always (symbolp key))))
 
-(defun lisp-value->json (value &key
-                                 (key-function #'json-key->string)
+(defun lisp-value-to-json (value &key
+                                 (key-function #'json-key-to-string)
                                  (keyword-function
                                    (lambda (value)
                                      (string-downcase (symbol-name value))))
@@ -118,7 +121,7 @@
     ((and vector-as-json-array-p (vectorp value))
      (make-json-array (map 'list
                            (lambda (item)
-                             (lisp-value->json
+                             (lisp-value-to-json
                               item
                               :key-function key-function
                               :keyword-function keyword-function
@@ -137,7 +140,7 @@
          (make-json-object
           (loop for (key item) on value by #'cddr
                 collect (cons (funcall key-function key)
-                              (lisp-value->json
+                              (lisp-value-to-json
                                item
                                :key-function key-function
                                :keyword-function keyword-function
@@ -153,7 +156,7 @@
          (if (%json-proper-list-p value)
              (make-json-array
               (mapcar (lambda (item)
-                        (lisp-value->json
+                        (lisp-value-to-json
                          item
                          :key-function key-function
                          :keyword-function keyword-function
@@ -170,8 +173,8 @@
              (funcall unknown-function value))))
     (t (funcall unknown-function value))))
 
-(defun json-value->lisp (value &key
-                                  (key-function #'json-key->keyword)
+(defun json-value-to-lisp (value &key
+                                  (key-function #'json-key-to-keyword)
                                   (true-value t)
                                   (false-value nil)
                                   (null-value nil)
@@ -184,7 +187,7 @@
     ((json-object-p value)
      (loop for (key . item) in (json-object-entries value)
            append (list (funcall key-function key)
-                        (json-value->lisp item
+                        (json-value-to-lisp item
                                           :key-function key-function
                                           :true-value true-value
                                           :false-value false-value
@@ -193,7 +196,7 @@
                                           :max-depth max-depth))))
     ((json-array-p value)
      (mapcar (lambda (item)
-               (json-value->lisp item
+               (json-value-to-lisp item
                                  :key-function key-function
                                  :true-value true-value
                                  :false-value false-value
@@ -308,13 +311,13 @@ JSON objects (or empty schemas when absent)."
 (defun %schema-default-present-p (schema)
   (and schema (json-object-has-key-p schema "default")))
 
-(defun %json->cl-default (value)
+(defun %json-to-cl-default (value)
   (cond
     ((json-object-p value)
      (loop for (key . item) in (json-object-entries value)
-           append (list (%schema-property-keyword key) (%json->cl-default item))))
+           append (list (%schema-property-keyword key) (%json-to-cl-default item))))
     ((json-array-p value)
-     (mapcar #'%json->cl-default (json-array-items value)))
+     (mapcar #'%json-to-cl-default (json-array-items value)))
     ((eq value :true) t)
     ((eq value :false) nil)
     ((eq value :null) nil)
@@ -419,14 +422,14 @@ JSON objects (or empty schemas when absent)."
            (%json-schema-fail "Number at ~A exceeds maximum ~A." path maximum))))))
   value)
 
-(defun %cl-value->json (value schema &optional (depth 0))
+(defun %cl-value-to-json (value schema &optional (depth 0))
   "Convert a CL tool argument VALUE to JSON using SCHEMA type information."
   (when (> depth 64)
     (%json-schema-fail "Tool argument nesting depth exceeds 64."))
   (when (and (null value)
              (let ((types (%schema-type-list schema)))
                (and types (member "null" types :test #'string=))))
-    (return-from %cl-value->json :null))
+    (return-from %cl-value-to-json :null))
   (let* ((type (or (%schema-single-type schema)
                    (cond
                      ((json-object-p value) "object")
@@ -472,7 +475,7 @@ JSON objects (or empty schemas when absent)."
                 (item-schema (%schema-field schema "items" nil)))
             (make-json-array
              (mapcar (lambda (item)
-                       (%cl-value->json item item-schema (1+ depth)))
+                       (%cl-value-to-json item item-schema (1+ depth)))
                      items))))
          (t (%json-schema-fail "Expected list/array value, got ~S." value))))
       ((and type (string= type "object"))
@@ -494,7 +497,7 @@ JSON objects (or empty schemas when absent)."
                    for property-schema = (and properties
                                               (json-object-get properties property-name nil))
                    collect (cons property-name
-                                 (%cl-value->json item property-schema (1+ depth)))))))
+                                 (%cl-value-to-json item property-schema (1+ depth)))))))
          (t (%json-schema-fail "Expected property-list/object value, got ~S." value))))
       (t
        (cond
@@ -512,54 +515,66 @@ JSON objects (or empty schemas when absent)."
          ((symbolp value) (string-downcase (symbol-name value)))
          ((and (%json-plist-p value)
                (loop for (key nil) on value by #'cddr always (symbolp key)))
-          (%cl-value->json value (make-json-object
+          (%cl-value-to-json value (make-json-object
                                   (list (cons "type" "object")))
                            (1+ depth)))
          ((%json-proper-list-p value)
-          (%cl-value->json value (make-json-object
+          (%cl-value-to-json value (make-json-object
                                   (list (cons "type" "array")))
                            (1+ depth)))
          (t (%json-schema-fail "Unsupported tool argument value ~S." value)))))))
 
-(defun %tool-args->json (arguments schema)
+(defun %tool-args-to-json (arguments schema)
   "Convert normalized tool ARGUMENTS plist to a JSON object validated by SCHEMA."
-  (let ((object (%cl-value->json arguments schema)))
+  (let ((object (%cl-value-to-json arguments schema)))
     (unless (json-object-p object)
       (%json-schema-fail "Tool arguments must convert to a JSON object."))
     (%validate-json-schema-value schema object)
     object))
 (defun schema-field (schema key &optional default)
+  "Return field KEY from SCHEMA, or DEFAULT when absent."
   (%schema-field schema key default))
 
 (defun schema-type-list (schema)
+  "Return the allowed JSON type names for SCHEMA."
   (%schema-type-list schema))
 
 (defun schema-single-type (schema)
+  "Return the single declared JSON type name for SCHEMA, if any."
   (%schema-single-type schema))
 
 (defun schema-property-keyword (name)
+  "Convert property name NAME to its keyword form."
   (%schema-property-keyword name))
 
 (defun schema-properties (schema)
+  "Return the property schema plist for SCHEMA."
   (%schema-properties schema))
 
 (defun schema-property-description (schema)
+  "Return the human-readable description of SCHEMA."
   (%schema-property-description schema))
 
 (defun schema-default-present-p (schema)
+  "Return true when JSON SCHEMA declares a default value."
   (%schema-default-present-p schema))
 
 (defun schema-cl-type (schema)
+  "Return the CL type corresponding to JSON SCHEMA's declared type."
   (%schema-cl-type schema))
 
-(defun json->cl-default (value)
-  (%json->cl-default value))
+(defun json-to-cl-default (value)
+  "Convert a decoded JSON VALUE into a safe CL default value."
+  (%json-to-cl-default value))
 
 (defun validate-json-schema-value (schema value &key (path "$") (depth 0))
+  "Validate JSON VALUE against SCHEMA, signaling on mismatch."
   (%validate-json-schema-value schema value :path path :depth depth))
 
-(defun cl-value->json (value schema &optional (depth 0))
-  (%cl-value->json value schema depth))
+(defun cl-value-to-json (value schema &optional (depth 0))
+  "Convert CL VALUE to a JSON value validated against SCHEMA."
+  (%cl-value-to-json value schema depth))
 
-(defun tool-args->json (arguments schema)
-  (%tool-args->json arguments schema))
+(defun tool-args-to-json (arguments schema)
+  "Convert tool ARGUMENTS plist to JSON validated against SCHEMA."
+  (%tool-args-to-json arguments schema))

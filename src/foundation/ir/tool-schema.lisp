@@ -1,6 +1,6 @@
 (in-package #:ailh-ir)
 
-(defclass <tool-call> ()
+(defclass tool-call ()
   ((id :initarg :id
        :reader tool-call-id)
    (name :initarg :name
@@ -14,7 +14,7 @@ ID is a non-empty string used to correlate the invocation with its observation.
 NAME is a non-nil symbol identifying the tool. ARGUMENTS is a property list
 mapping non-nil symbol keys to values."))
 
-(defmethod initialize-instance :after ((call <tool-call>) &key)
+(defmethod initialize-instance :after ((call tool-call) &key)
   (let ((id (tool-call-id call))
         (name (tool-call-name call))
         (arguments (tool-call-arguments call)))
@@ -36,10 +36,10 @@ mapping non-nil symbol keys to values."))
     (setf (slot-value call 'arguments) (copy-list arguments))))
 
 (defun make-tool-call (&key id name (arguments nil))
-  "Create and validate a <TOOL-CALL>."
-  (make-instance '<tool-call> :id id :name name :arguments arguments))
+  "Create and validate a TOOL-CALL."
+  (make-instance 'tool-call :id id :name name :arguments arguments))
 
-(defclass <tool-parameter> ()
+(defclass tool-parameter ()
   ((name :initarg :name
          :reader tool-parameter-name)
    (type :initarg :type
@@ -59,7 +59,7 @@ mapping non-nil symbol keys to values."))
                        :reader tool-parameter-default-supplied-p))
   (:documentation "Declaration of one named argument accepted by a tool."))
 
-(defmethod initialize-instance :after ((parameter <tool-parameter>) &key)
+(defmethod initialize-instance :after ((parameter tool-parameter) &key)
   (flet ((invalid (reason)
            (error 'invalid-tool-parameter :reason reason)))
     (let ((name (tool-parameter-name parameter))
@@ -83,8 +83,8 @@ mapping non-nil symbol keys to values."))
 
 (defun make-tool-parameter (&key name (type t) (description "") (required-p nil)
                                  (default nil default-supplied-p))
-  "Create and validate a <TOOL-PARAMETER>."
-  (make-instance '<tool-parameter>
+  "Create and validate a TOOL-PARAMETER."
+  (make-instance 'tool-parameter
                  :name name
                  :type type
                  :description description
@@ -102,7 +102,7 @@ mapping non-nil symbol keys to values."))
             :reason (format nil "~A must be NIL, a function, or an fbound symbol, got ~S."
                             description value)))))
 
-(defclass <tool-definition> ()
+(defclass tool-definition ()
   ((id :initarg :id
        :reader tool-definition-id)
    (description :initarg :description
@@ -135,11 +135,11 @@ mapping non-nil symbol keys to values."))
   (:documentation "Provider-independent metadata describing a tool.
 
 A definition contains no executable code; execution is handled separately by a
-<TOOL-EXECUTOR>. Optional output schema/projector, timeout, host mode,
+TOOL-EXECUTOR. Optional output schema/projector, timeout, host mode,
 concurrency safety, and side-effect classification remain descriptive metadata
 used by the execution pipeline."))
 
-(defmethod initialize-instance :after ((definition <tool-definition>) &key)
+(defmethod initialize-instance :after ((definition tool-definition) &key)
   (flet ((invalid (reason)
            (error 'invalid-tool-definition :reason reason)))
     (let ((id (tool-definition-id definition))
@@ -155,9 +155,9 @@ used by the execution pipeline."))
       (unless (stringp description)
         (invalid (format nil "Tool description must be a string, got ~S." description)))
       (unless (and (listp parameters)
-                   (every (lambda (parameter) (typep parameter '<tool-parameter>))
+                   (every (lambda (parameter) (typep parameter 'tool-parameter))
                           parameters))
-        (invalid "Tool parameters must be a list of <TOOL-PARAMETER> instances."))
+        (invalid "Tool parameters must be a list of TOOL-PARAMETER instances."))
       (let ((seen '()))
         (dolist (parameter parameters)
           (let ((name (tool-parameter-name parameter)))
@@ -194,8 +194,8 @@ used by the execution pipeline."))
                                   (host-mode :in-process)
                                   (concurrency-safety :exclusive)
                                   (side-effect-p nil))
-  "Create and validate a <TOOL-DEFINITION>."
-  (make-instance '<tool-definition>
+  "Create and validate a TOOL-DEFINITION."
+  (make-instance 'tool-definition
                  :id id
                  :description description
                  :parameters parameters

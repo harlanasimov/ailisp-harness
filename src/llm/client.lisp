@@ -1,9 +1,9 @@
 (in-package #:ailh-llm)
 
-;;; Context convenience API: every model call routes through <MODEL-GATEWAY>
+;;; Context convenience API: every model call routes through MODEL-GATEWAY
 
 (defun %gateway-required (context)
-  (check-type context <context>)
+  (check-type context context)
   (%gateway-for-context context))
 
 (defun complete-with-context (context provider-id request &key
@@ -14,9 +14,9 @@
 
 Applies RETRY-POLICY, per-attempt TIMEOUT, and SLEEP-FUNCTION for backoff
 delays. Retries are reported through context diagnostics. Returns the
-provider's <COMPLETION-RESPONSE> after validating its type."
-  (check-type context <context>)
-  (check-type request <completion-request>)
+provider's COMPLETION-RESPONSE after validating its type."
+  (check-type context context)
+  (check-type request completion-request)
   (gateway-complete (%gateway-required context)
                     request
                     :provider-id provider-id
@@ -30,8 +30,8 @@ provider's <COMPLETION-RESPONSE> after validating its type."
 This helper performs no retry scheduling; callers such as the agent runtime
 own durable attempt boundaries. TIMEOUT bounds the single attempt and provider
 errors are normalized like CALL-WITH-RETRY."
-  (check-type context <context>)
-  (check-type request <completion-request>)
+  (check-type context context)
+  (check-type request completion-request)
   (gateway-complete (%gateway-required context)
                     request
                     :provider-id provider-id
@@ -47,9 +47,9 @@ errors are normalized like CALL-WITH-RETRY."
 
 Applies RETRY-POLICY and TIMEOUT while establishing the stream. When TIMEOUT is
 non-NIL, each LLM-STREAM-NEXT call is also bounded by TIMEOUT. Returns an
-<LLM-STREAM>."
-  (check-type context <context>)
-  (check-type request <completion-request>)
+LLM-STREAM."
+  (check-type context context)
+  (check-type request completion-request)
   (gateway-stream (%gateway-required context)
                   request
                   :provider-id provider-id
@@ -64,8 +64,8 @@ non-NIL, each LLM-STREAM-NEXT call is also bounded by TIMEOUT. Returns an
 
 This helper performs no retry scheduling. TIMEOUT bounds stream setup and each
 subsequent LLM-STREAM-NEXT call when non-NIL."
-  (check-type context <context>)
-  (check-type request <completion-request>)
+  (check-type context context)
+  (check-type request completion-request)
   (gateway-stream (%gateway-required context)
                   request
                   :provider-id provider-id
@@ -80,8 +80,8 @@ subsequent LLM-STREAM-NEXT call when non-NIL."
 Legacy providers are upgraded by the default PROVIDER-STREAM-V2 adapter. This
 helper performs no retry scheduling; TIMEOUT bounds setup and each LLM-STREAM-NEXT
 call, and CANCELLATION-TOKEN propagates cooperative cancellation to the stream."
-  (check-type context <context>)
-  (check-type request <completion-request>)
+  (check-type context context)
+  (check-type request completion-request)
   (gateway-stream-v2 (%gateway-required context)
                      request
                      :provider-id provider-id

@@ -50,7 +50,7 @@
                      (string-right-trim '(#\/) endpoint)
                      "/v1/" signal))))
 
-(defclass <otlp-exporter> ()
+(defclass otlp-exporter ()
   ((endpoint :initarg :endpoint :reader otlp-exporter-endpoint)
    (traces-endpoint :initarg :traces-endpoint
                     :reader %otlp-exporter-traces-endpoint-slot)
@@ -77,7 +77,7 @@
                                  (timeout 10)
                                  (max-records-per-request 100)
                                  timestamp-function)
-  "Create and validate an <OTLP-EXPORTER>."
+  "Create and validate an OTLP-EXPORTER."
   (unless (and (stringp service-name) (plusp (length service-name)))
     (%invalid "OTLP service name must be a non-empty string."))
   (unless (and (stringp scope-name) (plusp (length scope-name)))
@@ -106,9 +106,9 @@
             (if metrics-endpoint
                 metrics-endpoint
                 (%derive-signal-endpoint validated-endpoint "metrics")))))
-    (unless (typep effective-transport '<http-transport>)
-      (%invalid "OTLP transport must be NIL or an <HTTP-TRANSPORT>."))
-    (make-instance '<otlp-exporter>
+    (unless (typep effective-transport 'http-transport)
+      (%invalid "OTLP transport must be NIL or an HTTP-TRANSPORT."))
+    (make-instance 'otlp-exporter
                    :endpoint validated-endpoint
                    :traces-endpoint validated-traces
                    :metrics-endpoint validated-metrics
@@ -123,12 +123,12 @@
 
 (defun otlp-exporter-traces-endpoint (exporter)
   "Return the OTLP traces endpoint for EXPORTER."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (%otlp-exporter-traces-endpoint-slot exporter))
 
 (defun otlp-exporter-metrics-endpoint (exporter)
   "Return the OTLP metrics endpoint for EXPORTER."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (%otlp-exporter-metrics-endpoint-slot exporter))
 
 (defun %any-value (value)
@@ -210,8 +210,8 @@
                    events))))))
 
 (defun otlp-log-payload (exporter events &key session-id)
-  "Return an OTLP/HTTP JSON log payload (<JSON-OBJECT>) for EVENTS."
-  (check-type exporter <otlp-exporter>)
+  "Return an OTLP/HTTP JSON log payload (JSON-OBJECT) for EVENTS."
+  (check-type exporter otlp-exporter)
   (unless (and (listp events)
                (handler-case (progn (length events) t)
                  (type-error () nil)))
@@ -273,7 +273,7 @@
 
 Returns a plist (:exported-records N :requests N :endpoint URL). Signals
 OTLP-EXPORT-ERROR on transport or non-2xx failures."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (let ((records (length events))
         (batches (%batches events (otlp-exporter-max-records-per-request exporter)))
         (requests 0))
@@ -286,15 +286,15 @@ OTLP-EXPORT-ERROR on transport or non-2xx failures."
           :endpoint (otlp-exporter-endpoint exporter))))
 
 (defun otlp-export-session-log (exporter log &key session-id)
-  "Export all events from <SESSION-LOG> LOG."
-  (check-type exporter <otlp-exporter>)
-  (check-type log <session-log>)
+  "Export all events from SESSION-LOG LOG."
+  (check-type exporter otlp-exporter)
+  (check-type log session-log)
   (otlp-export-events exporter (session-log-events log) :session-id session-id))
 
 (defun otlp-export-session-handle (exporter handle)
-  "Export all events from <SESSION-HANDLE> HANDLE."
-  (check-type exporter <otlp-exporter>)
-  (check-type handle <session-handle>)
+  "Export all events from SESSION-HANDLE HANDLE."
+  (check-type exporter otlp-exporter)
+  (check-type handle session-handle)
   (otlp-export-session-log exporter
                            (session-handle-log handle)
                            :session-id (session-handle-id handle)))

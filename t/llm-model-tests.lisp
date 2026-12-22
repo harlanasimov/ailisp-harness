@@ -2,7 +2,7 @@
 
 (in-suite :ailh-llm-model)
 
-(defclass <list-llm-stream> (<llm-stream>)
+(defclass list-llm-stream (llm-stream)
   ((events :initarg :events
            :reader list-llm-stream-events)
    (position :initform 0
@@ -13,7 +13,7 @@
                 :initform nil
                 :reader list-llm-stream-error-after)))
 
-(defmethod llm-stream-next ((stream <list-llm-stream>))
+(defmethod llm-stream-next ((stream list-llm-stream))
   (when (list-llm-stream-closed-p stream)
     (return-from llm-stream-next nil))
   (let ((position (list-llm-stream-position stream))
@@ -26,13 +26,13 @@
           (setf (list-llm-stream-position stream) (1+ position)))
         nil)))
 
-(defmethod llm-stream-close ((stream <list-llm-stream>))
+(defmethod llm-stream-close ((stream list-llm-stream))
   (setf (list-llm-stream-closed-p stream) t)
   nil)
 
 (test message-constructors-and-accessors
   (let ((message (make-message :user "hi")))
-    (is (typep message '<message>))
+    (is (typep message 'message))
     (is (eq :user (message-role message)))
     (is (string= "hi" (message-content message))))
   (is (eq :system (message-role (make-system-message "s"))))
@@ -61,7 +61,7 @@
     (is (= 0.5 (completion-request-temperature request)))
     (is (= 128 (completion-request-max-tokens request)))
     (setf (car messages) nil)
-    (is (typep (first (completion-request-messages request)) '<message>)))
+    (is (typep (first (completion-request-messages request)) 'message)))
   (signals invalid-completion-request
     (make-completion-request :model "" :messages (list (make-user-message "x"))))
   (signals invalid-completion-request
@@ -122,11 +122,11 @@
 
 (test stream-event-validation
   (let ((delta (make-text-delta "chunk")))
-    (is (typep delta '<text-delta>))
-    (is (typep delta '<stream-event>))
+    (is (typep delta 'text-delta))
+    (is (typep delta 'stream-event))
     (is (string= "chunk" (text-delta-text delta))))
   (let ((finish (make-stream-finish)))
-    (is (typep finish '<stream-finish>))
+    (is (typep finish 'stream-finish))
     (is (eq :stop (stream-finish-finish-reason finish)))
     (is (null (stream-finish-usage finish))))
   (signals invalid-stream-event (make-text-delta 42))
@@ -136,7 +136,7 @@
 (test collect-llm-stream-returns-values-and-closes
   (let* ((usage (make-token-usage :prompt-tokens 2 :completion-tokens 3))
          (stream (make-instance
-                  '<list-llm-stream>
+                  'list-llm-stream
                   :events (list (make-text-delta "Hel")
                                 (make-text-delta "lo")
                                 (make-stream-finish :finish-reason :stop
@@ -147,14 +147,14 @@
       (is (eq :stop finish))
       (is (eq usage collected-usage))
       (is (= 3 (length events)))
-      (is (typep (first events) '<text-delta>))
-      (is (typep (third events) '<stream-finish>)))
+      (is (typep (first events) 'text-delta))
+      (is (typep (third events) 'stream-finish)))
     (is (list-llm-stream-closed-p stream))
     (is (null (llm-stream-next stream)))))
 
 (test collect-llm-stream-optionally-keeps-open-and-closes-on-error
   (let ((stream (make-instance
-                 '<list-llm-stream>
+                 'list-llm-stream
                  :events (list (make-text-delta "a")))))
     (multiple-value-bind (text finish usage events)
         (collect-llm-stream stream :close nil)
@@ -166,7 +166,7 @@
     (llm-stream-close stream)
     (is (list-llm-stream-closed-p stream)))
   (let ((stream (make-instance
-                 '<list-llm-stream>
+                 'list-llm-stream
                  :events (list (make-text-delta "a")
                                (make-text-delta "b"))
                  :error-after 1)))

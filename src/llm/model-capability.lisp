@@ -2,7 +2,7 @@
 
 ;;; Advisory model capability metadata
 
-(defclass <model-capability> ()
+(defclass model-capability ()
   ((model :initarg :model
           :reader model-capability-model)
    (context-window :initarg :context-window
@@ -61,7 +61,7 @@
 Capabilities are descriptive configuration, not protocol guarantees; providers
 never send undocumented capability flags on the wire."))
 
-(defmethod initialize-instance :after ((capability <model-capability>) &key)
+(defmethod initialize-instance :after ((capability model-capability) &key)
   (let ((model (model-capability-model capability))
         (context-window (model-capability-context-window capability))
         (max-output (model-capability-max-output-tokens capability))
@@ -117,7 +117,7 @@ never send undocumented capability flags on the wire."))
                                    (supports-parallel-tool-calls-p nil)
                                    metadata)
   "Create advisory model capability metadata for MODEL."
-  (make-instance '<model-capability>
+  (make-instance 'model-capability
                  :model model
                  :context-window context-window
                  :max-output-tokens max-output-tokens
@@ -145,7 +145,7 @@ never send undocumented capability flags on the wire."))
 
 (defun model-capability-feature-p (capability feature)
   "Return true when CAPABILITY advertises FEATURE."
-  (check-type capability <model-capability>)
+  (check-type capability model-capability)
   (case feature
     (:streaming (model-capability-supports-streaming-p capability))
     (:streaming-v2 (model-capability-supports-streaming-v2-p capability))
@@ -167,14 +167,14 @@ never send undocumented capability flags on the wire."))
 
 (defun model-capability-features (capability)
   "Return the feature keywords advertised by CAPABILITY."
-  (check-type capability <model-capability>)
+  (check-type capability model-capability)
   (remove-if-not (lambda (feature)
                    (model-capability-feature-p capability feature))
                  +model-capability-feature-keywords+))
 
 (defun model-capability-plist (capability)
   "Return a safe descriptor plist for CAPABILITY."
-  (check-type capability <model-capability>)
+  (check-type capability model-capability)
   (list :model (model-capability-model capability)
         :context-window (model-capability-context-window capability)
         :max-output-tokens (model-capability-max-output-tokens capability)
@@ -205,11 +205,11 @@ never send undocumented capability flags on the wire."))
 (defgeneric provider-model-capability (provider model)
   (:documentation "Return advisory capability metadata for MODEL under PROVIDER, or NIL."))
 
-(defmethod provider-model-capabilities ((provider <llm-provider>))
+(defmethod provider-model-capabilities ((provider llm-provider))
   (declare (ignore provider))
   nil)
 
-(defmethod provider-model-capability ((provider <llm-provider>) model)
+(defmethod provider-model-capability ((provider llm-provider) model)
   (check-type model string)
   (find model (provider-model-capabilities provider)
         :key #'model-capability-model
@@ -218,7 +218,7 @@ never send undocumented capability flags on the wire."))
 (defgeneric provider-config-summary (provider)
   (:documentation "Return a safe configuration plist for PROVIDER that contains no secret values."))
 
-(defmethod provider-config-summary ((provider <llm-provider>))
+(defmethod provider-config-summary ((provider llm-provider))
   (list :kind :llm :provider-id (provider-id provider)))
 
 (defgeneric provider-credential-available-p (provider)
@@ -226,14 +226,14 @@ never send undocumented capability flags on the wire."))
 
 Never returns or exposes the secret and never signals resolution errors."))
 
-(defmethod provider-credential-available-p ((provider <llm-provider>))
+(defmethod provider-credential-available-p ((provider llm-provider))
   (declare (ignore provider))
   nil)
 
 (defgeneric provider-adapter-features (provider)
   (:documentation "Return adapter-level feature keywords supported by PROVIDER."))
 
-(defmethod provider-adapter-features ((provider <llm-provider>))
+(defmethod provider-adapter-features ((provider llm-provider))
   (declare (ignore provider))
   '(:streaming :streaming-v2))
 
@@ -251,7 +251,7 @@ Never returns or exposes the secret and never signals resolution errors."))
           (setf result (append result (list feature))))))
     result))
 
-(defmethod provider-capability-catalog ((provider <llm-provider>))
+(defmethod provider-capability-catalog ((provider llm-provider))
   (let* ((summary (provider-config-summary provider))
          (models (%provider-catalog-models provider))
          (adapter-features (provider-adapter-features provider)))

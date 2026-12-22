@@ -4,23 +4,23 @@
 
 ;;; M31 test fixtures
 
-(defclass <m31-provider> (<fake-provider>)
+(defclass m31-provider (fake-provider)
   ((model-capabilities :initarg :model-capabilities
                        :initform nil
                        :accessor m31-provider-model-capabilities)))
 
-(defmethod provider-model-capability ((provider <m31-provider>) model)
+(defmethod provider-model-capability ((provider m31-provider) model)
   (find model (m31-provider-model-capabilities provider)
         :key #'model-capability-model
         :test #'string=))
 
-(defmethod provider-config-summary ((provider <m31-provider>))
+(defmethod provider-config-summary ((provider m31-provider))
   (let ((capability (first (m31-provider-model-capabilities provider))))
     (list :kind :fake
           :model (and capability (model-capability-model capability)))))
 
 (defun m31-make-provider (&key (id :m31) responses stream-responses capabilities)
-  (make-instance '<m31-provider>
+  (make-instance 'm31-provider
                  :id id
                  :responses (copy-list responses)
                  :stream-responses (copy-list stream-responses)
@@ -46,71 +46,71 @@
         :key (lambda (span) (getf span :name))
         :test #'string=))
 
-(defclass <m31-recording-exporter> ()
+(defclass m31-recording-exporter ()
   ((spans :initform nil :accessor m31-recorder-spans)
    (metrics :initform nil :accessor m31-recorder-metrics)
    (logs :initform nil :accessor m31-recorder-logs)
    (disposed-p :initform nil :accessor m31-recorder-disposed-p)))
 
-(defmethod initialize-telemetry-exporter ((exporter <m31-recording-exporter>) collector)
+(defmethod initialize-telemetry-exporter ((exporter m31-recording-exporter) collector)
   (declare (ignore collector))
   exporter)
 
-(defmethod export-telemetry-spans ((exporter <m31-recording-exporter>) spans &key collector)
+(defmethod export-telemetry-spans ((exporter m31-recording-exporter) spans &key collector)
   (declare (ignore collector))
   (setf (m31-recorder-spans exporter) (append (m31-recorder-spans exporter) spans))
   (list :ok t :span-count (length spans)))
 
-(defmethod export-telemetry-metrics ((exporter <m31-recording-exporter>) metrics &key collector)
+(defmethod export-telemetry-metrics ((exporter m31-recording-exporter) metrics &key collector)
   (declare (ignore collector))
   (setf (m31-recorder-metrics exporter) (append (m31-recorder-metrics exporter) metrics))
   (list :ok t :metric-count (length metrics)))
 
-(defmethod export-telemetry-logs ((exporter <m31-recording-exporter>) logs &key collector)
+(defmethod export-telemetry-logs ((exporter m31-recording-exporter) logs &key collector)
   (declare (ignore collector))
   (setf (m31-recorder-logs exporter) (append (m31-recorder-logs exporter) logs))
   (list :ok t :log-count (length logs)))
 
-(defmethod telemetry-exporter-health ((exporter <m31-recording-exporter>))
+(defmethod telemetry-exporter-health ((exporter m31-recording-exporter))
   (list :ok t :type :m31-recording-exporter :disposed-p (m31-recorder-disposed-p exporter)))
 
-(defmethod dispose-telemetry-exporter ((exporter <m31-recording-exporter>))
+(defmethod dispose-telemetry-exporter ((exporter m31-recording-exporter))
   (setf (m31-recorder-disposed-p exporter) t))
 
-(defclass <m31-failing-exporter> ()
+(defclass m31-failing-exporter ()
   ((init-called-p :initform nil :accessor %m31-failing-init-p)))
 
-(defmethod initialize-telemetry-exporter ((exporter <m31-failing-exporter>) collector)
+(defmethod initialize-telemetry-exporter ((exporter m31-failing-exporter) collector)
   (declare (ignore collector))
   (setf (%m31-failing-init-p exporter) t)
   exporter)
 
-(defmethod export-telemetry-spans ((exporter <m31-failing-exporter>) spans &key collector)
+(defmethod export-telemetry-spans ((exporter m31-failing-exporter) spans &key collector)
   (declare (ignore exporter spans collector))
   (error "m31 exporter failure"))
 
-(defmethod export-telemetry-metrics ((exporter <m31-failing-exporter>) metrics &key collector)
+(defmethod export-telemetry-metrics ((exporter m31-failing-exporter) metrics &key collector)
   (declare (ignore exporter metrics collector))
   (error "m31 exporter failure"))
 
-(defmethod export-telemetry-logs ((exporter <m31-failing-exporter>) logs &key collector)
+(defmethod export-telemetry-logs ((exporter m31-failing-exporter) logs &key collector)
   (declare (ignore exporter logs collector))
   (error "m31 exporter failure"))
 
-(defmethod telemetry-exporter-health ((exporter <m31-failing-exporter>))
+(defmethod telemetry-exporter-health ((exporter m31-failing-exporter))
   (declare (ignore exporter))
   (list :ok nil :type :m31-failing-exporter))
 
-(defmethod dispose-telemetry-exporter ((exporter <m31-failing-exporter>))
+(defmethod dispose-telemetry-exporter ((exporter m31-failing-exporter))
   (declare (ignore exporter))
   t)
 
-(defclass <m31-mock-transport> (<http-transport>)
+(defclass m31-mock-transport (http-transport)
   ((requests :initform nil :accessor m31-transport-requests)))
 
-(defmethod http-transport-send ((transport <m31-mock-transport>) request)
+(defmethod http-transport-send ((transport m31-mock-transport) request)
   (push request (m31-transport-requests transport))
-  (make-instance '<http-response>
+  (make-instance 'http-response
                  :status 200
                  :headers '(("Content-Type" . "application/json"))
                  :body "{}"
@@ -193,7 +193,7 @@
     (is (null (telemetry-collector-spans collector)))
     (is (null (telemetry-collector-metrics collector)))
     (is (null (telemetry-collector-logs collector))))
-  (let* ((exporter (make-instance '<m31-recording-exporter>))
+  (let* ((exporter (make-instance 'm31-recording-exporter))
          (collector (make-telemetry-collector :exporters (list exporter))))
     (let ((context (make-telemetry-context :correlation-id "export-corr")))
       (with-telemetry-collector (collector)
@@ -224,7 +224,7 @@
         (is (not (getf closed-flush :flushed-p)))
         (is (eq :collector-closed (getf closed-flush :reason))))))
   (let* ((collector (make-telemetry-collector
-                     :exporters (list (make-instance '<m31-failing-exporter>)))))
+                     :exporters (list (make-instance 'm31-failing-exporter)))))
     (with-telemetry-collector (collector)
       (record-telemetry-metric
        (make-telemetry-metric :name "failure.metric" :value 1)))
@@ -274,9 +274,9 @@
     (multiple-value-bind (response request-context)
         (gateway-complete gateway (make-test-request :model "m" :content "hello")
                           :provider-id :m31)
-      (is (typep response '<completion-response>))
+      (is (typep response 'completion-response))
       (is (string= "hello" (message-content (completion-response-message response))))
-      (is (typep request-context '<model-request-context>))
+      (is (typep request-context 'model-request-context))
       (is (equal '(:first :second) (reverse order)))
       (is (eq :m31 (request-context-selected-provider request-context)))
       (is (string= "m" (request-context-selected-model request-context)))
@@ -322,8 +322,8 @@
       (is (eq :m31 (getf resolved :provider-id)))
       (is (eq provider (getf resolved :provider)))
       (is (null (getf resolved :route-p)))
-      (is (typep (getf resolved :capability) '<model-capability>)))
-    (is (typep (gateway-pricing gateway :m31 "m") '<model-pricing>))
+      (is (typep (getf resolved :capability) 'model-capability)))
+    (is (typep (gateway-pricing gateway :m31 "m") 'model-pricing))
     (gateway-close gateway)
     (is (eq :closed (gateway-state gateway)))
     (signals model-gateway-error
@@ -482,12 +482,12 @@
         (gateway-stream gateway
                         (make-test-request :model "m" :content "stream")
                         :provider-id :stream)
-      (is (typep stream '<llm-stream>))
+      (is (typep stream 'llm-stream))
       (is (eq request-context (gateway-stream-request-context stream)))
       (let ((text (with-output-to-string (out)
                     (loop for event = (llm-stream-next stream)
                           while event
-                          when (typep event '<text-delta>)
+                          when (typep event 'text-delta)
                             do (write-string (text-delta-text event) out)))))
         (is (string= "hello" text)))
       (llm-stream-close stream)
@@ -669,7 +669,7 @@
       (is (= 1 (getf metric :value))))))
 
 (test m31-observability-otlp-telemetry-bridge
-  (let* ((transport (make-instance '<m31-mock-transport>))
+  (let* ((transport (make-instance 'm31-mock-transport))
          (otlp (make-otlp-exporter :endpoint "http://localhost:4318"
                                    :transport transport
                                    :service-name "m31-test"))
@@ -726,7 +726,7 @@
          (runtime (make-runtime :context context :start-managers nil)))
     (unwind-protect
          (progn
-           (is (typep (runtime-model-gateway runtime) '<model-gateway>))
+           (is (typep (runtime-model-gateway runtime) 'model-gateway))
            (is (eq (runtime-model-gateway runtime) (context-model-gateway context)))
            (is (getf (getf (runtime-diagnostics runtime) :model-gateway) :ok))
            (is (getf (getf (runtime-effective-config runtime) :model-gateway) :ok)))

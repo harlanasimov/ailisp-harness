@@ -18,7 +18,7 @@
    #:invalid-configuration-value
    #:invalid-configuration-reason
    ;; Schema objects
-   #:<config-field>
+   #:config-field
    #:config-field-key
    #:config-field-type
    #:config-field-type-label
@@ -39,7 +39,7 @@
    #:config-field-item-domain
    #:config-field-normalizer
    #:config-field-allow-nil-p
-   #:<config-domain>
+   #:config-domain
    #:config-domain-name
    #:config-domain-description
    #:config-domain-extends
@@ -48,7 +48,7 @@
    #:config-domain-keys
    #:config-schema-domain-keys
    #:config-schema-domain-plists
-   #:<config-schema-registry>
+   #:config-schema-registry
    #:make-config-schema-registry
    #:register-config-domain
    #:config-schema-domain

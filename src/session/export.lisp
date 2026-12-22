@@ -25,7 +25,7 @@
 When METADATA is supplied its keys replace matching keys in the existing metadata
 (other keys are preserved). TITLE sets :TITLE; a NIL or empty title removes it.
 Events are preserved while the session is rematerialized."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (%check-handle-open handle)
   (when metadata-supplied-p
     (%validate-session-metadata metadata))
@@ -70,7 +70,7 @@ Events are preserved while the session is rematerialized."
 
 (defun session-handle-export-data (handle &key cut-sequence)
   "Return a safe transcript export plist for HANDLE preserving event-log provenance."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (multiple-value-bind (selected cut total)
       (%session-export-selected-events handle cut-sequence)
     (let* ((log (make-session-log :events (copy-list selected)))
@@ -153,15 +153,15 @@ Events are preserved while the session is rematerialized."
 
 (defun %markdown-event-body (event)
   (cond
-    ((typep event '<message-event>) (%markdown-message-event event))
-    ((typep event '<tool-call-event>) (%markdown-tool-call-event event))
-    ((typep event '<tool-result-event>) (%markdown-tool-result-event event))
-    ((typep event '<compaction-event>) (%markdown-compaction-event event))
-    ((typep event '<extension-event>) (%markdown-extension-event event))
-    ((typep event '<turn-start-event>)
+    ((typep event 'message-event) (%markdown-message-event event))
+    ((typep event 'tool-call-event) (%markdown-tool-call-event event))
+    ((typep event 'tool-result-event) (%markdown-tool-result-event event))
+    ((typep event 'compaction-event) (%markdown-compaction-event event))
+    ((typep event 'extension-event) (%markdown-extension-event event))
+    ((typep event 'turn-start-event)
      (format nil "### Turn ~A started (event #~D)~%~%"
              (session-event-turn event) (session-event-sequence event)))
-    ((typep event '<turn-end-event>)
+    ((typep event 'turn-end-event)
      (format nil "### Turn ~A ended (event #~D, status=~A, stop=~A)~%~%"
              (session-event-turn event) (session-event-sequence event)
              (turn-end-event-status event) (turn-end-event-stop-reason event)))
@@ -169,7 +169,7 @@ Events are preserved while the session is rematerialized."
 
 (defun session-handle-export-markdown (handle &key cut-sequence)
   "Return a Markdown transcript for HANDLE with sequence-level provenance."
-  (check-type handle <session-handle>)
+  (check-type handle session-handle)
   (multiple-value-bind (selected cut total)
       (%session-export-selected-events handle cut-sequence)
     (let ((metadata (session-handle-metadata handle)))

@@ -2,7 +2,7 @@
 
 ;;; Orchestration message protocol and router
 
-(defclass <orchestration-message> ()
+(defclass orchestration-message ()
   ((id :initarg :id :reader orchestration-message-id)
    (sender :initarg :sender :reader orchestration-message-sender)
    (recipient :initarg :recipient :reader orchestration-message-recipient)
@@ -37,7 +37,7 @@
    :sequence (or sequence (orchestration-message-sequence message))
    :metadata (%copy-data (%orchestration-message-metadata message))))
 
-(defmethod initialize-instance :after ((message <orchestration-message>) &key)
+(defmethod initialize-instance :after ((message orchestration-message) &key)
   (let ((id (orchestration-message-id message))
         (sender (orchestration-message-sender message))
         (recipient (orchestration-message-recipient message))
@@ -81,7 +81,7 @@
 (defun make-orchestration-message (&key id sender recipient kind payload
                                         correlation-id timestamp sequence metadata)
   "Create a validated orchestration message."
-  (make-instance '<orchestration-message>
+  (make-instance 'orchestration-message
                  :id (or id (format nil "message-~A" (gensym "MSG-")))
                  :sender sender
                  :recipient recipient
@@ -96,23 +96,23 @@
 
 (defun orchestration-message-payload (message)
   "Return a fresh copy of MESSAGE's payload."
-  (check-type message <orchestration-message>)
+  (check-type message orchestration-message)
   (%copy-data (%orchestration-message-payload message)))
 
 (defun orchestration-message-metadata (message)
   "Return a fresh copy of MESSAGE's metadata plist."
-  (check-type message <orchestration-message>)
+  (check-type message orchestration-message)
   (copy-list (%orchestration-message-metadata message)))
 
 ;;; Router
 
-(defclass <message-subscription> ()
+(defclass message-subscription ()
   ((id :initarg :id :reader message-subscription-id)
    (pattern :initarg :pattern :reader message-subscription-pattern)
    (handler :initarg :handler :reader message-subscription-handler))
   (:documentation "Subscription binding a message pattern to a handler function."))
 
-(defclass <message-router> ()
+(defclass message-router ()
   ((subscriptions :initform '() :accessor %message-router-subscriptions)
    (history :initform '() :accessor %message-router-history)
    (history-limit :initarg :history-limit :initform 100
@@ -123,23 +123,23 @@
   (:documentation "Thread-safe publish/subscribe router for orchestration messages."))
 
 (defun make-message-router (&key (history-limit 100))
-  "Create a <MESSAGE-ROUTER> retaining at most HISTORY-LIMIT messages."
+  "Create a MESSAGE-ROUTER retaining at most HISTORY-LIMIT messages."
   (unless (and (integerp history-limit) (>= history-limit 0))
     (%message-invalid
      (format nil "Message router history limit must be a non-negative integer, got ~S."
              history-limit)))
-  (make-instance '<message-router> :history-limit history-limit))
+  (make-instance 'message-router :history-limit history-limit))
 
 (defun %message-subscription-by-id (router id)
   (find id (%message-router-subscriptions router)
         :key #'message-subscription-id :test #'equal))
 
 (defun message-router-subscribe (router pattern handler &key id)
-  "Subscribe HANDLER to PATTERN and return its <MESSAGE-SUBSCRIPTION>.
+  "Subscribe HANDLER to PATTERN and return its MESSAGE-SUBSCRIPTION.
 
 PATTERN is :ALL, a recipient/sender/kind identifier, a list of patterns, or
 (:RECIPIENT X)/(:SENDER X)/(:KIND X)."
-  (check-type router <message-router>)
+  (check-type router message-router)
   (when (null pattern)
     (%message-invalid "Message subscription pattern must not be NIL."))
   (let ((callable (%normalize-callable
@@ -151,7 +151,7 @@ PATTERN is :ALL, a recipient/sender/kind identifier, a list of patterns, or
     (let ((subscription-id (or id (format nil "subscription-~A" (gensym "SUB-")))))
       (when (and id (%message-subscription-by-id router id))
         (%message-invalid (format nil "Message subscription id ~S already exists." id)))
-      (let ((subscription (make-instance '<message-subscription>
+      (let ((subscription (make-instance 'message-subscription
                                          :id subscription-id
                                          :pattern pattern
                                          :handler callable)))
@@ -162,9 +162,9 @@ PATTERN is :ALL, a recipient/sender/kind identifier, a list of patterns, or
 
 (defun message-router-unsubscribe (router subscription-or-id)
   "Remove SUBSCRIPTION-OR-ID from ROUTER and return the removed subscription."
-  (check-type router <message-router>)
+  (check-type router message-router)
   (with-lock ((%message-router-lock router))
-    (let* ((id (if (typep subscription-or-id '<message-subscription>)
+    (let* ((id (if (typep subscription-or-id 'message-subscription)
                    (message-subscription-id subscription-or-id)
                    subscription-or-id))
            (subscription (%message-subscription-by-id router id)))
@@ -176,20 +176,20 @@ PATTERN is :ALL, a recipient/sender/kind identifier, a list of patterns, or
 
 (defun message-router-subscriptions (router)
   "Return ROUTER's subscriptions in registration order."
-  (check-type router <message-router>)
+  (check-type router message-router)
   (with-lock ((%message-router-lock router))
     (copy-list (%message-router-subscriptions router))))
 
 (defun message-router-history (router)
   "Return ROUTER's retained messages in chronological order."
-  (check-type router <message-router>)
+  (check-type router message-router)
   (with-lock ((%message-router-lock router))
     (copy-list (%message-router-history router))))
 
 (defun %message-pattern-matches-p (pattern message)
   (cond
     ((eq pattern :all) t)
-    ((typep pattern '<message-subscription>) nil)
+    ((typep pattern 'message-subscription) nil)
     ((and (consp pattern) (member (car pattern) '(:recipient :sender :kind) :test #'eq))
      (let* ((selector (case (car pattern) (:recipient #'orchestration-message-recipient)
                         (:sender #'orchestration-message-sender)
@@ -216,8 +216,8 @@ PATTERN is :ALL, a recipient/sender/kind identifier, a list of patterns, or
 
 Handler errors are isolated into :OK NIL delivery entries with :ERROR-TEXT and
 do not prevent other subscribers from receiving the message."
-  (check-type router <message-router>)
-  (check-type message <orchestration-message>)
+  (check-type router message-router)
+  (check-type message orchestration-message)
   (let (routed matches)
     (with-lock ((%message-router-lock router))
       (incf (%message-router-sequence router))

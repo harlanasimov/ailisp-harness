@@ -62,7 +62,7 @@
                     :reason (format nil "Execution resource ~S exceeded limit ~A."
                                     resource limit))))
 
-(defclass <execution-isolation-plan> ()
+(defclass execution-isolation-plan ()
   ((backend-id :initarg :backend-id
                :reader execution-isolation-plan-backend-id)
    (profile-id :initarg :profile-id
@@ -97,7 +97,7 @@
                                            backend-enforced-limits
                                            service-enforced-limits
                                            enforced-resources isolation)
-  "Create a validated <EXECUTION-ISOLATION-PLAN>."
+  "Create a validated EXECUTION-ISOLATION-PLAN."
   (unless (%valid-id-p backend-id)
     (%execution-invalid-backend "Isolation plan backend-id must be a valid identifier."))
   (when required-isolation-level
@@ -106,7 +106,7 @@
   (dolist (limits (list limits backend-enforced-limits service-enforced-limits))
     (unless (or (null limits) (%proper-plist-p limits))
       (%execution-invalid-backend "Isolation plan limits must be NIL or property lists.")))
-  (make-instance '<execution-isolation-plan>
+  (make-instance 'execution-isolation-plan
                  :backend-id backend-id
                  :profile-id profile-id
                  :required-isolation-level required-isolation-level
@@ -119,7 +119,7 @@
 
 (defun execution-isolation-plan-data (plan)
   "Return a safe plist representation of PLAN."
-  (check-type plan <execution-isolation-plan>)
+  (check-type plan execution-isolation-plan)
   (list :backend-id (execution-isolation-plan-backend-id plan)
         :profile-id (execution-isolation-plan-profile-id plan)
         :required-isolation-level
@@ -145,7 +145,7 @@
 (defgeneric backend-declared-isolation-level (backend)
   (:documentation "Return the RFC-0006 isolation level BACKEND declares (default :L0)."))
 
-(defmethod backend-declared-isolation-level ((backend <execution-backend>))
+(defmethod backend-declared-isolation-level ((backend execution-backend))
   (let* ((capability-value (%backend-capability-value backend :isolation-level))
          (configuration (execution-backend-configuration backend))
          (configured-value (and configuration (getf configuration :isolation-level)))
@@ -156,7 +156,7 @@
 (defgeneric backend-declared-resource-enforcement (backend)
   (:documentation "Return resource keys BACKEND enforces natively, or :ALL."))
 
-(defmethod backend-declared-resource-enforcement ((backend <execution-backend>))
+(defmethod backend-declared-resource-enforcement ((backend execution-backend))
   (let ((value (or (%backend-capability-value backend :enforced-resources)
                    (%backend-capability-value backend :resource-enforcement))))
     (cond
@@ -171,7 +171,7 @@
 (defgeneric backend-enforces-resource-p (backend resource)
   (:documentation "Return true when BACKEND can enforce RESOURCE natively."))
 
-(defmethod backend-enforces-resource-p ((backend <execution-backend>) resource)
+(defmethod backend-enforces-resource-p ((backend execution-backend) resource)
   (let ((declared (backend-declared-resource-enforcement backend)))
     (or (eq declared :all)
         (and (listp declared) (member resource declared :test #'eq)))))
@@ -179,7 +179,7 @@
 (defgeneric backend-isolation-descriptor (backend)
   (:documentation "Return a standardized isolation/quota descriptor plist for BACKEND."))
 
-(defmethod backend-isolation-descriptor ((backend <execution-backend>))
+(defmethod backend-isolation-descriptor ((backend execution-backend))
   (let ((enforced (backend-declared-resource-enforcement backend)))
     (list :isolation-level (backend-declared-isolation-level backend)
           :enforced-resources (if (eq enforced :all) :all (copy-list enforced))
@@ -192,11 +192,11 @@
 (defgeneric backend-supports-isolation-level-p (backend level)
   (:documentation "Return true when BACKEND declares isolation at least as strong as LEVEL."))
 
-(defmethod backend-supports-isolation-level-p ((backend <execution-backend>) level)
+(defmethod backend-supports-isolation-level-p ((backend execution-backend) level)
   (execution-isolation-level-at-least-p
    (backend-declared-isolation-level backend) level))
 
-(defmethod backend-capability-descriptor :around ((backend <execution-backend>))
+(defmethod backend-capability-descriptor :around ((backend execution-backend))
   (let ((base (call-next-method))
         (isolation (backend-isolation-descriptor backend)))
     (append base
@@ -228,13 +228,13 @@
       (t nil))))
 
 (defgeneric prepare-execution-isolation (backend request limits)
-  (:documentation "Build an <EXECUTION-ISOLATION-PLAN> for REQUEST on BACKEND.
+  (:documentation "Build an EXECUTION-ISOLATION-PLAN for REQUEST on BACKEND.
 
 Backends with native isolation/quota support may specialize this method to add
 backend-specific configuration while preserving the split between backend and
 service-enforced limits."))
 
-(defmethod prepare-execution-isolation ((backend <execution-backend>) request limits)
+(defmethod prepare-execution-isolation ((backend execution-backend) request limits)
   (let ((normalized (copy-tree limits))
         (backend-enforced '())
         (service-enforced '())
@@ -264,9 +264,9 @@ Signals EXECUTION-ISOLATION-UNSUPPORTED when the backend cannot meet the
 required isolation level, and EXECUTION-QUOTA-UNSUPPORTED when
 `:REQUIRE-BACKEND-QUOTA-ENFORCEMENT` is set and a requested limit is not
 natively enforced by the backend."
-  (check-type backend <execution-backend>)
-  (check-type request <execution-request>)
-  (check-type plan <execution-isolation-plan>)
+  (check-type backend execution-backend)
+  (check-type request execution-request)
+  (check-type plan execution-isolation-plan)
   (let* ((required (or (execution-isolation-plan-required-isolation-level plan)
                        (execution-required-isolation-level
                         (execution-request-profile request) request)))
@@ -295,13 +295,13 @@ natively enforced by the backend."
     plan))
 
 (defun execution-request-isolation-plan (request)
-  "Return the <EXECUTION-ISOLATION-PLAN> attached to REQUEST metadata, if any."
+  "Return the EXECUTION-ISOLATION-PLAN attached to REQUEST metadata, if any."
   (getf (execution-request-metadata request) :execution-isolation-plan))
 
 (defun execution-request-with-isolation-plan (request plan &key profile security-decision)
   "Return a copy of REQUEST carrying PLAN in metadata for backend enforcement."
-  (check-type request <execution-request>)
-  (check-type plan <execution-isolation-plan>)
+  (check-type request execution-request)
+  (check-type plan execution-isolation-plan)
   (copy-execution-request
    request
    :profile profile

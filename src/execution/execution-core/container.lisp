@@ -11,7 +11,7 @@
   '(:chown :dac-override :fowner :setgid :setuid :net-bind-service)
   "Linux capabilities that may be added only when explicitly requested.")
 
-(defclass <container-profile> ()
+(defclass container-profile ()
   ((id :initarg :id
        :initform :container-profile
        :reader container-profile-id)
@@ -90,7 +90,7 @@
                                     (environment-policy '(:mode :deny))
                                     (timeout 30) privileged (runtime :docker)
                                     metadata)
-  "Create a validated <CONTAINER-PROFILE> without applying runtime policy checks."
+  "Create a validated CONTAINER-PROFILE without applying runtime policy checks."
   (unless (%valid-id-p id)
     (%container-invalid "Container profile id must be a valid identifier."))
   (unless (%non-empty-string-p image)
@@ -129,7 +129,7 @@
     (%container-invalid "Container runtime must be a valid identifier."))
   (unless (or (null metadata) (%proper-plist-p metadata))
     (%container-invalid "Container profile metadata must be NIL or a property list."))
-  (make-instance '<container-profile>
+  (make-instance 'container-profile
                  :id id
                  :image image
                  :image-digest image-digest
@@ -158,7 +158,7 @@
                                           (disk-limit :unchanged)
                                           (timeout :unchanged))
   "Return a copy of PROFILE with optional limit overrides."
-  (check-type profile <container-profile>)
+  (check-type profile container-profile)
   (make-container-profile
    :id (container-profile-id profile)
    :image (container-profile-image profile)
@@ -196,7 +196,7 @@
 
 (defun container-profile-data (profile)
   "Return a safe plist representation of PROFILE."
-  (check-type profile <container-profile>)
+  (check-type profile container-profile)
   (list :id (container-profile-id profile)
         :image (container-profile-image profile)
         :image-digest (container-profile-image-digest profile)
@@ -255,7 +255,7 @@ Signals CONTAINER-SECURITY-VIOLATION when privileged mode, root user,
 writable root filesystem, host/socket mounts, host networking, unsafe
 capabilities, missing seccomp, or mutable image references are used. Returns
 PROFILE on success."
-  (check-type profile <container-profile>)
+  (check-type profile container-profile)
   (let ((id (container-profile-id profile))
         (image (container-profile-image profile))
         (digest (container-profile-image-digest profile)))
@@ -317,7 +317,7 @@ PROFILE on success."
 
 ;;; Container driver protocol
 
-(defclass <container-driver> ()
+(defclass container-driver ()
   ((id :initarg :id
        :initform :container-driver
        :reader container-driver-id)
@@ -337,53 +337,53 @@ PROFILE on success."
 (defgeneric container-driver-available-p (driver)
   (:documentation "Return true when DRIVER can create and run containers."))
 
-(defmethod container-driver-available-p ((driver <container-driver>))
+(defmethod container-driver-available-p ((driver container-driver))
   (declare (ignore driver))
   nil)
 
 (defgeneric container-driver-create (driver profile request)
   (:documentation "Create a container handle for PROFILE and REQUEST."))
 
-(defmethod container-driver-create ((driver <container-driver>) profile request)
+(defmethod container-driver-create ((driver container-driver) profile request)
   (declare (ignore profile request))
   (%container-driver-error driver "Container driver does not implement create."))
 
 (defgeneric container-driver-start (driver handle)
   (:documentation "Start a created container HANDLE."))
 
-(defmethod container-driver-start ((driver <container-driver>) handle)
+(defmethod container-driver-start ((driver container-driver) handle)
   (declare (ignore handle))
   (%container-driver-error driver "Container driver does not implement start."))
 
 (defgeneric container-driver-wait (driver handle &key timeout)
   (:documentation "Wait for HANDLE to finish and return a result plist."))
 
-(defmethod container-driver-wait ((driver <container-driver>) handle &key timeout)
+(defmethod container-driver-wait ((driver container-driver) handle &key timeout)
   (declare (ignore handle timeout))
   (%container-driver-error driver "Container driver does not implement wait."))
 
 (defgeneric container-driver-status (driver handle)
   (:documentation "Return the current container state for HANDLE."))
 
-(defmethod container-driver-status ((driver <container-driver>) handle)
+(defmethod container-driver-status ((driver container-driver) handle)
   (declare (ignore handle))
   (%container-driver-error driver "Container driver does not implement status."))
 
 (defgeneric container-driver-stop (driver handle &key reason)
   (:documentation "Stop a running container HANDLE."))
 
-(defmethod container-driver-stop ((driver <container-driver>) handle &key reason)
+(defmethod container-driver-stop ((driver container-driver) handle &key reason)
   (declare (ignore handle reason))
   (%container-driver-error driver "Container driver does not implement stop."))
 
 (defgeneric container-driver-remove (driver handle)
   (:documentation "Remove a stopped container HANDLE and release its resources."))
 
-(defmethod container-driver-remove ((driver <container-driver>) handle)
+(defmethod container-driver-remove ((driver container-driver) handle)
   (declare (ignore handle))
   (%container-driver-error driver "Container driver does not implement remove."))
 
-(defclass <function-container-driver> (<container-driver>)
+(defclass function-container-driver (container-driver)
   ((availability-function :initarg :availability-function
                           :initform nil
                           :reader %function-container-driver-availability)
@@ -433,7 +433,7 @@ REMOVE-FUNCTION `(lambda (driver handle))`."
       (unless (or (null value) (functionp value))
         (%container-invalid
          (format nil "Container driver ~A hook must be NIL or a function." (car pair))))))
-  (make-instance '<function-container-driver>
+  (make-instance 'function-container-driver
                  :id id
                  :runtime runtime
                  :availability-function availability-function
@@ -444,32 +444,32 @@ REMOVE-FUNCTION `(lambda (driver handle))`."
                  :stop-function stop-function
                  :remove-function remove-function))
 
-(defmethod container-driver-available-p ((driver <function-container-driver>))
+(defmethod container-driver-available-p ((driver function-container-driver))
   (let ((hook (%function-container-driver-availability driver)))
     (if hook (and (funcall hook driver) t) t)))
 
-(defmethod container-driver-create ((driver <function-container-driver>) profile request)
+(defmethod container-driver-create ((driver function-container-driver) profile request)
   (funcall (%function-container-driver-create driver) driver profile request))
 
-(defmethod container-driver-start ((driver <function-container-driver>) handle)
+(defmethod container-driver-start ((driver function-container-driver) handle)
   (funcall (%function-container-driver-start driver) driver handle))
 
-(defmethod container-driver-wait ((driver <function-container-driver>) handle &key timeout)
+(defmethod container-driver-wait ((driver function-container-driver) handle &key timeout)
   (funcall (%function-container-driver-wait driver) driver handle :timeout timeout))
 
-(defmethod container-driver-status ((driver <function-container-driver>) handle)
+(defmethod container-driver-status ((driver function-container-driver) handle)
   (let ((hook (%function-container-driver-status driver)))
     (if hook
         (funcall hook driver handle)
         (%container-driver-error driver "Container driver does not implement status."))))
 
-(defmethod container-driver-stop ((driver <function-container-driver>) handle &key reason)
+(defmethod container-driver-stop ((driver function-container-driver) handle &key reason)
   (let ((hook (%function-container-driver-stop driver)))
     (if hook
         (funcall hook driver handle :reason reason)
         t)))
 
-(defmethod container-driver-remove ((driver <function-container-driver>) handle)
+(defmethod container-driver-remove ((driver function-container-driver) handle)
   (let ((hook (%function-container-driver-remove driver)))
     (if hook
         (funcall hook driver handle)
@@ -494,7 +494,7 @@ REMOVE-FUNCTION `(lambda (driver handle))`."
 
 ;;; Container execution backend
 
-(defclass <container-execution-backend> (<execution-backend>)
+(defclass container-execution-backend (execution-backend)
   ((driver :initarg :driver
            :reader container-execution-backend-driver)
    (profile :initarg :container-profile
@@ -528,15 +528,15 @@ REMOVE-FUNCTION `(lambda (driver handle))`."
                                               (require-digest-p t)
                                               (require-seccomp-p t)
                                               capabilities configuration)
-  "Create a <CONTAINER-EXECUTION-BACKEND>.
+  "Create a CONTAINER-EXECUTION-BACKEND.
 
-DRIVER must be a <CONTAINER-DRIVER> and CONTAINER-PROFILE a
-<CONTAINER-PROFILE>. The backend declares L3 container isolation and native
+DRIVER must be a CONTAINER-DRIVER and CONTAINER-PROFILE a
+CONTAINER-PROFILE. The backend declares L3 container isolation and native
 resource quota enforcement."
-  (unless (typep driver '<container-driver>)
-    (%execution-invalid-backend "Container execution backend requires a <container-driver>."))
-  (unless (typep container-profile '<container-profile>)
-    (%execution-invalid-backend "Container execution backend requires a <container-profile>."))
+  (unless (typep driver 'container-driver)
+    (%execution-invalid-backend "Container execution backend requires a container-driver."))
+  (unless (typep container-profile 'container-profile)
+    (%execution-invalid-backend "Container execution backend requires a container-profile."))
   (let ((declared-capabilities
           (append (list :operations operations
                         :isolation-level :l3
@@ -545,7 +545,7 @@ resource quota enforcement."
                         :artifact-transfer t
                         :enforced-resources (copy-list +container-enforced-resources+))
                   (copy-tree capabilities))))
-    (make-instance '<container-execution-backend>
+    (make-instance 'container-execution-backend
                    :id id
                    :name name
                    :driver driver
@@ -557,7 +557,7 @@ resource quota enforcement."
                    :capabilities declared-capabilities
                    :configuration configuration)))
 
-(defmethod backend-isolation-descriptor ((backend <container-execution-backend>))
+(defmethod backend-isolation-descriptor ((backend container-execution-backend))
   (append (call-next-method)
           (list :container-runtime (container-driver-runtime
                                     (container-execution-backend-driver backend))
@@ -571,7 +571,7 @@ resource quota enforcement."
 
 (defun container-execution-backend-active-containers (backend)
   "Return a snapshot list of active container summaries for BACKEND."
-  (check-type backend <container-execution-backend>)
+  (check-type backend container-execution-backend)
   (let (result)
     (with-lock ((%container-backend-lock backend))
       (dolist (execution-id (%container-backend-active-order backend))
@@ -707,7 +707,7 @@ resource quota enforcement."
                                :container-profile-id (container-profile-id profile))
                          (copy-tree (getf info :metadata)))))))
 
-(defmethod execute ((backend <container-execution-backend>) request)
+(defmethod execute ((backend container-execution-backend) request)
   (let* ((driver (container-execution-backend-driver backend))
          (plan (execution-request-isolation-plan request))
          (limits (if plan
@@ -742,7 +742,7 @@ resource quota enforcement."
         (ignore-errors (container-driver-remove driver handle)))
       (%container-backend-unregister-active backend execution-id))))
 
-(defmethod cancel-execution ((backend <container-execution-backend>) execution-id &key reason)
+(defmethod cancel-execution ((backend container-execution-backend) execution-id &key reason)
   (let* ((driver (container-execution-backend-driver backend))
          (handle (%container-backend-active-handle backend execution-id)))
     (when handle
@@ -756,17 +756,17 @@ resource quota enforcement."
       (container-driver-stop driver handle :reason (or reason "cancelled"))
       t)))
 
-(defmethod terminate-execution ((backend <container-execution-backend>) execution-id &key reason)
+(defmethod terminate-execution ((backend container-execution-backend) execution-id &key reason)
   (cancel-execution backend execution-id :reason (or reason "terminated")))
 
-(defmethod execution-status ((backend <container-execution-backend>) execution-id)
+(defmethod execution-status ((backend container-execution-backend) execution-id)
   (let* ((driver (container-execution-backend-driver backend))
          (handle (%container-backend-active-handle backend execution-id)))
     (if handle
         (container-driver-status driver handle)
         :not-found)))
 
-(defmethod cleanup-execution ((backend <container-execution-backend>) execution-id)
+(defmethod cleanup-execution ((backend container-execution-backend) execution-id)
   (let* ((driver (container-execution-backend-driver backend))
          (handle (%container-backend-unregister-active backend execution-id)))
     (when handle
@@ -780,10 +780,10 @@ resource quota enforcement."
     (dolist (id ids)
       (cleanup-execution backend id))))
 
-(defmethod stop-backend ((backend <container-execution-backend>))
+(defmethod stop-backend ((backend container-execution-backend))
   (%container-backend-cleanup-all backend)
   (call-next-method))
 
-(defmethod dispose-backend ((backend <container-execution-backend>))
+(defmethod dispose-backend ((backend container-execution-backend))
   (%container-backend-cleanup-all backend)
   (call-next-method))

@@ -2,7 +2,7 @@
 
 ;;; Persistent events
 
-(defclass <persistent-event> ()
+(defclass persistent-event ()
   ((event-id :initarg :event-id
              :initform nil
              :accessor persistent-event-id)
@@ -38,7 +38,7 @@
                    :reader persistent-event-correlation-id))
   (:documentation "Append-only event record with aggregate sequence, schema version, payload, and idempotency key."))
 
-(defmethod initialize-instance :after ((event <persistent-event>) &key)
+(defmethod initialize-instance :after ((event persistent-event) &key)
   (when (null (persistent-event-id event))
     (setf (slot-value event 'event-id)
           (format nil "event-~A" (gensym "P-"))))
@@ -75,8 +75,8 @@
 (defun make-persistent-event (&key event-id aggregate-type aggregate-id event-type
                                    (schema-version 1) payload idempotency-key metadata
                                    created-at causation-id correlation-id sequence)
-  "Create a validated <PERSISTENT-EVENT>."
-  (make-instance '<persistent-event>
+  "Create a validated PERSISTENT-EVENT."
+  (make-instance 'persistent-event
                  :event-id event-id
                  :aggregate-type aggregate-type
                  :aggregate-id aggregate-id
@@ -92,7 +92,7 @@
 
 (defun persistent-event-data (event)
   "Return a portable plist representation of EVENT."
-  (check-type event <persistent-event>)
+  (check-type event persistent-event)
   (list :id (persistent-event-id event)
         :aggregate-type (persistent-event-aggregate-type event)
         :aggregate-id (persistent-event-aggregate-id event)
@@ -125,7 +125,7 @@
 
 ;;; Event store protocol
 
-(defclass <event-store> ()
+(defclass event-store ()
   ()
   (:documentation "Append-only event store protocol with per-aggregate contiguous sequences."))
 
@@ -154,7 +154,7 @@ sequence."))
 
 ;;; In-memory event store
 
-(defclass <memory-event-store> (<event-store>)
+(defclass memory-event-store (event-store)
   ((aggregates :initform (make-hash-table :test #'equal)
                :reader %event-store-aggregates)
    (aggregate-order :initform '()
@@ -169,7 +169,7 @@ sequence."))
 
 (defun make-memory-event-store (&key events)
   "Create an in-memory event store, optionally appended with EVENTS."
-  (let ((store (make-instance '<memory-event-store>)))
+  (let ((store (make-instance 'memory-event-store)))
     (dolist (event events store)
       (append-event store event))))
 
@@ -179,8 +179,8 @@ sequence."))
 (defun %event-idempotency-index-key (aggregate-type aggregate-id key)
   (list aggregate-type aggregate-id key))
 
-(defmethod append-event ((store <memory-event-store>) event &key expected-sequence)
-  (check-type event <persistent-event>)
+(defmethod append-event ((store memory-event-store) event &key expected-sequence)
+  (check-type event persistent-event)
   (with-lock ((%event-store-lock store))
     (let* ((event-id (persistent-event-id event))
            (existing-by-id (gethash event-id (%event-store-by-id store)))
@@ -222,7 +222,7 @@ sequence."))
              (setf (gethash idem-key (%event-store-idempotency store)) event))
            event))))))
 
-(defmethod get-event ((store <memory-event-store>) event-id)
+(defmethod get-event ((store memory-event-store) event-id)
   (with-lock ((%event-store-lock store))
     (values (gethash event-id (%event-store-by-id store)))))
 
@@ -239,7 +239,7 @@ sequence."))
        (or (null idempotency-key)
            (equal idempotency-key (persistent-event-idempotency-key event)))))
 
-(defmethod query-events ((store <memory-event-store>)
+(defmethod query-events ((store memory-event-store)
                          &key aggregate-type aggregate-id event-type
                            after-sequence limit idempotency-key)
   (with-lock ((%event-store-lock store))
@@ -254,20 +254,20 @@ sequence."))
             (when remaining (decf remaining)))))
       result)))
 
-(defmethod get-event-position ((store <memory-event-store>) aggregate-type aggregate-id)
+(defmethod get-event-position ((store memory-event-store) aggregate-type aggregate-id)
   (with-lock ((%event-store-lock store))
     (let ((events (gethash (%aggregate-key aggregate-type aggregate-id)
                            (%event-store-aggregates store))))
       (if events (persistent-event-sequence (car (last events))) 0))))
 
-(defmethod replay-events ((store <memory-event-store>) aggregate-id
+(defmethod replay-events ((store memory-event-store) aggregate-id
                           &key aggregate-type from-sequence)
   (query-events store
                 :aggregate-type aggregate-type
                 :aggregate-id aggregate-id
                 :after-sequence (when from-sequence (1- from-sequence))))
 
-(defmethod verify-event-chain ((store <memory-event-store>) aggregate-id
+(defmethod verify-event-chain ((store memory-event-store) aggregate-id
                                &key aggregate-type)
   (with-lock ((%event-store-lock store))
     (let ((events
@@ -313,21 +313,21 @@ sequence."))
       aggregate-id
       (format nil "aggregate-~A" (string-downcase (persistence-digest aggregate-id)))))
 
-(defclass <session-event-store> (<event-store>)
+(defclass session-event-store (event-store)
   ((backend :initarg :backend
             :reader session-event-store-backend)
    (lock :initform (%thread-lock "session-event-store")
          :reader %session-event-store-lock))
-  (:documentation "Event-store adapter over an existing <SESSION-BACKEND>.
+  (:documentation "Event-store adapter over an existing SESSION-BACKEND.
 
 Persistent events are stored as standard `:persistence-event` extension events
 inside normal session logs, preserving session file/format compatibility."))
 
 (defun make-session-event-store (&key backend)
   "Create an event-store adapter over session BACKEND."
-  (unless (typep backend '<session-backend>)
-    (%invalid-config "Session event store requires a <SESSION-BACKEND>."))
-  (make-instance '<session-event-store> :backend backend))
+  (unless (typep backend 'session-backend)
+    (%invalid-config "Session event store requires a SESSION-BACKEND."))
+  (make-instance 'session-event-store :backend backend))
 
 (defun %read-session-events (backend session-id)
   (handler-case
@@ -340,7 +340,7 @@ inside normal session logs, preserving session file/format compatibility."))
 (defun %session-persistence-events (backend session-id)
   (let ((events (%read-session-events backend session-id)))
     (loop for session-event in events
-          for kind = (and (typep session-event '<extension-event>)
+          for kind = (and (typep session-event 'extension-event)
                           (extension-event-kind session-event))
           when (and (eq kind :persistence-event)
                     (equal (extension-event-source session-event) "persistence"))
@@ -383,8 +383,8 @@ inside normal session logs, preserving session file/format compatibility."))
         (when remaining (decf remaining))))
     result))
 
-(defmethod append-event ((store <session-event-store>) event &key expected-sequence)
-  (check-type event <persistent-event>)
+(defmethod append-event ((store session-event-store) event &key expected-sequence)
+  (check-type event persistent-event)
   (with-lock ((%session-event-store-lock store))
     (let* ((backend (session-event-store-backend store))
            (aggregate-type (persistent-event-aggregate-type event))
@@ -430,33 +430,33 @@ inside normal session logs, preserving session file/format compatibility."))
                     event)
                (session-handle-close handle)))))))))
 
-(defmethod get-event ((store <session-event-store>) event-id)
+(defmethod get-event ((store session-event-store) event-id)
   (with-lock ((%session-event-store-lock store))
     (find event-id (%session-adapter-events store)
           :key #'persistent-event-id :test #'equal)))
 
-(defmethod query-events ((store <session-event-store>)
+(defmethod query-events ((store session-event-store)
                          &key aggregate-type aggregate-id event-type
                            after-sequence limit idempotency-key)
   (with-lock ((%session-event-store-lock store))
     (%session-adapter-query store aggregate-type aggregate-id event-type
                             after-sequence limit idempotency-key)))
 
-(defmethod get-event-position ((store <session-event-store>) aggregate-type aggregate-id)
+(defmethod get-event-position ((store session-event-store) aggregate-type aggregate-id)
   (with-lock ((%session-event-store-lock store))
     (let ((events (%session-adapter-events store aggregate-type aggregate-id)))
       (if events
           (reduce #'max events :key #'persistent-event-sequence)
           0))))
 
-(defmethod replay-events ((store <session-event-store>) aggregate-id
+(defmethod replay-events ((store session-event-store) aggregate-id
                           &key aggregate-type from-sequence)
   (query-events store
                 :aggregate-type aggregate-type
                 :aggregate-id aggregate-id
                 :after-sequence (when from-sequence (1- from-sequence))))
 
-(defmethod verify-event-chain ((store <session-event-store>) aggregate-id
+(defmethod verify-event-chain ((store session-event-store) aggregate-id
                                &key aggregate-type)
   (with-lock ((%session-event-store-lock store))
     (let ((events (%session-adapter-events store aggregate-type aggregate-id)))

@@ -5,7 +5,7 @@
 (test example-plugin-publishes-service-while-started
   (let* ((kernel (make-kernel))
          (plugin (make-example-plugin :greeting "Hello, harness.")))
-    (is (typep plugin '<example-plugin>))
+    (is (typep plugin 'example-plugin))
     (is (eq :example (plugin-id plugin)))
     (is (string= "Hello, harness." (example-plugin-greeting plugin)))
     (is (equal '(:greeting "Hello, harness.") (plugin-config plugin)))
@@ -16,7 +16,7 @@
     (is (eq :started (plugin-status plugin)))
     (let ((service (context-get (kernel-context kernel)
                                 +greeting-service-key+)))
-      (is (typep service '<greeting-service>))
+      (is (typep service 'greeting-service))
       (is (string= "Hello, harness." (greeting-message service))))
     (kernel-stop kernel)
     (is (eq :stopped (plugin-status plugin)))

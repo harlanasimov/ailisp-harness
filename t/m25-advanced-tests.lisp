@@ -8,7 +8,7 @@
                             (sandbox-mode :workspace-write)
                             (approval-policy :ask)
                             (allow-network-p t)
-                            (approval-hook (make-instance '<allow-all-approver>))
+                            (approval-hook (make-instance 'allow-all-approver))
                             (additional-roots '())
                             spill-context)
   (let* ((profile
@@ -133,7 +133,7 @@
                   (effective (runtime-effective-config runtime))
                   (diagnostics (runtime-diagnostics runtime))
                   (schema (runtime-config-schema)))
-             (is (typep (runtime-execution runtime) '<advanced-execution>))
+             (is (typep (runtime-execution runtime) 'advanced-execution))
              (is (= 2 (terminal-config-max-sessions (runtime-config-terminal config))))
              (is (= 5 (run-code-config-timeout (runtime-config-run-code config))))
              (is (string= ".worktrees"
@@ -302,7 +302,7 @@
                (setf denied-runtime
                      (m253-make-runtime denied-context workspace
                                         :approval-hook
-                                        (make-instance '<deny-all-approver>)))
+                                        (make-instance 'deny-all-approver)))
                (signals tool-approval-denied
                  (m20-call denied-runtime denied-context :terminal_open
                            '(:mode "pipe"))))
@@ -410,7 +410,7 @@
                (setf denied-runtime
                      (m253-make-runtime denied-context workspace
                                         :approval-hook
-                                        (make-instance '<deny-all-approver>)))
+                                        (make-instance 'deny-all-approver)))
                (signals tool-approval-denied
                  (m20-call denied-runtime denied-context :run_code
                            '(:language "shell" :code "true")))
@@ -606,7 +606,7 @@
                          (m253-make-runtime denied-context workspace
                                             :browser-adapter policy-browser
                                             :approval-hook
-                                            (make-instance '<deny-all-approver>)))
+                                            (make-instance 'deny-all-approver)))
                    (signals tool-approval-denied
                      (m20-call denied-runtime denied-context :browser
                                '(:action "open" :url "https://example.test")))))
@@ -707,7 +707,7 @@
                (setf denied-runtime
                      (m253-make-runtime denied-context workspace
                                         :approval-hook
-                                        (make-instance '<deny-all-approver>)))
+                                        (make-instance 'deny-all-approver)))
                (signals tool-approval-denied
                  (m20-call denied-runtime denied-context :worktree_create
                            '(:name "denied"))))
@@ -778,11 +778,11 @@
                     (result (run-agent agent :max-turns 4))
                     (tool-result
                       (find-if (lambda (event)
-                                 (typep event '<tool-result-event>))
+                                 (typep event 'tool-result-event))
                                (session-log-events log)))
                     (artifact-event
                       (find-if (lambda (event)
-                                 (typep event '<artifact-event>))
+                                 (typep event 'artifact-event))
                                (session-log-events log))))
                (is (eq :completed (agent-run-result-stop-reason result)))
                (is (not (null tool-result)))

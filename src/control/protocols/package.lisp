@@ -11,17 +11,17 @@
                 #:application-service-follow
                 #:application-service-current-cursor)
   (:import-from #:ailh-control
-                #:<control-host>
+                #:control-host
                 #:control-host-auth-token
                 #:+control-protocol-version+)
   (:import-from #:ailh-json
-                #:<json-object>
+                #:json-object
                 #:make-json-object
                 #:json-object-p
                 #:json-object-entries
                 #:json-object-get
                 #:json-object-has-key-p
-                #:<json-array>
+                #:json-array
                 #:make-json-array
                 #:json-array-p
                 #:json-array-items
@@ -36,8 +36,8 @@
   (:import-from #:ailh-transport
                 #:transport-json-key
                 #:transport-json-keyword
-                #:json->transport-data
-                #:transport-data->json
+                #:json-to-transport-data
+                #:transport-data-to-json
                 #:json-rpc-error
                 #:json-rpc-error-code
                 #:json-rpc-error-message
@@ -56,7 +56,7 @@
                 #:+json-rpc-server-error-code+
                 #:+json-rpc-not-found-code+
                 #:+json-rpc-auth-required-code+
-                #:<json-rpc-message>
+                #:json-rpc-message
                 #:json-rpc-message-kind
                 #:json-rpc-message-id
                 #:json-rpc-message-method
@@ -72,7 +72,7 @@
                 #:json-rpc-encode-line
                 #:json-rpc-write-message
                 #:json-rpc-read-message
-                #:<json-rpc-client>
+                #:json-rpc-client
                 #:make-json-rpc-client
                 #:json-rpc-client-notify
                 #:json-rpc-client-request
@@ -113,8 +113,8 @@
    ;; JSON value conversion
    #:protocol-json-key
    #:protocol-json-keyword
-   #:json->protocol-data
-   #:protocol-data->json
+   #:json-to-protocol-data
+   #:protocol-data-to-json
    ;; JSON-RPC 2.0 codec and minimal client
    #:+json-rpc-version+
    #:+json-rpc-parse-error-code+
@@ -125,7 +125,7 @@
    #:+json-rpc-server-error-code+
    #:+json-rpc-not-found-code+
    #:+json-rpc-auth-required-code+
-   #:<json-rpc-message>
+   #:json-rpc-message
    #:json-rpc-message-kind
    #:json-rpc-message-id
    #:json-rpc-message-method
@@ -138,11 +138,11 @@
    #:make-json-rpc-notification
    #:make-json-rpc-result
    #:make-json-rpc-error
-   #:condition->json-rpc-error
+   #:condition-to-json-rpc-error
    #:json-rpc-encode-line
    #:json-rpc-write-message
    #:json-rpc-read-message
-   #:<json-rpc-client>
+   #:json-rpc-client
    #:make-json-rpc-client
    #:json-rpc-client-notify
    #:json-rpc-client-request
@@ -151,7 +151,7 @@
    #:json-rpc-client-notifications
    #:json-rpc-client-clear-notifications
    ;; Control adapter
-   #:<control-adapter>
+   #:control-adapter
    #:make-control-adapter
    #:control-adapter-service
    #:control-adapter-host
@@ -166,12 +166,12 @@
    #:control-adapter-methods
    #:control-method-keyword
    ;; SDK JSON-RPC stdio endpoint
-   #:<sdk-server>
+   #:sdk-server
    #:make-sdk-server
    #:sdk-serve-stream
    #:sdk-handle-line
    ;; ACP stdio server
-   #:<acp-server>
+   #:acp-server
    #:make-acp-server
    #:acp-serve-stream
    #:acp-handle-line

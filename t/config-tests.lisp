@@ -2,10 +2,10 @@
 
 (in-suite :ailh-config)
 
-(defclass <configurable-plugin> (<plugin>)
+(defclass configurable-plugin (plugin)
   ())
 
-(defmethod plugin-config-spec ((plugin <configurable-plugin>))
+(defmethod plugin-config-spec ((plugin configurable-plugin))
   (declare (ignore plugin))
   (list (make-config-spec :greeting :type 'string :default "hello")
         (make-config-spec :retries :type '(integer 0) :default 2)
@@ -13,19 +13,19 @@
         (make-config-spec :mode :type '(member :fast :safe))))
 
 (defun make-configurable-plugin (config)
-  (make-instance '<configurable-plugin> :id :configurable :config config))
+  (make-instance 'configurable-plugin :id :configurable :config config))
 
-(defclass <bad-spec-plugin> (<plugin>)
+(defclass bad-spec-plugin (plugin)
   ())
 
-(defmethod plugin-config-spec ((plugin <bad-spec-plugin>))
+(defmethod plugin-config-spec ((plugin bad-spec-plugin))
   (declare (ignore plugin))
   (list (list :key :ok :bogus t)))
 
-(defclass <bad-default-plugin> (<plugin>)
+(defclass bad-default-plugin (plugin)
   ())
 
-(defmethod plugin-config-spec ((plugin <bad-default-plugin>))
+(defmethod plugin-config-spec ((plugin bad-default-plugin))
   (declare (ignore plugin))
   (list (make-config-spec :count :type 'integer :default "not-an-integer")))
 
@@ -85,6 +85,6 @@
 
 (test config-spec-rejects-malformed-entries
   (signals invalid-plugin-config-spec
-    (make-instance '<bad-spec-plugin> :id :bad-spec))
+    (make-instance 'bad-spec-plugin :id :bad-spec))
   (signals invalid-plugin-config-spec
-    (make-instance '<bad-default-plugin> :id :bad-default)))
+    (make-instance 'bad-default-plugin :id :bad-default)))

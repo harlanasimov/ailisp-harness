@@ -59,7 +59,7 @@
 (defun %latest-skill-catalog-event (target)
   (let ((found nil))
     (dolist (event (%orchestration-log-events target) found)
-      (when (and (typep event '<instruction-event>)
+      (when (and (typep event 'instruction-event)
                  (equal "skill-catalog" (instruction-event-source event)))
         (setf found event)))))
 

@@ -25,7 +25,7 @@
   "Return true when CONDITION represents a model context-window overflow."
   (not (null (context-overflow-kind condition))))
 
-(defclass <context-governor> (<agent-context-controller>)
+(defclass context-governor (context-controller)
   ((token-meter :initarg :token-meter
                 :reader context-governor-token-meter)
    (compaction-policy :initarg :compaction-policy
@@ -44,15 +44,15 @@ overflow recovery, and oversized tool-output spill storage."))
                                    (compaction-policy (make-compaction-policy))
                                    (spill-policy (make-spill-policy))
                                    (content-store (make-memory-content-store)))
-  "Create a validated <CONTEXT-GOVERNOR>."
-  (check-type token-meter <token-meter>)
-  (check-type compaction-policy <compaction-policy>)
-  (check-type spill-policy <spill-policy>)
-  (unless (typep content-store '<content-store>)
+  "Create a validated CONTEXT-GOVERNOR."
+  (check-type token-meter token-meter)
+  (check-type compaction-policy compaction-policy)
+  (check-type spill-policy spill-policy)
+  (unless (typep content-store 'content-store)
     (error 'invalid-content-store
-           :reason (format nil "Content store must be a <CONTENT-STORE>, got ~S."
+           :reason (format nil "Content store must be a CONTENT-STORE, got ~S."
                            content-store)))
-  (make-instance '<context-governor>
+  (make-instance 'context-governor
                  :token-meter token-meter
                  :compaction-policy compaction-policy
                  :spill-policy spill-policy
@@ -62,7 +62,7 @@ overflow recovery, and oversized tool-output spill storage."))
   (values (agent-run-state-current-turn state)
           (agent-run-state-current-step state)))
 
-(defmethod agent-context-prepare-request ((governor <context-governor>)
+(defmethod agent-context-prepare-request ((governor context-governor)
                                           state request)
   (let* ((agent (agent-run-state-agent state))
          (log (agent-event-log agent)))
@@ -80,7 +80,7 @@ overflow recovery, and oversized tool-output spill storage."))
             (request-with-log-messages request log)
             request)))))
 
-(defmethod agent-context-recover-request ((governor <context-governor>)
+(defmethod agent-context-recover-request ((governor context-governor)
                                           state request condition &key attempt)
   (declare (ignore attempt))
   (when (context-overflow-condition-p condition)
@@ -102,7 +102,7 @@ overflow recovery, and oversized tool-output spill storage."))
           (when (compaction-result-compacted-p result)
             (request-with-log-messages request log)))))))
 
-(defmethod agent-context-observe-response ((governor <context-governor>)
+(defmethod agent-context-observe-response ((governor context-governor)
                                            state request response)
   (declare (ignore state))
   (let ((usage (completion-response-usage response)))
@@ -111,7 +111,7 @@ overflow recovery, and oversized tool-output spill storage."))
                                 request usage)))
   nil)
 
-(defmethod agent-context-report ((governor <context-governor>) agent &key request)
+(defmethod agent-context-report ((governor context-governor) agent &key request)
   (let* ((meter (context-governor-token-meter governor))
          (budget (token-meter-budget meter))
          (effective-request
@@ -129,7 +129,7 @@ overflow recovery, and oversized tool-output spill storage."))
          (log (agent-event-log agent))
          (compaction-events
            (loop for event in (session-log-events log)
-                 when (typep event '<compaction-event>)
+                 when (typep event 'compaction-event)
                    collect event))
          (last-compaction (and compaction-events (car (last compaction-events))))
          (policy (context-governor-compaction-policy governor)))
@@ -155,7 +155,7 @@ overflow recovery, and oversized tool-output spill storage."))
                                    :end-sequence (compaction-event-end-sequence last-compaction)
                                    :pruned-count (length (compaction-event-pruned-sequences last-compaction)))))))
 
-(defmethod agent-compact-context ((governor <context-governor>) agent &key reason)
+(defmethod agent-compact-context ((governor context-governor) agent &key reason)
   (let ((log (agent-event-log agent)))
     (let ((result
             (compact-now
@@ -172,7 +172,7 @@ overflow recovery, and oversized tool-output spill storage."))
             :tokens-before (compaction-result-tokens-before result)
             :tokens-after (compaction-result-tokens-after result)))))
 
-(defmethod agent-context-project-tool-output ((governor <context-governor>)
+(defmethod agent-context-project-tool-output ((governor context-governor)
                                               state tool-call-id tool-name observation)
   (declare (ignore state))
   (multiple-value-bind (artifact effective-observation)
@@ -182,4 +182,4 @@ overflow recovery, and oversized tool-output spill storage."))
                          :tool-id tool-name
                          :tool-call-id tool-call-id)
     (list :observation effective-observation
-          :artifact (and artifact (artifact->plist artifact)))))
+          :artifact (and artifact (artifact-to-plist artifact)))))

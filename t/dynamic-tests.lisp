@@ -11,11 +11,11 @@
     (is (eq beta (kernel-register-plugin kernel beta)))
     (is (kernel-running-p kernel))
     (is (eq :registered (plugin-status beta)))
-    (is (equal '(:alpha) (kernel-snapshot-start-order (kernel-snapshot kernel))))
+    (is (equal '(:alpha) (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (eq beta (kernel-start-plugin kernel :beta)))
     (is (eq :started (plugin-status beta)))
     (is (equal '(:alpha :beta)
-               (kernel-snapshot-start-order (kernel-snapshot kernel))))))
+               (kernel-snapshot-start-order (make-kernel-snapshot kernel))))))
 
 (test start-plugin-requires-dependencies-started
   (let* ((kernel (make-kernel))
@@ -70,7 +70,7 @@
     (is (eq consumer (kernel-stop-plugin kernel :consumer)))
     (is (eq provider (kernel-stop-plugin kernel :provider)))
     (is (eq :stopped (plugin-status provider)))
-    (is (null (kernel-snapshot-start-order (kernel-snapshot kernel))))
+    (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (eq provider (kernel-start-plugin kernel :provider)))
     (is (eq :started (plugin-status provider)))))
 
@@ -116,7 +116,7 @@
     (is (eq :unregistered (plugin-status plugin)))
     (is (kernel-running-p kernel))
     (is (not (context-has-p (kernel-context kernel) :alpha/service)))
-    (is (null (kernel-snapshot-start-order (kernel-snapshot kernel))))
+    (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (null (kernel-plugins kernel)))))
 
 (test unload-rejects-required-dependents
@@ -186,7 +186,7 @@
     (is (kernel-running-p kernel))
     (is (eq new (kernel-find-plugin kernel :alpha)))
     (is (equal '(:alpha)
-               (kernel-snapshot-start-order (kernel-snapshot kernel))))
+               (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (eq :started (context-get (kernel-context kernel) :alpha/service)))
     (is (equal '(:registered :initialized :started
                  :stopped :unregistered
@@ -205,7 +205,7 @@
     (is (eq :unregistered (plugin-status old)))
     (is (eq :registered (plugin-status new)))
     (is (not (member :alpha
-                     (kernel-snapshot-start-order (kernel-snapshot kernel)))))))
+                     (kernel-snapshot-start-order (make-kernel-snapshot kernel)))))))
 
 (test replace-validates-new-plugin
   (let* ((kernel (make-kernel))

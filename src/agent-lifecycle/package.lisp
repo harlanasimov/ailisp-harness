@@ -4,7 +4,7 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:compare-versions
-                #:<context>
+                #:context
                 #:make-context
                 #:context-set
                 #:context-get
@@ -15,13 +15,13 @@
                 #:with-lock
                 #:platform-now)
   (:import-from #:ailh-ir
-                #:<tool-call>
+                #:tool-call
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments)
   (:import-from #:ailh-llm
-                #:<message>
+                #:message
                 #:make-message
                 #:message-role
                 #:message-content
@@ -29,7 +29,7 @@
                 #:message-tool-call-id
                 #:message-tool-name)
   (:import-from #:ailh-agent
-                #:<agent>
+                #:agent
                 #:make-agent
                 #:run-agent
                 #:agent-conversation
@@ -44,18 +44,18 @@
                 #:agent-set-pause-check
                 #:agent-cancel
                 #:agent-running-p
-                #:<conversation>
+                #:conversation
                 #:make-conversation
                 #:conversation-messages
                 #:conversation-append-message
                 #:conversation-append-messages
                 #:make-message-event
-                #:<session-log>
+                #:session-log
                 #:make-session-log
                 #:session-log-append
                 #:session-log-events
                 #:session-log-length
-                #:<agent-run-result>
+                #:agent-run-result
                 #:agent-run-result-stop-reason
                 #:agent-run-result-final-message
                 #:agent-run-result-turns
@@ -67,10 +67,10 @@
                 #:make-memory-definition-snapshot-store
                 #:make-memory-state-repository
                 #:make-memory-event-store
-                #:<checkpoint-store>
-                #:<definition-snapshot-store>
-                #:<state-repository>
-                #:<event-store>
+                #:checkpoint-store
+                #:definition-snapshot-store
+                #:state-repository
+                #:event-store
                 #:create-checkpoint
                 #:load-checkpoint
                 #:latest-checkpoint
@@ -143,7 +143,7 @@
    #:agent-lifecycle-recovery-error
    #:agent-lifecycle-recovery-error-reason
    ;; Middleware
-   #:<agent-middleware>
+   #:agent-middleware
    #:make-agent-middleware
    #:agent-middleware-name
    #:agent-middleware-order
@@ -153,15 +153,15 @@
    #:sort-agent-middleware
    #:run-agent-middleware-chain
    ;; Scheduler
-   #:<agent-scheduler>
-   #:<synchronous-agent-scheduler>
+   #:agent-scheduler
+   #:synchronous-agent-scheduler
    #:make-synchronous-agent-scheduler
    #:schedule-agent-task
    #:await-agent-task
    #:cancel-agent-task
    #:run-with-agent-scheduler
    ;; Agent definition
-   #:<agent-definition>
+   #:agent-definition
    #:make-agent-definition
    #:agent-definition-id
    #:agent-definition-name
@@ -184,14 +184,14 @@
    #:agent-definition-from-data
    #:agent-definition-valid-p
    ;; Registry and instances/runs
-   #:<agent-registry>
+   #:agent-registry
    #:make-agent-registry
    #:register-agent-definition
    #:unregister-agent-definition
    #:find-agent-definition
    #:list-agent-definitions
    #:discover-agents
-   #:<agent-instance>
+   #:agent-instance
    #:make-agent-instance
    #:agent-instance-id
    #:agent-instance-definition
@@ -214,7 +214,7 @@
    #:unregister-agent-instance
    #:find-agent-instance
    #:list-agent-instances
-   #:<agent-run>
+   #:agent-run
    #:make-agent-run
    #:agent-run-id
    #:agent-run-agent-id
@@ -247,7 +247,7 @@
    #:find-agent-run
    #:list-agent-runs
    ;; Manager
-   #:<agent-manager>
+   #:agent-manager
    #:make-agent-manager
    #:agent-manager-registry
    #:agent-manager-checkpoint-store

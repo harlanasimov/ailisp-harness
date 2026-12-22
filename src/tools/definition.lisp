@@ -5,8 +5,8 @@
         thereis (eq candidate key)))
 
 (defun tool-definition-find-parameter (definition name)
-  "Return the <TOOL-PARAMETER> named NAME in DEFINITION, or NIL."
-  (check-type definition <tool-definition>)
+  "Return the TOOL-PARAMETER named NAME in DEFINITION, or NIL."
+  (check-type definition tool-definition)
   (find name (tool-definition-parameters definition)
         :key #'tool-parameter-name
         :test #'eq))
@@ -17,7 +17,7 @@
 Unknown and duplicate keys, missing required arguments, and values failing the
 parameter type signal INVALID-TOOL-ARGUMENTS. Defaults are applied and the
 result is ordered by the definition's parameter order."
-  (check-type definition <tool-definition>)
+  (check-type definition tool-definition)
   (flet ((invalid (reason)
            (error 'invalid-tool-arguments
                   :tool-id (tool-definition-id definition)
@@ -60,7 +60,7 @@ result is ordered by the definition's parameter order."
 
 Returns RESULT when valid; signals INVALID-TOOL-OUTPUT fail-closed when the
 type check fails or the validator returns NIL or signals an error."
-  (check-type definition <tool-definition>)
+  (check-type definition tool-definition)
   (flet ((invalid (reason)
            (error 'invalid-tool-output
                   :tool-id (tool-definition-id definition)
@@ -88,7 +88,7 @@ type check fails or the validator returns NIL or signals an error."
   "Validate RESULT and return model-visible content using DEFINITION's projector.
 
 Defaults to returning strings unchanged and formatting other values with ~A."
-  (check-type definition <tool-definition>)
+  (check-type definition tool-definition)
   (validate-tool-output definition result execution-context)
   (let ((projector (tool-definition-content-projector definition)))
     (if projector

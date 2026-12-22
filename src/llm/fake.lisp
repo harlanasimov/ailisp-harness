@@ -1,6 +1,6 @@
 (in-package #:ailh-llm)
 
-(defclass <fake-provider> (<llm-provider>)
+(defclass fake-provider (llm-provider)
   ((responses :initarg :responses
               :initform nil
               :accessor %fake-provider-responses)
@@ -20,10 +20,10 @@ STREAM-RESPONSES. The last behavior repeats after the script is exhausted.
 
 Completion behavior forms:
 - a string: successful assistant text response;
-- a <COMPLETION-RESPONSE>: returned as-is;
+- a COMPLETION-RESPONSE: returned as-is;
 - an error condition: signaled;
 - a plist: :CONTENT, :FINISH-REASON, :USAGE, :MODEL, :DELAY, :TOOL-CALLS
-  (list of <TOOL-CALL> objects or (:ID ... :NAME ... :ARGUMENTS ...) plists),
+  (list of TOOL-CALL objects or (:ID ... :NAME ... :ARGUMENTS ...) plists),
   and either :ERROR (condition or error spec) or
   :KIND/:STATUS/:MESSAGE/:CAUSE/:RETRY-AFTER.
 
@@ -43,7 +43,7 @@ Stream behavior forms:
       (error 'provider-response-error
              :provider-id id
              :message "Fake provider behaviors must not be NIL.")))
-  (make-instance '<fake-provider>
+  (make-instance 'fake-provider
                  :id id
                  :responses (copy-list responses)
                  :stream-responses (copy-list stream-responses)))
@@ -57,12 +57,12 @@ Stream behavior forms:
   "Return recorded calls to PROVIDER in chronological order.
 
 Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
-  (check-type provider <fake-provider>)
+  (check-type provider fake-provider)
   (mapcar #'copy-list (coerce (%fake-provider-calls provider) 'list)))
 
 (defun fake-provider-clear-calls (provider)
   "Clear recorded calls on PROVIDER and return PROVIDER."
-  (check-type provider <fake-provider>)
+  (check-type provider fake-provider)
   (setf (fill-pointer (%fake-provider-calls provider)) 0)
   provider)
 
@@ -146,7 +146,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
 (defun %normalize-usage (provider usage)
   (cond
     ((null usage) nil)
-    ((typep usage '<token-usage>) usage)
+    ((typep usage 'token-usage) usage)
     ((listp usage) (apply #'make-token-usage usage))
     (t
      (error 'provider-response-error
@@ -156,7 +156,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
 
 (defun %normalize-fake-tool-call (provider spec)
   (cond
-    ((typep spec '<tool-call>) spec)
+    ((typep spec 'tool-call) spec)
     ((and (listp spec) spec)
      (make-tool-call :id (getf spec :id)
                      :name (getf spec :name)
@@ -168,7 +168,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
 
 (defun %normalize-fake-content-block (provider spec)
   (cond
-    ((typep spec '<content-block>) spec)
+    ((typep spec 'content-block) spec)
     ((and (listp spec) spec)
      (let ((tag (first spec))
            (body (rest spec)))
@@ -212,7 +212,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
          (:video-block
           (make-video-block
            (mapcar (lambda (frame)
-                     (if (typep frame '<video-frame>)
+                     (if (typep frame 'video-frame)
                          frame
                          (make-video-frame
                           (getf frame :timestamp)
@@ -282,7 +282,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
       :message (make-assistant-message behavior)
       :finish-reason :stop
       :model (completion-request-model request)))
-    ((typep behavior '<completion-response>)
+    ((typep behavior 'completion-response)
      behavior)
     ((and (listp behavior) behavior)
      (%fake-delay provider behavior :delay)
@@ -334,7 +334,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
             :provider-id (provider-id provider)
             :message (format nil "Invalid fake completion behavior ~S." behavior)))))
 
-(defclass <fake-stream> (<llm-stream>)
+(defclass fake-stream (llm-stream)
   ((provider-id :initarg :provider-id
                 :initform nil
                 :reader %fake-stream-provider-id)
@@ -370,7 +370,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
 
 (defun %make-fake-stream (events &key provider-id mid-error after chunk-delay
                                      cancel-after stall-after stall-delay)
-  (make-instance '<fake-stream>
+  (make-instance 'fake-stream
                  :provider-id provider-id
                  :events (coerce events 'vector)
                  :mid-error mid-error
@@ -389,7 +389,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
                (platform-sleep step)
                (decf remaining step)))))
 
-(defmethod llm-stream-next ((stream <fake-stream>))
+(defmethod llm-stream-next ((stream fake-stream))
   (when (or (%fake-stream-closed-p stream)
             (%fake-stream-cancelled-p stream))
     (return-from llm-stream-next nil))
@@ -430,11 +430,11 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
           (setf (%fake-stream-position stream) (1+ position)))
         nil)))
 
-(defmethod llm-stream-close ((stream <fake-stream>))
+(defmethod llm-stream-close ((stream fake-stream))
   (setf (%fake-stream-closed-p stream) t)
   nil)
 
-(defmethod llm-stream-cancel ((stream <fake-stream>))
+(defmethod llm-stream-cancel ((stream fake-stream))
   (setf (%fake-stream-cancelled-p stream) t
         (%fake-stream-closed-p stream) t)
   nil)
@@ -450,7 +450,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
 (defun %normalize-stream-event (provider event)
   (cond
     ((stringp event) (make-text-delta event))
-    ((typep event '<stream-event>) event)
+    ((typep event 'stream-event) event)
     ((and (listp event) event)
      (let ((tag (first event))
            (body (%fake-tagged-plist event)))
@@ -717,16 +717,16 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
             :provider-id (provider-id provider)
             :message (format nil "Invalid fake stream behavior ~S." behavior)))))
 
-(defmethod provider-complete ((provider <fake-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-complete ((provider fake-provider) request)
+  (check-type request completion-request)
   (%record-fake-call provider :complete request)
   (%process-fake-complete-behavior
    provider
    request
    (%pop-fake-behavior provider "completion" 'responses 'last-response)))
 
-(defmethod provider-stream ((provider <fake-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-stream ((provider fake-provider) request)
+  (check-type request completion-request)
   (%record-fake-call provider :stream request)
   (%process-fake-stream-behavior
    provider

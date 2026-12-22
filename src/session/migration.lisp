@@ -5,11 +5,11 @@
 
 (defun encode-session-snapshot (session)
   "Encode SESSION as a legacy version-1 S-expression snapshot datum."
-  (check-type session <session>)
+  (check-type session session)
   (%encode-session-data session))
 
 (defun decode-session-snapshot (form)
-  "Decode a legacy version-1 snapshot datum into a <SESSION>."
+  "Decode a legacy version-1 snapshot datum into a SESSION."
   (%decode-session-data form))
 
 (defun %plist-has-key-p (plist key)
@@ -18,7 +18,7 @@
 
 ;;; Event-session generation model
 
-(defclass <session-generation> ()
+(defclass session-generation ()
   ((id :initarg :id
        :reader session-generation-id)
    (metadata :initarg :metadata
@@ -31,15 +31,15 @@
   (:documentation "Immutable numbered generation of a durable session event log."))
 
 (defun make-session-generation (&key id metadata (number 0) log)
-  "Create a validated <SESSION-GENERATION>."
+  "Create a validated SESSION-GENERATION."
   (%validate-session-id id)
   (%validate-session-metadata metadata)
   (unless (and (integerp number) (>= number 0))
     (error 'invalid-session
            :reason (format nil "Session generation must be a non-negative integer, got ~S."
                            number)))
-  (check-type log <session-log>)
-  (make-instance '<session-generation>
+  (check-type log session-log)
+  (make-instance 'session-generation
                  :id id
                  :metadata (copy-list metadata)
                  :number number
@@ -47,7 +47,7 @@
 
 (defun session-generation-metadata (generation)
   "Return a fresh copy of GENERATION's metadata plist."
-  (check-type generation <session-generation>)
+  (check-type generation session-generation)
   (copy-list (%session-generation-metadata generation)))
 
 (defun %session-generation-payload (id metadata number events-form)
@@ -59,7 +59,7 @@
 
 (defun encode-session-generation (generation &key (checksum-p t))
   "Encode GENERATION as a deterministic version-2 S-expression datum."
-  (check-type generation <session-generation>)
+  (check-type generation session-generation)
   (unless (member checksum-p '(t nil))
     (error 'invalid-session-data
            :reason (format nil "Checksum flag must be T or NIL, got ~S." checksum-p)))
@@ -77,7 +77,7 @@
         (append (list :ailisp-harness-session) payload))))
 
 (defun decode-session-generation (form)
-  "Decode and validate a version-2 <SESSION-GENERATION> datum."
+  "Decode and validate a version-2 SESSION-GENERATION datum."
   (handler-case
       (let ((plist (%require-tag form :ailisp-harness-session "session generation")))
         (unless (eql (getf plist :version) +session-storage-format-version+)
@@ -189,18 +189,18 @@
                                 :condition condition)))))
 
 (defun session-log-from-snapshot (session)
-  "Convert a legacy <SESSION> snapshot into a fresh event log.
+  "Convert a legacy SESSION snapshot into a fresh event log.
 
 The conversion interleaves assistant/tool messages with corresponding model and
 tool steps so derived messages and trace match the snapshot."
-  (check-type session <session>)
+  (check-type session session)
   (let ((log (make-session-log))
         (steps (copy-list (session-steps session)))
         (step-table (make-hash-table :test #'eql)))
     (loop for message in (session-messages session)
           do (case (message-role message)
                (:assistant
-                (when (and steps (typep (first steps) '<model-step>))
+                (when (and steps (typep (first steps) 'model-step))
                   (let* ((step (pop steps))
                          (turn (agent-step-turn step))
                          (number (1+ (gethash turn step-table 0))))
@@ -211,7 +211,7 @@ tool steps so derived messages and trace match the snapshot."
                  log
                  (make-message-event :message message :delivery :normal)))
                (:tool
-                (if (and steps (typep (first steps) '<tool-step>))
+                (if (and steps (typep (first steps) 'tool-step))
                     (let* ((step (pop steps))
                            (turn (agent-step-turn step))
                            (number (1+ (gethash turn step-table 0))))
@@ -230,10 +230,10 @@ tool steps so derived messages and trace match the snapshot."
                     (number (1+ (gethash turn step-table 0))))
                (setf (gethash turn step-table) number)
                (cond
-                 ((typep step '<model-step>)
+                 ((typep step 'model-step)
                   (dolist (event (%snapshot-model-step-events step number))
                     (session-log-append log event)))
-                 ((typep step '<tool-step>)
+                 ((typep step 'tool-step)
                   (dolist (event (%snapshot-tool-step-events step number))
                     (session-log-append log event))))))
     log))

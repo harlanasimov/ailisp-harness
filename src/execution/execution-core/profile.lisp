@@ -16,7 +16,7 @@
       (and (symbolp value) value)
       (and (stringp value) (plusp (length value)))))
 
-(defclass <execution-profile> ()
+(defclass execution-profile ()
   ((id :initarg :id
        :reader execution-profile-id)
    (name :initarg :name
@@ -54,7 +54,7 @@
 Profiles constrain operations; they never grant security authorization or expand
 the capabilities of a backend."))
 
-(defmethod initialize-instance :after ((profile <execution-profile>) &key)
+(defmethod initialize-instance :after ((profile execution-profile) &key)
   (unless (%valid-identifier-p (execution-profile-id profile))
     (%execution-invalid-profile "Execution profile id must be a keyword, symbol, or non-empty string."))
   (let ((name (execution-profile-name profile))
@@ -94,8 +94,8 @@ the capabilities of a backend."))
                                     (allowed-operations :all)
                                     filesystem-policy network-policy process-policy
                                     resource-limits secret-policy audit-policy)
-  "Create a validated <EXECUTION-PROFILE>."
-  (make-instance '<execution-profile>
+  "Create a validated EXECUTION-PROFILE."
+  (make-instance 'execution-profile
                  :id id
                  :name name
                  :version version
@@ -114,8 +114,8 @@ the capabilities of a backend."))
   "Return true when PROFILE permits OPERATION.
 
 NIL PROFILE means no profile-level restriction."
-  (unless (or (null profile) (typep profile '<execution-profile>))
-    (%execution-invalid-profile "Profile must be NIL or an <EXECUTION-PROFILE>."))
+  (unless (or (null profile) (typep profile 'execution-profile))
+    (%execution-invalid-profile "Profile must be NIL or an EXECUTION-PROFILE."))
   (unless (and operation (symbolp operation))
     (%execution-invalid-profile "Operation must be a non-nil symbol."))
   (or (null profile)
@@ -126,7 +126,7 @@ NIL PROFILE means no profile-level restriction."
 (defun execution-profile-data (profile)
   "Return a safe plist representation of PROFILE."
   (when profile
-    (check-type profile <execution-profile>)
+    (check-type profile execution-profile)
     (list :id (execution-profile-id profile)
           :name (execution-profile-name profile)
           :version (execution-profile-version profile)

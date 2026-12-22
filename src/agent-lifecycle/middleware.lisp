@@ -1,6 +1,6 @@
 (in-package #:ailh-agent-lifecycle)
 
-(defclass <agent-middleware> ()
+(defclass agent-middleware ()
   ((name :initarg :name :reader agent-middleware-name)
    (order :initarg :order :initform 0 :reader agent-middleware-order)
    (function :initarg :function :reader agent-middleware-function)
@@ -11,7 +11,7 @@
 FUNCTION accepts (CONTEXT NEXT) where NEXT is a zero-argument continuation."))
 
 (defun make-agent-middleware (&key name function (order 0) metadata)
-  "Create a validated <AGENT-MIDDLEWARE>."
+  "Create a validated AGENT-MIDDLEWARE."
   (unless (and name (symbolp name))
     (error 'invalid-agent-middleware
            :reason (format nil "Middleware name must be a non-nil symbol, got ~S." name)))
@@ -25,21 +25,21 @@ FUNCTION accepts (CONTEXT NEXT) where NEXT is a zero-argument continuation."))
               (and (listp metadata) (evenp (length metadata))))
     (error 'invalid-agent-middleware
            :reason "Middleware metadata must be NIL or a property list."))
-  (make-instance '<agent-middleware>
+  (make-instance 'agent-middleware
                  :name name :order order :function function
                  :metadata (copy-tree metadata)))
 
 (defun normalize-agent-middleware (item)
-  "Coerce ITEM into an <AGENT-MIDDLEWARE>."
+  "Coerce ITEM into an AGENT-MIDDLEWARE."
   (cond
-    ((typep item '<agent-middleware>) item)
+    ((typep item 'agent-middleware) item)
     ((functionp item)
      (make-agent-middleware :name (intern (format nil "MIDDLEWARE-~A" (gensym "M-"))
                                           :keyword)
                             :function item))
     (t
      (error 'invalid-agent-middleware
-            :reason (format nil "Middleware must be an <AGENT-MIDDLEWARE> or function, got ~S."
+            :reason (format nil "Middleware must be an AGENT-MIDDLEWARE or function, got ~S."
                             item)))))
 
 (defun sort-agent-middleware (middlewares)

@@ -2,21 +2,21 @@
 
 ;;; Optional OTLP/HTTP exporter bridge for the generic telemetry collector model
 
-(defclass <otlp-telemetry-exporter> ()
+(defclass otlp-telemetry-exporter ()
   ((exporter :initarg :exporter :reader otlp-telemetry-exporter-exporter))
   (:documentation "Optional telemetry exporter bridge that posts collector spans, metrics, and logs using OTLP/HTTP JSON."))
 
 (defun make-otlp-telemetry-exporter (&rest options &key exporter &allow-other-keys)
-  "Create an <OTLP-TELEMETRY-EXPORTER> wrapping EXPORTER or a new OTLP exporter.
+  "Create an OTLP-TELEMETRY-EXPORTER wrapping EXPORTER or a new OTLP exporter.
 
 When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXPORTER."
   (let* ((otlp-options (copy-list options))
-         (_ (remf otlp-options :exporter))
+         (ignored (remf otlp-options :exporter))
          (effective (or exporter
                         (apply #'make-otlp-exporter otlp-options))))
-    (declare (ignore _))
-    (check-type effective <otlp-exporter>)
-    (make-instance '<otlp-telemetry-exporter> :exporter effective)))
+    (declare (ignore ignored))
+    (check-type effective otlp-exporter)
+    (make-instance 'otlp-telemetry-exporter :exporter effective)))
 
 (defun %otlp-telemetry-universal-time-ns (universal-time)
   (let ((ut (or universal-time 0)))
@@ -87,12 +87,12 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
 
 (defun otlp-telemetry-span-payload (exporter spans)
   "Return an OTLP/HTTP JSON trace payload for collected SPAN plists."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (unless (and (listp spans) (handler-case (progn (length spans) t)
                                (type-error () nil)))
     (%invalid "OTLP telemetry spans must be a proper list."))
   (let ((spans (mapcar (lambda (span)
-                         (if (typep span '<telemetry-span>)
+                         (if (typep span 'telemetry-span)
                              (telemetry-span-data span)
                              span))
                        spans)))
@@ -147,12 +147,12 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
 
 (defun otlp-telemetry-metrics-payload (exporter metrics)
   "Return an OTLP/HTTP JSON metrics payload for collected METRIC plists."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (unless (and (listp metrics) (handler-case (progn (length metrics) t)
                                  (type-error () nil)))
     (%invalid "OTLP telemetry metrics must be a proper list."))
   (let ((metrics (mapcar (lambda (metric)
-                           (if (typep metric '<telemetry-metric>)
+                           (if (typep metric 'telemetry-metric)
                                (telemetry-metric-data metric)
                                metric))
                          metrics)))
@@ -200,12 +200,12 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
 
 (defun otlp-telemetry-logs-payload (exporter logs)
   "Return an OTLP/HTTP JSON log payload for collected telemetry LOG plists."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (unless (and (listp logs) (handler-case (progn (length logs) t)
                               (type-error () nil)))
     (%invalid "OTLP telemetry logs must be a proper list."))
   (let ((logs (mapcar (lambda (record)
-                        (if (typep record '<telemetry-log>)
+                        (if (typep record 'telemetry-log)
                             (telemetry-log-data record)
                             record))
                       logs)))
@@ -253,7 +253,7 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
 
 (defun otlp-export-collected-spans (exporter spans)
   "Export collected telemetry SPAN plists through EXPORTER."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (%otlp-telemetry-export-batches
    (make-otlp-telemetry-exporter :exporter exporter)
    spans #'otlp-telemetry-span-payload
@@ -262,7 +262,7 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
 
 (defun otlp-export-collected-metrics (exporter metrics)
   "Export collected telemetry METRIC plists through EXPORTER."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (%otlp-telemetry-export-batches
    (make-otlp-telemetry-exporter :exporter exporter)
    metrics #'otlp-telemetry-metrics-payload
@@ -271,18 +271,18 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
 
 (defun otlp-export-collected-logs (exporter logs)
   "Export collected telemetry LOG plists through EXPORTER."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (%otlp-telemetry-export-batches
    (make-otlp-telemetry-exporter :exporter exporter)
    logs #'otlp-telemetry-logs-payload
    (%otlp-telemetry-logs-endpoint exporter)
    :logs))
 
-(defmethod initialize-telemetry-exporter ((exporter <otlp-telemetry-exporter>) collector)
+(defmethod initialize-telemetry-exporter ((exporter otlp-telemetry-exporter) collector)
   (declare (ignore collector))
   exporter)
 
-(defmethod export-telemetry-spans ((exporter <otlp-telemetry-exporter>) spans
+(defmethod export-telemetry-spans ((exporter otlp-telemetry-exporter) spans
                                    &key collector)
   (declare (ignore collector))
   (%otlp-telemetry-export-batches
@@ -290,7 +290,7 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
    (otlp-exporter-traces-endpoint (otlp-telemetry-exporter-exporter exporter))
    :traces))
 
-(defmethod export-telemetry-metrics ((exporter <otlp-telemetry-exporter>) metrics
+(defmethod export-telemetry-metrics ((exporter otlp-telemetry-exporter) metrics
                                      &key collector)
   (declare (ignore collector))
   (%otlp-telemetry-export-batches
@@ -298,7 +298,7 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
    (otlp-exporter-metrics-endpoint (otlp-telemetry-exporter-exporter exporter))
    :metrics))
 
-(defmethod export-telemetry-logs ((exporter <otlp-telemetry-exporter>) logs
+(defmethod export-telemetry-logs ((exporter otlp-telemetry-exporter) logs
                                   &key collector)
   (declare (ignore collector))
   (%otlp-telemetry-export-batches
@@ -306,7 +306,7 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
    (%otlp-telemetry-logs-endpoint (otlp-telemetry-exporter-exporter exporter))
    :logs))
 
-(defmethod telemetry-exporter-health ((exporter <otlp-telemetry-exporter>))
+(defmethod telemetry-exporter-health ((exporter otlp-telemetry-exporter))
   (let ((wrapped (otlp-telemetry-exporter-exporter exporter)))
     (list :ok t
           :type :otlp-telemetry-exporter
@@ -315,6 +315,6 @@ When EXPORTER is NIL, remaining OTLP keyword options are passed to MAKE-OTLP-EXP
           :traces-endpoint (otlp-exporter-traces-endpoint wrapped)
           :metrics-endpoint (otlp-exporter-metrics-endpoint wrapped))))
 
-(defmethod dispose-telemetry-exporter ((exporter <otlp-telemetry-exporter>))
+(defmethod dispose-telemetry-exporter ((exporter otlp-telemetry-exporter))
   (declare (ignore exporter))
   t)

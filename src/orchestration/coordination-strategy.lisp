@@ -21,7 +21,7 @@
              description value)))
   (if (stringp value) (copy-seq value) value))
 
-(defclass <coordination-strategy> ()
+(defclass coordination-strategy ()
   ((name :initarg :name :accessor %coordination-strategy-name)
    (kind :initarg :kind :initform :sequential
          :accessor %coordination-strategy-kind)
@@ -29,17 +29,24 @@
            :accessor %coordination-strategy-policy-slot))
   (:documentation "Base RFC-0005 coordination strategy with pluggable plan/dispatch/aggregate phases."))
 
-(defclass <sequential-coordination-strategy> (<coordination-strategy>) ())
-(defclass <parallel-coordination-strategy> (<coordination-strategy>) ())
-(defclass <hierarchical-coordination-strategy> (<coordination-strategy>) ())
-(defclass <supervisor-worker-coordination-strategy> (<coordination-strategy>) ())
-(defclass <debate-review-coordination-strategy> (<coordination-strategy>) ())
-(defclass <blackboard-coordination-strategy> (<coordination-strategy>)
+(defclass sequential-coordination-strategy (coordination-strategy) ()
+  (:documentation "Coordination strategy that runs members sequentially."))
+(defclass parallel-coordination-strategy (coordination-strategy) ()
+  (:documentation "Coordination strategy that runs independent members in parallel."))
+(defclass hierarchical-coordination-strategy (coordination-strategy) ()
+  (:documentation "Coordination strategy that delegates through a hierarchy of roles."))
+(defclass supervisor-worker-coordination-strategy (coordination-strategy) ()
+  (:documentation "Coordination strategy with a supervisor assigning work to workers."))
+(defclass debate-review-coordination-strategy (coordination-strategy) ()
+  (:documentation "Coordination strategy that runs debate and review rounds."))
+(defclass blackboard-coordination-strategy (coordination-strategy)
   ((blackboard :initarg :blackboard :initform nil
-               :reader %blackboard-strategy-blackboard)))
-(defclass <dynamic-coordination-strategy> (<coordination-strategy>) ())
+               :reader %blackboard-strategy-blackboard))
+  (:documentation "Coordination strategy storing shared artifacts on a blackboard."))
+(defclass dynamic-coordination-strategy (coordination-strategy) ()
+  (:documentation "Coordination strategy that selects sub-strategies dynamically."))
 
-(defmethod initialize-instance :after ((strategy <coordination-strategy>) &key)
+(defmethod initialize-instance :after ((strategy coordination-strategy) &key)
   (let ((name (%coordination-strategy-name strategy))
         (kind (%coordination-strategy-kind strategy))
         (policy (%coordination-strategy-policy-slot strategy)))
@@ -58,50 +65,57 @@
 
 (defun coordination-strategy-name (strategy)
   "Return STRATEGY's stable name."
-  (check-type strategy <coordination-strategy>)
+  (check-type strategy coordination-strategy)
   (let ((name (%coordination-strategy-name strategy)))
     (if (stringp name) (copy-seq name) name)))
 
 (defun coordination-strategy-kind (strategy)
   "Return STRATEGY's kind keyword."
-  (check-type strategy <coordination-strategy>)
+  (check-type strategy coordination-strategy)
   (%coordination-strategy-kind strategy))
 
 (defun coordination-strategy-policy (strategy)
   "Return a fresh copy of STRATEGY's policy plist."
-  (check-type strategy <coordination-strategy>)
+  (check-type strategy coordination-strategy)
   (%copy-data (%coordination-strategy-policy-slot strategy)))
 
 (defun make-sequential-coordination-strategy (&key (name :sequential) policy)
-  (make-instance '<sequential-coordination-strategy>
+  "Create a sequential coordination strategy."
+  (make-instance 'sequential-coordination-strategy
                  :name name :kind :sequential :policy policy))
 
 (defun make-parallel-coordination-strategy (&key (name :parallel) policy)
-  (make-instance '<parallel-coordination-strategy>
+  "Create a parallel coordination strategy with bounded CONCURRENCY."
+  (make-instance 'parallel-coordination-strategy
                  :name name :kind :parallel :policy policy))
 
 (defun make-hierarchical-coordination-strategy (&key (name :hierarchical) policy)
-  (make-instance '<hierarchical-coordination-strategy>
+  "Create a hierarchical coordination strategy for a role tree."
+  (make-instance 'hierarchical-coordination-strategy
                  :name name :kind :hierarchical :policy policy))
 
 (defun make-supervisor-worker-coordination-strategy
     (&key (name :supervisor-worker) policy)
-  (make-instance '<supervisor-worker-coordination-strategy>
+  "Create a supervisor-worker coordination strategy."
+  (make-instance 'supervisor-worker-coordination-strategy
                  :name name :kind :supervisor-worker :policy policy))
 
 (defun make-debate-review-coordination-strategy
     (&key (name :debate-review) policy)
-  (make-instance '<debate-review-coordination-strategy>
+  "Create a debate/review coordination strategy with review ROUNDS."
+  (make-instance 'debate-review-coordination-strategy
                  :name name :kind :debate-review :policy policy))
 
 (defun make-blackboard-coordination-strategy
     (&key (name :blackboard) policy blackboard)
-  (make-instance '<blackboard-coordination-strategy>
+  "Create a coordination strategy backed by a shared BLACKBOARD."
+  (make-instance 'blackboard-coordination-strategy
                  :name name :kind :blackboard :policy policy
                  :blackboard blackboard))
 
 (defun make-dynamic-coordination-strategy (&key (name :dynamic) policy)
-  (make-instance '<dynamic-coordination-strategy>
+  "Create a dynamic coordination strategy with the given POLICY."
+  (make-instance 'dynamic-coordination-strategy
                  :name name :kind :dynamic :policy policy))
 
 (defun make-coordination-strategy (kind &rest arguments)
@@ -142,7 +156,7 @@
 (defgeneric coordination-member-data (member)
   (:documentation "Normalize a coordination participant to a member plist."))
 
-(defmethod coordination-member-data ((member <agent-descriptor>))
+(defmethod coordination-member-data ((member agent-descriptor))
   (list :agent-id (agent-descriptor-id member)
         :role :worker
         :allowed-capabilities (agent-descriptor-capabilities member)
@@ -254,7 +268,7 @@
 
 (defun %coordination-normalize-task (task &key (index 1))
   (cond
-    ((typep task '<task-record>)
+    ((typep task 'task-record)
      (list :id (task-id task)
            :title (task-title task)
            :description (task-description task)
@@ -303,7 +317,7 @@
            :metadata nil))
     (t
      (%coordination-invalid
-      (format nil "Coordination task must be a <TASK-RECORD>, plist, or safe data, got ~S."
+      (format nil "Coordination task must be a TASK-RECORD, plist, or safe data, got ~S."
               task)))))
 
 (defun %coordination-task-list (task context)
@@ -317,11 +331,11 @@
              collect (%coordination-normalize-task item :index index)))
       ((null task)
        (%coordination-invalid "Coordination requires a task or :TASKS context."))
-      ((or (typep task '<task-record>) (%coordination-task-plist-p task))
+      ((or (typep task 'task-record) (%coordination-task-plist-p task))
        (list (%coordination-normalize-task task :index 1)))
       ((and (%proper-list-p task) task
             (every (lambda (item)
-                     (or (typep item '<task-record>)
+                     (or (typep item 'task-record)
                          (%coordination-task-plist-p item)))
                    task))
        (loop for item in task
@@ -654,7 +668,7 @@
                      :coordination-role (getf assignment :role)))
          (result
            (cond
-             ((typep value '<agent-result>)
+             ((typep value 'agent-result)
               (validate-agent-result value
                                      :expected-task-id result-task-id
                                      :expected-agent-id agent-id)
@@ -864,8 +878,8 @@
        (format nil "Max concurrency must be a positive integer, got ~S." value)))
     value))
 
-(defmethod initialize-coordination ((strategy <coordination-strategy>) context)
-  (check-type strategy <coordination-strategy>)
+(defmethod initialize-coordination ((strategy coordination-strategy) context)
+  (check-type strategy coordination-strategy)
   (cond
     ((null context)
      (list :strategy-policy (coordination-strategy-policy strategy)
@@ -879,8 +893,8 @@
     (t (%coordination-invalid
         (format nil "Coordination context must be NIL or a plist, got ~S." context)))))
 
-(defmethod collect-coordination-results ((strategy <coordination-strategy>) plan context)
-  (check-type strategy <coordination-strategy>)
+(defmethod collect-coordination-results ((strategy coordination-strategy) plan context)
+  (check-type strategy coordination-strategy)
   (cond
     ((and (%plist-p plan) (%plist-has-key-p plan :results))
      (copy-list (getf plan :results)))
@@ -889,9 +903,9 @@
     ((getf context :results) (copy-list (getf context :results)))
     (t nil)))
 
-(defmethod aggregate-coordination-results ((strategy <coordination-strategy>)
+(defmethod aggregate-coordination-results ((strategy coordination-strategy)
                                           results context)
-  (check-type strategy <coordination-strategy>)
+  (check-type strategy coordination-strategy)
   (let* ((plan (getf context :coordination-plan))
          (override (and (%plist-p plan) (getf plan :aggregation-override)))
          (policy (coordination-strategy-policy strategy))
@@ -908,9 +922,9 @@
                context)))
     (aggregate-results aggregator results effective-context)))
 
-(defmethod finalize-coordination ((strategy <coordination-strategy>) context)
+(defmethod finalize-coordination ((strategy coordination-strategy) context)
   (declare (ignore context))
-  (check-type strategy <coordination-strategy>)
+  (check-type strategy coordination-strategy)
   (list :name (coordination-strategy-name strategy)
         :kind (coordination-strategy-kind strategy)
         :policy (coordination-strategy-policy strategy)

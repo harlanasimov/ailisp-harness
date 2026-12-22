@@ -2,7 +2,7 @@
 
 (defun control-host-diagnostics-report (host &key kernel-id)
   "Return a structured diagnostics report: runtime, capabilities, health, and error codes."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let* ((diagnostics (control-host-diagnostics host :kernel-id kernel-id))
          (config (getf diagnostics :config))
          (issues (getf diagnostics :issues))

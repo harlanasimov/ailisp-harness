@@ -172,10 +172,10 @@
           ((eq kind :agent)
            (let* ((factory (%wv-normalize-factory agent-factory))
                   (agent (funcall factory activity prompt)))
-             (unless (typep agent '<agent>)
+             (unless (typep agent 'agent)
                (error 'invalid-workflow-execution
                       :reason
-                      (format nil "Agent factory for activity ~S returned ~S, not an <AGENT>."
+                      (format nil "Agent factory for activity ~S returned ~S, not an AGENT."
                               (workflow-activity-id activity) agent)))
              (conversation-append-message (agent-conversation agent)
                                           (make-user-message prompt))

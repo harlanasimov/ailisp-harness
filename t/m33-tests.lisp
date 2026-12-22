@@ -260,7 +260,7 @@
              (let ((log-events (session-log-events (session-handle-log reader))))
                (is (= 2 (length log-events)))
                (is (every (lambda (event)
-                            (and (typep event '<extension-event>)
+                            (and (typep event 'extension-event)
                                  (eq :persistence-event (extension-event-kind event))
                                  (equal "persistence" (extension-event-source event))))
                           log-events)))
@@ -488,7 +488,7 @@
         (is (eq :processed (inbox-record-status record))))
       (is (= 1 calls))
       (is (eq :processed (inbox-record-status
-                          (inbox-record inbox "consumer-1" "event-1"))))
+                          (find-inbox-record inbox "consumer-1" "event-1"))))
       (is (= 1 (length (inbox-records inbox :consumer "consumer-1"
                                              :status :processed))))
       (is (eq :received (inbox-record-status
@@ -499,14 +499,14 @@
                               (declare (ignore record))
                               (error "failure"))))
       (is (eq :failed (inbox-record-status
-                       (inbox-record inbox "consumer-2" "event-fail"))))
+                       (find-inbox-record inbox "consumer-2" "event-fail"))))
       (is (equal :recovered
                  (inbox-process-once inbox "consumer-2" "event-fail"
                                      (lambda (record)
                                        (declare (ignore record))
                                        :recovered))))
       (is (eq :processed (inbox-record-status
-                          (inbox-record inbox "consumer-2" "event-fail"))))))
+                          (find-inbox-record inbox "consumer-2" "event-fail"))))))
   ;; Idempotency records: replay, conflict, running/unknown, failure retry.
   (let* ((store (make-memory-idempotency-store))
          (calls 0))
@@ -805,7 +805,7 @@
              (let* ((events (session-log-events (session-handle-log reader)))
                     (results (remove-if-not
                               (lambda (event)
-                                (and (typep event '<tool-result-event>)
+                                (and (typep event 'tool-result-event)
                                      (equal "call-1"
                                             (tool-result-event-tool-call-id event))))
                               events)))
@@ -913,7 +913,7 @@
     (persist-state repository
                    (make-persistent-record
                     :id "state-task" :kind :task
-                    :payload (list :status :in_progress)))
+                    :payload (list :status :in-progress)))
     (let ((manager (make-recovery-manager
                     :runtime-id "runtime-scan"
                     :event-store events

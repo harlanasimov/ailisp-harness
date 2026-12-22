@@ -57,7 +57,7 @@
      (format nil "Process executables must be a list of pathnames, got ~S." values)))
   (mapcar #'%canonical-permission-executable values))
 
-(defclass <tool-permission> ()
+(defclass tool-permission ()
   ((tool-id :initarg :tool-id
             :reader tool-permission-tool-id)
    (filesystem-read-roots :initarg :filesystem-read-roots
@@ -80,7 +80,7 @@
                         :reader tool-permission-requires-approval-p))
   (:documentation "Explicit capability declaration for one tool id.
 
-The declaration is separate from <TOOL-DEFINITION> metadata. All roots and
+The declaration is separate from TOOL-DEFINITION metadata. All roots and
 executables are canonicalized at construction. Empty capability lists deny the
 corresponding filesystem/process capability. RISK-LEVEL :HIGH automatically
 requires approval."))
@@ -88,7 +88,7 @@ requires approval."))
 (defun make-tool-permission (&key tool-id filesystem-read-roots filesystem-write-roots
                                   process-executables process-working-directories
                                   (risk-level :low) requires-approval-p)
-  "Create and validate a <TOOL-PERMISSION> declaration for TOOL-ID.
+  "Create and validate a TOOL-PERMISSION declaration for TOOL-ID.
 
 Filesystem roots and process working directories must be existing absolute
 directories. Process executables must be existing absolute file paths."
@@ -101,7 +101,7 @@ directories. Process executables must be existing absolute file paths."
   (unless (member requires-approval-p '(t nil))
     (%permission-invalid
      (format nil ":REQUIRES-APPROVAL-P must be T or NIL, got ~S." requires-approval-p)))
-  (make-instance '<tool-permission>
+  (make-instance 'tool-permission
                  :tool-id tool-id
                  :filesystem-read-roots
                  (%canonical-permission-directories "Filesystem read"

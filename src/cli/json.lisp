@@ -3,7 +3,7 @@
 ;;; Stable JSON/NDJSON serialization helpers
 
 (defun %cli-json-key (key)
-  (json-key->string key))
+  (json-key-to-string key))
 
 (defun %cli-json-plist-p (value)
   (and (consp value)
@@ -12,7 +12,7 @@
 
 (defun cli-json-value (value)
   "Convert Lisp control/CLI data VALUE into an encoder-friendly JSON value."
-  (lisp-value->json value
+  (lisp-value-to-json value
                     :key-function #'%cli-json-key
                     :plist-predicate #'%cli-json-plist-p
                     :true-value t

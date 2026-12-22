@@ -1,6 +1,6 @@
 (in-package #:ailh-kernel)
 
-(defclass <plugin> ()
+(defclass plugin ()
   ((id :initarg :id
        :reader plugin-id)
    (name :initarg :name
@@ -40,7 +40,7 @@ Subclasses specialize PLUGIN-CONFIG-SPEC, PLUGIN-INITIALIZE, PLUGIN-START,
 and PLUGIN-STOP as needed. Lifecycle status is managed exclusively by the
 kernel."))
 
-(defmethod initialize-instance :after ((plugin <plugin>) &key)
+(defmethod initialize-instance :after ((plugin plugin) &key)
   (let ((id (plugin-id plugin))
         (version (plugin-version plugin)))
     (check-type id (and symbol (not null)))
@@ -75,17 +75,17 @@ kernel."))
         (%validate-plugin-config plugin (%plugin-config plugin)))
   (%validate-plugin-version-requirements plugin))
 
-(defmethod plugin-name ((plugin <plugin>))
+(defmethod plugin-name ((plugin plugin))
   "Return the human-readable name of PLUGIN, defaulting to its id string."
   (let ((name (when (slot-boundp plugin 'name)
                 (%plugin-name plugin))))
     (or name (symbol-name (plugin-id plugin)))))
 
-(defmethod plugin-config ((plugin <plugin>))
+(defmethod plugin-config ((plugin plugin))
   "Return a copy of the validated configuration plist of PLUGIN."
   (copy-list (%plugin-config plugin)))
 
-(defmethod plugin-config-spec ((plugin <plugin>))
+(defmethod plugin-config-spec ((plugin plugin))
   (declare (ignore plugin))
   nil)
 
@@ -94,7 +94,7 @@ kernel."))
 
 If KEY is absent and DEFAULT was supplied, return DEFAULT. Otherwise signal
 MISSING-PLUGIN-CONFIG-KEY."
-  (check-type plugin <plugin>)
+  (check-type plugin plugin)
   (check-type key (and symbol (not null)))
   (let ((config (plugin-config plugin)))
     (loop for (candidate value) on config by #'cddr
@@ -104,38 +104,38 @@ MISSING-PLUGIN-CONFIG-KEY."
         default
         (error 'missing-plugin-config-key :plugin plugin :key key))))
 
-(defmethod plugin-initialize ((plugin <plugin>) context)
+(defmethod plugin-initialize ((plugin plugin) context)
   (declare (ignore context))
   plugin)
 
-(defmethod plugin-start ((plugin <plugin>) context)
+(defmethod plugin-start ((plugin plugin) context)
   (declare (ignore context))
   plugin)
 
-(defmethod plugin-stop ((plugin <plugin>) context)
+(defmethod plugin-stop ((plugin plugin) context)
   (declare (ignore context))
   plugin)
 
-(defmethod plugin-resolve ((plugin <plugin>) resolver)
+(defmethod plugin-resolve ((plugin plugin) resolver)
   (declare (ignore resolver))
   t)
 
-(defmethod plugin-install-resources ((plugin <plugin>) context)
+(defmethod plugin-install-resources ((plugin plugin) context)
   (declare (ignore context))
   plugin)
 
-(defmethod plugin-dispose ((plugin <plugin>) context)
+(defmethod plugin-dispose ((plugin plugin) context)
   (declare (ignore context))
   plugin)
 
-(defmethod plugin-health ((plugin <plugin>) context)
+(defmethod plugin-health ((plugin plugin) context)
   (declare (ignore plugin context))
   :healthy)
 
-(defmethod plugin-migrate ((plugin <plugin>) from-version context)
+(defmethod plugin-migrate ((plugin plugin) from-version context)
   (declare (ignore plugin from-version context))
   t)
 
-(defmethod plugin-upgrade-instance ((plugin <plugin>) from-version context)
+(defmethod plugin-upgrade-instance ((plugin plugin) from-version context)
   (plugin-migrate plugin from-version context)
   plugin)

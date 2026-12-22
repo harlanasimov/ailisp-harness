@@ -32,7 +32,7 @@
     ((consp value) (cons (%copy-data (car value)) (%copy-data (cdr value))))
     (t value)))
 
-(defclass <agent-definition> ()
+(defclass agent-definition ()
   ((id :initarg :id :reader agent-definition-id)
    (name :initarg :name :reader agent-definition-name)
    (version :initarg :version :initform +ailisp-harness-version+ :reader agent-definition-version)
@@ -66,7 +66,7 @@ Instances are configured by definitions but retain separate runtime state."))
 
 (defun agent-definition-data (definition)
   "Return a portable plist representation of DEFINITION."
-  (check-type definition <agent-definition>)
+  (check-type definition agent-definition)
   (list :id (agent-definition-id definition)
         :name (agent-definition-name definition)
         :version (agent-definition-version definition)
@@ -91,7 +91,7 @@ Instances are configured by definitions but retain separate runtime state."))
     (remf data :middleware)
     data))
 
-(defmethod initialize-instance :after ((definition <agent-definition>) &key)
+(defmethod initialize-instance :after ((definition agent-definition) &key)
   (let ((id (agent-definition-id definition))
         (name (agent-definition-name definition))
         (version (agent-definition-version definition))
@@ -139,9 +139,9 @@ Instances are configured by definitions but retain separate runtime state."))
         (error 'invalid-agent-definition
                :reason (format nil "Definition ~A must be NIL or a list." (cdr entry)))))
     (unless (or (null middleware)
-                (every (lambda (item) (typep item '<agent-middleware>)) middleware))
+                (every (lambda (item) (typep item 'agent-middleware)) middleware))
       (error 'invalid-agent-definition
-             :reason "Definition middleware must be NIL or a list of <AGENT-MIDDLEWARE>."))
+             :reason "Definition middleware must be NIL or a list of AGENT-MIDDLEWARE."))
     (setf (slot-value definition 'model-policy) (%copy-data model-policy)
           (slot-value definition 'tools) (%copy-data tools)
           (slot-value definition 'skills) (%copy-data skills)
@@ -160,8 +160,8 @@ Instances are configured by definitions but retain separate runtime state."))
                                    model-policy tools skills capabilities
                                    supported-tasks context-policy execution-policy
                                    handoff-policy middleware metadata content-hash)
-  "Create an immutable, versioned <AGENT-DEFINITION>."
-  (make-instance '<agent-definition>
+  "Create an immutable, versioned AGENT-DEFINITION."
+  (make-instance 'agent-definition
                  :id id :name name :version version :description description
                  :instructions instructions :model-policy model-policy
                  :tools tools :skills skills :capabilities capabilities
@@ -172,12 +172,12 @@ Instances are configured by definitions but retain separate runtime state."))
 
 (defun agent-definition-snapshot-id (definition)
   "Return the deterministic definition snapshot id for DEFINITION."
-  (check-type definition <agent-definition>)
+  (check-type definition agent-definition)
   (format nil "agent-definition-~A" (agent-definition-content-hash definition)))
 
 (defun agent-definition-valid-p (definition)
-  "Return T when DEFINITION is a structurally valid <AGENT-DEFINITION>."
-  (and (typep definition '<agent-definition>)
+  "Return T when DEFINITION is a structurally valid AGENT-DEFINITION."
+  (and (typep definition 'agent-definition)
        (handler-case
            (and (stringp (agent-definition-content-hash definition))
                 (string= (agent-definition-content-hash definition)
@@ -185,7 +185,7 @@ Instances are configured by definitions but retain separate runtime state."))
          (error () nil))))
 
 (defun agent-definition-from-data (data)
-  "Reconstruct an <AGENT-DEFINITION> from portable plist DATA."
+  "Reconstruct an AGENT-DEFINITION from portable plist DATA."
   (unless (%proper-plist-p data)
     (error 'invalid-agent-definition
            :reason "Agent definition data must be a property list."))

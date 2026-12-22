@@ -176,7 +176,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ./scripts/check.sh              # Full quality gate
 ```
 
-当前基线：`./scripts/check.sh` 通过，零编译器警告，9761 项 FiveAM 检查（9759 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（66.5%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查、64 项仓库合规检查、682 项 M32 执行/安全检查、342 项 M33 持久化/恢复检查、203 项 M34 智能体运行时/插件生命周期检查，以及 782 项 M35 编排/版本化工作流检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
+当前基线：`./scripts/check.sh` 通过，零编译器警告，9762 项 FiveAM 检查（9760 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（66.5%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查、65 项仓库合规检查、682 项 M32 执行/安全检查、342 项 M33 持久化/恢复检查、203 项 M34 智能体运行时/插件生命周期检查，以及 782 项 M35 编排/版本化工作流检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
 
 当面向用户的 CLI、配置档案、脚本、工作流或文档行为发生变化时，请同步更新 `README.md` 与 `README.zh.md`。
 
@@ -209,6 +209,7 @@ ailisp-harness/
 | 文档 | 内容 |
 | --- | --- |
 | [开发指南](docs/developer-guide.md) | 仓库结构、架构边界、开发流程、测试与提交检查清单 |
+| [命名例外](docs/naming-exceptions.md) | 已记录的 RFC-0000 命名例外：线协议标识符、生成访问器与内部前缀 |
 | [贡献指南](CONTRIBUTING.md) | 贡献流程、编码规范、验证门禁与许可条款 |
 | [变更日志](CHANGELOG.md) | 重要项目变更与发布历史 |
 | [用户指南](docs/user-guide.md) | CLI、配置档案参考、Lisp API、工作流、限制 |

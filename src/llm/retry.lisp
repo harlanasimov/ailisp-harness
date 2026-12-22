@@ -1,6 +1,6 @@
 (in-package #:ailh-llm)
 
-(defclass <retry-policy> ()
+(defclass retry-policy ()
   ((max-attempts :initarg :max-attempts
                  :reader retry-policy-max-attempts)
    (base-delay :initarg :base-delay
@@ -12,7 +12,7 @@
   (:documentation "Deterministic exponential backoff policy for retryable provider errors."))
 
 (defun make-retry-policy (&key (max-attempts 3) (base-delay 0.1) (max-delay 5.0) (multiplier 2.0))
-  "Create and validate a <RETRY-POLICY>.
+  "Create and validate a RETRY-POLICY.
 
 MAX-ATTEMPTS is the total number of attempts (including the first) and must be
 a positive integer. BASE-DELAY and MAX-DELAY are non-negative seconds.
@@ -27,7 +27,7 @@ MULTIPLIER must be a real >= 1."
       (invalid (format nil "Max delay must be a non-negative real, got ~S." max-delay)))
     (unless (and (realp multiplier) (>= multiplier 1))
       (invalid (format nil "Multiplier must be a real >= 1, got ~S." multiplier))))
-  (make-instance '<retry-policy>
+  (make-instance 'retry-policy
                  :max-attempts max-attempts
                  :base-delay base-delay
                  :max-delay max-delay
@@ -35,7 +35,7 @@ MULTIPLIER must be a real >= 1."
 
 (defun retry-policy-delay (policy attempt)
   "Return the backoff delay in seconds after failed ATTEMPT (1-based)."
-  (check-type policy <retry-policy>)
+  (check-type policy retry-policy)
   (unless (and (integerp attempt) (>= attempt 1))
     (error 'invalid-retry-policy
            :reason (format nil "Attempt must be a positive integer, got ~S." attempt)))
@@ -75,7 +75,7 @@ with (condition attempt delay) before sleeping. Non-provider errors are mapped
 to PROVIDER-UNEXPECTED-ERROR."
   (check-type provider-id (and symbol (not null)))
   (check-type operation function)
-  (check-type policy <retry-policy>)
+  (check-type policy retry-policy)
   (check-type timeout (or null (real (0))))
   (check-type sleep-function (or null function))
   (check-type on-retry (or null function))

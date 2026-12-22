@@ -1,6 +1,6 @@
 (in-package #:ailh-llm-providers)
 
-(defclass <openai-compatible-provider> (<http-llm-provider>)
+(defclass openai-compatible-provider (http-llm-provider)
   ((include-stream-usage-p :initarg :include-stream-usage-p
                            :initform t
                            :reader %openai-provider-include-stream-usage-p)
@@ -9,23 +9,23 @@
                      :reader %openai-provider-reasoning-effort))
   (:documentation "OpenAI-compatible chat completions HTTP/SSE provider adapter."))
 
-(defmethod initialize-instance :after ((provider <openai-compatible-provider>) &key)
+(defmethod initialize-instance :after ((provider openai-compatible-provider) &key)
   (unless (member (%openai-provider-include-stream-usage-p provider) '(t nil))
     (error 'invalid-provider-config
            :reason "OpenAI-compatible include-stream-usage must be T or NIL."))
   (let ((effort (%normalize-reasoning-effort (%openai-provider-reasoning-effort provider))))
     (setf (slot-value provider 'reasoning-effort) effort)))
 
-(defmethod %provider-kind ((provider <openai-compatible-provider>))
+(defmethod %provider-kind ((provider openai-compatible-provider))
   (declare (ignore provider))
   :openai-compatible)
 
-(defmethod provider-adapter-features ((provider <openai-compatible-provider>))
+(defmethod provider-adapter-features ((provider openai-compatible-provider))
   (if (%openai-provider-reasoning-effort provider)
       (append (call-next-method) (list :reasoning-effort))
       (call-next-method)))
 
-(defmethod provider-config-summary ((provider <openai-compatible-provider>))
+(defmethod provider-config-summary ((provider openai-compatible-provider))
   (let ((effort (%openai-provider-reasoning-effort provider)))
     (append (call-next-method)
             (list :reasoning-effort (when effort
@@ -57,7 +57,7 @@
 
 BASE-URL, ENDPOINT, and MODEL are explicit configuration. Credentials are
 always resolved from a credential reference, never from raw secret strings."
-  (make-instance '<openai-compatible-provider>
+  (make-instance 'openai-compatible-provider
                  :id id
                  :base-url base-url
                  :endpoint endpoint
@@ -86,7 +86,7 @@ always resolved from a credential reference, never from raw secret strings."
          (cons "function"
                (make-json-object
                 (list (cons "name" (string-downcase (symbol-name (tool-call-name call))))
-                      (cons "arguments" (json-encode (%tool-arguments->json
+                      (cons "arguments" (json-encode (%tool-arguments-to-json
                                                       (tool-call-arguments call))))))))))
 
 (defun %openai-text-part (text)
@@ -171,10 +171,10 @@ always resolved from a credential reference, never from raw secret strings."
 (defun %openai-textual-block-part (block)
   (%openai-text-part
    (cond
-     ((or (typep block '<refusal-block>)
-          (typep block '<untrusted-text-block>))
+     ((or (typep block 'refusal-block)
+          (typep block 'untrusted-text-block))
       (content-block-text block))
-     ((typep block '<json-block>)
+     ((typep block 'json-block)
       (%json-block-wire-text block))
      (t (content-block-text block)))))
 
@@ -184,24 +184,24 @@ always resolved from a credential reference, never from raw secret strings."
     (if blocks
         (let ((parts '())
               (has-text-block
-                (some (lambda (block) (typep block '<text-block>)) blocks)))
+                (some (lambda (block) (typep block 'text-block)) blocks)))
           (when (and (plusp (length text)) (not has-text-block))
             (push (%openai-text-part text) parts))
           (dolist (block blocks)
             (cond
-              ((typep block '<text-block>)
+              ((typep block 'text-block)
                (push (%openai-text-part (text-block-text block)) parts))
-              ((typep block '<image-block>)
+              ((typep block 'image-block)
                (push (%openai-image-part block) parts))
-              ((typep block '<file-block>)
+              ((typep block 'file-block)
                (push (%openai-file-part block) parts))
-              ((typep block '<document-block>)
+              ((typep block 'document-block)
                (push (%openai-document-part block) parts))
-              ((typep block '<audio-block>)
+              ((typep block 'audio-block)
                (push (%openai-audio-part provider block) parts))
-              ((or (typep block '<refusal-block>)
-                   (typep block '<untrusted-text-block>)
-                   (typep block '<json-block>))
+              ((or (typep block 'refusal-block)
+                   (typep block 'untrusted-text-block)
+                   (typep block 'json-block))
                (push (%openai-textual-block-part block) parts))
               (t
                (%unsupported-content-block-error provider block))))
@@ -214,16 +214,16 @@ always resolved from a credential reference, never from raw secret strings."
         (with-output-to-string (output)
           (dolist (block blocks)
             (cond
-              ((typep block '<text-block>)
+              ((typep block 'text-block)
                (write-string (text-block-text block) output))
-              ((typep block '<reasoning-block>)
+              ((typep block 'reasoning-block)
                nil)
-              ((typep block '<tool-call-block>)
+              ((typep block 'tool-call-block)
                nil)
-              ((or (typep block '<refusal-block>)
-                   (typep block '<untrusted-text-block>))
+              ((or (typep block 'refusal-block)
+                   (typep block 'untrusted-text-block))
                (write-string (content-block-text block) output))
-              ((typep block '<json-block>)
+              ((typep block 'json-block)
                (write-string (%json-block-wire-text block) output))
               (t
                (%unsupported-content-block-error provider block)))))
@@ -232,7 +232,7 @@ always resolved from a credential reference, never from raw secret strings."
 (defun %openai-assistant-tool-calls (message)
   (or (message-tool-calls message)
       (mapcar #'tool-call-block-tool-call
-              (remove-if-not (lambda (block) (typep block '<tool-call-block>))
+              (remove-if-not (lambda (block) (typep block 'tool-call-block))
                              (message-content-blocks message)))))
 
 (defun %openai-message-json (provider request message)
@@ -594,8 +594,8 @@ always resolved from a credential reference, never from raw secret strings."
                                       :model model
                                       :usage usage)))))))
 
-(defmethod provider-complete ((provider <openai-compatible-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-complete ((provider openai-compatible-provider) request)
+  (check-type request completion-request)
   (%provider-diagnostic-request provider :complete)
   (let* ((secret (%provider-resolve-secret provider))
          (body (%openai-request-body provider request nil))
@@ -611,7 +611,7 @@ always resolved from a credential reference, never from raw secret strings."
 
 ;;; Streaming translation
 
-(defstruct (%openai-tool-state
+(defstruct (openai-tool-state
             (:constructor %make-openai-tool-state
                 (&key openai-index block-index id name-string arguments-string open-p)))
   openai-index
@@ -621,7 +621,7 @@ always resolved from a credential reference, never from raw secret strings."
   (arguments-string "")
   (open-p t))
 
-(defclass <openai-compatible-stream> (<sse-http-stream>)
+(defclass openai-compatible-stream (sse-http-stream)
   ((next-block-index :initform 0
                      :accessor %openai-stream-next-block-index)
   (tool-states :initform (make-hash-table :test #'eql)
@@ -857,7 +857,7 @@ always resolved from a credential reference, never from raw secret strings."
     (%sse-stream-mark-terminal stream)
     events))
 
-(defmethod %sse-dispatch-event ((stream <openai-compatible-stream>) event-name data)
+(defmethod %sse-dispatch-event ((stream openai-compatible-stream) event-name data)
   (declare (ignore event-name))
   (let ((trimmed (string-trim '(#\Space #\Tab #\Newline #\Return) data)))
     (if (string= trimmed "[DONE]")
@@ -891,8 +891,8 @@ always resolved from a credential reference, never from raw secret strings."
                     (setf events (append events (%openai-stream-parse-choice stream choice)))))))
             events)))))
 
-(defmethod provider-stream ((provider <openai-compatible-provider>) request)
-  (check-type request <completion-request>)
+(defmethod provider-stream ((provider openai-compatible-provider) request)
+  (check-type request completion-request)
   (%provider-diagnostic-request provider :stream)
   (let* ((secret (%provider-resolve-secret provider))
          (body (%openai-request-body provider request t))
@@ -910,7 +910,7 @@ always resolved from a credential reference, never from raw secret strings."
                  (error () ""))))
         (ignore-errors (http-stream-close http-stream))
         (error (%map-http-provider-error provider
-                                         (make-instance '<http-response>
+                                         (make-instance 'http-response
                                                         :status status
                                                         :headers headers
                                                         :body response-body
@@ -918,7 +918,7 @@ always resolved from a credential reference, never from raw secret strings."
                                          response-body
                                          :secret secret))))
     (%provider-diagnostic-response provider :stream status)
-    (make-instance '<openai-compatible-stream>
+    (make-instance 'openai-compatible-stream
                    :provider provider
                    :http-stream http-stream
                    :request request

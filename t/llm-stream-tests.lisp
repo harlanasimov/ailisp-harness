@@ -157,11 +157,11 @@
            (text (second blocks))
            (tool (third blocks)))
       (is (= 3 (length blocks)))
-      (is (typep reasoning '<reasoning-block>))
+      (is (typep reasoning 'reasoning-block))
       (is (string= "think" (reasoning-block-text reasoning)))
-      (is (typep text '<text-block>))
+      (is (typep text 'text-block))
       (is (string= "Hello" (text-block-text text)))
-      (is (typep tool '<tool-call-block>))
+      (is (typep tool 'tool-call-block))
       (let ((call (tool-call-block-tool-call tool)))
         (is (string= "c1" (tool-call-id call)))
         (is (eq :echo (tool-call-name call)))
@@ -285,8 +285,8 @@
          (legacy-stream (provider-stream legacy-provider (make-test-request)))
          (legacy-events (nth-value 3 (collect-llm-stream legacy-stream))))
     (is (= 2 (length legacy-events)))
-    (is (typep (first legacy-events) '<text-delta>))
-    (is (typep (second legacy-events) '<stream-finish>)))
+    (is (typep (first legacy-events) 'text-delta))
+    (is (typep (second legacy-events) 'stream-finish)))
   (let* ((provider (make-fake-provider :id :fake :stream-responses (list "streamed")))
          (stream (provider-stream-v2 provider (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream))
@@ -314,7 +314,7 @@
     (is (equal '(:block-start :text-delta :text-delta :block-end
                  :usage :stream-finish)
                (mapcar #'stream-event-kind events)))
-    (let ((usage-event (find-if (lambda (event) (typep event '<usage-event>))
+    (let ((usage-event (find-if (lambda (event) (typep event 'usage-event))
                                 events)))
       (is (not (null usage-event)))
       (is (= 3 (token-usage-total-tokens (usage-event-usage usage-event)))))
@@ -510,7 +510,7 @@
             :stream-responses
             (list (list :deltas (list "a" "b") :cancel-after 1))))
          (stream (provider-stream provider (make-test-request))))
-    (is (typep (llm-stream-next stream) '<text-delta>))
+    (is (typep (llm-stream-next stream) 'text-delta))
     (handler-case
         (progn
           (llm-stream-next stream)
@@ -696,17 +696,17 @@
   (list (content-block-kind block)
         (content-block-text block)
         (cond
-          ((typep block '<image-block>)
+          ((typep block 'image-block)
            (list (image-block-uri block)
                  (image-block-media-type block)
                  (image-block-alt-text block)))
-          ((typep block '<file-block>)
+          ((typep block 'file-block)
            (list (file-block-uri block)
                  (file-block-media-type block)
                  (file-block-name block)
                  (file-block-size block)
                  (file-block-digest block)))
-          ((typep block '<tool-call-block>)
+          ((typep block 'tool-call-block)
            (stream-test-call-signature (tool-call-block-tool-call block)))
           (t nil))))
 
@@ -947,7 +947,7 @@
       (is (string= "echo:hi" (message-content observation))))
     (let* ((stream-events
              (remove-if-not (lambda (event)
-                              (typep event '<assistant-stream-event>))
+                              (typep event 'assistant-stream-event))
                             events))
            (first-attempt-events
              (remove-if-not (lambda (event)
@@ -970,7 +970,7 @@
         (is (= 0.01 (stream-event-elapsed-seconds first)))))
     (let* ((attempt-end
              (find-if (lambda (event)
-                        (and (typep event '<assistant-attempt-end-event>)
+                        (and (typep event 'assistant-attempt-end-event)
                              (eq :ok (assistant-attempt-end-event-status event))))
                       events))
            (response-message
@@ -987,7 +987,7 @@
            (decoded-events (session-log-events roundtripped)))
       (let* ((decoded-stream-events
                (remove-if-not (lambda (event)
-                                (typep event '<assistant-stream-event>))
+                                (typep event 'assistant-stream-event))
                               decoded-events))
              (decoded-kinds
                (mapcar (lambda (event)
@@ -995,7 +995,7 @@
                           (assistant-stream-event-stream-event event)))
                        decoded-stream-events)))
         (is (= (length (remove-if-not (lambda (event)
-                                        (typep event '<assistant-stream-event>))
+                                        (typep event 'assistant-stream-event))
                                       events))
                (length decoded-stream-events)))
         (is (member :reasoning-delta decoded-kinds))
@@ -1008,7 +1008,7 @@
           (is (= 0.01 (stream-event-elapsed-seconds decoded-first)))))
       (let* ((decoded-assistant-message
                (find-if (lambda (event)
-                          (and (typep event '<message-event>)
+                          (and (typep event 'message-event)
                                (eq :assistant
                                    (message-role (message-event-message event)))
                                (string= "calling"
@@ -1059,10 +1059,10 @@
     (is (= 2 (length (fake-provider-calls provider))))
     (let* ((attempts
              (remove-if-not (lambda (event)
-                              (typep event '<assistant-attempt-end-event>))
+                              (typep event 'assistant-attempt-end-event))
                             events))
            (retries
-             (remove-if-not (lambda (event) (typep event '<retry-event>)) events)))
+             (remove-if-not (lambda (event) (typep event 'retry-event)) events)))
       (is (equal '(:error :ok)
                  (mapcar #'assistant-attempt-end-event-status attempts)))
       (let ((condition (assistant-attempt-end-event-condition (first attempts))))
@@ -1079,7 +1079,7 @@
                (decode-session-log (read-from-string (write-to-string encoded)))))
            (decoded-attempt
              (find-if (lambda (event)
-                        (and (typep event '<assistant-attempt-end-event>)
+                        (and (typep event 'assistant-attempt-end-event)
                              (eq :error (assistant-attempt-end-event-status event))))
                       (session-log-events roundtripped)))
            (condition (assistant-attempt-end-event-condition decoded-attempt)))
@@ -1107,20 +1107,20 @@
     (is (null (agent-run-result-final-message result)))
     (is (equal '(:user) (mapcar #'message-role (conversation-messages conversation))))
     (is (some (lambda (event)
-                (and (typep event '<assistant-attempt-end-event>)
+                (and (typep event 'assistant-attempt-end-event)
                      (eq :cancelled (assistant-attempt-end-event-status event))))
               events))
     (is (some (lambda (event)
-                (and (typep event '<step-end-event>)
+                (and (typep event 'step-end-event)
                      (eq :cancelled (step-end-event-status event))))
               events))
-    (let ((turn-end (find-if (lambda (event) (typep event '<turn-end-event>)) events)))
+    (let ((turn-end (find-if (lambda (event) (typep event 'turn-end-event)) events)))
       (is (eq :cancelled (turn-end-event-status turn-end)))
       (is (eq :cancelled (turn-end-event-stop-reason turn-end))))
     (is (some (lambda (event)
-                (and (typep event '<assistant-stream-event>)
+                (and (typep event 'assistant-stream-event)
                      (typep (assistant-stream-event-stream-event event)
-                            '<text-delta>)))
+                            'text-delta)))
               events)))
   (let* ((provider
            (make-fake-provider
@@ -1142,13 +1142,13 @@
          (events (session-log-events (agent-event-log agent))))
     (is (eq :cancelled (agent-run-result-stop-reason result)))
     (is (some (lambda (event)
-                (and (typep event '<assistant-attempt-end-event>)
+                (and (typep event 'assistant-attempt-end-event)
                      (eq :cancelled (assistant-attempt-end-event-status event))))
               events))
     (is (some (lambda (event)
-                (and (typep event '<assistant-stream-event>)
+                (and (typep event 'assistant-stream-event)
                      (typep (assistant-stream-event-stream-event event)
-                            '<stream-finish>)
+                            'stream-finish)
                      (eq :aborted
                          (stream-finish-finish-reason
                           (assistant-stream-event-stream-event event)))))
@@ -1169,7 +1169,7 @@
     (signals invalid-stream-event (run-agent agent))
     (let ((events (session-log-events (agent-event-log agent))))
       (is (some (lambda (event)
-                  (and (typep event '<assistant-attempt-end-event>)
+                  (and (typep event 'assistant-attempt-end-event)
                        (eq :error (assistant-attempt-end-event-status event))
                        (typep (assistant-attempt-end-event-condition event)
                               'invalid-stream-event)))

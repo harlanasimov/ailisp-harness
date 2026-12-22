@@ -2,8 +2,8 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
-                #:<scope>
+                #:context
+                #:scope
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
@@ -15,12 +15,12 @@
                 #:invalid-tool-parameter-reason
                 #:invalid-tool-definition
                 #:invalid-tool-definition-reason
-                #:<tool-call>
+                #:tool-call
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
-                #:<tool-parameter>
+                #:tool-parameter
                 #:make-tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
@@ -28,7 +28,7 @@
                 #:tool-parameter-required-p
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p
-                #:<tool-definition>
+                #:tool-definition
                 #:make-tool-definition
                 #:tool-definition-id
                 #:tool-definition-description
@@ -41,10 +41,10 @@
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p)
   (:import-from #:ailh-security
-                #:<security-manager>
-                #:<security-request>
-                #:<security-principal>
-                #:<policy-decision>
+                #:security-manager
+                #:security-request
+                #:security-principal
+                #:policy-decision
                 #:make-security-manager
                 #:default-security-manager
                 #:make-security-request
@@ -60,8 +60,8 @@
                 #:policy-decision-data
                 #:context-security-manager)
   (:import-from #:ailh-execution-core
-                #:<execution-service>
-                #:<execution-result>
+                #:execution-service
+                #:execution-result
                 #:make-execution-request
                 #:make-execution-result
                 #:make-execution-service
@@ -96,19 +96,19 @@
                 #:record-telemetry-metric)
   (:documentation "Tool calls, tool definitions, definition registry, and executor.
 
-Tool definitions are descriptive metadata registered in a <TOOL-REGISTRY>.
-Execution is handled separately by a <TOOL-EXECUTOR> behind EXECUTE-TOOL-CALL,
+Tool definitions are descriptive metadata registered in a TOOL-REGISTRY.
+Execution is handled separately by a TOOL-EXECUTOR behind EXECUTE-TOOL-CALL,
 allowing policy, approval, and sandbox layers to be added without changing
 tool definitions.")
   (:export
    ;; Tool calls
-   #:<tool-call>
+   #:tool-call
    #:make-tool-call
    #:tool-call-id
    #:tool-call-name
    #:tool-call-arguments
    ;; Parameters and definitions
-   #:<tool-parameter>
+   #:tool-parameter
    #:make-tool-parameter
    #:tool-parameter-name
    #:tool-parameter-type
@@ -116,7 +116,7 @@ tool definitions.")
    #:tool-parameter-required-p
    #:tool-parameter-default
    #:tool-parameter-default-supplied-p
-   #:<tool-definition>
+   #:tool-definition
    #:make-tool-definition
    #:tool-definition-id
    #:tool-definition-description
@@ -133,7 +133,7 @@ tool definitions.")
    #:validate-tool-output
    #:project-tool-output
    ;; Definition registry
-   #:<tool-registry>
+   #:tool-registry
    #:make-tool-registry
    #:tool-registry-register
    #:tool-registry-find
@@ -143,7 +143,7 @@ tool definitions.")
    #:tool-registry-scope
    #:tool-registry-attach-scope
    ;; Permissions
-   #:<tool-permission>
+   #:tool-permission
    #:make-tool-permission
    #:tool-permission-tool-id
    #:tool-permission-filesystem-read-roots
@@ -153,22 +153,22 @@ tool definitions.")
    #:tool-permission-risk-level
    #:tool-permission-requires-approval-p
    ;; Approval hooks
-   #:<approval-request>
+   #:approval-request
    #:make-approval-request
    #:approval-request-tool-call
    #:approval-request-definition
    #:approval-request-permission
    #:approval-request-arguments
    #:approval-request-execution-context
-   #:<approval-hook>
+   #:approval-hook
    #:request-tool-approval
-   #:<function-approval-hook>
+   #:function-approval-hook
    #:make-function-approval-hook
    #:function-approval-hook-function
-   #:<allow-all-approver>
-   #:<deny-all-approver>
+   #:allow-all-approver
+   #:deny-all-approver
    ;; Question hooks
-   #:<question-request>
+   #:question-request
    #:make-question-request
    #:question-request-tool-call
    #:question-request-definition
@@ -178,13 +178,13 @@ tool definitions.")
    #:question-request-options
    #:question-request-context
    #:question-request-execution-context
-   #:<question-hook>
+   #:question-hook
    #:request-user-question
-   #:<function-question-hook>
+   #:function-question-hook
    #:make-function-question-hook
    #:function-question-hook-function
    ;; Execution
-   #:<tool-execution-context>
+   #:tool-execution-context
    #:make-tool-execution-context
    #:tool-execution-context-context
    #:tool-execution-context-definition
@@ -202,7 +202,7 @@ tool definitions.")
    #:tool-execution-context-execution-service
    #:tool-cancellation-requested-p
    #:tool-execution-cancelled-p
-   #:<tool-executor>
+   #:tool-executor
    #:make-tool-executor
    #:tool-executor-register
    #:tool-executor-unregister
@@ -239,7 +239,7 @@ tool definitions.")
    #:freeze-tool-arguments
    #:tool-arguments-digest
    ;; Sandbox policy and backends
-   #:<sandbox-policy>
+   #:sandbox-policy
    #:make-sandbox-policy
    #:sandbox-policy-mode
    #:sandbox-policy-workspace-roots
@@ -247,20 +247,20 @@ tool definitions.")
    #:sandbox-policy-allow-network-p
    #:sandbox-policy-summary
    #:sandbox-authorize-path
-   #:<sandbox-backend>
+   #:sandbox-backend
    #:sandbox-backend-name
    #:sandbox-backend-available-p
    #:sandbox-backend-enforcement
    #:sandbox-backend-wrap-command
-   #:<unavailable-sandbox-backend>
+   #:unavailable-sandbox-backend
    #:make-unavailable-sandbox-backend
-   #:<macos-seatbelt-sandbox-backend>
+   #:macos-seatbelt-sandbox-backend
    #:make-macos-seatbelt-sandbox-backend
-   #:<linux-bwrap-sandbox-backend>
+   #:linux-bwrap-sandbox-backend
    #:make-linux-bwrap-sandbox-backend
-   #:<linux-landlock-sandbox-backend>
+   #:linux-landlock-sandbox-backend
    #:make-linux-landlock-sandbox-backend
-   #:<windows-restricted-token-sandbox-backend>
+   #:windows-restricted-token-sandbox-backend
    #:make-windows-restricted-token-sandbox-backend
    #:make-platform-sandbox-backend
    ;; Filesystem and process boundaries
@@ -268,7 +268,7 @@ tool definitions.")
    #:authorize-tool-operation
    #:read-tool-file
    #:write-tool-file
-   #:<tool-process-result>
+   #:tool-process-result
    #:tool-process-result-exit-code
    #:tool-process-result-stdout
    #:tool-process-result-stderr

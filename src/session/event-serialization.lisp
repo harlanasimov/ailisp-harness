@@ -13,37 +13,37 @@
 (defun %encode-stream-event (event)
   (append
    (cond
-     ((typep event '<block-start>)
+     ((typep event 'block-start)
       (list :block-start
             :block-index (block-start-block-index event)
             :block-type (block-start-block-type event)
             :metadata (block-start-metadata event)))
-     ((typep event '<block-end>)
+     ((typep event 'block-end)
       (list :block-end
             :block-index (block-end-block-index event)
             :block-type (block-end-block-type event)
             :content-block (let ((block (block-end-content-block event)))
                              (and block (%encode-content-block block)))))
-     ((typep event '<text-delta>)
+     ((typep event 'text-delta)
       (append (list :text-delta
                     :text (text-delta-text event))
               (when (text-delta-block-index event)
                 (list :block-index (text-delta-block-index event)))))
-     ((typep event '<reasoning-delta>)
+     ((typep event 'reasoning-delta)
       (list :reasoning-delta
             :text (reasoning-delta-text event)
             :block-index (reasoning-delta-block-index event)))
-     ((typep event '<tool-call-delta>)
+     ((typep event 'tool-call-delta)
       (list :tool-call-delta
             :block-index (tool-call-delta-block-index event)
             :tool-call-id (tool-call-delta-tool-call-id event)
             :tool-call-name (tool-call-delta-tool-call-name event)
             :arguments-delta (copy-list
                               (tool-call-delta-arguments-delta event))))
-     ((typep event '<usage-event>)
+     ((typep event 'usage-event)
       (list :usage-event
             :usage (%encode-token-usage (usage-event-usage event))))
-     ((typep event '<stream-finish>)
+     ((typep event 'stream-finish)
       (append
        (list :stream-finish
              :finish-reason (stream-finish-finish-reason event)
@@ -539,79 +539,79 @@
 (defun %register-builtin-session-events ()
   (%register-session-event-type :message
                                 #'%encode-message-event #'%decode-message-event
-                                :class-name '<message-event>)
+                                :class-name 'message-event)
   (%register-session-event-type :turn-start
                                 #'%encode-turn-start-event #'%decode-turn-start-event
-                                :class-name '<turn-start-event>)
+                                :class-name 'turn-start-event)
   (%register-session-event-type :turn-end
                                 #'%encode-turn-end-event #'%decode-turn-end-event
-                                :class-name '<turn-end-event>)
+                                :class-name 'turn-end-event)
   (%register-session-event-type :step-start
                                 #'%encode-step-start-event #'%decode-step-start-event
-                                :class-name '<step-start-event>)
+                                :class-name 'step-start-event)
   (%register-session-event-type :step-end
                                 #'%encode-step-end-event #'%decode-step-end-event
-                                :class-name '<step-end-event>)
+                                :class-name 'step-end-event)
   (%register-session-event-type :tool-schema-snapshot
                                 #'%encode-tool-schema-snapshot-event
                                 #'%decode-tool-schema-snapshot-event
-                                :class-name '<tool-schema-snapshot-event>)
+                                :class-name 'tool-schema-snapshot-event)
   (%register-session-event-type :assistant-attempt-start
                                 #'%encode-assistant-attempt-start-event
                                 #'%decode-assistant-attempt-start-event
-                                :class-name '<assistant-attempt-start-event>)
+                                :class-name 'assistant-attempt-start-event)
   (%register-session-event-type :assistant-attempt-end
                                 #'%encode-assistant-attempt-end-event
                                 #'%decode-assistant-attempt-end-event
-                                :class-name '<assistant-attempt-end-event>)
+                                :class-name 'assistant-attempt-end-event)
   (%register-session-event-type :assistant-stream
                                 #'%encode-assistant-stream-event
                                 #'%decode-assistant-stream-event
-                                :class-name '<assistant-stream-event>)
+                                :class-name 'assistant-stream-event)
   (%register-session-event-type :tool-call
                                 #'%encode-tool-call-event #'%decode-tool-call-event
-                                :class-name '<tool-call-event>)
+                                :class-name 'tool-call-event)
   (%register-session-event-type :permission
                                 #'%encode-permission-event #'%decode-permission-event
-                                :class-name '<permission-event>)
+                                :class-name 'permission-event)
   (%register-session-event-type :approval
                                 #'%encode-approval-event #'%decode-approval-event
-                                :class-name '<approval-event>)
+                                :class-name 'approval-event)
   (%register-session-event-type :tool-intent
                                 #'%encode-tool-intent-event #'%decode-tool-intent-event
-                                :class-name '<tool-intent-event>)
+                                :class-name 'tool-intent-event)
   (%register-session-event-type :tool-result
                                 #'%encode-tool-result-event #'%decode-tool-result-event
-                                :class-name '<tool-result-event>)
+                                :class-name 'tool-result-event)
   (%register-session-event-type :retry
                                 #'%encode-retry-event #'%decode-retry-event
-                                :class-name '<retry-event>)
+                                :class-name 'retry-event)
   (%register-session-event-type :interruption
                                 #'%encode-interruption-event
                                 #'%decode-interruption-event
-                                :class-name '<interruption-event>)
+                                :class-name 'interruption-event)
   (%register-session-event-type :closer
                                 #'%encode-closer-event #'%decode-closer-event
-                                :class-name '<closer-event>)
+                                :class-name 'closer-event)
   (%register-session-event-type :tool-guard
                                 #'%encode-tool-guard-event #'%decode-tool-guard-event
-                                :class-name '<tool-guard-event>)
+                                :class-name 'tool-guard-event)
   (%register-session-event-type :sandbox
                                 #'%encode-sandbox-event #'%decode-sandbox-event
-                                :class-name '<sandbox-event>)
+                                :class-name 'sandbox-event)
   (%register-session-event-type :compaction
                                 #'%encode-compaction-event #'%decode-compaction-event
-                                :class-name '<compaction-event>)
+                                :class-name 'compaction-event)
   (%register-session-event-type :artifact
                                 #'%encode-artifact-event #'%decode-artifact-event
-                                :class-name '<artifact-event>)
+                                :class-name 'artifact-event)
   (%register-session-event-type :instruction
                                 #'%encode-instruction-event
                                 #'%decode-instruction-event
-                                :class-name '<instruction-event>)
+                                :class-name 'instruction-event)
   (%register-session-event-type :extension
                                 #'%encode-extension-event #'%decode-extension-event
-                                :class-name '<extension-event>))
+                                :class-name 'extension-event))
 
 (%register-builtin-session-events)
 
@@ -635,7 +635,7 @@
 
 (defun encode-session-event (event &key (registry (current-event-registry)))
   "Encode EVENT as a safe, readably printable S-expression datum."
-  (check-type event <session-event>)
+  (check-type event session-event)
   (multiple-value-bind (payload version)
       (%encode-event-payload event registry)
     (append
@@ -655,7 +655,7 @@
      (list :payload payload))))
 
 (defun decode-session-event (form &key (registry (current-event-registry)))
-  "Decode and validate a <SESSION-EVENT> from FORM.
+  "Decode and validate a SESSION-EVENT from FORM.
 
 Signals INVALID-SESSION-DATA when FORM is malformed or the event is invalid."
   (handler-case
@@ -692,7 +692,7 @@ Signals INVALID-SESSION-DATA when FORM is malformed or the event is invalid."
 
 (defun encode-session-log (log &key (registry (current-event-registry)))
   "Encode LOG as a safe S-expression datum preserving event order and freeze state."
-  (check-type log <session-log>)
+  (check-type log session-log)
   (list :ailisp-harness-session-log
         :version +session-log-format-version+
         :frozen-p (session-log-frozen-p log)
@@ -700,7 +700,7 @@ Signals INVALID-SESSION-DATA when FORM is malformed or the event is invalid."
                         (session-log-events log))))
 
 (defun decode-session-log (form &key (registry (current-event-registry)))
-  "Decode and validate a <SESSION-LOG> from FORM."
+  "Decode and validate a SESSION-LOG from FORM."
   (handler-case
       (let ((plist (%require-tag form :ailisp-harness-session-log "session log")))
         (unless (eql (getf plist :version) +session-log-format-version+)

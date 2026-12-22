@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<kernel>
+                #:kernel
                 #:make-kernel
                 #:kernel-state
                 #:kernel-running-p
@@ -16,10 +16,10 @@
                 #:kernel-transactions
                 #:kernel-upgrade-plugin
                 #:compare-versions
-                #:kernel-snapshot
+                #:make-kernel-snapshot
                 #:kernel-snapshot-state
                 #:kernel-snapshot-plugins
-                #:plugin-info
+                #:make-plugin-info
                 #:plugin-info-id
                 #:plugin-info-name
                 #:plugin-info-version
@@ -39,11 +39,11 @@
                 #:unknown-plugin
                 #:unknown-plugin-descriptor
                 #:duplicate-plugin-descriptor
-                #:<plugin-descriptor>
+                #:plugin-descriptor
                 #:make-plugin-descriptor
                 #:load-plugin-descriptor
                 #:discover-plugin-descriptors
-                #:<plugin-catalog>
+                #:plugin-catalog
                 #:make-plugin-catalog
                 #:catalog-register-descriptor
                 #:catalog-descriptors
@@ -77,7 +77,7 @@
                 #:runtime-bundle-report
                 #:runtime-config-schema
                 #:runtime-config-effective-plist
-                #:<runtime>
+                #:runtime
                 #:runtime-config
                 #:runtime-diagnostics
                 #:runtime-effective-config
@@ -100,12 +100,12 @@
    #:+management-profile-keys+
    #:+profile-keys+
    #:+profile-composition-control-keys+
-   #:<profile-layer>
+   #:profile-layer
    #:profile-layer-name
    #:profile-layer-priority
    #:profile-layer-source
    #:profile-layer-values
-   #:<profile-composition>
+   #:profile-composition
    #:profile-composition-layers
    #:profile-composition-effective
    #:profile-composition-path
@@ -124,7 +124,7 @@
    #:profile-directory-value
    ;; Local plugin store and management
    #:default-plugin-directory
-   #:<plugin-store>
+   #:plugin-store
    #:make-plugin-store
    #:plugin-store-directory
    #:plugin-store-directories

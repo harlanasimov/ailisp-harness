@@ -2,7 +2,7 @@
 
 ;;; RFC-0005 agent result model, validation, aggregation, and conflict resolution
 
-(defclass <agent-result> ()
+(defclass agent-result ()
   ((id :initarg :id :reader agent-result-id)
    (task-id :initarg :task-id :reader agent-result-task-id)
    (agent-id :initarg :agent-id :reader agent-result-agent-id)
@@ -38,7 +38,7 @@
 (defun make-agent-result (&key id task-id agent-id run-id (status :completed)
                                output output-schema artifacts provenance confidence
                                created-at metadata)
-  "Create a validated immutable <AGENT-RESULT>."
+  "Create a validated immutable AGENT-RESULT."
   (let ((effective-id (or id (format nil "result-~A" (gensym "AR-")))))
     (%validate-agent-result-id effective-id "Agent result id")
     (unless (and status (symbolp status))
@@ -67,7 +67,7 @@
     (%validate-metadata metadata (lambda (reason) (%agent-result-invalid reason)))
     (%require-safe-data metadata "Agent result metadata"
                         (lambda (reason) (%agent-result-invalid reason)))
-    (make-instance '<agent-result>
+    (make-instance 'agent-result
                    :id (if (stringp effective-id) (copy-seq effective-id) effective-id)
                    :task-id (%validate-agent-result-id task-id "Agent result task-id")
                    :agent-id (%validate-agent-result-id agent-id "Agent result agent-id")
@@ -83,44 +83,45 @@
                    :metadata (%copy-data metadata))))
 
 (defun agent-result-run-id (result)
-  (check-type result <agent-result>)
+  "Return the run id captured in an agent result."
+  (check-type result agent-result)
   (let ((value (%agent-result-run-id result)))
     (if (stringp value) (copy-seq value) value)))
 
 (defun agent-result-output (result)
   "Return a fresh copy of RESULT's output."
-  (check-type result <agent-result>)
+  (check-type result agent-result)
   (%copy-data (%agent-result-output result)))
 
 (defun agent-result-output-schema (result)
   "Return RESULT's output schema."
-  (check-type result <agent-result>)
+  (check-type result agent-result)
   (%agent-result-output-schema result))
 
 (defun agent-result-artifacts (result)
   "Return a fresh copy of RESULT's artifact references."
-  (check-type result <agent-result>)
+  (check-type result agent-result)
   (%copy-data (%agent-result-artifacts result)))
 
 (defun agent-result-provenance (result)
   "Return a fresh copy of RESULT's provenance plist."
-  (check-type result <agent-result>)
+  (check-type result agent-result)
   (%copy-data (%agent-result-provenance result)))
 
 (defun agent-result-metadata (result)
   "Return a fresh copy of RESULT's metadata plist."
-  (check-type result <agent-result>)
+  (check-type result agent-result)
   (%copy-data (%agent-result-metadata result)))
 
 (defun agent-result-completed-p (result)
   "Return true when RESULT describes a completed agent execution."
-  (check-type result <agent-result>)
+  (check-type result agent-result)
   (member (agent-result-status result) '(:completed :success) :test #'eq))
 
 (defun agent-result-to-plist (result)
   "Serialize RESULT to a safe plist."
   (when result
-    (check-type result <agent-result>)
+    (check-type result agent-result)
     (list :id (agent-result-id result)
           :task-id (agent-result-task-id result)
           :agent-id (agent-result-agent-id result)
@@ -158,9 +159,9 @@
                                          allowed-agent-ids available-artifacts
                                          stale-before)
   "Validate RESULT against task/source/artifact/schema/staleness expectations."
-  (unless (typep result '<agent-result>)
+  (unless (typep result 'agent-result)
     (%agent-result-invalid
-     (format nil "Expected an <AGENT-RESULT>, got ~S." result)))
+     (format nil "Expected an AGENT-RESULT, got ~S." result)))
   (%validate-value-schema (agent-result-output result)
                           (agent-result-output-schema result)
                           (lambda (reason) (%agent-result-invalid reason))
@@ -329,7 +330,7 @@
   (let ((conflict-task-ids (%conflict-task-ids conflicts))
         (entries '()))
     (labels ((add-result (result)
-               (when (typep result '<agent-result>)
+               (when (typep result 'agent-result)
                  (unless (member (agent-result-task-id result)
                                  conflict-task-ids :test #'equal)
                    (%agent-result-invalid
@@ -364,7 +365,7 @@
                  (t nil))))
       (cond
         ((null selection) nil)
-        ((typep selection '<agent-result>) (add-result selection))
+        ((typep selection 'agent-result) (add-result selection))
         ((or (stringp selection) (and selection (symbolp selection)))
          (add-id selection))
         ((%plist-p selection)
@@ -375,7 +376,7 @@
         ((%proper-list-p selection)
          (dolist (item selection)
            (cond
-             ((typep item '<agent-result>) (add-result item))
+             ((typep item 'agent-result) (add-result item))
              ((or (stringp item) (and item (symbolp item))) (add-id item))
              ((%plist-p item) (add-plist item)))))
         (t (%agent-result-invalid
@@ -807,7 +808,7 @@ Returns a plist with :STATUS (:CONSISTENT, :RESOLVED, :UNRESOLVED,
   (when (functionp aggregator)
     (let ((produced (funcall aggregator results context)))
       (return-from aggregate-results
-        (if (typep produced '<agent-result>)
+        (if (typep produced 'agent-result)
             produced
             (make-agent-result
              :task-id (if (and results

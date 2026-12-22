@@ -2,32 +2,32 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
+                #:context
                 #:diagnostics-emit
-                #:<scope>
+                #:scope
                 #:scope-disposed-p)
   (:import-from #:ailh-tools
-                #:<tool-call>
+                #:tool-call
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
-                #:<tool-definition>
+                #:tool-definition
                 #:tool-definition-id
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p
                 #:tool-definition-timeout
                 #:tool-definition-host-mode
-                #:<tool-registry>
+                #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-find
                 #:tool-registry-definitions
-                #:<tool-executor>
+                #:tool-executor
                 #:make-tool-executor
                 #:tool-executor-find-permission
                 #:execute-tool-call
                 #:make-tool-execution-context
-                #:<tool-permission>
+                #:tool-permission
                 #:tool-permission-tool-id
                 #:tool-permission-filesystem-read-roots
                 #:tool-permission-filesystem-write-roots
@@ -49,7 +49,7 @@
   (:import-from #:ailh-transport
                 #:transport-cancellation-requested-p)
   (:import-from #:ailh-platform
-                #:<cancellation-token>
+                #:cancellation-token
                 #:make-cancellation-token
                 #:cancellation-token-cancelled-p
                 #:cancellation-token-reason
@@ -62,7 +62,7 @@
                 #:platform-sleep
                 #:platform-threading-supported-p)
   (:import-from #:ailh-llm
-                #:<message>
+                #:message
                 #:make-message
                 #:make-system-message
                 #:make-user-message
@@ -73,28 +73,28 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
-                #:<completion-request>
+                #:completion-request
                 #:make-completion-request
                 #:completion-request-model
                 #:completion-request-messages
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
-                #:<completion-response>
+                #:completion-response
                 #:make-completion-response
                 #:completion-response-message
                 #:completion-response-finish-reason
                 #:completion-response-model
                 #:completion-response-usage
-                #:<stream-event>
-                #:<text-delta>
+                #:stream-event
+                #:text-delta
                 #:make-text-delta
                 #:text-delta-text
-                #:<stream-finish>
+                #:stream-finish
                 #:make-stream-finish
                 #:stream-finish-finish-reason
                 #:stream-finish-usage
-                #:<llm-stream>
+                #:llm-stream
                 #:llm-stream-next
                 #:llm-stream-close
                 #:llm-stream-cancel
@@ -106,7 +106,7 @@
                 #:llm-stream-cancelled-reason
                 #:complete-once-with-context
                 #:stream-once-with-context
-                #:<retry-policy>
+                #:retry-policy
                 #:make-retry-policy
                 #:retry-policy-max-attempts
                 #:retry-policy-delay
@@ -128,7 +128,7 @@
                 #:dispatch-event-handlers
                 #:call-event-handler)
   (:import-from #:ailh-telemetry
-                #:<telemetry-context>
+                #:telemetry-context
                 #:current-telemetry-context
                 #:make-telemetry-context
                 #:make-span-id
@@ -148,7 +148,7 @@
   (:documentation "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded tool loop.")
   (:export
    ;; Conversation
-   #:<conversation>
+   #:conversation
    #:make-conversation
    #:conversation-append-message
    #:conversation-append-messages
@@ -156,29 +156,29 @@
    #:conversation-length
    #:conversation-last-message
    ;; Structured trace
-   #:<agent-step>
+   #:agent-step
    #:agent-step-index
    #:agent-step-turn
    #:agent-step-kind
    #:agent-step-status
    #:agent-step-condition
-   #:<model-step>
+   #:model-step
    #:make-model-step
    #:model-step-request
    #:model-step-response
-   #:<tool-step>
+   #:tool-step
    #:make-tool-step
    #:tool-step-tool-call
    #:tool-step-arguments
    #:tool-step-result
-   #:<agent-trace>
+   #:agent-trace-log
    #:make-agent-trace
    #:agent-trace-add-step
    #:agent-trace-steps
    #:agent-trace-length
    #:agent-trace-clear
    ;; Session events
-   #:<session-event>
+   #:session-event
    #:session-event-type
    #:session-event-sequence
    #:session-event-turn
@@ -186,53 +186,53 @@
    #:session-event-trace-id
    #:session-event-span-id
    #:session-event-correlation-id
-   #:<message-event>
+   #:message-event
    #:make-message-event
    #:message-event-message
    #:message-event-delivery
-   #:<turn-start-event>
+   #:turn-start-event
    #:make-turn-start-event
-   #:<turn-end-event>
+   #:turn-end-event
    #:make-turn-end-event
    #:turn-end-event-status
    #:turn-end-event-stop-reason
    #:turn-end-event-condition
-   #:<step-start-event>
+   #:step-start-event
    #:make-step-start-event
    #:step-start-event-kind
    #:step-start-event-request
-   #:<step-end-event>
+   #:step-end-event
    #:make-step-end-event
    #:step-end-event-kind
    #:step-end-event-status
    #:step-end-event-condition
-   #:<tool-schema-snapshot-event>
+   #:tool-schema-snapshot-event
    #:make-tool-schema-snapshot-event
    #:tool-schema-snapshot-event-definitions
-   #:<assistant-attempt-start-event>
+   #:assistant-attempt-start-event
    #:make-assistant-attempt-start-event
    #:assistant-attempt-start-event-attempt
-   #:<assistant-attempt-end-event>
+   #:assistant-attempt-end-event
    #:make-assistant-attempt-end-event
    #:assistant-attempt-end-event-attempt
    #:assistant-attempt-end-event-status
    #:assistant-attempt-end-event-response
    #:assistant-attempt-end-event-condition
-   #:<assistant-stream-event>
+   #:assistant-stream-event
    #:make-assistant-stream-event
    #:assistant-stream-event-attempt
    #:assistant-stream-event-stream-event
-   #:<tool-call-event>
+   #:tool-call-event
    #:make-tool-call-event
    #:tool-call-event-tool-call
-   #:<permission-event>
+   #:permission-event
    #:make-permission-event
    #:permission-event-tool-call-id
    #:permission-event-tool-id
    #:permission-event-arguments
    #:permission-event-permission-summary
    #:permission-event-outcome
-   #:<approval-event>
+   #:approval-event
    #:make-approval-event
    #:approval-event-tool-call-id
    #:approval-event-tool-id
@@ -240,13 +240,13 @@
    #:approval-event-approved-p
    #:approval-event-reason
    #:approval-event-arguments
-   #:<tool-intent-event>
+   #:tool-intent-event
    #:make-tool-intent-event
    #:tool-intent-event-tool-call-id
    #:tool-intent-event-tool-id
    #:tool-intent-event-arguments
    #:tool-intent-event-side-effect-p
-   #:<tool-result-event>
+   #:tool-result-event
    #:make-tool-result-event
    #:tool-result-event-tool-call-id
    #:tool-result-event-tool-name
@@ -254,21 +254,21 @@
    #:tool-result-event-status
    #:tool-result-event-outcome
    #:tool-result-event-condition
-   #:<retry-event>
+   #:retry-event
    #:make-retry-event
    #:retry-event-attempt
    #:retry-event-delay
    #:retry-event-condition
-   #:<interruption-event>
+   #:interruption-event
    #:make-interruption-event
    #:interruption-event-kind
    #:interruption-event-reason
-   #:<closer-event>
+   #:closer-event
    #:make-closer-event
    #:closer-event-target
    #:closer-event-status
    #:closer-event-reason
-   #:<tool-guard-event>
+   #:tool-guard-event
    #:make-tool-guard-event
    #:tool-guard-event-tool-call-id
    #:tool-guard-event-tool-id
@@ -276,7 +276,7 @@
    #:tool-guard-event-allowed-p
    #:tool-guard-event-reason
    #:tool-guard-event-arguments
-   #:<sandbox-event>
+   #:sandbox-event
    #:make-sandbox-event
    #:sandbox-event-tool-call-id
    #:sandbox-event-tool-id
@@ -287,7 +287,7 @@
    #:sandbox-event-reason
    #:sandbox-event-policy-summary
    #:sandbox-event-arguments
-   #:<compaction-event>
+   #:compaction-event
    #:make-compaction-event
    #:compaction-event-strategy
    #:compaction-event-reason
@@ -297,7 +297,7 @@
    #:compaction-event-pruned-sequences
    #:compaction-event-artifact-references
    #:compaction-event-metadata
-   #:<artifact-event>
+   #:artifact-event
    #:make-artifact-event
    #:artifact-event-artifact-id
    #:artifact-event-kind
@@ -307,7 +307,7 @@
    #:artifact-event-digest
    #:artifact-event-source-sequence
    #:artifact-event-metadata
-   #:<instruction-event>
+   #:instruction-event
    #:make-instruction-event
    #:instruction-event-source
    #:instruction-event-digest
@@ -315,13 +315,13 @@
    #:instruction-event-truncated-p
    #:instruction-event-supersedes
    #:instruction-event-metadata
-   #:<extension-event>
+   #:extension-event
    #:make-extension-event
    #:extension-event-kind
    #:extension-event-data
    #:extension-event-source
    ;; Session log and projections
-   #:<session-log>
+   #:session-log
    #:make-session-log
    #:session-log-length
    #:session-log-events
@@ -335,13 +335,13 @@
    #:session-log-conversation
    #:session-log-recover
    #:session-log-project-trace
-   #:<session-log-replay>
+   #:session-log-replay
    #:replay-session-log
    #:session-log-replay-log
    #:session-log-replay-conversation
    #:session-log-replay-trace
    ;; Hooks
-   #:<agent-hooks>
+   #:agent-hook-set
    #:make-agent-hooks
    #:agent-hooks-pre-step
    #:agent-hooks-prepare-request
@@ -350,19 +350,19 @@
    #:agent-hooks-tool-event
    #:agent-hooks-turn-stopping
    ;; Cancellation and inbox controls
-   #:<cancellation-token>
+   #:cancellation-token
    #:make-cancellation-token
    #:cancellation-token-cancelled-p
    #:cancellation-token-reason
    #:cancel-cancellation-token
-   #:<agent-inbox>
+   #:agent-inbox-queue
    #:make-agent-inbox
    #:agent-inbox-enqueue
    #:agent-inbox-drain
    #:agent-inbox-pending-messages
    #:agent-inbox-pending-count
    ;; Context governance seam
-   #:<agent-context-controller>
+   #:context-controller
    #:agent-context-prepare-request
    #:agent-context-recover-request
    #:agent-context-observe-response
@@ -370,7 +370,7 @@
    #:agent-context-project-tool-output
    #:agent-compact-context
    ;; Agent and loop
-   #:<agent>
+   #:agent
    #:make-agent
    #:agent-context
    #:agent-provider-id
@@ -404,7 +404,7 @@
    #:agent-timeout
    #:agent-running-p
    #:agent-last-run-state
-   #:<agent-run-state>
+   #:agent-run-state
    #:make-agent-run-state
    #:agent-run-state-phase
    #:agent-run-state-current-turn
@@ -414,7 +414,7 @@
    #:agent-run-state-stop-reason
    #:agent-run-state-condition
    #:agent-run-state-turn-limit
-   #:<agent-run-result>
+   #:agent-run-result
    #:agent-run-result-final-message
    #:agent-run-result-stop-reason
    #:agent-run-result-turns

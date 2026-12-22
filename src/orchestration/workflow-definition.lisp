@@ -2,7 +2,7 @@
 
 ;;; Workflow definitions
 
-(defclass <workflow-step> ()
+(defclass workflow-step ()
   ((id :initarg :id
        :reader workflow-step-id)
    (description :initarg :description
@@ -35,7 +35,7 @@
 
 (defun make-workflow-step (&key id (description "") prompt skill-id max-turns metadata
                                  output-parser)
-  "Create and validate a <WORKFLOW-STEP>."
+  "Create and validate a WORKFLOW-STEP."
   (flet ((invalid (reason)
            (error 'invalid-workflow-step :reason reason)))
     (unless (and id (symbolp id))
@@ -51,7 +51,7 @@
                 (and (integerp max-turns) (plusp max-turns)))
       (invalid (format nil "Step max turns must be NIL or a positive integer, got ~S."
                        max-turns)))
-    (make-instance '<workflow-step>
+    (make-instance 'workflow-step
                    :id id
                    :description description
                    :prompt prompt
@@ -63,10 +63,10 @@
 
 (defun workflow-step-metadata (step)
   "Return a fresh copy of STEP's metadata plist."
-  (check-type step <workflow-step>)
+  (check-type step workflow-step)
   (copy-list (%workflow-step-metadata step)))
 
-(defclass <workflow> ()
+(defclass workflow ()
   ((id :initarg :id
        :reader workflow-id)
    (description :initarg :description
@@ -82,7 +82,7 @@
   (:documentation "Named sequential workflow definition over agent-backed steps."))
 
 (defun make-workflow (&key id (description "") steps metadata max-turns)
-  "Create and validate a <WORKFLOW>."
+  "Create and validate a WORKFLOW."
   (flet ((invalid (reason)
            (error 'invalid-workflow :reason reason)))
     (unless (and id (symbolp id))
@@ -96,15 +96,15 @@
                        max-turns)))
     (unless (and (%proper-list-p steps)
                  (not (null steps))
-                 (every (lambda (step) (typep step '<workflow-step>)) steps))
-      (invalid "Workflow steps must be a non-empty list of <WORKFLOW-STEP> instances."))
+                 (every (lambda (step) (typep step 'workflow-step)) steps))
+      (invalid "Workflow steps must be a non-empty list of WORKFLOW-STEP instances."))
     (let ((seen '()))
       (dolist (step steps)
         (let ((step-id (workflow-step-id step)))
           (when (member step-id seen :test #'eq)
             (error 'duplicate-workflow-step :step-id step-id))
           (push step-id seen))))
-    (make-instance '<workflow>
+    (make-instance 'workflow
                    :id id
                    :description description
                    :steps (copy-list steps)
@@ -114,29 +114,29 @@
 
 (defun workflow-steps (workflow)
   "Return a fresh copy of WORKFLOW's steps."
-  (check-type workflow <workflow>)
+  (check-type workflow workflow)
   (copy-list (%workflow-steps workflow)))
 
 (defun workflow-metadata (workflow)
   "Return a fresh copy of WORKFLOW's metadata plist."
-  (check-type workflow <workflow>)
+  (check-type workflow workflow)
   (copy-list (%workflow-metadata workflow)))
 
 (defun workflow-find-step (workflow step-id)
   "Return the step in WORKFLOW with STEP-ID, or NIL."
-  (check-type workflow <workflow>)
+  (check-type workflow workflow)
   (find step-id (%workflow-steps workflow)
         :key #'workflow-step-id
         :test #'eq))
 
 (defun workflow-step-count (workflow)
   "Return the number of steps in WORKFLOW."
-  (check-type workflow <workflow>)
+  (check-type workflow workflow)
   (length (%workflow-steps workflow)))
 
 ;;; Workflow registry
 
-(defclass <workflow-registry> ()
+(defclass workflow-registry ()
   ((workflows :initform (make-hash-table :test #'eq)
               :reader %workflow-registry-table)
    (order :initform '()
@@ -146,7 +146,7 @@
 (defun make-workflow-registry (&key workflows)
   "Create a workflow registry and register WORKFLOWS in order."
   (check-type workflows list)
-  (let ((registry (make-instance '<workflow-registry>)))
+  (let ((registry (make-instance 'workflow-registry)))
     (dolist (workflow workflows registry)
       (workflow-registry-register registry workflow))))
 
@@ -154,8 +154,8 @@
   "Register WORKFLOW in REGISTRY and return WORKFLOW.
 
 Signal DUPLICATE-WORKFLOW when the id is already registered."
-  (check-type registry <workflow-registry>)
-  (check-type workflow <workflow>)
+  (check-type registry workflow-registry)
+  (check-type workflow workflow)
   (let ((id (workflow-id workflow)))
     (when (nth-value 1 (gethash id (%workflow-registry-table registry)))
       (error 'duplicate-workflow :workflow-id id))
@@ -166,14 +166,14 @@ Signal DUPLICATE-WORKFLOW when the id is already registered."
 
 (defun workflow-registry-find (registry workflow-id)
   "Return the workflow with WORKFLOW-ID in REGISTRY, or NIL."
-  (check-type registry <workflow-registry>)
+  (check-type registry workflow-registry)
   (gethash workflow-id (%workflow-registry-table registry)))
 
 (defun workflow-registry-remove (registry workflow-id)
   "Remove WORKFLOW-ID from REGISTRY.
 
 Return true when a workflow was removed, NIL otherwise."
-  (check-type registry <workflow-registry>)
+  (check-type registry workflow-registry)
   (when (nth-value 1 (gethash workflow-id (%workflow-registry-table registry)))
     (remhash workflow-id (%workflow-registry-table registry))
     (setf (%workflow-registry-order registry)
@@ -183,12 +183,12 @@ Return true when a workflow was removed, NIL otherwise."
 
 (defun workflow-registry-workflows (registry)
   "Return REGISTRY's workflows in registration order as a fresh list."
-  (check-type registry <workflow-registry>)
+  (check-type registry workflow-registry)
   (copy-list (%workflow-registry-order registry)))
 
 (defun workflow-registry-ids (registry)
   "Return REGISTRY's workflow ids in registration order."
-  (check-type registry <workflow-registry>)
+  (check-type registry workflow-registry)
   (mapcar #'workflow-id (%workflow-registry-order registry)))
 
 ;;; Prompt templates
@@ -260,7 +260,7 @@ placeholders signal INVALID-WORKFLOW-TEMPLATE."
 
 ;;; Results and execution
 
-(defclass <workflow-step-result> ()
+(defclass workflow-step-result ()
   ((step :initarg :step
          :reader workflow-step-result-step)
    (step-id :initarg :step-id
@@ -286,7 +286,7 @@ placeholders signal INVALID-WORKFLOW-TEMPLATE."
                       :reader workflow-step-result-structured-output))
   (:documentation "Result of executing one workflow step, including rendered prompt and output."))
 
-(defclass <workflow-run-result> ()
+(defclass workflow-run-result ()
   ((workflow-id :initarg :workflow-id
                 :reader workflow-run-result-workflow-id)
    (stop-reason :initarg :stop-reason

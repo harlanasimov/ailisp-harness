@@ -29,7 +29,7 @@
                                    &key (input "") target provider-id model
                                         cancellation-token run-id)
   "Run WORKFLOW-ID on TARGET using the runtime workflow agent factory."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type orchestration-runtime orchestration-runtime)
   (unless (and provider-id model)
     (error 'invalid-workflow-execution
            :reason "Workflow execution requires an explicit provider id and model."))
@@ -48,7 +48,7 @@
                                       &key run-id target provider-id model
                                            cancellation-token)
   "Resume WORKFLOW-ID run RUN-ID on TARGET using the runtime factory."
-  (check-type orchestration-runtime <orchestration-runtime>)
+  (check-type orchestration-runtime orchestration-runtime)
   (unless (and provider-id model)
     (error 'invalid-workflow-execution
            :reason "Workflow resume requires an explicit provider id and model."))

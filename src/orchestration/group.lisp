@@ -50,12 +50,12 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun %agent-group-transition-invalid (group from to &optional reason)
   (error 'invalid-agent-group-transition
-         :group-id (if (typep group '<agent-group>)
+         :group-id (if (typep group 'agent-group)
                        (agent-group-id group)
                        group)
          :from from :to to :reason reason))
 
-(defclass <agent-group-member> ()
+(defclass agent-group-member ()
   ((agent-id :initarg :agent-id :reader agent-group-member-agent-id)
    (role :initarg :role :initform :worker :reader agent-group-member-role)
    (allowed-capabilities :initarg :allowed-capabilities :initform nil
@@ -71,7 +71,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 (defun make-agent-group-member (&key agent-id (role :worker) allowed-capabilities
                                      communication-policy task-assignment-policy
                                      metadata)
-  "Create a validated immutable <AGENT-GROUP-MEMBER>."
+  "Create a validated immutable AGENT-GROUP-MEMBER."
   (%validate-agent-group-id agent-id "Agent group member agent-id")
   (unless (and role (symbolp role))
     (%agent-group-invalid
@@ -90,7 +90,7 @@ Supports both (valid-agent-group-transition-p group old new) and
                         (lambda (reason) (%agent-group-invalid reason)))
     (%require-safe-data (cdr pair) (format nil "Agent group member ~A" (car pair))
                         (lambda (reason) (%agent-group-invalid reason))))
-  (make-instance '<agent-group-member>
+  (make-instance 'agent-group-member
                  :agent-id (%validate-agent-group-id
                             agent-id "Agent group member agent-id")
                  :role role
@@ -101,27 +101,27 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun agent-group-member-allowed-capabilities (member)
   "Return a fresh copy of MEMBER's allowed capabilities."
-  (check-type member <agent-group-member>)
+  (check-type member agent-group-member)
   (copy-list (%agent-group-member-allowed-capabilities member)))
 
 (defun agent-group-member-communication-policy (member)
   "Return a fresh copy of MEMBER's communication policy."
-  (check-type member <agent-group-member>)
+  (check-type member agent-group-member)
   (%copy-data (%agent-group-member-communication-policy member)))
 
 (defun agent-group-member-task-assignment-policy (member)
   "Return a fresh copy of MEMBER's task assignment policy."
-  (check-type member <agent-group-member>)
+  (check-type member agent-group-member)
   (%copy-data (%agent-group-member-task-assignment-policy member)))
 
 (defun agent-group-member-metadata (member)
   "Return a fresh copy of MEMBER's metadata."
-  (check-type member <agent-group-member>)
+  (check-type member agent-group-member)
   (%copy-data (%agent-group-member-metadata member)))
 
 (defun agent-group-member-to-plist (member)
   "Serialize MEMBER to a safe plist."
-  (check-type member <agent-group-member>)
+  (check-type member agent-group-member)
   (list :agent-id (agent-group-member-agent-id member)
         :role (agent-group-member-role member)
         :allowed-capabilities (agent-group-member-allowed-capabilities member)
@@ -143,7 +143,7 @@ Supports both (valid-agent-group-transition-p group old new) and
    :task-assignment-policy (getf plist :task-assignment-policy nil)
    :metadata (getf plist :metadata nil)))
 
-(defmethod coordination-member-data ((member <agent-group-member>))
+(defmethod coordination-member-data ((member agent-group-member))
   (let ((capabilities (%agent-group-member-allowed-capabilities member)))
     (list :agent-id (agent-group-member-agent-id member)
           :role (agent-group-member-role member)
@@ -156,7 +156,7 @@ Supports both (valid-agent-group-transition-p group old new) and
           (%copy-data (%agent-group-member-task-assignment-policy member))
           :metadata (%copy-data (%agent-group-member-metadata member)))))
 
-(defclass <agent-group> ()
+(defclass agent-group ()
   ((id :initarg :id :reader agent-group-id)
    (name :initarg :name :reader agent-group-name)
    (type :initarg :type :initform :static :reader agent-group-type)
@@ -176,8 +176,8 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun %agent-group-normalize-member (agent)
   (cond
-    ((typep agent '<agent-group-member>) agent)
-    ((typep agent '<agent-descriptor>)
+    ((typep agent 'agent-group-member) agent)
+    ((typep agent 'agent-descriptor)
      (make-agent-group-member
       :agent-id (agent-descriptor-id agent)
       :role :worker
@@ -207,7 +207,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 (defun %coordination-strategy-from-definition (value default-kind)
   (cond
     ((null value) (make-coordination-strategy default-kind))
-    ((typep value '<coordination-strategy>) value)
+    ((typep value 'coordination-strategy) value)
     ((or (and value (symbolp value))
          (%orchestration-non-empty-string-p value))
      (make-coordination-strategy
@@ -240,7 +240,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun agent-group-to-plist (group)
   "Serialize GROUP into a portable safe plist including membership, state, revision, and strategy definition."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (with-lock ((%agent-group-lock group))
     (let* ((strategy (agent-group-strategy group))
            (strategy-data
@@ -248,7 +248,7 @@ Supports both (valid-agent-group-transition-p group old new) and
                (let ((data (list :name (coordination-strategy-name strategy)
                                  :kind (coordination-strategy-kind strategy)
                                  :policy (coordination-strategy-policy strategy))))
-                 (when (typep strategy '<blackboard-coordination-strategy>)
+                 (when (typep strategy 'blackboard-coordination-strategy)
                    (let ((board (%blackboard-strategy-blackboard strategy)))
                      (when board
                        (setf data (append data
@@ -270,7 +270,7 @@ Supports both (valid-agent-group-transition-p group old new) and
             :revision (%agent-group-revision group)))))
 
 (defun agent-group-from-plist (plist &key target blackboard)
-  "Restore an <AGENT-GROUP> from a portable plist, preserving state and revision."
+  "Restore an AGENT-GROUP from a portable plist, preserving state and revision."
   (unless (%plist-p plist)
     (%agent-group-invalid
      (format nil "Agent group data must be a plist, got ~S." plist)))
@@ -290,7 +290,7 @@ Supports both (valid-agent-group-transition-p group old new) and
        (format nil "Agent group data revision must be a positive integer, got ~S."
                revision)))
     (let* ((members (mapcar (lambda (member-data)
-                              (if (typep member-data '<agent-group-member>)
+                              (if (typep member-data 'agent-group-member)
                                   member-data
                                   (agent-group-member-from-plist member-data)))
                             (getf plist :members nil)))
@@ -326,15 +326,15 @@ Supports both (valid-agent-group-transition-p group old new) and
 (defun make-agent-group (&key id name (type :static) members coordinator
                               strategy coordination-strategy policy metadata
                               target log handle)
-  "Create a validated <AGENT-GROUP> in the :CREATED lifecycle state."
+  "Create a validated AGENT-GROUP in the :CREATED lifecycle state."
   (when (and log handle)
     (%agent-group-invalid "Specify at most one of :LOG or :HANDLE."))
   (let ((effective-target (or target log handle)))
     (when (and effective-target
-               (not (or (typep effective-target '<session-log>)
-                        (typep effective-target '<session-handle>))))
+               (not (or (typep effective-target 'session-log)
+                        (typep effective-target 'session-handle))))
       (%agent-group-invalid
-       (format nil "Agent group target must be NIL, a <SESSION-LOG>, or <SESSION-HANDLE>, got ~S."
+       (format nil "Agent group target must be NIL, a SESSION-LOG, or SESSION-HANDLE, got ~S."
                effective-target)))
     (let* ((effective-id (or id (format nil "group-~A" (gensym "GRP-"))))
            (normalized-type (if (and type (symbolp type))
@@ -384,7 +384,7 @@ Supports both (valid-agent-group-transition-p group old new) and
              (format nil "Agent group coordinator ~S must be a group member."
                      coordinator-id))))
         (let ((group
-                (make-instance '<agent-group>
+                (make-instance 'agent-group
                                :id (%validate-agent-group-id effective-id "Agent group id")
                                :name (or name (if (stringp effective-id)
                                                   effective-id
@@ -403,7 +403,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun agent-group-members (group)
   "Return GROUP's members in membership order."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (with-lock ((%agent-group-lock group))
     (copy-list (%agent-group-members group))))
 
@@ -411,39 +411,39 @@ Supports both (valid-agent-group-transition-p group old new) and
   "Return GROUP's member agent ids in membership order."
   (mapcar #'agent-group-member-agent-id (agent-group-members group)))
 
-(defun agent-group-member (group agent-id)
+(defun find-agent-group-member (group agent-id)
   "Return GROUP's member record for AGENT-ID, or NIL."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (%validate-agent-group-id agent-id "Agent id")
   (find agent-id (agent-group-members group)
         :key #'agent-group-member-agent-id :test #'equal))
 
 (defun agent-group-coordinator (group)
   "Return GROUP's coordinator agent id, or NIL."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (with-lock ((%agent-group-lock group))
     (let ((coordinator (%agent-group-coordinator group)))
       (if (stringp coordinator) (copy-seq coordinator) coordinator))))
 
 (defun agent-group-policy (group)
   "Return a fresh copy of GROUP's policy plist."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (%copy-data (%agent-group-policy group)))
 
 (defun agent-group-metadata (group)
   "Return a fresh copy of GROUP's metadata plist."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (%copy-data (%agent-group-metadata group)))
 
 (defun agent-group-state (group)
   "Return GROUP's lifecycle state."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (with-lock ((%agent-group-lock group))
     (%agent-group-state group)))
 
 (defun agent-group-revision (group)
   "Return GROUP's monotonically increasing revision."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (with-lock ((%agent-group-lock group))
     (%agent-group-revision group)))
 
@@ -473,10 +473,10 @@ Supports both (valid-agent-group-transition-p group old new) and
                                         communication-policy task-assignment-policy
                                         metadata)
   "Add AGENT to GROUP under membership and lifecycle rules; return GROUP."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (let ((normalized
           (cond
-            ((typep agent '<agent-group-member>)
+            ((typep agent 'agent-group-member)
              (if (or role-supplied-p allowed-capabilities communication-policy
                      task-assignment-policy metadata)
                  (make-agent-group-member
@@ -493,7 +493,7 @@ Supports both (valid-agent-group-transition-p group old new) and
                       (agent-group-member-task-assignment-policy agent))
                   :metadata (or metadata (agent-group-member-metadata agent)))
                  agent))
-            ((typep agent '<agent-descriptor>)
+            ((typep agent 'agent-descriptor)
              (let ((member (%agent-group-normalize-member agent)))
                (if (or role-supplied-p allowed-capabilities communication-policy
                        task-assignment-policy metadata)
@@ -558,9 +558,9 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun remove-agent-from-group (group agent)
   "Remove AGENT (id or member) from GROUP; return GROUP."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (let* ((agent-id (cond
-                     ((typep agent '<agent-group-member>)
+                     ((typep agent 'agent-group-member)
                       (agent-group-member-agent-id agent))
                      (t (%validate-agent-group-id agent "Agent id")))))
     (with-lock ((%agent-group-lock group))
@@ -581,7 +581,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun transition-agent-group (group target-state &key reason)
   "Transition GROUP to TARGET-STATE using the explicit RFC-0005 lifecycle table."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (unless (member target-state +agent-group-states+ :test #'eq)
     (%agent-group-invalid
      (format nil "Unknown agent group state ~S." target-state)))
@@ -603,7 +603,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun start-agent-group (group)
   "Start GROUP, driving it through initialization to :ACTIVE."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (let ((state (agent-group-state group)))
     (cond
       ((eq state :active) group)
@@ -621,7 +621,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun stop-agent-group (group &key reason)
   "Stop GROUP without destroying its member agent definitions."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (let ((state (agent-group-state group)))
     (cond
       ((eq state :stopped) group)
@@ -640,7 +640,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun dispose-agent-group (group &key reason)
   "Dispose GROUP. Member agent definitions are not destroyed."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (let ((state (agent-group-state group)))
     (if (eq state :disposed)
         group
@@ -648,7 +648,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun agent-group-report (group)
   "Return a deterministic portable report for GROUP."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (with-lock ((%agent-group-lock group))
     (let ((strategy (agent-group-strategy group)))
       (list :id (agent-group-id group)
@@ -670,7 +670,7 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 ;;; Agent group registry
 
-(defclass <agent-group-registry> ()
+(defclass agent-group-registry ()
   ((groups :initform (make-hash-table :test #'equal)
            :reader %agent-group-registry-table)
    (order :initform '() :accessor %agent-group-registry-order)
@@ -679,15 +679,15 @@ Supports both (valid-agent-group-transition-p group old new) and
   (:documentation "Thread-safe registry of RFC-0005 agent groups."))
 
 (defun make-agent-group-registry (&key groups)
-  "Create an <AGENT-GROUP-REGISTRY> seeded with GROUPS."
-  (let ((registry (make-instance '<agent-group-registry>)))
+  "Create an AGENT-GROUP-REGISTRY seeded with GROUPS."
+  (let ((registry (make-instance 'agent-group-registry)))
     (dolist (group groups registry)
       (register-agent-group registry group))))
 
 (defun register-agent-group (registry group)
   "Register GROUP in REGISTRY; return GROUP."
-  (check-type registry <agent-group-registry>)
-  (check-type group <agent-group>)
+  (check-type registry agent-group-registry)
+  (check-type group agent-group)
   (let ((id (agent-group-id group)))
     (with-lock ((%agent-group-registry-lock registry))
       (when (nth-value 1 (gethash id (%agent-group-registry-table registry)))
@@ -699,27 +699,27 @@ Supports both (valid-agent-group-transition-p group old new) and
 
 (defun find-agent-group (registry id)
   "Return the group registered under ID, or NIL."
-  (check-type registry <agent-group-registry>)
+  (check-type registry agent-group-registry)
   (%validate-agent-group-id id "Agent group id")
   (with-lock ((%agent-group-registry-lock registry))
     (gethash id (%agent-group-registry-table registry))))
 
 (defun agent-group-registry-groups (registry)
   "Return registered groups in registration order."
-  (check-type registry <agent-group-registry>)
+  (check-type registry agent-group-registry)
   (with-lock ((%agent-group-registry-lock registry))
     (mapcar (lambda (id) (gethash id (%agent-group-registry-table registry)))
             (%agent-group-registry-order registry))))
 
 (defun agent-group-registry-ids (registry)
   "Return registered group ids in registration order."
-  (check-type registry <agent-group-registry>)
+  (check-type registry agent-group-registry)
   (with-lock ((%agent-group-registry-lock registry))
     (copy-list (%agent-group-registry-order registry))))
 
 (defun unregister-agent-group (registry id)
   "Remove and return group ID from REGISTRY, or NIL when absent."
-  (check-type registry <agent-group-registry>)
+  (check-type registry agent-group-registry)
   (%validate-agent-group-id id "Agent group id")
   (with-lock ((%agent-group-registry-lock registry))
     (let ((group (gethash id (%agent-group-registry-table registry))))
@@ -741,7 +741,7 @@ Supports both (valid-agent-group-transition-p group old new) and
     arguments))
 
 (defun create-agent-group (runtime-or-definition &optional definition)
-  "Create and optionally register an <AGENT-GROUP> from a plist definition.
+  "Create and optionally register an AGENT-GROUP from a plist definition.
 
 RUNTIME-OR-DEFINITION may be a group registry, session log/handle, NIL, or the
 definition plist itself when called with one argument."
@@ -752,21 +752,21 @@ definition plist itself when called with one argument."
        (format nil "Agent group definition must be a plist, got ~S." def)))
     (let ((arguments (%agent-group-definition-arguments def)))
       (unless (or (null runtime)
-                  (typep runtime '<session-log>)
-                  (typep runtime '<session-handle>)
-                  (typep runtime '<agent-group-registry>))
+                  (typep runtime 'session-log)
+                  (typep runtime 'session-handle)
+                  (typep runtime 'agent-group-registry))
         (%agent-group-invalid
          (format nil "Agent group runtime must be a registry, session log/handle, or NIL, got ~S."
                  runtime)))
       (when (and runtime
-                 (or (typep runtime '<session-log>)
-                     (typep runtime '<session-handle>))
+                 (or (typep runtime 'session-log)
+                     (typep runtime 'session-handle))
                  (not (or (%plist-has-key-p arguments :target)
                           (%plist-has-key-p arguments :log)
                           (%plist-has-key-p arguments :handle))))
         (setf arguments (append arguments (list :target runtime))))
       (let ((group (apply #'make-agent-group arguments)))
-        (if (typep runtime '<agent-group-registry>)
+        (if (typep runtime 'agent-group-registry)
             (register-agent-group runtime group)
             group)))))
 
@@ -774,7 +774,7 @@ definition plist itself when called with one argument."
 
 (defun coordinate-agent-group (group task &optional context)
   "Run GROUP's coordination strategy for TASK using GROUP members and policy."
-  (check-type group <agent-group>)
+  (check-type group agent-group)
   (unless (agent-group-active-p group)
     (%agent-group-invalid
      (format nil "Agent group ~S must be ACTIVE before coordination, current state is ~S."

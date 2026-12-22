@@ -3,7 +3,7 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
-                #:<context>
+                #:context
                 #:context-get
                 #:context-set)
   (:import-from #:ailh-platform
@@ -12,10 +12,10 @@
                 #:platform-universal-time
                 #:platform-monotonic-seconds)
   (:import-from #:ailh-security
-                #:<capability>
-                #:<policy-decision>
-                #:<security-manager>
-                #:<security-principal>
+                #:capability
+                #:policy-decision
+                #:security-manager
+                #:security-principal
                 #:capability-id
                 #:capability-data
                 #:register-capability-revocation-listener
@@ -74,7 +74,7 @@
    #:execution-profile-denied-operation
    #:execution-profile-denied-reason
    ;; Profiles
-   #:<execution-profile>
+   #:execution-profile
    #:make-execution-profile
    #:execution-profile-id
    #:execution-profile-name
@@ -94,7 +94,7 @@
    #:make-restricted-shell-execution-profile
    #:make-browser-sandbox-execution-profile
    ;; Requests and results
-   #:<execution-request>
+   #:execution-request
    #:make-execution-request
    #:execution-request-id
    #:execution-request-operation
@@ -112,7 +112,7 @@
    #:execution-request-metadata
    #:execution-request-security-decision
    #:execution-request-data
-   #:<execution-result>
+   #:execution-result
    #:make-execution-result
    #:coerce-execution-result
    #:execution-result-execution-id
@@ -134,7 +134,7 @@
    #:execution-result-data
    #:copy-execution-result
    ;; Backend protocol
-   #:<execution-backend>
+   #:execution-backend
    #:execution-backend-id
    #:execution-backend-name
    #:execution-backend-capabilities
@@ -156,11 +156,11 @@
    #:terminate-execution
    #:collect-execution-output
    #:cleanup-execution
-   #:<function-execution-backend>
+   #:function-execution-backend
    #:make-function-execution-backend
    #:function-execution-backend-operations
    ;; Service/router
-   #:<execution-service>
+   #:execution-service
    #:make-execution-service
    #:execution-service-name
    #:execution-service-default-profile
@@ -175,7 +175,7 @@
    #:execution-service-health
    #:execute-with-service
    #:evaluate-execution-security
-   #:<execution-usage-ledger>
+   #:execution-usage-ledger
    #:execution-usage-ledger
    #:make-execution-usage-ledger
    #:execution-usage-ledger-limits
@@ -197,7 +197,7 @@
    #:execution-result-usage
    #:normalize-execution-usage
    #:+execution-usage-resources+
-   #:<execution-reservation>
+   #:execution-reservation
    #:execution-reservation-id
    #:execution-reservation-backend-id
    #:execution-reservation-usage
@@ -216,7 +216,7 @@
    #:execution-resource-limit-key
    #:execution-effective-resource-limits
    #:execution-enforce-resource-limits
-   #:<execution-isolation-plan>
+   #:execution-isolation-plan
    #:make-execution-isolation-plan
    #:execution-isolation-plan-backend-id
    #:execution-isolation-plan-profile-id
@@ -253,7 +253,7 @@
    ;; Container backend boundary
    #:+container-enforced-resources+
    #:+container-safe-capabilities+
-   #:<container-profile>
+   #:container-profile
    #:make-container-profile
    #:container-profile-id
    #:container-profile-image
@@ -278,7 +278,7 @@
    #:copy-container-profile
    #:container-profile-data
    #:validate-container-profile
-   #:<container-driver>
+   #:container-driver
    #:container-driver-id
    #:container-driver-runtime
    #:container-driver-available-p
@@ -288,10 +288,10 @@
    #:container-driver-status
    #:container-driver-stop
    #:container-driver-remove
-   #:<function-container-driver>
+   #:function-container-driver
    #:make-function-container-driver
    #:make-unavailable-container-driver
-   #:<container-execution-backend>
+   #:container-execution-backend
    #:make-container-execution-backend
    #:container-execution-backend-driver
    #:container-execution-backend-profile
@@ -310,7 +310,7 @@
    #:+remote-execution-protocol-version+
    #:+remote-enforced-resources+
    #:+remote-message-types+
-   #:<remote-worker>
+   #:remote-worker
    #:make-remote-worker
    #:remote-worker-id
    #:remote-worker-certificate-fingerprint
@@ -328,14 +328,14 @@
    #:worker-supports-operation-p
    #:worker-supports-profile-p
    #:worker-has-capacity-p
-   #:<worker-registry>
+   #:worker-registry
    #:make-worker-registry
    #:register-worker
    #:unregister-worker
    #:find-remote-worker
    #:list-remote-workers
    #:discover-workers
-   #:<remote-execution-message>
+   #:remote-execution-message
    #:make-remote-execution-message
    #:remote-message-data
    #:remote-message-type
@@ -351,16 +351,16 @@
    #:remote-auth-context
    #:validate-remote-execution-message
    #:remote-execution-payload-digest
-   #:<remote-execution-channel>
+   #:remote-execution-channel
    #:remote-channel-id
    #:remote-channel-available-p
    #:remote-channel-submit
    #:remote-channel-status
    #:remote-channel-cancel
    #:remote-channel-terminate
-   #:<function-remote-channel>
+   #:function-remote-channel
    #:make-function-remote-channel
-   #:<remote-worker-execution-backend>
+   #:remote-worker-execution-backend
    #:make-remote-worker-execution-backend
    #:remote-execution-backend-registry
    #:remote-execution-backend-channel

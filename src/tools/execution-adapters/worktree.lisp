@@ -55,7 +55,7 @@
                     (member character '(#\- #\/ #\_ #\.) :test #'char=)))
               branch)))
 
-(defclass <worktree-manager> ()
+(defclass worktree-manager ()
   ((workspace-root :initarg :workspace-root :reader worktree-manager-workspace-root)
    (config :initarg :config :reader %worktree-manager-config)
    (directory :initarg :directory :reader worktree-manager-directory)
@@ -76,12 +76,12 @@
 
 (defun make-worktree-manager (&key workspace-root (config (make-worktree-config))
                                     execution-service security-manager)
-  "Create a <WORKTREE-MANAGER> rooted at WORKSPACE-ROOT."
-  (check-type config <worktree-config>)
-  (unless (or (null execution-service) (typep execution-service '<execution-service>))
-    (error 'worktree-error :reason "Worktree manager execution service must be NIL or an <EXECUTION-SERVICE>."))
-  (unless (or (null security-manager) (typep security-manager '<security-manager>))
-    (error 'worktree-error :reason "Worktree manager security manager must be NIL or a <SECURITY-MANAGER>."))
+  "Create a WORKTREE-MANAGER rooted at WORKSPACE-ROOT."
+  (check-type config worktree-config)
+  (unless (or (null execution-service) (typep execution-service 'execution-service))
+    (error 'worktree-error :reason "Worktree manager execution service must be NIL or an EXECUTION-SERVICE."))
+  (unless (or (null security-manager) (typep security-manager 'security-manager))
+    (error 'worktree-error :reason "Worktree manager security manager must be NIL or a SECURITY-MANAGER."))
   (let* ((root (handler-case
                    (let* ((directory (uiop:ensure-directory-pathname workspace-root))
                           (true (truename directory)))
@@ -100,7 +100,7 @@
                                                     (worktree-config-directory config))
                       (declare (ignore root-directory))
                       target)))
-    (make-instance '<worktree-manager>
+    (make-instance 'worktree-manager
                    :workspace-root root
                    :config config
                    :directory directory
@@ -140,7 +140,7 @@
 
 (defun worktree-manager-active (manager &optional execution-context)
   "Return the active worktree plist for EXECUTION-CONTEXT's agent, or NIL."
-  (check-type manager <worktree-manager>)
+  (check-type manager worktree-manager)
   (%with-terminal-lock ((%worktree-manager-lock manager))
     (let ((name (%worktree-active-name manager execution-context)))
       (when name
@@ -149,7 +149,7 @@
 
 (defun worktree-manager-effective-directory (manager execution-context fallback)
   "Return the active worktree directory for EXECUTION-CONTEXT, or FALLBACK."
-  (check-type manager <worktree-manager>)
+  (check-type manager worktree-manager)
   (or (let ((active (worktree-manager-active manager execution-context)))
         (let ((path (and active (getf active :path))))
           (when (and path (uiop:directory-exists-p path))
@@ -158,7 +158,7 @@
 
 (defun worktree-manager-list (manager &key execution-context)
   "Return worktree entry plists with :ACTIVE-P for the current agent."
-  (check-type manager <worktree-manager>)
+  (check-type manager worktree-manager)
   (%with-terminal-lock ((%worktree-manager-lock manager))
     (let ((active (%worktree-active-name manager execution-context)))
       (mapcar (lambda (entry)
@@ -170,7 +170,7 @@
   (let ((git (worktree-config-git-executable (%worktree-manager-config manager))))
     (unless git
       (error 'worktree-error :reason "No git executable is available for worktree operations."))
-    (unless (typep execution-context '<tool-execution-context>)
+    (unless (typep execution-context 'tool-execution-context)
       (error 'worktree-error
              :reason "Worktree operations require an active tool execution context."))
     (let* ((result (run-tool-process execution-context
@@ -194,8 +194,8 @@
 
 (defun %worktree-manager-create-body (manager execution-context name &key branch)
   "Create a git worktree under MANAGER's worktree directory and return its plist."
-  (check-type manager <worktree-manager>)
-  (check-type execution-context <tool-execution-context>)
+  (check-type manager worktree-manager)
+  (check-type execution-context tool-execution-context)
   (when (%worktree-manager-closed-p manager)
     (error 'worktree-error :reason "Worktree manager is closed."))
   (unless (worktree-config-enabled-p (%worktree-manager-config manager))
@@ -255,8 +255,8 @@
 
 (defun %worktree-manager-enter-body (manager execution-context name)
   "Make worktree NAME active for EXECUTION-CONTEXT's agent."
-  (check-type manager <worktree-manager>)
-  (check-type execution-context <tool-execution-context>)
+  (check-type manager worktree-manager)
+  (check-type execution-context tool-execution-context)
   (when (%worktree-manager-closed-p manager)
     (error 'worktree-error :reason "Worktree manager is closed."))
   (unless (worktree-config-enabled-p (%worktree-manager-config manager))
@@ -274,8 +274,8 @@
 
 (defun %worktree-manager-exit-body (manager execution-context)
   "Clear the active worktree for EXECUTION-CONTEXT's agent."
-  (check-type manager <worktree-manager>)
-  (check-type execution-context <tool-execution-context>)
+  (check-type manager worktree-manager)
+  (check-type execution-context tool-execution-context)
   (%with-terminal-lock ((%worktree-manager-lock manager))
     (let ((key (%worktree-agent-key execution-context)))
       (unless (gethash key (%worktree-manager-active manager))
@@ -287,8 +287,8 @@
 
 (defun %worktree-manager-remove-body (manager execution-context name)
   "Remove worktree NAME via git worktree remove --force."
-  (check-type manager <worktree-manager>)
-  (check-type execution-context <tool-execution-context>)
+  (check-type manager worktree-manager)
+  (check-type execution-context tool-execution-context)
   (when (%worktree-manager-closed-p manager)
     (error 'worktree-error :reason "Worktree manager is closed."))
   (unless (worktree-config-enabled-p (%worktree-manager-config manager))
@@ -308,7 +308,8 @@
                                 (worktree-manager-workspace-root manager)))))
 
 (defun worktree-manager-summary (manager)
-  (check-type manager <worktree-manager>)
+  "Return a summary plist of MANAGER's worktrees."
+  (check-type manager worktree-manager)
   (list :config (worktree-config-effective-plist (%worktree-manager-config manager))
         :workspace-root (namestring (worktree-manager-workspace-root manager))
         :directory (namestring (worktree-manager-directory manager))
@@ -317,7 +318,7 @@
 
 (defun worktree-manager-git-executable (manager)
   "Return MANAGER's canonical git executable pathname, or NIL."
-  (check-type manager <worktree-manager>)
+  (check-type manager worktree-manager)
   (worktree-config-git-executable (%worktree-manager-config manager)))
 
 

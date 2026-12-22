@@ -8,7 +8,7 @@
   "Task states defined by RFC-0003 section 9.2.")
 
 (defparameter +task-legacy-statuses+
-  '(:pending :in_progress)
+  '(:pending :in-progress)
   "Legacy M15 task states retained for backward compatibility.")
 
 (defparameter +task-statuses+
@@ -28,13 +28,13 @@
     (:paused :running :cancelled)
     (:blocked :queued)
     ;; Legacy M15 compatibility transitions.
-    (:pending :created :queued :assigned :in_progress :running :waiting :paused
+    (:pending :created :queued :assigned :in-progress :running :waiting :paused
               :completed :failed :cancelled :blocked)
-    (:in_progress :running :waiting :paused :completed :failed :cancelled
+    (:in-progress :running :waiting :paused :completed :failed :cancelled
                   :blocked))
   "Allowed task transitions; terminal states have no outgoing transitions.")
 
-(defclass <task-result> ()
+(defclass task-result ()
   ((task-id :initarg :task-id
             :reader task-result-task-id)
    (status :initarg :status
@@ -51,7 +51,7 @@
              :reader %task-result-metadata))
   (:documentation "Immutable RFC-0003 task result object."))
 
-(defclass <task-record> ()
+(defclass task-record ()
   ((id :initarg :id :reader task-id)
    (title :initarg :title :reader task-title)
    (description :initarg :description :initform "" :reader task-description)
@@ -147,10 +147,10 @@ Supports both (valid-task-transition-p task old new) and
 (defun %normalize-task-budget (budget)
   (cond
     ((null budget) nil)
-    ((typep budget '<orchestration-budget>) (budget-data budget))
+    ((typep budget 'orchestration-budget) (budget-data budget))
     ((%safe-data-p budget) (%copy-data budget))
     (t (%task-invalid
-        (format nil "Task budget must be NIL, <ORCHESTRATION-BUDGET>, or safe data, got ~S."
+        (format nil "Task budget must be NIL, ORCHESTRATION-BUDGET, or safe data, got ~S."
                 budget)))))
 
 (defun %normalize-task-error (error)
@@ -167,7 +167,7 @@ Supports both (valid-task-transition-p task old new) and
                 error)))))
 
 (defun make-task-result (&key task-id (status :completed) content artifacts metadata)
-  "Create a validated RFC-0003 <TASK-RESULT>."
+  "Create a validated RFC-0003 TASK-RESULT."
   (%validate-task-id task-id "Task result task-id")
   (unless (member status +task-terminal-statuses+ :test #'eq)
     (%task-invalid
@@ -181,7 +181,7 @@ Supports both (valid-task-transition-p task old new) and
   (%validate-metadata metadata (lambda (reason) (%task-invalid reason)))
   (%require-safe-data metadata "Task result metadata"
                       (lambda (reason) (%task-invalid reason)))
-  (make-instance '<task-result>
+  (make-instance 'task-result
                  :task-id (copy-seq task-id)
                  :status status
                  :content (%copy-data content)
@@ -190,23 +190,23 @@ Supports both (valid-task-transition-p task old new) and
 
 (defun task-result-content (result)
   "Return a fresh copy of RESULT's content."
-  (check-type result <task-result>)
+  (check-type result task-result)
   (%copy-data (%task-result-content result)))
 
 (defun task-result-artifacts (result)
   "Return a fresh copy of RESULT's artifacts."
-  (check-type result <task-result>)
+  (check-type result task-result)
   (%copy-data (%task-result-artifacts result)))
 
 (defun task-result-metadata (result)
   "Return a fresh copy of RESULT's metadata."
-  (check-type result <task-result>)
+  (check-type result task-result)
   (%copy-data (%task-result-metadata result)))
 
 (defun task-result-to-plist (result)
   "Serialize RESULT to a safe plist."
   (when result
-    (check-type result <task-result>)
+    (check-type result task-result)
     (list :task-id (task-result-task-id result)
           :status (task-result-status result)
           :content (task-result-content result)
@@ -228,7 +228,7 @@ Supports both (valid-task-transition-p task old new) and
 (defun %normalize-task-result (task-id value)
   (cond
     ((null value) nil)
-    ((typep value '<task-result>)
+    ((typep value 'task-result)
      (unless (string= task-id (task-result-task-id value))
        (%task-invalid
         (format nil "Task result task-id ~S does not match task ~S."
@@ -260,7 +260,7 @@ Supports both (valid-task-transition-p task old new) and
             :metadata (getf value :metadata nil)))
          (make-task-result :task-id task-id :status :completed :content value)))
     (t (%task-invalid
-        (format nil "Task result must be NIL, a string, plist, or <TASK-RESULT>, got ~S."
+        (format nil "Task result must be NIL, a string, plist, or TASK-RESULT, got ~S."
                 value)))))
 
 (defun %validate-task-metadata (metadata)
@@ -279,7 +279,7 @@ Supports both (valid-task-transition-p task old new) and
                               input assigned-agent-id parent-task-id
                               blocked-by owner result error budget deadline
                               created-at write-scopes (revision 1) metadata)
-  "Create and validate a <TASK-RECORD>."
+  "Create and validate a TASK-RECORD."
   (%validate-task-id id "Task id")
   (unless (stringp title)
     (%task-invalid (format nil "Task title must be a string, got ~S." title)))
@@ -296,7 +296,7 @@ Supports both (valid-task-transition-p task old new) and
     (unless (and (integerp revision) (plusp revision))
       (%task-invalid (format nil "Task revision must be a positive integer, got ~S."
                              revision)))
-    (make-instance '<task-record>
+    (make-instance 'task-record
                    :id (copy-seq id)
                    :title title
                    :description (or description "")
@@ -318,53 +318,53 @@ Supports both (valid-task-transition-p task old new) and
 
 (defun task-state (task)
   "Return TASK's lifecycle state (alias for TASK-STATUS)."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (task-status task))
 
 (defun task-input (task)
   "Return a fresh copy of TASK's input payload."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (%copy-data (%task-input task)))
 
 (defun task-assigned-agent-id (task)
   "Return TASK's assigned agent id, or NIL."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (let ((value (%task-assigned-agent-id task)))
     (if (stringp value) (copy-seq value) value)))
 
-(defun task-result (task)
-  "Return TASK's <TASK-RESULT> object, or NIL."
-  (check-type task <task-record>)
+(defun task-result-of (task)
+  "Return TASK's TASK-RESULT object, or NIL."
+  (check-type task task-record)
   (%task-result task))
 
 (defun task-error (task)
   "Return a fresh copy of TASK's structured error plist, or NIL."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (%copy-data (%task-error task)))
 
 (defun task-budget (task)
   "Return a fresh copy of TASK's budget snapshot, or NIL."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (%copy-data (%task-budget task)))
 
 (defun task-blocked-by (task)
   "Return a fresh copy of TASK's blockedBy task ids."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (copy-list (slot-value task 'blocked-by)))
 
 (defun task-write-scopes (task)
   "Return a fresh copy of TASK's advisory write scopes."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (copy-list (slot-value task 'write-scopes)))
 
 (defun task-metadata (task)
   "Return a fresh copy of TASK's metadata plist."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (copy-list (slot-value task 'metadata)))
 
 (defun task-record-to-plist (task)
   "Serialize TASK to a safe plist."
-  (check-type task <task-record>)
+  (check-type task task-record)
   (list :id (task-id task)
         :title (task-title task)
         :description (task-description task)
@@ -374,7 +374,7 @@ Supports both (valid-task-transition-p task old new) and
         :parent-task-id (task-parent-task-id task)
         :blocked-by (task-blocked-by task)
         :owner (task-owner task)
-        :result (task-result-to-plist (task-result task))
+        :result (task-result-to-plist (task-result-of task))
         :error (task-error task)
         :budget (task-budget task)
         :deadline (task-deadline task)
@@ -444,10 +444,10 @@ Supports both (valid-task-transition-p task old new) and
     (mapcar (lambda (id) (gethash id by-id)) order)))
 
 (defun project-tasks (target)
-  "Project TARGET (<SESSION-LOG> or <SESSION-HANDLE>) into current task records."
-  (unless (or (typep target '<session-log>) (typep target '<session-handle>))
+  "Project TARGET (SESSION-LOG or SESSION-HANDLE) into current task records."
+  (unless (or (typep target 'session-log) (typep target 'session-handle))
     (error 'invalid-orchestration-target
-           :reason (format nil "Expected a <SESSION-LOG> or <SESSION-HANDLE>, got ~S."
+           :reason (format nil "Expected a SESSION-LOG or SESSION-HANDLE, got ~S."
                            target)))
   (%project-task-records target))
 
@@ -457,25 +457,25 @@ Supports both (valid-task-transition-p task old new) and
 
 ;;; Task store operations
 
-(defclass <task-store> ()
+(defclass task-store ()
   ((target :initarg :target
            :reader task-store-target))
   (:documentation "Event-sourced task DAG store over a session log or write handle."))
 
 (defun make-task-store (&key log handle)
-  "Create a <TASK-STORE> over exactly one of LOG or HANDLE."
+  "Create a TASK-STORE over exactly one of LOG or HANDLE."
   (unless (or (and log (not handle)) (and handle (not log)))
     (error 'invalid-task :reason "Specify exactly one of :LOG or :HANDLE."))
   (let ((target (or log handle)))
-    (unless (or (typep target '<session-log>) (typep target '<session-handle>))
+    (unless (or (typep target 'session-log) (typep target 'session-handle))
       (error 'invalid-task
              :reason (format nil "Task store target must be a log or handle, got ~S."
                              target)))
-    (make-instance '<task-store> :target target)))
+    (make-instance 'task-store :target target)))
 
 (defun task-store-log (store)
   "Return STORE's underlying session log or write handle."
-  (check-type store <task-store>)
+  (check-type store task-store)
   (task-store-target store))
 
 (defun %task-validate-references (records candidate)
@@ -505,7 +505,7 @@ Supports both (valid-task-transition-p task old new) and
                                     blocked-by owner result error budget deadline
                                     created-at write-scopes metadata)
   "Create and durably append a task record, returning the new record."
-  (check-type store <task-store>)
+  (check-type store task-store)
   (let ((records (%project-task-records (task-store-log store))))
     (when (find id records :key #'task-id :test #'string=)
       (error 'duplicate-task :task-id id))
@@ -531,18 +531,18 @@ Supports both (valid-task-transition-p task old new) and
 
 (defun task-store-find (store task-id)
   "Return the current task record for TASK-ID, or NIL."
-  (check-type store <task-store>)
+  (check-type store task-store)
   (find task-id (%project-task-records (task-store-log store))
         :key #'task-id :test #'string=))
 
 (defun task-store-tasks (store)
   "Return all current task records for STORE in creation order."
-  (check-type store <task-store>)
+  (check-type store task-store)
   (%project-task-records (task-store-log store)))
 
 (defun %task-ready-p (record records)
   (and (member (task-status record)
-               '(:pending :in_progress :created :queued :assigned)
+               '(:pending :in-progress :created :queued :assigned)
                :test #'eq)
        (every (lambda (dependency-id)
                 (let ((dependency (find dependency-id records
@@ -552,7 +552,7 @@ Supports both (valid-task-transition-p task old new) and
 
 (defun task-store-query (store &key status owner ready-only)
   "Query current tasks by STATUS, OWNER, and optional READY-ONLY predicate."
-  (check-type store <task-store>)
+  (check-type store task-store)
   (when (and status (not (member status +task-statuses+ :test #'eq)))
     (%task-invalid (format nil "Unknown task status ~S." status)))
   (when (and owner (not (%non-empty-string-p owner)))
@@ -586,8 +586,8 @@ Supports both (valid-task-transition-p task old new) and
   "Compare-and-set update TASK-ID using EXPECTED-REVISION and return the new record.
 
 When STATUS changes, the RFC-0003 task transition table is enforced. Completed
-RFC tasks require a <TASK-RESULT>; failed tasks require a structured error."
-  (check-type store <task-store>)
+RFC tasks require a TASK-RESULT; failed tasks require a structured error."
+  (check-type store task-store)
   (let* ((records (%project-task-records (task-store-log store)))
          (current (find task-id records :key #'task-id :test #'string=)))
     (unless current
@@ -604,7 +604,7 @@ RFC tasks require a <TASK-RESULT>; failed tasks require a structured error."
            (new-status (if status-supplied-p status old-status))
            (effective-result (if result-supplied-p
                                  (%normalize-task-result task-id result)
-                                 (task-result current)))
+                                 (task-result-of current)))
            (effective-error (if error-supplied-p
                                 (%normalize-task-error error)
                                 (task-error current))))
@@ -615,7 +615,7 @@ RFC tasks require a <TASK-RESULT>; failed tasks require a structured error."
                  :task-id task-id :from old-status :to new-status))
         (when (and (eq new-status :completed)
                    (not (eq old-status new-status))
-                   (not (member old-status '(:pending :in_progress) :test #'eq))
+                   (not (member old-status '(:pending :in-progress) :test #'eq))
                    (null effective-result))
           (%task-invalid "Completed RFC task requires a task result object."))
         (when (and (eq new-status :failed)
@@ -729,7 +729,7 @@ RFC tasks require a <TASK-RESULT>; failed tasks require a structured error."
                          :reason reason))
 
 (defun task-store-complete (store task-id result &key expected-revision reason)
-  "Complete TASK-ID with a <TASK-RESULT> (or string/plist coerced to one)."
+  "Complete TASK-ID with a TASK-RESULT (or string/plist coerced to one)."
   (let ((normalized (%normalize-task-result task-id result)))
     (unless normalized
       (%task-invalid "Task completion requires a result."))
@@ -771,7 +771,7 @@ RFC tasks require a <TASK-RESULT>; failed tasks require a structured error."
 
 (defun %parse-task-status-string (value)
   (when value
-    (let* ((normalized (substitute #\_ #\- (string-upcase value)))
+    (let* ((normalized (substitute #\- #\_ (string-upcase value)))
            (keyword (intern normalized :keyword)))
       (unless (member keyword +task-statuses+ :test #'eq)
         (%task-invalid (format nil "Unknown task status string ~S." value)))
@@ -833,13 +833,13 @@ RFC tasks require a <TASK-RESULT>; failed tasks require a structured error."
           (task-assigned-agent-id record)
           (task-blocked-by record)
           (task-write-scopes record)
-          (let ((result (task-result record)))
+          (let ((result (task-result-of record)))
             (and result (task-result-status result)))
           (task-title record)))
 
 (defun task-tool-handlers (store)
   "Return a tool-handler plist for task create/update/query over STORE."
-  (check-type store <task-store>)
+  (check-type store task-store)
   (labels ((present-p (arguments key)
              (loop for (candidate nil) on arguments by #'cddr
                    thereis (eq candidate key))))
@@ -921,5 +921,5 @@ RFC tasks require a <TASK-RESULT>; failed tasks require a structured error."
                (terpri stream)))))))))
 
 (defun make-task-tool-executor (store)
-  "Create a <TOOL-EXECUTOR> with the model task tools bound to STORE."
+  "Create a TOOL-EXECUTOR with the model task tools bound to STORE."
   (make-tool-executor :handlers (task-tool-handlers store)))

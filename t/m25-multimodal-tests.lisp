@@ -125,7 +125,7 @@
       (let ((png (m25m-png-bytes 0)))
         (is (typep (attachment-store-ingest-bytes image-store png :kind :image
                                                   :name "ok.png")
-                   '<attachment>))
+                   'attachment))
         (signals attachment-limit-exceeded
           (attachment-store-ingest-bytes image-store (m25m-utf8-bytes "12345678")
                                          :kind :file :name "total.bin"))))
@@ -189,8 +189,8 @@
          (file (attachment-store-ingest-bytes store (m25m-utf8-bytes "hello")
                                               :kind :file :name "notes.txt"
                                               :media-type "text/plain"))
-         (image-block (attachment->image-block image :alt-text "chart alt"))
-         (file-block (attachment->file-block file)))
+         (image-block (attachment-to-image-block image :alt-text "chart alt"))
+         (file-block (attachment-to-file-block file)))
     (is (string= "attachment://" (subseq (image-block-uri image-block) 0 13)))
     (is (string= "chart alt" (image-block-alt-text image-block)))
     (is (string= (base64-encode-bytes (m25m-png-bytes 2))
@@ -201,10 +201,10 @@
                  (file-block-digest file-block)))
     (is (string= (base64-encode-bytes (m25m-utf8-bytes "hello"))
                  (file-block-data file-block)))
-    (is (null (image-block-data (attachment->image-block
+    (is (null (image-block-data (attachment-to-image-block
                                  image :include-data nil))))
-    (signals invalid-attachment (attachment->image-block file))
-    (signals invalid-attachment (attachment->file-block image))
+    (signals invalid-attachment (attachment-to-image-block file))
+    (signals invalid-attachment (attachment-to-file-block image))
     (let* ((message (make-user-message-from-blocks
                      (list (m25m-make-text-block "describe")
                            image-block file-block)))

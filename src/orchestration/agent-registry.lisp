@@ -2,7 +2,7 @@
 
 ;;; Orchestration agent descriptors and registry
 
-(defclass <agent-descriptor> ()
+(defclass agent-descriptor ()
   ((id :initarg :id :reader agent-descriptor-id)
    (name :initarg :name :initform nil :reader agent-descriptor-name)
    (description :initarg :description :initform "" :reader agent-descriptor-description)
@@ -56,7 +56,7 @@
         :max-turns (agent-descriptor-max-turns descriptor)
         :metadata (%copy-data (%agent-descriptor-metadata descriptor))))
 
-(defmethod initialize-instance :after ((descriptor <agent-descriptor>) &key)
+(defmethod initialize-instance :after ((descriptor agent-descriptor) &key)
   (let ((id (agent-descriptor-id descriptor))
         (name (agent-descriptor-name descriptor))
         (description (agent-descriptor-description descriptor))
@@ -110,8 +110,8 @@
 (defun make-agent-descriptor (&key id name (description "") (version "1.0.0")
                                    capabilities supported-tasks provider-id model
                                    system-prompt tool-ids max-turns metadata)
-  "Create a validated immutable <AGENT-DESCRIPTOR>."
-  (make-instance '<agent-descriptor>
+  "Create a validated immutable AGENT-DESCRIPTOR."
+  (make-instance 'agent-descriptor
                  :id id
                  :name (or name (and id (symbolp id) (string-upcase (symbol-name id))))
                  :description description
@@ -127,27 +127,27 @@
 
 (defun agent-descriptor-capabilities (descriptor)
   "Return a fresh copy of DESCRIPTOR's capability list."
-  (check-type descriptor <agent-descriptor>)
+  (check-type descriptor agent-descriptor)
   (copy-list (%agent-descriptor-capabilities descriptor)))
 
 (defun agent-descriptor-supported-tasks (descriptor)
   "Return a fresh copy of DESCRIPTOR's supported task list."
-  (check-type descriptor <agent-descriptor>)
+  (check-type descriptor agent-descriptor)
   (copy-list (%agent-descriptor-supported-tasks descriptor)))
 
 (defun agent-descriptor-tool-ids (descriptor)
   "Return a fresh copy of DESCRIPTOR's tool id list."
-  (check-type descriptor <agent-descriptor>)
+  (check-type descriptor agent-descriptor)
   (copy-list (%agent-descriptor-tool-ids descriptor)))
 
 (defun agent-descriptor-metadata (descriptor)
   "Return a fresh copy of DESCRIPTOR's metadata plist."
-  (check-type descriptor <agent-descriptor>)
+  (check-type descriptor agent-descriptor)
   (copy-list (%agent-descriptor-metadata descriptor)))
 
 (defun agent-descriptor-data (descriptor)
   "Return a portable plist representation of DESCRIPTOR."
-  (check-type descriptor <agent-descriptor>)
+  (check-type descriptor agent-descriptor)
   (append (%descriptor-canonical-data descriptor)
           (list :content-hash (agent-descriptor-content-hash descriptor))))
 
@@ -177,13 +177,13 @@
 
 (defun agent-descriptor-valid-p (descriptor)
   "Return true when DESCRIPTOR's content hash matches its normalized content."
-  (and (typep descriptor '<agent-descriptor>)
+  (and (typep descriptor 'agent-descriptor)
        (string= (agent-descriptor-content-hash descriptor)
                 (%orchestration-digest (%descriptor-canonical-data descriptor)))))
 
 ;;; Agent descriptor registry
 
-(defclass <agent-descriptor-registry> ()
+(defclass agent-descriptor-registry ()
   ((descriptors :initform (make-hash-table :test #'equal)
                 :reader %descriptor-registry-table)
    (versions :initform (make-hash-table :test #'eq)
@@ -195,14 +195,14 @@
 
 (defun make-agent-descriptor-registry (&key descriptors)
   "Create an agent descriptor registry seeded with DESCRIPTORS."
-  (let ((registry (make-instance '<agent-descriptor-registry>)))
+  (let ((registry (make-instance 'agent-descriptor-registry)))
     (dolist (descriptor descriptors registry)
       (register-agent-descriptor registry descriptor))))
 
 (defun register-agent-descriptor (registry descriptor)
   "Register DESCRIPTOR in REGISTRY; identical duplicates are idempotent."
-  (check-type registry <agent-descriptor-registry>)
-  (check-type descriptor <agent-descriptor>)
+  (check-type registry agent-descriptor-registry)
+  (check-type descriptor agent-descriptor)
   (let ((id (agent-descriptor-id descriptor))
         (version (agent-descriptor-version descriptor)))
     (with-lock ((%descriptor-registry-lock registry))
@@ -225,7 +225,7 @@
 
 (defun unregister-agent-descriptor (registry id &key version)
   "Remove descriptor ID (optionally only VERSION) and return removed descriptors."
-  (check-type registry <agent-descriptor-registry>)
+  (check-type registry agent-descriptor-registry)
   (with-lock ((%descriptor-registry-lock registry))
     (let ((removed '()))
       (dolist (key (copy-list (%descriptor-registry-order registry)))
@@ -253,7 +253,7 @@
 
 (defun find-agent-descriptor (registry id &key version)
   "Return the latest (or exact VERSION) descriptor for ID, or NIL."
-  (check-type registry <agent-descriptor-registry>)
+  (check-type registry agent-descriptor-registry)
   (with-lock ((%descriptor-registry-lock registry))
     (let ((effective-version
             (or version
@@ -265,7 +265,7 @@
 
 (defun list-agent-descriptors (registry &key id)
   "Return descriptors in registration order, optionally filtered by ID."
-  (check-type registry <agent-descriptor-registry>)
+  (check-type registry agent-descriptor-registry)
   (with-lock ((%descriptor-registry-lock registry))
     (loop for key in (%descriptor-registry-order registry)
           for descriptor = (gethash key (%descriptor-registry-table registry))

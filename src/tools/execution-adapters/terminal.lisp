@@ -34,7 +34,7 @@
           ((< code 65536) 3)
           (t 4))))
 
-(defclass <terminal-session> ()
+(defclass terminal-session ()
   ((id :initarg :id :reader terminal-session-id)
    (mode :initarg :mode :reader terminal-session-mode)
    (shell :initarg :shell :reader terminal-session-shell)
@@ -162,7 +162,7 @@
                              (sb-ext:process-exit-code process))))))
   session)
 
-(defclass <terminal-manager> ()
+(defclass terminal-manager ()
   ((config :initarg :config :reader terminal-manager-config)
    (shell :initarg :shell :initform nil :reader terminal-manager-shell)
    (sessions :initform (make-hash-table :test #'equal)
@@ -181,17 +181,17 @@
   (:documentation "Runtime-owned registry of persistent terminal sessions."))
 
 (defun make-terminal-manager (&key config shell-executable execution-service security-manager)
-  "Create a <TERMINAL-MANAGER> for CONFIG and optional shell override."
+  "Create a TERMINAL-MANAGER for CONFIG and optional shell override."
   (let* ((effective-config (or config (make-terminal-config)))
          (shell (resolve-shell-executable
                  (or (terminal-config-shell effective-config)
                      shell-executable))))
-    (check-type effective-config <terminal-config>)
-    (unless (or (null execution-service) (typep execution-service '<execution-service>))
-      (error 'terminal-error :reason "Terminal manager execution service must be NIL or an <EXECUTION-SERVICE>."))
-    (unless (or (null security-manager) (typep security-manager '<security-manager>))
-      (error 'terminal-error :reason "Terminal manager security manager must be NIL or a <SECURITY-MANAGER>."))
-    (make-instance '<terminal-manager>
+    (check-type effective-config terminal-config)
+    (unless (or (null execution-service) (typep execution-service 'execution-service))
+      (error 'terminal-error :reason "Terminal manager execution service must be NIL or an EXECUTION-SERVICE."))
+    (unless (or (null security-manager) (typep security-manager 'security-manager))
+      (error 'terminal-error :reason "Terminal manager security manager must be NIL or a SECURITY-MANAGER."))
+    (make-instance 'terminal-manager
                    :config effective-config
                    :shell shell
                    :execution-service execution-service
@@ -263,8 +263,8 @@
 (defun %terminal-manager-open-body (manager execution-context
                                      &key working-directory mode)
   "Open a persistent shell session and return its summary plist."
-  (check-type manager <terminal-manager>)
-  (check-type execution-context <tool-execution-context>)
+  (check-type manager terminal-manager)
+  (check-type execution-context tool-execution-context)
   (unless (terminal-config-enabled-p (terminal-manager-config manager))
     (error 'terminal-error :reason "Persistent terminal tools are disabled by configuration."))
   (when (%terminal-manager-closed-p manager)
@@ -303,7 +303,7 @@
             (%terminal-spawn-process execution-context manager effective-mode
                                      true-directory)
           (setf session
-                (make-instance '<terminal-session>
+                (make-instance 'terminal-session
                                :id id
                                :mode effective-mode
                                :shell (terminal-manager-shell manager)
@@ -375,8 +375,8 @@
 
 (defun %terminal-manager-send-body (manager execution-context session-id input
                                      &key (newline t) (wait-ms 200))
-  (check-type manager <terminal-manager>)
-  (check-type execution-context <tool-execution-context>)
+  (check-type manager terminal-manager)
+  (check-type execution-context tool-execution-context)
   (unless (stringp input)
     (error 'terminal-error :reason "Terminal input must be a string."))
   (when (position #\Null input)
@@ -410,8 +410,8 @@
 
 (defun %terminal-manager-read-body (manager execution-context session-id
                                      &key (wait-ms 0))
-  (check-type manager <terminal-manager>)
-  (check-type execution-context <tool-execution-context>)
+  (check-type manager terminal-manager)
+  (check-type execution-context tool-execution-context)
   (unless (and (integerp wait-ms) (<= 0 wait-ms) (<= wait-ms 60000))
     (error 'terminal-error
            :reason (format nil "Terminal wait-ms must be 0..60000, got ~S." wait-ms)))
@@ -424,7 +424,7 @@
                     :output-truncated-p truncated)))))
 
 (defun %terminal-manager-close-body (manager session-id)
-  (check-type manager <terminal-manager>)
+  (check-type manager terminal-manager)
   (let ((session nil))
     (%with-terminal-lock ((%terminal-manager-lock manager))
       (setf session (%terminal-manager-find manager session-id))
@@ -437,14 +437,16 @@
             (list :closed-p t))))
 
 (defun terminal-manager-list (manager)
-  (check-type manager <terminal-manager>)
+  "Return the terminal sessions managed by MANAGER."
+  (check-type manager terminal-manager)
   (%with-terminal-lock ((%terminal-manager-lock manager))
     (loop for id in (%terminal-manager-order manager)
           for session = (gethash id (%terminal-manager-sessions manager))
           when session collect (%terminal-session-summary session))))
 
 (defun terminal-manager-summary (manager)
-  (check-type manager <terminal-manager>)
+  "Return a summary plist of MANAGER's terminal sessions."
+  (check-type manager terminal-manager)
   (list :config (terminal-config-effective-plist (terminal-manager-config manager))
         :shell (and (terminal-manager-shell manager)
                     (namestring (terminal-manager-shell manager)))
@@ -454,7 +456,7 @@
 
 (defun terminal-manager-close-all (manager)
   "Close all live terminal sessions and mark MANAGER closed."
-  (check-type manager <terminal-manager>)
+  (check-type manager terminal-manager)
   (let ((sessions '()))
     (%with-terminal-lock ((%terminal-manager-lock manager))
       (setf sessions

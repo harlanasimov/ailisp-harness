@@ -35,7 +35,7 @@
 
 Each match is (:SEQUENCE n :TYPE event-type :EVENT event). Results are
 chronological and limited by LIMIT when supplied."
-  (check-type log <session-log>)
+  (check-type log session-log)
   (unless (stringp text)
     (%query-invalid (format nil "Search text must be a string, got ~S." text)))
   (unless (member case-sensitive '(t nil))
@@ -66,12 +66,12 @@ chronological and limited by LIMIT when supplied."
 (defgeneric session-backend-query (backend &key id metadata limit)
   (:documentation "Query stored sessions by id/metadata filters and return summary plists."))
 
-(defmethod session-backend-query ((backend <session-backend>) &key id metadata limit)
+(defmethod session-backend-query ((backend session-backend) &key id metadata limit)
   "Return deterministic summary plists for sessions matching ID/METADATA.
 
 ID matches exactly when supplied. Every key/value in METADATA must match stored
 session metadata. LIMIT bounds the number of summaries."
-  (check-type backend <session-backend>)
+  (check-type backend session-backend)
   (when id
     (unless (stringp id)
       (%query-invalid (format nil "Session query :ID must be NIL or a string, got ~S." id)))

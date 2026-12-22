@@ -2,7 +2,7 @@
 
 ;;; Model routing and provider fallback
 
-(defclass <model-route-target> ()
+(defclass model-route-target ()
   ((provider-id :initarg :provider-id
                 :reader model-route-target-provider-id)
    (model :initarg :model
@@ -72,14 +72,14 @@
                        (plusp (length model))
                        (not (%model-route-contains-control-char-p model)))))
     (%route-invalid "Route target model must be NIL or a non-empty single-line string."))
-  (make-instance '<model-route-target>
+  (make-instance 'model-route-target
                  :provider-id provider-id
                  :model model
                  :requires (%route-feature-list requires)))
 
 (defun model-route-target-data (target)
   "Return a safe plist for TARGET."
-  (check-type target <model-route-target>)
+  (check-type target model-route-target)
   (append
    (list :provider-id (model-route-target-provider-id target)
          :requires (copy-list (model-route-target-requires target)))
@@ -88,7 +88,7 @@
 
 (defun %normalize-route-target (entry)
   (cond
-    ((typep entry '<model-route-target>) entry)
+    ((typep entry 'model-route-target) entry)
     ((%route-proper-plist-p entry)
      (validate-config-keys (default-config-schema-registry) :model-route-target entry
                            :error-function (lambda (control &rest args)
@@ -96,7 +96,7 @@
                                                              (apply #'format nil control args))))
      (apply #'make-model-route-target entry))
     (t
-     (%route-invalid "Model route target must be a plist or <MODEL-ROUTE-TARGET>, got ~S."
+     (%route-invalid "Model route target must be a plist or MODEL-ROUTE-TARGET, got ~S."
                      entry))))
 
 (defun %normalize-route-fallback-on (value default)
@@ -112,7 +112,7 @@
         (push kind seen))
       (nreverse seen))))
 
-(defclass <routing-provider> (<llm-provider>)
+(defclass routing-provider (llm-provider)
   ((targets :initarg :targets
             :reader routing-provider-targets)
    (fallback-on :initarg :fallback-on
@@ -127,7 +127,7 @@
                   :accessor %routing-provider-last-attempts))
   (:documentation "Provider that tries ordered target providers with bounded fallback."))
 
-(defmethod initialize-instance :after ((provider <routing-provider>) &key)
+(defmethod initialize-instance :after ((provider routing-provider) &key)
   (let* ((id (provider-id provider))
          (targets (routing-provider-targets provider))
          (registry (%routing-provider-registry provider))
@@ -153,12 +153,12 @@
 
 (defun make-routing-provider (&key id targets (fallback-on :default fallback-on-supplied-p)
                                         registry on-fallback)
-  "Create a validated <ROUTING-PROVIDER> resolving targets from REGISTRY.
+  "Create a validated ROUTING-PROVIDER resolving targets from REGISTRY.
 
-TARGETS may contain plists or <MODEL-ROUTE-TARGET> instances. FALLBACK-ON
+TARGETS may contain plists or MODEL-ROUTE-TARGET instances. FALLBACK-ON
 defaults to timeout/rate-limit/transient/response/unexpected/authentication/
 unknown-provider when omitted; pass NIL to disable fallback."
-  (make-instance '<routing-provider>
+  (make-instance 'routing-provider
                  :id id
                  :targets targets
                  :fallback-on (if fallback-on-supplied-p
@@ -175,24 +175,24 @@ unknown-provider when omitted; pass NIL to disable fallback."
            (model-route-target-provider-id target))
         for model = (or (model-route-target-model target)
                         (when (and target-provider
-                                   (not (typep target-provider '<routing-provider>)))
+                                   (not (typep target-provider 'routing-provider)))
                           (getf (provider-config-summary target-provider) :model)))
         when model return model))
 
 (defun routing-provider-default-model (provider)
   "Return the first configured model in PROVIDER's targets, or NIL."
-  (check-type provider <routing-provider>)
+  (check-type provider routing-provider)
   (%routing-default-model-from-targets provider))
 
 (defun routing-provider-last-attempts (provider)
   "Return the latest invocation attempt descriptors for PROVIDER."
-  (check-type provider <routing-provider>)
+  (check-type provider routing-provider)
   (copy-tree (%routing-provider-last-attempts provider)))
 
 (defun %routing-target-summaries (targets)
   (mapcar #'model-route-target-data targets))
 
-(defmethod provider-config-summary ((provider <routing-provider>))
+(defmethod provider-config-summary ((provider routing-provider))
   (list :kind :routing
         :provider-id (provider-id provider)
         :model (routing-provider-default-model provider)
@@ -207,11 +207,11 @@ unknown-provider when omitted; pass NIL to disable fallback."
                               (%routing-provider-registry provider)
                               (model-route-target-provider-id target))))
         (when (and target-provider
-                   (not (typep target-provider '<routing-provider>)))
+                   (not (typep target-provider 'routing-provider)))
           (push target-provider result))))
     (nreverse result)))
 
-(defmethod provider-model-capabilities ((provider <routing-provider>))
+(defmethod provider-model-capabilities ((provider routing-provider))
   (let ((models '())
         (seen (make-hash-table :test #'equal)))
     (dolist (target-provider (%routing-target-providers provider))
@@ -222,13 +222,13 @@ unknown-provider when omitted; pass NIL to disable fallback."
             (setf models (append models (list capability)))))))
     models))
 
-(defmethod provider-model-capability ((provider <routing-provider>) model)
+(defmethod provider-model-capability ((provider routing-provider) model)
   (check-type model string)
   (loop for target-provider in (%routing-target-providers provider)
         for capability = (provider-model-capability target-provider model)
         when capability return capability))
 
-(defmethod provider-adapter-features ((provider <routing-provider>))
+(defmethod provider-adapter-features ((provider routing-provider))
   (let ((features '()))
     (dolist (target-provider (%routing-target-providers provider))
       (dolist (feature (provider-adapter-features target-provider))
@@ -236,10 +236,10 @@ unknown-provider when omitted; pass NIL to disable fallback."
           (setf features (append features (list feature))))))
     features))
 
-(defmethod provider-credential-available-p ((provider <routing-provider>))
+(defmethod provider-credential-available-p ((provider routing-provider))
   (some #'provider-credential-available-p (%routing-target-providers provider)))
 
-(defmethod provider-capability-catalog ((provider <routing-provider>))
+(defmethod provider-capability-catalog ((provider routing-provider))
   (let* ((summary (provider-config-summary provider))
          (models (%provider-catalog-models provider))
          (adapter-features (provider-adapter-features provider)))
@@ -267,7 +267,7 @@ unknown-provider when omitted; pass NIL to disable fallback."
                  (unless provider
                    (error 'unknown-provider
                           :provider-id (model-route-target-provider-id target)))
-                 (when (typep provider '<routing-provider>)
+                 (when (typep provider 'routing-provider)
                    (%route-invalid "Routing provider ~S cannot target routing provider ~S."
                                    (provider-id route)
                                    (model-route-target-provider-id target)))
@@ -367,7 +367,7 @@ unknown-provider when omitted; pass NIL to disable fallback."
           :fallback-on (%normalize-route-fallback-on fallback-on '()))))
 
 (defun make-routing-provider-from-config (config &key registry on-fallback)
-  "Create a <ROUTING-PROVIDER> from declarative CONFIG."
+  "Create a ROUTING-PROVIDER from declarative CONFIG."
   (let* ((parsed (%parse-model-route-config-plist config))
          (id (getf parsed :id))
          (targets (getf parsed :targets))
@@ -390,7 +390,7 @@ unknown-provider when omitted; pass NIL to disable fallback."
         (unless provider
           (%route-invalid "Model route ~S references unknown provider ~S."
                           (provider-id route) target-id))
-        (when (typep provider '<routing-provider>)
+        (when (typep provider 'routing-provider)
           (%route-invalid "Model route ~S cannot target routing provider ~S."
                           (provider-id route) target-id)))))
   route)
@@ -410,8 +410,8 @@ unknown-provider when omitted; pass NIL to disable fallback."
 
 (defun install-model-routes-from-config (context configs)
   "Install all model route configurations in CONFIGS into CONTEXT's provider registry.
-Returns the list of installed <ROUTING-PROVIDER> instances."
-  (check-type context <context>)
+Returns the list of installed ROUTING-PROVIDER instances."
+  (check-type context context)
   (unless (or (null configs)
               (and (listp configs)
                    (handler-case (progn (length configs) t)

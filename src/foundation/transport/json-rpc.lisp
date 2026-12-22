@@ -26,23 +26,23 @@
 
 (defun transport-json-key (key)
   "Convert a Lisp transport key into a snake_case JSON object key."
-  (json-key->string key))
+  (json-key-to-string key))
 
 (defun transport-json-keyword (key)
   "Convert a JSON object string key into a keyword transport key."
-  (json-key->keyword key))
+  (json-key-to-keyword key))
 
-(defun json->transport-data (value)
+(defun json-to-transport-data (value)
   "Convert parsed JSON VALUE into safe Lisp wire data."
-  (json-value->lisp value
+  (json-value-to-lisp value
                     :key-function #'transport-json-keyword
                     :true-value t
                     :false-value nil
                     :null-value nil))
 
-(defun transport-data->json (value)
+(defun transport-data-to-json (value)
   "Convert safe Lisp wire data VALUE into JSON encoder values."
-  (lisp-value->json value
+  (lisp-value-to-json value
                     :key-function #'transport-json-key
                     :plist-predicate #'%transport-plist-p
                     :true-value t
@@ -65,8 +65,9 @@
 (defconstant +json-rpc-not-found-code+ -32004)
 (defconstant +json-rpc-auth-required-code+ -32001)
 
-(defstruct (<json-rpc-message> (:constructor %make-json-rpc-message)
+(defstruct (json-rpc-message (:constructor %make-json-rpc-message)
                                (:conc-name json-rpc-message-))
+  "Parsed JSON-RPC 2.0 request, response, or notification message."
   kind
   id
   method
@@ -74,6 +75,13 @@
   result
   error
   raw)
+(setf (documentation 'json-rpc-message-kind 'function) "Return the kind keyword of JSON-RPC-MESSAGE.")
+(setf (documentation 'json-rpc-message-id 'function) "Return the id of JSON-RPC-MESSAGE.")
+(setf (documentation 'json-rpc-message-method 'function) "Return the method name of JSON-RPC-MESSAGE, if any.")
+(setf (documentation 'json-rpc-message-params 'function) "Return the params payload of JSON-RPC-MESSAGE, if any.")
+(setf (documentation 'json-rpc-message-result 'function) "Return the result payload of JSON-RPC-MESSAGE, if any.")
+(setf (documentation 'json-rpc-message-error 'function) "Return the error payload of JSON-RPC-MESSAGE, if any.")
+(setf (documentation 'json-rpc-message-raw 'function) "Return the raw decoded payload of JSON-RPC-MESSAGE.")
 
 (defun %json-rpc-valid-id-p (id)
   (or (stringp id)
@@ -81,7 +89,7 @@
       (and (keywordp id) (eq id :null))))
 
 (defun parse-json-rpc-message (value)
-  "Parse parsed JSON VALUE into a <JSON-RPC-MESSAGE>."
+  "Parse parsed JSON VALUE into a JSON-RPC-MESSAGE."
   (unless (json-object-p value)
     (error 'json-rpc-invalid-request
            :message "JSON-RPC message must be a JSON object."))
@@ -148,7 +156,7 @@
   (when supplied-p
     (list (cons "params" (if (or (json-object-p params) (json-array-p params))
                              params
-                             (transport-data->json params))))))
+                             (transport-data-to-json params))))))
 
 (defun %json-rpc-message-object (entries)
   (make-json-object entries))
@@ -179,7 +187,7 @@
   (%json-rpc-message-object
    (list (cons "jsonrpc" +json-rpc-version+)
          (cons "id" (%json-rpc-id-value id))
-         (cons "result" (transport-data->json result)))))
+         (cons "result" (transport-data-to-json result)))))
 
 (defun make-json-rpc-error (id code message &key (data nil data-supplied-p))
   "Build a JSON-RPC error response object."
@@ -187,7 +195,7 @@
            (append (list (cons "code" code)
                          (cons "message" (or message "JSON-RPC error.")))
                    (when data-supplied-p
-                     (list (cons "data" (transport-data->json data)))))))
+                     (list (cons "data" (transport-data-to-json data)))))))
     (%json-rpc-message-object
      (list (cons "jsonrpc" +json-rpc-version+)
            (cons "id" (%json-rpc-id-value id))
@@ -231,7 +239,7 @@ structures signal JSON-RPC conditions."
   (let* ((code (json-object-get error-object "code" +json-rpc-internal-error-code+))
          (message (json-object-get error-object "message" "JSON-RPC error."))
          (data (if (json-object-has-key-p error-object "data")
-                   (json->transport-data (json-object-get error-object "data"))
+                   (json-to-transport-data (json-object-get error-object "data"))
                    nil)))
     (make-condition 'json-rpc-error
                     :code (if (realp code) (truncate code) +json-rpc-internal-error-code+)
@@ -253,37 +261,38 @@ structures signal JSON-RPC conditions."
     ((and (null left) (null right)) t)
     (t nil)))
 
-(defclass <json-rpc-client> ()
+(defclass json-rpc-client ()
   ((input :initarg :input :reader %json-rpc-client-input)
    (output :initarg :output :reader %json-rpc-client-output)
    (next-id :initform 0 :accessor %json-rpc-client-next-id)
-   (notifications :initform '() :accessor %json-rpc-client-notifications)))
+   (notifications :initform '() :accessor %json-rpc-client-notifications))
+  (:documentation "Minimal JSON-RPC client over an input/output stream pair."))
 
 (defun make-json-rpc-client (&key (input *standard-input*) (output *standard-output*))
   "Create a minimal line-oriented JSON-RPC client over INPUT/OUTPUT streams."
-  (make-instance '<json-rpc-client> :input input :output output))
+  (make-instance 'json-rpc-client :input input :output output))
 
 (defun json-rpc-client-notifications (client)
   "Return notifications received by CLIENT in reverse chronological order."
-  (check-type client <json-rpc-client>)
+  (check-type client json-rpc-client)
   (reverse (copy-list (%json-rpc-client-notifications client))))
 
 (defun json-rpc-client-clear-notifications (client)
   "Clear CLIENT's received notifications and return CLIENT."
-  (check-type client <json-rpc-client>)
+  (check-type client json-rpc-client)
   (setf (%json-rpc-client-notifications client) '())
   client)
 
 (defun json-rpc-client-notify (client method &optional params params-supplied-p)
   "Send a JSON-RPC notification from CLIENT."
-  (check-type client <json-rpc-client>)
+  (check-type client json-rpc-client)
   (let ((message (make-json-rpc-notification method params params-supplied-p)))
     (json-rpc-write-message (%json-rpc-client-output client) message)
     message))
 
 (defun json-rpc-client-request (client method &optional params params-supplied-p)
   "Write a JSON-RPC request from CLIENT and return its response id string."
-  (check-type client <json-rpc-client>)
+  (check-type client json-rpc-client)
   (let* ((id (format nil "client-~D" (incf (%json-rpc-client-next-id client))))
          (message (make-json-rpc-request id method params params-supplied-p)))
     (json-rpc-write-message (%json-rpc-client-output client) message)
@@ -294,7 +303,7 @@ structures signal JSON-RPC conditions."
 
 Notifications are stored for JSON-RPC-CLIENT-NOTIFICATIONS. Returns the
 response message after signaling JSON-RPC-ERROR for error responses."
-  (check-type client <json-rpc-client>)
+  (check-type client json-rpc-client)
   (loop
     (multiple-value-bind (message eof)
         (json-rpc-read-message (%json-rpc-client-input client))
@@ -323,6 +332,6 @@ response message after signaling JSON-RPC-ERROR for error responses."
 
 Signals JSON-RPC-ERROR when the server returns an error response.
 Notifications are retained by the client."
-  (check-type client <json-rpc-client>)
+  (check-type client json-rpc-client)
   (let ((id (json-rpc-client-request client method params params-supplied-p)))
     (json-rpc-message-result (json-rpc-client-read-response client id))))

@@ -1,6 +1,6 @@
 (in-package #:ailh-llm-providers)
 
-(defclass <sse-http-stream> (<llm-stream>)
+(defclass sse-http-stream (llm-stream)
   ((provider :initarg :provider
              :reader %sse-stream-provider)
    (http-stream :initarg :http-stream
@@ -121,7 +121,7 @@
                 (push value data-lines))
                (t nil)))))))))
 
-(defmethod llm-stream-next ((stream <sse-http-stream>))
+(defmethod llm-stream-next ((stream sse-http-stream))
   (when (%sse-stream-closed-p stream)
     (return-from llm-stream-next nil))
   (when (%sse-stream-cancelled-p stream)
@@ -157,7 +157,7 @@
           (%sse-close-http stream)
           (error condition))))))
 
-(defmethod llm-stream-close ((stream <sse-http-stream>))
+(defmethod llm-stream-close ((stream sse-http-stream))
   (unless (%sse-stream-closed-p stream)
     (setf (%sse-stream-closed-p stream) t)
     (%sse-close-http stream)
@@ -165,7 +165,7 @@
           (%sse-stream-secret stream) nil))
   nil)
 
-(defmethod llm-stream-cancel ((stream <sse-http-stream>))
+(defmethod llm-stream-cancel ((stream sse-http-stream))
   (unless (%sse-stream-closed-p stream)
     (setf (%sse-stream-cancelled-p stream) t)
     (let ((http-stream (%sse-stream-http-stream stream)))

@@ -207,11 +207,11 @@
            (%run-state-hook-info state :request request))))
     (cond
       ((null prepared) request)
-      ((typep prepared '<completion-request>) prepared)
+      ((typep prepared 'completion-request) prepared)
       (t
        (error 'invalid-agent-hook
               :reason
-              (format nil "Prepare-request hook returned ~S, not a <COMPLETION-REQUEST>."
+              (format nil "Prepare-request hook returned ~S, not a COMPLETION-REQUEST."
                       prepared))))))
 
 (defun %agent-context-controller-for-state (state)
@@ -222,10 +222,10 @@
     (if (null controller)
         request
         (let ((prepared (agent-context-prepare-request controller state request)))
-          (unless (typep prepared '<completion-request>)
+          (unless (typep prepared 'completion-request)
             (error 'invalid-agent-configuration
                    :reason
-                   (format nil "Context controller returned ~S from prepare-request, not a <COMPLETION-REQUEST>."
+                   (format nil "Context controller returned ~S from prepare-request, not a COMPLETION-REQUEST."
                            prepared)))
           prepared))))
 
@@ -236,10 +236,10 @@
               (agent-context-recover-request controller state request condition
                                              :attempt attempt)))
         (when replacement
-          (unless (typep replacement '<completion-request>)
+          (unless (typep replacement 'completion-request)
             (error 'invalid-agent-configuration
                    :reason
-                   (format nil "Context controller returned ~S from recover-request, not a <COMPLETION-REQUEST>."
+                   (format nil "Context controller returned ~S from recover-request, not a COMPLETION-REQUEST."
                            replacement)))
           replacement)))))
 

@@ -2,7 +2,7 @@
 
 ;;; Durable supervisor with delegation depth and cancellation propagation
 
-(defclass <supervisor-child> ()
+(defclass supervisor-child ()
   ((id :initarg :id :reader supervisor-child-id)
    (parent-id :initarg :parent-id :initform nil :reader supervisor-child-parent-id)
    (agent-id :initarg :agent-id :initform nil :reader supervisor-child-agent-id)
@@ -19,7 +19,7 @@
    (created-at :initarg :created-at :initform nil :reader supervisor-child-created-at))
   (:documentation "One delegated child tracked by a supervisor."))
 
-(defclass <supervisor> ()
+(defclass supervisor ()
   ((id :initarg :id :reader supervisor-id)
    (target :initarg :target :initform nil :reader supervisor-target)
    (registry :initarg :registry :initform nil :reader supervisor-registry)
@@ -48,34 +48,34 @@
     (%supervisor-invalid "Specify at most one of :TARGET, :LOG, or :HANDLE."))
   (let ((effective-target (or target log handle)))
     (when (and effective-target
-               (not (or (typep effective-target '<session-log>)
-                        (typep effective-target '<session-handle>))))
+               (not (or (typep effective-target 'session-log)
+                        (typep effective-target 'session-handle))))
       (%supervisor-invalid
-       (format nil "Supervisor target must be NIL, <SESSION-LOG>, or <SESSION-HANDLE>, got ~S."
+       (format nil "Supervisor target must be NIL, SESSION-LOG, or SESSION-HANDLE, got ~S."
                effective-target)))
-    (unless (or (null registry) (typep registry '<agent-descriptor-registry>))
+    (unless (or (null registry) (typep registry 'agent-descriptor-registry))
       (%supervisor-invalid
-       (format nil "Supervisor registry must be NIL or <AGENT-DESCRIPTOR-REGISTRY>, got ~S."
+       (format nil "Supervisor registry must be NIL or AGENT-DESCRIPTOR-REGISTRY, got ~S."
                registry)))
-    (when (and budget (not (typep budget '<orchestration-budget>)))
+    (when (and budget (not (typep budget 'orchestration-budget)))
       (%supervisor-invalid
-       (format nil "Supervisor budget must be NIL or <ORCHESTRATION-BUDGET>, got ~S." budget)))
+       (format nil "Supervisor budget must be NIL or ORCHESTRATION-BUDGET, got ~S." budget)))
     (unless (and (integerp max-depth) (>= max-depth 0))
       (%supervisor-invalid
        (format nil "Supervisor max depth must be a non-negative integer, got ~S." max-depth)))
-    (when (and message-router (not (typep message-router '<message-router>)))
+    (when (and message-router (not (typep message-router 'message-router)))
       (%supervisor-invalid
-       (format nil "Supervisor message router must be NIL or <MESSAGE-ROUTER>, got ~S."
+       (format nil "Supervisor message router must be NIL or MESSAGE-ROUTER, got ~S."
                message-router)))
-    (when (and cancellation-token (not (typep cancellation-token '<cancellation-token>)))
+    (when (and cancellation-token (not (typep cancellation-token 'cancellation-token)))
       (%supervisor-invalid
-       (format nil "Supervisor cancellation token must be NIL or <CANCELLATION-TOKEN>, got ~S."
+       (format nil "Supervisor cancellation token must be NIL or CANCELLATION-TOKEN, got ~S."
                cancellation-token)))
     (let ((effective-id (or id (format nil "supervisor-~A" (gensym "S-")))))
       (unless (%supervisor-id-valid-p effective-id)
         (%supervisor-invalid
          (format nil "Supervisor id must be a symbol or non-empty string, got ~S." id)))
-      (make-instance '<supervisor>
+      (make-instance 'supervisor
                      :id effective-id
                      :target effective-target
                      :registry registry
@@ -86,25 +86,25 @@
 
 (defun supervisor-child-metadata (child)
   "Return a fresh copy of CHILD's metadata plist."
-  (check-type child <supervisor-child>)
+  (check-type child supervisor-child)
   (%copy-data (%supervisor-child-metadata child)))
 
 (defun supervisor-children (supervisor)
   "Return SUPERVISOR's children in delegation order."
-  (check-type supervisor <supervisor>)
+  (check-type supervisor supervisor)
   (with-lock ((%supervisor-lock supervisor))
     (mapcar (lambda (id) (gethash id (slot-value supervisor 'children)))
             (slot-value supervisor 'order))))
 
 (defun supervisor-find-child (supervisor id)
   "Return the child with ID in SUPERVISOR, or NIL."
-  (check-type supervisor <supervisor>)
+  (check-type supervisor supervisor)
   (with-lock ((%supervisor-lock supervisor))
     (gethash id (slot-value supervisor 'children))))
 
 (defun supervisor-child-data (child)
   "Return a portable plist representation of CHILD."
-  (check-type child <supervisor-child>)
+  (check-type child supervisor-child)
   (list :id (supervisor-child-id child)
         :parent-id (supervisor-child-parent-id child)
         :agent-id (supervisor-child-agent-id child)
@@ -140,7 +140,7 @@
 
 If BUDGET is NIL, the child receives a hierarchy child of its parent's budget
 (or the supervisor's root budget when present)."
-  (check-type supervisor <supervisor>)
+  (check-type supervisor supervisor)
   (unless (%supervisor-id-valid-p child-id)
     (%supervisor-invalid
      (format nil "Child id must be a symbol or non-empty string, got ~S." child-id)))
@@ -162,9 +162,9 @@ If BUDGET is NIL, the child receives a hierarchy child of its parent's budget
     (when (and agent-id (supervisor-registry supervisor))
       (unless (find-agent-descriptor (supervisor-registry supervisor) agent-id)
         (error 'unknown-agent-descriptor :id agent-id)))
-    (when (and budget (not (typep budget '<orchestration-budget>)))
+    (when (and budget (not (typep budget 'orchestration-budget)))
       (%supervisor-invalid
-       (format nil "Child budget must be NIL or <ORCHESTRATION-BUDGET>, got ~S." budget)))
+       (format nil "Child budget must be NIL or ORCHESTRATION-BUDGET, got ~S." budget)))
     (let* ((base-budget (or (and parent (supervisor-child-budget parent))
                             (supervisor-budget supervisor)))
            (effective-budget
@@ -180,7 +180,7 @@ If BUDGET is NIL, the child receives a hierarchy child of its parent's budget
               (supervisor-cancellation-token supervisor)))
            (status (if root-cancelled-p :cancelled :pending))
            (child
-             (make-instance '<supervisor-child>
+             (make-instance 'supervisor-child
                             :id child-id
                             :parent-id (and parent (supervisor-child-id parent))
                             :agent-id agent-id
@@ -249,7 +249,7 @@ If BUDGET is NIL, the child receives a hierarchy child of its parent's budget
 
 (defun supervisor-cancel-child (supervisor child-id &key reason)
   "Cancel CHILD-ID and all of its descendants under SUPERVISOR."
-  (check-type supervisor <supervisor>)
+  (check-type supervisor supervisor)
   (let ((child (supervisor-find-child supervisor child-id)))
     (unless child
       (error 'unknown-supervisor-child :id child-id))
@@ -261,7 +261,7 @@ If BUDGET is NIL, the child receives a hierarchy child of its parent's budget
 
 (defun supervisor-cancel (supervisor &key reason child-id)
   "Cancel SUPERVISOR (or CHILD-ID) and propagate to all active descendants."
-  (check-type supervisor <supervisor>)
+  (check-type supervisor supervisor)
   (if child-id
       (supervisor-cancel-child supervisor child-id :reason reason)
       (let ((effective-reason (or reason "Supervisor cancelled.")))
@@ -288,7 +288,7 @@ If BUDGET is NIL, the child receives a hierarchy child of its parent's budget
 
 FUNCTION receives a context plist containing the child, budget, cancellation
 token, supervisor, and task. Returns CHILD after settlement."
-  (check-type supervisor <supervisor>)
+  (check-type supervisor supervisor)
   (let ((child (supervisor-find-child supervisor child-id)))
     (unless child
       (error 'unknown-supervisor-child :id child-id))
@@ -376,7 +376,7 @@ token, supervisor, and task. Returns CHILD after settlement."
 
 (defun supervisor-report (supervisor)
   "Return a deterministic status report for SUPERVISOR."
-  (check-type supervisor <supervisor>)
+  (check-type supervisor supervisor)
   (list :id (supervisor-id supervisor)
         :status (if (cancellation-token-cancelled-p
                      (supervisor-cancellation-token supervisor))
@@ -471,7 +471,7 @@ because no live worker owns them in the new supervisor."
                    (getf child-data :condition-text)))
              (token (make-cancellation-token))
              (child
-               (make-instance '<supervisor-child>
+               (make-instance 'supervisor-child
                               :id (getf child-data :id)
                               :parent-id (getf child-data :parent-id)
                               :agent-id (getf child-data :agent-id)

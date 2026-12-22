@@ -102,7 +102,7 @@
           (scheduler-submit scheduler (lambda () :late)))))))
 
 (test native-workers-locks-atomics-and-scheduler
-  (let ((platform (native-platform)))
+  (let ((platform (default-native-platform)))
     (with-platform (platform)
       (when (platform-threading-supported-p)
         (let ((counter (make-atomic :initial-value 0))

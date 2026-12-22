@@ -1,11 +1,11 @@
 (in-package #:ailh-kernel)
 
 (defun kernel-listen-event (kernel type handler &key (priority 0) once-p scope owner)
-  "Register HANDLER for typed event TYPE on KERNEL and return an <EFFECT>.
+  "Register HANDLER for typed event TYPE on KERNEL and return an EFFECT.
 
 When SCOPE is supplied the listener is scoped to SCOPE and disposed with it;
 otherwise the listener is global to the kernel until its effect is disposed."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (event-registry-register (kernel-event-registry kernel)
                            type handler
                            :priority priority
@@ -15,18 +15,18 @@ otherwise the listener is global to the kernel until its effect is disposed."
 
 (defun kernel-event-listeners (kernel &key type scope)
   "Return KERNEL's eligible event listeners for TYPE and SCOPE."
-  (check-type kernel <kernel>)
+  (check-type kernel kernel)
   (event-registry-listeners (kernel-event-registry kernel) :type type :scope scope))
 
 (defun kernel-dispatch-event (kernel event-or-type &key data (mode :emit)
                                                    scope (value *event-value-unset*))
-  "Dispatch a typed event on KERNEL and return the <EVENT-CONTEXT>.
+  "Dispatch a typed event on KERNEL and return the EVENT-CONTEXT.
 
-EVENT-OR-TYPE may be a <RUNTIME-EVENT> or a non-nil symbol type; DATA is the
+EVENT-OR-TYPE may be a RUNTIME-EVENT or a non-nil symbol type; DATA is the
 payload for symbol types. MODE selects :emit/:waterfall/:parallel/:serial/:bail.
 SCOPE controls scoped listener eligibility and diagnostics use KERNEL's context."
-  (check-type kernel <kernel>)
-  (let* ((event (if (typep event-or-type '<runtime-event>)
+  (check-type kernel kernel)
+  (let* ((event (if (typep event-or-type 'runtime-event)
                     event-or-type
                     (make-runtime-event event-or-type :data data :kernel kernel))))
     (dispatch-event (kernel-event-registry kernel)

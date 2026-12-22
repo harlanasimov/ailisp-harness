@@ -15,7 +15,7 @@
    #:telemetry-error-reason
    #:invalid-telemetry-record
    ;; Correlation context
-   #:<telemetry-context>
+   #:telemetry-context
    #:make-telemetry-context
    #:make-trace-id
    #:make-span-id
@@ -36,7 +36,7 @@
    #:current-telemetry-context
    #:with-telemetry-context
    ;; Spans and metrics
-   #:<telemetry-span>
+   #:telemetry-span
    #:make-telemetry-span
    #:telemetry-span-context
    #:telemetry-span-name
@@ -53,7 +53,7 @@
    #:finish-telemetry-span
    #:telemetry-span-finished-p
    #:telemetry-span-data
-   #:<telemetry-metric>
+   #:telemetry-metric
    #:make-telemetry-metric
    #:telemetry-metric-name
    #:telemetry-metric-kind
@@ -64,7 +64,7 @@
    #:telemetry-metric-timestamp
    #:telemetry-metric-timestamp-universal-time
    #:telemetry-metric-data
-   #:<telemetry-log>
+   #:telemetry-log
    #:make-telemetry-log
    #:telemetry-log-level
    #:telemetry-log-message
@@ -74,7 +74,7 @@
    #:telemetry-log-timestamp-universal-time
    #:telemetry-log-data
    ;; Collector and optional exporters
-   #:<telemetry-collector>
+   #:telemetry-collector
    #:make-telemetry-collector
    #:telemetry-collector-id
    #:telemetry-collector-max-spans
@@ -92,7 +92,7 @@
    #:telemetry-collector-health
    #:telemetry-collector-flush
    #:telemetry-collector-shutdown
-   #:<telemetry-exporter>
+   #:telemetry-exporter
    #:initialize-telemetry-exporter
    #:export-telemetry-spans
    #:export-telemetry-metrics

@@ -80,14 +80,14 @@
         (concatenate 'string (subseq cleaned 0 limit) "...")
         cleaned)))
 
-(defun %json-value->tool-argument (value)
+(defun %json-value-to-tool-argument (value)
   (cond
     ((json-object-p value)
      (loop for (key . item) in (json-object-entries value)
            collect (intern (string-upcase key) :keyword)
-           collect (%json-value->tool-argument item)))
+           collect (%json-value-to-tool-argument item)))
     ((json-array-p value)
-     (mapcar #'%json-value->tool-argument (json-array-items value)))
+     (mapcar #'%json-value-to-tool-argument (json-array-items value)))
     ((eq value :true) t)
     ((eq value :false) nil)
     ((eq value :null) nil)
@@ -99,7 +99,7 @@
                       (error "Invalid --arguments JSON: ~A" condition)))))
     (unless (json-object-p decoded)
       (error "--arguments must be a JSON object, got ~S." decoded))
-    (%json-value->tool-argument decoded)))
+    (%json-value-to-tool-argument decoded)))
 
 (defun %select-entries (entries server-filter)
   (cond

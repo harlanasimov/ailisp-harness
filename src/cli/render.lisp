@@ -55,13 +55,13 @@
              (and (not (getf options :plain)) t)))))
 
 (defun %chat-prompt-read (context renderer)
-  (if (typep renderer '<cli-tui>)
+  (if (typep renderer 'cli-tui)
       (cli-ui-prompt-line renderer "> ")
       (read-line (cli-context-input context) nil :eof)))
 
 (defun %present-command-output (context renderer text)
   (let ((output (or text "")))
-    (if (typep renderer '<cli-tui>)
+    (if (typep renderer 'cli-tui)
         (when (plusp (length output))
           (cli-ui-write-line renderer output :kind :command))
         (%print-text (cli-context-output context) output))))

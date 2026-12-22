@@ -11,17 +11,17 @@
    #:platform-unavailable
    #:invalid-platform-argument
    ;; Platform and clock protocol
-   #:<platform>
-   #:<clock>
-   #:<native-platform>
-   #:<native-clock>
-   #:<fake-platform>
-   #:<fake-clock>
+   #:platform
+   #:clock
+   #:native-platform
+   #:native-clock
+   #:fake-platform
+   #:fake-clock
    #:make-native-platform
    #:make-fake-platform
    #:make-native-clock
    #:make-fake-clock
-   #:native-platform
+   #:default-native-platform
    #:current-platform
    #:*current-platform*
    #:with-platform
@@ -41,7 +41,7 @@
    #:fake-platform-spawn-count
    #:fake-platform-timeout-function
    ;; Deadlines and timeouts
-   #:<deadline>
+   #:deadline
    #:make-deadline
    #:make-platform-deadline
    #:deadline-clock
@@ -50,30 +50,30 @@
    #:deadline-remaining
    #:call-with-platform-timeout
    ;; Locks
-   #:<platform-lock>
+   #:platform-lock
    #:make-lock
    #:call-with-platform-lock
    #:with-platform-lock
    #:with-lock
    ;; Atomics
-   #:<platform-atomic>
+   #:platform-atomic
    #:make-atomic
    #:atomic-value
    #:atomic-swap
    #:atomic-compare-and-swap
    ;; Cancellation tokens
-   #:<cancellation-token>
+   #:cancellation-token
    #:make-cancellation-token
    #:cancellation-token-cancelled-p
    #:cancellation-token-reason
    #:cancel-cancellation-token
    ;; Threads, workers, and schedulers
-   #:<platform-thread>
+   #:platform-thread
    #:spawn-thread
    #:join-thread
    #:thread-alive-p
-   #:<platform-scheduler>
-   #:<scheduler-task>
+   #:platform-scheduler
+   #:scheduler-task
    #:make-platform-scheduler
    #:make-scheduler
    #:scheduler-submit

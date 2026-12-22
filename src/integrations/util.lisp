@@ -68,13 +68,13 @@
   (json-object-entries object))
 
 (defun %json-object-required (object key context)
-  (check-type object <json-object>)
+  (check-type object json-object)
   (unless (json-object-has-key-p object key)
     (%data-error "~A is missing required JSON field ~S." context key))
   (json-object-get object key))
 
 (defun %json-object-optional (object key default)
-  (check-type object <json-object>)
+  (check-type object json-object)
   (if (json-object-has-key-p object key)
       (json-object-get object key)
       default))
@@ -100,10 +100,10 @@
     (%data-error "~A must be a JSON array, got ~S." context value))
   value)
 
-(defun %json->data (value &optional (depth 0))
+(defun %json-to-data (value &optional (depth 0))
   "Convert JSON values to safe readable Lisp data for diagnostics."
   (handler-case
-      (json-value->lisp value
+      (json-value-to-lisp value
                         :key-function (lambda (key)
                                         (intern (string-upcase key) :keyword))
                         :true-value t
@@ -114,11 +114,11 @@
     (json-schema-error (condition)
       (%data-error "~A" (json-schema-error-reason condition)))))
 
-(defun %data->json (value)
+(defun %data-to-json (value)
   "Convert simple Lisp data to JSON values for requests/tests."
-  (lisp-value->json value
+  (lisp-value-to-json value
                     :key-function (lambda (key)
-                                    (json-key->string key :underscore-p nil))
+                                    (json-key-to-string key :underscore-p nil))
                     :plist-predicate #'json-plist-with-symbol-keys-p
                     :true-value :true
                     :nil-value :null
@@ -167,8 +167,8 @@
 (defun %schema-default-present-p (schema)
   (schema-default-present-p schema))
 
-(defun %json->cl-default (value)
-  (handler-case (json->cl-default value)
+(defun %json-to-cl-default (value)
+  (handler-case (json-to-cl-default value)
     (json-schema-error (condition)
       (%data-error "~A" (json-schema-error-reason condition)))))
 
@@ -180,17 +180,17 @@
     (json-schema-error (condition)
       (%data-error "~A" (json-schema-error-reason condition)))))
 
-(defun %cl-value->json (value schema &optional (depth 0))
-  (handler-case (cl-value->json value schema depth)
+(defun %cl-value-to-json (value schema &optional (depth 0))
+  (handler-case (cl-value-to-json value schema depth)
     (json-schema-error (condition)
       (%data-error "~A" (json-schema-error-reason condition)))))
 
-(defun %tool-args->json (arguments schema)
-  (handler-case (tool-args->json arguments schema)
+(defun %tool-args-to-json (arguments schema)
+  (handler-case (tool-args-to-json arguments schema)
     (json-schema-error (condition)
       (%data-error "~A" (json-schema-error-reason condition)))))
 
-(defun %pathname->file-uri (pathname)
+(defun %pathname-to-file-uri (pathname)
   (let* ((canonical (handler-case (truename pathname)
                       (error (condition)
                         (error 'invalid-integration-config
@@ -234,7 +234,7 @@
                 (incf index))))
     octets))
 
-(defun %file-uri->pathname (uri)
+(defun %file-uri-to-pathname (uri)
   (unless (and (stringp uri)
                (uiop:string-prefix-p "file://" uri))
     (%data-error "Expected a file:// URI, got ~S." uri))

@@ -2,7 +2,7 @@
 
 ;;; Default slash/human commands wired to the CLI session state
 
-(defclass <cli-command-state> ()
+(defclass cli-command-state ()
   ((service :initarg :service :initform nil :accessor cli-command-state-service)
    (host :initarg :host :initform nil :accessor cli-command-state-host)
    (profile :initarg :profile :reader cli-command-state-profile)
@@ -19,17 +19,19 @@
    (images :initarg :images :initform nil
            :accessor cli-command-state-images)
    (files :initarg :files :initform nil
-          :accessor cli-command-state-files)))
+          :accessor cli-command-state-files))
+  (:documentation "Mutable state for one headless interactive CLI command session."))
 
 (defun make-cli-command-state (&key host service profile agent-id session-id
                                     provider-id model permission-mode approval-policy
                                     attachments images files)
+  "Create an empty CLI command state."
   (let* ((effective-service (or service
                                 (and host (ensure-application-service host))))
          (effective-host (or host
                              (and effective-service
                                   (application-service-host effective-service)))))
-    (make-instance '<cli-command-state>
+    (make-instance 'cli-command-state
                  :service effective-service
                  :host effective-host
                  :profile profile
@@ -201,9 +203,9 @@
   "Install the default slash commands on HOST (host or service) using mutable STATE.
 
 Handlers do not add model messages; they return UI-neutral action plists.
-STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
+STATE is a CLI-COMMAND-STATE shared with the interactive CLI loop."
   (let ((service (ensure-application-service host)))
-  (check-type state <cli-command-state>)
+  (check-type state cli-command-state)
   (flet ((register (name description usage handler)
            (application-service-register-human-command
             service name

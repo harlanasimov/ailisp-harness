@@ -1,6 +1,6 @@
 (in-package #:ailh-execution-core)
 
-(defclass <execution-backend> ()
+(defclass execution-backend ()
   ((id :initarg :id
        :reader execution-backend-id)
    (name :initarg :name
@@ -22,7 +22,7 @@
 Backends declare capabilities and execute requests only after lifecycle startup
 and an allowed security decision are present."))
 
-(defmethod initialize-instance :after ((backend <execution-backend>) &key)
+(defmethod initialize-instance :after ((backend execution-backend) &key)
   (unless (%valid-id-p (execution-backend-id backend))
     (%execution-invalid-backend "Execution backend id must be a keyword, symbol, or non-empty string."))
   (let ((name (execution-backend-name backend)))
@@ -46,7 +46,7 @@ and an allowed security decision are present."))
 (defgeneric backend-available-p (backend)
   (:documentation "Return true when BACKEND is not permanently unavailable or disposed."))
 
-(defmethod backend-available-p ((backend <execution-backend>))
+(defmethod backend-available-p ((backend execution-backend))
   (member (execution-backend-status backend) '(:stopped :starting :running) :test #'eq))
 
 (defun %backend-declared-operations (backend)
@@ -61,7 +61,7 @@ and an allowed security decision are present."))
 (defgeneric backend-supports-operation-p (backend operation)
   (:documentation "Return true when BACKEND declares support for OPERATION."))
 
-(defmethod backend-supports-operation-p ((backend <execution-backend>) operation)
+(defmethod backend-supports-operation-p ((backend execution-backend) operation)
   (let ((operations (%backend-declared-operations backend)))
     (or (eq operations :all)
         (and (listp operations) (member operation operations :test #'eq)))))
@@ -69,7 +69,7 @@ and an allowed security decision are present."))
 (defgeneric initialize-backend (backend)
   (:documentation "Initialize BACKEND resources without starting it."))
 
-(defmethod initialize-backend ((backend <execution-backend>))
+(defmethod initialize-backend ((backend execution-backend))
   (when (eq (execution-backend-status backend) :disposed)
     (error 'execution-backend-unavailable
            :backend-id (execution-backend-id backend)
@@ -80,7 +80,7 @@ and an allowed security decision are present."))
 (defgeneric start-backend (backend)
   (:documentation "Start BACKEND after initialization."))
 
-(defmethod start-backend ((backend <execution-backend>))
+(defmethod start-backend ((backend execution-backend))
   (when (eq (execution-backend-status backend) :disposed)
     (error 'execution-backend-unavailable
            :backend-id (execution-backend-id backend)
@@ -93,7 +93,7 @@ and an allowed security decision are present."))
 (defgeneric stop-backend (backend)
   (:documentation "Stop BACKEND gracefully."))
 
-(defmethod stop-backend ((backend <execution-backend>))
+(defmethod stop-backend ((backend execution-backend))
   (let ((status (execution-backend-status backend)))
     (cond
       ((eq status :disposed) backend)
@@ -106,7 +106,7 @@ and an allowed security decision are present."))
 (defgeneric dispose-backend (backend)
   (:documentation "Stop and permanently dispose BACKEND resources."))
 
-(defmethod dispose-backend ((backend <execution-backend>))
+(defmethod dispose-backend ((backend execution-backend))
   (unless (eq (execution-backend-status backend) :disposed)
     (when (member (execution-backend-status backend) '(:running :starting) :test #'eq)
       (stop-backend backend))
@@ -116,7 +116,7 @@ and an allowed security decision are present."))
 
 (defun ensure-backend-started (backend)
   "Initialize and start BACKEND when needed, returning BACKEND."
-  (check-type backend <execution-backend>)
+  (check-type backend execution-backend)
   (when (eq (execution-backend-status backend) :disposed)
     (error 'execution-backend-unavailable
            :backend-id (execution-backend-id backend)
@@ -134,7 +134,7 @@ and an allowed security decision are present."))
 (defgeneric backend-health (backend)
   (:documentation "Return a plist describing BACKEND health and status."))
 
-(defmethod backend-health ((backend <execution-backend>))
+(defmethod backend-health ((backend execution-backend))
   (list :backend-id (execution-backend-id backend)
         :name (execution-backend-name backend)
         :status (execution-backend-status backend)
@@ -147,7 +147,7 @@ and an allowed security decision are present."))
 (defgeneric backend-capability-descriptor (backend)
   (:documentation "Return a declarative capability plist for BACKEND."))
 
-(defmethod backend-capability-descriptor ((backend <execution-backend>))
+(defmethod backend-capability-descriptor ((backend execution-backend))
   (list :id (execution-backend-id backend)
         :name (execution-backend-name backend)
         :operations (%backend-declared-operations backend)
@@ -162,7 +162,7 @@ is permitted by its execution profile, targets an operation the backend
 supports, and that the backend is running. Capability declarations never grant
 authorization."))
 
-(defmethod execute ((backend <execution-backend>) request)
+(defmethod execute ((backend execution-backend) request)
   (error 'unsupported-execution-operation
          :operation (execution-request-operation request)
          :backend-id (execution-backend-id backend)))
@@ -182,45 +182,45 @@ authorization."))
 (defgeneric cleanup-execution (backend execution-id)
   (:documentation "Release resources associated with a completed execution."))
 
-(defmethod cancel-execution ((backend <execution-backend>) execution-id &key reason)
+(defmethod cancel-execution ((backend execution-backend) execution-id &key reason)
   (declare (ignore execution-id reason))
   (error 'unsupported-execution-operation
          :operation :cancel-execution
          :backend-id (execution-backend-id backend)
          :reason "Backend does not implement cancel-execution."))
 
-(defmethod execution-status ((backend <execution-backend>) execution-id)
+(defmethod execution-status ((backend execution-backend) execution-id)
   (declare (ignore execution-id))
   (error 'unsupported-execution-operation
          :operation :execution-status
          :backend-id (execution-backend-id backend)
          :reason "Backend does not implement execution-status."))
 
-(defmethod terminate-execution ((backend <execution-backend>) execution-id &key reason)
+(defmethod terminate-execution ((backend execution-backend) execution-id &key reason)
   (declare (ignore execution-id reason))
   (error 'unsupported-execution-operation
          :operation :terminate-execution
          :backend-id (execution-backend-id backend)
          :reason "Backend does not implement terminate-execution."))
 
-(defmethod collect-execution-output ((backend <execution-backend>) execution-id &key stream)
+(defmethod collect-execution-output ((backend execution-backend) execution-id &key stream)
   (declare (ignore execution-id stream))
   (error 'unsupported-execution-operation
          :operation :collect-execution-output
          :backend-id (execution-backend-id backend)
          :reason "Backend does not implement collect-execution-output."))
 
-(defmethod cleanup-execution ((backend <execution-backend>) execution-id)
+(defmethod cleanup-execution ((backend execution-backend) execution-id)
   (declare (ignore execution-id))
   (error 'unsupported-execution-operation
          :operation :cleanup-execution
          :backend-id (execution-backend-id backend)
          :reason "Backend does not implement cleanup-execution."))
 
-(defmethod execute :around ((backend <execution-backend>) request)
-  (unless (typep request '<execution-request>)
+(defmethod execute :around ((backend execution-backend) request)
+  (unless (typep request 'execution-request)
     (error 'invalid-execution-request
-           :reason "EXECUTE requires an <EXECUTION-REQUEST>."))
+           :reason "EXECUTE requires an EXECUTION-REQUEST."))
   (let* ((decision (execution-request-security-decision request))
          (operation (execution-request-operation request))
          (profile (execution-request-profile request)))
@@ -256,7 +256,7 @@ authorization."))
 
 ;;; Function-backed backend adapter
 
-(defclass <function-execution-backend> (<execution-backend>)
+(defclass function-execution-backend (execution-backend)
   ((operations :initarg :operations
                :initform :all
                :reader function-execution-backend-operations)
@@ -271,9 +271,9 @@ authorization."))
    (lifecycle-functions :initarg :lifecycle-functions
                         :initform nil
                         :reader %function-execution-backend-lifecycle-functions))
-  (:documentation "Adapter exposing ordinary functions as an <EXECUTION-BACKEND>."))
+  (:documentation "Adapter exposing ordinary functions as an EXECUTION-BACKEND."))
 
-(defmethod initialize-instance :after ((backend <function-execution-backend>) &key)
+(defmethod initialize-instance :after ((backend function-execution-backend) &key)
   (let ((operations (function-execution-backend-operations backend)))
     (unless (or (eq operations :all)
                 (and (listp operations)
@@ -312,10 +312,10 @@ authorization."))
                                              (start-function nil)
                                              (stop-function nil)
                                              (dispose-function nil))
-  "Create a function-backed <EXECUTION-BACKEND>.
+  "Create a function-backed EXECUTION-BACKEND.
 
 HANDLER is called as (LAMBDA (BACKEND REQUEST) ...) and may return an
-<EXECUTION-RESULT>, a result plist, or any value (wrapped as a completed result).
+EXECUTION-RESULT, a result plist, or any value (wrapped as a completed result).
 Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
   (unless (or (null initialize-function) (functionp initialize-function))
     (%execution-invalid-backend "Initialize function must be NIL or a function."))
@@ -334,7 +334,7 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
                          :start start-function
                          :stop stop-function
                          :dispose dispose-function)))
-    (make-instance '<function-execution-backend>
+    (make-instance 'function-execution-backend
                    :id id
                    :name name
                    :operations operations
@@ -347,13 +347,13 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
                    :capabilities (or capabilities (list :operations operations))
                    :configuration configuration)))
 
-(defmethod backend-supports-operation-p ((backend <function-execution-backend>) operation)
+(defmethod backend-supports-operation-p ((backend function-execution-backend) operation)
   (let ((operations (function-execution-backend-operations backend)))
     (and (or (eq operations :all)
              (member operation operations :test #'eq))
          (call-next-method))))
 
-(defmethod backend-available-p ((backend <function-execution-backend>))
+(defmethod backend-available-p ((backend function-execution-backend))
   (and (call-next-method)
        (let ((availability (%function-execution-backend-availability-function backend)))
          (if availability
@@ -363,7 +363,7 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
 (defun %function-backend-lifecycle (backend key)
   (getf (%function-execution-backend-lifecycle-functions backend) key))
 
-(defmethod initialize-backend ((backend <function-execution-backend>))
+(defmethod initialize-backend ((backend function-execution-backend))
   (when (eq (execution-backend-status backend) :disposed)
     (error 'execution-backend-unavailable
            :backend-id (execution-backend-id backend)
@@ -373,7 +373,7 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
   (setf (execution-backend-initialized-p backend) t)
   backend)
 
-(defmethod start-backend ((backend <function-execution-backend>))
+(defmethod start-backend ((backend function-execution-backend))
   (when (eq (execution-backend-status backend) :disposed)
     (error 'execution-backend-unavailable
            :backend-id (execution-backend-id backend)
@@ -385,7 +385,7 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
   (setf (execution-backend-status backend) :running)
   backend)
 
-(defmethod stop-backend ((backend <function-execution-backend>))
+(defmethod stop-backend ((backend function-execution-backend))
   (let ((status (execution-backend-status backend)))
     (cond
       ((eq status :disposed) backend)
@@ -400,7 +400,7 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
        (setf (execution-backend-status backend) :stopped)))
     backend))
 
-(defmethod dispose-backend ((backend <function-execution-backend>))
+(defmethod dispose-backend ((backend function-execution-backend))
   (unless (eq (execution-backend-status backend) :disposed)
     (when (member (execution-backend-status backend) '(:running :starting) :test #'eq)
       (stop-backend backend))
@@ -410,14 +410,14 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
           (execution-backend-initialized-p backend) nil))
   backend)
 
-(defmethod backend-health ((backend <function-execution-backend>))
+(defmethod backend-health ((backend function-execution-backend))
   (let ((base (call-next-method))
         (hook (%function-execution-backend-health-function backend)))
     (if hook
         (append base (funcall hook backend))
         base)))
 
-(defmethod execute ((backend <function-execution-backend>) request)
+(defmethod execute ((backend function-execution-backend) request)
   (let* ((handler (%function-execution-backend-handler backend))
          (started (platform-monotonic-seconds))
          (value (funcall handler backend request))
@@ -442,31 +442,31 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
                                            duration)
                              :resource-usage usage))))
 
-(defmethod cancel-execution ((backend <function-execution-backend>) execution-id &key reason)
+(defmethod cancel-execution ((backend function-execution-backend) execution-id &key reason)
   (let ((hook (%function-backend-lifecycle backend :cancel)))
     (if hook
         (funcall hook backend execution-id :reason reason)
         (call-next-method))))
 
-(defmethod execution-status ((backend <function-execution-backend>) execution-id)
+(defmethod execution-status ((backend function-execution-backend) execution-id)
   (let ((hook (%function-backend-lifecycle backend :status)))
     (if hook
         (funcall hook backend execution-id)
         (call-next-method))))
 
-(defmethod terminate-execution ((backend <function-execution-backend>) execution-id &key reason)
+(defmethod terminate-execution ((backend function-execution-backend) execution-id &key reason)
   (let ((hook (%function-backend-lifecycle backend :terminate)))
     (if hook
         (funcall hook backend execution-id :reason reason)
         (call-next-method))))
 
-(defmethod collect-execution-output ((backend <function-execution-backend>) execution-id &key stream)
+(defmethod collect-execution-output ((backend function-execution-backend) execution-id &key stream)
   (let ((hook (%function-backend-lifecycle backend :collect)))
     (if hook
         (funcall hook backend execution-id :stream stream)
         (call-next-method))))
 
-(defmethod cleanup-execution ((backend <function-execution-backend>) execution-id)
+(defmethod cleanup-execution ((backend function-execution-backend) execution-id)
   (let ((hook (%function-backend-lifecycle backend :cleanup)))
     (if hook
         (funcall hook backend execution-id)

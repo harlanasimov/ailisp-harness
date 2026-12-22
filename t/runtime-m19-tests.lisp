@@ -348,7 +348,7 @@
                                      messages))
                     (instruction-events
                       (remove-if-not (lambda (event)
-                                       (typep event '<instruction-event>))
+                                       (typep event 'instruction-event))
                                      (session-log-events log)))
                     (controller (agent-context-controller agent))
                     (meter (context-governor-token-meter controller))
@@ -377,7 +377,7 @@
                                    (message-content
                                     (instruction-event-message event))))
                          instruction-events))
-               (is (typep controller '<context-governor>))
+               (is (typep controller 'context-governor))
                (is (= 6144 (context-budget-context-window budget)))
                (is (= 128 (context-budget-output-reserve budget)))
                (is (null (compaction-policy-prune-tool-results-p
@@ -491,7 +491,7 @@
            (progn
              (setf loaded (load-headless-profile profile-file))
              (setf runtime (headless-profile-runtime loaded))
-             (is (typep runtime 'ailh-runtime:<runtime>))
+             (is (typep runtime 'ailh-runtime:runtime))
              (is (string= "m19-profile" (runtime-config-id (runtime-config runtime))))
              (is (eq (runtime-tool-registry runtime)
                      (context-runtime-tool-registry
@@ -567,16 +567,16 @@
                       (let* ((events (session-log-events (session-handle-log handle)))
                              (tool-result
                                (find-if (lambda (event)
-                                          (typep event '<tool-result-event>))
+                                          (typep event 'tool-result-event))
                                         events))
                              (instruction
                                (find-if (lambda (event)
-                                          (typep event '<instruction-event>))
+                                          (typep event 'instruction-event))
                                         events)))
-                        (is (typep tool-result '<tool-result-event>))
+                        (is (typep tool-result 'tool-result-event))
                         (is (search "echo: hi"
                                     (tool-result-event-observation tool-result)))
-                        (is (typep instruction '<instruction-event>))
+                        (is (typep instruction 'instruction-event))
                         (is (search "Profile workspace rule."
                                     (message-content
                                      (instruction-event-message instruction)))))

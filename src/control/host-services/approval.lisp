@@ -26,7 +26,7 @@
 
 (defun control-host-approvals (host &key pending-only)
   "Return approval request summaries for HOST in creation order."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let ((entries (mapcar (lambda (id) (gethash id (%host-approvals host)))
                            (copy-list (%host-approval-order host)))))
@@ -39,7 +39,7 @@
 
 (defun control-host-questions (host &key pending-only)
   "Return question request summaries for HOST in creation order."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (%with-host-lock (host)
     (let ((entries (mapcar (lambda (id) (gethash id (%host-questions host)))
                            (copy-list (%host-question-order host)))))
@@ -50,16 +50,16 @@
                                  entries)
                   entries)))))
 
-(defclass <control-approval-hook> (<approval-hook>)
+(defclass control-approval-hook (approval-hook)
   ((host :initarg :host :reader control-approval-hook-host))
-  (:documentation "Approval hook that routes tool approval requests to a <CONTROL-HOST>."))
+  (:documentation "Approval hook that routes tool approval requests to a CONTROL-HOST."))
 
 (defun make-control-approval-hook (host)
   "Create an approval hook bound to HOST."
-  (check-type host <control-host>)
-  (make-instance '<control-approval-hook> :host host))
+  (check-type host control-host)
+  (make-instance 'control-approval-hook :host host))
 
-(defmethod request-tool-approval ((hook <control-approval-hook>) request)
+(defmethod request-tool-approval ((hook control-approval-hook) request)
   (control-host-request-approval (control-approval-hook-host hook) request))
 
 (defun %permission-data (permission)
@@ -80,8 +80,8 @@
   "Create a pending approval request, emit it, and block until decided.
 
 Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
-  (check-type host <control-host>)
-  (check-type request <approval-request>)
+  (check-type host control-host)
+  (check-type request approval-request)
   (let* ((call (approval-request-tool-call request))
          (permission (approval-request-permission request))
          (run *control-current-run*)
@@ -90,7 +90,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
     (%with-host-lock (host)
       (setf request-id (format nil "approval-~D" (incf (%host-approval-counter host)))
             timeout (control-host-approval-timeout host))
-      (let ((record (make-instance '<control-approval>
+      (let ((record (make-instance 'control-approval
                                    :request-id request-id
                                    :agent-id (and run (control-run-agent-id run))
                                    :run-id (and run (control-run-id run))
@@ -143,7 +143,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
 
 (defun control-host-decide-approval (host request-id approved &key reason)
   "Decide pending approval REQUEST-ID with APPROVED boolean and optional REASON."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp request-id) (plusp (length request-id)))
     (error 'invalid-control-request
            :reason "Approval :REQUEST-ID must be a non-empty string."))
@@ -171,7 +171,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
 
 (defun control-host-ask-question (host prompt &key options context)
   "Create a pending question request, emit it, and return its summary."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp prompt) (plusp (length prompt)))
     (error 'invalid-control-request
            :reason "Question prompt must be a non-empty string."))
@@ -183,7 +183,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
            :reason "Question context must be safe wire data."))
   (%with-host-lock (host)
     (let* ((request-id (format nil "question-~D" (incf (%host-question-counter host))))
-           (question (make-instance '<control-question>
+           (question (make-instance 'control-question
                                     :request-id request-id
                                     :prompt prompt
                                     :options (copy-list options)
@@ -197,7 +197,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
 
 (defun control-host-answer-question (host request-id answer)
   "Answer pending question REQUEST-ID and emit :QUESTION.ANSWERED."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp request-id) (plusp (length request-id)))
     (error 'invalid-control-request
            :reason "Question :REQUEST-ID must be a non-empty string."))
@@ -220,7 +220,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
 
 (defun control-host-wait-for-question (host request-id &key timeout)
   "Wait for question REQUEST-ID to be answered and return its answer."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (let ((deadline (when timeout (make-platform-deadline timeout))))
     (loop
       (let ((question (gethash request-id (%host-questions host))))
@@ -232,16 +232,16 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
         (error 'control-wait-timeout :kind :question :id request-id))
       (platform-sleep 0.005))))
 
-(defclass <control-question-hook> (<question-hook>)
+(defclass control-question-hook (question-hook)
   ((host :initarg :host :reader control-question-hook-host))
-  (:documentation "Question hook that routes tool questions to a <CONTROL-HOST>."))
+  (:documentation "Question hook that routes tool questions to a CONTROL-HOST."))
 
 (defun make-control-question-hook (host)
   "Create a question hook bound to HOST."
-  (check-type host <control-host>)
-  (make-instance '<control-question-hook> :host host))
+  (check-type host control-host)
+  (make-instance 'control-question-hook :host host))
 
-(defmethod request-user-question ((hook <control-question-hook>) request)
+(defmethod request-user-question ((hook control-question-hook) request)
   (let ((definition (question-request-definition request)))
     (control-host-request-question
      (control-question-hook-host hook)
@@ -252,7 +252,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
 
 (defun control-host-request-question (host prompt &key options context timeout tool-id)
   "Create a pending question, emit it, and block until answered, cancelled, or timed out."
-  (check-type host <control-host>)
+  (check-type host control-host)
   (unless (and (stringp prompt) (plusp (length prompt)))
     (error 'invalid-control-request
            :reason "Question prompt must be a non-empty string."))
@@ -267,7 +267,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
          (effective-timeout (or timeout (control-host-question-timeout host))))
     (%with-host-lock (host)
       (setf request-id (format nil "question-~D" (incf (%host-question-counter host))))
-      (let ((question (make-instance '<control-question>
+      (let ((question (make-instance 'control-question
                                      :request-id request-id
                                      :prompt prompt
                                      :options (copy-list options)

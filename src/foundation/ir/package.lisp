@@ -17,13 +17,13 @@ depend on the tool execution system.")
    #:invalid-tool-definition
    #:invalid-tool-definition-reason
    ;; Tool calls
-   #:<tool-call>
+   #:tool-call
    #:make-tool-call
    #:tool-call-id
    #:tool-call-name
    #:tool-call-arguments
    ;; Parameters and definitions
-   #:<tool-parameter>
+   #:tool-parameter
    #:make-tool-parameter
    #:tool-parameter-name
    #:tool-parameter-type
@@ -31,7 +31,7 @@ depend on the tool execution system.")
    #:tool-parameter-required-p
    #:tool-parameter-default
    #:tool-parameter-default-supplied-p
-   #:<tool-definition>
+   #:tool-definition
    #:make-tool-definition
    #:tool-definition-id
    #:tool-definition-description

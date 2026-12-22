@@ -374,8 +374,8 @@
         spans))))
 
 (defun otlp-trace-payload (exporter events &key session-id)
-  "Return an OTLP/HTTP JSON trace payload (<JSON-OBJECT>) for EVENTS."
-  (check-type exporter <otlp-exporter>)
+  "Return an OTLP/HTTP JSON trace payload (JSON-OBJECT) for EVENTS."
+  (check-type exporter otlp-exporter)
   (unless (%telemetry-event-list-p events)
     (%invalid "OTLP events must be a proper list."))
   (%telemetry-validate-session-id session-id)
@@ -453,8 +453,8 @@
      values-list)))
 
 (defun otlp-metrics-payload (exporter events &key session-id)
-  "Return an OTLP/HTTP JSON metrics payload (<JSON-OBJECT>) for EVENTS."
-  (check-type exporter <otlp-exporter>)
+  "Return an OTLP/HTTP JSON metrics payload (JSON-OBJECT) for EVENTS."
+  (check-type exporter otlp-exporter)
   (unless (%telemetry-event-list-p events)
     (%invalid "OTLP events must be a proper list."))
   (%telemetry-validate-session-id session-id)
@@ -484,7 +484,7 @@
 
 (defun otlp-export-traces (exporter events &key session-id)
   "Export OTLP traces derived from EVENTS to EXPORTER's traces endpoint."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (unless (%telemetry-event-list-p events)
     (%invalid "OTLP events must be a proper list."))
   (%telemetry-validate-session-id session-id)
@@ -499,7 +499,7 @@
 
 (defun otlp-export-metrics (exporter events &key session-id)
   "Export OTLP metrics derived from EVENTS to EXPORTER's metrics endpoint."
-  (check-type exporter <otlp-exporter>)
+  (check-type exporter otlp-exporter)
   (unless (%telemetry-event-list-p events)
     (%invalid "OTLP events must be a proper list."))
   (%telemetry-validate-session-id session-id)
@@ -513,29 +513,29 @@
           :endpoint endpoint)))
 
 (defun otlp-export-session-traces (exporter log &key session-id)
-  "Export all events from <SESSION-LOG> LOG as OTLP traces."
-  (check-type exporter <otlp-exporter>)
-  (check-type log <session-log>)
+  "Export all events from SESSION-LOG LOG as OTLP traces."
+  (check-type exporter otlp-exporter)
+  (check-type log session-log)
   (otlp-export-traces exporter (session-log-events log) :session-id session-id))
 
 (defun otlp-export-session-metrics (exporter log &key session-id)
-  "Export all events from <SESSION-LOG> LOG as OTLP metrics."
-  (check-type exporter <otlp-exporter>)
-  (check-type log <session-log>)
+  "Export all events from SESSION-LOG LOG as OTLP metrics."
+  (check-type exporter otlp-exporter)
+  (check-type log session-log)
   (otlp-export-metrics exporter (session-log-events log) :session-id session-id))
 
 (defun otlp-export-session-handle-traces (exporter handle)
-  "Export all events from <SESSION-HANDLE> HANDLE as OTLP traces."
-  (check-type exporter <otlp-exporter>)
-  (check-type handle <session-handle>)
+  "Export all events from SESSION-HANDLE HANDLE as OTLP traces."
+  (check-type exporter otlp-exporter)
+  (check-type handle session-handle)
   (otlp-export-session-traces exporter
                               (session-handle-log handle)
                               :session-id (session-handle-id handle)))
 
 (defun otlp-export-session-handle-metrics (exporter handle)
-  "Export all events from <SESSION-HANDLE> HANDLE as OTLP metrics."
-  (check-type exporter <otlp-exporter>)
-  (check-type handle <session-handle>)
+  "Export all events from SESSION-HANDLE HANDLE as OTLP metrics."
+  (check-type exporter otlp-exporter)
+  (check-type handle session-handle)
   (otlp-export-session-metrics exporter
                                (session-handle-log handle)
                                :session-id (session-handle-id handle)))

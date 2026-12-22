@@ -2,11 +2,11 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:<context>
+                #:context
                 #:make-context
-                #:<kernel>
-                #:<plugin-info>
-                #:kernel-snapshot
+                #:kernel
+                #:plugin-info
+                #:make-kernel-snapshot
                 #:kernel-snapshot-state
                 #:kernel-snapshot-plugins
                 #:kernel-snapshot-start-order
@@ -44,18 +44,18 @@
                 #:+ailisp-harness-release+
                 #:ailisp-harness-runtime-info)
   (:import-from #:ailh-tools
-                #:<tool-call>
+                #:tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments
-                #:<tool-definition>
+                #:tool-definition
                 #:tool-definition-id
-                #:<tool-registry>
+                #:tool-registry
                 #:make-tool-registry
-                #:<tool-executor>
+                #:tool-executor
                 #:make-tool-executor
                 #:tool-executor-set-approval-hook
-                #:<tool-permission>
+                #:tool-permission
                 #:tool-permission-tool-id
                 #:tool-permission-filesystem-read-roots
                 #:tool-permission-filesystem-write-roots
@@ -63,20 +63,20 @@
                 #:tool-permission-process-working-directories
                 #:tool-permission-risk-level
                 #:tool-permission-requires-approval-p
-                #:<approval-request>
+                #:approval-request
                 #:approval-request-tool-call
                 #:approval-request-definition
                 #:approval-request-permission
                 #:approval-request-arguments
                 #:approval-request-execution-context
-                #:<approval-hook>
+                #:approval-hook
                 #:request-tool-approval
-                #:<question-request>
+                #:question-request
                 #:question-request-definition
                 #:question-request-prompt
                 #:question-request-options
                 #:question-request-context
-                #:<question-hook>
+                #:question-hook
                 #:request-user-question
                 #:tool-executor-set-question-hook
                 #:tool-question-error)
@@ -99,7 +99,7 @@
                 #:managed-subagent-status
                 #:unknown-managed-subagent)
   (:import-from #:ailh-llm
-                #:<message>
+                #:message
                 #:make-system-message
                 #:make-user-message
                 #:message-role
@@ -107,48 +107,48 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
-                #:<stream-event>
+                #:stream-event
                 #:stream-event-kind
                 #:stream-event-index
                 #:stream-event-elapsed-seconds
-                #:<text-delta>
+                #:text-delta
                 #:text-delta-text
                 #:text-delta-block-index
-                #:<reasoning-delta>
+                #:reasoning-delta
                 #:reasoning-delta-text
                 #:reasoning-delta-block-index
-                #:<tool-call-delta>
+                #:tool-call-delta
                 #:tool-call-delta-block-index
                 #:tool-call-delta-tool-call-id
                 #:tool-call-delta-tool-call-name
                 #:tool-call-delta-arguments-delta
-                #:<usage-event>
+                #:usage-event
                 #:usage-event-usage
-                #:<stream-finish>
+                #:stream-finish
                 #:stream-finish-finish-reason
                 #:stream-finish-usage
                 #:stream-finish-error
-                #:<block-start>
+                #:block-start
                 #:block-start-block-index
                 #:block-start-block-type
-                #:<block-end>
+                #:block-end
                 #:block-end-block-index
                 #:block-end-block-type
-                #:<token-usage>
+                #:token-usage
                 #:token-usage-prompt-tokens
                 #:token-usage-completion-tokens
                 #:token-usage-total-tokens
-                #:<content-block>
-                #:<text-block>
+                #:content-block
+                #:text-block
                 #:make-text-block
                 #:text-block-text
-                #:<image-block>
+                #:image-block
                 #:make-image-block
                 #:image-block-uri
                 #:image-block-media-type
                 #:image-block-alt-text
                 #:image-block-data
-                #:<file-block>
+                #:file-block
                 #:make-file-block
                 #:file-block-uri
                 #:file-block-media-type
@@ -156,19 +156,19 @@
                 #:file-block-size
                 #:file-block-digest
                 #:file-block-data
-                #:<completion-request>
+                #:completion-request
                 #:completion-request-model
                 #:completion-request-messages
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
-                #:<completion-response>
+                #:completion-response
                 #:completion-response-message
                 #:completion-response-finish-reason
                 #:completion-response-model
                 #:completion-response-usage)
   (:import-from #:ailh-agent
-                #:<agent>
+                #:agent
                 #:make-agent
                 #:make-extension-event
                 #:agent-context-controller
@@ -193,16 +193,16 @@
                 #:agent-followup-message
                 #:agent-last-run-state
                 #:agent-run-state-turns
-                #:<agent-run-result>
+                #:agent-run-result
                 #:agent-run-result-final-message
                 #:agent-run-result-stop-reason
                 #:agent-run-result-turns
-                #:<cancellation-token>
+                #:cancellation-token
                 #:cancellation-token-cancelled-p
                 #:cancellation-token-reason
                 #:run-agent
                 #:make-agent-hooks
-                #:<session-log>
+                #:session-log
                 #:make-session-log
                 #:session-log-length
                 #:session-log-project-trace
@@ -215,16 +215,16 @@
                 #:agent-step-kind
                 #:agent-step-status
                 #:agent-step-condition
-                #:<model-step>
+                #:model-step
                 #:model-step-request
                 #:model-step-response
-                #:<tool-step>
+                #:tool-step
                 #:tool-step-tool-call
                 #:tool-step-arguments
                 #:tool-step-result)
   (:import-from #:ailh-session
-                #:<session>
-                #:<session-store>
+                #:session
+                #:session-store
                 #:session-store-load
                 #:session-store-ids
                 #:unknown-session
@@ -235,7 +235,7 @@
                 #:session-metadata
                 #:session-message-count
                 #:session-step-count
-                #:<session-backend>
+                #:session-backend
                 #:make-memory-session-backend
                 #:open-session-handle
                 #:session-backend-exists-p
@@ -278,7 +278,7 @@
   (:documentation "SLY/SLIME-friendly control plane and read-only inspection for Emacs.")
   (:export
    ;; Control plane
-   #:<control-plane>
+   #:control-plane
    #:make-control-plane
    #:*control-plane*
    #:default-control-plane
@@ -340,7 +340,7 @@
    #:control-error-response
    #:validate-control-request
    #:validate-control-response
-   #:condition->control-error
+   #:condition-to-control-error
    #:control-error-code-reference
    #:control-error-code-find
    #:control-message-safe-p
@@ -351,7 +351,7 @@
    #:make-control-auth-token
    #:control-token-equal-p
    ;; Control host
-   #:<control-host>
+   #:control-host
    #:make-control-host
    #:*control-host*
    #:install-control-host
@@ -419,20 +419,20 @@
    #:control-host-answer-question
    #:control-host-wait-for-question
    #:control-host-request-question
-   #:<control-question-hook>
+   #:control-question-hook
    #:make-control-question-hook
    #:control-host-diagnostics
    #:control-host-diagnostics-report
    #:make-control-approval-hook
-   #:<control-approval-hook>
+   #:control-approval-hook
    ;; Human command registry
-   #:<human-command>
+   #:human-command
    #:make-human-command
    #:human-command-name
    #:human-command-description
    #:human-command-usage
    #:human-command-handler
-   #:<human-command-registry>
+   #:human-command-registry
    #:make-human-command-registry
    #:register-human-command
    #:find-human-command
@@ -440,7 +440,7 @@
    #:human-command-descriptions
    #:parse-human-command
    #:dispatch-human-command
-   #:<control-run>
+   #:control-run
    #:control-run-id
    #:control-run-agent-id
    #:control-run-status
@@ -458,7 +458,7 @@
    #:control-socket-server-host-address
    #:control-socket-server-running-p
    ;; Control clients (M25.5)
-   #:<control-client>
+   #:control-client
    #:make-control-stream-client
    #:connect-control-socket-client
    #:control-client-transport

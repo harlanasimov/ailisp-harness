@@ -2,7 +2,7 @@
 
 ;;; Low-level provider invocation, timeout, and stream guard helpers
 
-(defclass <timed-llm-stream> (<llm-stream>)
+(defclass timed-llm-stream (llm-stream)
   ((inner :initarg :inner
           :reader timed-llm-stream-inner)
    (timeout :initarg :timeout
@@ -10,21 +10,21 @@
    (provider-id :initarg :provider-id
                 :reader timed-llm-stream-provider-id)))
 
-(defmethod llm-stream-next ((stream <timed-llm-stream>))
+(defmethod llm-stream-next ((stream timed-llm-stream))
   (call-with-timeout (timed-llm-stream-timeout stream)
                      (lambda ()
                        (llm-stream-next (timed-llm-stream-inner stream)))
                      (timed-llm-stream-provider-id stream)))
 
-(defmethod llm-stream-close ((stream <timed-llm-stream>))
+(defmethod llm-stream-close ((stream timed-llm-stream))
   (llm-stream-close (timed-llm-stream-inner stream)))
 
-(defmethod llm-stream-cancel ((stream <timed-llm-stream>))
+(defmethod llm-stream-cancel ((stream timed-llm-stream))
   (llm-stream-cancel (timed-llm-stream-inner stream)))
 
 (defun %wrap-stream-guards (stream timeout provider-id cancellation-token)
   (let ((wrapped (if timeout
-                     (make-instance '<timed-llm-stream>
+                     (make-instance 'timed-llm-stream
                                     :inner stream
                                     :timeout timeout
                                     :provider-id provider-id)

@@ -19,7 +19,7 @@
            :code :invalid-pricing))
   currency)
 
-(defclass <model-pricing> ()
+(defclass model-pricing ()
   ((input-per-million :initarg :input-per-million
                       :reader model-pricing-input-per-million)
    (output-per-million :initarg :output-per-million
@@ -50,7 +50,7 @@
     (error 'model-gateway-error
            :reason "Model pricing metadata must be NIL or a property list."
            :code :invalid-pricing))
-  (make-instance '<model-pricing>
+  (make-instance 'model-pricing
                  :input-per-million input-per-million
                  :output-per-million output-per-million
                  :currency currency
@@ -58,7 +58,7 @@
                  :metadata (copy-tree metadata)))
 
 (defun token-usage-data (usage)
-  "Return a safe plist for <TOKEN-USAGE> USAGE, or NIL."
+  "Return a safe plist for TOKEN-USAGE USAGE, or NIL."
   (when usage
     (list :prompt-tokens (token-usage-prompt-tokens usage)
           :completion-tokens (token-usage-completion-tokens usage)
@@ -66,7 +66,7 @@
 
 (defun model-pricing-data (pricing)
   "Return a safe plist for PRICING."
-  (check-type pricing <model-pricing>)
+  (check-type pricing model-pricing)
   (list :input-per-million (model-pricing-input-per-million pricing)
         :output-per-million (model-pricing-output-per-million pricing)
         :currency (model-pricing-currency pricing)
@@ -76,21 +76,21 @@
 (defun %message-text-characters (message)
   (labels ((block-chars (block)
              (cond
-               ((typep block '<text-block>) (length (text-block-text block)))
-               ((typep block '<reasoning-block>) (length (reasoning-block-text block)))
-               ((typep block '<audio-block>)
+               ((typep block 'text-block) (length (text-block-text block)))
+               ((typep block 'reasoning-block) (length (reasoning-block-text block)))
+               ((typep block 'audio-block)
                  (length (or (audio-block-transcript block) "")))
-               ((typep block '<document-block>)
+               ((typep block 'document-block)
                  (length (or (document-block-text-extraction block) "")))
-               ((typep block '<refusal-block>)
+               ((typep block 'refusal-block)
                  (length (refusal-block-text block)))
-               ((typep block '<untrusted-text-block>)
+               ((typep block 'untrusted-text-block)
                  (length (untrusted-text-block-text block)))
-               ((typep block '<json-block>)
+               ((typep block 'json-block)
                  (length (prin1-to-string (json-block-value block))))
-               ((typep block '<tool-result-block>)
+               ((typep block 'tool-result-block)
                  (length (or (content-block-text block) "")))
-               ((typep block '<tool-call-block>)
+               ((typep block 'tool-call-block)
                  (length (prin1-to-string
                           (tool-call-arguments
                            (tool-call-block-tool-call block)))))
@@ -126,7 +126,7 @@
     (error () 0)))
 
 (defun model-usage-accounting (request &key usage response estimated-completion-tokens)
-  "Return (values <token-usage> usage-source) for REQUEST and provider usage/response.
+  "Return (values token-usage usage-source) for REQUEST and provider usage/response.
 
 Usage values reported by the provider are preferred and marked :PROVIDER.
 Missing values fall back to deterministic character-based estimates and are
@@ -154,7 +154,7 @@ marked :ESTIMATED so callers can distinguish them from provider metering."
 (defun compute-model-cost (pricing usage &key usage-source)
   "Return a cost plist for PRICING and USAGE. Never reports estimated values as invoices."
   (let* ((tokens (typecase usage
-                   (<token-usage> usage)
+                   (token-usage usage)
                    (list (apply #'make-token-usage usage))
                    (t nil))))
     (when (null tokens)
@@ -167,7 +167,7 @@ marked :ESTIMATED so callers can distinguish them from provider metering."
               :total-cost nil
               :currency nil
               :usage-source usage-source)
-        (let* ((price (if (typep pricing '<model-pricing>)
+        (let* ((price (if (typep pricing 'model-pricing)
                           pricing
                           (apply #'make-model-pricing pricing)))
                (prompt (or (token-usage-prompt-tokens tokens) 0))

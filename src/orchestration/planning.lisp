@@ -2,7 +2,7 @@
 
 ;;; Todo list events and tool
 
-(defparameter +todo-statuses+ '(:pending :in_progress :completed :cancelled))
+(defparameter +todo-statuses+ '(:pending :in-progress :completed :cancelled))
 
 (defun %planning-invalid (reason)
   (error 'invalid-planning-state :reason reason))
@@ -212,7 +212,7 @@
 
 (defparameter +job-statuses+ '(:registered :running :settled :cancelled))
 
-(defclass <background-job> ()
+(defclass background-job ()
   ((id :initarg :id :reader job-id)
    (kind :initarg :kind :initform :task :reader job-kind)
    (function :initarg :function :reader job-function)
@@ -226,22 +226,22 @@
 
 (defun job-output-ring (job)
   "Return JOB's bounded output ring in chronological order as a fresh list."
-  (check-type job <background-job>)
+  (check-type job background-job)
   (copy-list (%job-output-ring job)))
 
 (defun job-metadata (job)
   "Return a fresh copy of JOB's metadata."
-  (check-type job <background-job>)
+  (check-type job background-job)
   (copy-list (%job-metadata job)))
 
 (defun job-failed-p (job)
   "Return true when JOB settled with an error condition."
-  (check-type job <background-job>)
+  (check-type job background-job)
   (not (null (job-condition job))))
 
 (defun job-emit-output (job text)
   "Append TEXT to JOB's bounded output ring and return TEXT."
-  (check-type job <background-job>)
+  (check-type job background-job)
   (unless (stringp text)
     (error 'invalid-job :reason (format nil "Job output must be a string, got ~S." text)))
   (let ((ring (append (%job-output-ring job) (list (copy-seq text))))
@@ -251,14 +251,14 @@
     (setf (%job-output-ring job) ring))
   text)
 
-(defclass <job-schedule> ()
+(defclass job-schedule ()
   ((job-id :initarg :job-id :reader job-schedule-job-id)
    (due-at :initarg :due-at :reader job-schedule-due-at)
    (interval :initarg :interval :initform nil :reader job-schedule-interval)
    (fired-p :initform nil :accessor %job-schedule-fired-p))
   (:documentation "Host schedule entry for a registered background job."))
 
-(defclass <job-manager> ()
+(defclass job-manager ()
   ((target :initarg :target :reader job-manager-target)
    (jobs :initform (make-hash-table :test #'equal) :reader %job-manager-jobs)
    (order :initform '() :accessor %job-manager-order)
@@ -266,15 +266,15 @@
   (:documentation "Durable background job host with registered/settled lifecycle events."))
 
 (defun make-job-manager (&key log handle)
-  "Create a <JOB-MANAGER> over exactly one of :LOG or :HANDLE."
+  "Create a JOB-MANAGER over exactly one of :LOG or :HANDLE."
   (unless (or (and log (not handle)) (and handle (not log)))
     (error 'invalid-job :reason "Specify exactly one of :LOG or :HANDLE."))
   (let ((target (or log handle)))
-    (unless (or (typep target '<session-log>) (typep target '<session-handle>))
+    (unless (or (typep target 'session-log) (typep target 'session-handle))
       (error 'invalid-job
              :reason (format nil "Job manager target must be a log or handle, got ~S."
                              target)))
-    (make-instance '<job-manager> :target target)))
+    (make-instance 'job-manager :target target)))
 
 (defun %job-append (manager action job &key error-text result-summary)
   (%append-extension
@@ -292,7 +292,7 @@
 (defun job-manager-register (manager id function &key (kind :task)
                                                         (output-limit 20) metadata)
   "Register background job ID and durably append a :REGISTERED event."
-  (check-type manager <job-manager>)
+  (check-type manager job-manager)
   (unless (and (stringp id) (plusp (length id)))
     (error 'invalid-job :reason (format nil "Job id must be a non-empty string, got ~S." id)))
   (when (nth-value 1 (gethash id (%job-manager-jobs manager)))
@@ -307,7 +307,7 @@
     (error 'invalid-job :reason (format nil "Job output limit must be a positive integer, got ~S."
                                         output-limit)))
   (%validate-metadata metadata (lambda (reason) (error 'invalid-job :reason reason)))
-  (let ((job (make-instance '<background-job>
+  (let ((job (make-instance 'background-job
                             :id id
                             :kind kind
                             :function function
@@ -321,19 +321,19 @@
     job))
 
 (defun job-manager-find (manager id)
-  "Return the <BACKGROUND-JOB> named ID, or NIL."
-  (check-type manager <job-manager>)
+  "Return the BACKGROUND-JOB named ID, or NIL."
+  (check-type manager job-manager)
   (gethash id (%job-manager-jobs manager)))
 
 (defun job-manager-jobs (manager)
   "Return all jobs in registration order."
-  (check-type manager <job-manager>)
+  (check-type manager job-manager)
   (mapcar (lambda (id) (gethash id (%job-manager-jobs manager)))
           (%job-manager-order manager)))
 
 (defun job-manager-run-job (manager id)
-  "Run registered job ID synchronously and return its settled <BACKGROUND-JOB>."
-  (check-type manager <job-manager>)
+  "Run registered job ID synchronously and return its settled BACKGROUND-JOB."
+  (check-type manager job-manager)
   (let ((job (or (job-manager-find manager id)
                  (error 'unknown-job :job-id id))))
     (unless (eq (job-status job) :registered)
@@ -359,7 +359,7 @@
 
 (defun job-manager-schedule (manager job-id &key (due-at 0) interval)
   "Schedule registered JOB-ID at DUE-AT (number) with optional positive INTERVAL."
-  (check-type manager <job-manager>)
+  (check-type manager job-manager)
   (let ((job (or (job-manager-find manager job-id)
                  (error 'unknown-job :job-id job-id))))
     (unless (eq (job-status job) :registered)
@@ -372,7 +372,7 @@
     (unless (or (null interval) (and (realp interval) (plusp interval)))
       (error 'invalid-job :reason (format nil "Schedule interval must be NIL or a positive real, got ~S."
                                           interval)))
-    (let ((schedule (make-instance '<job-schedule>
+    (let ((schedule (make-instance 'job-schedule
                                    :job-id job-id :due-at due-at :interval interval)))
       (setf (%job-manager-schedules manager)
             (append (%job-manager-schedules manager) (list schedule)))
@@ -380,7 +380,7 @@
 
 (defun job-manager-schedules (manager)
   "Return the manager's schedules in registration order."
-  (check-type manager <job-manager>)
+  (check-type manager job-manager)
   (copy-list (%job-manager-schedules manager)))
 
 (defun job-manager-run-due-jobs (manager &key (now 0))
@@ -388,7 +388,7 @@
 
 One-shot schedules fire once. Recurring schedules with an INTERVAL requeue the
 job after each run and leave it :REGISTERED for the next occurrence."
-  (check-type manager <job-manager>)
+  (check-type manager job-manager)
   (unless (realp now)
     (error 'invalid-job :reason (format nil "Schedule clock now must be real, got ~S." now)))
   (let ((ran '()))
@@ -407,7 +407,7 @@ job after each run and leave it :REGISTERED for the next occurrence."
                   (setf (job-status job) :registered)
                   (setf (%job-manager-schedules manager)
                         (append (%job-manager-schedules manager)
-                                (list (make-instance '<job-schedule>
+                                (list (make-instance 'job-schedule
                                                      :job-id (job-schedule-job-id schedule)
                                                      :due-at next-due
                                                      :interval
@@ -446,7 +446,7 @@ job after each run and leave it :REGISTERED for the next occurrence."
 
 (defun job-tool-handlers (manager)
   "Return a tool-handler plist for job list/status/run tools."
-  (check-type manager <job-manager>)
+  (check-type manager job-manager)
   (list
    :job_list
    (lambda (arguments execution-context)
