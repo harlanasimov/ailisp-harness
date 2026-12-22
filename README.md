@@ -285,6 +285,7 @@ ailisp-harness/
 
 | Document | Contents |
 | --- | --- |
+| [Developer guide](docs/developer-guide.md) | Repository layout, architecture boundaries, development workflow, tests, and contribution checklist |
 | [User guide (中文)](docs/user-guide.md) | CLI, profile reference, Lisp API, workflows, limits |
 | [Architecture](docs/architecture.md) | Implemented architecture and subsystem details |
 | [RFC-0001–RFC-0006 core status](docs/rfc-0001-0006-core-status.md) | Current code audit: implemented core, partial and deferred RFC areas |

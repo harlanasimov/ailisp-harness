@@ -202,6 +202,7 @@ ailisp-harness/
 
 | 文档 | 内容 |
 | --- | --- |
+| [开发指南](docs/developer-guide.md) | 仓库结构、架构边界、开发流程、测试与提交检查清单 |
 | [用户指南](docs/user-guide.md) | CLI、配置档案参考、Lisp API、工作流、限制 |
 | [架构](docs/architecture.md) | 已实现架构与子系统细节 |
 | [RFC-0001–RFC-0006 核心状态](docs/rfc-0001-0006-core-status.md) | 当前代码核查：已实现核心、部分实现与暂缓项 |
