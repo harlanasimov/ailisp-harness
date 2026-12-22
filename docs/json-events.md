@@ -1,7 +1,5 @@
-# Headless NDJSON events (Chinese overview)
+# Headless NDJSON Events
 
-This article is the Chinese entrance of [json-events.md](json-events.md). event envelope, field,
-The schema and compatibility rules are subject to the English document.
+This document summarizes the headless NDJSON event envelope, fields, schema, and compatibility rules.
 
-`ailisp-harness run --json` Outputs one JSON object per line. The format should remain
-`schema`, `version` and delta compatible. Adding new event types or fields should not disrupt existing consumers.
+`ailisp-harness run --json` outputs one JSON object per line. The format must remain `schema`-, `version`-, and delta-compatible. Adding new event types or fields must not break existing consumers.

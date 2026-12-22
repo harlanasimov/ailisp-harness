@@ -1,7 +1,5 @@
-# Performance and Stability Baseline (Chinese Overview)
+# Performance and Stability Baseline
 
-This article is the Chinese entrance of [performance.md](performance.md). workload, deterministic digest,
-Invariants and baselines are subject to the English documentation.
+This document summarizes benchmark workloads, deterministic digests, invariants, and baselines.
 
-The benchmark mainly gates structural invariants and deterministic output, and does not treat wall-clock timing as SLA.
-Comparisons of results should use the same machine, the same commands, and similar loads, and distinguish behavioral changes from environmental noise.
+The benchmark primarily gates structural invariants and deterministic output; wall-clock timing is not an SLA. Compare results on the same machine, with the same commands and similar load, and distinguish behavioral changes from environmental noise.

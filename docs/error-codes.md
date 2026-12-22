@@ -1,7 +1,5 @@
-# Error codes and exit codes (Chinese overview)
+# Error Codes and Exit Codes
 
-This article is the Chinese entry of [error-codes.md](error-codes.md). Stable machine-readable error codes,
-Exit codes and provider failure kinds are subject to the English documentation.
+This document summarizes stable machine-readable error codes, exit codes, and provider failure kinds.
 
-Error reports should differentiate between control protocols, CLI, provider and module conditions and remain desensitized. Added public error code,
-The implementation, testing and full English reference should be updated simultaneously when exiting codes or compatibility mappings.
+Error reports must distinguish control protocol, CLI, provider, and module conditions and must be redacted. When adding public error codes, exit codes, or compatibility mappings, update the implementation, tests, and this reference together.

@@ -1,7 +1,5 @@
 # Refactoring Roadmap (R0–R6)
 
-English | [中文](refactoring-roadmap.zh.md)
-
 This document turns the architecture synthesis of the RFC series into an
 execution plan for refactoring the existing implementation. It covers the
 R0–R6 refactoring workstream only. Product feature milestones (including
@@ -118,7 +116,7 @@ ASDF granularity rule:
 3. Compilation produces zero new warnings.
 4. Architecture dependency tests pass and introduce no new cycle or forbidden
    edge.
-5. Affected English and Chinese documentation is updated in the same change.
+5. Affected documentation is updated in the same change.
 6. Compatibility surfaces listed in section 1 are preserved, or an ADR and
    migration path are included.
 7. `git diff` is reviewed; temporary files and generated artifacts are removed.
@@ -166,7 +164,7 @@ visible immediately.
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| R0-01 | Publish target module ownership and dependency matrix. Add an ADR that records the target layers, allowed import directions, ASDF extraction rule, and ownership of existing directories. | P0 | S | — | `docs/architecture.md`/`.zh.md` and an ADR contain the ownership matrix; reviewers approve the target boundaries; no runtime code changes. | Done |
+| R0-01 | Publish target module ownership and dependency matrix. Add an ADR that records the target layers, allowed import directions, ASDF extraction rule, and ownership of existing directories. | P0 | S | — | `docs/architecture.md` and an ADR contain the ownership matrix; reviewers approve the target boundaries; no runtime code changes. | Done |
 | R0-02 | Add package dependency graph extraction and cycle guard. Derive package edges from existing `defpackage` relationships and add an architecture test that fails on any package-level dependency cycle. | P0 | M | R0-01 | The check runs offline; reports package edges and cycles; a seeded cycle test proves it fails; current baseline is recorded. | Done |
 | R0-03 | Add forbidden-dependency rules. Enforce capability domains cannot import `control`, `runtime`, `services`, `protocols`, `cli`, or `product`; core layers cannot import concrete adapters; UI cannot reach internal state. Temporary exceptions must be explicit and assigned a removal milestone. | P0 | M | R0-02 | Architecture tests fail on each forbidden edge; allowlist entries include owner and removal milestone; no unlisted violations exist. | Done |
 | R0-04 | Inventory cross-domain contracts and duplication. Document current events, definitions, requests/results, security/approval decisions, configuration schemas, and persistence codecs with owner, producers, consumers, and target protocol. | P0 | M | R0-01 | The inventory is linked from the architecture docs; every duplicated config/policy/event path has a target owner and migration task ID. | Done |
@@ -253,7 +251,7 @@ skill capabilities, and move product-specific glue out of the core.
 | R4-03 | Extract workflow into `src/workflow/`: definitions, planning/compiler, DAG execution, durable state/checkpoint/recovery, timers/signals, retry/compensation, and approvals. | P1 | L | R2-02, R3-03, R4-01 | Workflow depends on capability protocols only; durable execution, ordering, and recovery tests pass; no orchestration internal imports. | Planned |
 | R4-04 | Extract skills into `src/skills/`: skill definition, catalog, selection, lazy loading, and capability binding. Workflow and orchestration consume skills through protocol. | P1 | M | R1-04, R4-01 | Skill tests cover discovery, selection, missing skills, and version/conflict conditions; no control dependency. | Planned |
 | R4-05 | Slim orchestration core to registry, tasks/DAG, groups, messaging, coordinator, supervisor, handoff, strategies, aggregation, and blackboard. Split large files by responsibility and enforce the export budget. | P1 | L | R4-02, R4-03, R4-04 | Workflow/skills/product code is no longer imported by orchestration; package exports are reduced to the approved facade; architecture tests pass. | Planned |
-| R4-06 | Add orchestration/workflow/skills conformance tests for deterministic scheduling, DAG validation, durable recovery, approvals, and skill selection. | P1 | M | R4-05 | Tests run offline and deterministically; cross-module dependency guard passes; docs updated in both languages. | Planned |
+| R4-06 | Add orchestration/workflow/skills conformance tests for deterministic scheduling, DAG validation, durable recovery, approvals, and skill selection. | P1 | M | R4-05 | Tests run offline and deterministically; cross-module dependency guard passes; docs updated. | Planned |
 
 Exit gate R4:
 

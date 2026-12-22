@@ -1,7 +1,5 @@
 # AILisp Harness
 
-English | [简体中文](README.zh.md)
-
 A Lisp-native AI Agent Harness built with Common Lisp and SBCL. It provides a
 small plugin-based runtime kernel, provider-independent model gateway, guarded
 tool execution, durable sessions, and an extensible agent runtime — not a thin
@@ -11,7 +9,7 @@ wrapper around an LLM API.
 
 Version `0.2.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
-docs), optional live acceptance, market-data MCP health checks, bilingual RFC
+docs), optional live acceptance, market-data MCP health checks, English RFC
 documentation, and the architecture modernization foundation (M26–M35: shared
 IR, JSON/transport primitives, declarative configuration schema, event
 registry/platform primitives, the application service layer with decomposed
@@ -129,7 +127,7 @@ export DEEPSEEK_API_KEY="sk-..."
 
 For an OpenAI-compatible endpoint, use `:kind :openai-compatible` with
 `:base-url`/`:endpoint` and `OPENAI_API_KEY`. See the
-[User guide (中文)](docs/user-guide.md) for the full CLI and profile reference.
+[User guide](docs/user-guide.md) for the full CLI and profile reference.
 Build a standalone executable with:
 
 ```sh
@@ -230,7 +228,7 @@ skip conditions, options, and outputs.
 ### 5. Emacs and protocol interfaces
 
 - Emacs interface: `emacs/ailisp-harness.el` provides protocol-backed inspection
-  and approval buffers; see [User guide (中文)](docs/user-guide.md).
+  and approval buffers; see [User guide](docs/user-guide.md).
 - Control services: `serve` (stdio control), `serve socket`, `serve acp`,
   `serve sdk`; connect over loopback with `remote ...` when needed.
 - Details and limitations: [Architecture](docs/architecture.md),
@@ -246,7 +244,7 @@ skip conditions, options, and outputs.
 ./scripts/bench.sh              # Deterministic benchmark/stability gate
 ./scripts/check-coverage.sh     # SBCL sb-cover LCOV gate (default minimum 40%)
 ./scripts/check-release.sh      # Reproducible release + executable smoke
-./scripts/check-docs.sh         # Bilingual README structure/code/link consistency
+./scripts/check-docs.sh         # README structure/code/link consistency
 ./scripts/check.sh              # Full quality gate
 ```
 
@@ -261,8 +259,8 @@ reports to `coverage/`; CI uploads them as `test-reports` and
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 
-Keep `README.md` and `README.zh.md` in sync whenever user-facing CLI, profile,
-script, workflow, or documentation behavior changes.
+Keep `README.md` synchronized with the detailed documentation whenever
+user-facing CLI, profile, script, workflow, or documentation behavior changes.
 
 ## Project layout
 
@@ -271,7 +269,7 @@ ailisp-harness/
 ├── src/                 # Capability modules organized by ASDF system
 ├── t/                   # Module-organized FiveAM suites, support, fixtures, property/portability/stress
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs
-│   └── rfcs/            # RFC-0001–RFC-0018 in English/中文 + glossary
+│   └── rfcs/            # RFC-0001–RFC-0018 + glossary
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers
 ├── profiles/            # Safe profile templates (live acceptance, market MCP)
 ├── examples/            # Local wrapper examples
@@ -308,8 +306,8 @@ ailisp-harness/
 | [JSON events](docs/json-events.md) | Headless NDJSON event schema |
 | [Release notes](docs/release-notes.md) | Release history and known changes |
 | [Roadmap](docs/roadmap.md) | Completed milestones and next work |
-| [RFC index](docs/rfcs/README.md) | RFC-0001–RFC-0018 (English + 中文) |
-| [RFC glossary](docs/rfcs/glossary.md) | Canonical bilingual RFC terminology |
+| [RFC index](docs/rfcs/README.md) | RFC-0001–RFC-0018 |
+| [RFC glossary](docs/rfcs/glossary.md) | Canonical RFC terminology |
 | [Development rules](AGENTS.md) | Coding-agent development rules |
 
 ## Key limitations
@@ -353,7 +351,7 @@ ailisp-harness/
   are local estimates rather than provider invoices. Never put secrets in
   profiles.
 
-See [Architecture](docs/architecture.md) and [User guide (中文)](docs/user-guide.md)
+See [Architecture](docs/architecture.md) and [User guide](docs/user-guide.md)
 for the complete limitations and configuration reference.
 
 ## License

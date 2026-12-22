@@ -1,7 +1,5 @@
 # Cross-Domain Contract and Duplication Inventory (R0-04)
 
-English | [中文](contract-inventory.zh.md)
-
 This document is the R0-04 contract inventory for the
 [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md). It records the current
 cross-domain contracts, their current and target owners, producers, consumers,

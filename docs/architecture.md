@@ -1,7 +1,5 @@
 # Architecture
 
-English | [中文概览](architecture.zh.md)
-
 This document describes the current architecture of AILisp Harness: the M0–M25.5
 product foundation plus the M26–M35 architecture modernization foundation,
 including the M29 application service/CLI-control decomposition, M31 model
@@ -9,7 +7,7 @@ gateway and telemetry instrumentation, M32 unified execution backend protocol
 and Security Manager, M33 persistence/checkpoint/recovery/lease foundation, M34
 agent runtime and plugin lifecycle completion, and M35 orchestration and
 versioned workflow core decomposition. The design specification series is
-indexed in [RFCs (English + 中文)](rfcs/README.md), with shared terminology in
+indexed in [RFCs](rfcs/README.md), with shared terminology in
 the [RFC glossary](rfcs/glossary.md). The current code audit against the core
 of RFC-0001 through RFC-0006 is in
 [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
@@ -588,7 +586,7 @@ creating a new runtime layer:
 - reproducible build/release tooling (`scripts/build-executable.sh`,
   `scripts/build-release.sh`, `scripts/check-release.sh`), a deterministic
   synthetic benchmark (`scripts/bench.sh`), an SBCL `sb-cover` LCOV
-  coverage gate (`scripts/check-coverage.sh`), and a bilingual README
+  coverage gate (`scripts/check-coverage.sh`), and a README
   consistency check (`scripts/check-docs.sh`), all invoked by
   `scripts/check.sh`.
 
@@ -4374,14 +4372,11 @@ See [observability.md](observability.md).
   standalone executable.
 - `scripts/check.sh` runs clean compilation of every system (including
   observability), FiveAM tests (including acceptance), Emacs checks, CLI smoke
-  tests, bilingual README consistency checks, benchmark/stability, coverage
+  tests, README consistency checks, benchmark/stability, coverage
   gate, and release checks from one command.
 - `scripts/check-docs.sh` (helper `scripts/docs-consistency-check.lisp`) checks
-  `README.md` against `README.zh.md` for matching heading level sequences,
-  identical fenced code blocks, cross-language link target parity (ignoring the
-  language-switch link), and valid relative links; optional `PROJECT_ROOT`
-  argument supports isolated testing. It does not judge semantic translation
-  quality.
+  `README.md` for valid fenced code blocks and relative links; optional
+  `PROJECT_ROOT` argument supports isolated testing.
 
 ## Default runtime assembly and Profile v2 (M19)
 

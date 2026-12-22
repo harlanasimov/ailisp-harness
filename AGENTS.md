@@ -23,9 +23,9 @@ The system provides:
 
 - Architecture and layering: `docs/architecture.md`
 - Decisions and tradeoffs: `docs/architecture-decisions.md`
-- Bilingual RFCs and terminology: `docs/rfcs/README.md`,
+- RFCs and terminology: `docs/rfcs/README.md`,
   `docs/rfcs/glossary.md`
-- User-facing contracts and workflows: `README.md`, `README.zh.md`,
+- User-facing contracts and workflows: `README.md`,
   `docs/user-guide.md`, `docs/acceptance.md`
 - Scope and release status: `docs/roadmap.md`, `docs/release-notes.md`,
   `VERSION`
@@ -168,8 +168,8 @@ Useful commands:
 
 - `./scripts/run-tests.sh` — full FiveAM suite
 - `./scripts/check-acceptance.sh` — focused end-to-end acceptance suite
-- `./scripts/check-docs.sh` — README.md/README.zh.md structure, code-block, and
-  relative-link consistency; required after changing either README
+- `./scripts/check-docs.sh` — README.md structure, code-block, and
+  relative-link consistency; required after changing README.md
 - `./scripts/check-emacs.sh`, `./scripts/bench.sh`,
   `./scripts/check-coverage.sh`, `./scripts/check-release.sh` — focused gates
 - `./scripts/check-live-acceptance.sh --dry-run` and
@@ -190,15 +190,15 @@ behavior rather than trivial accessors or constants.
   `docs/architecture.md` and, for significant tradeoffs, an ADR in
   `docs/architecture-decisions.md`.
 - Design proposals and cross-cutting protocol/semantic changes belong in
-  `docs/rfcs/` as paired English `.md` and Chinese `.zh.md` documents; use
+  `docs/rfcs/` as English `.md` documents; use
   `docs/rfcs/glossary.md` for canonical terminology and update
   `docs/rfcs/README.md` when adding an RFC.
-- Keep `README.md` and `README.zh.md` concise, aligned, and in sync whenever
+- Keep `README.md` concise and synchronized with the detailed docs whenever
   user-facing CLI, profile, script, workflow, or documentation behavior
-  changes. Run `./scripts/check-docs.sh` after editing either file.
+  changes. Run `./scripts/check-docs.sh` after editing it.
 - Put detailed user, acceptance, error-code, observability, performance,
   roadmap, and release information in the corresponding `docs/*.md` files
-  rather than duplicating it in the READMEs.
+  rather than duplicating it in the README.
 - Preserve compatibility of CLI options, profiles, control/ACP/SDK protocols,
   MCP/LSP integrations, session files, and event schemas. Add migrations or
   versioned negotiation for intentional breaking changes and document them.
@@ -229,8 +229,8 @@ A task is complete only when:
 2. Code compiles cleanly with no new warnings.
 3. Automated tests have been executed and pass (or exact failures/skips are
    reported).
-4. Documentation is updated if required, including synchronized
-   `README.md`/`README.zh.md` when user-facing behavior changes.
+4. Documentation is updated if required, including `README.md` when
+   user-facing behavior changes.
 5. `git diff` has been reviewed and the change set is focused.
 6. Limitations and known issues are reported.
 

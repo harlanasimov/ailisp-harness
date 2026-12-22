@@ -1,7 +1,5 @@
 # Package Dependency Graph
 
-English | [中文](package-dependencies.zh.md)
-
 This document records the package-level dependency baseline established by
 R0-02 in the [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md). The check
 reads production `src/**/package.lisp` files, extracts `defpackage` `:use` and

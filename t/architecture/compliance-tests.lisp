@@ -15,7 +15,6 @@
 
 (test required-repository-documents-and-layout
   (dolist (relative '("README.md"
-                      "README.zh.md"
                       "LICENSE"
                       "CHANGELOG.md"
                       "CONTRIBUTING.md"

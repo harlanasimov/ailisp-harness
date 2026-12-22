@@ -30,8 +30,8 @@ changes.
 - Never commit credentials, tokens, or secrets. Profiles contain credential
   references only.
 - Update documentation when public interfaces, CLI behavior, profile formats,
-  protocols, session formats, or user workflows change. Keep `README.md` and
-  `README.zh.md` synchronized and run `./scripts/check-docs.sh`.
+  protocols, session formats, or user workflows change. Keep `README.md`
+  synchronized with the detailed docs and run `./scripts/check-docs.sh`.
 
 ## Validation
 

@@ -1,16 +1,14 @@
-# Configuration and Priority (Chinese Overview)
+# Configuration and Priority
 
-This article is the Chinese entrance to [configuration.md](configuration.md). complete schema,
-Domains, fields and merge rules are subject to the English document.
+This document summarizes the configuration schema, domains, fields, and merge precedence.
 
-Configuration is verified by a declarative schema, usually with the following priorities:
+Configuration is validated by a declarative schema. Precedence, from lowest to highest:
 
 1. schema default value;
-2. shipped composition；
+2. shipped composition;
 3. `:extends` parent profile;
 4. current profile;
-5. profile-local patches；
-6. CLI `--patch` overlays。
+5. profile-local patches;
+6. CLI `--patch` overlays.
 
-Credentials must not be written to the profile as a raw secret; an environment variable reference or credential provider should be used.
-Relative paths are resolved according to the directory where the referenced profile/patch is located, and explicit CLI patches are usually resolved according to the current directory.
+Credentials must not be written to a profile as raw secrets; use environment variable references or a credential provider. Relative paths resolve from the directory containing the referenced profile or patch; explicit CLI patches typically resolve from the current directory.

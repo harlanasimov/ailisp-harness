@@ -1,7 +1,9 @@
-#Development Guide[English](developer-guide.md) | ChineseThis article is intended for developers who need to read, debug or modify the AILisp Harness source code. User-side CLI,
-Please read [User Guide](user-guide.zh.md) for configuration and workflow; system layering, module responsibilities and RFC
-For the corresponding relationship, please combine [Architecture Document](architecture.zh.md) with
-[Architectural Decisions](architecture-decisions.zh.md) Read.## 1. Development environment and minimal startupMain dependencies:- SBCL (the current verification environment of the warehouse is 2.6.11);
+# Development Guide
+
+This article is intended for developers who need to read, debug or modify the AILisp Harness source code. User-side CLI,
+Please read [User Guide](user-guide.md) for configuration and workflow; system layering, module responsibilities and RFC
+For the corresponding relationship, please combine [Architecture Document](architecture.md) with
+[Architectural Decisions](architecture-decisions.md) Read.## 1. Development environment and minimal startupMain dependencies:- SBCL (the current verification environment of the warehouse is 2.6.11);
 - ASDF (usually provided with SBCL);
 - Quicklisp + FiveAM, for testing;
 - Git, `curl`; documentation, Emacs, releases, and coverage checking may use their own additional tools.Load the main system in the warehouse root directory:```sh
@@ -28,7 +30,7 @@ Unless you are iterating only on a small scope of functionality, do not treat op
 Runtime or compatibility changes should eventually implement `./scripts/check.sh`.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
   Splitting of tools, persistence, orchestration and other capabilities;
 - `t/`: module-organized FiveAM tests (`support/`, module directories, `property/`, `portability/`, `stress/`) plus deterministic fixtures;
-- Root documents: `README.md`/`README.zh.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;
+- Root documents: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;
 - `scripts/`: CLI packaging, testing, acceptance, documentation, Emacs, benchmark, coverage and release access control;
 - `emacs/`: Emacs Lisp interface and ERT testing;
 - `profiles/`: configuration template;
@@ -274,15 +276,15 @@ Add temporary global read tables, secrets, network addresses, or machine-specifi
 - Document consistency failure;
 - benchmark, coverage or release environment failed.Don't hide the root cause with a success pattern fallback or a broad `handler-case`. Module boundaries should be signaled
 Structure the condition and retain enough context for upper-layer logs, diagnostics and testing to judge.## 8. Documentation and CompatibilityWhen changing the public interface, CLI, profile, control/ACP/SDK, session, event or user workflow,
-Directly related documents should be updated simultaneously:- [Architecture](architecture.zh.md): Architecture and module boundaries have been implemented;
-- [Architectural Decision](architecture-decisions.zh.md): significant trade-offs and ADR;
-- [User Guide](user-guide.zh.md): CLI, profile, Lisp API and limitations;
+Directly related documents should be updated simultaneously:- [Architecture](architecture.md): Architecture and module boundaries have been implemented;
+- [Architectural Decision](architecture-decisions.md): significant trade-offs and ADR;
+- [User Guide](user-guide.md): CLI, profile, Lisp API and limitations;
 - [Acceptance Guide](acceptance.md): Automated and manual acceptance;
 - [Observation and Error Document](observability.md), [Error Code](error-codes.md),
   [JSON events](json-events.md): Protocol, diagnostics and error codes;
 - [Roadmap](roadmap.md), [Release Notes](release-notes.md): scope and release status;
-- Cross-module protocol or semantic proposal: only maintain supporting Chinese and English RFCs under `docs/rfcs/`,
-  Does not replace RFCs in general development guides.Run `./scripts/check-docs.sh` after modifying `README.md` or `README.zh.md`.
+- Cross-module protocol or semantic proposal: maintain English RFCs under `docs/rfcs/`,
+  Does not replace RFCs in general development guides.Run `./scripts/check-docs.sh` after modifying `README.md`.
 Don't leave unverified test numbers, baselines, versions, or platform support claims; behaviors, gates, and known
 Updated when restrictions change.The compatibility surface includes CLI flags, profile format, control/ACP/SDK schemas, session files,
 event schema and MCP/LSP integration. A version/migration or negotiation mechanism should be provided when breaking intentionally,

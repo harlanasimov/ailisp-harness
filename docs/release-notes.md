@@ -1,7 +1,5 @@
 # Release Notes
 
-English | [中文概览](release-notes.zh.md)
-
 ## Unreleased — Test organization and CI reports (RFC-0000 Phase 5)
 
 ### Added
@@ -743,25 +741,22 @@ smoke, documentation consistency check (15 headings, 11 code blocks, 52
 relative links), benchmark/stability, coverage (66.5%), and reproducible
 release smoke checks.
 
-## 0.1.0 — Bilingual README consistency check
+## 0.1.0 — README consistency check
 
 ### Highlights
 
 - **Documentation consistency script:** new `scripts/check-docs.sh` wrapper and
-  `scripts/docs-consistency-check.lisp` SBCL helper compare `README.md` and
-  `README.zh.md` for matching heading level sequences, identical fenced code
-  blocks, cross-language link target parity (ignoring the language-switch
-  link), and valid relative links. Exit codes are 0 (success), 1
-  (mismatch/broken link), and 2 (usage error); optional `PROJECT_ROOT` supports
-  isolated testing, and `--help` prints usage.
+  `scripts/docs-consistency-check.lisp` SBCL helper validate `README.md`
+  fenced code blocks and relative links. Exit codes are 0 (success), 1
+  (invalid content/broken link), and 2 (usage error); optional `PROJECT_ROOT`
+  supports isolated testing, and `--help` prints usage.
 - **Quality gate integration:** `scripts/check.sh` now runs
-  `./scripts/check-docs.sh`; both README command lists and
-  `docs/user-guide.md` document the command, and `AGENTS.md` requires running
-  it after README changes.
-- **Tests/docs:** new deterministic FiveAM suite `:ailh-docs` (23
-  checks) covers repository pass, usage/error handling, a minimal matching
-  pair, heading/code mismatch detection, broken relative links, and link
-  target mismatch detection. Architecture and user guide updated.
+  `./scripts/check-docs.sh`; `README.md` and `docs/user-guide.md` document the
+  command, and `AGENTS.md` requires running it after README changes.
+- **Tests/docs:** new deterministic FiveAM suite `:ailh-docs` covers repository
+  pass, usage/error handling, minimal README validation, unclosed code block
+  detection, and broken relative link detection. Architecture and user guide
+  updated.
 
 ### Verification (documentation consistency check)
 
@@ -770,8 +765,8 @@ release smoke checks.
 `:ailh-docs` adds 23 checks), 6 Emacs ERT tests, CLI smoke,
 documentation consistency check (15 headings, 11 code blocks, 52 relative
 links), benchmark/stability, coverage (66.7%), and reproducible release smoke
-checks. The script verifies structure, code blocks, and links; it does not
-judge semantic translation quality.
+checks. The script verifies closed fenced code blocks and valid relative
+links.
 
 ## 0.1.0 — Optional market-data MCP health check and wrapper example
 
@@ -806,7 +801,7 @@ judge semantic translation quality.
   (88 checks) covers usage/validation, ready server filtering, guarded read-only
   and disallowed/invalid tool calls, degraded server diagnostics, environment
   defaults, and example profile/wrapper syntax and execution. Docs updated in
-  `docs/acceptance.md`, Chinese user guide, README, architecture, observability,
+  `docs/acceptance.md`, user guide, README, architecture, observability,
   roadmap, and limitations.
 
 ### Verification (market-data MCP health check)
@@ -869,7 +864,7 @@ external market-data network call is made by the automated suite.
   dry-run warnings, provider mismatch, price validation and estimation,
   unavailable-without-prices behavior, no-MCP require/skip behavior, and full
   script orchestration against a local mock HTTP provider + mock MCP server.
-  Docs updated in `docs/acceptance.md`, Chinese user guide, README, architecture,
+  Docs updated in `docs/acceptance.md`, user guide, README, architecture,
   observability guide, roadmap, and limitations.
 
 ### Verification (live acceptance template)
@@ -906,7 +901,7 @@ external provider or market-data network call is made by the automated suite.
   matrix, manual acceptance checklist including US-equity quant workflow,
   MCP/LSP, approvals, sessions, remote control, OTLP and limitations) and
   [docs/performance.md](performance.md) (workload definitions, invariants,
-  recorded baseline, limits). README, Chinese user guide, observability guide,
+  recorded baseline, limits). README, user guide, observability guide,
   architecture limitations, and roadmap updated with current commands, links,
   and productization status.
 

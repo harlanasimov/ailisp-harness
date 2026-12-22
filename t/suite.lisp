@@ -185,7 +185,7 @@
 
 (def-suite :ailh-docs
   :in :ailh
-  :description "Bilingual README documentation consistency checker tests.")
+  :description "README documentation consistency checker tests.")
 
 (def-suite :ailh-services
   :in :ailh

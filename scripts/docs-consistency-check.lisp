@@ -1,7 +1,5 @@
-;;; Lightweight README.md / README.zh.md consistency checker.
-;;; Verifies heading structure, fenced code block equality, relative link
-;;; validity, and cross-language link target parity (ignoring the language
-;;; switch link).
+;;; Lightweight README.md consistency checker.
+;;; Verifies fenced code blocks are closed and relative links are valid.
 
 (require :asdf)
 
@@ -170,95 +168,6 @@
                     errors))))))
     (values (nreverse errors) checked)))
 
-(defun %language-switch-target (document target)
-  (let ((name (file-namestring (getf document :path))))
-    (cond
-      ((string= name "README.md")
-       (if (string= target "README.zh.md")
-           "<language-switch>"
-           target))
-      ((string= name "README.zh.md")
-       (if (string= target "README.md")
-           "<language-switch>"
-           target))
-      (t target))))
-
-(defun %compare-headings (english chinese)
-  (let ((en (getf english :headings))
-        (zh (getf chinese :headings))
-        (errors '()))
-    (unless (= (length en) (length zh))
-      (push (format nil "heading count mismatch: README.md has ~D, README.zh.md has ~D."
-                    (length en) (length zh))
-            errors))
-    (loop for left in en
-          for right in zh
-          for index from 1
-          unless (= (getf left :level) (getf right :level))
-            do (push (format nil "heading #~D level mismatch: README.md line ~D is ~D, README.zh.md line ~D is ~D."
-                             index
-                             (getf left :line) (getf left :level)
-                             (getf right :line) (getf right :level))
-                     errors))
-    (nreverse errors)))
-
-(defun %first-differing-line (left-lines right-lines)
-  (loop for left in left-lines
-        for right in right-lines
-        for index from 1
-        unless (string= left right)
-          do (return (list :index index :left left :right right))
-        finally (return
-                  (cond
-                    ((= (length left-lines) (length right-lines)) nil)
-                    (t (list :index (1+ (min (length left-lines)
-                                             (length right-lines)))
-                             :left nil
-                             :right nil))))))
-
-(defun %compare-code-blocks (english chinese)
-  (let ((en (getf english :blocks))
-        (zh (getf chinese :blocks))
-        (errors '()))
-    (unless (= (length en) (length zh))
-      (push (format nil "fenced code block count mismatch: README.md has ~D, README.zh.md has ~D."
-                    (length en) (length zh))
-            errors))
-    (loop for left in en
-          for right in zh
-          for index from 1
-          unless (equal (getf left :lines) (getf right :lines))
-            do (let ((difference (%first-differing-line (getf left :lines)
-                                                         (getf right :lines))))
-                 (push (format nil "code block #~D differs (README.md starts at line ~D, README.zh.md starts at line ~D; first difference line ~D)."
-                               index
-                               (getf left :start)
-                               (getf right :start)
-                               (or (getf difference :index) 1))
-                       errors)))
-    (nreverse errors)))
-
-(defun %compare-link-targets (english chinese)
-  (let ((en (mapcar (lambda (link)
-                      (%language-switch-target english (getf link :target)))
-                    (getf english :links)))
-        (zh (mapcar (lambda (link)
-                      (%language-switch-target chinese (getf link :target)))
-                    (getf chinese :links)))
-        (errors '()))
-    (unless (= (length en) (length zh))
-      (push (format nil "link count mismatch: README.md has ~D, README.zh.md has ~D."
-                    (length en) (length zh))
-            errors))
-    (loop for left in en
-          for right in zh
-          for index from 1
-          unless (string= left right)
-            do (push (format nil "link #~D target mismatch: README.md has ~S, README.zh.md has ~S."
-                             index left right)
-                     errors))
-    (nreverse errors)))
-
 (defun %script-root ()
   (let* ((script (or *load-truename* *compile-file-truename*))
          (scripts-dir (uiop:pathname-directory-pathname script)))
@@ -270,54 +179,32 @@
       (%script-root)))
 
 (defun %check-docs (root)
-  (let* ((english-path (merge-pathnames "README.md" root))
-         (chinese-path (merge-pathnames "README.zh.md" root)))
+  (let* ((english-path (merge-pathnames "README.md" root)))
     (unless (uiop:file-exists-p english-path)
       (error "README.md does not exist under ~A." root))
-    (unless (uiop:file-exists-p chinese-path)
-      (error "README.zh.md does not exist under ~A." root))
     (let* ((english (%parse-document english-path "README.md"))
-           (chinese (%parse-document chinese-path "README.zh.md"))
-           (errors '())
-           (relative-count 0))
-      (dolist (error (getf english :errors))
-        (push error errors))
-      (dolist (error (getf chinese :errors))
-        (push error errors))
-      (dolist (error (%compare-headings english chinese))
-        (push error errors))
-      (dolist (error (%compare-code-blocks english chinese))
-        (push error errors))
-      (dolist (error (%compare-link-targets english chinese))
-        (push error errors))
+           (errors (copy-list (getf english :errors))))
       (multiple-value-bind (link-errors checked)
           (%check-relative-links english)
-        (incf relative-count checked)
         (dolist (error link-errors)
-          (push error errors)))
-      (multiple-value-bind (link-errors checked)
-          (%check-relative-links chinese)
-        (incf relative-count checked)
-        (dolist (error link-errors)
-          (push error errors)))
-      (let ((sorted (nreverse errors)))
-        (if sorted
-            (progn
-              (format *error-output* "Documentation consistency check FAILED:~%")
-              (dolist (error sorted)
-                (format *error-output* "  - ~A~%" error))
-              nil)
-            (progn
-              (format t "Documentation consistency check OK: README.md <-> README.zh.md (~D headings, ~D code blocks, ~D relative links checked).~%"
-                      (length (getf english :headings))
-                      (length (getf english :blocks))
-                      relative-count)
-              t))))))
+          (push error errors))
+        (let ((sorted (nreverse errors)))
+          (if sorted
+              (progn
+                (format *error-output* "Documentation consistency check FAILED:~%")
+                (dolist (error sorted)
+                  (format *error-output* "  - ~A~%" error))
+                nil)
+              (progn
+                (format t "Documentation consistency check OK: README.md (~D headings, ~D code blocks, ~D relative links checked).~%"
+                        (length (getf english :headings))
+                        (length (getf english :blocks))
+                        checked)
+                t)))))))
 
 (defun %print-usage (&optional (stream *standard-output*))
   (format stream "Usage: scripts/check-docs.sh [PROJECT_ROOT]~%~
-Checks README.md against README.zh.md for matching heading levels, identical~%~
-fenced code blocks, cross-language link targets, and valid relative links.~%"))
+Checks README.md for closed fenced code blocks and valid relative links.~%"))
 
 (defun main (arguments)
   (cond

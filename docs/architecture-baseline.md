@@ -1,7 +1,5 @@
 # Architecture Baseline Metrics (R0-05)
 
-English | [中文](architecture-baseline.zh.md)
-
 This document stores the R0-05 architecture refactoring baseline. The metrics
 are reproducible with `./scripts/architecture-metrics.sh` and cover package
 export counts, large-file hotspots, and the package dependency/forbidden-edge
@@ -151,7 +149,7 @@ During the R0–R6 refactoring series:
   and [ADR-0101](architecture-decisions.md#adr-0101-establish-target-module-ownership-and-dependency-direction-for-the-refactoring).
 - Treat existing legacy edges as explicit temporary exceptions only; a new
   dependency or feature must not rely on an old monolith boundary.
-- Update the relevant bilingual docs, contract inventory, and architecture
+- Update the relevant docs, contract inventory, and architecture
   tests in the same change. Rerun `./scripts/architecture-metrics.sh` after a
   migration task and record intentional baseline changes in the roadmap/task
   report.

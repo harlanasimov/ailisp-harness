@@ -1,8 +1,5 @@
-# Optional relational persistence backend (Chinese overview)
+# Optional Relational Persistence Backend
 
-This article is the Chinese entrance of [persistence-backends.md](persistence-backends.md).
-The SQLite/PostgreSQL implementation plan is subject to the English document.
+This document summarizes the optional SQLite/PostgreSQL persistence implementation plan.
 
-Default runtime does not enforce relational database; existing memory/file backend and S-expression
-persistence remains compatible. Relational backends are optional deployment choices and should be passed through the same persistence
-Contract, migration, concurrency and recovery test verification.
+The default runtime does not require a relational database; the existing memory/file backend and S-expression persistence remain compatible. Relational backends are optional deployment choices and must pass the same persistence contract, migration, concurrency, and recovery tests.
