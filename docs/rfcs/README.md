@@ -4,12 +4,13 @@ This directory contains the AILisp Harness architecture and design RFC series.
 
 Each RFC is available in English (`.md`) and Simplified Chinese (`.zh.md`). Technical identifiers, code blocks, diagrams, and DSL/JSON/Lisp examples are preserved verbatim across both languages.
 
-See the [RFC Glossary](./glossary.md) for the canonical bilingual terminology used across the 18 RFCs (English term, 中文术语, definition, and primary RFC references).
+See the [RFC Glossary](./glossary.md) for the canonical bilingual terminology used across the 19 RFCs (English term, 中文术语, definition, and primary RFC references).
 
 For the current code audit of the core capabilities in RFC-0001 through RFC-0006, see [RFC-0001–RFC-0006 Core Implementation Status](../rfc-0001-0006-core-status.md). The audit distinguishes implemented core paths from partial and explicitly deferred features for the early session-centric product scope.
 
 | RFC | English | 中文 | Topic |
 | --- | --- | --- | --- |
+| RFC-0000 | [English](./RFC-0000-lisp-engineering-standard.md) | [中文](./RFC-0000-lisp-engineering-standard.zh.md) | Common Lisp engineering standard |
 | RFC-0001 | [English](./RFC-0001-ailisp-harness-architecture.md) | [中文](./RFC-0001-ailisp-harness-architecture.zh.md) | AILisp Harness architecture and runtime specification |
 | RFC-0002 | [English](./RFC-0002-gateway-provider.md) | [中文](./RFC-0002-gateway-provider.zh.md) | Model Gateway and provider protocol |
 | RFC-0003 | [English](./RFC-0003-runtime-context.md) | [中文](./RFC-0003-runtime-context.zh.md) | Agent Runtime and Context Management |
@@ -35,6 +36,7 @@ For the current code audit of the core capabilities in RFC-0001 through RFC-0006
 - Simplified Chinese filename: `RFC-NNNN-topic.zh.md`
 - Both versions keep the same heading structure, section numbering, and fenced code blocks.
 - Prose, tables, notes, and warnings are translated; code, diagrams, protocol fields, identifiers, and DSL examples remain unchanged.
+- RFC-0000 originated in English; its `.zh.md` file is a Simplified Chinese translation.
 - RFC-0001–0003 originated in English; their `.zh.md` files are Simplified Chinese translations.
 - RFC-0004–0018 originated in Chinese; their `.zh.md` files preserve the original Chinese content, and their `.md` files are faithful English translations.
 - Terminology across both language versions follows [glossary.md](./glossary.md); code and protocol identifiers are never translated.
