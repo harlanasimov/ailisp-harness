@@ -129,7 +129,10 @@ Capability-specific target edges:
 The current repository has known legacy edges (for example `persistence` to
 `agent`/`session`, `tools` to execution adapters, and `control` ownership of
 observability/builtins). R0-03 records these as explicit temporary exceptions
-and removes them according to the roadmap gates; new violations must fail.
+and removes them according to the roadmap gates; new violations must fail. The
+R0-02 package dependency baseline and the offline cycle check are documented in
+[Package Dependency Graph](package-dependencies.md) and run with
+`./scripts/check-package-dependencies.sh`.
 
 ### ASDF system extraction rule
 

@@ -135,6 +135,7 @@
     :pathname "architecture"
     :serial t
     :components ((:file "architecture-tests")
+                 (:file "package-graph-tests")
                  (:file "compliance-tests")
                  (:file "docs-consistency-tests"))))
   :perform (test-op (operation component)

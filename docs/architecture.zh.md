@@ -122,7 +122,9 @@ ADR-0101。
 
 当前仓库存在已知遗留边（例如 `persistence` 依赖 `agent`/`session`、`tools`
 依赖执行适配器、`control` 拥有 observability/builtins）。R0-03 会把它们登记为
-显式临时例外，并按 roadmap 门禁逐步移除；新增违规必须失败。
+显式临时例外，并按 roadmap 门禁逐步移除；新增违规必须失败。R0-02 的 package
+依赖基线及离线循环检查记录在 [package 依赖图](package-dependencies.zh.md)，
+可通过 `./scripts/check-package-dependencies.sh` 运行。
 
 ### ASDF system 提取规则
 
