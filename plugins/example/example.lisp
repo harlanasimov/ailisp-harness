@@ -26,7 +26,7 @@ lifecycle methods without coupling the kernel to any concrete capability."))
   (make-instance '<example-plugin>
                  :id id
                  :name "Example Plugin"
-                 :version "0.2.0"
+                 :version +ailisp-harness-version+
                  :config (when greeting
                            (list :greeting greeting))))
 

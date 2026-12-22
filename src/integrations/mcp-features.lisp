@@ -25,7 +25,7 @@
            (cons "clientInfo"
                  (make-json-object
                   (list (cons "name" "ailisp-harness")
-                        (cons "version" "0.2.0"))))))))
+                        (cons "version" +ailisp-harness-version+))))))))
 
 (defun %mcp-capabilities->data (capabilities)
   (when capabilities

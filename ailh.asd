@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh"
   :description "A Lisp-native AI agent harness built around a minimal plugin kernel."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh-platform")
   :serial t
   :pathname "src"

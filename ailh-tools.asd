@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-tools"
   :description "Tool calls, definitions, permissions, sandbox policy, and centralized guarded execution pipeline."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-ir" "ailh-telemetry"
                "ailh-security" "ailh-execution-core")
   :pathname "src/tools"

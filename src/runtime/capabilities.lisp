@@ -189,7 +189,7 @@ least that version."))
   (make-instance '<runtime-capability-plugin>
                  :id id
                  :name (or name (format nil "Runtime capability ~S" capability-id))
-                 :version (or version "0.2.0")
+                 :version (or version +ailisp-harness-version+)
                  :runtime-min-version runtime-min-version
                  :runtime-max-version runtime-max-version
                  :manifest-version 1

@@ -64,7 +64,7 @@
       (cons "clientInfo"
             (make-json-object
              (list (cons "name" "ailisp-harness")
-                   (cons "version" "0.2.0"))))
+                   (cons "version" +ailisp-harness-version+))))
       (cons "rootUri" (if root (%pathname->file-uri root) :null))
       (cons "workspaceFolders"
             (if roots

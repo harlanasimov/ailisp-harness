@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-persistence"
   :description "Persistence protocol: state/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, runtime leases, and startup recovery."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-platform" "ailh-agent" "ailh-session")
   :pathname "src/persistence"
   :serial t

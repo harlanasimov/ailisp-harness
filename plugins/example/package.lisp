@@ -2,6 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh.kernel
                 #:<plugin>
+                #:+ailisp-harness-version+
                 #:context-remove
                 #:context-set
                 #:make-config-spec

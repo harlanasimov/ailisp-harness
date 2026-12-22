@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-integrations"
   :description "External integrations: MCP stdio/HTTP clients and manager plus LSP code-navigation tools over the guarded tool pipeline."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-config" "ailh-tools" "ailh-context"
                "ailh-providers" "ailh-json"
                "ailh-telemetry" "ailh-transport")

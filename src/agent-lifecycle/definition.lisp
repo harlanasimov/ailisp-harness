@@ -35,7 +35,7 @@
 (defclass <agent-definition> ()
   ((id :initarg :id :reader agent-definition-id)
    (name :initarg :name :reader agent-definition-name)
-   (version :initarg :version :initform "0.2.0" :reader agent-definition-version)
+   (version :initarg :version :initform +ailisp-harness-version+ :reader agent-definition-version)
    (description :initarg :description :initform nil
                 :reader agent-definition-description)
    (instructions :initarg :instructions :initform nil
@@ -156,7 +156,7 @@ Instances are configured by definitions but retain separate runtime state."))
       (setf (slot-value definition 'content-hash)
             (persistence-digest (%definition-canonical-data definition))))))
 
-(defun make-agent-definition (&key id name (version "0.2.0") description instructions
+(defun make-agent-definition (&key id name (version +ailisp-harness-version+) description instructions
                                    model-policy tools skills capabilities
                                    supported-tasks context-policy execution-policy
                                    handoff-policy middleware metadata content-hash)
@@ -192,7 +192,7 @@ Instances are configured by definitions but retain separate runtime state."))
   (make-agent-definition
    :id (getf data :id)
    :name (getf data :name)
-   :version (or (getf data :version) "0.2.0")
+   :version (or (getf data :version) +ailisp-harness-version+)
    :description (getf data :description)
    :instructions (getf data :instructions)
    :model-policy (getf data :model-policy)

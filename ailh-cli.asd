@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-cli"
   :description "Headless CLI: explicit context/session state, thin command handlers, streaming renderers, and control transports over the application service layer."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-event-registry" "ailh-control"
                "ailh-services" "ailh-protocols" "ailh-json")
   :pathname "src/cli"

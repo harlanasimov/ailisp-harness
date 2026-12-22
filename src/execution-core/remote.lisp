@@ -49,7 +49,7 @@
                       :initform nil
                       :reader remote-worker-resource-capacity)
    (software-version :initarg :software-version
-                     :initform "0.2.0"
+                     :initform +ailisp-harness-version+
                      :reader remote-worker-software-version)
    (health-status :initarg :health-status
                   :initform :healthy
@@ -69,7 +69,7 @@
                                 (operations :all)
                                 (supported-profiles :all)
                                 resource-capacity
-                                (software-version "0.2.0")
+                                (software-version +ailisp-harness-version+)
                                 (health-status :healthy)
                                 authenticated-p endpoint metadata)
   "Create a validated <REMOTE-WORKER>.

@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-control"
   :description "SLY/SLIME-friendly control plane and read-only inspection for kernels, plugins, sessions, and agent traces."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-event-registry"
                "ailh-tools" "ailh-llm"
                "ailh-agent" "ailh-session"

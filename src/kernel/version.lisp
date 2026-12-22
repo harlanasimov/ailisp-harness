@@ -1,6 +1,8 @@
 (in-package #:ailh.kernel)
 
-(defparameter +ailisp-harness-version+ "0.2.0"
+(defparameter +ailisp-harness-version+
+  (uiop:read-file-line
+   (merge-pathnames "VERSION" (asdf:system-source-directory "ailh")))
   "Public AILisp Harness version string shared by runtime, control, and CLI.")
 
 (defparameter +ailisp-harness-release+ "M35"

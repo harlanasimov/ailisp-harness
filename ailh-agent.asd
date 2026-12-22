@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-agent"
   :description "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded model/tool loop."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-event-registry" "ailh-tools" "ailh-llm"
                "ailh-telemetry" "ailh-transport")
   :pathname "src/agent"

@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-transport"
   :description "Shared JSON-RPC codec, line/Content-Length framing, process runner, and curl HTTP transport primitives."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-json")
   :pathname "src/transport"
   :serial t

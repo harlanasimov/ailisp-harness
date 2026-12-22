@@ -2,6 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh.kernel
                 #:harness-error
+                #:+ailisp-harness-version+
                 #:make-context
                 #:make-kernel
                 #:<kernel>

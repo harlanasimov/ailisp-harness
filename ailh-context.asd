@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-context"
   :description "Context governance: prompt assembly, workspace instructions, token budgets, compaction, and artifacts."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-tools" "ailh-llm" "ailh-agent")
   :pathname "src/context"
   :serial t

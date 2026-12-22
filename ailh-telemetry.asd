@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-telemetry"
   :description "Internal telemetry model: correlation context, spans, metrics, structured logs, bounded collector, and optional exporter protocol."
-  :version "0.2.0"
+  :version (:read-file-line "VERSION")
   :depends-on ("ailh" "ailh-platform")
   :pathname "src/telemetry"
   :serial t
