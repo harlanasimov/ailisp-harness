@@ -9,6 +9,9 @@
           :reader agent-run-state-hooks)
    (cancellation-token :initarg :cancellation-token
                        :reader agent-run-state-cancellation-token)
+   (turn-limit :initarg :turn-limit
+               :initform 1
+               :reader agent-run-state-turn-limit)
    (phase :initform :idle
           :accessor agent-run-state-phase)
    (current-turn :initform 0
@@ -35,7 +38,8 @@
 Phases progress through :IDLE, :TURN-START, :MODEL-STEP, :TOOL-STEP,
 :TURN-END, and terminal :COMPLETED, :MAX-TURNS, :CANCELLED, or :ERROR."))
 
-(defun make-agent-run-state (&key agent max-turns hooks cancellation-token)
+(defun make-agent-run-state (&key agent max-turns hooks cancellation-token
+                                    (initial-turn 1))
   "Create an <AGENT-RUN-STATE>."
   (check-type agent <agent>)
   (check-type hooks <agent-hooks>)
@@ -43,9 +47,14 @@ Phases progress through :IDLE, :TURN-START, :MODEL-STEP, :TOOL-STEP,
   (unless (and (integerp max-turns) (plusp max-turns))
     (error 'invalid-agent-configuration
            :reason (format nil "Max turns must be a positive integer, got ~S." max-turns)))
+  (unless (and (integerp initial-turn) (plusp initial-turn))
+    (error 'invalid-agent-configuration
+           :reason (format nil "Initial turn must be a positive integer, got ~S."
+                           initial-turn)))
   (make-instance '<agent-run-state>
                  :agent agent
                  :max-turns max-turns
+                 :turn-limit (+ initial-turn max-turns -1)
                  :hooks hooks
                  :cancellation-token cancellation-token))
 
@@ -54,7 +63,7 @@ Phases progress through :IDLE, :TURN-START, :MODEL-STEP, :TOOL-STEP,
   (check-type state <agent-run-state>)
   (unless (member phase
                   '(:idle :turn-start :model-step :tool-step :turn-end
-                    :completed :max-turns :cancelled :error)
+                    :paused :completed :max-turns :cancelled :error)
                   :test #'eq)
     (error 'invalid-agent-configuration
            :reason (format nil "Invalid agent run phase ~S." phase)))

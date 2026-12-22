@@ -28,6 +28,15 @@
                      (agent-cancelled-reason condition))))
   (:documentation "Signaled internally when a cancellation token stops an agent run."))
 
+(define-condition agent-paused (agent-error)
+  ((reason :initarg :reason
+           :initform "Agent run paused."
+           :reader agent-paused-reason))
+  (:report (lambda (condition stream)
+             (format stream "Agent run paused: ~A"
+                     (agent-paused-reason condition))))
+  (:documentation "Signaled internally when a cooperative pause request is observed at a safe point."))
+
 (define-condition invalid-agent-hook (agent-error)
   ((reason :initarg :reason
            :reader invalid-agent-hook-reason))

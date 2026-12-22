@@ -291,6 +291,43 @@
                      (plugin-load-error-cause condition))))
   (:documentation "Signaled when loading a plugin's ASDF system fails."))
 
+(define-condition plugin-compatibility-error (plugin-descriptor-error)
+  ((plugin-id :initarg :plugin-id
+              :initform nil
+              :reader plugin-compatibility-error-plugin-id)
+   (reason :initarg :reason
+           :reader plugin-compatibility-error-reason)
+   (required-version :initarg :required-version
+                     :initform nil
+                     :reader plugin-compatibility-error-required-version)
+   (actual-version :initarg :actual-version
+                   :initform nil
+                   :reader plugin-compatibility-error-actual-version))
+  (:report (lambda (condition stream)
+             (format stream "Plugin ~S compatibility error~@[ (required ~A, runtime ~A)~]: ~A"
+                     (plugin-compatibility-error-plugin-id condition)
+                     (plugin-compatibility-error-required-version condition)
+                     (plugin-compatibility-error-actual-version condition)
+                     (plugin-compatibility-error-reason condition))))
+  (:documentation "Signaled when a plugin manifest or descriptor is incompatible with the runtime."))
+
+(define-condition plugin-upgrade-error (plugin-error)
+  ((reason :initarg :reason
+           :reader plugin-upgrade-error-reason)
+   (from-version :initarg :from-version
+                 :initform nil
+                 :reader plugin-upgrade-error-from-version)
+   (to-version :initarg :to-version
+               :initform nil
+               :reader plugin-upgrade-error-to-version))
+  (:report (lambda (condition stream)
+             (format stream "Plugin ~S upgrade from ~A to ~A failed: ~A"
+                     (plugin-id (plugin-error-plugin condition))
+                     (plugin-upgrade-error-from-version condition)
+                     (plugin-upgrade-error-to-version condition)
+                     (plugin-upgrade-error-reason condition))))
+  (:documentation "Signaled when a plugin upgrade or version ordering check fails."))
+
 (define-condition invalid-plugin-instance (plugin-descriptor-error)
   ((plugin-id :initarg :plugin-id
               :reader invalid-plugin-instance-plugin-id)

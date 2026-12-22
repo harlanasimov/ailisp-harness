@@ -21,6 +21,7 @@
                       "lisp-harness/session"
                       "lisp-harness/context"
                       "lisp-harness/persistence"
+                      "lisp-harness/agent-runtime"
                       "lisp-harness/orchestration"
                       "lisp-harness/control"
                       "lisp-harness/providers"

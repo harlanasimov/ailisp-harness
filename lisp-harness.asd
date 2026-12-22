@@ -293,6 +293,22 @@
                (:file "service")
                (:file "recovery")))
 
+(asdf:defsystem "lisp-harness/agent-runtime"
+  :description "Agent definition/instance/run runtime: registries, managers, middleware ordering, scheduling seams, pause/resume, checkpoints, and persistence recovery."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/platform" "lisp-harness/ir" "lisp-harness/llm"
+               "lisp-harness/agent" "lisp-harness/session" "lisp-harness/persistence")
+  :pathname "src/agent-runtime"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "middleware")
+               (:file "scheduler")
+               (:file "definition")
+               (:file "registry")
+               (:file "manager")
+               (:file "run")))
+
 (asdf:defsystem "lisp-harness/context"
   :description "Context governance: prompt assembly, workspace instructions, token budgets, compaction, and artifacts."
   :version "0.1.0"
@@ -442,12 +458,14 @@
                "lisp-harness/integrations" "lisp-harness/providers"
                "lisp-harness/attachments" "lisp-harness/security"
                "lisp-harness/execution-protocol"
-               "lisp-harness/execution" "lisp-harness/builtins")
+               "lisp-harness/execution" "lisp-harness/builtins"
+               "lisp-harness/agent-runtime")
   :pathname "src/runtime"
   :serial t
   :components ((:file "package")
                (:file "conditions")
                (:file "config")
+               (:file "capabilities")
                (:file "runtime")))
 
 (asdf:defsystem "lisp-harness/management"

@@ -311,3 +311,70 @@
     (is (symbolp (find-symbol symbol-name :lisp-harness.persistence))))
   (is (symbolp (find-symbol "APPLICATION-SERVICE-RECOVERY"
                             :lisp-harness.services))))
+
+(test m34-agent-runtime-plugin-lifecycle-and-capability-boundaries
+  (let ((agent-runtime-deps (%direct-system-dependencies "lisp-harness/agent-runtime"))
+        (runtime-deps (%direct-system-dependencies "lisp-harness/runtime"))
+        (main-deps (%direct-system-dependencies "lisp-harness")))
+    (dolist (required '("lisp-harness" "lisp-harness/platform" "lisp-harness/ir"
+                        "lisp-harness/llm" "lisp-harness/agent"
+                        "lisp-harness/session" "lisp-harness/persistence"))
+      (is (member required agent-runtime-deps :test #'string=)))
+    (dolist (forbidden '("lisp-harness/runtime" "lisp-harness/control"
+                         "lisp-harness/services" "lisp-harness/orchestration"
+                         "lisp-harness/providers" "lisp-harness/cli"
+                         "lisp-harness/integrations" "lisp-harness/management"
+                         "lisp-harness/builtins" "lisp-harness/execution"))
+      (is (not (member forbidden agent-runtime-deps :test #'string=))))
+    (is (member "lisp-harness/agent-runtime" runtime-deps :test #'string=))
+    (is (member "lisp-harness/platform" main-deps :test #'string=)))
+  (dolist (path '("src/agent-runtime/package.lisp"
+                  "src/agent-runtime/conditions.lisp"
+                  "src/agent-runtime/middleware.lisp"
+                  "src/agent-runtime/scheduler.lisp"
+                  "src/agent-runtime/definition.lisp"
+                  "src/agent-runtime/registry.lisp"
+                  "src/agent-runtime/manager.lisp"
+                  "src/agent-runtime/run.lisp"
+                  "src/runtime/capabilities.lisp"))
+    (is (probe-file (merge-pathnames path
+                                     (asdf:system-source-directory "lisp-harness")))))
+  (let ((agent-source (%m29-read-file "src/agent-runtime/run.lisp"))
+        (manager-source (%m29-read-file "src/agent-runtime/manager.lisp"))
+        (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
+        (capability-source (%m29-read-file "src/runtime/capabilities.lisp"))
+        (loader-source (%m29-read-file "src/kernel/loader.lisp"))
+        (dynamic-source (%m29-read-file "src/kernel/dynamic.lisp")))
+    (is (search "run-agent-middleware-chain" agent-source))
+    (is (search "run-with-agent-scheduler" agent-source))
+    (is (search "resume-agent-run" agent-source))
+    (is (search "recover-managed-agent-run" manager-source))
+    (is (search "create-checkpoint" manager-source))
+    (is (search "runtime-capability-resolve" runtime-source))
+    (is (search "register-default-runtime-capabilities" capability-source))
+    (is (search "make-runtime-capability-plugin" capability-source))
+    (is (search "validate-plugin-descriptor-compatibility" loader-source))
+    (is (search "plugin-bundle-report" loader-source))
+    (is (search "kernel-install-plugin" dynamic-source))
+    (is (search "kernel-dispose-plugin" dynamic-source))
+    (is (search "kernel-upgrade-plugin" dynamic-source))
+    (is (search "kernel-health-check" dynamic-source)))
+  (dolist (symbol-name '("MAKE-AGENT-DEFINITION" "MAKE-AGENT-REGISTRY"
+                         "MAKE-AGENT-MANAGER" "CREATE-AGENT-RUN"
+                         "RUN-AGENT-RUN" "PAUSE-AGENT-RUN" "RESUME-AGENT-RUN"
+                         "CHECKPOINT-AGENT-RUN" "RECOVER-MANAGED-AGENT-RUN"
+                         "MAKE-AGENT-MIDDLEWARE" "RUN-AGENT-MIDDLEWARE-CHAIN"
+                         "MAKE-SYNCHRONOUS-AGENT-SCHEDULER"))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.agent-runtime))))
+  (dolist (symbol-name '("PLUGIN-RESOLVE" "PLUGIN-INSTALL-RESOURCES"
+                         "PLUGIN-DISPOSE" "PLUGIN-HEALTH" "PLUGIN-MIGRATE"
+                         "PLUGIN-UPGRADE-INSTANCE" "KERNEL-RESOLVE-PLUGIN"
+                         "KERNEL-INSTALL-PLUGIN" "KERNEL-DISPOSE-PLUGIN"
+                         "KERNEL-HEALTH-CHECK" "KERNEL-UPGRADE-PLUGIN"
+                         "PLUGIN-DESCRIPTOR-COMPATIBILITY-REPORT"
+                         "PLUGIN-BUNDLE-REPORT" "SERVICE-DEFINITION-CONTRACT-VERSION"))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.kernel))))
+  (dolist (symbol-name '("MAKE-RUNTIME-CAPABILITY-REGISTRY" "RUNTIME-CAPABILITY-REGISTER"
+                         "RUNTIME-CAPABILITY-RESOLVE" "MAKE-RUNTIME-CAPABILITY-PLUGIN"
+                         "RUNTIME-AGENT-MANAGER" "RUNTIME-CAPABILITY-REGISTRY"))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.runtime)))))

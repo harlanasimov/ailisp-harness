@@ -38,6 +38,166 @@ nothing and re-signal the plugin's condition."
           (append (%kernel-start-order kernel) (list plugin)))
     plugin))
 
+(defun %plugin-runtime-compatible-p (plugin &optional (runtime-version +lisp-harness-version+))
+  (let ((min-version (plugin-runtime-min-version plugin))
+        (max-version (plugin-runtime-max-version plugin)))
+    (and (or (null min-version)
+             (>= (compare-versions runtime-version min-version) 0))
+         (or (null max-version)
+             (<= (compare-versions runtime-version max-version) 0)))))
+
+(defun %ensure-plugin-runtime-compatible (plugin)
+  (unless (%plugin-runtime-compatible-p plugin)
+    (error 'plugin-compatibility-error
+           :plugin-id (plugin-id plugin)
+           :reason (format nil "Runtime ~A is outside plugin ~S compatibility bounds."
+                           +lisp-harness-version+ (plugin-id plugin))
+           :required-version (or (plugin-runtime-min-version plugin)
+                                 (plugin-runtime-max-version plugin))
+           :actual-version +lisp-harness-version+))
+  plugin)
+
+(defun kernel-resolve-plugin (kernel plugin-or-id &key (run-resolver t))
+  "Resolve PLUGIN-OR-ID dependencies, compatibility, and contract declarations.
+
+Return a deterministic resolution plan plist. Does not change plugin status or
+run startup lifecycle methods. RUN-RESOLVER controls whether PLUGIN-RESOLVE is
+invoked."
+  (check-type kernel <kernel>)
+  (%ensure-kernel-state kernel '(:created :running) 'kernel-resolve-plugin)
+  (let ((plugin (if (typep plugin-or-id '<plugin>)
+                    plugin-or-id
+                    (%require-plugin kernel plugin-or-id))))
+    (%ensure-plugin-runtime-compatible plugin)
+    (%ensure-required-dependencies-registered kernel plugin)
+    (%check-version-requirements kernel plugin)
+    (when run-resolver
+      (unless (plugin-resolve plugin kernel)
+        (error 'plugin-compatibility-error
+               :plugin-id (plugin-id plugin)
+               :reason "Plugin resolver rejected the plugin.")))
+    (let ((optional-registered (%registered-optional-dependencies kernel plugin)))
+      (list :ok t
+            :plugin-id (plugin-id plugin)
+            :version (plugin-version plugin)
+            :status (plugin-status plugin)
+            :runtime-version +lisp-harness-version+
+            :runtime-compatible-p t
+            :manifest-version (plugin-manifest-version plugin)
+            :dependencies (copy-list (plugin-depends-on plugin))
+            :optional-dependencies (copy-list (plugin-optional-dependencies plugin))
+            :registered-optional-dependencies optional-registered
+            :version-requirements (copy-tree (plugin-version-requirements plugin))
+            :service-contracts (copy-tree (plugin-service-contracts plugin))))))
+
+(defun kernel-install-plugin (kernel plugin)
+  "Resolve, install, and register PLUGIN in KERNEL and return PLUGIN.
+
+PLUGIN must be in status :NEW. Resolution runs compatibility/dependency checks
+and PLUGIN-RESOLVE; PLUGIN-INSTALL runs before registration. Registration keeps
+the existing KERNEL-REGISTER-PLUGIN status semantics (:REGISTERED)."
+  (check-type kernel <kernel>)
+  (check-type plugin <plugin>)
+  (%ensure-kernel-state kernel '(:created :running) 'kernel-install-plugin)
+  (%ensure-plugin-status plugin '(:new) 'kernel-install-plugin)
+  (handler-case
+      (progn
+        (kernel-resolve-plugin kernel plugin)
+        (plugin-install-resources plugin (kernel-context kernel))
+        (kernel-register-plugin kernel plugin))
+    (error (condition)
+      (setf (plugin-status plugin) :failed)
+      (%emit-event kernel :failed plugin :condition condition)
+      (error condition))))
+
+(defun kernel-dispose-plugin (kernel plugin-id)
+  "Dispose PLUGIN-ID: stop when active, run PLUGIN-DISPOSE, remove registration.
+
+The final status is :DISPOSED. Rejected with PLUGIN-HAS-DEPENDENTS when other
+registered plugins depend on it."
+  (check-type kernel <kernel>)
+  (%ensure-kernel-state kernel '(:created :running) 'kernel-dispose-plugin)
+  (let* ((plugin (%require-plugin kernel plugin-id))
+         (context (kernel-context kernel)))
+    (%ensure-no-dependents kernel plugin)
+    (when (member (plugin-status plugin) '(:initialized :started))
+      (%call-plugin-stop kernel plugin))
+    (plugin-dispose plugin context)
+    (let ((disposal-errors (%dispose-plugin-scope kernel plugin-id)))
+      (setf (%kernel-plugins kernel)
+            (remove plugin (%kernel-plugins kernel) :test #'eq))
+      (setf (%kernel-start-order kernel)
+            (remove plugin (%kernel-start-order kernel) :test #'eq))
+      (setf (plugin-status plugin) :disposed)
+      (%emit-event kernel :disposed plugin)
+      (when disposal-errors
+        (diagnostics-emit context :error
+                          (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                                  plugin-id (length disposal-errors))
+                          :data (list :plugin-id plugin-id :errors disposal-errors)))
+      plugin)))
+
+(defun kernel-health-check (kernel &optional plugin-id)
+  "Return a deterministic health report for KERNEL plugins.
+
+Calls PLUGIN-HEALTH for each selected plugin and isolates errors as
+:UNHEALTHY entries."
+  (check-type kernel <kernel>)
+  (let* ((plugins (if plugin-id
+                      (list (%require-plugin kernel plugin-id))
+                      (%kernel-plugins kernel)))
+         (entries
+           (mapcar
+            (lambda (plugin)
+              (handler-case
+                  (let ((health (plugin-health plugin (kernel-context kernel))))
+                    (list :id (plugin-id plugin)
+                          :status (plugin-status plugin)
+                          :health health))
+                (error (condition)
+                  (list :id (plugin-id plugin)
+                        :status (plugin-status plugin)
+                        :health :unhealthy
+                        :error (princ-to-string condition)))))
+            plugins)))
+    (list :ok (every (lambda (entry) (eq (getf entry :health) :healthy)) entries)
+          :plugins entries)))
+
+(defun kernel-upgrade-plugin (kernel plugin-id new-plugin &key from-version)
+  "Upgrade PLUGIN-ID to NEW-PLUGIN transactionally and return NEW-PLUGIN.
+
+The new plugin version must be strictly greater than FROM-VERSION (or the
+current plugin version). PLUGIN-UPGRADE (which defaults to PLUGIN-MIGRATE) runs
+before transactional replacement; migration failures leave the old plugin
+untouched."
+  (check-type kernel <kernel>)
+  (check-type new-plugin <plugin>)
+  (%ensure-kernel-state kernel '(:created :running) 'kernel-upgrade-plugin)
+  (let* ((old-plugin (%require-plugin kernel plugin-id))
+         (effective-from (or from-version (plugin-version old-plugin)))
+         (to-version (plugin-version new-plugin)))
+    (unless (eq (plugin-id new-plugin) plugin-id)
+      (error 'plugin-id-mismatch :plugin new-plugin :expected-id plugin-id))
+    (%ensure-plugin-status new-plugin '(:new) 'kernel-upgrade-plugin)
+    (unless (> (compare-versions to-version effective-from) 0)
+      (error 'plugin-upgrade-error
+             :plugin new-plugin
+             :from-version effective-from :to-version to-version
+             :reason "Upgrade target version must be greater than the current version."))
+    (%ensure-plugin-runtime-compatible new-plugin)
+    (%ensure-required-dependencies-registered kernel new-plugin)
+    (%check-version-requirements kernel new-plugin)
+    (handler-case
+        (plugin-upgrade-instance new-plugin effective-from (kernel-context kernel))
+      (error (condition)
+        (error 'plugin-upgrade-error
+               :plugin new-plugin
+               :from-version effective-from :to-version to-version
+               :reason (format nil "Upgrade/migration failed: ~A" condition))))
+    (let ((result (kernel-replace-plugin kernel plugin-id new-plugin)))
+      (%emit-event kernel :upgraded result)
+      result)))
+
 (defun kernel-stop-plugin (kernel plugin-id)
   "Stop a single initialized or started plugin in a running kernel.
 

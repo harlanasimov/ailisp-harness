@@ -37,6 +37,10 @@
                           :reader runtime-orchestration)
    (model-gateway :initarg :model-gateway :initform nil
                   :reader runtime-model-gateway)
+   (capability-registry :initarg :capability-registry :initform nil
+                        :reader runtime-capability-registry)
+   (agent-manager :initarg :agent-manager :initform nil
+                  :reader runtime-agent-manager)
    (closed-p :initform nil :accessor %runtime-closed-p))
   (:documentation "Assembled default runtime shared by CLI/control agents."))
 
@@ -99,6 +103,12 @@
       (install-security-manager context (runtime-security-manager runtime)))
     (when (runtime-execution-service runtime)
       (install-execution-service context (runtime-execution-service runtime)))
+    (when (runtime-capability-registry runtime)
+      (install-runtime-capability-registry context
+                                          (runtime-capability-registry runtime)))
+    (when (runtime-agent-manager runtime)
+      (context-set context +runtime-agent-manager-context-key+
+                   (runtime-agent-manager runtime)))
     (context-set context +runtime-tool-registry-context-key+
                  (runtime-tool-registry runtime))
     (context-set context +runtime-tool-executor-context-key+
@@ -231,7 +241,10 @@
                           computer-use-adapter
                           mcp-sampling-handler
                           mcp-sampling-provider
-                          mcp-sampling-model)
+                          mcp-sampling-model
+                          capability-registry
+                          agent-manager
+                          persistence-service)
   "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
   (check-type context <context>)
   (check-type config <runtime-config>)
@@ -277,7 +290,14 @@
                :model mcp-sampling-model)))
         (mcp-manager nil)
         (lsp-manager nil)
-        (model-gateway nil))
+        (model-gateway nil)
+        (effective-capability-registry
+          (or capability-registry
+              (context-runtime-capability-registry context)
+              (make-runtime-capability-registry)))
+        (effective-agent-manager agent-manager)
+        (effective-persistence-service persistence-service)
+        (build-context nil))
     (when (and effective-security-manager
                (not (typep effective-security-manager '<security-manager>)))
       (%runtime-invalid "Security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
@@ -286,9 +306,31 @@
                (not (typep effective-execution-service '<execution-service>)))
       (%runtime-invalid "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
                         effective-execution-service))
+    (when (and effective-agent-manager
+               (not (typep effective-agent-manager '<agent-manager>)))
+      (%runtime-invalid "Agent manager must be NIL or an <AGENT-MANAGER>, got ~S."
+                        effective-agent-manager))
+    (register-default-runtime-capabilities effective-capability-registry)
+    (setf build-context
+          (list :context context
+                :config config
+                :security-manager security-manager
+                :execution-service execution-service
+                :execution execution
+                :attachment-store attachment-store
+                :browser-adapter browser-adapter
+                :computer-use-adapter computer-use-adapter
+                :approval-hook approval-hook
+                :question-hook question-hook
+                :persistence-service effective-persistence-service
+                :runtime-id (runtime-config-id config)))
     (handler-case
         (progn
-          (setf prompt-registry (make-prompt-section-registry))
+          (setf prompt-registry
+                (runtime-capability-resolve effective-capability-registry
+                                            :prompt-registry
+                                            :context build-context
+                                            :require-version "1.0"))
           (when (and workspace-instructions-p
                      (runtime-config-instruction-filenames config))
             (setf instruction-loader
@@ -300,35 +342,39 @@
                    :max-total-bytes (runtime-config-instruction-max-total-bytes config)
                    :role :developer)))
           (setf content-store
-                (if (runtime-config-artifact-directory config)
-                    (make-file-content-store
-                     :directory (runtime-config-artifact-directory config))
-                    (make-memory-content-store)))
+                (runtime-capability-resolve effective-capability-registry
+                                            :content-store
+                                            :context build-context
+                                            :require-version "1.0"))
           (unless effective-attachment-store
             (setf effective-attachment-store
-                  (make-attachment-store
-                   :directory (runtime-config-attachment-directory config)
-                   :max-files (runtime-config-attachment-max-files config)
-                   :max-image-bytes (runtime-config-attachment-max-image-bytes config)
-                   :max-file-bytes (runtime-config-attachment-max-file-bytes config)
-                   :max-total-bytes (runtime-config-attachment-max-total-bytes config))))
+                  (runtime-capability-resolve effective-capability-registry
+                                              :attachment-store
+                                              :context build-context
+                                              :require-version "1.0")))
           (unless (typep effective-attachment-store '<attachment-store>)
             (%runtime-invalid "Attachment store must satisfy <ATTACHMENT-STORE>, got ~S."
                               effective-attachment-store))
+          (setf effective-security-manager
+                (or effective-security-manager
+                    (runtime-capability-resolve effective-capability-registry
+                                                :security-manager
+                                                :context build-context
+                                                :require-version "1.0")))
+          (setf (getf build-context :security-manager) effective-security-manager)
+          (setf effective-execution-service
+                (or effective-execution-service
+                    (runtime-capability-resolve effective-capability-registry
+                                                :execution-service
+                                                :context build-context
+                                                :require-version "1.0")))
+          (setf (getf build-context :execution-service) effective-execution-service)
           (unless effective-execution
-            (setf effective-security-manager
-                  (or effective-security-manager (default-security-manager)))
             (setf effective-execution
-                  (make-advanced-execution
-                   :workspace-root (runtime-config-workspace-root config)
-                   :workspace-directory (runtime-config-workspace-directory config)
-                   :terminal-config (runtime-config-terminal config)
-                   :run-code-config (runtime-config-run-code config)
-                   :worktree-config (runtime-config-worktrees config)
-                   :browser-adapter browser-adapter
-                   :computer-use-adapter computer-use-adapter
-                   :execution-service effective-execution-service
-                   :security-manager effective-security-manager)))
+                  (runtime-capability-resolve effective-capability-registry
+                                              :execution
+                                              :context build-context
+                                              :require-version "1.0")))
           (setf effective-security-manager
                 (or effective-security-manager
                     (advanced-execution-security-manager effective-execution)
@@ -336,10 +382,9 @@
           (setf effective-execution-service
                 (or effective-execution-service
                     (advanced-execution-execution-service effective-execution)))
-          (when (and effective-execution-service
-                     (not (typep effective-execution-service '<execution-service>)))
-            (%runtime-invalid "Effective execution service must be an <EXECUTION-SERVICE>, got ~S."
-                              effective-execution-service))
+          (setf (getf build-context :security-manager) effective-security-manager
+                (getf build-context :execution-service) effective-execution-service
+                (getf build-context :execution) effective-execution)
           (unless (typep effective-execution '<advanced-execution>)
             (%runtime-invalid "Execution runtime must satisfy <ADVANCED-EXECUTION>, got ~S."
                               effective-execution))
@@ -377,7 +422,11 @@
                    :backend (%runtime-subagent-session-backend config)
                    :max-active-subagents (runtime-config-subagent-max-active config)
                    :max-depth (runtime-config-subagent-max-depth config))))
-          (setf tool-registry (make-tool-registry))
+          (setf tool-registry
+                (runtime-capability-resolve effective-capability-registry
+                                            :tool-registry
+                                            :context build-context
+                                            :require-version "1.0"))
           (when (and web-search-function
                      (not (or (functionp web-search-function)
                               (and (symbolp web-search-function)
@@ -385,18 +434,10 @@
             (%runtime-invalid "Web search function must be NIL, a function, or an fbound symbol, got ~S."
                               web-search-function))
           (setf tool-executor
-                (make-tool-executor
-                 :approval-hook approval-hook
-                 :question-hook question-hook
-                 :approval-policy (runtime-config-approval-policy config)
-                 :security-manager effective-security-manager
-                 :execution-service effective-execution-service
-                 :sandbox-policy
-                 (make-sandbox-policy
-                  :mode (runtime-config-sandbox-mode config)
-                  :workspace-roots (list (runtime-config-workspace-root config))
-                  :additional-roots (runtime-config-additional-roots config)
-                  :allow-network-p (runtime-config-allow-network-p config))))
+                (runtime-capability-resolve effective-capability-registry
+                                            :tool-executor
+                                            :context build-context
+                                            :require-version "1.0"))
           (when builtin-tools-p
             (register-builtin-tools
              tool-registry tool-executor
@@ -438,9 +479,16 @@
                                  :registry tool-registry
                                  :executor tool-executor)))
           (setf model-gateway
-                (make-model-gateway
-                 :name "runtime-model-gateway"
-                 :context context))
+                (runtime-capability-resolve effective-capability-registry
+                                            :model-gateway
+                                            :context build-context
+                                            :require-version "1.0"))
+          (unless effective-agent-manager
+            (setf effective-agent-manager
+                  (runtime-capability-resolve effective-capability-registry
+                                              :agent-manager
+                                              :context build-context
+                                              :require-version "1.0")))
           (let ((runtime
                   (make-instance '<runtime>
                                  :config config
@@ -463,7 +511,9 @@
                                  :skill-registry skill-registry
                                  :skill-catalog skill-catalog
                                  :orchestration-runtime orchestration-runtime
-                                 :model-gateway model-gateway)))
+                                 :model-gateway model-gateway
+                                 :capability-registry effective-capability-registry
+                                 :agent-manager effective-agent-manager)))
             (when orchestration-runtime
               (setf (orchestration-runtime-workflow-agent-factory orchestration-runtime)
                     (lambda (&key provider-id model system-prompt max-turns event-log)
@@ -685,7 +735,11 @@ session creation/checkpointing remains host-owned."
     :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime))
     :model-gateway (and (runtime-model-gateway runtime)
-                        (gateway-health (runtime-model-gateway runtime))))))
+                        (gateway-health (runtime-model-gateway runtime)))
+    :capabilities (and (runtime-capability-registry runtime)
+                       (runtime-capability-ids (runtime-capability-registry runtime)))
+    :agent-manager (and (runtime-agent-manager runtime)
+                        (agent-manager-report (runtime-agent-manager runtime))))))
 
 (defun runtime-diagnostics (runtime)
   "Return deterministic, safe diagnostics for RUNTIME and its managers."

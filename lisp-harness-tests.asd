@@ -9,7 +9,7 @@
                "lisp-harness/cli"
                "lisp-harness/plugin-example" "lisp-harness/providers"
                "lisp-harness/integrations" "lisp-harness/observability"
-               "lisp-harness/persistence" "lisp-harness/runtime" "lisp-harness/builtins"
+               "lisp-harness/persistence" "lisp-harness/agent-runtime" "lisp-harness/runtime" "lisp-harness/builtins"
                "lisp-harness/management" "lisp-harness/protocols" "lisp-harness/services" "lisp-harness/attachments" "lisp-harness/execution" "fiveam")
   :pathname "tests"
   :serial t
@@ -71,6 +71,7 @@
                (:file "m31-tests")
                (:file "m32-tests")
                (:file "m33-tests")
+               (:file "m34-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

@@ -2090,24 +2090,45 @@ service's session backend. `:lisp-harness.m33` (337 checks) and M33 architecture
 boundary checks pass; the optional relational/SQLite/PostgreSQL plan is in
 [persistence-backends.md](./persistence-backends.md); ADR-0086 records the design.
 
-### M34 — Agent runtime and plugin lifecycle completion (planned)
+### M34 — Agent runtime and plugin lifecycle completion (complete)
 
 Priority: P1. Depends on: M29, M31, M33.
 
 Tasks:
 
-- [ ] Split immutable `<agent-definition>`, runtime `<agent-instance>`,
+- [x] Split immutable `<agent-definition>`, runtime `<agent-instance>`,
   `<agent-run>`, and run state; add AgentManager/Registry and scheduler seams.
-- [ ] Implement pause/resume, checkpointing, recovery, and middleware ordering.
-- [ ] Extend plugin manifests with schema validation, bundle/version
+- [x] Implement pause/resume, checkpointing, recovery, and middleware ordering.
+- [x] Extend plugin manifests with schema validation, bundle/version
   compatibility, explicit resolve/install/dispose/health/upgrade/migration
   operations, and versioned service contracts.
-- [ ] Migrate hardwired runtime capability wiring to plugin/service provider
+- [x] Migrate hardwired runtime capability wiring to plugin/service provider
   registration.
 
 Exit criteria: agent definitions are immutable/versioned; agent runs recover
 through persistence; plugin lifecycle is explicit and testable; existing
 plugin and agent behavior remains compatible.
+
+Verification: new `lisp-harness/agent-runtime` provides immutable/versioned
+`<agent-definition>` with content hash/snapshot round-trip, `<agent-registry>`
+discovery, `<agent-instance>`/`<agent-run>` transition tables and history,
+ordered middleware chains, scheduler protocol plus synchronous scheduler, and
+`<agent-manager>` orchestration over persistence (definition snapshots, state
+records, run events, checkpoints, recovery). Agent loop supports pause checks,
+`:initial-turn`, and a paused result; `pause-agent-run`/`resume-agent-run`
+continue from checkpoint payloads (messages, next-turn, remaining-turns) and
+`checkpoint-agent-run`/`recover-managed-agent-run` round-trip through M33
+persistence. Kernel plugin descriptors validate manifest schema, runtime
+version range, dependencies, and versioned service contracts; bundle and
+compatibility reports gate loading; explicit resolve/install/dispose/health/
+migrate/upgrade operations and `plugin-store-upgrade` are testable, with
+migration-before-replace upgrade semantics. Runtime capability registry and
+`<runtime-capability-plugin>` replace hardwired wiring for prompts, content/
+attachments, security, execution, tools, model gateway, and agent manager,
+with context-installed providers and visible effective configuration. Added
+`:lisp-harness.m34` (203 checks) and M34 architecture boundary checks (74
+checks); existing runtime/kernel/management suites remain compatible. ADR-0087
+records the design.
 
 ### M35 — Orchestration and workflow core decomposition (planned)
 

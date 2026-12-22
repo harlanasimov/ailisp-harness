@@ -168,18 +168,38 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
                    (uiop:ensure-directory-pathname (truename temp))
                    :validate t :if-does-not-exist :ignore))))))))))
 
-(defun %serialize-descriptor-plist (id system factory description)
+(defun %serialize-descriptor-plist (id system factory description
+                                    &key version runtime-min-version
+                                      runtime-max-version depends-on
+                                      optional-dependencies version-requirements
+                                      service-contracts)
   (with-output-to-string (out)
     (with-standard-io-syntax
-      (let ((*package* (find-package '#:keyword)))
-        (write (list :id id
-                     :system system
-                     :factory factory
-                     :description description)
-               :stream out :escape t :readably t)
+      (let ((*package* (find-package '#:keyword))
+            (data (list :id id
+                        :system system
+                        :factory factory
+                        :description description)))
+        (when version (setf data (append data (list :version version))))
+        (when runtime-min-version
+          (setf data (append data (list :runtime-min-version runtime-min-version))))
+        (when runtime-max-version
+          (setf data (append data (list :runtime-max-version runtime-max-version))))
+        (when depends-on
+          (setf data (append data (list :depends-on depends-on))))
+        (when optional-dependencies
+          (setf data (append data (list :optional-dependencies optional-dependencies))))
+        (when version-requirements
+          (setf data (append data (list :version-requirements version-requirements))))
+        (when service-contracts
+          (setf data (append data (list :service-contracts service-contracts))))
+        (write data :stream out :escape t :readably t)
         (terpri out)))))
 
-(defun plugin-install-system (store &key id system factory description force)
+(defun plugin-install-system (store &key id system factory description force
+                                         version runtime-min-version runtime-max-version
+                                         depends-on optional-dependencies
+                                         version-requirements service-contracts)
   "Install a plugin manifest referencing an existing ASDF SYSTEM local plugin.
 ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
   (check-type store <plugin-store>)
@@ -206,7 +226,16 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
     (ensure-directories-exist target-dir)
     (with-open-file (stream manifest :direction :output :if-exists :supersede
                                         :if-does-not-exist :create :external-format :utf-8)
-      (write-string (%serialize-descriptor-plist keyword-id system factory description) stream))
+      (write-string (%serialize-descriptor-plist
+                     keyword-id system factory description
+                     :version version
+                     :runtime-min-version runtime-min-version
+                     :runtime-max-version runtime-max-version
+                     :depends-on depends-on
+                     :optional-dependencies optional-dependencies
+                     :version-requirements version-requirements
+                     :service-contracts service-contracts)
+                    stream))
     (load-plugin-descriptor manifest)))
 
 (defun plugin-remove (store id)
@@ -263,10 +292,20 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                                  (kernel-find-plugin
                                   kernel (plugin-descriptor-id descriptor))))
              (kernel-info (and kernel-plugin (plugin-info kernel-plugin)))
+             (compatibility (plugin-descriptor-compatibility-report descriptor))
+             (bundle (plugin-bundle-report descriptor))
              (issues '()))
         (unless system-available-p
           (push (list :issue :asdf-system-missing
                       :message (format nil "ASDF system ~A is not registered." system))
+                issues))
+        (dolist (compat-issue (getf compatibility :issues))
+          (push (list :issue (or (getf compat-issue :issue) :incompatible)
+                      :message (getf compat-issue :message))
+                issues))
+        (unless (getf bundle :manifest-present-p)
+          (push (list :issue :manifest-missing
+                      :message "Plugin bundle manifest plugin.sexp is missing.")
                 issues))
         (unless (member factory-status '(:fbound :function) :test #'eq)
           (push (list :issue :factory-unbound
@@ -309,6 +348,18 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               :system-available-p system-available-p
               :system-loaded-p (not (null system-loaded-p))
               :system-path (and system-path (namestring system-path))
+              :descriptor-version (plugin-descriptor-version descriptor)
+              :manifest-version (plugin-descriptor-manifest-version descriptor)
+              :runtime-min-version (plugin-descriptor-runtime-min-version descriptor)
+              :runtime-max-version (plugin-descriptor-runtime-max-version descriptor)
+              :depends-on (copy-list (plugin-descriptor-depends-on descriptor))
+              :optional-dependencies
+              (copy-list (plugin-descriptor-optional-dependencies descriptor))
+              :version-requirements
+              (copy-tree (plugin-descriptor-version-requirements descriptor))
+              :service-contracts (copy-tree (plugin-descriptor-service-contracts descriptor))
+              :compatibility compatibility
+              :bundle bundle
               :registered-p (not (null kernel-plugin))
               :status (and kernel-info (plugin-info-status kernel-info))
               :version (and kernel-info (plugin-info-version kernel-info))
@@ -414,6 +465,33 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               :stopped-p stopped-p
               :plugin-id (plugin-info-id after)
               :status (plugin-info-status after))))))
+
+(defun plugin-store-upgrade (store id source &key kernel force from-version)
+  "Upgrade installed plugin ID from SOURCE, optionally through KERNEL replacement."
+  (check-type store <plugin-store>)
+  (let* ((old-descriptor (%ensure-plugin-descriptor store id))
+         (old-version (or from-version (plugin-descriptor-version old-descriptor)))
+         (new-descriptor (plugin-install store source :force (or force t)))
+         (new-version (plugin-descriptor-version new-descriptor)))
+    (unless (> (compare-versions new-version old-version) 0)
+      (error 'plugin-store-error
+             :plugin-id (plugin-descriptor-id new-descriptor)
+             :reason (format nil "Upgrade version ~A must be greater than ~A."
+                             new-version old-version)))
+    (let ((kernel-result nil))
+      (when (and kernel (kernel-find-plugin kernel id))
+        (let* ((catalog (make-plugin-catalog :descriptors (list new-descriptor)))
+               (new-plugin (catalog-load-plugin catalog id)))
+          (setf kernel-result
+                (kernel-upgrade-plugin kernel id new-plugin
+                                       :from-version old-version))))
+      (list :ok t
+            :upgraded-p t
+            :plugin-id id
+            :from-version old-version
+            :to-version new-version
+            :kernel-upgraded-p (not (null kernel-result))
+            :descriptor new-descriptor))))
 
 (defun plugin-store-directory-report (store)
   "Return safe metadata for STORE's directories and descriptors."

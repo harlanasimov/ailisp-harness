@@ -1,5 +1,105 @@
 (in-package #:lisp-harness.kernel)
 
+(defparameter +supported-plugin-manifest-version+ 1)
+
+(defun %valid-dependency-symbol-p (value)
+  (and value (symbolp value)))
+
+(defun %normalize-dependency-symbol (value context)
+  (cond
+    ((%valid-dependency-symbol-p value) value)
+    ((and (stringp value) (plusp (length value)))
+     (intern (string-upcase (substitute #\- #\_ value)) :keyword))
+    (t (error 'invalid-plugin-descriptor
+              :source context
+              :reason (format nil "Plugin dependency must be a symbol or non-empty string, got ~S."
+                              value)))))
+
+(defun %normalize-dependency-list (value context label)
+  (unless (or (null value) (listp value))
+    (error 'invalid-plugin-descriptor
+           :source context
+           :reason (format nil "~A must be NIL or a list." label)))
+  (mapcar (lambda (item) (%normalize-dependency-symbol item context)) value))
+
+(defun %normalize-descriptor-version-requirements (value context)
+  (unless (or (null value) (listp value))
+    (error 'invalid-plugin-descriptor
+           :source context
+           :reason "Version requirements must be NIL or a list."))
+  (mapcar
+   (lambda (requirement)
+     (unless (and (listp requirement) (evenp (length requirement))
+                  (not (null requirement)))
+       (error 'invalid-plugin-descriptor
+              :source context
+              :reason (format nil "Version requirement must be a property list, got ~S."
+                              requirement)))
+     (let ((normalized (copy-list requirement)))
+       (loop for (key nil) on normalized by #'cddr
+             do (unless (member key '(:id :min-version :max-version) :test #'eq)
+                  (error 'invalid-plugin-descriptor
+                         :source context
+                         :reason (format nil "Unknown version requirement key ~S." key)))
+                (when (and (eq key :id) (getf normalized :id))
+                  (setf (getf normalized :id)
+                        (%normalize-dependency-symbol (getf normalized :id) context))))
+       (unless (and (getf normalized :id) (symbolp (getf normalized :id)))
+         (error 'invalid-plugin-descriptor
+                :source context
+                :reason "Version requirement :ID must be a non-nil symbol."))
+       (dolist (key '(:min-version :max-version))
+         (let ((version (getf normalized key)))
+           (when version
+             (unless (and (stringp version) (plusp (length version)))
+               (error 'invalid-plugin-descriptor
+                      :source context
+                      :reason (format nil "Version requirement ~A must be a string." key))))))
+       normalized))
+   value))
+
+(defun %normalize-service-contracts (value context)
+  (unless (or (null value) (listp value))
+    (error 'invalid-plugin-descriptor
+           :source context
+           :reason "Service contracts must be NIL or a list."))
+  (mapcar
+   (lambda (contract)
+     (unless (and (listp contract) (evenp (length contract)) contract)
+       (error 'invalid-plugin-descriptor
+              :source context
+              :reason (format nil "Service contract must be a property list, got ~S."
+                              contract)))
+     (let ((normalized (copy-list contract)))
+       (loop for (key nil) on normalized by #'cddr
+             do (unless (member key '(:id :version) :test #'eq)
+                  (error 'invalid-plugin-descriptor
+                         :source context
+                         :reason (format nil "Unknown service contract key ~S." key))))
+       (let ((id (getf normalized :id))
+             (version (getf normalized :version)))
+         (unless (or (and id (symbolp id))
+                     (and (stringp id) (plusp (length id))))
+           (error 'invalid-plugin-descriptor
+                  :source context
+                  :reason "Service contract :ID must be a non-nil symbol or string."))
+         (unless (and (stringp version) (plusp (length version)))
+           (error 'invalid-plugin-descriptor
+                  :source context
+                  :reason "Service contract :VERSION must be a non-empty string."))
+         (setf (getf normalized :id)
+               (%normalize-dependency-symbol id context)
+               (getf normalized :version) version))
+       normalized))
+   value))
+
+(defun %validate-manifest-version (value context)
+  (unless (and (integerp value) (plusp value))
+    (error 'invalid-plugin-descriptor
+           :source context
+           :reason "Manifest version must be a positive integer."))
+  value)
+
 (defclass <plugin-descriptor> ()
   ((id :initarg :id
        :reader plugin-descriptor-id)
@@ -12,13 +112,42 @@
                 :reader plugin-descriptor-description)
    (source :initarg :source
            :initform nil
-           :reader plugin-descriptor-source))
+           :reader plugin-descriptor-source)
+   (version :initarg :version
+            :initform "0.1.0"
+            :reader plugin-descriptor-version)
+   (runtime-min-version :initarg :runtime-min-version
+                        :initform nil
+                        :reader plugin-descriptor-runtime-min-version)
+   (runtime-max-version :initarg :runtime-max-version
+                        :initform nil
+                        :reader plugin-descriptor-runtime-max-version)
+   (manifest-version :initarg :manifest-version
+                     :initform 1
+                     :reader plugin-descriptor-manifest-version)
+   (depends-on :initarg :depends-on
+               :initform '()
+               :reader plugin-descriptor-depends-on)
+   (optional-dependencies :initarg :optional-dependencies
+                          :initform '()
+                          :reader plugin-descriptor-optional-dependencies)
+   (version-requirements :initarg :version-requirements
+                         :initform '()
+                         :reader plugin-descriptor-version-requirements)
+   (service-contracts :initarg :service-contracts
+                      :initform '()
+                      :reader plugin-descriptor-service-contracts))
   (:documentation "Declarative description of a loadable plugin.
 
 FACTORY may be a function, a symbol naming a function, or a string containing
 a package-qualified symbol name resolved after the system is loaded."))
 
-(defun make-plugin-descriptor (&key id system factory description source)
+(defun make-plugin-descriptor (&key id system factory description source
+                                    (version "0.1.0")
+                                    runtime-min-version runtime-max-version
+                                    (manifest-version 1)
+                                    depends-on optional-dependencies
+                                    version-requirements service-contracts)
   "Create and validate a plugin descriptor.
 
 ID must be a non-nil symbol, SYSTEM a non-empty string, and FACTORY a
@@ -35,19 +164,154 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
       (invalid "Plugin factory must be a function, symbol, or non-empty string."))
     (unless (or (null description) (stringp description))
       (invalid "Plugin description must be NIL or a string."))
-    (make-instance '<plugin-descriptor>
-                   :id id
-                   :system system
-                   :factory factory
-                   :description description
-                   :source source)))
+    (unless (and (stringp version) (plusp (length version)))
+      (invalid "Plugin version must be a non-empty dotted numeric string."))
+    (handler-case (%validate-version-string version)
+      (error () (invalid "Plugin version must be a dotted numeric string.")))
+    (dolist (entry (list (cons runtime-min-version "runtime minimum version")
+                         (cons runtime-max-version "runtime maximum version")))
+      (when (car entry)
+        (unless (and (stringp (car entry)) (plusp (length (car entry))))
+          (invalid (format nil "~A must be a dotted numeric string." (cdr entry))))
+        (handler-case (%validate-version-string (car entry))
+          (error () (invalid (format nil "~A must be a dotted numeric string." (cdr entry)))))))
+    (when (and runtime-min-version runtime-max-version
+               (> (compare-versions runtime-min-version runtime-max-version) 0))
+      (invalid "Runtime minimum version exceeds runtime maximum version."))
+    (let* ((normalized-manifest (%validate-manifest-version manifest-version source))
+           (normalized-depends (%normalize-dependency-list depends-on source "Depends-on"))
+           (normalized-optional
+             (%normalize-dependency-list optional-dependencies source
+                                         "Optional dependencies"))
+           (normalized-requirements
+             (%normalize-descriptor-version-requirements version-requirements source))
+           (declared (append normalized-depends normalized-optional)))
+      (dolist (requirement normalized-requirements)
+        (unless (member (getf requirement :id) declared :test #'eq)
+          (invalid (format nil "Version requirement id ~S is not declared in dependencies."
+                           (getf requirement :id))))
+        (when (and (getf requirement :min-version)
+                   (getf requirement :max-version)
+                   (> (compare-versions (getf requirement :min-version)
+                                        (getf requirement :max-version))
+                      0))
+          (invalid "Version requirement minimum exceeds maximum.")))
+      (make-instance '<plugin-descriptor>
+                     :id id
+                     :system system
+                     :factory factory
+                     :description description
+                     :source source
+                     :version version
+                     :runtime-min-version runtime-min-version
+                     :runtime-max-version runtime-max-version
+                     :manifest-version normalized-manifest
+                     :depends-on normalized-depends
+                     :optional-dependencies normalized-optional
+                     :version-requirements normalized-requirements
+                     :service-contracts
+                     (%normalize-service-contracts service-contracts source)))))
+
+(defun plugin-descriptor-compatibility-report
+    (descriptor &key (runtime-version +lisp-harness-version+))
+  "Return a compatibility report for DESCRIPTOR against RUNTIME-VERSION."
+  (check-type descriptor <plugin-descriptor>)
+  (let ((issues '()))
+    (when (> (plugin-descriptor-manifest-version descriptor)
+             +supported-plugin-manifest-version+)
+      (push (list :issue :unsupported-manifest-version
+                  :message (format nil "Manifest version ~D exceeds supported ~D."
+                                   (plugin-descriptor-manifest-version descriptor)
+                                   +supported-plugin-manifest-version+))
+            issues))
+    (when (and (plugin-descriptor-runtime-min-version descriptor)
+               (< (compare-versions runtime-version
+                                    (plugin-descriptor-runtime-min-version descriptor))
+                  0))
+      (push (list :issue :runtime-too-old
+                  :message (format nil "Runtime ~A is older than required minimum ~A."
+                                   runtime-version
+                                   (plugin-descriptor-runtime-min-version descriptor))
+                  :required-version
+                  (plugin-descriptor-runtime-min-version descriptor)
+                  :actual-version runtime-version)
+            issues))
+    (when (and (plugin-descriptor-runtime-max-version descriptor)
+               (> (compare-versions runtime-version
+                                    (plugin-descriptor-runtime-max-version descriptor))
+                  0))
+      (push (list :issue :runtime-too-new
+                  :message (format nil "Runtime ~A is newer than supported maximum ~A."
+                                   runtime-version
+                                   (plugin-descriptor-runtime-max-version descriptor))
+                  :required-version
+                  (plugin-descriptor-runtime-max-version descriptor)
+                  :actual-version runtime-version)
+            issues))
+    (list :ok (null issues)
+          :plugin-id (plugin-descriptor-id descriptor)
+          :manifest-version (plugin-descriptor-manifest-version descriptor)
+          :runtime-version runtime-version
+          :runtime-min-version (plugin-descriptor-runtime-min-version descriptor)
+          :runtime-max-version (plugin-descriptor-runtime-max-version descriptor)
+          :issues (nreverse issues))))
+
+(defun validate-plugin-descriptor-compatibility
+    (descriptor &key (runtime-version +lisp-harness-version+))
+  "Signal PLUGIN-COMPATIBILITY-ERROR when DESCRIPTOR is incompatible."
+  (let ((report (plugin-descriptor-compatibility-report
+                 descriptor :runtime-version runtime-version)))
+    (unless (getf report :ok)
+      (let ((first-issue (first (getf report :issues))))
+        (error 'plugin-compatibility-error
+               :plugin-id (plugin-descriptor-id descriptor)
+               :reason (getf first-issue :message)
+               :required-version (getf first-issue :required-version)
+               :actual-version (getf first-issue :actual-version))))
+    report))
+
+(defun plugin-bundle-report (descriptor)
+  "Return bundle structure/compatibility report for DESCRIPTOR."
+  (check-type descriptor <plugin-descriptor>)
+  (let* ((source (plugin-descriptor-source descriptor))
+         (bundle-directory
+           (and source
+                (handler-case
+                    (if (uiop:directory-pathname-p source)
+                        (uiop:ensure-directory-pathname source)
+                        (uiop:pathname-directory-pathname source))
+                  (error () nil))))
+         (manifest-path
+           (and bundle-directory
+                (merge-pathnames "plugin.sexp" bundle-directory)))
+         (manifest-present-p (and manifest-path (probe-file manifest-path) t))
+         (compatibility (plugin-descriptor-compatibility-report descriptor)))
+    (list :ok (and manifest-present-p (getf compatibility :ok))
+          :plugin-id (plugin-descriptor-id descriptor)
+          :bundle-directory (and bundle-directory (namestring bundle-directory))
+          :manifest-present-p manifest-present-p
+          :system (plugin-descriptor-system descriptor)
+          :compatibility compatibility)))
+
+(defun validate-plugin-bundle (descriptor)
+  "Validate DESCRIPTOR's manifest bundle and compatibility, returning DESCRIPTOR."
+  (let ((report (plugin-bundle-report descriptor)))
+    (unless (getf report :ok)
+      (error 'plugin-compatibility-error
+             :plugin-id (plugin-descriptor-id descriptor)
+             :reason (if (getf report :manifest-present-p)
+                         "Plugin bundle is incompatible with the runtime."
+                         "Plugin bundle manifest is missing.")))
+    descriptor))
 
 (defun load-plugin-descriptor (pathname)
   "Read and validate a plugin descriptor from PATHNAME.
 
-The file must contain exactly one property list using only the keys :ID,
-:SYSTEM, :FACTORY, and optional :DESCRIPTION. Reading uses *READ-EVAL* NIL and
-standard IO syntax; no code is evaluated."
+The file must contain exactly one property list using known manifest keys
+(:ID, :SYSTEM, :FACTORY, :DESCRIPTION, :VERSION, :RUNTIME-MIN-VERSION,
+:RUNTIME-MAX-VERSION, :MANIFEST-VERSION, :DEPENDS-ON,
+:OPTIONAL-DEPENDENCIES, :VERSION-REQUIREMENTS, :SERVICE-CONTRACTS). Reading
+uses *READ-EVAL* NIL and standard IO syntax; no code is evaluated."
   (let* ((source (merge-pathnames pathname))
          (form
            (handler-case
@@ -75,7 +339,10 @@ standard IO syntax; no code is evaluated."
              (error 'invalid-plugin-descriptor :source source :reason reason)))
       (unless (and (listp form) (evenp (length form)))
         (invalid "Descriptor must be a property list."))
-      (let ((allowed '(:id :system :factory :description))
+      (let ((allowed '(:id :system :factory :description :version
+                       :runtime-min-version :runtime-max-version :manifest-version
+                       :depends-on :optional-dependencies :version-requirements
+                       :service-contracts))
             (seen '()))
         (loop for (key nil) on form by #'cddr
               do (unless (member key allowed :test #'eq)
@@ -86,7 +353,15 @@ standard IO syntax; no code is evaluated."
       (let ((id (getf form :id))
             (system (getf form :system))
             (factory (getf form :factory))
-            (description (getf form :description)))
+            (description (getf form :description))
+            (version (getf form :version "0.1.0"))
+            (runtime-min (getf form :runtime-min-version))
+            (runtime-max (getf form :runtime-max-version))
+            (manifest-version (getf form :manifest-version 1))
+            (depends-on (getf form :depends-on))
+            (optional-dependencies (getf form :optional-dependencies))
+            (version-requirements (getf form :version-requirements))
+            (service-contracts (getf form :service-contracts)))
         (unless (and id (symbolp id))
           (invalid "Descriptor :ID must be a non-nil symbol."))
         (unless (and (stringp system) (plusp (length system)))
@@ -95,11 +370,19 @@ standard IO syntax; no code is evaluated."
           (invalid "Descriptor :FACTORY must be a non-empty string."))
         (unless (or (null description) (stringp description))
           (invalid "Descriptor :DESCRIPTION must be a string when present."))
-        (make-plugin-descriptor :id id
-                                :system system
-                                :factory factory
-                                :description description
-                                :source source)))))
+        (handler-case
+            (make-plugin-descriptor
+             :id id :system system :factory factory :description description
+             :source source :version version
+             :runtime-min-version runtime-min
+             :runtime-max-version runtime-max
+             :manifest-version manifest-version
+             :depends-on depends-on
+             :optional-dependencies optional-dependencies
+             :version-requirements version-requirements
+             :service-contracts service-contracts)
+          (invalid-plugin-descriptor (condition)
+            (error condition)))))))
 
 (defun discover-plugin-descriptors (directory)
   "Discover plugin descriptors in immediate subdirectories of DIRECTORY.
@@ -228,6 +511,9 @@ Return the new plugin instance."
   (let ((descriptor (catalog-find-descriptor catalog plugin-id)))
     (unless descriptor
       (error 'unknown-plugin-descriptor :plugin-id plugin-id))
+    (validate-plugin-descriptor-compatibility descriptor)
+    (when (plugin-descriptor-source descriptor)
+      (validate-plugin-bundle descriptor))
     (load-plugin-system descriptor)
     (let* ((factory (%resolve-plugin-factory descriptor))
            (plugin (apply factory initargs)))

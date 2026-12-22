@@ -223,6 +223,10 @@
   :in :lisp-harness
   :description "M33 persistence stores, transactions, leases, idempotency, reconciliation, and startup recovery tests.")
 
+(def-suite :lisp-harness.m34
+  :in :lisp-harness
+  :description "M34 agent definitions/instances/runs, middleware ordering, pause/resume/recovery, plugin lifecycle completion, and runtime capability provider registration tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

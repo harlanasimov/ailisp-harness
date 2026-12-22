@@ -106,6 +106,7 @@
                 #:plugin-doctor
                 #:plugin-reload
                 #:plugin-restart
+                #:plugin-store-upgrade
                 #:plugin-store-directory-report
                 #:runtime-health-report
                 #:management-health-report

@@ -324,7 +324,7 @@ contributions; stopping, unloading, or failed start disposes them."
 
 (defun plugin-provide-service (id &key dependencies inject factory
                                          (value nil value-supplied-p)
-                                         (scope :singleton))
+                                         (scope :singleton) (contract-version "1.0"))
   "Register service ID in the current kernel and attach its disposer to the
 current plugin scope. Returns the <SERVICE-DEFINITION>."
   (let ((kernel (or *current-kernel*
@@ -338,7 +338,8 @@ current plugin scope. Returns the <SERVICE-DEFINITION>."
                                        :inject inject
                                        :factory factory
                                        :scope scope
-                                       :owner *current-plugin-id*)
+                                       :owner *current-plugin-id*
+                                       :contract-version contract-version)
                                  (when value-supplied-p (list :value value))))))
       (scope-add-effect plugin-scope effect)
       (service-registry-find (kernel-service-registry kernel) id))))

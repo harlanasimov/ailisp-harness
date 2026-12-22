@@ -46,6 +46,21 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-initialize
    #:plugin-start
    #:plugin-stop
+   #:plugin-runtime-min-version
+   #:plugin-runtime-max-version
+   #:plugin-manifest-version
+   #:plugin-service-contracts
+   #:plugin-resolve
+   #:plugin-install-resources
+   #:plugin-dispose
+   #:plugin-health
+   #:plugin-migrate
+   #:plugin-upgrade-instance
+   #:kernel-resolve-plugin
+   #:kernel-install-plugin
+   #:kernel-dispose-plugin
+   #:kernel-health-check
+   #:kernel-upgrade-plugin
    ;; Plugin configuration
    #:make-config-spec
    ;; Context
@@ -110,6 +125,18 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-descriptor-factory
    #:plugin-descriptor-description
    #:plugin-descriptor-source
+   #:plugin-descriptor-version
+   #:plugin-descriptor-runtime-min-version
+   #:plugin-descriptor-runtime-max-version
+   #:plugin-descriptor-manifest-version
+   #:plugin-descriptor-depends-on
+   #:plugin-descriptor-optional-dependencies
+   #:plugin-descriptor-version-requirements
+   #:plugin-descriptor-service-contracts
+   #:plugin-descriptor-compatibility-report
+   #:validate-plugin-descriptor-compatibility
+   #:plugin-bundle-report
+   #:validate-plugin-bundle
    #:load-plugin-descriptor
    #:discover-plugin-descriptors
    #:<plugin-catalog>
@@ -171,6 +198,7 @@ introspection, diagnostics, and plugin loading.")
    #:service-definition-value-supplied-p
    #:service-definition-scope
    #:service-definition-owner
+   #:service-definition-contract-version
    ;; M14: typed events and dispatch
    #:<runtime-event>
    #:make-runtime-event
@@ -314,6 +342,15 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-load-error-plugin-id
    #:plugin-load-error-system
    #:plugin-load-error-cause
+   #:plugin-compatibility-error
+   #:plugin-compatibility-error-plugin-id
+   #:plugin-compatibility-error-reason
+   #:plugin-compatibility-error-required-version
+   #:plugin-compatibility-error-actual-version
+   #:plugin-upgrade-error
+   #:plugin-upgrade-error-reason
+   #:plugin-upgrade-error-from-version
+   #:plugin-upgrade-error-to-version
    #:invalid-plugin-instance
    #:invalid-plugin-instance-plugin-id
    #:invalid-plugin-instance-value   #:kernel-v2-error

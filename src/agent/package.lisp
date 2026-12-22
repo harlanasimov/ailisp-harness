@@ -386,6 +386,8 @@
    #:agent-streaming-p
    #:agent-sleep-function
    #:agent-checkpoint-function
+   #:agent-pause-check
+   #:agent-set-pause-check
    #:agent-context-controller
    #:agent-max-context-recoveries
    #:agent-parallel-tool-execution-p
@@ -411,6 +413,7 @@
    #:agent-run-state-turns
    #:agent-run-state-stop-reason
    #:agent-run-state-condition
+   #:agent-run-state-turn-limit
    #:<agent-run-result>
    #:agent-run-result-final-message
    #:agent-run-result-stop-reason
@@ -422,6 +425,8 @@
    #:invalid-agent-configuration
    #:invalid-agent-configuration-reason
    #:agent-already-running
+   #:agent-paused
+   #:agent-paused-reason
    #:agent-cancelled
    #:agent-cancelled-reason
    #:invalid-agent-hook

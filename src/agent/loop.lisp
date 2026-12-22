@@ -1,5 +1,17 @@
 (in-package #:lisp-harness.agent)
 
+(defun %signal-if-pause-requested (state)
+  (let* ((agent (agent-run-state-agent state))
+         (check (agent-pause-check agent)))
+    (when check
+      (let ((reason (funcall check (%run-state-hook-info state))))
+        (when reason
+          (let ((text (if (stringp reason)
+                          reason
+                          "Agent run paused.")))
+            (%call-agent-checkpoint state :pause :reason text)
+            (error (make-condition 'agent-paused :reason text))))))))
+
 (defun %drain-steer-messages (state turn)
   (let* ((agent (agent-run-state-agent state))
          (messages (agent-inbox-drain (agent-inbox agent) :steer)))
@@ -59,7 +71,7 @@
               (cond
                 (tool-calls
                  (%run-tool-calls state tool-calls)
-                 (if (>= turn (agent-run-state-max-turns state))
+                 (if (>= turn (agent-run-state-turn-limit state))
                      (progn
                        (end-turn :ok :max-turns nil)
                        (%transition-run-state state :max-turns
@@ -108,10 +120,13 @@
                  :last-response (agent-run-state-last-response state)))
 
 (defun %run-agent-loop (state)
-  (let ((max-turns (agent-run-state-max-turns state)))
+  (let* ((turn-limit (agent-run-state-turn-limit state))
+         (initial-turn (1+ (- turn-limit
+                              (agent-run-state-max-turns state)))))
     (handler-case
-        (loop for turn from 1 to max-turns
+        (loop for turn from initial-turn to turn-limit
               do (%signal-if-cancelled state)
+                 (%signal-if-pause-requested state)
                  (let ((outcome (%run-turn state turn)))
                    (cond
                      ((eq outcome :continue) nil)
@@ -129,13 +144,19 @@
                                :stop-reason :cancelled
                                :condition condition)
         (make-agent-run-result state))
+      (agent-paused (condition)
+        (%transition-run-state state :paused
+                               :stop-reason :paused
+                               :condition condition)
+        (make-agent-run-result state))
       (error (condition)
         (%transition-run-state state :error
                                :stop-reason :error
                                :condition condition)
         (error condition)))))
 
-(defun run-agent (agent &key max-turns hooks cancellation-token)
+(defun run-agent (agent &key max-turns hooks cancellation-token
+                               (initial-turn 1))
   "Run AGENT through the explicit event-sourced turn/step state machine.
 
 Each turn logs a <TURN-START-EVENT>, drains queued steer messages, runs one
@@ -157,6 +178,10 @@ continue."
     (error 'invalid-agent-configuration
            :reason (format nil "Max turns must be NIL or a positive integer, got ~S."
                            max-turns)))
+  (unless (and (integerp initial-turn) (plusp initial-turn))
+    (error 'invalid-agent-configuration
+           :reason (format nil "Initial turn must be a positive integer, got ~S."
+                           initial-turn)))
   (when hooks
     (check-type hooks <agent-hooks>))
   (when cancellation-token
@@ -169,6 +194,7 @@ continue."
                               (agent-cancellation-token agent)))
          (state (make-agent-run-state :agent agent
                                       :max-turns effective-max-turns
+                                      :initial-turn initial-turn
                                       :hooks effective-hooks
                                       :cancellation-token effective-token)))
     (setf (slot-value agent 'cancellation-token) effective-token

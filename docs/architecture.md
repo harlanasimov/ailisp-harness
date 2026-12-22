@@ -1,10 +1,11 @@
 # Architecture
 
 This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M33 architecture modernization foundation, including
+productization plus the M26–M34 architecture modernization foundation, including
 the M29 application service/CLI-control decomposition, the M31 model gateway
 and telemetry instrumentation, the M32 unified execution backend protocol and
-Security Manager, and the M33 persistence/checkpoint/recovery/lease foundation)
+Security Manager, the M33 persistence/checkpoint/recovery/lease foundation, and
+M34 agent runtime and plugin lifecycle completion)
 and the boundaries
 that later milestones must preserve. The design specification series is indexed in
 [RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
@@ -3070,6 +3071,112 @@ control, runtime, orchestration, or providers.
   recovery manager.
 - Relational/SQLite/PostgreSQL backends are documented as an optional plan;
   current tests cover memory/file stores and the session adapter.
+
+
+## Agent runtime and plugin lifecycle completion (M34)
+
+M34 separates immutable agent definitions from runtime instances and runs, adds
+a managed run lifecycle with middleware/scheduler seams, completes plugin
+manifest compatibility and lifecycle operations, and moves runtime subsystem
+construction behind a versioned capability registry.
+
+### Agent definitions, instances, runs, and manager
+
+- New `lisp-harness/agent-runtime` depends on the main system, platform, IR, LLM,
+  agent, session, and persistence. `<agent-definition>` stores id/name/version/
+  description/instructions/model-policy/tools/skills/capabilities/supported-
+  tasks/context-policy/execution-policy/handoff-policy/middleware/metadata plus
+  a content hash; `make-agent-definition` validates and copies normalized data,
+  and `agent-definition-from-data`/`agent-definition-snapshot-id`/
+  `agent-definition-valid-p` provide portable round-trips and hash checks.
+- `<agent-registry>` registers definitions (ordered, locked), finds latest
+  definitions by id, and discovers definitions filtered by capabilities or
+  supported task. `<agent-instance>` tracks state (`:created :initializing
+  :ready :running :waiting :pausing :paused :stopping :stopped :failed
+  :disposed`) with an explicit transition table, transition history, and data
+  round-trip. `<agent-run>` tracks status (`:queued :running :paused
+  :recovering :completed :failed :cancelled`), next/remaining turns, checkpoint
+  id, pause flag, result, history, and data round-trip.
+- Middleware (`<agent-middleware>` and `run-agent-middleware-chain`) runs
+  `(lambda (context next) ...)` functions in deterministic order by order/name/
+  original index. `<agent-scheduler>` defines schedule/await/cancel seams with a
+  synchronous reference scheduler and `run-with-agent-scheduler`.
+- `<agent-manager>` combines an agent registry, optional persistence service
+  (defaults to memory stores), scheduler, middleware, agent builder, and runtime
+  id. It persists definition snapshots, instance/run state records, and run
+  events; exposes managed definition registration/restoration, instance/run
+  creation, run execution, pause/resume, checkpointing, and recovery. Run
+  checkpoints carry the definition snapshot id and portable message plists,
+  next-turn, and remaining turns; `recover-managed-agent-run` restores a
+  persisted definition snapshot when absent from the registry and resumes the
+  run through the agent loop.
+- The agent loop adds `agent-paused` plus pause-check invocation at turn
+  boundaries (checkpoint function receives `:pause`), run-state turn limits,
+  `:paused` phase, and `:initial-turn` continuation. `pause-agent-run` records
+  a checkpoint and paused run; `resume-agent-run` rebuilds conversation/tool
+  log data from the checkpoint and continues from the next turn.
+
+### Plugin manifest compatibility and lifecycle
+
+- Kernel plugin descriptors validate manifest schema and allowed keys, version
+  strings, runtime min/max compatibility ranges, dependency version
+  requirements, and service contracts (explicit id and string version).
+  `plugin-descriptor-compatibility-report`/`validate-plugin-descriptor-
+  compatibility` produce structured compatibility issues, and
+  `plugin-bundle-report`/`validate-plugin-bundle` check manifest/ASDF bundle
+  consistency before `catalog-load-plugin` instantiates a plugin.
+- Generic lifecycle operations `plugin-resolve`, `plugin-install-resources`,
+  `plugin-dispose`, `plugin-health`, `plugin-migrate`, and
+  `plugin-upgrade-instance` have default implementations so existing plugins
+  remain compatible. Kernel operations `kernel-resolve-plugin`,
+  `kernel-install-plugin`, `kernel-dispose-plugin`, `kernel-health-check`, and
+  `kernel-upgrade-plugin` make lifecycle explicit. Upgrade requires a strictly
+  higher version, calls the new plugin's migration hook before transactional
+  replacement, emits an upgraded event, and leaves the old plugin installed if
+  migration fails. Service definitions/registration accept dotted numeric
+  contract versions.
+- Management plugin stores serialize the new manifest fields, include
+  compatibility/bundle details in `plugin-why`/doctor output, and expose
+  `plugin-store-upgrade` with version-increase and optional install/kernel
+  upgrade validation.
+
+### Runtime capability registration
+
+- `lisp-harness/runtime` adds a thread-safe capability registry with versioned
+  contract validation, context-injected factories or values, find/register/
+  unregister/resolve/ids operations, and context installation helpers.
+  `<runtime-capability-plugin>` registers its capability when started,
+  unregisters when stopped, and reports health based on registration.
+- `register-default-runtime-capabilities` registers defaults for prompt
+  registry, content store, attachment store, security manager, execution
+  service, execution runtime, tool registry, tool executor, model gateway, and
+  agent manager without overriding existing providers.
+- `make-runtime` accepts a capability registry, agent manager, and persistence
+  service; resolves runtime subsystems through the registry (so plugins or
+  custom providers can replace defaults), passes effective security/execution
+  objects in the build context, installs providers/agent manager into context,
+  and reports capability ids and agent-manager state in effective configuration
+  and diagnostics. `lisp-harness/runtime` now depends on
+  `lisp-harness/agent-runtime`.
+
+### M34 boundaries and limitations
+
+- Agent instances/runs, registries, middleware chains, schedulers, and
+  capability registries are process-local unless explicitly persisted via the
+  manager's persistence service; the reference scheduler executes
+  synchronously and middleware runs in-process.
+- Pause is cooperative at agent-loop turn boundaries; checkpoints preserve
+  message/turn data and definition snapshots rather than a full Lisp/OS image.
+  Recovery restores a run's conversation checkpoint and definition snapshot;
+  it does not replay uncertain external side effects (see M33).
+- Definition snapshots and hashes verify normalized data content; they are not
+  cryptographic signatures and do not sandbox arbitrary Lisp definitions.
+  Plugin bundle/compatibility validation checks manifest/ASDF metadata, not
+  remote repositories or package signatures; migration callbacks are trusted
+  in-process code.
+- Runtime capability providers are registered in-process with dotted version
+  compatibility; no remote discovery, cross-process registry, or distributed
+  scheduler exists.
 
 ## Control protocol, headless CLI, and protocol-backed Emacs (M16)
 

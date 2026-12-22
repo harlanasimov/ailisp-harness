@@ -56,6 +56,42 @@ Called once by the kernel after PLUGIN has been initialized."))
 Called by the kernel on shutdown and during rollback. A plugin may be
 stopped after initialize even if start was never reached."))
 
+(defgeneric plugin-runtime-min-version (plugin)
+  (:documentation "Return the minimum compatible Lisp Harness runtime version, or NIL."))
+
+(defgeneric plugin-runtime-max-version (plugin)
+  (:documentation "Return the maximum compatible Lisp Harness runtime version, or NIL."))
+
+(defgeneric plugin-manifest-version (plugin)
+  (:documentation "Return the plugin manifest schema version integer."))
+
+(defgeneric plugin-service-contracts (plugin)
+  (:documentation "Return declared service contract plists for PLUGIN."))
+
+(defgeneric plugin-resolve (plugin resolver)
+  (:documentation "Resolve PLUGIN dependencies and compatibility using RESOLVER.
+
+Return true when resolution succeeds; signal a condition otherwise."))
+
+(defgeneric plugin-install-resources (plugin context)
+  (:documentation "Install PLUGIN resources using CONTEXT and return PLUGIN."))
+
+(defgeneric plugin-dispose (plugin context)
+  (:documentation "Dispose PLUGIN instance resources using CONTEXT and return PLUGIN."))
+
+(defgeneric plugin-health (plugin context)
+  (:documentation "Return a health keyword (for example :HEALTHY/:DEGRADED/:UNHEALTHY) for PLUGIN."))
+
+(defgeneric plugin-migrate (plugin from-version context)
+  (:documentation "Migrate PLUGIN state from FROM-VERSION using CONTEXT.
+
+Returns true on success. Called by PLUGIN-UPGRADE."))
+
+(defgeneric plugin-upgrade-instance (plugin from-version context)
+  (:documentation "Prepare PLUGIN for upgrade from FROM-VERSION using CONTEXT.
+
+The default implementation calls PLUGIN-MIGRATE and returns PLUGIN."))
+
 (defgeneric observe-lifecycle-event (observer event)
   (:documentation "Handle a structured lifecycle EVENT emitted by a kernel.
 

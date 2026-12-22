@@ -14,6 +14,8 @@
                 #:kernel-replace-plugin
                 #:kernel-register-plugin
                 #:kernel-transactions
+                #:kernel-upgrade-plugin
+                #:compare-versions
                 #:kernel-snapshot
                 #:kernel-snapshot-state
                 #:kernel-snapshot-plugins
@@ -52,6 +54,16 @@
                 #:plugin-descriptor-factory
                 #:plugin-descriptor-description
                 #:plugin-descriptor-source
+                #:plugin-descriptor-version
+                #:plugin-descriptor-runtime-min-version
+                #:plugin-descriptor-runtime-max-version
+                #:plugin-descriptor-manifest-version
+                #:plugin-descriptor-depends-on
+                #:plugin-descriptor-optional-dependencies
+                #:plugin-descriptor-version-requirements
+                #:plugin-descriptor-service-contracts
+                #:plugin-descriptor-compatibility-report
+                #:plugin-bundle-report
                 #:load-plugin-system)
   (:import-from #:lisp-harness.config
                 #:config-schema-domain-keys
@@ -125,6 +137,7 @@
    #:plugin-doctor
    #:plugin-reload
    #:plugin-restart
+   #:plugin-store-upgrade
    #:plugin-store-directory-report
    ;; Health and reload
    #:runtime-health-report

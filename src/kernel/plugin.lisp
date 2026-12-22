@@ -17,6 +17,18 @@
    (version-requirements :initarg :version-requirements
                          :initform '()
                          :reader plugin-version-requirements)
+   (runtime-min-version :initarg :runtime-min-version
+                        :initform nil
+                        :reader plugin-runtime-min-version)
+   (runtime-max-version :initarg :runtime-max-version
+                        :initform nil
+                        :reader plugin-runtime-max-version)
+   (manifest-version :initarg :manifest-version
+                     :initform 1
+                     :reader plugin-manifest-version)
+   (service-contracts :initarg :service-contracts
+                      :initform '()
+                      :reader plugin-service-contracts)
    (config :initarg :config
            :initform nil
            :accessor %plugin-config)
@@ -38,6 +50,27 @@ kernel."))
     (check-type dependency (and symbol (not null))))
   (dolist (dependency (plugin-optional-dependencies plugin))
     (check-type dependency (and symbol (not null))))
+  (dolist (version (list (plugin-runtime-min-version plugin)
+                         (plugin-runtime-max-version plugin)))
+    (when version
+      (unless (stringp version)
+        (error 'invalid-plugin-configuration
+               :plugin plugin
+               :configuration (plugin-config plugin)
+               :reason "Runtime compatibility versions must be strings."))
+      (%validate-version-string version)))
+  (unless (and (integerp (plugin-manifest-version plugin))
+               (plusp (plugin-manifest-version plugin)))
+    (error 'invalid-plugin-configuration
+           :plugin plugin
+           :configuration (plugin-config plugin)
+           :reason "Manifest version must be a positive integer."))
+  (dolist (contract (plugin-service-contracts plugin))
+    (unless (and (listp contract) (evenp (length contract)))
+      (error 'invalid-plugin-configuration
+             :plugin plugin
+             :configuration (plugin-config plugin)
+             :reason "Service contracts must be property lists.")))
   (setf (%plugin-config plugin)
         (%validate-plugin-config plugin (%plugin-config plugin)))
   (%validate-plugin-version-requirements plugin))
@@ -81,4 +114,28 @@ MISSING-PLUGIN-CONFIG-KEY."
 
 (defmethod plugin-stop ((plugin <plugin>) context)
   (declare (ignore context))
+  plugin)
+
+(defmethod plugin-resolve ((plugin <plugin>) resolver)
+  (declare (ignore resolver))
+  t)
+
+(defmethod plugin-install-resources ((plugin <plugin>) context)
+  (declare (ignore context))
+  plugin)
+
+(defmethod plugin-dispose ((plugin <plugin>) context)
+  (declare (ignore context))
+  plugin)
+
+(defmethod plugin-health ((plugin <plugin>) context)
+  (declare (ignore plugin context))
+  :healthy)
+
+(defmethod plugin-migrate ((plugin <plugin>) from-version context)
+  (declare (ignore plugin from-version context))
+  t)
+
+(defmethod plugin-upgrade-instance ((plugin <plugin>) from-version context)
+  (plugin-migrate plugin from-version context)
   plugin)

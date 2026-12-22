@@ -24,6 +24,9 @@
    (owner :initarg :owner
           :initform nil
           :reader service-definition-owner)
+   (contract-version :initarg :contract-version
+                     :initform "1.0"
+                     :reader service-definition-contract-version)
    (cached-p :initform nil
              :accessor %service-definition-cached-p)
    (cached-value :initform nil
@@ -97,9 +100,17 @@ DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
     ((and factory (symbolp factory) (fboundp factory)) (symbol-function factory))
     (t nil)))
 
+(defun %service-contract-version-valid-p (version)
+  (and (stringp version)
+       (plusp (length version))
+       (every (lambda (character)
+                (or (digit-char-p character) (char= character #\.)))
+              version)))
+
 (defun service-registry-register (registry id &key dependencies inject factory
                                                (value nil value-supplied-p)
-                                               (scope :singleton) owner)
+                                               (scope :singleton) owner
+                                               (contract-version "1.0"))
   "Register a service definition ID in REGISTRY and return an <EFFECT> that
 unregisters it when disposed.
 
@@ -114,6 +125,10 @@ id)."
   (unless (and id (symbolp id))
     (error 'invalid-service-definition
            :reason (format nil "Service id must be a non-nil symbol, got ~S." id)))
+  (unless (%service-contract-version-valid-p contract-version)
+    (error 'invalid-service-definition
+           :reason (format nil "Service contract version must be a dotted numeric string, got ~S."
+                           contract-version)))
   (when (nth-value 1 (gethash id (%service-registry-definitions registry)))
     (error 'duplicate-service :service-id id))
   (unless (member scope '(:singleton :transient) :test #'eq)
@@ -143,7 +158,8 @@ id)."
                             :value value
                             :value-supplied-p value-supplied-p
                             :scope scope
-                            :owner owner))
+                            :owner owner
+                            :contract-version contract-version))
            (effect (make-effect
                     (lambda ()
                       (let ((current (gethash id (%service-registry-definitions registry))))

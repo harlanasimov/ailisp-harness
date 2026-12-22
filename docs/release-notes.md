@@ -1,5 +1,56 @@
 # Release Notes
 
+## 0.1.0 — Agent runtime and plugin lifecycle completion (M34)
+
+### Highlights
+
+- **Agent runtime:** new `lisp-harness/agent-runtime` system (main/platform/IR/
+  LLM/agent/session/persistence only) splits immutable/versioned
+  `<agent-definition>` records (normalized data, content hash, snapshot IDs)
+  from `<agent-instance>` and `<agent-run>` state machines with explicit
+  transition tables/history/data round-trips. `<agent-registry>` supports
+  latest-definition lookup and capability/task discovery; `<agent-manager>`
+  combines registry, scheduler, middleware, agent builder, and persistence
+  (definition snapshots, state records, run events, checkpoints, recovery).
+- **Pause/resume, middleware, and scheduling:** `<agent-middleware>` runs
+  deterministic ordered `(lambda (context next) ...)` chains; `<agent-scheduler>`
+  defines schedule/await/cancel seams with a synchronous reference scheduler.
+  The agent loop supports pause checks/checkpoint `:pause`, run-state turn
+  limits, `:paused` phase, and `:initial-turn` continuation.
+  `pause-agent-run`/`resume-agent-run` rebuild messages/turns from persisted
+  checkpoints, and `checkpoint-agent-run`/`recover-managed-agent-run` round-trip
+  through M33 persistence and definition snapshots.
+- **Plugin manifest compatibility and lifecycle:** descriptors validate manifest
+  schema, runtime min/max ranges, dependency version requirements, and versioned
+  service contracts, with compatibility and bundle reports gating catalog loads.
+  Added explicit `plugin-resolve`, `plugin-install-resources`, `plugin-dispose`,
+  `plugin-health`, `plugin-migrate`, and `plugin-upgrade-instance` generics plus
+  `kernel-resolve-plugin`, `kernel-install-plugin`, `kernel-dispose-plugin`,
+  `kernel-health-check`, and transactional migration-before-replace
+  `kernel-upgrade-plugin`; service contracts carry dotted numeric versions.
+  Management plugin store serialization/why/doctor and `plugin-store-upgrade`
+  expose the extended metadata/operations.
+- **Runtime capability provider registration:** `lisp-harness/runtime` adds a
+  version-checked capability registry with context-injected providers and
+  `<runtime-capability-plugin>` lifecycle registration/unregistration/health.
+  `make-runtime` now resolves prompt registry, content/attachment stores,
+  security manager, execution service/runtime, tool registry/executor, model
+  gateway, and agent manager through capability providers (defaults registered
+  centrally, custom providers/plugins can override), installs the registry and
+  agent manager in context, and reports capabilities/agent-manager in effective
+  configuration/diagnostics.
+- **Tests/docs:** new `:lisp-harness.m34` suite (203 checks) and M34 architecture
+  boundary checks (74 checks); ADR-0087 and roadmap/architecture/user-guide/
+  README docs updated with boundaries and limitations.
+
+### Verification (M34)
+
+`./scripts/check.sh` passes with zero compiler warnings, 8201 FiveAM checks
+(8198 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 56
+relative links), benchmark/stability, coverage (~66.4%), and reproducible
+release smoke checks.
+
 ## 0.1.0 — Persistence, checkpoints, recovery, and leases (M33)
 
 ### Highlights

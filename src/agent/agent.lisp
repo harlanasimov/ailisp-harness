@@ -43,6 +43,9 @@
    (checkpoint-function :initarg :checkpoint-function
                         :initform nil
                         :reader agent-checkpoint-function)
+   (pause-check :initarg :pause-check
+                :initform nil
+                :reader agent-pause-check)
    (context-controller :initarg :context-controller
                        :initform nil
                        :reader agent-context-controller)
@@ -93,6 +96,7 @@
           (streaming-p (agent-streaming-p agent))
           (sleep-function (agent-sleep-function agent))
           (checkpoint-function (agent-checkpoint-function agent))
+          (pause-check (agent-pause-check agent))
           (context-controller (agent-context-controller agent))
           (max-context-recoveries (agent-max-context-recoveries agent))
           (parallel-tool-execution-p (agent-parallel-tool-execution-p agent))
@@ -133,6 +137,9 @@
                   (functionp checkpoint-function))
         (invalid (format nil "Checkpoint function must be NIL or a function, got ~S."
                          checkpoint-function)))
+      (unless (or (null pause-check) (functionp pause-check))
+        (invalid (format nil "Pause check must be NIL or a function, got ~S."
+                         pause-check)))
       (unless (or (null context-controller)
                   (typep context-controller '<agent-context-controller>))
         (invalid (format nil "Context controller must be NIL or an <AGENT-CONTEXT-CONTROLLER>, got ~S."
@@ -202,6 +209,7 @@
                         (streaming-p nil)
                         (sleep-function #'sleep)
                         checkpoint-function
+                        pause-check
                         context-controller
                         (max-context-recoveries 2)
                         (parallel-tool-execution-p t)
@@ -270,6 +278,7 @@ always run sequentially."
                    :streaming-p streaming-p
                    :sleep-function sleep-function
                    :checkpoint-function checkpoint-function
+                   :pause-check pause-check
                    :context-controller context-controller
                    :max-context-recoveries max-context-recoveries
                    :parallel-tool-execution-p parallel-tool-execution-p
@@ -280,6 +289,16 @@ always run sequentially."
                    :max-tokens max-tokens
                    :retry-policy retry-policy
                    :timeout timeout)))
+
+(defun agent-set-pause-check (agent function)
+  "Install FUNCTION as AGENT's cooperative pause-check callback and return it."
+  (check-type agent <agent>)
+  (unless (or (null function) (functionp function))
+    (error 'invalid-agent-configuration
+           :reason (format nil "Pause check must be NIL or a function, got ~S."
+                           function)))
+  (setf (slot-value agent 'pause-check) function)
+  function)
 
 (defun agent-cancellation-token (agent)
   "Return AGENT's current cancellation token."

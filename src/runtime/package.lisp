@@ -4,7 +4,43 @@
                 #:harness-error
                 #:<context>
                 #:context-set
-                #:context-get)
+                #:context-get
+                #:compare-versions
+                #:<plugin>
+                #:plugin-id
+                #:plugin-status
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-health
+                #:plugin-dispose)
+  (:import-from #:lisp-harness.platform
+                #:make-lock
+                #:with-lock)
+  (:import-from #:lisp-harness.agent-runtime
+                #:<agent-manager>
+                #:make-agent-manager
+                #:register-managed-agent-definition
+                #:create-agent-instance
+                #:initialize-agent-instance
+                #:create-agent-run
+                #:run-agent-run
+                #:pause-agent-run
+                #:resume-agent-run
+                #:checkpoint-agent-run
+                #:recover-managed-agent-run
+                #:agent-manager-report
+                #:<agent-definition>
+                #:make-agent-definition
+                #:agent-run-id
+                #:agent-run-status
+                #:agent-run-checkpoint-id
+                #:agent-run-last-stop-reason
+                #:agent-run-last-result
+                #:agent-run-result-data
+                #:find-agent-definition
+                #:find-agent-instance
+                #:find-agent-run
+                #:list-agent-runs)
   (:import-from #:lisp-harness.config
                 #:config-schema-domain-keys
                 #:config-schema-domain-plists
@@ -391,6 +427,31 @@
    #:runtime-security-manager
    #:runtime-execution-service
    #:runtime-model-gateway
+   #:runtime-agent-manager
+   #:runtime-capability-registry
+   #:+runtime-capability-registry-context-key+
+   #:+runtime-agent-manager-context-key+
+   #:<runtime-capability-definition>
+   #:<runtime-capability-registry>
+   #:make-runtime-capability-registry
+   #:runtime-capability-id
+   #:runtime-capability-contract-version
+   #:runtime-capability-factory
+   #:runtime-capability-owner
+   #:runtime-capability-metadata
+   #:runtime-capability-register
+   #:runtime-capability-unregister
+   #:runtime-capability-find
+   #:runtime-capability-ids
+   #:runtime-capability-resolve
+   #:install-runtime-capability-registry
+   #:context-runtime-capability-registry
+   #:<runtime-capability-plugin>
+   #:make-runtime-capability-plugin
+   #:runtime-capability-plugin-id
+   #:runtime-capability-plugin-contract-version
+   #:runtime-capability-plugin-factory
+   #:register-default-runtime-capabilities
    #:runtime-reload-mcp
    #:runtime-reload-lsp
    #:runtime-reload-skills

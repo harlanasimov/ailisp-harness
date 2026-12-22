@@ -22,6 +22,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "lisp-harness/agent" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/session" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/persistence" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/agent-runtime" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/orchestration" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/control" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/cli" :force t)' \
