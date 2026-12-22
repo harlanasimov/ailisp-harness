@@ -51,6 +51,8 @@ The goal is a production-oriented Common Lisp Agent Runtime, not a thin wrapper 
 - Never claim tests passed without executing them.
 - Report compiler warnings, failures, and unresolved TODOs.
 - Update architecture documentation when interfaces change.
+- Keep README.md and README.zh.md in sync whenever user-facing CLI, profile,
+  script, workflow, or documentation behavior changes.
 - Do not introduce new dependencies without justification.
 
 ## Coding Style
