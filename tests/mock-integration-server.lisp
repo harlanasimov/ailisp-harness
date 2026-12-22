@@ -6,12 +6,12 @@
        (tests-dir (uiop:pathname-directory-pathname script))
        (root (uiop:pathname-parent-directory-pathname tests-dir)))
   (let ((*standard-output* *error-output*))
-    (asdf:load-asd (merge-pathnames "lisp-harness.asd" root))
-    (asdf:load-system "lisp-harness-providers")))
+    (asdf:load-asd (merge-pathnames "ailh.asd" root))
+    (asdf:load-system "ailh-providers")))
 
-(defpackage #:mock-integration-server
+(defpackage #:ailh.tests.mock
   (:use #:cl)
-  (:import-from #:lisp-harness.llm.providers
+  (:import-from #:ailh.llm.providers
                 #:make-json-object
                 #:json-object-p
                 #:json-object-get
@@ -23,7 +23,7 @@
                 #:json-decode
                 #:json-encode))
 
-(in-package #:mock-integration-server)
+(in-package #:ailh.tests.mock)
 
 (defun %mock-getenv (name &optional default)
   (or (sb-ext:posix-getenv name) default))

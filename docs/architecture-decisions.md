@@ -53,16 +53,16 @@ hide accidental coupling and bloat the runtime dependency graph.
 
 **Decision:** Define three systems:
 
-- `lisp-harness` — core kernel only;
-- `lisp-harness-plugin-example` — example plugin, depends on `lisp-harness`;
-- `lisp-harness-tests` — tests, depends on core, example plugin, and FiveAM.
+- `ailh` — core kernel only;
+- `ailh-plugin-example` — example plugin, depends on `ailh`;
+- `ailh-tests` — tests, depends on core, example plugin, and FiveAM.
 
 **Consequences:**
 
 - The dependency direction is enforced by ASDF: core never depends on plugins
   or tests.
 - Test-only dependencies (FiveAM) never leak into the runtime system.
-- `asdf:test-system "lisp-harness"` delegates to `lisp-harness-tests`.
+- `asdf:test-system "ailh"` delegates to `ailh-tests`.
 
 ## ADR-0004: Explicit plugin lifecycle with strict transitions
 
@@ -364,7 +364,7 @@ adapters will vary by API and transport and must not leak into kernel or agent
 logic.
 
 **Decision:** Implement the LLM abstraction in a separate ASDF system
-`lisp-harness-llm` (package `lisp-harness.llm`) that depends on `lisp-harness`
+`ailh-llm` (package `ailh.llm`) that depends on `ailh`
 for context and diagnostics. Model messages, token usage, completion requests,
 completion responses, and stream events as validated CLOS value objects.
 Expose generic functions `provider-complete` and `provider-stream` on
@@ -499,7 +499,7 @@ later enforce permissions, approvals, and filesystem/process boundaries. Mixing
 executable handlers into definitions would make policy insertion brittle and
 couple schemas to implementation details.
 
-**Decision:** Introduce a separate `lisp-harness-tools` system (below LLM and
+**Decision:** Introduce a separate `ailh-tools` system (below LLM and
 agent) with:
 
 - `<tool-call>` for model-requested invocations (id, symbol name, arguments
@@ -533,7 +533,7 @@ propagate to the caller (the agent loop converts them to observations).
 explicit bounds, deterministic testability, and separation from persistent
 session state (M5).
 
-**Decision:** Introduce a separate `lisp-harness-agent` system depending on
+**Decision:** Introduce a separate `ailh-agent` system depending on
 kernel, tools, and LLM. An `<agent>` owns its context, provider id, model,
 `<conversation>`, tool registry/executor, `<agent-trace>`, turn budget
 (`max-turns`, default 8), request options (temperature/max-tokens), and
@@ -674,7 +674,7 @@ policy.
 
 **Decision:**
 
-- Provide boundary helpers in `lisp-harness-tools` that read the active
+- Provide boundary helpers in `ailh-tools` that read the active
   permission from `<tool-execution-context>` and signal
   `tool-permission-denied` with operation, target, reason, and tool id.
 - Filesystem authorization (`authorize-tool-path`):
@@ -728,7 +728,7 @@ mutable state.
 
 **Decision:**
 
-- Introduce a separate `lisp-harness-session` system above the agent runtime
+- Introduce a separate `ailh-session` system above the agent runtime
   (`kernel ← tools ← llm ← agent ← session`), depending on agent, LLM, tools,
   and kernel.
 - Model `<session>` as an immutable snapshot with a validated safe string id
@@ -821,7 +821,7 @@ dependencies or allowing untrusted descriptor content to execute code.
 
 **Decision:**
 
-- Add `lisp-harness-orchestration` above the agent runtime and model `<skill>`
+- Add `ailh-orchestration` above the agent runtime and model `<skill>`
   with non-nil symbol id, non-empty name/instructions, description, keyword
   symbols, and metadata plist. Provide an insertion-ordered `<skill-registry>`
   with duplicate/unknown conditions and context installation helpers.
@@ -937,7 +937,7 @@ objects are awkward to marshal and unsafe to assume.
 
 **Decision:**
 
-- Add `lisp-harness-control` above kernel, tools, LLM, agent, and session,
+- Add `ailh-control` above kernel, tools, LLM, agent, and session,
   providing an explicit `<control-plane>` with insertion-ordered registries for
   kernels, agents, and session stores. Registration validates ids (non-nil
   symbol or non-empty string) and object types; duplicates/unknown entries
@@ -984,7 +984,7 @@ configuration untouched.
 - Abstract evaluation through `lisp-harness--eval`, which uses
   `lisp-harness-eval-function` when set, else `sly-eval` when available, else
   `slime-eval`, else signals `user-error`. Commands build quoted Lisp forms
-  calling `lisp-harness.control:render-*` and display formatted results in
+  calling `ailh.control:render-*` and display formatted results in
   fixed named buffers; empty interactive prompts pass NIL to select first
   entries.
 - Store each buffer's refresh closure in a buffer-local variable and set
@@ -1031,7 +1031,7 @@ ambiguous.
   attached to an agent; standalone instances retain local storage. Manual trace
   additions translate to events, and event-backed traces are not cleared.
 - Keep events and complete logs safely serializable as S-expressions in
-  `lisp-harness-session` (conditions become `session-replayed-condition`).
+  `ailh-session` (conditions become `session-replayed-condition`).
 - Provide `session-log-recover` to close unmatched tools/steps/turns with
   `:unknown` outcomes and closer events instead of re-executing side effects.
 
@@ -1178,7 +1178,7 @@ untrusted model interactions as serializable data.
   optional provider fixture, with deterministic encode/write/save/load/refresh
   and replay helpers.
 - Add `<recording-provider>` and `<replay-provider>` (and stream wrappers) in
-  `lisp-harness-llm`. Recording serializes requests, complete responses,
+  `ailh-llm`. Recording serializes requests, complete responses,
   errors, and stream events as datums; replay matches request datums exactly
   and reconstructs responses, errors, or stream events through the standard
   provider protocol.
@@ -1567,7 +1567,7 @@ with the M12 stream protocol without adding global state.
 
 **Decision:**
 
-- Add a separate `lisp-harness-providers` system depending on kernel/tools/llm
+- Add a separate `ailh-providers` system depending on kernel/tools/llm
   (not agent) containing concrete adapters, transport, JSON codec, credential
   resolution, capabilities, and declarative config/factory.
 - Model credentials as `<credential-reference>` objects
@@ -1621,7 +1621,7 @@ mock coverage and opt-in live verification.
 
 - Implement `<deepseek-provider>` and `<openai-compatible-provider>` as
   protocol-specific subclasses of a shared `<http-llm-provider>` in
-  `lisp-harness-providers`. Shared code handles validation, headers/attribution,
+  `ailh-providers`. Shared code handles validation, headers/attribution,
   timeouts, credential resolution, error mapping/redaction, model capabilities,
   diagnostics, and declarative config; subclasses own request encoding, response
   decoding, SSE event translation, and wire tool schema conversion.
@@ -2022,7 +2022,7 @@ inspection forms.
 
 **Decision:** Add `lisp-harness-protocol-transport-function`; when set, Emacs
 commands send protocol request plists and validate `:ok`/`:error` responses.
-When nil, the default bridge evaluates `lisp-harness.control:control-default-call`
+When nil, the default bridge evaluates `ailh.control:control-default-call`
 through SLY/SLIME or the existing injected evaluator. Existing kernel/plugins/
 sessions/session/agents/agent-trace commands consume protocol
 `:inspect/*`/`:session/*` methods when a transport is configured and otherwise
@@ -2048,7 +2048,7 @@ protocol transports.
 schema dumps, plugin diagnostics, and control serving without evaluating
 arbitrary profile code or embedding raw provider secrets.
 
-**Decision:** Add a separate `lisp-harness-cli` system depending on control,
+**Decision:** Add a separate `ailh-cli` system depending on control,
 session, and providers. `load-headless-profile` reads exactly one safe
 S-expression plist with reader eval disabled, allowed/duplicate-key validation,
 and supported keys for id, session directory, plugin directory/start, provider
@@ -2083,7 +2083,7 @@ to stderr.
 processes, protocols, and model-visible outputs are untrusted and must not bypass
 the M11 permission/approval/sandbox/audit boundaries or M10 output-size limits.
 
-**Decision:** Add a separate `lisp-harness-integrations` ASDF system with
+**Decision:** Add a separate `ailh-integrations` ASDF system with
 `<mcp-server-config>` (stdio or Streamable HTTP), `<mcp-client>`, and
 `<mcp-manager>`. Stdio uses newline-delimited JSON over an interactive SBCL
 subprocess with explicit arguments/environment and no shell; HTTP reuses the
@@ -2148,7 +2148,7 @@ workspace roots; unknown servers signal `lsp-unknown-server`.
 bounded ways to inspect durable sessions without reading internal objects or
 enabling unsafe wire data.
 
-**Decision:** Add a static error-code reference in `lisp-harness.control`
+**Decision:** Add a static error-code reference in `ailh.control`
 covering control protocol codes, provider failure kinds, and CLI exit codes,
 with lookup by code; the reference returns fresh copies so callers cannot
 mutate shared state. Extend `<control-host>` with `:session/projection`,
@@ -2175,7 +2175,7 @@ surface them with explicit flags.
 without making observability a core dependency or weakening safe serialization
 and transport policies.
 
-**Decision:** Add a separate `lisp-harness-observability` ASDF system depending
+**Decision:** Add a separate `ailh-observability` ASDF system depending
 on kernel, session, and providers. `<otlp-exporter>` validates absolute
 `http(s)` endpoints, header names/values, service/scope metadata, positive
 batch limits/timeouts, and a transport. `otlp-log-payload` encodes each event
@@ -2236,7 +2236,7 @@ with empty tool registry/executor and no context governance. Wiring capability
 knowledge directly into the kernel or CLI would violate the one-way dependency
 boundaries.
 
-**Decision:** Add `lisp-harness-runtime` as an assembly system above kernel,
+**Decision:** Add `ailh-runtime` as an assembly system above kernel,
 tools, LLM, agent, session, context, orchestration, integrations, and providers,
 with CLI depending on it. `<runtime-config>` parses and validates Profile v2
 runtime keys (workspace/instructions, additional roots, sandbox/approval/network,
@@ -2275,7 +2275,7 @@ artifact tools. Adding tools directly inside the runtime, CLI, or pipeline
 would blur definition/execution separation and bypass permission, approval,
 sandbox, spill, and audit guarantees.
 
-**Decision:** Add `lisp-harness-builtins` as a separate capability system above
+**Decision:** Add `ailh-builtins` as a separate capability system above
 tools/context/providers, depending on no CLI or control code. `make-runtime`
 calls `register-builtin-tools` with canonical workspace/additional roots, the
 runtime content store, web configuration, and optional approval/question hooks
@@ -2499,7 +2499,7 @@ Putting these operations in the kernel would couple it to providers, built-in
 tools, and distribution policy; silently merging configuration or hiding
 plugin failures would weaken the existing safety and isolation boundaries.
 
-**Decision:** Keep operational UX in a new `lisp-harness-management` system and
+**Decision:** Keep operational UX in a new `ailh-management` system and
 runtime/CLI seams:
 
 - Compose profiles as ordered safe layers in `src/management/profile.lisp`:
@@ -2562,7 +2562,7 @@ session store, or tool pipeline in each protocol would duplicate behavior and
 weaken replay/approval/security boundaries; adding protocol details to the
 kernel would violate kernel isolation.
 
-**Decision:** Add a new `lisp-harness-protocols` system as a translation layer:
+**Decision:** Add a new `ailh-protocols` system as a translation layer:
 
 - Implement a strict line-delimited JSON-RPC 2.0 codec, standard error mapping,
   a minimal client, and JSON/control wire conversion in `src/protocols/`; open
@@ -2597,7 +2597,7 @@ kernel would violate kernel isolation.
   runs, and approve/deny high-risk tools through the same control host and
   tool/permission pipeline as CLI/TUI/Emacs, without kernel changes.
 - Adapters are independently testable with deterministic fake providers and
-  prebuilt stdio request/response streams (`:lisp-harness.protocols.m25`).
+  prebuilt stdio request/response streams (`:ailh.protocols.m25`).
 - Limits are explicit: stdio-only/local-trust, no optional Web Remote HTTP/SSE/
   websocket adapter yet, text-only ACP prompt content, no ACP-managed MCP
   servers or question mapping, `cwd` does not override profile workspace, and
@@ -2618,7 +2618,7 @@ changing historical request digests for existing text-only conversations.
 **Decision:** Add a bounded attachment layer and extend the existing content
 model rather than creating a separate media subsystem:
 
-- Add `lisp-harness-attachments` (`src/attachments/`) with base64/digest
+- Add `ailh-attachments` (`src/attachments/`) with base64/digest
   helpers, PNG/JPEG/GIF/WebP media sniffing, immutable `<attachment>` records
   (`att-<fnv1a64>` ids, `attachment://id` locators), and a bounded
   `<attachment-store>` (memory or file-backed `.bytes`/`.meta` safe files;
@@ -2681,7 +2681,7 @@ core must remain kernel-neutral and fail closed without them.
 **Decision:** Implement advanced execution as a runtime-owned service bundle
 plus built-in tools over the existing pipeline:
 
-- Add `lisp-harness-execution-adapters` (`src/execution-adapters/`) with validated
+- Add `ailh-execution-adapters` (`src/execution-adapters/`) with validated
   `<terminal-config>`, `<run-code-config>`, and `<worktree-config>`, executable
   discovery, and `<advanced-execution>` facade. No kernel changes are required;
   profiles configure `:terminal`, `:run-code`, and `:worktrees` and runtime
@@ -2727,7 +2727,7 @@ plus built-in tools over the existing pipeline:
   available to agents/control/CLI through standard tools with permission,
   approval, sandbox, audit, timeout/cancellation, and spill projection applied.
 - Everything is independently testable with fake adapters, temporary git repos,
-  and deterministic shell/Lisp scripts (`:lisp-harness.execution.adapters.m25`).
+  and deterministic shell/Lisp scripts (`:ailh.execution.adapters.m25`).
 - Limits are explicit: terminals capture text without emulation and are shared
   per runtime; PTY is SBCL/POSIX-only; `run_code` has no live tool bridge and
   depends on configured external interpreters; browser/computer-use adapters
@@ -2749,7 +2749,7 @@ path, or M17–M25.3 behavior.
 
 **Decision:**
 
-- Keep all M25.4 code in `lisp-harness-integrations` (`mcp-auth.lisp`,
+- Keep all M25.4 code in `ailh-integrations` (`mcp-auth.lisp`,
   `mcp-client.lisp`, `mcp-manager.lisp`, `lsp-client.lisp`, `lsp-edit.lisp`,
   `lsp-manager.lisp`) with runtime/profile wiring only for configuration,
   provider-backed sampling, diagnostics, and reload cleanup.
@@ -2858,7 +2858,7 @@ M19–M25.4 behavior.
   snapshot/follow/approvals/questions/request with safe `--params-file`) and maps
   remote codes to existing exit codes. No TLS, multi-user auth, or non-loopback
   server binding is introduced.
-- Extend `lisp-harness-observability` with `telemetry.lisp` building
+- Extend `ailh-observability` with `telemetry.lisp` building
   deterministic OTLP JSON traces (turn spans with child model/tool step spans,
   stable synthetic IDs, parent ids, status, token attributes, timestamp-function
   or sequence-derived times) and cumulative metrics (session event/turn/step/
@@ -2877,7 +2877,7 @@ M19–M25.4 behavior.
   session traces/metrics alongside logs.
 - Everything is independently testable with fake capability providers,
   deterministic socket servers, and in-memory/mock transports
-  (`:lisp-harness.ecosystem.m25`).
+  (`:ailh.ecosystem.m25`).
 - Limits remain explicit: routing is sequential/non-nested and capability checks
   are advisory; streaming fallback covers setup only; remote clients are
   single-user loopback/tunneled without TLS/multi-user auth; OTLP traces cover
@@ -2890,41 +2890,41 @@ M19–M25.4 behavior.
 **Context:** RFC-0002 requires the Model Gateway and provider adapters to stay
 independent of the Tool Runtime. The existing implementation defined
 `<tool-call>`, `<tool-parameter>`, and `<tool-definition>` in
-`lisp-harness-tools`, while `lisp-harness-llm` and `lisp-harness-providers`
+`ailh-tools`, while `ailh-llm` and `ailh-providers`
 imported those symbols from tools, creating a `llm -> tools` (and
 `providers -> tools`) compile-time dependency.
 
 **Decision:**
 
-- Add `lisp-harness-ir` (`src/ir/`) as the shared provider-independent model/tool
+- Add `ailh-ir` (`src/ir/`) as the shared provider-independent model/tool
   intermediate representation. It owns tool-call, tool-parameter, tool-definition
   classes/constructors/accessors plus the base `tool-error`,
   `invalid-tool-call`, `invalid-tool-parameter`, and
   `invalid-tool-definition` conditions.
-- Keep execution-specific types and validation in `lisp-harness-tools`;
-  `lisp-harness.tools` imports and re-exports the moved IR symbols so existing
+- Keep execution-specific types and validation in `ailh-tools`;
+  `ailh.tools` imports and re-exports the moved IR symbols so existing
   callers and public package contracts remain compatible.
-- Make `lisp-harness-llm` and `lisp-harness-providers` depend on
-  `lisp-harness-ir` instead of `lisp-harness-tools`; update the architecture
+- Make `ailh-llm` and `ailh-providers` depend on
+  `ailh-ir` instead of `ailh-tools`; update the architecture
   dependency test to assert the direct system graph.
 
 **Consequences:**
 
 - Model Gateway and concrete providers no longer depend on tool execution or
   sandbox/permission code; the dependency graph is strictly one-way.
-- Existing packages and tests using `lisp-harness.tools` symbols continue to
+- Existing packages and tests using `ailh.tools` symbols continue to
   work through re-exports; future shared model IR moves (messages/content blocks)
   can follow the same compatibility pattern.
 - The shared IR remains deliberately small and free of kernel-agent/session
-  coupling; tool execution semantics stay in `lisp-harness-tools`.
+  coupling; tool execution semantics stay in `ailh-tools`.
 
 ## ADR-0080: Shared JSON codec/conversion and transport/RPC/HTTP/process foundation
 
 **Status:** Accepted (M27)
 
 **Context:** The M26 gap analysis found JSON parsing/encoding in
-`lisp-harness-providers`, JSON value/schema conversion duplicated in
-`lisp-harness-integrations` and `lisp-harness-protocols`, generic JSON-RPC
+`ailh-providers`, JSON value/schema conversion duplicated in
+`ailh-integrations` and `ailh-protocols`, generic JSON-RPC
 message/client logic in protocols, line and Content-Length framing in
 integrations, and separate curl invocation/escaping/termination code in
 providers and builtins. RFC-0002 and RFC-0003 require provider adapters to use
@@ -2933,15 +2933,15 @@ require shared, bounded runtime infrastructure.
 
 **Decision:**
 
-- Add `lisp-harness-json` (`src/json/`) as the shared low-level JSON system. It
+- Add `ailh-json` (`src/json/`) as the shared low-level JSON system. It
   owns the `<json-object>`/`<json-array>` model, parser/encoder, key/value
   conversion, schema normalization, and bounded JSON Schema subset validation
   with `json-error`/`invalid-json`/`json-schema-error` conditions derived from
   `harness-error`. Providers, protocols, integrations, builtins, CLI, and
   observability import JSON symbols from this system; providers re-export the
   former public compatibility symbols.
-- Add `lisp-harness-transport` (`src/transport/`) depending only on
-  `lisp-harness` and `lisp-harness-json`. It owns JSON-RPC 2.0 conditions,
+- Add `ailh-transport` (`src/transport/`) depending only on
+  `ailh` and `ailh-json`. It owns JSON-RPC 2.0 conditions,
   message parsing/building, wire conversion, line-delimited message
   read/write, and the minimal JSON-RPC client; line and Content-Length framing;
   `<transport-process>` launch/framing/close with deadline, cancellation
@@ -2994,7 +2994,7 @@ assembly, and effective diagnostics to derive from one schema.
 
 **Decision:**
 
-- Add `lisp-harness-config` (`src/config/`) depending only on the kernel. It
+- Add `ailh-config` (`src/config/`) depending only on the kernel. It
   provides `<config-field>`, `<config-domain>`, `<config-schema-registry>`,
   domain registration with `:extends` inheritance, field metadata (key, type,
   type label, default/supplied-p, description, required/secret/
@@ -3065,7 +3065,7 @@ preserving readability of older session logs.
 
 **Decision:**
 
-- Add the standalone `lisp-harness-platform` system (`src/platform/`, no ASDF
+- Add the standalone `ailh-platform` system (`src/platform/`, no ASDF
   dependencies) as the lowest-level runtime abstraction. It defines
   `<clock>`/deadline/sleeper protocol, thread-safe cancellation tokens,
   priority-independent locks and atomics, `<platform-scheduler>` workers with a
@@ -3078,7 +3078,7 @@ preserving readability of older session logs.
   forms. HTTP/control socket syscalls remain implementation-specific, but
   locks, workers, timeouts, deadlines, sleeps, process signaling, and file sync
   go through platform primitives.
-- Add `lisp-harness-event-registry` (`src/event-registry/`) for declarative
+- Add `ailh-event-registry` (`src/event-registry/`) for declarative
   event type descriptors with keyword type, current version, optional class
   metadata, encoder/decoder functions, ordered upcasters, and metadata plists.
   Decoding defaults missing envelope versions to 1, rejects future or invalid
@@ -3094,8 +3094,8 @@ preserving readability of older session logs.
   projections, agent model-message projection, observability summary/metrics/
   span mappings, control live-hook mappings, and CLI NDJSON envelopes are
   registered handlers instead of manual per-type branches.
-- Tests add `:lisp-harness.platform` deterministic clock/deadline/sleeper/scheduler/
-  lock/atomic/cancellation/native-worker coverage, `:lisp-harness.event.registry`
+- Tests add `:ailh.platform` deterministic clock/deadline/sleeper/scheduler/
+  lock/atomic/cancellation/native-worker coverage, `:ailh.event.registry`
   descriptor/upcaster/dispatch/override coverage, and architecture checks that
   platform is dependency-free and core source outside `src/platform/` contains
   no `sb-thread`, `sb-posix`, `sb-ext:with-timeout`, `get-internal-real-time`,
@@ -3134,7 +3134,7 @@ boundary.
 
 **Decision:**
 
-- Introduce the `lisp-harness-services` system under `src/services/`. Move the
+- Introduce the `ailh-services` system under `src/services/`. Move the
   safe headless profile loader and CLI attachment policy there (CLI imports and
   re-exports the same symbols so existing package APIs remain compatible). Add
   `<application-service>` with component objects for session, agent,
@@ -3185,8 +3185,8 @@ boundary.
 **Status:** Accepted (M31)
 
 **Context:** Model invocation logic, retry/fallback behavior, capability
-metadata, and provider introspection were split between `lisp-harness-llm` and
-`lisp-harness-providers`, with routing configuration compiled into the provider
+metadata, and provider introspection were split between `ailh-llm` and
+`ailh-providers`, with routing configuration compiled into the provider
 package. Requests lacked a structured lifecycle/accounting object, cost/token
 attribution was only available through ad-hoc provider details, and trace/span/
 correlation context could not flow from agents through tools, MCP/LSP, execution,
@@ -3196,7 +3196,7 @@ to the session-log format.
 
 **Decision:**
 
-- Add the standalone `lisp-harness-telemetry` system (`src/telemetry/`) before
+- Add the standalone `ailh-telemetry` system (`src/telemetry/`) before
   `llm` and other runtime subsystems. It provides validated
   `<telemetry-context>` correlation IDs with child/override propagation,
   `<telemetry-span>`/`<telemetry-metric>`/`<telemetry-log>` records, a
@@ -3207,12 +3207,12 @@ to the session-log format.
   depends only on the main system and platform so it cannot create cycles with
   llm, tools, agent, session, or providers.
 - Move model capability metadata, provider introspection generics, and
-  routing/fallback policy from `lisp-harness-providers` into `lisp-harness-llm`
+  routing/fallback policy from `ailh-providers` into `ailh-llm`
   (`src/llm/model-capability.lisp`, `src/llm/routing.lisp`); providers import
   and re-export the same symbols for compatibility, keeping concrete HTTP/SSE
   adapters thin.
 - Introduce `<model-gateway>` and `<model-request-context>` in
-  `lisp-harness-llm` with normalized ordered middleware (`<model-middleware>`,
+  `ailh-llm` with normalized ordered middleware (`<model-middleware>`,
   function adapters), default request-deadline validation, token budgets, and
   telemetry metadata middleware. Gateway completion/streaming resolves the
   provider, validates advisory model capabilities (feature support, context
@@ -3237,9 +3237,9 @@ to the session-log format.
   `src/observability/telemetry-bridge.lisp` adds an
   `<otlp-telemetry-exporter>` implementing the generic telemetry exporter
   protocol over the shared HTTP transport for collected spans, metrics, and
-  logs. Observability gains only a `lisp-harness-telemetry` dependency; no
+  logs. Observability gains only a `ailh-telemetry` dependency; no
   provider transport dependency is added.
-- Add `:lisp-harness.m31` (272 checks) covering telemetry context/collector/
+- Add `:ailh.m31` (272 checks) covering telemetry context/collector/
   exporter behavior, gateway middleware/lifecycle/capability/budget/retry/
   fallback/accounting/pricing/streaming, agent/session/tool/MCP/LSP/execution
   propagation, runtime gateway installation, and the optional OTLP bridge, plus
@@ -3277,7 +3277,7 @@ would have required duplicating policy and lifecycle logic.
 
 **Decision:**
 
-- Add `lisp-harness-security` before `tools`/`execution` and depending only on
+- Add `ailh-security` before `tools`/`execution` and depending only on
   the main system and platform. It provides `<security-principal>`,
   `<security-request>`, `<policy-decision>` (`:allow`, `:deny`,
   `:require-approval`, `:allow-with-constraints` with reason, matched rules,
@@ -3287,7 +3287,7 @@ would have required duplicating policy and lifecycle logic.
   matched rules/obligations; `combine-policy-decisions`,
   `explain-policy-decision`, policy registration/removal/lookup, and context
   injection are public.
-- Add `lisp-harness-execution-core` depending on the main system, platform,
+- Add `ailh-execution-core` depending on the main system, platform,
   and security. It defines `<execution-profile>` (isolation levels, allowed
   operations, filesystem/network/process/resource/secret/audit policy slots and
   default profiles), `<execution-request>`, `<execution-result>`,
@@ -3299,7 +3299,7 @@ would have required duplicating policy and lifecycle logic.
   backends, selects and auto-starts them, evaluates/combines security decisions
   against the service manager (restrictive decisions fail closed), provides
   health/close lifecycle, and installs through the kernel context.
-- Add `lisp-harness-tools` dependencies on security and execution-core.
+- Add `ailh-tools` dependencies on security and execution-core.
   `<tool-executor>`/`<tool-execution-context>` carry explicit security-manager,
   security-decision, and execution-service fields; `security-policy-denied`
   subclasses `tool-permission-denied` with the decision attached. The tool
@@ -3309,7 +3309,7 @@ would have required duplicating policy and lifecycle logic.
   `authorize-tool-operation` is shared by filesystem/process/web boundaries,
   and a function-backed `:local-process` execution backend runs prepared
   processes through `run-tool-process`/`execute-with-service`.
-- Migrate `lisp-harness-execution-adapters` onto the shared service with registered
+- Migrate `ailh-execution-adapters` onto the shared service with registered
   `:terminal`, `:browser`, `:computer`, `:worktree`, and `:local-process`
   backends. Facade functions keep existing telemetry spans/metrics and public
   signatures (adding optional execution-context/security arguments where
@@ -3317,7 +3317,7 @@ would have required duplicating policy and lifecycle logic.
   Runtime creates/accepts both manager and service, passes them to execution
   and the tool executor, installs them in context, exposes their health in
   diagnostics/effective configuration, and disposes the service on close.
-- Add `:lisp-harness.m32` (250 checks) and M32 architecture boundary checks
+- Add `:ailh.m32` (250 checks) and M32 architecture boundary checks
   covering security policy model/precedence/context, execution profiles/
   requests/results/backend lifecycle/fail-closed authorization, service routing/
   health/close, tool/process/network security integration, runtime wiring and
@@ -3352,7 +3352,7 @@ explicit recovery decision or lease ownership boundary.
 
 **Decision:**
 
-- Add `lisp-harness-persistence` depending only on the main system, platform,
+- Add `ailh-persistence` depending only on the main system, platform,
   agent, and session (no control/runtime/orchestration dependency). It defines
   `<persistent-entity>`/`<persistent-record>`, `<state-repository>` with
   optimistic concurrency (`expected-version`, version transitions, filters,
@@ -3391,7 +3391,7 @@ explicit recovery decision or lease ownership boundary.
   effects are tracked for reconciliation). `run-recovery-cycle`/`recovery-status`
   expose full-cycle reports/status, and `application-service-recovery` wires
   startup recovery over the application service's session backend.
-- Add `:lisp-harness.m33` (337 checks) and M33 architecture boundary checks;
+- Add `:ailh.m33` (337 checks) and M33 architecture boundary checks;
   document the optional relational/SQLite/PostgreSQL backend plan in
   [persistence-backends.md](./persistence-backends.md) without making any
   database dependency mandatory.
@@ -3418,7 +3418,7 @@ explicit recovery decision or lease ownership boundary.
 
 **Status:** Accepted (M34)
 
-**Context:** `lisp-harness-agent` already provided an event-sourced agent loop,
+**Context:** `ailh-agent` already provided an event-sourced agent loop,
 pause-independent cancellation, hooks, and run state, while orchestration and
 runtime assembled agents directly. Agent definitions, live instances, and runs
 were not separate immutable/versioned records, runs had no manager-level
@@ -3432,10 +3432,10 @@ not replace them.
 
 **Decision:**
 
-- Extend `lisp-harness-agent` with `agent-paused`, a `pause-check` slot/setter
+- Extend `ailh-agent` with `agent-paused`, a `pause-check` slot/setter
   invoked at turn boundaries (checkpoint function receives `:pause`), run-state
   `turn-limit`, `:paused` phase, and `:initial-turn` loop/resume support.
-- Add `lisp-harness-agent-lifecycle` depending only on main, platform, IR, LLM,
+- Add `ailh-agent-lifecycle` depending only on main, platform, IR, LLM,
   agent, session, and persistence. It defines immutable/versioned
   `<agent-definition>` records with normalized content/data serialization,
   content hashes, and snapshot IDs; `<agent-registry>` definition discovery
@@ -3463,7 +3463,7 @@ not replace them.
   Management plugin store serialization, why/doctor diagnostics, and
   `plugin-store-upgrade` expose the new metadata/operations.
 - Add a runtime capability registry and `<runtime-capability-plugin>` in
-  `lisp-harness-runtime`. Capabilities are registered with versioned contracts
+  `ailh-runtime`. Capabilities are registered with versioned contracts
   and context-injected factories/values; capability plugins register on
   start, unregister on stop, and report health. `register-default-runtime-
   capabilities` provides defaults for prompt registry, content/attachment
@@ -3472,7 +3472,7 @@ not replace them.
   the registry (accepting custom registry/manager/persistence service), updates
   the build context with effective M32 security/execution objects, and exposes
   capabilities/agent-manager in effective configuration and diagnostics.
-- Add `:lisp-harness.m34` (203 checks) and M34 architecture boundary checks
+- Add `:ailh.m34` (203 checks) and M34 architecture boundary checks
   (74 checks) covering definitions/registry/middleware/scheduler, run pause/
   resume/checkpoint/recovery, plugin manifest/compatibility/lifecycle/upgrade,
   and runtime capability provider registration/wiring.
@@ -3566,7 +3566,7 @@ existing sequential workflow APIs and M23 product tool behavior compatible.
     for `workflow-version-decide` or an approval hook. Resuming rejects a
     workflow whose version/hash differs from the pinned run definition
     (`workflow-version-mismatch`).
-- Add `:lisp-harness.m35` (339 checks) and M35 architecture boundaries (107
+- Add `:ailh.m35` (339 checks) and M35 architecture boundaries (107
   checks), including orchestration dependency restrictions and module-size
   checks; existing orchestration and M23 suites remain compatible.
 
@@ -3625,7 +3625,7 @@ feedback or persist groups, blackboards, and coordination runs for recovery.
   with `:interrupted-p`/`:recoverable-p`.
 - Split built-in strategy methods into `coordination-strategies.lisp` to keep
   modules under the orchestration size boundary, and allow orchestration to
-  depend on `lisp-harness-security`.
+  depend on `ailh-security`.
 
 **Consequences:**
 
@@ -3681,7 +3681,7 @@ metadata without a backend ledger or a full capability lifecycle.
   `coordination-budget-feedback-record-execution-result`, and
   `coordinator-sync-execution-ledger`; coordinator optionally stores an
   execution ledger and exposes it in reports. Orchestration depends on
-  `lisp-harness-execution-core` for this boundary.
+  `ailh-execution-core` for this boundary.
 
 **Consequences:**
 
@@ -3829,9 +3829,9 @@ backends and the execution ledger compatible.
 
 **Status:** Accepted (module naming refactor)
 
-**Context:** `lisp-harness-agent` already held the core agent loop while
+**Context:** `ailh-agent` already held the core agent loop while
 `lisp-harness-agent-runtime` held definitions/instances/runs/manager/recovery,
-overlapping with both `agent` and the top-level `lisp-harness-runtime`.
+overlapping with both `agent` and the top-level `ailh-runtime`.
 `lisp-harness/execution-protocol` had grown to include profiles, event/service
 models, ledger, isolation plans, container/remote adapters, and execution
 service, while `lisp-harness/execution` was actually a higher-level set of
@@ -3843,18 +3843,18 @@ direction.
 - Hard-rename the modules, ASDF systems, packages, directories, and package
   context keys using the new canonical names:
   - `agent-runtime` → `agent-lifecycle` (`src/agent-lifecycle`,
-    `lisp-harness-agent-lifecycle`, `lisp-harness.agent.lifecycle`).
+    `ailh-agent-lifecycle`, `ailh.agent.lifecycle`).
   - `execution-protocol` → `execution-core` (`src/execution-core`,
-    `lisp-harness-execution-core`, `lisp-harness.execution.core`).
+    `ailh-execution-core`, `ailh.execution.core`).
   - `execution` → `execution-adapters` (`src/execution-adapters`,
-    `lisp-harness-execution-adapters`, `lisp-harness.execution.adapters`).
+    `ailh-execution-adapters`, `ailh.execution.adapters`).
 - Rename the base conditions and lifecycle helper symbols:
   `agent-lifecycle-error`, `agent-lifecycle-recovery-error`,
   `agent-lifecycle-recovery-error-reason`, `agent-lifecycle-messages-data/from-data`,
   `agent-lifecycle-build-agent/build-resume-log`, `execution-core-error`, and
   `execution-core-error-reason`. Update the execution service context key to
-  `:lisp-harness.execution.core/service` and the M25 execution suite to
-  `:lisp-harness.execution.adapters.m25`.
+  `:ailh.execution.core/service` and the M25 execution suite to
+  `:ailh.execution.adapters.m25`.
 - Do not retain package nicknames or ASDF alias systems: callers, tests, build
   scripts, coverage scripts, and documentation are migrated to the canonical
   names in the same change. Unrelated `subagent-runtime*` symbols and RFC design
@@ -3872,30 +3872,30 @@ direction.
 
 ## ADR-0094: Standardize ASDF systems and packages on RFC-aligned naming
 
-**Status:** Accepted (naming standardization)
+**Status:** Accepted (naming standardization; prefix updated by ADR-0095)
 
-**Context:** The implementation still used ASDF names such as
-`lisp-harness/execution-core` and packages such as
+**Context:** The implementation previously used slash ASDF names such as
+`lisp-harness/execution-core` and packages with hyphenated segments such as
 `lisp-harness.execution-core`, while RFC-0001/0004/0005/0006/0010 and
-RFC-0011/0014/0015/0018 consistently describe hyphenated
-`lisp-harness-<component>` ASDF systems and dot-separated package hierarchies
-such as `lisp-harness.<domain>.<subdomain>`. Slash system names and hyphenated
-package segments were inconsistent with ASDF multi-system best practice and
-made long-term system discovery/package organization less clear.
+RFC-0011/0014/0015/0018 describe hyphenated multi-system ASDF definitions and
+dot-separated package hierarchies such as `ailh.<domain>.<subdomain>`. Slash
+system names and hyphenated package segments were inconsistent with ASDF
+multi-system best practice and made long-term system discovery/package
+organization less clear.
 
 **Decision:**
 
-- Name every component system `lisp-harness-<component>` and define it in a
-  matching root-level `lisp-harness-<component>.asd` file. Keep `lisp-harness`
-  as the primary kernel system and `lisp-harness-tests` as the test system;
-  `lisp-harness.asd` loads the sibling system definitions at load time so
-  existing entry points that load the primary file continue to work.
+- Name every component system `ailh-<component>` and define it in a matching
+  root-level `ailh-<component>.asd` file. Keep `ailh` as the primary kernel
+  system and `ailh-tests` as the test system; `ailh.asd` loads the sibling
+  system definitions at load time so existing entry points that load the
+  primary file continue to work.
 - Rename component packages to dot-separated hierarchy without hyphen
-  segments: `lisp-harness.event.registry`,
-  `lisp-harness.execution.core`, `lisp-harness.execution.adapters`,
-  `lisp-harness.agent.lifecycle`, and `lisp-harness.llm.providers`. One package
-  remains mapped to one system; future RFC-level subpackages can be introduced
-  incrementally behind these stable package families.
+  segments: `ailh.event.registry`, `ailh.execution.core`,
+  `ailh.execution.adapters`, `ailh.agent.lifecycle`, and
+  `ailh.llm.providers`. One package remains mapped to one system; future
+  RFC-level subpackages can be introduced incrementally behind these stable
+  package families.
 - Apply a hard switch without aliases/nicknames, update all imports, ASDF
   dependencies, scripts, tests, plugin manifests, and documentation, and add
   architecture tests that reject slash system names, legacy package names, and
@@ -3911,3 +3911,55 @@ made long-term system discovery/package organization less clear.
 - The change has no runtime behavioral impact; callers using the old
   slash-subsystem names or hyphenated package names must migrate to the new
   canonical names.
+
+## ADR-0095: Adopt `ailh` as the canonical system and package prefix
+
+**Status:** Accepted (naming standardization)
+
+**Context:** ADR-0094 established hyphenated per-component ASDF systems and
+dot-separated package hierarchies, but repeated the product's long name in
+every system (`lisp-harness-<component>`) and package (`lisp-harness.*`).
+Common Lisp ecosystem practice favors short, stable, unambiguous prefixes for
+ASDF systems and package nicknames; repeating the full product name makes
+dependencies noisy and harder to distinguish from product/CLI identifiers. The
+project's abbreviated identity is `ailh` (AI Lisp Harness).
+
+**Decision:**
+
+- Rename the primary kernel system `lisp-harness` → `ailh`, the test system
+  `lisp-harness-tests` → `ailh-tests`, and every component system
+  `lisp-harness-<component>` → `ailh-<component>`, along with matching root
+  `.asd` files. `ailh.asd` retains the sibling-definition loader.
+- Rename packages `lisp-harness.*` → `ailh.*`, preserving the dot hierarchy
+  and one-package-per-system mapping (for example `ailh.kernel`,
+  `ailh.event.registry`, `ailh.execution.core`, `ailh.agent.lifecycle`,
+  `ailh.llm.providers`, and `ailh.plugin.example`). Script/helper packages use
+  dot-separated `ailh.*` names: `ailh.benchmark`, `ailh.docs.check`,
+  `ailh.live.acceptance`, `ailh.market.mcp.health`, and `ailh.tests.mock`.
+- Rename FiveAM suite keywords `:lisp-harness*` → `:ailh*`, package context
+  keys, and plugin manifest `:system`/factory strings.
+- Apply a hard switch without ASDF alias systems or package nicknames: update
+  systems, dependencies, scripts, tests, manifests, and active documentation,
+  and extend the architecture convention test to reject legacy
+  `lisp-harness*` system/package names and verify each system has a matching
+  `.asd` filename.
+- Preserve identifiers that are not system/package names: the CLI wrapper
+  `scripts/lisp-harness`, Emacs package `emacs/lisp-harness.el` and
+  `lisp-harness-*` commands/mode, config directories (`~/.lisp-harness`,
+  `.lisp-harness`), session/control wire tags (`:lisp-harness-session`,
+  `:lisp-harness-session-fixture`, `:lisp-harness-control`), JSON/transcript and
+  OTLP schema names (`lisp-harness.run.event`, `lisp-harness.session.*`),
+  MCP/LSP/ACP/SDK client/server names, OTLP service/scope names, User-Agent,
+  telemetry fallback session id, release archive/manifest names,
+  `lisp-harness-runtime-info`, and RFC design documents under `docs/rfcs/`.
+
+**Consequences:**
+
+- System and package names are shorter and uniform; every `ailh-*` system is
+  defined in its own `ailh-*.asd` file and maps to one package under `ailh.*`.
+- External callers using `lisp-harness*` system/package names must migrate to
+  the `ailh` names. Runtime/CLI/Emacs/session-format compatibility is
+  unaffected.
+- Historical release notes and RFC design documents may mention the previous
+  names; the current implementation, scripts, plugin manifest, and active
+  documentation use `ailh`.

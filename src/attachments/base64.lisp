@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.attachments)
+(in-package #:ailh.attachments)
 
 ;;; Base64 and deterministic content digest helpers
 

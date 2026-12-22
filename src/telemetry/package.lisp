@@ -1,8 +1,8 @@
-(defpackage #:lisp-harness.telemetry
+(defpackage #:ailh.telemetry
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:platform-now
                 #:platform-universal-time
                 #:make-lock

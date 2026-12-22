@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.integrations)
+(in-package #:ailh.integrations)
 
 (defun %mcp-ensure-initialized (client)
   (unless (%mcp-client-initialized-p-slot client)

@@ -1,6 +1,6 @@
-(defpackage #:lisp-harness.services
+(defpackage #:ailh.services
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:make-context
                 #:make-kernel
@@ -13,20 +13,20 @@
                 #:catalog-descriptors
                 #:catalog-load-plugin
                 #:plugin-descriptor-id)
-  (:import-from #:lisp-harness.config
+  (:import-from #:ailh.config
                 #:validate-config-plist
                 #:default-config-schema-registry)
-  (:import-from #:lisp-harness.llm
+  (:import-from #:ailh.llm
                 #:make-completion-request
                 #:context-provider-registry
                 #:provider-registry-find
                 #:provider-registry-missing)
-  (:import-from #:lisp-harness.llm.providers
+  (:import-from #:ailh.llm.providers
                 #:install-provider-from-config
                 #:install-model-routes-from-config
                 #:<routing-provider>
                 #:routing-provider-default-model)
-  (:import-from #:lisp-harness.session
+  (:import-from #:ailh.session
                 #:<session-backend>
                 #:make-memory-session-backend
                 #:make-file-session-backend
@@ -40,12 +40,12 @@
                 #:session-handle-log
                 #:session-handle-generation
                 #:session-handle-metadata)
-  (:import-from #:lisp-harness.context
+  (:import-from #:ailh.context
                 #:make-token-meter-for-model
                 #:token-meter-budget
                 #:estimate-request-tokens
                 #:context-budget-pressure)
-  (:import-from #:lisp-harness.attachments
+  (:import-from #:ailh.attachments
                 #:<attachment-store>
                 #:attachment-error
                 #:attachment-id
@@ -57,13 +57,13 @@
                 #:attachment-store-ingest-file
                 #:attachment->image-block
                 #:attachment->file-block)
-  (:import-from #:lisp-harness.observability
+  (:import-from #:ailh.observability
                 #:make-otlp-exporter
                 #:otlp-export-session-handle
                 #:otlp-export-session-handle-traces
                 #:otlp-export-session-handle-metrics
                 #:session-telemetry-summary)
-  (:import-from #:lisp-harness.management
+  (:import-from #:ailh.management
                 #:invalid-management-profile
                 #:management-error
                 #:management-error-reason
@@ -113,7 +113,7 @@
                 #:runtime-reload-all
                 #:format-health-report
                 #:format-plugin-report)
-  (:import-from #:lisp-harness.runtime
+  (:import-from #:ailh.runtime
                 #:<runtime>
                 #:<runtime-config>
                 #:make-runtime
@@ -142,7 +142,7 @@
                 #:runtime-error
                 #:invalid-runtime-config
                 #:runtime-error-reason)
-  (:import-from #:lisp-harness.orchestration
+  (:import-from #:ailh.orchestration
                 #:session-goal
                 #:set-session-goal
                 #:continue-session-goal
@@ -159,14 +159,14 @@
                 #:job-manager-find
                 #:job-manager-run-job
                 #:job-status)
-  (:import-from #:lisp-harness.persistence
+  (:import-from #:ailh.persistence
                 #:make-recovery-manager
                 #:initialize-recovery-manager
                 #:run-recovery-cycle
                 #:recovery-status
                 #:make-recovery-policy
                 #:default-recovery-policy)
-  (:import-from #:lisp-harness.control
+  (:import-from #:ailh.control
                 #:<control-plane>
                 #:make-control-plane
                 #:control-kernel-register

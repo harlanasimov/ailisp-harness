@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.management)
+(in-package #:ailh.management)
 
 ;;; Layered profile composition: shipped defaults, composition, profiles, patches
 
@@ -396,7 +396,7 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
   "Return a safe schema report derived from the shared configuration registry."
   (let ((registry (default-config-schema-registry)))
     (list
-     :schema-version (lisp-harness.config:config-schema-version)
+     :schema-version (ailh.config:config-schema-version)
      :profile
      (append (config-schema-domain-plists registry :profile-management)
              (config-schema-domain-plists registry :profile-control))

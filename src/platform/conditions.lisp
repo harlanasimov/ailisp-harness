@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.platform)
+(in-package #:ailh.platform)
 
 (define-condition platform-error (error)
   ((reason :initarg :reason

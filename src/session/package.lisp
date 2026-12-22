@@ -1,11 +1,11 @@
-(defpackage #:lisp-harness.session
+(defpackage #:ailh.session
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:<context>
                 #:context-get
                 #:context-set)
-  (:import-from #:lisp-harness.tools
+  (:import-from #:ailh.tools
                 #:<tool-call>
                 #:make-tool-call
                 #:tool-call-id
@@ -29,7 +29,7 @@
                 #:tool-parameter-required-p
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
-  (:import-from #:lisp-harness.llm
+  (:import-from #:ailh.llm
                 #:<message>
                 #:make-message
                 #:message-role
@@ -172,7 +172,7 @@
                 #:provider-rate-limit-error
                 #:provider-rate-limit-error-retry-after
                 #:make-replay-provider)
-  (:import-from #:lisp-harness.agent
+  (:import-from #:ailh.agent
                 #:<conversation>
                 #:make-conversation
                 #:conversation-messages
@@ -355,13 +355,13 @@
                 #:session-log-conversation
                 #:session-log-recover
                 #:session-log-project-trace)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:current-platform
                 #:platform-sync-file
                 #:platform-sync-stream
                 #:platform-sync-directory
 )
-  (:import-from #:lisp-harness.event.registry
+  (:import-from #:ailh.event.registry
                 #:current-event-registry
                 #:unknown-event-type
                 #:register-event-type

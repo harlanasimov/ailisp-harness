@@ -86,7 +86,7 @@ Delivered:
   `client.lisp`).
 - Retry diagnostics through the kernel context; no hardcoded credentials.
 - New FiveAM suites for model, provider/registry/fake, and retry/timeout/error
-  mapping; `scripts/check.sh` updated to compile `lisp-harness-llm`.
+  mapping; `scripts/check.sh` updated to compile `ailh-llm`.
 
 **Acceptance verification:** `./scripts/check.sh` passes with zero compiler
 warnings and all checks passing; no concrete API credentials appear in source.
@@ -98,14 +98,14 @@ explicit separation between tool definition, registration, and execution.
 
 Delivered:
 
-- `lisp-harness-tools` system: `<tool-call>`, `<tool-parameter>`,
+- `ailh-tools` system: `<tool-call>`, `<tool-parameter>`,
   `<tool-definition>`, `validate-tool-arguments`, `<tool-registry>`,
   `<tool-execution-context>`, `<tool-executor>`, and `execute-tool-call`.
 - Definition registry and handler executor are separate; definitions contain no
   executable code and handler lookup/validation happens in the execution layer.
 - LLM model extensions: assistant tool-call metadata, tool observation
   correlation fields, request `tools` list, fake-provider `:tool-calls` scripting.
-- `lisp-harness-agent` system: `<conversation>`, `<agent>`, `<agent-run-result>`,
+- `ailh-agent` system: `<conversation>`, `<agent>`, `<agent-run-result>`,
   bounded model → tool call → observation loop with max-turn protection and
   reentrancy guard.
 - Tool failures converted to error observations with errored tool steps;
@@ -152,7 +152,7 @@ Delivered:
    string arguments, and an explicit clean environment (default `LANG=C`, no
    parent environment inheritance), prohibits shell invocation, and returns a
    `<tool-process-result>` with exit code/stdout/stderr.
-7. **Security tests** — new `:lisp-harness.tools.security` FiveAM suite covering
+7. **Security tests** — new `:ailh.tools.security` FiveAM suite covering
    declarations, approval hooks, executor enforcement/restoration, filesystem
    containment/traversal/symlinks, process allowlists/environment, and agent
    integration for denied tool steps.
@@ -194,7 +194,7 @@ Delivered:
 6. **Agent integration helpers** — `save-session-with-context`,
    `load-session-with-context`, `persist-agent-session`,
    `persist-agent-session-with-context`.
-7. **Session tests** — `:lisp-harness.session` FiveAM suite covering validation,
+7. **Session tests** — `:ailh.session` FiveAM suite covering validation,
    snapshots, summaries, memory/file round trips, malformed/eval-injection/
    traversal files, condition replay, context resolution, and replay isolation.
 
@@ -232,7 +232,7 @@ Delivered:
    enforcing `max-tool-calls` and signaling `subagent-budget-exceeded` with
    kind/limit/used/tool-id; budget exhaustion is visible in `budget-exceeded-p`
    and agent trace tool errors.
-6. **Orchestration tests** — `:lisp-harness.orchestration` FiveAM suite covering
+6. **Orchestration tests** — `:ailh.orchestration` FiveAM suite covering
    skill validation/registry/selection/loading/security/context, workflow
    definitions/templates/success/error/max-turns, subagent config/isolation/
    budgets/errors, and task orchestration.
@@ -249,7 +249,7 @@ configuration.
 
 Delivered:
 
-1. **Control plane** — `lisp-harness-control` system with `<control-plane>`
+1. **Control plane** — `ailh-control` system with `<control-plane>`
    registries for kernels, agents, and session stores, explicit/default plane
    selection, case-insensitive fallback lookup, and typed control conditions.
 2. **Slime/Slynk-friendly inspection commands** — deterministic data functions
@@ -262,7 +262,7 @@ Delivered:
    `lisp-harness-mode` buffers, refresh (`g`)/quit (`q`) bindings, SLY/SLIME or
    injected-evaluator transport, and commands for kernel, plugins, sessions,
    session details, agents, and agent traces.
-4. **Tests and checks** — Lisp `:lisp-harness.control` FiveAM suite plus Emacs
+4. **Tests and checks** — Lisp `:ailh.control` FiveAM suite plus Emacs
    ERT tests (`emacs/lisp-harness-test.el`) and `scripts/check-emacs.sh`
    performing warning-as-error byte compilation and ERT execution in a
    temporary directory; `scripts/check.sh` invokes it when Emacs is available.
@@ -469,7 +469,7 @@ Delivered:
 6. **Replay fixtures** — deterministic session fixtures and LLM recording/replay
    providers for credential-free complete/stream replay tests
    (`fixture.lisp`, `llm/recorded.lisp`).
-7. **Tests** — `:lisp-harness.session.m9` suite covering handle lifecycle,
+7. **Tests** — `:ailh.session.m9` suite covering handle lifecycle,
    writer locks, batching/checkpoints, torn-tail/crash recovery, immutable
    generations, migrations/legacy import, projections, query/search/fork,
    fixtures, and recorded provider replay.
@@ -529,7 +529,7 @@ Delivered:
    `<context-governor>` before model requests, around responses, for overflow
    recovery, and before logging tool outputs, bounded by
    `max-context-recoveries`.
-7. **Tests** — `:lisp-harness.context.governance` suite covering prompt
+7. **Tests** — `:ailh.context.governance` suite covering prompt
    snapshots/notices, workspace instruction budgets/refresh, token meter/budgets
    and anchor calibration, artifact/content-store/spill persistence,
    deterministic compaction and pruning projections, pressure compaction,
@@ -594,7 +594,7 @@ Delivered:
   fields with safe replay serialization; cooperative tool cancellation from
   agent tokens; deterministic parallel-safe tool batches controlled by
   `parallel-tool-execution-p` with buffered audit events replayed in call order.
-- New `:lisp-harness.tools.pipeline` FiveAM suite covering adversarial argument
+- New `:ailh.tools.pipeline` FiveAM suite covering adversarial argument
   immutability, denial/approval invariants, sandbox policy/backends, process
   cancellation/timeout/tree cleanup, audit replay, unknown outcomes, parallel
   scheduling, and agent cancellation integration.
@@ -654,7 +654,7 @@ Delivered:
   malformed data, context overflow/rate limit, tool-call deltas, cancel-after,
   content blocks) and lossless recording/replay of v2 events, blocks, timings,
   structured errors, and partial stream failures.
-- New `:lisp-harness.llm.stream` FiveAM suite covering the v2 model, assembler/
+- New `:ailh.llm.stream` FiveAM suite covering the v2 model, assembler/
   accumulator, adapters, cancellation/stalls, structured faults, freezing,
   recorded/replay parity, and agent streaming/retry/cancellation/session-log
   replay.
@@ -688,7 +688,7 @@ Scope:
 
 Delivered:
 
-- New `lisp-harness-providers` ASDF system (depends on kernel/tools/llm, not
+- New `ailh-providers` ASDF system (depends on kernel/tools/llm, not
   agent) with DeepSeek Messages and OpenAI-compatible chat-completions HTTP/SSE
   adapters, native v2 stream translation, and declarative config/factory.
 - Credential reference model (`<environment-credential-reference>`,
@@ -714,7 +714,7 @@ Delivered:
   attribution (`X-Title`/`HTTP-Referer`) and custom header validation,
   redacted provider diagnostics, safe `provider-config-summary` and
   `provider-credential-available-p`.
-- Mock-server FiveAM suite `:lisp-harness.llm.providers` (JSON codec, credentials/
+- Mock-server FiveAM suite `:ailh.llm.providers` (JSON codec, credentials/
   redaction, config/context selection, diagnostics, wire payloads, non-stream/
   SSE success, tool calls, rate limits/retry-after, context overflow, malformed
   and incomplete streams, idle/total timeout, cancellation, transport failures)
@@ -774,7 +774,7 @@ Delivered:
 - Control-plane M14 introspection: `kernel-config-data`,
   `kernel-config-schema-data`, `kernel-services-data`,
   `kernel-transactions-data`, and matching `render-kernel-*` renderers.
-- FiveAM suite `:lisp-harness.kernel.v2` (`tests/kernel-v2-tests.lisp`) and
+- FiveAM suite `:ailh.kernel.v2` (`tests/kernel-v2-tests.lisp`) and
   updated dynamic rollback tests covering effects/scopes, services, events,
   scoped registries/agents/subagents, plugin lifecycle disposal, transactional
   unload/replace/rollback-failure, layered config validation/precedence/startup
@@ -832,7 +832,7 @@ Delivered:
   projections/replay, cancellation tokens, synchronous approval boundaries,
   durable step/run error records, and `resume-workflow` from the projected next
   unfinished step without rerunning completed steps.
-- New FiveAM suite `:lisp-harness.orchestration.m15`
+- New FiveAM suite `:ailh.orchestration.m15`
   (`tests/orchestration-m15-tests.lisp`) covering layered priority/duplicates/
   scoped catalog/injection/invalidation/lazy loading, task DAG CAS/cycles/ready/
   replay/tools, todos/plan-mode/goals/jobs/schedules/job tools, provider
@@ -881,12 +881,12 @@ Delivered:
   buffer with cursor, event follow buffer without duplicates, approval buffer
   mode/commands and prompt flow, while existing inspection commands preserve
   legacy render-form compatibility when no transport is configured.
-- Separate `lisp-harness-cli` system: safe S-expression headless profile loader
+- Separate `ailh-cli` system: safe S-expression headless profile loader
   (plugins/providers/session directory/start/auth), one-shot `run` and
   interactive `chat`, session CRUD/query/resume, config/schema dumps,
   diagnostics, `serve` stdio server, documented exit codes (0/1/2/3/4), and
   executable `scripts/lisp-harness` wrapper.
-- New FiveAM suites `:lisp-harness.control.m16` and `:lisp-harness.cli`, new
+- New FiveAM suites `:ailh.control.m16` and `:ailh.cli`, new
   Emacs ERT protocol/approval tests, and CLI smoke checks in `scripts/check.sh`.
 
 Acceptance verification: reconnect resumes from cursor without duplicate/lost
@@ -910,7 +910,7 @@ guarded tool pipeline without bypassing permissions, audit or cancellation.
 
 Delivered:
 
-- Separate `lisp-harness-integrations` ASDF system with typed integration/MCP/
+- Separate `ailh-integrations` ASDF system with typed integration/MCP/
   LSP conditions, JSON Schema subset validation and value conversion, UTF-8 URI/
   path/config helpers, and deterministic deadline/cancellation utilities.
 - Interactive SBCL subprocess layer with explicit no-shell launches, private
@@ -935,7 +935,7 @@ Delivered:
   `:lsp_workspace_symbols`, `:lsp_diagnostics`) confined to workspace roots and
   M11 path authorization.
 - Deterministic mock SBCL MCP/LSP server and FiveAM suite
-  `:lisp-harness.integrations` (`tests/integrations-m17-tests.lisp`) covering
+  `:ailh.integrations` (`tests/integrations-m17-tests.lisp`) covering
   stdio/HTTP/SSE discovery, calls, pagination, filtering, lazy loading,
   instructions, pipeline approval/guards/observer events, path denial, unknown
   server, timeout/cancellation, malformed input, and MCP agent output spill with
@@ -985,13 +985,13 @@ Delivered:
   `diagnostics report`, and `export otlp`, with options `--with-messages`,
   `--with-trace`, `--case-sensitive`, `--endpoint`, `--header`,
   `--max-records`.
-- New `lisp-harness-observability` ASDF system (`src/observability/`) with
+- New `ailh-observability` ASDF system (`src/observability/`) with
   `<otlp-exporter>`, validated OTLP/HTTP configuration, OTLP JSON log payloads
   (resource/scope/attributes/optional timestamps), bounded batching, injected
   transport or curl HTTP POST, and typed `observability-error`/
   `invalid-otlp-config`/`otlp-export-error` conditions; CLI depends on it.
 - Deterministic committed fixture `tests/fixtures/m18-session.sexp` and new
-  FiveAM suite `:lisp-harness.hardening` (`tests/m18-hardening-tests.lisp`) with
+  FiveAM suite `:ailh.hardening` (`tests/m18-hardening-tests.lisp`) with
   163 checks covering fixture load/replay/refresh byte identity,
   recorded-provider replay/rewind/exhaustion, mock provider fault matrix
   (8 error kinds + mid-stream fault), control projections/search/capabilities/
@@ -1073,7 +1073,7 @@ Tasks:
    settings, and context/prompt budgets. Keep reader eval disabled, reject
    unknown/duplicate keys, and never accept raw secrets. Update
    `docs/user-guide.md`, `config dump`, `schema dump`, and config diagnostics.
-2. **M19.2 Runtime assembly system** — add a dedicated `lisp-harness-runtime`
+2. **M19.2 Runtime assembly system** — add a dedicated `ailh-runtime`
    ASDF system above the existing kernel/tools/llm/agent/context/session/
    orchestration/control/integrations/providers systems. It builds the provider
    registry, prompt registry and workspace instruction chain, token meter/budgets,
@@ -1103,7 +1103,7 @@ Tasks:
 
 Delivered:
 
-- New `lisp-harness-runtime` ASDF system (`src/runtime/package.lisp`,
+- New `ailh-runtime` ASDF system (`src/runtime/package.lisp`,
   `conditions.lisp`, `config.lisp`, `runtime.lisp`) with `<runtime-config>`,
   `make-runtime-config`, `runtime-config-from-profile-plist`,
   `runtime-config-schema`, sanitized `runtime-config-effective-plist`,
@@ -1129,7 +1129,7 @@ Delivered:
 - CLI `config dump`/`schema dump`/`diagnostics` include effective runtime
   config, runtime schema, and live runtime diagnostics; `headless-profile-
   runtime` is exposed and CLI-owned runtimes are closed at command teardown.
-- New FiveAM suite `:lisp-harness.runtime.m19` (`tests/runtime-m19-tests.lisp`,
+- New FiveAM suite `:ailh.runtime.m19` (`tests/runtime-m19-tests.lisp`,
   97 checks) covering config validation/schema/redaction, mock MCP tool loop,
   plugin-style tool registration through context keys, workspace instructions,
   token/compaction/spill/artifact policies, malformed MCP server isolation,
@@ -1192,7 +1192,7 @@ deterministically; all existing suites pass.
 
 M20 delivered:
 
-- `lisp-harness-builtins` system (`src/builtins/`) with `register-builtin-tools`
+- `ailh-builtins` system (`src/builtins/`) with `register-builtin-tools`
   called only by `make-runtime`: `read`, `write`, `edit`, `apply_patch`,
   `glob`, `grep`, `bash`, `web_fetch`, `web_search`, `ask_user_question`,
   `read_artifact`, with permissions/risk defaults and enable/disable filters.
@@ -1210,7 +1210,7 @@ M20 delivered:
 - Control-host question hook roundtrip for `ask_user_question` (answer,
   timeout, cancellation) and `read_artifact` retrieval from the runtime content
   store.
-- `:lisp-harness.builtins.m20` FiveAM suite (179 checks) covering FS escape/
+- `:ailh.builtins.m20` FiveAM suite (179 checks) covering FS escape/
   symlink/edit/glob/grep/spill, shell policy/timeout/cancel/metrics/audit,
   web config/policy/redirect/bounds/curl fallback/search, question roundtrip/
   timeout/cancel, built-in filtering, and deterministic quant reference over
@@ -1293,7 +1293,7 @@ M21 delivered:
   scrollback, status bar, tool cards, history/completion helpers, selectors via
   slash commands, and approval/question prompts; line-oriented streaming REPL
   remains for non-TTY/minimal terminals.
-- **M21.6 Tests:** `:lisp-harness.cli.m21` suite (139 checks) covers live event
+- **M21.6 Tests:** `:ailh.cli.m21` suite (139 checks) covers live event
   ordering/usage/tool lifecycle, cancellation, approvals allow/deny/timeout,
   non-interactive fail-safe, permission/add-dir enforcement, slash-command
   persistence and `/resume`, registry extension, and TUI snapshots/completion.
@@ -1376,7 +1376,7 @@ M22 delivered:
   rejection, deduplication), annotated prompt blocks, `attachment.ingested`
   events, and deterministic hidden-filtered `@` completion wired into TUI
   completion helpers.
-- **Tests:** `:lisp-harness.cli.m22` (133 checks) covers NDJSON
+- **Tests:** `:ailh.cli.m22` (133 checks) covers NDJSON
   streaming/stdin/errors, session-id resume/replay, fork/export/update/picker,
   context/model/slash visibility, reasoning-effort/config validation, control
   methods/agent context, and attachment bounds/completion/events.
@@ -1453,7 +1453,7 @@ M23 delivered:
   projections/detail, adds orchestration report to snapshot/capabilities/
   methods, emits `:orchestration.updated` NDJSON/control events, and TUI status
   renders plan/goal/todos/tasks/jobs/workflows/subagents. New FiveAM suite
-  `:lisp-harness.orchestration.m23` (238 checks) covers the acceptance flow and
+  `:ailh.orchestration.m23` (238 checks) covers the acceptance flow and
   durable replay end to end.
 
 M23 completion verification: `./scripts/check.sh` passes with zero compiler
@@ -1504,7 +1504,7 @@ checks pass reproducibly.
 
 M24 delivered:
 
-- **M24.1 Layered profiles/compositions/patches:** new `lisp-harness-management`
+- **M24.1 Layered profiles/compositions/patches:** new `ailh-management`
   system composes ordered safe layers (shipped defaults, `headless`/`tui`/`serve`
   compositions, `:extends` profile chains, profile `:patches`, repeatable CLI
   `--patch` overlays) with provenance priorities, `:context`/`:web` deep merge,
@@ -1535,7 +1535,7 @@ M24 delivered:
   `scripts/build-release.sh` derives release metadata from
   `src/kernel/version.lisp` (M24); installation/upgrade/profile/plugin notes and
   limitations documented in README/user guide.
-- New FiveAM suite `:lisp-harness.management.m24` (200 checks) covers layered
+- New FiveAM suite `:ailh.management.m24` (200 checks) covers layered
   composition/patches/compositions/dumps/schema, bundle gating/reporting, plugin
   store/CLI/reload/restart, mock MCP/LSP/skill reload, health/degraded reports,
   and diagnostics/JSON output.
@@ -1585,7 +1585,7 @@ M25 leaves M19–M24 functional and tested.
 
 M25.1 delivered:
 
-- **JSON-RPC 2.0 foundation:** new `lisp-harness-protocols` system with safe
+- **JSON-RPC 2.0 foundation:** new `ailh-protocols` system with safe
   JSON/control wire conversion (`json->protocol-data`, `protocol-data->json`),
   JSON-RPC request/notification/response codec, standard error mapping
   (`-32700`/`-32600`/`-32601`/`-32602`/`-32603` plus control-code mapping to
@@ -1609,7 +1609,7 @@ M25.1 delivered:
   existing token requirement; ACP/SDK stdio are local-trust adapters using
   internal host token), optional `:streaming-p` on control `:agent/create`, and
   no changes to kernel/runtime default paths.
-- **Smoke tests:** new `:lisp-harness.protocols.m25` suite covers codec/error
+- **Smoke tests:** new `:ailh.protocols.m25` suite covers codec/error
   mapping/minimal client, SDK endpoint and `serve sdk` CLI, ACP initialize/
   session/prompt streaming/load replay/errors, cancellation, approval bridging,
   and `serve acp` CLI against the deterministic runtime provider/MCP test
@@ -1617,7 +1617,7 @@ M25.1 delivered:
 
 M25.1 completion verification: `./scripts/check.sh` passes with zero compiler
 warnings, 5352 FiveAM checks (5350 passed, 2 opt-in live-provider skips, 0
-failures; `:lisp-harness.protocols.m25` adds 78 checks), 6 Emacs ERT tests,
+failures; `:ailh.protocols.m25` adds 78 checks), 6 Emacs ERT tests,
 CLI smoke checks, benchmark gate, coverage gate, and reproducible
 release/executable smoke checks. Known M25.1 limits:
 stdio-only local-trust adapters; optional Web Remote API is not implemented;
@@ -1628,7 +1628,7 @@ has no HTTP/TLS transport or per-call authorization beyond the internal token.
 
 M25.2 delivered:
 
-- **Attachment subsystem (`src/attachments/`):** new `lisp-harness-attachments`
+- **Attachment subsystem (`src/attachments/`):** new `ailh-attachments`
   system with base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing,
   immutable `<attachment>` records (`attachment://id` locators), bounded
   memory-/file-backed `<attachment-store>` (defaults 8 files, 2 MiB/image,
@@ -1656,14 +1656,14 @@ M25.2 delivered:
   clears after the next prompt); `--attach` retains M22 UTF-8 text semantics.
   Control `:agent/prompt` accepts optional safe `:content-blocks` wire plists and
   host prompt helpers accept block objects (empty prompt allowed with blocks).
-- **Tests:** new `:lisp-harness.multimodal.m25` suite (164 checks) covers
+- **Tests:** new `:ailh.multimodal.m25` suite (164 checks) covers
   base64/media sniffing, store dedup/bounds/persistence, block/model/session
   roundtrips, DeepSeek/OpenAI payloads, CLI `--image`/`--file` (run and chat),
   control content blocks, and guarded `read_image` behavior.
 
 M25.2 completion verification: `./scripts/check.sh` passes with zero compiler
 warnings, 5520 FiveAM checks (5518 passed, 2 opt-in live-provider skips, 0
-failures; `:lisp-harness.multimodal.m25` adds 164 checks), 6 Emacs ERT tests,
+failures; `:ailh.multimodal.m25` adds 164 checks), 6 Emacs ERT tests,
 CLI smoke checks, benchmark gate, coverage gate, and reproducible
 release/executable smoke checks. Known M25.2 limits: bounded local base64/file
 payloads (PNG/JPEG/GIF/WebP only, no SVG/OCR/eviction), inline `:data` duplicated
@@ -1675,7 +1675,7 @@ wire inline data is limited by the control string bound.
 
 M25.3 delivered:
 
-- **Execution system (`src/execution-adapters/`):** new `lisp-harness-execution-adapters` system
+- **Execution system (`src/execution-adapters/`):** new `ailh-execution-adapters` system
   with validated terminal/run_code/worktree configs and executable discovery,
   persistent PTY/pipe terminal manager, git worktree manager with per-agent
   active workspace state, browser/computer-use adapter protocols with fail-closed
@@ -1695,14 +1695,14 @@ M25.3 delivered:
   diagnostics/effective config, active worktree resolution for filesystem/image/
   bash/terminal/run_code tools, runtime-close cleanup, and Seatbelt `/dev/null`
   write allowance for git.
-- **Tests:** new `:lisp-harness.execution.adapters.m25` suite (173 checks) covers config/
+- **Tests:** new `:ailh.execution.adapters.m25` suite (173 checks) covers config/
   schema/wiring, terminal pipe/PTY state/bounds/policy/audit, run_code languages/
   bounds/approval/sandbox/timeout/cleanup, browser/computer adapters/network
   policy/audit, worktree lifecycle/symlink rejection/approval, and output spill.
 
 M25.3 completion verification: `./scripts/check.sh` passes with zero compiler
 warnings, 5693 FiveAM checks (5691 passed, 2 opt-in live-provider skips, 0
-failures; `:lisp-harness.execution.adapters.m25` adds 173 checks), 6 Emacs ERT tests,
+failures; `:ailh.execution.adapters.m25` adds 173 checks), 6 Emacs ERT tests,
 CLI smoke checks, benchmark gate, coverage gate, and reproducible
 release/executable smoke checks. Known M25.3 limits: terminal capture is
 text-only without emulation and shared per runtime; PTY is SBCL/POSIX-only;
@@ -1735,11 +1735,11 @@ M25.4 delivered:
   opt-in (`applied:false` default); reload removes all 14 LSP tools; diagnostics
   expose open documents; new conditions and exports.
 - **Tests:** deterministic mock MCP/LSP advanced behaviors and FiveAM suite
-  `:lisp-harness.integrations.m25` (183 checks).
+  `:ailh.integrations.m25` (183 checks).
 
 M25.4 completion verification: `./scripts/check.sh` passes with zero compiler
 warnings, 5876 FiveAM checks (5874 passed, 2 opt-in live-provider skips, 0
-failures; `:lisp-harness.integrations.m25` adds 183 checks), 6 Emacs ERT tests,
+failures; `:ailh.integrations.m25` adds 183 checks), 6 Emacs ERT tests,
 CLI smoke checks, benchmark gate, coverage gate, and reproducible
 release/executable smoke checks. Known M25.4 limits: MCP HTTP server-initiated
 callbacks fail closed; notifications are captured while reading or via
@@ -1768,11 +1768,11 @@ M25.5 delivered:
 - **OTLP traces/metrics:** deterministic trace/metric payload builders,
   `session-telemetry-summary`, trace/metric exporters with derived/explicit
   endpoints, CLI `export otlp --signal`, and docs/error-code updates.
-- **Tests:** new `:lisp-harness.ecosystem.m25` suite (287 checks).
+- **Tests:** new `:ailh.ecosystem.m25` suite (287 checks).
 
 M25.5 completion verification: `./scripts/check.sh` passes with zero compiler
 warnings, 6163 FiveAM checks (6161 passed, 2 opt-in live-provider skips, 0
-failures; `:lisp-harness.ecosystem.m25` adds 287 checks), 6 Emacs ERT tests,
+failures; `:ailh.ecosystem.m25` adds 287 checks), 6 Emacs ERT tests,
 CLI smoke checks, benchmark gate, coverage gate, and reproducible
 release/executable smoke checks. Known M25.5 limits: routing is sequential and
 non-nested, feature gating depends on advisory capability catalogs, streaming
@@ -1783,7 +1783,7 @@ without generic tool spans/protobuf/async retry.
 ## Productization wrap-up: E2E acceptance, performance/stability baseline, and user docs (complete)
 
 - **E2E acceptance:** `tests/product-acceptance-tests.lisp`
-  (`:lisp-harness.acceptance`, 66 checks) and `scripts/check-acceptance.sh`
+  (`:ailh.acceptance`, 66 checks) and `scripts/check-acceptance.sh`
   cover a real CLI subprocess, local real HTTP OpenAI-compatible SSE provider,
   built-in tools, durable session lifecycle/resume, interactive approval with
   `bash`, profile MCP stdio tool loop, and OTLP HTTP traces/metrics export.
@@ -1807,7 +1807,7 @@ without generic tool spans/protobuf/async retry.
   warning, `:DEFAULT-MAX-TOKENS 512`/`--max-turns 4` caps, clean SKIP behavior
   when gates are missing, optional user-configured token price cost estimation
   (local estimate, not a provider invoice), and post-run NDJSON/session/MCP
-  result verification. Deterministic `:lisp-harness.live-acceptance` coverage
+  result verification. Deterministic `:ailh.live-acceptance` coverage
   (95 checks) runs in
   the full suite and exercises templates, skip gates, dry-run cost warnings,
   provider mismatch, optional user-configured token price validation/cost
@@ -1819,7 +1819,7 @@ without generic tool spans/protobuf/async retry.
   diagnose server readiness and allow/deny tool filtering without any LLM call,
   optionally execute one tool through the guarded permission/approval/sandbox
   pipeline, and print one-line truncated result diagnostics. Deterministic
-  `:lisp-harness.market-mcp` coverage (88 checks) runs in the full suite.
+  `:ailh.market-mcp` coverage (88 checks) runs in the full suite.
 
 Verification: `./scripts/check.sh` passes with zero compiler warnings, 6412
 FiveAM checks (6410 pass, 2 opt-in live-provider skips, 0 failures; acceptance
@@ -1867,14 +1867,14 @@ Priority: P0. Depends on: none.
 
 Tasks:
 
-- [x] Introduce `lisp-harness-ir` for model/tool schema objects and their base
+- [x] Introduce `ailh-ir` for model/tool schema objects and their base
   conditions.
 - [x] Move `<tool-call>`, `<tool-parameter>`, `<tool-definition>`, constructors,
   accessors, and validation conditions to the shared IR package.
-- [x] Make `lisp-harness-tools` re-export the IR API for compatibility and keep
+- [x] Make `ailh-tools` re-export the IR API for compatibility and keep
   tool execution-specific types in tools.
-- [x] Change `lisp-harness-llm` (and concrete providers) to depend on the IR
-  layer instead of `lisp-harness-tools`.
+- [x] Change `ailh-llm` (and concrete providers) to depend on the IR
+  layer instead of `ailh-tools`.
 - [x] Add an architecture dependency test asserting the one-way system graph
   and updated package boundaries.
 
@@ -1882,10 +1882,10 @@ Exit criteria: no `llm -> tools` or `providers -> tools` dependency for model
 IR; existing tool/LLM/provider behavior and public symbols remain compatible;
 zero compiler warnings; full FiveAM suite passes.
 
-Verification: `lisp-harness-ir` introduced; source moved from
+Verification: `ailh-ir` introduced; source moved from
 `src/tools/tool-call.lisp` and the class/condition parts of
-`src/tools/definition.lisp`; `lisp-harness-llm` and `lisp-harness-providers`
-now depend on `lisp-harness-ir`; `:lisp-harness.architecture` covers system
+`src/tools/definition.lisp`; `ailh-llm` and `ailh-providers`
+now depend on `ailh-ir`; `:ailh.architecture` covers system
 dependency direction and symbol compatibility; full quality gate passes.
 
 ### M27 — Shared JSON codec and transport foundation (complete)
@@ -1910,8 +1910,8 @@ Exit criteria: MCP, LSP, ACP, SDK, control, provider, web, and OTLP code share
 the codec/framing/HTTP primitives; existing protocol tests and error semantics
 remain compatible.
 
-Verification: `lisp-harness-json` and `lisp-harness-transport` introduced;
-`:lisp-harness.json`, `:lisp-harness.transport`, provider/protocol/integration/
+Verification: `ailh-json` and `ailh-transport` introduced;
+`:ailh.json`, `:ailh.transport`, provider/protocol/integration/
 builtins/observability/CLI suites and the full quality gate pass; ADR-0080
 records the boundaries and compatibility re-exports.
 
@@ -1935,10 +1935,10 @@ Exit criteria: `--dump-config-schema`, profile loading, runtime assembly, and
 effective diagnostics derive from the same schema; invalid configs fail closed;
 existing profile v2 files remain readable.
 
-Verification: `lisp-harness-config` introduced with canonical domains and
+Verification: `ailh-config` introduced with canonical domains and
 schema/effective dumps; profile/runtime/provider/web/execution/MCP/LSP/
 attachment validation and key constants derive from the registry;
-`:lisp-harness.configuration` and architecture boundary tests pass; ADR-0081
+`:ailh.configuration` and architecture boundary tests pass; ADR-0081
 and [configuration.md](configuration.md) document design and precedence.
 
 ### M29 — Application service layer and control/CLI decomposition (complete)
@@ -1965,12 +1965,12 @@ Exit criteria: control and CLI become thin transport/UI layers over services;
 public CLI/control/protocol behaviors remain backward compatible; focused CLI,
 control, Emacs, ACP, and SDK tests pass.
 
-Completion notes: `lisp-harness-services` now owns safe profile composition,
+Completion notes: `ailh-services` now owns safe profile composition,
 CLI attachment policy, and `<application-service>` delegates; control domain
 services live under `src/control/services/`; CLI uses `<cli-context>` and
 `<cli-session>` with no `*cli-*` globals, and protocols accept `:service` while
 preserving `:host` compatibility. MCP/LSP/orchestration/agent files are split
-with unchanged package APIs. `:lisp-harness.services` and M29 architecture
+with unchanged package APIs. `:ailh.services` and M29 architecture
 boundary checks pass alongside the existing CLI/control/Emacs/ACP/SDK tests.
 
 ### M30 — Event registry, versioning, and platform runtime primitives (complete)
@@ -1994,11 +1994,11 @@ Exit criteria: adding an event requires one definition + registration; old
 session logs remain readable; core behavior can be tested deterministically
 without real sleeps or SBCL-specific call sites.
 
-Verification: `lisp-harness-platform` and `lisp-harness-event-registry` added;
+Verification: `ailh-platform` and `ailh-event-registry` added;
 all 23 built-in session event types register descriptors; malformed/legacy/
 current-version envelope decoding and v1-compatible encoding are covered;
 projection/telemetry/control/NDJSON handlers are registry-driven;
-`:lisp-harness.platform` (64 checks), `:lisp-harness.event.registry` (136
+`:ailh.platform` (64 checks), `:ailh.event.registry` (136
 checks), and M30 architecture boundary checks pass; ADR-0082 documents the
 design and limitations.
 
@@ -2022,16 +2022,16 @@ Tasks:
 Exit criteria: all model calls go through a gateway with structured context and
 observability; existing provider/stream/routing tests remain compatible.
 
-Verification: `lisp-harness-telemetry` was added (correlation context, spans,
+Verification: `ailh-telemetry` was added (correlation context, spans,
 metrics, logs, bounded collector, optional exporter protocol);
-`lisp-harness-llm` now owns model capability metadata, routing/fallback policy,
+`ailh-llm` now owns model capability metadata, routing/fallback policy,
 and `<model-gateway>`/`<model-request-context>` with validation, budget,
 telemetry, retry, capability, pricing/accounting, and streaming middleware;
 providers re-export moved symbols and remain thin adapters. Agent run/turn/
 model/tool spans, tool execution spans/metrics, MCP/LSP request spans,
 execution spans, session-event correlation fields (v1-compatible optional
 envelope keys), runtime gateway installation, and an optional OTLP telemetry
-bridge are covered by `:lisp-harness.m31` (272 checks) and architecture
+bridge are covered by `:ailh.m31` (272 checks) and architecture
 boundary checks; ADR-0084 records the design.
 
 ### M32 — Unified execution backends and security manager (complete)
@@ -2053,9 +2053,9 @@ Tasks:
 Exit criteria: decision and execution are separated; no tool or backend grants
 itself permissions; existing guarded-tool/security/execution tests pass.
 
-Verification: `lisp-harness-security` provides principal/request/policy-
+Verification: `ailh-security` provides principal/request/policy-
 decision/policy/manager records, restrictive policy combination, obligations,
-explanation, and context injection; `lisp-harness-execution-core` provides
+explanation, and context injection; `ailh-execution-core` provides
 profiles, requests/results, backend lifecycle/execute generics with fail-closed
 `execute :around`, function backend adapter, execution service routing/health/
 close, and context injection. Tools evaluate security decisions in the
@@ -2063,7 +2063,7 @@ pipeline and shared boundary helper (`authorize-tool-operation`), enforce
 process timeout/output obligations, and run subprocesses through the
 `:local-process` backend/service. Execution routes terminal/browser/computer/
 worktree/local-process through registered backends while preserving telemetry;
-runtime installs manager/service and reports health. `:lisp-harness.m32` (250
+runtime installs manager/service and reports health. `:ailh.m32` (250
 checks) and M32 architecture boundary checks pass; ADR-0085 records the design.
 
 RFC-0006 follow-up (complete): `capability.lisp` implements capability
@@ -2127,7 +2127,7 @@ Tasks:
 Exit criteria: unfinished work can be identified and recovered after restart;
 session compatibility and replay behavior remain intact.
 
-Verification: `lisp-harness-persistence` provides optimistic-concurrency state
+Verification: `ailh-persistence` provides optimistic-concurrency state
 repositories (memory/file), append-only event stores (memory plus a
 session-backend adapter storing standard `:persistence-event` extension events
 so existing session formats/replay remain intact), checkpoint and immutable
@@ -2138,7 +2138,7 @@ incomplete-work scanners, checkpoint fallback, recovery events, and no
 re-execution of uncertain tool side effects. `commit-state-transition` updates
 state, appends events, and enqueues outbox records with rollback on failure;
 `application-service-recovery` exposes startup recovery over the application
-service's session backend. `:lisp-harness.m33` (337 checks) and M33 architecture
+service's session backend. `:ailh.m33` (337 checks) and M33 architecture
 boundary checks pass; the optional relational/SQLite/PostgreSQL plan is in
 [persistence-backends.md](./persistence-backends.md); ADR-0086 records the design.
 
@@ -2161,7 +2161,7 @@ Exit criteria: agent definitions are immutable/versioned; agent runs recover
 through persistence; plugin lifecycle is explicit and testable; existing
 plugin and agent behavior remains compatible.
 
-Verification: new `lisp-harness-agent-lifecycle` provides immutable/versioned
+Verification: new `ailh-agent-lifecycle` provides immutable/versioned
 `<agent-definition>` with content hash/snapshot round-trip, `<agent-registry>`
 discovery, `<agent-instance>`/`<agent-run>` transition tables and history,
 ordered middleware chains, scheduler protocol plus synchronous scheduler, and
@@ -2178,7 +2178,7 @@ migration-before-replace upgrade semantics. Runtime capability registry and
 `<runtime-capability-plugin>` replace hardwired wiring for prompts, content/
 attachments, security, execution, tools, model gateway, and agent manager,
 with context-installed providers and visible effective configuration. Added
-`:lisp-harness.m34` (203 checks) and M34 architecture boundary checks (74
+`:ailh.m34` (203 checks) and M34 architecture boundary checks (74
 checks); existing runtime/kernel/management suites remain compatible. ADR-0087
 records the design.
 
@@ -2227,7 +2227,7 @@ execution, retry policy, timeout, output parsers, branch conditions), and
 `workflow-version-run.lisp` (branch/skip propagation, parallel ready waves,
 reverse compensation, budget/cancellation handling, waiting/resume, and
 version/hash mismatch enforcement). Existing sequential `<workflow>` behavior
-and APIs remain unchanged. Added `:lisp-harness.m35` (initially 339 checks) and M35
+and APIs remain unchanged. Added `:ailh.m35` (initially 339 checks) and M35
 architecture boundary checks (107 checks); ADR-0088 records the design.
 
 RFC convergence follow-up (complete): RFC-0002 added extended multimodal
@@ -2249,7 +2249,7 @@ artifact/version histories persist through `:agent-group`/`:blackboard`
 extension events with projection/restore across log serialization; tests cover
 permission denial, budget/token exhaustion, feedback-driven selection, recovery,
 and crash recovery. The M35 suite now has 782 checks; full gate baseline is
-9760 FiveAM checks (9758 pass, 2 opt-in live-provider skips).
+9836 FiveAM checks (9834 pass, 2 opt-in live-provider skips).
 
 ### M36 — Memory and knowledge subsystem (planned)
 
@@ -2257,7 +2257,7 @@ Priority: P2. Depends on: M33, M34.
 
 Tasks:
 
-- [ ] Add an independent `lisp-harness-memory` subsystem with working,
+- [ ] Add an independent `ailh-memory` subsystem with working,
   episodic, semantic, and procedural memory models.
 - [ ] Implement scoped memory APIs, provenance, permissions, retention/forget,
   consolidation, hybrid retrieval, and backend protocols.
@@ -2273,7 +2273,7 @@ Priority: P2. Depends on: M26, M28, M34.
 
 Tasks:
 
-- [ ] Add `lisp-harness-dsl` declarative macros for agents, tools, workflows,
+- [ ] Add `ailh-dsl` declarative macros for agents, tools, workflows,
   models, policies, memory, plugins, and runtimes over existing CLOS APIs.
 - [ ] Add compile-time validation, expansion introspection, immutable definition
   versions, registration, activation, and audit hooks.

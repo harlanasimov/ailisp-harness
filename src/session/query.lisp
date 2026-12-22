@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 (defun %query-invalid (reason)
   (error 'invalid-session-query :reason reason))

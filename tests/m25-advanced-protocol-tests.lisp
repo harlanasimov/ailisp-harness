@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.integrations.m25)
+(in-suite :ailh.integrations.m25)
 
 ;;; Helpers
 

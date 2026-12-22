@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.cli.m22)
+(in-suite :ailh.cli.m22)
 
 (defun m22-json-lines (text)
   (let ((lines '()))
@@ -252,7 +252,7 @@
          (request (make-completion-request
                    :model "oa-model"
                    :messages (list (make-message :user "hi"))))
-         (body (lisp-harness.llm.providers::%openai-request-body provider request nil))
+         (body (ailh.llm.providers::%openai-request-body provider request nil))
          (summary (provider-config-summary provider)))
     (is (search "\"reasoning_effort\":\"high\"" body))
     (is (eq :high (getf summary :reasoning-effort)))
@@ -284,7 +284,7 @@
         (multiple-value-bind (code output error)
             (m21-cli-run (list "--profile" (namestring profile-file) "model"))
           (declare (ignore output))
-          (is (= lisp-harness.cli:+exit-config+ code))
+          (is (= ailh.cli:+exit-config+ code))
           (is (search "reasoning-effort is only valid" error)))))))
 
 (test m22-runtime-model-report-capabilities-and-context

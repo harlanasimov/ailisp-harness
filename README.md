@@ -92,8 +92,8 @@ Load the core kernel system:
 ```sh
 sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
-  --eval '(asdf:load-asd (truename "lisp-harness.asd"))' \
-  --eval '(asdf:load-system "lisp-harness")'
+  --eval '(asdf:load-asd (truename "ailh.asd"))' \
+  --eval '(asdf:load-system "ailh")'
 ```
 
 Run the CLI wrapper:
@@ -251,7 +251,7 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-9760 FiveAM checks (9758 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+9836 FiveAM checks (9834 pass, 2 opt-in live-provider skips), 6 Emacs ERT
 tests, coverage gate (66.9%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
 23 docs consistency checks, 682 M32 execution/security checks, 342 M33
@@ -276,9 +276,9 @@ lisp-harness/
 ├── examples/            # Local wrapper examples
 ├── emacs/               # Emacs interface and ERT tests
 ├── plugins/             # Example plugin
-├── lisp-harness.asd     # Primary kernel system + sibling system loader
-├── lisp-harness-*.asd   # Per-component ASDF system definitions
-└── lisp-harness-tests.asd
+├── ailh.asd             # Primary kernel system + sibling system loader
+├── ailh-*.asd           # Per-component ASDF system definitions
+└── ailh-tests.asd
 ```
 
 ## Documentation

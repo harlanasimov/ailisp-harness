@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.architecture)
+(in-suite :ailh.architecture)
 
 (defun %direct-system-dependencies (name)
   (mapcar (lambda (dependency)
@@ -12,18 +12,18 @@
           (asdf:system-depends-on (asdf:find-system name))))
 
 (test shared-ir-system-dependency-boundaries
-  (let ((ir-deps (%direct-system-dependencies "lisp-harness-ir"))
-        (tools-deps (%direct-system-dependencies "lisp-harness-tools"))
-        (llm-deps (%direct-system-dependencies "lisp-harness-llm"))
-        (provider-deps (%direct-system-dependencies "lisp-harness-providers")))
-    (is (member "lisp-harness" ir-deps :test #'string=))
-    (is (not (member "lisp-harness-tools" ir-deps :test #'string=)))
-    (is (not (member "lisp-harness-llm" ir-deps :test #'string=)))
-    (is (member "lisp-harness-ir" tools-deps :test #'string=))
-    (is (member "lisp-harness-ir" llm-deps :test #'string=))
-    (is (not (member "lisp-harness-tools" llm-deps :test #'string=)))
-    (is (member "lisp-harness-ir" provider-deps :test #'string=))
-    (is (not (member "lisp-harness-tools" provider-deps :test #'string=)))))
+  (let ((ir-deps (%direct-system-dependencies "ailh-ir"))
+        (tools-deps (%direct-system-dependencies "ailh-tools"))
+        (llm-deps (%direct-system-dependencies "ailh-llm"))
+        (provider-deps (%direct-system-dependencies "ailh-providers")))
+    (is (member "ailh" ir-deps :test #'string=))
+    (is (not (member "ailh-tools" ir-deps :test #'string=)))
+    (is (not (member "ailh-llm" ir-deps :test #'string=)))
+    (is (member "ailh-ir" tools-deps :test #'string=))
+    (is (member "ailh-ir" llm-deps :test #'string=))
+    (is (not (member "ailh-tools" llm-deps :test #'string=)))
+    (is (member "ailh-ir" provider-deps :test #'string=))
+    (is (not (member "ailh-tools" provider-deps :test #'string=)))))
 
 (test shared-ir-symbols-remain-compatible
   (dolist (name '("<TOOL-CALL>" "MAKE-TOOL-CALL" "TOOL-CALL-ID"
@@ -31,37 +31,37 @@
                   "<TOOL-DEFINITION>" "MAKE-TOOL-DEFINITION"
                   "TOOL-ERROR" "INVALID-TOOL-CALL" "INVALID-TOOL-PARAMETER"
                   "INVALID-TOOL-DEFINITION"))
-    (let ((ir-symbol (find-symbol name :lisp-harness.ir))
-          (tools-symbol (find-symbol name :lisp-harness.tools)))
+    (let ((ir-symbol (find-symbol name :ailh.ir))
+          (tools-symbol (find-symbol name :ailh.tools)))
       (is (symbolp ir-symbol))
       (is (eq ir-symbol tools-symbol)))))
 
 (test shared-config-schema-system-boundaries
-  (let ((config-deps (%direct-system-dependencies "lisp-harness-config"))
-        (runtime-deps (%direct-system-dependencies "lisp-harness-runtime"))
-        (provider-deps (%direct-system-dependencies "lisp-harness-providers"))
-        (builtins-deps (%direct-system-dependencies "lisp-harness-builtins"))
-        (execution-deps (%direct-system-dependencies "lisp-harness-execution-adapters"))
-        (integrations-deps (%direct-system-dependencies "lisp-harness-integrations"))
-        (management-deps (%direct-system-dependencies "lisp-harness-management"))
-        (services-deps (%direct-system-dependencies "lisp-harness-services"))
-        (cli-deps (%direct-system-dependencies "lisp-harness-cli"))
-        (attachment-deps (%direct-system-dependencies "lisp-harness-attachments")))
-    (is (member "lisp-harness" config-deps :test #'string=))
-    (dolist (forbidden '("lisp-harness-json" "lisp-harness-transport"
-                         "lisp-harness-providers" "lisp-harness-runtime"
-                         "lisp-harness-integrations" "lisp-harness-builtins"
-                         "lisp-harness-execution-adapters" "lisp-harness-management"
-                         "lisp-harness-cli"))
+  (let ((config-deps (%direct-system-dependencies "ailh-config"))
+        (runtime-deps (%direct-system-dependencies "ailh-runtime"))
+        (provider-deps (%direct-system-dependencies "ailh-providers"))
+        (builtins-deps (%direct-system-dependencies "ailh-builtins"))
+        (execution-deps (%direct-system-dependencies "ailh-execution-adapters"))
+        (integrations-deps (%direct-system-dependencies "ailh-integrations"))
+        (management-deps (%direct-system-dependencies "ailh-management"))
+        (services-deps (%direct-system-dependencies "ailh-services"))
+        (cli-deps (%direct-system-dependencies "ailh-cli"))
+        (attachment-deps (%direct-system-dependencies "ailh-attachments")))
+    (is (member "ailh" config-deps :test #'string=))
+    (dolist (forbidden '("ailh-json" "ailh-transport"
+                         "ailh-providers" "ailh-runtime"
+                         "ailh-integrations" "ailh-builtins"
+                         "ailh-execution-adapters" "ailh-management"
+                         "ailh-cli"))
       (is (not (member forbidden config-deps :test #'string=))))
     (dolist (dependent (list runtime-deps provider-deps builtins-deps
                              execution-deps integrations-deps management-deps
                              services-deps attachment-deps))
-      (is (member "lisp-harness-config" dependent :test #'string=)))
-    (is (member "lisp-harness-services" cli-deps :test #'string=))
-    (dolist (forbidden '("lisp-harness-runtime" "lisp-harness-management"
-                         "lisp-harness-observability" "lisp-harness-providers"
-                         "lisp-harness-attachments"))
+      (is (member "ailh-config" dependent :test #'string=)))
+    (is (member "ailh-services" cli-deps :test #'string=))
+    (dolist (forbidden '("ailh-runtime" "ailh-management"
+                         "ailh-observability" "ailh-providers"
+                         "ailh-attachments"))
       (is (not (member forbidden cli-deps :test #'string=))))))
 
 (defun %m30-source-files ()
@@ -71,7 +71,7 @@
               (mapcan (lambda (subdirectory)
                         (walk subdirectory))
                       (uiop:subdirectories directory)))))
-    (walk (merge-pathnames "src/" (asdf:system-source-directory "lisp-harness")))))
+    (walk (merge-pathnames "src/" (asdf:system-source-directory "ailh")))))
 
 (defun %m30-platform-literal-p (pathname)
   (let ((text (uiop:read-file-string pathname)))
@@ -81,21 +81,21 @@
             "get-internal-real-time" "get-universal-time" "(sleep "))))
 
 (test m30-platform-and-event-registry-boundaries
-  (let ((platform-deps (%direct-system-dependencies "lisp-harness-platform"))
-        (event-deps (%direct-system-dependencies "lisp-harness-event-registry"))
-        (main-deps (%direct-system-dependencies "lisp-harness"))
-        (session-deps (%direct-system-dependencies "lisp-harness-session"))
-        (agent-deps (%direct-system-dependencies "lisp-harness-agent"))
-        (control-deps (%direct-system-dependencies "lisp-harness-control"))
-        (observability-deps (%direct-system-dependencies "lisp-harness-observability"))
-        (cli-deps (%direct-system-dependencies "lisp-harness-cli")))
+  (let ((platform-deps (%direct-system-dependencies "ailh-platform"))
+        (event-deps (%direct-system-dependencies "ailh-event-registry"))
+        (main-deps (%direct-system-dependencies "ailh"))
+        (session-deps (%direct-system-dependencies "ailh-session"))
+        (agent-deps (%direct-system-dependencies "ailh-agent"))
+        (control-deps (%direct-system-dependencies "ailh-control"))
+        (observability-deps (%direct-system-dependencies "ailh-observability"))
+        (cli-deps (%direct-system-dependencies "ailh-cli")))
     (is (null platform-deps))
-    (is (member "lisp-harness" event-deps :test #'string=))
-    (is (not (member "lisp-harness-platform" event-deps :test #'string=)))
-    (is (member "lisp-harness-platform" main-deps :test #'string=))
+    (is (member "ailh" event-deps :test #'string=))
+    (is (not (member "ailh-platform" event-deps :test #'string=)))
+    (is (member "ailh-platform" main-deps :test #'string=))
     (dolist (dependent (list session-deps agent-deps control-deps
                              observability-deps cli-deps))
-      (is (member "lisp-harness-event-registry" dependent :test #'string=))))
+      (is (member "ailh-event-registry" dependent :test #'string=))))
   (let ((offenders '()))
     (dolist (pathname (%m30-source-files))
       (unless (search "/src/platform/" (namestring pathname))
@@ -105,7 +105,7 @@
 
 (defun %m29-read-file (relative)
   (uiop:read-file-string
-   (merge-pathnames relative (asdf:system-source-directory "lisp-harness"))))
+   (merge-pathnames relative (asdf:system-source-directory "ailh"))))
 
 (defun %m29-file-line-count (relative)
   (with-input-from-string (stream (%m29-read-file relative))
@@ -113,17 +113,17 @@
           while line count line)))
 
 (test m29-application-service-and-cli-decomposition-boundaries
-  (let ((cli-deps (%direct-system-dependencies "lisp-harness-cli"))
-        (service-deps (%direct-system-dependencies "lisp-harness-services"))
-        (protocol-deps (%direct-system-dependencies "lisp-harness-protocols")))
-    (is (member "lisp-harness-services" cli-deps :test #'string=))
-    (is (member "lisp-harness-services" protocol-deps :test #'string=))
-    (dolist (forbidden '("lisp-harness-runtime" "lisp-harness-management"
-                         "lisp-harness-observability" "lisp-harness-providers"
-                         "lisp-harness-attachments"))
+  (let ((cli-deps (%direct-system-dependencies "ailh-cli"))
+        (service-deps (%direct-system-dependencies "ailh-services"))
+        (protocol-deps (%direct-system-dependencies "ailh-protocols")))
+    (is (member "ailh-services" cli-deps :test #'string=))
+    (is (member "ailh-services" protocol-deps :test #'string=))
+    (dolist (forbidden '("ailh-runtime" "ailh-management"
+                         "ailh-observability" "ailh-providers"
+                         "ailh-attachments"))
       (is (not (member forbidden cli-deps :test #'string=))))
-    (dolist (required '("lisp-harness-control" "lisp-harness-runtime"
-                        "lisp-harness-management" "lisp-harness-observability"))
+    (dolist (required '("ailh-control" "ailh-runtime"
+                        "ailh-management" "ailh-observability"))
       (is (member required service-deps :test #'string=))))
   (let ((cli-files (list "src/cli/context.lisp"
                          "src/cli/cli.lisp"
@@ -140,9 +140,9 @@
         (is (not (search "(control-host-" source))
             "CLI directly calls control host internals in ~A" file)))
     (is (not (probe-file (merge-pathnames "src/cli/profile.lisp"
-                                          (asdf:system-source-directory "lisp-harness")))))
+                                          (asdf:system-source-directory "ailh")))))
     (is (not (probe-file (merge-pathnames "src/cli/attachments.lisp"
-                                          (asdf:system-source-directory "lisp-harness"))))))
+                                          (asdf:system-source-directory "ailh"))))))
   (dolist (path '("src/services/profile.lisp"
                   "src/services/attachments.lisp"
                   "src/services/application.lisp"
@@ -152,7 +152,7 @@
                   "src/control/services/orchestration.lisp"
                   "src/control/services/protocol.lisp"))
     (is (probe-file (merge-pathnames path
-                                     (asdf:system-source-directory "lisp-harness")))
+                                     (asdf:system-source-directory "ailh")))
         "missing decomposed module ~A" path))
   (is (< (%m29-file-line-count "src/control/host.lisp") 500))
   (dolist (path '("src/integrations/mcp-config.lisp"
@@ -170,63 +170,63 @@
         "split module ~A remains oversized" path)))
 
 (test m31-model-gateway-and-telemetry-boundaries
-  (let ((telemetry-deps (%direct-system-dependencies "lisp-harness-telemetry"))
-        (llm-deps (%direct-system-dependencies "lisp-harness-llm"))
+  (let ((telemetry-deps (%direct-system-dependencies "ailh-telemetry"))
+        (llm-deps (%direct-system-dependencies "ailh-llm"))
         (network-or-provider-deps
           (mapcar (lambda (name) (%direct-system-dependencies name))
-                  '("lisp-harness-tools" "lisp-harness-agent"
-                    "lisp-harness-integrations" "lisp-harness-execution-adapters"
-                    "lisp-harness-observability"))))
-    (is (member "lisp-harness" telemetry-deps :test #'string=))
-    (is (member "lisp-harness-platform" telemetry-deps :test #'string=))
-    (dolist (forbidden '("lisp-harness-llm" "lisp-harness-tools"
-                         "lisp-harness-agent" "lisp-harness-session"
-                         "lisp-harness-providers" "lisp-harness-runtime"))
+                  '("ailh-tools" "ailh-agent"
+                    "ailh-integrations" "ailh-execution-adapters"
+                    "ailh-observability"))))
+    (is (member "ailh" telemetry-deps :test #'string=))
+    (is (member "ailh-platform" telemetry-deps :test #'string=))
+    (dolist (forbidden '("ailh-llm" "ailh-tools"
+                         "ailh-agent" "ailh-session"
+                         "ailh-providers" "ailh-runtime"))
       (is (not (member forbidden telemetry-deps :test #'string=))))
-    (is (member "lisp-harness-telemetry" llm-deps :test #'string=))
+    (is (member "ailh-telemetry" llm-deps :test #'string=))
     (dolist (deps network-or-provider-deps)
-      (is (member "lisp-harness-telemetry" deps :test #'string=)))
-    (is (not (member "lisp-harness-llm" telemetry-deps :test #'string=))))
+      (is (member "ailh-telemetry" deps :test #'string=)))
+    (is (not (member "ailh-llm" telemetry-deps :test #'string=))))
   (is (not (probe-file (merge-pathnames "src/providers/routing.lisp"
-                                        (asdf:system-source-directory "lisp-harness")))))
-  (let ((llm-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :lisp-harness.llm))
-        (provider-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :lisp-harness.llm.providers))
-        (gateway-symbol (find-symbol "GATEWAY-COMPLETE" :lisp-harness.llm))
-        (context-symbol (find-symbol "INSTALL-MODEL-GATEWAY" :lisp-harness.llm)))
+                                        (asdf:system-source-directory "ailh")))))
+  (let ((llm-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh.llm))
+        (provider-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh.llm.providers))
+        (gateway-symbol (find-symbol "GATEWAY-COMPLETE" :ailh.llm))
+        (context-symbol (find-symbol "INSTALL-MODEL-GATEWAY" :ailh.llm)))
     (is (symbolp llm-symbol))
     (is (eq llm-symbol provider-symbol))
     (is (symbolp gateway-symbol))
     (is (symbolp context-symbol))))
 
 (test m32-security-and-execution-core-boundaries
-  (let ((security-deps (%direct-system-dependencies "lisp-harness-security"))
-        (protocol-deps (%direct-system-dependencies "lisp-harness-execution-core"))
-        (tools-deps (%direct-system-dependencies "lisp-harness-tools"))
-        (execution-deps (%direct-system-dependencies "lisp-harness-execution-adapters"))
-        (runtime-deps (%direct-system-dependencies "lisp-harness-runtime"))
-        (main-deps (%direct-system-dependencies "lisp-harness")))
-    (is (member "lisp-harness" security-deps :test #'string=))
-    (is (member "lisp-harness-platform" security-deps :test #'string=))
-    (dolist (forbidden '("lisp-harness-tools" "lisp-harness-execution-adapters"
-                         "lisp-harness-execution-core" "lisp-harness-llm"
-                         "lisp-harness-agent" "lisp-harness-runtime"
-                         "lisp-harness-providers" "lisp-harness-builtins"))
+  (let ((security-deps (%direct-system-dependencies "ailh-security"))
+        (protocol-deps (%direct-system-dependencies "ailh-execution-core"))
+        (tools-deps (%direct-system-dependencies "ailh-tools"))
+        (execution-deps (%direct-system-dependencies "ailh-execution-adapters"))
+        (runtime-deps (%direct-system-dependencies "ailh-runtime"))
+        (main-deps (%direct-system-dependencies "ailh")))
+    (is (member "ailh" security-deps :test #'string=))
+    (is (member "ailh-platform" security-deps :test #'string=))
+    (dolist (forbidden '("ailh-tools" "ailh-execution-adapters"
+                         "ailh-execution-core" "ailh-llm"
+                         "ailh-agent" "ailh-runtime"
+                         "ailh-providers" "ailh-builtins"))
       (is (not (member forbidden security-deps :test #'string=))))
-    (is (member "lisp-harness" protocol-deps :test #'string=))
-    (is (member "lisp-harness-platform" protocol-deps :test #'string=))
-    (is (member "lisp-harness-security" protocol-deps :test #'string=))
-    (dolist (forbidden '("lisp-harness-tools" "lisp-harness-execution-adapters"
-                         "lisp-harness-llm" "lisp-harness-agent"
-                         "lisp-harness-runtime" "lisp-harness-providers"
-                         "lisp-harness-builtins"))
+    (is (member "ailh" protocol-deps :test #'string=))
+    (is (member "ailh-platform" protocol-deps :test #'string=))
+    (is (member "ailh-security" protocol-deps :test #'string=))
+    (dolist (forbidden '("ailh-tools" "ailh-execution-adapters"
+                         "ailh-llm" "ailh-agent"
+                         "ailh-runtime" "ailh-providers"
+                         "ailh-builtins"))
       (is (not (member forbidden protocol-deps :test #'string=))))
-    (is (member "lisp-harness-security" tools-deps :test #'string=))
-    (is (member "lisp-harness-execution-core" tools-deps :test #'string=))
-    (is (member "lisp-harness-security" execution-deps :test #'string=))
-    (is (member "lisp-harness-execution-core" execution-deps :test #'string=))
-    (is (member "lisp-harness-security" runtime-deps :test #'string=))
-    (is (member "lisp-harness-execution-core" runtime-deps :test #'string=))
-    (is (member "lisp-harness-platform" main-deps :test #'string=)))
+    (is (member "ailh-security" tools-deps :test #'string=))
+    (is (member "ailh-execution-core" tools-deps :test #'string=))
+    (is (member "ailh-security" execution-deps :test #'string=))
+    (is (member "ailh-execution-core" execution-deps :test #'string=))
+    (is (member "ailh-security" runtime-deps :test #'string=))
+    (is (member "ailh-execution-core" runtime-deps :test #'string=))
+    (is (member "ailh-platform" main-deps :test #'string=)))
   (let ((execution-source (%m29-read-file "src/execution-adapters/execution.lisp"))
         (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
         (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
@@ -245,7 +245,7 @@
                          "REGISTER-POLICY" "MAKE-SECURITY-MANAGER"
                          "ISSUE-CAPABILITY" "DELEGATE-CAPABILITY"
                          "REVOKE-CAPABILITY" "VALIDATE-CAPABILITY"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.security))))
+    (is (symbolp (find-symbol symbol-name :ailh.security))))
   (dolist (symbol-name '("EXECUTE-WITH-SERVICE" "MAKE-EXECUTION-BACKEND"
                          "EXECUTION-SERVICE-HEALTH" "EXECUTION-PROFILE-ALLOWS-OPERATION-P"
                          "MAKE-EXECUTION-USAGE-LEDGER" "EXECUTION-USAGE-LEDGER-RECORD"
@@ -255,34 +255,34 @@
                          "MAKE-REMOTE-WORKER-EXECUTION-BACKEND"
                          "VALIDATE-CONTAINER-PROFILE"
                          "VALIDATE-REMOTE-EXECUTION-MESSAGE"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.execution.core))))
+    (is (symbolp (find-symbol symbol-name :ailh.execution.core))))
   (dolist (path '("src/security/capability.lisp"
                   "src/execution-core/ledger.lisp"
                   "src/execution-core/isolation.lisp"
                   "src/execution-core/container.lisp"
                   "src/execution-core/remote.lisp"))
     (is (probe-file (merge-pathnames path
-                                     (asdf:system-source-directory "lisp-harness")))))
-  (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :lisp-harness.tools)))
-  (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :lisp-harness.tools)))
+                                     (asdf:system-source-directory "ailh")))))
+  (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :ailh.tools)))
+  (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :ailh.tools)))
   (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.runtime)))))
+    (is (symbolp (find-symbol symbol-name :ailh.runtime)))))
 
 (test m33-persistence-recovery-and-lease-boundaries
-  (let ((persistence-deps (%direct-system-dependencies "lisp-harness-persistence"))
-        (services-deps (%direct-system-dependencies "lisp-harness-services"))
-        (session-deps (%direct-system-dependencies "lisp-harness-session")))
-    (dolist (required '("lisp-harness" "lisp-harness-platform"
-                        "lisp-harness-agent" "lisp-harness-session"))
+  (let ((persistence-deps (%direct-system-dependencies "ailh-persistence"))
+        (services-deps (%direct-system-dependencies "ailh-services"))
+        (session-deps (%direct-system-dependencies "ailh-session")))
+    (dolist (required '("ailh" "ailh-platform"
+                        "ailh-agent" "ailh-session"))
       (is (member required persistence-deps :test #'string=)))
-    (dolist (forbidden '("lisp-harness-runtime" "lisp-harness-control"
-                         "lisp-harness-services" "lisp-harness-orchestration"
-                         "lisp-harness-providers" "lisp-harness-cli"
-                         "lisp-harness-management" "lisp-harness-builtins"
-                         "lisp-harness-security" "lisp-harness-execution-adapters"))
+    (dolist (forbidden '("ailh-runtime" "ailh-control"
+                         "ailh-services" "ailh-orchestration"
+                         "ailh-providers" "ailh-cli"
+                         "ailh-management" "ailh-builtins"
+                         "ailh-security" "ailh-execution-adapters"))
       (is (not (member forbidden persistence-deps :test #'string=))))
-    (is (member "lisp-harness-persistence" services-deps :test #'string=))
-    (is (not (member "lisp-harness-persistence" session-deps :test #'string=))))
+    (is (member "ailh-persistence" services-deps :test #'string=))
+    (is (not (member "ailh-persistence" session-deps :test #'string=))))
   (dolist (path '("src/persistence/package.lisp"
                   "src/persistence/model.lisp"
                   "src/persistence/event-store.lisp"
@@ -293,11 +293,11 @@
                   "src/persistence/service.lisp"
                   "src/persistence/recovery.lisp"))
     (let ((source (%m29-read-file path)))
-      (is (not (search "lisp-harness.control:" source))
+      (is (not (search "ailh.control:" source))
           "persistence reaches control layer in ~A" path)
-      (is (not (search "lisp-harness.runtime:" source))
+      (is (not (search "ailh.runtime:" source))
           "persistence reaches runtime layer in ~A" path)
-      (is (not (search "lisp-harness.orchestration:" source))
+      (is (not (search "ailh.orchestration:" source))
           "persistence reaches orchestration layer in ~A" path)))
   (let ((event-source (%m29-read-file "src/persistence/event-store.lisp"))
         (service-source (%m29-read-file "src/persistence/service.lisp"))
@@ -324,26 +324,26 @@
                          "RECOVER-AGENT-RUN" "RECOVER-TASK" "RECOVER-WORKFLOW"
                          "RECOVER-APPROVAL" "RECONCILE-EXTERNAL-EXECUTION"
                          "RUN-RECOVERY-CYCLE" "RECOVERY-STATUS"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.persistence))))
+    (is (symbolp (find-symbol symbol-name :ailh.persistence))))
   (is (symbolp (find-symbol "APPLICATION-SERVICE-RECOVERY"
-                            :lisp-harness.services))))
+                            :ailh.services))))
 
 (test m34-agent-lifecycle-plugin-lifecycle-and-capability-boundaries
-  (let ((agent-lifecycle-deps (%direct-system-dependencies "lisp-harness-agent-lifecycle"))
-        (runtime-deps (%direct-system-dependencies "lisp-harness-runtime"))
-        (main-deps (%direct-system-dependencies "lisp-harness")))
-    (dolist (required '("lisp-harness" "lisp-harness-platform" "lisp-harness-ir"
-                        "lisp-harness-llm" "lisp-harness-agent"
-                        "lisp-harness-session" "lisp-harness-persistence"))
+  (let ((agent-lifecycle-deps (%direct-system-dependencies "ailh-agent-lifecycle"))
+        (runtime-deps (%direct-system-dependencies "ailh-runtime"))
+        (main-deps (%direct-system-dependencies "ailh")))
+    (dolist (required '("ailh" "ailh-platform" "ailh-ir"
+                        "ailh-llm" "ailh-agent"
+                        "ailh-session" "ailh-persistence"))
       (is (member required agent-lifecycle-deps :test #'string=)))
-    (dolist (forbidden '("lisp-harness-runtime" "lisp-harness-control"
-                         "lisp-harness-services" "lisp-harness-orchestration"
-                         "lisp-harness-providers" "lisp-harness-cli"
-                         "lisp-harness-integrations" "lisp-harness-management"
-                         "lisp-harness-builtins" "lisp-harness-execution-adapters"))
+    (dolist (forbidden '("ailh-runtime" "ailh-control"
+                         "ailh-services" "ailh-orchestration"
+                         "ailh-providers" "ailh-cli"
+                         "ailh-integrations" "ailh-management"
+                         "ailh-builtins" "ailh-execution-adapters"))
       (is (not (member forbidden agent-lifecycle-deps :test #'string=))))
-    (is (member "lisp-harness-agent-lifecycle" runtime-deps :test #'string=))
-    (is (member "lisp-harness-platform" main-deps :test #'string=)))
+    (is (member "ailh-agent-lifecycle" runtime-deps :test #'string=))
+    (is (member "ailh-platform" main-deps :test #'string=)))
   (dolist (path '("src/agent-lifecycle/package.lisp"
                   "src/agent-lifecycle/conditions.lisp"
                   "src/agent-lifecycle/middleware.lisp"
@@ -354,7 +354,7 @@
                   "src/agent-lifecycle/run.lisp"
                   "src/runtime/capabilities.lisp"))
     (is (probe-file (merge-pathnames path
-                                     (asdf:system-source-directory "lisp-harness")))))
+                                     (asdf:system-source-directory "ailh")))))
   (let ((agent-source (%m29-read-file "src/agent-lifecycle/run.lisp"))
         (manager-source (%m29-read-file "src/agent-lifecycle/manager.lisp"))
         (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
@@ -381,7 +381,7 @@
                          "CHECKPOINT-AGENT-RUN" "RECOVER-MANAGED-AGENT-RUN"
                          "MAKE-AGENT-MIDDLEWARE" "RUN-AGENT-MIDDLEWARE-CHAIN"
                          "MAKE-SYNCHRONOUS-AGENT-SCHEDULER"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.agent.lifecycle))))
+    (is (symbolp (find-symbol symbol-name :ailh.agent.lifecycle))))
   (dolist (symbol-name '("PLUGIN-RESOLVE" "PLUGIN-INSTALL-RESOURCES"
                          "PLUGIN-DISPOSE" "PLUGIN-HEALTH" "PLUGIN-MIGRATE"
                          "PLUGIN-UPGRADE-INSTANCE" "KERNEL-RESOLVE-PLUGIN"
@@ -389,24 +389,24 @@
                          "KERNEL-HEALTH-CHECK" "KERNEL-UPGRADE-PLUGIN"
                          "PLUGIN-DESCRIPTOR-COMPATIBILITY-REPORT"
                          "PLUGIN-BUNDLE-REPORT" "SERVICE-DEFINITION-CONTRACT-VERSION"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.kernel))))
+    (is (symbolp (find-symbol symbol-name :ailh.kernel))))
   (dolist (symbol-name '("MAKE-RUNTIME-CAPABILITY-REGISTRY" "RUNTIME-CAPABILITY-REGISTER"
                          "RUNTIME-CAPABILITY-RESOLVE" "MAKE-RUNTIME-CAPABILITY-PLUGIN"
                          "RUNTIME-AGENT-MANAGER" "RUNTIME-CAPABILITY-REGISTRY"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.runtime)))))
+    (is (symbolp (find-symbol symbol-name :ailh.runtime)))))
 
 (test m35-orchestration-runtime-and-workflow-boundaries
-  (let ((orchestration-deps (%direct-system-dependencies "lisp-harness-orchestration")))
-    (dolist (required '("lisp-harness" "lisp-harness-platform" "lisp-harness-security"
-                        "lisp-harness-execution-core"
-                        "lisp-harness-tools" "lisp-harness-llm" "lisp-harness-agent"
-                        "lisp-harness-session"))
+  (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration")))
+    (dolist (required '("ailh" "ailh-platform" "ailh-security"
+                        "ailh-execution-core"
+                        "ailh-tools" "ailh-llm" "ailh-agent"
+                        "ailh-session"))
       (is (member required orchestration-deps :test #'string=)))
-    (dolist (forbidden '("lisp-harness-runtime" "lisp-harness-control"
-                         "lisp-harness-services" "lisp-harness-management"
-                         "lisp-harness-providers" "lisp-harness-integrations"
-                         "lisp-harness-cli" "lisp-harness-persistence"
-                         "lisp-harness-execution-adapters"))
+    (dolist (forbidden '("ailh-runtime" "ailh-control"
+                         "ailh-services" "ailh-management"
+                         "ailh-providers" "ailh-integrations"
+                         "ailh-cli" "ailh-persistence"
+                         "ailh-execution-adapters"))
       (is (not (member forbidden orchestration-deps :test #'string=)))))
   (let ((modules
           '("src/orchestration/budget.lisp"
@@ -434,7 +434,7 @@
             "src/orchestration/product-job-task-tools.lisp")))
     (dolist (path modules)
       (is (probe-file (merge-pathnames path
-                                       (asdf:system-source-directory "lisp-harness")))
+                                       (asdf:system-source-directory "ailh")))
           "missing decomposed orchestration module ~A" path)
       (is (<= (%m29-file-line-count path) 1000)
           "orchestration module ~A remains oversized" path)))
@@ -496,62 +496,76 @@
                          "PROJECT-WORKFLOW-VERSION-RUNS"
                          "MAKE-ORCHESTRATION-COORDINATOR"
                          "COORDINATOR-DISPATCH-TASK" "COORDINATOR-CANCEL-TASK"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.orchestration)))))
+    (is (symbolp (find-symbol symbol-name :ailh.orchestration)))))
 
 (test system-and-package-naming-conventions
-  (let ((registered (mapcar #'string-downcase (asdf:registered-systems))))
+  (let* ((canonical '("ailh" "ailh-platform" "ailh-config"
+                      "ailh-event-registry" "ailh-json"
+                      "ailh-ir" "ailh-transport"
+                      "ailh-security" "ailh-execution-core"
+                      "ailh-tools" "ailh-telemetry"
+                      "ailh-llm" "ailh-execution-adapters"
+                      "ailh-attachments" "ailh-providers"
+                      "ailh-agent" "ailh-session"
+                      "ailh-persistence" "ailh-agent-lifecycle"
+                      "ailh-context" "ailh-orchestration"
+                      "ailh-control" "ailh-protocols"
+                      "ailh-services" "ailh-integrations"
+                      "ailh-builtins" "ailh-runtime"
+                      "ailh-management" "ailh-cli"
+                      "ailh-observability" "ailh-plugin-example"
+                      "ailh-tests"))
+         (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)
-      (when (or (string= name "lisp-harness")
-                (string= name "lisp-harness-tests")
-                (uiop:string-prefix-p "lisp-harness" name))
+      (when (or (string= name "ailh")
+                (string= name "ailh-tests")
+                (uiop:string-prefix-p "ailh-" name))
         (is (not (search "/" name))
             "system ~A must not use slash notation" name)
-        (is (or (string= name "lisp-harness")
-                (string= name "lisp-harness-tests")
-                (uiop:string-prefix-p "lisp-harness-" name))
-            "system ~A must use lisp-harness-<component> naming" name)))
-    (dolist (name '("lisp-harness-platform" "lisp-harness-config"
-                    "lisp-harness-event-registry" "lisp-harness-json"
-                    "lisp-harness-ir" "lisp-harness-transport"
-                    "lisp-harness-security" "lisp-harness-execution-core"
-                    "lisp-harness-tools" "lisp-harness-telemetry"
-                    "lisp-harness-llm" "lisp-harness-execution-adapters"
-                    "lisp-harness-attachments" "lisp-harness-providers"
-                    "lisp-harness-agent" "lisp-harness-session"
-                    "lisp-harness-persistence" "lisp-harness-agent-lifecycle"
-                    "lisp-harness-context" "lisp-harness-orchestration"
-                    "lisp-harness-control" "lisp-harness-protocols"
-                    "lisp-harness-services" "lisp-harness-integrations"
-                    "lisp-harness-builtins" "lisp-harness-runtime"
-                    "lisp-harness-management" "lisp-harness-cli"
-                    "lisp-harness-observability" "lisp-harness-plugin-example"
-                    "lisp-harness-tests"))
-      (is (not (null (asdf:find-system name nil)))
-          "expected canonical ASDF system ~A" name))
+        (is (or (string= name "ailh")
+                (string= name "ailh-tests")
+                (and (uiop:string-prefix-p "ailh-" name)
+                     (> (length name) (length "ailh-"))))
+            "system ~A must use ailh-<component> naming" name)))
+    (dolist (name registered)
+      (when (uiop:string-prefix-p "lisp-harness" name)
+        (is nil "legacy ASDF system name ~A must not be registered" name)))
+    (dolist (name canonical)
+      (let ((system (asdf:find-system name nil)))
+        (is (not (null system))
+            "expected canonical ASDF system ~A" name)
+        (when system
+          (is (string-equal name (pathname-name (asdf:system-source-file system)))
+              "system ~A must be defined in its own ~A.asd file" name name))))
     (dolist (legacy '("lisp-harness/platform" "lisp-harness/config"
                       "lisp-harness/event-registry" "lisp-harness/execution-core"
                       "lisp-harness/execution-adapters" "lisp-harness/agent-lifecycle"
                       "lisp-harness/providers" "lisp-harness/cli"))
       (is (null (asdf:find-system legacy nil))
           "legacy slash system name ~A must not be registered" legacy)))
-  (dolist (legacy '("LISP-HARNESS.EVENT-REGISTRY"
-                    "LISP-HARNESS.EXECUTION-CORE"
-                    "LISP-HARNESS.EXECUTION-ADAPTERS"
-                    "LISP-HARNESS.AGENT-LIFECYCLE"
-                    "LISP-HARNESS.PROVIDERS"))
+  (dolist (legacy '("LISP-HARNESS" "LISP-HARNESS.KERNEL"
+                    "LISP-HARNESS.EVENT.REGISTRY" "LISP-HARNESS.EXECUTION.CORE"
+                    "LISP-HARNESS.EXECUTION.ADAPTERS" "LISP-HARNESS.AGENT.LIFECYCLE"
+                    "LISP-HARNESS.LLM.PROVIDERS" "LISP-HARNESS.PLUGIN.EXAMPLE"
+                    "LISP-HARNESS.TESTS"
+                    "AILH.EVENT-REGISTRY" "AILH.EXECUTION-CORE"
+                    "AILH.EXECUTION-ADAPTERS" "AILH.AGENT-LIFECYCLE"
+                    "AILH.PROVIDERS"))
     (is (null (find-package legacy))
         "legacy package name ~A must not exist" legacy))
-  (dolist (name '("LISP-HARNESS.EVENT.REGISTRY"
-                  "LISP-HARNESS.EXECUTION.CORE"
-                  "LISP-HARNESS.EXECUTION.ADAPTERS"
-                  "LISP-HARNESS.AGENT.LIFECYCLE"
-                  "LISP-HARNESS.LLM.PROVIDERS"
-                  "LISP-HARNESS.PLUGIN.EXAMPLE"))
+  (dolist (name '("AILH.KERNEL" "AILH.EVENT.REGISTRY"
+                  "AILH.EXECUTION.CORE" "AILH.EXECUTION.ADAPTERS"
+                  "AILH.AGENT.LIFECYCLE" "AILH.LLM.PROVIDERS"
+                  "AILH.PLUGIN.EXAMPLE" "AILH.TESTS"))
     (is (not (null (find-package name)))
         "expected canonical package ~A" name))
   (dolist (package (list-all-packages))
     (let ((name (package-name package)))
-      (when (uiop:string-prefix-p "LISP-HARNESS." name)
-        (is (not (search "-" (subseq name (length "LISP-HARNESS."))))
-            "package ~A must use dot-separated hierarchy without hyphen segments"
-            name)))))
+      (when (uiop:string-prefix-p "AILH" name)
+        (is (or (string= name "AILH")
+                (uiop:string-prefix-p "AILH." name))
+            "package ~A must use ailh.<domain> naming" name)
+        (when (uiop:string-prefix-p "AILH." name)
+          (is (not (search "-" (subseq name (length "AILH."))))
+              "package ~A must use dot-separated hierarchy without hyphen segments"
+              name))))))

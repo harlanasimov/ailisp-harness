@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.platform)
+(in-package #:ailh.platform)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)

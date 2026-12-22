@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.orchestration)
+(in-package #:ailh.orchestration)
 
 (defun orchestration-worker-spec (orchestration-runtime execution-context
                                  &key system-prompt (max-turns 4)

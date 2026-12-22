@@ -1,9 +1,9 @@
-(in-package #:lisp-harness.runtime)
+(in-package #:ailh.runtime)
 
 (defparameter +runtime-capability-registry-context-key+
-  :lisp-harness.runtime/capability-registry)
+  :ailh.runtime/capability-registry)
 (defparameter +runtime-agent-manager-context-key+
-  :lisp-harness.runtime/agent-manager)
+  :ailh.runtime/agent-manager)
 
 (defun %capability-contract-version-valid-p (version)
   (and (stringp version)

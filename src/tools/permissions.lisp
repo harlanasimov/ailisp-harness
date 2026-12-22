@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.tools)
+(in-package #:ailh.tools)
 
 (defun %permission-invalid (reason)
   (error 'invalid-tool-permission :reason reason))

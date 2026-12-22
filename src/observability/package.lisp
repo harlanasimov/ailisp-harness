@@ -1,9 +1,9 @@
-(defpackage #:lisp-harness.observability
+(defpackage #:ailh.observability
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:+lisp-harness-version+)
-  (:import-from #:lisp-harness.session
+  (:import-from #:ailh.session
                 #:<session-log>
                 #:<session-handle>
                 #:session-log-events
@@ -14,11 +14,11 @@
                 #:session-event-sequence
                 #:session-event-turn
                 #:session-event-step)
-  (:import-from #:lisp-harness.json
+  (:import-from #:ailh.json
                 #:make-json-object
                 #:make-json-array
                 #:json-encode)
-  (:import-from #:lisp-harness.transport
+  (:import-from #:ailh.transport
                 #:<http-transport>
                 #:<curl-http-transport>
                 #:make-curl-http-transport
@@ -28,13 +28,13 @@
                 #:http-response-status
                 #:http-response-body
                 #:http-transport-error)
-  (:import-from #:lisp-harness.event.registry
+  (:import-from #:ailh.event.registry
                 #:current-event-registry
                 #:register-event-handler
                 #:call-event-handler
                 #:find-event-handler
                 #:dispatch-event-handlers)
-  (:import-from #:lisp-harness.telemetry
+  (:import-from #:ailh.telemetry
                 #:<telemetry-span>
                 #:telemetry-span-data
                 #:<telemetry-metric>

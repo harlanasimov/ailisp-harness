@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.cli)
+(in-package #:ailh.cli)
 
 ;;; CLI argument parsing and option validation
 

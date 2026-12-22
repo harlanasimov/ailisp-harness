@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent)
+(in-package #:ailh.agent)
 
 (defun %normalize-agent-hook (name function)
   (cond

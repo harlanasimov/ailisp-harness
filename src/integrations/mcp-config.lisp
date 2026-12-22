@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.integrations)
+(in-package #:ailh.integrations)
 
 ;;; MCP server configuration and client
 

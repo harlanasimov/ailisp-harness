@@ -5,35 +5,35 @@
 (declaim (optimize (sb-cover:store-coverage-data 3)))
 (let* ((root (uiop:pathname-parent-directory-pathname
               (uiop:pathname-directory-pathname *load-truename*)))
-       (asd (merge-pathnames "lisp-harness.asd" root))
-       (tests-asd (merge-pathnames "lisp-harness-tests.asd" root)))
+       (asd (merge-pathnames "ailh.asd" root))
+       (tests-asd (merge-pathnames "ailh-tests.asd" root)))
   (asdf:load-asd asd)
   (asdf:load-asd tests-asd)
   (let ((*standard-output* *error-output*)
         (*compile-verbose* nil)
         (*load-verbose* nil))
-    (dolist (system '("lisp-harness"
-                      "lisp-harness-security"
-                      "lisp-harness-execution-core"
-                      "lisp-harness-tools"
-                      "lisp-harness-llm"
-                      "lisp-harness-agent"
-                      "lisp-harness-session"
-                      "lisp-harness-context"
-                      "lisp-harness-persistence"
-                      "lisp-harness-agent-lifecycle"
-                      "lisp-harness-orchestration"
-                      "lisp-harness-control"
-                      "lisp-harness-providers"
-                      "lisp-harness-integrations"
-                      "lisp-harness-builtins"
-                      "lisp-harness-runtime"
-                      "lisp-harness-observability"
-                      "lisp-harness-cli"
-                      "lisp-harness-plugin-example"))
+    (dolist (system '("ailh"
+                      "ailh-security"
+                      "ailh-execution-core"
+                      "ailh-tools"
+                      "ailh-llm"
+                      "ailh-agent"
+                      "ailh-session"
+                      "ailh-context"
+                      "ailh-persistence"
+                      "ailh-agent-lifecycle"
+                      "ailh-orchestration"
+                      "ailh-control"
+                      "ailh-providers"
+                      "ailh-integrations"
+                      "ailh-builtins"
+                      "ailh-runtime"
+                      "ailh-observability"
+                      "ailh-cli"
+                      "ailh-plugin-example"))
       (asdf:load-system system :force t))
-    (asdf:load-system "lisp-harness-tests"))
-  (let ((result (uiop:symbol-call :fiveam :run :lisp-harness)))
+    (asdf:load-system "ailh-tests"))
+  (let ((result (uiop:symbol-call :fiveam :run :ailh)))
     (unless (uiop:symbol-call :fiveam :explain! result)
       (uiop:quit 1)))
   (ensure-directories-exist (merge-pathnames "coverage/" root))

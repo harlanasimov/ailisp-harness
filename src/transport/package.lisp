@@ -1,8 +1,8 @@
-(defpackage #:lisp-harness.transport
+(defpackage #:ailh.transport
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error)
-  (:import-from #:lisp-harness.json
+  (:import-from #:ailh.json
                 #:<json-object>
                 #:make-json-object
                 #:json-object-p
@@ -24,7 +24,7 @@
                 #:json-key->string
                 #:json-value->lisp
                 #:lisp-value->json)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:make-lock
                 #:current-platform
                 #:platform-now

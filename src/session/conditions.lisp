@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 (define-condition session-error (harness-error)
   ()

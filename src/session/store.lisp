@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
-(defconstant +session-store-context-key+ :lisp-harness.session/store
+(defconstant +session-store-context-key+ :ailh.session/store
   "Context key under which a <SESSION-STORE> is stored.")
 
 (defclass <session-store> ()
@@ -162,7 +162,7 @@ Signal SESSION-STORE-MISSING when none is installed."
      (with-open-file (stream pathname :direction :input :external-format :utf-8)
        (handler-case
            (let ((*read-eval* nil)
-                 (*package* (find-package '#:lisp-harness.session))
+                 (*package* (find-package '#:ailh.session))
                  (*readtable* (copy-readtable nil))
                  (eof (gensym "EOF")))
              (let ((form (read stream nil eof)))

@@ -1,6 +1,6 @@
-(defpackage #:lisp-harness.plugin.example
+(defpackage #:ailh.plugin.example
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:<plugin>
                 #:context-remove
                 #:context-set
@@ -9,7 +9,7 @@
                 #:plugin-config-value
                 #:plugin-start
                 #:plugin-stop)
-  (:documentation "Example plugin for lisp-harness.")
+  (:documentation "Example plugin for ailh.")
   (:export
    #:+greeting-service-key+
    #:<example-plugin>

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.builtins)
+(in-package #:ailh.builtins)
 
 (defclass <web-config> ()
   ((enabled-p :initarg :enabled-p :reader web-config-enabled-p)

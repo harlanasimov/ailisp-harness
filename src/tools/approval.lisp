@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.tools)
+(in-package #:ailh.tools)
 
 (defclass <approval-request> ()
   ((tool-call :initarg :tool-call

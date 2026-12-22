@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.docs)
+(in-suite :ailh.docs)
 
 (defun dc-script ()
   (namestring (merge-pathnames "scripts/check-docs.sh" (pa-repo-root))))

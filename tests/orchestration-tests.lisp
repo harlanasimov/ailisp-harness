@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.orchestration)
+(in-suite :ailh.orchestration)
 
 (defmacro orchestration-with-temp-dir ((directory) &body body)
   (let ((base (gensym "BASE"))
@@ -742,12 +742,12 @@
          (parent (make-context))
          (child (make-isolated-subagent-context parent)))
     (is (not (eq parent child)))
-    (is (null (context-get child :lisp-harness.orchestration.test/marker nil)))
-    (context-set parent :lisp-harness.orchestration.test/marker "parent")
-    (is (null (context-get child :lisp-harness.orchestration.test/marker nil)))
-    (context-set child :lisp-harness.orchestration.test/marker "child")
+    (is (null (context-get child :ailh.orchestration.test/marker nil)))
+    (context-set parent :ailh.orchestration.test/marker "parent")
+    (is (null (context-get child :ailh.orchestration.test/marker nil)))
+    (context-set child :ailh.orchestration.test/marker "child")
     (is (string= "parent"
-                 (context-get parent :lisp-harness.orchestration.test/marker nil)))
+                 (context-get parent :ailh.orchestration.test/marker nil)))
     (signals provider-registry-missing (context-provider-registry child))
     (install-provider-registry
      parent

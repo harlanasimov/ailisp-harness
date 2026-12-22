@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 ;;; Persistence capability seam
 

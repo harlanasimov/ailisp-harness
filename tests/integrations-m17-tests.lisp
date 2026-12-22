@@ -1,11 +1,11 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.integrations)
+(in-suite :ailh.integrations)
 
 ;;; Helpers
 
 (defun m17-repo-root ()
-  (asdf:system-source-directory "lisp-harness"))
+  (asdf:system-source-directory "ailh"))
 
 (defun m17-mock-script ()
   (namestring (merge-pathnames "tests/mock-integration-server.lisp" (m17-repo-root))))

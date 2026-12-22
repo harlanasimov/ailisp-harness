@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.context)
+(in-package #:ailh.context)
 
 (defun %invalid-instructions (reason)
   (error 'invalid-workspace-instructions :reason reason))

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.services)
+(in-package #:ailh.services)
 
 ;;; Bounded workspace text attachments and @file completion
 

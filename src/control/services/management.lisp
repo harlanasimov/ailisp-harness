@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.control)
+(in-package #:ailh.control)
 
 (defun control-host-diagnostics (host &key kernel-id)
   "Return plugin/kernel/config diagnostics for CLI and control clients."

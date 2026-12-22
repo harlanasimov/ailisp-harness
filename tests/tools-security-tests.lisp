@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.tools.security)
+(in-suite :ailh.tools.security)
 
 (defmacro security-with-temp-root ((root) &body body)
   (let ((base (gensym "BASE"))

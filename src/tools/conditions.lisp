@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.tools)
+(in-package #:ailh.tools)
 
 (define-condition invalid-tool-arguments (tool-error)
   ((tool-id :initarg :tool-id

@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.tools)
+(in-suite :ailh.tools)
 
 (defun make-echo-definition ()
   (make-tool-definition

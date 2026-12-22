@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.management)
+(in-package #:ailh.management)
 
 (define-condition management-error (harness-error)
   ((reason :initarg :reason :reader management-error-reason))

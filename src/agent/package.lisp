@@ -1,12 +1,12 @@
-(defpackage #:lisp-harness.agent
+(defpackage #:ailh.agent
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:<context>
                 #:diagnostics-emit
                 #:<scope>
                 #:scope-disposed-p)
-  (:import-from #:lisp-harness.tools
+  (:import-from #:ailh.tools
                 #:<tool-call>
                 #:make-tool-call
                 #:tool-call-id
@@ -46,9 +46,9 @@
                 #:tool-execution-cancelled-reason
                 #:tool-outcome-unknown
                 #:tool-cancellation-requested-p)
-  (:import-from #:lisp-harness.transport
+  (:import-from #:ailh.transport
                 #:transport-cancellation-requested-p)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:<cancellation-token>
                 #:make-cancellation-token
                 #:cancellation-token-cancelled-p
@@ -61,7 +61,7 @@
                 #:thread-alive-p
                 #:platform-sleep
                 #:platform-threading-supported-p)
-  (:import-from #:lisp-harness.llm
+  (:import-from #:ailh.llm
                 #:<message>
                 #:make-message
                 #:make-system-message
@@ -116,18 +116,18 @@
                 #:make-provider-error
                 #:provider-rate-limit-error
                 #:provider-rate-limit-error-retry-after)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:platform-threading-supported-p
                 #:platform-sleep
                 #:platform-universal-time
                 #:platform-now
 )
-  (:import-from #:lisp-harness.event.registry
+  (:import-from #:ailh.event.registry
                 #:current-event-registry
                 #:register-event-handler
                 #:dispatch-event-handlers
                 #:call-event-handler)
-  (:import-from #:lisp-harness.telemetry
+  (:import-from #:ailh.telemetry
                 #:<telemetry-context>
                 #:current-telemetry-context
                 #:make-telemetry-context

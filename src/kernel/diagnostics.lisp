@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
-(defconstant +diagnostics-context-key+ :lisp-harness.kernel/diagnostics
+(defconstant +diagnostics-context-key+ :ailh.kernel/diagnostics
   "Context key under which an optional diagnostics sink is stored.")
 
 (defclass <diagnostics-sink> ()

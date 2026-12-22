@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.telemetry)
+(in-package #:ailh.telemetry)
 
 (defvar *telemetry-collector* nil
   "Dynamically bindable default telemetry collector used by instrumentation helper calls.")

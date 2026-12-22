@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.context)
+(in-package #:ailh.context)
 
 (define-condition context-governance-error (harness-error)
   ()

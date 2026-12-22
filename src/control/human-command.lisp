@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.control)
+(in-package #:ailh.control)
 
 ;;; UI-neutral, plugin-extensible human command registry
 

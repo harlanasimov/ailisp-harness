@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent)
+(in-package #:ailh.agent)
 
 (defclass <conversation> ()
   ((messages :initform '()

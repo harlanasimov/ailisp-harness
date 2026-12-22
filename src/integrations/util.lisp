@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.integrations)
+(in-package #:ailh.integrations)
 
 (defparameter +mcp-protocol-version+ "2025-03-26"
   "Preferred MCP protocol version sent during initialization.")

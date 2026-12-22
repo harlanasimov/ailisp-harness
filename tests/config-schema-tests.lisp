@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.configuration)
+(in-suite :ailh.configuration)
 
 (test config-schema-registry-registration-validation-and-dumps
   (let ((registry (make-config-schema-registry)))

@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.event.registry)
+(in-suite :ailh.event.registry)
 
 (defclass <m30-versioned-event> (<session-event>)
   ((label :initarg :label :reader m30-event-label)
@@ -28,7 +28,7 @@
                    :normalized (getf plist :normalized nil))))
 
 (test event-descriptor-registration-metadata-and-validation
-  (let* ((registry (lisp-harness.event.registry:make-event-registry))
+  (let* ((registry (ailh.event.registry:make-event-registry))
          (upcaster-called 0)
          (descriptor
            (register-event-type registry
@@ -75,7 +75,7 @@
       (is (eq replacement (find-event-descriptor registry :m30-versioned))))))
 
 (test versioned-encode-decode-and-session-log-upcasting
-  (let* ((registry (lisp-harness.event.registry:make-event-registry))
+  (let* ((registry (ailh.event.registry:make-event-registry))
          (upcast-count 0))
     (register-event-type registry
                          :type :m30-versioned
@@ -123,7 +123,7 @@
     (is (= 1 (length (getf (event-registry-dump registry) :types))))))
 
 (test missing-upcasters-and-unknown-types-are-errors
-  (let* ((registry (lisp-harness.event.registry:make-event-registry))
+  (let* ((registry (ailh.event.registry:make-event-registry))
          (decoder (lambda (form sequence turn step)
                     (declare (ignore form))
                     (make-instance '<m30-versioned-event>
@@ -151,7 +151,7 @@
       (register-event-upcaster registry :m30-broken 2 (lambda (payload) payload)))))
 
 (test handler-priority-fallback-replacement-and-dispatch
-  (let* ((registry (lisp-harness.event.registry:make-event-registry))
+  (let* ((registry (ailh.event.registry:make-event-registry))
          (seen '()))
     (register-event-handler registry :projection :demo
                             (lambda (value) (push :low seen) (list :low value))
@@ -229,7 +229,7 @@
   (let ((log (make-session-log))
         (turn-event (make-turn-start-event :turn 1)))
     (session-log-append log turn-event)
-    (let* ((registry (lisp-harness.event.registry:make-event-registry))
+    (let* ((registry (ailh.event.registry:make-event-registry))
            (projection-seen 0))
       (register-event-handler registry :projection :turn-start
                               (lambda (event state)
@@ -239,7 +239,7 @@
       (with-event-registry (registry)
         (session-log-tool-usage log))
       (is (= 1 projection-seen)))
-    (let* ((registry (lisp-harness.event.registry:make-event-registry))
+    (let* ((registry (ailh.event.registry:make-event-registry))
            (turn-end (make-turn-end-event :turn 1 :status :ok :stop-reason :completed)))
       (register-event-type registry :type :turn-end :version 1
                            :encoder (lambda (event)
@@ -255,7 +255,7 @@
           (is (= 5 (getf summary :turns)))
           (is (= 2 (getf summary :tool-calls)))
           (is (= 0 (getf summary :model-steps))))))
-    (let ((registry (lisp-harness.event.registry:make-event-registry)))
+    (let ((registry (ailh.event.registry:make-event-registry)))
       (register-event-handler registry :control :hook/pre-step
                               (lambda (host agent-id info)
                                 (declare (ignore host agent-id info))
@@ -263,9 +263,9 @@
                               :name :agent-event)
       (with-event-registry (registry)
         (is (eq :mapped
-                (lisp-harness.control::%control-agent-pre-step-hook
+                (ailh.control::%control-agent-pre-step-hook
                  nil "agent" nil)))))
-    (let ((registry (lisp-harness.event.registry:make-event-registry)))
+    (let ((registry (ailh.event.registry:make-event-registry)))
       (register-event-handler registry :ndjson :m30.custom
                               (lambda (event)
                                 (declare (ignore event))

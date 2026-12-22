@@ -8,8 +8,8 @@
 
 当前早期版本是**面向会话级别聊天的个人 Agent 平台**：
 
-- **Session 是唯一的持久化业务核心**：消息、轮次、工具调用/结果、Trace/状态、token 用量、压缩事件、历史投影、恢复、fork/导出/回放以及 fixture 都以事件溯源方式存放在 `lisp-harness-session` 的持久化会话中（默认内存/文件 backend）。
-- **Context 是独立的运行时能力**：Prompt 组装、工作区指令、token 预算、上下文治理/压缩、artifact/内容存储以及 context controller/governor 接缝位于 `lisp-harness-context` 与 agent runtime，它消费会话历史，但不是第二套持久化业务模型。
+- **Session 是唯一的持久化业务核心**：消息、轮次、工具调用/结果、Trace/状态、token 用量、压缩事件、历史投影、恢复、fork/导出/回放以及 fixture 都以事件溯源方式存放在 `ailh-session` 的持久化会话中（默认内存/文件 backend）。
+- **Context 是独立的运行时能力**：Prompt 组装、工作区指令、token 预算、上下文治理/压缩、artifact/内容存储以及 context controller/governor 接缝位于 `ailh-context` 与 agent runtime，它消费会话历史，但不是第二套持久化业务模型。
 - **当前重点**：先把会话、消息、恢复和历史管理做好。
 - **后续版本再引入**：跨会话记忆、长期项目管理和个人知识库暂不实现，计划由 RFC-0007 / M36 的 Memory & Knowledge 能力逐步引入；M33 的持久化基础设施（状态仓库、检查点、outbox/inbox、幂等、对账、lease、恢复）是可选运行时支撑，不是新的业务持久化核心。
 
@@ -252,8 +252,8 @@ lisp-harness --profile profile.sexp --dump-config-schema
 # 本地插件管理与健康/重载（M24）
 lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin list
 lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add ./plugins/example
-lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add --system lisp-harness-plugin-example \
-  --id example --factory LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN
+lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add --system ailh-plugin-example \
+  --id example --factory AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN
 lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin why example
 lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin doctor [ID]
 lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin reload example
@@ -502,27 +502,27 @@ MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`
 
 ```lisp
 (require :asdf)
-(asdf:load-asd (truename "/Users/wyg/projects/lisp-harness/lisp-harness.asd"))
-(asdf:load-system "lisp-harness-agent")
+(asdf:load-asd (truename "/Users/wyg/projects/lisp-harness/ailh.asd"))
+(asdf:load-system "ailh-agent")
 ```
 
 ### 5.0 默认运行时装配 API
 
 ```lisp
-(asdf:load-system "lisp-harness-runtime")
-(let* ((context (lisp-harness.kernel:make-context))
-       (config (lisp-harness.runtime:runtime-config-from-profile-plist
+(asdf:load-system "ailh-runtime")
+(let* ((context (ailh.kernel:make-context))
+       (config (ailh.runtime:runtime-config-from-profile-plist
                 '(:workspace-root "/tmp/workspace"
                   :mcp-servers ((:id "mock"
                                  :transport :stdio
                                  :command "/usr/bin/sbcl"
                                  :arguments ("--script" "/path/to/mock.lisp"))))
                 :id "demo"))
-       (runtime (lisp-harness.runtime:make-runtime
+       (runtime (ailh.runtime:make-runtime
                  :context context :config config)))
   (unwind-protect
-       (lisp-harness.runtime:runtime-diagnostics runtime)
-    (lisp-harness.runtime:runtime-close runtime)))
+       (ailh.runtime:runtime-diagnostics runtime)
+    (ailh.runtime:runtime-close runtime)))
 ```
 
 - `make-runtime` 创建并安装 prompt registry、工作区指令 loader、token 预算/压缩/spill 策略、artifact store、skill registry、工具 registry/executor（含 sandbox/approval policy）；注册 M20 内置工具、自动启动配置的 MCP/LSP manager 并安装工具。可注入 `:approval-hook`、`:question-hook`、`:web-transport`、`:web-search-function`（测试/嵌入时使用）。
@@ -530,32 +530,32 @@ MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`
 - Runtime context keys 可让插件贡献工具：`context-runtime`、`context-runtime-tool-registry`、`context-runtime-tool-executor`。
 - M23 runtime 额外提供：`runtime-skill-catalog`、`runtime-workflow-registry`、`runtime-subagent-manager`、`runtime-orchestration`、`runtime-orchestration-report`、`runtime-reload-skill-catalog`、`runtime-register-job`、`runtime-orchestration-state`、`runtime-skill-text`、`runtime-register-workflow`。`make-runtime` 默认构建分层 skill catalog（`~/.lisp-harness/skills`、workspace/project skills、`:skill-directories`）、加载 workflow 目录、创建 managed subagent manager 并注册 28 个编排工具（可用 `:enabled-tools`/`:disabled-tools` 过滤）。
 - M24 runtime 额外提供：`runtime-bundle-definitions`、`runtime-config-enabled-bundles`、`runtime-config-bundle-enabled-p`、`runtime-bundle-report`、`runtime-reload-mcp`、`runtime-reload-lsp`、`runtime-reload-skills`、`runtime-reload-all`；profile 键 `:bundles`/`:disabled-bundles` 可关闭内置工具、工作区指令、编排工具/技能/workflow/subagent 或 MCP/LSP manager（禁用后相关 manager 为 nil、诊断报告仍可读）。重载会移除旧工具、关闭并重建 manager、重新应用过滤，失败时回滚旧配置。
-- `lisp-harness-management` 提供分层 profile 与本地插件管理：`compose-profile`、`profile-composition-effective`/`profile-composition-layers`/`profile-composition-dump`、`default-profile-config-dump`、`profile-config-schema`、`read-safe-profile-file`、`validate-profile-plist`、`make-plugin-store`、`plugin-install`、`plugin-install-system`、`plugin-remove`、`plugin-why`、`plugin-doctor`、`plugin-reload`、`plugin-restart`、`management-health-report`、`runtime-health-report`、`format-health-report`、`format-plugin-report`。
+- `ailh-management` 提供分层 profile 与本地插件管理：`compose-profile`、`profile-composition-effective`/`profile-composition-layers`/`profile-composition-dump`、`default-profile-config-dump`、`profile-config-schema`、`read-safe-profile-file`、`validate-profile-plist`、`make-plugin-store`、`plugin-install`、`plugin-install-system`、`plugin-remove`、`plugin-why`、`plugin-doctor`、`plugin-reload`、`plugin-restart`、`management-health-report`、`runtime-health-report`、`format-health-report`、`format-plugin-report`。
 - `runtime-effective-config`/`runtime-diagnostics` 输出安全有效的配置、内置工具、MCP/LSP、`:web` 和 `:bundles` 状态；`runtime-close` 幂等关闭 manager。
 - CLI `config dump`/`schema dump`/`diagnostics` 分别追加 `:runtime`、`:runtime-schema`、`:runtime`（report 为 `:runtime-assembly`）数据。
 
 ### 5.1 Provider 与补全
 
 ```lisp
-(asdf:load-system "lisp-harness-providers")
-(let ((context (lisp-harness.kernel:make-context)))
-  (lisp-harness.llm.providers:install-provider-from-config
+(asdf:load-system "ailh-providers")
+(let ((context (ailh.kernel:make-context)))
+  (ailh.llm.providers:install-provider-from-config
    context
    (list :kind :deepseek
          :id :deepseek
          :model "deepseek-chat"
          :credential-env "DEEPSEEK_API_KEY"))
-  (lisp-harness.llm:complete-with-context
+  (ailh.llm:complete-with-context
    context :deepseek
-   (lisp-harness.llm:make-completion-request
+   (ailh.llm:make-completion-request
     :model "deepseek-chat"
-    :messages (list (lisp-harness.llm:make-user-message "Hello")))))
+    :messages (list (ailh.llm:make-user-message "Hello")))))
 ```
 
 离线开发/测试可用确定性 fake provider：
 
 ```lisp
-(lisp-harness.llm:make-fake-provider
+(ailh.llm:make-fake-provider
  :id :fake
  :responses (list "hello from fake"))
 ```
@@ -567,7 +567,7 @@ MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`
 Agent 由 provider、model、conversation/event log、tool registry/executor 和可选 hooks 组成。工具定义和执行器分离；所有工具执行都经过 M11 统一管线（参数校验 → 权限绑定 → 审批 → guard/sandbox → 执行 → 审计）。
 
 ```lisp
-(lisp-harness.agent:make-agent
+(ailh.agent:make-agent
  :context context
  :provider-id :deepseek
  :model "deepseek-chat"
@@ -605,23 +605,23 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 说明：
 - 高风险 `bash` 默认 `requires-approval-p t`。程序化运行可通过 `make-runtime :approval-hook` 注入审批 hook；通过控制 host 或 CLI 终端运行时由控制客户端/终端提示审批（非交互运行自动拒绝并说明）。`approval-policy :never` 会直接拒绝需要审批的调用。
 - `ask_user_question` 依赖控制 host 安装的 question hook；直接 `runtime-create-agent` 无 hook 时会返回错误。控制 host 创建/注册 agent 时自动安装。
-- 测试/嵌入场景可用 `lisp-harness.builtins:make-function-web-transport` 注入 HTTP transport，`make-runtime :web-search-function` 注入搜索函数，`<allow-all-approver>` 等审批 hook 注入策略。
+- 测试/嵌入场景可用 `ailh.builtins:make-function-web-transport` 注入 HTTP transport，`make-runtime :web-search-function` 注入搜索函数，`<allow-all-approver>` 等审批 hook 注入策略。
 - 大型文件/工具输出超过 `:context` 的 `:spill-max-inline-bytes` 时由上下文治理 spill 成 artifact，模型可用 `read_artifact` 取回。
 
 ### 5.3 会话持久化、回放与投影
 
 ```lisp
-(asdf:load-system "lisp-harness-session")
-(let* ((backend (lisp-harness.session:make-file-session-backend
+(asdf:load-system "ailh-session")
+(let* ((backend (ailh.session:make-file-session-backend
                  :directory #P"/tmp/lisp-harness-sessions/"))
-       (handle (lisp-harness.session:open-session-handle
+       (handle (ailh.session:open-session-handle
                 backend "demo" :mode :write)))
   (unwind-protect
        (progn
-         (lisp-harness.session:session-handle-append-event handle event)
-         (lisp-harness.session:session-handle-flush handle)
-         (lisp-harness.session:session-handle-projection handle))
-    (lisp-harness.session:session-handle-close handle)))
+         (ailh.session:session-handle-append-event handle event)
+         (ailh.session:session-handle-flush handle)
+         (ailh.session:session-handle-projection handle))
+    (ailh.session:session-handle-close handle)))
 ```
 
 可用的会话能力包括：`session-handle-append-event(s)`、`session-handle-flush`、`session-handle-checkpoint`、`session-handle-materialize`、`session-handle-read-events`、`session-handle-fork`、`session-handle-search`、`session-handle-projection`、`session-log-recover`、`session-log-model-messages`、`session-log-project-trace`、session fixtures 录制/回放。M9 文件 backend 使用不可变 generation + journal、校验和、torn-tail 恢复和 v1→v2 迁移。会话是当前唯一的持久化业务核心；Context 作为独立运行时能力通过会话事件投影获取历史，而不是另建持久化业务数据模型。
@@ -629,7 +629,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.4 Skill、任务、Workflow、Subagent
 
 ```lisp
-(asdf:load-system "lisp-harness-orchestration")
+(asdf:load-system "ailh-orchestration")
 ```
 
 - **Skills**：`make-skill`、`make-skill-registry`、`select-skill(s)`、`render-skill-prompt`、`load-skill-file`、`load-skill-registry`；M15 增加 `make-skill-layer`/`make-skill-catalog` 分层目录、作用域和懒加载 `:skill` 工具。`skill.sexp` 使用属性列表（如 `:id :name :description :instructions`/`:instructions-file :keywords :metadata`），并能发现目录中的 `skill.sexp`。
@@ -646,21 +646,21 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ```lisp
 (:id :example
- :system "lisp-harness-plugin-example"
- :factory "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+ :system "ailh-plugin-example"
+ :factory "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
  :description "Example plugin that publishes a greeting service while started.")
 ```
 
 ```lisp
-(let* ((catalog (lisp-harness.kernel:make-plugin-catalog
+(let* ((catalog (ailh.kernel:make-plugin-catalog
                  :descriptors
-                 (lisp-harness.kernel:discover-plugin-descriptors #P"plugins/")))
-       (kernel (lisp-harness.kernel:make-kernel)))
-  (lisp-harness.kernel:catalog-load-plugin catalog :example :kernel kernel)
-  (lisp-harness.kernel:kernel-start kernel)
-  (lisp-harness.kernel:context-get
-   (lisp-harness.kernel:kernel-context kernel)
-   lisp-harness.plugin.example:+greeting-service-key+))
+                 (ailh.kernel:discover-plugin-descriptors #P"plugins/")))
+       (kernel (ailh.kernel:make-kernel)))
+  (ailh.kernel:catalog-load-plugin catalog :example :kernel kernel)
+  (ailh.kernel:kernel-start kernel)
+  (ailh.kernel:context-get
+   (ailh.kernel:kernel-context kernel)
+   ailh.plugin.example:+greeting-service-key+))
 ```
 
 插件可声明配置 schema、依赖/版本约束、服务、分层 scope 资源（tool/provider/skill/prompt 等）、效果 disposer，并支持事务性 start/stop/unload/replace。
@@ -668,15 +668,15 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 本地插件仓库（M24，默认 `~/.lisp-harness/plugins/`）：
 
 ```lisp
-(asdf:load-system "lisp-harness-management")
-(let* ((store (lisp-harness.management:make-plugin-store
+(asdf:load-system "ailh-management")
+(let* ((store (ailh.management:make-plugin-store
                :directory #P"~/.lisp-harness/plugins/"))
-       (kernel (lisp-harness.kernel:make-kernel)))
-  (lisp-harness.management:plugin-install store #P"plugins/example" :force t)
-  (lisp-harness.management:plugin-why store :example :kernel kernel)
-  (lisp-harness.management:plugin-doctor store :kernel kernel)
-  (lisp-harness.management:plugin-reload store :example :kernel kernel)
-  (lisp-harness.management:management-health-report
+       (kernel (ailh.kernel:make-kernel)))
+  (ailh.management:plugin-install store #P"plugins/example" :force t)
+  (ailh.management:plugin-why store :example :kernel kernel)
+  (ailh.management:plugin-doctor store :kernel kernel)
+  (ailh.management:plugin-reload store :example :kernel kernel)
+  (ailh.management:management-health-report
    runtime :kernel kernel :plugin-store store))
 ```
 
@@ -685,22 +685,22 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.6 MCP 与 LSP
 
 ```lisp
-(asdf:load-system "lisp-harness-integrations")
-(let* ((config (lisp-harness.integrations:make-mcp-server-config
+(asdf:load-system "ailh-integrations")
+(let* ((config (ailh.integrations:make-mcp-server-config
                 :id "filesystem"
                 :transport :stdio
                 :command "/usr/local/bin/mcp-server-fs"
                 :arguments '("/workspace")
                 :working-directory "/workspace"
                 :timeout 10))
-       (manager (lisp-harness.integrations:make-mcp-manager
+       (manager (ailh.integrations:make-mcp-manager
                  :servers (list config)))
-       (registry (lisp-harness.tools:make-tool-registry))
-       (executor (lisp-harness.tools:make-tool-executor)))
+       (registry (ailh.tools:make-tool-registry))
+       (executor (ailh.tools:make-tool-executor)))
   (unwind-protect
-       (lisp-harness.integrations:mcp-manager-start
+       (ailh.integrations:mcp-manager-start
         manager :registry registry :executor executor)
-    (lisp-harness.integrations:mcp-manager-close manager)))
+    (ailh.integrations:mcp-manager-close manager)))
 ```
 
 - MCP：支持 stdio 和 Streamable HTTP（JSON/SSE）；`make-mcp-server-config` 可配置 allow/deny 过滤、`:tool-loading-policy :eager/:lazy`、只读自动审批/写入需审批，以及 M25.4 的 `:authorization`/`:roots`/`:sampling-policy`/`:sampling-max-tokens`/`:elicitation-policy`；工具 id 形如 `MCP__<SERVER>__<TOOL>`；资源工具 `list_resources`/`read_resource`；服务端 instructions 可作为 prompt sections。M25.4 还提供 prompt 工具（`LIST_PROMPTS`/`GET_PROMPT`）、订阅工具（`SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/`POLL_NOTIFICATIONS`）、stdio 服务端 elicitation/sampling/roots 回调与 HTTP OAuth/bearer 授权（细节见 5.10）。
@@ -710,17 +710,17 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.7 外部协议适配器（M25.1）
 
 ```lisp
-(asdf:load-system "lisp-harness-protocols")
+(asdf:load-system "ailh-protocols")
 ;; ACP stdio server over a control host (provider/model defaults required)
 (let* ((host *control-host*)
-       (acp (lisp-harness.protocols:make-acp-server
+       (acp (ailh.protocols:make-acp-server
              :host host :provider-id :fake :model "fake-model" :max-turns 8)))
   ;; Usually called from CLI `serve acp` with streams:
-  (lisp-harness.protocols:acp-serve-stream
+  (ailh.protocols:acp-serve-stream
    acp :input *standard-input* :output *standard-output*))
 ;; SDK JSON-RPC stdio endpoint
-(let ((sdk (lisp-harness.protocols:make-sdk-server :host *control-host*)))
-  (lisp-harness.protocols:sdk-serve-stream
+(let ((sdk (ailh.protocols:make-sdk-server :host *control-host*)))
+  (ailh.protocols:sdk-serve-stream
    sdk :input *standard-input* :output *standard-output*))
 ```
 
@@ -733,7 +733,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.8 多模态附件（M25.2）
 
 ```lisp
-(asdf:load-system "lisp-harness-attachments")
+(asdf:load-system "ailh-attachments")
 ;; 直接创建有界附件仓库并转换为用户内容块
 (let* ((store (make-attachment-store :max-image-bytes (* 2 1024 1024)))
        (attachment (attachment-store-ingest-file store "chart.png" :kind :image))
@@ -749,7 +749,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
                    :content-blocks (list (attachment->image-block attachment)))
 ```
 
-- 新增 `lisp-harness-attachments` 系统（`src/attachments/`）：base64 编解码、FNV-1a digest、PNG/JPEG/GIF/WebP 嗅探、`<attachment>` 与内存/文件后端 `<attachment-store>`（默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量，按 digest 去重并持久化 `.bytes`/`.meta` 安全 S-expression 文件）、`attachment->image-block`/`attachment->file-block`。
+- 新增 `ailh-attachments` 系统（`src/attachments/`）：base64 编解码、FNV-1a digest、PNG/JPEG/GIF/WebP 嗅探、`<attachment>` 与内存/文件后端 `<attachment-store>`（默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量，按 digest 去重并持久化 `.bytes`/`.meta` 安全 S-expression 文件）、`attachment->image-block`/`attachment->file-block`。
 - `<image-block>`/`<file-block>` 新增可选非空 base64 `:data`；用户消息可携带有序 text/image/file 块；system/developer/tool 仍拒绝内容块。session snapshot、recorded/fake provider 与 request digest 在存在时保留 `:data`（为 nil 时省略以兼容既有 fixture/digest）。
 - Provider 转换：新增 `make-audio-block`、`make-video-block`/`make-video-frame`、`make-document-block`、`make-json-block`、`make-refusal-block`、`make-untrusted-text-block`、`make-tool-result-block`，支持 session/serialization、recorded fixture、stream block 与 message digest；角色校验拒绝 system/developer 内容块、user 消息中的 reasoning/tool-call/tool-result。能力目录新增 `supports-audio-p`/`supports-video-p`/`supports-documents-p` 与 `:audio`/`:video`/`:documents` feature，网关会按块校验能力。Provider 转换：DeepSeek 输出 `text`/`image`/`document`（`file`/`document`），`json`/`refusal`/`untrusted-text` 以文本载荷显式转换，audio/video fail-closed；OpenAI-compatible 输出 `text`/`image_url`/`file`（`file`/`document`）/`input_audio`（音频需内联 data 与格式），`json`/`refusal`/`untrusted-text` 显式转换为文本，video 或无内联数据的音频 fail-closed；响应中的 refusal 字段解析为 refusal block。无内容块的普通文本消息保持原有字符串载荷。
 - Runtime/profile：`make-runtime` 支持注入 `:attachment-store`，未注入时按 `:attachment-*` 配置构建；`runtime-attachment-store` 暴露共享 store，built-in 工具注册与 `read_image` 共用；有效配置/schema/diagnostics 包含 `:attachments` 信息。
@@ -769,7 +769,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ;;  :worktrees (:directory ".lisp-harness/worktrees" :max-worktrees 8))
 
 ;; 程序化注入 browser / computer-use adapter（默认 disabled fail-closed）
-(let* ((browser (lisp-harness.execution.adapters:make-function-browser-adapter
+(let* ((browser (ailh.execution.adapters:make-function-browser-adapter
                  :name :my-browser
                  :functions
                  (list :open (lambda (args) "session-1")
@@ -779,18 +779,18 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
                        :type (lambda (args) "typed")
                        :screenshot (lambda (args) (list :format "png"))
                        :close (lambda (args) "closed"))))
-       (computer (lisp-harness.execution.adapters:make-function-computer-use-adapter
+       (computer (ailh.execution.adapters:make-function-computer-use-adapter
                   :name :my-computer
                   :functions (list :screenshot (lambda (args) "screen"))))
-       (runtime (lisp-harness.runtime:make-runtime
+       (runtime (ailh.runtime:make-runtime
                  :context context
                  :config config
                  :browser-adapter browser
                  :computer-use-adapter computer)))
-  (lisp-harness.runtime:runtime-execution runtime))
+  (ailh.runtime:runtime-execution runtime))
 ```
 
-- 新 `lisp-harness-execution-adapters` 系统（`src/execution-adapters/`）：`<terminal-config>`/`<terminal-manager>`、`<run-code-config>`、`<worktree-config>`/`<worktree-manager>`、`<browser-adapter>`/`<computer-use-adapter>` 协议与 function adapter、`<advanced-execution>` facade/report。
+- 新 `ailh-execution-adapters` 系统（`src/execution-adapters/`）：`<terminal-config>`/`<terminal-manager>`、`<run-code-config>`、`<worktree-config>`/`<worktree-manager>`、`<browser-adapter>`/`<computer-use-adapter>` 协议与 function adapter、`<advanced-execution>` facade/report。
 - 新内置工具（`src/builtins/advanced.lisp`，均走统一权限/审批/沙箱/审计/超时取消/输出 spill 管线）：`terminal_open`、`terminal_send`、`terminal_read`、`terminal_close`、`terminal_list`、`run_code`、`browser`、`computer`、`worktree_create`、`worktree_enter`、`worktree_exit`、`worktree_list`、`worktree_remove`。
 - 终端：SBCL POSIX 支持时默认 `:auto` 使用 PTY，否则 pipe；每个 session 有后台 reader 线程和有界 pending buffer（满时丢弃最旧字符并标记 truncated），`terminal_send` 在可取消的分片等待后交付输出，`terminal_close`/`runtime-close` 清理进程树；输出超限可触发 M10 spill/artifact。
 - `run_code`：语言必须是配置中的绝对可执行文件 + `{script}` 参数模板；默认发现 `:shell`、外部 SBCL `:lisp`（显式 `--core` 以适配 clean env）、以及存在时的 `:python3`/`:node`。脚本临时写入活跃 workspace 的 `.lisp-harness-run-code-*` 文件并用 `unwind-protect` 删除；通过 `run-tool-process` 以干净 `LANG=C` 环境、权限 executable allowlist、fail-closed 沙箱、超时/取消执行，输出带 `language`/`exit_code`/stdout/stderr 边界标记。代码绝不在宿主 Lisp 镜像中 eval，也没有直接把工具回调桥接进子进程（避免绕过审批）。
@@ -802,7 +802,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ```lisp
 ;; MCP 高级配置示例（仅 HTTP 支持 :authorization；stdio 禁止）
-(let ((config (lisp-harness.integrations:make-mcp-server-config
+(let ((config (ailh.integrations:make-mcp-server-config
                :id "quant-mcp"
                :transport :http
                :url "https://mcp.example.com/rpc"
@@ -816,18 +816,18 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
                :sampling-max-tokens 1024
                :elicitation-policy :ask)))
   ;; 运行时可用 :mcp-sampling-provider/:mcp-sampling-model 构建 provider 处理器
-  (lisp-harness.integrations:mcp-server-config-authorization config))
+  (ailh.integrations:mcp-server-config-authorization config))
 
 ;; MCP client 高级 API（manager 也提供对应工具）
-(lisp-harness.integrations:mcp-client-list-prompts client)
-(lisp-harness.integrations:mcp-client-get-prompt client "analyze" '(("symbol" . "AAPL")))
-(lisp-harness.integrations:mcp-client-subscribe-resource client "market://quotes/AAPL")
-(lisp-harness.integrations:mcp-client-poll-notifications client :timeout 1.0)
-(lisp-harness.integrations:mcp-client-clear-notifications client)
-(lisp-harness.integrations:mcp-client-set-roots client '("/Users/me/quant-workspace"))
+(ailh.integrations:mcp-client-list-prompts client)
+(ailh.integrations:mcp-client-get-prompt client "analyze" '(("symbol" . "AAPL")))
+(ailh.integrations:mcp-client-subscribe-resource client "market://quotes/AAPL")
+(ailh.integrations:mcp-client-poll-notifications client :timeout 1.0)
+(ailh.integrations:mcp-client-clear-notifications client)
+(ailh.integrations:mcp-client-set-roots client '("/Users/me/quant-workspace"))
 
 ;; MCP manager 注入 elicitation/sampling 处理器（也可由 runtime provider 处理器提供）
-(lisp-harness.integrations:make-mcp-manager
+(ailh.integrations:make-mcp-manager
  :servers (list config)
  :elicitation-handler (lambda (request) (list :action :accept :content (list :confirm t)))
  :sampling-handler (lambda (request) (list :role :assistant
@@ -838,9 +838,9 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ;; 工具：lsp_open_document、lsp_change_document、lsp_close_document、
 ;; lsp_format、lsp_apply_format、lsp_rename、lsp_apply_rename、
 ;; lsp_code_actions、lsp_apply_code_action
-(let ((manager (lisp-harness.integrations:make-lsp-manager
+(let ((manager (ailh.integrations:make-lsp-manager
                 :servers (list lsp-config))))
-  (lisp-harness.integrations:lsp-tool-definitions manager)) ; 14 个工具定义
+  (ailh.integrations:lsp-tool-definitions manager)) ; 14 个工具定义
 ```
 
 - **MCP prompts：** `prompts/list` 分页/描述校验（参数元数据）与 `prompts/get`（字符串参数校验，将 text/resource/resource_link/image/audio 内容投影为有界文本）；manager 在服务端声明 `prompts` 能力时安装 `LIST_PROMPTS`/`GET_PROMPT` 工具。
@@ -855,20 +855,20 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ```lisp
 ;; Provider 能力目录（<model-capability> 新标志与 provider 级 catalog）
-(let* ((capability (lisp-harness.llm.providers:make-model-capability
+(let* ((capability (ailh.llm.providers:make-model-capability
                     :model "my-model"
                     :context-window 64000
                     :supports-tools-p t
                     :supports-tool-choice-p t))
-       (provider (lisp-harness.llm.providers:make-provider-from-config
+       (provider (ailh.llm.providers:make-provider-from-config
                   (list :kind :openai-compatible
                         :id :my-provider
                         :model "my-model"
                         :credential-env "MY_API_KEY"
                         :model-capabilities (list capability)))))
-  (lisp-harness.llm.providers:model-capability-feature-p capability :tool-choice)
-  (lisp-harness.llm.providers:model-capability-plist capability)
-  (lisp-harness.llm.providers:provider-capability-catalog provider))
+  (ailh.llm.providers:model-capability-feature-p capability :tool-choice)
+  (ailh.llm.providers:model-capability-plist capability)
+  (ailh.llm.providers:provider-capability-catalog provider))
 
 ;; Profile 中的模型路由示例
 ;; (:providers ((:kind :deepseek :id :deepseek :model "deepseek-chat" :credential-env "DEEPSEEK_API_KEY")
@@ -879,36 +879,36 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ;;                  :fallback-on (:timeout :rate-limit :transient)))
 ;;  :provider-id :auto)
 ;; 程序化路由（目标 provider 必须已在 registry 中）
-(let* ((registry (lisp-harness.llm:make-provider-registry :providers (list provider)))
-       (route (lisp-harness.llm.providers:make-routing-provider
+(let* ((registry (ailh.llm:make-provider-registry :providers (list provider)))
+       (route (ailh.llm.providers:make-routing-provider
                :id :auto
                :targets '((:provider-id :my-provider :model "my-model"))
                :fallback-on '(:timeout :transient)
                :registry registry)))
-  (lisp-harness.llm:provider-registry-register registry route)
-  (lisp-harness.llm.providers:routing-provider-last-attempts route))
+  (ailh.llm:provider-registry-register registry route)
+  (ailh.llm.providers:routing-provider-last-attempts route))
 
 ;; 单用户 loopback 控制客户端
 #+sbcl
-(let ((client (lisp-harness.control:connect-control-socket-client
+(let ((client (ailh.control:connect-control-socket-client
                :host "127.0.0.1" :port 12345 :token "secret" :timeout 5)))
   (unwind-protect
        (progn
-         (lisp-harness.control:control-client-ping client)
-         (lisp-harness.control:control-client-call
+         (ailh.control:control-client-ping client)
+         (ailh.control:control-client-call
           client :session/create :params '(:id "remote-s1"))
-         (lisp-harness.control:control-client-follow client :after 0 :limit 20))
-    (lisp-harness.control:control-client-close client)))
+         (ailh.control:control-client-follow client :after 0 :limit 20))
+    (ailh.control:control-client-close client)))
 
 ;; OTLP traces/metrics（会话日志事件 -> payload 或直接导出）
-(let* ((exporter (lisp-harness.observability:make-otlp-exporter
+(let* ((exporter (ailh.observability:make-otlp-exporter
                   :endpoint "http://127.0.0.1:4318/v1/logs"))
-       (events (lisp-harness.session:session-log-events log)))
-  (lisp-harness.observability:session-telemetry-summary events)
-  (lisp-harness.observability:otlp-trace-payload exporter events :session-id "s1")
-  (lisp-harness.observability:otlp-metrics-payload exporter events :session-id "s1")
-  (lisp-harness.observability:otlp-export-traces exporter events :session-id "s1")
-  (lisp-harness.observability:otlp-export-metrics exporter events :session-id "s1"))
+       (events (ailh.session:session-log-events log)))
+  (ailh.observability:session-telemetry-summary events)
+  (ailh.observability:otlp-trace-payload exporter events :session-id "s1")
+  (ailh.observability:otlp-metrics-payload exporter events :session-id "s1")
+  (ailh.observability:otlp-export-traces exporter events :session-id "s1")
+  (ailh.observability:otlp-export-metrics exporter events :session-id "s1"))
 ```
 
 - **能力目录：** 新增能力标志 `:supports-streaming-v2-p`、`:supports-system-prompt-p`、`:supports-temperature-p`、`:supports-max-tokens-p`、`:supports-tool-choice-p`、`:supports-parallel-tool-calls-p`；`model-capability-feature-p`/`model-capability-features`/`model-capability-plist`、`provider-adapter-features`、`provider-capability-catalog`。runtime `runtime-model-report` 增加 `:provider-catalog`；CLI `model` 展示新标志/provider features/路由目标与 fallback 策略。能力仍是 advisory 元数据，不是协议保证。
@@ -942,10 +942,10 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 协议特性：本地 bearer token、事件环形缓冲和游标重连（落后会返回 `resync-required`，需重新取 snapshot）、异步运行、审批/问答等待、stdio 和仅绑定 `127.0.0.1` 的 TCP 传输。Lisp 中可直接使用：
 
 ```lisp
-(asdf:load-system "lisp-harness-control")
-(let* ((host (lisp-harness.control:make-control-host
+(asdf:load-system "ailh-control")
+(let* ((host (ailh.control:make-control-host
               :auth-token "local-secret"))
-       (response (lisp-harness.control:control-host-call host :snapshot)))
+       (response (ailh.control:control-host-call host :snapshot)))
   (getf response :ok))
 ```
 
@@ -967,7 +967,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - `M-x lisp-harness-prompt-pending-approvals`（逐个弹出 `y-or-n-p` 审批）
 - `M-x lisp-harness-prompt`（向指定 agent 发送 prompt）
 
-默认通过 SLY/SLIME 调用 `lisp-harness.control:control-default-call`；也可设置 `lisp-harness-protocol-transport-function` 注入自定义协议 transport，或 `lisp-harness-eval-function` 注入自定义求值器。连接前需在 Lisp 镜像中安装默认 control host。Buffer 为只读文本，刷新由命令触发（无实时推送）。
+默认通过 SLY/SLIME 调用 `ailh.control:control-default-call`；也可设置 `lisp-harness-protocol-transport-function` 注入自定义协议 transport，或 `lisp-harness-eval-function` 注入自定义求值器。连接前需在 Lisp 镜像中安装默认 control host。Buffer 为只读文本，刷新由命令触发（无实时推送）。
 
 ## 7. 观测、诊断与导出
 
@@ -994,43 +994,43 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M35 + RFC-0002 多模态内容块、RFC-0003 任务生命周期与 RFC-0005 协作层/高级选择与持久化补齐）：`check.sh` 通过，零编译警告，9760 FiveAM checks（9758 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event.registry` 136 checks、`:lisp-harness.multimodal.m25` 213 checks、`:lisp-harness.llm.stream` 279 checks、`:lisp-harness.m31` 278 checks、`:lisp-harness.m32` 682 checks、`:lisp-harness.m33` 342 checks、`:lisp-harness.m34` 203 checks、`:lisp-harness.m35` 782 checks、`:lisp-harness.architecture` 623 checks），6 个 Emacs ERT 测试，文档一致性检查（16 headings、11 code blocks、62 relative links），benchmark、覆盖率门禁（66.9%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M35 + RFC-0002 多模态内容块、RFC-0003 任务生命周期与 RFC-0005 协作层/高级选择与持久化补齐）：`check.sh` 通过，零编译警告，9836 FiveAM checks（9834 pass，2 个 opt-in live provider skip，0 fail；`:ailh.acceptance` 66 checks、`:ailh.live-acceptance` 95 checks、`:ailh.market-mcp` 88 checks、`:ailh.docs` 23 checks、`:ailh.services` 16 checks、`:ailh.json` 30 checks、`:ailh.transport` 27 checks、`:ailh.configuration` 94 checks、`:ailh.platform` 64 checks、`:ailh.event.registry` 136 checks、`:ailh.multimodal.m25` 213 checks、`:ailh.llm.stream` 279 checks、`:ailh.m31` 278 checks、`:ailh.m32` 682 checks、`:ailh.m33` 342 checks、`:ailh.m34` 203 checks、`:ailh.m35` 782 checks、`:ailh.architecture` 699 checks），6 个 Emacs ERT 测试，文档一致性检查（16 headings、11 code blocks、62 relative links），benchmark、覆盖率门禁（66.9%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 应用服务层与控制/CLI 拆分（M29）
 
-- 新的 `lisp-harness-services` 系统提供 `<application-service>` 门面，统一包装 session、agent、approval/question、orchestration、management、diagnostics、event、transport 与 export 服务，并容纳 safe headless profile 加载与 CLI 附件策略；CLI 包继续 re-export 原有 profile/attachment 符号以保持兼容。
+- 新的 `ailh-services` 系统提供 `<application-service>` 门面，统一包装 session、agent、approval/question、orchestration、management、diagnostics、event、transport 与 export 服务，并容纳 safe headless profile 加载与 CLI 附件策略；CLI 包继续 re-export 原有 profile/attachment 符号以保持兼容。
 - `src/control/host.lisp` 只保留 control host 核心模型/事件/能力，领域逻辑拆分到 `src/control/services/`；`src/cli/` 拆分为 context/parser/render/session/agent/management/transport handlers 与 dispatcher，且所有 `*cli-*` 全局动态变量替换为显式 `<cli-context>`/`<cli-session>`。
 - 协议适配器（control adapter/ACP/SDK）同时接受 `:host` 与 `:service`，`ensure-application-service` 也兼容 host/profile/service；大型集成与编排文件（MCP/LSP/workflow/product/agent loop）按领域拆分但保持包 API 不变。架构细节见 [architecture.md](./architecture.md) 与 ADR-0083。
 
 ### 平台原语与事件注册表（M30）
 
-- 运行时时钟、deadline、sleep、锁、原子单元、取消令牌、worker/scheduler、进程与文件系统边界由 `lisp-harness-platform` 提供；默认使用 native 实现，测试可注入 `<fake-platform>` 与 deterministic clock/manual scheduler。
-- 会话事件通过 `lisp-harness-event-registry` 注册类型、版本、编码/解码和 upcaster；序列化、投影、telemetry、control hook 映射和 NDJSON envelope 通过已注册 handler 分发，旧版 v1 会话日志保持可读。
+- 运行时时钟、deadline、sleep、锁、原子单元、取消令牌、worker/scheduler、进程与文件系统边界由 `ailh-platform` 提供；默认使用 native 实现，测试可注入 `<fake-platform>` 与 deterministic clock/manual scheduler。
+- 会话事件通过 `ailh-event-registry` 注册类型、版本、编码/解码和 upcaster；序列化、投影、telemetry、control hook 映射和 NDJSON envelope 通过已注册 handler 分发，旧版 v1 会话日志保持可读。
 - 架构细节见 [architecture.md](./architecture.md) 与 ADR-0082。
 
 ### 模型网关与可观测性插桩（M31）
 
-- 新的 `lisp-harness-telemetry` 提供 trace/span/correlation 上下文、span/metric/log 记录、有界线程安全 collector 和可选 exporter 协议；`lisp-harness-llm` 负责 `<model-gateway>`、`<model-request-context>`、中间件（deadline/token budget/telemetry metadata）、能力校验、重试/路由回退、token/费用估算、流式指标与模型 span/metric。Provider 适配器保持薄层，原有 `complete-*`/`stream-*` helper 和路由 API 兼容。
+- 新的 `ailh-telemetry` 提供 trace/span/correlation 上下文、span/metric/log 记录、有界线程安全 collector 和可选 exporter 协议；`ailh-llm` 负责 `<model-gateway>`、`<model-request-context>`、中间件（deadline/token budget/telemetry metadata）、能力校验、重试/路由回退、token/费用估算、流式指标与模型 span/metric。Provider 适配器保持薄层，原有 `complete-*`/`stream-*` helper 和路由 API 兼容。
 - agent run/turn/model-step/tool-step、tool.execute、MCP/LSP 请求、browser/computer/terminal/worktree/run_code 执行都会记录 span/metric，trace/span/correlation 通过动态上下文传播到 session event 的可选关联字段（未设置时编码保持 v1 兼容）；runtime 会安装 model gateway 并报告其健康状态。
 - OTLP 仍为可选组件：原有 session-log OTLP API 不变，新增 `<otlp-telemetry-exporter>` 可通过共享 HTTP 传输导出 collector span/metric/log。架构细节见 [architecture.md](./architecture.md) 与 ADR-0084。
 
 ### 统一执行后端与安全管理器（M32）
 
-- 新增 `lisp-harness-security` 系统（仅依赖主系统与 platform），提供 `<security-principal>`、`<security-request>`、`<policy-decision>`（`:allow`/`:deny`/`:require-approval`/`:allow-with-constraints`，含原因、命中规则、obligations、审批标志、审计级别）、`<security-policy>` 和线程安全 `<security-manager>`；`evaluate-policy` 将基线限制与优先级策略按 `deny > require-approval > allow-with-constraints > allow` 合并，保留匹配规则与 obligations，支持 `combine-policy-decisions`、`explain-policy-decision`、策略注册/移除/查询和 context 注入。
-- 新增 `lisp-harness-execution-core`（依赖主系统、platform、security），提供 `<execution-profile>`（`:L0`–`:L5` 隔离级别、允许操作及文件系统/网络/进程/资源/secret/audit 策略与默认/可信/受限 shell/浏览器沙箱 profile）、`<execution-request>`（含 `:capability-token`）、`<execution-result>`（含 `:resource-usage`）、统一 backend 生命周期/执行/取消/状态/终止/收集/清理/健康泛型函数以及 `<function-execution-backend>` 适配器；`execute :around` 对缺失/拒绝决策、profile 限制、不支持操作及未运行/不可用/已释放 backend 一律 fail-closed；`<execution-service>` 提供 backend 注册/选择/自动启动、服务级安全管理、能力校验、执行用量账本/backend 级预算、健康报告、关闭释放与 context 注入。该补齐阶段还新增 `src/security/capability.lisp` 能力生命周期模块与 `src/execution-core/ledger.lisp` 用量账本模块（自动附加 `:execution-backend-id`/`:execution-usage`/`:execution-usage-sequence` 结果元数据供 orchestration selection/budget feedback 同步）。
-- `lisp-harness-tools` 管线接入 Security Manager：executor/execution-context 显式携带 security-manager/decision/execution-service（不使用全局状态），`security-policy-denied` 继承 `tool-permission-denied` 并附带决策，`:tool-call` 决策在 pre-execute hooks 之后、guards/sandbox/approval 之前评估且保持原有 observer 事件顺序；`authorize-tool-operation` 覆盖文件系统/进程/web 网络边界，process 决策的 `:timeout`/`:max-output-bytes` obligations 会约束实际调用；`run-tool-process` 通过 `:local-process` function backend/service 执行（无 runtime service 时自动创建本地服务），保持原有结果/错误条件兼容。
-- `lisp-harness-execution-adapters` 将 terminal、browser/computer-use、worktree 与本地进程注册到共享执行服务，保留 M31 telemetry span/metric，先评估安全决策再路由 backend 并解包结果；builtins 将执行上下文传入 browser/computer/terminal，web/browser 网络检查走 Security Manager；`run_code` 继续通过已准备的沙箱化子进程/backend 路径。runtime 创建或接收 manager/service，注入 advanced execution、tool executor 与 context，在 diagnostics/effective config 中暴露 `:security` 与 `:execution-service` 健康，并在关闭时释放服务。架构细节见 [architecture.md](./architecture.md) 与 ADR-0085。
+- 新增 `ailh-security` 系统（仅依赖主系统与 platform），提供 `<security-principal>`、`<security-request>`、`<policy-decision>`（`:allow`/`:deny`/`:require-approval`/`:allow-with-constraints`，含原因、命中规则、obligations、审批标志、审计级别）、`<security-policy>` 和线程安全 `<security-manager>`；`evaluate-policy` 将基线限制与优先级策略按 `deny > require-approval > allow-with-constraints > allow` 合并，保留匹配规则与 obligations，支持 `combine-policy-decisions`、`explain-policy-decision`、策略注册/移除/查询和 context 注入。
+- 新增 `ailh-execution-core`（依赖主系统、platform、security），提供 `<execution-profile>`（`:L0`–`:L5` 隔离级别、允许操作及文件系统/网络/进程/资源/secret/audit 策略与默认/可信/受限 shell/浏览器沙箱 profile）、`<execution-request>`（含 `:capability-token`）、`<execution-result>`（含 `:resource-usage`）、统一 backend 生命周期/执行/取消/状态/终止/收集/清理/健康泛型函数以及 `<function-execution-backend>` 适配器；`execute :around` 对缺失/拒绝决策、profile 限制、不支持操作及未运行/不可用/已释放 backend 一律 fail-closed；`<execution-service>` 提供 backend 注册/选择/自动启动、服务级安全管理、能力校验、执行用量账本/backend 级预算、健康报告、关闭释放与 context 注入。该补齐阶段还新增 `src/security/capability.lisp` 能力生命周期模块与 `src/execution-core/ledger.lisp` 用量账本模块（自动附加 `:execution-backend-id`/`:execution-usage`/`:execution-usage-sequence` 结果元数据供 orchestration selection/budget feedback 同步）。
+- `ailh-tools` 管线接入 Security Manager：executor/execution-context 显式携带 security-manager/decision/execution-service（不使用全局状态），`security-policy-denied` 继承 `tool-permission-denied` 并附带决策，`:tool-call` 决策在 pre-execute hooks 之后、guards/sandbox/approval 之前评估且保持原有 observer 事件顺序；`authorize-tool-operation` 覆盖文件系统/进程/web 网络边界，process 决策的 `:timeout`/`:max-output-bytes` obligations 会约束实际调用；`run-tool-process` 通过 `:local-process` function backend/service 执行（无 runtime service 时自动创建本地服务），保持原有结果/错误条件兼容。
+- `ailh-execution-adapters` 将 terminal、browser/computer-use、worktree 与本地进程注册到共享执行服务，保留 M31 telemetry span/metric，先评估安全决策再路由 backend 并解包结果；builtins 将执行上下文传入 browser/computer/terminal，web/browser 网络检查走 Security Manager；`run_code` 继续通过已准备的沙箱化子进程/backend 路径。runtime 创建或接收 manager/service，注入 advanced execution、tool executor 与 context，在 diagnostics/effective config 中暴露 `:security` 与 `:execution-service` 健康，并在关闭时释放服务。架构细节见 [architecture.md](./architecture.md) 与 ADR-0085。
 
 ### 持久化、检查点、恢复与租约（M33）
 
-- 新增 `lisp-harness-persistence`（仅依赖主系统、platform、agent、session），提供乐观并发的状态仓库（内存/文件 S-expression）、事务接口、事件存储（内存以及适配现有 session backend 的 `:persistence-event` 扩展事件存储，保持会话格式与回放兼容）、检查点存储（payload hash、schema/runtime 元数据、definition snapshot 引用、校验/恢复/失效/最新有效选择）、不可变 definition snapshot 存储（内容 hash、依赖解析、冲突检测）、事务性 outbox/inbox、幂等记录、外部副作用对账、runtime lease（owner/epoch/过期/fencing）和恢复管理器。
+- 新增 `ailh-persistence`（仅依赖主系统、platform、agent、session），提供乐观并发的状态仓库（内存/文件 S-expression）、事务接口、事件存储（内存以及适配现有 session backend 的 `:persistence-event` 扩展事件存储，保持会话格式与回放兼容）、检查点存储（payload hash、schema/runtime 元数据、definition snapshot 引用、校验/恢复/失效/最新有效选择）、不可变 definition snapshot 存储（内容 hash、依赖解析、冲突检测）、事务性 outbox/inbox、幂等记录、外部副作用对账、runtime lease（owner/epoch/过期/fencing）和恢复管理器。
 - `commit-state-transition` 在同一事务边界内写状态、追加事件、写入 outbox，失败时回滚状态；恢复管理器会扫描会话日志、事件存储和状态仓库中的未完成 agent run/task/workflow/approval，按保守策略分类为 resume/replay/retry/reconcile/manual，选择有效检查点并记录恢复事件与尝试；对未决工具副作用只追加 unknown 结果/关闭事件并纳入对账，不自动重放外部副作用。`application-service-recovery` 在应用服务层暴露启动恢复入口（可通过 control host 的 session backend 运行）。
 - 可选 SQLite/PostgreSQL 关系型后端仅提供设计/接入计划（见 [persistence-backends.md](./persistence-backends.md)），默认本地运行和 CI 不需要任何数据库驱动。架构细节见 [architecture.md](./architecture.md) 与 ADR-0086。
 
 
 ### 智能体运行时与插件生命周期完善（M34）
 
-- 新增 `lisp-harness-agent-lifecycle`（仅依赖主系统、platform、IR、LLM、agent、session、persistence）：不可变/版本化的 `<agent-definition>`（规范化数据、内容 hash、snapshot ID 与校验）、`<agent-registry>`（最新定义查找与按 capability/task 发现）、`<agent-instance>`/`<agent-run>`（显式状态转换表、历史与数据往返）、有序中间件链、调度器协议与同步参考实现，以及 `<agent-manager>`（注册表、持久化服务、调度器、中间件、agent builder 与 runtime id；持久化 definition snapshot、状态记录与运行事件，提供运行/暂停/恢复/检查点/恢复）。
+- 新增 `ailh-agent-lifecycle`（仅依赖主系统、platform、IR、LLM、agent、session、persistence）：不可变/版本化的 `<agent-definition>`（规范化数据、内容 hash、snapshot ID 与校验）、`<agent-registry>`（最新定义查找与按 capability/task 发现）、`<agent-instance>`/`<agent-run>`（显式状态转换表、历史与数据往返）、有序中间件链、调度器协议与同步参考实现，以及 `<agent-manager>`（注册表、持久化服务、调度器、中间件、agent builder 与 runtime id；持久化 definition snapshot、状态记录与运行事件，提供运行/暂停/恢复/检查点/恢复）。
 - agent loop 支持暂停检查、`:paused`、run-state turn limit 与 `:initial-turn` 续跑；`pause-agent-run` 保存检查点并进入 paused，`resume-agent-run` 从检查点消息/next-turn/remaining-turns 重建会话继续执行；`checkpoint-agent-run` 与 `recover-managed-agent-run` 通过 M33 持久化及 definition snapshot 恢复运行。
 - 插件 manifest 增加 schema/运行时版本范围/依赖版本要求/版本化服务契约校验，提供 compatibility/bundle 报告并在 catalog 加载前检查；新增显式 `plugin-resolve`/`plugin-install-resources`/`plugin-dispose`/`plugin-health`/`plugin-migrate`/`plugin-upgrade-instance` 与 kernel 对应操作；升级要求版本严格递增，先执行迁移再做事务化替换，迁移失败保留旧插件。管理插件库支持新字段序列化、why/doctor 兼容性信息和 `plugin-store-upgrade`。
 - runtime 引入版本化 capability registry 与 `<runtime-capability-plugin>`（启动注册/停止注销/健康报告）；`make-runtime` 通过能力提供者解析 prompt/content/attachment/security/execution/tool/model gateway/agent manager，支持自定义 registry/manager/persistence-service 覆盖默认实现，并在 effective config 与 diagnostics 暴露 capability 与 agent-manager 状态。架构细节见 [architecture.md](./architecture.md) 与 ADR-0087。
@@ -1045,7 +1045,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ### 8.1 端到端验收与性能/稳定性基线
 
-- **离线端到端验收**：`./scripts/check-acceptance.sh` 运行 `:lisp-harness.acceptance`，通过真实 `scripts/lisp-harness` 子进程、本地 HTTP OpenAI-compatible 模拟 provider（真实 curl/SSE）、内置 `write`/`read` 工具、文件会话持久化/恢复/导出/投影、交互式审批/`bash` 沙箱、MCP stdio profile 接线，以及真实 OTLP HTTP traces/metrics 导出，验证完整用户链路。无需外部 API key 或网络；真实模型/行情验收的检查清单见 [acceptance.md](./acceptance.md)。
+- **离线端到端验收**：`./scripts/check-acceptance.sh` 运行 `:ailh.acceptance`，通过真实 `scripts/lisp-harness` 子进程、本地 HTTP OpenAI-compatible 模拟 provider（真实 curl/SSE）、内置 `write`/`read` 工具、文件会话持久化/恢复/导出/投影、交互式审批/`bash` 沙箱、MCP stdio profile 接线，以及真实 OTLP HTTP traces/metrics 导出，验证完整用户链路。无需外部 API key 或网络；真实模型/行情验收的检查清单见 [acceptance.md](./acceptance.md)。
 - **性能/稳定性基线**：`./scripts/bench.sh`（可选 `TURNS` 和 `ITERATIONS`，默认 40 和 2）除合成会话 projection/search/fixture 外，还执行 agent loop（真实内置工具执行）、runtime 组装/幂等关闭、文件会话持久化/重开、OTLP trace/metric 推导等 10 轮工作负载。门禁只断言确定性 digest 与结构不变量（不比较实际耗时），避免机器速度导致的 flaky；测量方法与当前机器基线见 [performance.md](./performance.md)。
 - **用户验收清单**：普通用户可先按 [acceptance.md](./acceptance.md) 的 manual checklist 验证 CLI/profile/provider、量化分析提示词、会话生命周期、MCP/LSP、交互审批、远程 loopback 控制与 OTLP 导出。
 
@@ -1075,7 +1075,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
   --price-input-per-million 0.27 --price-output-per-million 1.10 --price-currency USD
 ```
 
-- **验证结果**：成功时输出 `VERIFY_OK=1`、MCP 调用/成功次数与工具名、`FINAL_RESPONSE_TOTAL_TOKENS`（`run.finished` 中最后一次模型响应的 token 数）、会话累计 token 统计（`PROMPT_TOKENS`、`COMPLETION_TOKENS`、`TOTAL_TOKENS`、`RESPONSES_WITH_USAGE`、`RESPONSES_WITHOUT_USAGE`）、价格与费用估算字段（或 `PRICE_*_PER_MILLION=unset`、`ESTIMATED_COST=unavailable`）、最终回答和 `LIVE_ACCEPTANCE_PASSED=1`；会话保留在 profile 的 session 目录，设置 `LISP_HARNESS_LIVE_OUTPUT_DIR` 时额外保存 NDJSON 事件和 Markdown transcript。该脚本不在 `./scripts/check.sh` 中运行；确定性测试套件 `:lisp-harness.live-acceptance`（95 checks）覆盖 skip gate、费用提示/dry-run、模板 preflight、provider mismatch、价格校验/估算、无价格时 unavailable 行为，以及本地 mock provider+MCP 的完整编排，不会调用外部网络。
+- **验证结果**：成功时输出 `VERIFY_OK=1`、MCP 调用/成功次数与工具名、`FINAL_RESPONSE_TOTAL_TOKENS`（`run.finished` 中最后一次模型响应的 token 数）、会话累计 token 统计（`PROMPT_TOKENS`、`COMPLETION_TOKENS`、`TOTAL_TOKENS`、`RESPONSES_WITH_USAGE`、`RESPONSES_WITHOUT_USAGE`）、价格与费用估算字段（或 `PRICE_*_PER_MILLION=unset`、`ESTIMATED_COST=unavailable`）、最终回答和 `LIVE_ACCEPTANCE_PASSED=1`；会话保留在 profile 的 session 目录，设置 `LISP_HARNESS_LIVE_OUTPUT_DIR` 时额外保存 NDJSON 事件和 Markdown transcript。该脚本不在 `./scripts/check.sh` 中运行；确定性测试套件 `:ailh.live-acceptance`（95 checks）覆盖 skip gate、费用提示/dry-run、模板 preflight、provider mismatch、价格校验/估算、无价格时 unavailable 行为，以及本地 mock provider+MCP 的完整编排，不会调用外部网络。
 
 ### 8.3 可选行情 MCP 适配示例与健康检查（不需要 LLM API Key）
 
@@ -1094,7 +1094,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ```
 
   输出包含 `TOOL_CALL_ID`、`TOOL_CALL_OK`、`TOOL_RESULT_LENGTH` 和截断到 500 字符单行的 `TOOL_RESULT_PREVIEW`，失败时输出 `TOOL_CALL_ERROR`；最终 `MARKET_MCP_HEALTH_OK=true|false`。退出码 0 表示所选 server ready 且有可用工具（如调用工具则调用成功），1 表示不健康或配置/profile 失败，2 表示用法错误。`--profile`/`--server`/`--call-tool`/`--arguments` 也可分别用 `LISP_HARNESS_MARKET_MCP_PROFILE`/`LISP_HARNESS_MARKET_MCP_SERVER`/`LISP_HARNESS_MARKET_MCP_TOOL`/`LISP_HARNESS_MARKET_MCP_TOOL_ARGUMENTS` 提供。若 profile 使用 `:approval-policy :never`，写工具会 fail-closed；只读工具需要 `:auto-approve-read-only-p t`（或相应审批配置）。在真实 live 验收前建议先跑该健康检查，以免把 MCP 配置问题误判为模型问题。
-- **离线测试**：确定性套件 `:lisp-harness.market-mcp`（88 checks）覆盖命令用法/校验、healthy server 的 allow/deny 过滤、受控只读工具调用、被拒绝/非法工具调用、degraded server 诊断、环境变量默认值，以及示例 profile/wrapper 的语法与行为；不会访问外部行情网络。
+- **离线测试**：确定性套件 `:ailh.market-mcp`（88 checks）覆盖命令用法/校验、healthy server 的 allow/deny 过滤、受控只读工具调用、被拒绝/非法工具调用、degraded server 诊断、环境变量默认值，以及示例 profile/wrapper 的语法与行为；不会访问外部行情网络。
 
 ## 9. 已知限制与注意事项
 

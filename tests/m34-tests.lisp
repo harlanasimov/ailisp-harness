@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.m34)
+(in-suite :ailh.m34)
 
 (defvar *m34-middleware-events* '())
 
@@ -276,7 +276,7 @@
                      (reverse *m34-middleware-events*)))
           (is (not (null (agent-run-checkpoint-id run))))
           (is (>= (get-event-position event-store :agent-run "run-1") 3))
-          (let ((types (mapcar #'lisp-harness.persistence:persistent-event-event-type
+          (let ((types (mapcar #'ailh.persistence:persistent-event-event-type
                                (query-events event-store :aggregate-id "run-1"))))
             (is (member :run-queued types))
             (is (member :run-started types))
@@ -384,7 +384,7 @@
                                (agent-run-last-result recovered-run)))))
                 (is (= 3 (agent-run-next-turn recovered-run)))
                 (let ((event-types
-                        (mapcar #'lisp-harness.persistence:persistent-event-event-type
+                        (mapcar #'ailh.persistence:persistent-event-event-type
                                 (query-events event-store :aggregate-id "pause-run"))))
                   (is (member :run-paused event-types))
                   (is (member :run-recovered event-types))
@@ -480,7 +480,7 @@
       (ensure-directories-exist bundle-dir)
       (m24-write-file
        manifest
-       "(:id :m34-manifest :system \"lisp-harness-plugin-example\" :factory \"LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.1.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.1.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-lifecycle :version \"1.0\")))")
+       "(:id :m34-manifest :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.1.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.1.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-lifecycle :version \"1.0\")))")
       (let ((descriptor (load-plugin-descriptor manifest)))
         (is (eq :m34-manifest (plugin-descriptor-id descriptor)))
         (is (string= "1.2.0" (plugin-descriptor-version descriptor)))
@@ -543,8 +543,8 @@
       ;; Catalog load rejects an incompatible descriptor before loading.
       (let* ((descriptor (make-plugin-descriptor
                           :id :incompatible-load
-                          :system "lisp-harness-plugin-example"
-                          :factory "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+                          :system "ailh-plugin-example"
+                          :factory "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                           :runtime-min-version "9.0.0"))
              (catalog (make-plugin-catalog :descriptors (list descriptor))))
         (signals plugin-compatibility-error
@@ -729,10 +729,10 @@
       (ensure-directories-exist v2-dir)
       (m24-write-file
        (merge-pathnames "plugin.sexp" v1-dir)
-       "(:id :m34-store :system \"lisp-harness-plugin-example\" :factory \"LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.1.0\")")
+       "(:id :m34-store :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.1.0\")")
       (m24-write-file
        (merge-pathnames "plugin.sexp" v2-dir)
-       "(:id :m34-store :system \"lisp-harness-plugin-example\" :factory \"LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.2.0\")")
+       "(:id :m34-store :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.2.0\")")
       (let ((descriptor (plugin-install store v1-dir)))
         (is (string= "0.1.0" (plugin-descriptor-version descriptor)))
         (let ((why (plugin-why store :m34-store)))

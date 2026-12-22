@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.protocols)
+(in-package #:ailh.protocols)
 
 ;;; SDK JSON-RPC 2.0 stdio endpoint over the control protocol
 

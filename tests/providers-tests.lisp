@@ -1,9 +1,9 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-bsd-sockets))
 
-(in-suite :lisp-harness.llm.providers)
+(in-suite :ailh.llm.providers)
 
 ;;; Test utilities
 

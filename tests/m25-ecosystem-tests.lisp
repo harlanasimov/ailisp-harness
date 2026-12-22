@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.ecosystem.m25)
+(in-suite :ailh.ecosystem.m25)
 
 ;;; Helpers
 
@@ -24,7 +24,7 @@
 (defun m255-cli-run (arguments &key input profile)
   (let ((output (make-string-output-stream))
         (error-output (make-string-output-stream)))
-    (let ((code (lisp-harness.cli:run-cli
+    (let ((code (ailh.cli:run-cli
                  arguments
                  :input (or input (make-string-input-stream ""))
                  :output output
@@ -1046,7 +1046,7 @@
 #+sbcl
 (test m255-cli-serve-socket-subprocess
   (m255-with-temp-dir (directory)
-    (let* ((root (asdf:system-source-directory "lisp-harness"))
+    (let* ((root (asdf:system-source-directory "ailh"))
            (script (namestring (merge-pathnames "scripts/lisp-harness" root)))
            (profile (merge-pathnames "profile.sexp" directory))
            (session-directory (merge-pathnames "sessions/" directory))

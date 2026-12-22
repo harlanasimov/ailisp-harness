@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent.lifecycle)
+(in-package #:ailh.agent.lifecycle)
 
 (defun %valid-id-p (value)
   (or (and (stringp value) (plusp (length value)))

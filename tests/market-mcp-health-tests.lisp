@@ -1,10 +1,10 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-posix))
 
-(in-suite :lisp-harness.market-mcp)
+(in-suite :ailh.market-mcp)
 
 (defun mh-script ()
   (namestring (merge-pathnames "scripts/check-market-mcp.sh" (pa-repo-root))))

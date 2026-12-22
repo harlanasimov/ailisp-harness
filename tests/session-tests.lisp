@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.session)
+(in-suite :ailh.session)
 
 (defmacro session-with-temp-dir ((directory) &body body)
   (let ((base (gensym "BASE"))

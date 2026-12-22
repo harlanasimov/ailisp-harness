@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.attachments)
+(in-package #:ailh.attachments)
 
 ;;; Attachment model, bounded store, and content blocks
 

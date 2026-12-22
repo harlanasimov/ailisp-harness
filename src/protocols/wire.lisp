@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.protocols)
+(in-package #:ailh.protocols)
 
 ;;; JSON <-> safe control wire data conversion
 

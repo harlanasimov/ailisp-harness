@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.dynamic)
+(in-suite :ailh.dynamic)
 
 (test register-during-running-does-not-auto-start
   (let* ((kernel (make-kernel))

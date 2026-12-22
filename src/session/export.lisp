@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 ;;; Session metadata updates and transcript export
 

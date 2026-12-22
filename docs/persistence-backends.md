@@ -17,7 +17,7 @@ or higher-durability installations.
   definition-snapshot operations, outbox/inbox, idempotency, reconciliation,
   runtime leases, and recovery scanning).
 - Keep SBCL as the primary runtime without adding a mandatory C FFI or native
-  library dependency to `lisp-harness-persistence` or `lisp-harness`.
+  library dependency to `ailh-persistence` or `ailh`.
 - Keep existing session file/memory formats and replay behavior intact. The
   relational event store is an **alternative** `<event-store>`, not a
   replacement for `<session-event-store>`.
@@ -42,11 +42,11 @@ or higher-durability installations.
    step for SQLite because it reuses existing process/timeout/transport
    security boundaries and avoids FFI in the agent runtime.
 2. **Phase 2 (opt-in system): dedicated ASDF system.**
-   Add `lisp-harness-persistence-sql` (or separate `-sqlite` / `-postgresql`
+   Add `ailh-persistence-sql` (or separate `-sqlite` / `-postgresql`
    systems) only if the external-process adapter cannot meet latency or
    transaction requirements. Any FFI/driver dependency must be isolated in an
-   optional system that is not a dependency of `lisp-harness`,
-   `lisp-harness-persistence`, or the default test suite. Justify the
+   optional system that is not a dependency of `ailh`,
+   `ailh-persistence`, or the default test suite. Justify the
    dependency in an ADR before adding it.
 
 ## Schema plan
@@ -194,7 +194,7 @@ mapping (`TEXT`, `INTEGER`/`BIGINT`, `REAL`/`DOUBLE PRECISION`, `BOOLEAN`,
    fail closed with a clear configuration error.
 5. Add health/diagnostics reporting (backend ping, schema version, migration
    status) and graceful close; no database connection should be opened merely
-   by loading `lisp-harness-persistence`.
+   by loading `ailh-persistence`.
 
 ## Delivery steps
 

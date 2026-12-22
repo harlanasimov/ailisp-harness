@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.orchestration)
+(in-package #:ailh.orchestration)
 
 ;;; Workflow definitions
 

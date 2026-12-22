@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
 (defparameter +lisp-harness-version+ "0.1.0"
   "Public Lisp Harness version string shared by runtime, control, and CLI.")

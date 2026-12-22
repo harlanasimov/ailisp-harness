@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.tools.pipeline)
+(in-suite :ailh.tools.pipeline)
 
 (defmacro pipeline-with-temp-root ((root) &body body)
   (let ((base (gensym "BASE"))

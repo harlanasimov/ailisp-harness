@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.orchestration)
+(in-package #:ailh.orchestration)
 
 ;;; Skill model
 
@@ -267,7 +267,7 @@ be a positive integer capping the returned list."
       (with-open-file (stream pathname :direction :input :external-format :utf-8)
         (handler-case
             (let ((*read-eval* nil)
-                  (*package* (find-package '#:lisp-harness.orchestration))
+                  (*package* (find-package '#:ailh.orchestration))
                   (*readtable* (copy-readtable nil))
                   (eof (gensym "EOF")))
               (let ((form (read stream nil eof)))
@@ -404,7 +404,7 @@ Skills are registered sorted by skill id for deterministic order."
 
 ;;; Skill registry in kernel context
 
-(defconstant +skill-registry-context-key+ :lisp-harness.orchestration/skill-registry
+(defconstant +skill-registry-context-key+ :ailh.orchestration/skill-registry
   "Context key under which a <SKILL-REGISTRY> is stored.")
 
 (defun context-skill-registry (context)

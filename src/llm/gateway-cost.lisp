@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.llm)
+(in-package #:ailh.llm)
 
 ;;; Model pricing and token/cost accounting
 

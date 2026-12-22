@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.management)
+(in-package #:ailh.management)
 
 ;;; Local plugin store: install/list/remove/why/doctor/reload/restart
 

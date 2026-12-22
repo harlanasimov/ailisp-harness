@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.events)
+(in-suite :ailh.events)
 
 (defclass <failing-observer> ()
   ((calls :initform 0

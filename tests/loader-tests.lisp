@@ -1,9 +1,9 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.loader)
+(in-suite :ailh.loader)
 
 (defun plugins-directory ()
-  (asdf:system-relative-pathname "lisp-harness-tests" "plugins/"))
+  (asdf:system-relative-pathname "ailh-tests" "plugins/"))
 
 (defun call-with-temp-descriptor-file (content function)
   (let ((path (merge-pathnames
@@ -28,9 +28,9 @@
   (let* ((manifest (merge-pathnames "example/plugin.sexp" (plugins-directory)))
          (descriptor (load-plugin-descriptor manifest)))
     (is (eq :example (plugin-descriptor-id descriptor)))
-    (is (string= "lisp-harness-plugin-example"
+    (is (string= "ailh-plugin-example"
                  (plugin-descriptor-system descriptor)))
-    (is (string= "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+    (is (string= "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                  (plugin-descriptor-factory descriptor)))
     (is (search "Example plugin" (plugin-descriptor-description descriptor)))
     (is (not (null (plugin-descriptor-source descriptor))))))
@@ -132,7 +132,7 @@
         (is (typep (plugin-load-error-cause condition) 'error))))))
 
 (test catalog-load-validates-factory-and-instance
-  (let* ((system "lisp-harness-plugin-example")
+  (let* ((system "ailh-plugin-example")
          (catalog
            (make-plugin-catalog
             :descriptors
@@ -148,7 +148,7 @@
                   (make-plugin-descriptor
                    :id :not-fbound
                    :system system
-                   :factory 'lisp-harness.tests::missing-factory)
+                   :factory 'ailh.tests::missing-factory)
                   (make-plugin-descriptor
                    :id :bad-string
                    :system system

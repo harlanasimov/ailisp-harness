@@ -1,11 +1,11 @@
-(defpackage #:lisp-harness.integrations
+(defpackage #:ailh.integrations
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:<context>
                 #:<scope>
                 #:scope-register)
-  (:import-from #:lisp-harness.tools
+  (:import-from #:ailh.tools
                 #:<tool-call>
                 #:tool-call-id
                 #:tool-call-name
@@ -57,14 +57,14 @@
                 #:make-question-request
                 #:request-user-question
                 #:tool-permission-denied)
-  (:import-from #:lisp-harness.context
+  (:import-from #:ailh.context
                 #:<prompt-section>
                 #:<prompt-section-registry>
                 #:make-prompt-section
                 #:prompt-section-name
                 #:prompt-registry-register
                 #:prompt-registry-find)
-  (:import-from #:lisp-harness.json
+  (:import-from #:ailh.json
                 #:<json-object>
                 #:make-json-object
                 #:json-object-p
@@ -102,11 +102,11 @@
                 #:validate-json-schema-value
                 #:cl-value->json
                 #:tool-args->json)
-  (:import-from #:lisp-harness.config
+  (:import-from #:ailh.config
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
                 #:validate-config-plist)
-  (:import-from #:lisp-harness.transport
+  (:import-from #:ailh.transport
                 #:transport-error
                 #:transport-error-reason
                 #:transport-invalid-config
@@ -118,7 +118,7 @@
                 #:transport-process-stderr
                 #:transport-process-alive-p
                 #:transport-process-close)
-  (:import-from #:lisp-harness.llm.providers
+  (:import-from #:ailh.llm.providers
                 #:<http-transport>
                 #:http-transport-send
                 #:<curl-http-transport>
@@ -132,13 +132,13 @@
                 #:http-response-url
                 #:http-transport-error
                 #:redact-secret)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:make-lock
                 #:with-lock
                 #:make-platform-deadline
                 #:deadline-expired-p
 )
-  (:import-from #:lisp-harness.telemetry
+  (:import-from #:ailh.telemetry
                 #:call-with-telemetry-span)
   (:documentation "External integrations: MCP stdio/HTTP clients and manager, and LSP code-navigation tools.")
   (:export

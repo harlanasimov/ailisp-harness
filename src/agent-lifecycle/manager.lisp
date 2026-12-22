@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent.lifecycle)
+(in-package #:ailh.agent.lifecycle)
 
 (defclass <agent-manager> ()
   ((registry :initarg :registry :initform nil :reader agent-manager-registry)
@@ -40,7 +40,7 @@ PERSISTENCE-SERVICE is supplied its stores are used unless a store argument is
 explicitly provided."
   (when (and persistence-service
              (not (typep persistence-service
-                         'lisp-harness.persistence:<persistence-service>)))
+                         'ailh.persistence:<persistence-service>)))
     (error 'invalid-agent-definition
            :reason "Persistence service must be NIL or a <PERSISTENCE-SERVICE>."))
   (let* ((effective-checkpoint
@@ -56,7 +56,7 @@ explicitly provided."
          (effective-repository
            (or state-repository
                (and persistence-service
-                    (and (lisp-harness.persistence:find-state-repository
+                    (and (ailh.persistence:find-state-repository
                           persistence-service :default)
                          (persistence-service-state-repository persistence-service)))
                (make-memory-state-repository)))

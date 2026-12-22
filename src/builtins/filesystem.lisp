@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.builtins)
+(in-package #:ailh.builtins)
 
 (defparameter +builtin-max-read-bytes+ 1048576)
 (defparameter +builtin-max-write-bytes+ (* 10 1024 1024))

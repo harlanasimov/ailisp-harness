@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.builtins)
+(in-package #:ailh.builtins)
 
 (defun %builtin-definitions ()
   (append (builtin-filesystem-definitions)
@@ -143,8 +143,8 @@
 Only the assembled runtime should call this; original tool definitions remain
 descriptive metadata and all execution still flows through the centralized
 tool pipeline, permissions, approval, and sandbox policy."
-  (check-type registry lisp-harness.tools:<tool-registry>)
-  (check-type executor lisp-harness.tools:<tool-executor>)
+  (check-type registry ailh.tools:<tool-registry>)
+  (check-type executor ailh.tools:<tool-executor>)
   (check-type web-config <web-config>)
   (let* ((workspace-root
            (%canonical-workspace-directory

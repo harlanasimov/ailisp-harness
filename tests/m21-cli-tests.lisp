@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.cli.m21)
+(in-suite :ailh.cli.m21)
 
 (defmacro m21-with-temp-dir ((pathname) &body body)
   (let ((base (gensym "BASE"))

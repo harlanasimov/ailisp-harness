@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.control)
+(in-package #:ailh.control)
 
 (defun control-host-run-summary (host run)
   "Return a safe summary plist for control RUN."

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.integrations)
+(in-package #:ailh.integrations)
 
 ;;; LSP server configuration and Content-Length JSON-RPC client
 

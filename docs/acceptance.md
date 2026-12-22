@@ -14,8 +14,8 @@ Run only the product acceptance suite:
 ./scripts/check-acceptance.sh
 ```
 
-The suite is `:lisp-harness.acceptance` (`tests/product-acceptance-tests.lisp`,
-66 checks). It is also part of the root `:lisp-harness` suite, so
+The suite is `:ailh.acceptance` (`tests/product-acceptance-tests.lisp`,
+66 checks). It is also part of the root `:ailh` suite, so
 `./scripts/run-tests.sh` and `./scripts/check.sh` include it.
 
 ### Scenario matrix
@@ -91,7 +91,7 @@ ready with at least one tool and the optional probe succeeded, 1 means unhealthy
 or a profile/config failure, and 2 means usage error. Tool names can be remote
 names (with `--server`) or full ids such as `MCP__MARKET_DATA__MARKET_QUOTE`.
 
-The deterministic offline suite `:lisp-harness.market-mcp` (88 checks) covers
+The deterministic offline suite `:ailh.market-mcp` (88 checks) covers
 script usage/validation, healthy ready server with allow/deny filtering,
 guarded read-only tool calls, disallowed/invalid tool calls, degraded server
 diagnostics, environment defaults, and the example profile/wrapper syntax and
@@ -102,7 +102,7 @@ behavior. No external market-data network service is contacted.
 This optional flow makes real DeepSeek or OpenAI-compatible provider calls and
 uses a user-configured market-data MCP server. It is **not** part of
 `./scripts/check.sh` and never runs by default. The deterministic offline suite
-`:lisp-harness.live-acceptance` (95 checks) verifies its skip gates, dry-run cost
+`:ailh.live-acceptance` (95 checks) verifies its skip gates, dry-run cost
 warning, template preflight, provider mismatch handling, token-price
 validation, cost estimation, and end-to-end orchestration against a local mock
 HTTP provider + mock MCP server.

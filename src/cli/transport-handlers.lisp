@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.cli)
+(in-package #:ailh.cli)
 
 ;;; Thin CLI transports: serve and remote control client
 

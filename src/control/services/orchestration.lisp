@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.control)
+(in-package #:ailh.control)
 
 (defun %host-append-extension-event (host agent-id kind data)
   (let ((agent (ignore-errors

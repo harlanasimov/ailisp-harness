@@ -1,6 +1,6 @@
-(defpackage #:lisp-harness.kernel
+(defpackage #:ailh.kernel
   (:use #:cl)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:spawn-thread
                 #:join-thread
 )

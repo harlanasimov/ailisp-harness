@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.builtins.m20)
+(in-suite :ailh.builtins.m20)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)

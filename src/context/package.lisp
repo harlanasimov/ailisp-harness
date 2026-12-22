@@ -1,6 +1,6 @@
-(defpackage #:lisp-harness.context
+(defpackage #:ailh.context
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:<context>
                 #:context-get
@@ -9,7 +9,7 @@
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
-  (:import-from #:lisp-harness.tools
+  (:import-from #:ailh.tools
                 #:<tool-definition>
                 #:tool-definition-id
                 #:tool-definition-description
@@ -20,7 +20,7 @@
                 #:tool-parameter-description
                 #:tool-parameter-required-p
                 #:tool-registry-definitions)
-  (:import-from #:lisp-harness.llm
+  (:import-from #:ailh.llm
                 #:<message>
                 #:make-message
                 #:make-system-message
@@ -54,7 +54,7 @@
                 #:provider-error-message
                 #:provider-error-status-code
                 #:provider-context-overflow-error)
-  (:import-from #:lisp-harness.agent
+  (:import-from #:ailh.agent
                 #:<session-event>
                 #:session-event-type
                 #:session-event-sequence

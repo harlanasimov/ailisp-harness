@@ -1,6 +1,6 @@
-(defpackage #:lisp-harness.config
+(defpackage #:ailh.config
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error)
   (:documentation "Declarative configuration schema registry, validation, normalization, and effective dumps.")
   (:export

@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.control)
+(in-suite :ailh.control)
 
 (defun control-test-simple-agent (&key (id-marker nil))
   (declare (ignore id-marker))

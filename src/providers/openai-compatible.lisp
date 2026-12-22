@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.llm.providers)
+(in-package #:ailh.llm.providers)
 
 (defclass <openai-compatible-provider> (<http-llm-provider>)
   ((include-stream-usage-p :initarg :include-stream-usage-p

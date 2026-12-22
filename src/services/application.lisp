@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.services)
+(in-package #:ailh.services)
 
 ;;; Headless profile resolution and application service facade
 

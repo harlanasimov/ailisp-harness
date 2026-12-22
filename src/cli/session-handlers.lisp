@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.cli)
+(in-package #:ailh.cli)
 
 ;;; Session and export command handlers
 

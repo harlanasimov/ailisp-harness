@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.cli)
+(in-package #:ailh.cli)
 
 ;;; Run/chat/context/model command handlers and interactive session setup
 

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.persistence)
+(in-package #:ailh.persistence)
 
 (defparameter +idempotency-statuses+ '(:running :completed :failed :unknown))
 

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.services)
+(in-package #:ailh.services)
 
 (defparameter +cli-version+ "0.1.0")
 

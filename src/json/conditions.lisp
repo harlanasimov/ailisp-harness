@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.json)
+(in-package #:ailh.json)
 
 (define-condition json-error (harness-error)
   ((position :initarg :position

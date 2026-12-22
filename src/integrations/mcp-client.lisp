@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.integrations)
+(in-package #:ailh.integrations)
 
 (defclass <mcp-client> ()
   ((config :initarg :config :reader %mcp-client-config)

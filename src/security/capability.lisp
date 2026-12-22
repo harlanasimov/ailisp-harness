@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.security)
+(in-package #:ailh.security)
 
 ;;; Security capability model and lifecycle
 

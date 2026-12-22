@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.orchestration)
+(in-package #:ailh.orchestration)
 
 ;;; RFC-0005 agent groups, membership, lifecycle, and group coordination
 

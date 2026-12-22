@@ -41,8 +41,8 @@ RFC-0001 至 RFC-0006 的核心能力已经实现，并明确记录了部分实�
 ```sh
 sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
-  --eval '(asdf:load-asd (truename "lisp-harness.asd"))' \
-  --eval '(asdf:load-system "lisp-harness")'
+  --eval '(asdf:load-asd (truename "ailh.asd"))' \
+  --eval '(asdf:load-system "ailh")'
 ```
 
 运行 CLI 包装脚本：
@@ -176,7 +176,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ./scripts/check.sh              # Full quality gate
 ```
 
-当前基线：`./scripts/check.sh` 通过，零编译器警告，9760 项 FiveAM 检查（9758 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（66.9%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查、682 项 M32 执行/安全检查、342 项 M33 持久化/恢复检查、203 项 M34 智能体运行时/插件生命周期检查，以及 782 项 M35 编排/版本化工作流检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
+当前基线：`./scripts/check.sh` 通过，零编译器警告，9836 项 FiveAM 检查（9834 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（66.9%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查、682 项 M32 执行/安全检查、342 项 M33 持久化/恢复检查、203 项 M34 智能体运行时/插件生命周期检查，以及 782 项 M35 编排/版本化工作流检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
 
 当面向用户的 CLI、配置档案、脚本、工作流或文档行为发生变化时，请同步更新 `README.md` 与 `README.zh.md`。
 
@@ -193,9 +193,9 @@ lisp-harness/
 ├── examples/            # Local wrapper examples
 ├── emacs/               # Emacs interface and ERT tests
 ├── plugins/             # Example plugin
-├── lisp-harness.asd     # Primary kernel system + sibling system loader
-├── lisp-harness-*.asd   # Per-component ASDF system definitions
-└── lisp-harness-tests.asd
+├── ailh.asd             # Primary kernel system + sibling system loader
+├── ailh-*.asd           # Per-component ASDF system definitions
+└── ailh-tests.asd
 ```
 
 ## 文档

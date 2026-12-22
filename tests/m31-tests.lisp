@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.m31)
+(in-suite :ailh.m31)
 
 ;;; M31 test fixtures
 

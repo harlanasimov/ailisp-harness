@@ -1,6 +1,6 @@
-(defpackage #:lisp-harness.ir
+(defpackage #:ailh.ir
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error)
   (:documentation "Provider-independent model/tool intermediate representation.
 

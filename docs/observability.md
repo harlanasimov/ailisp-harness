@@ -48,7 +48,7 @@ without needing a control host roundtrip. The reference is immutable-on-read
 
 ## OTLP/HTTP JSON export
 
-`lisp-harness-observability` provides `<otlp-exporter>` and:
+`ailh-observability` provides `<otlp-exporter>` and:
 
 - `otlp-log-payload` — builds an OTLP `resourceLogs` JSON structure with
   resource attributes (service name/version), scope metadata, and log records
@@ -109,7 +109,7 @@ session log.
 
 ## Generic telemetry collector and optional OTLP bridge (M31)
 
-`lisp-harness-telemetry` provides the internal instrumentation model:
+`ailh-telemetry` provides the internal instrumentation model:
 
 - `<telemetry-context>` carries trace, span, parent span, correlation, session,
   agent, run, task, runtime, and request IDs; `telemetry-context-child` creates
@@ -129,7 +129,7 @@ session log.
   execution, MCP/LSP request, and execution facade operations record spans and
   metrics. Parallel tool workers inherit the captured context/collector.
 
-`lisp-harness-observability` keeps the existing session-log OTLP APIs and adds
+`ailh-observability` keeps the existing session-log OTLP APIs and adds
 an optional bridge:
 
 - `<otlp-telemetry-exporter>` (`make-otlp-telemetry-exporter`) implements the
@@ -142,12 +142,12 @@ an optional bridge:
   derive `/v1/logs` from the base/logs endpoint; export failures surface as
   typed errors and are counted by the collector health/export summary.
 - OTLP remains optional: no OTLP/protobuf/gRPC/background exporter dependency is
-  added to `lisp-harness-telemetry`, model gateway, agents, tools, or providers.
+  added to `ailh-telemetry`, model gateway, agents, tools, or providers.
 
 ## Deterministic replay and benchmark fixtures
 
 - `tests/fixtures/m18-session.sexp` — committed deterministic session snapshot
-  plus a recorded provider response, used by `:lisp-harness.hardening` to verify
+  plus a recorded provider response, used by `:ailh.hardening` to verify
   fixture load/replay/refresh byte identity and recorded-provider replay/rewind/
   exhaustion.
 - `scripts/benchmark.lisp` — deterministic synthetic event worklog (turns × 13
@@ -160,7 +160,7 @@ an optional bridge:
   wall-clock thresholds. Run `./scripts/bench.sh [TURNS [ITERATIONS]]`
   (defaults 40 and 2); see [performance.md](./performance.md) for workload
   details and the recorded baseline.
-- `tests/product-acceptance-tests.lisp` (`:lisp-harness.acceptance`, 66 checks)
+- `tests/product-acceptance-tests.lisp` (`:ailh.acceptance`, 66 checks)
   — offline E2E acceptance using a real CLI subprocess, local HTTP
   OpenAI-compatible SSE provider, built-in tools, durable session
   resume/export/projection/diagnostics, interactive approval/`bash`, MCP stdio
@@ -174,12 +174,12 @@ an optional bridge:
   cleanly otherwise, and verifies successful MCP tool results and persisted
   session events. Optional user-configured token prices produce a local
   `ESTIMATED_COST` summary from session token usage (not a provider invoice).
-  Deterministic tests live in `:lisp-harness.live-acceptance` (95 checks).
+  Deterministic tests live in `:ailh.live-acceptance` (95 checks).
 - Optional market-data MCP health (`./scripts/check-market-mcp.sh` with
   `profiles/market-mcp.sexp.example`) starts only configured MCP servers, needs
   no provider key/LLM call, reports MCP readiness/tool filtering, and optionally
   probes one tool through the guarded pipeline. Deterministic tests live in
-  `:lisp-harness.market-mcp` (88 checks).
+  `:ailh.market-mcp` (88 checks).
 
 ## Coverage and release gates
 
@@ -191,6 +191,6 @@ an optional bridge:
   smoke-tests both the extracted CLI and the standalone executable built by
   `./scripts/build-executable.sh`.
 - `./scripts/check-acceptance.sh` runs the focused product acceptance suite
-  (`:lisp-harness.acceptance`, included in the full FiveAM suite as well).
+  (`:ailh.acceptance`, included in the full FiveAM suite as well).
 - `./scripts/check.sh` runs all gates (clean compile, tests including
   acceptance, Emacs, CLI smoke, benchmark/stability, coverage, release).

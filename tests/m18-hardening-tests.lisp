@@ -1,11 +1,11 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.hardening)
+(in-suite :ailh.hardening)
 
 ;;; Helpers
 
 (defun m18-repo-root ()
-  (asdf:system-source-directory "lisp-harness"))
+  (asdf:system-source-directory "ailh"))
 
 (defun m18-fixture-path ()
   (merge-pathnames "tests/fixtures/m18-session.sexp" (m18-repo-root)))
@@ -25,7 +25,7 @@
 (defun m18-cli-run (arguments &key input profile)
   (let ((output (make-string-output-stream))
         (error-output (make-string-output-stream)))
-    (let ((code (lisp-harness.cli:run-cli arguments
+    (let ((code (ailh.cli:run-cli arguments
                                          :input (or input (make-string-input-stream ""))
                                          :output output
                                          :error-output error-output
@@ -282,11 +282,11 @@
                     (control-host-request host :diagnostics/report)))
            (runtime (getf report :runtime)))
       (is (getf report :ok))
-      (is (string= lisp-harness.kernel:+lisp-harness-version+
+      (is (string= ailh.kernel:+lisp-harness-version+
                    (getf runtime :version)))
-      (is (string= lisp-harness.kernel:+lisp-harness-release+
+      (is (string= ailh.kernel:+lisp-harness-release+
                    (getf runtime :release)))
-      (is (= lisp-harness.control:+control-protocol-version+
+      (is (= ailh.control:+control-protocol-version+
              (getf runtime :protocol-version)))
       (is (getf report :capabilities))
       (is (getf report :diagnostics))
@@ -362,18 +362,18 @@
 ;;; CLI projection/search/errors/diagnostics/export and version metadata
 
 (test m18-cli-observability-commands-and-version-metadata
-  (is (stringp lisp-harness.kernel:+lisp-harness-version+))
-  (is (stringp lisp-harness.kernel:+lisp-harness-release+))
-  (let ((info (lisp-harness.kernel:lisp-harness-runtime-info)))
+  (is (stringp ailh.kernel:+lisp-harness-version+))
+  (is (stringp ailh.kernel:+lisp-harness-release+))
+  (let ((info (ailh.kernel:lisp-harness-runtime-info)))
     (is (eq :sbcl (getf info :implementation)))
-    (is (string= lisp-harness.kernel:+lisp-harness-version+ (getf info :version)))
-    (is (string= lisp-harness.kernel:+lisp-harness-release+ (getf info :release))))
+    (is (string= ailh.kernel:+lisp-harness-version+ (getf info :version)))
+    (is (string= ailh.kernel:+lisp-harness-release+ (getf info :release))))
   (multiple-value-bind (code output error)
       (m18-cli-run '("version"))
     (is (zerop code))
     (is (string= "" error))
-    (is (search lisp-harness.kernel:+lisp-harness-version+ output))
-    (is (search lisp-harness.kernel:+lisp-harness-release+ output)))
+    (is (search ailh.kernel:+lisp-harness-version+ output))
+    (is (search ailh.kernel:+lisp-harness-release+ output)))
   (multiple-value-bind (code output error)
       (m18-cli-run '("errors"))
     (is (zerop code))

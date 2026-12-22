@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
 (defclass <context> ()
   ((services :initform (make-hash-table :test #'eq)

@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.kernel)
+(in-suite :ailh.kernel)
 
 (test registration-preserves-order-and-defaults
   (let* ((kernel (make-kernel))

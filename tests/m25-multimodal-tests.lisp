@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.multimodal.m25)
+(in-suite :ailh.multimodal.m25)
 
 (defun m25m-octets (&rest values)
   (make-array (length values) :element-type '(unsigned-byte 8)

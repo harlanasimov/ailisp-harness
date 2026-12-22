@@ -1,17 +1,17 @@
-(defpackage #:lisp-harness.persistence
+(defpackage #:ailh.persistence
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:<context>
                 #:context-get
                 #:context-set)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:make-lock
                 #:with-lock
                 #:platform-now
                 #:current-platform
                 #:platform-sync-file)
-  (:import-from #:lisp-harness.session
+  (:import-from #:ailh.session
                 #:<session-backend>
                 #:session-backend-ids
                 #:session-backend-exists-p
@@ -25,7 +25,7 @@
                 #:session-log-events
                 #:session-log-length
                 #:session-handle-read-events)
-  (:import-from #:lisp-harness.agent
+  (:import-from #:ailh.agent
                 #:session-event-type
                 #:<session-event>
                 #:<extension-event>

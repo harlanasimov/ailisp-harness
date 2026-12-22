@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.runtime)
+(in-package #:ailh.runtime)
 
 ;;; Runtime configuration for profile v2 and programmatic assembly
 

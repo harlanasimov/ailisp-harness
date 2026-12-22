@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.context.governance)
+(in-suite :ailh.context.governance)
 
 (defun context-test-write-text (path text)
   (ensure-directories-exist path)

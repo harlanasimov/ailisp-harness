@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.integrations)
+(in-package #:ailh.integrations)
 
 ;;; MCP remote authorization (environment bearer and OAuth token grants)
 

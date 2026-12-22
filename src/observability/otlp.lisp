@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.observability)
+(in-package #:ailh.observability)
 
 ;;; OTLP/HTTP JSON log exporter
 
@@ -243,7 +243,7 @@
                    :body body
                    :timeout (otlp-exporter-timeout exporter)
                    :idle-timeout (otlp-exporter-timeout exporter)
-                   :provider-id :lisp-harness))
+                   :provider-id :ailh))
          (response
            (handler-case
                (http-transport-send (otlp-exporter-transport exporter) request)

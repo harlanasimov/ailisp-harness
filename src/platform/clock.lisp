@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.platform)
+(in-package #:ailh.platform)
 
 (defclass <deadline> ()
   ((clock :initarg :clock

@@ -30,7 +30,7 @@ When nil, `sly-eval' or `slime-eval' is used when available."
 (defcustom lisp-harness-protocol-transport-function nil
   "Function sending a control protocol request plist and returning a response.
 When nil, the SLY/SLIME bridge calls
-`lisp-harness.control:control-default-call'.  When set (for tests or custom
+`ailh.control:control-default-call'.  When set (for tests or custom
 transports), it is called with a request plist containing :version, :id,
 :method, and :params, and must return a response plist with :ok and either
 :result or :error."
@@ -85,7 +85,7 @@ It returns non-nil to approve and nil to deny.  When nil, `y-or-n-p' is used."
           (if lisp-harness-protocol-transport-function
               (funcall lisp-harness-protocol-transport-function request)
             (lisp-harness--eval
-             (list 'lisp-harness.control:control-default-call
+             (list 'ailh.control:control-default-call
                    (list 'quote method)
                    (list 'quote params))))))
     (lisp-harness--check-response response)))
@@ -165,7 +165,7 @@ It returns non-nil to approve and nil to deny.  When nil, `y-or-n-p' is used."
   (interactive)
   (lisp-harness--inspect "*lisp-harness-kernel*"
                          :inspect/kernel nil
-                         '(lisp-harness.control:render-kernel)))
+                         '(ailh.control:render-kernel)))
 
 ;;;###autoload
 (defun lisp-harness-plugins ()
@@ -173,7 +173,7 @@ It returns non-nil to approve and nil to deny.  When nil, `y-or-n-p' is used."
   (interactive)
   (lisp-harness--inspect "*lisp-harness-plugins*"
                          :inspect/plugins nil
-                         '(lisp-harness.control:render-plugins)))
+                         '(ailh.control:render-plugins)))
 
 ;;;###autoload
 (defun lisp-harness-sessions ()
@@ -181,7 +181,7 @@ It returns non-nil to approve and nil to deny.  When nil, `y-or-n-p' is used."
   (interactive)
   (lisp-harness--inspect "*lisp-harness-sessions*"
                          :session/list nil
-                         '(lisp-harness.control:render-sessions)))
+                         '(ailh.control:render-sessions)))
 
 ;;;###autoload
 (defun lisp-harness-session (session-id)
@@ -198,7 +198,7 @@ An empty SESSION-ID selects the first session in the selected store."
            (list :id (plist-get (car sessions) :id))))
       (lisp-harness--inspect "*lisp-harness-session*"
                              :session/get (list :id id)
-                             (list 'lisp-harness.control:render-session id)))))
+                             (list 'ailh.control:render-session id)))))
 
 ;;;###autoload
 (defun lisp-harness-agents ()
@@ -206,7 +206,7 @@ An empty SESSION-ID selects the first session in the selected store."
   (interactive)
   (lisp-harness--inspect "*lisp-harness-agents*"
                          :inspect/agents nil
-                         '(lisp-harness.control:render-agents)))
+                         '(ailh.control:render-agents)))
 
 ;;;###autoload
 (defun lisp-harness-agent-trace (agent-id)
@@ -216,7 +216,7 @@ An empty AGENT-ID selects the first registered agent."
   (let ((id (if (string= agent-id "") nil agent-id)))
     (lisp-harness--inspect "*lisp-harness-agent-trace*"
                            :inspect/agent-trace (list :agent-id id)
-                           (list 'lisp-harness.control:render-agent-trace id))))
+                           (list 'ailh.control:render-agent-trace id))))
 
 ;;; Protocol-backed snapshot, events, and approvals
 

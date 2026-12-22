@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.protocols.m25)
+(in-suite :ailh.protocols.m25)
 
 (defun m25-json-request-line (id method &optional params params-supplied-p)
   (json-rpc-encode-line

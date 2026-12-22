@@ -66,7 +66,7 @@ provider adapters redact resolved credentials from messages and diagnostics.
 
 ## Attachment conditions (M25.2)
 
-`lisp-harness.attachments` defines `attachment-error` with:
+`ailh.attachments` defines `attachment-error` with:
 
 - `invalid-attachment` — invalid bytes/base64/digest, unsupported or mismatched
   image media, invalid kind/metadata, missing/unreadable file, or dedup
@@ -81,7 +81,7 @@ CLI `--image`/`--file` ingestion converts attachment failures into
 
 ## Advanced execution conditions (M25.3)
 
-`lisp-harness.execution.adapters` defines `execution-error` with:
+`ailh.execution.adapters` defines `execution-error` with:
 
 - `invalid-execution-config` — invalid terminal/run_code/worktree config,
   missing executables, invalid language templates, or unsafe worktree directory.
@@ -105,7 +105,7 @@ all emit normal permission/sandbox/approval/side-effect-intent audit events.
 
 ## Advanced MCP/LSP conditions (M25.4)
 
-`lisp-harness.integrations` adds typed conditions for protocol capabilities and
+`ailh.integrations` adds typed conditions for protocol capabilities and
 authorization:
 
 - `mcp-authorization-error` — invalid authorization config/URL/env/scope
@@ -139,7 +139,7 @@ responses to the server; HTTP server-initiated requests fail closed with
 
 ## Provider routing and remote client conditions (M25.5)
 
-`lisp-harness.llm.providers` adds:
+`ailh.llm.providers` adds:
 
 - `invalid-model-route` (subclass of `invalid-provider-config`) — invalid route
   id/targets/fallback kinds/feature requirements, self-targeting or nested
@@ -149,7 +149,7 @@ responses to the server; HTTP server-initiated requests fail closed with
   `provider-invalid-request-error` with code `:no-eligible-target`; fallback
   failures re-signal the last provider error (for example timeout/transient).
 
-`lisp-harness.control` adds:
+`ailh.control` adds:
 
 - `control-client-error` — malformed/mismatched control responses from a client
   transport (`:invalid-response-id`).
@@ -165,7 +165,7 @@ responses to the server; HTTP server-initiated requests fail closed with
 ## CLI exit codes
 
 Defined in `src/cli/cli.lisp` (`+exit-ok+` … `+exit-config+`, exported from
-`lisp-harness.cli`):
+`ailh.cli`):
 
 | Code | Meaning |
 | --- | --- |
@@ -177,7 +177,7 @@ Defined in `src/cli/cli.lisp` (`+exit-ok+` … `+exit-config+`, exported from
 
 ## Observability error conditions
 
-`lisp-harness.observability` defines `observability-error` with:
+`ailh.observability` defines `observability-error` with:
 
 - `invalid-otlp-config` — invalid endpoint, headers, service/scope metadata,
   timeout, batch limit, or transport configuration.

@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.management.m24)
+(in-suite :ailh.management.m24)
 
 (defmacro m24-with-temp-dir ((directory) &body body)
   (let ((base (gensym "BASE"))
@@ -35,7 +35,7 @@
   (m23-write-skill directory id content))
 
 (defun m24-example-plugin-directory ()
-  (asdf:system-relative-pathname "lisp-harness-tests" "plugins/example/"))
+  (asdf:system-relative-pathname "ailh-tests" "plugins/example/"))
 
 (test m24-layered-profile-composition-patches-compositions-and-cli-dumps
   (m24-with-temp-dir (directory)
@@ -264,7 +264,7 @@
                 (plugin-descriptor-id (plugin-install store example-dir :force t))))
         (let ((why (plugin-why store :example)))
           (is (eq :example (getf why :id)))
-          (is (string= "lisp-harness-plugin-example" (getf why :system)))
+          (is (string= "ailh-plugin-example" (getf why :system)))
           (is (getf why :system-available-p))
           (is (member (getf why :factory-status) '(:fbound :function) :test #'eq))
           (is (null (getf why :issues)))
@@ -292,7 +292,7 @@
           (is (getf result :restarted-p))
           (is (not (getf result :stopped-p)))
           (is (eq :started (getf result :status))))
-        (is (context-has-p context lisp-harness.plugin.example:+greeting-service-key+))
+        (is (context-has-p context ailh.plugin.example:+greeting-service-key+))
         (let ((result (plugin-restart kernel :example)))
           (is (getf result :restarted-p))
           (is (getf result :stopped-p))
@@ -311,8 +311,8 @@
       (let ((descriptor
               (plugin-install-system
                store :id :sysplug
-               :system "lisp-harness-plugin-example"
-               :factory "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+               :system "ailh-plugin-example"
+               :factory "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                :description "System-backed plugin")))
         (is (eq :sysplug (plugin-descriptor-id descriptor)))
         (let ((why (plugin-why store :sysplug)))
@@ -321,8 +321,8 @@
           (is (null (getf why :issues)))))
       (signals plugin-store-error
         (plugin-install-system store :id :sysplug
-                               :system "lisp-harness-plugin-example"
-                               :factory "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"))
+                               :system "ailh-plugin-example"
+                               :factory "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"))
       (is (not (null (plugin-remove store :sysplug))))
       (signals plugin-store-error (plugin-remove store :sysplug))
       ;; Remove the API-installed example so CLI add exercises installation.
@@ -342,7 +342,7 @@
         (declare (ignore error))
         (is (= 0 code))
         (is (search "EXAMPLE" output))
-        (is (search "system=lisp-harness-plugin-example" output)))
+        (is (search "system=ailh-plugin-example" output)))
       (multiple-value-bind (code output error)
           (m21-cli-run (list "plugin" "why" "EXAMPLE"
                              "--plugin-dir" (namestring store-dir))
@@ -350,7 +350,7 @@
         (declare (ignore error))
         (is (= 0 code))
         (is (search "Plugin EXAMPLE" output))
-        (is (search "system: lisp-harness-plugin-example" output)))
+        (is (search "system: ailh-plugin-example" output)))
       (multiple-value-bind (code output error)
           (m21-cli-run (list "plugin" "doctor"
                              "--plugin-dir" (namestring store-dir))
@@ -359,9 +359,9 @@
         (is (= 0 code))
         (is (search "EXAMPLE" output)))
       (multiple-value-bind (code output error)
-          (m21-cli-run (list "plugin" "add" "--system" "lisp-harness-plugin-example"
+          (m21-cli-run (list "plugin" "add" "--system" "ailh-plugin-example"
                              "--id" "sysplug"
-                             "--factory" "LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+                             "--factory" "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                              "--plugin-dir" (namestring store-dir))
                        :interactive-p nil)
         (declare (ignore error))

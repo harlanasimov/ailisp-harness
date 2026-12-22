@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.introspection)
+(in-suite :ailh.introspection)
 
 (test plugin-info-snapshots-metadata
   (let* ((plugin (make-example-plugin :greeting "Hi"))

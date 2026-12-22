@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 (defconstant +compaction-state-metadata-key+ :compaction-state
   "Metadata key holding an optional compaction state plist.")

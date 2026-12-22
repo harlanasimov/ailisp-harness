@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.m32)
+(in-suite :ailh.m32)
 
 (defun m32i-test-worker (&key (id :worker-a)
                               (fingerprint "sha256:worker-a")

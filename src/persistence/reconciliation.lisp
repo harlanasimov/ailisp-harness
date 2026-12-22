@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.persistence)
+(in-package #:ailh.persistence)
 
 (defparameter +side-effect-statuses+
   '(:intent :completed :failed :retry-safe :indeterminate :manual :reconciled))

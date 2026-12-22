@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.builtins)
+(in-package #:ailh.builtins)
 
 ;;; Guarded image inspection tool
 

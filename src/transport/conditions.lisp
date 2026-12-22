@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.transport)
+(in-package #:ailh.transport)
 
 (define-condition transport-error (harness-error)
   ((reason :initarg :reason

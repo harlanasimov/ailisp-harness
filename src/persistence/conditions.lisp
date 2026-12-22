@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.persistence)
+(in-package #:ailh.persistence)
 
 (define-condition persistence-error (harness-error)
   ((reason :initarg :reason

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.orchestration)
+(in-package #:ailh.orchestration)
 
 ;;; Orchestration agent descriptors and registry
 

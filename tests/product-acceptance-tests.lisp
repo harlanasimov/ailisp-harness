@@ -1,10 +1,10 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-posix))
 
-(in-suite :lisp-harness.acceptance)
+(in-suite :ailh.acceptance)
 
 ;;; Helpers
 
@@ -35,7 +35,7 @@
            (sb-posix:unsetenv ,name)))))
 
 (defun pa-repo-root ()
-  (asdf:system-source-directory "lisp-harness"))
+  (asdf:system-source-directory "ailh"))
 
 (defun pa-cli-script ()
   (namestring (merge-pathnames "scripts/lisp-harness" (pa-repo-root))))

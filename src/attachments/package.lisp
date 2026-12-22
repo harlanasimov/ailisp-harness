@@ -1,17 +1,17 @@
-(defpackage #:lisp-harness.attachments
+(defpackage #:ailh.attachments
   (:use #:cl)
-  (:import-from #:lisp-harness.config
+  (:import-from #:ailh.config
                 #:config-default-value
                 #:default-config-schema-registry
                 #:normalize-config-plist)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error)
-  (:import-from #:lisp-harness.llm
+  (:import-from #:ailh.llm
                 #:<image-block>
                 #:make-image-block
                 #:<file-block>
                 #:make-file-block)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:make-lock
                 #:with-lock
 )

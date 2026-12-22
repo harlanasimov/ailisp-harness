@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.llm)
+(in-package #:ailh.llm)
 
 (defgeneric content-block-kind (block)
   (:documentation "Return the stable keyword kind of content BLOCK."))

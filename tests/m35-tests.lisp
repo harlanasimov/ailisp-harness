@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.m35)
+(in-suite :ailh.m35)
 
 (test m35-agent-descriptors-hierarchical-budgets-and-deadlines
   ;; Agent descriptor validation, versioned registry, discovery, and data round-trip.

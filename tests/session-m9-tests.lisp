@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.session.m9)
+(in-suite :ailh.session.m9)
 
 (defun m9-read-file-string (pathname)
   (with-open-file (stream pathname :direction :input :external-format :utf-8)

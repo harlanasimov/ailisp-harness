@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution.core)
+(in-package #:ailh.execution.core)
 
 ;;; Remote worker protocol and execution backend boundary
 

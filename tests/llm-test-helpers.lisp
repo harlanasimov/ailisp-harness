@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
 (defun make-test-request (&key (model "test-model") (content "hello")
                                     temperature max-tokens)

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.llm)
+(in-package #:ailh.llm)
 
 ;;; Model gateway: middleware-driven request lifecycle, routing/fallback, capability
 ;;; validation, retries, token/cost accounting, and telemetry instrumentation.

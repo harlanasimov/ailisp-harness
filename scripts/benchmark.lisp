@@ -1,17 +1,17 @@
 ;;; Deterministic synthetic performance benchmark for Lisp Harness.
 (require :asdf)
 (let* ((root (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*))))
-  (asdf:load-asd (merge-pathnames "lisp-harness.asd" root))
-  (asdf:load-system "lisp-harness-runtime")
-  (asdf:load-system "lisp-harness-observability")
-  (asdf:load-system "lisp-harness-providers"))
+  (asdf:load-asd (merge-pathnames "ailh.asd" root))
+  (asdf:load-system "ailh-runtime")
+  (asdf:load-system "ailh-observability")
+  (asdf:load-system "ailh-providers"))
 
-(defpackage #:lisp-harness-benchmark
-  (:use #:cl #:lisp-harness.kernel #:lisp-harness.agent #:lisp-harness.session
-        #:lisp-harness.llm #:lisp-harness.tools #:lisp-harness.runtime
-        #:lisp-harness.observability #:lisp-harness.llm.providers))
+(defpackage #:ailh.benchmark
+  (:use #:cl #:ailh.kernel #:ailh.agent #:ailh.session
+        #:ailh.llm #:ailh.tools #:ailh.runtime
+        #:ailh.observability #:ailh.llm.providers))
 
-(in-package #:lisp-harness-benchmark)
+(in-package #:ailh.benchmark)
 
 (defun argv-integers ()
   (handler-case
@@ -366,8 +366,8 @@
                 (format *error-output*
                         "Deterministic benchmark digest mismatch for ~D turns.~%" *turns*)
                 (uiop:quit 1))
-              (list :benchmark :lisp-harness
-                    :version lisp-harness.kernel:+lisp-harness-version+
+              (list :benchmark :ailh
+                    :version ailh.kernel:+lisp-harness-version+
                     :turns *turns*
                     :events events
                     :iterations *iterations*

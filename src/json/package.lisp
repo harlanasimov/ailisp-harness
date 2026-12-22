@@ -1,6 +1,6 @@
-(defpackage #:lisp-harness.json
+(defpackage #:ailh.json
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error)
   (:documentation "Shared JSON codec, value conversion, and JSON Schema validation.
 

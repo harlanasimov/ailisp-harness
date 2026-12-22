@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.llm.model)
+(in-suite :ailh.llm.model)
 
 (defclass <list-llm-stream> (<llm-stream>)
   ((events :initarg :events

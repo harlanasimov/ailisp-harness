@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.protocols)
+(in-package #:ailh.protocols)
 
 ;;; Agent Client Protocol (ACP) line-delimited JSON-RPC stdio server
 

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.context)
+(in-package #:ailh.context)
 
 (defclass <compaction-policy> ()
   ((keep-recent-turns :initarg :keep-recent-turns

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
 (define-condition harness-error (error)
   ()

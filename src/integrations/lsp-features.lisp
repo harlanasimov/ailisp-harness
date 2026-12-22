@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.integrations)
+(in-package #:ailh.integrations)
 
 (defun %lsp-initialize-params (client)
   (let* ((config (%lsp-client-config client))

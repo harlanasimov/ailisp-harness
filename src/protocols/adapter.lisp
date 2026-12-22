@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.protocols)
+(in-package #:ailh.protocols)
 
 ;;; In-process adapter over the M16 control host/protocol
 

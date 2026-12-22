@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.llm.providers)
+(in-package #:ailh.llm.providers)
 
 (defun %json-null-p (value)
   (json-null-p value))

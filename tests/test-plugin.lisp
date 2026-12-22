@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
 (defclass <recording-plugin> (<plugin>)
   ((events :initarg :events

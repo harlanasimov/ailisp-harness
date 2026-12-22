@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.kernel.v2)
+(in-suite :ailh.kernel.v2)
 
 ;;; Test plugin helpers
 

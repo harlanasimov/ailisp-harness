@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.attachments)
+(in-package #:ailh.attachments)
 
 (define-condition attachment-error (harness-error)
   ((reason :initarg :reason

@@ -1,4 +1,4 @@
-(defpackage #:lisp-harness.platform
+(defpackage #:ailh.platform
   (:use #:cl)
   (:documentation "Injectable platform runtime primitives: clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, and bounded OS operations.")
   (:export

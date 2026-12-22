@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.persistence)
+(in-package #:ailh.persistence)
 
 (defun persistence-now ()
   "Return the current platform monotonic/real time value."
@@ -104,7 +104,7 @@
   (handler-case
       (with-open-file (stream pathname :direction :input :external-format :utf-8)
         (let ((*read-eval* nil)
-              (*package* (find-package '#:lisp-harness.persistence))
+              (*package* (find-package '#:ailh.persistence))
               (*readtable* (copy-readtable nil))
               (eof (gensym "EOF")))
           (let ((form (read stream nil eof)))

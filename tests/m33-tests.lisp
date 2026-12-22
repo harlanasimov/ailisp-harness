@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.m33)
+(in-suite :ailh.m33)
 
 (defun m33-make-event (aggregate-type aggregate-id event-type &key payload
                                                              idempotency-key metadata
@@ -1058,8 +1058,8 @@
                        (list :run-id "app-run" :payload (list :step 9))
                        :reason "app")
     (let* ((host (make-control-host :session-backend backend))
-           (service (lisp-harness.services:make-application-service :host host))
-           (report (lisp-harness.services:application-service-recovery
+           (service (ailh.services:make-application-service :host host))
+           (report (ailh.services:application-service-recovery
                     service
                     :runtime-id "app-runtime"
                     :event-store events
@@ -1072,7 +1072,7 @@
         (is (eq :agent-run (recovery-result-kind result)))
         (is (eq :recovered (recovery-result-status result))))
       ;; Status-only invocation returns manager status without running a cycle.
-      (let ((status (lisp-harness.services:application-service-recovery
+      (let ((status (ailh.services:application-service-recovery
                      service
                      :runtime-id "app-runtime-2"
                      :runtime-lease-store lease-store

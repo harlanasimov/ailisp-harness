@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.security)
+(in-package #:ailh.security)
 
 ;;; Validation helpers
 
@@ -577,7 +577,7 @@ when called with a single argument."))
 
 ;;; Context injection
 
-(defparameter +security-manager-context-key+ :lisp-harness.security/manager
+(defparameter +security-manager-context-key+ :ailh.security/manager
   "Context key under which an installed <SECURITY-MANAGER> is stored.")
 
 (defun install-security-manager (context manager)

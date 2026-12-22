@@ -1,9 +1,9 @@
-(in-package #:lisp-harness.orchestration)
+(in-package #:ailh.orchestration)
 
 ;;; M23 orchestration productization: runtime catalog, tools, jobs, subagents, workflows
 
 (defparameter +orchestration-runtime-context-key+
-  :lisp-harness.orchestration/runtime
+  :ailh.orchestration/runtime
   "Kernel context key for the assembled <ORCHESTRATION-RUNTIME>.")
 
 (defclass <orchestration-session-state> ()

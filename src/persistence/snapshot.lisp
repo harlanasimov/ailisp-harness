@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.persistence)
+(in-package #:ailh.persistence)
 
 (defparameter +checkpoint-schema-version+ 1
   "Current supported checkpoint payload schema version.")

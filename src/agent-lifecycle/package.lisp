@@ -1,6 +1,6 @@
-(defpackage #:lisp-harness.agent.lifecycle
+(defpackage #:ailh.agent.lifecycle
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:compare-versions
                 #:<context>
@@ -9,17 +9,17 @@
                 #:context-get
                 #:context-has-p
                 #:context-remove)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:make-lock
                 #:with-lock
                 #:platform-now)
-  (:import-from #:lisp-harness.ir
+  (:import-from #:ailh.ir
                 #:<tool-call>
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-call-arguments)
-  (:import-from #:lisp-harness.llm
+  (:import-from #:ailh.llm
                 #:<message>
                 #:make-message
                 #:message-role
@@ -27,7 +27,7 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name)
-  (:import-from #:lisp-harness.agent
+  (:import-from #:ailh.agent
                 #:<agent>
                 #:make-agent
                 #:run-agent
@@ -59,7 +59,7 @@
                 #:agent-run-result-final-message
                 #:agent-run-result-turns
                 #:agent-run-result-last-response)
-  (:import-from #:lisp-harness.persistence
+  (:import-from #:ailh.persistence
                 #:persistence-now
                 #:persistence-digest
                 #:make-memory-checkpoint-store

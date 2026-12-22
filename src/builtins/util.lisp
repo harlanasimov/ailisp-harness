@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.builtins)
+(in-package #:ailh.builtins)
 
 (defun %builtin-error (format-control &rest arguments)
   (error 'builtin-tool-error

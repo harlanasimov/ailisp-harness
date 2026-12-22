@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.tools)
+(in-package #:ailh.tools)
 
 (defclass <tool-registry> ()
   ((definitions :initform (make-hash-table :test #'eq)

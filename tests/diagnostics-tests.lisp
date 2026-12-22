@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.diagnostics)
+(in-suite :ailh.diagnostics)
 
 (defclass <failing-diagnostics> (<diagnostics-sink>)
   ())

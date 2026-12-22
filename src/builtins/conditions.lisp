@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.builtins)
+(in-package #:ailh.builtins)
 
 (define-condition builtin-tool-error (tool-error)
   ((reason :initarg :reason

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 (defconstant +session-fixture-format-version+ 1
   "Version marker for serialized session replay fixtures.")

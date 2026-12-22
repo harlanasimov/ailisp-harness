@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
 (defun make-config-spec (key &key type (default nil default-supplied-p) required-p)
   "Build a plugin configuration specification entry for KEY.

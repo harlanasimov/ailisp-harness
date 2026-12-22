@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.config)
+(in-suite :ailh.config)
 
 (defclass <configurable-plugin> (<plugin>)
   ())

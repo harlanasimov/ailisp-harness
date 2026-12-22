@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
 (defun %layered-proper-plist-p (plist)
   (and (listp plist) (evenp (length plist))))

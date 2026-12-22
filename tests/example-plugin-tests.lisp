@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.example-plugin)
+(in-suite :ailh.example-plugin)
 
 (test example-plugin-publishes-service-while-started
   (let* ((kernel (make-kernel))

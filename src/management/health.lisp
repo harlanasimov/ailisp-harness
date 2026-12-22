@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.management)
+(in-package #:ailh.management)
 
 ;;; Health reporting and manual reload/restart diagnostics
 

@@ -1,13 +1,13 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
 #+sbcl
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-posix))
 
-(in-suite :lisp-harness.live-acceptance)
+(in-suite :ailh.live-acceptance)
 
 (defun la-root ()
-  (asdf:system-source-directory "lisp-harness"))
+  (asdf:system-source-directory "ailh"))
 
 (defun la-script ()
   (namestring (merge-pathnames "scripts/check-live-acceptance.sh" (la-root))))

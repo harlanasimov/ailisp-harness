@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.telemetry)
+(in-package #:ailh.telemetry)
 
 (define-condition telemetry-error (harness-error)
   ((reason :initarg :reason :reader telemetry-error-reason))

@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.agent)
+(in-suite :ailh.agent)
 
 (defun make-provider-context (provider)
   (let ((context (make-context)))

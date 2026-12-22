@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent)
+(in-package #:ailh.agent)
 
 (defun %invalid-event (reason)
   (error 'invalid-session-event :reason reason))

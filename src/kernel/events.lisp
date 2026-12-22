@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
 (defclass <lifecycle-event> ()
   ((type :initarg :type

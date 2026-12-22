@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.config)
+(in-package #:ailh.config)
 
 (defparameter +config-schema-version+ 1)
 

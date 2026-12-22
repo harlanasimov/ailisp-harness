@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.tools)
+(in-package #:ailh.tools)
 
 (defun %boundary-tool-id (execution-context)
   (or (let ((permission (tool-execution-context-permission execution-context)))

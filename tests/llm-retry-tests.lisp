@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.llm.retry)
+(in-suite :ailh.llm.retry)
 
 (test retry-policy-defaults-validation-and-delay
   (let ((policy (make-retry-policy)))

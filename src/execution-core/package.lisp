@@ -1,16 +1,16 @@
-(defpackage #:lisp-harness.execution.core
+(defpackage #:ailh.execution.core
   (:use #:cl)
-  (:import-from #:lisp-harness.kernel
+  (:import-from #:ailh.kernel
                 #:harness-error
                 #:<context>
                 #:context-get
                 #:context-set)
-  (:import-from #:lisp-harness.platform
+  (:import-from #:ailh.platform
                 #:make-lock
                 #:with-lock
                 #:platform-universal-time
                 #:platform-monotonic-seconds)
-  (:import-from #:lisp-harness.security
+  (:import-from #:ailh.security
                 #:<capability>
                 #:<policy-decision>
                 #:<security-manager>

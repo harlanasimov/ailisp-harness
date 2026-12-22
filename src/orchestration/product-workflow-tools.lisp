@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.orchestration)
+(in-package #:ailh.orchestration)
 
 (defun %workflow-by-id-or-error (orchestration-runtime workflow-id)
   (let* ((id (%product-keyword-id workflow-id))

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution.core)
+(in-package #:ailh.execution.core)
 
 (defun %execution-invalid-profile (reason)
   (error 'invalid-execution-profile :reason reason))

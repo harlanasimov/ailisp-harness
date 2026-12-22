@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.control)
+(in-package #:ailh.control)
 
 (defun control-host-snapshot (host)
   "Return a full UI-neutral snapshot plus the current event cursor."

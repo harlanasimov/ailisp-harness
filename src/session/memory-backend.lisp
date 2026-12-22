@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 (defclass <memory-session-record> ()
   ((id :initarg :id

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 (defun %proper-list-p (object)
   (let ((slow object)

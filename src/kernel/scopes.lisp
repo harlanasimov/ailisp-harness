@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
 (defun %valid-scope-name-p (name)
   (or (and name (symbolp name))

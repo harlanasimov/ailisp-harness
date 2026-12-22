@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.platform)
+(in-package #:ailh.platform)
 
 (defvar *current-platform* nil
   "Dynamically bindable default platform used by convenience entry points.")

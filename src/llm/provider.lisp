@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.llm)
+(in-package #:ailh.llm)
 
-(defconstant +provider-registry-context-key+ :lisp-harness.llm/provider-registry
+(defconstant +provider-registry-context-key+ :ailh.llm/provider-registry
   "Context key under which a <PROVIDER-REGISTRY> is stored.")
 
 (defclass <llm-provider> ()

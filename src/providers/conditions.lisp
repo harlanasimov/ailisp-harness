@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.llm.providers)
+(in-package #:ailh.llm.providers)
 
 (define-condition invalid-credential-reference (provider-adapter-error)
   ()

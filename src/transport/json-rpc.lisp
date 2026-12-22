@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.transport)
+(in-package #:ailh.transport)
 
 ;;; Shared JSON value conversion used by JSON-RPC codecs and protocol adapters.
 

@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.context)
+(in-suite :ailh.context)
 
 (test context-set-and-get
   (let ((context (make-context)))

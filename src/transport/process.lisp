@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.transport)
+(in-package #:ailh.transport)
 
 (defparameter +transport-max-message-bytes+ (* 8 1024 1024)
   "Hard bound for one external line/Content-Length frame.")

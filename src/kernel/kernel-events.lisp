@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.kernel)
+(in-package #:ailh.kernel)
 
 (defun kernel-listen-event (kernel type handler &key (priority 0) once-p scope owner)
   "Register HANDLER for typed event TYPE on KERNEL and return an <EFFECT>.

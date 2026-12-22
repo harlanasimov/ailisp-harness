@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.session)
+(in-package #:ailh.session)
 
 (defun session-from-agent (session-id agent &key metadata)
   "Capture AGENT's current conversation and trace as a <SESSION>.

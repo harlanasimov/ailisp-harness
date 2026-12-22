@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.tools)
+(in-package #:ailh.tools)
 
 (defun %sandbox-invalid-policy (reason)
   (error 'invalid-sandbox-policy :reason reason))

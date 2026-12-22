@@ -1,6 +1,6 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.json)
+(in-suite :ailh.json)
 
 (test shared-json-key-and-value-conversion
   (is (eq :SOME-KEY (json-key->keyword "some_key")))
@@ -48,16 +48,16 @@
 (test shared-json-compatibility-and-dependencies
   (dolist (name '("JSON-DECODE" "JSON-ENCODE" "<JSON-OBJECT>"
                   "JSON-ERROR" "INVALID-JSON"))
-    (let ((json-symbol (find-symbol name :lisp-harness.json))
-          (provider-symbol (find-symbol name :lisp-harness.llm.providers)))
+    (let ((json-symbol (find-symbol name :ailh.json))
+          (provider-symbol (find-symbol name :ailh.llm.providers)))
       (is (symbolp json-symbol))
       (is (eq json-symbol provider-symbol))))
   (let ((deps (mapcar (lambda (dependency)
                         (if (stringp dependency)
                             dependency
                             (princ-to-string dependency)))
-                      (asdf:system-depends-on (asdf:find-system "lisp-harness-json")))))
-    (is (member "lisp-harness" deps :test #'string=))
-    (is (not (member "lisp-harness-providers" deps :test #'string=)))
-    (is (not (member "lisp-harness-llm" deps :test #'string=)))
-    (is (not (member "lisp-harness-tools" deps :test #'string=)))))
+                      (asdf:system-depends-on (asdf:find-system "ailh-json")))))
+    (is (member "ailh" deps :test #'string=))
+    (is (not (member "ailh-providers" deps :test #'string=)))
+    (is (not (member "ailh-llm" deps :test #'string=)))
+    (is (not (member "ailh-tools" deps :test #'string=)))))

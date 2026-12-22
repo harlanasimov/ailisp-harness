@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution.core)
+(in-package #:ailh.execution.core)
 
 (defclass <execution-service> ()
   ((name :initarg :name
@@ -433,7 +433,7 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
       (setf (execution-service-closed-p service) t))
     service))
 
-(defparameter +execution-service-context-key+ :lisp-harness.execution.core/service
+(defparameter +execution-service-context-key+ :ailh.execution.core/service
   "Context key under which an installed <EXECUTION-SERVICE> is stored.")
 
 (defun install-execution-service (context service)

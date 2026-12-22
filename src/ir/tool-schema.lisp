@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.ir)
+(in-package #:ailh.ir)
 
 (defclass <tool-call> ()
   ((id :initarg :id

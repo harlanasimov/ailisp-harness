@@ -6,30 +6,30 @@
        (scripts-dir (uiop:pathname-directory-pathname script))
        (root (uiop:pathname-parent-directory-pathname scripts-dir)))
   (let ((*standard-output* *error-output*))
-    (asdf:load-asd (merge-pathnames "lisp-harness.asd" root))
-    (asdf:load-system "lisp-harness-management")
-    (asdf:load-system "lisp-harness-providers")))
+    (asdf:load-asd (merge-pathnames "ailh.asd" root))
+    (asdf:load-system "ailh-management")
+    (asdf:load-system "ailh-providers")))
 
-(defpackage #:lisp-harness-live-acceptance
+(defpackage #:ailh.live.acceptance
   (:use #:cl)
-  (:import-from #:lisp-harness.management
+  (:import-from #:ailh.management
                 #:compose-profile
                 #:profile-composition-effective
                 #:profile-composition-base-directory)
-  (:import-from #:lisp-harness.runtime
+  (:import-from #:ailh.runtime
                 #:runtime-config-from-profile-plist
                 #:runtime-config-mcp-servers
                 #:runtime-config-workspace-root)
-  (:import-from #:lisp-harness.integrations
+  (:import-from #:ailh.integrations
                 #:mcp-server-config-id)
-  (:import-from #:lisp-harness.llm.providers
+  (:import-from #:ailh.llm.providers
                 #:make-provider-from-config
                 #:provider-config-summary
                 #:provider-credential-available-p
                 #:json-decode
                 #:json-object-p
                 #:json-object-get)
-  (:import-from #:lisp-harness.session
+  (:import-from #:ailh.session
                 #:make-file-session-backend
                 #:open-session-handle
                 #:session-handle-close
@@ -37,16 +37,16 @@
                 #:session-log-events
                 #:session-handle-export-markdown
                 #:project-session-handle)
-  (:import-from #:lisp-harness.agent
+  (:import-from #:ailh.agent
                 #:<tool-call-event>
                 #:tool-call-event-tool-call
                 #:<tool-result-event>
                 #:tool-result-event-tool-name
                 #:tool-result-event-status)
-  (:import-from #:lisp-harness.tools
+  (:import-from #:ailh.tools
                 #:tool-call-name))
 
-(in-package #:lisp-harness-live-acceptance)
+(in-package #:ailh.live.acceptance)
 
 (defun %resolve-profile-directory (value base)
   (let* ((raw (if (pathnamep value) value (pathname value)))

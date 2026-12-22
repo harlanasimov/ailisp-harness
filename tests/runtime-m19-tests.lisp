@@ -1,11 +1,11 @@
-(in-package #:lisp-harness.tests)
+(in-package #:ailh.tests)
 
-(in-suite :lisp-harness.runtime.m19)
+(in-suite :ailh.runtime.m19)
 
 ;;; Helpers
 
 (defun m19-repo-root ()
-  (asdf:system-source-directory "lisp-harness"))
+  (asdf:system-source-directory "ailh"))
 
 (defun m19-mock-script ()
   (namestring (merge-pathnames "tests/mock-integration-server.lisp"
@@ -41,7 +41,7 @@
 (defun m19-cli-run (arguments &key input profile)
   (let ((output (make-string-output-stream))
         (error-output (make-string-output-stream)))
-    (let ((code (lisp-harness.cli:run-cli
+    (let ((code (ailh.cli:run-cli
                  arguments
                  :input (or input (make-string-input-stream ""))
                  :output output
@@ -491,7 +491,7 @@
            (progn
              (setf loaded (load-headless-profile profile-file))
              (setf runtime (headless-profile-runtime loaded))
-             (is (typep runtime 'lisp-harness.runtime:<runtime>))
+             (is (typep runtime 'ailh.runtime:<runtime>))
              (is (string= "m19-profile" (runtime-config-id (runtime-config runtime))))
              (is (eq (runtime-tool-registry runtime)
                      (context-runtime-tool-registry
@@ -506,7 +506,7 @@
                    (m19-cli-run (list "--profile" (namestring invalid-file)
                                       "snapshot"))
                  (declare (ignore output))
-                 (is (= lisp-harness.cli:+exit-config+ code))
+                 (is (= ailh.cli:+exit-config+ code))
                  (is (search "Unknown Profile :CONTEXT key" error))))
              ;; config/schema/diagnostics expose the effective runtime assembly.
              (multiple-value-bind (code output error)

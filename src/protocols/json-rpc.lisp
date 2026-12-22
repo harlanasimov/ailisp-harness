@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.protocols)
+(in-package #:ailh.protocols)
 
 ;;; Protocol-specific JSON-RPC condition mapping over the shared codec.
 

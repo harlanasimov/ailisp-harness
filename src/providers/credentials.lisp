@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.llm.providers)
+(in-package #:ailh.llm.providers)
 
 (defclass <credential-reference> ()
   ()
@@ -204,7 +204,7 @@ label and never a secret value."
               :reason (format nil "Credential provider returned an invalid secret type for ~A."
                               label))))))
 
-(defconstant +credential-provider-context-key+ :lisp-harness.llm.providers/credential-provider
+(defconstant +credential-provider-context-key+ :ailh.llm.providers/credential-provider
   "Context key under which a <CREDENTIAL-PROVIDER> is installed.")
 
 (defun install-credential-provider (context provider)
