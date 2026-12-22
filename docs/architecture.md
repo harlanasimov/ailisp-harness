@@ -1,10 +1,11 @@
 # Architecture
 
 This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M32 architecture modernization foundation, including
+productization plus the M26–M33 architecture modernization foundation, including
 the M29 application service/CLI-control decomposition, the M31 model gateway
-and telemetry instrumentation, and the M32 unified execution backend protocol
-and Security Manager) and the boundaries
+and telemetry instrumentation, the M32 unified execution backend protocol and
+Security Manager, and the M33 persistence/checkpoint/recovery/lease foundation)
+and the boundaries
 that later milestones must preserve. The design specification series is indexed in
 [RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
 [RFC glossary](rfcs/glossary.md).
@@ -2955,6 +2956,120 @@ browser/computer, and worktree operation.
 - The existing OS sandbox, permission roots, and approval flow remain separate
   defense layers; Security Manager policy denial is an additional fail-closed
   gate, not a replacement for sandbox enforcement or OS isolation.
+
+## Persistence, checkpoints, recovery, and leases (M33)
+
+M33 adds `lisp-harness/persistence` as a dedicated persistence layer depending
+only on the main system, platform, agent, and session; it does not depend on
+control, runtime, orchestration, or providers.
+
+### State repositories and transaction seams (`src/persistence/model.lisp`, `service.lisp`)
+
+- `<persistent-entity>`/`<persistent-record>` carry id, version, timestamps,
+  metadata, kind, and payload. `<state-repository>` defines `repository-get`,
+  `repository-save`, `repository-delete`, `repository-list`,
+  `repository-exists-p`, `persist-state`, and `call-with-transaction`.
+- Memory and file (portable S-expression, atomic write) repositories enforce
+  optimistic concurrency via `expected-version`, increment versions, support
+  deterministic filtering/limit/offset, and preserve data across reopening.
+- `<persistence-service>` bundles event/checkpoint/definition stores,
+  outbox/inbox, idempotency, reconciliation, and registered state repositories.
+  `commit-state-transition` persists state, appends an event, and enqueues an
+  outbox record; on failure after the state write it restores the previous
+  repository state (and file repository writes are atomic).
+
+### Event stores and session compatibility (`src/persistence/event-store.lisp`)
+
+- `<persistent-event>` includes event id, aggregate type/id, sequence, event
+  type, schema version, payload, idempotency key, metadata, timestamps, and
+  causation/correlation. `<event-store>` provides `append-event` (with
+  `expected-sequence`), `get-event`, `query-events`, `get-event-position`,
+  `replay-events`, and `verify-event-chain`; memory storage enforces contiguous
+  per-aggregate sequences, event-id/idempotency dedup, and chain verification.
+- `<session-event-store>` adapts an existing `<session-backend>` without
+  changing session formats: persistent events are serialized as standard
+  `:persistence-event` extension events with source `"persistence"`, written via
+  read/write session handles with recovery disabled, and exposed through the
+  same query/replay/verify interface. Unsafe aggregate ids map to deterministic
+  session ids; file and memory session backends both remain compatible with
+  existing readers and replay.
+
+### Checkpoints and definition snapshots (`src/persistence/snapshot.lisp`)
+
+- `<agent-checkpoint>` records run id, sequence, event position, aggregate
+  version, optional definition snapshot id, runtime/schema versions, payload
+  reference/hash, payload, active/invalidated/expired status, reason, and
+  timestamps. Checkpoint stores validate schema and payload hash, compute
+  payload digests, select latest active checkpoints, restore payload context,
+  and invalidate checkpoints; memory and file stores preserve checkpoints across
+  reopening.
+- `<definition-snapshot>` stores normalized definition content, content hash,
+  schema/source metadata, and dependencies. Stores enforce immutability by
+  definition id/version and content hash, detect conflicts, verify hashes, and
+  resolve referenced dependency snapshots. Recovery checkpoint selection skips
+  invalid checkpoints and checkpoints whose definition snapshot is missing or
+  invalid, falling back to previous valid checkpoints.
+
+### Delivery, idempotency, and uncertain side effects (`delivery.lisp`, `idempotency.lisp`, `reconciliation.lisp`)
+
+- The transactional outbox supports enqueue with `(event-id, destination)`
+  dedup, pending claims with leases, publish, failure retry/backoff, and
+  dead-letter marking; the inbox supports duplicate receipt suppression and
+  `inbox-process-once` semantics with failure retry.
+- Idempotency records keyed by `(scope, key)` store request hash, status
+  (`:running`, `:completed`, `:failed`, `:unknown`), result/ref, and
+  expiration. `call-with-idempotency` replays completed results, rejects hash
+  conflicts, suppresses concurrent/unknown re-execution, retries failed records,
+  and marks errors failed.
+- Reconciliation side-effect records are keyed by idempotency key and track
+  tool-call/session identity, status (`:intent`, `:completed`, `:failed`,
+  `:retry-safe`, `:indeterminate`, `:manual`, `:reconciled`), evidence, and
+  result. Evidence maps completed/succeeded to `:resume`, not-executed/failed to
+  `:retry`, running/pending/unknown to `:reconcile`, and manual to `:manual`.
+
+### Runtime leases, recovery manager, and startup seam (`recovery.lisp`)
+
+- `<runtime-lease>` stores runtime id, owner, epoch, acquisition/heartbeat/
+  expiration timestamps, and status. Lease acquisition rejects unexpired active
+  leases, expires stale leases while incrementing the epoch, renew/release
+  verify the epoch, and valid-lease checks fence stale epochs.
+- `<recovery-manager>` owns policy, runtime id/epoch/lease, session/event/state
+  scanners, checkpoint/definition stores, and reconciliation. Scanners identify
+  unfinished agent runs (open turns/steps/tool intents), pending approvals,
+  unfinished tasks (`:pending`/`:in_progress`/`:blocked`), and incomplete
+  workflows (latest action not `run-finished`, with open-step policy handling)
+  from session logs, event stores, and state repositories.
+- Recovery decisions come from a conservative policy (`:resume`, `:replay`,
+  `:reconcile`, `:retry`, `:manual`, etc.). Recovery records attempts, appends
+  `:recovery.action` events, restores checkpoints when available, and for
+  interrupted agent runs opens the session write handle with recovery enabled to
+  append synthetic unknown tool results/closers without re-executing tools;
+  unresolved side effects are tracked for reconciliation. `run-recovery-cycle`
+  returns counts/results/external-effect status, and `recovery-status` reports
+  manager/lease state. `application-service-recovery` in `lisp-harness/services`
+  exposes startup recovery over the application service's session backend.
+- The optional relational storage plan (SQLite/PostgreSQL schema, locking,
+  transactions, integration steps) is documented in
+  [persistence-backends.md](./persistence-backends.md); no database backend is
+  mandatory for local runs.
+
+### M33 boundaries and limitations
+
+- In-memory stores (outbox, inbox, idempotency, reconciliation, runtime leases)
+  are process-local; file stores exist for state repositories, checkpoints, and
+  definition snapshots, not for leases/outbox/inbox/idempotency.
+- Runtime lease fencing is cooperative within the runtime and does not replace
+  cross-process file locking for session writers; node clocks are assumed
+  reasonably synchronized for lease expiration.
+- Checkpoints restore caller-supplied payload plists and references, not a full
+  runtime/OS image; definition snapshots verify stored content/hash rather than
+  executing definitions.
+- Recovery does not automatically re-execute uncertain external side effects:
+  it marks runs for reconciliation/retry and records evidence. Tasks/workflows/
+  approvals are reported/classified rather than mutated into a new state by the
+  recovery manager.
+- Relational/SQLite/PostgreSQL backends are documented as an optional plan;
+  current tests cover memory/file stores and the session adapter.
 
 ## Control protocol, headless CLI, and protocol-backed Emacs (M16)
 

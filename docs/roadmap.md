@@ -2055,25 +2055,40 @@ worktree/local-process through registered backends while preserving telemetry;
 runtime installs manager/service and reports health. `:lisp-harness.m32` (250
 checks) and M32 architecture boundary checks pass; ADR-0085 records the design.
 
-### M33 — Persistence, checkpoints, recovery, and leases (planned)
+### M33 — Persistence, checkpoints, recovery, and leases (complete)
 
 Priority: P1. Depends on: M30, M29.
 
 Tasks:
 
-- [ ] Define state repository, event store, checkpoint store, definition
+- [x] Define state repository, event store, checkpoint store, definition
   snapshot store, outbox/inbox, recovery manager, and runtime lease interfaces.
-- [ ] Adapt the existing session file/memory backends to the event-store
+- [x] Adapt the existing session file/memory backends to the event-store
   interface without breaking session formats.
-- [ ] Add transactional event/state update seams, idempotency keys, dedup, and
+- [x] Add transactional event/state update seams, idempotency keys, dedup, and
   uncertain-side-effect reconciliation.
-- [ ] Add startup recovery for unfinished agent runs, tasks, workflows, and
+- [x] Add startup recovery for unfinished agent runs, tasks, workflows, and
   approvals.
-- [ ] Provide an optional relational/SQLite/PostgreSQL backend implementation
+- [x] Provide an optional relational/SQLite/PostgreSQL backend implementation
   plan without making it mandatory for local runs.
 
 Exit criteria: unfinished work can be identified and recovered after restart;
 session compatibility and replay behavior remain intact.
+
+Verification: `lisp-harness/persistence` provides optimistic-concurrency state
+repositories (memory/file), append-only event stores (memory plus a
+session-backend adapter storing standard `:persistence-event` extension events
+so existing session formats/replay remain intact), checkpoint and immutable
+definition-snapshot stores with schema/hash validation, transactional
+outbox/inbox delivery, idempotency records, side-effect reconciliation, runtime
+leases with epoch fencing, and a recovery manager with conservative policy,
+incomplete-work scanners, checkpoint fallback, recovery events, and no
+re-execution of uncertain tool side effects. `commit-state-transition` updates
+state, appends events, and enqueues outbox records with rollback on failure;
+`application-service-recovery` exposes startup recovery over the application
+service's session backend. `:lisp-harness.m33` (337 checks) and M33 architecture
+boundary checks pass; the optional relational/SQLite/PostgreSQL plan is in
+[persistence-backends.md](./persistence-backends.md); ADR-0086 records the design.
 
 ### M34 — Agent runtime and plugin lifecycle completion (planned)
 

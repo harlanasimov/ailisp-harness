@@ -3337,3 +3337,78 @@ would have required duplicating policy and lifecycle logic.
 - Policies are synchronous in-process callbacks without persistent storage or
   decision provenance; obligations are enforced where implemented (process
   timeout/output bounds) and otherwise recorded for callers/backends.
+
+## ADR-0086: Persistence protocols, checkpoints, recovery, and runtime leases
+
+**Status:** Accepted (M33)
+
+**Context:** Session logs already preserved agent events and supported
+file/memory replay, while tasks, workflows, and approvals were projected from
+extension events and control-host state. There was no common state repository,
+event store, checkpoint/definition snapshot store, outbox/inbox, idempotency
+record, side-effect reconciliation, or startup recovery manager, and a runtime
+restart could leave unfinished runs, tasks, workflows, or approvals without an
+explicit recovery decision or lease ownership boundary.
+
+**Decision:**
+
+- Add `lisp-harness/persistence` depending only on the main system, platform,
+  agent, and session (no control/runtime/orchestration dependency). It defines
+  `<persistent-entity>`/`<persistent-record>`, `<state-repository>` with
+  optimistic concurrency (`expected-version`, version transitions, filters,
+  list/delete/restore), and memory/file S-expression implementations with
+  `call-with-transaction` and `persist-state`.
+- Define `<persistent-event>` and `<event-store>` generics (`append-event`,
+  `get-event`, `query-events`, `get-event-position`, `replay-events`,
+  `verify-event-chain`) with per-aggregate contiguous sequences, event-id and
+  idempotency-key deduplication, query/replay filters, and chain verification.
+  `<memory-event-store>` provides the reference implementation.
+  `<session-event-store>` adapts an existing `<session-backend>` by writing
+  standard `:persistence-event` extension events with source `"persistence"`
+  and opening handles with recovery disabled, so existing session formats,
+  readers, and replay stay compatible; unsafe aggregate ids map deterministically
+  to safe session ids.
+- Define checkpoints (`<agent-checkpoint>` with payload hash, schema/runtime
+  versions, definition snapshot reference, status and invalidation) and
+  immutable definition snapshots (`<definition-snapshot>` with content hash,
+  normalized content, dependencies, and conflict detection) with memory/file
+  stores, validation, latest/restore/invalidate operations, and fallback to
+  previous valid checkpoints when the latest is invalid or references a missing
+  definition snapshot.
+- Define transactional outbox/inbox, idempotency records (`idempotency-begin`,
+  `complete`, `fail`, `call-with-idempotency` with result replay, hash conflict,
+  running/unknown suppression, failure retry, and expiration), reconciliation
+  records, and evidence-based decisions. `<persistence-service>` bundles the
+  stores and provides `commit-state-transition` with optimistic state write,
+  event append, outbox enqueue, and rollback on failure.
+- Define recovery policy, candidates/results, runtime leases with owner/epoch/
+  expiration and fencing (`acquire`, `renew`, `release`, `runtime-lease-valid-p`),
+  and a `<recovery-manager>` that scans session logs, event stores, and state
+  repositories for unfinished agent runs, tasks, workflows, and approvals;
+  selects/restores checkpoints; records attempts and recovery events; and
+  performs recovery without re-executing uncertain tool side effects (synthetic
+  unknown tool results/closers are appended by session recovery, and side
+  effects are tracked for reconciliation). `run-recovery-cycle`/`recovery-status`
+  expose full-cycle reports/status, and `application-service-recovery` wires
+  startup recovery over the application service's session backend.
+- Add `:lisp-harness.m33` (337 checks) and M33 architecture boundary checks;
+  document the optional relational/SQLite/PostgreSQL backend plan in
+  [persistence-backends.md](./persistence-backends.md) without making any
+  database dependency mandatory.
+
+**Consequences:**
+
+- Unfinished work is identified and classified after restart with explicit
+  checkpoint/retry/reconcile/manual decisions, lease epoch fencing, and
+  recovery audit events; session event logs remain compatible with existing
+  formats, projections, and replay.
+- Memory stores are process-local by design; file stores cover state
+  repositories, checkpoints, and definition snapshots with portable
+  S-expressions, while outbox/inbox/idempotency/reconciliation/lease stores are
+  currently in-memory only. Lease fencing is cooperative within the runtime and
+  does not provide cross-process mutual exclusion for file session writers.
+- Recovery never re-executes an uncertain side effect automatically; it marks
+  the run for reconciliation or retry according to evidence/policy. Checkpoints
+  restore the caller-supplied payload plist, not a full Lisp/OS image.
+- Relational backends remain an implementation plan/seam; no live SQLite or
+  PostgreSQL driver is required for default local runs or CI.

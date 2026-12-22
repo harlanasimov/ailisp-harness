@@ -1,0 +1,150 @@
+(in-package #:lisp-harness.persistence)
+
+(define-condition persistence-error (harness-error)
+  ((reason :initarg :reason
+           :reader persistence-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Persistence error: ~A" (persistence-error-reason condition))))
+  (:documentation "Base condition for persistence protocol errors."))
+
+(define-condition invalid-persistence-config (persistence-error)
+  ((reason :initarg :reason
+           :reader invalid-persistence-config-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid persistence configuration: ~A"
+                     (invalid-persistence-config-reason condition))))
+  (:documentation "Signaled when a persistence store or manager is misconfigured."))
+
+(define-condition invalid-persistent-entity (persistence-error)
+  ((reason :initarg :reason
+           :reader invalid-persistent-entity-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid persistent entity: ~A"
+                     (invalid-persistent-entity-reason condition))))
+  (:documentation "Signaled when a persistent entity is malformed."))
+
+(define-condition invalid-persistent-event (persistence-error)
+  ((reason :initarg :reason
+           :reader invalid-persistent-event-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid persistent event: ~A"
+                     (invalid-persistent-event-reason condition))))
+  (:documentation "Signaled when a persistent event is malformed or not appendable."))
+
+(define-condition concurrency-conflict (persistence-error)
+  ((reason :initarg :reason
+           :reader persistence-error-reason))
+  (:documentation "Base condition for optimistic-concurrency conflicts."))
+
+(define-condition aggregate-version-mismatch (concurrency-conflict)
+  ((id :initarg :id :reader aggregate-version-mismatch-id)
+   (expected :initarg :expected :initform nil
+             :reader aggregate-version-mismatch-expected)
+   (actual :initarg :actual :initform nil
+           :reader aggregate-version-mismatch-actual)
+   (reason :initarg :reason
+           :initform "Aggregate version does not match the expected version."
+           :reader persistence-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Version conflict for ~S (expected ~S, actual ~S): ~A"
+                     (aggregate-version-mismatch-id condition)
+                     (aggregate-version-mismatch-expected condition)
+                     (aggregate-version-mismatch-actual condition)
+                     (persistence-error-reason condition))))
+  (:documentation "Signaled when optimistic-concurrency expected-version differs from stored version."))
+
+(define-condition event-sequence-conflict (concurrency-conflict)
+  ((reason :initarg :reason
+           :reader event-sequence-conflict-reason))
+  (:report (lambda (condition stream)
+             (format stream "Event sequence conflict: ~A"
+                     (event-sequence-conflict-reason condition))))
+  (:documentation "Signaled when an event chain has a sequence gap or duplicate."))
+
+(define-condition checkpoint-invalid (persistence-error)
+  ((reason :initarg :reason
+           :reader checkpoint-invalid-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid checkpoint: ~A"
+                     (checkpoint-invalid-reason condition))))
+  (:documentation "Signaled when a checkpoint fails validation or is corrupted."))
+
+(define-condition checkpoint-incompatible (persistence-error)
+  ((reason :initarg :reason
+           :reader checkpoint-incompatible-reason))
+  (:report (lambda (condition stream)
+             (format stream "Incompatible checkpoint: ~A"
+                     (checkpoint-incompatible-reason condition))))
+  (:documentation "Signaled when a checkpoint schema/runtime version cannot be restored."))
+
+(define-condition definition-snapshot-conflict (persistence-error)
+  ((definition-id :initarg :definition-id
+                  :reader definition-snapshot-conflict-definition-id)
+   (definition-version :initarg :definition-version
+                       :reader definition-snapshot-conflict-definition-version)
+   (reason :initarg :reason
+           :initform "Definition snapshot is immutable and already exists with different content."
+           :reader persistence-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Definition snapshot conflict for ~S version ~S: ~A"
+                     (definition-snapshot-conflict-definition-id condition)
+                     (definition-snapshot-conflict-definition-version condition)
+                     (persistence-error-reason condition))))
+  (:documentation "Signaled when attempting to replace an immutable definition snapshot."))
+
+(define-condition idempotency-conflict (persistence-error)
+  ((scope :initarg :scope
+          :reader idempotency-conflict-scope)
+   (key :initarg :key
+        :reader idempotency-conflict-key)
+   (reason :initarg :reason
+           :reader idempotency-conflict-reason))
+  (:report (lambda (condition stream)
+             (format stream "Idempotency conflict in scope ~S key ~S: ~A"
+                     (idempotency-conflict-scope condition)
+                     (idempotency-conflict-key condition)
+                     (idempotency-conflict-reason condition))))
+  (:documentation "Signaled when the same idempotency key is reused with a different request hash."))
+
+(define-condition outbox-error (persistence-error)
+  ((reason :initarg :reason
+           :reader outbox-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Outbox error: ~A" (outbox-error-reason condition))))
+  (:documentation "Signaled when an outbox operation is invalid."))
+
+(define-condition inbox-error (persistence-error)
+  ((reason :initarg :reason
+           :reader inbox-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Inbox error: ~A" (inbox-error-reason condition))))
+  (:documentation "Signaled when an inbox operation is invalid."))
+
+(define-condition runtime-lease-conflict (persistence-error)
+  ((runtime-id :initarg :runtime-id
+               :reader runtime-lease-conflict-runtime-id)
+   (reason :initarg :reason
+           :reader runtime-lease-conflict-reason))
+  (:report (lambda (condition stream)
+             (format stream "Runtime lease conflict for ~S: ~A"
+                     (runtime-lease-conflict-runtime-id condition)
+                     (runtime-lease-conflict-reason condition))))
+  (:documentation "Signaled when an active unexpired runtime lease blocks acquisition."))
+
+(define-condition runtime-lease-lost (persistence-error)
+  ((runtime-id :initarg :runtime-id
+               :reader runtime-lease-lost-runtime-id)
+   (reason :initarg :reason
+           :reader runtime-lease-lost-reason))
+  (:report (lambda (condition stream)
+             (format stream "Runtime lease lost for ~S: ~A"
+                     (runtime-lease-lost-runtime-id condition)
+                     (runtime-lease-lost-reason condition))))
+  (:documentation "Signaled when a runtime attempts to heartbeat/release an expired or superseded lease epoch."))
+
+(define-condition recovery-error (persistence-error)
+  ((reason :initarg :reason
+           :reader recovery-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Recovery error: ~A" (recovery-error-reason condition))))
+  (:documentation "Signaled when recovery configuration or candidate processing is invalid."))

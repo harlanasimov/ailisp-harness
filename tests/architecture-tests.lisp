@@ -251,3 +251,63 @@
   (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :lisp-harness.tools)))
   (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
     (is (symbolp (find-symbol symbol-name :lisp-harness.runtime)))))
+
+(test m33-persistence-recovery-and-lease-boundaries
+  (let ((persistence-deps (%direct-system-dependencies "lisp-harness/persistence"))
+        (services-deps (%direct-system-dependencies "lisp-harness/services"))
+        (session-deps (%direct-system-dependencies "lisp-harness/session")))
+    (dolist (required '("lisp-harness" "lisp-harness/platform"
+                        "lisp-harness/agent" "lisp-harness/session"))
+      (is (member required persistence-deps :test #'string=)))
+    (dolist (forbidden '("lisp-harness/runtime" "lisp-harness/control"
+                         "lisp-harness/services" "lisp-harness/orchestration"
+                         "lisp-harness/providers" "lisp-harness/cli"
+                         "lisp-harness/management" "lisp-harness/builtins"
+                         "lisp-harness/security" "lisp-harness/execution"))
+      (is (not (member forbidden persistence-deps :test #'string=))))
+    (is (member "lisp-harness/persistence" services-deps :test #'string=))
+    (is (not (member "lisp-harness/persistence" session-deps :test #'string=))))
+  (dolist (path '("src/persistence/package.lisp"
+                  "src/persistence/model.lisp"
+                  "src/persistence/event-store.lisp"
+                  "src/persistence/snapshot.lisp"
+                  "src/persistence/delivery.lisp"
+                  "src/persistence/idempotency.lisp"
+                  "src/persistence/reconciliation.lisp"
+                  "src/persistence/service.lisp"
+                  "src/persistence/recovery.lisp"))
+    (let ((source (%m29-read-file path)))
+      (is (not (search "lisp-harness.control:" source))
+          "persistence reaches control layer in ~A" path)
+      (is (not (search "lisp-harness.runtime:" source))
+          "persistence reaches runtime layer in ~A" path)
+      (is (not (search "lisp-harness.orchestration:" source))
+          "persistence reaches orchestration layer in ~A" path)))
+  (let ((event-source (%m29-read-file "src/persistence/event-store.lisp"))
+        (service-source (%m29-read-file "src/persistence/service.lisp"))
+        (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
+        (app-source (%m29-read-file "src/services/application.lisp")))
+    (is (search ":persistence-event" event-source))
+    (is (search "source \"persistence\"" event-source))
+    (is (search "commit-state-transition" service-source))
+    (is (search "scan-incomplete-runs" recovery-source))
+    (is (search "scan-incomplete-tasks" recovery-source))
+    (is (search "scan-incomplete-workflows" recovery-source))
+    (is (search "scan-incomplete-approvals" recovery-source))
+    (is (search "application-service-recovery" app-source)))
+  (dolist (symbol-name '("APPEND-EVENT" "QUERY-EVENTS" "REPLAY-EVENTS"
+                         "VERIFY-EVENT-CHAIN" "GET-EVENT-POSITION"
+                         "CREATE-CHECKPOINT" "LATEST-CHECKPOINT"
+                         "RESTORE-CHECKPOINT" "INVALIDATE-CHECKPOINT"
+                         "CREATE-DEFINITION-SNAPSHOT" "VERIFY-DEFINITION-SNAPSHOT"
+                         "ENQUEUE-OUTBOX" "INBOX-PROCESS-ONCE"
+                         "CALL-WITH-IDEMPOTENCY" "RECONCILE-SIDE-EFFECT"
+                         "ACQUIRE-RUNTIME-LEASE" "RENEW-RUNTIME-LEASE"
+                         "RELEASE-RUNTIME-LEASE" "CALL-WITH-TRANSACTION"
+                         "COMMIT-STATE-TRANSITION" "SCAN-INCOMPLETE-RUNS"
+                         "RECOVER-AGENT-RUN" "RECOVER-TASK" "RECOVER-WORKFLOW"
+                         "RECOVER-APPROVAL" "RECONCILE-EXTERNAL-EXECUTION"
+                         "RUN-RECOVERY-CYCLE" "RECOVERY-STATUS"))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.persistence))))
+  (is (symbolp (find-symbol "APPLICATION-SERVICE-RECOVERY"
+                            :lisp-harness.services))))

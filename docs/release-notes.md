@@ -1,5 +1,47 @@
 # Release Notes
 
+## 0.1.0 — Persistence, checkpoints, recovery, and leases (M33)
+
+### Highlights
+
+- **Persistence system:** new `lisp-harness/persistence` system (main/platform/
+  agent/session only) defines `<persistent-entity>`/`<persistent-record>`,
+  `<state-repository>` generics with optimistic concurrency and transaction
+  seams, memory/file state repositories, append-only `<event-store>` with
+  sequence/idempotency dedup/query/replay/chain verification, memory event store,
+  and a `<session-event-store>` adapter writing standard `:persistence-event`
+  extension events into existing session logs without changing session formats.
+- **Checkpoints and definition snapshots:** memory/file checkpoint stores with
+  payload hashes, schema/runtime metadata, definition snapshot references,
+  validation/restore/invalidation, and latest-active selection; immutable
+  definition-snapshot stores with content hashes, dependency resolution, and
+  conflict detection.
+- **Delivery, idempotency, reconciliation:** transactional outbox (dedup,
+  lease claims, publish/fail/backoff/dead-letter) and inbox
+  (`inbox-process-once`), idempotency records (`call-with-idempotency` replay/
+  conflict/running/unknown/failure/expiration), and side-effect reconciliation
+  with evidence mapping to `:resume`/`:retry`/`:reconcile`/`:manual`.
+- **Recovery and leases:** `<runtime-lease>` with epochs/fencing/expiry,
+  `<recovery-manager>` with conservative policy, incomplete-run/task/workflow/
+  approval scanners over sessions/events/state repositories, checkpoint fallback
+  and restore, recovery attempt/event recording, and session recovery without
+  re-executing uncertain tool side effects. `commit-state-transition` provides
+  transactional state/event/outbox updates with rollback; `application-service-recovery`
+  exposes startup recovery over the application service's session backend.
+- **Tests/docs:** new `:lisp-harness.m33` suite (337 checks) and M33 architecture
+  boundary checks; ADR-0086, architecture/roadmap/user-guide/README docs updated,
+  and an optional relational/SQLite/PostgreSQL implementation plan added in
+  [persistence-backends.md](./persistence-backends.md) without adding a
+  mandatory database dependency.
+
+### Verification (M33)
+
+`./scripts/check.sh` passes with zero compiler warnings, 7924 FiveAM checks
+(7922 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 56
+relative links), benchmark/stability, coverage (~66.5%), and reproducible
+release smoke checks.
+
 ## 0.1.0 — Unified execution backends and security manager (M32)
 
 ### Highlights

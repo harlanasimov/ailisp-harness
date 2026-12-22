@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-版本 `0.1.0`。M0–M25.5 里程碑已完成，并完成了首轮产品化收尾（端到端验收、性能/稳定性基线、用户文档）、可选真实环境验收、行情数据 MCP 健康检查、双语 RFC 文档，以及架构现代化基础（M26–M32：共享 IR、JSON/传输原语、声明式配置 schema、事件注册表/平台原语、应用服务层与拆分后的控制/CLI 传输层、模型网关与遥测/关联上下文插桩，以及统一执行后端与显式安全管理器）。详情参见 [路线图](docs/roadmap.md) 和 [发布说明](docs/release-notes.md)。
+版本 `0.1.0`。M0–M25.5 里程碑已完成，并完成了首轮产品化收尾（端到端验收、性能/稳定性基线、用户文档）、可选真实环境验收、行情数据 MCP 健康检查、双语 RFC 文档，以及架构现代化基础（M26–M33：共享 IR、JSON/传输原语、声明式配置 schema、事件注册表/平台原语、应用服务层与拆分后的控制/CLI 传输层、模型网关与遥测/关联上下文插桩、统一执行后端与显式安全管理器，以及持久化/检查点/恢复与 runtime lease）。详情参见 [路线图](docs/roadmap.md) 和 [发布说明](docs/release-notes.md)。
 
 ## 核心能力
 
@@ -170,7 +170,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ./scripts/check.sh              # Full quality gate
 ```
 
-当前基线：`./scripts/check.sh` 通过，零编译器警告，7507 项 FiveAM 检查（7505 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（约 66.5%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查，以及 250 项 M32 执行/安全检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
+当前基线：`./scripts/check.sh` 通过，零编译器警告，7924 项 FiveAM 检查（7922 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（约 66.5%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查、250 项 M32 执行/安全检查，以及 337 项 M33 持久化/恢复检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
 
 当面向用户的 CLI、配置档案、脚本、工作流或文档行为发生变化时，请同步更新 `README.md` 与 `README.zh.md`。
 
@@ -197,6 +197,7 @@ lisp-harness/
 | --- | --- |
 | [用户指南](docs/user-guide.md) | CLI、配置档案参考、Lisp API、工作流、限制 |
 | [架构](docs/architecture.md) | 已实现架构与子系统细节 |
+| [持久化后端计划](docs/persistence-backends.md) | 可选 SQLite/PostgreSQL 存储计划 |
 | [架构决策](docs/architecture-decisions.md) | 设计依据与权衡 |
 | [验收指南](docs/acceptance.md) | 自动化/手动验收、MCP 健康检查、真实环境验收 |
 | [性能与稳定性](docs/performance.md) | 基准工作负载、不变量与基线 |

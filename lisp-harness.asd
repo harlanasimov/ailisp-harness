@@ -275,6 +275,24 @@
                (:file "file-backend")
                (:file "fixture")))
 
+(asdf:defsystem "lisp-harness/persistence"
+  :description "Persistence protocol: state/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, runtime leases, and startup recovery."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/platform" "lisp-harness/agent" "lisp-harness/session")
+  :pathname "src/persistence"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "util")
+               (:file "model")
+               (:file "event-store")
+               (:file "snapshot")
+               (:file "delivery")
+               (:file "idempotency")
+               (:file "reconciliation")
+               (:file "service")
+               (:file "recovery")))
+
 (asdf:defsystem "lisp-harness/context"
   :description "Context governance: prompt assembly, workspace instructions, token budgets, compaction, and artifacts."
   :version "0.1.0"
@@ -363,7 +381,7 @@
   :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/llm" "lisp-harness/providers"
                "lisp-harness/session" "lisp-harness/context" "lisp-harness/attachments"
                "lisp-harness/observability" "lisp-harness/management" "lisp-harness/runtime" "lisp-harness/orchestration"
-               "lisp-harness/control")
+               "lisp-harness/persistence" "lisp-harness/control")
   :pathname "src/services"
   :serial t
   :components ((:file "package")

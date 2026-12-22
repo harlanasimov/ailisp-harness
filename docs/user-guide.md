@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M32 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M33 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -969,7 +969,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M32 完成时）：`check.sh` 通过，零编译警告，7507 FiveAM checks（7505 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.m32` 250 checks、`:lisp-harness.architecture` 184 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.5%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M33 完成时）：`check.sh` 通过，零编译警告，7924 FiveAM checks（7922 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.m32` 250 checks、`:lisp-harness.m33` 337 checks、`:lisp-harness.architecture` 264 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、56 relative links），benchmark、覆盖率门禁（66.5%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 应用服务层与控制/CLI 拆分（M29）
 
@@ -995,6 +995,12 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - 新增 `lisp-harness/execution-protocol`（依赖主系统、platform、security），提供 `<execution-profile>`（`:L0`–`:L5` 隔离级别、允许操作及文件系统/网络/进程/资源/secret/audit 策略与默认/可信/受限 shell/浏览器沙箱 profile）、`<execution-request>`、`<execution-result>`、统一 backend 生命周期/执行/取消/状态/终止/收集/清理/健康泛型函数以及 `<function-execution-backend>` 适配器；`execute :around` 对缺失/拒绝决策、profile 限制、不支持操作及未运行/不可用/已释放 backend 一律 fail-closed；`<execution-service>` 提供 backend 注册/选择/自动启动、服务级安全管理、健康报告、关闭释放与 context 注入。
 - `lisp-harness/tools` 管线接入 Security Manager：executor/execution-context 显式携带 security-manager/decision/execution-service（不使用全局状态），`security-policy-denied` 继承 `tool-permission-denied` 并附带决策，`:tool-call` 决策在 pre-execute hooks 之后、guards/sandbox/approval 之前评估且保持原有 observer 事件顺序；`authorize-tool-operation` 覆盖文件系统/进程/web 网络边界，process 决策的 `:timeout`/`:max-output-bytes` obligations 会约束实际调用；`run-tool-process` 通过 `:local-process` function backend/service 执行（无 runtime service 时自动创建本地服务），保持原有结果/错误条件兼容。
 - `lisp-harness/execution` 将 terminal、browser/computer-use、worktree 与本地进程注册到共享执行服务，保留 M31 telemetry span/metric，先评估安全决策再路由 backend 并解包结果；builtins 将执行上下文传入 browser/computer/terminal，web/browser 网络检查走 Security Manager；`run_code` 继续通过已准备的沙箱化子进程/backend 路径。runtime 创建或接收 manager/service，注入 advanced execution、tool executor 与 context，在 diagnostics/effective config 中暴露 `:security` 与 `:execution-service` 健康，并在关闭时释放服务。架构细节见 [architecture.md](./architecture.md) 与 ADR-0085。
+
+### 持久化、检查点、恢复与租约（M33）
+
+- 新增 `lisp-harness/persistence`（仅依赖主系统、platform、agent、session），提供乐观并发的状态仓库（内存/文件 S-expression）、事务接口、事件存储（内存以及适配现有 session backend 的 `:persistence-event` 扩展事件存储，保持会话格式与回放兼容）、检查点存储（payload hash、schema/runtime 元数据、definition snapshot 引用、校验/恢复/失效/最新有效选择）、不可变 definition snapshot 存储（内容 hash、依赖解析、冲突检测）、事务性 outbox/inbox、幂等记录、外部副作用对账、runtime lease（owner/epoch/过期/fencing）和恢复管理器。
+- `commit-state-transition` 在同一事务边界内写状态、追加事件、写入 outbox，失败时回滚状态；恢复管理器会扫描会话日志、事件存储和状态仓库中的未完成 agent run/task/workflow/approval，按保守策略分类为 resume/replay/retry/reconcile/manual，选择有效检查点并记录恢复事件与尝试；对未决工具副作用只追加 unknown 结果/关闭事件并纳入对账，不自动重放外部副作用。`application-service-recovery` 在应用服务层暴露启动恢复入口（可通过 control host 的 session backend 运行）。
+- 可选 SQLite/PostgreSQL 关系型后端仅提供设计/接入计划（见 [persistence-backends.md](./persistence-backends.md)），默认本地运行和 CI 不需要任何数据库驱动。架构细节见 [architecture.md](./architecture.md) 与 ADR-0086。
 
 ### 8.1 端到端验收与性能/稳定性基线
 
@@ -1074,12 +1080,15 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 
 21. **M32 执行后端与安全管理器限制**：Security Manager 策略是进程内同步 Lisp 回调，无持久化策略存储、远程策略服务或决策密码学来源证明（请求/决策由受信任代码构造）；内置 backend 为进程内 function adapter 加本地子进程 backend，容器/远程 worker/真实浏览器引擎 backend 仍是未来实现；obligations 只在已实现处强制执行（process timeout/max-output），其余记录在决策中由调用方/后端自行遵守；现有 OS 沙箱、权限根目录与审批流程仍是独立防御层，Security Manager 拒绝是额外的 fail-closed 关卡而非替代；未提供 runtime service 时会创建临时本地进程服务。
 
+22. **M33 持久化/恢复/租约限制**：内存 outbox/inbox/幂等/对账/runtime lease 仅进程内有效；文件存储覆盖状态仓库、检查点和 definition snapshot，不覆盖 lease/outbox；session event adapter 仍以 session 文件/内存日志持久化 `:persistence-event` 扩展事件，未提供跨进程文件锁或分布式事务；lease fencing 是 runtime 内协作式，假设节点时钟大致同步；checkpoint 恢复的是调用方传入的 payload plist/引用，不是完整 runtime/OS 镜像；恢复管理器的扫描/结果不会自动推进 task/workflow/approval 状态；对不确定外部副作用只记录并按策略标记 reconcile/retry，不会自动重放；SQLite/PostgreSQL 后端目前只有设计计划（`docs/persistence-backends.md`），没有默认数据库依赖或已实现 SQL backend。
+
 ## 10. 相关文档
 
 - [README.md](../README.md)
 - [用户验收指南（E2E 清单与场景矩阵）](./acceptance.md)
 - [性能与稳定性基线](./performance.md)
 - [架构说明](./architecture.md)
+- [持久化后端计划](./persistence-backends.md)
 - [架构决策（ADR）](./architecture-decisions.md)
 - [错误码与退出码](./error-codes.md)
 - [可观测性](./observability.md)

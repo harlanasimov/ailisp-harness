@@ -20,6 +20,7 @@
                       "lisp-harness/agent"
                       "lisp-harness/session"
                       "lisp-harness/context"
+                      "lisp-harness/persistence"
                       "lisp-harness/orchestration"
                       "lisp-harness/control"
                       "lisp-harness/providers"

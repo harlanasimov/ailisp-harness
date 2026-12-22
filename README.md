@@ -12,12 +12,12 @@ wrapper around an LLM API.
 Version `0.1.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, bilingual RFC
-documentation, and the architecture modernization foundation (M26–M32: shared
+documentation, and the architecture modernization foundation (M26–M33: shared
 IR, JSON/transport primitives, declarative configuration schema, event
 registry/platform primitives, the application service layer with decomposed
 control/CLI transports, the model gateway with telemetry/correlation
-instrumentation, and unified execution backends with an explicit Security
-Manager). See [Roadmap](docs/roadmap.md)
+instrumentation, unified execution backends with an explicit Security Manager,
+and persistence/checkpoints/recovery with runtime leases). See [Roadmap](docs/roadmap.md)
 and [Release notes](docs/release-notes.md) for details.
 
 ## Highlights
@@ -225,10 +225,11 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-7507 FiveAM checks (7505 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+7924 FiveAM checks (7922 pass, 2 opt-in live-provider skips), 6 Emacs ERT
 tests, coverage gate (~66.5%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
-23 docs consistency checks, and 250 M32 execution/security checks.
+23 docs consistency checks, 250 M32 execution/security checks, and 337 M33
+persistence/recovery checks.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 
@@ -258,6 +259,7 @@ lisp-harness/
 | --- | --- |
 | [User guide (中文)](docs/user-guide.md) | CLI, profile reference, Lisp API, workflows, limits |
 | [Architecture](docs/architecture.md) | Implemented architecture and subsystem details |
+| [Persistence backends](docs/persistence-backends.md) | Optional SQLite/PostgreSQL storage plan |
 | [Architecture decisions](docs/architecture-decisions.md) | Design rationale and trade-offs |
 | [Acceptance guide](docs/acceptance.md) | Automated/manual acceptance, MCP health, live acceptance |
 | [Performance and stability](docs/performance.md) | Benchmark workloads, invariants, and baseline |

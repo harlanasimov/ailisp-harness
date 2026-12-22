@@ -158,6 +158,13 @@
                 #:job-manager-find
                 #:job-manager-run-job
                 #:job-status)
+  (:import-from #:lisp-harness.persistence
+                #:make-recovery-manager
+                #:initialize-recovery-manager
+                #:run-recovery-cycle
+                #:recovery-status
+                #:make-recovery-policy
+                #:default-recovery-policy)
   (:import-from #:lisp-harness.control
                 #:<control-plane>
                 #:make-control-plane
@@ -314,6 +321,7 @@
    #:application-service-session-delete
    #:application-service-session-query
    #:application-service-session-backend
+   #:application-service-recovery
    #:application-service-session-quick-report
    ;; Agent facade
    #:application-service-register-agent

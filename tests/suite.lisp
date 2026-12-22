@@ -219,6 +219,10 @@
   :in :lisp-harness
   :description "M32 unified execution backends, security manager policies, and runtime integration tests.")
 
+(def-suite :lisp-harness.m33
+  :in :lisp-harness
+  :description "M33 persistence stores, transactions, leases, idempotency, reconciliation, and startup recovery tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")
