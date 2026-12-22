@@ -7,7 +7,7 @@
          (info (plugin-info plugin)))
     (is (eq :example (plugin-info-id info)))
     (is (string= "Example Plugin" (plugin-info-name info)))
-    (is (string= "0.1.0" (plugin-info-version info)))
+    (is (string= "0.2.0" (plugin-info-version info)))
     (is (eq :new (plugin-info-status info)))
     (is (equal '(:greeting "Hi") (plugin-info-config info)))
     (is (eq '<example-plugin> (plugin-info-class-name info)))

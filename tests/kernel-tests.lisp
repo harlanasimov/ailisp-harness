@@ -13,7 +13,7 @@
     (is (null (kernel-find-plugin kernel :missing)))
     (is (eq :registered (plugin-status alpha)))
     (is (string= "ALPHA" (plugin-name alpha)))
-    (is (string= "0.1.0" (plugin-version alpha)))
+    (is (string= "0.2.0" (plugin-version alpha)))
     (is (null (plugin-depends-on alpha)))))
 
 (test duplicate-plugin-id-is-rejected

@@ -1,9 +1,9 @@
 (in-package #:ailh.kernel)
 
-(defparameter +ailisp-harness-version+ "0.1.0"
+(defparameter +ailisp-harness-version+ "0.2.0"
   "Public AILisp Harness version string shared by runtime, control, and CLI.")
 
-(defparameter +ailisp-harness-release+ "M25"
+(defparameter +ailisp-harness-release+ "M35"
   "Current documentation milestone/release identifier.")
 
 (defun ailisp-harness-version-string ()

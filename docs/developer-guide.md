@@ -1,22 +1,10 @@
-# Developer Guide
-
-[English](developer-guide.md) | [中文](developer-guide.zh.md)
-
-This guide is for contributors who read, debug, or modify AILisp Harness.
-For user-facing CLI/profile workflows, see [User Guide](user-guide.md).
-For subsystem boundaries and RFC mappings, see [Architecture](architecture.md)
-and [Architecture Decisions](architecture-decisions.md).
-
-## Development environment
-
-- SBCL 2.6.11 and ASDF 3.3.1 in the repository reference environment.
-- Quicklisp and FiveAM for tests.
-- Git and `curl`; Emacs, release, coverage, and documentation checks may have
-  additional optional tools.
-
-Load the repository systems:
-
-```sh
+#Development Guide[English](developer-guide.md) | ChineseThis article is intended for developers who need to read, debug or modify the AILisp Harness source code. User-side CLI,
+Please read [User Guide](user-guide.zh.md) for configuration and workflow; system layering, module responsibilities and RFC
+For the corresponding relationship, please combine [Architecture Document](architecture.zh.md) with
+[Architectural Decisions](architecture-decisions.zh.md) Read.## 1. Development environment and minimal startupMain dependencies:- SBCL (the current verification environment of the warehouse is 2.6.11);
+- ASDF (usually provided with SBCL);
+- Quicklisp + FiveAM, for testing;
+- Git, `curl`; documentation, Emacs, releases, and coverage checking may use their own additional tools.Load the main system in the warehouse root directory:```sh
 sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "ailh.asd"))' \
@@ -24,125 +12,145 @@ sbcl --noinform --non-interactive \
   --eval '(asdf:load-system "ailh")'
 ```
 
-## Repository map
-
-- `src/<component>/`: Common Lisp implementation.
-- `tests/`: FiveAM suites and deterministic fixtures.
-- `scripts/`: CLI wrapper and quality gates.
-- `emacs/`: Emacs Lisp interface and ERT tests.
-- `profiles/`: profile templates.
-- `examples/` and `plugins/`: integration and plugin examples.
-- `docs/`: architecture, guides, acceptance, and operations documents.
-- Root `ailh*.asd`: ASDF systems.
-- `AGENTS.md`: repository engineering constraints.
-
-Before editing, locate the public package/API, ASDF component, neighboring
-implementation, existing tests, and affected documentation.
-
-## Layering
-
-Keep the kernel capability-free. Common Lisp modules should flow through explicit
-interfaces and contexts rather than hidden mutable globals:
-
-```text
-kernel/platform/config/json/transport
-  -> provider/LLM/agent/context/tool/security/execution
-  -> session/persistence/runtime
-  -> services/control/CLI/protocol/integrations
-```
-
-Use the component `.asd` files as the source of truth for dependencies. Do not
-introduce reverse or circular ASDF dependencies. Separate agent logic, concrete
-providers, tool definitions, tool execution, and session state.
-
-## Code conventions
-
-- Use one explicit package per module and export only the public API.
-- Qualify cross-module symbols instead of relying on accidental exports.
-- Follow existing CLOS, Generic Function, condition, and naming conventions.
-- Add new files to the correct ASDF system and test-only dependencies to
-  `ailh-tests`.
-- Use `unwind-protect` for streams, files, processes, locks, and other
-  resources.
-- Treat model output, tool arguments/results, MCP/LSP messages, profiles,
-  attachments, URLs, and environment input as untrusted.
-- Tool calls must use the centralized guarded pipeline.
-- Never execute arbitrary model-generated code in the main Lisp process.
-- S-expression input should disable `*read-eval*`, reject trailing data, and
-  enforce bounded input.
-
-## Common change locations
-
-| Area | Typical location |
-| --- | --- |
-| Kernel/plugin lifecycle | `src/kernel/`, `ailh.asd` |
-| Providers, model protocol, streaming, routing | `src/llm/`, `src/providers/` |
-| Agent loop and lifecycle | `src/agent/`, `src/agent-lifecycle/` |
-| Tools and built-ins | `src/tools/`, `src/builtins/` |
-| Security and execution backends | `src/security/`, `src/execution-core/`, `src/execution-adapters/` |
-| Sessions and persistence | `src/session/`, `src/persistence/` |
-| Orchestration | `src/orchestration/` |
-| CLI/control/protocol/transport | `src/cli/`, `src/control/`, `src/protocols/`, `src/transport/` |
-| MCP/LSP/attachments | `src/integrations/`, `src/attachments/` |
-| Configuration | `src/config/`, `src/services/`, `profiles/` |
-| Telemetry/observability | `src/telemetry/`, `src/observability/` |
-| Emacs interface | `emacs/` |
-
-## Tests
-
-Run the FiveAM suite:
-
-```sh
+`ailh.asd` is the main kernel ASDF system and is also responsible for loading sibling system definitions in the warehouse.
+The component system is usually located in `ailh-*.asd` in the root directory; do not assume that loading a subdirectory will do the trick
+Complete dependencies should be loaded through the corresponding ASDF system.Common warehouse entrances:```sh
 ./scripts/run-tests.sh
-```
-
-Register new test files in `ailh-tests.asd` and new suites in `tests/suite.lisp`.
-Tests should be deterministic and offline, cover normal/error/bounds/security
-behavior, restore shared state, clean temporary resources, and terminate
-spawned processes.
-
-Live-provider and credential-dependent tests must remain opt-in.
-
-## Iteration and debugging
-
-Useful focused gates:
-
-```sh
+./scripts/ailisp-harness help
+./scripts/ailisp-harness version
 ./scripts/check-acceptance.sh
 ./scripts/check-emacs.sh
 ./scripts/check-docs.sh
-./scripts/check-coverage.sh
-./scripts/check-release.sh
+./scripts/check.sh
 ```
 
-For runtime/code changes, finish with `./scripts/check.sh`. Distinguish ASDF/
-package failures, compiler warnings, FiveAM failures/skips, CLI/protocol
-integration failures, documentation failures, benchmark/coverage failures, and
-release environment failures.
+Unless you are iterating only on a small scope of functionality, do not treat optimized partial verification as a completion criterion; code,
+Runtime or compatibility changes should eventually implement `./scripts/check.sh`.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
+  Splitting of tools, persistence, orchestration and other capabilities;
+- `tests/`: FiveAM tests, fixtures, mock/loopback components;
+- `scripts/`: CLI packaging, testing, acceptance, documentation, Emacs, benchmark, coverage and release access control;
+- `emacs/`: Emacs Lisp interface and ERT testing;
+- `profiles/`: configuration template;
+- `examples/` and `plugins/`: integration and plug-in examples;
+- `docs/`: Architecture, guidance, acceptance, observation and release documentation;
+- Root directory `ailh*.asd`: ASDF system definition;
+- `AGENTS.md`: Encoding engineering constraints that agents and contributors should adhere to.Before modifying the code, locate:1. Public entry or package name;
+2. Corresponding to ASDF system dependencies and `:components` order;
+3. Existing implementation and adjacent modules;
+4. Test files and FiveAM suite that have covered this behavior;
+5. Affected user documentation, protocols or compatibility notes.You can first use file name and symbol search to establish a call chain, for example from CLI command, control
+The service and runtime/service entries are traced down to the specific implementation, rather than just modifying an isolated file.## 3. Layering and dependency directionThe core principle of the repository is to keep the kernel small and without dependencies on capabilities, which can be layered through modules, plugins or applications.
+Services provided. Common dependency directions can be summarized as:```text
+kernel/platform/config/json/transport
+  -> provider/LLM/agent/context/tool/security/execution
+  -> session/persistence/runtime
+  -> services/control/CLI/protocol integrations
+```
 
-Do not hide root causes with broad `handler-case` or success-shaped fallbacks.
-Signal structured conditions with sufficient context.
+The dependencies of specific modules may be narrower, and the corresponding `.asd` file should prevail. Important constraints:- Kernel should not rely on agent, LLM, tool, session or workflow capabilities;
+- Separate interface and implementation, use CLOS and Generic Function first for public protocols
+  and conditions;
+- agent logic, concrete providers, tool definitions, tool execution and session state should not
+  Implicitly coupled to each other;
+- No new reverse dependencies or ASDF circular dependencies are added;
+- Dependencies should be injected explicitly by context and hidden mutable global state should not be used as an inter-module contract;
+- Capability modules should generally be able to be loaded and tested in a stand-alone ASDF system.Public dependencies and initialization entries should be exposed first through packages, context, registry, services or protocols;
+Don't rely on arbitrary exported symbols or package nicknames just to facilitate cross-module calling.## 4. Code organization and namingCommon Lisp modules generally follow:- An explicit package corresponds to a module;
+- Use `defpackage` and `#:...` to manage internal symbols that are not exported;
+- Only export stable public APIs;
+- Use qualified symbols for cross-module calls;
+- Press `<class>`, `make-...`, `...-p`, `*special*`, `+constant+`,
+  Existing convention naming such as `with-...`;
+- Extensible behavior using Generic Function; public classes, conditions, functions, and Generic Function
+  Should be supplemented by documentation or `:documentation`;
+- structured condition is usually placed at the module or harness error level and provides useful
+  `:report` context;
+- Resource usage `unwind-protect` cleans up streams, files, processes, locks, etc.;
+- special variable is only used for intentional dynamic binding and is restored before leaving the scope;
+- shared mutable state uses explicit synchronization mechanism and does not use implicit global state.New files must add `:components` with the correct `.asd`, and should remain ASDF `:serial`
+Or the module's existing dependency order. Test-specific dependencies should remain in `ailh-tests` and should not sneak into the runtime
+Core dependencies.Security, file, process, network, and configuration related code require additional attention:- S-expression file reading should disable `*read-eval*`, reject trailing data and limit input;
+- Do not call `eval` on untrusted data;
+- Use UIOP to perform pathname/subprocess operations;
+- Text I/O uses UTF-8 explicitly;
+- Construct shell commands without concatenating untrusted strings;
+- Model outputs, tool parameters, MCP/LSP messages, attachments, URLs, profiles and environment inputs should be considered
+  untrusted;
+- Tool calls should go through a unified guarded pipeline without bypassing permissions, approvals, sandboxes, audits and
+  output boundary;
+- External implementations such as `run_code` cannot execute arbitrary model generation code directly in the main Lisp image.## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
+| --- | --- |
+| Kernel/plugin life cycle, scope, configuration, introspection | `src/kernel/`, corresponding `ailh.asd` or plug-in system |
+| Providers, model protocols, streaming and routing | `src/llm/`, `src/providers/` |
+| Agent loops, events, and runtime state machines | `src/agent/`, `src/agent-lifecycle/` |
+| Tool definition, permissions, approval and execution pipeline | `src/tools/`, `src/builtins/` |
+| Execution backend, Security Manager, isolation quota | `src/security/`, `src/execution-core/`, `src/execution-adapters/` |
+| Session, persistence, checkpoint and recovery | `src/session/`, `src/persistence/` |
+| Orchestration, task, workflow, subagent | `src/orchestration/` |
+| CLI, control protocols and transport | `src/cli/`, `src/control/`, `src/protocols/`, `src/transport/` |
+| MCP/LSP, accessories and external integration | `src/integrations/`, `src/attachments/` |
+| Configure schema and profile | `src/config/`, `src/services/profile.lisp`, `profiles/` |
+| Telemetry, OTLP, diagnostics | `src/telemetry/`, `src/observability/` |
+| Emacs Interaction | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
+It's okay to extract shared interfaces, but don't build reverse dependencies or a backbone global registry for a single modification.## 6. Testing and new testsThe default test entry for the warehouse is:```sh
+./scripts/run-tests.sh
+```
 
-## Documentation and compatibility
+It loads `ailh.asd` and `ailh-tests.asd`, and runs the FiveAM test of `ailh-tests`.
+Behavior changes should add focused tests to cover:- normal path;
+- Boundary, error and exception recovery;
+- Permissions, approvals, policies and data verification;
+- Serialization, version or migration compatibility;
+- Concurrency, cancellation, timeouts and cleanup (if involved in this behavior).New test files should:1. Add the test file to `ailh-tests.asd`’s `:components`;
+2. Register or reuse the appropriate FiveAM suite in `tests/suite.lisp`;
+3. Import the required implementation symbols into the test package;
+4. Keep testing deterministic, offline and independent;
+5. Clean up the temporary directory, restore dynamic state, and terminate external processes.Prioritize expansion of existing test files adjacent to the target module. Do not use ordinary accessors, constants, or implementation-only
+Detailed assertions are written as tests; the tests should fail if the corresponding behavior is missing or wrong.Default access control should not rely on real providers, credentials, or paid network calls. live, market-data and
+Credential related checks must be opt-in and provide clear skip/warning.## 7. Debugging and IterationIt is recommended to use the smallest ASDF/script to reproduce first, and then gradually expand to complete access control:```sh
+# Load and compile the target system (example)
+sbcl --noinform --non-interactive \
+  --eval '(require :asdf)' \
+  --eval '(asdf:load-asd (truename "ailh-tools.asd"))' \
+  --eval '(asdf:load-system "ailh-tools")'
 
-Update directly related docs for public interfaces, CLI flags, profiles,
-control/ACP/SDK protocols, session formats, event schemas, or workflows.
-Keep `README.md` and `README.zh.md` synchronized and run
-`./scripts/check-docs.sh` after README changes.
+# Compile and run the complete FiveAM test
+./scripts/run-tests.sh
 
-Compatibility surfaces require versioning/migration or explicit negotiation for
-intentional breaking changes. Cross-cutting proposals belong in `docs/rfcs/`.
+# Focus on documentation, Emacs, acceptance or other access control
+./scripts/check-docs.sh
+./scripts/check-emacs.sh
+./scripts/check-acceptance.sh
+```
 
-## Pre-commit checklist
-
-- Target module, neighboring implementation, tests, and docs reviewed.
-- ASDF/package/dependency direction correct.
-- Focused tests added for meaningful behavior.
-- Clean compilation; no new warnings.
-- Minimum relevant gate and `./scripts/check.sh` run where applicable.
-- `git diff --check` and final diff reviewed.
-- Temporary files, artifacts, secrets, and unrelated changes removed.
-- Test results, skips, failures, limitations, and follow-up work reported.
-
-Repository-wide engineering constraints are in [AGENTS.md](../AGENTS.md).
-The Chinese version is [developer-guide.zh.md](developer-guide.zh.md).
+If you want to debug in SBCL REPL, you can load the corresponding `.asd` and then load the required system, and then add the
+Call an existing public entry under a qualified symbol or package nickname. Not in warehouse documentation or code
+Add temporary global read tables, secrets, network addresses, or machine-specific paths.When encountering failure, differentiate first:- ASDF/system or package loading failed;
+- Compiler warnings/errors;
+- FiveAM assertion/failure/skip;
+- Integration of CLI or protocol failed;
+- Document consistency failure;
+- benchmark, coverage or release environment failed.Don't hide the root cause with a success pattern fallback or a broad `handler-case`. Module boundaries should be signaled
+Structure the condition and retain enough context for upper-layer logs, diagnostics and testing to judge.## 8. Documentation and CompatibilityWhen changing the public interface, CLI, profile, control/ACP/SDK, session, event or user workflow,
+Directly related documents should be updated simultaneously:- [Architecture](architecture.zh.md): Architecture and module boundaries have been implemented;
+- [Architectural Decision](architecture-decisions.zh.md): significant trade-offs and ADR;
+- [User Guide](user-guide.zh.md): CLI, profile, Lisp API and limitations;
+- [Acceptance Guide](acceptance.md): Automated and manual acceptance;
+- [Observation and Error Document](observability.md), [Error Code](error-codes.md),
+  [JSON events](json-events.md): Protocol, diagnostics and error codes;
+- [Roadmap](roadmap.md), [Release Notes](release-notes.md): scope and release status;
+- Cross-module protocol or semantic proposal: only maintain supporting Chinese and English RFCs under `docs/rfcs/`,
+  Does not replace RFCs in general development guides.Run `./scripts/check-docs.sh` after modifying `README.md` or `README.zh.md`.
+Don't leave unverified test numbers, baselines, versions, or platform support claims; behaviors, gates, and known
+Updated when restrictions change.The compatibility surface includes CLI flags, profile format, control/ACP/SDK schemas, session files,
+event schema and MCP/LSP integration. A version/migration or negotiation mechanism should be provided when breaking intentionally,
+and documented in architectural decisions and user documentation.## 9. Pre-completion checklistBefore submitting, confirm at least:- Have read the target module, adjacent implementations, tests and directly related documentation;
+- The ASDF system, packages and dependencies are in the correct direction, and there are no new cycles;
+- New/modified behaviors have focused testing and do not rely on live credentials;
+- clean compilation no new warning;
+- Doors that have run minimal coverage changes;
+- Runtime code changes have been run `./scripts/check.sh` (or environment items that explicitly report being unable to run);
+- README if changes have been run `./scripts/check-docs.sh`;
+- `git diff --check` and `git --no-pager diff` reviewed;
+- Temporary files, coverage/release/session artifacts, secrets and irrelevant changes have been cleaned;
+- Tests, skips, failures, known limitations, and follow-up work explained.The complete engineering constraints and final report format can be found in the warehouse root directory [AGENTS.md](../AGENTS.md).

@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-runtime"
   :description "Default runtime assembly: profile v2 configuration, tool/context governance wiring, MCP/LSP managers, and agent factory."
-  :version "0.1.0"
+  :version "0.2.0"
   :depends-on ("ailh" "ailh-config" "ailh-tools"
                "ailh-llm" "ailh-agent" "ailh-session"
                "ailh-context" "ailh-orchestration"

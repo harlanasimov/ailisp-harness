@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-execution-adapters"
   :description "Advanced execution adapters: persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees."
-  :version "0.1.0"
+  :version "0.2.0"
   :depends-on ("ailh" "ailh-config" "ailh-tools"
                "ailh-telemetry" "ailh-security"
                "ailh-execution-core")

@@ -329,7 +329,7 @@ Callers must pass only safe, already-redacted data."))
   nil)
 
 (defun %provider-http-headers (provider secret &key accept)
-  (let ((headers (list (cons "User-Agent" "ailisp-harness/0.1.0"))))
+  (let ((headers (list (cons "User-Agent" "ailisp-harness/0.2.0"))))
     (when accept
       (push (cons "Accept" accept) headers))
     (push (cons (%http-provider-auth-header-name provider)

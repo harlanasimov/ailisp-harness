@@ -406,7 +406,7 @@
    (contract-version :initarg :contract-version :initform "2.0"
                      :reader m34-lifecycle-plugin-contract-version)))
 
-(defun make-m34-lifecycle-plugin (id &key (version "0.1.0")
+(defun make-m34-lifecycle-plugin (id &key (version "0.2.0")
                                            runtime-min-version runtime-max-version
                                            depends-on (health :healthy)
                                            fail-migration-p
@@ -480,11 +480,11 @@
       (ensure-directories-exist bundle-dir)
       (m24-write-file
        manifest
-       "(:id :m34-manifest :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.1.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.1.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-lifecycle :version \"1.0\")))")
+       "(:id :m34-manifest :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.2.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.2.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-lifecycle :version \"1.0\")))")
       (let ((descriptor (load-plugin-descriptor manifest)))
         (is (eq :m34-manifest (plugin-descriptor-id descriptor)))
         (is (string= "1.2.0" (plugin-descriptor-version descriptor)))
-        (is (string= "0.1.0" (plugin-descriptor-runtime-min-version descriptor)))
+        (is (string= "0.2.0" (plugin-descriptor-runtime-min-version descriptor)))
         (is (string= "9.0.0" (plugin-descriptor-runtime-max-version descriptor)))
         (is (= 1 (plugin-descriptor-manifest-version descriptor)))
         (is (equal '(:core) (plugin-descriptor-depends-on descriptor)))
@@ -551,7 +551,7 @@
           (catalog-load-plugin catalog :incompatible-load)))))
   ;; Explicit plugin lifecycle operations.
   (let* ((kernel (make-kernel))
-         (plugin (make-m34-lifecycle-plugin :m34-lifecycle :version "0.1.0"))
+         (plugin (make-m34-lifecycle-plugin :m34-lifecycle :version "0.2.0"))
          (plan nil))
     (setf plan (kernel-resolve-plugin kernel plugin))
     (is (getf plan :ok))
@@ -604,8 +604,8 @@
       (is (eq :failed (plugin-status incompatible)))))
   ;; Upgrade with migration and transactional replacement.
   (let* ((kernel (make-kernel))
-         (old (make-m34-lifecycle-plugin :m34-upgrade :version "0.1.0"))
-         (new (make-m34-lifecycle-plugin :m34-upgrade :version "0.2.0"))
+         (old (make-m34-lifecycle-plugin :m34-upgrade :version "0.2.0"))
+         (new (make-m34-lifecycle-plugin :m34-upgrade :version "0.3.0"))
          (downgrade (make-m34-lifecycle-plugin :m34-upgrade :version "0.0.5"))
          (broken (make-m34-lifecycle-plugin :m34-upgrade :version "0.3.0"
                                            :fail-migration-p t)))
@@ -619,12 +619,12 @@
     (is (eq old (kernel-find-plugin kernel :m34-upgrade)))
     (is (eq :started (plugin-status old)))
     (is (eq new (kernel-upgrade-plugin kernel :m34-upgrade new
-                                                        :from-version "0.1.0")))
+                                                        :from-version "0.2.0")))
     (is (eq new (kernel-find-plugin kernel :m34-upgrade)))
     (is (eq :started (plugin-status new)))
     (is (eq :unregistered (plugin-status old)))
-    (is (member '(:upgrade "0.1.0") (m34-lifecycle-plugin-events new) :test #'equal))
-    (is (member '(:migrate "0.1.0") (m34-lifecycle-plugin-events new) :test #'equal))
+    (is (member '(:upgrade "0.2.0") (m34-lifecycle-plugin-events new) :test #'equal))
+    (is (member '(:migrate "0.2.0") (m34-lifecycle-plugin-events new) :test #'equal))
     (is (null (find :failed (kernel-plugins kernel))))))
 
 (test m34-runtime-capability-provider-registration-and-runtime-wiring
@@ -729,21 +729,21 @@
       (ensure-directories-exist v2-dir)
       (m24-write-file
        (merge-pathnames "plugin.sexp" v1-dir)
-       "(:id :m34-store :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.1.0\")")
+       "(:id :m34-store :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.2.0\")")
       (m24-write-file
        (merge-pathnames "plugin.sexp" v2-dir)
-       "(:id :m34-store :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.2.0\")")
+       "(:id :m34-store :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.3.0\")")
       (let ((descriptor (plugin-install store v1-dir)))
-        (is (string= "0.1.0" (plugin-descriptor-version descriptor)))
+        (is (string= "0.2.0" (plugin-descriptor-version descriptor)))
         (let ((why (plugin-why store :m34-store)))
-          (is (string= "0.1.0" (getf why :descriptor-version)))
+          (is (string= "0.2.0" (getf why :descriptor-version)))
           (is (getf (getf why :compatibility) :ok))
           (is (getf (getf why :bundle) :ok))))
       (let ((result (plugin-store-upgrade store :m34-store v2-dir)))
         (is (getf result :upgraded-p))
-        (is (string= "0.1.0" (getf result :from-version)))
-        (is (string= "0.2.0" (getf result :to-version)))
-        (is (string= "0.2.0"
+        (is (string= "0.2.0" (getf result :from-version)))
+        (is (string= "0.3.0" (getf result :to-version)))
+        (is (string= "0.3.0"
                      (plugin-descriptor-version
                       (plugin-store-find-descriptor store :m34-store)))))
       (signals plugin-store-error

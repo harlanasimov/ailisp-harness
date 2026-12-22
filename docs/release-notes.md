@@ -2,7 +2,7 @@
 
 English | [中文概览](release-notes.zh.md)
 
-## 0.1.0 — Orchestration and workflow core decomposition (M35)
+## 0.2.0 — Orchestration and workflow core decomposition (M35)
 
 ### Highlights
 

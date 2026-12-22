@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-session"
   :description "Session snapshots, pluggable stores, S-expression persistence, inspection, and replay."
-  :version "0.1.0"
+  :version "0.2.0"
   :depends-on ("ailh" "ailh-event-registry" "ailh-tools" "ailh-llm" "ailh-agent")
   :pathname "src/session"
   :serial t

@@ -9,7 +9,7 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.1.0`. Milestones M0–M25.5 are complete, together with the first
+Version `0.2.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, bilingual RFC
 documentation, and the architecture modernization foundation (M26–M35: shared

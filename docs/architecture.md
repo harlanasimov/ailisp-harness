@@ -1216,7 +1216,7 @@ generic functions:
 | --- | --- |
 | `plugin-id` | Unique non-nil symbol identifier |
 | `plugin-name` | Human-readable name (defaults to the id's symbol name) |
-| `plugin-version` | Numeric dotted version string (defaults to `"0.1.0"`) |
+| `plugin-version` | Numeric dotted version string (defaults to `"0.2.0"`) |
 | `plugin-depends-on` | Required dependency ids |
 | `plugin-optional-dependencies` | Optional dependency ids used for ordering when present |
 | `plugin-version-requirements` | Version bound plists for declared dependencies |
@@ -4049,7 +4049,7 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
 `ailh.kernel` exposes `+ailisp-harness-version+`/`+ailisp-harness-release+`,
 `ailisp-harness-version-string`, and `ailisp-harness-runtime-info` (implementation,
 implementation version, version, release). The CLI version output includes the
-release suffix, and `VERSION` at the repository root records `0.1.0`.
+release suffix, and `VERSION` at the repository root records `0.2.0`.
 
 `ailh.control` adds `control-error-code-reference` and
 `control-error-code-find` in `errors.lisp`, describing the stable control

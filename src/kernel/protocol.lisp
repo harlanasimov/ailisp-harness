@@ -9,7 +9,7 @@
 (defgeneric plugin-version (plugin)
   (:documentation "Return the version string of PLUGIN.
 
-Versions are numeric dotted strings such as \"0.1.0\"."))
+Versions are numeric dotted strings such as \"0.2.0\"."))
 
 (defgeneric plugin-depends-on (plugin)
   (:documentation "Return the list of plugin ids that PLUGIN requires."))

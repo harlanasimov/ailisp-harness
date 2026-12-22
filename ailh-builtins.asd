@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-builtins"
   :description "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded tool pipeline."
-  :version "0.1.0"
+  :version "0.2.0"
   :depends-on ("ailh" "ailh-config" "ailh-tools" "ailh-context"
                "ailh-telemetry" "ailh-providers" "ailh-attachments"
                "ailh-execution-adapters" "ailh-json"

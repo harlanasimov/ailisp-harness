@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-llm"
   :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, model capability/routing policy, gateway middleware/accounting, retries, timeouts, error mapping, and deterministic fake/recorded providers."
-  :version "0.1.0"
+  :version "0.2.0"
   :depends-on ("ailh" "ailh-config" "ailh-ir" "ailh-telemetry")
   :pathname "src/llm"
   :serial t

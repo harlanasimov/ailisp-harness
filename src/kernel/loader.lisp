@@ -114,7 +114,7 @@
            :initform nil
            :reader plugin-descriptor-source)
    (version :initarg :version
-            :initform "0.1.0"
+            :initform "0.2.0"
             :reader plugin-descriptor-version)
    (runtime-min-version :initarg :runtime-min-version
                         :initform nil
@@ -143,7 +143,7 @@ FACTORY may be a function, a symbol naming a function, or a string containing
 a package-qualified symbol name resolved after the system is loaded."))
 
 (defun make-plugin-descriptor (&key id system factory description source
-                                    (version "0.1.0")
+                                    (version "0.2.0")
                                     runtime-min-version runtime-max-version
                                     (manifest-version 1)
                                     depends-on optional-dependencies
@@ -354,7 +354,7 @@ uses *READ-EVAL* NIL and standard IO syntax; no code is evaluated."
             (system (getf form :system))
             (factory (getf form :factory))
             (description (getf form :description))
-            (version (getf form :version "0.1.0"))
+            (version (getf form :version "0.2.0"))
             (runtime-min (getf form :runtime-min-version))
             (runtime-max (getf form :runtime-max-version))
             (manifest-version (getf form :manifest-version 1))

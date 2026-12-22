@@ -2,7 +2,7 @@
 
 [English](user-guide.md) | 中文
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M35 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.2.0`，M0–M25.5 及架构现代化 M26–M35 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -37,7 +37,7 @@ RFC-0001 至 RFC-0006 的核心能力核查结论（已实现 / 部分实现 / �
 ./scripts/ailisp-harness version
 ```
 
-输出示例：`ailisp-harness 0.1.0 (control protocol v1, release M25)`。
+输出示例：`ailisp-harness 0.2.0 (control protocol v1, release M35)`。
 
 ### 1.2 最小 profile
 

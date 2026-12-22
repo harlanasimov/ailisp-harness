@@ -18,7 +18,7 @@
            :initform nil
            :reader kernel-v2-plugin-events)))
 
-(defun make-kernel-v2-plugin (id &key depends-on (version "0.1.0")
+(defun make-kernel-v2-plugin (id &key depends-on (version "0.2.0")
                                       on-initialize on-start on-stop events)
   (make-instance '<kernel-v2-plugin>
                  :id id

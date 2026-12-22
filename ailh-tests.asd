@@ -1,6 +1,6 @@
 (asdf:defsystem "ailh-tests"
   :description "FiveAM test suite for ailh."
-  :version "0.1.0"
+  :version "0.2.0"
   :depends-on ("ailh" "ailh-platform" "ailh-event-registry" "ailh-config" "ailh-json" "ailh-transport"
                "ailh-ir" "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-telemetry" "ailh-llm"
                "ailh-agent" "ailh-session"

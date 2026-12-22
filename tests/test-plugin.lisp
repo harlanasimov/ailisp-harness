@@ -12,7 +12,7 @@
                   :reader recording-plugin-published-key)))
 
 (defun make-recording-plugin (id &key depends-on optional-dependencies
-                                    version-requirements (version "0.1.0")
+                                    version-requirements (version "0.2.0")
                                     events fail-on published-key)
   (make-instance '<recording-plugin>
                  :id id

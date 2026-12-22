@@ -6,7 +6,7 @@
    (name :initarg :name
          :reader %plugin-name)
    (version :initarg :version
-            :initform "0.1.0"
+            :initform "0.2.0"
             :reader plugin-version)
    (depends-on :initarg :depends-on
                :initform '()

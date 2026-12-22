@@ -1,6 +1,6 @@
 (in-package #:ailh.services)
 
-(defparameter +cli-version+ "0.1.0")
+(defparameter +cli-version+ "0.2.0")
 
 (define-condition cli-error (harness-error)
   ((reason :initarg :reason :reader cli-error-reason)

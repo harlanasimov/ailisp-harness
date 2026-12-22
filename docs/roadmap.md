@@ -975,7 +975,7 @@ Scope:
 Delivered:
 
 - Kernel runtime version/release metadata (`src/kernel/version.lisp`) and root
-  `VERSION` (`0.1.0`); CLI version output reports release suffix.
+  `VERSION` (`0.2.0`); CLI version output reports release suffix.
 - Control error-code reference (`src/control/errors.lisp`,
   `control-error-code-reference`, `control-error-code-find`) covering control
   protocol codes and canonical provider kinds.
