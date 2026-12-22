@@ -31,11 +31,11 @@ RFC-0001 至 RFC-0006 的核心能力核查结论（已实现 / 部分实现 / �
 ### 1.1 查看 CLI 帮助和版本
 
 ```sh
-./scripts/lisp-harness help
-./scripts/lisp-harness version
+./scripts/ailisp-harness help
+./scripts/ailisp-harness version
 ```
 
-输出示例：`lisp-harness 0.1.0 (control protocol v1, release M25)`。
+输出示例：`ailisp-harness 0.1.0 (control protocol v1, release M25)`。
 
 ### 1.2 最小 profile
 
@@ -53,15 +53,15 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 使用持久化会话目录（也可以不写 profile，直接用 `--session-dir DIR`）：
 
 ```sh
-./scripts/lisp-harness --profile profile.sexp sessions create demo --metadata owner=me
-./scripts/lisp-harness --profile profile.sexp sessions list
-./scripts/lisp-harness --profile profile.sexp sessions projection demo --with-messages --with-trace
-./scripts/lisp-harness --profile profile.sexp sessions update demo --title "量化分析"
-./scripts/lisp-harness --profile profile.sexp sessions fork demo demo-fork --title "分支"
-./scripts/lisp-harness --profile profile.sexp sessions export demo --format markdown --output demo.md
-./scripts/lisp-harness --profile profile.sexp sessions export demo --format json
-./scripts/lisp-harness --profile profile.sexp sessions replay demo
-./scripts/lisp-harness --profile profile.sexp sessions pick
+./scripts/ailisp-harness --profile profile.sexp sessions create demo --metadata owner=me
+./scripts/ailisp-harness --profile profile.sexp sessions list
+./scripts/ailisp-harness --profile profile.sexp sessions projection demo --with-messages --with-trace
+./scripts/ailisp-harness --profile profile.sexp sessions update demo --title "量化分析"
+./scripts/ailisp-harness --profile profile.sexp sessions fork demo demo-fork --title "分支"
+./scripts/ailisp-harness --profile profile.sexp sessions export demo --format markdown --output demo.md
+./scripts/ailisp-harness --profile profile.sexp sessions export demo --format json
+./scripts/ailisp-harness --profile profile.sexp sessions replay demo
+./scripts/ailisp-harness --profile profile.sexp sessions pick
 ```
 
 ### 1.3 配置 LLM provider 并运行
@@ -85,20 +85,20 @@ Provider 凭据只能通过环境变量或命名引用提供，不能写进 prof
 
 ```sh
 export DEEPSEEK_API_KEY="sk-..."
-./scripts/lisp-harness --profile profile-deepseek.sexp run "你好，介绍一下你自己"
-./scripts/lisp-harness --profile profile-deepseek.sexp chat --session chat-1
-./scripts/lisp-harness --profile profile-deepseek.sexp run --json --stream --session-id chat-1 "继续分析"
-./scripts/lisp-harness --profile profile-deepseek.sexp run --json - < task.txt
-./scripts/lisp-harness --profile profile-deepseek.sexp run --attach notes.txt "分析 @notes.txt"
-./scripts/lisp-harness --profile profile-deepseek.sexp context chat-1 --with-instructions
-./scripts/lisp-harness --profile profile-deepseek.sexp model
-./scripts/lisp-harness --profile profile-deepseek.sexp orchestration chat-1
-./scripts/lisp-harness --profile profile-deepseek.sexp skills list
-./scripts/lisp-harness --profile profile-deepseek.sexp skills reload
-./scripts/lisp-harness --profile profile-deepseek.sexp workflows list
-./scripts/lisp-harness --profile profile-deepseek.sexp workflows run flow --input "AAPL" --session chat-1 --run-id r1
-./scripts/lisp-harness --profile profile-deepseek.sexp workflows resume flow r1 --session chat-1
-./scripts/lisp-harness --profile profile-deepseek.sexp workflows status chat-1 --run-id r1
+./scripts/ailisp-harness --profile profile-deepseek.sexp run "你好，介绍一下你自己"
+./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session chat-1
+./scripts/ailisp-harness --profile profile-deepseek.sexp run --json --stream --session-id chat-1 "继续分析"
+./scripts/ailisp-harness --profile profile-deepseek.sexp run --json - < task.txt
+./scripts/ailisp-harness --profile profile-deepseek.sexp run --attach notes.txt "分析 @notes.txt"
+./scripts/ailisp-harness --profile profile-deepseek.sexp context chat-1 --with-instructions
+./scripts/ailisp-harness --profile profile-deepseek.sexp model
+./scripts/ailisp-harness --profile profile-deepseek.sexp orchestration chat-1
+./scripts/ailisp-harness --profile profile-deepseek.sexp skills list
+./scripts/ailisp-harness --profile profile-deepseek.sexp skills reload
+./scripts/ailisp-harness --profile profile-deepseek.sexp workflows list
+./scripts/ailisp-harness --profile profile-deepseek.sexp workflows run flow --input "AAPL" --session chat-1 --run-id r1
+./scripts/ailisp-harness --profile profile-deepseek.sexp workflows resume flow r1 --session chat-1
+./scripts/ailisp-harness --profile profile-deepseek.sexp workflows status chat-1 --run-id r1
 ```
 
 `chat` 中输入 `/quit`、`:quit`、`:exit` 或 `quit` 退出。OpenAI 兼容服务可用 `:kind :openai-compatible`，并设置 `:base-url`/`:endpoint`（默认凭据环境变量为 `OPENAI_API_KEY`）。
@@ -108,9 +108,9 @@ export DEEPSEEK_API_KEY="sk-..."
 ### 1.4 构建独立可执行文件
 
 ```sh
-./scripts/build-executable.sh /tmp/lisp-harness
-/tmp/lisp-harness version
-/tmp/lisp-harness help
+./scripts/build-executable.sh /tmp/ailisp-harness
+/tmp/ailisp-harness version
+/tmp/ailisp-harness help
 ```
 
 独立可执行文件是平台相关、未签名的；测试/Quicklisp 依赖不会被打包进去。
@@ -142,7 +142,7 @@ export DEEPSEEK_API_KEY="sk-..."
 
 ## 3. CLI 使用指南
 
-入口：`./scripts/lisp-harness [options] COMMAND ...`，独立可执行文件用法相同。
+入口：`./scripts/ailisp-harness [options] COMMAND ...`，独立可执行文件用法相同。
 
 ### 3.1 常用选项
 
@@ -202,96 +202,96 @@ export DEEPSEEK_API_KEY="sk-..."
 
 ```sh
 # 帮助/版本/错误码/能力
-lisp-harness help
-lisp-harness version
-lisp-harness errors
-lisp-harness --profile profile.sexp capabilities
+ailisp-harness help
+ailisp-harness version
+ailisp-harness errors
+ailisp-harness --profile profile.sexp capabilities
 
 # 当前控制 host 状态
-lisp-harness --profile profile.sexp snapshot
-lisp-harness --profile profile.sexp follow [--after N] [--limit N]
-lisp-harness --profile profile.sexp approvals [--pending-only]
-lisp-harness --profile profile.sexp questions [--pending-only]
+ailisp-harness --profile profile.sexp snapshot
+ailisp-harness --profile profile.sexp follow [--after N] [--limit N]
+ailisp-harness --profile profile.sexp approvals [--pending-only]
+ailisp-harness --profile profile.sexp questions [--pending-only]
 
 # 会话（有 profile/session-dir 时持久化；否则为内存 backend，进程退出即丢）
-lisp-harness --profile profile.sexp sessions list [--metadata k=v] [--limit N]
-lisp-harness --profile profile.sexp sessions create [ID] [--title TITLE] [--metadata k=v]
-lisp-harness --profile profile.sexp sessions update ID [--title TITLE] [--metadata k=v]
-lisp-harness --profile profile.sexp sessions fork SOURCE-ID NEW-ID [--title TITLE] [--cut-sequence N]
-lisp-harness --profile profile.sexp sessions export ID [--format json|markdown] [--cut-sequence N] [--output FILE]
-lisp-harness --profile profile.sexp sessions replay ID
-lisp-harness --profile profile.sexp sessions pick
-lisp-harness --profile profile.sexp sessions resume ID
-lisp-harness --profile profile.sexp sessions query [--id ID] [--metadata k=v] [--limit N]
-lisp-harness --profile profile.sexp sessions projection ID [--with-messages] [--with-trace]
-lisp-harness --profile profile.sexp sessions search ID TEXT [--case-sensitive] [--limit N]
-lisp-harness --profile profile.sexp sessions delete ID
+ailisp-harness --profile profile.sexp sessions list [--metadata k=v] [--limit N]
+ailisp-harness --profile profile.sexp sessions create [ID] [--title TITLE] [--metadata k=v]
+ailisp-harness --profile profile.sexp sessions update ID [--title TITLE] [--metadata k=v]
+ailisp-harness --profile profile.sexp sessions fork SOURCE-ID NEW-ID [--title TITLE] [--cut-sequence N]
+ailisp-harness --profile profile.sexp sessions export ID [--format json|markdown] [--cut-sequence N] [--output FILE]
+ailisp-harness --profile profile.sexp sessions replay ID
+ailisp-harness --profile profile.sexp sessions pick
+ailisp-harness --profile profile.sexp sessions resume ID
+ailisp-harness --profile profile.sexp sessions query [--id ID] [--metadata k=v] [--limit N]
+ailisp-harness --profile profile.sexp sessions projection ID [--with-messages] [--with-trace]
+ailisp-harness --profile profile.sexp sessions search ID TEXT [--case-sensitive] [--limit N]
+ailisp-harness --profile profile.sexp sessions delete ID
 
 # 编排（M23）
-lisp-harness --profile profile.sexp orchestration [SESSION-ID] [--json]
-lisp-harness --profile profile.sexp skills list [--json]
-lisp-harness --profile profile.sexp skills reload [--json]
-lisp-harness --profile profile.sexp workflows list [--json]
-lisp-harness --profile profile.sexp workflows run WORKFLOW-ID [--input TEXT] [--session ID] [--run-id ID] [--json]
-lisp-harness --profile profile.sexp workflows resume WORKFLOW-ID RUN-ID --session ID [--json]
-lisp-harness --profile profile.sexp workflows status SESSION-ID [RUN-ID] [--json]
+ailisp-harness --profile profile.sexp orchestration [SESSION-ID] [--json]
+ailisp-harness --profile profile.sexp skills list [--json]
+ailisp-harness --profile profile.sexp skills reload [--json]
+ailisp-harness --profile profile.sexp workflows list [--json]
+ailisp-harness --profile profile.sexp workflows run WORKFLOW-ID [--input TEXT] [--session ID] [--run-id ID] [--json]
+ailisp-harness --profile profile.sexp workflows resume WORKFLOW-ID RUN-ID --session ID [--json]
+ailisp-harness --profile profile.sexp workflows status SESSION-ID [RUN-ID] [--json]
 
 # 配置/诊断/上下文/模型
-lisp-harness --profile profile.sexp context [SESSION-ID] [--with-prompt] [--with-instructions]
-lisp-harness --profile profile.sexp model [PROVIDER-ID]
-lisp-harness --profile profile.sexp config dump
-lisp-harness --profile profile.sexp schema dump
-lisp-harness --profile profile.sexp diagnostics
-lisp-harness --profile profile.sexp diagnostics report
+ailisp-harness --profile profile.sexp context [SESSION-ID] [--with-prompt] [--with-instructions]
+ailisp-harness --profile profile.sexp model [PROVIDER-ID]
+ailisp-harness --profile profile.sexp config dump
+ailisp-harness --profile profile.sexp schema dump
+ailisp-harness --profile profile.sexp diagnostics
+ailisp-harness --profile profile.sexp diagnostics report
 
 # Profile 组合/配置导出（M24）
-lisp-harness --composition headless --dump-default-config
-lisp-harness --profile profile.sexp --composition tui --patch override.sexp --dump-config
-lisp-harness --profile profile.sexp --dump-config-schema
+ailisp-harness --composition headless --dump-default-config
+ailisp-harness --profile profile.sexp --composition tui --patch override.sexp --dump-config
+ailisp-harness --profile profile.sexp --dump-config-schema
 
 # 本地插件管理与健康/重载（M24）
-lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin list
-lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add ./plugins/example
-lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add --system ailh-plugin-example \
+ailisp-harness --plugin-dir ~/.lisp-harness/plugins plugin list
+ailisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add ./plugins/example
+ailisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add --system ailh-plugin-example \
   --id example --factory AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN
-lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin why example
-lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin doctor [ID]
-lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin reload example
-lisp-harness --profile profile.sexp plugin restart example
-lisp-harness --profile profile.sexp --plugin-dir ~/.lisp-harness/plugins health [--json]
-lisp-harness --profile profile.sexp reload [all|skills|mcp|lsp]
+ailisp-harness --plugin-dir ~/.lisp-harness/plugins plugin why example
+ailisp-harness --plugin-dir ~/.lisp-harness/plugins plugin doctor [ID]
+ailisp-harness --plugin-dir ~/.lisp-harness/plugins plugin reload example
+ailisp-harness --profile profile.sexp plugin restart example
+ailisp-harness --profile profile.sexp --plugin-dir ~/.lisp-harness/plugins health [--json]
+ailisp-harness --profile profile.sexp reload [all|skills|mcp|lsp]
 
 # 运行（流式终端输出/审批/权限/slash 命令）
-lisp-harness --profile profile.sexp run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
-lisp-harness --profile profile.sexp chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
-lisp-harness --profile profile.sexp --permission-mode read-only --approval-policy never --add-dir /data run "检查文件"
-lisp-harness --profile profile.sexp --stream run "hello"
+ailisp-harness --profile profile.sexp run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
+ailisp-harness --profile profile.sexp chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
+ailisp-harness --profile profile.sexp --permission-mode read-only --approval-policy never --add-dir /data run "检查文件"
+ailisp-harness --profile profile.sexp --stream run "hello"
 
 # 长期控制服务（stdio，需要 token）
-lisp-harness --profile profile.sexp --auth-token "$TOKEN" serve
+ailisp-harness --profile profile.sexp --auth-token "$TOKEN" serve
 # 单用户 loopback socket 控制服务与远程客户端（M25.5）
-lisp-harness --profile profile.sexp --auth-token "$TOKEN" serve socket --port 0
-lisp-harness --auth-token "$TOKEN" remote --remote-port 12345 ping
-lisp-harness --auth-token "$TOKEN" remote --remote-port 12345 snapshot
-lisp-harness --auth-token "$TOKEN" remote --remote-port 12345 follow --after 0 --limit 20
-lisp-harness --auth-token "$TOKEN" remote --remote-port 12345 request session/create --params-file params.sexp
+ailisp-harness --profile profile.sexp --auth-token "$TOKEN" serve socket --port 0
+ailisp-harness --auth-token "$TOKEN" remote --remote-port 12345 ping
+ailisp-harness --auth-token "$TOKEN" remote --remote-port 12345 snapshot
+ailisp-harness --auth-token "$TOKEN" remote --remote-port 12345 follow --after 0 --limit 20
+ailisp-harness --auth-token "$TOKEN" remote --remote-port 12345 request session/create --params-file params.sexp
 
 # 外部协议适配器（M25.1；使用 profile 的 provider/model/system-prompt/max-turns）
-lisp-harness --profile profile.sexp serve acp
-lisp-harness --profile profile.sexp serve sdk
+ailisp-harness --profile profile.sexp serve acp
+ailisp-harness --profile profile.sexp serve sdk
 # ACP 示例：逐行 JSON-RPC 2.0（stdout 返回响应/通知）
 # {"jsonrpc":"2.0","id":"1","method":"initialize","params":{}}
 # {"jsonrpc":"2.0","id":"2","method":"session/new","params":{"cwd":"/tmp","mcpServers":[]}}
 # {"jsonrpc":"2.0","id":"3","method":"session/prompt","params":{"sessionId":"acp-session-1","prompt":[{"type":"text","text":"hello"}]}}
 
 # 导出会话日志/轨迹/指标到 OTLP/HTTP（JSON）
-lisp-harness --profile profile.sexp export otlp SESSION-ID \
+ailisp-harness --profile profile.sexp export otlp SESSION-ID \
   --endpoint http://127.0.0.1:4318/v1/logs \
   --header "Authorization=Bearer $TOKEN" \
   --max-records 100
-lisp-harness --profile profile.sexp export otlp SESSION-ID \
+ailisp-harness --profile profile.sexp export otlp SESSION-ID \
   --signal traces --endpoint http://127.0.0.1:4318/v1/logs
-lisp-harness --profile profile.sexp export otlp SESSION-ID \
+ailisp-harness --profile profile.sexp export otlp SESSION-ID \
   --signal metrics --endpoint http://127.0.0.1:4318/v1/logs
 ```
 
@@ -973,8 +973,8 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 - **Projection**：查看会话元数据、generation、事件/消息/trace 计数、工具/token 用量、压缩状态；消息和 trace 默认不包含，需显式 `--with-messages`/`--with-trace`。
 - **Search**：在单会话事件中线性搜索文本，默认大小写不敏感，可用 `--case-sensitive` 与 `--limit`。
-- **错误码**：`lisp-harness errors` 或控制方法 `:errors` / `:inspect/error-codes` 返回 control/provider/CLI 退出码的结构化参考；完整说明见 [error-codes.md](./error-codes.md)。
-- **Diagnostics report**：`lisp-harness --profile ... diagnostics report` 汇总运行时/实现版本、协议版本、健康状态、capabilities、诊断摘要和错误码。
+- **错误码**：`ailisp-harness errors` 或控制方法 `:errors` / `:inspect/error-codes` 返回 control/provider/CLI 退出码的结构化参考；完整说明见 [error-codes.md](./error-codes.md)。
+- **Diagnostics report**：`ailisp-harness --profile ... diagnostics report` 汇总运行时/实现版本、协议版本、健康状态、capabilities、诊断摘要和错误码。
 - **OTLP 导出**：`export otlp` 或 `otlp-export-session-handle` 把事件日志分批发送到 OTLP/HTTP JSON 端点（resource/scope/logRecords，事件体为规范 S-expression，附带事件类型/序号/session/turn/step 属性）；2xx 视为成功，失败抛 `otlp-export-error`。默认使用 curl，可注入 `<http-transport>`。
 - 详细说明见 [observability.md](./observability.md)。
 
@@ -1045,7 +1045,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ### 8.1 端到端验收与性能/稳定性基线
 
-- **离线端到端验收**：`./scripts/check-acceptance.sh` 运行 `:ailh.acceptance`，通过真实 `scripts/lisp-harness` 子进程、本地 HTTP OpenAI-compatible 模拟 provider（真实 curl/SSE）、内置 `write`/`read` 工具、文件会话持久化/恢复/导出/投影、交互式审批/`bash` 沙箱、MCP stdio profile 接线，以及真实 OTLP HTTP traces/metrics 导出，验证完整用户链路。无需外部 API key 或网络；真实模型/行情验收的检查清单见 [acceptance.md](./acceptance.md)。
+- **离线端到端验收**：`./scripts/check-acceptance.sh` 运行 `:ailh.acceptance`，通过真实 `scripts/ailisp-harness` 子进程、本地 HTTP OpenAI-compatible 模拟 provider（真实 curl/SSE）、内置 `write`/`read` 工具、文件会话持久化/恢复/导出/投影、交互式审批/`bash` 沙箱、MCP stdio profile 接线，以及真实 OTLP HTTP traces/metrics 导出，验证完整用户链路。无需外部 API key 或网络；真实模型/行情验收的检查清单见 [acceptance.md](./acceptance.md)。
 - **性能/稳定性基线**：`./scripts/bench.sh`（可选 `TURNS` 和 `ITERATIONS`，默认 40 和 2）除合成会话 projection/search/fixture 外，还执行 agent loop（真实内置工具执行）、runtime 组装/幂等关闭、文件会话持久化/重开、OTLP trace/metric 推导等 10 轮工作负载。门禁只断言确定性 digest 与结构不变量（不比较实际耗时），避免机器速度导致的 flaky；测量方法与当前机器基线见 [performance.md](./performance.md)。
 - **用户验收清单**：普通用户可先按 [acceptance.md](./acceptance.md) 的 manual checklist 验证 CLI/profile/provider、量化分析提示词、会话生命周期、MCP/LSP、交互审批、远程 loopback 控制与 OTLP 导出。
 

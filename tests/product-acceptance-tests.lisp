@@ -38,7 +38,7 @@
   (asdf:system-source-directory "ailh"))
 
 (defun pa-cli-script ()
-  (namestring (merge-pathnames "scripts/lisp-harness" (pa-repo-root))))
+  (namestring (merge-pathnames "scripts/ailisp-harness" (pa-repo-root))))
 
 (defun pa-mock-script ()
   (namestring (merge-pathnames "tests/mock-integration-server.lisp"

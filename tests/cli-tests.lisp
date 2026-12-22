@@ -54,7 +54,7 @@
   (multiple-value-bind (code output)
       (cli-run '("version"))
     (is (zerop code))
-    (is (search "lisp-harness" output))
+    (is (search "ailisp-harness" output))
     (is (search "control protocol v1" output)))
   (multiple-value-bind (code output error)
       (cli-run '("unknown-command"))

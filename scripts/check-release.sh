@@ -14,14 +14,14 @@ if [ "$digest_a" != "$digest_b" ]; then
   exit 1
 fi
 version="$(tr -d '[:space:]' < VERSION)"
-archive="$tmp/release-a/lisp-harness-$version.tar.gz"
+archive="$tmp/release-a/ailisp-harness-$version.tar.gz"
 tar -xzf "$archive" -C "$tmp/unpack"
-[ -f "$tmp/unpack/lisp-harness-$version/VERSION" ]
-[ -f "$tmp/unpack/lisp-harness-$version/BUILD-MANIFEST.sexp" ]
-[ -f "$tmp/unpack/lisp-harness-$version/scripts/lisp-harness" ]
-executable="$(./scripts/build-executable.sh "$tmp/bin/lisp-harness")"
+[ -f "$tmp/unpack/ailisp-harness-$version/VERSION" ]
+[ -f "$tmp/unpack/ailisp-harness-$version/BUILD-MANIFEST.sexp" ]
+[ -f "$tmp/unpack/ailisp-harness-$version/scripts/ailisp-harness" ]
+executable="$(./scripts/build-executable.sh "$tmp/bin/ailisp-harness")"
 [ -x "$executable" ]
-"$executable" version | grep -q "lisp-harness $version"
+"$executable" version | grep -q "ailisp-harness $version"
 "$executable" help | grep -q "Usage:"
 "$executable" errors | grep -q "INVALID-REQUEST"
 "$executable" capabilities | grep -q "PROTOCOL-VERSION"

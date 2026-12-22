@@ -885,7 +885,7 @@ Delivered:
   (plugins/providers/session directory/start/auth), one-shot `run` and
   interactive `chat`, session CRUD/query/resume, config/schema dumps,
   diagnostics, `serve` stdio server, documented exit codes (0/1/2/3/4), and
-  executable `scripts/lisp-harness` wrapper.
+  executable `scripts/ailisp-harness` wrapper.
 - New FiveAM suites `:ailh.control.m16` and `:ailh.cli`, new
   Emacs ERT protocol/approval tests, and CLI smoke checks in `scripts/check.sh`.
 

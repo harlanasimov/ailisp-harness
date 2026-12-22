@@ -10,7 +10,7 @@ mkdir -p "$output_dir"
 output_dir="$(cd "$output_dir" && pwd)"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-name="lisp-harness-$version"
+name="ailisp-harness-$version"
 dest="$stage/$name"
 mkdir -p "$dest"
 # Include tracked and untracked non-ignored files, excluding local tool/build files.
@@ -22,7 +22,7 @@ while IFS= read -r file; do
   cp -p "$file" "$dest/$file"
 done <<<"$files"
 {
-  printf '(:name "lisp-harness" :version "%s" :release "%s" :files (' "$version" "$release"
+  printf '(:name "ailisp-harness" :version "%s" :release "%s" :files (' "$version" "$release"
   while IFS= read -r file; do
     [ -z "$file" ] && continue
     printf '"%s" ' "$file"

@@ -20,7 +20,7 @@
     (%cli-json-write (cli-context-output context)
                      (list :error (list :code (control-protocol-error-code condition)
                                         :message (control-protocol-error-reason condition)))))
-  (format (cli-context-error-output context) "lisp-harness: ~A~%" condition)
+  (format (cli-context-error-output context) "ailisp-harness: ~A~%" condition)
   (finish-output (cli-context-error-output context)))
 
 (defun %handle-remote (context options positional)
@@ -112,7 +112,7 @@
          (unwind-protect
               (progn
                 (format output
-                        "lisp-harness control socket listening on 127.0.0.1:~D~%"
+                        "ailisp-harness control socket listening on 127.0.0.1:~D~%"
                         (control-socket-server-port server))
                 (finish-output output)
                 (loop while (control-socket-server-running-p server)

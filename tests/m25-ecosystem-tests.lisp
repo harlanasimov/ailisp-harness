@@ -1047,7 +1047,7 @@
 (test m255-cli-serve-socket-subprocess
   (m255-with-temp-dir (directory)
     (let* ((root (asdf:system-source-directory "ailh"))
-           (script (namestring (merge-pathnames "scripts/lisp-harness" root)))
+           (script (namestring (merge-pathnames "scripts/ailisp-harness" root)))
            (profile (merge-pathnames "profile.sexp" directory))
            (session-directory (merge-pathnames "sessions/" directory))
            (process nil)

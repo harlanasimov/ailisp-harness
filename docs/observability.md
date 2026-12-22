@@ -22,9 +22,9 @@ The control host exposes:
 CLI equivalents:
 
 ```sh
-lisp-harness --profile profile.sexp sessions projection SESSION-ID
-lisp-harness --profile profile.sexp sessions projection SESSION-ID --with-messages --with-trace
-lisp-harness --profile profile.sexp sessions search SESSION-ID TEXT [--case-sensitive] [--limit N]
+ailisp-harness --profile profile.sexp sessions projection SESSION-ID
+ailisp-harness --profile profile.sexp sessions projection SESSION-ID --with-messages --with-trace
+ailisp-harness --profile profile.sexp sessions search SESSION-ID TEXT [--case-sensitive] [--limit N]
 ```
 
 Projection and search require a profile/session backend that can open the
@@ -69,7 +69,7 @@ out to curl. HTTP 2xx is required; transport/HTTP failures signal
 CLI:
 
 ```sh
-lisp-harness --profile profile.sexp export otlp SESSION-ID \
+ailisp-harness --profile profile.sexp export otlp SESSION-ID \
   --endpoint http://127.0.0.1:4318/v1/logs \
   --header "Authorization=Bearer $TOKEN" \
   --max-records 100
@@ -92,9 +92,9 @@ lisp-harness --profile profile.sexp export otlp SESSION-ID \
   configured/validated.
 
 ```sh
-lisp-harness --profile profile.sexp export otlp SESSION-ID \
+ailisp-harness --profile profile.sexp export otlp SESSION-ID \
   --signal traces --endpoint http://127.0.0.1:4318/v1/logs
-lisp-harness --profile profile.sexp export otlp SESSION-ID \
+ailisp-harness --profile profile.sexp export otlp SESSION-ID \
   --signal metrics --endpoint http://127.0.0.1:4318/v1/logs
 ```
 

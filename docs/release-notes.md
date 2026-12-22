@@ -41,11 +41,25 @@
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
+### CLI named `ailisp-harness`
+
+- Renamed the CLI wrapper `scripts/lisp-harness` → `scripts/ailisp-harness` and
+  updated CLI usage/help, version output, error prefixes, control-socket notice,
+  executable smoke paths, docs examples, and tests to `ailisp-harness`.
+- Changed the default built executable to `build/ailisp-harness` and release
+  archive/manifest names to `ailisp-harness-*`; `scripts/check-release.sh`
+  verifies the new wrapper, binary, and version output (ADR-0096).
+- Preserved non-CLI identifiers: Emacs package/functions
+  (`emacs/lisp-harness.el`, `lisp-harness-*` commands), config directories
+  (`~/.lisp-harness`, `.lisp-harness`), session/control/JSON/transcript/OTLP
+  wire tags and schemas, HTTP User-Agent, protocol client/server names, and
+  `ailh` ASDF/package names.
+
 ### Canonical `ailh` system and package prefix
 
 - Renamed the primary kernel system `lisp-harness` → `ailh`, test system
   `lisp-harness-tests` → `ailh-tests`, and every subsystem
-  `lisp-harness-<component>` → `ailh-<component>` (where `ailh` abbreviates AI
+  `lisp-harness-<component>` → `ailh-<component>` (where `ailh` abbreviates
   AILisp Harness), together with matching root `.asd` files.
 - Renamed all Common Lisp packages from `lisp-harness.*` to `ailh.*` (for
   example `ailh.kernel`, `ailh.event.registry`, `ailh.execution.core`,
@@ -55,13 +69,14 @@
 - Applied a hard switch without ASDF aliases/package nicknames across systems,
   scripts, tests, plugin manifests, and active documentation; the architecture
   naming test now rejects legacy `lisp-harness*` system/package names (ADR-0095).
-- Preserved non-system/package identifiers: CLI wrapper `scripts/lisp-harness`,
-  Emacs package `emacs/lisp-harness.el`/`lisp-harness-*` commands, config
-  directories (`~/.lisp-harness`, `.lisp-harness`), session/control format tags
+- Preserved non-system/package identifiers: Emacs package
+  `emacs/lisp-harness.el`/`lisp-harness-*` commands, config directories
+  (`~/.lisp-harness`, `.lisp-harness`), session/control format tags
   (`:lisp-harness-session`, `:lisp-harness-control`), JSON/transcript/OTLP
   schemas and protocol client names (`lisp-harness.run.event`,
-  `lisp-harness.session.*`), User-Agent, release archive/manifest names, and
-  `lisp-harness-runtime-info`.
+  `lisp-harness.session.*`), User-Agent, and `lisp-harness-runtime-info`. The
+  CLI wrapper and release artifact names were later renamed to `ailisp-harness`
+  (ADR-0096).
 
 ### ASDF system and package naming standardization
 
@@ -508,7 +523,7 @@ release smoke checks.
   key lists and basic validators were removed from CLI, management, runtime,
   web, execution, provider, integration, and attachment config modules.
 - **Schema inspection/docs:** `profile-config-schema` and
-  `runtime-config-schema` (and thus `lisp-harness --dump-config-schema`) derive
+  `runtime-config-schema` (and thus `ailisp-harness --dump-config-schema`) derive
   from the registry and include schema version/domain coverage. Precedence for
   schema defaults, shipped compositions, `:extends`, profiles, patches,
   bundles, environment-backed secret references, and credential resolution is
@@ -698,7 +713,7 @@ external provider or market-data network call is made by the automated suite.
 - **End-to-end product acceptance:** new FiveAM suite
   `:ailh.acceptance` (`tests/product-acceptance-tests.lisp`, 66 checks)
   and focused `./scripts/check-acceptance.sh`. Scenarios exercise the actual
-  `scripts/lisp-harness` subprocess with a local HTTP OpenAI-compatible
+  `scripts/ailisp-harness` subprocess with a local HTTP OpenAI-compatible
   provider over `curl` and SSE streaming, built-in `write`/`read` tools,
   versioned NDJSON events, durable session list/export/projection/replay/resume
   in a fresh runtime, `context`/`model`/`diagnostics report`, interactive
@@ -1313,8 +1328,8 @@ time), and reproducible release/executable smoke tests.
 ### Building and packaging
 
 ```sh
-./scripts/build-executable.sh /tmp/lisp-harness
-/tmp/lisp-harness version
+./scripts/build-executable.sh /tmp/ailisp-harness
+/tmp/ailisp-harness version
 ./scripts/build-release.sh dist
 ./scripts/check-release.sh
 ```

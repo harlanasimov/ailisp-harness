@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cli="$root/scripts/lisp-harness"
+cli="$root/scripts/ailisp-harness"
 verify_script="$root/scripts/live-acceptance-verify.lisp"
 sbcl_bin="${SBCL:-sbcl}"
 

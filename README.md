@@ -99,8 +99,8 @@ sbcl --noinform --non-interactive \
 Run the CLI wrapper:
 
 ```sh
-./scripts/lisp-harness help
-./scripts/lisp-harness version
+./scripts/ailisp-harness help
+./scripts/ailisp-harness version
 ```
 
 Create `profile-deepseek.sexp` (never put API keys in a profile):
@@ -123,8 +123,8 @@ Run a one-shot prompt or interactive chat:
 
 ```sh
 export DEEPSEEK_API_KEY="sk-..."
-./scripts/lisp-harness --profile profile-deepseek.sexp run "Introduce yourself."
-./scripts/lisp-harness --profile profile-deepseek.sexp chat --session chat-1
+./scripts/ailisp-harness --profile profile-deepseek.sexp run "Introduce yourself."
+./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session chat-1
 ```
 
 For an OpenAI-compatible endpoint, use `:kind :openai-compatible` with
@@ -133,8 +133,8 @@ For an OpenAI-compatible endpoint, use `:kind :openai-compatible` with
 Build a standalone executable with:
 
 ```sh
-./scripts/build-executable.sh /tmp/lisp-harness
-/tmp/lisp-harness version
+./scripts/build-executable.sh /tmp/ailisp-harness
+/tmp/ailisp-harness version
 ```
 
 ## End-to-end workflows
@@ -143,26 +143,26 @@ Build a standalone executable with:
 
 ```sh
 # Create, run, inspect, export, fork, replay, and delete a durable session.
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions create demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions create demo \
   --title "AAPL analysis" --metadata owner=me
-./scripts/lisp-harness --profile profile-deepseek.sexp run --session-id demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp run --session-id demo \
   --json --stream "Summarize AAPL fundamentals."
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions list
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions projection demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions list
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions projection demo \
   --with-messages --with-trace
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions export demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions export demo \
   --format markdown --output demo.md
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions fork demo demo-fork \
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions fork demo demo-fork \
   --title "What-if"
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions replay demo
-./scripts/lisp-harness --profile profile-deepseek.sexp chat --session demo
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions delete demo-fork
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions replay demo
+./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session demo
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions delete demo-fork
 ```
 
 ### 2. Guarded tools, permissions, and approvals
 
 ```sh
-./scripts/lisp-harness --profile profile-deepseek.sexp \
+./scripts/ailisp-harness --profile profile-deepseek.sexp \
   --permission-mode workspace-write --approval-policy ask --add-dir /data \
   run "Inspect the workspace and summarize risks."
 ```

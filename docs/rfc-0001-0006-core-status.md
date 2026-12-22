@@ -99,7 +99,7 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 | Manifest, discovery, version compatibility, dependencies | **Implemented** | `plugin.sexp` manifest validation, manifest version, runtime ranges, dependencies/optional ordering, package discovery (`src/kernel/loader.lisp`, tests `loader-tests.lisp`). |
 | Explicit lifecycle | **Implemented** | Resolve, validate, initialize, start, health, stop, dispose, restart/reload, upgrade, migrate, transaction-safe replacement and versioned service contracts (`src/kernel/`, `src/management/plugins.lisp`, M34). |
 | Contributions: services, scopes, effects, events, config schema, secret refs | **Implemented** | Plugins contribute services, effects/scopes, typed events, declarative config domains, and secret references through the kernel context. |
-| Plugin manager and local install | **Implemented** | Local plugin store install/remove/list/why/doctor/reload/upgrade (`src/management/plugins.lisp`, `lisp-harness plugin` CLI commands). |
+| Plugin manager and local install | **Implemented** | Local plugin store install/remove/list/why/doctor/reload/upgrade (`src/management/plugins.lisp`, `ailisp-harness plugin` CLI commands). |
 | External plugin protocol, trust/signing, marketplace/package distribution | **Deferred** | Plugins are native in-process ASDF/Common Lisp plugins in the local store. Remote packages, signatures, marketplace, and sandboxed external plugin processes are not implemented. |
 | Plugin DSL / persisted plugin registry | **Deferred** | Declarative plugin DSL is planned for M37; plugin administration uses local manifests/store rather than PostgreSQL tables. |
 

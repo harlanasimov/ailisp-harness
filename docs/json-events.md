@@ -1,6 +1,6 @@
 # Headless NDJSON events (`--json`)
 
-`lisp-harness run --json` emits one JSON object per line to standard output.
+`ailisp-harness run --json` emits one JSON object per line to standard output.
 The format is versioned and additive-compatible: new event `type` values and
 new `data` fields may appear without changing `schema` or `version`.
 
@@ -79,6 +79,6 @@ found, `4` profile/config error.
 ## Example
 
 ```sh
-lisp-harness --profile profile.sexp run --json --stream --session-id s1 \
+ailisp-harness --profile profile.sexp run --json --stream --session-id s1 \
   --attach notes.txt "Analyze @notes.txt" | jq -c '{type, run_id}'
 ```

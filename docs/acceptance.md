@@ -22,7 +22,7 @@ The suite is `:ailh.acceptance` (`tests/product-acceptance-tests.lisp`,
 
 | Scenario | Real components exercised | Assertions |
 | --- | --- | --- |
-| `product-acceptance-cli-e2e-stream-tools-session-resume-and-otlp` | Actual `scripts/lisp-harness` subprocess with SBCL; local HTTP OpenAI-compatible provider over `curl`; SSE streaming; `write`/`read` built-in tools in a workspace; NDJSON event renderer; file session backend; OTLP traces/metrics over HTTP | Exit code 0; NDJSON envelope version/schema; `assistant.delta` and `tool.*` events; final message/usage; workspace file content; `sessions list/export/projection`; `context`; `model`; `diagnostics report`; durable resume in a fresh profile/runtime; OTLP `/v1/traces` and `/v1/metrics` requests |
+| `product-acceptance-cli-e2e-stream-tools-session-resume-and-otlp` | Actual `scripts/ailisp-harness` subprocess with SBCL; local HTTP OpenAI-compatible provider over `curl`; SSE streaming; `write`/`read` built-in tools in a workspace; NDJSON event renderer; file session backend; OTLP traces/metrics over HTTP | Exit code 0; NDJSON envelope version/schema; `assistant.delta` and `tool.*` events; final message/usage; workspace file content; `sessions list/export/projection`; `context`; `model`; `diagnostics report`; durable resume in a fresh profile/runtime; OTLP `/v1/traces` and `/v1/metrics` requests |
 | `product-acceptance-cli-approval-flow-runs-guarded-bash` | Profile with `:approval-policy :ask`; local HTTP provider; real `bash` tool through permission/approval/sandbox pipeline; interactive CLI prompt | Prompt shown in terminal output; `y` approval; command side effect (`approved.txt`); final assistant message |
 | `product-acceptance-cli-mcp-profile-tool-loop` | Profile `:mcp-servers` stdio configuration; mock MCP subprocess; local HTTP provider; model-issued MCP tool call; durable session export; runtime diagnostics | MCP tool call/result in transcript (`MCP__MOCK__ECHO` / `echo: AAPL`); final message; diagnostics report includes MCP status |
 
@@ -115,7 +115,7 @@ HTTP provider + mock MCP server.
   (`OPENAI_API_KEY`, edit `:BASE-URL`/`:MODEL` for gateways) + stdio
   market-data MCP template.
 - `scripts/check-live-acceptance.sh` — opt-in orchestrator; prints the cost/token
-  warning, runs preflight, invokes `scripts/lisp-harness`, and verifies the
+  warning, runs preflight, invokes `scripts/ailisp-harness`, and verifies the
   durable session.
 - `scripts/live-acceptance-verify.lisp` — preflight (safe profile/runtime/
   provider/MCP/credential validation, no network) and post-run verification
@@ -230,11 +230,11 @@ terminal session.
 ### 1. CLI and configuration smoke
 
 ```sh
-./scripts/lisp-harness version
-./scripts/lisp-harness help
-./scripts/lisp-harness errors
-./scripts/lisp-harness --profile profile.sexp --dump-config
-./scripts/lisp-harness --profile profile.sexp schema dump
+./scripts/ailisp-harness version
+./scripts/ailisp-harness help
+./scripts/ailisp-harness errors
+./scripts/ailisp-harness --profile profile.sexp --dump-config
+./scripts/ailisp-harness --profile profile.sexp schema dump
 ```
 
 - `version`/`help` exit 0.
@@ -251,7 +251,7 @@ profile):
 
 ```sh
 export DEEPSEEK_API_KEY="..."
-./scripts/lisp-harness --profile profile.sexp \
+./scripts/ailisp-harness --profile profile.sexp \
   run --json --stream --session-id acceptance-smoke \
   "用三句话解释 AAPL 的动量与估值风险。"
 ```
@@ -289,16 +289,16 @@ Verify:
 ### 4. Session lifecycle and context visibility
 
 ```sh
-./scripts/lisp-harness --profile profile.sexp sessions list
-./scripts/lisp-harness --profile profile.sexp \
+./scripts/ailisp-harness --profile profile.sexp sessions list
+./scripts/ailisp-harness --profile profile.sexp \
   sessions projection acceptance-smoke --with-messages --with-trace
-./scripts/lisp-harness --profile profile.sexp \
+./scripts/ailisp-harness --profile profile.sexp \
   sessions export acceptance-smoke --format markdown
-./scripts/lisp-harness --profile profile.sexp sessions replay acceptance-smoke
-./scripts/lisp-harness --profile profile.sexp \
+./scripts/ailisp-harness --profile profile.sexp sessions replay acceptance-smoke
+./scripts/ailisp-harness --profile profile.sexp \
   context acceptance-smoke --with-prompt
-./scripts/lisp-harness --profile profile.sexp model
-./scripts/lisp-harness --profile profile.sexp diagnostics report
+./scripts/ailisp-harness --profile profile.sexp model
+./scripts/ailisp-harness --profile profile.sexp diagnostics report
 ```
 
 A second `run --session-id acceptance-smoke "follow up"` must resume the durable
@@ -323,9 +323,9 @@ audit pipeline.
 ### 6. Interactive chat, TUI, cancellation, and slash commands
 
 ```sh
-./scripts/lisp-harness --profile profile.sexp chat --plain
+./scripts/ailisp-harness --profile profile.sexp chat --plain
 # or on a TTY:
-./scripts/lisp-harness --profile profile.sexp chat
+./scripts/ailisp-harness --profile profile.sexp chat
 ```
 
 Spot-check `/help`, `/session`, `/model`, `/compact`, `/export`/session
@@ -337,23 +337,23 @@ line-oriented ANSI facade, not a raw-mode editor.
 
 ```sh
 # Terminal 1
-./scripts/lisp-harness --profile profile.sexp --auth-token local-secret \
+./scripts/ailisp-harness --profile profile.sexp --auth-token local-secret \
   serve socket --port 0
 
 # Terminal 2 (use the printed port)
-./scripts/lisp-harness remote --remote-port PORT \
+./scripts/ailisp-harness remote --remote-port PORT \
   --auth-token local-secret capabilities
-./scripts/lisp-harness remote --remote-port PORT \
+./scripts/ailisp-harness remote --remote-port PORT \
   --auth-token local-secret snapshot
 ```
 
 Export a session to a local/collector OTLP HTTP endpoint:
 
 ```sh
-./scripts/lisp-harness --profile profile.sexp \
+./scripts/ailisp-harness --profile profile.sexp \
   export otlp acceptance-smoke \
   --endpoint http://127.0.0.1:4318/otlp/v1/logs --signal traces
-./scripts/lisp-harness --profile profile.sexp \
+./scripts/ailisp-harness --profile profile.sexp \
   export otlp acceptance-smoke \
   --endpoint http://127.0.0.1:4318/otlp/v1/logs --signal metrics
 ```

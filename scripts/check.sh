@@ -51,8 +51,8 @@ else
   echo "Emacs not found; skipping Emacs interface checks."
 fi
 
-./scripts/lisp-harness version >/dev/null
-./scripts/lisp-harness help >/dev/null
+./scripts/ailisp-harness version >/dev/null
+./scripts/ailisp-harness help >/dev/null
 echo "CLI smoke checks passed."
 
 ./scripts/check-docs.sh

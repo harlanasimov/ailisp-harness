@@ -8,7 +8,7 @@
 
 (defun lisp-harness-version-string ()
   "Return the human-readable runtime version string."
-  (format nil "lisp-harness ~A (~A)" +lisp-harness-version+ +lisp-harness-release+))
+  (format nil "ailisp-harness ~A (~A)" +lisp-harness-version+ +lisp-harness-release+))
 
 (defun lisp-harness-runtime-info ()
   "Return deterministic runtime implementation metadata for diagnostics."

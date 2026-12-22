@@ -31,7 +31,7 @@ secret-reference markers, and safe schema dumps.
 - `config-schema-dump`, `config-domain-dump`, and
   `config-domain-schema-plists` produce safe printable schema data used by
   `runtime-config-schema`, `profile-config-schema`, and
-  `lisp-harness --dump-config-schema`. Fields marked `:secret-p` or
+  `ailisp-harness --dump-config-schema`. Fields marked `:secret-p` or
   `:secret-reference-p` are metadata only; raw secret values are rejected or
   omitted by existing component validators.
 

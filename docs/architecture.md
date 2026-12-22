@@ -394,7 +394,7 @@ protocol-backed Emacs adapter:
 - separate `ailh-cli` system with safe headless profile files, plugin/
   provider/session setup, one-shot/interactive runs, session/config/schema/
   diagnostics commands, exit codes, stdio `serve` mode, and executable wrapper
-  `scripts/lisp-harness`.
+  `scripts/ailisp-harness`.
 
 M17 added external integration support in `ailh-integrations`:
 
@@ -747,7 +747,7 @@ primary kernel system (`ailh.kernel`) and tests (`ailh.tests`).
 | `ailh-plugin-example` | `plugins/example/` | Example plugin |
 | `ailh-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, runtime, agent, session, context, orchestration, control, CLI, and example plugin |
 | `emacs/lisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
-| `scripts/lisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh.cli:cli-main` |
+| `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh.cli:cli-main` |
 | `scripts/*` (M18) | `scripts/` | Benchmark, coverage gate, reproducible archive/executable builders, release smoke checks, and `check.sh` orchestration |
 
 Load order inside the core system is serial:
@@ -3717,7 +3717,7 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   `/session`, `/resume`, `/model`, `/permissions`, `/skills`, `/compact`, and
   `/quit` dispatch outside model messages and persist `:human-command` extension
   events. `/compact` calls the provider-neutral `agent-compact-context` seam.
-- `scripts/lisp-harness` is the executable wrapper loading `ailh-cli`
+- `scripts/ailisp-harness` is the executable wrapper loading `ailh-cli`
   through ASDF and invoking `cli-main`; compilation output is sent to stderr so
   protocol/stdout output remains clean. `scripts/check.sh` compiles the CLI
   system and runs version/help smoke checks.

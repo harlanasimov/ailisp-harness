@@ -5,7 +5,7 @@ the CLI exit codes, and the canonical LLM/provider failure kinds. The machine-
 readable reference lives in `src/control/errors.lisp` and is available at
 runtime through `control-error-code-reference` and `control-error-code-find`
 (control method `:errors` / `:inspect/error-codes`, CLI command
-`lisp-harness errors`).
+`ailisp-harness errors`).
 
 Each entry has `:code`, `:family` (`:control` or `:provider`), `:category`,
 `:description`, `:condition-types` (Lisp condition type names), `:retryable-p`,

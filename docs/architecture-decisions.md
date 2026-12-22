@@ -2061,7 +2061,7 @@ config/reference resolution only. `run-cli` returns documented exit codes
 snapshots/capabilities/follow/approvals/questions, durable session CRUD/resume/
 query, config/schema dumps, diagnostics, stdio `serve` (token required), and
 one-shot `run`/interactive `chat` over session-bound control agents. Provider
-ids/models can come from profile or CLI overrides. `scripts/lisp-harness`
+ids/models can come from profile or CLI overrides. `scripts/ailisp-harness`
 wraps ASDF load + `cli-main` while keeping stdout clean by sending load output
 to stderr.
 
@@ -3943,15 +3943,16 @@ project's abbreviated identity is `ailh` (AILisp Harness).
   and extend the architecture convention test to reject legacy
   `lisp-harness*` system/package names and verify each system has a matching
   `.asd` filename.
-- Preserve identifiers that are not system/package names: the CLI wrapper
-  `scripts/lisp-harness`, Emacs package `emacs/lisp-harness.el` and
-  `lisp-harness-*` commands/mode, config directories (`~/.lisp-harness`,
-  `.lisp-harness`), session/control wire tags (`:lisp-harness-session`,
-  `:lisp-harness-session-fixture`, `:lisp-harness-control`), JSON/transcript and
-  OTLP schema names (`lisp-harness.run.event`, `lisp-harness.session.*`),
-  MCP/LSP/ACP/SDK client/server names, OTLP service/scope names, User-Agent,
-  telemetry fallback session id, release archive/manifest names,
-  `lisp-harness-runtime-info`, and RFC design documents under `docs/rfcs/`.
+- Preserve identifiers that are not system/package names: Emacs package
+  `emacs/lisp-harness.el` and `lisp-harness-*` commands/mode, config directories
+  (`~/.lisp-harness`, `.lisp-harness`), session/control wire tags
+  (`:lisp-harness-session`, `:lisp-harness-session-fixture`,
+  `:lisp-harness-control`), JSON/transcript and OTLP schema names
+  (`lisp-harness.run.event`, `lisp-harness.session.*`), MCP/LSP/ACP/SDK
+  client/server names, OTLP service/scope names, User-Agent, telemetry fallback
+  session id, `lisp-harness-runtime-info`, and RFC design documents under
+  `docs/rfcs/`. The CLI wrapper and release artifact names were subsequently
+  renamed to `ailisp-harness` by ADR-0096.
 
 **Consequences:**
 
@@ -3963,3 +3964,36 @@ project's abbreviated identity is `ailh` (AILisp Harness).
 - Historical release notes and RFC design documents may mention the previous
   names; the current implementation, scripts, plugin manifest, and active
   documentation use `ailh`.
+
+## ADR-0096: Rename the CLI command and wrapper to `ailisp-harness`
+
+**Status:** Accepted (CLI naming standardization)
+
+**Context:** Documentation now uses the product name AILisp Harness, while the
+command-line interface and wrapper script still used `lisp-harness`. Keeping
+the old command name in scripts and guides made the user-facing brand and
+executable name inconsistent.
+
+**Decision:**
+
+- Rename the CLI wrapper `scripts/lisp-harness` → `scripts/ailisp-harness` and
+  update all build, test, coverage, live-acceptance, and release scripts to call
+  the new path.
+- Change the CLI usage/help header, command examples in help, version output,
+  error prefixes, and control-socket notice to `ailisp-harness`.
+- Change the default built executable path to `build/ailisp-harness` and release
+  archive/manifest names to `ailisp-harness-*`; update `check-release.sh` and
+  CLI tests accordingly.
+- Apply a hard switch with no `lisp-harness` wrapper alias. Preserve non-CLI
+  identifiers: Emacs package/functions (`emacs/lisp-harness.el`,
+  `lisp-harness-*`), config directories (`~/.lisp-harness`, `.lisp-harness`),
+  session/control/JSON/transcript/OTLP wire tags and schemas, HTTP User-Agent,
+  protocol client/server names, and `ailh` ASDF/package names.
+
+**Consequences:**
+
+- Users invoke `./scripts/ailisp-harness ...` or `ailisp-harness ...`, and
+  version/help/error output matches the AILisp Harness brand.
+- External scripts and documentation using `lisp-harness` as a command name
+  must migrate; existing session/config data and Emacs integration continue to
+  work unchanged.

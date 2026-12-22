@@ -48,8 +48,8 @@ sbcl --noinform --non-interactive \
 运行 CLI 包装脚本：
 
 ```sh
-./scripts/lisp-harness help
-./scripts/lisp-harness version
+./scripts/ailisp-harness help
+./scripts/ailisp-harness version
 ```
 
 创建 `profile-deepseek.sexp`（切勿在配置档案中写入 API 密钥）：
@@ -72,15 +72,15 @@ sbcl --noinform --non-interactive \
 
 ```sh
 export DEEPSEEK_API_KEY="sk-..."
-./scripts/lisp-harness --profile profile-deepseek.sexp run "Introduce yourself."
-./scripts/lisp-harness --profile profile-deepseek.sexp chat --session chat-1
+./scripts/ailisp-harness --profile profile-deepseek.sexp run "Introduce yourself."
+./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session chat-1
 ```
 
 若要使用 OpenAI 兼容端点，请使用 `:kind :openai-compatible`，配置 `:base-url`/`:endpoint`，并设置 `OPENAI_API_KEY`。完整 CLI 和配置档案参考请参见 [用户指南](docs/user-guide.md)。构建独立可执行文件：
 
 ```sh
-./scripts/build-executable.sh /tmp/lisp-harness
-/tmp/lisp-harness version
+./scripts/build-executable.sh /tmp/ailisp-harness
+/tmp/ailisp-harness version
 ```
 
 ## 端到端使用流程
@@ -89,26 +89,26 @@ export DEEPSEEK_API_KEY="sk-..."
 
 ```sh
 # Create, run, inspect, export, fork, replay, and delete a durable session.
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions create demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions create demo \
   --title "AAPL analysis" --metadata owner=me
-./scripts/lisp-harness --profile profile-deepseek.sexp run --session-id demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp run --session-id demo \
   --json --stream "Summarize AAPL fundamentals."
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions list
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions projection demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions list
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions projection demo \
   --with-messages --with-trace
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions export demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions export demo \
   --format markdown --output demo.md
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions fork demo demo-fork \
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions fork demo demo-fork \
   --title "What-if"
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions replay demo
-./scripts/lisp-harness --profile profile-deepseek.sexp chat --session demo
-./scripts/lisp-harness --profile profile-deepseek.sexp sessions delete demo-fork
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions replay demo
+./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session demo
+./scripts/ailisp-harness --profile profile-deepseek.sexp sessions delete demo-fork
 ```
 
 ### 2. 受保护工具、权限与审批
 
 ```sh
-./scripts/lisp-harness --profile profile-deepseek.sexp \
+./scripts/ailisp-harness --profile profile-deepseek.sexp \
   --permission-mode workspace-write --approval-policy ask --add-dir /data \
   run "Inspect the workspace and summarize risks."
 ```

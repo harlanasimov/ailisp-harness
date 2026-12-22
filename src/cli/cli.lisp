@@ -3,58 +3,58 @@
 (defun cli-usage ()
   "Return the CLI usage text."
   (format nil "~A"
-          "lisp-harness — headless control and session CLI
+          "ailisp-harness — headless control and session CLI
 
 Usage:
-  lisp-harness help
-  lisp-harness version
-  lisp-harness [--profile FILE] [--session-dir DIR] [--auth-token TOKEN] serve [control|socket|acp|sdk] [--port N]
-  lisp-harness [--auth-token TOKEN] remote [--remote-host HOST] [--remote-port PORT] ping|capabilities|snapshot|follow [--after N] [--limit N]|approvals [--pending-only]|questions [--pending-only]|request METHOD [--params-file FILE]
-  lisp-harness [--profile FILE] [--session-dir DIR] snapshot
-  lisp-harness [--profile FILE] [--session-dir DIR] capabilities
-  lisp-harness [--profile FILE] [--session-dir DIR] follow [--after N] [--limit N]
-  lisp-harness [--profile FILE] [--session-dir DIR] approvals [--pending-only]
-  lisp-harness [--profile FILE] [--session-dir DIR] questions [--pending-only]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions list [--metadata k=v]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions create [ID] [--metadata k=v] [--title TITLE]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions resume ID
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions update ID [--title TITLE] [--metadata k=v]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions fork SOURCE-ID NEW-ID [--title TITLE] [--cut-sequence N]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions export ID [--format json|markdown] [--cut-sequence N] [--output FILE]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions replay ID
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions pick
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions query [--id ID] [--metadata k=v] [--limit N]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions projection ID [--with-messages] [--with-trace]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions search ID TEXT [--case-sensitive] [--limit N]
-  lisp-harness [--profile FILE] [--session-dir DIR] sessions delete ID
-  lisp-harness [--profile FILE] context [SESSION-ID] [--with-prompt] [--with-instructions]
-  lisp-harness [--profile FILE] model [PROVIDER-ID]
-  lisp-harness [--profile FILE] orchestration [SESSION-ID]
-  lisp-harness [--profile FILE] skills [list|reload]
-  lisp-harness [--profile FILE] workflows list
-  lisp-harness [--profile FILE] workflows run WORKFLOW-ID [--input TEXT] [--session ID]
-  lisp-harness [--profile FILE] workflows resume WORKFLOW-ID RUN-ID --session ID
-  lisp-harness [--profile FILE] workflows status SESSION-ID [RUN-ID]
-  lisp-harness [--profile FILE] config dump
-  lisp-harness [--profile FILE] schema dump
-  lisp-harness [--profile FILE] [--patch FILE]... [--composition NAME] --dump-config
-  lisp-harness [--profile FILE] [--patch FILE]... --dump-config-schema
-  lisp-harness [--composition NAME] --dump-default-config
-  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin list
-  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin add PATH [--force]
-  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin add --system SYSTEM --id ID --factory FACTORY
-  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin remove ID
-  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin why ID
-  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin doctor [ID]
-  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin reload ID
-  lisp-harness [--profile FILE] plugin restart ID
-  lisp-harness [--profile FILE] [--plugin-dir DIR] health [--json]
-  lisp-harness [--profile FILE] reload [all|skills|mcp|lsp]
-  lisp-harness [--profile FILE] diagnostics [report]
-  lisp-harness errors
-  lisp-harness [--profile FILE] run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
-  lisp-harness [--profile FILE] chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
-  lisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--signal logs|traces|metrics] [--header K=V] [--max-records N]
+  ailisp-harness help
+  ailisp-harness version
+  ailisp-harness [--profile FILE] [--session-dir DIR] [--auth-token TOKEN] serve [control|socket|acp|sdk] [--port N]
+  ailisp-harness [--auth-token TOKEN] remote [--remote-host HOST] [--remote-port PORT] ping|capabilities|snapshot|follow [--after N] [--limit N]|approvals [--pending-only]|questions [--pending-only]|request METHOD [--params-file FILE]
+  ailisp-harness [--profile FILE] [--session-dir DIR] snapshot
+  ailisp-harness [--profile FILE] [--session-dir DIR] capabilities
+  ailisp-harness [--profile FILE] [--session-dir DIR] follow [--after N] [--limit N]
+  ailisp-harness [--profile FILE] [--session-dir DIR] approvals [--pending-only]
+  ailisp-harness [--profile FILE] [--session-dir DIR] questions [--pending-only]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions list [--metadata k=v]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions create [ID] [--metadata k=v] [--title TITLE]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions resume ID
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions update ID [--title TITLE] [--metadata k=v]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions fork SOURCE-ID NEW-ID [--title TITLE] [--cut-sequence N]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions export ID [--format json|markdown] [--cut-sequence N] [--output FILE]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions replay ID
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions pick
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions query [--id ID] [--metadata k=v] [--limit N]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions projection ID [--with-messages] [--with-trace]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions search ID TEXT [--case-sensitive] [--limit N]
+  ailisp-harness [--profile FILE] [--session-dir DIR] sessions delete ID
+  ailisp-harness [--profile FILE] context [SESSION-ID] [--with-prompt] [--with-instructions]
+  ailisp-harness [--profile FILE] model [PROVIDER-ID]
+  ailisp-harness [--profile FILE] orchestration [SESSION-ID]
+  ailisp-harness [--profile FILE] skills [list|reload]
+  ailisp-harness [--profile FILE] workflows list
+  ailisp-harness [--profile FILE] workflows run WORKFLOW-ID [--input TEXT] [--session ID]
+  ailisp-harness [--profile FILE] workflows resume WORKFLOW-ID RUN-ID --session ID
+  ailisp-harness [--profile FILE] workflows status SESSION-ID [RUN-ID]
+  ailisp-harness [--profile FILE] config dump
+  ailisp-harness [--profile FILE] schema dump
+  ailisp-harness [--profile FILE] [--patch FILE]... [--composition NAME] --dump-config
+  ailisp-harness [--profile FILE] [--patch FILE]... --dump-config-schema
+  ailisp-harness [--composition NAME] --dump-default-config
+  ailisp-harness [--profile FILE] [--plugin-dir DIR] plugin list
+  ailisp-harness [--profile FILE] [--plugin-dir DIR] plugin add PATH [--force]
+  ailisp-harness [--profile FILE] [--plugin-dir DIR] plugin add --system SYSTEM --id ID --factory FACTORY
+  ailisp-harness [--profile FILE] [--plugin-dir DIR] plugin remove ID
+  ailisp-harness [--profile FILE] [--plugin-dir DIR] plugin why ID
+  ailisp-harness [--profile FILE] [--plugin-dir DIR] plugin doctor [ID]
+  ailisp-harness [--profile FILE] [--plugin-dir DIR] plugin reload ID
+  ailisp-harness [--profile FILE] plugin restart ID
+  ailisp-harness [--profile FILE] [--plugin-dir DIR] health [--json]
+  ailisp-harness [--profile FILE] reload [all|skills|mcp|lsp]
+  ailisp-harness [--profile FILE] diagnostics [report]
+  ailisp-harness errors
+  ailisp-harness [--profile FILE] run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
+  ailisp-harness [--profile FILE] chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
+  ailisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--signal logs|traces|metrics] [--header K=V] [--max-records N]
 
 Options:
   --profile FILE       Load a safe S-expression headless profile.
@@ -148,7 +148,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (return-from %dispatch-cli-command +exit-ok+))
       (when (getf options :version)
         (%print-text output
-                     (format nil "lisp-harness ~A (control protocol v1, release ~A)"
+                     (format nil "ailisp-harness ~A (control protocol v1, release ~A)"
                              +cli-version+ +lisp-harness-release+))
         (return-from %dispatch-cli-command +exit-ok+))
       (%usage-error "No command specified. Use `help` for usage."))
@@ -159,7 +159,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
          +exit-ok+)
         ((or (string= command "version") (string= command "--version"))
          (%print-text output
-                      (format nil "lisp-harness ~A (control protocol v1, release ~A)"
+                      (format nil "ailisp-harness ~A (control protocol v1, release ~A)"
                               +cli-version+ +lisp-harness-release+))
          +exit-ok+)
         ((string= command "serve")
@@ -347,37 +347,37 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
            (invalid-cli-arguments (condition)
              (when json-mode-p
                (%cli-json-write output (cli-json-error-envelope condition :code :usage)))
-             (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
+             (format error-output "ailisp-harness: ~A~%" (cli-error-reason condition))
              (finish-output error-output)
              (cli-error-exit-code condition))
            (invalid-headless-profile (condition)
              (when json-mode-p
                (%cli-json-write output (cli-json-error-envelope condition :code :config)))
-             (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
+             (format error-output "ailisp-harness: ~A~%" (cli-error-reason condition))
              (finish-output error-output)
              (cli-error-exit-code condition))
            (cli-error (condition)
              (when json-mode-p
                (%cli-json-write output (cli-json-error-envelope condition :code :error)))
-             (format error-output "lisp-harness: ~A~%" (cli-error-reason condition))
+             (format error-output "ailisp-harness: ~A~%" (cli-error-reason condition))
              (finish-output error-output)
              (cli-error-exit-code condition))
            (unknown-session (condition)
              (when json-mode-p
                (%cli-json-write output (cli-json-error-envelope condition :code :not-found)))
-             (format error-output "lisp-harness: ~A~%" condition)
+             (format error-output "ailisp-harness: ~A~%" condition)
              (finish-output error-output)
              +exit-not-found+)
            (harness-error (condition)
              (when json-mode-p
                (%cli-json-write output (cli-json-error-envelope condition :code :error)))
-             (format error-output "lisp-harness: ~A~%" condition)
+             (format error-output "ailisp-harness: ~A~%" condition)
              (finish-output error-output)
              +exit-error+)
            (error (condition)
              (when json-mode-p
                (%cli-json-write output (cli-json-error-envelope condition :code :error)))
-             (format error-output "lisp-harness: unexpected error: ~A~%" condition)
+             (format error-output "ailisp-harness: unexpected error: ~A~%" condition)
              (finish-output error-output)
              +exit-error+))
       (close-service-runtimes (cli-context-owned-runtimes context)))))
