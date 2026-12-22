@@ -1,5 +1,7 @@
 # Lisp Harness
 
+English | [简体中文](README.zh.md)
+
 A Lisp-native AI Agent Harness built with Common Lisp and SBCL.
 
 The goal is a production-oriented agent runtime with a small plugin-based
@@ -35,6 +37,9 @@ around an LLM API.
 **M24 — Plugin/profile management, bundles/patches, and distribution UX (complete)**
 **M25 — External protocols, attachments, and advanced execution (complete; M25.1–M25.5)**
 **Productization wrap-up — E2E acceptance, performance/stability baseline, and user docs (complete)**
+**Optional live acceptance — real provider + user market-data MCP template with cost warning and user-priced token estimate (complete; opt-in)**
+**Market-data MCP health — diagnostics command, profile template, and local wrapper example (complete; no LLM API key)**
+**Bilingual RFC series and glossary — 18 English/Chinese RFC pairs plus terminology reference (complete; docs/rfcs)**
 
 M1 delivers:
 
@@ -935,6 +940,44 @@ Concrete LLM provider adapters and credential resolution are delivered in
 `lisp-harness/providers` (M13). See [docs/roadmap.md](docs/roadmap.md) for the
 next milestones.
 
+## Productization, live acceptance, and RFCs
+
+Beyond the milestone series above, the repository includes productization and
+documentation work aimed at real-world use:
+
+- **Offline E2E acceptance** — `tests/product-acceptance-tests.lisp` and
+  `scripts/check-acceptance.sh` exercise a real CLI subprocess, local HTTP
+  OpenAI-compatible SSE provider, built-in tools, durable sessions and resume,
+  interactive approval/`bash`, profile MCP stdio integration, and OTLP HTTP
+  traces/metrics. See [docs/acceptance.md](docs/acceptance.md).
+- **Deterministic performance/stability baseline** — `scripts/benchmark.lisp`
+  and `scripts/bench.sh` cover session projection/search/fixture, agent loop,
+  runtime assembly/idempotent close, file-backed persistence, and OTLP
+  trace/metric derivation with digest/invariant gates; timings are
+  informational. See [docs/performance.md](docs/performance.md).
+- **Optional live acceptance** — `scripts/check-live-acceptance.sh`,
+  `scripts/live-acceptance-verify.lisp`, and
+  `profiles/live-acceptance-{deepseek,openai}.sexp.example` provide an explicit
+  `LISP_HARNESS_LIVE_E2E=1` opt-in flow for a real provider and a user-edited
+  market-data MCP. It prints a cost/token warning, supports `--dry-run`,
+  validates preflight, verifies NDJSON/session/MCP results, and optionally
+  estimates cost from user-supplied `--price-input-per-million` /
+  `--price-output-per-million` / `--price-currency` values (local estimate, not
+  a provider invoice). It is never part of `scripts/check.sh` and skips cleanly
+  when opt-in gates are absent. See [docs/acceptance.md](docs/acceptance.md).
+- **Market-data MCP health** — `scripts/check-market-mcp.sh` diagnoses a
+  user-configured MCP server configured in a safe profile without any LLM call
+  or provider API key. It reports server readiness and discovered/filtered
+  tools, and can optionally execute one tool through the guarded tool pipeline.
+  `profiles/market-mcp.sexp.example` and
+  `examples/market-data-mcp/market-data-mcp-wrapper.sh.example` show the
+  secret-free profile and local env/keychain wrapper pattern.
+- **Bilingual RFCs and glossary** — `docs/rfcs/` contains RFC-0001 through
+  RFC-0018 in English and Simplified Chinese, plus
+  [docs/rfcs/README.md](docs/rfcs/README.md) and
+  [docs/rfcs/glossary.md](docs/rfcs/glossary.md). The glossary defines canonical
+  Chinese/English terms and RFC references.
+
 ## Headless CLI and control protocol
 
 Build/load the CLI system and run the executable wrapper:
@@ -1052,6 +1095,8 @@ protocol on stdio and requires a local auth token (`--auth-token` or
   digests), and optionally GNU `tar` (`gtar`) for byte-reproducible archives;
   the release script falls back to `bsdtar` with normalized mtimes
 - SBCL contrib `sb-cover` (bundled with SBCL) for the coverage gate
+- Optional: Emacs (for byte-compile/ERT interface checks) and `security`
+  (macOS Keychain helper used by the market-data wrapper example)
 
 The project is not installed into Quicklisp's local projects; systems are loaded
 directly from the repository's `.asd` files as shown below.
@@ -1262,6 +1307,12 @@ Individual gates:
 ./scripts/build-executable.sh   # build standalone SBCL executable
 ```
 
+Current quality baseline: `./scripts/check.sh` passes with zero compiler
+warnings, 6412 FiveAM checks (6410 pass, 2 opt-in live-provider skips), 6 Emacs
+ERT tests, CLI smoke, benchmark/stability, coverage gate (~66.6%), and
+reproducible release/executable smoke. The focused suites are `66` acceptance
+checks, `95` live-acceptance checks, and `88` market-MCP health checks.
+
 See [docs/acceptance.md](docs/acceptance.md) for the automated scenario matrix,
 manual acceptance checklist, and the **optional live acceptance template**
 (`scripts/check-live-acceptance.sh` + `profiles/live-acceptance-*.sexp.example`)
@@ -1296,12 +1347,73 @@ sbcl --noinform --non-interactive \
   --eval '(asdf:test-system "lisp-harness")'
 ```
 
+## Optional market-data MCP health and live acceptance
+
+### Market-data MCP health (no LLM calls)
+
+Use this to validate a user-installed market-data MCP server before spending
+provider tokens:
+
+```sh
+cp profiles/market-mcp.sexp.example ~/.config/lisp-harness/market-mcp.sexp
+# edit /path/to/... placeholders and point :COMMAND at your MCP server or wrapper
+./scripts/check-market-mcp.sh --profile ~/.config/lisp-harness/market-mcp.sexp
+
+# optional one-shot read-only tool probe through the guarded pipeline
+./scripts/check-market-mcp.sh \
+  --profile ~/.config/lisp-harness/market-mcp.sexp \
+  --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
+```
+
+The helper (`scripts/market-mcp-health.lisp`) starts only configured MCP
+servers, requires no LLM provider key or network API call from Lisp Harness,
+and reports `MCP_STATUS`, `MCP_READY`, `MCP_DISCOVERED_TOOLS`,
+`MCP_FILTERED_TOOLS`, `MCP_TOOLS`, `MCP_TOOL_COUNT`, and `MCP_LAST_ERROR`.
+Without `--call-tool` no tool is invoked; with it, the call goes through the
+existing permission/approval/sandbox/audit/output-bounds pipeline. Exit codes:
+`0` healthy, `1` unhealthy/profile/config error, `2` usage. Never put API keys
+or market-data secrets in profiles; use environment variables or a local
+wrapper/keychain command. The profile template and wrapper example are
+`profiles/market-mcp.sexp.example` and
+`examples/market-data-mcp/market-data-mcp-wrapper.sh.example`.
+
+### Live acceptance (opt-in)
+
+Live acceptance makes real DeepSeek or OpenAI-compatible requests and may incur
+API charges. It is disabled unless all gates are present:
+
+```sh
+export DEEPSEEK_API_KEY="..."
+export LISP_HARNESS_LIVE_E2E=1
+export LISP_HARNESS_LIVE_PROVIDER=deepseek
+export LISP_HARNESS_LIVE_PROFILE="$HOME/live-acceptance.sexp"
+
+# Inspect profile/MCP setup and print the cost warning, without a live call:
+./scripts/check-live-acceptance.sh --dry-run
+
+# Run after reviewing costs; optionally provide prices per million tokens:
+LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
+  ./scripts/check-live-acceptance.sh \
+  --price-input-per-million 0.27 --price-output-per-million 1.10 --price-currency USD
+```
+
+The script requires `LISP_HARNESS_LIVE_E2E=1`, a provider name, the matching API
+key, and an edited copy of `profiles/live-acceptance-*.sexp.example`. Missing
+gates print `SKIP:` and exit 0. `LISP_HARNESS_LIVE_REQUIRE_MCP=0` (or
+`--skip-mcp-check`) permits a provider-only smoke test; other supported options
+include `--model`, `--prompt`, `--max-turns`, and
+`LISP_HARNESS_LIVE_OUTPUT_DIR`. Before a live call, validate the market-data MCP
+with `scripts/check-market-mcp.sh`. See
+[docs/acceptance.md](docs/acceptance.md) for complete skip conditions, output
+fields, cost-estimate semantics, and artifacts.
+
 ## Project layout
 
 ```text
 lisp-harness/
 ├── AGENTS.md                       # Development rules for coding agents
-├── README.md
+├── README.md                       # English README (this file)
+├── README.zh.md                    # 简体中文 README
 ├── lisp-harness.asd                # Kernel, tools, LLM, agent, session, orchestration, control, example systems
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── VERSION                         # Release version metadata (0.1.0)
@@ -1582,8 +1694,15 @@ lisp-harness/
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
     ├── json-events.md            # Headless NDJSON event schema, errors, exit codes
-    ├── release-notes.md          # 0.1.0/M18-M25.5 highlights, build/package, runtime dependencies
-    └── roadmap.md
+    ├── release-notes.md          # 0.1.0/M18-M25.5 and productization highlights, build/package
+    ├── roadmap.md
+    └── rfcs/
+        ├── README.md             # RFC-0001–RFC-0018 English/Chinese index
+        ├── glossary.md           # Canonical bilingual RFC terminology
+        ├── RFC-0001-lisp-harness-architecture.md
+        ├── RFC-0001-lisp-harness-architecture.zh.md
+        ├── ...
+        └── RFC-0018-governance-oversight-policy(.zh).md
 ```
 
 ## Design at a glance
@@ -1713,6 +1832,7 @@ lisp-harness/
 
 ## Documentation
 
+- [中文 README](README.zh.md)
 - [Architecture](docs/architecture.md)
 - [Architecture decisions](docs/architecture-decisions.md)
 - [RFC index (English + 中文)](docs/rfcs/README.md)
@@ -1735,15 +1855,16 @@ lisp-harness/
   concrete wire adapters. Provider requests are single-attempt; retry policy and
   durable attempt accounting remain in the LLM/agent layers. Model capability
   catalogs are advisory and do not alter wire payloads.
-- Provider configuration is programmatic plists or direct constructors; there is
-  no file/environment settings loader or OS keychain/secret-manager credential
-  provider yet. Resolved secrets are held transiently in memory for a request or
-  stream and redacted from errors/diagnostics; arbitrary custom headers that look
-  like auth headers are rejected.
-- LLM message content blocks remain restricted to assistant messages in the
-  core model, so user-side image/file request blocks are not yet supported by
-  the wire adapters. DeepSeek reasoning blocks are not replayed back to the API
-  because provider signatures are not modeled.
+- Provider configuration is programmatic plists, direct constructors, or safe
+  S-expression profile files; there is no general settings/environment override
+  loader or OS keychain/secret-manager credential provider yet. Resolved secrets
+  are held transiently in memory for a request or stream and redacted from
+  errors/diagnostics; arbitrary custom headers that look like auth headers are
+  rejected.
+- LLM message content blocks include user-side image/file request blocks via
+  M25.2 attachments with DeepSeek and OpenAI-compatible payload conversion.
+  DeepSeek reasoning blocks are not replayed back to the API because provider
+  signatures are not modeled.
 - Control protocol event delivery is cursor-polled (`follow`/subscriptions) over
   a bounded in-memory event ring; clients that fall behind retained events must
   request a fresh snapshot (`resync-required`). Live runs/approvals/questions
@@ -1751,8 +1872,10 @@ lisp-harness/
   restart; durable sessions and session logs remain on the session backend.
 - Local auth is a bearer token checked on each request; stdio and loopback TCP
   transports are local-only (the socket server binds `127.0.0.1` and rejects
-  other addresses), with no TLS or multi-user authorization. ACP/Web Remote/SDK
-  adapters are deliberately deferred to protocol clients.
+  other addresses), with no TLS or multi-user authorization. ACP and SDK stdio
+  adapters are implemented as local-trust adapters that authenticate internally
+  to the control host; the optional Web Remote API (HTTP/WebSocket/SSE) is not
+  implemented, and the remote control client is single-user loopback/tunneled.
 - Emacs inspection and approval buffers are plain read-only text refreshed by
   commands (`g`); there is no live push watcher, structured widget, or
   completion UI. The default SLY/SLIME bridge evaluates
@@ -1805,11 +1928,14 @@ lisp-harness/
   bare-filename instruction files); there is no markdown front-matter parser or
   skill parameter schema yet.
 - Workflow execution is sequential, single-agent-factory based, and does not
-  branch/parallelize; agent-factory callers must construct fresh agents, and
-  workflow state is not automatically persisted to a session store.
+  branch/parallelize; agent-factory callers must construct fresh agents.
+  Durable workflow run/step state is recorded as extension events when run with
+  a session/event log (M15/M23), but active runs are not automatically
+  rehydrated by a daemon after restart.
 - Subagent contexts copy only the parent provider registry; tools, diagnostics,
   and other context services must be configured explicitly on subagent specs.
-- Subagent task orchestration is sequential (no concurrency), and tool budget
+- The batch `run-subagent-tasks` API is sequential (no concurrency), while
+  managed subagent APIs provide async wait/cancel/interrupt. Tool budget
   exhaustion is surfaced as agent tool-error observations plus
   `budget-exceeded-p`/trace conditions rather than aborting the agent loop
   immediately.
@@ -1954,8 +2080,12 @@ lisp-harness/
   with a real market-data MCP; it prints token/cost warnings before running,
   optionally estimates costs from user-supplied prices and session token totals
   (local estimate only, not a provider invoice), and skips (exit 0) when
-  opt-in gates are absent. Profiles must not contain raw
-  secrets; user MCP credentials need an environment/keychain-managing wrapper.
+  opt-in gates are absent. `scripts/check-market-mcp.sh` separately validates a
+  configured market-data MCP server without an LLM call and optionally probes
+  one tool through the guarded pipeline; the MCP process itself may access the
+  network or consume quota, and the repository bundles no vendor market-data
+  adapter. Profiles must not contain raw secrets; user MCP credentials need an
+  environment/keychain-managing wrapper.
   A GitHub Actions workflow (`.github/workflows/check.yml`) mirrors
   `scripts/check.sh`, but it requires network access to install
   Quicklisp/FiveAM and has not been run on a hosted runner from this local
