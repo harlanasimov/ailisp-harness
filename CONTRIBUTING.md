@@ -19,9 +19,12 @@ changes.
 - Follow RFC-0000: lowercase kebab-case file/system/package names, explicit
   package exports, CLOS/generic functions for extension points, structured
   conditions, and docstrings on public APIs.
-- Tests live in `t/` and are registered in `ailh-tests.asd` and
-  `t/suite.lisp`. Keep tests deterministic, offline by default, independent,
-  and clean up temporary files, processes, and dynamic state.
+- Tests live under module directories in `t/`, with shared helpers in
+  `t/support/` and deterministic fixtures in `t/fixtures/`. Register test files
+  in the matching `:module` in `ailh-tests.asd` and suites in `t/suite.lisp`.
+  Keep tests deterministic, offline by default, independent, and clean up
+  temporary files, processes, and dynamic state. Property, portability, and
+  stress suites live in `t/property/`, `t/portability/`, and `t/stress/`.
 - Add focused tests for behavior changes, including error, policy, and edge
   cases. Do not chase coverage with trivial assertions.
 - Never commit credentials, tokens, or secrets. Profiles contain credential

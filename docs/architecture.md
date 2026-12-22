@@ -39,8 +39,14 @@ its module files directly and one subdirectory per subpackage.
 
 Dependency direction is acyclic and follows the table order. `ailh.asd` is the
 product entry point (`ailh`) and loads the sibling system definitions.
-`ailh-tests` (`ailh-tests.asd`) holds the FiveAM suite and test dependencies;
-`ailh-plugin-example` (`ailh-plugin-example.asd`) is an isolated example plugin.
+`ailh-tests` (`ailh-tests.asd`) holds the FiveAM suite and test dependencies.
+Tests are organized under `t/` by module (`kernel/`, `foundation/`, `llm/`,
+`execution/`, `tools/`, `agent/`, `session/`, `agent-lifecycle/`,
+`orchestration/`, `integrations/`, `control/`, `cli/`, `plugins/`,
+`acceptance/`, `architecture/`), with shared helpers in `t/support/`,
+deterministic data in `t/fixtures/`, and dedicated `property/`, `portability/`,
+and `stress/` suites. `ailh-plugin-example` (`ailh-plugin-example.asd`) is an
+isolated example plugin.
 
 ## Goals
 
@@ -763,7 +769,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-control` | `src/control/` | Built-in tools (`builtins/`), default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and observability (`observability/`) |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
 | `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
-| `ailh-tests` | `t/` | FiveAM tests and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
+| `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
 | `ailh-plugin-example` | `plugins/example/` | Isolated example plugin |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
 | `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh-cli:cli-main` |
@@ -4182,9 +4188,20 @@ See [observability.md](observability.md).
   profile runtime with no LLM provider call, reports per-server status and
   filtered tools, and optionally executes one tool through the guarded pipeline;
   the `:ailh-market-mcp` suite (88 checks) covers it deterministically.
+- `scripts/run-tests.sh` runs the full FiveAM suite; `run-tests` writes
+  `build/reports/fiveam-junit.xml` and `build/reports/fiveam-summary.txt`
+  (overridable via `AILH_TEST_REPORT_DIR`). The test system is organized by
+  module directory and includes deterministic `:ailh-property`,
+  `:ailh-portability`, and `:ailh-stress` suites (`AILH_STRESS_SCALE` scales
+  stress workloads; default 1).
 - `scripts/check-coverage.sh` runs the full FiveAM suite under SBCL `sb-cover`
-  increment logging, emits `coverage/lcov.info`, counts only `src/` system
-  files, and fails below `LISP_HARNESS_COVERAGE_MIN` (default 40%).
+  instrumentation, emits `coverage/lcov.info` and `coverage/summary.txt`, counts
+  only `src/` system files, and fails below `LISP_HARNESS_COVERAGE_MIN`
+  (default 40%).
+- GitHub Actions runs `./scripts/check.sh` and uploads the `test-reports`
+  (`build/reports/fiveam-junit.xml`, `build/reports/fiveam-summary.txt`) and
+  `coverage-report` (`coverage/lcov.info`, `coverage/summary.txt`) artifacts
+  even when the gate fails.
 - `scripts/build-executable.sh` saves a standalone SBCL executable with
   `cli-main` as toplevel. `scripts/build-release.sh` builds a reproducible
   source tarball from Git-visible files plus `BUILD-MANIFEST.sexp`, normalizes

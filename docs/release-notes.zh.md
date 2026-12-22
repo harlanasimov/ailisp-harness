@@ -11,6 +11,28 @@
 - 验证门禁与基线；
 - 安全、凭据和部署限制。
 
+## 未发布 — 测试组织与 CI 报告（RFC-0000 阶段 5）
+
+- 在 `t/` 下按模块重组测试目录，并将共享辅助函数抽取到 `t/support/`；
+  `ailh-tests.asd` 按依赖顺序加载 support 与各模块测试。
+- 新增确定性的 `:ailh-property`（JSON/会话往返与版本比较不变量）、
+  `:ailh-portability`（runtime/socket 适配器绑定、能力标志、UTF-8 与 Unicode
+  JSON/会话序列化）与 `:ailh-stress`（大 JSON/会话负载与并发
+  worker/锁/原子/调度器；可用 `AILH_STRESS_SCALE` 放大）套件，并纳入 `:ailh`。
+- `run-tests` 写出 `build/reports/fiveam-junit.xml` 与
+  `build/reports/fiveam-summary.txt`；`scripts/check-coverage.sh` 写出
+  `coverage/summary.txt`。
+- GitHub Actions 增加 `test-reports` 与 `coverage-report` artifact 上传（即使
+  门禁失败也会运行），合规测试强制检查模块化测试目录与 CI 报告配置。
+- 将 62 个测试文件移动到模块目录，并抽取跨文件辅助函数到 `t/support/`，使测试
+  相互独立、无加载顺序依赖；同步更新 mock 集成服务路径与根目录解析。
+
+验证：`./scripts/check.sh` 通过，零编译警告，10791 项 FiveAM 检查（10789 项通过，
+2 项可选 live provider 跳过；property 403、portability 41、stress 80 项检查），
+6 项 Emacs ERT 测试，覆盖率门禁 67.2%（最低 40%），文档一致性检查与发布
+manifest/可执行文件 smoke 检查通过；JUnit XML 解析验证 482 个测试用例，覆盖率
+摘要与报告 artifact 按配置生成。
+
 ## 未发布 — API、错误策略与模块清理（RFC-0000 阶段 4）
 
 - 在 `ailh-kernel` 中新增 `with-cleanup-errors-ignored` 与

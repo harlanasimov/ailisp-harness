@@ -184,45 +184,46 @@
                 #:plugin-resolve #:plugin-install-resources #:plugin-dispose #:plugin-health #:plugin-migrate #:plugin-upgrade-instance
                 #:kernel-resolve-plugin #:kernel-install-plugin #:kernel-dispose-plugin #:kernel-health-check #:kernel-upgrade-plugin #:make-config-spec
                 #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context #:context-set #:context-get
-                #:context-remove #:context-has-p #:context-keys #:lifecycle-event-type #:lifecycle-event-kernel #:lifecycle-event-plugin
-                #:lifecycle-event-plugin-id #:lifecycle-event-condition #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events #:+diagnostics-context-key+
-                #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics #:recording-diagnostics-entries
-                #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name #:plugin-info-version
-                #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-config #:plugin-info-class-name
-                #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-keys #:describe-plugin
-                #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory #:plugin-descriptor-description
-                #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-runtime-min-version #:plugin-descriptor-runtime-max-version #:plugin-descriptor-manifest-version #:plugin-descriptor-depends-on
-                #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility #:plugin-bundle-report
-                #:validate-plugin-bundle #:load-plugin-descriptor #:discover-plugin-descriptors #:make-plugin-catalog #:catalog-register-descriptor #:catalog-find-descriptor
-                #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin #:effect #:make-effect
-                #:effect-dispose #:effect-disposed-p #:effect-failed-p #:effect-condition #:effect-description #:effect-owner
-                #:dispose-effects #:scope #:make-scope #:scope-parent #:scope-disposed-p #:scope-children
-                #:scope-child #:scope-ancestor-p #:scope-effect #:scope-register #:scope-find #:scope-get
-                #:scope-remove #:scope-keys #:scope-effective-entries #:scope-dispose #:with-scope #:current-kernel
-                #:current-plugin-id #:current-plugin-scope #:make-service-registry #:service-registry-register #:service-registry-find #:service-registry-ids
-                #:service-registry-unregister #:service-registry-resolve #:service-inject #:service-registry-reset-cache #:service-definition-id #:service-definition-dependencies
-                #:service-definition-inject #:service-definition-value #:service-definition-value-supplied-p #:service-definition-scope #:service-definition-owner #:service-definition-contract-version
-                #:make-runtime-event #:runtime-event-type #:runtime-event-data #:runtime-event-source #:event-context #:event-context-event
-                #:event-context-value #:event-context-results #:event-context-errors #:event-context-stopped-p #:event-context-scope #:event-context-stop
-                #:event-listener #:event-listener-priority #:make-event-registry #:event-registry-register #:event-registry-listeners #:event-registry-listener-count
-                #:dispatch-event #:kernel-dispatch-event #:make-config-layer #:config-layer-name #:config-layer-priority #:config-layer-values
-                #:make-layered-config #:layered-config-layers #:layered-config-schema #:layered-config-set-layer #:layered-config-set #:layered-config-layer
-                #:layered-config-remove-layer #:effective-config #:layered-config-dump #:render-config-schema #:render-effective-config #:kernel-service-registry
-                #:kernel-event-registry #:kernel-effective-config #:kernel-plugin-scope #:kernel-transactions #:plugin-register-effect #:plugin-contribute
-                #:plugin-provide-service #:plugin-listen-event #:plugin-transaction-operation #:plugin-transaction-plugin-id #:plugin-transaction-status #:plugin-transaction-condition
-                #:plugin-transaction-rollback-errors #:missing-context-entry #:missing-context-entry-key #:invalid-kernel-state #:duplicate-plugin #:unknown-plugin
-                #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error #:plugin-dependency-error-dependency
-                #:plugin-dependency-error-dependencies #:plugin-dependency-not-started #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle #:plugin-dependency-cycle-plugin-ids #:plugin-has-dependents
-                #:plugin-has-dependents-dependent-ids #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency #:plugin-version-mismatch-actual-version
-                #:plugin-version-mismatch-min-version #:plugin-version-mismatch-max-version #:invalid-plugin-configuration #:unknown-plugin-config-key #:unknown-plugin-config-key-key #:missing-plugin-config-key
-                #:missing-plugin-config-key-key #:invalid-plugin-config-value #:invalid-plugin-config-value-key #:invalid-plugin-config-value-value #:invalid-plugin-config-value-expected-type #:invalid-plugin-config-spec
-                #:invalid-plugin-descriptor #:duplicate-plugin-descriptor #:unknown-plugin-descriptor #:plugin-load-error #:plugin-load-error-plugin-id #:plugin-load-error-system
-                #:plugin-load-error-cause #:plugin-compatibility-error #:plugin-upgrade-error #:invalid-plugin-instance #:invalid-effect #:invalid-scope
-                #:scope-disposed #:duplicate-scope-contribution #:missing-scope-contribution #:scope-disposal-error #:scope-disposal-error-scope #:scope-disposal-error-errors
-                #:invalid-service-definition #:duplicate-service #:unknown-service #:missing-service-dependency #:missing-service-dependency-service-id #:missing-service-dependency-dependency
-                #:service-dependency-cycle #:service-dependency-cycle-service-ids #:service-factory-error #:service-factory-error-service-id #:service-factory-error-cause #:invalid-event
-                #:invalid-event-handler #:invalid-config-layer #:invalid-config-schema #:unknown-config-key #:missing-config-key #:invalid-config-value
-                #:plugin-transaction-error-operation #:plugin-transaction-error-plugin-id #:plugin-transaction-error-cause #:plugin-transaction-error-rollback-errors #:plugin-replace-error #:plugin-unload-error)
+                #:context-remove #:context-has-p #:context-keys #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
+                #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
+                #:+diagnostics-context-key+ #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
+                #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
+                #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-config
+                #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-keys
+                #:describe-plugin #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory
+                #:plugin-descriptor-description #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-runtime-min-version #:plugin-descriptor-runtime-max-version #:plugin-descriptor-manifest-version
+                #:plugin-descriptor-depends-on #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
+                #:plugin-bundle-report #:validate-plugin-bundle #:load-plugin-descriptor #:discover-plugin-descriptors #:make-plugin-catalog #:catalog-register-descriptor
+                #:catalog-find-descriptor #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin #:effect
+                #:make-effect #:effect-dispose #:effect-disposed-p #:effect-failed-p #:effect-condition #:effect-description
+                #:effect-owner #:dispose-effects #:scope #:make-scope #:scope-parent #:scope-disposed-p
+                #:scope-children #:scope-child #:scope-ancestor-p #:scope-effect #:scope-register #:scope-find
+                #:scope-get #:scope-remove #:scope-keys #:scope-effective-entries #:scope-dispose #:with-scope
+                #:current-kernel #:current-plugin-id #:current-plugin-scope #:make-service-registry #:service-registry-register #:service-registry-find
+                #:service-registry-ids #:service-registry-unregister #:service-registry-resolve #:service-inject #:service-registry-reset-cache #:service-definition-id
+                #:service-definition-dependencies #:service-definition-inject #:service-definition-value #:service-definition-value-supplied-p #:service-definition-scope #:service-definition-owner
+                #:service-definition-contract-version #:make-runtime-event #:runtime-event-type #:runtime-event-data #:runtime-event-source #:event-context
+                #:event-context-event #:event-context-value #:event-context-results #:event-context-errors #:event-context-stopped-p #:event-context-scope
+                #:event-context-stop #:event-listener #:event-listener-priority #:make-event-registry #:event-registry-register #:event-registry-listeners
+                #:event-registry-listener-count #:dispatch-event #:kernel-dispatch-event #:make-config-layer #:config-layer-name #:config-layer-priority
+                #:config-layer-values #:make-layered-config #:layered-config-layers #:layered-config-schema #:layered-config-set-layer #:layered-config-set
+                #:layered-config-layer #:layered-config-remove-layer #:effective-config #:layered-config-dump #:render-config-schema #:render-effective-config
+                #:kernel-service-registry #:kernel-event-registry #:kernel-effective-config #:kernel-plugin-scope #:kernel-transactions #:plugin-register-effect
+                #:plugin-contribute #:plugin-provide-service #:plugin-listen-event #:plugin-transaction-operation #:plugin-transaction-plugin-id #:plugin-transaction-status
+                #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:missing-context-entry #:missing-context-entry-key #:invalid-kernel-state #:duplicate-plugin
+                #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error
+                #:plugin-dependency-error-dependency #:plugin-dependency-error-dependencies #:plugin-dependency-not-started #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle #:plugin-dependency-cycle-plugin-ids
+                #:plugin-has-dependents #:plugin-has-dependents-dependent-ids #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency
+                #:plugin-version-mismatch-actual-version #:plugin-version-mismatch-min-version #:plugin-version-mismatch-max-version #:invalid-plugin-configuration #:unknown-plugin-config-key #:unknown-plugin-config-key-key
+                #:missing-plugin-config-key #:missing-plugin-config-key-key #:invalid-plugin-config-value #:invalid-plugin-config-value-key #:invalid-plugin-config-value-value #:invalid-plugin-config-value-expected-type
+                #:invalid-plugin-config-spec #:invalid-plugin-descriptor #:duplicate-plugin-descriptor #:unknown-plugin-descriptor #:plugin-load-error #:plugin-load-error-plugin-id
+                #:plugin-load-error-system #:plugin-load-error-cause #:plugin-compatibility-error #:plugin-upgrade-error #:invalid-plugin-instance #:invalid-effect
+                #:invalid-scope #:scope-disposed #:duplicate-scope-contribution #:missing-scope-contribution #:scope-disposal-error #:scope-disposal-error-scope
+                #:scope-disposal-error-errors #:invalid-service-definition #:duplicate-service #:unknown-service #:missing-service-dependency #:missing-service-dependency-service-id
+                #:missing-service-dependency-dependency #:service-dependency-cycle #:service-dependency-cycle-service-ids #:service-factory-error #:service-factory-error-service-id #:service-factory-error-cause
+                #:invalid-event #:invalid-event-handler #:invalid-config-layer #:invalid-config-schema #:unknown-config-key #:missing-config-key
+                #:invalid-config-value #:plugin-transaction-error-operation #:plugin-transaction-error-plugin-id #:plugin-transaction-error-cause #:plugin-transaction-error-rollback-errors #:plugin-replace-error
+                #:plugin-unload-error)
   (:import-from #:ailh-llm
                 #:message #:make-message #:make-system-message #:make-developer-message #:make-user-message #:make-user-message-from-blocks
                 #:make-assistant-message #:make-tool-message #:message-role #:message-content #:message-content-blocks #:message-tool-calls
@@ -420,10 +421,12 @@
                 #:platform-timeout #:platform-unavailable #:invalid-platform-argument #:platform #:clock #:make-fake-platform
                 #:default-native-platform #:with-platform #:fake-clock-advance #:fake-clock-sleeps #:fake-clock-now #:platform-now
                 #:platform-universal-time #:platform-sleep #:platform-threading-supported-p #:fake-platform-timeout-function #:deadline #:make-platform-deadline
-                #:deadline-expired-p #:deadline-remaining #:call-with-platform-timeout #:make-lock #:with-lock #:make-atomic
-                #:atomic-value #:atomic-swap #:atomic-compare-and-swap #:spawn-thread #:join-thread #:make-scheduler
-                #:scheduler-submit #:scheduler-run-once #:scheduler-drain #:scheduler-wait #:scheduler-stop #:scheduler-pending-count
-                #:scheduler-worker-count #:scheduler-stopped-p #:scheduler-task-completed-p #:scheduler-task-result #:scheduler-task-error)
+                #:deadline-expired-p #:deadline-remaining #:call-with-platform-timeout #:make-lock #:with-platform-lock #:with-lock
+                #:make-atomic #:atomic-value #:atomic-swap #:atomic-compare-and-swap #:spawn-thread #:join-thread
+                #:make-scheduler #:scheduler-submit #:scheduler-run-once #:scheduler-drain #:scheduler-wait #:scheduler-stop
+                #:scheduler-pending-count #:scheduler-worker-count #:scheduler-stopped-p #:scheduler-task-completed-p #:scheduler-task-result #:scheduler-task-error
+                #:make-fake-runtime-adapter #:current-runtime-adapter #:with-runtime-adapter #:runtime-implementation-name #:runtime-threading-supported-p #:host-program-supported-p
+                #:utf8-string-to-octets #:utf8-octets-to-string #:utf8-octet-length #:environment-variable #:run-host-program)
   (:import-from #:ailh-plugin-example
                 #:+greeting-service-key+ #:example-plugin #:greeting-service #:make-example-plugin #:example-plugin-greeting #:greeting-message)
   (:import-from #:ailh-protocols

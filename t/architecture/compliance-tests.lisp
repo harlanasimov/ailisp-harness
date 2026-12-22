@@ -164,3 +164,43 @@
         (is (<= lines 600)
             "~A has ~D lines; keep package definitions compact"
             (namestring pathname) lines)))))
+
+(defun %compliance-test-directories ()
+  '("support" "kernel" "foundation" "llm" "execution" "tools"
+    "agent" "session" "agent-lifecycle" "orchestration" "integrations"
+    "control" "cli" "plugins" "acceptance" "property" "portability"
+    "stress" "architecture"))
+
+(test tests-are-organized-by-module
+  (let ((test-root (merge-pathnames "t/" (%compliance-root))))
+    (dolist (pathname (directory (merge-pathnames "*.lisp" test-root)))
+      (is (member (file-namestring pathname)
+                  '("package.lisp" "suite.lisp")
+                  :test #'string=)
+          "~A must live in a module directory" (file-namestring pathname)))
+    (dolist (name (%compliance-test-directories))
+      (is (uiop:directory-exists-p
+           (merge-pathnames (format nil "~A/" name) test-root))
+          "missing test module directory t/~A/" name))
+    (let ((asdf-text (uiop:read-file-string
+                      (%compliance-file "ailh-tests.asd"))))
+      (dolist (module '("support" "kernel" "foundation" "llm" "execution"
+                        "tools" "agent" "session" "agent-lifecycle"
+                        "orchestration" "integrations" "control" "cli"
+                        "plugins" "acceptance" "property" "portability"
+                        "stress" "architecture"))
+        (is (search (format nil "(:module \"~A\"" module) asdf-text)
+            "ailh-tests.asd must register module ~A" module)))))
+
+(test ci-uploads-test-and-coverage-reports
+  (let ((workflow (uiop:read-file-string
+                   (%compliance-file ".github/workflows/check.yml")))
+        (coverage-script (uiop:read-file-string
+                          (%compliance-file "scripts/check-coverage.sh"))))
+    (is (search "name: test-reports" workflow))
+    (is (search "build/reports/fiveam-junit.xml" workflow))
+    (is (search "build/reports/fiveam-summary.txt" workflow))
+    (is (search "name: coverage-report" workflow))
+    (is (search "coverage/lcov.info" workflow))
+    (is (search "coverage/summary.txt" workflow))
+    (is (search "coverage/summary.txt" coverage-script))))

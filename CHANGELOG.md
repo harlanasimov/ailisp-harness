@@ -31,6 +31,12 @@ and the project uses Semantic Versioning. Detailed release notes live in
 - Added compliance tests for zero production `ignore-errors`, the reviewed
   dynamic-special export allowlist, explicit test/benchmark package imports,
   orchestration export internalization, and source/package size bounds.
+- Added module-organized test directories, shared `t/support/` helpers, and
+  deterministic `:ailh-property`, `:ailh-portability`, and `:ailh-stress`
+  suites included in the root `:ailh` suite.
+- Added JUnit/summary test reports (`build/reports/`), LCOV/summary coverage
+  reports (`coverage/`), and GitHub Actions artifacts `test-reports` and
+  `coverage-report`.
 
 ### Changed
 
@@ -71,6 +77,13 @@ and the project uses Semantic Versioning. Detailed release notes live in
   `*telemetry-collector*` dynamic specials, keeping only the reviewed
   `*control-host*`, `*control-plane*`, `*current-platform*`,
   `*runtime-adapter*`, and `*socket-adapter*` export allowlist.
+- Reorganized the test suite into module subdirectories under `t/`, extracted
+  shared test helpers into `t/support/` to remove cross-file load-order
+  dependencies, and updated `ailh-tests.asd`, mock server paths, and compliance
+  tests accordingly.
+- Extended `run-tests` and `scripts/check-coverage.sh` to emit report artifacts
+  and updated CI to upload them; compliance tests enforce module test layout
+  and report upload configuration.
 
 ## [0.2.0] - 2026-12-23
 

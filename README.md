@@ -251,13 +251,13 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-9866 FiveAM checks (9864 pass, 2 opt-in live-provider skips), 6 Emacs ERT
-tests, coverage gate (66.5%), and reproducible release checks. Focused suites:
-66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
-23 docs consistency checks, 65 repository compliance checks, 682 M32
-execution/security checks, 342 M33 persistence/recovery checks, 203 M34
-agent-lifecycle/plugin-lifecycle checks, and 782 M35
-orchestration/versioned-workflow checks.
+10791 FiveAM checks (10789 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+tests, coverage gate (67.2%), and reproducible release checks. The suite
+includes focused acceptance, live-acceptance, market-MCP health, docs
+consistency, repository compliance, property, portability, stress, and
+M32–M35 checks. Test reports are written to `build/reports/` and coverage
+reports to `coverage/`; CI uploads them as `test-reports` and
+`coverage-report` artifacts.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 
@@ -269,7 +269,7 @@ script, workflow, or documentation behavior changes.
 ```text
 ailisp-harness/
 ├── src/                 # Capability modules organized by ASDF system
-├── t/                   # FiveAM suites and deterministic fixtures/mock servers
+├── t/                   # Module-organized FiveAM suites, support, fixtures, property/portability/stress
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs
 │   └── rfcs/            # RFC-0001–RFC-0018 in English/中文 + glossary
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers

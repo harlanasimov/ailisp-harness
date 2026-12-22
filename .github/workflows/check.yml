@@ -31,6 +31,24 @@ jobs:
           curl --version | head -n 1
       - name: Run quality gate
         run: ./scripts/check.sh
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            build/reports/fiveam-junit.xml
+            build/reports/fiveam-summary.txt
+          if-no-files-found: error
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            coverage/lcov.info
+            coverage/summary.txt
+          if-no-files-found: error
       - name: Upload release artifacts
         if: always()
         uses: actions/upload-artifact@v4

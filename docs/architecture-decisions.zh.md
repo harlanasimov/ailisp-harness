@@ -4108,3 +4108,46 @@ ASDF 系统和包昵称的明确前缀；重复完整的
 - 大模块按职责边界拆分，package 名称与 ASDF 系统依赖保持不变，合规测试防止
   回归。
 - 绑定原始事件/遥测特殊变量的外部代码需要迁移到公共 `with-...` 宏或访问器。
+
+## ADR-0100：按模块组织测试、增加 property/portability/stress 套件并发布 CI 报告
+
+**状态：** 已接受（RFC-0000 阶段 5）
+
+**上下文：** RFC-0000 要求测试按逻辑模块组织，并覆盖 property、stress 与实现
+可移植性类别。原来的平铺 `t/` 目录混合了模块测试、里程碑命名文件和共享辅助
+函数；多个测试文件定义了供后续文件使用的辅助函数，形成隐式加载顺序耦合。CI
+运行了质量门禁并上传 release artifact，但没有发布测试报告和覆盖率报告。
+
+**决定：**
+
+- 将 `t/` 重组为与源码系统对应的模块目录（`kernel/`、`foundation/`、`llm/`、
+  `execution/`、`tools/`、`agent/`、`session/`、`agent-lifecycle/`、
+  `orchestration/`、`integrations/`、`control/`、`cli/`、`plugins/`、
+  `acceptance/`、`architecture/`），并保留 `support/` 与 `fixtures/`；
+  `package.lisp` 与 `suite.lisp` 保持在测试根目录。更新 `ailh-tests.asd`，
+  按依赖顺序声明 support 与各模块组件。
+- 将跨文件共享辅助函数抽取到 `t/support/`（`test-plugin`、
+  `llm-test-helpers`、`mock-server-helpers`、`session-test-helpers`、
+  `agent-test-helpers`、`tools-test-helpers`、`runtime-test-helpers`、
+  `hardening-test-helpers`、`cli-test-helpers`、`control-test-helpers`），并
+  更新 mock 集成服务路径与根目录计算，使测试相互独立、无加载顺序依赖。
+- 新增确定性套件：`:ailh-property`（JSON 编解码往返、会话日志序列化往返、
+  版本号比较全序）、`:ailh-portability`（runtime/socket 适配器动态绑定与
+  能力标志、UTF-8 与 Unicode JSON/会话序列化）与 `:ailh-stress`（大 JSON
+  负载、大会话日志、并发 worker/锁/原子/调度器）。三者均纳入 `:ailh` 根套件；
+  `AILH_STRESS_SCALE` 控制压力测试规模，默认 `1`。
+- 让 `run-tests` 写出 `build/reports/fiveam-junit.xml` 与
+  `build/reports/fiveam-summary.txt`（可用 `AILH_TEST_REPORT_DIR` 覆盖），让
+  `scripts/check-coverage.sh` 写出 `coverage/lcov.info` 与
+  `coverage/summary.txt`。GitHub Actions 即使门禁失败也上传 `test-reports`
+  与 `coverage-report` artifact。
+- 扩展合规测试，强制检查模块化测试目录与 CI 报告上传配置。
+
+**后果：**
+
+- 测试可按模块定位，不能再依赖其他测试文件中的定义；共享辅助函数统一放在
+  `t/support/`。
+- property、portability 与 stress 检查以有界默认规模纳入默认套件；更大规模
+  压力运行可通过环境变量显式选择。
+- CI 提供机器可读的 JUnit 测试报告与 LCOV/摘要覆盖率报告；预期报告缺失会使
+  上传步骤失败。生成的报告目录（`build/`、`coverage/`）保持不纳入版本控制。

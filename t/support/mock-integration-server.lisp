@@ -3,7 +3,8 @@
 ;;; Mode and behavior come from MOCK_MODE and MOCK_BEHAVIOR environment vars.
 
 (let* ((script (or *load-truename* *compile-file-truename*))
-       (tests-dir (uiop:pathname-directory-pathname script))
+       (support-dir (uiop:pathname-directory-pathname script))
+       (tests-dir (uiop:pathname-parent-directory-pathname support-dir))
        (root (uiop:pathname-parent-directory-pathname tests-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "ailh.asd" root))

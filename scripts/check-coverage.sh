@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 minimum="${LISP_HARNESS_COVERAGE_MIN:-40}"
-rm -f coverage/lcov.info
+rm -f coverage/lcov.info coverage/summary.txt
 sbcl --noinform --non-interactive --load scripts/coverage-run.lisp >/tmp/ailisp-harness-coverage-tests.out 2>/tmp/ailisp-harness-coverage-tests.err || {
   cat /tmp/ailisp-harness-coverage-tests.out >&2
   cat /tmp/ailisp-harness-coverage-tests.err >&2
@@ -27,4 +27,4 @@ awk -v minimum="$minimum" '
       exit 1
     }
   }
-' coverage/lcov.info
+' coverage/lcov.info | tee coverage/summary.txt

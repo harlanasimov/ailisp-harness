@@ -176,7 +176,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ./scripts/check.sh              # Full quality gate
 ```
 
-当前基线：`./scripts/check.sh` 通过，零编译器警告，9866 项 FiveAM 检查（9864 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（66.5%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查、65 项仓库合规检查、682 项 M32 执行/安全检查、342 项 M33 持久化/恢复检查、203 项 M34 智能体运行时/插件生命周期检查，以及 782 项 M35 编排/版本化工作流检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
+当前基线：`./scripts/check.sh` 通过，零编译器警告，10791 项 FiveAM 检查（10789 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（67.2%）和可复现发布检查。测试套件包含验收、真实环境验收、行情 MCP 健康检查、文档一致性、仓库合规、property、portability、stress 以及 M32–M35 检查。测试报告写入 `build/reports/`，覆盖率报告写入 `coverage/`；CI 将其分别上传为 `test-reports` 与 `coverage-report` artifact。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
 
 当面向用户的 CLI、配置档案、脚本、工作流或文档行为发生变化时，请同步更新 `README.md` 与 `README.zh.md`。
 
@@ -185,7 +185,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ```text
 ailisp-harness/
 ├── src/                 # Capability modules organized by ASDF system
-├── t/                   # FiveAM suites and deterministic fixtures/mock servers
+├── t/                   # Module-organized FiveAM suites, support, fixtures, property/portability/stress
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs
 │   └── rfcs/            # RFC-0001–RFC-0018 in English/中文 + glossary
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers

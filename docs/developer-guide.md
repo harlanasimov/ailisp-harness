@@ -27,7 +27,7 @@ Load complete dependencies through the corresponding ASDF system; do not load an
 Unless you are iterating only on a small scope of functionality, do not treat optimized partial verification as a completion criterion; code,
 Runtime or compatibility changes should eventually implement `./scripts/check.sh`.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
   Splitting of tools, persistence, orchestration and other capabilities;
-- `t/`: FiveAM tests, fixtures, mock/loopback components;
+- `t/`: module-organized FiveAM tests (`support/`, module directories, `property/`, `portability/`, `stress/`) plus deterministic fixtures;
 - Root documents: `README.md`/`README.zh.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;
 - `scripts/`: CLI packaging, testing, acceptance, documentation, Emacs, benchmark, coverage and release access control;
 - `emacs/`: Emacs Lisp interface and ERT testing;
@@ -104,9 +104,10 @@ SBCL-specific APIs are confined to two adapter implementation files:
 Other modules must call the public facade or generic protocol instead of
 referencing SBCL packages or `#+sbcl`/`#-sbcl` directly. `fake-runtime-adapter`
 and `fake-socket-adapter` record operations and accept per-operation overrides
-for deterministic tests; `t/platform-tests.lisp` and `t/transport-tests.lisp`
-cover both native compatibility and mock behavior, and
-`t/architecture-tests.lisp` enforces the source boundary. Test fixtures and
+for deterministic tests; `t/kernel/platform-tests.lisp` and
+`t/foundation/transport-tests.lisp` cover both native compatibility and mock
+behavior, and `t/architecture/architecture-tests.lisp` enforces the source
+boundary. Test fixtures and
 native compatibility tests may use implementation-specific helpers directly.
 
 ### 4.2 API exports, error policy, and module splits
@@ -127,8 +128,9 @@ native compatibility tests may use implementation-specific helpers directly.
 - Keep source files below 1000 lines and package definitions below 600 lines;
   split same-package companions into the owning `.asd` in dependency order.
 - Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
-  do not add project packages to `:use`. `t/compliance-tests.lisp` enforces the
-  no-`ignore-errors` rule, special allowlist, explicit imports, and size bounds.
+  do not add project packages to `:use`. `t/architecture/compliance-tests.lisp` enforces the
+  no-`ignore-errors` rule, special allowlist, explicit imports, size bounds,
+  module test layout, and CI report upload configuration.
 
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
@@ -146,22 +148,79 @@ native compatibility tests may use implementation-specific helpers directly.
 | CLI and interactive interfaces | `src/cli/` (`ailh-cli`) |
 | Full product umbrella | `ailh-product` |
 | Emacs interface | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
-It's okay to extract shared interfaces, but don't build reverse dependencies or a backbone global registry for a single modification.## 6. Testing and new testsThe default test entry for the warehouse is:```sh
+It's okay to extract shared interfaces, but don't build reverse dependencies or a backbone global registry for a single modification.
+
+## 6. Testing and new tests
+
+Tests are organized by module under `t/`:
+
+```text
+t/
+├── package.lisp, suite.lisp   # test package and FiveAM suite hierarchy
+├── support/                   # shared helpers, test plugins, mock servers
+├── fixtures/                  # deterministic test data
+├── kernel/, foundation/, llm/, execution/, tools/, agent/, session/,
+│   agent-lifecycle/, orchestration/, integrations/, control/, cli/,
+│   plugins/, acceptance/, architecture/
+├── property/                  # property-style invariants (:ailh-property)
+├── portability/               # adapter/encoding portability (:ailh-portability)
+└── stress/                    # bounded stress workloads (:ailh-stress)
+```
+
+The default test entry for the repository is:
+
+```sh
 ./scripts/run-tests.sh
 ```
 
-It loads `ailh.asd` and `ailh-tests.asd`, and runs the FiveAM test of `ailh-tests`. Production ASDF systems also provide a `test-op` that delegates to `ailh-tests`.
-Behavior changes should add focused tests to cover:- normal path;
-- Boundary, error and exception recovery;
-- Permissions, approvals, policies and data verification;
-- Serialization, version or migration compatibility;
-- Concurrency, cancellation, timeouts and cleanup (if involved in this behavior).New test files should:1. Add the test file to `ailh-tests.asd`’s `:components`;
-2. Register or reuse the appropriate FiveAM suite in `t/suite.lisp`;
-3. Import the required implementation symbols into the test package;
-4. Keep testing deterministic, offline and independent;
-5. Clean up the temporary directory, restore dynamic state, and terminate external processes.Prioritize expansion of existing test files adjacent to the target module. Do not use ordinary accessors, constants, or implementation-only
-Detailed assertions are written as tests; the tests should fail if the corresponding behavior is missing or wrong.Default access control should not rely on real providers, credentials, or paid network calls. live, market-data and
-Credential related checks must be opt-in and provide clear skip/warning.## 7. Debugging and IterationIt is recommended to use the smallest ASDF/script to reproduce first, and then gradually expand to complete access control:```sh
+It loads `ailh.asd` and `ailh-tests.asd` and runs the FiveAM tests in
+`ailh-tests`. Production ASDF systems also provide a `test-op` that delegates to
+`ailh-tests`.
+
+Module test files may rely on shared helper definitions only from `t/support/`
+(loaded by the `support` module in `ailh-tests.asd`); do not make one test file
+depend on another test file's definitions. The `property`, `portability`, and
+`stress` suites are included in `:ailh`; set `AILH_STRESS_SCALE` to scale the
+stress workloads (default `1`).
+
+`run-tests` writes `build/reports/fiveam-junit.xml` and
+`build/reports/fiveam-summary.txt` (override with `AILH_TEST_REPORT_DIR`).
+`./scripts/check-coverage.sh` writes `coverage/lcov.info` and
+`coverage/summary.txt`. GitHub Actions uploads these as the `test-reports` and
+`coverage-report` artifacts; keep generated reports untracked.
+
+Behavior changes should add focused tests to cover:
+
+- normal path;
+- boundary, error, and exception recovery;
+- permissions, approvals, policies, and data validation;
+- serialization, version, or migration compatibility;
+- concurrency, cancellation, timeouts, and cleanup (when applicable);
+- property/portability/stress implications where relevant.
+
+New test files should:
+
+1. Place the file in the directory for its module.
+2. Register it in the matching `:module` in `ailh-tests.asd`.
+3. Register or reuse the appropriate FiveAM suite in `t/suite.lisp`.
+4. Import the required implementation symbols into the test package.
+5. Keep tests deterministic, offline, and independent.
+6. Clean up temporary files, restore dynamic state, and terminate processes.
+
+Prioritize expansion of existing test files adjacent to the target module. Do
+not use ordinary accessors, constants, or implementation-only assertions;
+tests should fail if the corresponding behavior is missing or wrong.
+
+Default gates must not depend on real providers, credentials, or paid network
+calls. Live, market-data, and credential-dependent checks must be opt-in and
+provide clear skip/warning messages.
+
+## 7. Debugging and Iteration
+
+It is recommended to use the smallest ASDF/script to reproduce first, and then
+gradually expand to complete gates:
+
+```sh
 # Load and compile the target system (example)
 sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \

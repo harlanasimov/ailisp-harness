@@ -51,7 +51,7 @@ sbcl --noinform --non-interactive \
 
 - `src/<component>/`：Common Lisp 实现，按 kernel、LLM、agent、session、
   tools、persistence、orchestration 等能力拆分；
-- `t/`：FiveAM 测试、fixtures、mock/loopback 组件；
+- `t/`：按模块组织的 FiveAM 测试（`support/`、各模块目录、`property/`、`portability/`、`stress/`）及确定性 fixtures；
 - 根目录文档：`README.md`/`README.zh.md`、`LICENSE`、`CHANGELOG.md`、`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`.editorconfig`；
 - `scripts/`：CLI 包装、测试、验收、文档、Emacs、benchmark、覆盖率与发布门禁；
 - `emacs/`：Emacs Lisp 接口与 ERT 测试；
@@ -153,9 +153,9 @@ SBCL 专属 API 只允许出现在两个适配器实现文件中：
 
 其他模块必须调用公共门面或通用协议，不能直接引用 SBCL 包或写
 `#+sbcl`/`#-sbcl` 分支。`fake-runtime-adapter` 与 `fake-socket-adapter`
-记录操作并支持按操作覆盖，用于确定性测试；`t/platform-tests.lisp` 与
-`t/transport-tests.lisp` 覆盖原生兼容性和 mock 行为，
-`t/architecture-tests.lisp` 校验源码边界。测试 fixture 与原生兼容性测试可以
+记录操作并支持按操作覆盖，用于确定性测试；`t/kernel/platform-tests.lisp` 与
+`t/foundation/transport-tests.lisp` 覆盖原生兼容性和 mock 行为，
+`t/architecture/architecture-tests.lisp` 校验源码边界。测试 fixture 与原生兼容性测试可以
 直接使用实现专属辅助。
 
 ### 4.2 API 导出、错误策略与模块拆分
@@ -175,8 +175,9 @@ SBCL 专属 API 只允许出现在两个适配器实现文件中：
 - 源码文件保持在 1000 行以内，package 定义保持在 600 行以内；拆出的同 package
   伴随文件按依赖顺序登记到所属 `.asd`。
 - 测试与 benchmark package 使用 `(:use #:cl)` 加显式 `:import-from`，不要再把
-  项目 package 加入 `:use`。`t/compliance-tests.lisp` 强制检查无
-  `ignore-errors`、特殊变量白名单、显式导入和文件大小上限。
+  项目 package 加入 `:use`。`t/architecture/compliance-tests.lisp` 强制检查无
+  `ignore-errors`、特殊变量白名单、显式导入、文件大小上限、模块化测试目录和
+  CI 报告上传配置。
 
 ## 5. 常见修改入口
 
@@ -211,21 +212,50 @@ SBCL 专属 API 只允许出现在两个适配器实现文件中：
 ```
 
 它加载 `ailh.asd` 与 `ailh-tests.asd`，运行 `ailh-tests` 的 FiveAM 测试。所有生产 ASDF system 的 `test-op` 也都委托到 `ailh-tests`。
+
+测试按模块组织在 `t/` 下：
+
+```text
+t/
+├── package.lisp, suite.lisp   # 测试 package 与 FiveAM suite 结构
+├── support/                   # 共享辅助函数、测试插件、mock server
+├── fixtures/                  # 确定性测试数据
+├── kernel/, foundation/, llm/, execution/, tools/, agent/, session/,
+│   agent-lifecycle/, orchestration/, integrations/, control/, cli/,
+│   plugins/, acceptance/, architecture/
+├── property/                  # 属性不变量测试（:ailh-property）
+├── portability/               # 适配器/编码可移植性测试（:ailh-portability）
+└── stress/                    # 有界压力测试（:ailh-stress）
+```
+
+模块测试只允许依赖 `t/support/` 中的共享辅助定义（由 `ailh-tests.asd` 的
+`support` 模块加载），不要让一个测试文件依赖另一个测试文件中的定义。
+`property`、`portability` 与 `stress` 套件属于 `:ailh` 根套件；可用
+`AILH_STRESS_SCALE` 放大压力测试工作量（默认 `1`）。
+
+`run-tests` 会写出 `build/reports/fiveam-junit.xml` 与
+`build/reports/fiveam-summary.txt`（可用 `AILH_TEST_REPORT_DIR` 覆盖目录）。
+`./scripts/check-coverage.sh` 会写出 `coverage/lcov.info` 与
+`coverage/summary.txt`。GitHub Actions 将它们分别上传为 `test-reports` 与
+`coverage-report` artifact；生成的报告不纳入版本控制。
+
 行为改动应增加聚焦测试，覆盖：
 
 - 正常路径；
 - 边界、错误和异常恢复；
 - 权限、审批、policy 和数据校验；
 - 序列化、版本或迁移兼容性；
-- 并发、取消、超时和 cleanup（若该行为涉及）。
+- 并发、取消、超时和 cleanup（若该行为涉及）；
+- 相应的 property/portability/stress 影响。
 
 新增测试文件应：
 
-1. 将测试文件加入 `ailh-tests.asd` 的 `:components`；
-2. 在 `t/suite.lisp` 注册或复用合适的 FiveAM suite；
-3. 在测试 package 中导入所需实现符号；
-4. 保持测试确定性、离线和相互独立；
-5. 清理临时目录、恢复动态状态、终止外部进程。
+1. 将文件放入所属模块目录；
+2. 在 `ailh-tests.asd` 对应 `:module` 中登记；
+3. 在 `t/suite.lisp` 注册或复用合适的 FiveAM suite；
+4. 在测试 package 中导入所需实现符号；
+5. 保持测试确定性、离线和相互独立；
+6. 清理临时目录、恢复动态状态、终止外部进程。
 
 优先扩展与目标模块相邻的现有测试文件。不要把普通 accessor、常量或仅对实现
 细节的断言写成测试；测试应能在相应行为缺失或错误时失败。

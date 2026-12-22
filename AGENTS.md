@@ -147,10 +147,11 @@ documentation as part of the change.
 - Every behavior change must include focused tests that would fail without the
   change and cover relevant edge, error, policy, and security cases. Prefer
   extending existing test files and suites.
-- Register new test files in `ailh-tests.asd` and new suites in
-  `t/suite.lisp`. Keep tests deterministic and offline by default: use
-  local mocks, loopback servers, and fixtures rather than external network or
-  real credentials.
+- Register new test files in their module directory in `t/`, the matching
+  `:module` in `ailh-tests.asd`, and new suites in `t/suite.lisp`. Shared test
+  helpers belong in `t/support/`. Keep tests deterministic and offline by
+  default: use local mocks, loopback servers, and fixtures rather than external
+  network or real credentials.
 - Keep tests independent and order-free. Restore dynamic/global state, remove
   temporary directories/files, terminate spawned processes, and use timeouts to
   avoid hangs.

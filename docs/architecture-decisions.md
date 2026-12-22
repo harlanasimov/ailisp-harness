@@ -4136,3 +4136,54 @@ hooks.
   regression.
 - External code binding raw event/telemetry special variables must migrate to
   the public `with-...` macros or accessors.
+
+## ADR-0100: Organize tests by module, add property/portability/stress suites, and publish CI reports
+
+**Status:** Accepted (RFC-0000 Phase 5)
+
+**Context:** RFC-0000 requires tests to be organized by logical module and to
+cover property, stress, and implementation-portability categories. The flat
+`t/` directory mixed module tests, milestone-named files, and shared helpers;
+several test files defined helpers used by later files, creating hidden test
+load-order coupling. CI ran the quality gate and uploaded release artifacts but
+did not publish test or coverage reports.
+
+**Decision:**
+
+- Reorganize `t/` into module directories matching the source systems
+  (`kernel/`, `foundation/`, `llm/`, `execution/`, `tools/`, `agent/`,
+  `session/`, `agent-lifecycle/`, `orchestration/`, `integrations/`,
+  `control/`, `cli/`, `plugins/`, `acceptance/`, `architecture/`) plus
+  `support/` and `fixtures/`; keep `package.lisp` and `suite.lisp` at the test
+  root. Update `ailh-tests.asd` to declare the support and module components in
+  dependency order.
+- Extract cross-file test helpers into `t/support/` files (`test-plugin`,
+  `llm-test-helpers`, `mock-server-helpers`, `session-test-helpers`,
+  `agent-test-helpers`, `tools-test-helpers`, `runtime-test-helpers`,
+  `hardening-test-helpers`, `cli-test-helpers`, `control-test-helpers`) and
+  update the mock integration server path/root detection so tests stay
+  independent and order-free.
+- Add deterministic suites: `:ailh-property` (JSON encode/decode round-trip,
+  session-log serialization round-trip, version comparison total order),
+  `:ailh-portability` (runtime/socket adapter binding and feature flags, UTF-8
+  and Unicode JSON/session serialization), and `:ailh-stress` (large JSON
+  payload, large session log, concurrent workers/locks/atomics/scheduler).
+  Include all three under `:ailh`; `AILH_STRESS_SCALE` scales stress workloads
+  with default `1`.
+- Make `run-tests` write `build/reports/fiveam-junit.xml` and
+  `build/reports/fiveam-summary.txt` (override with `AILH_TEST_REPORT_DIR`),
+  and make `scripts/check-coverage.sh` write `coverage/lcov.info` plus
+  `coverage/summary.txt`. GitHub Actions uploads `test-reports` and
+  `coverage-report` artifacts even when the gate fails.
+- Extend compliance tests to enforce the module test layout and CI report
+  upload configuration.
+
+**Consequences:**
+
+- Tests are discoverable by module and can no longer rely on another test
+  file's definitions; helpers have one documented home under `t/support/`.
+- Property, portability, and stress checks run in the default suite with
+  bounded default workloads; larger stress runs can be selected explicitly.
+- CI exposes machine-readable JUnit test results and LCOV/summary coverage
+  reports; missing expected reports fail the upload step. Generated reports
+  remain untracked (ignored build/coverage directories).

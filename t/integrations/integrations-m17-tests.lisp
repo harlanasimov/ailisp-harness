@@ -8,7 +8,7 @@
   (asdf:system-source-directory "ailh"))
 
 (defun m17-mock-script ()
-  (namestring (merge-pathnames "t/mock-integration-server.lisp" (m17-repo-root))))
+  (namestring (merge-pathnames "t/support/mock-integration-server.lisp" (m17-repo-root))))
 
 (defun m17-sbcl-command ()
   (let* ((argv (first sb-ext:*posix-argv*))

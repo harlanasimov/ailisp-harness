@@ -2,13 +2,6 @@
 
 (in-suite :ailh-agent)
 
-(defun make-provider-context (provider)
-  (let ((context (make-context)))
-    (install-provider-registry
-     context
-     (make-provider-registry :providers (list provider)))
-    context))
-
 (defun agent-echo-definition ()
   (make-tool-definition
    :id :echo

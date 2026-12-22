@@ -5,69 +5,138 @@
   :depends-on ("ailh-product" "ailh-plugin-example" "fiveam")
   :pathname "t"
   :serial t
-  :components ((:file "package")
-               (:file "suite")
-               (:file "test-plugin")
-               (:file "config-tests")
-               (:file "events-tests")
-               (:file "diagnostics-tests")
-               (:file "context-tests")
-               (:file "kernel-tests")
-               (:file "dynamic-tests")
-               (:file "introspection-tests")
-               (:file "loader-tests")
-               (:file "llm-test-helpers")
-               (:file "llm-model-tests")
-               (:file "llm-provider-tests")
-               (:file "llm-retry-tests")
-               (:file "tools-tests")
-               (:file "agent-tests")
-               (:file "agent-event-tests")
-               (:file "tools-security-tests")
-               (:file "tools-pipeline-tests")
-               (:file "session-tests")
-               (:file "session-m9-tests")
-               (:file "llm-stream-tests")
-               (:file "context-governance-tests")
-               (:file "orchestration-tests")
-               (:file "orchestration-m15-tests")
-               (:file "providers-tests")
-               (:file "control-tests")
-               (:file "control-m16-tests")
-               (:file "cli-tests")
-               (:file "example-plugin-tests")
-               (:file "integrations-m17-tests")
-               (:file "m18-hardening-tests")
-               (:file "runtime-m19-tests")
-               (:file "builtins-m20-tests")
-               (:file "m21-cli-tests")
-               (:file "m22-tests")
-               (:file "m23-tests")
-               (:file "m24-tests")
-               (:file "m25-tests")
-               (:file "m25-multimodal-tests")
-               (:file "m25-advanced-tests")
-               (:file "m25-advanced-protocol-tests")
-               (:file "m25-ecosystem-tests")
-               (:file "product-acceptance-tests")
-               (:file "live-acceptance-tests")
-               (:file "market-mcp-health-tests")
-               (:file "docs-consistency-tests")
-               (:file "architecture-tests")
-               (:file "compliance-tests")
-               (:file "json-tests")
-               (:file "transport-tests")
-               (:file "config-schema-tests")
-               (:file "platform-tests")
-               (:file "event-registry-tests")
-               (:file "m29-tests")
-               (:file "m31-tests")
-               (:file "m32-tests")
-               (:file "m32-isolation-tests")
-               (:file "m33-tests")
-               (:file "m34-tests")
-               (:file "m35-tests")
-               (:file "kernel-v2-tests"))
+  :components (
+   (:file "package")
+   (:file "suite")
+   (:module "support"
+    :pathname "support"
+    :serial t
+    :components ((:file "test-plugin")
+                 (:file "llm-test-helpers")
+                 (:file "mock-server-helpers")
+                 (:file "session-test-helpers")
+                 (:file "agent-test-helpers")
+                 (:file "tools-test-helpers")
+                 (:file "runtime-test-helpers")
+                 (:file "hardening-test-helpers")
+                 (:file "cli-test-helpers")
+                 (:file "control-test-helpers")))
+   (:module "kernel"
+    :pathname "kernel"
+    :serial t
+    :components ((:file "config-tests")
+                 (:file "events-tests")
+                 (:file "diagnostics-tests")
+                 (:file "kernel-tests")
+                 (:file "dynamic-tests")
+                 (:file "introspection-tests")
+                 (:file "loader-tests")
+                 (:file "platform-tests")
+                 (:file "kernel-v2-tests")))
+   (:module "foundation"
+    :pathname "foundation"
+    :serial t
+    :components ((:file "json-tests")
+                 (:file "transport-tests")
+                 (:file "config-schema-tests")
+                 (:file "event-registry-tests")))
+   (:module "llm"
+    :pathname "llm"
+    :serial t
+    :components ((:file "llm-model-tests")
+                 (:file "llm-provider-tests")
+                 (:file "llm-retry-tests")
+                 (:file "llm-stream-tests")
+                 (:file "providers-tests")
+                 (:file "m31-tests")
+                 (:file "m25-ecosystem-tests")))
+   (:module "execution"
+    :pathname "execution"
+    :serial t
+    :components ((:file "m32-tests")
+                 (:file "m32-isolation-tests")))
+   (:module "tools"
+    :pathname "tools"
+    :serial t
+    :components ((:file "tools-tests")
+                 (:file "tools-security-tests")
+                 (:file "tools-pipeline-tests")
+                 (:file "builtins-m20-tests")
+                 (:file "m25-advanced-tests")))
+   (:module "agent"
+    :pathname "agent"
+    :serial t
+    :components ((:file "context-tests")
+                 (:file "context-governance-tests")
+                 (:file "agent-tests")
+                 (:file "agent-event-tests")))
+   (:module "session"
+    :pathname "session"
+    :serial t
+    :components ((:file "session-tests")
+                 (:file "session-m9-tests")
+                 (:file "m25-multimodal-tests")
+                 (:file "m33-tests")))
+   (:module "agent-lifecycle"
+    :pathname "agent-lifecycle"
+    :serial t
+    :components ((:file "m34-tests")))
+   (:module "orchestration"
+    :pathname "orchestration"
+    :serial t
+    :components ((:file "orchestration-tests")
+                 (:file "orchestration-m15-tests")
+                 (:file "m23-tests")
+                 (:file "m35-tests")))
+   (:module "integrations"
+    :pathname "integrations"
+    :serial t
+    :components ((:file "integrations-m17-tests")
+                 (:file "m25-advanced-protocol-tests")))
+   (:module "control"
+    :pathname "control"
+    :serial t
+    :components ((:file "control-tests")
+                 (:file "control-m16-tests")
+                 (:file "runtime-m19-tests")
+                 (:file "m18-hardening-tests")
+                 (:file "m24-tests")
+                 (:file "m29-tests")
+                 (:file "m25-tests")))
+   (:module "cli"
+    :pathname "cli"
+    :serial t
+    :components ((:file "cli-tests")
+                 (:file "m21-cli-tests")
+                 (:file "m22-tests")))
+   (:module "plugins"
+    :pathname "plugins"
+    :serial t
+    :components ((:file "example-plugin-tests")))
+   (:module "acceptance"
+    :pathname "acceptance"
+    :serial t
+    :components ((:file "product-acceptance-tests")
+                 (:file "live-acceptance-tests")
+                 (:file "market-mcp-health-tests")))
+   (:module "property"
+    :pathname "property"
+    :serial t
+    :components ((:file "property-tests")))
+   (:module "portability"
+    :pathname "portability"
+    :serial t
+    :components ((:file "portability-tests")))
+   (:module "stress"
+    :pathname "stress"
+    :serial t
+    :components ((:file "stress-tests")))
+   (:module "architecture"
+    :pathname "architecture"
+    :serial t
+    :components ((:file "architecture-tests")
+                 (:file "compliance-tests")
+                 (:file "docs-consistency-tests"))))
   :perform (test-op (operation component)
              (declare (ignore operation component))
              (uiop:symbol-call :ailh-tests :run-tests)))

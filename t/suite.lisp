@@ -239,16 +239,155 @@
   :in :ailh
   :description "Example plugin tests.")
 
+(def-suite :ailh-property
+  :in :ailh
+  :description "Deterministic property-style invariants for JSON, session serialization, and version comparison.")
+
+(def-suite :ailh-portability
+  :in :ailh
+  :description "Implementation-portability contracts using injectable adapters and encoding-independent serialization.")
+
+(def-suite :ailh-stress
+  :in :ailh
+  :description "Bounded stress workloads for JSON payloads, session logs, locks, atomics, threads, and schedulers.")
+
 (defun same-elements-p (expected actual)
   "Return true when EXPECTED and ACTUAL contain the same elements."
   (and (null (set-difference expected actual))
        (null (set-difference actual expected))))
 
+(defun %xml-escape (value)
+  (with-output-to-string (stream)
+    (loop for character across (princ-to-string value)
+          do (case character
+               (#\& (write-string "&amp;" stream))
+               (#\< (write-string "&lt;" stream))
+               (#\> (write-string "&gt;" stream))
+               (#\" (write-string "&quot;" stream))
+               (#\' (write-string "&apos;" stream))
+               (t (write-char character stream))))))
+
+(defun %test-report-directory ()
+  (let ((configured (uiop:getenv "AILH_TEST_REPORT_DIR")))
+    (if (and configured (plusp (length configured)))
+        (uiop:ensure-directory-pathname configured)
+        (merge-pathnames "build/reports/" (asdf:system-source-directory "ailh")))))
+
+(defun %fiveam-case-label (test-case)
+  (let ((name (fiveam::name test-case)))
+    (if name (princ-to-string name) "unnamed-test")))
+
+(defun %fiveam-suite-label (test-case)
+  (let* ((suite (fiveam::test-suite test-case))
+         (name (and suite (fiveam::name suite))))
+    (if name (princ-to-string name) "unassigned")))
+
+(defun %write-junit-report (results suite pathname)
+  (let ((cases (make-hash-table :test #'eq))
+        (order '())
+        (failure-count 0)
+        (skipped-count 0))
+    (dolist (result results)
+      (let ((case (fiveam::test-case result)))
+        (multiple-value-bind (existing present-p) (gethash case cases)
+          (declare (ignore existing))
+          (unless present-p
+            (setf (gethash case cases) nil)
+            (push case order)))
+        (push result (gethash case cases))))
+    (let ((entries '()))
+      (dolist (case (nreverse order))
+        (let* ((case-results (reverse (gethash case cases)))
+               (failures (remove-if-not #'fiveam::test-failure-p case-results))
+               (skips (remove-if-not #'fiveam::test-skipped-p case-results))
+               (classname (%fiveam-suite-label case))
+               (name (%fiveam-case-label case)))
+          (cond
+            (failures
+             (incf failure-count)
+             (push (list classname name :failure
+                         (mapcar #'fiveam::reason failures))
+                   entries))
+            (skips
+             (incf skipped-count)
+             (push (list classname name :skipped
+                         (mapcar #'fiveam::reason skips))
+                   entries))
+            (t (push (list classname name :passed nil) entries)))))
+      (with-open-file (stream pathname
+                              :direction :output
+                              :if-exists :supersede
+                              :if-does-not-exist :create
+                              :external-format :utf-8)
+        (format stream "<?xml version=\"1.0\" encoding=\"UTF-8\"?>~%")
+        (format stream "<testsuites tests=\"~D\" failures=\"~D\" skipped=\"~D\">~%"
+                (length entries) failure-count skipped-count)
+        (format stream "  <testsuite name=\"~A\" tests=\"~D\" failures=\"~D\" errors=\"0\" skipped=\"~D\" time=\"0\">~%"
+                (%xml-escape suite) (length entries) failure-count skipped-count)
+        (dolist (entry (nreverse entries))
+          (destructuring-bind (classname name status messages) entry
+            (format stream "    <testcase classname=\"~A\" name=\"~A\">~%"
+                    (%xml-escape classname) (%xml-escape name))
+            (ecase status
+              (:passed nil)
+              (:skipped
+               (format stream "      <skipped message=\"~A\"/>~%"
+                       (%xml-escape (or (first messages) "skipped"))))
+              (:failure
+               (format stream "      <failure message=\"~A\">~A</failure>~%"
+                       (%xml-escape (or (first messages) "failed"))
+                       (%xml-escape (format nil "~{~A~%~^~}" messages)))))
+            (format stream "    </testcase>~%")))
+        (format stream "  </testsuite>~%")
+        (format stream "</testsuites>~%")))))
+
+(defun %write-test-summary (results suite pathname)
+  (multiple-value-bind (num-checks passed-list passed-count passed-pct
+                        skipped-list skipped-count skipped-pct
+                        failed-list failed-count failed-pct)
+      (fiveam::partition-results results)
+    (declare (ignore passed-list passed-pct skipped-pct failed-pct))
+    (with-open-file (stream pathname
+                            :direction :output
+                            :if-exists :supersede
+                            :if-does-not-exist :create
+                            :external-format :utf-8)
+      (format stream "Suite: ~A~%Checks: ~D~%Passed: ~D~%Skipped: ~D~%Failed: ~D~%"
+              suite num-checks passed-count skipped-count failed-count)
+      (when failed-list
+        (format stream "~%Failures:~%")
+        (dolist (result failed-list)
+          (format stream "- ~A/~A: ~A~%"
+                  (%fiveam-suite-label (fiveam::test-case result))
+                  (%fiveam-case-label (fiveam::test-case result))
+                  (fiveam::reason result))))
+      (when skipped-list
+        (format stream "~%Skips:~%")
+        (dolist (result skipped-list)
+          (format stream "- ~A/~A: ~A~%"
+                  (%fiveam-suite-label (fiveam::test-case result))
+                  (%fiveam-case-label (fiveam::test-case result))
+                  (fiveam::reason result)))))))
+
+(defun write-test-reports (results suite)
+  "Write JUnit XML and summary reports for RESULTS of SUITE.
+
+Reports are written under AILH_TEST_REPORT_DIR or build/reports/."
+  (let* ((directory (%test-report-directory))
+         (junit-path (merge-pathnames "fiveam-junit.xml" directory))
+         (summary-path (merge-pathnames "fiveam-summary.txt" directory)))
+    (ensure-directories-exist directory)
+    (%write-junit-report results suite junit-path)
+    (%write-test-summary results suite summary-path)
+    (values junit-path summary-path)))
+
 (defun run-tests (&optional (suite :ailh))
-  "Run SUITE, explain failures, and signal an error if any test fails.
+  "Run SUITE, explain failures, write reports, and signal an error on failure.
 
 Return true when all tests pass."
-  (let ((result-list (fiveam:run suite)))
-    (unless (fiveam:explain! result-list)
+  (let* ((result-list (fiveam:run suite))
+         (success (fiveam:explain! result-list)))
+    (write-test-reports result-list suite)
+    (unless success
       (error "FiveAM suite ~S failed." suite))
     t))

@@ -41,7 +41,7 @@
   (namestring (merge-pathnames "scripts/ailisp-harness" (pa-repo-root))))
 
 (defun pa-mock-script ()
-  (namestring (merge-pathnames "t/mock-integration-server.lisp"
+  (namestring (merge-pathnames "t/support/mock-integration-server.lisp"
                                (pa-repo-root))))
 
 (defun pa-sbcl-command ()

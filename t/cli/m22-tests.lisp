@@ -2,24 +2,6 @@
 
 (in-suite :ailh-cli-m22)
 
-(defun m22-json-lines (text)
-  (let ((lines '()))
-    (with-input-from-string (stream text)
-      (loop for line = (read-line stream nil nil)
-            while line
-            when (plusp (length (string-trim '(#\Space #\Tab #\Return) line)))
-              do (push (json-decode line) lines)))
-    (nreverse lines)))
-
-(defun m22-json-field (object key)
-  (json-object-get object key))
-
-(defun m22-json-event-types (lines)
-  (mapcar (lambda (line) (json-object-get line "type")) lines))
-
-(defun m22-make-stream-provider (&rest behaviors)
-  (make-fake-provider :id :fake :stream-responses behaviors))
-
 (test m22-json-run-streaming-stdin-and-error-envelope
   (m21-with-temp-dir (workspace)
     (let ((provider (m22-make-stream-provider

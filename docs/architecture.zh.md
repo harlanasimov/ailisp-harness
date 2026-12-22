@@ -37,8 +37,13 @@ AILisp Harness 是由内聚的 ASDF system 组成的单一产品。系统名、�
 | `ailh-product` | 以上全部 | 完整产品聚合系统 |
 
 依赖方向无环，并与上表顺序一致。`ailh.asd` 是产品入口（`ailh`），负责加载
-兄弟系统定义。`ailh-tests`（`ailh-tests.asd`）包含 FiveAM 测试套件与测试依赖；
-`ailh-plugin-example`（`ailh-plugin-example.asd`）是隔离的示例插件。
+兄弟系统定义。`ailh-tests`（`ailh-tests.asd`）包含 FiveAM 测试套件与测试依赖。测试在
+`t/` 下按模块组织（`kernel/`、`foundation/`、`llm/`、`execution/`、`tools/`、
+`agent/`、`session/`、`agent-lifecycle/`、`orchestration/`、`integrations/`、
+`control/`、`cli/`、`plugins/`、`acceptance/`、`architecture/`），共享辅助定义
+位于 `t/support/`，确定性数据位于 `t/fixtures/`，并包含独立的 `property/`、
+`portability/` 与 `stress/` 套件。`ailh-plugin-example`
+（`ailh-plugin-example.asd`）是隔离的示例插件。
 
 ## 目标
 
@@ -753,7 +758,7 @@ M25.3 在现有工具管道上添加了高级执行服务：
 | `ailh-control` | `src/control/` | 内置工具（`builtins/`）、默认 runtime（`runtime/`）、管理（`management/`）、控制面（`host-services/`）、应用服务（`services/`）、协议适配器（`protocols/`）和可观测性（`observability/`） |
 | `ailh-cli` | `src/cli/` | 无头 CLI、TUI/REPL、流式渲染器、命令处理器和传输层 |
 | `ailh-product` | 全部能力系统 | 依赖上述能力系统的完整产品聚合系统 |
-| `ailh-tests` | `t/` | FiveAM 测试和确定性 fixture；依赖 `ailh-product`、`ailh-plugin-example` 与 FiveAM |
+| `ailh-tests` | `t/` | 按模块组织的 FiveAM 测试、共享测试支持、property/portability/stress 套件和确定性 fixture；依赖 `ailh-product`、`ailh-plugin-example` 与 FiveAM |
 | `ailh-plugin-example` | `plugins/example/` | 隔离的示例插件 |
 | `emacs/ailisp-harness.el` | `emacs/` | 协议驱动的 Emacs 检查、快照/事件/审批缓冲区（非 ASDF 系统） |
 | `scripts/ailisp-harness` | `scripts/` | `ailh-cli:cli-main` 的可执行 shell/ASDF 包装器 |
@@ -4143,9 +4148,17 @@ OTLP JSON `resourceLogs` 有效负载（规范事件 S 表达式主体加上
   配置文件运行时没有 LLM 提供商调用，报告每个服务器的状态和
   过滤工具，并可选择通过受保护的管道执行一个工具；
   `:ailh-market-mcp` 套件（88 个检查）确定性地涵盖了它。
-- `scripts/check-coverage.sh` 在 SBCL `sb-cover` 下运行完整的 FiveAM 套件
-  增量日志记录，发出 `coverage/lcov.info`，仅计数 `src/` 系统
-  文件，并且低于 `LISP_HARNESS_COVERAGE_MIN`（默认 40%）时失败。
+- `scripts/run-tests.sh` 运行完整 FiveAM 套件；`run-tests` 写出
+  `build/reports/fiveam-junit.xml` 与 `build/reports/fiveam-summary.txt`
+  （可用 `AILH_TEST_REPORT_DIR` 覆盖目录）。测试系统按模块目录组织，并包含
+  确定性的 `:ailh-property`、`:ailh-portability` 与 `:ailh-stress` 套件
+  （`AILH_STRESS_SCALE` 可放大压力测试，默认 1）。
+- `scripts/check-coverage.sh` 在 SBCL `sb-cover` 下运行完整 FiveAM 套件，
+  写出 `coverage/lcov.info` 与 `coverage/summary.txt`，仅统计 `src/` 系统文件，
+  低于 `LISP_HARNESS_COVERAGE_MIN`（默认 40%）时失败。
+- GitHub Actions 运行 `./scripts/check.sh`，即使门禁失败也会上传 `test-reports`
+  （`build/reports/fiveam-junit.xml`、`build/reports/fiveam-summary.txt`）与
+  `coverage-report`（`coverage/lcov.info`、`coverage/summary.txt`）artifact。
 - `scripts/build-executable.sh` 保存独立的 SBCL 可执行文件
   `cli-main` 作为顶层。`scripts/build-release.sh` 从 Git 可见文件构建可复现源
   tarball，并生成 `BUILD-MANIFEST.sexp`、标准化 mtimes/ownership 和 gzip

@@ -2,6 +2,42 @@
 
 English | [中文概览](release-notes.zh.md)
 
+## Unreleased — Test organization and CI reports (RFC-0000 Phase 5)
+
+### Added
+
+- Module-organized test directories under `t/` plus shared `t/support/`
+  helpers, with `ailh-tests.asd` updated to load support and module components
+  in dependency order.
+- Deterministic `:ailh-property` (JSON/session round-trip and version
+  comparison invariants), `:ailh-portability` (runtime/socket adapter binding,
+  feature flags, UTF-8, Unicode JSON/session serialization), and `:ailh-stress`
+  (large JSON/session workloads and concurrent workers/locks/atomics/scheduler;
+  scale with `AILH_STRESS_SCALE`) suites under `:ailh`.
+- Test reports `build/reports/fiveam-junit.xml` and
+  `build/reports/fiveam-summary.txt` written by `run-tests`, plus
+  `coverage/summary.txt` written by `scripts/check-coverage.sh`.
+- GitHub Actions `test-reports` and `coverage-report` artifact uploads (always
+  run even when the quality gate fails), plus compliance tests enforcing the
+  module test layout and CI report configuration.
+
+### Changed
+
+- Moved 62 test files into module directories and extracted cross-file helpers
+  into `t/support/` so tests are independent and order-free; updated mock
+  integration server path/root resolution.
+- Extended compliance tests for module layout, and expanded the developer guide,
+  architecture documentation, and ADR-0100.
+
+### Verification
+
+- `./scripts/check.sh` passes with zero compiler warnings, 10791 FiveAM checks
+  (10789 pass, 2 opt-in live-provider skips; property 403, portability 41,
+  stress 80 checks), 6 Emacs ERT tests, coverage gate (67.2%; minimum 40%),
+  documentation consistency checks, and release manifest/executable smoke
+  checks. JUnit XML parsing validates 482 test cases; coverage summary and
+  report artifacts are generated as configured.
+
 ## Unreleased — API, error policy, and module cleanup (RFC-0000 Phase 4)
 
 ### Added
