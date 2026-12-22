@@ -1769,6 +1769,31 @@ fallback covers setup only, remote clients are single-user loopback clients
 without TLS/multi-user auth, and OTLP trace/metric export is synchronous JSON
 without generic tool spans/protobuf/async retry.
 
+## Productization wrap-up: E2E acceptance, performance/stability baseline, and user docs (complete)
+
+- **E2E acceptance:** `tests/product-acceptance-tests.lisp`
+  (`:lisp-harness.acceptance`, 66 checks) and `scripts/check-acceptance.sh`
+  cover a real CLI subprocess, local real HTTP OpenAI-compatible SSE provider,
+  built-in tools, durable session lifecycle/resume, interactive approval with
+  `bash`, profile MCP stdio tool loop, and OTLP HTTP traces/metrics export.
+  `docs/acceptance.md` records the scenario matrix and manual acceptance
+  checklist (including a US-equity quant-analysis workflow and honest
+  data-source limitations).
+- **Performance/stability baseline:** `scripts/benchmark.lisp` extends the
+  synthetic session workload with deterministic agent-loop, runtime
+  assembly/idempotent teardown, file-backed persistence/reopen, and OTLP
+  trace/metric workloads with invariant/digest gates; timings remain
+  informational. Baseline and methodology are recorded in
+  `docs/performance.md`; `scripts/check.sh` runs the gate.
+- **Docs productization:** README, `docs/user-guide.md`, `docs/observability.md`,
+  `docs/architecture.md`, release notes, and roadmap link the acceptance and
+  performance guides and document current limitations.
+
+Verification: `./scripts/check.sh` passes with zero compiler warnings, 6229
+FiveAM checks (6227 pass, 2 opt-in live-provider skips, 0 failures; acceptance
+66 checks), 6 Emacs ERT tests, CLI smoke, benchmark/stability, coverage, and
+reproducible release smoke checks.
+
 ## Out of scope for now
 
 - Web UI and Desktop UI (terminal/TUI and protocol adapters come first).

@@ -1,5 +1,43 @@
 # Release Notes
 
+## 0.1.0 — First productization wrap-up: E2E acceptance, performance/stability baseline, user docs
+
+### Highlights
+
+- **End-to-end product acceptance:** new FiveAM suite
+  `:lisp-harness.acceptance` (`tests/product-acceptance-tests.lisp`, 66 checks)
+  and focused `./scripts/check-acceptance.sh`. Scenarios exercise the actual
+  `scripts/lisp-harness` subprocess with a local HTTP OpenAI-compatible
+  provider over `curl` and SSE streaming, built-in `write`/`read` tools,
+  versioned NDJSON events, durable session list/export/projection/replay/resume
+  in a fresh runtime, `context`/`model`/`diagnostics report`, interactive
+  approval with guarded `bash`, profile-driven MCP stdio tool loop, and OTLP
+  HTTP traces/metrics export. No external API or market-data network call is
+  required.
+- **Performance/stability baseline:** `scripts/benchmark.lisp` extended with
+  max(10, ITERATIONS) cycles of agent loop (real built-in tool execution via a
+  deterministic in-process provider), runtime assembly with double-close
+  idempotence and constant registered tool count, file-backed session
+  persistence/reopen invariants, and deterministic OTLP trace/metric payload
+  generation; existing synthetic projection/search/fixture digest gate
+  preserved. Timings are informational; gates assert digests and structural
+  invariants only.
+- **User documentation:** new [docs/acceptance.md](acceptance.md) (scenario
+  matrix, manual acceptance checklist including US-equity quant workflow,
+  MCP/LSP, approvals, sessions, remote control, OTLP and limitations) and
+  [docs/performance.md](performance.md) (workload definitions, invariants,
+  recorded baseline, limits). README, Chinese user guide, observability guide,
+  architecture limitations, and roadmap updated with current commands, links,
+  and productization status.
+
+### Verification (productization wrap-up)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6229 FiveAM checks
+(6227 pass, 2 opt-in live-provider skips, 0 failures; new
+`:lisp-harness.acceptance` adds 66 checks), 6 Emacs ERT tests, CLI smoke checks,
+extended benchmark/stability gate, coverage gate, and reproducible
+release/executable smoke checks.
+
 ## 0.1.0 — M25.5: Provider/session ecosystem extensions
 
 ### Highlights

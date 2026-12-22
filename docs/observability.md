@@ -110,9 +110,22 @@ outbound; failures never alter the durable session log.
   fixture load/replay/refresh byte identity and recorded-provider replay/rewind/
   exhaustion.
 - `scripts/benchmark.lisp` — deterministic synthetic event worklog (turns × 13
-  events) with projection/search/tool-usage/token-usage timings and an encoded
-  digest; the digest of a second independently generated log is asserted equal.
-  Run `./scripts/bench.sh [TURNS [ITERATIONS]]` (defaults 40 and 2).
+  events) with projection/search/tool-usage/token-usage/fixture timings and an
+  encoded digest; the digest of a second independently generated log is asserted
+  equal. It also runs max(10, ITERATIONS) workload cycles each of agent loop
+  (real built-in `read` tool), runtime assembly/idempotent close, file-backed
+  session persistence/reopen, and deterministic OTLP trace/metric derivation,
+  gating on structural invariants and deterministic digests rather than
+  wall-clock thresholds. Run `./scripts/bench.sh [TURNS [ITERATIONS]]`
+  (defaults 40 and 2); see [performance.md](./performance.md) for workload
+  details and the recorded baseline.
+- `tests/product-acceptance-tests.lisp` (`:lisp-harness.acceptance`, 66 checks)
+  — offline E2E acceptance using a real CLI subprocess, local HTTP
+  OpenAI-compatible SSE provider, built-in tools, durable session
+  resume/export/projection/diagnostics, interactive approval/`bash`, MCP stdio
+  profile loop, and OTLP HTTP traces/metrics. Run
+  `./scripts/check-acceptance.sh` or the full suite; see
+  [acceptance.md](./acceptance.md).
 
 ## Coverage and release gates
 
@@ -123,5 +136,7 @@ outbound; failures never alter the durable session log.
 - `./scripts/check-release.sh` checks reproducible source-archive digests and
   smoke-tests both the extracted CLI and the standalone executable built by
   `./scripts/build-executable.sh`.
-- `./scripts/check.sh` runs all gates (clean compile, tests, Emacs, CLI smoke,
-  benchmark, coverage, release).
+- `./scripts/check-acceptance.sh` runs the focused product acceptance suite
+  (`:lisp-harness.acceptance`, included in the full FiveAM suite as well).
+- `./scripts/check.sh` runs all gates (clean compile, tests including
+  acceptance, Emacs, CLI smoke, benchmark/stability, coverage, release).

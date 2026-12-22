@@ -167,6 +167,10 @@
   :in :lisp-harness
   :description "M25.5 provider capability catalog, model routing/fallback, remote control client, and OTLP traces/metrics tests.")
 
+(def-suite :lisp-harness.acceptance
+  :in :lisp-harness
+  :description "End-to-end product acceptance workflows for CLI, providers, tools, sessions, MCP, and observability.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

@@ -34,6 +34,7 @@ around an LLM API.
 **M23 — Orchestration productization: skills, planning, tasks, jobs, subagents, workflows (complete)**
 **M24 — Plugin/profile management, bundles/patches, and distribution UX (complete)**
 **M25 — External protocols, attachments, and advanced execution (complete; M25.1–M25.5)**
+**Productization wrap-up — E2E acceptance, performance/stability baseline, and user docs (complete)**
 
 M1 delivers:
 
@@ -1249,18 +1250,28 @@ reproducible release/executable smoke tests):
 Individual gates:
 
 ```sh
-./scripts/run-tests.sh          # FiveAM suite
+./scripts/run-tests.sh          # FiveAM suite (includes :lisp-harness.acceptance)
+./scripts/check-acceptance.sh   # focused E2E product acceptance suite (66 checks)
 ./scripts/check-emacs.sh        # Emacs byte-compile + ERT
-./scripts/bench.sh              # deterministic synthetic benchmark + digest
+./scripts/bench.sh              # deterministic benchmark + stability invariants + digests
 ./scripts/check-coverage.sh     # SBCL sb-cover LCOV gate (default minimum 40%)
 ./scripts/check-release.sh      # reproducible archive + packaged CLI smoke
 ./scripts/build-release.sh      # write dist archive + sha256 digest
 ./scripts/build-executable.sh   # build standalone SBCL executable
 ```
 
+See [docs/acceptance.md](docs/acceptance.md) for the automated scenario matrix and
+manual acceptance checklist, and [docs/performance.md](docs/performance.md) for
+the workload definitions, invariants, and recorded baseline.
+
 Coverage minimum can be overridden with `LISP_HARNESS_COVERAGE_MIN` (set it to
 `0` only for diagnostics). Benchmark accepts optional positional integers
 `TURNS` and `ITERATIONS` (defaults 40 and 2), e.g. `./scripts/bench.sh 80 3`.
+The default benchmark runs 10 workload cycles each of agent loop, runtime
+assembly/teardown, file-backed persistence, and OTLP trace/metric derivation in
+addition to the synthetic session projection/search/fixture workload; it gates
+on deterministic digests and structural invariants, while timings are
+informational.
 
 Or invoke ASDF directly:
 
@@ -1283,10 +1294,11 @@ lisp-harness/
 ├── VERSION                         # Release version metadata (0.1.0)
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
+│   ├── check-acceptance.sh         # Focused E2E product acceptance suite
 │   ├── check-emacs.sh              # Byte-compile Elisp (warnings as errors) + ERT
 │   ├── lisp-harness                # Executable CLI wrapper (headless profile/control CLI)
 │   ├── check.sh                    # Full quality gate: compile + tests + Emacs + CLI + bench + coverage + release
-│   ├── bench.sh / benchmark.lisp   # Deterministic synthetic workload benchmark and digest
+│   ├── bench.sh / benchmark.lisp   # Deterministic benchmark: projection, agent loop, runtime, persistence, telemetry
 │   ├── check-coverage.sh / coverage-run.lisp # SBCL sb-cover instrumentation and LCOV gate
 │   ├── build-executable.sh         # Standalone SBCL executable builder
 │   ├── build-release.sh            # Reproducible source archive + sha256 writer
@@ -1528,6 +1540,7 @@ lisp-harness/
 │   ├── m25-tests.lisp              # JSON-RPC codec, SDK/ACP adapters, CLI smoke tests
 │   ├── m25-advanced-protocol-tests.lisp # MCP/LSP advanced capability tests
 │   ├── m25-ecosystem-tests.lisp    # Provider catalog/routing, remote client, OTLP traces/metrics
+│   ├── product-acceptance-tests.lisp # Real CLI/provider/tool/session/MCP/OTLP acceptance workflows
 │   ├── runtime-m19-tests.lisp      # Profile v2, runtime assembly, MCP/LSP, context tests
 │   ├── builtins-m20-tests.lisp     # Built-in tools, guarded shell/web/question, quant reference
 │   ├── fixtures/
@@ -1538,6 +1551,8 @@ lisp-harness/
     ├── architecture.md
     ├── architecture-decisions.md
     ├── user-guide.md             # 中文功能列表与使用指南
+    ├── acceptance.md             # E2E acceptance matrix, runbook, and manual checklist
+    ├── performance.md            # Deterministic benchmark workloads, invariants, and baseline
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
     ├── json-events.md            # Headless NDJSON event schema, errors, exit codes
@@ -1675,6 +1690,8 @@ lisp-harness/
 - [Architecture](docs/architecture.md)
 - [Architecture decisions](docs/architecture-decisions.md)
 - [User guide (中文)](docs/user-guide.md)
+- [Acceptance guide](docs/acceptance.md)
+- [Performance and stability baseline](docs/performance.md)
 - [Error codes](docs/error-codes.md)
 - [Observability](docs/observability.md)
 - [Release notes](docs/release-notes.md)
@@ -1896,10 +1913,14 @@ lisp-harness/
   `bsdtar` is best-effort). The standalone executable is SBCL-saved with
   `sb-ext:save-lisp-and-die`, is platform/architecture-specific, bundles no
   Quicklisp/FiveAM, and has no code signing/notarization or installer.
-- M18 benchmarks are deterministic synthetic event/projection fixtures with
-  wall-clock timings reported for information; only the event/result digest is
-  asserted. There is no comparative benchmark history, profiling harness,
-  memory benchmark, or latency SLO gate. A GitHub Actions workflow
+- The performance/stability baseline (`scripts/benchmark.lisp`) is
+  deterministic: it covers synthetic session projection/search/fixture round
+  trips, agent loop with real built-in tool execution, runtime assembly and
+  idempotent close, file-backed session persistence/reopen, and OTLP
+  trace/metric derivation with digest and structural invariants. Timings are
+  informational and there is no comparative history, profiling harness, memory
+  benchmark, or latency SLO gate; acceptance tests are offline and call no
+  external LLM or market-data service. A GitHub Actions workflow
   (`.github/workflows/check.yml`) mirrors `scripts/check.sh`, but it requires
   network access to install Quicklisp/FiveAM and has not been run on a hosted
   runner from this local session.

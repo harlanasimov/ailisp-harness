@@ -1,7 +1,8 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M25.3) and the
-boundaries that later milestones must preserve.
+This document describes the current architecture of Lisp Harness (M25.5 plus
+the first productization acceptance/performance wrap-up) and the boundaries that
+later milestones must preserve.
 
 ## Goals
 
@@ -15,7 +16,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M25.3)
+## Current scope (M25.5)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -3034,7 +3035,16 @@ See [observability.md](observability.md).
 
 - `scripts/bench.sh` runs `scripts/benchmark.lisp` on a deterministic synthetic
   event workload (default 40 turns × 13 events, 2 iterations) and verifies the
-  second log's encoded digest matches the first; timings are informational.
+  second log's encoded digest matches the first, then runs
+  max(10, ITERATIONS) cycles of agent loop with real built-in tool execution,
+  runtime assembly/idempotent close, file-backed session persistence/reopen,
+  and OTLP trace/metric derivation with structural invariant and digest gates.
+  Timings are informational; see `docs/performance.md`.
+- `scripts/check-acceptance.sh` and the `:lisp-harness.acceptance` suite (also
+  run by the full FiveAM suite) exercise real CLI subprocess, local HTTP
+  OpenAI-compatible SSE provider, built-in tools, durable session lifecycle and
+  resume, interactive approval, profile MCP stdio integration, and OTLP HTTP
+  traces/metrics export; see `docs/acceptance.md`.
 - `scripts/check-coverage.sh` runs the full FiveAM suite under SBCL `sb-cover`
   increment logging, emits `coverage/lcov.info`, counts only `src/` system
   files, and fails below `LISP_HARNESS_COVERAGE_MIN` (default 40%).
@@ -3045,8 +3055,9 @@ See [observability.md](observability.md).
   asserts two builds share a digest and smoke-tests the extracted CLI and
   standalone executable.
 - `scripts/check.sh` runs clean compilation of every system (including
-  observability), FiveAM tests, Emacs checks, CLI smoke tests, benchmark,
-  coverage gate, and release checks from one command.
+  observability), FiveAM tests (including acceptance), Emacs checks, CLI smoke
+  tests, benchmark/stability, coverage gate, and release checks from one
+  command.
 
 ## Default runtime assembly and Profile v2 (M19)
 
@@ -3989,10 +4000,13 @@ for provider errors).
   `tar` (bsdtar fallback is best-effort); untracked build/coverage outputs are
   excluded. The standalone executable is platform-specific, bundles no test
   dependencies, and has no signing/notarization/installer.
-- Benchmarks use deterministic synthetic fixtures and assert only the digest;
-  timings are informational with no memory/profiling harness, history, or SLO
-  gate. Quality gates run via `scripts/check.sh`; `.github/workflows/check.yml`
-  mirrors it but installs Quicklisp/FiveAM over the network.
+- Benchmarks use deterministic synthetic fixtures/providers and assert digests
+  and structural invariants; timings are informational with no memory/profiling
+  harness, history, or SLO gate. Acceptance is offline (local HTTP/MCP mocks,
+  no external LLM or market-data network calls); live-provider E2E remains
+  opt-in. Quality gates run via `scripts/check.sh`;
+  `.github/workflows/check.yml` mirrors it but installs Quicklisp/FiveAM over
+  the network.
 - M25.1 external protocol adapters are stdio-only, local-trust layers over the
   control host; ACP supports text prompts plus approval bridging only (no ACP
   MCP servers/config, no image/resource-link blocks, no question mapping, `cwd`

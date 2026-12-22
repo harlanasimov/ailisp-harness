@@ -46,7 +46,7 @@ fi
 echo "CLI smoke checks passed."
 
 ./scripts/bench.sh >/dev/null
-echo "Benchmark gate passed."
+echo "Benchmark/stability gate passed."
 
 ./scripts/check-coverage.sh
 ./scripts/check-release.sh
