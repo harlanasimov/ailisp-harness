@@ -628,18 +628,20 @@ M25.3 added advanced execution services over the existing tool pipeline:
 
 The kernel is the foundation: it must remain independent of any specific
 capability. Dependency direction is strictly one-way:
-`kernel ← tools ← llm ← agent`, with `context`, `session`, `orchestration`, and
-`control` as separate consumers above the agent runtime (control also depends
-on session for inspection; context integrates through agent controller
-seams rather than agent depending on context). Future interfaces build on top of these layers (or ship as
-plugins), never inside the kernel.
+`kernel ← ir ← tools` and `kernel ← ir ← llm ← agent`; concrete providers depend
+on `ir` and `llm` but not on `tools`. `context`, `session`, `orchestration`, and
+`control` are separate consumers above the agent runtime (control also depends
+on session for inspection; context integrates through agent controller seams
+rather than agent depending on context). Future interfaces build on top of
+these layers (or ship as plugins), never inside the kernel.
 
 ## Source layout and ASDF systems
 
 | System | Path | Responsibility |
 | --- | --- | --- |
 | `lisp-harness` | `src/kernel/` | Core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
-| `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries |
+| `lisp-harness/ir` | `src/ir/` | Shared provider-independent tool-call, tool-parameter, and tool-definition IR plus base validation conditions |
+| `lisp-harness/tools` | `src/tools/` | Tool validation/registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries; re-exports the shared tool IR API |
 | `lisp-harness/llm` | `src/llm/` | LLM model/content blocks, v2 streaming assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters, curl HTTP transport, JSON codec, credential references/providers, provider configuration, richer capability catalogs, model routing/fallback, diagnostics |
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
@@ -687,24 +689,30 @@ Load order inside the core system is serial:
 20. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
 
 
+Load order inside `lisp-harness/ir` is serial:
+
+1. `package.lisp` — exports the shared IR API.
+2. `conditions.lisp` — base tool-error, invalid-tool-call/parameter/definition conditions.
+3. `tool-schema.lisp` — `<tool-call>`, `<tool-parameter>`, `<tool-definition>`,
+   and validating constructors.
+
 Load order inside `lisp-harness/tools` is serial:
 
-1. `package.lisp` — exports the public tools API.
+1. `package.lisp` — imports and re-exports the shared IR API, exports tools API.
 2. `protocol.lisp` — `execute-tool-call` and `request-tool-approval` generics.
-3. `conditions.lisp` — tool condition hierarchy.
-4. `tool-call.lisp` — `<tool-call>`.
-5. `definition.lisp` — parameters, definitions, `validate-tool-arguments`.
-6. `registry.lisp` — `<tool-registry>`.
-7. `permissions.lisp` — `<tool-permission>`, validation, canonicalization.
-8. `approval.lisp` — `<approval-request>`, `<approval-hook>`, approvers.
-9. `execution-context.lisp` — `<tool-execution-context>`, sandbox/cancellation/
+3. `conditions.lisp` — execution/registry/permission/sandbox conditions.
+4. `definition.lisp` — `validate-tool-arguments`, output validation/projection.
+5. `registry.lisp` — `<tool-registry>`.
+6. `permissions.lisp` — `<tool-permission>`, validation, canonicalization.
+7. `approval.lisp` — `<approval-request>`, `<approval-hook>`, approvers.
+8. `execution-context.lisp` — `<tool-execution-context>`, sandbox/cancellation/
    timeout fields, `tool-cancellation-requested-p`.
-10. `sandbox.lisp` — `<sandbox-policy>`, authorization, backend protocol and
-    best-effort OS backends.
-11. `executor.lisp` — `<tool-executor>`, pipeline configuration/accessors,
+9. `sandbox.lisp` — `<sandbox-policy>`, authorization, backend protocol and
+   best-effort OS backends.
+10. `executor.lisp` — `<tool-executor>`, pipeline configuration/accessors,
     permission/approval registries, metrics, enforced `execute-tool-call`.
-12. `pipeline.lisp` — centralized guarded execution pipeline.
-13. `boundaries.lisp` — filesystem and process boundary helpers with sandbox,
+11. `pipeline.lisp` — centralized guarded execution pipeline.
+12. `boundaries.lisp` — filesystem and process boundary helpers with sandbox,
     cancellation, timeout, and process-tree cleanup.
 
 Load order inside `lisp-harness/llm` is serial:
@@ -901,7 +909,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | Package | Purpose |
 | --- | --- |
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions |
-| `lisp-harness.tools` | Tool calls, definitions, validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
+| `lisp-harness.ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
+| `lisp-harness.tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
 | `lisp-harness.llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness.providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, curl transport, JSON codec, credential references/providers, provider config/factory, capabilities, diagnostics |
 | `lisp-harness.agent` | Conversation, scoped agent configuration, bounded loop, step trace |
@@ -1519,8 +1528,8 @@ of credential references. The fake provider needs no credentials.
 
 ## Concrete providers and credential resolution (M13)
 
-`lisp-harness/providers` depends on the kernel, tools, and LLM systems but is
-independent of the agent runtime. `lisp-harness/agent` does not depend on
+`lisp-harness/providers` depends on the kernel, shared IR, and LLM systems but
+is independent of the tool execution system and the agent runtime. `lisp-harness/agent` does not depend on
 concrete providers; applications install providers in a context registry and
 the agent resolves them by id, preserving the provider-agnostic agent loop.
 
@@ -1671,7 +1680,8 @@ output projection are layered without changing the model-facing call protocol.
 
 ### Tool calls
 
-`<tool-call>` represents a model-requested invocation:
+`<tool-call>` (defined in the shared `lisp-harness.ir` package and re-exported by
+`lisp-harness.tools`) represents a model-requested invocation:
 
 - `tool-call-id`: non-empty correlation string;
 - `tool-call-name`: non-nil symbol identifying the tool;
@@ -3852,9 +3862,10 @@ for provider errors).
 
 ## Boundaries and non-goals
 
-- Dependency direction is one-way: `kernel ← tools ← llm ← agent`, with
-  `context`, `session`, `orchestration`, `control`, `cli`, and `integrations`
-  as separate consumers above the agent runtime (control depends on session;
+- Dependency direction is one-way: `kernel ← ir ← tools` and
+  `kernel ← ir ← llm ← agent`; concrete providers depend on `ir` and `llm` but
+  not `tools`. `context`, `session`, `orchestration`, `control`, `cli`, and
+  `integrations` are separate consumers above the agent runtime (control depends on session;
   CLI depends on control/session/providers; integrations depend on tools/
   context/providers). The kernel must not depend on tools, LLM, agent, session,
   context, orchestration, control, CLI, or integrations modules.

@@ -1,7 +1,7 @@
 (asdf:defsystem "lisp-harness-tests"
   :description "FiveAM test suite for lisp-harness."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
+  :depends-on ("lisp-harness" "lisp-harness/ir" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session"
                "lisp-harness/context"
                "lisp-harness/orchestration" "lisp-harness/control"
@@ -60,6 +60,7 @@
                (:file "live-acceptance-tests")
                (:file "market-mcp-health-tests")
                (:file "docs-consistency-tests")
+               (:file "architecture-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

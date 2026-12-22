@@ -8,7 +8,7 @@
                 #:+diagnostics-context-key+
                 #:<diagnostics-sink>
                 #:diagnostics-write)
-  (:import-from #:lisp-harness.tools
+  (:import-from #:lisp-harness.ir
                 #:<tool-call>
                 #:make-tool-call
                 #:tool-call-id

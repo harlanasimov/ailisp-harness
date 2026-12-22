@@ -2882,3 +2882,38 @@ M19–M25.4 behavior.
   are advisory; streaming fallback covers setup only; remote clients are
   single-user loopback/tunneled without TLS/multi-user auth; OTLP traces cover
   turns/steps only and exports are synchronous JSON without retry queues.
+
+## ADR-0079: Shared model/tool IR and one-way dependency inversion
+
+**Status:** Accepted (M26)
+
+**Context:** RFC-0002 requires the Model Gateway and provider adapters to stay
+independent of the Tool Runtime. The existing implementation defined
+`<tool-call>`, `<tool-parameter>`, and `<tool-definition>` in
+`lisp-harness/tools`, while `lisp-harness/llm` and `lisp-harness/providers`
+imported those symbols from tools, creating a `llm -> tools` (and
+`providers -> tools`) compile-time dependency.
+
+**Decision:**
+
+- Add `lisp-harness/ir` (`src/ir/`) as the shared provider-independent model/tool
+  intermediate representation. It owns tool-call, tool-parameter, tool-definition
+  classes/constructors/accessors plus the base `tool-error`,
+  `invalid-tool-call`, `invalid-tool-parameter`, and
+  `invalid-tool-definition` conditions.
+- Keep execution-specific types and validation in `lisp-harness/tools`;
+  `lisp-harness.tools` imports and re-exports the moved IR symbols so existing
+  callers and public package contracts remain compatible.
+- Make `lisp-harness/llm` and `lisp-harness/providers` depend on
+  `lisp-harness/ir` instead of `lisp-harness/tools`; update the architecture
+  dependency test to assert the direct system graph.
+
+**Consequences:**
+
+- Model Gateway and concrete providers no longer depend on tool execution or
+  sandbox/permission code; the dependency graph is strictly one-way.
+- Existing packages and tests using `lisp-harness.tools` symbols continue to
+  work through re-exports; future shared model IR moves (messages/content blocks)
+  can follow the same compatibility pattern.
+- The shared IR remains deliberately small and free of kernel-agent/session
+  coupling; tool execution semantics stay in `lisp-harness/tools`.

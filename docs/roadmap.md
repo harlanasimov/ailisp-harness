@@ -1815,15 +1815,349 @@ FiveAM checks (6410 pass, 2 opt-in live-provider skips, 0 failures; acceptance
 66 checks + live-template 95 checks + market-MCP 88 checks), 6 Emacs ERT tests,
 CLI smoke, benchmark/stability, coverage, and reproducible release smoke checks.
 
+## Architecture modernization program (post-M25.5)
+
+This program translates the RFC gap analysis into bounded, dependency-ordered
+milestones. P0 milestones are behavior-preserving architecture hardening and
+must complete before new product features are layered on top. P1 milestones
+close the core RFC runtime/security/persistence contracts. P2 milestones build
+longer-term RFC subsystems once the foundations are stable.
+
+### Dependency order
+
+```text
+M26 (shared IR)
+  |
+  +--> M27 (shared JSON/transport)
+  |      |
+  |      +--> M28 (config schema)
+  |      +--> M31 (Model Gateway)
+  |      +--> M32 (execution/security)
+  |
+  +--> M30 (events/platform)
+  |
+  +--> M29 (services/control/CLI)
+         |
+         +--> M33 (persistence/recovery)
+         |      |
+         |      +--> M34 (agent/plugin lifecycle)
+         |      +--> M35 (orchestration/workflow)
+         |      +--> M36 (memory)
+         |      +--> M39 (identity/governance)
+         |
+         +--> M37 (DSL)
+         +--> M38 (evaluation/simulation/workbench)
+         +--> M40 (image lifecycle/deployment/HA)
+```
+
+### M26 — Shared model/tool IR and dependency inversion (complete)
+
+Priority: P0. Depends on: none.
+
+Tasks:
+
+- [x] Introduce `lisp-harness/ir` for model/tool schema objects and their base
+  conditions.
+- [x] Move `<tool-call>`, `<tool-parameter>`, `<tool-definition>`, constructors,
+  accessors, and validation conditions to the shared IR package.
+- [x] Make `lisp-harness/tools` re-export the IR API for compatibility and keep
+  tool execution-specific types in tools.
+- [x] Change `lisp-harness/llm` (and concrete providers) to depend on the IR
+  layer instead of `lisp-harness/tools`.
+- [x] Add an architecture dependency test asserting the one-way system graph
+  and updated package boundaries.
+
+Exit criteria: no `llm -> tools` or `providers -> tools` dependency for model
+IR; existing tool/LLM/provider behavior and public symbols remain compatible;
+zero compiler warnings; full FiveAM suite passes.
+
+Verification: `lisp-harness/ir` introduced; source moved from
+`src/tools/tool-call.lisp` and the class/condition parts of
+`src/tools/definition.lisp`; `lisp-harness/llm` and `lisp-harness/providers`
+now depend on `lisp-harness/ir`; `:lisp-harness.architecture` covers system
+dependency direction and symbol compatibility; full quality gate passes.
+
+### M27 — Shared JSON codec and transport foundation (planned)
+
+Priority: P0. Depends on: M26.
+
+Tasks:
+
+- [ ] Extract the canonical JSON parser/encoder from providers into a shared
+  low-level codec system and re-export compatibility symbols.
+- [ ] Consolidate JSON value/schema conversion and bounded validation helpers
+  used by providers, integrations, protocols, CLI, builtins, and observability.
+- [ ] Move generic JSON-RPC message codec, line framing, Content-Length framing,
+  request/response correlation, timeout, cancellation, and bounded I/O into a
+  shared transport/RPC layer.
+- [ ] Extract a shared HTTP transport boundary so provider and builtin web
+  clients no longer maintain separate curl invocation/escaping logic.
+- [ ] Add process runner wrappers with explicit cancellation, timeout, output
+  bounds, and process-tree cleanup.
+
+Exit criteria: MCP, LSP, ACP, SDK, control, provider, web, and OTLP code share
+the codec/framing/HTTP primitives; existing protocol tests and error semantics
+remain compatible.
+
+### M28 — Unified configuration schema and validation (planned)
+
+Priority: P0. Depends on: M27.
+
+Tasks:
+
+- [ ] Introduce a declarative configuration schema registry with domain
+  registration, defaults, type constraints, normalizers, and effective-value
+  dumps.
+- [ ] Unify profile, runtime, provider, web, execution, MCP, LSP, and
+  attachment config validation behind that registry.
+- [ ] Remove duplicate profile/runtime key lists and validators from CLI,
+  management, runtime, and subsystem config modules.
+- [ ] Document precedence for base profiles, patches, bundles, environment
+  overrides, and secret references.
+
+Exit criteria: `--dump-config-schema`, profile loading, runtime assembly, and
+effective diagnostics derive from the same schema; invalid configs fail closed;
+existing profile v2 files remain readable.
+
+### M29 — Application service layer and control/CLI decomposition (planned)
+
+Priority: P0. Depends on: M26, M27, M28, M30.
+
+Tasks:
+
+- [ ] Split `control/host.lisp` into session, agent, approval/question,
+  orchestration, management, diagnostics, and transport/protocol services.
+- [ ] Introduce a single application service facade consumed by control,
+  CLI, TUI, Emacs, ACP, SDK, and remote clients.
+- [ ] Split `cli/cli.lisp` into command registry, argument parsing, command
+  handlers, rendering, and session lifecycle modules.
+- [ ] Replace process-global `*cli-*` dynamic variables with explicit
+  `<cli-context>`/`<cli-session>` state.
+- [ ] Remove direct UI-layer access to internal runtime/management/observability
+  implementation details.
+- [ ] Split large integration/orchestration files along domain boundaries
+  (`mcp-client`, `lsp-client`, `orchestration/product`, `workflow`,
+  `agent/loop`).
+
+Exit criteria: control and CLI become thin transport/UI layers over services;
+public CLI/control/protocol behaviors remain backward compatible; focused CLI,
+control, Emacs, ACP, and SDK tests pass.
+
+### M30 — Event registry, versioning, and platform runtime primitives (planned)
+
+Priority: P0. Depends on: M26.
+
+Tasks:
+
+- [ ] Replace manual event class/encoder/decoder/projector edits with an event
+  registry supporting type metadata, versioning, encoding, decoding, and
+  upcasting.
+- [ ] Consolidate event serialization, projection, telemetry, control, and
+  NDJSON mappings behind registered event handlers.
+- [ ] Abstract clock, deadline, sleeper, cancellation token, scheduler/worker,
+  lock, atomic, and process operations behind injectable platform interfaces.
+- [ ] Migrate core modules away from scattered `sb-thread`, `sb-ext:with-timeout`,
+  `sb-posix`, and polling-sleep implementations.
+- [ ] Add deterministic clock/scheduler fixtures for tests.
+
+Exit criteria: adding an event requires one definition + registration; old
+session logs remain readable; core behavior can be tested deterministically
+without real sleeps or SBCL-specific call sites.
+
+### M31 — Model Gateway and observability instrumentation (planned)
+
+Priority: P1. Depends on: M27, M30.
+
+Tasks:
+
+- [ ] Add `<model-gateway>`, `<model-request-context>`, middleware chain,
+  capability validation, request lifecycle, retry/fallback, and token/cost
+  accounting.
+- [ ] Move routing/fallback policy out of provider implementation details while
+  keeping provider adapters thin.
+- [ ] Propagate trace/span/correlation context through gateway, agent, tools,
+  MCP/LSP, execution, and session events.
+- [ ] Add metrics/cost attribution and generic model/tool/execution spans.
+- [ ] Keep OTLP exporters optional and decouple observability from provider
+  transport implementation.
+
+Exit criteria: all model calls go through a gateway with structured context and
+observability; existing provider/stream/routing tests remain compatible.
+
+### M32 — Unified execution backends and security manager (planned)
+
+Priority: P1. Depends on: M27, M30.
+
+Tasks:
+
+- [ ] Define `<execution-backend>`, `<execution-request>`, `<execution-result>`,
+  `<execution-profile>`, and generic execute/cancel/status/terminate/health
+  operations.
+- [ ] Introduce an explicit Security Manager/policy-decision interface for
+  capability, risk, approval, sandbox, filesystem, network, and process policy.
+- [ ] Route the tool pipeline through Security Manager and execution backends;
+  migrate terminal, `run_code`, browser, worktree, and subprocess execution.
+- [ ] Add resource limits, backend health/availability, and fail-closed
+  behavior; position container and remote workers as future backends.
+
+Exit criteria: decision and execution are separated; no tool or backend grants
+itself permissions; existing guarded-tool/security/execution tests pass.
+
+### M33 — Persistence, checkpoints, recovery, and leases (planned)
+
+Priority: P1. Depends on: M30, M29.
+
+Tasks:
+
+- [ ] Define state repository, event store, checkpoint store, definition
+  snapshot store, outbox/inbox, recovery manager, and runtime lease interfaces.
+- [ ] Adapt the existing session file/memory backends to the event-store
+  interface without breaking session formats.
+- [ ] Add transactional event/state update seams, idempotency keys, dedup, and
+  uncertain-side-effect reconciliation.
+- [ ] Add startup recovery for unfinished agent runs, tasks, workflows, and
+  approvals.
+- [ ] Provide an optional relational/SQLite/PostgreSQL backend implementation
+  plan without making it mandatory for local runs.
+
+Exit criteria: unfinished work can be identified and recovered after restart;
+session compatibility and replay behavior remain intact.
+
+### M34 — Agent runtime and plugin lifecycle completion (planned)
+
+Priority: P1. Depends on: M29, M31, M33.
+
+Tasks:
+
+- [ ] Split immutable `<agent-definition>`, runtime `<agent-instance>`,
+  `<agent-run>`, and run state; add AgentManager/Registry and scheduler seams.
+- [ ] Implement pause/resume, checkpointing, recovery, and middleware ordering.
+- [ ] Extend plugin manifests with schema validation, bundle/version
+  compatibility, explicit resolve/install/dispose/health/upgrade/migration
+  operations, and versioned service contracts.
+- [ ] Migrate hardwired runtime capability wiring to plugin/service provider
+  registration.
+
+Exit criteria: agent definitions are immutable/versioned; agent runs recover
+through persistence; plugin lifecycle is explicit and testable; existing
+plugin and agent behavior remains compatible.
+
+### M35 — Orchestration and workflow core decomposition (planned)
+
+Priority: P1. Depends on: M29, M33, M34.
+
+Tasks:
+
+- [ ] Split orchestration into agent registry/descriptor, task graph,
+  coordinator, scheduler, message protocol/router, handoff, supervisor,
+  budget/deadline, job, and projection modules.
+- [ ] Implement hierarchical budgets, delegation depth limits, task cancellation
+  propagation, and durable supervisor state.
+- [ ] Introduce workflow activity/step/version model with DAG/branch/parallel
+  execution, retry/timeout/compensation, timers/signals, durable approvals, and
+  immutable version pinning.
+- [ ] Move M23 productization wrappers out of `product.lisp` into focused tool
+  modules.
+
+Exit criteria: orchestration and workflow APIs are explicit, async-safe, and
+recoverable; sequential workflow behavior remains compatible while new control
+flow is added behind versioned definitions.
+
+### M36 — Memory and knowledge subsystem (planned)
+
+Priority: P2. Depends on: M33, M34.
+
+Tasks:
+
+- [ ] Add an independent `lisp-harness/memory` subsystem with working,
+  episodic, semantic, and procedural memory models.
+- [ ] Implement scoped memory APIs, provenance, permissions, retention/forget,
+  consolidation, hybrid retrieval, and backend protocols.
+- [ ] Integrate opt-in memory retrieval with agent context assembly without
+  making memory authoritative over instructions or policy.
+
+Exit criteria: memory operations are scoped, traceable, and backend-pluggable;
+agent runs can opt into retrieval with token bounds and provenance.
+
+### M37 — Lisp-native DSL and definition versioning (planned)
+
+Priority: P2. Depends on: M26, M28, M34.
+
+Tasks:
+
+- [ ] Add `lisp-harness/dsl` declarative macros for agents, tools, workflows,
+  models, policies, memory, plugins, and runtimes over existing CLOS APIs.
+- [ ] Add compile-time validation, expansion introspection, immutable definition
+  versions, registration, activation, and audit hooks.
+- [ ] Preserve direct CLOS/Generic Function APIs as first-class alternatives.
+
+Exit criteria: DSL definitions compile to inspectable/versioned objects; invalid
+definitions fail at compile/validation time; REPL inspection and dynamic
+activation use existing lifecycle guarantees.
+
+### M38 — Evaluation, simulation, and workbench (planned)
+
+Priority: P2. Depends on: M31, M33, M35, M37.
+
+Tasks:
+
+- [ ] Add evaluation datasets, evaluators, scoring, regression comparison, and
+  human feedback on top of trace/event storage.
+- [ ] Add a reusable test/simulation DSL with deterministic clocks, simulated
+  model/tool/environment providers, fault injection, and contract suites.
+- [ ] Build unified workbench read models and commands for REPL/CLI/Emacs:
+  trace explorer, agent inspector, definition studio, model playground, tool
+  explorer, memory explorer, evaluation console, and runtime console.
+
+Exit criteria: model/prompt/tool/definition changes can be quality-regressed;
+simulation and contract tests run offline; workbench operations use public
+service/trace APIs rather than internal state.
+
+### M39 — Identity, authorization, and governance (planned)
+
+Priority: P2. Depends on: M32, M33, M35.
+
+Tasks:
+
+- [ ] Add Principal/identity context, capability grants, policy decision,
+  delegation constraints, tenant/scope boundaries, and authorization audit.
+- [ ] Add risk classification, behavior boundaries, approval workflows,
+  policy lifecycle/versioning/simulation/rollback, dual-approval, and emergency
+  control.
+- [ ] Integrate policy decisions centrally with Security Manager and control
+  surfaces; keep single-user local mode as a first-class profile.
+
+Exit criteria: permissions are derived from explicit principals/capabilities;
+approvals and policy changes are durable, auditable, and cannot be bypassed by
+agent delegation or task splitting.
+
+### M40 — Image lifecycle, deployment operations, and HA (planned)
+
+Priority: P2. Depends on: M33, M34, M39.
+
+Tasks:
+
+- [ ] Separate image lifecycle from runtime lifecycle; add Runtime Manager,
+  controlled hot update/rollback, and state migration.
+- [ ] Add runtime lease/ownership, worker registration, health/readiness,
+  graceful shutdown, and scheduler recovery.
+- [ ] Add deployment/upgrade/backup/restore/rolling/blue-green primitives and
+  optional relational persistence backend.
+- [ ] Keep single-node local execution as the default; require explicit
+  configuration for multi-node/HA.
+
+Exit criteria: runtime ownership is explicit, restarts/upgrades are controlled,
+and data/execution recovery is verifiable without breaking single-node usage.
+
 ## Out of scope for now
 
-- Web UI and Desktop UI (terminal/TUI and protocol adapters come first).
-- Multi-user server deployment.
-- Non-SBCL runtime support guarantees.
-- Full plugin marketplace/marketplace UI, module HMR and package-manager UI
-  (M24 covers local plugin/profile management; marketplace/HMR remain deferred).
-- Owned vector/long-term memory store, scripted PTC workflow engine, and
-  model-quality eval harness unless a future requirement explicitly prioritizes
-  them.
-- Model-quality evaluation harness and hosted vendor market-data services;
-  M20 uses injectable transports/mock MCP servers for deterministic tests.
+- Web UI and Desktop UI (terminal/TUI and protocol adapters come first;
+  workbench read models are scheduled in M38).
+- Multi-user server deployment until identity/governance and ops foundations
+  (M39/M40) are implemented.
+- Non-SBCL runtime support guarantees; platform interfaces are abstractions,
+  not a portability promise.
+- Full plugin marketplace/HMR UI until M34 plugin lifecycle and capability
+  distribution foundations are complete.
+- Hosted vendor market-data services; deterministic mocks and injectable
+  transports remain the default verification path.

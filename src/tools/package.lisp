@@ -7,6 +7,39 @@
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
+  (:import-from #:lisp-harness.ir
+                #:tool-error
+                #:invalid-tool-call
+                #:invalid-tool-call-reason
+                #:invalid-tool-parameter
+                #:invalid-tool-parameter-reason
+                #:invalid-tool-definition
+                #:invalid-tool-definition-reason
+                #:<tool-call>
+                #:make-tool-call
+                #:tool-call-id
+                #:tool-call-name
+                #:tool-call-arguments
+                #:<tool-parameter>
+                #:make-tool-parameter
+                #:tool-parameter-name
+                #:tool-parameter-type
+                #:tool-parameter-description
+                #:tool-parameter-required-p
+                #:tool-parameter-default
+                #:tool-parameter-default-supplied-p
+                #:<tool-definition>
+                #:make-tool-definition
+                #:tool-definition-id
+                #:tool-definition-description
+                #:tool-definition-parameters
+                #:tool-definition-output-type
+                #:tool-definition-output-validator
+                #:tool-definition-content-projector
+                #:tool-definition-timeout
+                #:tool-definition-host-mode
+                #:tool-definition-concurrency-safety
+                #:tool-definition-side-effect-p)
   (:documentation "Tool calls, tool definitions, definition registry, and executor.
 
 Tool definitions are descriptive metadata registered in a <TOOL-REGISTRY>.

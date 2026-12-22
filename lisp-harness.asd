@@ -27,16 +27,25 @@
                              (:file "loader"))))
   :in-order-to ((test-op (test-op "lisp-harness-tests"))))
 
+(asdf:defsystem "lisp-harness/ir"
+  :description "Shared provider-independent model/tool intermediate representation."
+  :version "0.1.0"
+  :depends-on ("lisp-harness")
+  :pathname "src/ir"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "tool-schema")))
+
 (asdf:defsystem "lisp-harness/tools"
   :description "Tool calls, definitions, permissions, sandbox policy, and centralized guarded execution pipeline."
   :version "0.1.0"
-  :depends-on ("lisp-harness")
+  :depends-on ("lisp-harness" "lisp-harness/ir")
   :pathname "src/tools"
   :serial t
   :components ((:file "package")
                (:file "protocol")
                (:file "conditions")
-               (:file "tool-call")
                (:file "definition")
                (:file "registry")
                (:file "permissions")
@@ -51,7 +60,7 @@
 (asdf:defsystem "lisp-harness/llm"
   :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, retries, timeouts, error mapping, and a deterministic fake provider."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools")
+  :depends-on ("lisp-harness" "lisp-harness/ir")
   :pathname "src/llm"
   :serial t
   :components ((:file "package")
@@ -98,7 +107,7 @@
 (asdf:defsystem "lisp-harness/providers"
   :description "Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE providers, credential-reference resolution, and provider configuration."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm")
+  :depends-on ("lisp-harness" "lisp-harness/ir" "lisp-harness/llm")
   :pathname "src/providers"
   :serial t
   :components ((:file "package")

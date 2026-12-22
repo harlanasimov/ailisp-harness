@@ -183,6 +183,10 @@
   :in :lisp-harness
   :description "Bilingual README documentation consistency checker tests.")
 
+(def-suite :lisp-harness.architecture
+  :in :lisp-harness
+  :description "Architecture dependency boundary and shared IR compatibility tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")
