@@ -2130,26 +2130,53 @@ with context-installed providers and visible effective configuration. Added
 checks); existing runtime/kernel/management suites remain compatible. ADR-0087
 records the design.
 
-### M35 — Orchestration and workflow core decomposition (planned)
+### M35 — Orchestration and workflow core decomposition (complete)
 
 Priority: P1. Depends on: M29, M33, M34.
 
 Tasks:
 
-- [ ] Split orchestration into agent registry/descriptor, task graph,
+- [x] Split orchestration into agent registry/descriptor, task graph,
   coordinator, scheduler, message protocol/router, handoff, supervisor,
   budget/deadline, job, and projection modules.
-- [ ] Implement hierarchical budgets, delegation depth limits, task cancellation
+- [x] Implement hierarchical budgets, delegation depth limits, task cancellation
   propagation, and durable supervisor state.
-- [ ] Introduce workflow activity/step/version model with DAG/branch/parallel
+- [x] Introduce workflow activity/step/version model with DAG/branch/parallel
   execution, retry/timeout/compensation, timers/signals, durable approvals, and
   immutable version pinning.
-- [ ] Move M23 productization wrappers out of `product.lisp` into focused tool
+- [x] Move M23 productization wrappers out of `product.lisp` into focused tool
   modules.
 
 Exit criteria: orchestration and workflow APIs are explicit, async-safe, and
 recoverable; sequential workflow behavior remains compatible while new control
 flow is added behind versioned definitions.
+
+Verification: orchestration is decomposed into explicit modules: `budget.lisp`
+(thread-safe hierarchical resource budgets with ancestor propagation,
+timeouts, inherited deadlines, and snapshots), `agent-registry.lisp`
+(versioned immutable agent descriptors and capability/task discovery),
+`message.lisp` (typed orchestration messages and thread-safe
+publish/subscribe router with bounded history), `handoff.lisp` (delegation
+depth contexts and explicit handoff transitions/projection),
+`scheduler.lisp` (policy-ordered priority/FIFO ready-task waves with bounded
+concurrency and task-graph execution), `supervisor.lisp` (delegated children,
+budget/depth enforcement, cancellation propagation, durable event projection,
+and restore), `coordinator.lisp` (task submission, descriptor dispatch,
+handoffs, graph execution, transitive task cancellation, root cancellation),
+`projection.lisp` (durable orchestration projections), and focused
+`product-*-tools.lisp` modules (`product-tools.lisp` reduced to combined
+registration/action helpers). Versioned workflow graphs are added in
+`workflow-version-definition.lisp` (immutable `<workflow-activity>` DAGs with
+`<workflow-version>` content hashes/pinning, cycle validation, and
+multi-version registry), `workflow-version-events.lisp` (durable events,
+projection, approval decisions, and signal delivery),
+`workflow-version-activity.lisp` (handler/agent/timer/signal/approval
+execution, retry policy, timeout, output parsers, branch conditions), and
+`workflow-version-run.lisp` (branch/skip propagation, parallel ready waves,
+reverse compensation, budget/cancellation handling, waiting/resume, and
+version/hash mismatch enforcement). Existing sequential `<workflow>` behavior
+and APIs remain unchanged. Added `:lisp-harness.m35` (339 checks) and M35
+architecture boundary checks (107 checks); ADR-0088 records the design.
 
 ### M36 — Memory and knowledge subsystem (planned)
 

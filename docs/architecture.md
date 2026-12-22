@@ -1,12 +1,12 @@
 # Architecture
 
 This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M34 architecture modernization foundation, including
+productization plus the M26–M35 architecture modernization foundation, including
 the M29 application service/CLI-control decomposition, the M31 model gateway
 and telemetry instrumentation, the M32 unified execution backend protocol and
 Security Manager, the M33 persistence/checkpoint/recovery/lease foundation, and
-M34 agent runtime and plugin lifecycle completion)
-and the boundaries
+M34 agent runtime and plugin lifecycle completion, and M35 orchestration and
+versioned workflow core decomposition) and the boundaries
 that later milestones must preserve. The design specification series is indexed in
 [RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
 [RFC glossary](rfcs/glossary.md).
@@ -485,9 +485,10 @@ and bounded text attachments:
 M23 productized existing orchestration capabilities for ordinary model and CLI
 use without adding new orchestration engines:
 
-- `src/orchestration/product-runtime.lisp` and `product-tools.lisp` wrap the
-  existing skill catalog, planning/goal/job, task DAG, workflow, and managed
-  subagent components in `<orchestration-runtime>` and per-session
+- `src/orchestration/product-runtime.lisp` and the focused
+  `product-*-tools.lisp` modules (plus `product-tools.lisp` registration)
+  wrap the existing skill catalog, planning/goal/job, task DAG, workflow, and
+  managed subagent components in `<orchestration-runtime>` and per-session
   `<orchestration-session-state>`, and register 28 model tools through the
   standard tool registry/executor/permission pipeline (`skill`;
   `todo_write`/`plan_enter`/`exit_plan_mode`/goals; `task_*`; `job_*`;
@@ -883,31 +884,56 @@ Load order inside `lisp-harness/orchestration` is serial:
 1. `package.lisp` — exports the public orchestration API.
 2. `conditions.lisp` — skill/catalog/task/planning/workflow/subagent/runtime
    condition hierarchy.
-3. `util.lisp` — list/metadata/file validation and durable extension-event
-   append/projection helpers for logs and handles.
-4. `skill.lisp` — `<skill>`, registry, selection, rendering, descriptor loading,
+3. `util.lisp` — list/metadata/file validation, safe-data/digest helpers, and
+   durable extension-event append/projection helpers for logs and handles.
+4. `budget.lisp` — hierarchical resource budgets, deadlines, charging/checking,
+   and snapshots.
+5. `agent-registry.lisp` — versioned immutable agent descriptors and
+   capability/task discovery.
+6. `message.lisp` — typed orchestration messages and publish/subscribe router.
+7. `skill.lisp` — `<skill>`, registry, selection, rendering, descriptor loading,
    context helpers.
-5. `skill-catalog.lisp` — layered discovery, provenance, catalog rendering,
+8. `skill-catalog.lisp` — layered discovery, provenance, catalog rendering,
    durable superseding injection, visibility invalidation, lazy `:skill` tool.
-6. `task.lisp` — `<task-record>`, task DAG store, CAS updates, projections,
+9. `task.lisp` — `<task-record>`, task DAG store, CAS updates, projections,
    task model tools.
-7. `planning.lisp` — todo events/tools, soft plan mode/exit-plan tool,
-   same-session goals, background job host/schedules/tools.
-8. `workflow-definition.lisp` — `<workflow-step>`/`<workflow>` definitions,
-   registry, prompt templates, result/run classes, projections.
-9. `workflow-run.lisp` — approval/cancellation, sequential step execution,
-   structured outputs, durable run/step events, resume.
-10. `subagent.lisp` — `<subagent>`, isolated contexts, budgeted executor,
+10. `planning.lisp` — todo events/tools, soft plan mode/exit-plan tool,
+    same-session goals, background job host/schedules/tools.
+11. `scheduler.lisp` — FIFO/priority ready-task waves, bounded concurrency,
+    and task-graph execution.
+12. `handoff.lisp` — delegation contexts, handoff state machine, routing, and
+    durable projection.
+13. `supervisor.lisp` — delegated children, depth/budget limits, durable state,
+    cancellation propagation, and restore.
+14. `workflow-definition.lisp` — `<workflow-step>`/`<workflow>` definitions,
+    registry, prompt templates, result/run classes, projections.
+15. `workflow-run.lisp` — approval/cancellation, sequential step execution,
+    structured outputs, durable run/step events, resume.
+16. `workflow-version-definition.lisp` — immutable `<workflow-activity>` DAGs,
+    `<workflow-version>` hashes/registry/pinning.
+17. `workflow-version-events.lisp` — durable versioned-workflow events,
+    projection, approvals, and signals.
+18. `workflow-version-activity.lisp` — activity attempt execution, retries,
+    timeouts, handlers/agents/waits, and output parsing.
+19. `workflow-version-run.lisp` — DAG/branch/parallel orchestration,
+    compensation, waiting/resume, and version-hash enforcement.
+20. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
+    coordination and cancellation propagation.
+21. `subagent.lisp` — `<subagent>`, isolated contexts, budgeted executor,
     synchronous results, `run-subagent`, `run-subagent-tasks`.
-11. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
+22. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
     async `<managed-subagent>` handles, manager limits, durable sessions,
     messaging/interrupt/wait/cancel.
-12. `product-runtime.lisp` — orchestration runtime/session state, workflow
-    descriptor loading, skill catalog helpers, jobs/templates, durable
-    projections, runtime reports.
-13. `product-tools.lisp` — goal/planning/subagent/workflow/job/task model tool
-    definitions/handlers, registration, and exported action helpers (subagent
-    cancel/interrupt/wait/message, skill text, workflow registration).
+23. `projection.lisp` — durable orchestration/task/job/workflow/handoff/
+    supervisor projections.
+24. `product-runtime.lisp` — orchestration runtime/session state, workflow
+    descriptor loading, skill catalog helpers, jobs/templates, runtime reports.
+25. `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
+    `product-workflow-tools.lisp`, `product-job-task-tools.lisp` — focused M23
+    model tool definitions/handlers.
+26. `product-tools.lisp` — combined tool definitions, registration, and
+    exported action helpers (subagent cancel/interrupt/wait/message, skill text,
+    workflow registration).
 
 Load order inside `lisp-harness/control` is serial:
 
@@ -3177,6 +3203,105 @@ construction behind a versioned capability registry.
 - Runtime capability providers are registered in-process with dotted version
   compatibility; no remote discovery, cross-process registry, or distributed
   scheduler exists.
+
+## Orchestration runtime and versioned workflow core (M35)
+
+M35 decomposes the orchestration layer into explicit, testable modules and adds
+hierarchical budgets, durable supervision, message routing, handoffs, task
+scheduling/cancellation, and immutable versioned DAG workflows while preserving
+the sequential `<workflow>` API and M23 product tools.
+
+### Decomposed orchestration modules
+
+- `budget.lisp` provides thread-safe `<orchestration-budget>` instances with
+  non-negative limits for `:turns`, `:tool-calls`, and `:tokens`, inherited
+  deadline/timeout constraints, ancestor-propagated usage and remaining
+  capacity, `charge-budget`/`check-budget`, and portable snapshots. Failed
+  charges do not mutate usage; deadlines and limits signal
+  `orchestration-budget-exceeded`.
+- `agent-registry.lisp` defines immutable versioned `<agent-descriptor>` records
+  (capabilities, supported tasks, provider/model/system prompt/tool hints,
+  metadata, content hash) and a thread-safe registry with latest-version
+  lookup, idempotent duplicate handling, conflict detection, capability/task
+  discovery, and portable data round-trips.
+- `message.lisp` defines `<orchestration-message>` and a bounded-history
+  `<message-router>` supporting recipient/sender/kind patterns, sequence and
+  timestamp stamping, wildcard routing, and per-handler error isolation.
+- `handoff.lisp` defines immutable `<delegation-context>` chains with
+  `delegation-depth-exceeded`, `<handoff-request>` transitions
+  (`:requested`/`:accepted`/`:rejected`/`:completed`/`:failed`/`:cancelled`),
+  descriptor-routed `request-handoff` with capability checks, message emission,
+  and durable handoff projection.
+- `scheduler.lisp` plans ready tasks in FIFO/priority order, executes bounded
+  concurrency waves (using platform threads for parallel callbacks when
+  available), updates task status through CAS revisions, records wave history,
+  and drives task graphs to completed/blocked/cancelled/budget-exceeded states.
+- `supervisor.lisp` tracks delegated children with parent/depth/cancellation/
+  budget state, enforces max delegation depth
+  (`delegation-depth-exceeded`), runs child callables with cancellation-aware
+  context, propagates cancellation recursively, and appends durable supervisor
+  events used by `project-supervisors`/`project-supervisor-state` and
+  `restore-supervisor`.
+- `coordinator.lisp` combines a task store, descriptor registry, scheduler,
+  message router, supervisor, root budget, and handoffs. It submits/dispatches
+  tasks (automatic descriptor selection or explicit agent id), creates
+  handoffs, runs task waves/graphs, propagates task cancellation transitively
+  through dependents and handoffs, and cancels root tokens, tasks, handoffs,
+  and supervisor children.
+- `projection.lisp` owns durable projections (`project-jobs`,
+  `project-subagents`, `project-orchestration-state`), including workflow
+  version runs, handoffs, and supervisors; M23 tools are split into focused
+  `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
+  `product-workflow-tools.lisp`, `product-job-task-tools.lisp`, and a small
+  combined `product-tools.lisp`.
+
+### Versioned workflow activity graphs
+
+- `<workflow-activity>` supports kinds `:agent`, `:handler`, `:timer`,
+  `:signal`, and `:approval` with DAG `depends-on`, branch condition, output
+  parser, max attempts/retry delay/retry predicate, timeout, compensation
+  callback, skill id, max turns, and wait metadata. `<workflow-version>` rejects
+  duplicate/unknown/cyclic activities, stores an immutable content hash, and
+  registers in a multi-version `<workflow-version-registry>` with
+  `workflow-version-find` (latest by version) and `workflow-version-pin`.
+- `run-workflow-version` executes ready activities in waves, propagates skipped
+  branches (unless `run-after-skip-p`), optionally runs parallel ready waves up
+  to `max-parallel`, records activity attempts/retries/timeouts/structured
+  outputs, and compensates completed activities in reverse completion order on
+  failure, cancellation, approval denial, or budget exhaustion.
+- Durable `:workflow-version` extension events cover run started/resumed/
+  waiting/finished, activity started/retry/waiting/finished, approval
+  decisions, signal deliveries, and compensation lifecycle.
+  `project-workflow-version-runs` reconstructs run/activity state.
+- Timer activities wait until supplied `:now` reaches `:due-at`; signal
+  activities wait for `workflow-version-signal` payloads; approval activities
+  wait for `workflow-version-decide` decisions or an approval hook (which records
+  a durable decision). `resume-workflow-version` continues from durable state
+  and rejects different workflow id/version/content hash with
+  `workflow-version-mismatch`.
+
+### M35 boundaries and limitations
+
+- Orchestration runtime registries, histories, router state, active scheduler
+  workers, and in-memory event/task state are process-local; durability comes
+  from session extension events and caller-supplied logs/handles. There is no
+  distributed scheduler, cross-process lease enforcement for orchestration, or
+  external message broker.
+- Parallel scheduling and workflow waves use in-process platform threads when
+  available and otherwise run sequentially; results are collected in
+  deterministic definition/ready order, but completion/event order for parallel
+  callbacks is not globally synchronized.
+- Budget usage tracks orchestration resources (`:turns`, `:tool-calls`,
+  `:tokens`) explicitly charged by callers/activities, not actual provider
+  billing; workflow version/activity hashes cover normalized structural
+  definitions and callable presence, not function bodies. Compensation,
+  retry predicates, conditions, handlers, and approval hooks are trusted
+  in-process Lisp callbacks.
+- Handoff/supervisor coordinator state changes are durable only when a
+  log/handle target is supplied; message router history is bounded in memory;
+  restored supervisors treat previously running children as cancelled because
+  no live worker owns them. Durable approvals/signals use append-only events
+  with latest-decision/current-payload semantics.
 
 ## Control protocol, headless CLI, and protocol-backed Emacs (M16)
 

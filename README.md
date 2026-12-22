@@ -12,13 +12,15 @@ wrapper around an LLM API.
 Version `0.1.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, bilingual RFC
-documentation, and the architecture modernization foundation (M26–M34: shared
+documentation, and the architecture modernization foundation (M26–M35: shared
 IR, JSON/transport primitives, declarative configuration schema, event
 registry/platform primitives, the application service layer with decomposed
 control/CLI transports, the model gateway with telemetry/correlation
 instrumentation, unified execution backends with an explicit Security Manager,
-persistence/checkpoints/recovery with runtime leases, and agent runtime/plugin
-lifecycle completion with capability provider registration). See [Roadmap](docs/roadmap.md)
+persistence/checkpoints/recovery with runtime leases, agent runtime/plugin
+lifecycle completion with capability provider registration, and explicit
+orchestration modules with hierarchical budgets, durable supervision, handoffs,
+task scheduling, and versioned DAG workflows). See [Roadmap](docs/roadmap.md)
 and [Release notes](docs/release-notes.md) for details.
 
 ## Highlights
@@ -226,11 +228,12 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-8201 FiveAM checks (8198 pass, 2 opt-in live-provider skips), 6 Emacs ERT
-tests, coverage gate (~66.4%), and reproducible release checks. Focused suites:
+8647 FiveAM checks (8645 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+tests, coverage gate (~66.7%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
 23 docs consistency checks, 250 M32 execution/security checks, 337 M33
-persistence/recovery checks, and 203 M34 agent-runtime/plugin-lifecycle checks.
+persistence/recovery checks, 203 M34 agent-runtime/plugin-lifecycle checks, and
+339 M35 orchestration/versioned-workflow checks.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 

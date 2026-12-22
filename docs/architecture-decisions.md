@@ -3496,3 +3496,96 @@ not replace them.
   bundle validation checks manifest/ASDF metadata without cryptographic
   signatures; remote capability discovery and distributed scheduling remain
   future work.
+
+
+## ADR-0088: Explicit orchestration modules, hierarchical budgets, and versioned workflow graphs
+
+**Status:** Accepted (M35)
+
+**Context:** Orchestration capability had grown across task, planning,
+workflow, subagent, product-runtime, and product-tools files. Agents had no
+versioned dispatch registry, messages and handoffs had no explicit protocol or
+transition model, budgets only existed as per-subagent tool-call counters,
+scheduling was an implicit ready-task query, supervisor/supervision state was
+not durable, and workflows were sequential only. M35 required explicit,
+async-safe, recoverable orchestration and workflow APIs while keeping the
+existing sequential workflow APIs and M23 product tool behavior compatible.
+
+**Decision:**
+
+- Decompose orchestration into focused modules:
+  - `budget.lisp`: `<orchestration-budget>` with thread-safe resource limits
+    (`:turns`, `:tool-calls`, `:tokens`), timeout/deadline inheritance,
+    ancestor-propagated usage, `charge-budget`/`check-budget`, and portable
+    snapshots.
+  - `agent-registry.lisp`: immutable versioned `<agent-descriptor>` records
+    (capabilities, supported tasks, provider/model/tool hints, content hash)
+    and a thread-safe registry with latest-version lookup and capability/task
+    discovery.
+  - `message.lisp`: `<orchestration-message>` protocol record plus
+    `<message-router>` publish/subscribe with recipient/sender/kind patterns,
+    bounded history, sequence/timestamp stamping, and per-handler error
+    isolation.
+  - `handoff.lisp`: immutable `<delegation-context>` depth chains with
+    `delegation-depth-exceeded`, `<handoff-request>` state machine
+    (`:requested`/`:accepted`/`:rejected`/`:completed`/`:failed`/`:cancelled`),
+    descriptor-routed `request-handoff`, and durable handoff projection.
+  - `scheduler.lisp`: `<orchestration-scheduler>` ready-task planning with
+    FIFO/priority policy, bounded concurrency (parallel callbacks via platform
+    threads when available), task-status updates, and wave/task-graph runners.
+  - `supervisor.lisp`: `<supervisor>`/`<supervisor-child>` with delegation
+    depth limits, child budgets, cancellation tokens, durable child lifecycle
+    events, child execution, recursive cancellation propagation, projection,
+    and recovery/restore.
+  - `coordinator.lisp`: `<orchestration-coordinator>` tying task store,
+    descriptor registry, scheduler, message router, supervisor, root budget,
+    and handoffs together; descriptor dispatch creates handoffs; task and root
+    cancellation propagate through dependent tasks, handoffs, and supervisor
+    children.
+  - `projection.lisp` and focused `product-*-tools.lisp` modules move durable
+    projection functions out of `product-runtime.lisp` and split M23 model tool
+    wrappers into planning/subagent/workflow/job-task modules.
+- Introduce versioned workflow graphs alongside (not replacing) the existing
+  sequential `<workflow>` API:
+  - `<workflow-activity>` supports `:agent`, `:handler`, `:timer`, `:signal`,
+    and `:approval` kinds with DAG dependencies, branch conditions, output
+    parsers, retry attempts/delay/predicate, timeout, compensation hooks, and
+    skill/turn metadata.
+  - `<workflow-version>` validates unique activities, known dependencies, and
+    cycles (`workflow-activity-cycle`), computes a content hash, and pins
+    identity/version/hash in a multi-version registry.
+  - Execution in `workflow-version-activity.lisp`/`workflow-version-run.lisp`
+    propagates skips through branches, runs ready activities in parallel when
+    enabled, enforces attempt retries, platform timeouts, activity/run budgets,
+    cancellation, and reverse-order compensation on failure/cancel/budget/
+    denial.
+  - Durable events (`:workflow-version`) record run/activity/retry/waiting/
+    compensation/approval/signal events and support `project-workflow-version-
+    runs`; timer activities wait until `:now` reaches `:due-at`, signal
+    activities wait for `workflow-version-signal`, and approval activities wait
+    for `workflow-version-decide` or an approval hook. Resuming rejects a
+    workflow whose version/hash differs from the pinned run definition
+    (`workflow-version-mismatch`).
+- Add `:lisp-harness.m35` (339 checks) and M35 architecture boundaries (107
+  checks), including orchestration dependency restrictions and module-size
+  checks; existing orchestration and M23 suites remain compatible.
+
+**Consequences:**
+
+- Orchestration components can be used independently or composed through the
+  coordinator/supervisor APIs; budgets and cancellation propagate explicitly,
+  and task/supervisor/handoff/workflow state is observable and recoverable from
+  session event logs.
+- Workflow control flow is additive: sequential workflows keep their API and
+  behavior, while DAG/branch/parallel/retry/timeout/compensation/approval/timer/
+  signal behavior is opt-in through versioned workflow definitions.
+- Scope limits: orchestration state, scheduler history, message router history,
+  supervisor/coordinator registries, and active cancellation are process-local
+  unless recorded in the session log; parallel scheduling/workflow execution
+  uses in-process platform threads with deterministic result ordering;
+  budgets count declared orchestration resources rather than actual provider
+  token billing; workflow activity/version hashes cover normalized structural
+  definitions and callable presence, not function implementation bodies;
+  compensation hooks run in-process and are trusted Lisp callbacks; durable
+  approvals/signals/decisions are append-only extension events with latest-
+  decision semantics.

@@ -96,3 +96,68 @@
 
 (defun %copy-extension-data (event)
   (copy-tree (extension-event-data event)))
+
+(defun %orchestration-non-empty-string-p (value)
+  (and (stringp value) (plusp (length value))))
+
+(defun %orchestration-digest (value)
+  "Return a deterministic 64-bit FNV-1a hexadecimal digest for VALUE."
+  (let ((*print-readably* t)
+        (*print-pretty* nil)
+        (*print-circle* nil)
+        (*print-length* nil)
+        (*print-level* nil)
+        (hash #xcbf29ce484222325)
+        (prime #x100000001b3)
+        (mask #xffffffffffffffff))
+    (loop for character across (prin1-to-string value)
+          do (setf hash (logand mask (logxor hash (char-code character)))
+                   hash (logand mask (* hash prime))))
+    (format nil "~16,'0X" hash)))
+
+(defun %safe-data-p (value)
+  (cond
+    ((null value) t)
+    ((or (keywordp value) (eq value t)) t)
+    ((and (symbolp value) value) t)
+    ((stringp value) t)
+    ((realp value) (and (not (complexp value))
+                        (or (not (floatp value))
+                            (not (or (sb-ext:float-nan-p value)
+                                     (sb-ext:float-infinity-p value))))))
+    ((consp value)
+     (let ((slow value) (fast value))
+       (loop
+         (cond ((null fast) (return t))
+               ((not (consp fast)) (return nil)))
+         (unless (%safe-data-p (car fast)) (return nil))
+         (setf fast (cdr fast))
+         (cond ((null fast) (return t))
+               ((not (consp fast)) (return nil)))
+         (unless (%safe-data-p (car fast)) (return nil))
+         (setf fast (cdr fast) slow (cdr slow))
+         (when (eq slow fast) (return nil)))))
+    (t nil)))
+
+(defun %copy-data (value)
+  "Return a deep copy of safe Lisp data VALUE."
+  (cond
+    ((null value) nil)
+    ((stringp value) (copy-seq value))
+    ((consp value) (cons (%copy-data (car value)) (%copy-data (cdr value))))
+    (t value)))
+
+(defun %normalize-callable (value description condition-maker)
+  (cond
+    ((null value) nil)
+    ((functionp value) value)
+    ((and (symbolp value) (fboundp value)) (symbol-function value))
+    (t (funcall condition-maker
+                (format nil "~A must be NIL, a function, or an fbound symbol, got ~S."
+                        description value)))))
+
+(defun %require-safe-data (value description condition-maker)
+  (unless (%safe-data-p value)
+    (funcall condition-maker
+             (format nil "~A must contain only safe Lisp data, got ~S." description value)))
+  (%copy-data value))

@@ -227,6 +227,10 @@
   :in :lisp-harness
   :description "M34 agent definitions/instances/runs, middleware ordering, pause/resume/recovery, plugin lifecycle completion, and runtime capability provider registration tests.")
 
+(def-suite :lisp-harness.m35
+  :in :lisp-harness
+  :description "M35 orchestration decomposition, hierarchical budgets, handoffs, supervisors, schedulers, and versioned workflow graphs.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

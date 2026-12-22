@@ -364,3 +364,199 @@
              (format stream "Invalid orchestration target: ~A"
                      (invalid-orchestration-target-reason condition))))
   (:documentation "Signaled when a durable log/handle target is malformed."))
+
+;;; M35 orchestration runtime conditions
+
+(define-condition orchestration-budget-exceeded (orchestration-error)
+  ((budget-id :initarg :budget-id :reader orchestration-budget-exceeded-budget-id)
+   (resource :initarg :resource :reader orchestration-budget-exceeded-resource)
+   (limit :initarg :limit :initform nil :reader orchestration-budget-exceeded-limit)
+   (used :initarg :used :initform nil :reader orchestration-budget-exceeded-used)
+   (requested :initarg :requested :initform nil
+              :reader orchestration-budget-exceeded-requested))
+  (:report (lambda (condition stream)
+             (format stream "Budget ~S exceeded ~(~A~) (limit ~S, used ~S, requested ~S)."
+                     (orchestration-budget-exceeded-budget-id condition)
+                     (orchestration-budget-exceeded-resource condition)
+                     (orchestration-budget-exceeded-limit condition)
+                     (orchestration-budget-exceeded-used condition)
+                     (orchestration-budget-exceeded-requested condition))))
+  (:documentation "Signaled when a hierarchical orchestration budget limit or deadline is exceeded."))
+
+(define-condition delegation-error (orchestration-error)
+  ()
+  (:documentation "Base condition for delegation depth and handoff errors."))
+
+(define-condition invalid-delegation-context (delegation-error)
+  ((reason :initarg :reason :reader invalid-delegation-context-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid delegation context: ~A"
+                     (invalid-delegation-context-reason condition))))
+  (:documentation "Signaled when a delegation context is malformed."))
+
+(define-condition delegation-depth-exceeded (delegation-error)
+  ((depth :initarg :depth :reader delegation-depth-exceeded-depth)
+   (limit :initarg :limit :reader delegation-depth-exceeded-limit))
+  (:report (lambda (condition stream)
+             (format stream "Delegation depth ~D exceeds limit ~D."
+                     (delegation-depth-exceeded-depth condition)
+                     (delegation-depth-exceeded-limit condition))))
+  (:documentation "Signaled when delegation would exceed its nesting limit."))
+
+(define-condition agent-descriptor-error (orchestration-error)
+  ()
+  (:documentation "Base condition for orchestration agent descriptors."))
+
+(define-condition invalid-agent-descriptor (agent-descriptor-error)
+  ((reason :initarg :reason :reader invalid-agent-descriptor-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid agent descriptor: ~A"
+                     (invalid-agent-descriptor-reason condition))))
+  (:documentation "Signaled when an orchestration agent descriptor is malformed."))
+
+(define-condition duplicate-agent-descriptor (agent-descriptor-error)
+  ((id :initarg :id :reader duplicate-agent-descriptor-id)
+   (version :initarg :version :initform nil :reader duplicate-agent-descriptor-version))
+  (:report (lambda (condition stream)
+             (format stream "Agent descriptor ~S (~A) is already registered with different content."
+                     (duplicate-agent-descriptor-id condition)
+                     (or (duplicate-agent-descriptor-version condition) "any"))))
+  (:documentation "Signaled when registering a conflicting agent descriptor id/version."))
+
+(define-condition unknown-agent-descriptor (agent-descriptor-error)
+  ((id :initarg :id :reader unknown-agent-descriptor-id))
+  (:report (lambda (condition stream)
+             (format stream "No agent descriptor matches ~S."
+                     (unknown-agent-descriptor-id condition))))
+  (:documentation "Signaled when resolving an unregistered agent descriptor."))
+
+(define-condition message-router-error (orchestration-error)
+  ()
+  (:documentation "Base condition for orchestration message routing."))
+
+(define-condition invalid-orchestration-message (message-router-error)
+  ((reason :initarg :reason :reader invalid-orchestration-message-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid orchestration message: ~A"
+                     (invalid-orchestration-message-reason condition))))
+  (:documentation "Signaled when an orchestration message is malformed."))
+
+(define-condition unknown-message-subscription (message-router-error)
+  ((id :initarg :id :reader unknown-message-subscription-id))
+  (:report (lambda (condition stream)
+             (format stream "No message subscription matches ~S."
+                     (unknown-message-subscription-id condition))))
+  (:documentation "Signaled when removing an unknown message subscription."))
+
+(define-condition handoff-error (delegation-error)
+  ()
+  (:documentation "Base condition for handoff requests."))
+
+(define-condition invalid-handoff (handoff-error)
+  ((reason :initarg :reason :reader invalid-handoff-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid handoff: ~A" (invalid-handoff-reason condition))))
+  (:documentation "Signaled when a handoff request is malformed."))
+
+(define-condition invalid-handoff-transition (handoff-error)
+  ((id :initarg :id :reader invalid-handoff-transition-id)
+   (from :initarg :from :reader invalid-handoff-transition-from)
+   (to :initarg :to :reader invalid-handoff-transition-to))
+  (:report (lambda (condition stream)
+             (format stream "Invalid handoff ~S transition from ~S to ~S."
+                     (invalid-handoff-transition-id condition)
+                     (invalid-handoff-transition-from condition)
+                     (invalid-handoff-transition-to condition))))
+  (:documentation "Signaled when a handoff status transition is not allowed."))
+
+(define-condition unknown-handoff (handoff-error)
+  ((id :initarg :id :reader unknown-handoff-id))
+  (:report (lambda (condition stream)
+             (format stream "No handoff with id ~S exists." (unknown-handoff-id condition))))
+  (:documentation "Signaled when a handoff id is unknown."))
+
+(define-condition orchestration-scheduler-error (orchestration-error)
+  ()
+  (:documentation "Base condition for orchestration scheduling."))
+
+(define-condition invalid-orchestration-scheduler (orchestration-scheduler-error)
+  ((reason :initarg :reason :reader invalid-orchestration-scheduler-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid orchestration scheduler: ~A"
+                     (invalid-orchestration-scheduler-reason condition))))
+  (:documentation "Signaled when scheduler configuration is malformed."))
+
+(define-condition supervisor-error (orchestration-error)
+  ()
+  (:documentation "Base condition for supervisor operations."))
+
+(define-condition invalid-supervisor (supervisor-error)
+  ((reason :initarg :reason :reader invalid-supervisor-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid supervisor: ~A" (invalid-supervisor-reason condition))))
+  (:documentation "Signaled when supervisor configuration is malformed."))
+
+(define-condition duplicate-supervisor-child (supervisor-error)
+  ((id :initarg :id :reader duplicate-supervisor-child-id))
+  (:report (lambda (condition stream)
+             (format stream "Supervisor child ~S already exists."
+                     (duplicate-supervisor-child-id condition))))
+  (:documentation "Signaled when delegating an existing supervisor child id."))
+
+(define-condition unknown-supervisor-child (supervisor-error)
+  ((id :initarg :id :reader unknown-supervisor-child-id))
+  (:report (lambda (condition stream)
+             (format stream "Supervisor child ~S does not exist."
+                     (unknown-supervisor-child-id condition))))
+  (:documentation "Signaled when a supervisor child id is unknown."))
+
+(define-condition workflow-version-error (workflow-error)
+  ()
+  (:documentation "Base condition for versioned workflow graph errors."))
+
+(define-condition invalid-workflow-activity (workflow-version-error)
+  ((reason :initarg :reason :reader invalid-workflow-activity-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid workflow activity: ~A"
+                     (invalid-workflow-activity-reason condition))))
+  (:documentation "Signaled when a workflow activity definition is malformed."))
+
+(define-condition duplicate-workflow-version (workflow-version-error)
+  ((workflow-id :initarg :workflow-id :reader duplicate-workflow-version-workflow-id)
+   (version :initarg :version :reader duplicate-workflow-version-version))
+  (:report (lambda (condition stream)
+             (format stream "Workflow ~S version ~A is already registered with different content."
+                     (duplicate-workflow-version-workflow-id condition)
+                     (duplicate-workflow-version-version condition))))
+  (:documentation "Signaled when registering a conflicting workflow version."))
+
+(define-condition workflow-version-mismatch (workflow-version-error)
+  ((expected :initarg :expected :reader workflow-version-mismatch-expected)
+   (actual :initarg :actual :reader workflow-version-mismatch-actual))
+  (:report (lambda (condition stream)
+             (format stream "Workflow definition mismatch: expected ~S, got ~S."
+                     (workflow-version-mismatch-expected condition)
+                     (workflow-version-mismatch-actual condition))))
+  (:documentation "Signaled when resuming a run with a different workflow definition version/hash."))
+
+(define-condition workflow-activity-cycle (workflow-version-error)
+  ((workflow-id :initarg :workflow-id :reader workflow-activity-cycle-workflow-id)
+   (activity-id :initarg :activity-id :reader workflow-activity-cycle-activity-id)
+   (activity-ids :initarg :activity-ids :reader workflow-activity-cycle-activity-ids))
+  (:report (lambda (condition stream)
+             (format stream "Workflow ~S activity dependency cycle at ~S: ~S."
+                     (workflow-activity-cycle-workflow-id condition)
+                     (workflow-activity-cycle-activity-id condition)
+                     (workflow-activity-cycle-activity-ids condition))))
+  (:documentation "Signaled when workflow activity dependencies contain a cycle."))
+
+(define-condition coordinator-error (orchestration-error)
+  ()
+  (:documentation "Base condition for orchestration coordinator operations."))
+
+(define-condition invalid-coordinator (coordinator-error)
+  ((reason :initarg :reason :reader invalid-coordinator-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid orchestration coordinator: ~A"
+                     (invalid-coordinator-reason condition))))
+  (:documentation "Signaled when coordinator input or state is malformed."))

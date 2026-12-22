@@ -72,6 +72,7 @@
                (:file "m32-tests")
                (:file "m33-tests")
                (:file "m34-tests")
+               (:file "m35-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

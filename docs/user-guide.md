@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M34 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M35 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -969,7 +969,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M34 完成时）：`check.sh` 通过，零编译警告，8201 FiveAM checks（8198 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.m32` 250 checks、`:lisp-harness.m33` 337 checks、`:lisp-harness.m34` 203 checks、`:lisp-harness.architecture` 338 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、56 relative links），benchmark、覆盖率门禁（66.4%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M35 完成时）：`check.sh` 通过，零编译警告，8647 FiveAM checks（8645 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.m32` 250 checks、`:lisp-harness.m33` 337 checks、`:lisp-harness.m34` 203 checks、`:lisp-harness.m35` 339 checks、`:lisp-harness.architecture` 445 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、56 relative links），benchmark、覆盖率门禁（66.7%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 应用服务层与控制/CLI 拆分（M29）
 
@@ -1009,6 +1009,13 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - agent loop 支持暂停检查、`:paused`、run-state turn limit 与 `:initial-turn` 续跑；`pause-agent-run` 保存检查点并进入 paused，`resume-agent-run` 从检查点消息/next-turn/remaining-turns 重建会话继续执行；`checkpoint-agent-run` 与 `recover-managed-agent-run` 通过 M33 持久化及 definition snapshot 恢复运行。
 - 插件 manifest 增加 schema/运行时版本范围/依赖版本要求/版本化服务契约校验，提供 compatibility/bundle 报告并在 catalog 加载前检查；新增显式 `plugin-resolve`/`plugin-install-resources`/`plugin-dispose`/`plugin-health`/`plugin-migrate`/`plugin-upgrade-instance` 与 kernel 对应操作；升级要求版本严格递增，先执行迁移再做事务化替换，迁移失败保留旧插件。管理插件库支持新字段序列化、why/doctor 兼容性信息和 `plugin-store-upgrade`。
 - runtime 引入版本化 capability registry 与 `<runtime-capability-plugin>`（启动注册/停止注销/健康报告）；`make-runtime` 通过能力提供者解析 prompt/content/attachment/security/execution/tool/model gateway/agent manager，支持自定义 registry/manager/persistence-service 覆盖默认实现，并在 effective config 与 diagnostics 暴露 capability 与 agent-manager 状态。架构细节见 [architecture.md](./architecture.md) 与 ADR-0087。
+
+
+### 编排与工作流核心拆分（M35）
+
+- 编排层拆分为显式模块：`budget.lisp`（线程安全层级预算、超时/截止时间继承、祖先用量传播、扣费检查与快照）、`agent-registry.lisp`（版本化不可变 agent descriptor、能力/任务发现与数据往返）、`message.lisp`（类型化消息与有界历史发布/订阅 router、模式匹配与 handler 错误隔离）、`handoff.lisp`（委托深度上下文、handoff 状态机与持久化投影）、`scheduler.lisp`（FIFO/优先级就绪任务调度、有界并发与任务图执行）、`supervisor.lisp`（持久化子任务/深度限制/预算/取消传播与恢复）、`coordinator.lisp`（任务、descriptor、handoff、调度器、supervisor、预算与消息协调，及任务/根取消传播）、`projection.lisp`（持久化投影），以及聚焦的 `product-*-tools.lisp` 模块（`product-tools.lisp` 缩减为组合注册/动作辅助函数）。
+- 新增版本化工作流活动图：`<workflow-activity>` 支持 `:agent`/`:handler`/`:timer`/`:signal`/`:approval`、DAG 依赖、分支条件、输出解析器、重试/延迟/重试谓词、超时、补偿、技能与 turn 上限；`<workflow-version>` 校验重复/缺失依赖/环、计算内容 hash，并提供多版本注册表、`workflow-version-pin` 与不可变版本 pinning。
+- `run-workflow-version` 支持跳过分支传播（或 `run-after-skip-p`）、有界并行波次、重试/超时、结构化输出、失败/取消/审批拒绝/预算超限时按完成逆序执行补偿、预算检查与取消；`:workflow-version` 扩展事件持久化 run/activity/retry/waiting/approval/signal/compensation 生命周期；`project-workflow-version-runs`/`project-workflow-version-run` 重建状态；`workflow-version-decide`/`workflow-version-signal` 提供持久化审批/信号；`resume-workflow-version` 从等待/失败/取消状态恢复并强制 version/content-hash 一致（不匹配触发 `workflow-version-mismatch`）。既有顺序 `<workflow>` API 与行为保持不变。架构细节见 [architecture.md](./architecture.md) 与 ADR-0088。
 
 ### 8.1 端到端验收与性能/稳定性基线
 
@@ -1092,6 +1099,9 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 
 
 23. **M34 智能体运行时与插件生命周期限制**：agent instance/run、registry、中间件链、调度器与 capability registry 默认是进程内状态（仅通过 manager 持久化服务显式落盘 definition snapshot、状态记录、运行事件与检查点）；参考 scheduler 为同步执行，中间件在进程内按序运行；暂停只在 agent loop 的 turn 边界协作式生效，checkpoint 保存消息/turn 与 definition snapshot，不是完整 Lisp/OS 镜像，恢复不会自动重放未决外部副作用；definition snapshot/hash 只校验规范化数据内容，不是密码学签名，也不沙箱化任意 Lisp 定义；插件 bundle/兼容性检查基于 manifest/ASDF 元数据，不提供远程仓库/签名校验，迁移回调是受信任的进程内 Lisp 代码；capability 提供者是进程内版本兼容注册表，没有远程发现、跨进程注册表或分布式调度。
+
+
+24. **M35 编排/工作流限制**：编排 runtime 注册表、历史、消息 router、活跃调度工作线程及内存任务/事件状态默认是进程内状态（持久化依赖调用方提供的 session log/handle 扩展事件），没有分布式调度、编排级跨进程 lease 或外部消息 broker；并行调度/工作流波次在平台支持线程时使用进程内线程，否则顺序执行，结果按定义/就绪顺序收集，但并行回调的完成/事件顺序不做全局同步；预算只统计显式扣除的编排资源（`:turns`/`:tool-calls`/`:tokens`），不是实际 provider token 账单；workflow version/activity hash 覆盖规范化结构定义及 callable 是否存在，不覆盖函数体；补偿、条件、handler、重试谓词、审批 hook 均为受信任进程内 Lisp 回调；handoff/supervisor 状态仅在提供 log/handle 时持久化，restore 时之前 running 的子任务会视为 cancelled，审批/信号事件采用 append-only 且以最新决策/载荷为准。
 
 ## 10. 相关文档
 

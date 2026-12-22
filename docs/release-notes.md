@@ -1,5 +1,54 @@
 # Release Notes
 
+## 0.1.0 — Orchestration and workflow core decomposition (M35)
+
+### Highlights
+
+- **Decomposed orchestration core:** explicit modules for hierarchical
+  `<orchestration-budget>` resources/deadlines (`budget.lisp`), versioned
+  immutable `<agent-descriptor>` registry/discovery (`agent-registry.lisp`),
+  typed orchestration messages and publish/subscribe `<message-router>`
+  (`message.lisp`), delegation contexts and `<handoff-request>` state machine/
+  projection (`handoff.lisp`), priority/FIFO bounded-concurrency task
+  scheduling (`scheduler.lisp`), durable delegation `<supervisor>` with depth
+  limits/cancellation propagation/restore (`supervisor.lisp`), and a
+  `<orchestration-coordinator>` tying tasks, descriptors, handoffs, scheduler,
+  supervisor, budgets, and messages together (`coordinator.lisp`).
+- **Budgets, delegation, and cancellation:** hierarchical budgets propagate
+  usage to ancestors, inherit the strictest deadline, reject over-limit charges
+  without mutating usage, and expose snapshots. Delegation/handoff depth limits
+  signal `delegation-depth-exceeded`; task cancellation propagates transitively
+  through task dependencies and handoffs; coordinator/supervisor cancellation
+  cancels tokens, children, tasks, and handoffs; durable supervisor events
+  project and restore state.
+- **Versioned workflow graphs:** immutable `<workflow-activity>` DAGs and
+  `<workflow-version>` definitions with content hashes, cycle validation,
+  multi-version registry, and pinning support `:agent`, `:handler`, `:timer`,
+  `:signal`, and `:approval` activities. Execution supports branch conditions
+  and skip propagation, optional bounded parallel waves, retries/retry
+  predicates/delays, platform timeouts, output parsers, reverse-order
+  compensation on failure/cancellation/denial/budget exhaustion, and durable
+  approvals/signals/timers. Runs project from `:workflow-version` extension
+  events, resume after waits/failures, and reject definition version/hash
+  mismatches on resume.
+- **Module/tool decomposition:** durable orchestration projections moved to
+  `projection.lisp`; M23 model tool wrappers split into focused
+  `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
+  `product-workflow-tools.lisp`, `product-job-task-tools.lisp`, and a small
+  combined `product-tools.lisp`. Existing sequential `<workflow>` and M23
+  product tool APIs remain compatible.
+- **Tests/docs:** new `:lisp-harness.m35` suite (339 checks) and M35
+  architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
+  user-guide/README docs updated with boundaries and limitations.
+
+### Verification (M35)
+
+`./scripts/check.sh` passes with zero compiler warnings, 8647 FiveAM checks
+(8645 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 56
+relative links), benchmark/stability, coverage (~66.7%), and reproducible
+release smoke checks.
+
 ## 0.1.0 — Agent runtime and plugin lifecycle completion (M34)
 
 ### Highlights

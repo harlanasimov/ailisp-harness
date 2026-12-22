@@ -378,3 +378,98 @@
                          "RUNTIME-CAPABILITY-RESOLVE" "MAKE-RUNTIME-CAPABILITY-PLUGIN"
                          "RUNTIME-AGENT-MANAGER" "RUNTIME-CAPABILITY-REGISTRY"))
     (is (symbolp (find-symbol symbol-name :lisp-harness.runtime)))))
+
+(test m35-orchestration-runtime-and-workflow-boundaries
+  (let ((orchestration-deps (%direct-system-dependencies "lisp-harness/orchestration")))
+    (dolist (required '("lisp-harness" "lisp-harness/platform" "lisp-harness/tools"
+                        "lisp-harness/llm" "lisp-harness/agent"
+                        "lisp-harness/session"))
+      (is (member required orchestration-deps :test #'string=)))
+    (dolist (forbidden '("lisp-harness/runtime" "lisp-harness/control"
+                         "lisp-harness/services" "lisp-harness/management"
+                         "lisp-harness/providers" "lisp-harness/integrations"
+                         "lisp-harness/cli" "lisp-harness/persistence"
+                         "lisp-harness/execution" "lisp-harness/security"))
+      (is (not (member forbidden orchestration-deps :test #'string=)))))
+  (let ((modules
+          '("src/orchestration/budget.lisp"
+            "src/orchestration/agent-registry.lisp"
+            "src/orchestration/message.lisp"
+            "src/orchestration/scheduler.lisp"
+            "src/orchestration/handoff.lisp"
+            "src/orchestration/supervisor.lisp"
+            "src/orchestration/workflow-version-definition.lisp"
+            "src/orchestration/workflow-version-events.lisp"
+            "src/orchestration/workflow-version-activity.lisp"
+            "src/orchestration/workflow-version-run.lisp"
+            "src/orchestration/coordinator.lisp"
+            "src/orchestration/projection.lisp"
+            "src/orchestration/product-planning-tools.lisp"
+            "src/orchestration/product-subagent-tools.lisp"
+            "src/orchestration/product-workflow-tools.lisp"
+            "src/orchestration/product-job-task-tools.lisp")))
+    (dolist (path modules)
+      (is (probe-file (merge-pathnames path
+                                       (asdf:system-source-directory "lisp-harness")))
+          "missing decomposed orchestration module ~A" path)
+      (is (<= (%m29-file-line-count path) 1000)
+          "orchestration module ~A remains oversized" path)))
+  (let ((runtime-source (%m29-read-file "src/orchestration/product-runtime.lisp"))
+        (tools-source (%m29-read-file "src/orchestration/product-tools.lisp"))
+        (budget-source (%m29-read-file "src/orchestration/budget.lisp"))
+        (descriptor-source (%m29-read-file "src/orchestration/agent-registry.lisp"))
+        (message-source (%m29-read-file "src/orchestration/message.lisp"))
+        (handoff-source (%m29-read-file "src/orchestration/handoff.lisp"))
+        (scheduler-source (%m29-read-file "src/orchestration/scheduler.lisp"))
+        (supervisor-source (%m29-read-file "src/orchestration/supervisor.lisp"))
+        (wv-definition (%m29-read-file "src/orchestration/workflow-version-definition.lisp"))
+        (wv-events (%m29-read-file "src/orchestration/workflow-version-events.lisp"))
+        (wv-activity (%m29-read-file "src/orchestration/workflow-version-activity.lisp"))
+        (wv-run (%m29-read-file "src/orchestration/workflow-version-run.lisp"))
+        (coordinator-source (%m29-read-file "src/orchestration/coordinator.lisp"))
+        (projection-source (%m29-read-file "src/orchestration/projection.lisp")))
+    (is (not (search "defun project-jobs" runtime-source)))
+    (is (not (search "defun project-subagents" runtime-source)))
+    (is (not (search "defun project-orchestration-state" runtime-source)))
+    (is (<= (%m29-file-line-count "src/orchestration/product-tools.lisp") 300))
+    (is (search "orchestration-register-tools" tools-source))
+    (is (search "charge-budget" budget-source))
+    (is (search "%with-budget-chain-locks" budget-source))
+    (is (search "discover-agent-descriptors" descriptor-source))
+    (is (search "message-router-publish" message-source))
+    (is (search "request-handoff" handoff-source))
+    (is (search "delegation-depth-exceeded" handoff-source))
+    (is (search "scheduler-run-task-graph" scheduler-source))
+    (is (search "scheduler-run-wave" scheduler-source))
+    (is (search "supervisor-cancel" supervisor-source))
+    (is (search "project-supervisors" supervisor-source))
+    (is (search "restore-supervisor" supervisor-source))
+    (is (search "workflow-activity-cycle" wv-definition))
+    (is (search "workflow-version-pin" wv-definition))
+    (is (search "workflow-version-decide" wv-events))
+    (is (search "project-workflow-version-runs" wv-events))
+    (is (search "call-with-platform-timeout" wv-activity))
+    (is (search ":activity-retry" wv-activity))
+    (is (search "compensation-finished" wv-run))
+    (is (search "workflow-version-mismatch" wv-run))
+    (is (search "resume-workflow-version" wv-run))
+    (is (search "coordinator-dispatch-task" coordinator-source))
+    (is (search "coordinator-cancel-task" coordinator-source))
+    (is (search "project-supervisors" projection-source))
+    (is (search "project-workflow-version-runs" projection-source)))
+  (dolist (symbol-name '("MAKE-ORCHESTRATION-BUDGET" "CHARGE-BUDGET" "BUDGET-REMAINING"
+                         "MAKE-AGENT-DESCRIPTOR-REGISTRY" "DISCOVER-AGENT-DESCRIPTORS"
+                         "MAKE-MESSAGE-ROUTER" "MESSAGE-ROUTER-PUBLISH"
+                         "MAKE-DELEGATION-CONTEXT" "DELEGATION-CONTEXT-CHILD"
+                         "REQUEST-HANDOFF" "HANDOFF-REQUEST-TRANSITION"
+                         "MAKE-ORCHESTRATION-SCHEDULER" "SCHEDULER-RUN-TASK-GRAPH"
+                         "MAKE-SUPERVISOR" "SUPERVISOR-DELEGATE" "SUPERVISOR-CANCEL"
+                         "PROJECT-SUPERVISORS" "RESTORE-SUPERVISOR"
+                         "MAKE-WORKFLOW-ACTIVITY" "MAKE-WORKFLOW-VERSION"
+                         "MAKE-WORKFLOW-VERSION-REGISTRY" "WORKFLOW-VERSION-PIN"
+                         "RUN-WORKFLOW-VERSION" "RESUME-WORKFLOW-VERSION"
+                         "WORKFLOW-VERSION-DECIDE" "WORKFLOW-VERSION-SIGNAL"
+                         "PROJECT-WORKFLOW-VERSION-RUNS"
+                         "MAKE-ORCHESTRATION-COORDINATOR"
+                         "COORDINATOR-DISPATCH-TASK" "COORDINATOR-CANCEL-TASK"))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.orchestration)))))
