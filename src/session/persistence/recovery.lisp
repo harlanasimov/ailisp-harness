@@ -406,9 +406,9 @@
                      event)
                (remhash (approval-event-tool-call-id event) pending-approvals)))
           (:extension
-           (let ((kind (and (typep event 'extension-event)
+           (let ((kind (and (extension-event-p event)
                             (extension-event-kind event)))
-                 (data (and (typep event 'extension-event)
+                 (data (and (extension-event-p event)
                             (extension-event-data event))))
              (case kind
                (:task

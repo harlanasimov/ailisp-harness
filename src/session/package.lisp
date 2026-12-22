@@ -339,10 +339,15 @@
                 #:instruction-event-supersedes
                 #:instruction-event-metadata
                 #:extension-event
+                #:extension-event-p
                 #:make-extension-event
                 #:extension-event-kind
                 #:extension-event-data
                 #:extension-event-source
+                #:session-replayed-condition
+                #:session-replayed-condition-type-name
+                #:session-replayed-condition-message
+                #:session-replayed-condition-metadata
                 #:session-log
                 #:make-session-log
                 #:session-log-events
@@ -355,6 +360,23 @@
                 #:session-log-conversation
                 #:session-log-recover
                 #:session-log-project-trace)
+  (:import-from #:ailh-agent-codec
+                #:event-codec-error
+                #:event-codec-error-reason
+                #:encode-session-event-form
+                #:decode-session-event-form
+                #:encode-session-log-form
+                #:decode-session-log-form
+                #:encode-message-data
+                #:decode-message-data
+                #:encode-tool-call-data
+                #:decode-tool-call-data
+                #:encode-completion-request-data
+                #:decode-completion-request-data
+                #:encode-completion-response-data
+                #:decode-completion-response-data
+                #:encode-condition-data
+                #:decode-condition-data)
   (:import-from #:ailh-platform
                 #:current-platform
                 #:platform-sync-file
@@ -363,14 +385,8 @@
 )
   (:import-from #:ailh-event-registry
                 #:current-event-registry
-                #:unknown-event-type
-                #:register-event-type
-                #:encode-event-payload
-                #:decode-event-payload
                 #:register-event-handler
-                #:dispatch-event-handlers
-                #:call-event-handler
-                #:event-registry-handlers)
+                #:dispatch-event-handlers)
   (:documentation "Session snapshots, serialization, pluggable stores, and replay.
 
 Sessions are immutable snapshots of an agent's conversation messages and

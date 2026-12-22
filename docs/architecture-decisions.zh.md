@@ -4271,3 +4271,47 @@ R1-01 必须在不导入 agent 或 session 类的前提下暴露共享协议。
   捕获基类条件的现有调用方继续工作。
 - 本任务不改变 session 事件格式、CLI/profile 行为或公开 session/协议兼容性
   表面。
+
+## ADR-0103：所属领域拥有事件 codec，session 保留薄兼容边界
+
+**状态：** 已接受（R1-02）
+
+**上下文：** R1-01 引入了领域无关的 `event-envelope`、descriptor、版本/upcaster
+与注册表 API。Session 事件类已经位于 `ailh-agent`，但其序列化器与 23 个内置
+descriptor 仍位于 `ailh-session`，且 `src/session/persistence/` 直接引用
+`extension-event` 等具体 agent 事件类。这种分裂让 session 序列化器拥有 agent
+事件知识，也使持久化在公开事件协议之外依赖具体事件类。
+
+**决定：**
+
+- 在 `src/agent/codec/` 新增 `ailh-agent-codec` package，作为既有 `ailh-agent`
+  ASDF 系统内的模块。它拥有共享 payload codec（message、content block、tool
+  call/definition、completion payload、stream event、condition）以及全部内置
+  session 事件 encoder/decoder。
+- 通过 `ailh-event-registry` 注册 23 个内置 session 事件 descriptor，并写入
+  `:category :session-event` 与 `:owner :agent` 元数据。
+  `register-session-event-codecs` 接受显式 registry，便于一致性测试及替换/
+  upcaster 场景。既有 payload 形式、键顺序、省略的 `:version 1` 标记、
+  trace/span/correlation 字段与 session-log envelope 在结构上保持完全兼容。
+- 在 `ailh-session` 中继续导出公开的 `encode-session-event`/
+  `decode-session-event` 与 `encode-session-log`/`decode-session-log` 符号，
+  作为薄错误边界把 `event-codec-error` 与解码失败转换为既有
+  `invalid-session-data` 契约。`ailh-session` 从 `ailh-agent` 重新导出
+  `session-replayed-condition` 类，同时保留其公开构造器与拷贝行为。
+- 将共享 message/tool/condition codec 辅助从 `src/session/serialization.lisp`
+  移出，使 session 快照与事件 codec 共享单一实现；session 快照/旧迁移格式不变。
+- 从 `src/session/persistence/package.lisp` 移除具体 agent 事件类导入；持久化
+  使用公开的 `extension-event-p` 谓词以及 accessor/constructor 协议函数。持久化
+  与领域的完整反转仍留给 R2-02。
+- Workflow 与 orchestration 持久事件继续使用已注册的通用 `:extension` 兼容
+  传输；所属领域在 R4/R5 注册类型化的版本化 descriptor。
+
+**后果：**
+
+- 事件 codec 由 agent 领域拥有并通过共享事件协议注册；序列化器与持久化路径不再
+  按具体 agent 事件类分支。
+- Session wire/JSON 兼容的数据形态与公开 session 错误行为保持不变；旧 v1 形式
+  通过 registry 解码，当前 descriptor 版本/upcaster 有测试覆盖。
+- 生产 package 图新增 `ailh-agent-codec`（31 个 package、164 条边、零循环）；
+  R2-02 将移除剩余的 persistence 到 agent 实现导入以及 session 投影/迁移中的
+  具体事件类引用。

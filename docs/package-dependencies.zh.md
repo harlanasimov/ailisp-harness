@@ -19,11 +19,13 @@ package 级依赖基线。检查脚本读取生产源码 `src/**/package.lisp`�
 
 ## R0-02 基线
 
-当前生产 package 初始基线：30 个 package，158 条边，无循环。
+R0-02 初始基线记录了 30 个 package、158 条边、无循环。R1-02 增加所属领域
+`ailh-agent-codec` package 后，当前生产图为 31 个 package、164 条边、无循环。
 
 ```text
-Package dependency graph: 30 packages, 158 edges
+Package dependency graph: 31 packages, 164 edges
   ailh-agent -> ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+  ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-attachments -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-builtins -> ailh-attachments, ailh-config, ailh-context, ailh-execution-adapters, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
@@ -49,7 +51,7 @@ Package dependency graph: 30 packages, 158 edges
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-attachments, ailh-builtins, ailh-config, ailh-context, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-security -> ailh-kernel, ailh-platform
   ailh-services -> ailh-attachments, ailh-config, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-runtime, ailh-session
-  ailh-session -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-tools
+  ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
   ailh-tools -> ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
   ailh-transport -> ailh-json, ailh-kernel, ailh-platform

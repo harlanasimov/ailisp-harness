@@ -12,6 +12,10 @@
    (:file "event")
    (:file "event-governance")
    (:file "log")
+   (:module "codec"
+    :pathname "codec"
+    :serial t
+    :components ((:file "package") (:file "conditions") (:file "payload") (:file "event-codecs")))
    (:file "conversation")
    (:file "trace")
    (:file "controls")

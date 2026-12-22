@@ -59,23 +59,6 @@
                      (session-persistence-error-reason condition))))
   (:documentation "Signaled when a session store fails to read, write, or inspect storage."))
 
-(define-condition session-replayed-condition (error)
-  ((type-name :initarg :type-name
-              :reader session-replayed-condition-type-name)
-   (message :initarg :message
-            :reader session-replayed-condition-message)
-   (metadata :initarg :metadata
-             :initform nil
-             :reader session-replayed-condition-metadata))
-  (:report (lambda (condition stream)
-             (format stream "[~A] ~A"
-                     (session-replayed-condition-type-name condition)
-                     (session-replayed-condition-message condition))))
-  (:documentation "Reconstructed error associated with a replayed trace step.
-
-Serialized conditions retain their original condition type name and report text;
-the original condition object cannot be reconstructed portably."))
-
 (defun make-session-replayed-condition (type-name message &key metadata)
   "Create a SESSION-REPLAYED-CONDITION with TYPE-NAME, MESSAGE, and optional METADATA."
   (unless (and (stringp type-name) (plusp (length type-name)))

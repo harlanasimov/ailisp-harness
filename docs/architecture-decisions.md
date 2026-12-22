@@ -4325,3 +4325,57 @@ protocol without importing agent or session classes.
   condition continue to work.
 - No session event format, CLI/profile behavior, or public session/protocol
   compatibility surface changes in this task.
+
+## ADR-0103: Owner-domain event codecs with a thin session compatibility boundary
+
+**Status:** Accepted (R1-02)
+
+**Context:** R1-01 introduced the domain-neutral `event-envelope`, descriptor,
+version/upcaster, and registry API. Session event classes already lived in
+`ailh-agent`, but their serializers and 23 built-in descriptors lived in
+`ailh-session`, and `src/session/persistence/` directly referenced concrete
+agent event classes such as `extension-event`. This split forced the session
+serializer to own agent event knowledge and made persistence depend on
+concrete event classes in addition to the public event protocol.
+
+**Decision:**
+
+- Add the `ailh-agent-codec` package under `src/agent/codec/` as a module of
+  the existing `ailh-agent` ASDF system. It owns shared payload codecs
+  (messages, content blocks, tool calls/definitions, completion payloads,
+  stream events, conditions) and all built-in session event encoders/decoders.
+- Register the 23 built-in session event descriptors through
+  `ailh-event-registry` with `:category :session-event` and `:owner :agent`
+  metadata. `register-session-event-codecs` accepts an explicit registry for
+  conformance tests and replacement/upcaster scenarios. Existing payload forms,
+  key order, omitted `:version 1` marker, trace/span/correlation fields, and
+  session-log envelope remain byte-structurally compatible.
+- Keep the public `encode-session-event`/`decode-session-event` and
+  `encode-session-log`/`decode-session-log` symbols exported from
+  `ailh-session` as a thin error boundary converting `event-codec-error` and
+  decode failures into the existing `invalid-session-data` contract.
+  `ailh-session` re-exports the `session-replayed-condition` class from
+  `ailh-agent` while retaining its public constructor and copy behavior.
+- Move shared message/tool/condition codec helpers out of
+  `src/session/serialization.lisp` so session snapshots and event codecs use
+  one implementation. Session snapshot/legacy migration formats do not change.
+- Remove concrete agent event class imports from
+  `src/session/persistence/package.lisp`; persistence uses the public
+  `extension-event-p` predicate plus accessor/constructor protocol functions.
+  Full persistence/domain inversion remains R2-02.
+- Workflow and orchestration durable events continue to use the registered
+  generic `:extension` compatibility transport; owning domains register typed
+  versioned descriptors in R4/R5.
+
+**Consequences:**
+
+- Event codecs are owned and registered by the agent domain through the shared
+  event protocol; serializers and persistence paths no longer branch on
+  concrete agent event classes.
+- Session wire/JSON-compatible data shapes and public session error behavior
+  remain unchanged; old v1 forms decode through the registry and current
+  descriptor versions/upcasters are covered by tests.
+- The production package graph gains `ailh-agent-codec` (31 packages, 164
+  edges, zero cycles); R2-02 removes the remaining persistence-to-agent
+  implementation imports and session projection/migration concrete class
+  references.

@@ -28,7 +28,7 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-llm` | `src/llm/` | provider-neutral LLM gateway and concrete providers |
 | `ailh-execution` | `src/execution/` | security manager, capabilities, execution core |
 | `ailh-tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
-| `ailh-agent` | `src/agent/` | agent runtime, hooks, event loop, context governance |
+| `ailh-agent` | `src/agent/` | agent runtime, hooks, event loop, owner-domain event codecs (`codec/`), context governance |
 | `ailh-session` | `src/session/` | sessions, attachments, persistence and recovery |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
 | `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, workflows, subagents |
@@ -70,7 +70,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `persistence` | `src/session/persistence/` (`ailh-persistence`) | Extract to `src/persistence/` in R2; depend on codec/snapshot protocols only |
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay; remove persistence and attachments in R2 |
 | L2 Capability domain | `content` | `src/session/attachments/` (`ailh-attachments`) | Extract shared artifact/attachment contracts in R2 |
-| L2 Capability domain | `agent` | `src/agent/`, `src/agent/context/` (`ailh-agent`, `ailh-context`) | Decouple context via runtime protocols in R1 |
+| L2 Capability domain | `agent` | `src/agent/`, `src/agent/codec/`, `src/agent/context/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`) | Decouple context via runtime protocols in R1; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface; move product glue out in R4 |
 | L2 Capability domain | `workflow` | Currently inside `src/orchestration/` | Extract workflow/planning/durable execution to `src/workflow/` in R4 |
@@ -874,7 +874,8 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-execution` | `src/execution/` | Security Manager and capabilities (`security/`), execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`) |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
 | `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and context governance (`context/`) |
-| `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), and persistence/recovery (`persistence/`) |
+| `ailh-agent-codec` | `src/agent/codec/` | Owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry`; package boundary inside the `ailh-agent` ASDF system |
+| `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), and persistence/recovery (`persistence/`); public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
 | `ailh-orchestration` | `src/orchestration/` | Skill catalog, durable task graphs, scheduling, handoffs, supervisors, role groups, blackboards, coordination, workflows, and subagents |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP client/manager, and guarded integration tools |
@@ -1076,18 +1077,33 @@ Load order inside `ailh-agent` is serial:
 5. `log.lisp` — `session-log`, append/freeze/validation, registered
    model-message projection handlers and runner, recovery, and conversation
    projection.
-6. `conversation.lisp` — `conversation` (standalone or event-backed).
-7. `trace.lisp` — steps, event-to-trace projection, `agent-trace-log`, log replay.
-8. `controls.lisp` — platform cancellation-token re-exports and inbox queues
+6. `codec/` — `ailh-agent-codec`: shared payload codecs, registered built-in
+   session event encoders/decoders, version/upcaster wiring, and session-log
+   forms compatible with the existing wire format.
+7. `conversation.lisp` — `conversation` (standalone or event-backed).
+8. `trace.lisp` — steps, event-to-trace projection, `agent-trace-log`, log replay.
+9. `controls.lisp` — platform cancellation-token re-exports and inbox queues
    over platform locks.
-9. `hooks.lisp` — `agent-hook-set` and callback validation.
-10. `context-controller.lisp` — context controller class seam and generic functions.
-11. `agent.lisp` — `agent`, `make-agent`, control helpers, `agent-run-result`.
-12. `state.lisp` — explicit `agent-run-state` phases and transitions.
-13. `loop-steps.lisp` — state/event helpers, retry/permission/tool-outcome
+10. `hooks.lisp` — `agent-hook-set` and callback validation.
+11. `context-controller.lisp` — context controller class seam and generic functions.
+12. `agent.lisp` — `agent`, `make-agent`, control helpers, `agent-run-result`.
+13. `state.lisp` — explicit `agent-run-state` phases and transitions.
+14. `loop-steps.lisp` — state/event helpers, retry/permission/tool-outcome
     handling, model/stream request steps, tool-step execution and parallel
     batches.
-14. `loop.lisp` — steer/followup draining, turn orchestration, and `run-agent`.
+15. `loop.lisp` — steer/followup draining, turn orchestration, and `run-agent`.
+
+Load order inside `ailh-agent-codec` (`src/agent/codec/`) is serial:
+
+1. `package.lisp` — imports agent event classes, LLM/tool payload types, and
+   event registry APIs; exports codec errors, shared payload codecs, and
+   descriptor-backed session event/log forms.
+2. `conditions.lisp` — `event-codec-error`.
+3. `payload.lisp` — shared message/content-block/tool/completion/stream/condition
+   encoders and decoders used by session snapshots and event codecs.
+4. `event-codecs.lisp` — 23 session event encoders/decoders,
+   `register-session-event-codecs`, version/upcaster-aware forms, and session-log
+   codecs; registers built-in descriptors in `ailh-event-registry` at load.
 
 Load order inside `ailh-session` is serial:
 
@@ -1095,9 +1111,11 @@ Load order inside `ailh-session` is serial:
 2. `conditions.lisp` — session/store/handle/migration/query/condition conditions.
 3. `model.lisp` — `session`, id/metadata validation, accessors.
 4. `checksum.lisp` — canonical S-expression printing and checksum helpers.
-5. `serialization.lisp` — safe S-expression encoding and decoding.
-6. `event-serialization.lisp` — registered built-in session event descriptors
-   (encoders/decoders), envelope version compatibility, and session-log codecs.
+5. `serialization.lisp` — legacy snapshot S-expression encoding/decoding over
+   shared `ailh-agent-codec` payload codecs.
+6. `event-serialization.lisp` — public session error boundary over
+   `ailh-agent-codec` event/log forms, preserving `invalid-session-data`
+   semantics and the existing wire format.
 7. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
 8. `store.lisp` — store generics, memory/file stores, context helpers.
 9. `migration.lisp` — storage format versions, `session-generation`, migration.
@@ -1333,7 +1351,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, model gateway middleware/stream/API, retry/errors, fake/recorded/replay providers |
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
 | `ailh-agent` | Conversation, session and context-governance events/logs, registered projections, scoped agent configuration, bounded loop, step trace |
-| `ailh-session` | Session snapshots, descriptor-backed event serialization/upcasting, context-resolved stores, registered projections, replay/inspection |
+| `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
+| `ailh-session` | Session snapshots, context-resolved stores, registered projections, replay/inspection; public session error boundary over descriptor-backed event serialization/upcasting |
 | `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
 | `ailh-context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
@@ -2453,7 +2472,9 @@ validation before rejecting later appends with `session-log-frozen`.
 - `encode-session-event`/`decode-session-event` and
   `encode-session-log`/`decode-session-log` in `ailh-session` provide
   safe S-expression round trips for all runtime and context events; decoded
-  conditions become `session-replayed-condition` metadata.
+  conditions become `session-replayed-condition` metadata. The registered
+  descriptors and codecs live in `ailh-agent-codec` (`src/agent/codec/`);
+  session keeps the public error boundary and compatibility surface.
 - `session-log-compaction-state` derives compaction count, active summary, and
   pruned tool-result count from compaction events (or preserves explicit
   `:compaction-state` metadata for compatibility).

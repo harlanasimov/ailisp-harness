@@ -37,16 +37,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 from the current production tree:
+Captured for R0-05 and refreshed after R1-01/R1-02 from the current production
+tree:
 
 | Metric | Baseline |
 | --- | --- |
-| Production packages | 30 |
-| Package dependency edges | 158 |
+| Production packages | 31 |
+| Package dependency edges | 164 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5176 |
-| Production Lisp source files | 308 |
-| Production Lisp source lines | 97668 |
+| Total exported symbols | 5227 |
+| Production Lisp source files | 313 |
+| Production Lisp source lines | 98370 |
 
 ## 3. Per-package export counts
 
@@ -60,7 +61,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-kernel` | 392 |
 | `ailh-execution-core` | 337 |
 | `ailh-persistence` | 318 |
-| `ailh-agent` | 282 |
+| `ailh-agent` | 287 |
 | `ailh-tools` | 249 |
 | `ailh-control` | 216 |
 | `ailh-integrations` | 175 |
@@ -80,11 +81,12 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-config` | 67 |
 | `ailh-management` | 53 |
 | `ailh-attachments` | 50 |
-| `ailh-event-registry` | 43 |
+| `ailh-event-registry` | 64 |
 | `ailh-builtins` | 42 |
 | `ailh-json` | 39 |
 | `ailh-observability` | 38 |
 | `ailh-ir` | 32 |
+| `ailh-agent-codec` | 25 |
 
 The largest export surfaces are the primary refactoring targets:
 `ailh-orchestration` (to split into orchestration/workflow/skills and reduce its
@@ -122,7 +124,7 @@ split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **30 packages, 158 edges, and 0 cycles**. R0-03
+The package dependency graph has **31 packages, 164 edges, and 0 cycles**. R0-03
 forbidden-dependency rules currently have **0 unlisted violations** and **2
 explicit temporary exceptions**:
 

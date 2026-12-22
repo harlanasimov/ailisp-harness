@@ -21,12 +21,14 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ## R0-02 baseline
 
-Initial baseline captured from the current production packages: 30 packages,
-158 edges, no cycles.
+The R0-02 initial baseline captured 30 packages, 158 edges, and no cycles.
+After R1-02 added the owner-domain `ailh-agent-codec` package, the current
+production graph has 31 packages, 164 edges, and no cycles.
 
 ```text
-Package dependency graph: 30 packages, 158 edges
+Package dependency graph: 31 packages, 164 edges
   ailh-agent -> ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+  ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-attachments -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-builtins -> ailh-attachments, ailh-config, ailh-context, ailh-execution-adapters, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
@@ -52,7 +54,7 @@ Package dependency graph: 30 packages, 158 edges
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-attachments, ailh-builtins, ailh-config, ailh-context, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-security -> ailh-kernel, ailh-platform
   ailh-services -> ailh-attachments, ailh-config, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-runtime, ailh-session
-  ailh-session -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-tools
+  ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
   ailh-tools -> ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
   ailh-transport -> ailh-json, ailh-kernel, ailh-platform

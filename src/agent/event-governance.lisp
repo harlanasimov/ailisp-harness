@@ -301,6 +301,10 @@ projections without coupling the agent log to domain classes."))
           (slot-value event 'source)
           (if (stringp source) (copy-seq source) source))))
 
+(defun extension-event-p (event)
+  "Return true when EVENT is an EXTENSION-EVENT."
+  (typep event 'extension-event))
+
 (defun extension-event-data (event)
   "Return a fresh copy of EVENT's safe data datum."
   (check-type event extension-event)

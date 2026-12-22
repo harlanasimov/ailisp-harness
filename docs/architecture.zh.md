@@ -27,7 +27,7 @@ AILisp Harness 是由内聚的 ASDF system 组成的单一产品。系统名、�
 | `ailh-llm` | `src/llm/` | 与提供方无关的 LLM 网关和具体 provider |
 | `ailh-execution` | `src/execution/` | 安全管理器、能力、执行核心 |
 | `ailh-tools` | `src/tools/` | 工具契约、受保护执行管线和执行适配器 |
-| `ailh-agent` | `src/agent/` | Agent 运行时、hook、事件循环和上下文治理 |
+| `ailh-agent` | `src/agent/` | Agent 运行时、hook、事件循环、所属领域事件 codec（`codec/`）和上下文治理 |
 | `ailh-session` | `src/session/` | 会话、附件、持久化和恢复 |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent 定义、生命周期和调度 |
 | `ailh-orchestration` | `src/orchestration/` | 任务、协作、handoff、workflow 和 subagent |
@@ -66,7 +66,7 @@ ADR-0101。
 | L2 能力域 | `persistence` | `src/session/persistence/`（`ailh-persistence`） | R2 抽到 `src/persistence/`；只依赖 codec/snapshot 协议 |
 | L2 能力域 | `session` | `src/session/`（`ailh-session`） | 保留 session 模型/日志/投影/replay；R2 移除持久化与附件实现 |
 | L2 能力域 | `content` | `src/session/attachments/`（`ailh-attachments`） | R2 抽出共享 artifact/attachment 契约 |
-| L2 能力域 | `agent` | `src/agent/`、`src/agent/context/`（`ailh-agent`、`ailh-context`） | R1 通过运行时协议解耦 context |
+| L2 能力域 | `agent` | `src/agent/`、`src/agent/codec/`、`src/agent/context/`（`ailh-agent`、`ailh-agent-codec`、`ailh-context`） | R1 通过运行时协议解耦 context；所属领域事件/payload codec 保留在 agent |
 | L2 能力域 | `agent-lifecycle` | `src/agent-lifecycle/`（`ailh-agent-lifecycle`） | 保留定义/实例/运行生命周期与调度 |
 | L2 能力域 | `orchestration` | `src/orchestration/`（`ailh-orchestration`） | 精简为协调/任务核心；R4 移出产品胶水 |
 | L2 能力域 | `workflow` | 当前位于 `src/orchestration/` 内 | R4 抽到 `src/workflow/`，包含 workflow/planning/持久化执行 |
@@ -850,7 +850,8 @@ M25.3 在现有工具管道上添加了高级执行服务：
 | `ailh-execution` | `src/execution/` | 安全管理器与能力（`security/`）、执行后端协议、profile、用量账本、隔离/配额计划、容器/远程边界（`execution-core/`） |
 | `ailh-tools` | `src/tools/` | 工具契约、权限、审批、sandbox 策略/后端、受保护执行管线，以及执行适配器（`execution-adapters/`） |
 | `ailh-agent` | `src/agent/` | 事件溯源 Agent 运行时、hooks、controls、turn/step 状态机、trace 和上下文治理（`context/`） |
-| `ailh-session` | `src/session/` | 会话快照、存储、持久句柄/后端、迁移、投影、回放、附件（`attachments/`）和持久化/恢复（`persistence/`） |
+| `ailh-agent-codec` | `src/agent/codec/` | 所属领域共享 payload codec 以及注册到 `ailh-event-registry` 的 descriptor 驱动 session 事件/日志 codec；位于 `ailh-agent` ASDF 系统内的 package 边界 |
+| `ailh-session` | `src/session/` | 会话快照、存储、持久句柄/后端、迁移、投影、回放、附件（`attachments/`）和持久化/恢复（`persistence/`）；基于已注册事件 codec 的公开 session 错误边界 |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent 定义/实例/运行生命周期、注册表、中间件、调度器、管理器和检查点恢复 |
 | `ailh-orchestration` | `src/orchestration/` | 技能目录、持久任务图、调度、handoff、supervisor、角色分组、blackboard、协作、工作流和子代理 |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP 客户端与管理器、LSP 客户端/管理器，以及受保护的集成工具 |
@@ -1043,18 +1044,32 @@ M25.3 在现有工具管道上添加了高级执行服务：
 5. `log.lisp` — `session-log`，追加/冻结/验证，注册
    模型消息投影处理程序和运行程序、恢复和对话
    投影。
-6. `conversation.lisp` — `conversation`（独立或事件支持）。
-7. `trace.lisp` — 步骤、事件到轨迹投影、`agent-trace-log`、日志重放。
-8. `controls.lisp` — 平台取消令牌重新导出和收件箱队列
+6. `codec/` — `ailh-agent-codec`：共享 payload codec、已注册的内置 session
+   事件编码器/解码器、版本/upcaster 接线，以及与现有 wire 格式兼容的
+   session-log 形式。
+7. `conversation.lisp` — `conversation`（独立或事件支持）。
+8. `trace.lisp` — 步骤、事件到轨迹投影、`agent-trace-log`、日志重放。
+9. `controls.lisp` — 平台取消令牌重新导出和收件箱队列
    超过平台锁。
-9. `hooks.lisp` — `agent-hook-set` 和回调验证。
-10. `context-controller.lisp` — 上下文控制器类接缝和泛型函数。
-11. `agent.lisp` — `agent`、`make-agent`、控制助手、`agent-run-result`。
-12. `state.lisp` — 明确的`agent-run-state`阶段和过渡。
-13. `loop-steps.lisp` — 状态/事件助手，重试/权限/工具结果
+10. `hooks.lisp` — `agent-hook-set` 和回调验证。
+11. `context-controller.lisp` — 上下文控制器类接缝和泛型函数。
+12. `agent.lisp` — `agent`、`make-agent`、控制助手、`agent-run-result`。
+13. `state.lisp` — 明确的`agent-run-state`阶段和过渡。
+14. `loop-steps.lisp` — 状态/事件助手，重试/权限/工具结果
     处理、模型/流请求步骤、工具步骤执行和并行
     批次。
-14. `loop.lisp` — 引导/后续排水、轮流编排和 `run-agent`。
+15. `loop.lisp` — 引导/后续排水、轮流编排和 `run-agent`。
+
+`ailh-agent-codec`（`src/agent/codec/`）内的加载顺序是串行的：
+
+1. `package.lisp` — 导入 agent 事件类、LLM/tool payload 类型与事件注册表 API；
+   导出 codec 条件、共享 payload codec 以及 descriptor 驱动的 session 事件/日志形式。
+2. `conditions.lisp` — `event-codec-error`。
+3. `payload.lisp` — session 快照与事件 codec 共用的 message/content block/tool/
+   completion/stream/condition 编码器与解码器。
+4. `event-codecs.lisp` — 23 个 session 事件编码器/解码器、
+   `register-session-event-codecs`、支持版本/upcaster 的形式与 session-log
+   codec；加载时向 `ailh-event-registry` 注册内置 descriptor。
 
 `ailh-session`内的加载顺序是串行的：
 
@@ -1062,9 +1077,10 @@ M25.3 在现有工具管道上添加了高级执行服务：
 2. `conditions.lisp` — 会话/存储/处理/迁移/查询/条件条件。
 3. `model.lisp` — `session`，id/元数据验证，访问器。
 4. `checksum.lisp` — 规范的 S 表达式打印和校验和助手。
-5. `serialization.lisp` — 安全的 S 表达式编码和解码。
-6. `event-serialization.lisp` — 注册的内置会话事件描述符
-   （编码器/解码器）、信封版本兼容性和会话日志编解码器。
+5. `serialization.lisp` — 基于共享 `ailh-agent-codec` payload codec 的旧快照
+   S 表达式编码/解码。
+6. `event-serialization.lisp` — 基于 `ailh-agent-codec` 事件/日志形式的公开
+   session 错误边界，保持 `invalid-session-data` 语义与现有 wire 格式。
 7. `replay.lisp` — 代理快照、重播、摘要、描述。
 8. `store.lisp` — 存储泛型、内存/文件存储、上下文助手。
 9. `migration.lisp`——存储格式版本，`session-generation`，迁移。
@@ -1295,7 +1311,8 @@ Emacs Lisp 接口位于 ASDF 外部的 `emacs/ailisp-harness.el` 中
 | `ailh-llm` | LLM 模型/内容块、v2 流事件/汇编器/累加器/适配器、范围感知提供程序协议/注册表、模型网关中间件/流/API、重试/错误、伪造/记录/重播提供程序 |
 | `ailh-llm-providers` |具体的 DeepSeek/OpenAI 兼容 HTTP/SSE 适配器、提供商配置/工厂、功能、诊断；重新导出共享 JSON/传输兼容性符号 |
 | `ailh-agent` |对话、会话与上下文治理事件/日志、注册投影、范围代理配置、有界循环、步骤跟踪 |
-| `ailh-session` |会话快照、描述符支持的事件序列化/向上转换、上下文解析存储、注册投影、重播/检查 |
+| `ailh-agent-codec` |所属领域 payload codec 与 descriptor 驱动的 session 事件 codec；向 `ailh-event-registry` 注册内置 descriptor、upcaster 和兼容形式 |
+| `ailh-session` |会话快照、上下文解析存储、注册投影、重播/检查；基于已注册事件序列化/升级的公开 session 错误边界 |
 | `ailh-orchestration` |分层技能目录/惰性加载器、持久任务 DAG、规划/作业、持久可恢复工作流程、范围感知技能注册表、隔离和托管/分叉子代理 |
 | `ailh-context` |提示部分/范围感知注册表、工作区说明、令牌预算、压缩、工件/溢出、上下文调控器 |
 | `ailh-builtins` |内置工具定义/处理程序、共享 HTTP 传输上的 Web 配置/策略、目录注册和权限 |
@@ -2402,7 +2419,9 @@ environment timeout)`：
 - `encode-session-event`/`decode-session-event` 和
   `ailh-session` 提供`encode-session-log`/`decode-session-log`
 所有运行时和上下文事件的安全 S 表达式往返；已解码
-  条件成为`session-replayed-condition`元数据。
+  条件成为`session-replayed-condition`元数据。已注册 descriptor 与 codec
+  位于 `ailh-agent-codec`（`src/agent/codec/`）；session 保留公开错误边界和
+  兼容性表面。
 - `session-log-compaction-state` 导出压缩计数、活动摘要，以及
   从压缩事件中修剪工具结果计数（或保留显式
   `:compaction-state` 元数据以实现兼容性）。

@@ -72,3 +72,20 @@
              (format stream "Session log is frozen; cannot ~A."
                      (session-log-frozen-operation condition))))
   (:documentation "Signaled when mutation is attempted on a frozen session log."))
+
+(define-condition session-replayed-condition (error)
+  ((type-name :initarg :type-name
+              :reader session-replayed-condition-type-name)
+   (message :initarg :message
+            :reader session-replayed-condition-message)
+   (metadata :initarg :metadata
+             :initform nil
+             :reader session-replayed-condition-metadata))
+  (:report (lambda (condition stream)
+             (format stream "[~A] ~A"
+                     (session-replayed-condition-type-name condition)
+                     (session-replayed-condition-message condition))))
+  (:documentation "Reconstructed error associated with a replayed event or trace step.
+
+Serialized conditions retain their original condition type name and report text;
+the original condition object cannot be reconstructed portably."))

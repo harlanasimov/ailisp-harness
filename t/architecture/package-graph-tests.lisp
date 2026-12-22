@@ -73,7 +73,7 @@
   '((:kernel "ailh-kernel" "ailh-platform")
     (:foundation "ailh-config" "ailh-event-registry" "ailh-ir"
                  "ailh-json" "ailh-telemetry" "ailh-transport")
-    (:capability "ailh-agent" "ailh-agent-lifecycle" "ailh-attachments"
+    (:capability "ailh-agent" "ailh-agent-codec" "ailh-agent-lifecycle" "ailh-attachments"
                  "ailh-builtins" "ailh-context" "ailh-execution-adapters"
                  "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"

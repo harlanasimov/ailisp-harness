@@ -186,6 +186,8 @@ SBCL 专属 API 只允许出现在两个适配器实现文件中：
   （`*control-host*`、`*control-plane*`、`*current-platform*`、
   `*runtime-adapter*`、`*socket-adapter*`）。事件注册表和遥测原始特殊变量
   应通过对应 `with-...` 宏绑定。
+- 领域拥有的 event/payload codec 通过 `ailh-event-registry` 注册 descriptor；
+  session 错误/序列化包装层与持久化适配器不得导入或按具体 agent 事件类分支。
 - 源码文件保持在 1000 行以内，package 定义保持在 600 行以内；拆出的同 package
   伴随文件按依赖顺序登记到所属 `.asd`。
 - 测试与 benchmark package 使用 `(:use #:cl)` 加显式 `:import-from`，不要再把
@@ -204,7 +206,7 @@ SBCL 专属 API 只允许出现在两个适配器实现文件中：
 | LLM 网关、流式、路由和 provider | `src/llm/`（`ailh-llm`） |
 | Security、policy、capability、execution core | `src/execution/`（`ailh-execution`） |
 | 工具定义、受保护执行管线和执行适配器 | `src/tools/`（`ailh-tools`） |
-| Agent loop、事件和上下文治理 | `src/agent/`（`ailh-agent`） |
+| Agent loop、事件、事件 codec 和上下文治理 | `src/agent/`（`ailh-agent`、`ailh-agent-codec`） |
 | Session、附件和持久化/恢复 | `src/session/`（`ailh-session`） |
 | Agent 定义、生命周期和调度 | `src/agent-lifecycle/`（`ailh-agent-lifecycle`） |
 | 编排、任务、workflow 和 subagent | `src/orchestration/`（`ailh-orchestration`） |

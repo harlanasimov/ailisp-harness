@@ -27,29 +27,16 @@
                 #:session-handle-read-events)
   (:import-from #:ailh-agent
                 #:session-event-type
-                #:session-event
-                #:extension-event
+                #:extension-event-p
                 #:make-extension-event
                 #:extension-event-kind
                 #:extension-event-data
                 #:extension-event-source
-                #:approval-event
                 #:approval-event-tool-call-id
                 #:approval-event-tool-id
                 #:approval-event-phase
-                #:approval-event-approved-p
-                #:approval-event-reason
-                #:tool-intent-event
                 #:tool-intent-event-tool-call-id
-                #:tool-intent-event-tool-id
-                #:tool-intent-event-arguments
-                #:tool-intent-event-side-effect-p
-                #:tool-result-event
                 #:tool-result-event-tool-call-id
-                #:turn-start-event
-                #:turn-end-event
-                #:step-start-event
-                #:step-end-event
                 #:session-event-turn
                 #:session-event-step)
   (:documentation "Persistence protocol: state/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, runtime leases, and startup recovery.")

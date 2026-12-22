@@ -316,10 +316,16 @@
    #:instruction-event-supersedes
    #:instruction-event-metadata
    #:extension-event
+   #:extension-event-p
    #:make-extension-event
    #:extension-event-kind
    #:extension-event-data
    #:extension-event-source
+   ;; Replayed condition shared with event codecs
+   #:session-replayed-condition
+   #:session-replayed-condition-type-name
+   #:session-replayed-condition-message
+   #:session-replayed-condition-metadata
    ;; Session log and projections
    #:session-log
    #:make-session-log

@@ -893,3 +893,86 @@
       (decode-session-event
        (list :session-event :sequence 1 :turn 1 :step 1 :type :closer
              :payload (list :turn-start))))))
+
+(test session-event-codecs-register-through-protocol-and-versioning
+  (let ((registry (current-event-registry)))
+    (dolist (type '(:message :turn-start :turn-end :step-start :step-end
+                    :tool-schema-snapshot :assistant-attempt-start
+                    :assistant-attempt-end :assistant-stream :tool-call
+                    :permission :approval :tool-intent :tool-result :retry
+                    :interruption :closer :tool-guard :sandbox
+                    :compaction :artifact :instruction :extension))
+      (let ((descriptor (find-event-descriptor registry type)))
+        (is (typep descriptor 'event-descriptor))
+        (is (= 1 (event-descriptor-version descriptor)))
+        (is (eq :session-event
+                (getf (event-descriptor-metadata descriptor) :category)))
+        (is (eq :agent
+                (getf (event-descriptor-metadata descriptor) :owner))))))
+  (let* ((registry (ailh-event-registry:make-event-registry))
+         (upcast-count 0))
+    (is (eq registry
+            (ailh-agent-codec:register-session-event-codecs registry)))
+    (is (= 23 (event-registry-descriptor-count registry)))
+    (let* ((base (find-event-descriptor registry :turn-start))
+           (encoder (event-descriptor-encoder base))
+           (decoder (event-descriptor-decoder base)))
+      (register-event-type registry
+                           :type :turn-start
+                           :version 2
+                           :class-name 'turn-start-event
+                           :encoder encoder
+                           :decoder decoder
+                           :upcasters
+                           (list (cons 1
+                                       (lambda (payload)
+                                         (incf upcast-count)
+                                         payload)))
+                           :replace t)
+      (let ((legacy
+              (list :session-event
+                    :sequence 1
+                    :turn 1
+                    :step nil
+                    :type :turn-start
+                    :payload (list :turn-start))))
+        (let ((decoded (decode-session-event legacy :registry registry)))
+          (is (= 1 upcast-count))
+          (is (typep decoded 'turn-start-event))
+          (is (= 1 (session-event-sequence decoded)))
+          (is (= 1 (session-event-turn decoded)))))
+      (let* ((event (make-turn-start-event :turn 2 :sequence 2))
+             (encoded (encode-session-event event :registry registry))
+             (decoded (decode-session-event encoded :registry registry)))
+        (is (= 2 (getf (rest encoded) :version)))
+        (is (typep decoded 'turn-start-event))
+        (is (= 2 (session-event-sequence decoded)))
+        (is (= 2 (session-event-turn decoded)))
+        (is (= 1 upcast-count))))))
+
+(test session-event-datum-and-json-compatibility
+  (let* ((event (make-message-event :message (make-user-message "hello")
+                                    :delivery :normal :turn 1 :sequence 1))
+         (encoded (encode-session-event event)))
+    (is (equal '(:session-event
+                 :sequence 1
+                 :turn 1
+                 :step nil
+                 :type :message
+                 :payload
+                 (:message
+                  :message
+                  (:message :role :user :content "hello"
+                            :tool-calls nil :tool-call-id nil :tool-name nil)
+                  :delivery :normal))
+               encoded))
+    (let ((json (lisp-value-to-json encoded)))
+      (is (json-array-p json))
+      (is (string= "session-event"
+                   (first (json-array-items json))))
+      (is (string= "sequence"
+                   (second (json-array-items json))))))
+  (signals invalid-session-data
+    (decode-session-event
+     (list :session-event :sequence 1 :turn 1 :step nil
+           :type :closer :payload (list :turn-start)))))

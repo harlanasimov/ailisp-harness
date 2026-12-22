@@ -34,16 +34,16 @@
 
 ## 2. 基线摘要
 
-以下为 R0-05 从当前生产源码树捕获的基线：
+以下为 R0-05 捕获、并在 R1-01/R1-02 后刷新的当前生产源码树基线：
 
 | 指标 | 基线 |
 | --- | --- |
-| 生产 package 数量 | 30 |
-| Package 依赖边数量 | 158 |
+| 生产 package 数量 | 31 |
+| Package 依赖边数量 | 164 |
 | Package 依赖循环数量 | 0 |
-| 总导出符号数 | 5176 |
-| 生产 Lisp 源文件数量 | 308 |
-| 生产 Lisp 源码行数 | 97668 |
+| 总导出符号数 | 5227 |
+| 生产 Lisp 源文件数量 | 313 |
+| 生产 Lisp 源码行数 | 98370 |
 
 ## 3. 各 package 导出数量
 
@@ -57,7 +57,7 @@
 | `ailh-kernel` | 392 |
 | `ailh-execution-core` | 337 |
 | `ailh-persistence` | 318 |
-| `ailh-agent` | 282 |
+| `ailh-agent` | 287 |
 | `ailh-tools` | 249 |
 | `ailh-control` | 216 |
 | `ailh-integrations` | 175 |
@@ -77,11 +77,12 @@
 | `ailh-config` | 67 |
 | `ailh-management` | 53 |
 | `ailh-attachments` | 50 |
-| `ailh-event-registry` | 43 |
+| `ailh-event-registry` | 64 |
 | `ailh-builtins` | 42 |
 | `ailh-json` | 39 |
 | `ailh-observability` | 38 |
 | `ailh-ir` | 32 |
+| `ailh-agent-codec` | 25 |
 
 最大的导出面就是主要重构目标：`ailh-orchestration`（拆分出
 orchestration/workflow/skills 并缩减 facade）、`ailh-llm`（将 gateway/providers
@@ -116,7 +117,7 @@ R2–R6 中安排按职责拆分；在拆分前不得继续增长，接近上限
 
 ## 5. 禁止依赖边基线
 
-Package 依赖图为 **30 个 package、158 条边、0 个循环**。R0-03 禁止依赖规则
+Package 依赖图为 **31 个 package、164 条边、0 个循环**。R0-03 禁止依赖规则
 当前有 **0 条未登记违规**和 **2 条显式临时例外**：
 
 | 规则 | 来源 | 目标 | 所有者 | 移除里程碑 |

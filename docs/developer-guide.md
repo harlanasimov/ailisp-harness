@@ -145,6 +145,9 @@ native compatibility tests may use implementation-specific helpers directly.
   the reviewed export allowlist (`*control-host*`, `*control-plane*`,
   `*current-platform*`, `*runtime-adapter*`, `*socket-adapter*`). Bind event
   registry and telemetry raw specials through their `with-...` macros.
+- Domain-owned event/payload codecs register descriptors through
+  `ailh-event-registry`; session error/serialization wrappers and persistence
+  adapters must not import or switch on concrete agent event classes.
 - Keep source files below 1000 lines and package definitions below 600 lines;
   split same-package companions into the owning `.asd` in dependency order.
 - Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
@@ -159,7 +162,7 @@ native compatibility tests may use implementation-specific helpers directly.
 | LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`) |
 | Security, policy, capabilities, execution core | `src/execution/` (`ailh-execution`) |
 | Tool definitions, guarded pipeline, execution adapters | `src/tools/` (`ailh-tools`) |
-| Agent loop, events, context governance | `src/agent/` (`ailh-agent`) |
+| Agent loop, events, event codecs, context governance | `src/agent/` (`ailh-agent`, `ailh-agent-codec`) |
 | Sessions, attachments, persistence/recovery | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
 | Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |

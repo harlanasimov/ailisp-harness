@@ -340,7 +340,7 @@ inside normal session logs, preserving session file/format compatibility."))
 (defun %session-persistence-events (backend session-id)
   (let ((events (%read-session-events backend session-id)))
     (loop for session-event in events
-          for kind = (and (typep session-event 'extension-event)
+          for kind = (and (extension-event-p session-event)
                           (extension-event-kind session-event))
           when (and (eq kind :persistence-event)
                     (equal (extension-event-source session-event) "persistence"))
