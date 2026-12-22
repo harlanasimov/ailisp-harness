@@ -66,6 +66,32 @@ not approved target edges. The architecture tests enforce the **no-cycle**
 guard on every run and use a seeded cycle fixture to prove that the guard fails
 when a cycle is introduced.
 
+## Forbidden dependency rules (R0-03)
+
+The architecture tests enforce three rule families:
+
+1. **Capability/application boundary:** capability packages cannot import
+   `ailh-control`, `ailh-runtime`, `ailh-services`, `ailh-protocols`,
+   `ailh-management`, `ailh-cli`, or `ailh-product`.
+2. **Core/concrete-adapter boundary:** core packages (kernel, foundation, and
+   capability modules outside the concrete adapter packages) cannot import
+   `ailh-llm-providers` or `ailh-execution-adapters` (and future packages added
+   to the concrete-adapter registry).
+3. **UI/internal-state boundary:** `ailh-cli` cannot import capability packages,
+   `ailh-runtime`, or `ailh-management`.
+
+Temporary exceptions are explicit in the architecture test and must carry an
+owner and a removal milestone. A violation without an entry fails, and a stale
+entry that no longer matches a current violation also fails. Seeded tests prove
+that each rule family rejects forbidden edges.
+
+Current temporary exceptions:
+
+| Rule | From | To | Owner | Removal milestone | Reason |
+| --- | --- | --- | --- | --- | --- |
+| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R3-03/R3-04 (builtins/execution) | R3 | Builtins still receive the advanced execution facade; extract builtins and move execution adapters in R3. |
+| Core/concrete adapter | `ailh-integrations` | `ailh-llm-providers` | R6-01 (integrations/transport) | R6 | MCP HTTP client reuses provider HTTP transport; split the MCP client and move the shared HTTP transport boundary. |
+
 ## Related documents
 
 - [Architecture](architecture.md) and [target ownership/dependency matrix](architecture.md#target-module-ownership-and-dependency-matrix-r0)

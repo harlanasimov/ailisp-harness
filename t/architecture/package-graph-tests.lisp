@@ -68,3 +68,190 @@
       (is (search "Cycles: 1" output))
       (is (search "cycle-a -> cycle-b -> cycle-c -> cycle-a" output))
       (is (string= "" error-output)))))
+
+(defparameter *dependency-layer-packages*
+  '((:kernel "ailh-kernel" "ailh-platform")
+    (:foundation "ailh-config" "ailh-event-registry" "ailh-ir"
+                 "ailh-json" "ailh-telemetry" "ailh-transport")
+    (:capability "ailh-agent" "ailh-agent-lifecycle" "ailh-attachments"
+                 "ailh-builtins" "ailh-context" "ailh-execution-adapters"
+                 "ailh-execution-core" "ailh-integrations" "ailh-llm"
+                 "ailh-llm-providers" "ailh-observability"
+                 "ailh-orchestration" "ailh-persistence" "ailh-security"
+                 "ailh-session" "ailh-tools")
+    (:application "ailh-control" "ailh-management" "ailh-protocols"
+                  "ailh-runtime" "ailh-services")
+    (:ui "ailh-cli")
+    (:product "ailh-product")))
+
+(defparameter *capability-forbidden-targets*
+  '("ailh-control" "ailh-runtime" "ailh-services" "ailh-protocols"
+    "ailh-management" "ailh-cli" "ailh-product"))
+
+(defparameter *concrete-adapter-packages*
+  '("ailh-llm-providers" "ailh-execution-adapters"))
+
+(defparameter *dependency-rule-exceptions*
+  (list
+   (list :rule :core-concrete-adapter
+         :from "ailh-builtins"
+         :to "ailh-execution-adapters"
+         :owner "R3-03/R3-04 (builtins/execution)"
+         :removal-milestone "R3"
+         :reason "Builtins still receive the advanced execution facade; extract builtins and move execution adapters in R3.")
+   (list :rule :core-concrete-adapter
+         :from "ailh-integrations"
+         :to "ailh-llm-providers"
+         :owner "R6-01 (integrations/transport)"
+         :removal-milestone "R6"
+         :reason "MCP HTTP client reuses provider HTTP transport; split the MCP client and move the shared HTTP transport boundary.")))
+
+(defun %dependency-layer-packages (layer)
+  (cdr (assoc layer *dependency-layer-packages*)))
+
+(defun %dependency-package-member-p (name layer)
+  (member name (%dependency-layer-packages layer) :test #'string=))
+
+(defun %core-package-p (name)
+  (and (or (%dependency-package-member-p name :kernel)
+           (%dependency-package-member-p name :foundation)
+           (%dependency-package-member-p name :capability))
+       (not (member name *concrete-adapter-packages* :test #'string=))))
+
+(defun %ui-internal-state-packages ()
+  (append (%dependency-layer-packages :capability)
+          (list "ailh-runtime" "ailh-management")))
+
+(defun %dependency-violation-key (violation)
+  (list (getf violation :rule)
+        (getf violation :from)
+        (getf violation :to)))
+
+(defun %dependency-exception-key (exception)
+  (list (getf exception :rule)
+        (getf exception :from)
+        (getf exception :to)))
+
+(defun %dependency-violations (graph)
+  (let ((violations '()))
+    (dolist (entry graph)
+      (let ((from (car entry)))
+        (dolist (to (cdr entry))
+          (cond
+            ((and (%dependency-package-member-p from :capability)
+                  (member to *capability-forbidden-targets* :test #'string=))
+             (push (list :rule :capability-application-boundary
+                         :from from :to to)
+                   violations))
+            ((and (%core-package-p from)
+                  (member to *concrete-adapter-packages* :test #'string=))
+             (push (list :rule :core-concrete-adapter
+                         :from from :to to)
+                   violations))
+            ((and (%dependency-package-member-p from :ui)
+                  (member to (%ui-internal-state-packages) :test #'string=))
+             (push (list :rule :ui-internal-state
+                         :from from :to to)
+                   violations))))))
+    (sort violations
+          #'string<
+          :key (lambda (violation)
+                 (format nil "~A/~A/~A"
+                         (getf violation :rule)
+                         (getf violation :from)
+                         (getf violation :to))))))
+
+(defun %unlisted-dependency-violations (graph)
+  (let ((allowed (mapcar #'%dependency-exception-key
+                         *dependency-rule-exceptions*)))
+    (remove-if (lambda (violation)
+                 (member (%dependency-violation-key violation)
+                         allowed
+                         :test #'equal))
+               (%dependency-violations graph))))
+
+(defun %stale-dependency-exceptions (graph)
+  (let ((actual (mapcar #'%dependency-violation-key
+                        (%dependency-violations graph))))
+    (remove-if (lambda (exception)
+                 (member (%dependency-exception-key exception)
+                         actual
+                         :test #'equal))
+               *dependency-rule-exceptions*)))
+
+(defun %package-graph-from-root (root)
+  (multiple-value-bind (code output error-output)
+      (%run-package-graph-check
+       (list "--format" "sexp" (namestring root)))
+    (is (= 0 code) "package graph check failed: ~A" error-output)
+    (is (string= "" error-output))
+    (let* ((*read-eval* nil)
+           (data (read-from-string output)))
+      (mapcar (lambda (edge)
+                (cons (first edge) (rest edge)))
+              (getf data :edges)))))
+
+(test production-package-dependencies-respect-forbidden-rules
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (unlisted (%unlisted-dependency-violations graph))
+         (stale (%stale-dependency-exceptions graph)))
+    (is (null unlisted)
+        "unlisted forbidden package dependencies: ~S" unlisted)
+    (is (null stale)
+        "temporary dependency exceptions are stale: ~S" stale)))
+
+(test production-package-classification-covers-all-packages
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (packages (mapcar #'car graph))
+         (classified (remove-duplicates
+                      (apply #'append
+                             (mapcar #'cdr *dependency-layer-packages*))
+                      :test #'string=))
+         (unclassified (set-difference packages classified :test #'string=)))
+    (is (null unclassified)
+        "production packages must be assigned to a target layer: ~S"
+        unclassified)))
+
+(test dependency-rule-rejects-capability-application-edges
+  (dolist (target *capability-forbidden-targets*)
+    (let ((violations
+            (%dependency-violations (list (cons "ailh-tools" (list target))))))
+      (is (= 1 (length violations)))
+      (is (eq :capability-application-boundary
+              (getf (first violations) :rule))))))
+
+(test dependency-rule-rejects-core-concrete-adapter-edges
+  (dolist (from '("ailh-json" "ailh-tools"))
+    (dolist (to *concrete-adapter-packages*)
+      (let ((violations
+              (%dependency-violations (list (cons from (list to))))))
+        (is (= 1 (length violations)))
+        (is (eq :core-concrete-adapter
+                (getf (first violations) :rule)))))))
+
+(test dependency-rule-rejects-ui-internal-state-edges
+  (dolist (target (%ui-internal-state-packages))
+    (let ((violations
+            (%dependency-violations (list (cons "ailh-cli" (list target))))))
+      (is (= 1 (length violations)))
+      (is (eq :ui-internal-state
+              (getf (first violations) :rule)))))
+  (is (null (%dependency-violations
+             '(("ailh-cli" "ailh-services" "ailh-protocols" "ailh-control"))))))
+
+(test dependency-rule-exceptions-are-explicit-and-current
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (actual (mapcar #'%dependency-violation-key
+                         (%dependency-violations graph))))
+    (dolist (exception *dependency-rule-exceptions*)
+      (is (not (null (getf exception :owner)))
+          "exception must name an owner: ~S" exception)
+      (is (not (null (getf exception :removal-milestone)))
+          "exception must name a removal milestone: ~S" exception)
+      (is (member (%dependency-exception-key exception)
+                  actual
+                  :test #'equal)
+          "exception must match a current violation: ~S" exception))))

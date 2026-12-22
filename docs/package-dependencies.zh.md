@@ -61,6 +61,30 @@ Cycles: none
 这些是架构发现，而不是批准的目标依赖边。架构测试在每次运行时强制执行
 **无循环**守卫，并使用注入循环的 fixture 证明发生循环时检查会失败。
 
+## 禁止依赖规则（R0-03）
+
+架构测试强制执行三类规则：
+
+1. **能力域/应用边界：** 能力 package 不得导入 `ailh-control`、`ailh-runtime`、
+   `ailh-services`、`ailh-protocols`、`ailh-management`、`ailh-cli` 或
+   `ailh-product`。
+2. **核心/具体适配器边界：** 核心 package（kernel、foundation 以及具体适配器
+   package 之外的能力模块）不得导入 `ailh-llm-providers` 或
+   `ailh-execution-adapters`（以及未来加入具体适配器注册表的 package）。
+3. **UI/内部状态边界：** `ailh-cli` 不得导入能力 package、`ailh-runtime` 或
+   `ailh-management`。
+
+临时例外必须在架构测试中显式登记，并包含所有者和移除里程碑。未登记的违规会
+失败，不再匹配当前违规的过期条目也会失败。注入边的测试证明每类规则都会拒绝
+禁止依赖。
+
+当前临时例外：
+
+| 规则 | 来源 | 目标 | 所有者 | 移除里程碑 | 原因 |
+| --- | --- | --- | --- | --- | --- |
+| 核心/具体适配器 | `ailh-builtins` | `ailh-execution-adapters` | R3-03/R3-04（builtins/execution） | R3 | Builtins 仍接收高级执行 facade；R3 抽取 builtins 并移动执行适配器。 |
+| 核心/具体适配器 | `ailh-integrations` | `ailh-llm-providers` | R6-01（integrations/transport） | R6 | MCP HTTP 客户端复用 provider HTTP transport；R6 拆分 MCP 客户端并移动共享 HTTP transport 边界。 |
+
 ## 相关文档
 
 - [架构](architecture.zh.md) 与 [目标所有权/依赖矩阵](architecture.zh.md#目标模块所有权与依赖矩阵r0)

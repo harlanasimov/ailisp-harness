@@ -132,7 +132,9 @@ observability/builtins). R0-03 records these as explicit temporary exceptions
 and removes them according to the roadmap gates; new violations must fail. The
 R0-02 package dependency baseline and the offline cycle check are documented in
 [Package Dependency Graph](package-dependencies.md) and run with
-`./scripts/check-package-dependencies.sh`.
+`./scripts/check-package-dependencies.sh`. R0-03 enforces the forbidden
+capability/application, core/concrete-adapter, and UI/internal-state edges with
+the explicit temporary exception registry in the same document.
 
 ### ASDF system extraction rule
 

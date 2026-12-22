@@ -151,6 +151,17 @@
               (format stream "  ~{~A~^ -> ~}~%" cycle)))
           (format stream "Cycles: none~%")))))
 
+(defun %write-sexp-package-graph (graph cycles stream)
+  (let ((*print-pretty* nil)
+        (*print-circle* nil))
+    (write (list :packages (mapcar #'car graph)
+                 :edges (mapcar (lambda (entry)
+                                  (cons (car entry) (copy-list (cdr entry))))
+                                graph)
+                 :cycles cycles)
+           :stream stream)
+    (terpri stream)))
+
 (defun %script-root ()
   (let ((script (or *load-truename* *compile-file-truename*)))
     (if script
@@ -159,33 +170,57 @@
         (uiop:ensure-directory-pathname (truename ".")))))
 
 (defun %print-usage (&optional (stream *standard-output*))
-  (format stream "Usage: scripts/check-package-dependencies.sh [PROJECT_ROOT]~%~
+  (format stream "Usage: scripts/check-package-dependencies.sh [--format text|sexp] [PROJECT_ROOT]~%~
 Checks production src/**/package.lisp dependency edges for package cycles.~%"))
 
 (defun main (arguments)
-  (cond
-    ((and arguments
-          (member (first arguments) '("-h" "--help") :test #'string=))
-     (%print-usage)
-     0)
-    ((> (length arguments) 1)
-     (format *error-output* "ERROR: expected at most one PROJECT_ROOT argument.~%")
-     (%print-usage *error-output*)
-     2)
-    ((and arguments
-          (uiop:string-prefix-p "-" (first arguments)))
-     (format *error-output* "ERROR: unknown argument ~S.~%" (first arguments))
-     (%print-usage *error-output*)
-     2)
-    (t
-     (let* ((root (if arguments
-                      (uiop:ensure-directory-pathname (pathname (first arguments)))
-                      (%script-root)))
-            (files (%project-package-files root))
-            (graph (%build-package-graph files))
-            (cycles (%package-cycles graph)))
-       (write-string (%format-package-graph graph cycles))
-       (if cycles 1 0)))))
+  (let ((format :text)
+        (root nil)
+        (remaining (copy-list arguments)))
+    (loop while remaining
+          for argument = (pop remaining)
+          do (cond
+               ((member argument '("-h" "--help") :test #'string=)
+                (%print-usage)
+                (return-from main 0))
+               ((string= argument "--format")
+                (unless remaining
+                  (format *error-output*
+                          "ERROR: --format requires text or sexp.~%")
+                  (return-from main 2))
+                (let ((value (pop remaining)))
+                  (cond
+                    ((string-equal value "text")
+                     (setf format :text))
+                    ((string-equal value "sexp")
+                     (setf format :sexp))
+                    (t
+                     (format *error-output*
+                             "ERROR: unknown format ~S.~%" value)
+                     (return-from main 2)))))
+               ((uiop:string-prefix-p "-" argument)
+                (format *error-output* "ERROR: unknown argument ~S.~%" argument)
+                (%print-usage *error-output*)
+                (return-from main 2))
+               ((null root)
+                (setf root argument))
+               (t
+                (format *error-output*
+                        "ERROR: expected at most one PROJECT_ROOT argument.~%")
+                (%print-usage *error-output*)
+                (return-from main 2))))
+    (let* ((root (if root
+                     (uiop:ensure-directory-pathname (pathname root))
+                     (%script-root)))
+           (files (%project-package-files root))
+           (graph (%build-package-graph files))
+           (cycles (%package-cycles graph)))
+      (ecase format
+        (:text
+         (write-string (%format-package-graph graph cycles)))
+        (:sexp
+         (%write-sexp-package-graph graph cycles *standard-output*)))
+      (if cycles 1 0))))
 
 (let ((arguments (uiop:command-line-arguments)))
   (handler-case
