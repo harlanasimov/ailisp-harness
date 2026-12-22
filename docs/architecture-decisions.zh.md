@@ -2495,7 +2495,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
 **决定：** 在新的 `ailh-management` 系统中保持可操作的用户体验，并且
 运行时/CLI 接缝：
 
-- 将配置文件编写为`src/management/profile.lisp`中的有序安全层：
+- 将配置文件编写为`src/control/management/profile.lisp`中的有序安全层：
   已发货默认值、已发货 `headless`/`tui`/`serve` 组合物、`:extends`
   父链、叶子配置文件、配置文件`:patches`和可重复的 CLI
   `--patch` 叠加。仅`:context`/`:web`逐键深度合并；其他键
@@ -2512,7 +2512,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
   到内核。报告/诊断列出启用/禁用的定义和
   未知名称无法验证。
 - 实现基于本地文件的`<plugin-store>`
-  `src/management/plugins.lisp`（主目录加上发现额外内容）：
+  `src/control/management/plugins.lisp`（主目录加上发现额外内容）：
   `plugin-add`的事务目录副本，现有的清单写入
   ASDF 系统、安全移除以及原因/医生/重新加载/重新启动诊断
   `kernel-replace-plugin`/`kernel-register-plugin`/`kernel-start-plugin`。
@@ -2558,7 +2558,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
 **决定：** 添加一个新的`ailh-protocols`系统作为翻译层：
 
 - 实现严格的行分隔 JSON-RPC 2.0 编解码器、标准错误映射、
-  一个最小的客户端，以及 `src/protocols/` 中的 JSON/控制线转换；打开
+  一个最小的客户端，以及 `src/control/protocols/` 中的 JSON/控制线转换；打开
   没有套接字并且不添加新的运行时依赖项（重用 M13 JSON 编解码器）。
 - 将 `<control-adapter>` → `control-host-request` 中的每个适配器调用包装为
   主机的本地身份验证令牌，使用现有的控制方法并保留
@@ -2610,7 +2610,7 @@ CLI 中的无头运行时或特定于提供者的分支会重复
 **决定：** 添加有界附件层并扩展现有内容
 模型而不是创建单独的媒体子系统：
 
-- 添加 `ailh-attachments` (`src/attachments/`) 和 base64/digest
+- 添加 `ailh-attachments` (`src/session/attachments/`) 和 base64/digest
   助手、PNG/JPEG/GIF/WebP 媒体嗅探、不可变 `<attachment>` 记录
   （`att-<fnv1a64>` id，`attachment://id` 定位器）和有界
   `<attachment-store>`（内存或文件支持的`.bytes`/`.meta`安全文件；
@@ -2673,7 +2673,7 @@ core 必须保持内核中立，没有它们就无法关闭。
 **决定：** 将高级执行实现为运行时拥有的服务包
 加上现有管道的内置工具：
 
-- 添加`ailh-execution-adapters` (`src/execution-adapters/`) 并经过验证
+- 添加`ailh-execution-adapters` (`src/tools/execution-adapters/`) 并经过验证
   `<terminal-config>`、`<run-code-config>` 和 `<worktree-config>`，可执行
   发现和`<advanced-execution>`立面。无需更改内核；
   配置文件配置 `:terminal`、`:run-code`、`:worktrees` 和运行时
@@ -2829,7 +2829,7 @@ M19–M25.4 行为。
 `model` 输出包含目录；配置 plist 规范化新标志。
   功能仍然是描述性元数据，从不提供保证。
 - 将路由实现为提供者组合（`<routing-provider>` in
-  `src/providers/routing.lisp`) 在普通的路由id下注册
+  `src/llm/providers/routing.lisp`) 在普通的路由id下注册
   提供商注册表。路由是带有可选模型的有序非嵌套目标
   覆盖和咨询功能要求 (`:requires`)。回退发生于
   为 `complete`、`stream` 配置了 `:fallback-on` 故障类型，以及
@@ -2888,7 +2888,7 @@ M19–M25.4 行为。
 
 **决定：**
 
-- 添加 `ailh-ir` (`src/ir/`) 作为共享的独立于提供商的模型/工具
+- 添加 `ailh-ir` (`src/foundation/ir/`) 作为共享的独立于提供商的模型/工具
   中间表示。它拥有工具调用、工具参数、工具定义
   类/构造函数/访问器加上基数 `tool-error`，
   `invalid-tool-call`、`invalid-tool-parameter`、以及
@@ -2925,14 +2925,14 @@ M19–M25.4 行为。
 
 **决定：**
 
-- 添加 `ailh-json` (`src/json/`) 作为共享的低级 JSON 系统。它
+- 添加 `ailh-json` (`src/foundation/json/`) 作为共享的低级 JSON 系统。它
   拥有`<json-object>`/`<json-array>`模型、解析器/编码器、键/值
   转换、模式标准化和有界 JSON 模式子集验证
   `json-error`/`invalid-json`/`json-schema-error` 条件源自
   `harness-error`。提供程序、协议、集成、内置、CLI 和
   可观测性从该系统导入 JSON 符号；提供商再出口
   以前的公共兼容性符号。
-- 添加 `ailh-transport` (`src/transport/`) 仅取决于
+- 添加 `ailh-transport` (`src/foundation/transport/`) 仅取决于
   `ailh`和`ailh-json`。它拥有JSON-RPC 2.0条件，
   消息解析/构建、线转换、行分隔消息
   读/写，以及最小的 JSON-RPC 客户端；行和内容长度框架；
@@ -2986,7 +2986,7 @@ M28 路线图需要 `--dump-config-schema`、配置文件加载、运行时
 
 **决定：**
 
-- 仅根据内核添加 `ailh-config` (`src/config/`)。它
+- 仅根据内核添加 `ailh-config` (`src/foundation/config/`)。它
   提供`<config-field>`、`<config-domain>`、`<config-schema-registry>`、
   具有 `:extends` 继承、字段元数据（键、类型、
   类型标签，默认/提供-p，描述，必需/秘密/
@@ -3057,7 +3057,7 @@ sleep 调用分散在直接 `sb-thread` 的核心模块中，
 
 **决定：**
 
-- 添加独立的`ailh-platform`系统（`src/platform/`，无ASDF
+- 添加独立的`ailh-platform`系统（`src/kernel/platform/`，无ASDF
   依赖项）作为最低级别的运行时抽象。它定义了
   `<clock>`/deadline/sleeper 协议，线程安全取消令牌，
   与优先级无关的锁和原子，`<platform-scheduler>` 工作人员
@@ -3070,7 +3070,7 @@ sleep 调用分散在直接 `sb-thread` 的核心模块中，
   形式。 HTTP/控制套接字系统调用仍然特定于实现，但是
   锁、工作线程、超时、截止日期、睡眠、进程信号和文件同步
   查看平台原语。
-- 添加 `ailh-event-registry` (`src/event-registry/`) 用于声明性
+- 添加 `ailh-event-registry` (`src/foundation/event-registry/`) 用于声明性
   带有关键字类型、当前版本、可选类的事件类型描述符
   元数据、编码器/解码器函数、有序升级器和元数据 plist。
   解码默认缺失信封版本为 1，拒绝未来或无效
@@ -3089,7 +3089,7 @@ sleep 调用分散在直接 `sb-thread` 的核心模块中，
 - 测试添加`:ailh.platform`确定性时钟/截止日期/睡眠者/调度程序/
   锁定/原子/取消/本地工人覆盖，`:ailh.event.registry`
   描述符/upcaster/dispatch/override覆盖范围，以及架构检查
-  平台是无依赖性的，并且`src/platform/`之外的核心源包含
+  平台是无依赖性的，并且`src/kernel/platform/`之外的核心源包含
   没有 `sb-thread`、`sb-posix`、`sb-ext:with-timeout`、`get-internal-real-time`、
   `get-universal-time`，或`(sleep ...)` 呼叫站点。
 
@@ -3126,7 +3126,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 
 **决定：**
 
-- 在`src/services/`下引入`ailh-services`系统。移动
+- 在`src/control/services/`下引入`ailh-services`系统。移动
   那里有安全的无头配置文件加载器和 CLI 附件策略（CLI 导入和
   重新导出相同的符号，以便现有的包 API 保持兼容）。添加
   `<application-service>` 带有会话、代理的组件对象，
@@ -3138,7 +3138,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   `ensure-application-service` 提供服务/配置文件/主机强制，以及
   `resolve-service-profile` 保留拥有的运行时跟踪语义。
 - 将`src/control/host.lisp`拆分为核心主机模型/事件/能力文件
-  加上同一包中`src/control/services/`下的域文件：session，
+  加上同一包中`src/control/host-services/`下的域文件：session，
   审批、代理、编排、管理、诊断和协议
   派遣。公共控制符号和行为保持不变。
 - 将 CLI 整体拆分为 `context.lisp`（显式 `<cli-context>` 和
@@ -3188,7 +3188,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 
 **决定：**
 
-- 之前添加独立的`ailh-telemetry`系统（`src/telemetry/`）
+- 之前添加独立的`ailh-telemetry`系统（`src/foundation/telemetry/`）
   `llm` 和其他运行时子系统。它提供经过验证的
   `<telemetry-context>` 与子/覆盖传播相关的 ID，
   `<telemetry-span>`/`<telemetry-metric>`/`<telemetry-log>` 条记录，一个
@@ -3226,7 +3226,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   固定字节和解码兼容性。
 - 保持 OTLP 可选且独立于提供商传输：现有会话日志
   OTLP 日志/跟踪/指标 API 保持不变，并且
-`src/observability/telemetry-bridge.lisp` 添加一个
+`src/control/observability/telemetry-bridge.lisp` 添加一个
   `<otlp-telemetry-exporter>` 实现通用遥测导出器
   基于共享 HTTP 传输的协议，用于收集的跨度、指标和
   日志。可观察性仅获得 `ailh-telemetry` 依赖；不
@@ -3641,7 +3641,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 
 **决定：**
 
-- 添加 `src/security/capability.lisp` 和 `<capability>` 并
+- 添加 `src/execution/security/capability.lisp` 和 `<capability>` 并
   `make-capability`、`issue-capability`、`register-capability`、
   `find-capability`、`list-capabilities`、`validate-capability`、
   `effective-capabilities`、`revoke-capability`、`delegate-capability`。
@@ -3655,7 +3655,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   `:resource-usage`。 `evaluate-execution-security`/`execute-with-service`
   验证功能令牌（需要注册才能执行服务）
   政策评估之前；能力失败标志着结构化条件。
-- 添加`src/execution-core/ledger.lisp`，线程安全
+- 添加`src/execution/execution-core/ledger.lisp`，线程安全
   `<execution-usage-ledger>`，标准资源键（包括
   `:executions`、`:turns`、`:tool-calls`、`:tokens`、CPU/墙壁/内存/磁盘/
   输出/网络/进程/工件指标），每个后端/默认限制，
@@ -3761,7 +3761,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
 
 **决定：**
 
-- 添加 `src/execution-core/isolation.lisp` 和 RFC-0006 隔离级别
+- 添加 `src/execution/execution-core/isolation.lisp` 和 RFC-0006 隔离级别
   (`:L0`–`:L5`)，标准后端能力描述符
   （`backend-declared-isolation-level`、`backend-declared-resource-enforcement`、
   `backend-enforces-resource-p`、`backend-isolation-descriptor`、
@@ -3775,7 +3775,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   必需但不受支持。 `execute-with-service` 将计划附加到
   通过 `copy-execution-request` 的后端请求，发出隔离元数据
   结果，并保留执行后限制检查作为纵深防御。
-- 通过 RFC 添加 `src/execution-core/container.lisp`: `<container-profile>`
+- 通过 RFC 添加 `src/execution/execution-core/container.lisp`: `<container-profile>`
   安全默认值（非 root、只读 root、受限只读挂载、
   网络白名单、CPU/内存/PID/FD/磁盘/超时限制、安全功能、
   seccomp/AppArmor、摘要固定）和 `validate-container-profile` 信令
@@ -3785,7 +3785,7 @@ LSP、编排和代理循环文件混合传输、目录、运行时和
   安全敏感字段，将限制映射到驱动程序配置文件中，强制执行
   报告资源限制、跟踪活动容器并保证停止/删除
   清理。添加`make-container-sandbox-execution-profile`。
-- 添加`src/execution-core/remote.lisp`：已验证`<remote-worker>`
+- 添加`src/execution/execution-core/remote.lisp`：已验证`<remote-worker>`
   身份和`<worker-registry>`（`register-worker`拒绝未经身份验证的
   或无指纹工人，`discover-workers`过滤操作/个人资料/健康状况，
   容量检查），带有授权的版本 `<remote-execution-message>` 信封

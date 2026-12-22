@@ -1,36 +1,26 @@
 (asdf:defsystem "ailh.agent"
-  :description "AILisp Harness agent runtime, lifecycle, and context."
+  :description "AILisp Harness agent runtime and context governance."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.foundation" "ailh.llm" "ailh.tools" "ailh.execution")
-  :pathname "src"
+  :depends-on ("ailh.kernel" "ailh.foundation" "ailh.llm" "ailh.tools")
+  :pathname "src/agent"
   :serial t
   :components (
-   (:module "agent"
-    :pathname "agent"
-    :serial t
-    :components ((:file "package")
-               (:file "conditions")
-               (:file "event")
-               (:file "log")
-               (:file "conversation")
-               (:file "trace")
-               (:file "controls")
-               (:file "hooks")
-               (:file "context-controller")
-               (:file "agent")
-               (:file "state")
-               (:file "loop-steps")
-               (:file "loop")))
+   (:file "package")
+   (:file "conditions")
+   (:file "event")
+   (:file "log")
+   (:file "conversation")
+   (:file "trace")
+   (:file "controls")
+   (:file "hooks")
+   (:file "context-controller")
+   (:file "agent")
+   (:file "state")
+   (:file "loop-steps")
+   (:file "loop")
    (:module "context"
     :pathname "context"
     :serial t
-    :components ((:file "package")
-               (:file "conditions")
-               (:file "util")
-               (:file "prompt")
-               (:file "instructions")
-               (:file "token-meter")
-               (:file "artifacts")
-               (:file "compaction")
-               (:file "governor"))))
+    :components ((:file "package") (:file "conditions") (:file "util") (:file "prompt") (:file "instructions") (:file "token-meter") (:file "artifacts") (:file "compaction") (:file "governor")))
+  )
 )

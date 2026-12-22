@@ -75,22 +75,24 @@
   (let ((kernel-deps (%direct-system-dependencies "ailh.kernel"))
         (foundation-deps (%direct-system-dependencies "ailh.foundation"))
         (main-deps (%direct-system-dependencies "ailh"))
+        (product-deps (%direct-system-dependencies "ailh.product"))
         (session-deps (%direct-system-dependencies "ailh.session"))
         (agent-deps (%direct-system-dependencies "ailh.agent"))
         (control-deps (%direct-system-dependencies "ailh.control"))
         (cli-deps (%direct-system-dependencies "ailh.cli")))
     (is (null kernel-deps))
     (is (member "ailh.kernel" foundation-deps :test #'string=))
-    (is (member "ailh.kernel" main-deps :test #'string=))
+    (is (member "ailh.product" main-deps :test #'string=))
+    (is (member "ailh.kernel" product-deps :test #'string=))
     (is (member "ailh.foundation" agent-deps :test #'string=))
     (is (member "ailh.agent" session-deps :test #'string=))
     (is (member "ailh.session" control-deps :test #'string=))
     (is (member "ailh.control" cli-deps :test #'string=))
     (dolist (dependent (list session-deps agent-deps control-deps cli-deps))
-      (is (not (member "ailh.kernel" dependent :test #'string=)))))
+      (is (member "ailh.kernel" dependent :test #'string=))))
   (let ((offenders '()))
     (dolist (pathname (%m30-source-files))
-      (unless (search "/src/platform/" (namestring pathname))
+      (unless (search "/src/kernel/platform/" (namestring pathname))
         (when (%m30-platform-literal-p pathname)
           (push pathname offenders))))
     (is (null offenders))))
@@ -131,14 +133,14 @@
                                           (asdf:system-source-directory "ailh")))))
     (is (not (probe-file (merge-pathnames "src/cli/attachments.lisp"
                                           (asdf:system-source-directory "ailh"))))))
-  (dolist (path '("src/services/profile.lisp"
-                  "src/services/attachments.lisp"
-                  "src/services/application.lisp"
-                  "src/control/services/session.lisp"
-                  "src/control/services/approval.lisp"
-                  "src/control/services/agent.lisp"
-                  "src/control/services/orchestration.lisp"
-                  "src/control/services/protocol.lisp"))
+  (dolist (path '("src/control/services/profile.lisp"
+                  "src/control/services/attachments.lisp"
+                  "src/control/services/application.lisp"
+                  "src/control/host-services/session.lisp"
+                  "src/control/host-services/approval.lisp"
+                  "src/control/host-services/agent.lisp"
+                  "src/control/host-services/orchestration.lisp"
+                  "src/control/host-services/protocol.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))
         "missing decomposed module ~A" path))
@@ -168,7 +170,7 @@
     (is (not (member "ailh.tools" llm-deps :test #'string=)))
     (is (not (member "ailh.agent" foundation-deps :test #'string=)))
     (is (not (member "ailh.llm" tools-deps :test #'string=))))
-  (is (not (probe-file (merge-pathnames "src/providers/routing.lisp"
+  (is (not (probe-file (merge-pathnames "src/llm/providers/routing.lisp"
                                         (asdf:system-source-directory "ailh")))))
   (let ((llm-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh.llm))
         (provider-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh.llm.providers))
@@ -185,16 +187,18 @@
         (control-deps (%direct-system-dependencies "ailh.control"))
         (kernel-deps (%direct-system-dependencies "ailh.kernel")))
     (is (null kernel-deps))
+    (is (member "ailh.kernel" execution-deps :test #'string=))
+    (is (member "ailh.kernel" tools-deps :test #'string=))
     (is (member "ailh.foundation" tools-deps :test #'string=))
-    (is (member "ailh.foundation" execution-deps :test #'string=))
-    (is (member "ailh.tools" execution-deps :test #'string=))
+    (is (member "ailh.execution" tools-deps :test #'string=))
     (is (member "ailh.execution" control-deps :test #'string=))
+    (is (member "ailh.tools" control-deps :test #'string=))
     (is (not (member "ailh.control" execution-deps :test #'string=)))
     (is (not (member "ailh.llm" tools-deps :test #'string=))))
-  (let ((execution-source (%m29-read-file "src/execution-adapters/execution.lisp"))
+  (let ((execution-source (%m29-read-file "src/tools/execution-adapters/execution.lisp"))
         (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
         (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
-        (runtime-source (%m29-read-file "src/runtime/runtime.lisp")))
+        (runtime-source (%m29-read-file "src/control/runtime/runtime.lisp")))
     (is (search "authorize-tool-operation" tools-boundaries))
     (is (search "make-local-process-execution-backend" tools-boundaries))
     (is (search "security-decision" tools-boundaries))
@@ -220,11 +224,11 @@
                          "VALIDATE-CONTAINER-PROFILE"
                          "VALIDATE-REMOTE-EXECUTION-MESSAGE"))
     (is (symbolp (find-symbol symbol-name :ailh.execution.core))))
-  (dolist (path '("src/security/capability.lisp"
-                  "src/execution-core/ledger.lisp"
-                  "src/execution-core/isolation.lisp"
-                  "src/execution-core/container.lisp"
-                  "src/execution-core/remote.lisp"))
+  (dolist (path '("src/execution/security/capability.lisp"
+                  "src/execution/execution-core/ledger.lisp"
+                  "src/execution/execution-core/isolation.lisp"
+                  "src/execution/execution-core/container.lisp"
+                  "src/execution/execution-core/remote.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
   (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :ailh.tools)))
@@ -241,15 +245,15 @@
                          "ailh.orchestration" "ailh.product"))
       (is (not (member forbidden session-deps :test #'string=))))
     (is (member "ailh.session" control-deps :test #'string=))))
-  (dolist (path '("src/persistence/package.lisp"
-                  "src/persistence/model.lisp"
-                  "src/persistence/event-store.lisp"
-                  "src/persistence/snapshot.lisp"
-                  "src/persistence/delivery.lisp"
-                  "src/persistence/idempotency.lisp"
-                  "src/persistence/reconciliation.lisp"
-                  "src/persistence/service.lisp"
-                  "src/persistence/recovery.lisp"))
+  (dolist (path '("src/session/persistence/package.lisp"
+                  "src/session/persistence/model.lisp"
+                  "src/session/persistence/event-store.lisp"
+                  "src/session/persistence/snapshot.lisp"
+                  "src/session/persistence/delivery.lisp"
+                  "src/session/persistence/idempotency.lisp"
+                  "src/session/persistence/reconciliation.lisp"
+                  "src/session/persistence/service.lisp"
+                  "src/session/persistence/recovery.lisp"))
     (let ((source (%m29-read-file path)))
       (is (not (search "ailh.control:" source))
           "persistence reaches control layer in ~A" path)
@@ -257,10 +261,10 @@
           "persistence reaches runtime layer in ~A" path)
       (is (not (search "ailh.orchestration:" source))
           "persistence reaches orchestration layer in ~A" path)))
-  (let ((event-source (%m29-read-file "src/persistence/event-store.lisp"))
-        (service-source (%m29-read-file "src/persistence/service.lisp"))
-        (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
-        (app-source (%m29-read-file "src/services/application.lisp")))
+  (let ((event-source (%m29-read-file "src/session/persistence/event-store.lisp"))
+        (service-source (%m29-read-file "src/session/persistence/service.lisp"))
+        (recovery-source (%m29-read-file "src/session/persistence/recovery.lisp"))
+        (app-source (%m29-read-file "src/control/services/application.lisp")))
     (is (search ":persistence-event" event-source))
     (is (search "source \"persistence\"" event-source))
     (is (search "commit-state-transition" service-source))
@@ -293,7 +297,8 @@
         (kernel-deps (%direct-system-dependencies "ailh.kernel")))
     (is (null kernel-deps))
     (is (member "ailh.foundation" agent-deps :test #'string=))
-    (is (member "ailh.execution" agent-deps :test #'string=))
+    (is (member "ailh.llm" agent-deps :test #'string=))
+    (is (member "ailh.tools" agent-deps :test #'string=))
     (is (not (member "ailh.session" agent-deps :test #'string=)))
     (is (member "ailh.agent" session-deps :test #'string=))
     (is (member "ailh.agent" control-deps :test #'string=)))
@@ -305,13 +310,13 @@
                   "src/agent-lifecycle/registry.lisp"
                   "src/agent-lifecycle/manager.lisp"
                   "src/agent-lifecycle/run.lisp"
-                  "src/runtime/capabilities.lisp"))
+                  "src/control/runtime/capabilities.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
   (let ((agent-source (%m29-read-file "src/agent-lifecycle/run.lisp"))
         (manager-source (%m29-read-file "src/agent-lifecycle/manager.lisp"))
-        (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
-        (capability-source (%m29-read-file "src/runtime/capabilities.lisp"))
+        (runtime-source (%m29-read-file "src/control/runtime/runtime.lisp"))
+        (capability-source (%m29-read-file "src/control/runtime/capabilities.lisp"))
         (loader-source (%m29-read-file "src/kernel/loader.lisp"))
         (dynamic-source (%m29-read-file "src/kernel/dynamic.lisp")))
     (is (search "run-agent-middleware-chain" agent-source))
@@ -447,23 +452,24 @@
 
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh.kernel" "ailh.foundation" "ailh.llm"
-                      "ailh.tools" "ailh.execution" "ailh.agent" "ailh.session"
-                      "ailh.orchestration" "ailh.integrations" "ailh.control"
-                      "ailh.cli" "ailh.product" "ailh-plugin-example"
-                      "ailh-tests"))
+                      "ailh.execution" "ailh.tools" "ailh.agent" "ailh.session"
+                      "ailh.agent.lifecycle" "ailh.orchestration"
+                      "ailh.integrations" "ailh.control" "ailh.cli"
+                      "ailh.product" "ailh.plugin.example" "ailh.tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)
       (when (or (string= name "ailh")
-                (string= name "ailh-tests")
-                (uiop:string-prefix-p "ailh-" name)
                 (uiop:string-prefix-p "ailh." name))
         (is (not (search "/" name))
             "system ~A must not use slash notation" name)
         (is (or (string= name "ailh")
-                (string= name "ailh-tests")
-                (uiop:string-prefix-p "ailh-" name)
                 (uiop:string-prefix-p "ailh." name))
-            "system ~A must use target or compatibility AILH naming" name)))
+            "system ~A must use ailh.<domain> naming" name)))
+    (dolist (legacy '("ailh-tests" "ailh-plugin-example" "ailh-platform"
+                      "ailh-tools" "ailh-cli" "ailh-control" "ailh-llm"
+                      "ailh-session" "ailh-agent"))
+      (is (null (asdf:find-system legacy nil))
+          "legacy ASDF system name ~A must not be registered" legacy))
     (dolist (name registered)
       (when (uiop:string-prefix-p "lisp-harness" name)
         (is nil "legacy ASDF system name ~A must not be registered" name)))

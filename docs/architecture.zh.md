@@ -14,6 +14,32 @@
 RFC-0001 到 RFC-0006 的内容位于
 [RFC-0001–RFC-0006 核心状态](rfc-0001-0006-core-status.md)。
 
+## 系统与源码目录布局
+
+AILisp Harness 是由内聚的 ASDF system 组成的单一产品。系统名、包名与源码目录共享
+`ailh.*` 命名空间。`src/` 下按 system 组织源码；每个 system 目录直接放置其模块
+文件，并为每个子包保留独立子目录。
+
+| ASDF system | 源码目录 | 职责 |
+| --- | --- | --- |
+| `ailh.kernel` | `src/kernel/` | platform 原语与最小插件内核 |
+| `ailh.foundation` | `src/foundation/` | 配置、事件注册表、JSON、IR、transport、遥测 |
+| `ailh.llm` | `src/llm/` | 与提供方无关的 LLM 网关和具体 provider |
+| `ailh.execution` | `src/execution/` | 安全管理器、能力、执行核心 |
+| `ailh.tools` | `src/tools/` | 工具契约、受保护执行管线和执行适配器 |
+| `ailh.agent` | `src/agent/` | Agent 运行时、hook、事件循环和上下文治理 |
+| `ailh.session` | `src/session/` | 会话、附件、持久化和恢复 |
+| `ailh.agent.lifecycle` | `src/agent-lifecycle/` | Agent 定义、生命周期和调度 |
+| `ailh.orchestration` | `src/orchestration/` | 任务、协作、handoff、workflow 和 subagent |
+| `ailh.integrations` | `src/integrations/` | MCP 和 LSP 集成 |
+| `ailh.control` | `src/control/` | 内置工具、runtime、管理、控制面、服务、协议和可观测性 |
+| `ailh.cli` | `src/cli/` | CLI 和交互接口 |
+| `ailh.product` | 以上全部 | 完整产品聚合系统 |
+
+依赖方向无环，并与上表顺序一致。`ailh.asd` 是产品入口（`ailh`），负责加载
+兄弟系统定义。`ailh.tests`（`ailh.tests.asd`）包含 FiveAM 测试套件与测试依赖；
+`ailh.plugin.example`（`ailh.plugin.example.asd`）是隔离的示例插件。
+
 ## 目标
 
 AILisp Harness 是一个用 Common Lisp 为 SBCL 编写的 Lisp 原生 AI 代理工具。
@@ -446,7 +472,7 @@ M18 添加了可观察性、质量门和分布强化，无需
 M19 添加了默认的运行时汇编层和 Profile v2，以便正常的 CLI/控制
 代理使用配置的工具、MCP/LSP 集成和上下文治理：
 
-- 经过验证的新`ailh-runtime` ASDF 系统 (`src/runtime/`)
+- 经过验证的新`ailh-runtime` ASDF 系统 (`src/control/runtime/`)
   `<runtime-config>`、`runtime-config-from-profile-plist`、
   `runtime-config-schema`、`runtime-config-effective-plist`、`<runtime>`、
   `make-runtime`、`runtime-create-agent`、`runtime-make-agent-factory`、
@@ -471,7 +497,7 @@ M19 添加了默认的运行时汇编层和 Profile v2，以便正常的 CLI/控
 M20添加了默认的内置工具包和受保护的执行表面
 运行时程序集：
 
-- 新的`ailh-builtins` ASDF 系统（`src/builtins/`），包含目录
+- 新的`ailh-builtins` ASDF 系统（`src/control/builtins/`），包含目录
   仅由`make-runtime`注册的内置工具定义和处理程序：
   文件系统（`read`、`write`、`edit`、`apply_patch`、`glob`、`grep`）、进程
   (`bash`)、网络(`web_fetch`、`web_search`)、互动(`ask_user_question`)、
@@ -526,7 +552,7 @@ M22 添加了无头自动化、会话生命周期 UX、上下文/模型可见性
   方法，以及 OpenAI 兼容的`:reasoning-effort`验证/请求/摘要；
 - 有界 UTF-8 `@path`/`--attach` 摄取、`attachment.ingested` 事件、
   带注释的提示块和确定性 `@` 文件完成
-  （`src/services/attachments.lisp`，由 CLI 重新导出）。
+  （`src/control/services/attachments.lisp`，由 CLI 重新导出）。
 
 M23将现有的普通模型和CLI编排能力产品化
 无需添加新的编排引擎即可使用：
@@ -551,7 +577,7 @@ M23将现有的普通模型和CLI编排能力产品化
 
 M24 添加了配置文件/插件操作，但没有扩展内核职责：
 
-- `ailh-management` (`src/management/`) 拥有分层安全配置文件
+- `ailh-management` (`src/control/management/`) 拥有分层安全配置文件
   成分（`compose-profile`、`:extends`/`:patches`，已发货
   `headless`/`tui`/`serve`组合物、来源层、深度合并
   `:context`/`:web`，转储/架构/默认配置）；
@@ -567,7 +593,7 @@ M24 添加了配置文件/插件操作，但没有扩展内核职责：
 M25.1在M16控制主机上增加了外部协议适配器，无需
 更改内核或默认运行时/TUI 路径：
 
-- 带 JSON/控制线的新 `ailh-protocols` 系统 (`src/protocols/`)
+- 带 JSON/控制线的新 `ailh-protocols` 系统 (`src/control/protocols/`)
   转换、JSON-RPC 2.0 编解码器/错误映射/最小客户端，以及
   `<control-adapter>` 验证内部控制主机调用；
 - ACP stdio 服务器（`initialize`、`session/new`、`session/load`、`session/prompt`
@@ -578,7 +604,7 @@ M25.1在M16控制主机上增加了外部协议适配器，无需
 M25.2 添加了有界多模式附件，无需更改内核或
 绕过工具/安全管道：
 
-- 新的`ailh-attachments`系统（`src/attachments/`）与base64/digest
+- 新的`ailh-attachments`系统（`src/session/attachments/`）与base64/digest
   助手、PNG/JPEG/GIF/WebP 媒体嗅探、不可变 `<attachment>` 记录、
   有界内存/文件支持 `<attachment-store>`，以及图像/文件块
   嵌入有界 base64 `:data` 的适配器；
@@ -599,11 +625,11 @@ M25.2 添加了有界多模式附件，无需更改内核或
 
 M25.3 在现有工具管道上添加了高级执行服务：
 
-- 经过验证的新`ailh-execution-adapters`系统（`src/execution-adapters/`）
+- 经过验证的新`ailh-execution-adapters`系统（`src/tools/execution-adapters/`）
   终端/run_code/worktree 配置、可执行文件发现、持久 PTY/管道
   终端管理器、具有每个代理活动工作区状态的 git worktree 管理器、
   浏览器/计算机使用的适配器协议，以及`<advanced-execution>`门面；
-- 用于终端会话的内置工具（`src/builtins/advanced.lisp`），
+- 用于终端会话的内置工具（`src/control/builtins/advanced.lisp`），
   沙盒外部 `run_code`、浏览器/计算机适配器操作和工作树
   创建/进入/退出/列表/删除；
 - 运行时配置文件键 `:terminal`、`:run-code`、`:worktrees`、运行时
@@ -700,52 +726,38 @@ M25.3 在现有工具管道上添加了高级执行服务：
 而不是代理，具体取决于上下文）。未来的接口构建在
 这些层（或作为插件提供）从来不在内核内部。
 
-## 源布局和 ASDF 系统
+## 源码布局与 ASDF 系统
 
-每个`ailh-<component>`系统都有自己的定义
-存储库根目录下的 `ailh-<component>.asd` 文件（`ailh` 缩写 AI Lisp
-安全带）；主`ailh`内核系统在`ailh.asd`中定义，它也
-加载同级系统定义，以便现有的单文件输入工作流程
-继续工作。包名称遵循点分隔的层次结构
-`ailh.<domain>[.<subdomain>]`（例如
-`ailh.execution.core`、`ailh.execution.adapters`、
-`ailh.agent.lifecycle`、`ailh.event.registry`、以及
-`ailh.llm.providers`);一个包映射到一个系统，除了
-主内核系统（`ailh.kernel`）和测试（`ailh.tests`）。
+每个能力系统都在仓库根目录有独立的 `ailh.<capability>.asd` 定义。`src/` 下的
+源码按系统组织：主包文件直接位于 `src/<capability>/`，子包放在对应子目录中。
+`ailh.asd` 定义产品入口（`ailh`），并加载兄弟系统定义。
 
-|系统|路径|责任|
+包名遵循点分层级 `ailh.<domain>[.<subdomain>]`（例如 `ailh.execution.core`、
+`ailh.execution.adapters`、`ailh.agent.lifecycle`、`ailh.event.registry`、
+`ailh.llm.providers`）。系统名使用与能力域一致的点分命名空间，使源码目录、
+ASDF system 和 package 保持对齐。
+
+| System | 路径 | 职责 |
 | --- | --- | --- |
-| `ailh-platform` | `src/platform/` |可注入的平台运行时原语：时钟、截止日期、睡眠者、锁、原子、取消令牌、工作程序/调度程序、进程/文件系统操作、本机和确定性假实现 |
-| `ailh` | `src/kernel/` |核心插件内核：生命周期、效果/范围、服务、类型化事件、分层配置、事务、内省、加载器 |
-| `ailh-event-registry` | `src/event-registry/` |声明性事件描述符、元数据、版本化有效负载编码/解码/向上转换以及注册的投影/遥测/控制/NDJSON 处理程序调度 |
-| `ailh-config` | `src/config/` |声明性配置模式注册表、字段/域元数据、默认值、边界/类型验证、规范化器和有效/模式转储
-| `ailh-json` | `src/json/` |共享 JSON 解析器/编码器、值/键转换和有界 JSON 模式子集验证 |
-| `ailh-ir` | `src/ir/` |共享独立于提供商的工具调用、工具参数和工具定义 IR 以及基本验证条件 |
-| `ailh-transport` | `src/transport/` |共享 JSON-RPC 2.0 编解码器/客户端和条件、行/内容长度框架、具有进程树清理功能的有界可取消进程运行程序以及由curl 支持的 HTTP 传输 |
-| `ailh-tools` | `src/tools/` |工具验证/注册、权限、批准、执行管道、沙箱策略/后端、边界；重新导出共享工具 IR API |
-| `ailh-llm` | `src/llm/` | LLM 模型/内容块、v2 流式汇编器/累加器/适配器、提供商协议/注册表、重试/错误、伪造/记录/重放提供商 |
-| `ailh-providers` | `src/providers/` |通过共享 JSON/传输原语、模式验证的提供程序/功能/路由配置、凭证引用/提供程序、更丰富的功能目录、模型路由/回退、诊断、兼容性重新导出的具体 DeepSeek 消息和 OpenAI 兼容 HTTP/SSE 适配器
-| `ailh-agent` | `src/agent/` |会话事件日志、注册模型消息投影、挂钩、平台原语控制、显式转动/步进状态机、跟踪 |
-| `ailh-agent-lifecycle` | `src/agent-lifecycle/` |代理定义/实例/运行生命周期：版本化定义/注册表、状态转换、中间件、调度程序、管理器、检查点/恢复 |
-| `ailh-session` | `src/session/` |会话快照、描述符支持的事件/日志序列化和向上转换、存储、持久句柄/后端、迁移、注册投影、查询、固定装置、重播、检查 |
-| `ailh-context` | `src/context/` |提示部分、工作区说明、令牌预算、压缩、工件/溢出、上下文调节器 |
-| `ailh-builtins` | `src/builtins/` |内置文件系统/shell/web/interaction/artifact 工具、共享 HTTP 传输上的 Web 策略、默认目录和权限 |
-| `ailh-orchestration` | `src/orchestration/` |分层技能目录、持久任务 DAG/规划/作业、持久工作流程、托管/分叉子代理 |
-| `ailh-services` | `src/services/` |应用服务层：安全的无头配置文件合成/验证、CLI 附件摄取策略以及`<application-service>` 外观，其中包含会话/代​​理/批准/编排/管理/诊断/事件/传输/导出组件，涵盖控制、运行时、管理、可观察性和会话服务 |
-| `ailh-control` | `src/control/` |控制平面注册表、版本化的 UI 中立协议/主机核心、域服务文件（会话、批准、代理、编排、管理、诊断、协议）、注册的实时代理/工具事件挂钩映射、人工命令注册表、预测/搜索/错误代码/诊断方法、批准/问题往返、stdio/环回传输、单用户流/套接字客户端、遗留检查 |
-| `ailh-observability` | `src/observability/` | OTLP/HTTP JSON 日志/跟踪/指标导出器、注册会话遥测摘要/跨度映射、有效负载批处理、导出条件 |
-| `ailh-execution-core` | `src/execution-core/` |执行后端协议、配置文件/请求/结果、执行服务、使用分类帐/预算、隔离/配额计划、容器/远程边界、故障关闭安全实施 |
-| `ailh-execution-adapters` | `src/execution-adapters/` |模式支持的终端/run_code/worktree 配置和可执行文件发现、持久 PTY/管道终端管理器、git 工作树管理器/活动工作区状态、浏览器/计算机使用适配器协议、高级执行外观/报告 |
-| `ailh-attachments` | `src/attachments/` | Base64/摘要助手、PNG/JPEG/GIF/WebP 媒体嗅探、不可变附件、有限内存/文件支持存储、图像/文件内容块适配器 |
-| `ailh-runtime` | `src/runtime/` | Profile v2 运行时配置/验证、内置/MCP/LSP 工具和上下文组装、默认代理工厂、附件存储/配置接线、有效配置和诊断 |
-| `ailh-cli` | `src/cli/` |服务上的瘦无头 UI：显式 `<cli-context>`/`<cli-session>` 状态、参数解析器、命令处理程序（会话、代理、管理、传输）、渲染器/TUI/流、斜杠命令、stdio/socket 服务、远程客户端、退出代码 |
-| `ailh-protocols` | `src/protocols/` |共享 JSON-RPC 编解码器/客户端/框架和应用程序服务外观上的协议适配器：控制适配器（接受主机或服务）、ACP stdio 服务器、SDK JSON-RPC stdio 端点 |
-| `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP 客户端和管理器（架构支持的服务器/授权配置、工具/资源/提示/订阅/启发/采样/根/OAuth 授权）、LSP 内容长度客户端/管理器（架构支持的服务器配置、文档同步/格式/重命名/代码操作工具）、共享传输过程/框架和 JSON 转换包装器 |
-| `ailh-plugin-example` | `plugins/example/` |示例插件 |
-| `ailh-tests` | `tests/` | FiveAM 测试；取决于核心、工具、LLM、提供商、集成、可观察性、运行时、代理、会话、上下文、编排、控制、CLI 和示例插件 |
-| `emacs/ailisp-harness.el` | `emacs/` |协议支持/传统 Emacs 检查、快照/事件/批准缓冲区（独立的，不是 ASDF 系统）|
+| `ailh.kernel` | `src/kernel/` | 可注入 platform 原语（`src/kernel/platform/`）与核心插件内核：生命周期、effects/scopes、services、typed events、layered config、事务、introspection、loader |
+| `ailh.foundation` | `src/foundation/` | 配置（`config/`）、事件注册表（`event-registry/`）、JSON（`json/`）、IR（`ir/`）、transport（`transport/`）与遥测（`telemetry/`） |
+| `ailh.llm` | `src/llm/` | 提供方无关的模型网关、内容块、流式、路由、重试和具体 provider（`providers/`） |
+| `ailh.execution` | `src/execution/` | 安全管理器与能力（`security/`）、执行后端协议、profile、用量账本、隔离/配额计划、容器/远程边界（`execution-core/`） |
+| `ailh.tools` | `src/tools/` | 工具契约、权限、审批、sandbox 策略/后端、受保护执行管线，以及执行适配器（`execution-adapters/`） |
+| `ailh.agent` | `src/agent/` | 事件溯源 Agent 运行时、hooks、controls、turn/step 状态机、trace 和上下文治理（`context/`） |
+| `ailh.session` | `src/session/` | 会话快照、存储、持久句柄/后端、迁移、投影、回放、附件（`attachments/`）和持久化/恢复（`persistence/`） |
+| `ailh.agent.lifecycle` | `src/agent-lifecycle/` | Agent 定义/实例/运行生命周期、注册表、中间件、调度器、管理器和检查点恢复 |
+| `ailh.orchestration` | `src/orchestration/` | 技能目录、持久任务图、调度、handoff、supervisor、角色分组、blackboard、协作、工作流和子代理 |
+| `ailh.integrations` | `src/integrations/` | MCP stdio/HTTP 客户端与管理器、LSP 客户端/管理器，以及受保护的集成工具 |
+| `ailh.control` | `src/control/` | 内置工具（`builtins/`）、默认 runtime（`runtime/`）、管理（`management/`）、控制面（`host-services/`）、应用服务（`services/`）、协议适配器（`protocols/`）和可观测性（`observability/`） |
+| `ailh.cli` | `src/cli/` | 无头 CLI、TUI/REPL、流式渲染器、命令处理器和传输层 |
+| `ailh.product` | 全部能力系统 | 依赖上述能力系统的完整产品聚合系统 |
+| `ailh.tests` | `tests/` | FiveAM 测试和确定性 fixture；依赖 `ailh.product`、`ailh.plugin.example` 与 FiveAM |
+| `ailh.plugin.example` | `plugins/example/` | 隔离的示例插件 |
+| `emacs/ailisp-harness.el` | `emacs/` | 协议驱动的 Emacs 检查、快照/事件/审批缓冲区（非 ASDF 系统） |
 | `scripts/ailisp-harness` | `scripts/` | `ailh.cli:cli-main` 的可执行 shell/ASDF 包装器 |
-| `scripts/*` (M18) | `scripts/` |基准测试、覆盖门、可重现的存档/可执行构建器、发布烟雾检查和 `check.sh` 编排 |
+| `scripts/*` | `scripts/` | benchmark、覆盖率门禁、可复现 archive/executable 构建、release smoke 和 `check.sh` 编排 |
+
 
 核心系统内部的加载顺序是串行的：
 
@@ -2914,7 +2926,7 @@ M31 提供独立于提供商的`<model-gateway>` 和结构化遥测
 模型调用关键路径上的上下文，然后通过以下方式传播相关性
 代理、工具、集成、执行和会话事件。
 
-### 遥测系统 (`src/telemetry/`)
+### 遥测系统 (`src/foundation/telemetry/`)
 
 - `ailh-telemetry`在`llm`之前加载并且仅依赖于主
   系统和平台。它定义了`<telemetry-context>`（trace、span、parent
@@ -2967,7 +2979,7 @@ M31 提供独立于提供商的`<model-gateway>` 和结构化遥测
   仅当存在时，因此遥测上下文和现有 v1 之外的事件
   装置保持字节兼容；解码恢复可选字段。
 - 现有会话日志 OTLP 日志/跟踪/指标导出未更改。可选的
-  `src/observability/telemetry-bridge.lisp` 添加 `<otlp-telemetry-exporter>`
+  `src/control/observability/telemetry-bridge.lisp` 添加 `<otlp-telemetry-exporter>`
   通过共享 HTTP 实现通用遥测导出器方法
   传输收集的跨度、指标和日志，无需添加提供程序
   或传输实现依赖性。
@@ -2991,7 +3003,7 @@ M32 将安全策略决策与执行机制分开，并将
 每个工具、流程、终端前面的单个故障关闭决策点，
 浏览器/计算机和工作树操作。
 
-### 安全经理 (`src/security/`)
+### 安全经理 (`src/execution/security/`)
 
 - 新的`ailh-security`系统仅依赖于主系统和
   平台。它定义了`<security-principal>`，`<security-request>`（动作，
@@ -3034,7 +3046,7 @@ M32 将安全策略决策与执行机制分开，并将
   `capability-invalid`、`capability-denied`、`capability-expired`、
   `capability-revoked`和`capability-delegation-denied`。
 
-### 执行核心和服务（`src/execution-core/`）
+### 执行核心和服务（`src/execution/execution-core/`）
 
 - 新的`ailh-execution-core`系统依赖于主系统，
   平台、安全。它定义了`<execution-profile>`（隔离级别
@@ -3118,7 +3130,7 @@ M32 将安全策略决策与执行机制分开，并将
   `run-tool-process`/`execute-with-service`；一个新的本地流程服务是
   当调用者没有运行时服务时使用，保留现有的工具错误
   条件和结果形状。
-- `src/execution-adapters/` 寄存器 `:terminal`、`:browser`、`:computer`、`:worktree`、
+- `src/tools/execution-adapters/` 寄存器 `:terminal`、`:browser`、`:computer`、`:worktree`、
   以及共享执行服务上的`:local-process`后端。终端，
   浏览器/计算机使用和工作树外观功能保持其遥测
   跨度/指标，评估安全管理器，通过后端路由
@@ -3236,7 +3248,7 @@ M33 添加 `ailh-persistence` 作为专用持久层，具体取决于
 仅在主系统、平台、代理和会话上；它不依赖于
 控制、运行时、编排或提供者。
 
-### 状态存储库和交易接缝（`src/persistence/model.lisp`，`service.lisp`）
+### 状态存储库和交易接缝（`src/session/persistence/model.lisp`，`service.lisp`）
 
 - `<persistent-entity>`/`<persistent-record>`携带id，版本，时间戳，
   元数据、种类和有效负载。 `<state-repository>` 定义`repository-get`，
@@ -3251,7 +3263,7 @@ M33 添加 `ailh-persistence` 作为专用持久层，具体取决于
   发件箱记录；状态写入失败后，它会恢复之前的状态
   存储库状态（文件存储库写入是原子的）。
 
-### 事件存储和会话兼容性 (`src/persistence/event-store.lisp`)
+### 事件存储和会话兼容性 (`src/session/persistence/event-store.lisp`)
 
 - `<persistent-event>` 包括事件 id、聚合类型/id、序列、事件
   类型、模式版本、有效负载、幂等键、元数据、时间戳和
@@ -3267,7 +3279,7 @@ M33 添加 `ailh-persistence` 作为专用持久层，具体取决于
   会话 ID；文件和内存会话后端都保持兼容
   现有读者和重播。
 
-### 检查点和定义快照 (`src/persistence/snapshot.lisp`)
+### 检查点和定义快照 (`src/session/persistence/snapshot.lisp`)
 
 - `<agent-checkpoint>` 记录运行id、顺序、事件位置、聚合
   版本、可选定义快照 ID、运行时/架构版本、有效负载
@@ -4007,7 +4019,7 @@ plists 并在配置文件安装时连接到上下文诊断接收器。
   `:provider-capability-catalog`。这不是多用户/TLS 部署；远程
   预计将通过 SSH/本地端口转发到达主机。
 
-### OTLP 跟踪、指标和遥测摘要 (`src/observability/telemetry.lisp`)
+### OTLP 跟踪、指标和遥测摘要 (`src/control/observability/telemetry.lisp`)
 
 - `otlp-trace-payload` 从会话事件中导出确定性`resourceSpans`：
   转弯跨度和子模型/工具步骤跨度（仅限步骤开始/结束和助手
@@ -4456,7 +4468,7 @@ Quicklisp 安装，并且不通过托管运行者冒烟测试进行
 主持人；内核、代理循环、提供程序和默认 CLI/TUI 路径是
 不变：
 
-- **传输/编解码器：** `ailh-protocols` (`src/protocols/`) 实现
+- **传输/编解码器：** `ailh-protocols` (`src/control/protocols/`) 实现
   基于 stdio 的行分隔 JSON-RPC 2.0，严格请求/通知/响应
   解析，标准错误代码（`-32700`/`-32600`/`-32601`/`-32602`/`-32603`），
   控制代码映射 (`:invalid-request` → `-32602`, `:unknown-method` →
@@ -4508,7 +4520,7 @@ ACP 管理的 MCP 服务器，无交互式问题映射）； `cwd` 被记录但�
 多模式支持是现有 LLM 模型、运行时的附加层，
 提供程序、CLI 和内置工具管道：
 
-- **附件子系统：** `ailh-attachments` (`src/attachments/`)
+- **附件子系统：** `ailh-attachments` (`src/session/attachments/`)
   提供 Base64 编码/解码、FNV-1a 64 位十六进制摘要、媒体嗅探
   仅限 PNG/JPEG/GIF/WebP，以及 `<attachment>` 元数据（`id`、`kind`、`media-type`、
   `name`、`size`、`digest`、`bytes`、安全`metadata`）与`attachment://id`
@@ -4571,7 +4583,7 @@ ACP 管理的 MCP 服务器，无交互式问题映射）； `cwd` 被记录但�
 许可、批准、沙箱、审计和输出预测管道，无需
 内核变化：
 
-- **终端管理员 (`src/execution-adapters/terminal.lisp`):** `<terminal-config>`
+- **终端管理员 (`src/tools/execution-adapters/terminal.lisp`):** `<terminal-config>`
   限制活动会话（默认 4），挂起的输出缓冲区 (256 KiB)，返回
   输出字节（64 KiB），默认等待超时，模式（`:auto`/`:pty`/`:pipe`），
   和可选的外壳。 `<terminal-manager>` 拥有运行时范围的会话，其密钥为
@@ -4584,7 +4596,7 @@ ACP 管理的 MCP 服务器，无交互式问题映射）； `cwd` 被记录但�
   排出输出； `terminal_read`排水沟； `terminal_list`/`terminal_close`暴露
 摘要/关闭进程树； `runtime-close` 关闭所有会话。 PTY 是
   仅限 SBCL/POSIX；管道模式需要 POSIX shell。
-- **运行代码（`src/execution-adapters/config.lisp`，`src/builtins/advanced.lisp`）：**
+- **运行代码（`src/tools/execution-adapters/config.lisp`，`src/control/builtins/advanced.lisp`）：**
   `<run-code-config>` 验证启用标志、源/超时/输出边界，
   默认语言和语言白名单（`:name`，绝对现有
   `:executable`，`:arguments`含`{script}`，安全`:extension`）。默认
@@ -4598,7 +4610,7 @@ ACP 管理的 MCP 服务器，无交互式问题映射）； `cwd` 被记录但�
   格式化`language`/`exit_code`/stdout/stderr，并删除其中的脚本
   `unwind-protect`。代码永远不会在harness Lisp 映像中进行评估；没有直播
   工具回调桥已实现。
-- **浏览器/计算机使用适配器 (`src/execution-adapters/adapters.lisp`):**
+- **浏览器/计算机使用适配器 (`src/tools/execution-adapters/adapters.lisp`):**
   `<browser-adapter>`暴露`open/navigate/snapshot/click/type/screenshot/close`
   具有明确的会话 ID； `<computer-use-adapter>`暴露
   `screenshot/click/type/key`。默认禁用的适配器无法关闭
@@ -4608,7 +4620,7 @@ ACP 管理的 MCP 服务器，无交互式问题映射）； `cwd` 被记录但�
   适配器可用性；内置`browser`/`computer`工具属于高风险/
   需要批准，在浏览器网络之前检查沙箱`:allow-network-p`
   操作，发出 JSON 结果，并且不返回原始图形负载。
-- **工作树管理器（`src/execution-adapters/worktree.lisp`）：**
+- **工作树管理器（`src/tools/execution-adapters/worktree.lisp`）：**
   `<worktree-config>` 验证启用标志、安全工作区相对目录
   （默认 `.ailisp-harness/worktrees`）、最大工作树（默认 8）和 git
   可执行的发现。 `<worktree-manager>` 规范化工作空间根，

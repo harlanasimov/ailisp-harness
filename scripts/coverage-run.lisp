@@ -6,7 +6,7 @@
 (let* ((root (uiop:pathname-parent-directory-pathname
               (uiop:pathname-directory-pathname *load-truename*)))
        (asd (merge-pathnames "ailh.asd" root))
-       (tests-asd (merge-pathnames "ailh-tests.asd" root)))
+       (tests-asd (merge-pathnames "ailh.tests.asd" root)))
   (asdf:load-asd asd)
   (asdf:load-asd tests-asd)
   (let ((*standard-output* *error-output*)
@@ -24,9 +24,9 @@
                       "ailh.control"
                       "ailh.cli"
                       "ailh.product"
-                      "ailh-plugin-example"))
+                      "ailh.plugin.example"))
       (asdf:load-system system :force t))
-    (asdf:load-system "ailh-tests"))
+    (asdf:load-system "ailh.tests"))
   (let ((result (uiop:symbol-call :fiveam :run :ailh)))
     (unless (uiop:symbol-call :fiveam :explain! result)
       (uiop:quit 1)))

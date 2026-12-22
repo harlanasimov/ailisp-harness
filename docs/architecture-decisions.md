@@ -2504,7 +2504,7 @@ plugin failures would weaken the existing safety and isolation boundaries.
 **Decision:** Keep operational UX in a new `ailh-management` system and
 runtime/CLI seams:
 
-- Compose profiles as ordered safe layers in `src/management/profile.lisp`:
+- Compose profiles as ordered safe layers in `src/control/management/profile.lisp`:
   shipped defaults, shipped `headless`/`tui`/`serve` compositions, `:extends`
   parent chains, the leaf profile, profile `:patches`, and repeatable CLI
   `--patch` overlays. Only `:context`/`:web` deep-merge key-by-key; other keys
@@ -2521,7 +2521,7 @@ runtime/CLI seams:
   to the kernel. Reports/diagnostics list enabled/disabled definitions and
   unknown names fail validation.
 - Implement a local file-based `<plugin-store>` in
-  `src/management/plugins.lisp` (primary directory plus discovery extras):
+  `src/control/management/plugins.lisp` (primary directory plus discovery extras):
   transactional directory copy for `plugin-add`, manifest writing for existing
   ASDF systems, safe removal, and why/doctor/reload/restart diagnostics through
   `kernel-replace-plugin`/`kernel-register-plugin`/`kernel-start-plugin`.
@@ -2567,7 +2567,7 @@ kernel would violate kernel isolation.
 **Decision:** Add a new `ailh-protocols` system as a translation layer:
 
 - Implement a strict line-delimited JSON-RPC 2.0 codec, standard error mapping,
-  a minimal client, and JSON/control wire conversion in `src/protocols/`; open
+  a minimal client, and JSON/control wire conversion in `src/control/protocols/`; open
   no sockets and add no new runtime dependency (reuse the M13 JSON codec).
 - Wrap every adapter call in `<control-adapter>` → `control-host-request` with
   the host's local auth token, using existing control methods and preserving
@@ -2620,7 +2620,7 @@ changing historical request digests for existing text-only conversations.
 **Decision:** Add a bounded attachment layer and extend the existing content
 model rather than creating a separate media subsystem:
 
-- Add `ailh-attachments` (`src/attachments/`) with base64/digest
+- Add `ailh-attachments` (`src/session/attachments/`) with base64/digest
   helpers, PNG/JPEG/GIF/WebP media sniffing, immutable `<attachment>` records
   (`att-<fnv1a64>` ids, `attachment://id` locators), and a bounded
   `<attachment-store>` (memory or file-backed `.bytes`/`.meta` safe files;
@@ -2683,7 +2683,7 @@ core must remain kernel-neutral and fail closed without them.
 **Decision:** Implement advanced execution as a runtime-owned service bundle
 plus built-in tools over the existing pipeline:
 
-- Add `ailh-execution-adapters` (`src/execution-adapters/`) with validated
+- Add `ailh-execution-adapters` (`src/tools/execution-adapters/`) with validated
   `<terminal-config>`, `<run-code-config>`, and `<worktree-config>`, executable
   discovery, and `<advanced-execution>` facade. No kernel changes are required;
   profiles configure `:terminal`, `:run-code`, and `:worktrees` and runtime
@@ -2839,7 +2839,7 @@ M19–M25.4 behavior.
   `model` output include the catalog; config plists normalize the new flags.
   Capabilities remain descriptive metadata, never wire guarantees.
 - Implement routing as a provider composition (`<routing-provider>` in
-  `src/providers/routing.lisp`) registered under a route id in the ordinary
+  `src/llm/providers/routing.lisp`) registered under a route id in the ordinary
   provider registry. Routes are ordered non-nested targets with optional model
   overrides and advisory feature requirements (`:requires`). Fallback occurs on
   configured `:fallback-on` failure kinds for `complete`, `stream`, and
@@ -2898,7 +2898,7 @@ imported those symbols from tools, creating a `llm -> tools` (and
 
 **Decision:**
 
-- Add `ailh-ir` (`src/ir/`) as the shared provider-independent model/tool
+- Add `ailh-ir` (`src/foundation/ir/`) as the shared provider-independent model/tool
   intermediate representation. It owns tool-call, tool-parameter, tool-definition
   classes/constructors/accessors plus the base `tool-error`,
   `invalid-tool-call`, `invalid-tool-parameter`, and
@@ -2935,14 +2935,14 @@ require shared, bounded runtime infrastructure.
 
 **Decision:**
 
-- Add `ailh-json` (`src/json/`) as the shared low-level JSON system. It
+- Add `ailh-json` (`src/foundation/json/`) as the shared low-level JSON system. It
   owns the `<json-object>`/`<json-array>` model, parser/encoder, key/value
   conversion, schema normalization, and bounded JSON Schema subset validation
   with `json-error`/`invalid-json`/`json-schema-error` conditions derived from
   `harness-error`. Providers, protocols, integrations, builtins, CLI, and
   observability import JSON symbols from this system; providers re-export the
   former public compatibility symbols.
-- Add `ailh-transport` (`src/transport/`) depending only on
+- Add `ailh-transport` (`src/foundation/transport/`) depending only on
   `ailh` and `ailh-json`. It owns JSON-RPC 2.0 conditions,
   message parsing/building, wire conversion, line-delimited message
   read/write, and the minimal JSON-RPC client; line and Content-Length framing;
@@ -2996,7 +2996,7 @@ assembly, and effective diagnostics to derive from one schema.
 
 **Decision:**
 
-- Add `ailh-config` (`src/config/`) depending only on the kernel. It
+- Add `ailh-config` (`src/foundation/config/`) depending only on the kernel. It
   provides `<config-field>`, `<config-domain>`, `<config-schema-registry>`,
   domain registration with `:extends` inheritance, field metadata (key, type,
   type label, default/supplied-p, description, required/secret/
@@ -3067,7 +3067,7 @@ preserving readability of older session logs.
 
 **Decision:**
 
-- Add the standalone `ailh-platform` system (`src/platform/`, no ASDF
+- Add the standalone `ailh-platform` system (`src/kernel/platform/`, no ASDF
   dependencies) as the lowest-level runtime abstraction. It defines
   `<clock>`/deadline/sleeper protocol, thread-safe cancellation tokens,
   priority-independent locks and atomics, `<platform-scheduler>` workers with a
@@ -3080,7 +3080,7 @@ preserving readability of older session logs.
   forms. HTTP/control socket syscalls remain implementation-specific, but
   locks, workers, timeouts, deadlines, sleeps, process signaling, and file sync
   go through platform primitives.
-- Add `ailh-event-registry` (`src/event-registry/`) for declarative
+- Add `ailh-event-registry` (`src/foundation/event-registry/`) for declarative
   event type descriptors with keyword type, current version, optional class
   metadata, encoder/decoder functions, ordered upcasters, and metadata plists.
   Decoding defaults missing envelope versions to 1, rejects future or invalid
@@ -3099,7 +3099,7 @@ preserving readability of older session logs.
 - Tests add `:ailh.platform` deterministic clock/deadline/sleeper/scheduler/
   lock/atomic/cancellation/native-worker coverage, `:ailh.event.registry`
   descriptor/upcaster/dispatch/override coverage, and architecture checks that
-  platform is dependency-free and core source outside `src/platform/` contains
+  platform is dependency-free and core source outside `src/kernel/platform/` contains
   no `sb-thread`, `sb-posix`, `sb-ext:with-timeout`, `get-internal-real-time`,
   `get-universal-time`, or `(sleep ...)` call sites.
 
@@ -3136,7 +3136,7 @@ boundary.
 
 **Decision:**
 
-- Introduce the `ailh-services` system under `src/services/`. Move the
+- Introduce the `ailh-services` system under `src/control/services/`. Move the
   safe headless profile loader and CLI attachment policy there (CLI imports and
   re-exports the same symbols so existing package APIs remain compatible). Add
   `<application-service>` with component objects for session, agent,
@@ -3148,7 +3148,7 @@ boundary.
   `ensure-application-service` provide service/profile/host coercion, and
   `resolve-service-profile` preserves owned-runtime tracking semantics.
 - Split `src/control/host.lisp` into a core host model/event/capability file
-  plus domain files under `src/control/services/` in the same package: session,
+  plus domain files under `src/control/host-services/` in the same package: session,
   approval, agent, orchestration, management, diagnostics, and protocol
   dispatch. Public control symbols and behavior are unchanged.
 - Split the CLI monolith into `context.lisp` (explicit `<cli-context>` and
@@ -3198,7 +3198,7 @@ to the session-log format.
 
 **Decision:**
 
-- Add the standalone `ailh-telemetry` system (`src/telemetry/`) before
+- Add the standalone `ailh-telemetry` system (`src/foundation/telemetry/`) before
   `llm` and other runtime subsystems. It provides validated
   `<telemetry-context>` correlation IDs with child/override propagation,
   `<telemetry-span>`/`<telemetry-metric>`/`<telemetry-log>` records, a
@@ -3236,7 +3236,7 @@ to the session-log format.
   fixture bytes and decode compatibility.
 - Keep OTLP optional and provider-transport-independent: existing session-log
   OTLP logs/traces/metrics APIs remain unchanged, and
-  `src/observability/telemetry-bridge.lisp` adds an
+  `src/control/observability/telemetry-bridge.lisp` adds an
   `<otlp-telemetry-exporter>` implementing the generic telemetry exporter
   protocol over the shared HTTP transport for collected spans, metrics, and
   logs. Observability gains only a `ailh-telemetry` dependency; no
@@ -3651,7 +3651,7 @@ metadata without a backend ledger or a full capability lifecycle.
 
 **Decision:**
 
-- Add `src/security/capability.lisp` with `<capability>` and
+- Add `src/execution/security/capability.lisp` with `<capability>` and
   `make-capability`, `issue-capability`, `register-capability`,
   `find-capability`, `list-capabilities`, `validate-capability`,
   `effective-capabilities`, `revoke-capability`, and `delegate-capability`.
@@ -3665,7 +3665,7 @@ metadata without a backend ledger or a full capability lifecycle.
   `:resource-usage`. `evaluate-execution-security`/`execute-with-service`
   validate capability tokens (requiring registration for service execution)
   before policy evaluation; capability failures signal structured conditions.
-- Add `src/execution-core/ledger.lisp` with thread-safe
+- Add `src/execution/execution-core/ledger.lisp` with thread-safe
   `<execution-usage-ledger>`, standard resource keys (including
   `:executions`, `:turns`, `:tool-calls`, `:tokens`, CPU/wall/memory/disk/
   output/network/process/artifact metrics), per-backend/default limits,
@@ -3771,7 +3771,7 @@ backends and the execution ledger compatible.
 
 **Decision:**
 
-- Add `src/execution-core/isolation.lisp` with RFC-0006 isolation levels
+- Add `src/execution/execution-core/isolation.lisp` with RFC-0006 isolation levels
   (`:L0`–`:L5`), standard backend capability descriptors
   (`backend-declared-isolation-level`, `backend-declared-resource-enforcement`,
   `backend-enforces-resource-p`, `backend-isolation-descriptor`,
@@ -3785,7 +3785,7 @@ backends and the execution ledger compatible.
   required but unsupported. `execute-with-service` attaches the plan to the
   backend request via `copy-execution-request`, emits isolation metadata on
   results, and retains post-execution limit checks as defense-in-depth.
-- Add `src/execution-core/container.lisp`: `<container-profile>` with RFC
+- Add `src/execution/execution-core/container.lisp`: `<container-profile>` with RFC
   security defaults (non-root, read-only root, restricted read-only mounts,
   network allowlist, CPU/memory/PID/FD/disk/timeout limits, safe capabilities,
   seccomp/AppArmor, digest pinning) and `validate-container-profile` signaling
@@ -3795,7 +3795,7 @@ backends and the execution ledger compatible.
   of security-sensitive fields, maps limits into the driver profile, enforces
   reported resource limits, tracks active containers, and guarantees stop/remove
   cleanup. Add `make-container-sandbox-execution-profile`.
-- Add `src/execution-core/remote.lisp`: authenticated `<remote-worker>`
+- Add `src/execution/execution-core/remote.lisp`: authenticated `<remote-worker>`
   identities and `<worker-registry>` (`register-worker` rejects unauthenticated
   or fingerprint-less workers, `discover-workers` filters operation/profile/health,
   capacity checks), versioned `<remote-execution-message>` envelopes with auth

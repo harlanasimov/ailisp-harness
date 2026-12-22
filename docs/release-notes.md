@@ -109,9 +109,9 @@ English | [中文概览](release-notes.zh.md)
 
 - Renamed the legacy agent-runtime module → `ailh-agent-lifecycle`
   (`src/agent-lifecycle/`, package `ailh.agent.lifecycle`), the legacy
-  execution-protocol module → `ailh-execution-core` (`src/execution-core/`,
+  execution-protocol module → `ailh-execution-core` (`src/execution/execution-core/`,
   package `ailh.execution.core`), and the legacy execution module →
-  `ailh-execution-adapters` (`src/execution-adapters/`, package
+  `ailh-execution-adapters` (`src/tools/execution-adapters/`, package
   `ailh.execution.adapters`) to clarify core/adapters/lifecycle layering.
 - Renamed condition bases to `agent-lifecycle-error` /
   `execution-core-error`, internal lifecycle helpers to `agent-lifecycle-*`,
@@ -183,14 +183,14 @@ English | [中文概览](release-notes.zh.md)
 
 ### RFC-0006 execution usage ledger and capability lifecycle follow-up
 
-- **Capability lifecycle:** `src/security/capability.lisp` adds
+- **Capability lifecycle:** `src/execution/security/capability.lisp` adds
   `<capability>` issue/register/find/list/validate/effective/revoke/delegate
   APIs with subject/resource/actions/constraints, expiry, ancestor/cascade
   revocation, constrained delegation, and structured capability conditions.
   Execution requests accept `:capability-token` and the execution service
   validates it before policy evaluation.
 - **Execution usage ledger and backend budgets:**
-  `src/execution-core/ledger.lisp` adds `<execution-usage-ledger>` tracking
+  `src/execution/execution-core/ledger.lisp` adds `<execution-usage-ledger>` tracking
   backend/principal/agent usage, bounded records, per-backend/default limits,
   remaining/exhausted checks, atomic `execution-budget-exceeded` enforcement,
   and portable data round-trips. `<execution-service>` records normalized
@@ -423,7 +423,7 @@ release smoke checks.
   only when present (v1 fixture compatible). Runtime assembly installs a model
   gateway and reports its health; MCP sampling routes through it.
 - **Optional OTLP bridge:** existing session-log OTLP log/trace/metric APIs are
-  unchanged; `<otlp-telemetry-exporter>` (`src/observability/telemetry-bridge.lisp`)
+  unchanged; `<otlp-telemetry-exporter>` (`src/control/observability/telemetry-bridge.lisp`)
   implements the generic exporter protocol over the shared HTTP transport for
   collected spans, metrics, and logs without adding a provider/transport
   dependency to observability.
@@ -456,7 +456,7 @@ smoke checks.
   for API compatibility.
 - **Control decomposition:** `src/control/host.lisp` now contains the
   `<control-host>` core model/event/capability layer plus domain service files
-  under `src/control/services/` for session, approval/question, agent/run,
+  under `src/control/host-services/` for session, approval/question, agent/run,
   orchestration, management, diagnostics, and protocol dispatch. Public control
   symbols and behavior are unchanged.
 - **Explicit CLI state:** all process-global `*cli-*` dynamic variables,
@@ -767,7 +767,7 @@ release/executable smoke checks.
   credential availability, safe summary); runtime model reports and CLI `model`
   output include the richer catalog, and config normalization accepts the new
   flags.
-- **Model fallback/routing (`src/providers/routing.lisp`):**
+- **Model fallback/routing (`src/llm/providers/routing.lisp`):**
   `<model-route-target>`/`<routing-provider>` with ordered targets, optional
   model overrides, feature requirements (`:requires` checked against advisory
   model capabilities), configurable `:fallback-on` failure kinds, request/model
@@ -784,7 +784,7 @@ release/executable smoke checks.
   [--port N]`, and CLI `remote` (`ping|capabilities|snapshot|follow|approvals|
   questions|request METHOD [--params-file FILE]`) mapping remote codes to exit
   codes. Single-user loopback/tunneled design, not multi-user/TLS deployment.
-- **OTLP traces/metrics (`src/observability/telemetry.lisp`):**
+- **OTLP traces/metrics (`src/control/observability/telemetry.lisp`):**
   deterministic `otlp-trace-payload` turn/step spans with trace/span IDs,
   parent relationships, status, token attributes, and timestamp-function
   fallback; `otlp-metrics-payload` cumulative session counters/token sums;
@@ -872,7 +872,7 @@ failures surface as `tool-outcome-unknown`.
 
 ### Highlights
 
-- New `ailh-execution-adapters` ASDF system (`src/execution-adapters/`):
+- New `ailh-execution-adapters` ASDF system (`src/tools/execution-adapters/`):
   `<terminal-config>`/`<terminal-manager>` persistent PTY/pipe shell sessions
   with bounded pending buffers/output, cancellation-aware waits, limits, and
   runtime-owned cleanup; `<run-code-config>` external language allowlist
@@ -882,7 +882,7 @@ failures surface as `tool-outcome-unknown`.
   state; `<browser-adapter>`/`<computer-use-adapter>` protocols with fail-closed
   disabled defaults and function-backed trusted adapters; `<advanced-execution>`
   facade/report.
-- Built-in tools (`src/builtins/advanced.lisp`): `terminal_open`,
+- Built-in tools (`src/control/builtins/advanced.lisp`): `terminal_open`,
   `terminal_send`, `terminal_read`, `terminal_close`, `terminal_list`, `run_code`,
   `browser`, `computer`, `worktree_create`, `worktree_enter`, `worktree_exit`,
   `worktree_list`, and `worktree_remove`. High-risk process/desktop/git tools
@@ -930,7 +930,7 @@ hooks/instructions, and create/remove need high-risk approval.
 
 ### Highlights
 
-- New `ailh-attachments` ASDF system (`src/attachments/`): base64
+- New `ailh-attachments` ASDF system (`src/session/attachments/`): base64
   encode/decode, FNV-1a digest, PNG/JPEG/GIF/WebP media sniffing, immutable
   `<attachment>` records (`attachment://id` locators), and a bounded memory- or
   file-backed `<attachment-store>` (defaults: 8 files, 2 MiB/image, 1 MiB/file,
@@ -950,7 +950,7 @@ hooks/instructions, and create/remove need high-risk approval.
   `:attachment-max-total-bytes` keys; runtime accepts `:attachment-store`
   injection, exposes `runtime-attachment-store`, shares the store with built-in
   tools, and reports `:attachments` in effective config/schema/diagnostics.
-- Built-in `read_image` tool (`src/builtins/image.lisp`): low-risk read-root
+- Built-in `read_image` tool (`src/control/builtins/image.lisp`): low-risk read-root
   permission, no approval, workspace containment/symlink protection, image
   validation, bounded ingestion into the runtime store, and JSON descriptor
   output (`attachment_id`, `locator`, `kind`, `media_type`, `name`, `size`,
@@ -992,7 +992,7 @@ wire string bound.
 
 ### Highlights
 
-- New `ailh-protocols` ASDF system (`src/protocols/`): JSON-RPC 2.0
+- New `ailh-protocols` ASDF system (`src/control/protocols/`): JSON-RPC 2.0
   codec, standard error/control-code mapping, minimal line-oriented
   `<json-rpc-client>`, JSON/control wire conversion, and `<control-adapter>`
   authenticating internal calls through the M16 control host.
@@ -1037,7 +1037,7 @@ external authorization.
 ### Highlights
 
 - Layered safe profile composition in new `ailh-management` system
-  (`src/management/profile.lisp`): shipped defaults, `headless`/`tui`/`serve`
+  (`src/control/management/profile.lisp`): shipped defaults, `headless`/`tui`/`serve`
   compositions (`--composition`), `:extends` inheritance chains, profile
   `:patches`, repeatable CLI `--patch FILE` overlays, ordered provenance layers,
   `:context`/`:web` key-by-key deep merge, cycle/depth/safety/type validation,
@@ -1050,7 +1050,7 @@ external authorization.
   built-in tools, workspace instructions, orchestration/skills/workflows/
   subagents, and MCP/LSP managers, report enabled/disabled definitions via
   `runtime-bundle-report`, and appear in effective config/diagnostics.
-- Local plugin management store and CLI (`src/management/plugins.lisp`,
+- Local plugin management store and CLI (`src/control/management/plugins.lisp`,
   default `~/.ailisp-harness/plugins/`, profile `:plugin-directory`/
   `:plugin-directories`, CLI `--plugin-dir`): `plugin list`, `plugin add PATH`
   or `--system SYSTEM --id ID --factory FACTORY`, `plugin remove ID`, `plugin
@@ -1234,7 +1234,7 @@ archive/executable smoke checks.
 
 ### Highlights
 
-- New `ailh-builtins` ASDF system (`src/builtins/`) registered by
+- New `ailh-builtins` ASDF system (`src/control/builtins/`) registered by
   `make-runtime` with the default tool catalog: `read`, `write`, `edit`,
   `apply_patch`, `glob`, `grep`, `bash`, `web_fetch`, `web_search`,
   `ask_user_question`, and `read_artifact`.

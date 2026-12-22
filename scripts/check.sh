@@ -5,21 +5,22 @@ cd "$(dirname "$0")/.."
 output="$(sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "ailh.asd"))' \
-  --eval '(asdf:load-asd (truename "ailh-tests.asd"))' \
+  --eval '(asdf:load-asd (truename "ailh.tests.asd"))' \
   --eval '(asdf:compile-system "ailh.kernel" :force t)' \
   --eval '(asdf:compile-system "ailh.foundation" :force t)' \
   --eval '(asdf:compile-system "ailh.llm" :force t)' \
-  --eval '(asdf:compile-system "ailh.tools" :force t)' \
   --eval '(asdf:compile-system "ailh.execution" :force t)' \
+  --eval '(asdf:compile-system "ailh.tools" :force t)' \
   --eval '(asdf:compile-system "ailh.agent" :force t)' \
   --eval '(asdf:compile-system "ailh.session" :force t)' \
+  --eval '(asdf:compile-system "ailh.agent.lifecycle" :force t)' \
   --eval '(asdf:compile-system "ailh.orchestration" :force t)' \
   --eval '(asdf:compile-system "ailh.integrations" :force t)' \
   --eval '(asdf:compile-system "ailh.control" :force t)' \
   --eval '(asdf:compile-system "ailh.cli" :force t)' \
   --eval '(asdf:compile-system "ailh.product" :force t)' \
-  --eval '(asdf:compile-system "ailh-plugin-example" :force t)' \
-  --eval '(asdf:compile-system "ailh-tests" :force t)' 2>&1)"
+  --eval '(asdf:compile-system "ailh.plugin.example" :force t)' \
+  --eval '(asdf:compile-system "ailh.tests" :force t)' 2>&1)"
 
 if grep -Eqi 'warning' <<<"$output"; then
   echo "$output"

@@ -3,7 +3,7 @@
 (in-suite :ailh.loader)
 
 (defun plugins-directory ()
-  (asdf:system-relative-pathname "ailh-tests" "plugins/"))
+  (asdf:system-relative-pathname "ailh.tests" "plugins/"))
 
 (defun call-with-temp-descriptor-file (content function)
   (let ((path (merge-pathnames
@@ -28,7 +28,7 @@
   (let* ((manifest (merge-pathnames "example/plugin.sexp" (plugins-directory)))
          (descriptor (load-plugin-descriptor manifest)))
     (is (eq :example (plugin-descriptor-id descriptor)))
-    (is (string= "ailh-plugin-example"
+    (is (string= "ailh.plugin.example"
                  (plugin-descriptor-system descriptor)))
     (is (string= "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                  (plugin-descriptor-factory descriptor)))
@@ -132,7 +132,7 @@
         (is (typep (plugin-load-error-cause condition) 'error))))))
 
 (test catalog-load-validates-factory-and-instance
-  (let* ((system "ailh-plugin-example")
+  (let* ((system "ailh.plugin.example")
          (catalog
            (make-plugin-catalog
             :descriptors

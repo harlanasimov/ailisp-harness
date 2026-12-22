@@ -1,19 +1,17 @@
 (asdf:defsystem "ailh.execution"
-  :description "AILisp Harness execution adapters."
+  :description "AILisp Harness security and execution core."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.foundation" "ailh.tools")
-  :pathname "src"
+  :depends-on ("ailh.kernel")
+  :pathname "src/execution"
   :serial t
   :components (
-   (:module "execution-adapters"
-    :pathname "execution-adapters"
+   (:module "security"
+    :pathname "security"
     :serial t
-    :components ((:file "package")
-               (:file "conditions")
-               (:file "telemetry")
-               (:file "config")
-               (:file "adapters")
-               (:file "terminal")
-               (:file "worktree")
-               (:file "execution"))))
+    :components ((:file "package") (:file "conditions") (:file "model") (:file "capability")))
+   (:module "execution-core"
+    :pathname "execution-core"
+    :serial t
+    :components ((:file "package") (:file "conditions") (:file "profile") (:file "model") (:file "ledger") (:file "backend") (:file "isolation") (:file "container") (:file "remote") (:file "service")))
+  )
 )

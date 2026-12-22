@@ -1,23 +1,21 @@
 (asdf:defsystem "ailh.cli"
-  :description "AILisp Harness CLI and interactive interfaces."
+  :description "AILisp Harness headless CLI and interactive interfaces."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.control")
-  :pathname "src"
+  :depends-on ("ailh.kernel" "ailh.foundation" "ailh.control")
+  :pathname "src/cli"
   :serial t
   :components (
-   (:module "cli"
-    :pathname "cli"
-    :serial t
-    :components ((:file "package")
-               (:file "context")
-               (:file "parser")
-               (:file "json")
-               (:file "interactive")
-               (:file "commands")
-               (:file "render")
-               (:file "session-handlers")
-               (:file "agent-handlers")
-               (:file "management-handlers")
-               (:file "transport-handlers")
-               (:file "cli"))))
+   (:file "package")
+   (:file "context")
+   (:file "parser")
+   (:file "json")
+   (:file "interactive")
+   (:file "commands")
+   (:file "render")
+   (:file "session-handlers")
+   (:file "agent-handlers")
+   (:file "management-handlers")
+   (:file "transport-handlers")
+   (:file "cli")
+  )
 )

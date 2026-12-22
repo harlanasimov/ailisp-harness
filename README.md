@@ -267,7 +267,7 @@ script, workflow, or documentation behavior changes.
 
 ```text
 ailisp-harness/
-├── src/                 # Common Lisp ASDF systems (kernel through CLI/runtime)
+├── src/                 # Capability modules organized by ASDF system
 ├── tests/               # FiveAM suites and deterministic fixtures/mock servers
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs
 │   └── rfcs/            # RFC-0001–RFC-0018 in English/中文 + glossary
@@ -276,10 +276,10 @@ ailisp-harness/
 ├── examples/            # Local wrapper examples
 ├── emacs/               # Emacs interface and ERT tests
 ├── plugins/             # Example plugin
-├── ailh.asd             # Kernel compatibility alias + topology loader
-├── ailh.*.asd           # Aggregate capability ASDF systems
-├── ailh-plugin-example.asd
-└── ailh-tests.asd
+├── ailh.asd             # Product entry point + sibling system loader
+├── ailh.*.asd           # Capability and product ASDF systems
+├── ailh.plugin.example.asd
+└── ailh.tests.asd
 ```
 
 ## Documentation

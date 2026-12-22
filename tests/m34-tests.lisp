@@ -480,7 +480,7 @@
       (ensure-directories-exist bundle-dir)
       (m24-write-file
        manifest
-       "(:id :m34-manifest :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.2.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.2.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-lifecycle :version \"1.0\")))")
+       "(:id :m34-manifest :system \"ailh.plugin.example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.2.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.2.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-lifecycle :version \"1.0\")))")
       (let ((descriptor (load-plugin-descriptor manifest)))
         (is (eq :m34-manifest (plugin-descriptor-id descriptor)))
         (is (string= "1.2.0" (plugin-descriptor-version descriptor)))
@@ -543,7 +543,7 @@
       ;; Catalog load rejects an incompatible descriptor before loading.
       (let* ((descriptor (make-plugin-descriptor
                           :id :incompatible-load
-                          :system "ailh-plugin-example"
+                          :system "ailh.plugin.example"
                           :factory "AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN"
                           :runtime-min-version "9.0.0"))
              (catalog (make-plugin-catalog :descriptors (list descriptor))))
@@ -729,10 +729,10 @@
       (ensure-directories-exist v2-dir)
       (m24-write-file
        (merge-pathnames "plugin.sexp" v1-dir)
-       "(:id :m34-store :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.2.0\")")
+       "(:id :m34-store :system \"ailh.plugin.example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.2.0\")")
       (m24-write-file
        (merge-pathnames "plugin.sexp" v2-dir)
-       "(:id :m34-store :system \"ailh-plugin-example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.3.0\")")
+       "(:id :m34-store :system \"ailh.plugin.example\" :factory \"AILH.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"Store plugin\" :version \"0.3.0\")")
       (let ((descriptor (plugin-install store v1-dir)))
         (is (string= "0.2.0" (plugin-descriptor-version descriptor)))
         (let ((why (plugin-why store :m34-store)))

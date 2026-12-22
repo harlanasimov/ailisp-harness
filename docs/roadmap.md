@@ -987,7 +987,7 @@ Delivered:
   `diagnostics report`, and `export otlp`, with options `--with-messages`,
   `--with-trace`, `--case-sensitive`, `--endpoint`, `--header`,
   `--max-records`.
-- New `ailh-observability` ASDF system (`src/observability/`) with
+- New `ailh-observability` ASDF system (`src/control/observability/`) with
   `<otlp-exporter>`, validated OTLP/HTTP configuration, OTLP JSON log payloads
   (resource/scope/attributes/optional timestamps), bounded batching, injected
   transport or curl HTTP POST, and typed `observability-error`/
@@ -1105,7 +1105,7 @@ Tasks:
 
 Delivered:
 
-- New `ailh-runtime` ASDF system (`src/runtime/package.lisp`,
+- New `ailh-runtime` ASDF system (`src/control/runtime/package.lisp`,
   `conditions.lisp`, `config.lisp`, `runtime.lisp`) with `<runtime-config>`,
   `make-runtime-config`, `runtime-config-from-profile-plist`,
   `runtime-config-schema`, sanitized `runtime-config-effective-plist`,
@@ -1194,7 +1194,7 @@ deterministically; all existing suites pass.
 
 M20 delivered:
 
-- `ailh-builtins` system (`src/builtins/`) with `register-builtin-tools`
+- `ailh-builtins` system (`src/control/builtins/`) with `register-builtin-tools`
   called only by `make-runtime`: `read`, `write`, `edit`, `apply_patch`,
   `glob`, `grep`, `bash`, `web_fetch`, `web_search`, `ask_user_question`,
   `read_artifact`, with permissions/risk defaults and enable/disable filters.
@@ -1593,7 +1593,7 @@ M25.1 delivered:
   (`-32700`/`-32600`/`-32601`/`-32602`/`-32603` plus control-code mapping to
   `-32004`/`-32001`/`-32000`), minimal line-oriented `<json-rpc-client>`, and
   `<control-adapter>` that calls the M16 control host with its auth token.
-- **ACP stdio server (`src/protocols/acp.lisp`):** `initialize` capability
+- **ACP stdio server (`src/control/protocols/acp.lisp`):** `initialize` capability
   advertisement, `session/new` (creates control session + streaming agent from
   adapter/provider/model defaults), `session/load` (resumes durable session and
   replays user/assistant text), `session/prompt` (text content blocks only;
@@ -1603,7 +1603,7 @@ M25.1 delivered:
   bridging via `session/request_permission` -> control `:approval/decide`.
   Non-empty `mcpServers` are rejected with profile guidance; interactive
   questions are answered with an unsupported notice.
-- **SDK JSON-RPC stdio endpoint (`src/protocols/sdk.lisp`):** `initialize`,
+- **SDK JSON-RPC stdio endpoint (`src/control/protocols/sdk.lisp`):** `initialize`,
   `ping`, `shutdown`, `control/call` (method + params), direct dispatch of
   advertised control methods, incremental JSON lines, parse-error continuation,
   and JSON-RPC error responses with control error data.
@@ -1630,7 +1630,7 @@ has no HTTP/TLS transport or per-call authorization beyond the internal token.
 
 M25.2 delivered:
 
-- **Attachment subsystem (`src/attachments/`):** new `ailh-attachments`
+- **Attachment subsystem (`src/session/attachments/`):** new `ailh-attachments`
   system with base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing,
   immutable `<attachment>` records (`attachment://id` locators), bounded
   memory-/file-backed `<attachment-store>` (defaults 8 files, 2 MiB/image,
@@ -1677,12 +1677,12 @@ wire inline data is limited by the control string bound.
 
 M25.3 delivered:
 
-- **Execution system (`src/execution-adapters/`):** new `ailh-execution-adapters` system
+- **Execution system (`src/tools/execution-adapters/`):** new `ailh-execution-adapters` system
   with validated terminal/run_code/worktree configs and executable discovery,
   persistent PTY/pipe terminal manager, git worktree manager with per-agent
   active workspace state, browser/computer-use adapter protocols with fail-closed
   defaults and function adapters, and the `<advanced-execution>` facade/report.
-- **Built-in tools (`src/builtins/advanced.lisp`):** `terminal_open`,
+- **Built-in tools (`src/control/builtins/advanced.lisp`):** `terminal_open`,
   `terminal_send`, `terminal_read`, `terminal_close`, `terminal_list`, `run_code`,
   `browser`, `computer`, `worktree_create`, `worktree_enter`, `worktree_exit`,
   `worktree_list`, `worktree_remove`; high-risk approvals, permission allowlists,
@@ -1969,7 +1969,7 @@ control, Emacs, ACP, and SDK tests pass.
 
 Completion notes: `ailh-services` now owns safe profile composition,
 CLI attachment policy, and `<application-service>` delegates; control domain
-services live under `src/control/services/`; CLI uses `<cli-context>` and
+services live under `src/control/host-services/`; CLI uses `<cli-context>` and
 `<cli-session>` with no `*cli-*` globals, and protocols accept `:service` while
 preserving `:host` compatibility. MCP/LSP/orchestration/agent files are split
 with unchanged package APIs. `:ailh.services` and M29 architecture

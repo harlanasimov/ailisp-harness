@@ -1,7 +1,7 @@
-(asdf:defsystem "ailh-tests"
+(asdf:defsystem "ailh.tests"
   :description "FiveAM test suite for ailh."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh.product" "ailh-plugin-example" "fiveam")
+  :depends-on ("ailh.product" "ailh.plugin.example" "fiveam")
   :pathname "tests"
   :serial t
   :components ((:file "package")
