@@ -2073,8 +2073,21 @@ requests accept capability tokens validated by the execution service.
 `ledger.lisp` implements `<execution-usage-ledger>` with per-backend budgets,
 principal/agent attribution, bounded records, portable data round-trips, and
 service integration; result metadata and cursor-based feedback sync connect
-backend usage to RFC-0005 selection/budget feedback. M32 suite now has 378
-checks; ADR-0090 records the design.
+backend usage to RFC-0005 selection/budget feedback. M32 suite has 382 checks
+at that step; ADR-0090 records the design.
+
+RFC-0006 delegation and resource accounting follow-up (complete): capability
+delegation evaluates Security Manager `:capability-delegate`/`:capability-grant`
+policies with structured denial decisions; capabilities carry revocation
+policies (`:prevent-new`/`:cancel-active`/`:terminate-active`) and listener
+hooks, and the execution service cancels/terminates active requests through
+backend hooks (with `:prevent-new` leaving them running). Ledger reservations
+(`execution-usage-ledger-reserve/commit/release`) count pending capacity
+against budgets atomically; the service tracks active executions, merges
+profile/request `:resource-limits` and signals `resource-limit-exceeded` after
+recording usage, while function and local-process backends report wall-clock/
+process/output metrics. M32 suite now has 467 checks; ADR-0091 records the
+design.
 
 ### M33 — Persistence, checkpoints, recovery, and leases (complete)
 
@@ -2218,7 +2231,7 @@ artifact/version histories persist through `:agent-group`/`:blackboard`
 extension events with projection/restore across log serialization; tests cover
 permission denial, budget/token exhaustion, feedback-driven selection, recovery,
 and crash recovery. The M35 suite now has 782 checks; full gate baseline is
-9306 FiveAM checks (9304 pass, 2 opt-in live-provider skips).
+9391 FiveAM checks (9389 pass, 2 opt-in live-provider skips).
 
 ### M36 — Memory and knowledge subsystem (planned)
 

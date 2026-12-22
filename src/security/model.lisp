@@ -389,6 +389,8 @@ Returns NIL or a <POLICY-DECISION> (or a decision plist accepted by
                  :reader %security-manager-capabilities)
    (capability-order :initform nil
                      :accessor %security-manager-capability-order)
+   (capability-listeners :initform nil
+                         :accessor %security-manager-capability-listeners)
    (lock :initform (make-lock :name "security-manager")
          :reader %security-manager-lock))
   (:documentation "Central Security Manager evaluating ordered policies and baseline restrictions."))

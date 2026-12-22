@@ -84,6 +84,7 @@
                 #:platform-sleep
                 #:platform-now
                 #:platform-universal-time
+                #:platform-monotonic-seconds
                 #:platform-process-kill
                 #:current-platform
                 #:call-with-platform-timeout

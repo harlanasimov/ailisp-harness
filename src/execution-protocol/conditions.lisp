@@ -120,3 +120,26 @@
              (format stream "Invalid execution usage: ~A"
                      (invalid-execution-usage-reason condition))))
   (:documentation "Signaled when execution resource usage data is malformed."))
+
+(define-condition resource-limit-exceeded (execution-protocol-error)
+  ((backend-id :initarg :backend-id
+               :initform nil
+               :reader resource-limit-exceeded-backend-id)
+   (resource :initarg :resource
+             :reader resource-limit-exceeded-resource)
+   (limit :initarg :limit
+          :reader resource-limit-exceeded-limit)
+   (used :initarg :used
+         :initform nil
+         :reader resource-limit-exceeded-used)
+   (reason :initarg :reason
+           :initform "Execution resource limit exceeded."
+           :reader resource-limit-exceeded-reason))
+  (:report (lambda (condition stream)
+             (format stream "Execution backend ~S resource ~S limit exceeded: used ~A > limit ~A (~A)"
+                     (resource-limit-exceeded-backend-id condition)
+                     (resource-limit-exceeded-resource condition)
+                     (resource-limit-exceeded-used condition)
+                     (resource-limit-exceeded-limit condition)
+                     (resource-limit-exceeded-reason condition))))
+  (:documentation "Signaled when an execution result exceeds request or profile resource limits."))

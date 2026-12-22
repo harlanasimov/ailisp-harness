@@ -95,9 +95,16 @@ execution service."))
     (unless (or (null timeout)
                 (and (realp timeout) (plusp timeout)))
       (%execution-invalid-request "Execution request timeout must be NIL or a positive real.")))
-  (unless (or (null (execution-request-resource-limits request))
-              (%proper-plist-p (execution-request-resource-limits request)))
-    (%execution-invalid-request "Execution request resource-limits must be NIL or a property list."))
+  (let ((limits (execution-request-resource-limits request)))
+    (unless (or (null limits) (%proper-plist-p limits))
+      (%execution-invalid-request "Execution request resource-limits must be NIL or a property list."))
+    (loop for (key value) on limits by #'cddr
+          do (unless (keywordp key)
+               (%execution-invalid-request "Execution request resource-limit keys must be keywords."))
+             (unless (and (realp value) (not (minusp value)))
+               (%execution-invalid-request
+                (format nil "Execution request resource-limit ~S must be a non-negative real, got ~S."
+                        key value)))))
   (unless (or (null (execution-request-metadata request))
               (%proper-plist-p (execution-request-metadata request)))
     (%execution-invalid-request "Execution request metadata must be NIL or a property list."))
@@ -299,8 +306,9 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
       :status :completed
       :value value))))
 
-(defun copy-execution-result (result &key metadata resource-usage)
-  "Return a copy of RESULT, optionally replacing METADATA or RESOURCE-USAGE."
+(defun copy-execution-result (result &key metadata resource-usage
+                                              started-at completed-at duration)
+  "Return a copy of RESULT, optionally replacing metadata, usage, or timing."
   (check-type result <execution-result>)
   (make-execution-result
    :execution-id (execution-result-execution-id result)
@@ -313,9 +321,9 @@ STATUS is one of :COMPLETED, :FAILED, :CANCELLED, :TIMED-OUT, :REJECTED,
    :stderr-truncated-p (execution-result-stderr-truncated-p result)
    :value (execution-result-value result)
    :condition (execution-result-condition result)
-   :started-at (execution-result-started-at result)
-   :completed-at (execution-result-completed-at result)
-   :duration (execution-result-duration result)
+   :started-at (or started-at (execution-result-started-at result))
+   :completed-at (or completed-at (execution-result-completed-at result))
+   :duration (or duration (execution-result-duration result))
    :resource-usage (if resource-usage
                        (copy-tree resource-usage)
                        (execution-result-resource-usage result))

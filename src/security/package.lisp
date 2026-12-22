@@ -33,6 +33,7 @@
    #:capability-revoked-revoked-at
    #:capability-revoked-ancestor-id
    #:capability-delegation-denied
+   #:capability-delegation-denied-decision
    ;; Principal and request
    #:<security-principal>
    #:make-security-principal
@@ -103,7 +104,9 @@
    #:capability-revoked-p
    #:capability-revoked-at
    #:capability-revocation-reason
+   #:capability-revocation-policy
    #:capability-metadata
+   #:capability-constraint
    #:capability-data
    #:capability-active-p
    #:register-capability
@@ -114,6 +117,8 @@
    #:delegate-capability
    #:validate-capability
    #:effective-capabilities
+   #:register-capability-revocation-listener
+   #:unregister-capability-revocation-listener
    ;; Context injection
    #:+security-manager-context-key+
    #:install-security-manager

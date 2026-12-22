@@ -41,6 +41,34 @@
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
+### RFC-0006 capability delegation and resource accounting follow-up
+
+- **Policy-aware delegation and revocation policies:** capability delegation
+  evaluates Security Manager `:capability-delegate`/`:capability-grant`
+  policies and attaches the denying decision to `capability-delegation-denied`;
+  capabilities carry a revocation policy (`:prevent-new` default,
+  `:cancel-active`, `:terminate-active`), support `:session-id`/`:task-id`/
+  `:agent-id` convenience constraints with `capability-constraint`, and expose
+  revocation listeners (`register-capability-revocation-listener`/
+  `unregister-capability-revocation-listener`). `<execution-service>` listens
+  for revocations and cancels/terminates active execution requests through
+  backend hooks (`execution-service-active-executions`,
+  `execution-service-cancel-capability`), isolating backend errors.
+- **Reservations, active tracking, and resource limits:** the execution usage
+  ledger adds atomic `<execution-reservation>` reserve/commit/release capacity
+  accounting (`execution-usage-ledger-reserve/commit/release`,
+  `execution-usage-ledger-reserved-usage/reservations`) so pending reservations
+  count against backend budgets; `execute-with-service` reserves before
+  dispatch, commits actual usage (best-effort one execution on error), and
+  enforces merged profile/request `:resource-limits` via
+  `resource-limit-exceeded` after recording usage. Request limit entries are
+  validated keyword/non-negative-real pairs. Function backends report
+  wall-clock duration and `<execution-result>` carries start/completion/duration
+  fields; the local process handler reports wall-clock, process count, and
+  output bytes.
+- **Tests/docs:** M32 suite now has 467 checks; ADR-0091 records the design and
+  architecture/user-guide/core-status/roadmap docs are updated.
+
 ### RFC-0006 execution usage ledger and capability lifecycle follow-up
 
 - **Capability lifecycle:** `src/security/capability.lisp` adds
@@ -61,9 +89,9 @@
   `coordination-budget-feedback-record-execution-result`, and
   `coordinator-sync-execution-ledger`; strategy contexts can supply
   `:execution-ledger` for automatic per-agent sync, and root budgets charge
-  backend usage. M32 suite: 382 checks; M35 suite: 782 checks.
+  backend usage. M32 suite: 467 checks; M35 suite: 782 checks.
 - **Verification:** `./scripts/check.sh` passes with zero compiler warnings,
-  9306 FiveAM checks (9304 pass, 2 opt-in live-provider skips, 0 failures),
+  9391 FiveAM checks (9389 pass, 2 opt-in live-provider skips, 0 failures),
   6 Emacs ERT tests, coverage gate (66.9%), and reproducible release checks.
 
 ### RFC-0005 advanced selection and persistent collaboration follow-up

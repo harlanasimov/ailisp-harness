@@ -8,7 +8,8 @@
   (:import-from #:lisp-harness.platform
                 #:make-lock
                 #:with-lock
-                #:platform-universal-time)
+                #:platform-universal-time
+                #:platform-monotonic-seconds)
   (:import-from #:lisp-harness.security
                 #:<capability>
                 #:<policy-decision>
@@ -16,6 +17,8 @@
                 #:<security-principal>
                 #:capability-id
                 #:capability-data
+                #:register-capability-revocation-listener
+                #:unregister-capability-revocation-listener
                 #:make-security-request
                 #:evaluate-policy
                 #:validate-capability
@@ -57,6 +60,12 @@
    #:execution-budget-exceeded-used
    #:execution-budget-exceeded-requested
    #:execution-budget-exceeded-reason
+   #:resource-limit-exceeded
+   #:resource-limit-exceeded-backend-id
+   #:resource-limit-exceeded-resource
+   #:resource-limit-exceeded-limit
+   #:resource-limit-exceeded-used
+   #:resource-limit-exceeded-reason
    #:invalid-execution-usage
    #:invalid-execution-usage-reason
    #:execution-profile-denied
@@ -187,6 +196,17 @@
    #:execution-result-usage
    #:normalize-execution-usage
    #:+execution-usage-resources+
+   #:<execution-reservation>
+   #:execution-reservation-id
+   #:execution-reservation-backend-id
+   #:execution-reservation-usage
+   #:execution-reservation-active-p
+   #:execution-usage-ledger-commit
+   #:execution-usage-ledger-release
+   #:execution-usage-ledger-reserved-usage
+   #:execution-usage-ledger-reservations
+   #:execution-service-active-executions
+   #:execution-service-cancel-capability
    #:close-execution-service
    ;; Context injection
    #:+execution-service-context-key+

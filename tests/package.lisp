@@ -119,6 +119,7 @@
                 #:capability-revoked-revoked-at
                 #:capability-revoked-ancestor-id
                 #:capability-delegation-denied
+                #:capability-delegation-denied-decision
                 #:<capability>
                 #:make-capability
                 #:capability-id
@@ -135,7 +136,9 @@
                 #:capability-revoked-p
                 #:capability-revoked-at
                 #:capability-revocation-reason
+                #:capability-revocation-policy
                 #:capability-metadata
+                #:capability-constraint
                 #:capability-data
                 #:capability-active-p
                 #:register-capability
@@ -145,7 +148,9 @@
                 #:revoke-capability
                 #:delegate-capability
                 #:validate-capability
-                #:effective-capabilities)
+                #:effective-capabilities
+                #:register-capability-revocation-listener
+                #:unregister-capability-revocation-listener)
   (:import-from #:lisp-harness.execution-protocol
                 #:<execution-profile>
                 #:make-execution-profile
@@ -188,6 +193,9 @@
                 #:execution-result-success-p
                 #:execution-result-data
                 #:execution-result-resource-usage
+                #:execution-result-started-at
+                #:execution-result-completed-at
+                #:execution-result-duration
                 #:execution-request-capability-token
                 #:copy-execution-result
                 #:execution-result-usage
@@ -240,6 +248,17 @@
                 #:execution-usage-ledger-data
                 #:execution-usage-ledger-from-data
                 #:execution-usage-ledger-reset
+                #:<execution-reservation>
+                #:execution-reservation-id
+                #:execution-reservation-backend-id
+                #:execution-reservation-usage
+                #:execution-reservation-active-p
+                #:execution-usage-ledger-commit
+                #:execution-usage-ledger-release
+                #:execution-usage-ledger-reserved-usage
+                #:execution-usage-ledger-reservations
+                #:execution-service-active-executions
+                #:execution-service-cancel-capability
                 #:normalize-execution-usage
                 #:+execution-usage-resources+
                 #:execution-budget-exceeded
@@ -249,6 +268,12 @@
                 #:execution-budget-exceeded-used
                 #:execution-budget-exceeded-requested
                 #:execution-budget-exceeded-reason
+                #:resource-limit-exceeded
+                #:resource-limit-exceeded-backend-id
+                #:resource-limit-exceeded-resource
+                #:resource-limit-exceeded-limit
+                #:resource-limit-exceeded-used
+                #:resource-limit-exceeded-reason
                 #:invalid-execution-usage
                 #:invalid-execution-usage-reason
                 #:execution-service-closed-p

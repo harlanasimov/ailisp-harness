@@ -3008,16 +3008,26 @@ browser/computer, and worktree operation.
   signal structured security conditions.
 - Capability lifecycle (`capability.lisp`): `<capability>` records id, issuer,
   subject, resource, actions, constraints, issued/expiry timestamps, delegation
-  policy, parent/revocation ids, revocation state, and metadata. `issue-capability`,
-  `register-capability`, `find-capability`, `list-capabilities`,
-  `revoke-capability` (optionally cascading to descendants), `delegate-capability`
-  (narrower actions/constraints/expiry and bounded `:max-depth`/`:actions`
-  delegation policies), `validate-capability` (subject/resource/action,
-  operation/resource-prefix/session/task/agent constraints, expiry, revocation,
-  and ancestor revocation/expiry), and `effective-capabilities` are supported.
-  Conditions include `capability-invalid`, `capability-denied`,
-  `capability-expired`, `capability-revoked`, and
-  `capability-delegation-denied`.
+  policy, parent/revocation ids, revocation state, revocation policy
+  (`:prevent-new` default, `:cancel-active`, or `:terminate-active`), and
+  metadata. `issue-capability`, `register-capability`, `find-capability`,
+  `list-capabilities`, `revoke-capability` (optionally cascading to descendants
+  with a per-call policy override), `delegate-capability` (narrower
+  actions/constraints/expiry and bounded `:max-depth`/`:actions` delegation
+  policies, inheriting revocation policy), `validate-capability` (subject/
+  resource/action, operation/resource-prefix/session/task/agent constraints,
+  expiry, revocation, and ancestor revocation/expiry), and
+  `effective-capabilities` are supported. `make-capability`, `issue-capability`,
+  and `delegate-capability` accept `:session-id`/`:task-id`/`:agent-id`
+  convenience keywords that merge into constraints, and `capability-constraint`
+  reads bound values. `register-capability-revocation-listener`/
+  `unregister-capability-revocation-listener` notify registered callbacks with
+  `(capability policy reason)` after revocation state commits. Delegation
+  evaluates Security Manager policies for `:capability-delegate` (parent
+  principal) and `:capability-grant` (target principal), signaling
+  `capability-delegation-denied` with the denying decision. Conditions include
+  `capability-invalid`, `capability-denied`, `capability-expired`,
+  `capability-revoked`, and `capability-delegation-denied`.
 
 ### Execution protocol and service (`src/execution-protocol/`)
 
@@ -3041,21 +3051,48 @@ browser/computer, and worktree operation.
   profile, validates any request `capability-token` against the service
   security manager, evaluates or combines the request's security decision with
   the service manager (restrictive decisions fail closed), selects/auto-starts
-  a backend, pre-checks/reserves backend execution budget, routes execution, and
-  records normalized result usage back into the ledger. `execution-service-health`
-  and `close-execution-service` expose backend/ledger status and dispose
-  backends; `install-execution-service`/`context-execution-service` inject the
-  service into a kernel context.
-- `<execution-result>` carries optional `resource-usage`; `execution-result-usage`
-  extracts normalized `:executions :turns :tool-calls :tokens` plus backend
-  metrics (`:cpu-time :wall-clock-time :memory-bytes :disk-bytes :output-bytes
+  a backend, atomically reserves backend execution capacity, registers the
+  active execution (`execution-service-active-executions`), routes execution,
+  commits actual normalized usage to the ledger, enforces profile/request
+  resource limits (`resource-limit-exceeded`), and attaches result metadata.
+  On backend failure the reservation is committed as one execution on a
+  best-effort basis before rethrowing. The service installs a capability
+  revocation listener on its security manager: revoking a capability with
+  policy `:cancel-active`/`:terminate-active` calls
+  `execution-service-cancel-capability`, invoking the owning backend's
+  `cancel-execution`/`terminate-execution` hook for active requests (backend
+  errors are isolated per request), while `:prevent-new` leaves active requests
+  running and blocks new ones. `execution-service-health` and
+  `close-execution-service` expose backend/ledger status, remove the listener,
+  and dispose backends; `install-execution-service`/`context-execution-service`
+  inject the service into a kernel context.
+- `<execution-result>` carries optional `resource-usage` plus start/completion
+  timestamps and duration; `execution-result-usage` extracts normalized
+  `:executions :turns :tool-calls :tokens` plus backend metrics
+  (`:cpu-time :wall-clock-time :memory-bytes :disk-bytes :output-bytes
   :network-bytes :process-count :artifacts`) from the slot or result metadata.
+  `<function-execution-backend>` measures wall-clock duration automatically
+  and fills resourceless backends with `:wall-clock-time`; the local process
+  handler reports `:wall-clock-time`, `:process-count`, and `:output-bytes`.
   `<execution-usage-ledger>` (`ledger.lisp`) records per-backend, per-principal,
   and per-agent usage with bounded sequence-numbered records, computes
   remaining/exhausted backend budgets (`execution-budget-exceeded`), and exposes
   `execution-usage-ledger-record/check/reserve/records/snapshot/data/from-data/reset`.
-  Service results include `:execution-backend-id`, `:execution-usage`, and
-  `:execution-usage-sequence` metadata for orchestration feedback.
+  Reservations are `<execution-reservation>` objects created atomically by
+  `execution-usage-ledger-reserve` (pending reservations count against effective
+  budgets and are visible through `execution-usage-ledger-reserved-usage`/
+  `execution-usage-ledger-reservations`), finalized by
+  `execution-usage-ledger-commit` (returns updated usage and record sequence,
+  rejects over-budget actuals without recording) or freed by
+  `execution-usage-ledger-release`. Service results include
+  `:execution-backend-id`, `:execution-usage`, and
+  `:execution-usage-sequence` metadata for orchestration feedback. Request
+  `:resource-limits` keys must be keywords with non-negative real values; the
+  service maps profile limits and request limits (request overrides) onto
+  ledger resource keys (`:max-output-bytes` → `:output-bytes`, `:max-tokens` →
+  `:tokens`, and the other standard metrics) and signals
+  `resource-limit-exceeded` with backend id, resource, used, limit, and reason
+  after committing actual usage.
 
 ### Tool pipeline and built-in execution migration
 
@@ -3104,12 +3141,19 @@ browser/computer, and worktree operation.
   defense layers; Security Manager policy denial is an additional fail-closed
   gate, not a replacement for sandbox enforcement or OS isolation.
 - Capabilities are in-process values/ids validated by the Security Manager, not
-  signed remote tokens; delegation narrows actions/constraints/expiry/depth but
-  there is no external issuer/trust store or cross-process revocation channel.
+  signed remote tokens; delegation narrows actions/constraints/expiry/depth and
+  evaluates `:capability-delegate`/`:capability-grant` policies, but there is no
+  external issuer/trust store or cross-process revocation channel. Revocation
+  listeners are synchronous in-process callbacks; active cancellation requires
+  backends to implement the cancel/terminate hook.
 - Execution usage ledger is an in-process thread-safe ledger with portable
   snapshot/data round-trips; it enforces backend budgets from reported usage
-  before/after backend dispatch, not OS cgroup/rlimit enforcement, and has no
-  remote/shared ledger. Records are bounded by `:max-records` (oldest dropped).
+  before/after backend dispatch (reservations cover concurrent in-flight
+  capacity, not OS cgroup/rlimit enforcement), and has no remote/shared ledger.
+  Pending reservations are ephemeral and not restored from snapshot data;
+  post-execution profile/request resource-limit violations are reported after
+  usage is recorded and do not roll back ledger accounting. Records are bounded
+  by `:max-records` (oldest dropped).
 
 ## Persistence, checkpoints, recovery, and leases (M33)
 

@@ -1272,3 +1272,375 @@
     (let ((health (execution-service-health service)))
       (is (= 2 (getf (getf health :usage-ledger) :record-count))))
     (close-execution-service service)))
+
+(test rfc0006-capability-delegation-policy-revocation-policy-and-constraints
+  (let* ((deny-delegate-p t)
+         (deny-grant-p nil)
+         (manager
+           (make-security-manager
+            :name "delegation-policy"
+            :policies
+            (list
+             (m32-policy
+              :delegation-policy
+              (lambda (manager request)
+                (declare (ignore manager))
+                (let ((action (security-request-action request))
+                      (resource (security-request-resource request)))
+                  (cond
+                    ((and deny-delegate-p
+                          (eq action :capability-delegate)
+                          (equal resource :restricted))
+                     (m32-deny-decision "delegation blocked"))
+                    ((and deny-grant-p (eq action :capability-grant))
+                     (m32-deny-decision "grant blocked"))
+                    (t (m32-allow-decision))))))))))
+    (let ((parent (issue-capability manager
+                                    :id "cap-parent"
+                                    :subject :agent-a
+                                    :resource :restricted
+                                    :actions '(:work)
+                                    :delegation-policy '(:max-depth 2)
+                                    :revocation-policy :cancel-active
+                                    :constraints '(:session-id "session-1"))))
+      (is (eq :cancel-active (capability-revocation-policy parent)))
+      (is (equal "session-1" (capability-constraint parent :session-id)))
+      (is (= 99 (capability-constraint parent :missing 99)))
+      (handler-case
+          (progn
+            (delegate-capability manager parent :agent-b)
+            (fail "Expected delegation policy denial."))
+        (capability-delegation-denied (condition)
+          (is (string= "delegation blocked"
+                       (policy-decision-reason
+                        (capability-delegation-denied-decision condition))))))
+      (setf deny-delegate-p nil deny-grant-p t)
+      (handler-case
+          (progn
+            (delegate-capability manager parent :agent-b)
+            (fail "Expected grant policy denial."))
+        (capability-delegation-denied (condition)
+          (is (string= "grant blocked"
+                       (policy-decision-reason
+                        (capability-delegation-denied-decision condition))))))
+      (setf deny-grant-p nil)
+      (let ((child (delegate-capability manager parent :agent-b
+                                        :id "cap-child"
+                                        :constraints '(:task-id "task-1"))))
+        (is (equal "session-1" (capability-constraint child :session-id)))
+        (is (equal "task-1" (capability-constraint child :task-id)))
+        (is (eq :cancel-active (capability-revocation-policy child)))
+        (is (validate-capability manager child :agent-b :restricted :work
+                                 :context '(:session-id "session-1"
+                                            :task-id "task-1")))
+        (signals capability-denied
+          (validate-capability manager child :agent-b :restricted :work
+                               :context '(:session-id "session-1")))
+        (let (notifications)
+          (let ((listener (lambda (capability policy reason)
+                            (push (list (capability-id capability) policy reason)
+                                  notifications))))
+            (is (eq listener
+                    (register-capability-revocation-listener manager listener)))
+            (revoke-capability manager child :reason "stop child")
+            (is (= 1 (length notifications)))
+            (let ((entry (first notifications)))
+              (is (equal "cap-child" (first entry)))
+              (is (eq :cancel-active (second entry)))
+              (is (string= "stop child" (third entry))))
+            (is (unregister-capability-revocation-listener manager listener))
+            (revoke-capability manager parent :reason "stop parent")
+            (is (= 1 (length notifications))))
+          (is (capability-revoked-p child))
+          (is (capability-revoked-p parent)))))
+    (let ((context-capability
+            (issue-capability manager
+                              :id "cap-context"
+                              :subject :agent-c
+                              :resource :ctx
+                              :actions '(:work)
+                              :agent-id :agent-c
+                              :session-id "s-2"
+                              :task-id "t-2")))
+      (is (eq :agent-c (capability-constraint context-capability :agent-id)))
+      (is (equal "s-2" (capability-constraint context-capability :session-id)))
+      (is (equal "t-2" (capability-constraint context-capability :task-id)))
+      (is (validate-capability
+           manager context-capability :agent-c :ctx :work
+           :context '(:agent-id :agent-c :session-id "s-2" :task-id "t-2")))
+      (signals capability-denied
+        (validate-capability
+         manager context-capability :agent-c :ctx :work
+         :context '(:agent-id :agent-c :session-id "s-2" :task-id "t-other"))))
+    (signals capability-invalid
+      (issue-capability manager
+                        :id "cap-bad-policy"
+                        :subject :agent-d
+                        :resource :r
+                        :actions '(:work)
+                        :revocation-policy :explode))))
+
+(test rfc0006-execution-reservations-active-cancellation-and-resource-limits
+  (let* ((ledger (make-execution-usage-ledger
+                  :limits '(:work (:executions 1 :tokens 10))))
+         (reservation (execution-usage-ledger-reserve
+                       ledger :work :usage '(:executions 1)
+                       :principal-id :agent-a :agent-id :agent-a)))
+    (is (typep reservation '<execution-reservation>))
+    (is (execution-reservation-active-p reservation))
+    (is (eq :work (execution-reservation-backend-id reservation)))
+    (is (= 1 (getf (execution-usage-ledger-reserved-usage ledger :work)
+                   :executions)))
+    (is (= 1 (length (execution-usage-ledger-reservations
+                      ledger :backend-id :work))))
+    (is (= 0 (execution-usage-ledger-remaining ledger :work :executions)))
+    (signals execution-budget-exceeded
+      (execution-usage-ledger-reserve ledger :work :usage '(:executions 1)))
+    (multiple-value-bind (updated sequence)
+        (execution-usage-ledger-commit ledger reservation
+                                       :usage '(:executions 1 :tokens 4)
+                                       :execution-id "exec-1")
+      (is (= 4 (getf updated :tokens)))
+      (is (= 1 sequence)))
+    (is (not (execution-reservation-active-p reservation)))
+    (is (= 1 (getf (execution-usage-ledger-backend-usage ledger :work)
+                   :executions)))
+    (is (= 4 (getf (execution-usage-ledger-backend-usage ledger :work)
+                   :tokens)))
+    (is (= 0 (getf (execution-usage-ledger-reserved-usage ledger :work)
+                   :executions)))
+    (is (= 0 (length (execution-usage-ledger-reservations
+                      ledger :backend-id :work))))
+    (signals invalid-execution-usage
+      (execution-usage-ledger-commit ledger reservation
+                                     :usage '(:executions 1)))
+    (let* ((release-ledger (make-execution-usage-ledger
+                            :limits '(:work (:executions 1))))
+           (pending (execution-usage-ledger-reserve
+                     release-ledger :work :usage '(:executions 1))))
+      (signals execution-budget-exceeded
+        (execution-usage-ledger-reserve
+         release-ledger :work :usage '(:executions 1)))
+      (is (execution-usage-ledger-release release-ledger pending))
+      (is (not (execution-reservation-active-p pending)))
+      (is (= 0 (getf (execution-usage-ledger-reserved-usage
+                      release-ledger :work)
+                     :executions)))
+      (let ((again (execution-usage-ledger-reserve
+                    release-ledger :work :usage '(:executions 1))))
+        (is (execution-reservation-active-p again))
+        (is (execution-usage-ledger-release release-ledger again)))))
+  ;; Revoking a :cancel-active capability cancels active execution requests.
+  (let* ((manager (make-security-manager :name "svc-policy"))
+         (principal (make-security-principal :id :agent-a :kind :agent))
+         (capability (issue-capability manager
+                                      :id "cap-exec"
+                                      :subject :agent-a
+                                      :resource :work
+                                      :actions '(:work)
+                                      :revocation-policy :cancel-active))
+         (ledger (make-execution-usage-ledger
+                  :limits '(:work (:executions 5 :tokens 100))))
+         (service (make-execution-service
+                   :name "active-policy"
+                   :security-manager manager
+                   :usage-ledger ledger))
+         (cancelled '())
+         (active-during nil)
+         (request-id nil)
+         (backend
+           (make-function-execution-backend
+            :id :work :operations '(:work)
+            :cancel-function (lambda (backend execution-id &key reason)
+                               (declare (ignore backend reason))
+                               (push execution-id cancelled)
+                               t)
+            :handler (lambda (backend request)
+                       (declare (ignore backend))
+                       (setf request-id (execution-request-id request))
+                       (setf active-during
+                             (execution-service-active-executions service))
+                       (revoke-capability manager capability
+                                          :reason "mid-flight"
+                                          :revocation-policy :cancel-active)
+                       (make-execution-result
+                        :backend-id :work :value :ok :stdout "abc"
+                        :metadata (list :usage '(:tokens 4 :tool-calls 1)))))))
+    (execution-service-register-backend service backend)
+    (let ((result (execute-with-service
+                   service
+                   (make-execution-request
+                    :operation :work :backend-id :work :principal principal
+                    :capability-token capability
+                    :metadata '(:agent-id :agent-a)))))
+      (is (string= "abc" (execution-result-stdout result)))
+      (is (eq :ok (execution-result-value result)))
+      (is (plusp (execution-result-duration result)))
+      (is (realp (execution-result-started-at result)))
+      (is (realp (execution-result-completed-at result)))
+      (is (= 1 (length active-during)))
+      (is (equal "cap-exec" (getf (first active-during) :capability-id)))
+      (is (equal (list request-id) cancelled))
+      (is (null (execution-service-active-executions service)))
+      (let ((metadata (execution-result-metadata result)))
+        (is (eq :work (getf metadata :execution-backend-id)))
+        (is (plusp (getf (getf metadata :execution-usage) :wall-clock-time)))
+        (is (= 3 (getf (getf metadata :execution-usage) :output-bytes)))
+        (is (= 1 (getf metadata :execution-usage-sequence))))
+      (let ((usage (execution-usage-ledger-backend-usage ledger :work)))
+        (is (= 1 (getf usage :executions)))
+        (is (= 4 (getf usage :tokens)))
+        (is (= 3 (getf usage :output-bytes)))
+        (is (plusp (getf usage :wall-clock-time))))
+      (signals capability-revoked
+        (execute-with-service
+         service
+         (make-execution-request
+          :operation :work :backend-id :work :principal principal
+          :capability-token capability
+          :metadata '(:agent-id :agent-a)))))
+    (close-execution-service service))
+  ;; :prevent-new revocations leave active executions untouched.
+  (let* ((manager (make-security-manager :name "prevent-only"))
+         (principal (make-security-principal :id :agent-a :kind :agent))
+         (capability (issue-capability manager
+                                      :id "cap-prevent"
+                                      :subject :agent-a
+                                      :resource :work
+                                      :actions '(:work)))
+         (service (make-execution-service
+                   :name "prevent-policy" :security-manager manager))
+         (cancelled '())
+         (backend
+           (make-function-execution-backend
+            :id :work :operations '(:work)
+            :cancel-function (lambda (backend execution-id &key reason)
+                               (declare (ignore backend execution-id reason))
+                               (push :cancelled cancelled)
+                               t)
+            :handler (lambda (backend request)
+                       (declare (ignore backend request))
+                       (revoke-capability manager capability :reason "new only")
+                       (make-execution-result :backend-id :work :value :done)))))
+    (execution-service-register-backend service backend)
+    (is (eq :done
+            (execution-result-value
+             (execute-with-service
+              service
+              (make-execution-request
+               :operation :work :backend-id :work :principal principal
+               :capability-token capability
+               :metadata '(:agent-id :agent-a))))))
+    (is (null cancelled))
+    (is (null (execution-service-active-executions service)))
+    (signals capability-revoked
+      (execute-with-service
+       service
+       (make-execution-request
+        :operation :work :backend-id :work :principal principal
+        :capability-token capability
+        :metadata '(:agent-id :agent-a))))
+    (close-execution-service service))
+  ;; :terminate-active uses the backend terminate hook instead of cancel.
+  (let* ((manager (make-security-manager :name "terminate-policy"))
+         (principal (make-security-principal :id :agent-a :kind :agent))
+         (capability (issue-capability manager
+                                      :id "cap-terminate"
+                                      :subject :agent-a
+                                      :resource :work
+                                      :actions '(:work)
+                                      :revocation-policy :terminate-active))
+         (service (make-execution-service
+                   :name "terminate-service" :security-manager manager))
+         (terminated '())
+         (cancelled '())
+         (request-id nil)
+         (backend
+           (make-function-execution-backend
+            :id :work :operations '(:work)
+            :cancel-function (lambda (backend execution-id &key reason)
+                               (declare (ignore backend execution-id reason))
+                               (push :cancelled cancelled)
+                               t)
+            :terminate-function (lambda (backend execution-id &key reason)
+                                  (declare (ignore backend reason))
+                                  (push execution-id terminated)
+                                  t)
+            :handler (lambda (backend request)
+                       (declare (ignore backend))
+                       (setf request-id (execution-request-id request))
+                       (revoke-capability manager capability :reason "kill")
+                       (make-execution-result :backend-id :work :value :done)))))
+    (execution-service-register-backend service backend)
+    (is (eq :done
+            (execution-result-value
+             (execute-with-service
+              service
+              (make-execution-request
+               :operation :work :backend-id :work :principal principal
+               :capability-token capability
+               :metadata '(:agent-id :agent-a))))))
+    (is (equal (list request-id) terminated))
+    (is (null cancelled))
+    (close-execution-service service))
+  ;; Request and profile resource limits are enforced against recorded usage.
+  (let* ((service (make-execution-service :name "limits"))
+         (backend
+           (make-function-execution-backend
+            :id :limits :operations '(:work)
+            :handler (lambda (backend request)
+                       (declare (ignore backend request))
+                       (make-execution-result
+                        :backend-id :limits :value :ok :stdout "12345"
+                        :metadata (list :usage '(:tokens 10 :tool-calls 2))))))
+         (profile (make-execution-profile
+                   :id :tight
+                   :resource-limits '(:max-output-bytes 2))))
+    (execution-service-register-backend service backend)
+    (handler-case
+        (progn
+          (execute-with-service
+           service
+           (make-execution-request
+            :operation :work :backend-id :limits
+            :resource-limits '(:max-output-bytes 3)))
+          (fail "Expected request resource limit failure."))
+      (resource-limit-exceeded (condition)
+        (is (eq :output-bytes (resource-limit-exceeded-resource condition)))
+        (is (= 5 (resource-limit-exceeded-used condition)))
+        (is (= 3 (resource-limit-exceeded-limit condition)))
+        (is (eq :limits (resource-limit-exceeded-backend-id condition)))))
+    (let ((ledger-usage (execution-usage-ledger-backend-usage
+                         (execution-service-usage-ledger service) :limits)))
+      (is (= 1 (getf ledger-usage :executions)))
+      (is (= 10 (getf ledger-usage :tokens)))
+      (is (= 5 (getf ledger-usage :output-bytes))))
+    (handler-case
+        (progn
+          (execute-with-service
+           service
+           (make-execution-request
+            :operation :work :backend-id :limits :profile profile))
+          (fail "Expected profile resource limit failure."))
+      (resource-limit-exceeded (condition)
+        (is (= 2 (resource-limit-exceeded-limit condition)))
+        (is (= 5 (resource-limit-exceeded-used condition)))))
+    (handler-case
+        (progn
+          (execute-with-service
+           service
+           (make-execution-request
+            :operation :work :backend-id :limits
+            :resource-limits '(:max-tokens 4)))
+          (fail "Expected request token limit failure."))
+      (resource-limit-exceeded (condition)
+        (is (eq :tokens (resource-limit-exceeded-resource condition)))
+        (is (= 10 (resource-limit-exceeded-used condition)))
+        (is (= 4 (resource-limit-exceeded-limit condition)))))
+    (signals invalid-execution-request
+      (make-execution-request :operation :work :backend-id :limits
+                              :resource-limits '(:max-tokens -1)))
+    (signals invalid-execution-request
+      (make-execution-request :operation :work :backend-id :limits
+                              :resource-limits '("bad" 1)))
+    (close-execution-service service)))

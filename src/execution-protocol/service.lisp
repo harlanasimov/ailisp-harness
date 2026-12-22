@@ -16,11 +16,159 @@
    (usage-ledger :initarg :usage-ledger
                  :initform nil
                  :accessor execution-service-usage-ledger)
+   (active-executions :initform (make-hash-table :test #'equal)
+                      :reader %execution-service-active-executions)
+   (active-order :initform nil
+                 :accessor %execution-service-active-order)
+   (revocation-listener :initform nil
+                        :accessor %execution-service-revocation-listener)
    (closed-p :initform nil
              :accessor execution-service-closed-p)
    (lock :initform (make-lock :name "execution-service")
          :reader %execution-service-lock))
   (:documentation "Backend registry, router, and fail-closed security enforcement point."))
+
+(defun %execution-request-capability-id (request)
+  (let ((token (execution-request-capability-token request)))
+    (if (typep token '<capability>)
+        (capability-id token)
+        token)))
+
+(defun %execution-service-active-summary (entry)
+  (list :execution-id (getf entry :execution-id)
+        :backend-id (getf entry :backend-id)
+        :capability-id (getf entry :capability-id)
+        :started-at (getf entry :started-at)
+        :cancel-requested-p (and (getf entry :cancel-requested-p) t)))
+
+(defun execution-service-active-executions (service)
+  "Return a snapshot list of currently active execution summaries."
+  (check-type service <execution-service>)
+  (with-lock ((%execution-service-lock service))
+    (mapcar (lambda (id)
+              (%execution-service-active-summary
+               (gethash id (%execution-service-active-executions service))))
+            (copy-list (%execution-service-active-order service)))))
+
+(defun %execution-service-register-active (service request backend)
+  (let ((id (execution-request-id request)))
+    (with-lock ((%execution-service-lock service))
+      (setf (gethash id (%execution-service-active-executions service))
+            (list :execution-id id
+                  :request request
+                  :backend backend
+                  :backend-id (execution-backend-id backend)
+                  :capability-id (%execution-request-capability-id request)
+                  :started-at (platform-monotonic-seconds)
+                  :cancel-requested-p nil))
+      (unless (member id (%execution-service-active-order service) :test #'equal)
+        (setf (%execution-service-active-order service)
+              (append (%execution-service-active-order service) (list id)))))
+    id))
+
+(defun %execution-service-unregister-active (service execution-id)
+  (with-lock ((%execution-service-lock service))
+    (remhash execution-id (%execution-service-active-executions service))
+    (setf (%execution-service-active-order service)
+          (remove execution-id (%execution-service-active-order service)
+                  :test #'equal))))
+
+(defun execution-service-cancel-capability (service capability-id
+                                                     &key reason (terminate nil))
+  "Cancel/terminate active executions authorized by CAPABILITY-ID.
+
+Returns the list of execution ids for which backend cancellation was invoked
+without error. Backend cancellation failures are isolated per execution."
+  (check-type service <execution-service>)
+  (let* ((cap-id (if (typep capability-id '<capability>)
+                     (capability-id capability-id)
+                     capability-id))
+         (targets '()))
+    (with-lock ((%execution-service-lock service))
+      (dolist (id (copy-list (%execution-service-active-order service)))
+        (let ((entry (gethash id (%execution-service-active-executions service))))
+          (when (and entry
+                     (equal cap-id (getf entry :capability-id)))
+            (setf (getf (gethash id (%execution-service-active-executions service))
+                        :cancel-requested-p)
+                  t)
+            (setf targets
+                  (append targets (list (list id (getf entry :backend)))))))))
+    (let (cancelled)
+      (dolist (target targets)
+        (handler-case
+            (progn
+              (if terminate
+                  (terminate-execution (second target) (first target)
+                                       :reason (or reason "capability revoked"))
+                  (cancel-execution (second target) (first target)
+                                    :reason (or reason "capability revoked")))
+              (setf cancelled (append cancelled (list (first target)))))
+          (error () nil)))
+      cancelled)))
+
+(defun %execution-service-on-capability-revocation (service capability policy reason)
+  (when (member policy '(:cancel-active :terminate-active) :test #'eq)
+    (execution-service-cancel-capability
+     service (capability-id capability)
+     :reason reason
+     :terminate (eq policy :terminate-active))))
+
+(defun %install-execution-service-revocation-listener (service)
+  (let* ((manager (execution-service-security-manager service))
+         (listener
+           (lambda (capability policy reason)
+             (%execution-service-on-capability-revocation
+              service capability policy reason))))
+    (when manager
+      (register-capability-revocation-listener manager listener))
+    (setf (%execution-service-revocation-listener service)
+          (and manager (cons manager listener)))))
+
+(defun %remove-execution-service-revocation-listener (service)
+  (let ((entry (%execution-service-revocation-listener service)))
+    (when entry
+      (unregister-capability-revocation-listener (car entry) (cdr entry))))
+  (setf (%execution-service-revocation-listener service) nil))
+
+(defun %execution-limit-resource-key (key)
+  (case key
+    (:max-output-bytes :output-bytes)
+    (:max-wall-clock-time :wall-clock-time)
+    (:max-cpu-time :cpu-time)
+    (:max-memory-bytes :memory-bytes)
+    (:max-disk-bytes :disk-bytes)
+    (:max-network-bytes :network-bytes)
+    (:max-process-count :process-count)
+    (:max-artifacts :artifacts)
+    (:max-turns :turns)
+    (:max-tool-calls :tool-calls)
+    (:max-tokens :tokens)
+    (:max-executions :executions)
+    (otherwise key)))
+
+(defun %execution-effective-resource-limits (profile request)
+  (let ((result '()))
+    (loop for (key value) on (and profile (execution-profile-resource-limits profile))
+          by #'cddr
+          do (setf (getf result (%execution-limit-resource-key key)) value))
+    (loop for (key value) on (execution-request-resource-limits request)
+          by #'cddr
+          do (setf (getf result (%execution-limit-resource-key key)) value))
+    result))
+
+(defun %execution-enforce-resource-limits (profile request usage backend-id)
+  (let ((limits (%execution-effective-resource-limits profile request)))
+    (loop for (resource limit) on limits by #'cddr
+          for used = (getf usage resource :missing)
+          when (and (realp used) (> used limit))
+            do (error 'resource-limit-exceeded
+                      :backend-id backend-id
+                      :resource resource
+                      :limit limit
+                      :used used
+                      :reason (format nil "Execution resource ~S exceeded limit ~A."
+                                      resource limit)))))
 
 (defmethod initialize-instance :after ((service <execution-service>) &key)
   (unless (%non-empty-string-p (execution-service-name service))
@@ -42,7 +190,8 @@
        "Execution service usage ledger must be NIL or an <EXECUTION-USAGE-LEDGER>."))
     (unless ledger
       (setf (execution-service-usage-ledger service)
-            (make-execution-usage-ledger)))))
+            (make-execution-usage-ledger))))
+  (%install-execution-service-revocation-listener service))
 
 (defun make-execution-service (&key (name "execution-service") backends default-profile
                                     security-manager usage-ledger)
@@ -254,34 +403,38 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
            (agent-id (or (getf metadata :agent-id)
                          (getf metadata :agent)
                          principal-id)))
-      (execution-usage-ledger-reserve ledger backend-id)
-      (let* ((raw-result
-               (handler-case (execute started request)
-                 (error (condition)
-                   (ignore-errors
-                     (execution-usage-ledger-record
-                      ledger backend-id nil
-                      :principal-id principal-id
-                      :agent-id agent-id
-                      :execution-id (execution-request-id request)))
-                   (error condition))))
-             (record-usage (execution-result-usage raw-result :include-execution nil)))
-        (multiple-value-bind (updated-backend-usage sequence)
-            (execution-usage-ledger-record
-             ledger backend-id record-usage
-             :principal-id principal-id
-             :agent-id agent-id
-             :execution-id (or (execution-result-execution-id raw-result)
-                               (execution-request-id request)))
-          (declare (ignore updated-backend-usage))
-          (let ((ledger-usage (execution-result-usage raw-result :include-execution t)))
-            (copy-execution-result
-             raw-result
-             :metadata
-             (append (list :execution-backend-id backend-id
-                           :execution-usage ledger-usage
-                           :execution-usage-sequence sequence)
-                     (copy-tree (execution-result-metadata raw-result))))))))))
+      (let ((reservation (execution-usage-ledger-reserve
+                          ledger backend-id
+                          :principal-id principal-id
+                          :agent-id agent-id))
+            (execution-id (execution-request-id request)))
+        (%execution-service-register-active service request started)
+        (unwind-protect
+             (let* ((raw-result
+                      (handler-case (execute started request)
+                        (error (condition)
+                          (ignore-errors
+                            (execution-usage-ledger-commit
+                             ledger reservation :usage '(:executions 1)
+                             :execution-id execution-id))
+                          (error condition))))
+                    (ledger-usage (execution-result-usage raw-result
+                                                          :include-execution t)))
+               (multiple-value-bind (updated-backend-usage sequence)
+                   (execution-usage-ledger-commit
+                    ledger reservation :usage ledger-usage
+                    :execution-id (or (execution-result-execution-id raw-result)
+                                      execution-id))
+                 (declare (ignore updated-backend-usage))
+                 (%execution-enforce-resource-limits profile request ledger-usage backend-id)
+                 (copy-execution-result
+                  raw-result
+                  :metadata
+                  (append (list :execution-backend-id backend-id
+                                :execution-usage ledger-usage
+                                :execution-usage-sequence sequence)
+                          (copy-tree (execution-result-metadata raw-result))))))
+          (%execution-service-unregister-active service execution-id))))))
 
 (defun close-execution-service (service &key (dispose t))
   "Stop (and optionally dispose) all backends and mark SERVICE closed."
@@ -293,6 +446,7 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
               (dispose-backend backend)
               (stop-backend backend))
         (error () nil)))
+    (%remove-execution-service-revocation-listener service)
     (with-lock ((%execution-service-lock service))
       (setf (execution-service-closed-p service) t))
     service))

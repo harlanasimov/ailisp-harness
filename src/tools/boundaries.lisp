@@ -634,18 +634,29 @@ fails closed when no backend can enforce the policy."
   (declare (ignore backend))
   (let* ((parameters (execution-request-parameters request))
          (execution-context (getf parameters :execution-context))
-         (prepared (getf parameters :prepared)))
-    (let ((result (%execute-prepared-tool-process execution-context prepared)))
-      (make-execution-result
-       :execution-id (execution-request-id request)
-       :backend-id :local-process
-       :status :completed
-       :exit-code (tool-process-result-exit-code result)
-       :stdout (tool-process-result-stdout result)
-       :stderr (tool-process-result-stderr result)
-       :stdout-truncated-p (tool-process-result-stdout-truncated-p result)
-       :stderr-truncated-p (tool-process-result-stderr-truncated-p result)
-       :value result))))
+         (prepared (getf parameters :prepared))
+         (started (platform-monotonic-seconds))
+         (result (%execute-prepared-tool-process execution-context prepared))
+         (completed (platform-monotonic-seconds))
+         (duration (max 0 (- completed started)))
+         (stdout (tool-process-result-stdout result))
+         (stderr (tool-process-result-stderr result)))
+    (make-execution-result
+     :execution-id (execution-request-id request)
+     :backend-id :local-process
+     :status :completed
+     :exit-code (tool-process-result-exit-code result)
+     :stdout stdout
+     :stderr stderr
+     :stdout-truncated-p (tool-process-result-stdout-truncated-p result)
+     :stderr-truncated-p (tool-process-result-stderr-truncated-p result)
+     :started-at started
+     :completed-at completed
+     :duration duration
+     :resource-usage (list :wall-clock-time duration
+                           :process-count 1
+                           :output-bytes (+ (length stdout) (length stderr)))
+     :value result)))
 
 (defun make-local-process-execution-backend (&key (id :local-process)
                                                    (name "Local process execution backend"))
@@ -700,8 +711,9 @@ evaluation and execution through the local process backend."
                    :context (tool-execution-context-context execution-context)
                    :tool-id (%boundary-tool-id execution-context)
                    :timeout (getf prepared :timeout)
-                   :resource-limits (list :max-output-bytes
-                                          (getf prepared :max-output-bytes))
+                   :resource-limits
+                   (let ((limit (getf prepared :max-output-bytes)))
+                     (when limit (list :max-output-bytes limit)))
                    :metadata (list :security-action :process-execute
                                    :security-resource program
                                    :permission (tool-execution-context-permission

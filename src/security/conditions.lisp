@@ -84,7 +84,9 @@
   (:documentation "Signaled when a capability or an ancestor capability has been revoked."))
 
 (define-condition capability-delegation-denied (capability-error)
-  ()
+  ((decision :initarg :decision
+             :initform nil
+             :reader capability-delegation-denied-decision))
   (:documentation "Signaled when capability delegation would broaden authority or is not allowed."))
 
 (defun capability-error-reason (condition)

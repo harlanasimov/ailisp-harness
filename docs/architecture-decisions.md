@@ -3692,3 +3692,65 @@ metadata without a backend ledger or a full capability lifecycle.
   service calls; capabilities and the ledger remain in-process (portable
   snapshots for persistence, no signed remote tokens, shared ledger, or
   OS-enforced quotas). Existing request/result/service APIs remain compatible.
+
+## ADR-0091: Policy-aware capability delegation, revocation policies, and ledger reservations
+
+**Status:** Accepted (RFC-0006 follow-up)
+
+**Context:** ADR-0090 introduced the local capability lifecycle and the
+execution usage ledger. Delegation did not consult Security Manager policies,
+revocation only blocked future validation without a way to affect in-flight
+executions, and the ledger only checked budgets before execution without
+reserving capacity for concurrent requests or enforcing request/profile
+resource limits.
+
+**Decision:**
+
+- Make capability delegation policy-aware: `%capability-delegate-policy-check`
+  evaluates `:capability-delegate` for the parent principal and
+  `:capability-grant` for the target principal through the manager's policies
+  and signals `capability-delegation-denied` carrying the denying
+  `<policy-decision>` (`capability-delegation-denied-decision`). Delegation
+  inherits the parent revocation policy and supports `:session-id`/`:task-id`/
+  `:agent-id` convenience constraints (also on make/issue), with
+  `capability-constraint` as the reader.
+- Add revocation policies to capabilities (`:prevent-new` default,
+  `:cancel-active`, `:terminate-active`) with `revoke-capability` accepting a
+  per-call override and `register-capability-revocation-listener`/
+  `unregister-capability-revocation-listener` notifying `(capability policy
+  reason)` after state commits. `<execution-service>` installs a listener that
+  calls new `execution-service-cancel-capability`, which invokes backend
+  `cancel-execution`/`terminate-execution` hooks for matching active requests
+  and isolates per-backend errors.
+- Add ledger reservations: `execution-usage-ledger-reserve` atomically checks
+  and creates a pending `<execution-reservation>` whose usage counts against
+  effective budgets (committed plus pending); `execution-usage-ledger-commit`
+  removes the reservation and atomically records actual usage (rejecting
+  over-budget actuals without recording, returning updated usage and record
+  sequence), and `execution-usage-ledger-release` frees capacity. Pending
+  reservations are inspectable (`execution-usage-ledger-reserved-usage`,
+  `execution-usage-ledger-reservations`) and included in snapshots but remain
+  ephemeral across restore.
+- Track active executions in `<execution-service>`
+  (`execution-service-active-executions`), reserve/commit around backend
+  execution (best-effort commit of one execution on backend error), attach
+  result metadata, and enforce merged profile/request `:resource-limits`
+  through `resource-limit-exceeded` after actual usage is committed. Request
+  resource-limit entries are validated as keyword/non-negative-real pairs.
+  Function backends measure wall-clock duration and attach `:wall-clock-time`;
+  the local process handler reports duration, `:process-count`, and
+  `:output-bytes`; `<execution-result>` gains start/completion/duration fields.
+
+**Consequences:**
+
+- Delegation is fail-closed under policy denial and auditable through the
+  denying decision; revocation can now affect active executions when a backend
+  implements cancellation/termination, while `:prevent-new` preserves running
+  work. Listeners are synchronous in-process callbacks.
+- Budget accounting is concurrency-safe within one process (pending
+  reservations reduce available remaining capacity), but reservations do not
+  persist across snapshots and limits are not OS-enforced quotas; resource
+  limit violations are reported after recording usage without rolling back the
+  ledger. Existing capability, ledger, and execution-service APIs remain
+  compatible (reserve now returns a reservation object, which is truthy where a
+  boolean was previously expected).

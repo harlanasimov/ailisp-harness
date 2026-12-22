@@ -87,6 +87,28 @@
                            "Capability delegation-policy :actions must be a non-empty list of identifiers."))))
   (copy-tree value))
 
+(defparameter +capability-revocation-policies+
+  '(:prevent-new :cancel-active :terminate-active)
+  "Supported revocation effects on already-running executions.")
+
+(defun %normalize-capability-revocation-policy (value &optional (default :prevent-new))
+  (let ((policy (or value default)))
+    (unless (member policy +capability-revocation-policies+ :test #'eq)
+      (%security-invalid 'capability-invalid
+                         (format nil "Capability revocation-policy must be one of ~S, got ~S."
+                                 +capability-revocation-policies+ value)))
+    policy))
+
+(defun %capability-context-constraints (constraints session-id task-id agent-id)
+  (let ((result (copy-tree constraints)))
+    (when session-id
+      (setf (getf result :session-id) session-id))
+    (when task-id
+      (setf (getf result :task-id) task-id))
+    (when agent-id
+      (setf (getf result :agent-id) agent-id))
+    result))
+
 (defclass <capability> ()
   ((id :initarg :id :reader capability-id)
    (issuer :initarg :issuer :reader capability-issuer)
@@ -103,6 +125,8 @@
    (revoked-p :initform nil :accessor %capability-revoked-p)
    (revoked-at :initform nil :accessor %capability-revoked-at)
    (revocation-reason :initform nil :accessor %capability-revocation-reason)
+   (revocation-policy :initarg :revocation-policy :initform :prevent-new
+                      :accessor %capability-revocation-policy)
    (metadata :initarg :metadata :initform nil :reader %capability-metadata)
    (lock :initform (make-lock :name "security-capability")
          :reader %capability-lock))
@@ -135,6 +159,7 @@
       (%security-invalid 'capability-invalid "Capability revocation-id must be NIL or a valid identifier."))
     (%normalize-capability-constraints (capability-constraints capability) "Capability constraints")
     (%normalize-capability-delegation-policy (capability-delegation-policy capability))
+    (%normalize-capability-revocation-policy (%capability-revocation-policy capability))
     (%normalize-capability-constraints (capability-metadata capability) "Capability metadata")
     (with-lock ((%capability-lock capability))
       (setf (slot-value capability 'actions) actions
@@ -142,7 +167,8 @@
 
 (defun make-capability (&key id issuer subject resource actions constraints
                             issued-at expires-at delegation-policy parent-id
-                            revocation-id metadata)
+                            revocation-id revocation-policy metadata
+                            session-id task-id agent-id)
   "Create a validated <CAPABILITY> without registering it in a manager."
   (make-instance '<capability>
                  :id id
@@ -150,13 +176,15 @@
                  :subject subject
                  :resource resource
                  :actions actions
-                 :constraints constraints
+                 :constraints (%capability-context-constraints
+                               constraints session-id task-id agent-id)
                  :issued-at (or issued-at (platform-universal-time))
                  :expires-at expires-at
                  :delegation-policy delegation-policy
                  :parent-id parent-id
                  :revocation-id (or revocation-id
                                    (format nil "revocation-~A" (gensym "CAP-")))
+                 :revocation-policy revocation-policy
                  :metadata metadata))
 
 (defun capability-actions (capability)
@@ -185,6 +213,15 @@
   (with-lock ((%capability-lock capability))
     (%capability-revocation-reason capability)))
 
+(defun capability-revocation-policy (capability)
+  (check-type capability <capability>)
+  (with-lock ((%capability-lock capability))
+    (%capability-revocation-policy capability)))
+
+(defun capability-constraint (capability key &optional default)
+  (check-type capability <capability>)
+  (getf (capability-constraints capability) key default))
+
 (defun capability-data (capability)
   "Return a safe plist representation of CAPABILITY including revocation state."
   (check-type capability <capability>)
@@ -203,6 +240,7 @@
           :revoked-p (and (%capability-revoked-p capability) t)
           :revoked-at (%capability-revoked-at capability)
           :revocation-reason (%capability-revocation-reason capability)
+          :revocation-policy (%capability-revocation-policy capability)
           :metadata (copy-tree (%capability-metadata capability)))))
 
 (defun %capability-check-self-active (capability now &key ancestor-id)
@@ -273,7 +311,8 @@
 
 (defun issue-capability (manager &key id issuer subject resource actions constraints
                                   issued-at expires-at delegation-policy parent-id
-                                  revocation-id metadata)
+                                  revocation-id revocation-policy metadata
+                                  session-id task-id agent-id)
   "Issue and register a new capability in MANAGER.
 
 SUBJECT must be a principal or principal id. Defaults: issuer is the manager
@@ -296,7 +335,9 @@ time, and delegation-policy defaults to NIL (delegation allowed unless
             :delegation-policy delegation-policy
             :parent-id parent-id
             :revocation-id revocation-id
-            :metadata metadata)))
+            :revocation-policy revocation-policy
+            :metadata metadata
+            :session-id session-id :task-id task-id :agent-id agent-id)))
     (register-capability manager capability)))
 
 (defun find-capability (manager capability-id)
@@ -345,12 +386,52 @@ time, and delegation-policy defaults to NIL (delegation allowed unless
                  (setf current (find-capability manager parent-id))))
     (capability-error () nil)))
 
-(defun revoke-capability (manager capability &key reason (cascade t) (now (platform-universal-time)))
+(defun register-capability-revocation-listener (manager function)
+  "Register FUNCTION to be called when capabilities are revoked.
+
+Listeners receive `(capability policy reason)` after revocation state is
+committed. Returns FUNCTION."
+  (check-type manager <security-manager>)
+  (unless (functionp function)
+    (%security-invalid 'capability-invalid "Capability revocation listener must be a function."))
+  (with-lock ((%security-manager-lock manager))
+    (unless (member function (%security-manager-capability-listeners manager) :test #'eq)
+      (setf (%security-manager-capability-listeners manager)
+            (append (%security-manager-capability-listeners manager) (list function)))))
+  function)
+
+(defun unregister-capability-revocation-listener (manager function)
+  "Remove FUNCTION from MANAGER's capability revocation listeners."
+  (check-type manager <security-manager>)
+  (with-lock ((%security-manager-lock manager))
+    (let ((before (length (%security-manager-capability-listeners manager))))
+      (setf (%security-manager-capability-listeners manager)
+            (remove function (%security-manager-capability-listeners manager) :test #'eq))
+      (< (length (%security-manager-capability-listeners manager)) before))))
+
+(defun %capability-revocation-listeners (manager)
+  (with-lock ((%security-manager-lock manager))
+    (copy-list (%security-manager-capability-listeners manager))))
+
+(defun %notify-capability-revocation (manager capability policy reason)
+  (dolist (listener (%capability-revocation-listeners manager))
+    (handler-case
+        (funcall listener capability policy reason)
+      (error () nil))))
+
+(defun revoke-capability (manager capability &key reason (cascade t)
+                                                revocation-policy
+                                                (now (platform-universal-time)))
   "Revoke CAPABILITY (id or object) in MANAGER.
 
-When CASCADE is true (default), descendants are revoked as well. Returns the
-revoked capability or NIL when it is not registered."
+When CASCADE is true (default), descendants are revoked as well. When
+REVOCATION-POLICY is supplied it must be one of `:prevent-new`,
+`:cancel-active`, or `:terminate-active`; otherwise each capability keeps its
+own policy. Registered listeners are notified after state is committed. Returns
+the revoked capability or NIL when it is not registered."
   (check-type manager <security-manager>)
+  (when revocation-policy
+    (%normalize-capability-revocation-policy revocation-policy))
   (let* ((id (if (typep capability '<capability>)
                  (capability-id capability)
                  capability))
@@ -362,15 +443,30 @@ revoked capability or NIL when it is not registered."
                               (or (equal (capability-id candidate) id)
                                   (%capability-ancestor-of-p manager candidate id)))
                             (list-capabilities manager))
-                           (list target))))
+                           (list target)))
+            (notifications '()))
         (dolist (item to-revoke)
-          (with-lock ((%capability-lock item))
-            (unless (%capability-revoked-p item)
-              (setf (%capability-revoked-p item) t
-                    (%capability-revoked-at item) now
-                    (%capability-revocation-reason item)
-                    (or reason "revoked"))))))
-      target)))
+          (let ((effective-policy
+                  (or revocation-policy
+                      (%capability-revocation-policy item)
+                      :prevent-new))
+                (newly-revoked nil))
+            (with-lock ((%capability-lock item))
+              (unless (%capability-revoked-p item)
+                (setf (%capability-revoked-p item) t
+                      (%capability-revoked-at item) now
+                      (%capability-revocation-reason item)
+                      (or reason "revoked")
+                      (%capability-revocation-policy item) effective-policy
+                      newly-revoked t)))
+            (when newly-revoked
+              (setf notifications
+                    (append notifications (list (list item effective-policy)))))))
+        (dolist (notification notifications)
+          (%notify-capability-revocation manager (first notification)
+                                         (second notification)
+                                         (or reason "revoked")))))
+      target))
 
 (defun %capability-depth (manager capability)
   (length (%capability-ancestor-chain manager capability)))
@@ -475,9 +571,50 @@ revoked capability or NIL when it is not registered."
           (setf result (%capability-set-policy-value result :actions (copy-list child-actions))))))
     (or result (and child-policy (copy-tree child-policy)))))
 
+(defun %capability-delegate-policy-check (manager parent target-id actions)
+  (let* ((parent-id (capability-id parent))
+         (resource (capability-resource parent))
+         (parent-principal
+           (make-security-principal :id (capability-subject parent) :kind :agent))
+         (target-principal
+           (make-security-principal :id target-id :kind :agent))
+         (metadata (list :capability-id parent-id
+                         :parent-id parent-id
+                         :target target-id
+                         :actions (copy-list actions)))
+         (delegate-request
+           (make-security-request
+            :principal parent-principal
+            :action :capability-delegate
+            :resource resource
+            :metadata metadata))
+         (grant-request
+           (make-security-request
+            :principal target-principal
+            :action :capability-grant
+            :resource resource
+            :metadata metadata))
+         (delegate-decision (evaluate-policy manager delegate-request))
+         (grant-decision (evaluate-policy manager grant-request)))
+    (unless (policy-decision-allowed-p delegate-decision)
+      (error 'capability-delegation-denied
+             :capability-id parent-id
+             :decision delegate-decision
+             :reason (or (policy-decision-reason delegate-decision)
+                         "Security policy denied capability delegation.")))
+    (unless (policy-decision-allowed-p grant-decision)
+      (error 'capability-delegation-denied
+             :capability-id parent-id
+             :decision grant-decision
+             :reason (or (policy-decision-reason grant-decision)
+                         "Security policy denied capability grant to target.")))
+    t))
+
 (defun delegate-capability (manager capability target &key actions constraints
                                                   expires-at delegation-policy
-                                                  metadata id (now (platform-universal-time)))
+                                                  metadata id revocation-policy
+                                                  session-id task-id agent-id
+                                                  (now (platform-universal-time)))
   "Delegate CAPABILITY to TARGET with a subset of actions, constraints, and expiry.
 
 Signals capability-delegation-denied when delegation is disallowed or would
@@ -525,8 +662,12 @@ broaden the parent's authority."
                                child-actions)))
           (%capability-fail 'capability-delegation-denied nil
                             "Delegated capability actions exceed parent delegation policy."))
+        (%capability-delegate-policy-check manager parent target-id child-actions)
         (let* ((child-constraints
-                 (%capability-narrow-constraints parent-constraints constraints))
+                 (%capability-narrow-constraints
+                  parent-constraints
+                  (%capability-context-constraints
+                   constraints session-id task-id agent-id)))
                (child
                  (issue-capability
                   manager
@@ -540,6 +681,9 @@ broaden the parent's authority."
                   :expires-at child-expires
                   :delegation-policy effective-policy
                   :parent-id (capability-id parent)
+                  :revocation-policy (or revocation-policy
+                                         (%capability-revocation-policy parent)
+                                         :prevent-new)
                   :metadata (append (list :delegated-from (capability-id parent))
                                     (copy-tree metadata)))))
           child)))))

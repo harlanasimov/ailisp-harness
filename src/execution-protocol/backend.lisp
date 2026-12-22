@@ -419,9 +419,28 @@ Optional lifecycle functions are called as (LAMBDA (BACKEND) ...)."
 
 (defmethod execute ((backend <function-execution-backend>) request)
   (let* ((handler (%function-execution-backend-handler backend))
-         (value (funcall handler backend request)))
-    (coerce-execution-result value request
-                             :backend-id (execution-backend-id backend))))
+         (started (platform-monotonic-seconds))
+         (value (funcall handler backend request))
+         (completed (platform-monotonic-seconds))
+         (duration (max 0 (- completed started)))
+         (result (coerce-execution-result value request
+                                          :backend-id (execution-backend-id backend))))
+    (let* ((existing (execution-result-resource-usage result))
+           (has-wall-clock-p
+             (loop for (key nil) on existing by #'cddr
+                   thereis (eq key :wall-clock-time)))
+           (usage (if (or (null existing) (not has-wall-clock-p))
+                      (append (list :wall-clock-time duration)
+                              (copy-tree existing))
+                      existing)))
+      (copy-execution-result result
+                             :started-at (or (execution-result-started-at result)
+                                             started)
+                             :completed-at (or (execution-result-completed-at result)
+                                               completed)
+                             :duration (or (execution-result-duration result)
+                                           duration)
+                             :resource-usage usage))))
 
 (defmethod cancel-execution ((backend <function-execution-backend>) execution-id &key reason)
   (let ((hook (%function-backend-lifecycle backend :cancel)))

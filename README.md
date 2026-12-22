@@ -249,10 +249,10 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-9306 FiveAM checks (9304 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+9391 FiveAM checks (9389 pass, 2 opt-in live-provider skips), 6 Emacs ERT
 tests, coverage gate (66.9%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
-23 docs consistency checks, 382 M32 execution/security checks, 342 M33
+23 docs consistency checks, 467 M32 execution/security checks, 342 M33
 persistence/recovery checks, 203 M34 agent-runtime/plugin-lifecycle checks, and
 782 M35 orchestration/versioned-workflow checks.
 Details: [Performance](docs/performance.md) and

@@ -90,6 +90,25 @@
                                         key value)))))
   (copy-tree limits))
 
+(defclass <execution-reservation> ()
+  ((id :initarg :id :reader execution-reservation-id)
+   (backend-id :initarg :backend-id :reader execution-reservation-backend-id)
+   (usage :initarg :usage :reader %execution-reservation-usage)
+   (principal-id :initarg :principal-id :initform nil
+                 :reader execution-reservation-principal-id)
+   (agent-id :initarg :agent-id :initform nil
+             :reader execution-reservation-agent-id)
+   (active-p :initform t :accessor %execution-reservation-active-p))
+  (:documentation "Pending backend budget reservation created before execution and committed or released afterwards."))
+
+(defun execution-reservation-usage (reservation)
+  (check-type reservation <execution-reservation>)
+  (copy-tree (%execution-reservation-usage reservation)))
+
+(defun execution-reservation-active-p (reservation)
+  (check-type reservation <execution-reservation>)
+  (and (%execution-reservation-active-p reservation) t))
+
 (defclass <execution-usage-ledger> ()
   ((limits :initarg :limits :initform nil :accessor %execution-usage-ledger-limits)
    (default-limits :initarg :default-limits :initform nil
@@ -101,6 +120,12 @@
    (agent-usage :initform (make-hash-table :test #'equal)
                 :reader %ledger-agent-usage)
    (backend-order :initform nil :accessor %ledger-backend-order)
+   (reserved :initform (make-hash-table :test #'equal)
+             :reader %ledger-reserved)
+   (reservations :initform (make-hash-table :test #'equal)
+                 :reader %ledger-reservations)
+   (reservation-order :initform nil :accessor %ledger-reservation-order)
+   (next-reservation :initform 1 :accessor %ledger-next-reservation)
    (records :initform nil :accessor %ledger-records)
    (next-sequence :initform 1 :accessor %ledger-next-sequence)
    (max-records :initarg :max-records :initform 1000
@@ -206,7 +231,7 @@ NIL is returned when unbounded. A limited exhausted resource returns 0."
   (check-type ledger <execution-usage-ledger>)
   (with-lock ((%ledger-lock ledger))
     (let* ((limits (%ledger-effective-limits ledger backend-id))
-           (used (gethash backend-id (%ledger-backend-usage ledger))))
+           (used (%ledger-effective-used-locked ledger backend-id)))
       (if resource
           (let ((limit (getf limits resource)))
             (and limit (max 0 (- limit (getf used resource 0)))))
@@ -221,12 +246,67 @@ NIL is returned when unbounded. A limited exhausted resource returns 0."
   (check-type ledger <execution-usage-ledger>)
   (with-lock ((%ledger-lock ledger))
     (let* ((limits (%ledger-effective-limits ledger backend-id))
-           (used (gethash backend-id (%ledger-backend-usage ledger))))
+           (used (%ledger-effective-used-locked ledger backend-id)))
       (if resource
           (let ((limit (getf limits resource)))
             (and limit (>= (getf used resource 0) limit)))
           (loop for (key value) on limits by #'cddr
                 thereis (>= (getf used key 0) value))))))
+
+(defun %ledger-effective-used-locked (ledger backend-id)
+  (%usage-add (gethash backend-id (%ledger-backend-usage ledger))
+              (gethash backend-id (%ledger-reserved ledger))))
+
+(defun %ledger-remove-reservation-locked (ledger reservation)
+  (let* ((id (execution-reservation-id reservation))
+         (backend-id (execution-reservation-backend-id reservation))
+         (usage (execution-reservation-usage reservation)))
+    (when (gethash id (%ledger-reservations ledger))
+      (remhash id (%ledger-reservations ledger))
+      (setf (%ledger-reservation-order ledger)
+            (remove id (%ledger-reservation-order ledger) :test #'equal))
+      (let ((remaining (%usage-subtract
+                        (or (gethash backend-id (%ledger-reserved ledger)) nil)
+                        usage)))
+        (if (some (lambda (key) (plusp (getf remaining key 0)))
+                  (%usage-key-order remaining nil))
+            (setf (gethash backend-id (%ledger-reserved ledger)) remaining)
+            (remhash backend-id (%ledger-reserved ledger))))
+      (setf (%execution-reservation-active-p reservation) nil)
+      t)))
+
+(defun %ledger-record-apply-locked (ledger backend-id normalized
+                                    principal-id agent-id execution-id now)
+  (let ((updated (%usage-add (gethash backend-id (%ledger-backend-usage ledger))
+                             normalized)))
+    (unless (nth-value 1 (gethash backend-id (%ledger-backend-usage ledger)))
+      (setf (%ledger-backend-order ledger)
+            (append (%ledger-backend-order ledger) (list backend-id))))
+    (setf (gethash backend-id (%ledger-backend-usage ledger)) updated)
+    (when principal-id
+      (let ((key (cons principal-id backend-id)))
+        (setf (gethash key (%ledger-principal-usage ledger))
+              (%usage-add (gethash key (%ledger-principal-usage ledger)) normalized))))
+    (when agent-id
+      (let ((key (cons agent-id backend-id)))
+        (setf (gethash key (%ledger-agent-usage ledger))
+              (%usage-add (gethash key (%ledger-agent-usage ledger)) normalized))))
+    (let ((sequence (%ledger-next-sequence ledger)))
+      (setf (%ledger-next-sequence ledger) (1+ sequence))
+      (setf (%ledger-records ledger)
+            (append (%ledger-records ledger)
+                    (list (list :sequence sequence
+                                :backend-id backend-id
+                                :principal-id principal-id
+                                :agent-id agent-id
+                                :execution-id execution-id
+                                :usage (copy-list normalized)
+                                :recorded-at now))))
+      (let ((max-records (execution-usage-ledger-max-records ledger)))
+        (when (> (length (%ledger-records ledger)) max-records)
+          (setf (%ledger-records ledger)
+                (last (%ledger-records ledger) max-records))))
+      (values updated sequence))))
 
 (defun %ledger-check-additional (ledger backend-id used additional)
   (let ((limits (%ledger-effective-limits ledger backend-id)))
@@ -252,17 +332,102 @@ Returns true when allowed; signals EXECUTION-BUDGET-EXCEEDED when ENFORCE is tru
   (check-type ledger <execution-usage-ledger>)
   (let ((normalized (%usage-normalize usage "Execution usage check")))
     (with-lock ((%ledger-lock ledger))
-      (let ((used (gethash backend-id (%ledger-backend-usage ledger))))
+      (let ((used (%ledger-effective-used-locked ledger backend-id)))
         (when enforce
           (%ledger-check-additional ledger backend-id used normalized))))
     t))
 
-(defun execution-usage-ledger-reserve (ledger backend-id &key (usage '(:executions 1)) enforce)
-  "Validate backend capacity for USAGE before execution without recording usage.
+(defun execution-usage-ledger-reserve (ledger backend-id &key (usage '(:executions 1))
+                                                          principal-id agent-id
+                                                          (enforce t))
+  "Reserve backend capacity for USAGE before execution and return a reservation.
 
-Use EXECUTION-USAGE-LEDGER-RECORD after the backend returns to charge actual
-resources; the service calls both around backend dispatch."
-  (execution-usage-ledger-check ledger backend-id :usage usage :enforce (or enforce t)))
+Pending reservations count against backend budgets until committed via
+EXECUTION-USAGE-LEDGER-COMMIT or released via EXECUTION-USAGE-LEDGER-RELEASE."
+  (check-type ledger <execution-usage-ledger>)
+  (let ((normalized (%usage-normalize usage "Execution reservation usage"))
+        (reservation nil))
+    (with-lock ((%ledger-lock ledger))
+      (let ((effective (%ledger-effective-used-locked ledger backend-id)))
+        (when enforce
+          (%ledger-check-additional ledger backend-id effective normalized)))
+      (let ((id (format nil "reservation-~D" (%ledger-next-reservation ledger))))
+        (setf (%ledger-next-reservation ledger) (1+ (%ledger-next-reservation ledger))
+              reservation (make-instance '<execution-reservation>
+                                         :id id
+                                         :backend-id backend-id
+                                         :usage normalized
+                                         :principal-id principal-id
+                                         :agent-id agent-id))
+        (setf (gethash backend-id (%ledger-reserved ledger))
+              (%usage-add (gethash backend-id (%ledger-reserved ledger)) normalized))
+        (setf (gethash id (%ledger-reservations ledger)) reservation)
+        (setf (%ledger-reservation-order ledger)
+              (append (%ledger-reservation-order ledger) (list id)))))
+    reservation))
+
+(defun execution-usage-ledger-commit (ledger reservation &key usage execution-id
+                                                            (enforce t)
+                                                            (now (platform-universal-time)))
+  "Commit RESERVATION with actual USAGE, enforcing backend budgets atomically.
+
+When USAGE is NIL the reserved usage is committed. Returns the updated backend
+usage plist and new record sequence. Signals EXECUTION-BUDGET-EXCEEDED without
+recording when actual usage would exceed a backend limit."
+  (check-type ledger <execution-usage-ledger>)
+  (check-type reservation <execution-reservation>)
+  (with-lock ((%ledger-lock ledger))
+    (unless (gethash (execution-reservation-id reservation) (%ledger-reservations ledger))
+      (%ledger-invalid 'invalid-execution-usage
+                       "Execution reservation is not active."))
+    (let* ((reserved-usage (execution-reservation-usage reservation))
+           (backend-id (execution-reservation-backend-id reservation))
+           (actual (%usage-normalize (or usage reserved-usage) "Execution usage")))
+      (unless (loop for (key nil) on actual by #'cddr thereis (eq key :executions))
+        (let ((reserved-executions (getf reserved-usage :executions 0)))
+          (when (plusp reserved-executions)
+            (setf (getf actual :executions) reserved-executions))))
+      (%ledger-remove-reservation-locked ledger reservation)
+      (let ((effective (%ledger-effective-used-locked ledger backend-id)))
+        (when enforce
+          (%ledger-check-additional ledger backend-id effective actual))
+        (%ledger-record-apply-locked
+         ledger backend-id actual
+         (execution-reservation-principal-id reservation)
+         (execution-reservation-agent-id reservation)
+         execution-id now)))))
+
+(defun execution-usage-ledger-release (ledger reservation)
+  "Release a pending RESERVATION without recording usage. Returns true when released."
+  (check-type ledger <execution-usage-ledger>)
+  (check-type reservation <execution-reservation>)
+  (with-lock ((%ledger-lock ledger))
+    (and (%ledger-remove-reservation-locked ledger reservation) t)))
+
+(defun execution-usage-ledger-reserved-usage (ledger backend-id)
+  "Return pending reserved usage for BACKEND-ID."
+  (check-type ledger <execution-usage-ledger>)
+  (with-lock ((%ledger-lock ledger))
+    (%usage-with-standard-zeros (gethash backend-id (%ledger-reserved ledger)))))
+
+(defun execution-usage-ledger-reservations (ledger &key backend-id)
+  "Return active reservation summary plists for LEDGER."
+  (check-type ledger <execution-usage-ledger>)
+  (with-lock ((%ledger-lock ledger))
+    (let (result)
+      (dolist (id (%ledger-reservation-order ledger))
+        (let ((reservation (gethash id (%ledger-reservations ledger))))
+          (when (and reservation
+                     (or (null backend-id)
+                         (equal backend-id (execution-reservation-backend-id reservation))))
+            (setf result
+                  (append result
+                          (list (list :id (execution-reservation-id reservation)
+                                      :backend-id (execution-reservation-backend-id reservation)
+                                      :usage (execution-reservation-usage reservation)
+                                      :principal-id (execution-reservation-principal-id reservation)
+                                      :agent-id (execution-reservation-agent-id reservation))))))))
+      result)))
 
 (defun execution-usage-ledger-record (ledger backend-id usage
                                       &key principal-id agent-id execution-id
@@ -277,38 +442,11 @@ Returns the updated cumulative backend usage plist."
     (when count-execution
       (setf (getf normalized :executions) (1+ (getf normalized :executions 0))))
     (with-lock ((%ledger-lock ledger))
-      (let* ((used (gethash backend-id (%ledger-backend-usage ledger))))
+      (let ((effective (%ledger-effective-used-locked ledger backend-id)))
         (when enforce
-          (%ledger-check-additional ledger backend-id used normalized))
-        (let ((updated (%usage-add used normalized)))
-          (unless (nth-value 1 (gethash backend-id (%ledger-backend-usage ledger)))
-            (setf (%ledger-backend-order ledger)
-                  (append (%ledger-backend-order ledger) (list backend-id))))
-          (setf (gethash backend-id (%ledger-backend-usage ledger)) updated)
-          (when principal-id
-            (let ((key (cons principal-id backend-id)))
-              (setf (gethash key (%ledger-principal-usage ledger))
-                    (%usage-add (gethash key (%ledger-principal-usage ledger)) normalized))))
-          (when agent-id
-            (let ((key (cons agent-id backend-id)))
-              (setf (gethash key (%ledger-agent-usage ledger))
-                    (%usage-add (gethash key (%ledger-agent-usage ledger)) normalized))))
-          (let ((sequence (%ledger-next-sequence ledger)))
-            (setf (%ledger-next-sequence ledger) (1+ sequence))
-            (setf (%ledger-records ledger)
-                  (append (%ledger-records ledger)
-                          (list (list :sequence sequence
-                                      :backend-id backend-id
-                                      :principal-id principal-id
-                                      :agent-id agent-id
-                                      :execution-id execution-id
-                                      :usage (copy-list normalized)
-                                      :recorded-at now))))
-            (let ((max-records (execution-usage-ledger-max-records ledger)))
-              (when (> (length (%ledger-records ledger)) max-records)
-                (setf (%ledger-records ledger)
-                      (last (%ledger-records ledger) max-records))))
-            (values updated sequence)))))))
+          (%ledger-check-additional ledger backend-id effective normalized))
+        (%ledger-record-apply-locked ledger backend-id normalized
+                                     principal-id agent-id execution-id now)))))
 
 (defun execution-usage-ledger-records (ledger &key since backend-id principal-id agent-id)
   "Return ledger execution records, optionally filtered.
@@ -335,22 +473,33 @@ SINCE are returned)."
   (with-lock ((%ledger-lock ledger))
     (let ((backends nil)
           (principals nil)
-          (agents nil))
+          (agents nil)
+          (reserved '()))
       (dolist (id (%ledger-backend-order ledger))
-        (setf backends
-              (append backends
-                      (list (list :backend-id id
-                                  :usage (%usage-with-standard-zeros
-                                          (gethash id (%ledger-backend-usage ledger)))
-                                  :remaining
-                                  (let ((result '()))
-                                    (loop for (key value) on (%ledger-effective-limits ledger id)
-                                          by #'cddr
-                                          do (setf (getf result key)
-                                                   (max 0 (- value
-                                                             (getf (gethash id (%ledger-backend-usage ledger))
-                                                                   key 0)))))
-                                    result))))))
+        (let ((effective (%ledger-effective-used-locked ledger id)))
+          (setf backends
+                (append backends
+                        (list (list :backend-id id
+                                    :usage (%usage-with-standard-zeros
+                                            (gethash id (%ledger-backend-usage ledger)))
+                                    :reserved (%usage-with-standard-zeros
+                                               (gethash id (%ledger-reserved ledger)))
+                                    :remaining
+                                    (let ((result '()))
+                                      (loop for (key value) on (%ledger-effective-limits ledger id)
+                                            by #'cddr
+                                            do (setf (getf result key)
+                                                     (max 0 (- value
+                                                               (getf effective key 0)))))
+                                      result)))))))
+      (dolist (id (%ledger-reservation-order ledger))
+        (let ((reservation (gethash id (%ledger-reservations ledger))))
+          (when reservation
+            (setf reserved
+                  (append reserved
+                          (list (list :id id
+                                      :backend-id (execution-reservation-backend-id reservation)
+                                      :usage (execution-reservation-usage reservation))))))))
       (maphash (lambda (key usage)
                  (setf principals
                        (append principals
@@ -371,6 +520,7 @@ SINCE are returned)."
             :backends backends
             :principals principals
             :agents agents
+            :reserved reserved
             :record-count (length (%ledger-records ledger))
             :records (copy-tree (%ledger-records ledger))))))
 
@@ -425,10 +575,18 @@ SINCE are returned)."
   "Clear usage, records, and sequence counters while preserving limits."
   (check-type ledger <execution-usage-ledger>)
   (with-lock ((%ledger-lock ledger))
+    (maphash (lambda (id reservation)
+               (declare (ignore id))
+               (setf (%execution-reservation-active-p reservation) nil))
+             (%ledger-reservations ledger))
     (clrhash (%ledger-backend-usage ledger))
     (clrhash (%ledger-principal-usage ledger))
     (clrhash (%ledger-agent-usage ledger))
+    (clrhash (%ledger-reserved ledger))
+    (clrhash (%ledger-reservations ledger))
     (setf (%ledger-backend-order ledger) nil
+          (%ledger-reservation-order ledger) nil
+          (%ledger-next-reservation ledger) 1
           (%ledger-records ledger) nil
           (%ledger-next-sequence ledger) 1))
   ledger)
