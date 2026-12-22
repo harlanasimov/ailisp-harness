@@ -81,7 +81,7 @@ ASDF 负责加载代码，Plugin Manager 负责管理插件生命周期。
 - Memory Runtime 依赖 Memory Backend Protocol。
 - PostgreSQL Memory 插件实现持久化后端。
 
-业务模块不应直接依赖某个特定供应商的插件包。
+业务模块不应直接依赖某个特定提供方的插件包。
 
 ### 2.4 Explicit Resource Ownership
 

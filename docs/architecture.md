@@ -2,7 +2,9 @@
 
 This document describes the current architecture of Lisp Harness (M25.5 plus
 the first productization acceptance/performance wrap-up) and the boundaries that
-later milestones must preserve.
+later milestones must preserve. The design specification series is indexed in
+[RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
+[RFC glossary](rfcs/glossary.md).
 
 ## Goals
 

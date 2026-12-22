@@ -1859,7 +1859,7 @@ ACTIVE
 - SAML 2.0（企业集成需要时）
 - 外部 Agent Identity Protocol Adapter
 
-协议支持必须通过 Adapter 实现，不能让 Agent Runtime 直接依赖特定身份供应商。
+协议支持必须通过 Adapter 实现，不能让 Agent Runtime 直接依赖特定身份提供方。
 
 ## 16.2 Federation Object
 

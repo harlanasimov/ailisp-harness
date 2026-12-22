@@ -4,6 +4,8 @@ This directory contains the Lisp Harness architecture and design RFC series.
 
 Each RFC is available in English (`.md`) and Simplified Chinese (`.zh.md`). Technical identifiers, code blocks, diagrams, and DSL/JSON/Lisp examples are preserved verbatim across both languages.
 
+See the [RFC Glossary](./glossary.md) for the canonical bilingual terminology used across the 18 RFCs (English term, 中文术语, definition, and primary RFC references).
+
 | RFC | English | 中文 | Topic |
 | --- | --- | --- | --- |
 | RFC-0001 | [English](./RFC-0001-lisp-harness-architecture.md) | [中文](./RFC-0001-lisp-harness-architecture.zh.md) | Lisp Harness architecture and runtime specification |
@@ -32,4 +34,5 @@ Each RFC is available in English (`.md`) and Simplified Chinese (`.zh.md`). Tech
 - Both versions keep the same heading structure, section numbering, and fenced code blocks.
 - Prose, tables, notes, and warnings are translated; code, diagrams, protocol fields, identifiers, and DSL examples remain unchanged.
 - RFC-0001–0003 originated in English; their `.zh.md` files are Simplified Chinese translations.
-- RFC-0004–0018 originated in Chinese; their `.zh.md` files preserve the original Chinese text, and their `.md` files are faithful English translations.
+- RFC-0004–0018 originated in Chinese; their `.zh.md` files preserve the original Chinese content, and their `.md` files are faithful English translations.
+- Terminology across both language versions follows [glossary.md](./glossary.md); code and protocol identifiers are never translated.

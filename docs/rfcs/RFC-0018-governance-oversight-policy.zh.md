@@ -2610,7 +2610,7 @@ lisp-harness-governance-tests
 
 依赖原则：
 
-- Risk Engine 不依赖具体模型供应商。
+- Risk Engine 不依赖具体模型提供方。
 - Approval Manager 不依赖 Agent Prompt。
 - Policy Lifecycle 不直接调用 Execution Backend。
 - Emergency Control 可以调用 RFC-0017 的 Capability Revocation 接口。

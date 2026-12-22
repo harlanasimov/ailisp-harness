@@ -1715,6 +1715,8 @@ lisp-harness/
 
 - [Architecture](docs/architecture.md)
 - [Architecture decisions](docs/architecture-decisions.md)
+- [RFC index (English + 中文)](docs/rfcs/README.md)
+- [RFC glossary (English + 中文)](docs/rfcs/glossary.md)
 - [User guide (中文)](docs/user-guide.md)
 - [Acceptance guide](docs/acceptance.md)
 - [Performance and stability baseline](docs/performance.md)

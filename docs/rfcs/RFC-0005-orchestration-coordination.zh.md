@@ -227,7 +227,7 @@ Agent 可以提出任务分解和委派建议，但是否允许委派由 Orchest
 | Message | Agent 之间的结构化通信消息 |
 | Message Router | 消息路由组件 |
 | Handoff | Agent 之间的显式控制权转移 |
-| Delegation | Agent 将子任务委托给其他 Agent |
+| Delegation | Agent 将子任务委派给其他 Agent |
 | Join | 等待多个并行 Task 的结果 |
 | Aggregation | 将多个结果合并为统一结果 |
 | Shared Context | 多个 Agent 可以访问的受控共享信息 |
@@ -1046,7 +1046,7 @@ Agent Message Protocol 不应依赖某个特定消息中间件。
 
 ## 13.1 Delegation
 
-Delegation 表示 Agent 将一个子任务委托给其他 Agent。
+Delegation 表示 Agent 将一个子任务委派给其他 Agent。
 
 Delegation 不必然转移父 Agent 的控制权。
 
