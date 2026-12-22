@@ -7,7 +7,7 @@
        (root (uiop:pathname-parent-directory-pathname tests-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
-    (asdf:load-system "ailh-providers")))
+    (asdf:load-system "ailh.llm")))
 
 (defpackage #:ailh.tests.mock
   (:use #:cl)

@@ -193,8 +193,9 @@ ailisp-harness/
 ├── examples/            # Local wrapper examples
 ├── emacs/               # Emacs interface and ERT tests
 ├── plugins/             # Example plugin
-├── ailh.asd             # Primary kernel system + sibling system loader
-├── ailh-*.asd           # Per-component ASDF system definitions
+├── ailh.asd             # Kernel compatibility alias + topology loader
+├── ailh.*.asd           # Aggregate capability ASDF systems
+├── ailh-plugin-example.asd
 └── ailh-tests.asd
 ```
 

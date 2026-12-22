@@ -27,7 +27,7 @@ sbcl --noinform --non-interactive \
 ```
 
 `ailh.asd` 是主内核 ASDF 系统，同时负责加载仓库中的兄弟系统定义。
-组件系统通常位于根目录的 `ailh-*.asd`；不要假设直接加载一个子目录即可加载
+聚合能力系统通常位于根目录的 `ailh.*.asd`；不要假设直接加载一个子目录即可加载
 完整依赖，应通过对应的 ASDF 系统加载。
 
 常用仓库入口：
@@ -193,8 +193,8 @@ Common Lisp 模块一般遵循：
 # 加载并编译目标系统（示例）
 sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
-  --eval '(asdf:load-asd (truename "ailh-tools.asd"))' \
-  --eval '(asdf:load-system "ailh-tools")'
+  --eval '(asdf:load-asd (truename "ailh.tools.asd"))' \
+  --eval '(asdf:load-system "ailh.tools")'
 
 # 编译并运行完整 FiveAM 测试
 ./scripts/run-tests.sh

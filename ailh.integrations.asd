@@ -1,12 +1,14 @@
-(asdf:defsystem "ailh-integrations"
-  :description "External integrations: MCP stdio/HTTP clients and manager plus LSP code-navigation tools over the guarded tool pipeline."
+(asdf:defsystem "ailh.integrations"
+  :description "AILisp Harness external integrations."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh" "ailh-config" "ailh-tools" "ailh-context"
-               "ailh-providers" "ailh-json"
-               "ailh-telemetry" "ailh-transport")
-  :pathname "src/integrations"
+  :depends-on ("ailh.agent" "ailh.session" "ailh.execution")
+  :pathname "src"
   :serial t
-  :components ((:file "package")
+  :components (
+   (:module "integrations"
+    :pathname "integrations"
+    :serial t
+    :components ((:file "package")
                (:file "conditions")
                (:file "util")
                (:file "process")
@@ -18,4 +20,5 @@
                (:file "lsp-config")
                (:file "lsp-features")
                (:file "lsp-edit")
-               (:file "lsp-manager")))
+               (:file "lsp-manager"))))
+)

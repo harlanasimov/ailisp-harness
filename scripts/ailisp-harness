@@ -4,5 +4,5 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval "(asdf:load-asd (truename \"$root/ailh.asd\"))" \
-  --eval '(let ((*standard-output* *error-output*)) (asdf:load-system "ailh-cli"))' \
+  --eval '(let ((*standard-output* *error-output*)) (asdf:load-system "ailh.cli"))' \
   --eval '(ailh.cli:cli-main)' -- "$@"

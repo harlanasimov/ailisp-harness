@@ -1,13 +1,14 @@
-(asdf:defsystem "ailh-orchestration"
-  :description "Skill loading/selection, agent descriptors, task graphs, scheduling, handoffs, supervisors, versioned workflow graphs, and isolated budgeted subagent orchestration."
+(asdf:defsystem "ailh.orchestration"
+  :description "AILisp Harness orchestration and workflows."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh" "ailh-platform" "ailh-security"
-               "ailh-execution-core"
-               "ailh-tools" "ailh-llm" "ailh-agent"
-               "ailh-session")
-  :pathname "src/orchestration"
+  :depends-on ("ailh.agent" "ailh.session")
+  :pathname "src"
   :serial t
-  :components ((:file "package")
+  :components (
+   (:module "orchestration"
+    :pathname "orchestration"
+    :serial t
+    :components ((:file "package")
                (:file "conditions")
                (:file "util")
                (:file "budget")
@@ -42,4 +43,5 @@
                (:file "product-subagent-tools")
                (:file "product-workflow-tools")
                (:file "product-job-task-tools")
-               (:file "product-tools")))
+               (:file "product-tools"))))
+)

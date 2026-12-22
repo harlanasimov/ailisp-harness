@@ -505,13 +505,13 @@ MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`
 ```lisp
 (require :asdf)
 (asdf:load-asd (truename "/Users/wyg/projects/ailisp-harness/ailh.asd"))
-(asdf:load-system "ailh-agent")
+(asdf:load-system "ailh.agent")
 ```
 
 ### 5.0 默认运行时装配 API
 
 ```lisp
-(asdf:load-system "ailh-runtime")
+(asdf:load-system "ailh.control")
 (let* ((context (ailh.kernel:make-context))
        (config (ailh.runtime:runtime-config-from-profile-plist
                 '(:workspace-root "/tmp/workspace"
@@ -539,7 +539,7 @@ MCP server 键（M25.4 新增见后）：`:id`、`:transport`（`:stdio`/`:http`
 ### 5.1 Provider 与补全
 
 ```lisp
-(asdf:load-system "ailh-providers")
+(asdf:load-system "ailh.llm")
 (let ((context (ailh.kernel:make-context)))
   (ailh.llm.providers:install-provider-from-config
    context
@@ -613,7 +613,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.3 会话持久化、回放与投影
 
 ```lisp
-(asdf:load-system "ailh-session")
+(asdf:load-system "ailh.session")
 (let* ((backend (ailh.session:make-file-session-backend
                  :directory #P"/tmp/ailisp-harness-sessions/"))
        (handle (ailh.session:open-session-handle
@@ -631,7 +631,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.4 Skill、任务、Workflow、Subagent
 
 ```lisp
-(asdf:load-system "ailh-orchestration")
+(asdf:load-system "ailh.orchestration")
 ```
 
 - **Skills**：`make-skill`、`make-skill-registry`、`select-skill(s)`、`render-skill-prompt`、`load-skill-file`、`load-skill-registry`；M15 增加 `make-skill-layer`/`make-skill-catalog` 分层目录、作用域和懒加载 `:skill` 工具。`skill.sexp` 使用属性列表（如 `:id :name :description :instructions`/`:instructions-file :keywords :metadata`），并能发现目录中的 `skill.sexp`。
@@ -670,7 +670,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 本地插件仓库（M24，默认 `~/.ailisp-harness/plugins/`）：
 
 ```lisp
-(asdf:load-system "ailh-management")
+(asdf:load-system "ailh.control")
 (let* ((store (ailh.management:make-plugin-store
                :directory #P"~/.ailisp-harness/plugins/"))
        (kernel (ailh.kernel:make-kernel)))
@@ -687,7 +687,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.6 MCP 与 LSP
 
 ```lisp
-(asdf:load-system "ailh-integrations")
+(asdf:load-system "ailh.integrations")
 (let* ((config (ailh.integrations:make-mcp-server-config
                 :id "filesystem"
                 :transport :stdio
@@ -712,7 +712,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.7 外部协议适配器（M25.1）
 
 ```lisp
-(asdf:load-system "ailh-protocols")
+(asdf:load-system "ailh.control")
 ;; ACP stdio server over a control host (provider/model defaults required)
 (let* ((host *control-host*)
        (acp (ailh.protocols:make-acp-server
@@ -735,7 +735,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 5.8 多模态附件（M25.2）
 
 ```lisp
-(asdf:load-system "ailh-attachments")
+(asdf:load-system "ailh.session")
 ;; 直接创建有界附件仓库并转换为用户内容块
 (let* ((store (make-attachment-store :max-image-bytes (* 2 1024 1024)))
        (attachment (attachment-store-ingest-file store "chart.png" :kind :image))
@@ -944,7 +944,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 协议特性：本地 bearer token、事件环形缓冲和游标重连（落后会返回 `resync-required`，需重新取 snapshot）、异步运行、审批/问答等待、stdio 和仅绑定 `127.0.0.1` 的 TCP 传输。Lisp 中可直接使用：
 
 ```lisp
-(asdf:load-system "ailh-control")
+(asdf:load-system "ailh.control")
 (let* ((host (ailh.control:make-control-host
               :auth-token "local-secret"))
        (response (ailh.control:control-host-call host :snapshot)))

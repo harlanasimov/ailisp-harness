@@ -12,24 +12,18 @@
   (let ((*standard-output* *error-output*)
         (*compile-verbose* nil)
         (*load-verbose* nil))
-    (dolist (system '("ailh"
-                      "ailh-security"
-                      "ailh-execution-core"
-                      "ailh-tools"
-                      "ailh-llm"
-                      "ailh-agent"
-                      "ailh-session"
-                      "ailh-context"
-                      "ailh-persistence"
-                      "ailh-agent-lifecycle"
-                      "ailh-orchestration"
-                      "ailh-control"
-                      "ailh-providers"
-                      "ailh-integrations"
-                      "ailh-builtins"
-                      "ailh-runtime"
-                      "ailh-observability"
-                      "ailh-cli"
+    (dolist (system '("ailh.kernel"
+                      "ailh.foundation"
+                      "ailh.tools"
+                      "ailh.execution"
+                      "ailh.llm"
+                      "ailh.agent"
+                      "ailh.session"
+                      "ailh.orchestration"
+                      "ailh.integrations"
+                      "ailh.control"
+                      "ailh.cli"
+                      "ailh.product"
                       "ailh-plugin-example"))
       (asdf:load-system system :force t))
     (asdf:load-system "ailh-tests"))

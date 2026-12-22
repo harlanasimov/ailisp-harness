@@ -56,8 +56,7 @@
                         (if (stringp dependency)
                             dependency
                             (princ-to-string dependency)))
-                      (asdf:system-depends-on (asdf:find-system "ailh-json")))))
-    (is (member "ailh" deps :test #'string=))
-    (is (not (member "ailh-providers" deps :test #'string=)))
-    (is (not (member "ailh-llm" deps :test #'string=)))
-    (is (not (member "ailh-tools" deps :test #'string=)))))
+                      (asdf:system-depends-on (asdf:find-system "ailh.foundation")))))
+    (is (member "ailh.kernel" deps :test #'string=))
+    (is (not (member "ailh.llm" deps :test #'string=)))
+    (is (not (member "ailh.tools" deps :test #'string=)))))

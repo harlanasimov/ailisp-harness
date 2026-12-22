@@ -1,10 +1,14 @@
-(asdf:defsystem "ailh-llm"
-  :description "LLM provider abstraction: messages, completion/streaming protocols, provider registry, model capability/routing policy, gateway middleware/accounting, retries, timeouts, error mapping, and deterministic fake/recorded providers."
+(asdf:defsystem "ailh.llm"
+  :description "AILisp Harness model gateway and providers."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh" "ailh-config" "ailh-ir" "ailh-telemetry")
-  :pathname "src/llm"
+  :depends-on ("ailh.foundation")
+  :pathname "src"
   :serial t
-  :components ((:file "package")
+  :components (
+   (:module "llm"
+    :pathname "llm"
+    :serial t
+    :components ((:file "package")
                (:file "protocol")
                (:file "conditions")
                (:file "blocks")
@@ -24,3 +28,17 @@
                (:file "fake")
                (:file "client")
                (:file "recorded")))
+   (:module "providers"
+    :pathname "providers"
+    :serial t
+    :components ((:file "package")
+               (:file "conditions")
+               (:file "credentials")
+               (:file "transport")
+               (:file "provider-base")
+               (:file "adapter-util")
+               (:file "sse-stream")
+               (:file "deepseek")
+               (:file "openai-compatible")
+               (:file "config"))))
+)

@@ -13,7 +13,7 @@ sbcl --noinform --non-interactive \
 ```
 
 `ailh.asd` is the main kernel ASDF system and is also responsible for loading sibling system definitions in the warehouse.
-The component system is usually located in `ailh-*.asd` in the root directory; do not assume that loading a subdirectory will do the trick
+Aggregate capability systems are located in `ailh.*.asd` in the root directory; do not assume that loading a subdirectory will do the trick
 Complete dependencies should be loaded through the corresponding ASDF system.Common warehouse entrances:```sh
 ./scripts/run-tests.sh
 ./scripts/ailisp-harness help
@@ -111,8 +111,8 @@ Credential related checks must be opt-in and provide clear skip/warning.## 7. De
 # Load and compile the target system (example)
 sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
-  --eval '(asdf:load-asd (truename "ailh-tools.asd"))' \
-  --eval '(asdf:load-system "ailh-tools")'
+  --eval '(asdf:load-asd (truename "ailh.tools.asd"))' \
+  --eval '(asdf:load-system "ailh.tools")'
 
 # Compile and run the complete FiveAM test
 ./scripts/run-tests.sh

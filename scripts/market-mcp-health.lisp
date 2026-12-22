@@ -8,8 +8,8 @@
        (root (uiop:pathname-parent-directory-pathname scripts-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
-    (asdf:load-system "ailh-management")
-    (asdf:load-system "ailh-tools")))
+    (asdf:load-system "ailh.control")
+    (asdf:load-system "ailh.tools")))
 
 (defpackage #:ailh.market.mcp.health
   (:use #:cl)

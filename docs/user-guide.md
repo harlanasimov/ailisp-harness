@@ -403,11 +403,11 @@ Exit code:| code | meaning |
 MCP server key (M25.4 Newly added (see below): `:id`, `:transport` (`:stdio`/`:http`), `:command`, `:arguments`, `:environment` (Z ZPROTECTED7ZZ), `:working-directory`, `:url`, `:headers` (`(("Name" . "value"))`), `:timeout`, `:allow-tools` (supports tail `*`), `:deny-tools`, `:tool-loading-policy` (`:eager`/`:lazy`), `:auto-approve-read-only-p`, `:require-approval-for-writes-p`. M25.4 New: `:authorization` (HTTP only; plist `:type` for `:bearer`/`:oauth-client-credentials`/`:oauth-refresh`, `bearer` for `:token-env`, for OAuth `:token-url`/`:client-id`/`:client-secret-env`/`:refresh-token-env` (refresh)/`:scope`/`:audience`/`:client-auth-method` (`:body`/`:basic`)/`:timeout`; only environment variable names are allowed, and raw is prohibited `Authorization` header is used at the same time), `:roots` (configured root directory or `file://` URI list, standardized and exposed to the server), `:sampling-policy` (`:disabled` default/`:allow`), `:sampling-max-tokens` (1–32768, default 1024), `:elicitation-policy` (`:disabled` default/`:ask`). LSP server keys: `:id`, `:command`, `:arguments`, `:environment`, `:working-directory`, `:language-id`, `:workspace-roots`, `:timeout`.Security: The effective config in `config dump`/diagnosis only displays the environment variable name, header name and authorization type/URL/client-id/env name, and does not display the value; however, the literal environment/header value in the profile may still contain sensitive information, so please manage file permissions carefully. M25.4 Authorization tokens are only read from environment variables or injected credential handlers and are not written to configuration/valid configuration/diagnostics/error messages. MCP/LSP startup failure will be logged to diagnostics in isolation by server, and other servers will not be stopped.## 5. Use via Lisp APILoad the ASDF system (load `.asd` from repository):```lisp
 (require :asdf)
 (asdf:load-asd (truename "/Users/wyg/projects/ailisp-harness/ailh.asd"))
-(asdf:load-system "ailh-agent")
+(asdf:load-system "ailh.agent")
 ```
 
 ### 5.0 Default runtime assembly API```lisp
-(asdf:load-system "ailh-runtime")
+(asdf:load-system "ailh.control")
 (let* ((context (ailh.kernel:make-context))
        (config (ailh.runtime:runtime-config-from-profile-plist
                 '(:workspace-root "/tmp/workspace"
@@ -431,7 +431,7 @@ MCP server key (M25.4 Newly added (see below): `:id`, `:transport` (`:stdio`/`:h
 - `ailh-management` provides layered profiles With local plug-in management: `compose-profile`, `profile-composition-effective`/`profile-composition-layers`/`profile-composition-dump`, `default-profile-config-dump`, `profile-config-schema`, `read-safe-profile-file`, `validate-profile-plist`, `make-plugin-store`, ZZPROTECTED5 0ZZ, `plugin-install-system`, `plugin-remove`, `plugin-why`, `plugin-doctor`, `plugin-reload`, `plugin-restart`, `management-health-report`, `runtime-health-report`, `format-health-report`, `format-plugin-report`.
 - `runtime-effective-config`/`runtime-diagnostics` output safe and valid configuration, built-in tools, MCP/LSP, `:web` and `:bundles` status; `runtime-close` idempotent shutdown manager.
 - CLI `config dump`/`schema dump`/`diagnostics` adds `:runtime`, `:runtime-schema`, `:runtime` (report is `:runtime-assembly`) data respectively.### 5.1 Provider and completion```lisp
-(asdf:load-system "ailh-providers")
+(asdf:load-system "ailh.llm")
 (let ((context (ailh.kernel:make-context)))
   (ailh.llm.providers:install-provider-from-config
    context
@@ -485,7 +485,7 @@ Streaming calls support `provider-stream-v2`, v2 chunk/content block/accumulator
 - `ask_user_question` relies on the question hook installed by the control host; if `runtime-create-agent` is used directly without a hook, an error will be returned. Control automatic installation when host creates/registers agent.
 - Testing/embedding scenarios can use `ailh.builtins:make-function-web-transport` to inject HTTP transport, `make-runtime :web-search-function` to inject search functions, `<allow-all-approver>` and other approval hook injection strategies.
 - When large files/tools output more than `:spill-max-inline-bytes` of `:context`, they will be spilled into artifacts by context management, and the model can be retrieved with `read_artifact`.### 5.3 Session persistence, playback and projection```lisp
-(asdf:load-system "ailh-session")
+(asdf:load-system "ailh.session")
 (let* ((backend (ailh.session:make-file-session-backend
                  :directory #P"/tmp/ailisp-harness-sessions/"))
        (handle (ailh.session:open-session-handle
@@ -499,7 +499,7 @@ Streaming calls support `provider-stream-v2`, v2 chunk/content block/accumulator
 ```
 
 Available session capabilities include: `session-handle-append-event(s)`, `session-handle-flush`, `session-handle-checkpoint`, `session-handle-materialize`, `session-handle-read-events`, `session-handle-fork`, `session-handle-search`, `session-handle-projection`, `session-log-recover`, `session-log-model-messages`, `session-log-project-trace`, session fixtures Record/playback. M9 file backend uses immutable generation + journal, checksums, torn-tail recovery and v1→v2 migration. Session is currently the only persistent business core; Context is an independent runtime capability that obtains history through session event projection, rather than building a separate persistent business data model.### 5.4 Skill, task, Workflow, Subagent```lisp
-(asdf:load-system "ailh-orchestration")
+(asdf:load-system "ailh.orchestration")
 ```
 
 - **Skills**: `make-skill`, `make-skill-registry`, `select-skill(s)`, `render-skill-prompt`, `load-skill-file`, `load-skill-registry`; M15 adds `make-skill-layer`/`make-skill-catalog` hierarchical directories, scopes and lazy loading `:skill` tools. `skill.sexp` uses a property list (such as `:id :name :description :instructions`/`:instructions-file :keywords :metadata`) and discovers `skill.sexp` in the directory.
@@ -527,7 +527,7 @@ Available session capabilities include: `session-handle-append-event(s)`, `sessi
 ```
 
 Plug-ins can declare configuration schema, dependency/version constraints, services, hierarchical scope resources (tool/provider/skill/prompt, etc.), effect disposer, and support transactional start/stop/unload/replace.Local plug-in repository (M24, default `~/.ailisp-harness/plugins/`):```lisp
-(asdf:load-system "ailh-management")
+(asdf:load-system "ailh.control")
 (let* ((store (ailh.management:make-plugin-store
                :directory #P"~/.ailisp-harness/plugins/"))
        (kernel (ailh.kernel:make-kernel)))
@@ -540,7 +540,7 @@ Plug-ins can declare configuration schema, dependency/version constraints, servi
 ```
 
 `plugin-install` transactionally copies the local directory containing `plugin.sexp` to the repository (`plugin-install-system` writes a manifest for an existing ASDF system); `plugin-reload` uses transactional replacement for registered kernel plug-ins, otherwise the plug-in is registered; `plugin-restart` only starts stopped kernel plug-ins. `plugin why/doctor` reports manifest/ASDF/factory/dependencies/loading/registration/status and issues, ASDF/factory checks dependencies on the current Lisp image.### 5.6 MCP and LSP```lisp
-(asdf:load-system "ailh-integrations")
+(asdf:load-system "ailh.integrations")
 (let* ((config (ailh.integrations:make-mcp-server-config
                 :id "filesystem"
                 :transport :stdio
@@ -561,7 +561,7 @@ Plug-ins can declare configuration schema, dependency/version constraints, servi
 - MCP: supports stdio and Streamable HTTP (JSON/SSE); `make-mcp-server-config` can be configured with allow/deny filtering, `:tool-loading-policy :eager/:lazy`, read-only automatic approval/write approval required, and M25.4's `:authorization`/`:roots`/`:sampling-policy`/`:sampling-max-tokens`/`:elicitation-policy`; the tool id is in the form `MCP__<SERVER>__<TOOL>`; resource tool `list_resources`/`read_resource`; server instructions can be used as prompt sections. M25.4 also provides prompt tools (`LIST_PROMPTS`/`GET_PROMPT`), subscription tools (`SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/`POLL_NOTIFICATIONS`), stdio server-side elicitation/sampling/roots callbacks and HTTP OAuth/bearer authorization (see 5.10 for details).
 - LSP: `make-lsp-server-config` (absolute executable, working directory, `:workspace-roots`, language id, timeout) + `make-lsp-manager` + `lsp-manager-start :registry ... :executor ...`, installs five read-only navigation tools (`:lsp_definition`, `:lsp_references`, `:lsp_document_symbols`, `:lsp_workspace_symbols`, `:lsp_diagnostics`) as well as M25.4's nine document synchronization/editing tools (see 5.10, 14 in total). The path must be located in the workspace and passed permission check; application editing tools need to be approved and read and write the root directory.
 - MCP/LSP tools are common pipeline tools. After permissions/approval/guard/cancel/audit, the output can be spilled into artifacts by M10.### 5.7 External Protocol Adapter (M25.1)```lisp
-(asdf:load-system "ailh-protocols")
+(asdf:load-system "ailh.control")
 ;; ACP stdio server over a control host (provider/model defaults required)
 (let* ((host *control-host*)
        (acp (ailh.protocols:make-acp-server
@@ -580,7 +580,7 @@ Plug-ins can declare configuration schema, dependency/version constraints, servi
 - ACP: `initialize` declares protocolVersion 1, `agentInfo`, `loadSession`, prompt/mcp capabilities; `session/new` creates a persistent control session + streaming agent (agent/model/max-turns from adapter/profile); `session/load` restores the session and uses `user_message_chunk`/`agent_message_chunk` plays back existing text; `session/prompt` only accepts text content blocks, starts an asynchronous control run and converts `:assistant.delta`/tool events into `session/update`'s `agent_message_chunk`, `agent_thought_chunk`, `tool_call`, `tool_call_update`, and finally returns `stopReason` (`end_turn`/`cancelled`/`max_turn_requests`); `session/cancel` (notification or request) maps to control `:agent/cancel`; tool approval passes server→client's `session/request_permission` and control `:approval/decide` round trip (allow_once/reject_once). Non-empty ACP `mcpServers` will be rejected (MCP please configure it in profile); interactive questions will automatically answer the "not supported" prompt.
 - SDK JSON-RPC: `initialize`, `ping`, `shutdown`, `control/call` (params are `{"method":"session/create","params":{...}}`) and direct method dispatch (such as `session/create`, `session/list`, `snapshot`); JSON params are converted to control plist, and control results are converted to snake_case JSON. Minimum client: `make-json-rpc-client`, `json-rpc-client-request`, `json-rpc-client-call`, `json-rpc-client-notifications`.
 - Control `:agent/create` Added optional parameter `:streaming-p` (default nil) for the adapter to enable streaming events; the existing caller will not be changed.### 5.8 Multimodal Attachment (M25.2)```lisp
-(asdf:load-system "ailh-attachments")
+(asdf:load-system "ailh.session")
 ;; Directly create bounded attachment repositories and convert them into user content blocks
 (let* ((store (make-attachment-store :max-image-bytes (* 2 1024 1024)))
        (attachment (attachment-store-ingest-file store "chart.png" :kind :image))
@@ -763,7 +763,7 @@ Plug-ins can declare configuration schema, dependency/version constraints, servi
 - `:agent/create/list/get/remove/prompt/steer/followup/cancel`
 - `:approval/list/decide`, `:question/ask/list/answer`
 - `:inspect/kernel`, `:inspect/plugins`, `:inspect/kernel-config`, `:inspect/kernel-config-schema`, `:inspect/kernel-services`, `:inspect/kernel-transactions`, `:inspect/store-sessions`, `:inspect/store-session`, `:inspect/agents`, `:inspect/agent-trace`Protocol features: local bearer token, event ring buffer and cursor reconnection (if it falls behind, `resync-required` will be returned and the snapshot needs to be taken again), asynchronous operation, approval/question and answer waiting, stdio and TCP transmission that only binds `127.0.0.1`. Can be used directly in Lisp:```lisp
-(asdf:load-system "ailh-control")
+(asdf:load-system "ailh.control")
 (let* ((host (ailh.control:make-control-host
               :auth-token "local-secret"))
        (response (ailh.control:control-host-call host :snapshot)))

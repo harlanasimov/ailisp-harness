@@ -1,16 +1,7 @@
 (asdf:defsystem "ailh-tests"
   :description "FiveAM test suite for ailh."
   :version (:read-file-line "VERSION")
-  :depends-on ("ailh" "ailh-platform" "ailh-event-registry" "ailh-config" "ailh-json" "ailh-transport"
-               "ailh-ir" "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-telemetry" "ailh-llm"
-               "ailh-agent" "ailh-session"
-               "ailh-context"
-               "ailh-orchestration" "ailh-control"
-               "ailh-cli"
-               "ailh-plugin-example" "ailh-providers"
-               "ailh-integrations" "ailh-observability"
-               "ailh-persistence" "ailh-agent-lifecycle" "ailh-runtime" "ailh-builtins"
-               "ailh-management" "ailh-protocols" "ailh-services" "ailh-attachments" "ailh-execution-adapters" "fiveam")
+  :depends-on ("ailh.product" "ailh-plugin-example" "fiveam")
   :pathname "tests"
   :serial t
   :components ((:file "package")
