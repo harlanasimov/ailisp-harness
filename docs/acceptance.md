@@ -38,6 +38,65 @@ The suite is `:lisp-harness.acceptance` (`tests/product-acceptance-tests.lisp`,
   credentials are available. For real-provider + user market-data MCP runs, use
   the optional live acceptance template described below.
 
+## Optional market-data MCP health check (no LLM calls)
+
+`scripts/check-market-mcp.sh` is an explicit local diagnostic for a
+user-configured market-data MCP server. It does not call an LLM provider, needs
+no provider API key, and embeds no market-data credentials. It starts only the
+`:MCP-SERVERS` in a safe profile through the existing runtime assembly, checks
+server status/readiness, and reports discovered, filtered, and registered tools.
+No MCP tool is invoked unless `--call-tool` is supplied; when supplied, the
+single call goes through the existing guarded tool pipeline (permissions,
+approval policy, sandbox, audit, and output bounds). Restrict tools to
+read-only market-data operations with `:AUTO-APPROVE-READ-ONLY-P T`; write tools
+fail closed when the profile uses `:APPROVAL-POLICY :NEVER`.
+
+- `profiles/market-mcp.sexp.example` — safe profile template with workspace/
+  session placeholders and a `market-data` stdio `:MCP-SERVERS` entry restricted
+  by `:ALLOW-TOOLS`/`:DENY-TOOLS`.
+- `examples/market-data-mcp/market-data-mcp-wrapper.sh.example` — local wrapper
+  example that execs an installed MCP server command from
+  `LISP_HARNESS_MARKET_MCP_COMMAND` and can load a credential from the process
+  environment or macOS Keychain without storing it in a profile. Copy it outside
+  version control, make it executable, and adapt the credential variable name
+  to your server.
+- `scripts/check-market-mcp.sh` + `scripts/market-mcp-health.lisp` — health
+  command and deterministic key=value helper.
+
+```sh
+cp profiles/market-mcp.sexp.example ~/.config/lisp-harness/market-mcp.sexp
+# Edit /path/to/... placeholders and point :COMMAND at your real MCP server or
+# copied wrapper; never add secrets to the profile.
+
+./scripts/check-market-mcp.sh --profile ~/.config/lisp-harness/market-mcp.sexp
+
+# Optional one-shot read-only tool probe through the guarded pipeline:
+./scripts/check-market-mcp.sh \
+  --profile ~/.config/lisp-harness/market-mcp.sexp \
+  --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
+```
+
+`--profile` can also be supplied via `LISP_HARNESS_MARKET_MCP_PROFILE`, and
+`--server`/`--call-tool`/`--arguments` default from
+`LISP_HARNESS_MARKET_MCP_SERVER`/`LISP_HARNESS_MARKET_MCP_TOOL`/
+`LISP_HARNESS_MARKET_MCP_TOOL_ARGUMENTS`. The output reports per-server
+`MCP_SERVER_ID`, `MCP_STATUS`, `MCP_READY`, `MCP_TRANSPORT`,
+`MCP_LOADING_POLICY`, `MCP_PROTOCOL_VERSION`, `MCP_INSTRUCTIONS_PRESENT`,
+`MCP_DISCOVERED_TOOLS`, `MCP_FILTERED_TOOLS`, `MCP_TOOLS`, `MCP_TOOL_COUNT`, and
+`MCP_LAST_ERROR`. With `--call-tool` it reports `TOOL_CALL_ID`, `TOOL_CALL_OK`,
+`TOOL_RESULT_LENGTH`, and a one-line truncated `TOOL_RESULT_PREVIEW` (500
+characters max), or `TOOL_CALL_ERROR`. The final line is
+`MARKET_MCP_HEALTH_OK=true|false`; exit code 0 means all selected servers are
+ready with at least one tool and the optional probe succeeded, 1 means unhealthy
+or a profile/config failure, and 2 means usage error. Tool names can be remote
+names (with `--server`) or full ids such as `MCP__MARKET_DATA__MARKET_QUOTE`.
+
+The deterministic offline suite `:lisp-harness.market-mcp` (88 checks) covers
+script usage/validation, healthy ready server with allow/deny filtering,
+guarded read-only tool calls, disallowed/invalid tool calls, degraded server
+diagnostics, environment defaults, and the example profile/wrapper syntax and
+behavior. No external market-data network service is contacted.
+
 ## Optional live acceptance template (real provider + user market-data MCP)
 
 This optional flow makes real DeepSeek or OpenAI-compatible provider calls and
@@ -67,7 +126,9 @@ HTTP provider + mock MCP server.
 Copy a template outside version control (for example
 `~/.config/lisp-harness/live-acceptance.sexp`), replace every `/path/to/...`
 placeholder and the MCP command/arguments, and restrict `:allow-tools` to
-read-only market-data tools. **Never put API keys or market-data secrets in the
+read-only market-data tools. Before a live model call, run
+`./scripts/check-market-mcp.sh --profile <your-profile>` to validate the MCP
+entry without any LLM request. **Never put API keys or market-data secrets in the
 profile**; the provider uses the environment credential, and an MCP server that
 needs credentials should use a local wrapper/keychain-managed command or a
 credential-free endpoint.
@@ -303,9 +364,10 @@ counts; 2xx responses are success.
 ## Accepted baseline and limitations
 
 At the current productization baseline, the deterministic acceptance suite
-passes 66/66 checks, the optional live-template suite passes 95/95 checks, and
-the full quality gate (`./scripts/check.sh`) passes with zero compiler warnings and zero
-test failures (6324 FiveAM checks: 6322 pass, 2 opt-in live-provider skips).
+passes 66/66 checks, the market-MCP health suite passes 88/88 checks, the
+optional live-template suite passes 95/95 checks, and the full quality gate
+(`./scripts/check.sh`) passes with zero compiler warnings and zero test failures
+(6412 FiveAM checks: 6410 pass, 2 opt-in live-provider skips).
 Known acceptance boundaries:
 
 - Live LLM/API and live market-data acceptance requires user credentials and

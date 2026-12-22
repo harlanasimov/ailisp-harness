@@ -1801,11 +1801,19 @@ without generic tool spans/protobuf/async retry.
   the full suite and exercises templates, skip gates, dry-run cost warnings,
   provider mismatch, optional user-configured token price validation/cost
   estimation, and local mock provider+MCP orchestration.
+- **Optional market-data MCP health/example:** `profiles/market-mcp.sexp.example`
+  and `examples/market-data-mcp/market-data-mcp-wrapper.sh.example` provide a
+  secret-free local wrapper pattern (env/keychain) for a user-installed market
+  MCP server; `scripts/check-market-mcp.sh`/`scripts/market-mcp-health.lisp`
+  diagnose server readiness and allow/deny tool filtering without any LLM call,
+  optionally execute one tool through the guarded permission/approval/sandbox
+  pipeline, and print one-line truncated result diagnostics. Deterministic
+  `:lisp-harness.market-mcp` coverage (88 checks) runs in the full suite.
 
-Verification: `./scripts/check.sh` passes with zero compiler warnings, 6324
-FiveAM checks (6322 pass, 2 opt-in live-provider skips, 0 failures; acceptance
-66 checks + live-template 95 checks), 6 Emacs ERT tests, CLI smoke,
-benchmark/stability, coverage, and reproducible release smoke checks.
+Verification: `./scripts/check.sh` passes with zero compiler warnings, 6412
+FiveAM checks (6410 pass, 2 opt-in live-provider skips, 0 failures; acceptance
+66 checks + live-template 95 checks + market-MCP 88 checks), 6 Emacs ERT tests,
+CLI smoke, benchmark/stability, coverage, and reproducible release smoke checks.
 
 ## Out of scope for now
 

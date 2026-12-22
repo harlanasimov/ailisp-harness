@@ -1,0 +1,41 @@
+; Optional market-data MCP health/diagnostics profile (no LLM provider needed).
+;
+; Copy this file to a private location (for example
+; ~/.config/lisp-harness/market-mcp.sexp), replace every /path/to/...
+; placeholder, and point :COMMAND at your installed market-data MCP server or
+; a local credential wrapper derived from
+; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
+;
+; Check health without an LLM call:
+;   ./scripts/check-market-mcp.sh --profile ~/.config/lisp-harness/market-mcp.sexp
+;
+; Optional single read-only tool probe through the guarded tool pipeline:
+;   ./scripts/check-market-mcp.sh \
+;     --profile ~/.config/lisp-harness/market-mcp.sexp \
+;     --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
+;
+; Security: never put API keys or market-data secrets in this profile. The
+; provider key or market-data credential belongs in the environment/OS keychain
+; accessed by your MCP server or local wrapper. Keep :ALLOW-TOOLS restricted to
+; read-only market-data tools and :DENY-TOOLS for trading/order/write tools.
+(:id "market-mcp-health"
+ :workspace-root "/path/to/workspace"
+ :workspace-directory "/path/to/workspace"
+ :session-directory "/path/to/sessions/"
+ :sandbox-mode :workspace-write
+ :approval-policy :never
+ :allow-network-p nil
+ :mcp-servers
+ ((:id "market-data"
+   :transport :stdio
+   :command "/path/to/market-data-mcp-wrapper.sh"
+   :arguments ("--stdio")
+   :environment ((:LANG . "C")
+                 (:HOME . "/path/to/home"))
+   :working-directory "/path/to/workspace"
+   :timeout 20
+   :allow-tools ("quote" "fundamentals" "search_symbol")
+   :deny-tools ("write" "trade" "order")
+   :tool-loading-policy :eager
+   :auto-approve-read-only-p t
+   :require-approval-for-writes-p t)))

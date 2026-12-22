@@ -1,5 +1,49 @@
 # Release Notes
 
+## 0.1.0 — Optional market-data MCP health check and wrapper example
+
+### Highlights
+
+- **Market-data MCP profile and wrapper example:** new
+  `profiles/market-mcp.sexp.example` (no LLM provider required, read-only
+  allow/deny tool restrictions) and
+  `examples/market-data-mcp/market-data-mcp-wrapper.sh.example` demonstrating
+  local environment/macOS Keychain credential loading around a user-installed
+  MCP server via `LISP_HARNESS_MARKET_MCP_COMMAND`. No API keys are embedded; the
+  profile never contains secrets.
+- **Health/diagnostics command:** new `scripts/check-market-mcp.sh` and helper
+  `scripts/market-mcp-health.lisp` start only the profile's `:MCP-SERVERS`
+  through the existing runtime assembly, require no provider API key, and report
+  per-server `MCP_STATUS`/`MCP_READY`/`MCP_DISCOVERED_TOOLS`/
+  `MCP_FILTERED_TOOLS`/`MCP_TOOLS`/`MCP_TOOL_COUNT`/`MCP_LAST_ERROR`. Exit codes
+  distinguish healthy (0), unhealthy/config failure (1), and usage error (2).
+- **Optional guarded tool probe:** `--call-tool NAME` (remote name plus
+  `--server`, or full `MCP__...` id) with `--arguments JSON` invokes exactly one
+  tool through the existing permission/approval/sandbox/audit/output-bounds
+  pipeline; no tool is called without the flag. Read-only probes use
+  `:AUTO-APPROVE-READ-ONLY-P T`; writes fail closed under
+  `:APPROVAL-POLICY :NEVER`. Results are reported as a one-line truncated
+  preview. Environment defaults `LISP_HARNESS_MARKET_MCP_PROFILE`/`_SERVER`/
+  `_TOOL`/`_TOOL_ARGUMENTS` are supported.
+- **Live workflow integration:** the live acceptance templates and
+  `scripts/check-live-acceptance.sh --help` now point users to
+  `./scripts/check-market-mcp.sh --profile ...` to validate the market-data MCP
+  before spending tokens on a live provider call.
+- **Tests/docs:** new deterministic FiveAM suite `:lisp-harness.market-mcp`
+  (88 checks) covers usage/validation, ready server filtering, guarded read-only
+  and disallowed/invalid tool calls, degraded server diagnostics, environment
+  defaults, and example profile/wrapper syntax and execution. Docs updated in
+  `docs/acceptance.md`, Chinese user guide, README, architecture, observability,
+  roadmap, and limitations.
+
+### Verification (market-data MCP health check)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6412 FiveAM checks
+(6410 pass, 2 opt-in live-provider skips, 0 failures; new
+`:lisp-harness.market-mcp` adds 88 checks), 6 Emacs ERT tests, CLI smoke,
+benchmark/stability, coverage, and reproducible release smoke checks. No
+external market-data network call is made by the automated suite.
+
 ## 0.1.0 — Optional live acceptance template with user-priced cost estimate (real provider + market-data MCP)
 
 ### Highlights

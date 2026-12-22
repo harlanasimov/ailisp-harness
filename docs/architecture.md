@@ -3057,6 +3057,12 @@ See [observability.md](observability.md).
   (explicitly not a provider invoice). The `:lisp-harness.live-acceptance`
   suite (95 checks) tests skip gates, templates/dry-run, price validation and
   estimation, and local-mock orchestration deterministically.
+- Optional market-data MCP health (`scripts/check-market-mcp.sh` +
+  `scripts/market-mcp-health.lisp` + `profiles/market-mcp.sexp.example` +
+  `examples/market-data-mcp/market-data-mcp-wrapper.sh.example`) assembles the
+  profile runtime with no LLM provider call, reports per-server status and
+  filtered tools, and optionally executes one tool through the guarded pipeline;
+  the `:lisp-harness.market-mcp` suite (88 checks) covers it deterministically.
 - `scripts/check-coverage.sh` runs the full FiveAM suite under SBCL `sb-cover`
   increment logging, emits `coverage/lcov.info`, counts only `src/` system
   files, and fails below `LISP_HARNESS_COVERAGE_MIN` (default 40%).

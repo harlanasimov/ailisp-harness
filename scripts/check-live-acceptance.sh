@@ -17,7 +17,9 @@ Usage: ./scripts/check-live-acceptance.sh [--profile FILE] [--dry-run]
 
 Optional LIVE acceptance against a real DeepSeek/OpenAI-compatible provider and
 a user-configured market-data MCP server. It is NOT part of ./scripts/check.sh
-and makes no network calls unless explicitly opted in.
+and makes no network calls unless explicitly opted in. To validate only the
+configured market-data MCP server without any LLM request, use
+./scripts/check-market-mcp.sh --profile FILE first.
 
 Required opt-in gates (missing any gate -> SKIP with exit 0):
   LISP_HARNESS_LIVE_E2E=1             explicit opt-in to real API calls/costs

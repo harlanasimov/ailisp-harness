@@ -1250,8 +1250,9 @@ reproducible release/executable smoke tests):
 Individual gates:
 
 ```sh
-./scripts/run-tests.sh          # FiveAM suite (includes acceptance + live-acceptance suites)
+./scripts/run-tests.sh          # FiveAM suite (includes acceptance + live-acceptance + market-mcp suites)
 ./scripts/check-acceptance.sh   # focused E2E product acceptance suite (66 checks)
+./scripts/check-market-mcp.sh --help # optional market-data MCP health/diagnostics check (no LLM API key)
 ./scripts/check-live-acceptance.sh # optional real-provider + market-data MCP live template (skips unless opted in)
 ./scripts/check-emacs.sh        # Emacs byte-compile + ERT
 ./scripts/bench.sh              # deterministic benchmark + stability invariants + digests
@@ -1269,6 +1270,10 @@ explicit `LISP_HARNESS_LIVE_E2E=1` gating, clear token/cost warnings, dry-run
 preflight, optional user-configured token price estimates (`--price-input-per-million`
 / `--price-output-per-million` / `--price-currency`, local estimate only — not a
 provider invoice), and skip conditions. Never put provider or MCP secrets in profiles.
+To validate only a user market-data MCP server without any LLM request, use
+`./scripts/check-market-mcp.sh --profile FILE` with
+`profiles/market-mcp.sexp.example` and the local wrapper example
+`examples/market-data-mcp/market-data-mcp-wrapper.sh.example`.
 See [docs/performance.md](docs/performance.md) for the workload definitions,
 invariants, and recorded baseline.
 
@@ -1301,11 +1306,17 @@ lisp-harness/
 ├── lisp-harness-tests.asd          # FiveAM test system
 ├── VERSION                         # Release version metadata (0.1.0)
 ├── profiles/
+│   ├── market-mcp.sexp.example       # Optional market-data MCP health check profile (no provider needed)
 │   ├── live-acceptance-deepseek.sexp.example # Optional live DeepSeek + market-data MCP template
 │   └── live-acceptance-openai.sexp.example   # Optional live OpenAI-compatible + market-data MCP template
+├── examples/
+│   └── market-data-mcp/
+│       └── market-data-mcp-wrapper.sh.example # Local env/keychain wrapper example for a real market MCP server
 ├── scripts/
 │   ├── run-tests.sh                # Run the FiveAM suite through ASDF
 │   ├── check-acceptance.sh         # Focused E2E product acceptance suite
+│   ├── check-market-mcp.sh         # Optional market-data MCP health/diagnostics (no LLM calls/API key)
+│   ├── market-mcp-health.lisp      # Market MCP health preflight/filter/tool-probe helper
 │   ├── check-live-acceptance.sh    # Optional live acceptance orchestrator (cost warning + skip gates)
 │   ├── live-acceptance-verify.lisp # Live preflight and post-run session/NDJSON/MCP verifier
 │   ├── check-emacs.sh              # Byte-compile Elisp (warnings as errors) + ERT
@@ -1555,6 +1566,7 @@ lisp-harness/
 │   ├── m25-ecosystem-tests.lisp    # Provider catalog/routing, remote client, OTLP traces/metrics
 │   ├── product-acceptance-tests.lisp # Real CLI/provider/tool/session/MCP/OTLP acceptance workflows
 │   ├── live-acceptance-tests.lisp  # Live template skip gates, cost warning/dry-run, token cost estimate, mock live orchestration
+│   ├── market-mcp-health-tests.lisp # Market MCP health command, example profile/wrapper, filtering, guarded probe
 │   ├── runtime-m19-tests.lisp      # Profile v2, runtime assembly, MCP/LSP, context tests
 │   ├── builtins-m20-tests.lisp     # Built-in tools, guarded shell/web/question, quant reference
 │   ├── fixtures/

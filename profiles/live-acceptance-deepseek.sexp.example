@@ -21,6 +21,12 @@
 ; server needs credentials, use a local wrapper command that loads them from
 ; your OS keychain/environment or a credential-free/credential-managed endpoint.
 ; Restrict :allow-tools to read-only market-data tools.
+;
+; Before making a live model call, you can validate only the MCP entry without
+; any LLM request (no provider key required):
+;   ./scripts/check-market-mcp.sh --profile /path/to/this/live-acceptance.sexp
+; See profiles/market-mcp.sexp.example and
+; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
 (:id "live-acceptance-deepseek"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"

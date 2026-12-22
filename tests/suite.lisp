@@ -175,6 +175,10 @@
   :in :lisp-harness
   :description "Optional live acceptance template gates, dry-run cost warnings, templates, and local mock orchestration tests.")
 
+(def-suite :lisp-harness.market-mcp
+  :in :lisp-harness
+  :description "Optional market-data MCP health/diagnostics command, example profile/wrapper, filtering, and guarded tool calls.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

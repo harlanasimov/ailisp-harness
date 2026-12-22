@@ -134,6 +134,11 @@ outbound; failures never alter the durable session log.
   session events. Optional user-configured token prices produce a local
   `ESTIMATED_COST` summary from session token usage (not a provider invoice).
   Deterministic tests live in `:lisp-harness.live-acceptance` (95 checks).
+- Optional market-data MCP health (`./scripts/check-market-mcp.sh` with
+  `profiles/market-mcp.sexp.example`) starts only configured MCP servers, needs
+  no provider key/LLM call, reports MCP readiness/tool filtering, and optionally
+  probes one tool through the guarded pipeline. Deterministic tests live in
+  `:lisp-harness.market-mcp` (88 checks).
 
 ## Coverage and release gates
 
