@@ -13,6 +13,8 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "lisp-harness/json" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/transport" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/ir" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/security" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/execution-protocol" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/tools" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/llm" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/attachments" :force t)' \

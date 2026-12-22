@@ -46,7 +46,16 @@ cancellation tokens specialize this generic in the agent system."))
             :reader tool-execution-context-timeout)
    (agent :initarg :agent
           :initform nil
-          :reader tool-execution-context-agent))
+          :reader tool-execution-context-agent)
+   (security-manager :initarg :security-manager
+                     :initform nil
+                     :reader tool-execution-context-security-manager)
+   (security-decision :initarg :security-decision
+                      :initform nil
+                      :reader tool-execution-context-security-decision)
+   (execution-service :initarg :execution-service
+                      :initform nil
+                      :reader tool-execution-context-execution-service))
   (:documentation "Per-call execution context passed to tool handlers.
 
 CONTEXT is an optional kernel context (for services and diagnostics).
@@ -64,7 +73,10 @@ execution and process wrappers."))
         (definition (tool-execution-context-definition execution-context))
         (permission (tool-execution-context-permission execution-context))
         (observer (tool-execution-context-observer execution-context))
-        (timeout (tool-execution-context-timeout execution-context)))
+        (timeout (tool-execution-context-timeout execution-context))
+        (security-manager (tool-execution-context-security-manager execution-context))
+        (security-decision (tool-execution-context-security-decision execution-context))
+        (execution-service (tool-execution-context-execution-service execution-context)))
     (check-type context (or null <context>))
     (check-type definition (or null <tool-definition>))
     (check-type permission (or null <tool-permission>))
@@ -72,12 +84,26 @@ execution and process wrappers."))
     (unless (or (null timeout) (and (realp timeout) (plusp timeout)))
       (error 'invalid-tool-pipeline
              :reason (format nil "Execution timeout must be NIL or a positive real, got ~S."
-                             timeout)))))
+                             timeout)))
+    (unless (or (null security-manager) (typep security-manager '<security-manager>))
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Execution security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
+                             security-manager)))
+    (unless (or (null security-decision) (typep security-decision '<policy-decision>))
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Execution security decision must be NIL or a <POLICY-DECISION>, got ~S."
+                             security-decision)))
+    (unless (or (null execution-service) (typep execution-service '<execution-service>))
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+                             execution-service)))))
 
 (defun make-tool-execution-context (&key context definition permission observer
                                          sandbox-policy sandbox-backend
                                          sandbox-enforcement cancellation-token
-                                         question-hook timeout agent)
+                                         question-hook timeout agent
+                                         security-manager security-decision
+                                         execution-service)
   "Create a <TOOL-EXECUTION-CONTEXT>."
   (make-instance '<tool-execution-context>
                  :context context
@@ -90,7 +116,10 @@ execution and process wrappers."))
                  :cancellation-token cancellation-token
                  :question-hook question-hook
                  :timeout timeout
-                 :agent agent))
+                 :agent agent
+                 :security-manager security-manager
+                 :security-decision security-decision
+                 :execution-service execution-service))
 
 (defun tool-execution-cancelled-p (execution-context)
   "Return true when EXECUTION-CONTEXT's cancellation token requests cancellation."

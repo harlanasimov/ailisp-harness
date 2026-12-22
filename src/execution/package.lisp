@@ -10,11 +10,16 @@
                 #:harness-error)
   (:import-from #:lisp-harness.tools
                 #:<tool-execution-context>
+                #:make-tool-execution-context
                 #:tool-execution-context-agent
+                #:tool-execution-context-context
                 #:tool-execution-context-definition
                 #:tool-execution-context-permission
                 #:tool-execution-context-sandbox-policy
                 #:tool-execution-context-cancellation-token
+                #:tool-permission-tool-id
+                #:authorize-tool-operation
+                #:make-local-process-execution-backend
                 #:tool-cancellation-requested-p
                 #:tool-execution-cancelled
                 #:tool-definition-id
@@ -26,6 +31,24 @@
                 #:tool-process-result-stderr
                 #:tool-process-result-stdout-truncated-p
                 #:tool-process-result-stderr-truncated-p)
+  (:import-from #:lisp-harness.security
+                #:<security-manager>
+                #:default-security-manager)
+  (:import-from #:lisp-harness.execution-protocol
+                #:<execution-service>
+                #:make-execution-service
+                #:make-default-execution-profile
+                #:make-execution-request
+                #:make-execution-result
+                #:make-function-execution-backend
+                #:execution-service-register-backend
+                #:execution-service-find-backend
+                #:execution-service-security-manager
+                #:execute-with-service
+                #:execution-result-value
+                #:execution-backend-id
+                #:execution-service-health
+                #:close-execution-service)
   (:import-from #:lisp-harness.platform
                 #:make-lock
                 #:with-lock
@@ -108,6 +131,8 @@
    #:terminal-manager-list
    #:terminal-manager-summary
    #:terminal-manager-close-all
+   #:terminal-manager-execution-service
+   #:terminal-manager-security-manager
    ;; Browser and computer-use adapters
    #:<browser-adapter>
    #:browser-adapter-name
@@ -146,6 +171,8 @@
    #:worktree-manager-active
    #:worktree-manager-effective-directory
    #:worktree-manager-summary
+   #:worktree-manager-execution-service
+   #:worktree-manager-security-manager
    ;; Advanced execution facade
    #:<advanced-execution>
    #:make-advanced-execution
@@ -158,6 +185,9 @@
    #:advanced-execution-worktree-manager
    #:advanced-execution-browser-adapter
    #:advanced-execution-computer-use-adapter
+   #:advanced-execution-execution-service
+   #:advanced-execution-security-manager
+   #:advanced-execution-execution-health
    #:advanced-execution-terminal-shell
    #:advanced-execution-code-executables
    #:advanced-execution-worktree-git-executable

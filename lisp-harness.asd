@@ -99,10 +99,34 @@
                (:file "process")
                (:file "http")))
 
+(asdf:defsystem "lisp-harness/security"
+  :description "Explicit Security Manager, policy decisions, capabilities, obligations, and context injection."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/platform")
+  :pathname "src/security"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "model")))
+
+(asdf:defsystem "lisp-harness/execution-protocol"
+  :description "Unified execution backend protocol, execution profiles, request/result model, execution service, and fail-closed authorization enforcement."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/platform" "lisp-harness/security")
+  :pathname "src/execution-protocol"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "profile")
+               (:file "model")
+               (:file "backend")
+               (:file "service")))
+
 (asdf:defsystem "lisp-harness/tools"
   :description "Tool calls, definitions, permissions, sandbox policy, and centralized guarded execution pipeline."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/ir" "lisp-harness/telemetry")
+  :depends-on ("lisp-harness" "lisp-harness/ir" "lisp-harness/telemetry"
+               "lisp-harness/security" "lisp-harness/execution-protocol")
   :pathname "src/tools"
   :serial t
   :components ((:file "package")
@@ -163,7 +187,8 @@
   :description "Persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools"
-               "lisp-harness/telemetry")
+               "lisp-harness/telemetry" "lisp-harness/security"
+               "lisp-harness/execution-protocol")
   :pathname "src/execution"
   :serial t
   :components ((:file "package")
@@ -397,7 +422,8 @@
                "lisp-harness/llm" "lisp-harness/agent" "lisp-harness/session"
                "lisp-harness/context" "lisp-harness/orchestration"
                "lisp-harness/integrations" "lisp-harness/providers"
-               "lisp-harness/attachments"
+               "lisp-harness/attachments" "lisp-harness/security"
+               "lisp-harness/execution-protocol"
                "lisp-harness/execution" "lisp-harness/builtins")
   :pathname "src/runtime"
   :serial t

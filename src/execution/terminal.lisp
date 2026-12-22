@@ -171,19 +171,31 @@
    (counter :initform 0 :accessor %terminal-manager-counter)
    (lock :initform (%make-lock "terminal-manager")
          :reader %terminal-manager-lock)
+   (execution-service :initarg :execution-service
+                      :initform nil
+                      :reader terminal-manager-execution-service)
+   (security-manager :initarg :security-manager
+                     :initform nil
+                     :reader terminal-manager-security-manager)
    (closed-p :initform nil :accessor %terminal-manager-closed-p))
   (:documentation "Runtime-owned registry of persistent terminal sessions."))
 
-(defun make-terminal-manager (&key config shell-executable)
+(defun make-terminal-manager (&key config shell-executable execution-service security-manager)
   "Create a <TERMINAL-MANAGER> for CONFIG and optional shell override."
   (let* ((effective-config (or config (make-terminal-config)))
          (shell (resolve-shell-executable
                  (or (terminal-config-shell effective-config)
                      shell-executable))))
     (check-type effective-config <terminal-config>)
+    (unless (or (null execution-service) (typep execution-service '<execution-service>))
+      (error 'terminal-error :reason "Terminal manager execution service must be NIL or an <EXECUTION-SERVICE>."))
+    (unless (or (null security-manager) (typep security-manager '<security-manager>))
+      (error 'terminal-error :reason "Terminal manager security manager must be NIL or a <SECURITY-MANAGER>."))
     (make-instance '<terminal-manager>
                    :config effective-config
-                   :shell shell)))
+                   :shell shell
+                   :execution-service execution-service
+                   :security-manager security-manager)))
 
 (defun %terminal-manager-find (manager session-id)
   (unless (and (stringp session-id) (plusp (length session-id)))
@@ -466,54 +478,3 @@
                                      (namestring (terminal-manager-shell manager))))
           (when session-id (list :terminal.session_id session-id))
           (when mode (list :terminal.mode (%execution-action-name mode)))))
-
-(defun terminal-manager-open (manager execution-context
-                              &key working-directory mode)
-  (call-with-telemetry-span
-   "execution.terminal.open" :execution
-   (lambda ()
-     (prog1 (%terminal-manager-open-body manager execution-context
-                                          :working-directory working-directory
-                                          :mode mode)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "terminal"
-                                     :execution.operation "open"))))
-   :attributes (%terminal-telemetry-attributes manager "open" :mode mode)))
-
-(defun terminal-manager-send (manager execution-context session-id input
-                              &key (newline t) (wait-ms 200))
-  (call-with-telemetry-span
-   "execution.terminal.send" :execution
-   (lambda ()
-     (prog1 (%terminal-manager-send-body manager execution-context session-id
-                                          input :newline newline
-                                          :wait-ms wait-ms)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "terminal"
-                                     :execution.operation "send"))))
-   :attributes (%terminal-telemetry-attributes manager "send"
-                                               :session-id session-id)))
-
-(defun terminal-manager-read (manager execution-context session-id
-                              &key (wait-ms 0))
-  (call-with-telemetry-span
-   "execution.terminal.read" :execution
-   (lambda ()
-     (prog1 (%terminal-manager-read-body manager execution-context session-id
-                                          :wait-ms wait-ms)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "terminal"
-                                     :execution.operation "read"))))
-   :attributes (%terminal-telemetry-attributes manager "read"
-                                               :session-id session-id)))
-
-(defun terminal-manager-close (manager session-id)
-  (call-with-telemetry-span
-   "execution.terminal.close" :execution
-   (lambda ()
-     (prog1 (%terminal-manager-close-body manager session-id)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "terminal"
-                                     :execution.operation "close"))))
-   :attributes (%terminal-telemetry-attributes manager "close"
-                                               :session-id session-id)))

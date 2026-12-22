@@ -228,11 +228,22 @@
                 #:lsp-manager-diagnostics
                 #:lsp-navigation-tool-definitions
                 #:lsp-tool-definitions)
+  (:import-from #:lisp-harness.security
+                #:<security-manager>
+                #:default-security-manager
+                #:install-security-manager
+                #:security-manager-name)
+  (:import-from #:lisp-harness.execution-protocol
+                #:<execution-service>
+                #:install-execution-service
+                #:execution-service-health)
   (:import-from #:lisp-harness.execution
                 #:<advanced-execution>
                 #:make-advanced-execution
                 #:advanced-execution-close
                 #:advanced-execution-report
+                #:advanced-execution-security-manager
+                #:advanced-execution-execution-service
                 #:advanced-execution-browser-adapter
                 #:advanced-execution-computer-use-adapter
                 #:<terminal-config>
@@ -377,6 +388,8 @@
    #:runtime-diagnostics
    #:runtime-attachment-store
    #:runtime-execution
+   #:runtime-security-manager
+   #:runtime-execution-service
    #:runtime-model-gateway
    #:runtime-reload-mcp
    #:runtime-reload-lsp

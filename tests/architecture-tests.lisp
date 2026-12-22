@@ -197,3 +197,57 @@
     (is (eq llm-symbol provider-symbol))
     (is (symbolp gateway-symbol))
     (is (symbolp context-symbol))))
+
+(test m32-security-and-execution-protocol-boundaries
+  (let ((security-deps (%direct-system-dependencies "lisp-harness/security"))
+        (protocol-deps (%direct-system-dependencies "lisp-harness/execution-protocol"))
+        (tools-deps (%direct-system-dependencies "lisp-harness/tools"))
+        (execution-deps (%direct-system-dependencies "lisp-harness/execution"))
+        (runtime-deps (%direct-system-dependencies "lisp-harness/runtime"))
+        (main-deps (%direct-system-dependencies "lisp-harness")))
+    (is (member "lisp-harness" security-deps :test #'string=))
+    (is (member "lisp-harness/platform" security-deps :test #'string=))
+    (dolist (forbidden '("lisp-harness/tools" "lisp-harness/execution"
+                         "lisp-harness/execution-protocol" "lisp-harness/llm"
+                         "lisp-harness/agent" "lisp-harness/runtime"
+                         "lisp-harness/providers" "lisp-harness/builtins"))
+      (is (not (member forbidden security-deps :test #'string=))))
+    (is (member "lisp-harness" protocol-deps :test #'string=))
+    (is (member "lisp-harness/platform" protocol-deps :test #'string=))
+    (is (member "lisp-harness/security" protocol-deps :test #'string=))
+    (dolist (forbidden '("lisp-harness/tools" "lisp-harness/execution"
+                         "lisp-harness/llm" "lisp-harness/agent"
+                         "lisp-harness/runtime" "lisp-harness/providers"
+                         "lisp-harness/builtins"))
+      (is (not (member forbidden protocol-deps :test #'string=))))
+    (is (member "lisp-harness/security" tools-deps :test #'string=))
+    (is (member "lisp-harness/execution-protocol" tools-deps :test #'string=))
+    (is (member "lisp-harness/security" execution-deps :test #'string=))
+    (is (member "lisp-harness/execution-protocol" execution-deps :test #'string=))
+    (is (member "lisp-harness/security" runtime-deps :test #'string=))
+    (is (member "lisp-harness/execution-protocol" runtime-deps :test #'string=))
+    (is (member "lisp-harness/platform" main-deps :test #'string=)))
+  (let ((execution-source (%m29-read-file "src/execution/execution.lisp"))
+        (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
+        (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
+        (runtime-source (%m29-read-file "src/runtime/runtime.lisp")))
+    (is (search "authorize-tool-operation" tools-boundaries))
+    (is (search "make-local-process-execution-backend" tools-boundaries))
+    (is (search "security-decision" tools-boundaries))
+    (is (search "evaluate-policy" tools-pipeline))
+    (is (search "security-policy-denied" tools-pipeline))
+    (is (search "make-function-execution-backend" execution-source))
+    (is (search "authorize-tool-operation" execution-source))
+    (is (search "execute-with-service" execution-source))
+    (is (search "install-security-manager" runtime-source))
+    (is (search "install-execution-service" runtime-source)))
+  (dolist (symbol-name '("EVALUATE-POLICY" "EXPLAIN-POLICY-DECISION"
+                         "REGISTER-POLICY" "MAKE-SECURITY-MANAGER"))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.security))))
+  (dolist (symbol-name '("EXECUTE-WITH-SERVICE" "MAKE-EXECUTION-BACKEND"
+                         "EXECUTION-SERVICE-HEALTH" "EXECUTION-PROFILE-ALLOWS-OPERATION-P"))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.execution-protocol))))
+  (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :lisp-harness.tools)))
+  (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :lisp-harness.tools)))
+  (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.runtime)))))

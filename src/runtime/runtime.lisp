@@ -20,6 +20,10 @@
    (content-store :initarg :content-store :reader runtime-content-store)
    (attachment-store :initarg :attachment-store :reader runtime-attachment-store)
    (execution :initarg :execution :reader runtime-execution)
+   (security-manager :initarg :security-manager :initform nil
+                     :reader runtime-security-manager)
+   (execution-service :initarg :execution-service :initform nil
+                      :reader runtime-execution-service)
    (tool-registry :initarg :tool-registry :reader runtime-tool-registry)
    (tool-executor :initarg :tool-executor :reader runtime-tool-executor)
    (mcp-manager :initarg :mcp-manager :initform nil :reader runtime-mcp-manager)
@@ -91,6 +95,10 @@
       (install-orchestration-runtime context (runtime-orchestration runtime)))
     (when (runtime-model-gateway runtime)
       (install-model-gateway context (runtime-model-gateway runtime)))
+    (when (runtime-security-manager runtime)
+      (install-security-manager context (runtime-security-manager runtime)))
+    (when (runtime-execution-service runtime)
+      (install-execution-service context (runtime-execution-service runtime)))
     (context-set context +runtime-tool-registry-context-key+
                  (runtime-tool-registry runtime))
     (context-set context +runtime-tool-executor-context-key+
@@ -217,6 +225,8 @@
                           web-search-function
                           attachment-store
                           execution
+                          execution-service
+                          security-manager
                           browser-adapter
                           computer-use-adapter
                           mcp-sampling-handler
@@ -250,6 +260,8 @@
         (content-store nil)
         (effective-attachment-store attachment-store)
         (effective-execution execution)
+        (effective-execution-service execution-service)
+        (effective-security-manager security-manager)
         (skill-catalog nil)
         (skill-registry nil)
         (workflow-registry nil)
@@ -266,6 +278,14 @@
         (mcp-manager nil)
         (lsp-manager nil)
         (model-gateway nil))
+    (when (and effective-security-manager
+               (not (typep effective-security-manager '<security-manager>)))
+      (%runtime-invalid "Security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
+                        effective-security-manager))
+    (when (and effective-execution-service
+               (not (typep effective-execution-service '<execution-service>)))
+      (%runtime-invalid "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+                        effective-execution-service))
     (handler-case
         (progn
           (setf prompt-registry (make-prompt-section-registry))
@@ -296,6 +316,8 @@
             (%runtime-invalid "Attachment store must satisfy <ATTACHMENT-STORE>, got ~S."
                               effective-attachment-store))
           (unless effective-execution
+            (setf effective-security-manager
+                  (or effective-security-manager (default-security-manager)))
             (setf effective-execution
                   (make-advanced-execution
                    :workspace-root (runtime-config-workspace-root config)
@@ -304,7 +326,20 @@
                    :run-code-config (runtime-config-run-code config)
                    :worktree-config (runtime-config-worktrees config)
                    :browser-adapter browser-adapter
-                   :computer-use-adapter computer-use-adapter)))
+                   :computer-use-adapter computer-use-adapter
+                   :execution-service effective-execution-service
+                   :security-manager effective-security-manager)))
+          (setf effective-security-manager
+                (or effective-security-manager
+                    (advanced-execution-security-manager effective-execution)
+                    (default-security-manager)))
+          (setf effective-execution-service
+                (or effective-execution-service
+                    (advanced-execution-execution-service effective-execution)))
+          (when (and effective-execution-service
+                     (not (typep effective-execution-service '<execution-service>)))
+            (%runtime-invalid "Effective execution service must be an <EXECUTION-SERVICE>, got ~S."
+                              effective-execution-service))
           (unless (typep effective-execution '<advanced-execution>)
             (%runtime-invalid "Execution runtime must satisfy <ADVANCED-EXECUTION>, got ~S."
                               effective-execution))
@@ -354,6 +389,8 @@
                  :approval-hook approval-hook
                  :question-hook question-hook
                  :approval-policy (runtime-config-approval-policy config)
+                 :security-manager effective-security-manager
+                 :execution-service effective-execution-service
                  :sandbox-policy
                  (make-sandbox-policy
                   :mode (runtime-config-sandbox-mode config)
@@ -416,6 +453,8 @@
                                  :content-store content-store
                                  :attachment-store effective-attachment-store
                                  :execution effective-execution
+                                 :security-manager effective-security-manager
+                                 :execution-service effective-execution-service
                                  :tool-registry tool-registry
                                  :tool-executor tool-executor
                                  :mcp-manager mcp-manager
@@ -635,6 +674,14 @@ session creation/checkpointing remains host-owned."
     :orchestration (runtime-orchestration-report runtime)
     :attachments (attachment-store-summary (runtime-attachment-store runtime))
     :execution (advanced-execution-report (runtime-execution runtime))
+    :execution-service
+    (let ((service (runtime-execution-service runtime)))
+      (and service (execution-service-health service)))
+    :security
+    (let ((manager (runtime-security-manager runtime)))
+      (and manager (list :name (security-manager-name manager)
+                         :policies (mapcar #'lisp-harness.security:security-policy-id
+                                           (lisp-harness.security:security-manager-policies manager)))))
     :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime))
     :model-gateway (and (runtime-model-gateway runtime)
@@ -684,6 +731,14 @@ session creation/checkpointing remains host-owned."
           :web (web-config-effective-plist (runtime-config-web (runtime-config runtime)))
           :attachments (attachment-store-summary (runtime-attachment-store runtime))
           :execution (advanced-execution-report (runtime-execution runtime))
+          :execution-service
+          (let ((service (runtime-execution-service runtime)))
+            (and service (execution-service-health service)))
+          :security
+          (let ((manager (runtime-security-manager runtime)))
+            (and manager (list :name (security-manager-name manager)
+                               :policies (mapcar #'lisp-harness.security:security-policy-id
+                                                 (lisp-harness.security:security-manager-policies manager)))))
           :mcp mcp
           :lsp lsp
           :model-gateway (and (runtime-model-gateway runtime)

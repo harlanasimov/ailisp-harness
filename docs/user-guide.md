@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M31 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M32 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -969,7 +969,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M31 完成时）：`check.sh` 通过，零编译警告，7208 FiveAM checks（7206 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.architecture` 135 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.4%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M32 完成时）：`check.sh` 通过，零编译警告，7507 FiveAM checks（7505 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.m32` 250 checks、`:lisp-harness.architecture` 184 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.5%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 应用服务层与控制/CLI 拆分（M29）
 
@@ -988,6 +988,13 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - 新的 `lisp-harness/telemetry` 提供 trace/span/correlation 上下文、span/metric/log 记录、有界线程安全 collector 和可选 exporter 协议；`lisp-harness/llm` 负责 `<model-gateway>`、`<model-request-context>`、中间件（deadline/token budget/telemetry metadata）、能力校验、重试/路由回退、token/费用估算、流式指标与模型 span/metric。Provider 适配器保持薄层，原有 `complete-*`/`stream-*` helper 和路由 API 兼容。
 - agent run/turn/model-step/tool-step、tool.execute、MCP/LSP 请求、browser/computer/terminal/worktree/run_code 执行都会记录 span/metric，trace/span/correlation 通过动态上下文传播到 session event 的可选关联字段（未设置时编码保持 v1 兼容）；runtime 会安装 model gateway 并报告其健康状态。
 - OTLP 仍为可选组件：原有 session-log OTLP API 不变，新增 `<otlp-telemetry-exporter>` 可通过共享 HTTP 传输导出 collector span/metric/log。架构细节见 [architecture.md](./architecture.md) 与 ADR-0084。
+
+### 统一执行后端与安全管理器（M32）
+
+- 新增 `lisp-harness/security` 系统（仅依赖主系统与 platform），提供 `<security-principal>`、`<security-request>`、`<policy-decision>`（`:allow`/`:deny`/`:require-approval`/`:allow-with-constraints`，含原因、命中规则、obligations、审批标志、审计级别）、`<security-policy>` 和线程安全 `<security-manager>`；`evaluate-policy` 将基线限制与优先级策略按 `deny > require-approval > allow-with-constraints > allow` 合并，保留匹配规则与 obligations，支持 `combine-policy-decisions`、`explain-policy-decision`、策略注册/移除/查询和 context 注入。
+- 新增 `lisp-harness/execution-protocol`（依赖主系统、platform、security），提供 `<execution-profile>`（`:L0`–`:L5` 隔离级别、允许操作及文件系统/网络/进程/资源/secret/audit 策略与默认/可信/受限 shell/浏览器沙箱 profile）、`<execution-request>`、`<execution-result>`、统一 backend 生命周期/执行/取消/状态/终止/收集/清理/健康泛型函数以及 `<function-execution-backend>` 适配器；`execute :around` 对缺失/拒绝决策、profile 限制、不支持操作及未运行/不可用/已释放 backend 一律 fail-closed；`<execution-service>` 提供 backend 注册/选择/自动启动、服务级安全管理、健康报告、关闭释放与 context 注入。
+- `lisp-harness/tools` 管线接入 Security Manager：executor/execution-context 显式携带 security-manager/decision/execution-service（不使用全局状态），`security-policy-denied` 继承 `tool-permission-denied` 并附带决策，`:tool-call` 决策在 pre-execute hooks 之后、guards/sandbox/approval 之前评估且保持原有 observer 事件顺序；`authorize-tool-operation` 覆盖文件系统/进程/web 网络边界，process 决策的 `:timeout`/`:max-output-bytes` obligations 会约束实际调用；`run-tool-process` 通过 `:local-process` function backend/service 执行（无 runtime service 时自动创建本地服务），保持原有结果/错误条件兼容。
+- `lisp-harness/execution` 将 terminal、browser/computer-use、worktree 与本地进程注册到共享执行服务，保留 M31 telemetry span/metric，先评估安全决策再路由 backend 并解包结果；builtins 将执行上下文传入 browser/computer/terminal，web/browser 网络检查走 Security Manager；`run_code` 继续通过已准备的沙箱化子进程/backend 路径。runtime 创建或接收 manager/service，注入 advanced execution、tool executor 与 context，在 diagnostics/effective config 中暴露 `:security` 与 `:execution-service` 健康，并在关闭时释放服务。架构细节见 [architecture.md](./architecture.md) 与 ADR-0085。
 
 ### 8.1 端到端验收与性能/稳定性基线
 
@@ -1064,6 +1071,8 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 18. **M25.3 高级执行限制**：terminal 工具捕获的是文本流（无完整终端仿真/屏幕模型/光标控制），session 在单个 runtime 内按 id 共享，PTY 仅支持 SBCL/POSIX（否则 pipe，需要 POSIX shell），等待/关闭为有界 sleep + 协作取消；`run_code` 只执行配置的外部语言可执行文件（默认发现依赖宿主是否存在 shell/SBCL/Python/Node），临时脚本位于 workspace 并在结束时清理，使用干净 `LANG=C` 环境，不提供回调 harness 工具的 live bridge（防止绕过审批）；browser/computer-use adapter 默认 disabled/fail-closed，仓库不捆绑浏览器引擎或真实桌面输入/显示驱动，需通过程序化注入可信 adapter，且 adapter 内部行为在沙箱之外；worktree 要求存在 `.git`，仅管理 workspace 相对目录下的当前 runtime 创建项（runtime 重启不恢复列表），enter/exit 不迁移 git hooks/config 或重载 workspace instructions，create/remove 需要高风险审批和 git 权限；高 risk side-effect 工具在 handler 内部校验失败时统一表现为 `tool-outcome-unknown`（cause 为具体 builtin 错误），权限/审批/沙箱拒绝/超时/取消保留各自条件。
 19. **M25.4 高级 MCP/LSP 限制**：MCP elicitation/sampling/roots 服务端请求仅 stdio 同步处理，HTTP 回调 fail-closed；MCP 通知无后台 reader 推送，只能在读取响应或 `poll_notifications`（带 timeout 时发送 ping）时获取，且队列上限 100；MCP sampling 默认 disabled，仅在显式配置处理器/provider 后声明，文本内容上限/64 消息/64 KiB systemPrompt，maxTokens 受限于 `:sampling-max-tokens`（最大 32768）；elicitation 仅支持扁平基础类型属性（最多 32）且需 question hook/处理器才能 accept；MCP roots 需显式配置/更新；OAuth bearer/OAuth 令牌只来自环境变量或注入凭据处理器，令牌仅进程内存缓存、不落盘，不提供交互式授权码/PKCE、动态客户端注册或受保护资源元数据发现，HTTP 401 仅自动重试一次。LSP 文档同步/编辑仅支持 UTF-16 位置与 stdio，apply 工具需审批及读写根目录，版本不匹配/重叠编辑/越界/超过 4 MiB/文件 create/rename/delete 均拒绝；服务端 `workspace/applyEdit` 默认拒绝，仅 authorized code-action command 路径可按授权应用；push 诊断/completion/非 stdio 传输未实现；高 risk side-effect apply 工具在 handler 内部校验失败时表现为 `tool-outcome-unknown`（cause 为 `lsp-edit-error`/`lsp-capability-error` 等），权限/审批/沙箱/超时/取消保留原条件。
 20. **M25.5 生态扩展限制**：模型路由按顺序执行且不允许嵌套（目标不能是另一 routing provider、不能自引用）；`:requires` 依赖 advisory 能力目录，目录缺少目标模型条目时判定为不合格（fail closed），不会自动探测真实模型能力；流式回退只覆盖建流阶段，已建立流的中途失败原样传播；路由尝试记录与回退诊断仅在内存，不持久化。远程控制客户端为单用户 loopback 行协议（`127.0.0.1`/`localhost`），无 TLS/多用户授权/连接池；`serve socket` 仅绑定 loopback，跨主机请用 SSH/本地端口转发；`--params-file` 仅接受安全 S-expression 属性列表。OTLP traces/metrics 由会话事件确定性推导：trace/span id 为合成值而非实时追踪，span 仅覆盖 turn 与 model/tool step（无逐 tool-call span 或 W3C trace context 传播），metrics 为对整段事件列表的累计 sum；导出为同步 JSON over HTTP，无 protobuf/gRPC、异步队列/重试、跨会话批量；traces/metrics 请求不按 `--max-records` 分批。
+
+21. **M32 执行后端与安全管理器限制**：Security Manager 策略是进程内同步 Lisp 回调，无持久化策略存储、远程策略服务或决策密码学来源证明（请求/决策由受信任代码构造）；内置 backend 为进程内 function adapter 加本地子进程 backend，容器/远程 worker/真实浏览器引擎 backend 仍是未来实现；obligations 只在已实现处强制执行（process timeout/max-output），其余记录在决策中由调用方/后端自行遵守；现有 OS 沙箱、权限根目录与审批流程仍是独立防御层，Security Manager 拒绝是额外的 fail-closed 关卡而非替代；未提供 runtime service 时会创建临时本地进程服务。
 
 ## 10. 相关文档
 

@@ -215,6 +215,10 @@
   :in :lisp-harness
   :description "M31 model gateway, telemetry instrumentation, correlation, pricing, and OTLP bridge tests.")
 
+(def-suite :lisp-harness.m32
+  :in :lisp-harness
+  :description "M32 unified execution backends, security manager policies, and runtime integration tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

@@ -40,6 +40,46 @@
                 #:tool-definition-host-mode
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p)
+  (:import-from #:lisp-harness.security
+                #:<security-manager>
+                #:<security-request>
+                #:<security-principal>
+                #:<policy-decision>
+                #:make-security-manager
+                #:default-security-manager
+                #:make-security-request
+                #:make-security-principal
+                #:evaluate-policy
+                #:policy-decision-allowed-p
+                #:policy-decision-denied-p
+                #:policy-decision-decision
+                #:policy-decision-reason
+                #:policy-decision-approval-required-p
+                #:policy-decision-obligations
+                #:policy-decision-constraint
+                #:policy-decision-data
+                #:context-security-manager)
+  (:import-from #:lisp-harness.execution-protocol
+                #:<execution-service>
+                #:<execution-result>
+                #:make-execution-request
+                #:make-execution-result
+                #:make-execution-service
+                #:make-default-execution-profile
+                #:make-function-execution-backend
+                #:execution-service-register-backend
+                #:execute-with-service
+                #:execution-service-security-manager
+                #:execution-request-id
+                #:execution-request-parameters
+                #:execution-request-security-decision
+                #:execution-backend-id
+                #:execution-backend-status
+                #:execution-result-exit-code
+                #:execution-result-stdout
+                #:execution-result-stderr
+                #:execution-result-stdout-truncated-p
+                #:execution-result-stderr-truncated-p)
   (:import-from #:lisp-harness.platform
                 #:platform-sleep
                 #:platform-now
@@ -156,6 +196,9 @@ tool definitions.")
    #:tool-execution-context-question-hook
    #:tool-execution-context-timeout
    #:tool-execution-context-agent
+   #:tool-execution-context-security-manager
+   #:tool-execution-context-security-decision
+   #:tool-execution-context-execution-service
    #:tool-cancellation-requested-p
    #:tool-execution-cancelled-p
    #:<tool-executor>
@@ -186,6 +229,10 @@ tool definitions.")
    #:tool-executor-retry-p
    #:tool-executor-metrics
    #:tool-executor-reset-metrics
+   #:tool-executor-security-manager
+   #:tool-executor-set-security-manager
+   #:tool-executor-execution-service
+   #:tool-executor-set-execution-service
    #:execute-tool-pipeline
    #:execute-tool-call
    #:freeze-tool-arguments
@@ -217,6 +264,7 @@ tool definitions.")
    #:make-platform-sandbox-backend
    ;; Filesystem and process boundaries
    #:authorize-tool-path
+   #:authorize-tool-operation
    #:read-tool-file
    #:write-tool-file
    #:<tool-process-result>
@@ -228,6 +276,8 @@ tool definitions.")
    #:prepare-tool-process
    #:run-tool-process
    #:terminate-tool-process
+   #:make-local-process-execution-backend
+   #:make-local-process-execution-service
    ;; Conditions
    #:tool-error
    #:invalid-tool-call
@@ -270,6 +320,8 @@ tool definitions.")
    #:tool-permission-denied-operation
    #:tool-permission-denied-target
    #:tool-permission-denied-reason
+   #:security-policy-denied
+   #:security-policy-denied-decision
    #:tool-process-error
    #:tool-process-error-tool-id
    #:tool-process-error-reason

@@ -2023,24 +2023,37 @@ envelope keys), runtime gateway installation, and an optional OTLP telemetry
 bridge are covered by `:lisp-harness.m31` (272 checks) and architecture
 boundary checks; ADR-0084 records the design.
 
-### M32 — Unified execution backends and security manager (planned)
+### M32 — Unified execution backends and security manager (complete)
 
 Priority: P1. Depends on: M27, M30.
 
 Tasks:
 
-- [ ] Define `<execution-backend>`, `<execution-request>`, `<execution-result>`,
+- [x] Define `<execution-backend>`, `<execution-request>`, `<execution-result>`,
   `<execution-profile>`, and generic execute/cancel/status/terminate/health
   operations.
-- [ ] Introduce an explicit Security Manager/policy-decision interface for
+- [x] Introduce an explicit Security Manager/policy-decision interface for
   capability, risk, approval, sandbox, filesystem, network, and process policy.
-- [ ] Route the tool pipeline through Security Manager and execution backends;
+- [x] Route the tool pipeline through Security Manager and execution backends;
   migrate terminal, `run_code`, browser, worktree, and subprocess execution.
-- [ ] Add resource limits, backend health/availability, and fail-closed
+- [x] Add resource limits, backend health/availability, and fail-closed
   behavior; position container and remote workers as future backends.
 
 Exit criteria: decision and execution are separated; no tool or backend grants
 itself permissions; existing guarded-tool/security/execution tests pass.
+
+Verification: `lisp-harness/security` provides principal/request/policy-
+decision/policy/manager records, restrictive policy combination, obligations,
+explanation, and context injection; `lisp-harness/execution-protocol` provides
+profiles, requests/results, backend lifecycle/execute generics with fail-closed
+`execute :around`, function backend adapter, execution service routing/health/
+close, and context injection. Tools evaluate security decisions in the
+pipeline and shared boundary helper (`authorize-tool-operation`), enforce
+process timeout/output obligations, and run subprocesses through the
+`:local-process` backend/service. Execution routes terminal/browser/computer/
+worktree/local-process through registered backends while preserving telemetry;
+runtime installs manager/service and reports health. `:lisp-harness.m32` (250
+checks) and M32 architecture boundary checks pass; ADR-0085 records the design.
 
 ### M33 — Persistence, checkpoints, recovery, and leases (planned)
 

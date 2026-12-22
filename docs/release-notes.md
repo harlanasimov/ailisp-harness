@@ -1,5 +1,67 @@
 # Release Notes
 
+## 0.1.0 — Unified execution backends and security manager (M32)
+
+### Highlights
+
+- **Security Manager:** new `lisp-harness/security` system (main + platform
+  only) defines `<security-principal>`, `<security-request>`,
+  `<policy-decision>` (`:allow`/`:deny`/`:require-approval`/
+  `:allow-with-constraints`, reason, matched rules, obligations, approval flag,
+  audit level), `<security-policy>`, and thread-safe `<security-manager>`.
+  `evaluate-policy` combines baseline restrictions with prioritized policies
+  using restrictive precedence, merges matched policy ids/obligations,
+  `combine-policy-decisions`, `explain-policy-decision`, policy
+  registration/removal/lookup, and context injection are available.
+- **Execution protocol and service:** new `lisp-harness/execution-protocol`
+  system (main + platform + security) defines validated execution profiles
+  (isolation `:L0`–`:L5`, allowed operations, filesystem/network/process/
+  resource/secret/audit policies plus default/trusted/restricted-shell/
+  browser-sandbox profiles), execution requests/results, unified backend
+  lifecycle/execute/cancel/status/terminate/collect/cleanup/health generics,
+  and a `<function-execution-backend>` adapter. `execute :around` fails closed
+  on missing/denied decisions, profile violations, unsupported operations, and
+  non-running/unavailable/disposed backends; `<execution-service>` registers/
+  selects/auto-starts backends, evaluates or combines security decisions
+  against its manager, reports backend health, closes/disposes backends, and
+  installs through the context.
+- **Tool pipeline migration:** `lisp-harness/tools` now depends on security and
+  execution-protocol. Executors/execution contexts carry explicit security
+  manager/decision/execution-service fields; `security-policy-denied` subclasses
+  `tool-permission-denied`; the pipeline evaluates `:tool-call` policy decisions
+  before guards/sandbox/approval without changing observer order and routes
+  `:require-approval` through the existing approval flow. `authorize-tool-operation`
+  covers filesystem/process/web boundaries, enforces process timeout/output
+  obligations, and `run-tool-process` executes through the `:local-process`
+  function backend/service (with a fresh local service fallback) while
+  preserving tool result/error shapes.
+- **Execution/runtime migration:** `lisp-harness/execution` registers
+  `:terminal`, `:browser`, `:computer`, `:worktree`, and `:local-process`
+  backends on a shared execution service; terminal/browser/computer/worktree
+  facades keep their telemetry spans/metrics, evaluate Security Manager
+  decisions, route through backends, and unwrap results. Built-in handlers pass
+  active execution context through browser/computer/terminal actions and web/
+  browser network checks consult the Security Manager; `run_code` continues via
+  the prepared sandboxed subprocess path/backend. Runtime creates/accepts both
+  manager and service, wires them into advanced execution/tool executor/context,
+  exposes `:security` and `:execution-service` health in diagnostics/effective
+  configuration, and disposes the service on close.
+- **Tests/docs:** new `:lisp-harness.m32` suite (250 checks) and M32
+  architecture dependency/migration boundaries cover security policy model/
+  precedence/context, execution profiles/requests/results/backend lifecycle/
+  fail-closed authorization, service routing/health/close, tool/process/network
+  integration, and runtime backend execution. ADR-0085 and architecture/
+  roadmap/user-guide/README docs updated; existing guarded-tool/security/
+  execution tests remain compatible.
+
+### Verification (M32)
+
+`./scripts/check.sh` passes with zero compiler warnings, 7507 FiveAM checks
+(7505 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 54
+relative links), benchmark/stability, coverage (~66.5%), and reproducible
+release smoke checks.
+
 ## 0.1.0 — Model gateway and observability instrumentation (M31)
 
 ### Highlights

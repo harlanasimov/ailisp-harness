@@ -48,13 +48,14 @@
                       (namestring directory)))
     directory))
 
-(defun %advanced-check-browser-network (execution-context)
+(defun %advanced-check-browser-network (execution-context &optional url)
   (let ((policy (tool-execution-context-sandbox-policy execution-context)))
     (when (and policy
                (not (eq (sandbox-policy-mode policy) :danger-full-access))
                (not (sandbox-policy-allow-network-p policy)))
       (%builtin-error
-       "Browser networking is blocked by sandbox policy (enable :ALLOW-NETWORK-P)."))))
+       "Browser networking is blocked by sandbox policy (enable :ALLOW-NETWORK-P).")))
+  (authorize-tool-operation execution-context :network (or url :browser)))
 
 ;;; Terminal tools
 
@@ -189,14 +190,14 @@
 
 (defun %make-terminal-close-handler (execution-runtime)
   (lambda (arguments execution-context)
-    (declare (ignore execution-context))
     (let ((execution (or execution-runtime
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
            (terminal-manager-close
             (advanced-execution-terminal-manager execution)
-            (getf arguments :session-id)))
+            (getf arguments :session-id)
+            :execution-context execution-context))
         (terminal-error (condition)
           (%builtin-error "Terminal close failed: ~A" condition))))))
 
@@ -440,7 +441,7 @@
                          (%builtin-error "Advanced execution runtime is unavailable.")))
           (action (getf arguments :action)))
       (when (member (string-downcase action) '("open" "navigate") :test #'string=)
-        (%advanced-check-browser-network execution-context))
+        (%advanced-check-browser-network execution-context (getf arguments :url)))
       (handler-case
           (%advanced-json-output
            (advanced-execution-browser-action
@@ -448,13 +449,13 @@
             :session-id (getf arguments :session-id)
             :url (getf arguments :url)
             :selector (getf arguments :selector)
-            :text (getf arguments :text)))
+            :text (getf arguments :text)
+            :execution-context execution-context))
         (browser-adapter-error (condition)
           (%builtin-error "Browser action failed: ~A" condition))))))
 
 (defun %make-computer-handler (execution-runtime)
   (lambda (arguments execution-context)
-    (declare (ignore execution-context))
     (let ((execution (or execution-runtime
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
@@ -465,7 +466,8 @@
             :y (getf arguments :y)
             :button (getf arguments :button)
             :text (getf arguments :text)
-            :key (getf arguments :key)))
+            :key (getf arguments :key)
+            :execution-context execution-context))
         (computer-use-adapter-error (condition)
           (%builtin-error "Computer action failed: ~A" condition))))))
 

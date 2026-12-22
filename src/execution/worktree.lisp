@@ -65,12 +65,23 @@
            :reader %worktree-manager-active)
    (lock :initform (%make-lock "worktree-manager")
          :reader %worktree-manager-lock)
+   (execution-service :initarg :execution-service
+                      :initform nil
+                      :reader worktree-manager-execution-service)
+   (security-manager :initarg :security-manager
+                     :initform nil
+                     :reader worktree-manager-security-manager)
    (closed-p :initform nil :accessor %worktree-manager-closed-p))
   (:documentation "Runtime-owned registry of workspace git worktrees and active enter/exit state."))
 
-(defun make-worktree-manager (&key workspace-root (config (make-worktree-config)))
+(defun make-worktree-manager (&key workspace-root (config (make-worktree-config))
+                                    execution-service security-manager)
   "Create a <WORKTREE-MANAGER> rooted at WORKSPACE-ROOT."
   (check-type config <worktree-config>)
+  (unless (or (null execution-service) (typep execution-service '<execution-service>))
+    (error 'worktree-error :reason "Worktree manager execution service must be NIL or an <EXECUTION-SERVICE>."))
+  (unless (or (null security-manager) (typep security-manager '<security-manager>))
+    (error 'worktree-error :reason "Worktree manager security manager must be NIL or a <SECURITY-MANAGER>."))
   (let* ((root (handler-case
                    (let* ((directory (uiop:ensure-directory-pathname workspace-root))
                           (true (truename directory)))
@@ -92,7 +103,9 @@
     (make-instance '<worktree-manager>
                    :workspace-root root
                    :config config
-                   :directory directory)))
+                   :directory directory
+                   :execution-service execution-service
+                   :security-manager security-manager)))
 
 (defun %worktree-agent-key (execution-context)
   (if execution-context
@@ -315,45 +328,3 @@
                 :execution.operation operation)
           (when name (list :worktree.name name))
           (when branch (list :worktree.branch branch))))
-
-(defun worktree-manager-create (manager execution-context name &key branch)
-  (call-with-telemetry-span
-   "execution.worktree.create" :execution
-   (lambda ()
-     (prog1 (%worktree-manager-create-body manager execution-context name
-                                            :branch branch)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "worktree"
-                                     :execution.operation "create"))))
-   :attributes (%worktree-telemetry-attributes "create" :name name
-                                               :branch branch)))
-
-(defun worktree-manager-enter (manager execution-context name)
-  (call-with-telemetry-span
-   "execution.worktree.enter" :execution
-   (lambda ()
-     (prog1 (%worktree-manager-enter-body manager execution-context name)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "worktree"
-                                     :execution.operation "enter"))))
-   :attributes (%worktree-telemetry-attributes "enter" :name name)))
-
-(defun worktree-manager-exit (manager execution-context)
-  (call-with-telemetry-span
-   "execution.worktree.exit" :execution
-   (lambda ()
-     (prog1 (%worktree-manager-exit-body manager execution-context)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "worktree"
-                                     :execution.operation "exit"))))
-   :attributes (%worktree-telemetry-attributes "exit")))
-
-(defun worktree-manager-remove (manager execution-context name)
-  (call-with-telemetry-span
-   "execution.worktree.remove" :execution
-   (lambda ()
-     (prog1 (%worktree-manager-remove-body manager execution-context name)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "worktree"
-                                     :execution.operation "remove"))))
-   :attributes (%worktree-telemetry-attributes "remove" :name name)))

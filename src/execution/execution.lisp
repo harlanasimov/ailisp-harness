@@ -79,6 +79,12 @@
                  :reader %advanced-execution-browser-lock)
    (browser-active-session :initform nil
                            :accessor %advanced-execution-browser-active-session)
+   (execution-service :initarg :execution-service
+                      :initform nil
+                      :reader advanced-execution-execution-service)
+   (security-manager :initarg :security-manager
+                     :initform nil
+                     :reader advanced-execution-security-manager)
    (closed-p :initform nil :accessor %advanced-execution-closed-p))
   (:documentation "Runtime-owned advanced execution services (M25.3)."))
 
@@ -95,41 +101,8 @@
       (error 'invalid-execution-config
              :reason (format nil "Invalid ~A ~S: ~A" description value condition)))))
 
-(defun make-advanced-execution (&key workspace-root workspace-directory
-                                     (terminal-config (make-terminal-config))
-                                     (run-code-config (make-run-code-config))
-                                     (worktree-config (make-worktree-config))
-                                     browser-adapter computer-use-adapter)
-  "Create an <ADVANCED-EXECUTION> service bundle for a runtime workspace."
-  (check-type terminal-config <terminal-config>)
-  (check-type run-code-config <run-code-config>)
-  (check-type worktree-config <worktree-config>)
-  (let* ((root (%canonical-directory workspace-root "Workspace root"))
-         (directory (%canonical-directory (or workspace-directory root)
-                                          "Workspace directory"))
-         (browser (or browser-adapter (make-disabled-browser-adapter)))
-         (computer (or computer-use-adapter (make-disabled-computer-use-adapter))))
-    (unless (typep browser '<browser-adapter>)
-      (error 'invalid-execution-config
-             :reason (format nil "Browser adapter must be a <BROWSER-ADAPTER>, got ~S."
-                             browser)))
-    (unless (typep computer '<computer-use-adapter>)
-      (error 'invalid-execution-config
-             :reason (format nil "Computer-use adapter must be a <COMPUTER-USE-ADAPTER>, got ~S."
-                             computer)))
-    (make-instance '<advanced-execution>
-                   :workspace-root root
-                   :workspace-directory directory
-                   :terminal-config terminal-config
-                   :run-code-config run-code-config
-                   :worktree-config worktree-config
-                   :terminal-manager
-                   (make-terminal-manager :config terminal-config)
-                   :worktree-manager
-                   (make-worktree-manager :workspace-root root
-                                          :config worktree-config)
-                   :browser-adapter browser
-                   :computer-use-adapter computer)))
+
+;;; Advanced execution facade bodies
 
 (defun advanced-execution-terminal-shell (execution)
   (check-type execution <advanced-execution>)
@@ -226,24 +199,6 @@
        (error 'browser-adapter-error
               :reason (format nil "Unsupported browser action ~S." action))))))
 
-(defun advanced-execution-browser-action (execution action
-                                          &key session-id url selector text)
-  "Execute browser adapter ACTION and return a result plist.
-
-Actions: :OPEN :NAVIGATE :SNAPSHOT :CLICK :TYPE :SCREENSHOT :CLOSE."
-  (call-with-telemetry-span
-   "execution.browser" :execution
-   (lambda ()
-     (prog1 (%advanced-execution-browser-action-body
-             execution action :session-id session-id :url url
-             :selector selector :text text)
-       (%execution-record-metric
-        "execution.operations" (list :execution.kind "browser"
-                                     :execution.action
-                                     (%execution-action-name action)))))
-   :attributes (list :execution.kind "browser"
-                     :execution.action (%execution-action-name action)
-                     :execution.session_id (and session-id session-id))))
 
 (defun %advanced-execution-computer-action-body (execution action
                                                  &key x y button text key)
@@ -283,22 +238,437 @@ Actions: :OPEN :NAVIGATE :SNAPSHOT :CLICK :TYPE :SCREENSHOT :CLOSE."
        (error 'computer-use-adapter-error
               :reason (format nil "Unsupported computer action ~S." action))))))
 
+
+
+;;; Unified execution backends and routing helpers
+
+(defun %execution-tool-id (execution-context)
+  (when execution-context
+    (or (let ((definition (tool-execution-context-definition execution-context)))
+          (and definition (tool-definition-id definition)))
+        (let ((permission (tool-execution-context-permission execution-context)))
+          (and permission (tool-permission-tool-id permission))))))
+
+(defun %register-backend-when-missing (service backend)
+  (unless (execution-service-find-backend service (execution-backend-id backend))
+    (execution-service-register-backend service backend))
+  service)
+
+(defun %make-backend-result (backend-id value)
+  (make-execution-result :backend-id backend-id :status :completed :value value))
+
+(defun %terminal-backend-handler (backend request)
+  (declare (ignore backend))
+  (let* ((params (lisp-harness.execution-protocol:execution-request-parameters request))
+         (action (getf params :action))
+         (manager (getf params :manager))
+         (execution-context (getf params :execution-context)))
+    (%make-backend-result
+     :terminal
+     (case action
+       (:open
+        (%terminal-manager-open-body
+         manager execution-context
+         :working-directory (getf params :working-directory)
+         :mode (getf params :mode)))
+       (:send
+        (%terminal-manager-send-body
+         manager execution-context
+         (getf params :session-id)
+         (getf params :input)
+         :newline (getf params :newline)
+         :wait-ms (getf params :wait-ms)))
+       (:read
+        (%terminal-manager-read-body
+         manager execution-context
+         (getf params :session-id)
+         :wait-ms (getf params :wait-ms)))
+       (:close
+        (%terminal-manager-close-body manager (getf params :session-id)))
+       (otherwise
+        (error 'lisp-harness.execution-protocol:unsupported-execution-operation
+               :operation :terminal
+               :backend-id :terminal
+               :reason (format nil "Unsupported terminal backend action ~S." action)))))))
+
+(defun %browser-backend-handler (backend request)
+  (declare (ignore backend))
+  (let* ((params (lisp-harness.execution-protocol:execution-request-parameters request))
+         (execution (getf params :execution)))
+    (%make-backend-result
+     :browser
+     (%advanced-execution-browser-action-body
+      execution (getf params :action)
+      :session-id (getf params :session-id)
+      :url (getf params :url)
+      :selector (getf params :selector)
+      :text (getf params :text)))))
+
+(defun %computer-backend-handler (backend request)
+  (declare (ignore backend))
+  (let* ((params (lisp-harness.execution-protocol:execution-request-parameters request))
+         (execution (getf params :execution)))
+    (%make-backend-result
+     :computer
+     (%advanced-execution-computer-action-body
+      execution (getf params :action)
+      :x (getf params :x)
+      :y (getf params :y)
+      :button (getf params :button)
+      :text (getf params :text)
+      :key (getf params :key)))))
+
+(defun %worktree-backend-handler (backend request)
+  (declare (ignore backend))
+  (let* ((params (lisp-harness.execution-protocol:execution-request-parameters request))
+         (action (getf params :action))
+         (manager (getf params :manager))
+         (execution-context (getf params :execution-context)))
+    (%make-backend-result
+     :worktree
+     (case action
+       (:create
+        (%worktree-manager-create-body
+         manager execution-context (getf params :name)
+         :branch (getf params :branch)))
+       (:enter
+        (%worktree-manager-enter-body manager execution-context (getf params :name)))
+       (:exit
+        (%worktree-manager-exit-body manager execution-context))
+       (:remove
+        (%worktree-manager-remove-body manager execution-context (getf params :name)))
+       (otherwise
+        (error 'lisp-harness.execution-protocol:unsupported-execution-operation
+               :operation :worktree
+               :backend-id :worktree
+               :reason (format nil "Unsupported worktree backend action ~S." action)))))))
+
+(defun %register-advanced-backends (service)
+  (%register-backend-when-missing
+   service
+   (make-function-execution-backend
+    :id :terminal :name "Terminal execution backend" :operations '(:terminal)
+    :handler #'%terminal-backend-handler
+    :capabilities (list :operations '(:terminal) :isolation-level :l3)))
+  (%register-backend-when-missing
+   service
+   (make-function-execution-backend
+    :id :browser :name "Browser execution backend" :operations '(:browser)
+    :handler #'%browser-backend-handler
+    :capabilities (list :operations '(:browser) :isolation-level :l3)))
+  (%register-backend-when-missing
+   service
+   (make-function-execution-backend
+    :id :computer :name "Computer-use execution backend" :operations '(:computer)
+    :handler #'%computer-backend-handler
+    :capabilities (list :operations '(:computer) :isolation-level :l3)))
+  (%register-backend-when-missing
+   service
+   (make-function-execution-backend
+    :id :worktree :name "Worktree execution backend" :operations '(:worktree)
+    :handler #'%worktree-backend-handler
+    :capabilities (list :operations '(:worktree) :isolation-level :l2)))
+  (%register-backend-when-missing service (make-local-process-execution-backend))
+  service)
+
+(defun %execute-routed-operation (execution-service security-manager execution-context
+                                  operation action resource parameters)
+  "Authorize and execute one advanced operation through the unified backend protocol."
+  (let* ((service (or execution-service
+                      (make-execution-service
+                       :name "advanced-execution-routed"
+                       :default-profile (make-default-execution-profile)
+                       :security-manager security-manager)))
+         (effective-service (%register-advanced-backends service))
+         (manager (or security-manager
+                      (execution-service-security-manager effective-service)))
+         (security-context
+           (or execution-context
+               (make-tool-execution-context
+                :security-manager manager
+                :execution-service effective-service)))
+         (tool-id (%execution-tool-id execution-context))
+         (decision (authorize-tool-operation
+                    security-context action resource
+                    :tool-id tool-id
+                    :security-manager manager
+                    :metadata (list :execution-operation operation
+                                    :execution-action action)))
+         (request (make-execution-request
+                   :operation operation
+                   :parameters parameters
+                   :context (and execution-context
+                                 (tool-execution-context-context execution-context))
+                   :tool-id tool-id
+                   :metadata (append
+                              (list :security-action action
+                                    :security-resource resource)
+                              (when execution-context
+                                (list :permission
+                                      (tool-execution-context-permission
+                                       execution-context)
+                                      :sandbox-policy
+                                      (tool-execution-context-sandbox-policy
+                                       execution-context))))
+                   :security-decision decision))
+         (result (execute-with-service effective-service request)))
+    (execution-result-value result)))
+
+;;; Telemetry-instrumented execution facade operations
+
+(defun terminal-manager-open (manager execution-context &key working-directory mode)
+  (call-with-telemetry-span
+   "execution.terminal.open" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (terminal-manager-execution-service manager)
+          (terminal-manager-security-manager manager)
+          execution-context :terminal :terminal (or working-directory :terminal)
+          (list :action :open :manager manager
+                :execution-context execution-context
+                :working-directory working-directory :mode mode))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "terminal"
+                                     :execution.operation "open"))))
+   :attributes (%terminal-telemetry-attributes manager "open" :mode mode)))
+
+(defun terminal-manager-send (manager execution-context session-id input
+                              &key (newline t) (wait-ms 200))
+  (call-with-telemetry-span
+   "execution.terminal.send" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (terminal-manager-execution-service manager)
+          (terminal-manager-security-manager manager)
+          execution-context :terminal :terminal session-id
+          (list :action :send :manager manager
+                :execution-context execution-context
+                :session-id session-id :input input
+                :newline newline :wait-ms wait-ms))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "terminal"
+                                     :execution.operation "send"))))
+   :attributes (%terminal-telemetry-attributes manager "send"
+                                               :session-id session-id)))
+
+(defun terminal-manager-read (manager execution-context session-id
+                              &key (wait-ms 0))
+  (call-with-telemetry-span
+   "execution.terminal.read" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (terminal-manager-execution-service manager)
+          (terminal-manager-security-manager manager)
+          execution-context :terminal :terminal session-id
+          (list :action :read :manager manager
+                :execution-context execution-context
+                :session-id session-id :wait-ms wait-ms))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "terminal"
+                                     :execution.operation "read"))))
+   :attributes (%terminal-telemetry-attributes manager "read"
+                                               :session-id session-id)))
+
+(defun terminal-manager-close (manager session-id &key execution-context)
+  (call-with-telemetry-span
+   "execution.terminal.close" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (terminal-manager-execution-service manager)
+          (terminal-manager-security-manager manager)
+          execution-context :terminal :terminal session-id
+          (list :action :close :manager manager
+                :execution-context execution-context
+                :session-id session-id))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "terminal"
+                                     :execution.operation "close"))))
+   :attributes (%terminal-telemetry-attributes manager "close"
+                                               :session-id session-id)))
+
+(defun worktree-manager-create (manager execution-context name &key branch)
+  (call-with-telemetry-span
+   "execution.worktree.create" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (worktree-manager-execution-service manager)
+          (worktree-manager-security-manager manager)
+          execution-context :worktree :worktree name
+          (list :action :create :manager manager
+                :execution-context execution-context
+                :name name :branch branch))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "worktree"
+                                     :execution.operation "create"))))
+   :attributes (%worktree-telemetry-attributes "create" :name name
+                                               :branch branch)))
+
+(defun worktree-manager-enter (manager execution-context name)
+  (call-with-telemetry-span
+   "execution.worktree.enter" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (worktree-manager-execution-service manager)
+          (worktree-manager-security-manager manager)
+          execution-context :worktree :worktree name
+          (list :action :enter :manager manager
+                :execution-context execution-context :name name))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "worktree"
+                                     :execution.operation "enter"))))
+   :attributes (%worktree-telemetry-attributes "enter" :name name)))
+
+(defun worktree-manager-exit (manager execution-context)
+  (call-with-telemetry-span
+   "execution.worktree.exit" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (worktree-manager-execution-service manager)
+          (worktree-manager-security-manager manager)
+          execution-context :worktree :worktree :exit
+          (list :action :exit :manager manager
+                :execution-context execution-context))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "worktree"
+                                     :execution.operation "exit"))))
+   :attributes (%worktree-telemetry-attributes "exit")))
+
+(defun worktree-manager-remove (manager execution-context name)
+  (call-with-telemetry-span
+   "execution.worktree.remove" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (worktree-manager-execution-service manager)
+          (worktree-manager-security-manager manager)
+          execution-context :worktree :worktree name
+          (list :action :remove :manager manager
+                :execution-context execution-context :name name))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "worktree"
+                                     :execution.operation "remove"))))
+   :attributes (%worktree-telemetry-attributes "remove" :name name)))
+
+(defun advanced-execution-browser-action (execution action
+                                          &key session-id url selector text
+                                            execution-context)
+  "Execute browser adapter ACTION through the browser backend and return a result plist.
+
+Actions: :OPEN :NAVIGATE :SNAPSHOT :CLICK :TYPE :SCREENSHOT :CLOSE."
+  (call-with-telemetry-span
+   "execution.browser" :execution
+   (lambda ()
+     (prog1
+         (%execute-routed-operation
+          (advanced-execution-execution-service execution)
+          (advanced-execution-security-manager execution)
+          execution-context :browser :browser (or url action)
+          (list :action action :execution execution
+                :session-id session-id :url url
+                :selector selector :text text
+                :execution-context execution-context))
+       (%execution-record-metric
+        "execution.operations" (list :execution.kind "browser"
+                                     :execution.action
+                                     (%execution-action-name action)))))
+   :attributes (list :execution.kind "browser"
+                     :execution.action (%execution-action-name action)
+                     :execution.session_id (and session-id session-id))))
+
 (defun advanced-execution-computer-action (execution action
-                                           &key x y button text key)
-  "Execute computer-use adapter ACTION and return a result plist.
+                                           &key x y button text key
+                                             execution-context)
+  "Execute computer-use adapter ACTION through the computer backend and return a result plist.
 
 Actions: :SCREENSHOT :CLICK :TYPE :KEY."
   (call-with-telemetry-span
    "execution.computer" :execution
    (lambda ()
-     (prog1 (%advanced-execution-computer-action-body
-             execution action :x x :y y :button button :text text :key key)
+     (prog1
+         (%execute-routed-operation
+          (advanced-execution-execution-service execution)
+          (advanced-execution-security-manager execution)
+          execution-context :computer :computer action
+          (list :action action :execution execution
+                :x x :y y :button button :text text :key key
+                :execution-context execution-context))
        (%execution-record-metric
         "execution.operations" (list :execution.kind "computer"
                                      :execution.action
                                      (%execution-action-name action)))))
    :attributes (list :execution.kind "computer"
                      :execution.action (%execution-action-name action))))
+
+(defun make-advanced-execution (&key workspace-root workspace-directory
+                                     (terminal-config (make-terminal-config))
+                                     (run-code-config (make-run-code-config))
+                                     (worktree-config (make-worktree-config))
+                                     browser-adapter computer-use-adapter
+                                     execution-service security-manager)
+  "Create an <ADVANCED-EXECUTION> service bundle for a runtime workspace."
+  (check-type terminal-config <terminal-config>)
+  (check-type run-code-config <run-code-config>)
+  (check-type worktree-config <worktree-config>)
+  (unless (or (null execution-service) (typep execution-service '<execution-service>))
+    (error 'invalid-execution-config
+           :reason (format nil "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+                           execution-service)))
+  (unless (or (null security-manager) (typep security-manager '<security-manager>))
+    (error 'invalid-execution-config
+           :reason (format nil "Security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
+                           security-manager)))
+  (let* ((root (%canonical-directory workspace-root "Workspace root"))
+         (directory (%canonical-directory (or workspace-directory root)
+                                          "Workspace directory"))
+         (browser (or browser-adapter (make-disabled-browser-adapter)))
+         (computer (or computer-use-adapter (make-disabled-computer-use-adapter)))
+         (effective-service
+           (or execution-service
+               (make-execution-service
+                :name "advanced-execution"
+                :default-profile (make-default-execution-profile)
+                :security-manager (or security-manager (default-security-manager)))))
+         (effective-security-manager
+           (or security-manager
+               (execution-service-security-manager effective-service)
+               (default-security-manager))))
+    (unless (typep browser '<browser-adapter>)
+      (error 'invalid-execution-config
+             :reason (format nil "Browser adapter must be a <BROWSER-ADAPTER>, got ~S."
+                             browser)))
+    (unless (typep computer '<computer-use-adapter>)
+      (error 'invalid-execution-config
+             :reason (format nil "Computer-use adapter must be a <COMPUTER-USE-ADAPTER>, got ~S."
+                             computer)))
+    (%register-advanced-backends effective-service)
+    (make-instance '<advanced-execution>
+                   :workspace-root root
+                   :workspace-directory directory
+                   :terminal-config terminal-config
+                   :run-code-config run-code-config
+                   :worktree-config worktree-config
+                   :terminal-manager
+                   (make-terminal-manager
+                    :config terminal-config
+                    :execution-service effective-service
+                    :security-manager effective-security-manager)
+                   :worktree-manager
+                   (make-worktree-manager
+                    :workspace-root root
+                    :config worktree-config
+                    :execution-service effective-service
+                    :security-manager effective-security-manager)
+                   :browser-adapter browser
+                   :computer-use-adapter computer
+                   :execution-service effective-service
+                   :security-manager effective-security-manager)))
 
 (defun advanced-execution-close (execution)
   "Close terminal sessions, active browser session, and mark EXECUTION closed."
@@ -312,8 +682,16 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
         (%browser-clear-active-session execution nil)))
     (ignore-errors (terminal-manager-close-all
                     (advanced-execution-terminal-manager execution)))
+    (when (advanced-execution-execution-service execution)
+      (ignore-errors
+       (close-execution-service (advanced-execution-execution-service execution))))
     (setf (%advanced-execution-closed-p execution) t))
   execution)
+
+(defun advanced-execution-execution-health (execution)
+  "Return unified execution service/backend health for EXECUTION."
+  (check-type execution <advanced-execution>)
+  (execution-service-health (advanced-execution-execution-service execution)))
 
 (defun advanced-execution-report (execution)
   (check-type execution <advanced-execution>)
@@ -329,4 +707,6 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
           :browser (list :name (browser-adapter-name browser)
                          :available-p (browser-adapter-available-p browser))
           :computer (list :name (computer-use-adapter-name computer)
-                          :available-p (computer-use-adapter-available-p computer)))))
+                          :available-p (computer-use-adapter-available-p computer))
+          :execution-service
+          (advanced-execution-execution-health execution))))

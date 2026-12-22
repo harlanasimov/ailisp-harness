@@ -180,6 +180,8 @@
 
 (defun %check-web-url-policy (execution-context config url)
   (%check-web-enabled-and-sandbox execution-context config url)
+  (authorize-tool-operation execution-context :network url
+                            :tool-id (%web-tool-id execution-context))
   (let* ((parsed (%parse-http-url url))
          (host (getf parsed :host))
          (denied (web-config-denied-domains config))

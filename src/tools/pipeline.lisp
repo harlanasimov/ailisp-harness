@@ -6,6 +6,42 @@
       (funcall observer event)))
   nil)
 
+(defun %pipeline-security-manager (executor execution-context)
+  (or (tool-execution-context-security-manager execution-context)
+      (tool-executor-security-manager executor)
+      (let ((context (tool-execution-context-context execution-context)))
+        (and context (context-security-manager context :create nil)))
+      (default-security-manager)))
+
+(defun %evaluate-tool-call-security (executor tool-call definition permission
+                                     execution-context frozen-arguments)
+  (let* ((tool-id (tool-call-name tool-call))
+         (manager (%pipeline-security-manager executor execution-context))
+         (request
+           (make-security-request
+            :action :tool-call
+            :resource tool-id
+            :context execution-context
+            :tool-id tool-id
+            :permission permission
+            :sandbox-policy (tool-execution-context-sandbox-policy execution-context)
+            :risk-level (and permission (tool-permission-risk-level permission))
+            :requires-approval-p (and permission
+                                      (tool-permission-requires-approval-p permission))
+            :metadata (list :definition (and definition (tool-definition-id definition))
+                            :arguments-digest (tool-arguments-digest frozen-arguments))))
+         (decision (evaluate-policy manager request)))
+    (setf (slot-value execution-context 'security-decision) decision)
+    (when (policy-decision-denied-p decision)
+      (error 'security-policy-denied
+             :tool-id tool-id
+             :operation :security-policy
+             :target tool-id
+             :reason (or (policy-decision-reason decision)
+                         "Security policy denied the tool call.")
+             :decision decision))
+    decision))
+
 (defun %deep-copy-tool-value (value)
   (cond
     ((consp value)
@@ -220,10 +256,16 @@
                            :reason reason))))))))
 
 (defun %check-approval (executor tool-call definition permission
-                        frozen-arguments execution-context)
-  (when (and permission (tool-permission-requires-approval-p permission))
-    (let ((policy (tool-executor-approval-policy executor))
-          (tool-id (tool-call-name tool-call)))
+                        frozen-arguments execution-context &optional security-decision)
+  (let ((approval-required-p
+          (or (and permission (tool-permission-requires-approval-p permission))
+              (and security-decision
+                   (policy-decision-approval-required-p security-decision)))))
+    (when approval-required-p
+    (let* ((policy (tool-executor-approval-policy executor))
+           (tool-id (tool-call-name tool-call))
+           (effective-permission
+             (or permission (make-tool-permission :tool-id tool-id))))
       (if (eq policy :never)
           (let ((reason "Approval policy :NEVER denied the tool call without asking."))
             (%notify-tool-observer
@@ -241,7 +283,7 @@
              :event :approval-request
              :tool-call tool-call
              :tool-id tool-id
-             :permission permission
+             :permission effective-permission
              :arguments (freeze-tool-arguments frozen-arguments))
             (unless hook
               (let ((reason "Tool call requires approval but no approval hook is configured."))
@@ -258,7 +300,7 @@
                     (make-approval-request
                      :tool-call tool-call
                      :definition definition
-                     :permission permission
+                     :permission effective-permission
                      :arguments (freeze-tool-arguments frozen-arguments)
                      :execution-context execution-context)))
               (multiple-value-bind (approved reason)
@@ -274,7 +316,7 @@
                 (unless approved
                   (error 'tool-approval-denied
                          :tool-id tool-id
-                         :reason (or reason "Approval hook denied the tool call."))))))))))
+                         :reason (or reason "Approval hook denied the tool call.")))))))))))
 
 (defun %tool-side-effecting-p (definition permission)
   (or (and definition (tool-definition-side-effect-p definition))
@@ -347,9 +389,10 @@
   "Execute TOOL-CALL through the centralized M11 pipeline.
 
 Pipeline order: handler/argument resolution -> pre-execute waterfall hooks ->
-permission audit -> monotonic deny-only guards -> fail-closed sandbox ->
-one-shot approval (:ASK/:NEVER) -> frozen argument intent -> timeout/retry/
-cancellation wrappers -> output validation/content projection."
+Security Manager policy decision -> permission audit -> monotonic deny-only
+guards -> fail-closed sandbox -> one-shot approval (:ASK/:NEVER) -> frozen
+argument intent -> timeout/retry/cancellation wrappers -> output
+validation/content projection."
   (check-type executor <tool-executor>)
   (check-type tool-call <tool-call>)
   (check-type execution-context <tool-execution-context>)
@@ -370,12 +413,24 @@ cancellation wrappers -> output validation/content projection."
             (tool-execution-context-sandbox-enforcement execution-context))
           (previous-question-hook
             (tool-execution-context-question-hook execution-context))
-          (previous-timeout (tool-execution-context-timeout execution-context)))
+          (previous-timeout (tool-execution-context-timeout execution-context))
+          (previous-security-manager
+            (tool-execution-context-security-manager execution-context))
+          (previous-security-decision
+            (tool-execution-context-security-decision execution-context))
+          (previous-execution-service
+            (tool-execution-context-execution-service execution-context)))
       (unwind-protect
            (progn
              (setf (slot-value execution-context 'permission) permission
                    (slot-value execution-context 'question-hook)
-                   (tool-executor-question-hook executor))
+                   (tool-executor-question-hook executor)
+                   (slot-value execution-context 'security-manager)
+                   (%pipeline-security-manager executor execution-context)
+                   (slot-value execution-context 'execution-service)
+                   (or (tool-execution-context-execution-service execution-context)
+                       (tool-executor-execution-service executor))
+                   (slot-value execution-context 'security-decision) nil)
              (setf arguments
                    (%run-pre-execute-hooks executor tool-call definition permission
                                            arguments execution-context))
@@ -383,7 +438,11 @@ cancellation wrappers -> output validation/content projection."
                    (if definition
                        (validate-tool-arguments definition arguments)
                        (freeze-tool-arguments arguments)))
-             (let* ((frozen-arguments (freeze-tool-arguments arguments)))
+             (let* ((frozen-arguments (freeze-tool-arguments arguments))
+                    (security-decision
+                      (%evaluate-tool-call-security
+                       executor tool-call definition permission execution-context
+                       frozen-arguments)))
                (%notify-tool-observer
                 execution-context
                 :event :permission
@@ -400,7 +459,8 @@ cancellation wrappers -> output validation/content projection."
                        (slot-value execution-context 'timeout)
                        (%tool-effective-timeout executor definition execution-context))
                  (%check-approval executor tool-call definition permission
-                                  frozen-arguments execution-context)
+                                  frozen-arguments execution-context
+                                  security-decision)
                  (%notify-tool-observer
                   execution-context
                   :event :side-effect-intent
@@ -421,7 +481,10 @@ cancellation wrappers -> output validation/content projection."
               (slot-value execution-context 'sandbox-backend) previous-sandbox-backend
               (slot-value execution-context 'sandbox-enforcement) previous-sandbox-enforcement
               (slot-value execution-context 'question-hook) previous-question-hook
-              (slot-value execution-context 'timeout) previous-timeout)))))
+              (slot-value execution-context 'timeout) previous-timeout
+              (slot-value execution-context 'security-manager) previous-security-manager
+              (slot-value execution-context 'security-decision) previous-security-decision
+              (slot-value execution-context 'execution-service) previous-execution-service)))))
 
 (defun %tool-telemetry-metric (tool-id status)
   (record-telemetry-metric

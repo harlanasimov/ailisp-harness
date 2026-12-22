@@ -13,6 +13,8 @@
         (*compile-verbose* nil)
         (*load-verbose* nil))
     (dolist (system '("lisp-harness"
+                      "lisp-harness/security"
+                      "lisp-harness/execution-protocol"
                       "lisp-harness/tools"
                       "lisp-harness/llm"
                       "lisp-harness/agent"

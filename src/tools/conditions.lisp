@@ -132,6 +132,18 @@
                      (tool-permission-denied-reason condition))))
   (:documentation "Signaled when a filesystem or process boundary is violated."))
 
+(define-condition security-policy-denied (tool-permission-denied)
+  ((decision :initarg :decision
+             :initform nil
+             :reader security-policy-denied-decision))
+  (:report (lambda (condition stream)
+             (format stream "Security policy denied tool ~S operation ~S target ~S: ~A"
+                     (tool-permission-denied-tool-id condition)
+                     (tool-permission-denied-operation condition)
+                     (tool-permission-denied-target condition)
+                     (tool-permission-denied-reason condition))))
+  (:documentation "Signaled when Security Manager policy denies a tool or resource operation."))
+
 (define-condition tool-process-error (tool-error)
   ((tool-id :initarg :tool-id
             :initform nil

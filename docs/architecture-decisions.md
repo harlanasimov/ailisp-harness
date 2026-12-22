@@ -3261,3 +3261,79 @@ to the session-log format.
   user-configured estimate rather than provider billing, and pre-dispatch
   stream cancellation remains enforced by stream guards rather than middleware
   to preserve existing stream-creation semantics.
+
+## ADR-0085: Unified execution backend protocol and explicit Security Manager
+
+**Status:** Accepted (M32)
+
+**Context:** Tool execution, terminal sessions, browser/computer-use adapters,
+worktrees, `run_code`, and subprocess launching each performed authorization
+and execution in their own modules. Permissions and approval gates were tool
+pipeline-specific, while execution facades called adapters or process helpers
+directly; there was no single policy-decision interface, no common request/
+result contract for execution backends, and no way for a backend to prove or
+enforce that a caller was authorized. Adding future remote/container workers
+would have required duplicating policy and lifecycle logic.
+
+**Decision:**
+
+- Add `lisp-harness/security` before `tools`/`execution` and depending only on
+  the main system and platform. It provides `<security-principal>`,
+  `<security-request>`, `<policy-decision>` (`:allow`, `:deny`,
+  `:require-approval`, `:allow-with-constraints` with reason, matched rules,
+  obligations, approval flag, audit level), `<security-policy>`, and a
+  thread-safe `<security-manager>`. `evaluate-policy` combines baseline
+  restrictions and prioritized policies using restrictive precedence, merging
+  matched rules/obligations; `combine-policy-decisions`,
+  `explain-policy-decision`, policy registration/removal/lookup, and context
+  injection are public.
+- Add `lisp-harness/execution-protocol` depending on the main system, platform,
+  and security. It defines `<execution-profile>` (isolation levels, allowed
+  operations, filesystem/network/process/resource/secret/audit policy slots and
+  default profiles), `<execution-request>`, `<execution-result>`,
+  `<execution-backend>` lifecycle/operation generics, and a
+  `<function-execution-backend>` adapter. `execute :around` enforces an allowed
+  security decision, profile operation allowance, backend operation support,
+  running status, and availability before any backend primary method runs, so
+  backends cannot authorize themselves. `<execution-service>` registers
+  backends, selects and auto-starts them, evaluates/combines security decisions
+  against the service manager (restrictive decisions fail closed), provides
+  health/close lifecycle, and installs through the kernel context.
+- Add `lisp-harness/tools` dependencies on security and execution-protocol.
+  `<tool-executor>`/`<tool-execution-context>` carry explicit security-manager,
+  security-decision, and execution-service fields; `security-policy-denied`
+  subclasses `tool-permission-denied` with the decision attached. The tool
+  pipeline evaluates `:tool-call` policy decisions after pre-execute hooks and
+  before guards/sandbox/approval without changing observer event ordering;
+  `:require-approval` decisions use the existing approval hook flow.
+  `authorize-tool-operation` is shared by filesystem/process/web boundaries,
+  and a function-backed `:local-process` execution backend runs prepared
+  processes through `run-tool-process`/`execute-with-service`.
+- Migrate `lisp-harness/execution` onto the shared service with registered
+  `:terminal`, `:browser`, `:computer`, `:worktree`, and `:local-process`
+  backends. Facade functions keep existing telemetry spans/metrics and public
+  signatures (adding optional execution-context/security arguments where
+  needed), evaluate policies before routing, and unwrap execution results.
+  Runtime creates/accepts both manager and service, passes them to execution
+  and the tool executor, installs them in context, exposes their health in
+  diagnostics/effective configuration, and disposes the service on close.
+- Add `:lisp-harness.m32` (250 checks) and M32 architecture boundary checks
+  covering security policy model/precedence/context, execution profiles/
+  requests/results/backend lifecycle/fail-closed authorization, service routing/
+  health/close, tool/process/network security integration, runtime wiring and
+  backend execution; existing guarded-tool/security/execution tests remain
+  compatible.
+
+**Consequences:**
+
+- Every built-in execution path now goes through one Security Manager policy
+  decision and one execution backend protocol, enabling future container/remote
+  backends without duplicating policy logic. Denied or approval-requiring
+  decisions fail closed in both the pipeline and execution service.
+- Existing permissions, sandbox backends, approval hooks, telemetry spans/
+  metrics, tool conditions, and execution result shapes stay compatible;
+  in-process tool handlers still run with host Lisp privileges, and the OS
+  sandbox remains a separate best-effort defense layer.
+- Policies are synchronous in-process callbacks without persistent storage or
+  decision provenance; obligations are enforced where implemented (process
+  timeout/output bounds) and otherwise recorded for callers/backends.

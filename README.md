@@ -12,11 +12,12 @@ wrapper around an LLM API.
 Version `0.1.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, bilingual RFC
-documentation, and the architecture modernization foundation (M26–M31: shared
+documentation, and the architecture modernization foundation (M26–M32: shared
 IR, JSON/transport primitives, declarative configuration schema, event
 registry/platform primitives, the application service layer with decomposed
-control/CLI transports, and the model gateway with telemetry/correlation
-instrumentation). See [Roadmap](docs/roadmap.md)
+control/CLI transports, the model gateway with telemetry/correlation
+instrumentation, and unified execution backends with an explicit Security
+Manager). See [Roadmap](docs/roadmap.md)
 and [Release notes](docs/release-notes.md) for details.
 
 ## Highlights
@@ -36,7 +37,9 @@ and [Release notes](docs/release-notes.md) for details.
 - **Guarded tools and execution:** built-in filesystem/search/shell/web tools,
   permissions, approvals, fail-closed sandbox policy, MCP/LSP integrations,
   optional multimodal attachments, persistent terminal/PTY, sandboxed
-  `run_code`, browser/computer-use adapter protocols, and git worktrees.
+  `run_code`, browser/computer-use adapter protocols, git worktrees, and a
+  unified execution backend protocol with an explicit fail-closed Security
+  Manager policy layer.
 - **Durable sessions and observability:** file-backed session generations and
   journals, projections, search, replay, fork/export, control protocol,
   headless NDJSON events, diagnostics, and OTLP/HTTP logs, traces, and metrics.
@@ -222,10 +225,10 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-6916 FiveAM checks (6914 pass, 2 opt-in live-provider skips), 6 Emacs ERT
-tests, coverage gate (~66.4%), and reproducible release checks. Focused suites:
+7507 FiveAM checks (7505 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+tests, coverage gate (~66.5%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
-23 docs consistency checks.
+23 docs consistency checks, and 250 M32 execution/security checks.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 

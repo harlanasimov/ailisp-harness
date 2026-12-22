@@ -1,9 +1,10 @@
 # Architecture
 
 This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M31 architecture modernization foundation, including
-the M29 application service/CLI-control decomposition and the M31 model gateway
-and telemetry instrumentation) and the boundaries
+productization plus the M26–M32 architecture modernization foundation, including
+the M29 application service/CLI-control decomposition, the M31 model gateway
+and telemetry instrumentation, and the M32 unified execution backend protocol
+and Security Manager) and the boundaries
 that later milestones must preserve. The design specification series is indexed in
 [RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
 [RFC glossary](rfcs/glossary.md).
@@ -2855,6 +2856,105 @@ the agent, tools, integrations, execution, and session events.
 - Agent/session correlation fields are attached from the current dynamic
   context; events created before a run (for example initial conversation
   projections) remain uncorrelated. OTLP protobuf/gRPC is still unsupported.
+
+## Unified execution backends and security manager (M32)
+
+M32 separates security policy decisions from execution mechanics and puts a
+single fail-closed decision point in front of every tool, process, terminal,
+browser/computer, and worktree operation.
+
+### Security Manager (`src/security/`)
+
+- New `lisp-harness/security` system depends only on the main system and
+  platform. It defines `<security-principal>`, `<security-request>` (action,
+  resource, tool-id, permission, sandbox policy, risk level, approval flag,
+  metadata), `<policy-decision>` (`:allow`, `:deny`, `:require-approval`,
+  `:allow-with-constraints` plus reason, matched rules, obligations, approval
+  flag, audit level), `<security-policy>`, and thread-safe `<security-manager>`.
+- `evaluate-policy` combines a baseline decision (high-risk/approval-requiring
+  tool calls require approval; other operations allow detailed enforcement to
+  proceed) with prioritized policies. Restrictive precedence wins
+  (`:deny` > `:require-approval` > `:allow-with-constraints` > `:allow`);
+  matched policy ids and obligations are merged, and policies cannot expand
+  authorization. `register-policy`/`remove-policy`/`find-policy`,
+  `explain-policy-decision`, and `combine-policy-decisions` are public.
+- `<security-manager>` is installed in a kernel context with
+  `install-security-manager`/`context-security-manager` and injected into tool
+  executors, execution services, and advanced execution bundles. Policies are
+  ordinary callbacks returning decisions or decision plists; failed decisions
+  signal structured security conditions.
+
+### Execution protocol and service (`src/execution-protocol/`)
+
+- New `lisp-harness/execution-protocol` system depends on the main system,
+  platform, and security. It defines `<execution-profile>` (isolation level
+  `:L0`–`:L5`, allowed operations, filesystem/network/process/resource/secret/
+  audit policies, default/trusted/restricted-shell/browser-sandbox factories),
+  `<execution-request>`, `<execution-result>`, and `<execution-backend>` with
+  generic lifecycle and operations (`initialize-backend`, `start-backend`,
+  `stop-backend`, `dispose-backend`, `ensure-backend-started`,
+  `backend-health`, `backend-capability-descriptor`, `execute`,
+  `cancel-execution`, `execution-status`, `terminate-execution`,
+  `collect-execution-output`, `cleanup-execution`).
+- `<function-execution-backend>` adapts callback functions to the protocol;
+  base `execute` fails closed on missing/denied decisions, profile violations,
+  unsupported operations, non-running/disposed/unavailable backends, and all
+  backends share the same `execute :around` authorization gate, so a backend
+  cannot grant itself permission.
+- `<execution-service>` owns a backend registry, default profile, and security
+  manager. `execute-with-service` validates the profile, evaluates or combines
+  the request's security decision with the service manager (restrictive
+  decisions fail closed), selects/auto-starts a backend, and routes execution.
+  `execution-service-health` and `close-execution-service` expose backend status
+  and dispose backends; `install-execution-service`/`context-execution-service`
+  inject the service into a kernel context.
+
+### Tool pipeline and built-in execution migration
+
+- `src/tools/` depends on security and execution-protocol. `<tool-executor>`
+  and `<tool-execution-context>` carry explicit security-manager,
+  security-decision, and execution-service fields (no globals);
+  `security-policy-denied` subclasses `tool-permission-denied` with the
+  decision attached. The pipeline evaluates a `:tool-call` policy decision
+  after pre-execute hooks, before guards/sandbox/approval, preserving existing
+  observer event ordering; approval-requiring decisions (including policy
+  `:require-approval`) go through the existing one-shot approval flow.
+- `authorize-tool-operation` is the common boundary decision helper used by
+  filesystem path authorization, process preparation, and web network checks.
+  Process decisions can carry `:timeout`/`:timeout-seconds` and
+  `:max-output-bytes` obligations, which bound the prepared process invocation.
+  The local process backend (`<function-execution-backend>` id
+  `:local-process`) executes prepared processes through
+  `run-tool-process`/`execute-with-service`; a fresh local process service is
+  used when a caller has no runtime service, preserving existing tool error
+  conditions and result shape.
+- `src/execution/` registers `:terminal`, `:browser`, `:computer`, `:worktree`,
+  and `:local-process` backends on the shared execution service. Terminal,
+  browser/computer-use, and worktree facade functions keep their telemetry
+  spans/metrics, evaluate the security manager, route through the backend
+  protocol, and unwrap `<execution-result>` values. Built-in handlers pass the
+  active tool execution context through browser/computer/terminal operations and
+  web/browser network checks consult the Security Manager. `run_code` continues
+  to use the prepared sandboxed subprocess path through the local process
+  backend.
+- Runtime assembly creates or accepts a security manager and execution service,
+  passes both to advanced execution and the tool executor, installs them in the
+  kernel context, includes `:security` and `:execution-service` health in
+  diagnostics/effective configuration, and closes the service on runtime close.
+
+### M32 boundaries and limitations
+
+- Policies are in-process Lisp callbacks evaluated synchronously; there is no
+  persistent policy store, remote policy service, or cryptographic provenance
+  for decisions (callers construct requests/decisions in trusted code).
+- Built-in backends are in-process function adapters plus the local process
+  backend; container, remote worker, and browser-engine backends remain future
+  implementations of the protocol.
+- Obligations are enforced where implemented (process timeout/output bounds);
+  other obligations are recorded on decisions for callers/backends to honor.
+- The existing OS sandbox, permission roots, and approval flow remain separate
+  defense layers; Security Manager policy denial is an additional fail-closed
+  gate, not a replacement for sandbox enforcement or OS isolation.
 
 ## Control protocol, headless CLI, and protocol-backed Emacs (M16)
 

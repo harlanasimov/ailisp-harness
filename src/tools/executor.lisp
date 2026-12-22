@@ -51,6 +51,12 @@
    (sandbox-backend :initarg :sandbox-backend
                     :initform nil
                     :accessor %tool-executor-sandbox-backend)
+   (security-manager :initarg :security-manager
+                     :initform nil
+                     :accessor %tool-executor-security-manager)
+   (execution-service :initarg :execution-service
+                      :initform nil
+                      :accessor %tool-executor-execution-service)
    (timeout :initarg :timeout
             :initform nil
             :accessor %tool-executor-timeout)
@@ -97,6 +103,7 @@ EXECUTE-TOOL-CALL and the centralized execution pipeline."))
                                 question-hook (approval-policy :ask)
                                 pre-execute-hooks guards
                                 sandbox-policy sandbox-backend
+                                security-manager execution-service
                                 timeout (max-attempts 1) retry-p)
   "Create a tool executor and configure its centralized execution pipeline.
 
@@ -129,6 +136,16 @@ RETRY-P configure handler retry wrappers (default single attempt)."
       (error 'invalid-tool-pipeline
              :reason (format nil "Tool timeout must be NIL or a positive real, got ~S."
                              timeout)))
+    (unless (or (null security-manager) (typep security-manager '<security-manager>))
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Security manager must be NIL or a <SECURITY-MANAGER>, got ~S."
+                             security-manager)))
+    (unless (or (null execution-service) (typep execution-service '<execution-service>))
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+                             execution-service)))
+    (let ((effective-security-manager
+            (or security-manager (default-security-manager))))
     (unless (and (integerp max-attempts) (plusp max-attempts))
       (error 'invalid-tool-pipeline
              :reason (format nil "Max attempts must be a positive integer, got ~S."
@@ -144,13 +161,15 @@ RETRY-P configure handler retry wrappers (default single attempt)."
                            :guards (%normalize-pipeline-callback-list guards "Guards")
                            :sandbox-policy sandbox-policy
                            :sandbox-backend backend
+                           :security-manager effective-security-manager
+                           :execution-service execution-service
                            :timeout timeout
                            :max-attempts max-attempts
                            :retry-p (%normalize-pipeline-callback retry-p "Retry predicate"))))
-      (loop for (tool-id handler) on handlers by #'cddr
-            do (tool-executor-register executor tool-id handler))
-      (dolist (permission permissions executor)
-        (tool-executor-register-permission executor permission)))))
+        (loop for (tool-id handler) on handlers by #'cddr
+              do (tool-executor-register executor tool-id handler))
+        (dolist (permission permissions executor)
+          (tool-executor-register-permission executor permission))))))
 
 (defun tool-executor-register (executor tool-id handler)
   "Register HANDLER for TOOL-ID in EXECUTOR and return the handler function.
@@ -274,6 +293,31 @@ Return true when a declaration was removed, NIL otherwise."
   "Return EXECUTOR's sandbox backend, or NIL."
   (check-type executor <tool-executor>)
   (%tool-executor-sandbox-backend executor))
+
+(defun tool-executor-security-manager (executor)
+  "Return EXECUTOR's security manager."
+  (check-type executor <tool-executor>)
+  (%tool-executor-security-manager executor))
+
+(defun tool-executor-set-security-manager (executor security-manager)
+  "Set EXECUTOR's security manager and return it."
+  (check-type executor <tool-executor>)
+  (check-type security-manager <security-manager>)
+  (setf (%tool-executor-security-manager executor) security-manager))
+
+(defun tool-executor-execution-service (executor)
+  "Return EXECUTOR's execution service, or NIL."
+  (check-type executor <tool-executor>)
+  (%tool-executor-execution-service executor))
+
+(defun tool-executor-set-execution-service (executor execution-service)
+  "Set EXECUTOR's execution service (NIL or an <EXECUTION-SERVICE>) and return it."
+  (check-type executor <tool-executor>)
+  (unless (or (null execution-service) (typep execution-service '<execution-service>))
+    (error 'invalid-tool-pipeline
+           :reason (format nil "Execution service must be NIL or an <EXECUTION-SERVICE>, got ~S."
+                           execution-service)))
+  (setf (%tool-executor-execution-service executor) execution-service))
 
 (defun tool-executor-timeout (executor)
   "Return EXECUTOR's execution timeout, or NIL."

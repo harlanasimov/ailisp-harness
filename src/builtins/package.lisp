@@ -14,6 +14,7 @@
                 #:tool-executor-register
                 #:tool-executor-register-permission
                 #:authorize-tool-path
+                #:authorize-tool-operation
                 #:write-tool-file
                 #:run-tool-process
                 #:tool-process-result-exit-code

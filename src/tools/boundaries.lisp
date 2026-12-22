@@ -18,6 +18,111 @@
          :tool-id (%boundary-tool-id execution-context)
          :reason reason))
 
+(defun %security-policy-denied (execution-context operation target reason decision)
+  (error 'security-policy-denied
+         :tool-id (%boundary-tool-id execution-context)
+         :operation operation
+         :target target
+         :reason reason
+         :decision decision))
+
+(defun %active-security-manager (execution-context &optional override)
+  (or override
+      (tool-execution-context-security-manager execution-context)
+      (let ((context (tool-execution-context-context execution-context)))
+        (and context (context-security-manager context :create nil)))
+      (default-security-manager)))
+
+(defun authorize-tool-operation (execution-context action resource
+                                 &key tool-id risk-level requires-approval-p
+                                      metadata allow-require-approval-p security-manager)
+  "Evaluate ACTION/RESOURCE through EXECUTION-CONTEXT's Security Manager.
+
+Returns an allowed <POLICY-DECISION>. Signals SECURITY-POLICY-DENIED when the
+decision is :DENY, or when approval is required and ALLOW-REQUIRE-APPROVAL-P is
+false. Resource metadata is passed to policies as :METADATA."
+  (check-type execution-context <tool-execution-context>)
+  (let* ((action-key (cond
+                       ((keywordp action) action)
+                       ((and (symbolp action) action) action)
+                       ((and (stringp action) (plusp (length action)))
+                        (intern (string-upcase (substitute #\- #\_ action)) :keyword))
+                       (t
+                        (%permission-denied execution-context :security resource
+                                             (format nil "Security action must be a symbol or string, got ~S."
+                                                     action)))))
+         (permission (tool-execution-context-permission execution-context))
+         (effective-tool-id (or tool-id (%boundary-tool-id execution-context)))
+         (effective-risk (or risk-level
+                             (and permission (tool-permission-risk-level permission))))
+         (effective-approval (or requires-approval-p
+                                 (and permission
+                                      (tool-permission-requires-approval-p permission))))
+         (manager (%active-security-manager execution-context security-manager))
+         (request
+           (make-security-request
+            :action action-key
+            :resource resource
+            :context execution-context
+            :tool-id effective-tool-id
+            :permission permission
+            :sandbox-policy (tool-execution-context-sandbox-policy execution-context)
+            :risk-level effective-risk
+            :requires-approval-p (and effective-approval t)
+            :metadata metadata))
+         (decision (evaluate-policy manager request)))
+    (cond
+      ((policy-decision-denied-p decision)
+       (%security-policy-denied
+        execution-context action-key resource
+        (or (policy-decision-reason decision)
+            "Security policy denied the operation.")
+        decision))
+      ((and (policy-decision-approval-required-p decision)
+            (not allow-require-approval-p))
+       (%security-policy-denied
+        execution-context action-key resource
+        (or (policy-decision-reason decision)
+            "Security policy requires approval for the operation.")
+        decision))
+      ((not (or (policy-decision-allowed-p decision)
+                (and allow-require-approval-p
+                     (policy-decision-approval-required-p decision))))
+       (%security-policy-denied
+        execution-context action-key resource
+        (or (policy-decision-reason decision)
+            "Security policy did not allow the operation.")
+        decision))
+      (t decision))))
+
+(defun %positive-real-constraint (decision keys)
+  (loop for key in keys
+        for value = (policy-decision-constraint decision key)
+        when (and (realp value) (plusp value))
+          return value))
+
+(defun %positive-integer-constraint (decision keys)
+  (loop for key in keys
+        for value = (policy-decision-constraint decision key)
+        when (and (integerp value) (plusp value))
+          return value))
+
+(defun %apply-timeout-constraint (decision timeout)
+  (let ((constraint (%positive-real-constraint
+                     decision '(:timeout :timeout-seconds :max-timeout))))
+    (cond
+      ((null constraint) timeout)
+      ((null timeout) constraint)
+      (t (min timeout constraint)))))
+
+(defun %apply-output-constraint (decision max-output-bytes)
+  (let ((constraint (%positive-integer-constraint
+                     decision '(:max-output-bytes :output-limit-bytes))))
+    (cond
+      ((null constraint) max-output-bytes)
+      ((null max-output-bytes) constraint)
+      (t (min max-output-bytes constraint)))))
+
 (defun %active-tool-permission (execution-context operation target)
   (or (tool-execution-context-permission execution-context)
       (%permission-denied execution-context operation target
@@ -109,6 +214,11 @@ signal TOOL-PERMISSION-DENIED when denied."
         (%permission-denied
          execution-context operation path
          (format nil "Path is outside the permitted filesystem ~A roots." mode)))
+      (authorize-tool-operation
+       execution-context operation canonical-target
+       :tool-id (%boundary-tool-id execution-context)
+       :metadata (list :path (namestring canonical-target)
+                       :mode mode))
       (let ((sandbox-policy (tool-execution-context-sandbox-policy execution-context)))
         (when sandbox-policy
           (sandbox-authorize-path sandbox-policy canonical-target mode
@@ -434,8 +544,10 @@ fails closed when no backend can enforce the policy."
               (sandbox-backend (tool-execution-context-sandbox-backend execution-context))
               (effective-timeout (or timeout
                                      (tool-execution-context-timeout execution-context)))
+              (effective-max-output-bytes max-output-bytes)
               (effective-program (namestring true-program))
-              (effective-arguments (copy-list arguments)))
+              (effective-arguments (copy-list arguments))
+              (security-decision nil))
           (when (and effective-timeout
                      (not (and (realp effective-timeout) (plusp effective-timeout))))
             (error 'invalid-tool-pipeline
@@ -460,36 +572,34 @@ fails closed when no backend can enforce the policy."
                 (sandbox-backend-wrap-command
                  sandbox-backend sandbox-policy
                  (namestring true-program) arguments true-directory))))
+          (setf security-decision
+                (authorize-tool-operation
+                 execution-context :process-execute program
+                 :tool-id (%boundary-tool-id execution-context)
+                 :metadata (list :program effective-program
+                                 :directory (namestring true-directory)
+                                 :sandbox-policy sandbox-policy)))
+          (setf effective-timeout
+                (%apply-timeout-constraint security-decision effective-timeout)
+                effective-max-output-bytes
+                (%apply-output-constraint security-decision effective-max-output-bytes))
           (list :program effective-program
                 :arguments effective-arguments
                 :directory true-directory
                 :environment normalized-environment
                 :timeout effective-timeout
-                :max-output-bytes max-output-bytes
-                :permission permission))))))
+                :max-output-bytes effective-max-output-bytes
+                :permission permission
+                :security-decision security-decision))))))
 
-(defun run-tool-process (execution-context program arguments
-                         &key directory environment timeout max-output-bytes)
-  "Run an allowlisted executable with explicit arguments in a permitted directory.
-
-PROGRAM must be an absolute executable path allowed by the active permission's
-PROCESS-EXECUTABLES. ARGUMENTS must be a list of strings; no shell is invoked.
-DIRECTORY is required and must be an allowed PROCESS-WORKING-DIRECTORY.
-ENVIRONMENT is an optional alist of (KEYWORD . STRING); when omitted a minimal
-clean environment containing only LANG=C is used and the parent environment is
-never inherited. Return a <TOOL-PROCESS-RESULT>."
-  (check-type execution-context <tool-execution-context>)
-  (let* ((prepared (prepare-tool-process execution-context program arguments
-                                         :directory directory
-                                         :environment environment
-                                         :timeout timeout
-                                         :max-output-bytes max-output-bytes))
-         (effective-program (getf prepared :program))
-         (effective-arguments (getf prepared :arguments))
-         (true-directory (getf prepared :directory))
-         (normalized-environment (getf prepared :environment))
-         (effective-timeout (getf prepared :timeout))
-         (effective-max-output (getf prepared :max-output-bytes)))
+(defun %execute-prepared-tool-process (execution-context prepared)
+  "Execute an already validated/prepared process invocation and return <TOOL-PROCESS-RESULT>."
+  (let ((effective-program (getf prepared :program))
+        (effective-arguments (getf prepared :arguments))
+        (true-directory (getf prepared :directory))
+        (normalized-environment (getf prepared :environment))
+        (effective-timeout (getf prepared :timeout))
+        (effective-max-output (getf prepared :max-output-bytes)))
     #+sbcl
     (%run-program-sbcl execution-context effective-program
                        effective-arguments true-directory
@@ -518,7 +628,97 @@ never inherited. Return a <TOOL-PROCESS-RESULT>."
       (error (condition)
         (%process-error execution-context
                         (format nil "Failed to execute program ~S: ~A"
-                                program condition))))))
+                                effective-program condition))))))
+
+(defun %local-process-backend-handler (backend request)
+  (declare (ignore backend))
+  (let* ((parameters (execution-request-parameters request))
+         (execution-context (getf parameters :execution-context))
+         (prepared (getf parameters :prepared)))
+    (let ((result (%execute-prepared-tool-process execution-context prepared)))
+      (make-execution-result
+       :execution-id (execution-request-id request)
+       :backend-id :local-process
+       :status :completed
+       :exit-code (tool-process-result-exit-code result)
+       :stdout (tool-process-result-stdout result)
+       :stderr (tool-process-result-stderr result)
+       :stdout-truncated-p (tool-process-result-stdout-truncated-p result)
+       :stderr-truncated-p (tool-process-result-stderr-truncated-p result)
+       :value result))))
+
+(defun make-local-process-execution-backend (&key (id :local-process)
+                                                   (name "Local process execution backend"))
+  "Create the unified execution backend that runs allowlisted child processes."
+  (make-function-execution-backend
+   :id id
+   :name name
+   :operations '(:process)
+   :handler #'%local-process-backend-handler
+   :capabilities (list :operations '(:process)
+                       :isolation-level :l3
+                       :sandbox-aware-p t)
+   :configuration (list :kind :local-process)))
+
+(defun make-local-process-execution-service
+    (&key (name "local-process-execution-service")
+          (security-manager nil)
+          (default-profile (make-default-execution-profile)))
+  "Create a fresh <EXECUTION-SERVICE> with a registered local-process backend."
+  (let ((service (make-execution-service
+                  :name name
+                  :default-profile default-profile
+                  :security-manager security-manager)))
+    (execution-service-register-backend service
+                                        (make-local-process-execution-backend))
+    service))
+
+(defun run-tool-process (execution-context program arguments
+                         &key directory environment timeout max-output-bytes)
+  "Run an allowlisted executable through the unified execution backend protocol.
+
+PROGRAM must be an absolute executable path allowed by the active permission's
+PROCESS-EXECUTABLES. ARGUMENTS must be a list of strings; no shell is invoked.
+DIRECTORY is required and must be an allowed PROCESS-WORKING-DIRECTORY.
+ENVIRONMENT is an optional alist of (KEYWORD . STRING); when omitted a minimal
+clean environment containing only LANG=C is used and the parent environment is
+never inherited. Returns a <TOOL-PROCESS-RESULT> after security policy
+evaluation and execution through the local process backend."
+  (check-type execution-context <tool-execution-context>)
+  (let* ((prepared (prepare-tool-process execution-context program arguments
+                                         :directory directory
+                                         :environment environment
+                                         :timeout timeout
+                                         :max-output-bytes max-output-bytes))
+         (service (or (tool-execution-context-execution-service execution-context)
+                      (make-local-process-execution-service)))
+         (decision (getf prepared :security-decision))
+         (request (make-execution-request
+                   :operation :process
+                   :parameters (list :prepared prepared
+                                     :execution-context execution-context)
+                   :context (tool-execution-context-context execution-context)
+                   :tool-id (%boundary-tool-id execution-context)
+                   :timeout (getf prepared :timeout)
+                   :resource-limits (list :max-output-bytes
+                                          (getf prepared :max-output-bytes))
+                   :metadata (list :security-action :process-execute
+                                   :security-resource program
+                                   :permission (tool-execution-context-permission
+                                                execution-context)
+                                   :sandbox-policy
+                                   (tool-execution-context-sandbox-policy
+                                    execution-context))
+                   :security-decision decision))
+         (result (execute-with-service service request)))
+    (make-instance '<tool-process-result>
+                   :exit-code (or (execution-result-exit-code result) -1)
+                   :stdout (or (execution-result-stdout result) "")
+                   :stderr (or (execution-result-stderr result) "")
+                   :stdout-truncated-p
+                   (execution-result-stdout-truncated-p result)
+                   :stderr-truncated-p
+                   (execution-result-stderr-truncated-p result))))
 
 (defun terminate-tool-process (process)
   "Terminate PROCESS and its descendants when possible (best effort)."
