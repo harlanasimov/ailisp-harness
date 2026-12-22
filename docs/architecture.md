@@ -1,15 +1,16 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M35 architecture modernization foundation, including
-the M29 application service/CLI-control decomposition, the M31 model gateway
-and telemetry instrumentation, the M32 unified execution backend protocol and
-Security Manager, the M33 persistence/checkpoint/recovery/lease foundation, and
-M34 agent runtime and plugin lifecycle completion, and M35 orchestration and
-versioned workflow core decomposition) and the boundaries
-that later milestones must preserve. The design specification series is indexed in
-[RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
-[RFC glossary](rfcs/glossary.md).
+This document describes the current architecture of Lisp Harness: the M0–M25.5
+product foundation plus the M26–M35 architecture modernization foundation,
+including the M29 application service/CLI-control decomposition, M31 model
+gateway and telemetry instrumentation, M32 unified execution backend protocol
+and Security Manager, M33 persistence/checkpoint/recovery/lease foundation, M34
+agent runtime and plugin lifecycle completion, and M35 orchestration and
+versioned workflow core decomposition. The design specification series is
+indexed in [RFCs (English + 中文)](rfcs/README.md), with shared terminology in
+the [RFC glossary](rfcs/glossary.md). The current code audit against the core
+of RFC-0001 through RFC-0006 is in
+[RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
 
 ## Goals
 
@@ -23,7 +24,48 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M25.5)
+## Product positioning and current core scope
+
+The current early-version product is a **personal Agent platform focused on
+session-level chat**:
+
+- **Session is the sole business persistence core.** Durable messages, turns,
+  tool calls/results, trace/state, token usage, compaction events, projections,
+  history management, recovery, fork/export/replay, and fixtures are
+  event-sourced in `lisp-harness/session` with memory/file backends.
+- **Context is an independent runtime capability.** Prompt assembly, workspace
+  instructions, token budgets, context governance/compaction, artifacts,
+  content stores, and context controller/governor seams live in
+  `lisp-harness/context` and the agent runtime. Context consumes session history
+  but is not a second business persistence model.
+- **Deferred to later RFCs:** cross-session memory, long-term project
+  management, and personal knowledge bases (for example RFC-0007 / M36). The
+  M33 persistence layer is optional runtime infrastructure (generic state
+  repositories, checkpoints, outbox/inbox, idempotency, reconciliation, leases,
+  recovery); it does not add another business persistence core.
+
+### RFC-0001–RFC-0006 core audit summary
+
+| RFC | Core status | Implemented core in current code | Partial or deferred areas |
+| --- | --- | --- | --- |
+| RFC-0001 Architecture | **Core implemented** | Small kernel/context/services/typed events/config/introspection, plugins, model gateway, agent/tools, session persistence/replay, security/execution, observability, CLI/control/Emacs | Memory/knowledge layers (M36/RFC-0007), DSL (M37), identity/governance (M39), image lifecycle/deployment/HA (M40), optional relational persistence (plan only) |
+| RFC-0002 Gateway/provider | **Core implemented, partial surface** | Provider-independent message/request/streaming v2 protocol, tool calling, retries/timeouts/cancellation, routing/fallback, capability catalog, middleware, accounting/telemetry, DeepSeek Messages + OpenAI-compatible adapters | Audio/video/document/refusal/structured-JSON block classes, per-request tool-choice control, Anthropic/Gemini adapters, model aliases, dedicated circuit breaker |
+| RFC-0003 Runtime/context | **Core implemented, partial task model** | Agent definitions/instances/runs, event-sourced loop/trace, tools, context governance/compaction, budgets, pause/resume, checkpoints/recovery, handoff/delegation, middleware/scheduler | Full RFC task lifecycle states (`:created :queued :assigned :running :waiting :paused :failed`) and full `<task-result>`; advanced selection; PostgreSQL persistence |
+| RFC-0004 Plugin lifecycle | **Core implemented, ecosystem partial** | Manifest/schema/compatibility/dependencies, explicit resolve/install/dispose/health/migrate/upgrade, transactional replacement, services/effects/scopes/events/config/secret refs, local plugin store/management | External plugin protocol/trust/signing/marketplace, plugin DSL (M37), persisted relational plugin registry |
+| RFC-0005 Orchestration | **Foundational core implemented, advanced strategies partial** | Versioned agent descriptors/registry, task DAG/store, scheduler, message router, handoffs, supervisor/restore, hierarchical budgets, coordinator/cancellation, sequential and versioned DAG workflows, durable projections | Agent groups, unified coordination strategy interface, debate/review, blackboard/shared context, result aggregation/conflict resolution, load/security/budget-aware selection |
+| RFC-0006 Execution/security | **Local core implemented, advanced backends deferred** | Security manager/principals/policies/decisions/approvals, execution profile/request/result/service protocol, function/local-process backends and terminal/browser/computer/worktree facades, filesystem/process/network/secret boundaries, sandbox backends, audit/telemetry | Capability grant/delegation/revocation/expiry model, container/remote-worker/GPU backends, remote protocol/mTLS, image supply-chain/signature management, best-effort network isolation for arbitrary processes |
+
+The full per-capability audit, implementation file references, and known
+limitations are in
+[RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md). This is an
+implementation audit of the current early-version scope, not a claim that every
+clause of every RFC is complete.
+
+## Current scope (M0–M35)
+
+The milestone notes below are the incremental implementation history from M0
+through M35; the product positioning and RFC core audit above are the current
+summary.
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -2299,6 +2341,14 @@ them; event-backed traces are append-only.
 
 ## Session persistence and replay (M5)
 
+Session is the sole business persistence core in the current early-version
+product. M5 introduced snapshot sessions/stores; M8/M9/M22 made the durable
+session event log and projections the primary runtime path (generations,
+journals, checksums, recovery, queries, fork/export/replay, fixtures). Context
+is an independent runtime capability described in the next section, not a
+second business persistence model; M33 persistence services are optional
+runtime infrastructure for recovery/checkpoints/leases.
+
 The `lisp-harness/session` system captures agent state as immutable snapshots
 and persists them behind a pluggable store abstraction. It depends on the agent
 runtime and does not alter the agent loop or provider protocol.
@@ -2441,6 +2491,13 @@ runtime and does not alter the agent loop or provider protocol.
   canonical mismatch/exhaustion conditions when the script diverges.
 
 ## Context governance, prompt assembly, compaction, and artifacts (M10)
+
+Context is an independent runtime capability: it assembles prompts/sections,
+workspace instructions, token budgets, compaction decisions, and artifacts for
+agent runs, consuming session history through explicit runtime seams rather than
+owning business persistence. Durable context-related facts are recorded as
+session events/projections (for example instruction/compaction/artifact
+events).
 
 The `lisp-harness/context` system depends on kernel, tools, LLM, and agent. It
 implements context governance without making the agent runtime depend on it:
@@ -4059,14 +4116,17 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   `/goal`, `/tasks`, `/jobs`, `/subagents`, `/workflow`, and TUI status fields
   for plan/goal/todos/tasks/jobs/subagents/workflows.
 
-Known M23 limits: workflows are sequential (no branching/parallel steps) and
-descriptor files cannot encode Lisp output parsers; orchestration tools are
-medium risk without per-call approval prompts and rely on underlying tool
-policies for risky actions; job schedules are memory-resident and ticked by the
-caller; plan mode/goals are advisory; subagent child sessions use the memory
-backend unless configured; team/role collaboration is represented by
-parent-child managed subagents, task DAG, and parent-visible events rather than
-a separate multi-agent chat bus.
+Known M23 limits (with M35 extensions): the M23 single-factory workflow runner
+is sequential and its descriptor files cannot encode Lisp output parsers (M35
+adds versioned DAG workflows with branching, bounded parallel waves,
+retries/timeouts, timers/signals/approvals, compensation, and durable resume);
+orchestration tools are medium risk without per-call approval prompts and rely
+on underlying tool policies for risky actions; job schedules are
+memory-resident and ticked by the caller; plan mode/goals are advisory; subagent
+child sessions use the memory backend unless configured; team/role
+collaboration is represented by parent-child managed subagents, task DAG,
+in-process M35 message router/coordinator, and parent-visible events rather than
+a distributed multi-agent broker or shared blackboard.
 
 ## Profile, bundle, and plugin management (M24)
 
@@ -4625,36 +4685,42 @@ for provider errors).
 - Context artifact content stores are content-addressed and immutable but have
   no garbage collection, compression, or encryption; artifact payload bytes are
   stored separately from durable `<artifact-event>` references.
-- Agent/provider/tool scheduling is single-threaded except for optional
-  `:parallel-safe` tool batches on SBCL threads. Parallel handlers must be
-  explicitly classified and self-synchronize; their audit events are buffered
-  per worker and logged in call order after join, and the session log is not a
-  general-purpose thread-safe store. Cooperative cancellation tokens are not
-  thread-safe locks and provide no preemption guarantees beyond handler/process
-  polling.
+- Each agent loop is single-threaded except for optional `:parallel-safe` tool
+  batches on SBCL threads; M35 orchestration scheduling and workflow waves may
+  also use in-process platform threads for parallel callbacks. Parallel
+  handlers must be explicitly classified and self-synchronize; their audit
+  events are buffered per worker and logged in call order after join, and the
+  session log is not a general-purpose multi-writer store. Cooperative
+  cancellation tokens are not thread-safe locks and provide no preemption
+  guarantees beyond handler/process polling.
 - Kernel lifecycle operations are single-threaded; no concurrency guarantees.
 - Kernels are not restartable after `:stopped`.
 - Plugin manifests are local trusted files; loading a plugin system executes
   Lisp code through ASDF.
 - Version strings are numeric dotted components; semver pre-release/build
   metadata is not supported.
-- Layered configuration is programmatic/in-memory with schema/effective dumps;
-  M16 adds a safe headless CLI profile file for plugin/provider/session setup,
-  but there is no general kernel/plugin settings loader, environment override
-  resolver, profile discovery, or marketplace/module HMR. Plugin-level config
-  remains validated through plugin initargs/factories.
+- Configuration is validated through the M28 declarative schema registry
+  (domains, defaults, types, normalizers, secret-reference markers, effective
+  dumps) with layered precedence: schema defaults, shipped composition, parent
+  `:extends` chain, current profile, profile-local patches, and CLI `--patch`
+  overlays. Runtime capability `:bundles`/`:disabled-bundles`, safe profile
+  S-expression loading, and secret references are supported while raw secret
+  values are rejected/redacted. There is no marketplace/module HMR, automatic
+  profile discovery, or persistent settings service; plugin-level config is
+  validated through plugin initargs/factories and schema domains.
 - M14 scopes/disposers are in-process, single-threaded lifetimes; transactional
   plugin rollback restores registry/context/scope state and restarts the old
   plugin, but cannot undo arbitrary external side effects or guarantee recovery
   when old-plugin restart itself fails (`:rollback-failed`).
 - Concrete adapters exist for DeepSeek Messages and OpenAI-compatible chat
-  completions only; requests remain single-attempt and model capability
-  catalogs are advisory. Credentials are resolved only through environment or
-  in-memory credential providers (no file/keychain/secret-manager provider or
-  settings loader yet). Resolved secrets are transient in memory and redacted
-  from errors/diagnostics. User-side image/file content blocks are not yet
-  supported by the core message model, and DeepSeek reasoning blocks are not
-  replayed back to the API without provider signatures.
+  completions only (no Anthropic or Gemini adapter); model capability catalogs
+  are advisory and retry/fallback/routing policy lives in the model gateway.
+  Credentials are resolved through environment, profile secret references, or
+  in-memory credential providers, and resolved secrets are transient in memory
+  and redacted from errors/diagnostics. Core content blocks cover text,
+  reasoning, image, file, and tool calls; audio, video, document, refusal, and
+  dedicated structured-JSON blocks are not implemented, and DeepSeek reasoning
+  blocks are not replayed back to the API without provider signatures.
 - Tool handler timeout enforcement is SBCL-specific
   (`sb-ext:with-timeout`); process timeout/cancellation and process-tree cleanup
   use SBCL subprocess APIs. Streaming is cooperative: cancellation is checked at
@@ -4665,26 +4731,31 @@ for provider errors).
   validation, permission declarations, approval hooks, and boundary helpers are
   enforced before tool execution, but path-based checks retain a residual
   TOCTOU window and resource limits are not implemented.
-- Sessions are whole-snapshot captures with no incremental event append,
-  compaction, schema migration beyond a version check, or automatic persistence
-  hook in `run-agent`.
-- File session stores rely on readable Lisp values for metadata and arguments,
-  have no file locking or cross-process concurrency control, and serialize only
-  the currently supported model/tool step types; replayed conditions preserve
-  type name/report text/provider metadata rather than original condition
-  objects.
-- Replay reconstructs conversation and trace state only; it does not re-execute
-  model calls or tool handlers.
+- Legacy `<session>` snapshots remain whole-snapshot captures for compatibility;
+  the modern runtime uses M9/M22 event-backed session handles with incremental
+  appends, generations/journals/checksums, projections, queries/search,
+  fork/export/replay, fixture record/replay, and versioned migration. Session
+  files still rely on readable Lisp values for metadata/arguments and have
+  in-process writer ownership only: there is no cross-process file lock,
+  compression, or SQLite/FTS index.
+- File session stores serialize supported model/tool/extension events and
+  preserve replayed condition type name/report text/provider metadata rather
+  than original condition objects. Replay reconstructs session/projection state
+  without re-executing model calls or tool handlers; uncertain external side
+  effects are recorded/reconciled rather than blindly replayed (M33).
 - Skills remain local property-list `skill.sexp` descriptors with inline or
   bare-filename instruction text; M15 adds layered discovery/catalog/lazy
   loading but no markdown front-matter parser, typed skill parameter schema, or
   automatic filesystem watcher (reload/invalidation is explicit).
-- Workflows remain sequential single-factory runs; M15 adds durable extension
-  events, structured outputs, cancellation/approval boundaries, and resume from
-  the next unfinished step, but not branching/parallel DAG execution, a scripted
-  PTC engine, or automatic scheduling of workflow runs. Approval hooks are
-  synchronous and structured output parsers must return safe serializable data
-  to persist.
+- The legacy single-factory `<workflow>` path remains sequential; M15 adds
+  durable extension events, structured outputs, cancellation/approval
+  boundaries, and resume from the next unfinished step. M35 adds immutable
+  versioned DAG workflows with branch/skip propagation, bounded parallel waves,
+  retries/timeouts, timers/signals/approvals, compensation, and version/hash
+  checks. A scripted PTC engine, advanced coordination strategies/agent groups,
+  result aggregation/conflict resolution, and automatic distributed scheduling
+  remain deferred. Approval hooks are synchronous and structured output parsers
+  must return safe serializable data to persist.
 - Managed subagent runtimes use SBCL threads with cooperative cancellation and
   polling wait; message delivery appends durable log events but the session log
   is not a general-purpose multi-writer store. Manager handle/job-schedule maps
@@ -4812,8 +4883,10 @@ for provider errors).
   workflow depends on network Quicklisp setup.
 - M23 orchestration product surfaces are additive: orchestration tools are
   registered by default and filterable with `:enabled-tools`/`:disabled-tools`;
-  workflows are sequential and workflow descriptors cannot encode custom Lisp
-  parsers; job schedules are in-memory/caller-ticked; goals and plan mode are
+  the M23 single-factory workflow runner is sequential and its `workflow.sexp`
+  descriptors cannot encode custom Lisp output parsers (M35 adds versioned DAG
+  workflows with branching/parallel waves/approvals/timers/signals and durable
+  resume); job schedules are in-memory/caller-ticked; goals and plan mode are
   advisory; child subagent sessions are memory-backed by default; descriptor
   workflow runs require explicit provider/model (tools/CLI inherit them from
   the active agent/profile); orchestration tool completions emit bounded
@@ -4848,3 +4921,10 @@ for provider errors).
   the bounded in-memory ring; clients that fall behind must still resync from a
   snapshot, and terminal rendering is line/SSE-agnostic text with no rich
   markdown or image rendering.
+- Current early-version scope intentionally excludes cross-session memory,
+  long-term project management, and personal knowledge bases; Memory & Knowledge
+  is planned for RFC-0007 / M36. RFC-0001–RFC-0006 core gaps and deferred
+  advanced features (provider/content-block coverage, advanced orchestration
+  patterns, capability delegation, container/remote execution backends, and
+  relational persistence) are catalogued in
+  [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).

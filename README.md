@@ -23,6 +23,19 @@ orchestration modules with hierarchical budgets, durable supervision, handoffs,
 task scheduling, and versioned DAG workflows). See [Roadmap](docs/roadmap.md)
 and [Release notes](docs/release-notes.md) for details.
 
+## Product scope
+
+This is an early-version personal Agent platform focused on session-level chat.
+Context is an independent runtime capability, while Session is the sole business
+persistence core: durable messages, turns, tool calls, trace/history, recovery,
+projections, fork/export/replay, and fixtures. Cross-session memory, long-term
+project management, and personal knowledge bases are intentionally deferred to
+later RFCs (for example RFC-0007 / M36).
+
+The core capabilities of RFC-0001 through RFC-0006 are implemented with
+documented partial and deferred areas; see
+[RFC-0001–RFC-0006 core status](docs/rfc-0001-0006-core-status.md).
+
 ## Highlights
 
 - **Lisp-native runtime:** CLOS, generic functions, conditions/restarts, macros,
@@ -36,7 +49,9 @@ and [Release notes](docs/release-notes.md) for details.
   middleware, token/cost accounting, and correlation-aware telemetry.
 - **Agent runtime:** event-sourced conversations/traces, bounded model/tool
   loops, context governance and compaction, subagents, skills, tasks/plans,
-  background jobs, and durable sequential workflows.
+  background jobs, durable sequential workflows, and versioned DAG workflows
+  with branching, parallel waves, retries, approvals, timers, signals, and
+  compensation.
 - **Guarded tools and execution:** built-in filesystem/search/shell/web tools,
   permissions, approvals, fail-closed sandbox policy, MCP/LSP integrations,
   optional multimodal attachments, persistent terminal/PTY, sandboxed
@@ -263,6 +278,7 @@ lisp-harness/
 | --- | --- |
 | [User guide (中文)](docs/user-guide.md) | CLI, profile reference, Lisp API, workflows, limits |
 | [Architecture](docs/architecture.md) | Implemented architecture and subsystem details |
+| [RFC-0001–RFC-0006 core status](docs/rfc-0001-0006-core-status.md) | Current code audit: implemented core, partial and deferred RFC areas |
 | [Persistence backends](docs/persistence-backends.md) | Optional SQLite/PostgreSQL storage plan |
 | [Architecture decisions](docs/architecture-decisions.md) | Design rationale and trade-offs |
 | [Acceptance guide](docs/acceptance.md) | Automated/manual acceptance, MCP health, live acceptance |
@@ -288,9 +304,20 @@ lisp-harness/
 - MCP HTTP server-initiated callbacks are unsupported/fail closed; notifications
   are read/ping-poll only; OAuth is configured-token/environment only; LSP is
   stdio/UTF-16 with no push diagnostics or workspace file create/rename/delete.
-- Workflows are sequential; background jobs/plan/goal state have in-memory or
-  advisory limits; managed subagents provide async waits but rely on the
-  configured session backend.
+- The legacy single-factory workflow API remains sequential; M35 adds
+  versioned DAG workflows (branching, bounded parallel waves, retries, timers,
+  signals, approvals, compensation), while agent groups/coordination strategies,
+  result aggregation, and cross-process scheduling remain deferred. Background
+  jobs/plan/goal state have in-memory or advisory limits; managed subagents
+  provide async waits but rely on the configured session backend.
+- This early version focuses on session-level chat: cross-session memory,
+  long-term project management, and personal knowledge bases are not implemented
+  (planned for RFC-0007 / M36). RFC-0001–RFC-0006 core paths are implemented
+  with partial/deferred areas such as audio/video content blocks,
+  Anthropic/Gemini adapters, advanced multi-agent collaboration patterns,
+  capability delegation, container/remote-worker backends, and relational
+  persistence; see the
+  [RFC core status](docs/rfc-0001-0006-core-status.md).
 - Local auth is a single-user bearer token; there is no TLS, multi-user
   authorization, or Web Remote API (ACP/SDK adapters are local stdio only).
 - Live acceptance is opt-in, needs user credentials and a user-configured

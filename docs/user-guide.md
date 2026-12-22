@@ -4,6 +4,28 @@
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
+## 产品定位与当前范围
+
+当前早期版本是**面向会话级别聊天的个人 Agent 平台**：
+
+- **Session 是唯一的持久化业务核心**：消息、轮次、工具调用/结果、Trace/状态、token 用量、压缩事件、历史投影、恢复、fork/导出/回放以及 fixture 都以事件溯源方式存放在 `lisp-harness/session` 的持久化会话中（默认内存/文件 backend）。
+- **Context 是独立的运行时能力**：Prompt 组装、工作区指令、token 预算、上下文治理/压缩、artifact/内容存储以及 context controller/governor 接缝位于 `lisp-harness/context` 与 agent runtime，它消费会话历史，但不是第二套持久化业务模型。
+- **当前重点**：先把会话、消息、恢复和历史管理做好。
+- **后续版本再引入**：跨会话记忆、长期项目管理和个人知识库暂不实现，计划由 RFC-0007 / M36 的 Memory & Knowledge 能力逐步引入；M33 的持久化基础设施（状态仓库、检查点、outbox/inbox、幂等、对账、lease、恢复）是可选运行时支撑，不是新的业务持久化核心。
+
+RFC-0001 至 RFC-0006 的核心能力核查结论（已实现 / 部分实现 / 暂缓）：
+
+| RFC | 核心状态 | 当前已实现核心 | 部分或暂缓项 |
+| --- | --- | --- | --- |
+| RFC-0001 架构 | 核心已实现 | 小内核/Context/服务/类型化事件/配置/内省、插件、模型网关、Agent/工具、会话持久化与回放、安全/执行、可观测性、CLI/控制/Emacs | Memory/Knowledge（M36/RFC-0007）、DSL（M37）、身份治理（M39）、镜像生命周期/部署/HA（M40）、可选关系型持久化（仅设计计划） |
+| RFC-0002 网关/Provider | 核心已实现，接口面部分完成 | 与 Provider 无关的消息/请求/流式 v2 协议、工具调用、重试/超时/取消、路由/回退、能力目录、中间件、用量/费用与遥测，DeepSeek Messages + OpenAI-compatible 适配器 | 音频/视频/文档/拒答/结构化 JSON 内容块、逐请求 tool-choice 控制、Anthropic/Gemini 适配器、模型别名、独立熔断器 |
+| RFC-0003 运行时/Context | 核心已实现，任务模型简化 | Agent 定义/实例/运行、事件溯源循环/Trace、工具、上下文治理/压缩、预算、暂停/恢复、检查点/恢复、handoff/委派、中间件/调度器 | 完整 RFC 任务生命周期状态（`:created :queued :assigned :running :waiting :paused :failed`）与完整 `<task-result>`、高级选择策略、PostgreSQL 持久化 |
+| RFC-0004 插件生命周期 | 核心已实现，生态部分完成 | 清单/schema/兼容性/依赖、显式 resolve/install/dispose/health/migrate/upgrade、事务替换、服务/Effect/Scope/事件/配置/secret 引用、本地插件仓库与管理 | 外部插件协议/信任/签名/市场、插件 DSL（M37）、持久化关系型插件注册表 |
+| RFC-0005 编排 | 基础核心已实现，高级策略部分完成 | 版本化 Agent descriptor/注册表、任务 DAG/存储、调度器、消息 router、handoff、supervisor/恢复、层级预算、coordinator/递归取消、顺序与版本化 DAG 工作流、持久化投影 | Agent group、统一协作策略接口、debate/review、blackboard/共享上下文、结果聚合/冲突解决、按负载/安全策略/预算的高级选择 |
+| RFC-0006 执行/安全 | 本地核心已实现，高级后端暂缓 | 安全管理器/主体/策略/决策/审批、执行 profile/请求/结果/服务协议、function/local-process 后端及 terminal/browser/computer/worktree 门面、文件系统/进程/网络/secret 边界、OS 沙箱后端、审计/遥测 | 细粒度能力授予/委派/撤销/过期模型、容器/远程 worker/GPU 后端、远程协议/mTLS、镜像供应链/签名、通用子进程网络隔离（尽力而为） |
+
+完整逐项核查、代码位置和已知限制见 [RFC-0001–RFC-0006 核心状态](rfc-0001-0006-core-status.md)。该结论是对当前早期版本代码的核查，不代表每份 RFC 的全部条款均已完成。
+
 ## 1. 快速开始
 
 ### 1.1 查看 CLI 帮助和版本
@@ -105,6 +127,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排（M23 产品化） | Skill 分层目录和懒加载（runtime 默认注入 catalog、`/skill`/`skills` CLI 重载）、任务 DAG（`task_*` 工具 + CAS/依赖）、todo/plan 模式/goal、后台 job 模板与 `job_run_due`、顺序 workflow（`workflow.sexp` 文件/工具/CLI/取消恢复）、managed subagent（spawn/fork/wait/message/cancel/interrupt、容量/深度限制、持久化子会话）、持久化投影与 TUI/控制协议展示 |
+| 编排内核与工作流（M35） | 线程安全层级预算（turn/tool-call/token + deadline 继承）、不可变版本化 agent descriptor/注册表、类型化编排消息与发布订阅 router、handoff/委派深度链与持久化投影、优先级/FIFO 有界并发调度器、durable supervisor/restore/递归取消、coordinator 统一编排；版本化 DAG 工作流（`:agent`/`:handler`/`:timer`/`:signal`/`:approval` 活动、分支/跳过传播、可选并行波次、重试/超时、定时器/信号/审批、逆序补偿、版本/hash 校验与恢复） |
 | 高级执行（M25.3） | 持久 PTY/pipe terminal（`terminal_open/send/read/close/list`，运行时级会话、有界缓冲/输出、超时/取消、审批/沙箱/审计、runtime-close 清理）；外部 `run_code` 语言边界（默认发现 shell/lisp/python3/node 或 profile 配置语言，临时脚本写到 workspace 后清理、exec 外部进程、绝不在主 Lisp 镜像 eval、源/输出/超时边界、显式 argv）；`browser`/`computer` adapter 协议（默认 disabled/fail-closed，可注入 function adapter；HTTP(S) URL/网络策略校验、审批/审计）；git worktree `worktree_create/enter/exit/list/remove`（per-agent 活跃 worktree，后续文件/搜索/bash/terminal/run_code 自动切换 workspace，symlink/越界拒绝，高风险管理审批） |
 | 高级 MCP/LSP（M25.4） | MCP prompt templates（`prompts/list`/`prompts/get` + `LIST_PROMPTS`/`GET_PROMPT` 工具）、资源订阅与通知（`SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/`POLL_NOTIFICATIONS`，有界通知队列/ping poll）、elicitation（stdio 服务端请求，经标准 question hook 或处理器接受，扁平基础 schema，否则 decline）、sampling（显式 opt-in 的 provider/处理器，有界文本请求，绝不让服务端调用 harness 工具）、MCP roots（配置根目录 + `roots/list`/变更通知）、HTTP OAuth/bearer 授权（仅环境变量引用，client-credentials/refresh-token，缓存 token/401 重试/脱敏）；LSP 文档同步（didOpen/didChange/didClose）与 9 个编辑工具（`lsp_open_document`/`lsp_change_document`/`lsp_close_document`/`lsp_format`/`lsp_apply_format`/`lsp_rename`/`lsp_apply_rename`/`lsp_code_actions`/`lsp_apply_code_action`），UTF-16 位置/版本/重叠校验、拒绝文件创建/重命名/删除操作、写入路径授权和审批；服务端 `workspace/applyEdit` 默认拒绝。 |
 | 生态扩展（M25.5） | Provider 能力目录增强（新增 streaming-v2/system-prompt/temperature/max-tokens/tool-choice/parallel-tool-calls 能力标志、feature 查询、`provider-capability-catalog`，runtime report/CLI `model` 展示）；模型路由/回退（`<model-route-target>`/`<routing-provider>`、profile `:model-routes`、有序目标/模型覆盖/`:requires` 能力筛选/`:fallback-on`、complete/stream/stream-v2 建流回退、尝试记录与脱敏诊断）；单用户远程控制客户端（stream/socket `<control-client>`、typed remote/transport error、CLI `serve socket` 与 `remote` 命令）；OTLP traces/metrics 与 `session-telemetry-summary`（`export otlp --signal logs|traces|metrics`）。 |
@@ -601,7 +624,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
     (lisp-harness.session:session-handle-close handle)))
 ```
 
-可用的会话能力包括：`session-handle-append-event(s)`、`session-handle-flush`、`session-handle-checkpoint`、`session-handle-materialize`、`session-handle-read-events`、`session-handle-fork`、`session-handle-search`、`session-handle-projection`、`session-log-recover`、`session-log-model-messages`、`session-log-project-trace`、session fixtures 录制/回放。M9 文件 backend 使用不可变 generation + journal、校验和、torn-tail 恢复和 v1→v2 迁移。
+可用的会话能力包括：`session-handle-append-event(s)`、`session-handle-flush`、`session-handle-checkpoint`、`session-handle-materialize`、`session-handle-read-events`、`session-handle-fork`、`session-handle-search`、`session-handle-projection`、`session-log-recover`、`session-log-model-messages`、`session-log-project-trace`、session fixtures 录制/回放。M9 文件 backend 使用不可变 generation + journal、校验和、torn-tail 恢复和 v1→v2 迁移。会话是当前唯一的持久化业务核心；Context 作为独立运行时能力通过会话事件投影获取历史，而不是另建持久化业务数据模型。
 
 ### 5.4 Skill、任务、Workflow、Subagent
 
@@ -611,7 +634,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 - **Skills**：`make-skill`、`make-skill-registry`、`select-skill(s)`、`render-skill-prompt`、`load-skill-file`、`load-skill-registry`；M15 增加 `make-skill-layer`/`make-skill-catalog` 分层目录、作用域和懒加载 `:skill` 工具。`skill.sexp` 使用属性列表（如 `:id :name :description :instructions`/`:instructions-file :keywords :metadata`），并能发现目录中的 `skill.sexp`。
 - **任务/计划**：`task-store-create`/`task-store-update`/`task-store-query`、`task-projection`、task 工具（`:task_create`、`:task_update`、`:task_query`）；`:todo_write`、plan mode、goal；job 管理器和 `:job_list`/`:job_status`/`:job_run`。
-- **Workflow**：`make-workflow-step`、`make-workflow`、`make-workflow-registry`、`run-workflow`；步骤模板支持 `{{input}}`、`{{previous}}`、`{{step:ID}}`；可传入 `:event-log` 持久化运行，支持 `:cancellation-token`、`:approval-hook`、`:output-parser` 和 `resume-workflow`（按持久化投影从下一个未完成步骤恢复）。
+- **Workflow**：`make-workflow-step`、`make-workflow`、`make-workflow-registry`、`run-workflow`；步骤模板支持 `{{input}}`、`{{previous}}`、`{{step:ID}}`；可传入 `:event-log` 持久化运行，支持 `:cancellation-token`、`:approval-hook`、`:output-parser` 和 `resume-workflow`（按持久化投影从下一个未完成步骤恢复）。M35 新增版本化 DAG 工作流：`make-workflow-activity`、`make-workflow-version`、`make-workflow-version-registry`、`run-workflow-version`、`resume-workflow-version`、`workflow-version-decide`、`workflow-version-signal`，支持分支/并行波次/重试/超时/审批/定时器/信号/补偿。细节见 [architecture.md](./architecture.md) 的 M35 章节与 [RFC 核心状态](rfc-0001-0006-core-status.md)。
 - **Subagent**：`make-subagent`、`run-subagent`、`run-subagent-tasks`（独立子 context、turn/tool 预算、fork 历史）；M15 增加 managed subagent provider、异步句柄、消息/中断/等待/取消和持久化子会话。
 - **M23 产品化入口**：`<orchestration-runtime>`/`make-orchestration-runtime` 将 catalog、workflow registry、subagent manager 和 runtime tool registry/executor 绑定到会话；`orchestration-tool-definitions`/`orchestration-register-tools` 注册模型工具；`orchestration-session-state` 创建持久化任务/任务管理器；`load-workflow-file`/`load-workflow-registry`/`workflow-from-descriptor` 安全读取 `workflow.sexp`（键 `:id :description :steps :metadata :max-turns`，step 键 `:id :description :prompt :skill-id :max-turns :metadata`）；`run-orchestration-workflow`/`resume-orchestration-workflow`/`orchestration-workflow-result-summary` 执行/恢复并输出结构化摘要；`project-orchestration-state` 汇总 todos/plan/goal/tasks/jobs/workflow-runs/subagents/skill-catalog。
 
@@ -969,7 +992,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M35 完成时）：`check.sh` 通过，零编译警告，8647 FiveAM checks（8645 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.m32` 250 checks、`:lisp-harness.m33` 337 checks、`:lisp-harness.m34` 203 checks、`:lisp-harness.m35` 339 checks、`:lisp-harness.architecture` 445 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、56 relative links），benchmark、覆盖率门禁（66.7%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M35 完成时）：`check.sh` 通过，零编译警告，8647 FiveAM checks（8645 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks、`:lisp-harness.m31` 272 checks、`:lisp-harness.m32` 250 checks、`:lisp-harness.m33` 337 checks、`:lisp-harness.m34` 203 checks、`:lisp-harness.m35` 339 checks、`:lisp-harness.architecture` 445 checks），6 个 Emacs ERT 测试，文档一致性检查（16 headings、11 code blocks、62 relative links），benchmark、覆盖率门禁（66.7%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 应用服务层与控制/CLI 拆分（M29）
 
@@ -1079,13 +1102,13 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 5. **会话并发限制**：文件 backend 有 generation/journal/校验和/恢复，但 writer 所有权仅限单 Lisp 进程内，没有跨进程文件锁、压缩或 SQLite/FTS；搜索是线性扫描、无索引、不支持跨会话搜索。
 6. **控制协议限制**：事件、运行、审批、问题状态在 host 进程内存中，host 重启后不恢复；事件环溢出需要 snapshot/resync；本地 token 认证，无 TLS/多用户授权；TCP 仅 loopback；Emacs buffer 无实时推送。
 7. **工具与沙箱限制**：in-process handler 拥有宿主 Lisp 权限，边界辅助函数需显式使用；OS 沙箱只包裹子进程且为 best-effort（macOS seatbelt/Linux bwrap/Landlock，Windows 后端不可用则 fail-closed）；无 CPU/内存/fd 资源限制；超时/取消为协作式。
-8. **编排限制**：Workflow 顺序执行、不分支/不并行；approval hook 同步；计划/goal 为同会话建议性状态；job 调度为内存态、由调用方 tick 执行，重启不自动恢复；skills 是 `skill.sexp` 属性列表，不支持 Markdown front-matter/参数 schema。
+8. **编排限制**：旧的单工厂 `<workflow>` 顺序执行；M35 已提供版本化 DAG 工作流（分支、受限并行波次、重试/超时、定时器/信号/审批、补偿与持久化恢复），但 agent group、统一协作策略接口、debate/review、blackboard/共享上下文、结果聚合/冲突解决及跨进程调度仍暂缓；approval hook 同步；计划/goal 为同会话建议性状态；job 调度为内存态、由调用方 tick 执行，重启不自动恢复；skills 是 `skill.sexp` 属性列表，不支持 Markdown front-matter/参数 schema。
 9. **MCP/LSP 限制**：MCP 的 HTTP 服务端发起回调（elicitation/sampling/roots）不支持并 fail-closed；通知只在处理响应或显式 ping-poll 时捕获（无后台推送）；OAuth 仅支持配置的 token endpoint + 环境变量密钥（无浏览器 authorization-code/PKCE、metadata discovery 或持久 token 存储）；sampling 需显式处理器/provider 且仅文本；elicitation 仅扁平基础 schema 且无 question hook/处理器时 decline。LSP 仍仅 stdio/UTF-16，不实现 push 诊断/completion 或 workspace 文件 create/rename/delete 操作；服务端 `workspace/applyEdit` 需要显式授权 handler；高 risk apply 工具 handler 校验失败表现为 `tool-outcome-unknown`。
 10. **观测/发布限制**：OTLP 仅同步 HTTP JSON（日志/traces/metrics，无 protobuf/gRPC/重试队列；session-log traces/metrics 为会话事件确定性推导；M31 的 collector span/metric/log 通过可选 `<otlp-telemetry-exporter>` 同步导出，collector 缓冲有界且 flush 不清空）；覆盖率是 `sb-cover` 聚合行覆盖率；可复现归档优先依赖 GNU tar（`bsdtar` 为尽力回退）；独立可执行文件平台相关且未签名；已提供 `.github/workflows/check.yml` 镜像 `scripts/check.sh`（需联网安装 Quicklisp/FiveAM，尚未在托管 runner 验证）。
 11. **产品化验收与基准限制**：默认验收套件是离线确定性检查，使用本地模拟 HTTP provider/MCP server，不调用真实 LLM 或行情服务；真实量化分析的数据正确性取决于用户配置的 MCP/搜索工具与凭据，仓库不内置行情源或浏览器引擎。`scripts/check-live-acceptance.sh` 提供显式 opt-in（`LISP_HARNESS_LIVE_E2E=1`）的真实 provider + 用户行情 MCP 模板，会打印 token/费用警告且缺少 gate 时 skip；`scripts/check-market-mcp.sh` 只做本地 MCP 健康检查和可选单次受控工具探测，启动的 MCP server 可能自行访问网络/消耗配额，仓库不捆绑真实行情服务或 vendor API 适配实现，wrapper 示例需用户自行安装并配置真实 MCP server；模板的 `:DEFAULT-MAX-TOKENS 512` 和 `--max-turns 4` 只是成本上限，不等于实际账单；可选的价格参数只按用户输入价格和会话 token 在本地估算费用，不查询账单、不保证与实际发票一致；MCP 凭据不能写入 profile，需要用户自己的环境/钥匙串 wrapper。`scripts/bench.sh` 只记录 informational 耗时并断言 digest/结构不变量，没有历史基线数据库、内存/分配基准或延迟 SLO；Benchmark 的 agent loop 使用进程内 fake provider，测量的是 harness 开销而不是网络/provider 延迟。
 12. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；`--attach`/`@path` 仍只支持有界 UTF-8 文本（多模态图片/二进制由 M25.2 的 `--image`/`--file` 提供），`@path` 按空白分词，附件相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不做 PDF 文本抽取或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
 13. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。
-14. **M23 编排限制**：编排工具默认注册且多数为 medium risk，但本身不触发额外审批（底层文件/shell/web 工具仍走各自权限/审批/沙箱）；workflow 顺序执行、无分支/并行，`workflow.sexp` 描述文件不能携带自定义 Lisp output parser（需 `runtime-register-workflow` 程序化注册），且 descriptor/CLI 运行需显式 provider/model（工具/CLI 从当前 agent/profile 继承）；job schedule 为内存态、需 `job_run_due` 或调用方 tick，重启不恢复；plan 模式/goal 为同会话建议性状态；subagent 子会话默认内存 backend，需 `:subagent-session-directory` 才落盘；团队/角色协作限于 parent-child subagent + task DAG + 父会话事件，没有独立多 agent 聊天总线；skill catalog 为空时不会注入提示。
+14. **M23 编排限制**：编排工具默认注册且多数为 medium risk，但本身不触发额外审批（底层文件/shell/web 工具仍走各自权限/审批/沙箱）；M23 单工厂 workflow 顺序执行，M35 另有版本化 DAG 工作流支持分支/并行/补偿等，但 `workflow.sexp` 描述文件仍不能携带自定义 Lisp output parser（需 `runtime-register-workflow` 或版本化工作流 API 程序化注册）；descriptor/CLI 运行需显式 provider/model（工具/CLI 从当前 agent/profile 继承）；job schedule 为内存态、需 `job_run_due` 或调用方 tick，重启不恢复；plan 模式/goal 为同会话建议性状态；subagent 子会话默认内存 backend，需 `:subagent-session-directory` 才落盘；团队/角色协作限于 parent-child subagent + task DAG + M35 进程内 message router/coordinator + 父会话事件，无分布式 broker；skill catalog 为空时不会注入提示。
 15. **M24 Profile/插件限制**：本地插件仓库为复制/清单模式，无包管理器、marketplace、下载签名校验或自动 watched reload；`plugin why/doctor` 的 ASDF/factory 检查依赖当前 Lisp image 已加载的系统和包；事务性 reload/restart 不能撤销任意插件副作用；profile 仅 `:context`/`:web` 深度合并，其余键覆盖，patch 不允许控制键；MCP/LSP reload 会整体重建 manager，未实现旧 prompt instruction section 退役；`--patch` 的相对路径相对 cwd，profile 内 `:extends`/`:patches` 相对 profile 文件目录；CI workflow 依赖网络 Quicklisp 且未在本次本地会话用托管 runner 实际运行。
 16. **M25.1 外部协议限制**：`serve acp`/`serve sdk` 仅为本地 stdio 适配器并信任启动进程边界（内部使用 host token 调控制协议）；可选 Web Remote API（HTTP/WebSocket/SSE）尚未实现。ACP 仅支持文本 prompt 和工具审批权限桥：拒绝非空 `mcpServers`（MCP 走 profile/runtime 配置），不映射交互问题（自动返回不支持提示），`session/new` 的 `cwd` 仅记录不改变 profile workspace；不支持图片/resource link 内容块。SDK 端点无 HTTP/TLS 与额外外部鉴权。ACP prompt 在 SBCL 下使用线程异步执行并串行化 stdout 写入；非线程实现退化为同步。
 17. **M25.2 多模态附件限制**：附件是有界本地 base64/文件载荷：默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量（profile 可配），图片仅嗅探 PNG/JPEG/GIF/WebP（不支持 SVG/OCR/视觉分析），除 `attachment-store-clear` 外无淘汰机制；附件字节还会以 base64 `:data` 写入内容块与 session snapshot（约 4/3 膨胀并与文件 store 重复）；`read_image` 返回元数据/locator 而非模型可见 image block；CLI `--image`/`--file` 作用于 `run` 或 `chat` 的下一条 prompt（`--attach` 仍为纯文本且限制不变），chat 中途没有单独添加图片的 slash 命令；ACP prompt 仍仅支持文本；控制协议 `:agent/prompt :content-blocks` 的内联 base64 受 wire 字符串长度上限约束。
@@ -1103,9 +1126,12 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 
 24. **M35 编排/工作流限制**：编排 runtime 注册表、历史、消息 router、活跃调度工作线程及内存任务/事件状态默认是进程内状态（持久化依赖调用方提供的 session log/handle 扩展事件），没有分布式调度、编排级跨进程 lease 或外部消息 broker；并行调度/工作流波次在平台支持线程时使用进程内线程，否则顺序执行，结果按定义/就绪顺序收集，但并行回调的完成/事件顺序不做全局同步；预算只统计显式扣除的编排资源（`:turns`/`:tool-calls`/`:tokens`），不是实际 provider token 账单；workflow version/activity hash 覆盖规范化结构定义及 callable 是否存在，不覆盖函数体；补偿、条件、handler、重试谓词、审批 hook 均为受信任进程内 Lisp 回调；handoff/supervisor 状态仅在提供 log/handle 时持久化，restore 时之前 running 的子任务会视为 cancelled，审批/信号事件采用 append-only 且以最新决策/载荷为准。
 
+25. **早期产品范围与 RFC 核心缺口**：当前定位为会话级别的个人 Agent 平台，Session 是唯一持久化业务核心，Context 是独立运行时能力；跨会话记忆、长期项目管理、个人知识库未实现（计划由 RFC-0007 / M36 引入）。RFC-0001–RFC-0006 的核心路径已实现，但完整核查中列出的部分实现/暂缓项（音频/视频/文档等内容块、Anthropic/Gemini 适配器、完整任务生命周期、外部插件协议/签名/市场、agent group/高级协作策略、能力授予/委派/撤销、容器/远程 worker/GPU 后端、可选 SQLite/PostgreSQL 持久化）仍不可用。完整逐项状态见 [RFC-0001–RFC-0006 核心状态](rfc-0001-0006-core-status.md)。
+
 ## 10. 相关文档
 
 - [README.md](../README.md)
+- [RFC-0001–RFC-0006 核心状态核查](./rfc-0001-0006-core-status.md)
 - [用户验收指南（E2E 清单与场景矩阵）](./acceptance.md)
 - [性能与稳定性基线](./performance.md)
 - [架构说明](./architecture.md)

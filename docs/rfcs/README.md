@@ -6,6 +6,8 @@ Each RFC is available in English (`.md`) and Simplified Chinese (`.zh.md`). Tech
 
 See the [RFC Glossary](./glossary.md) for the canonical bilingual terminology used across the 18 RFCs (English term, 中文术语, definition, and primary RFC references).
 
+For the current code audit of the core capabilities in RFC-0001 through RFC-0006, see [RFC-0001–RFC-0006 Core Implementation Status](../rfc-0001-0006-core-status.md). The audit distinguishes implemented core paths from partial and explicitly deferred features for the early session-centric product scope.
+
 | RFC | English | 中文 | Topic |
 | --- | --- | --- | --- |
 | RFC-0001 | [English](./RFC-0001-lisp-harness-architecture.md) | [中文](./RFC-0001-lisp-harness-architecture.zh.md) | Lisp Harness architecture and runtime specification |

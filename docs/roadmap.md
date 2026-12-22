@@ -3,6 +3,17 @@
 The roadmap is organized into milestones. Each milestone is bounded so it can
 be planned, implemented, tested, and reviewed independently.
 
+## Current product scope
+
+The current early-version product is a personal Agent platform focused on
+session-level chat: **Session is the sole business persistence core** and
+**Context is an independent runtime capability**. The current focus is sessions,
+messages, recovery, and history management. Cross-session memory, long-term
+project management, and personal knowledge bases are deliberately deferred to
+later RFCs such as RFC-0007 / M36 (Memory & Knowledge). The current code audit
+of RFC-0001–RFC-0006 core capabilities is in
+[RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
+
 ## M0 — Engineering bootstrap (complete)
 
 - Project structure, ASDF systems, package layout, Git repository.
@@ -2266,6 +2277,15 @@ and data/execution recovery is verifiable without breaking single-node usage.
 
 ## Out of scope for now
 
+- Cross-session memory, long-term project management, and personal knowledge
+  bases until M36 / RFC-0007 Memory & Knowledge; the early version stays focused
+  on session-level chat and keeps Session as the sole business persistence core.
+- Advanced RFC-0001–RFC-0006 surface not yet implemented (for example audio/
+  video/document content blocks, Anthropic/Gemini adapters, full task lifecycle
+  states, agent groups/advanced coordination strategies, capability delegation,
+  container/remote-worker/GPU execution backends, and mandatory SQLite/
+  PostgreSQL persistence); see
+  [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
 - Web UI and Desktop UI (terminal/TUI and protocol adapters come first;
   workbench read models are scheduled in M38).
 - Multi-user server deployment until identity/governance and ops foundations
