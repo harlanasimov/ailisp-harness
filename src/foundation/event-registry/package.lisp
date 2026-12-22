@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error)
-  (:documentation "Declarative session-event descriptors, versioning/upcasting, and consumer handler registry.")
+  (:documentation "Shared event envelope, versioned descriptors, upcasters/codecs, and consumer handler registry.")
   (:export
    ;; Conditions
    #:event-registry-error
@@ -14,6 +14,25 @@
    #:invalid-event-version-type
    #:invalid-event-version-value
    #:invalid-event-version-current
+   #:duplicate-event-type
+   #:duplicate-event-type-existing-version
+   #:duplicate-event-upcaster
+   #:duplicate-event-upcaster-from-version
+   #:event-version-conflict
+   #:event-version-conflict-version
+   #:event-version-conflict-current-version
+   #:invalid-event-envelope
+   ;; Event envelope
+   #:event-envelope
+   #:make-event-envelope
+   #:event-envelope-id
+   #:event-envelope-type
+   #:event-envelope-version
+   #:event-envelope-payload
+   #:event-envelope-metadata
+   #:event-envelope-correlation-id
+   #:event-envelope-causation-id
+   #:event-envelope-occurred-at
    ;; Descriptors and handlers
    #:event-descriptor
    #:event-descriptor-type
@@ -46,8 +65,11 @@
    #:event-registry-handler-count
    #:event-registry-handlers-for-kind
    ;; Codec and handler dispatch
+   #:upcast-event-payload
    #:encode-event-payload
    #:decode-event-payload
+   #:encode-event-envelope
+   #:decode-event-envelope
    #:dispatch-event-handlers
    #:call-event-handler
    #:event-registry-dump))

@@ -952,12 +952,16 @@ Load order inside `ailh-platform` is serial:
 
 Load order inside `ailh-event-registry` is serial:
 
-1. `package.lisp` — exports descriptor/handler classes, conditions, registry,
-   codec, upcasting, and dispatch APIs.
-2. `conditions.lisp` — registry, unknown-type, and invalid-version conditions.
-3. `registry.lisp` — `event-descriptor`, `event-handler`, `event-registry`,
+1. `package.lisp` — exports event-envelope/descriptor/handler classes,
+   conditions, registry, codec, upcasting, and dispatch APIs.
+2. `conditions.lisp` — registry, unknown-type, invalid-version, duplicate
+   registration, version-conflict, and invalid-envelope conditions.
+3. `envelope.lisp` — domain-neutral `event-envelope` value object,
+   validation, metadata checks, and constructor.
+4. `registry.lisp` — `event-descriptor`, `event-handler`, `event-registry`,
    descriptor/upcaster/handler registration, versioned encode/decode with
-   upcasting, priority/fallback dispatch, and deterministic introspection.
+   upcasting, envelope codecs, priority/fallback dispatch, and deterministic
+   introspection.
 
 Load order inside `ailh-config` is serial:
 
@@ -1320,7 +1324,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions, error-policy restarts |
-| `ailh-event-registry` | Event descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
+| `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
 | `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |

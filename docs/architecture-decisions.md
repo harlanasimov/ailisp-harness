@@ -4281,3 +4281,47 @@ code moves, otherwise new modules can recreate the same coupling.
   removed by the roadmap tasks rather than as precedent for new code.
 - R0-01 changes documentation only; no runtime behavior or compatibility
   surface changes.
+
+## ADR-0102: Shared event envelope and version-conflict conditions in the foundation protocol
+
+**Status:** Accepted (R1-01)
+
+**Context:** RFC-0009 requires event payload versioning and upcasting, and the
+R0-04 contract inventory identified the split between foundation descriptors,
+session event classes/codecs, and persistence event records. M30's
+`ailh-event-registry` already provided descriptor/upcaster/handler storage,
+but it had no domain-neutral event envelope and used generic registry errors
+for duplicate registration and version conflicts. R1-01 must expose the shared
+protocol without importing agent or session classes.
+
+**Decision:**
+
+- Add `src/foundation/event-registry/envelope.lisp` with the domain-neutral
+  `event-envelope` value object (`id`, `type`, `version`, `payload`, `metadata`,
+  `correlation-id`, `causation-id`, `occurred-at`), validation, and
+  `make-event-envelope`. It knows no agent, session, provider, or tool classes.
+- Keep descriptors, upcasters, handlers, and codecs in the existing
+  `ailh-event-registry` foundation module. Add public
+  `upcast-event-payload`, `encode-event-envelope`, and `decode-event-envelope`
+  APIs while preserving `encode-event-payload`/`decode-event-payload` behavior.
+- Add specific conditions `duplicate-event-type`, `duplicate-event-upcaster`,
+  `event-version-conflict`, and `invalid-event-envelope` (under the existing
+  registry error hierarchy) with reader accessors. Duplicate registration,
+  descriptor downgrade on `:replace t`, and duplicate/out-of-range upcasters
+  signal these conditions; existing `invalid-event-registry-entry` handlers
+  remain compatible because the new conditions inherit from it.
+- Keep `ailh-event-registry` dependent only on `ailh-kernel` (for
+  `harness-error`); tests exercise envelopes and codecs with plain data, and
+  architecture/system dependency tests reject agent/session dependencies.
+  Existing session serializers continue to register their descriptors; R1-02
+  migrates their callers and downstream persistence/control consumers.
+
+**Consequences:**
+
+- A domain-neutral envelope/version/upcasting protocol is available for R1-02
+  session/agent/workflow event codec migration and R2 persistence extraction.
+- Duplicate/version failures are structured and inspectable instead of
+  ambiguous generic registry errors; existing callers catching the base
+  condition continue to work.
+- No session event format, CLI/profile behavior, or public session/protocol
+  compatibility surface changes in this task.

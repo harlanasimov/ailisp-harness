@@ -922,12 +922,15 @@ M25.3 在现有工具管道上添加了高级执行服务：
 
 `ailh-event-registry`内的加载顺序是串行的：
 
-1. `package.lisp` — 导出描述符/处理程序类、条件、注册表、
+1. `package.lisp` — 导出 event-envelope/描述符/处理程序类、条件、注册表、
    编解码器、向上转换和调度 API。
-2. `conditions.lisp` — 注册表、未知类型和无效版本条件。
-3. `registry.lisp` — `event-descriptor`、`event-handler`、`event-registry`、
-   描述符/upcaster/处理程序注册，版本化编码/解码
-   向上转型、优先级/回退调度和确定性内省。
+2. `conditions.lisp` — 注册表、未知类型、无效版本、重复注册、版本冲突和
+   无效 envelope 条件。
+3. `envelope.lisp` — 领域无关的 `event-envelope` 值对象、校验、metadata
+   检查和构造函数。
+4. `registry.lisp` — `event-descriptor`、`event-handler`、`event-registry`、
+   描述符/upcaster/处理程序注册，版本化编码/解码、envelope codec、向上转型、
+   优先级/回退调度和确定性内省。
 
 `ailh-config`内的加载顺序是串行的：
 
@@ -1283,7 +1286,7 @@ Emacs Lisp 接口位于 ASDF 外部的 `emacs/ailisp-harness.el` 中
 | --- | --- |
 | `ailh-platform` |可注入时钟、截止时间、睡眠、锁、原子、取消令牌、工作线程/调度器、进程/文件系统操作、主机运行时适配器协议、原生 SBCL 适配器与记录型 mock 适配器 |
 | `ailh-kernel` |内核、上下文、插件协议、配置、事件、诊断、效果、范围、服务、类型化事件、分层配置、事务、内省、加载器、条件、错误策略 restart |
-| `ailh-event-registry` |事件描述符、元数据/版本控制、有效负载编解码器/upcasters 和注册的消费者处理程序调度 |
+| `ailh-event-registry` |共享事件 envelope、版本化描述符、元数据/版本控制、有效负载编解码器/upcasters 和注册的消费者处理程序调度 |
 | `ailh-config` |声明性配置模式注册表、域/字段元数据、边界/类型/枚举/默认值/规范化器、验证/有效转储
 | `ailh-json` |共享 JSON 对象/数组模型、解析器/编码器、键/值转换和有界 JSON 模式子集验证 |
 | `ailh-ir` |共享工具调用、工具参数和工具定义模型/工具 IR 和基本验证条件 |

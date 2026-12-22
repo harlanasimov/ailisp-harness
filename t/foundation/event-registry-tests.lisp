@@ -275,3 +275,140 @@
         (is (eq :custom-envelope
                 (cli-json-event-envelope
                  (list :type :m30.custom :sequence 1 :data '(:run-id "run")))))))))
+
+(test shared-event-envelope-fields-and-validation
+  (let ((envelope (ailh-event-registry:make-event-envelope
+                   :id "evt-1"
+                   :type :demo.envelope
+                   :version 2
+                   :payload '(:value 9)
+                   :metadata '(:source :test)
+                   :correlation-id "corr-1"
+                   :causation-id "cause-1"
+                   :occurred-at 123.5)))
+    (is (typep envelope 'ailh-event-registry:event-envelope))
+    (is (string= "evt-1" (ailh-event-registry:event-envelope-id envelope)))
+    (is (eq :demo.envelope (ailh-event-registry:event-envelope-type envelope)))
+    (is (= 2 (ailh-event-registry:event-envelope-version envelope)))
+    (is (equal '(:value 9) (ailh-event-registry:event-envelope-payload envelope)))
+    (is (equal '(:source :test)
+               (ailh-event-registry:event-envelope-metadata envelope)))
+    (is (string= "corr-1"
+                 (ailh-event-registry:event-envelope-correlation-id envelope)))
+    (is (string= "cause-1"
+                 (ailh-event-registry:event-envelope-causation-id envelope)))
+    (is (= 123.5 (ailh-event-registry:event-envelope-occurred-at envelope)))
+    (is (= 1 (ailh-event-registry:event-envelope-version
+              (ailh-event-registry:make-event-envelope :type :demo.envelope)))))
+  (signals ailh-event-registry:invalid-event-envelope
+    (ailh-event-registry:make-event-envelope :type "not-a-keyword"))
+  (signals ailh-event-registry:invalid-event-envelope
+    (ailh-event-registry:make-event-envelope :type :demo.envelope :version 0))
+  (signals ailh-event-registry:invalid-event-envelope
+    (ailh-event-registry:make-event-envelope :type :demo.envelope :metadata '(:odd)))
+  (signals ailh-event-registry:invalid-event-envelope
+    (ailh-event-registry:make-event-envelope :type :demo.envelope :id ""))
+  (signals ailh-event-registry:invalid-event-envelope
+    (ailh-event-registry:make-event-envelope :type :demo.envelope :correlation-id 42))
+  (signals ailh-event-registry:invalid-event-envelope
+    (ailh-event-registry:make-event-envelope :type :demo.envelope :causation-id 42))
+  (signals ailh-event-registry:invalid-event-envelope
+    (ailh-event-registry:make-event-envelope :type :demo.envelope :occurred-at :not-a-time)))
+
+(test shared-event-envelope-codec-and-upcast-api
+  (let* ((registry (ailh-event-registry:make-event-registry))
+         (upcast-count 0))
+    (register-event-type registry
+                         :type :demo.plain
+                         :version 2
+                         :encoder (lambda (event)
+                                    (list :demo.plain
+                                          :value (getf event :value)
+                                          :normalized nil))
+                         :decoder (lambda (form sequence turn step)
+                                    (declare (ignore sequence turn step))
+                                    (let ((plist (rest form)))
+                                      (list :value (getf plist :value)
+                                            :normalized (getf plist :normalized nil))))
+                         :upcasters
+                         (list (cons 1
+                                     (lambda (payload)
+                                       (incf upcast-count)
+                                       (let ((plist (rest payload)))
+                                         (list :demo.plain
+                                               :value (getf plist :value)
+                                               :normalized t))))))
+    (let* ((envelope (ailh-event-registry:encode-event-envelope
+                      registry :demo.plain '(:value 9)
+                      :id "evt-2"
+                      :metadata '(:source :test)
+                      :correlation-id "corr-2"
+                      :occurred-at 42.0))
+           (decoded (ailh-event-registry:decode-event-envelope registry envelope)))
+      (is (= 2 (ailh-event-registry:event-envelope-version envelope)))
+      (is (equal '(:demo.plain :value 9 :normalized nil)
+                 (ailh-event-registry:event-envelope-payload envelope)))
+      (is (equal '(:value 9 :normalized nil) decoded))
+      (is (= 0 upcast-count)))
+    (let* ((legacy (ailh-event-registry:make-event-envelope
+                    :type :demo.plain
+                    :version 1
+                    :payload '(:demo.plain :value 5)))
+           (decoded (ailh-event-registry:decode-event-envelope registry legacy)))
+      (is (= 1 upcast-count))
+      (is (equal '(:value 5 :normalized t) decoded)))
+    (multiple-value-bind (payload version)
+        (ailh-event-registry:upcast-event-payload
+         registry :demo.plain '(:demo.plain :value 7) :version 1)
+      (is (= 2 version))
+      (is (equal '(:demo.plain :value 7 :normalized t) payload))
+      (is (= 2 upcast-count)))
+    (signals invalid-event-version
+      (ailh-event-registry:upcast-event-payload
+       registry :demo.plain '(:demo.plain :value 7) :version 0))))
+
+(test duplicate-event-type-and-version-conflict-conditions
+  (let ((registry (ailh-event-registry:make-event-registry)))
+    (register-event-type registry :type :demo.duplicate :version 2)
+    (let ((condition nil))
+      (handler-case
+          (register-event-type registry :type :demo.duplicate :version 2)
+        (ailh-event-registry:duplicate-event-type (caught)
+          (setf condition caught)))
+      (is (typep condition 'ailh-event-registry:duplicate-event-type))
+      (is (= 2 (ailh-event-registry:duplicate-event-type-existing-version condition))))
+    (signals ailh-event-registry:event-version-conflict
+      (register-event-type registry :type :demo.duplicate :version 1 :replace t))
+    (is (= 3 (event-descriptor-version
+              (register-event-type registry :type :demo.duplicate :version 3 :replace t))))
+    (register-event-upcaster registry :demo.duplicate 2 #'identity)
+    (let ((condition nil))
+      (handler-case
+          (register-event-upcaster registry :demo.duplicate 2 #'identity)
+        (ailh-event-registry:duplicate-event-upcaster (caught)
+          (setf condition caught)))
+      (is (typep condition 'ailh-event-registry:duplicate-event-upcaster))
+      (is (= 2 (ailh-event-registry:duplicate-event-upcaster-from-version condition))))
+    (let ((condition nil))
+      (handler-case
+          (register-event-upcaster registry :demo.duplicate 3 #'identity)
+        (ailh-event-registry:event-version-conflict (caught)
+          (setf condition caught)))
+      (is (typep condition 'ailh-event-registry:event-version-conflict))
+      (is (= 3 (ailh-event-registry:event-version-conflict-version condition)))
+      (is (= 3 (ailh-event-registry:event-version-conflict-current-version condition))))))
+
+(test event-envelope-protocol-has-no-domain-system-dependencies
+  (let ((dependencies
+          (mapcar (lambda (dependency)
+                    (cond
+                      ((stringp dependency) dependency)
+                      ((typep dependency 'asdf:system)
+                       (asdf:component-name dependency))
+                      (t (princ-to-string dependency))))
+                  (asdf:system-depends-on (asdf:find-system "ailh-foundation")))))
+    (dolist (forbidden '("ailh-agent" "ailh-session" "ailh-llm"
+                         "ailh-tools" "ailh-orchestration"
+                         "ailh-control" "ailh-cli"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "ailh-foundation must not depend on ~A" forbidden))))

@@ -4232,3 +4232,42 @@ coordination、workflow 执行、skills 和产品胶水；`src/session` 拥有 s
   `docs/architecture.md` 与本 ADR 成为 R0-02/R0-03 及后续里程碑门禁的评审基线。
 - 现存遗留边被视为需要登记并移除的临时例外，而不是新代码的先例。
 - R0-01 仅修改文档，不改变运行时行为或兼容性表面。
+
+## ADR-0102：基础协议中的共享事件 envelope 与版本冲突条件
+
+**状态：** 已接受（R1-01）
+
+**上下文：** RFC-0009 要求事件 payload 版本化与升级，R0-04 契约盘点也指出了
+foundation descriptor、session 事件类/codec 与持久化事件记录之间的分裂。
+M30 的 `ailh-event-registry` 已提供 descriptor/upcaster/handler 存储，但缺少
+领域无关的事件 envelope，并且重复注册与版本冲突只使用通用 registry 条件。
+R1-01 必须在不导入 agent 或 session 类的前提下暴露共享协议。
+
+**决定：**
+
+- 新增 `src/foundation/event-registry/envelope.lisp`，提供领域无关的
+  `event-envelope` 值对象（`id`、`type`、`version`、`payload`、`metadata`、
+  `correlation-id`、`causation-id`、`occurred-at`）、校验和
+  `make-event-envelope`；它不依赖任何 agent、session、provider 或 tool 类。
+- descriptor、upcaster、handler 与 codec 保留在既有 `ailh-event-registry`
+  基础模块中。新增公开的 `upcast-event-payload`、`encode-event-envelope`、
+  `decode-event-envelope` API，同时保持 `encode-event-payload`/
+  `decode-event-payload` 行为兼容。
+- 新增具体条件 `duplicate-event-type`、`duplicate-event-upcaster`、
+  `event-version-conflict` 与 `invalid-event-envelope`（位于既有 registry
+  错误层次下），并提供读取访问器。重复注册、`:replace t` 时降级 descriptor
+  版本、重复或越界 upcaster 会信号这些条件；新条件继承自
+  `invalid-event-registry-entry`，现有捕获基类的调用方保持兼容。
+- `ailh-event-registry` 仍只依赖 `ailh-kernel`（用于 `harness-error`）；测试
+  使用普通数据验证 envelope 与 codec，架构/系统依赖测试拒绝 agent/session
+  依赖。现有 session 序列化器继续注册自己的 descriptor；R1-02 再迁移其调用方
+  以及持久化/控制消费者。
+
+**后果：**
+
+- 领域无关的 envelope/版本/升级协议可供 R1-02 的 session/agent/workflow 事件
+  codec 迁移与 R2 持久化抽取使用。
+- 重复/版本失败成为可检查的结构化条件，而不是含糊的通用 registry 错误；
+  捕获基类条件的现有调用方继续工作。
+- 本任务不改变 session 事件格式、CLI/profile 行为或公开 session/协议兼容性
+  表面。

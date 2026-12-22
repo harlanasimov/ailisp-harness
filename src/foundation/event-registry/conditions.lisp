@@ -32,3 +32,42 @@
                      (invalid-event-version-type condition)
                      (invalid-event-version-current condition))))
   (:documentation "Signaled for invalid, future, or missing-upcaster event versions."))
+
+(define-condition duplicate-event-type (invalid-event-registry-entry)
+  ((existing-version :initarg :existing-version
+                     :initform nil
+                     :reader duplicate-event-type-existing-version))
+  (:report (lambda (condition stream)
+             (format stream "Event type ~S is already registered~@[ at version ~S~]."
+                     (invalid-event-registry-entry-type condition)
+                     (duplicate-event-type-existing-version condition))))
+  (:documentation "Signaled when an event type is registered without :REPLACE."))
+
+(define-condition duplicate-event-upcaster (invalid-event-registry-entry)
+  ((from-version :initarg :from-version
+                 :reader duplicate-event-upcaster-from-version))
+  (:report (lambda (condition stream)
+             (format stream "An upcaster from version ~D already exists for event type ~S."
+                     (duplicate-event-upcaster-from-version condition)
+                     (invalid-event-registry-entry-type condition))))
+  (:documentation "Signaled when an upcaster for the same from-version is registered twice."))
+
+(define-condition event-version-conflict (invalid-event-registry-entry)
+  ((version :initarg :version
+            :reader event-version-conflict-version)
+   (current-version :initarg :current-version
+                    :reader event-version-conflict-current-version))
+  (:report (lambda (condition stream)
+             (format stream "Event type ~S version ~S conflicts with current version ~S."
+                     (invalid-event-registry-entry-type condition)
+                     (event-version-conflict-version condition)
+                     (event-version-conflict-current-version condition))))
+  (:documentation "Signaled for a descriptor downgrade or an out-of-range upcaster version."))
+
+(define-condition invalid-event-envelope (invalid-event-registry-entry)
+  ()
+  (:report (lambda (condition stream)
+             (format stream "Invalid event envelope~@[ ~S~]: ~A"
+                     (invalid-event-registry-entry-type condition)
+                     (event-registry-error-reason condition))))
+  (:documentation "Signaled when an EVENT-ENVELOPE field is malformed."))

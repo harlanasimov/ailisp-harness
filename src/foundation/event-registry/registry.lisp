@@ -1,15 +1,5 @@
 (in-package #:ailh-event-registry)
 
-(defun %invalid-entry (type control &rest arguments)
-  (error 'invalid-event-registry-entry
-         :type type
-         :reason (apply #'format nil control arguments)))
-
-(defun %proper-plist-p (value)
-  (and (listp value)
-       (handler-case (progn (length value) (evenp (length value)))
-         (type-error () nil))))
-
 (defclass event-descriptor ()
   ((type :initarg :type
          :reader event-descriptor-type)
@@ -82,11 +72,6 @@
   (check-type registry event-registry)
   registry)
 
-(defun %validate-metadata (metadata type)
-  (unless (or (null metadata) (%proper-plist-p metadata))
-    (%invalid-entry type "Event metadata must be a property list, got ~S." metadata))
-  metadata)
-
 (defun %validate-upcasters (upcasters current-version type)
   (unless (or (null upcasters) (listp upcasters))
     (%invalid-entry type "Upcasters must be a list, got ~S." upcasters))
@@ -119,7 +104,19 @@
     (%validate-upcasters upcasters effective-version type)
     (let ((existing (gethash type (%event-descriptors registry))))
       (when (and existing (not replace))
-        (%invalid-entry type "Event type ~S is already registered." type)))
+        (error 'duplicate-event-type
+               :type type
+               :existing-version (event-descriptor-version existing)
+               :reason (format nil "Event type ~S is already registered at version ~D."
+                               type (event-descriptor-version existing))))
+      (when (and existing replace
+                 (< effective-version (event-descriptor-version existing)))
+        (error 'event-version-conflict
+               :type type
+               :version effective-version
+               :current-version (event-descriptor-version existing)
+               :reason (format nil "Cannot replace event type ~S version ~D with lower version ~D."
+                               type (event-descriptor-version existing) effective-version))))
     (let ((descriptor
             (make-instance 'event-descriptor
                            :type type
@@ -139,17 +136,25 @@
   (let ((descriptor (gethash type (%event-descriptors registry))))
     (unless descriptor
       (error 'unknown-event-type :type type))
-    (unless (and (integerp from-version)
-                 (plusp from-version)
-                 (< from-version (event-descriptor-version descriptor)))
-      (%invalid-entry type
-                      "Upcaster version must be below current version ~D, got ~S."
-                      (event-descriptor-version descriptor) from-version))
+    (unless (and (integerp from-version) (plusp from-version))
+      (%invalid-entry type "Upcaster version must be a positive integer, got ~S."
+                      from-version))
+    (when (>= from-version (event-descriptor-version descriptor))
+      (error 'event-version-conflict
+             :type type
+             :version from-version
+             :current-version (event-descriptor-version descriptor)
+             :reason (format nil "Upcaster version ~D must be below current version ~D."
+                             from-version (event-descriptor-version descriptor))))
     (unless (functionp function)
       (%invalid-entry type "Upcaster must be a function, got ~S." function))
     (dolist (existing (%event-descriptor-upcasters descriptor))
       (when (= (car existing) from-version)
-        (%invalid-entry type "An upcaster from version ~D already exists." from-version)))
+        (error 'duplicate-event-upcaster
+               :type type
+               :from-version from-version
+               :reason (format nil "An upcaster from version ~D already exists."
+                               from-version))))
     (push (cons from-version function) (%event-descriptor-upcasters descriptor))
     descriptor))
 
@@ -306,6 +311,21 @@
                      version (1+ version))))
     payload))
 
+(defun upcast-event-payload (registry type payload &key (version 1))
+  "Apply registered upcasters to PAYLOAD of TYPE from VERSION to current.
+
+Returns (VALUES payload current-version)."
+  (%registry registry)
+  (unless (and (integerp version) (plusp version))
+    (error 'invalid-event-version
+           :type type
+           :value version
+           :current (let ((descriptor (find-event-descriptor registry type)))
+                      (and descriptor (event-descriptor-version descriptor)))))
+  (let ((descriptor (%require-event-descriptor registry type)))
+    (values (%apply-upcasters descriptor payload version)
+            (event-descriptor-version descriptor))))
+
 (defun encode-event-payload (registry type event)
   "Encode EVENT using TYPE's registered encoder, returning (VALUES payload version)."
   (%registry registry)
@@ -332,6 +352,33 @@
     (funcall decoder
              (%apply-upcasters descriptor payload version)
              sequence turn step)))
+
+(defun encode-event-envelope (registry type event &key id metadata correlation-id
+                                                      causation-id occurred-at)
+  "Encode EVENT for TYPE and wrap it in an EVENT-ENVELOPE at the current descriptor version."
+  (multiple-value-bind (payload version)
+      (encode-event-payload registry type event)
+    (make-event-envelope
+     :id id
+     :type type
+     :version version
+     :payload payload
+     :metadata metadata
+     :correlation-id correlation-id
+     :causation-id causation-id
+     :occurred-at occurred-at)))
+
+(defun decode-event-envelope (registry envelope &key sequence turn step)
+  "Decode EVENT-ENVELOPE with the registered decoder and apply registered upcasters."
+  (%registry registry)
+  (check-type envelope event-envelope)
+  (decode-event-payload registry
+                        (event-envelope-type envelope)
+                        (event-envelope-payload envelope)
+                        :version (event-envelope-version envelope)
+                        :sequence sequence
+                        :turn turn
+                        :step step))
 
 (defun dispatch-event-handlers (registry kind type arguments &key name)
   "Invoke all handlers for KIND/TYPE with ARGUMENTS and return their results in order."
