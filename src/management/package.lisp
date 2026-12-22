@@ -53,8 +53,13 @@
                 #:plugin-descriptor-description
                 #:plugin-descriptor-source
                 #:load-plugin-system)
+  (:import-from #:lisp-harness.config
+                #:config-schema-domain-keys
+                #:config-schema-domain-plists
+                #:default-config-schema-registry
+                #:config-schema-domain-names
+                #:validate-config-plist)
   (:import-from #:lisp-harness.runtime
-                #:+runtime-profile-keys+
                 #:+runtime-default-bundles+
                 #:runtime-bundle-definitions
                 #:runtime-bundle-report

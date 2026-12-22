@@ -64,7 +64,7 @@ failures. Timings are for trend/baseline comparison only.
 Environment for the reference run:
 
 - macOS arm64, SBCL 2.6.11, ASDF 3.3.1, repository at M25.5 productization plus
-  M26–M27 architecture modernization.
+  M26–M28 architecture modernization.
 - Command: `./scripts/bench.sh 40 2` (default), 10 workload cycles.
 
 Deterministic values (identical across repeated runs):

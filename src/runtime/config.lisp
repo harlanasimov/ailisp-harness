@@ -3,43 +3,21 @@
 ;;; Runtime configuration for profile v2 and programmatic assembly
 
 (defparameter +runtime-profile-keys+
-  '(:workspace-root :workspace-directory :additional-roots
-    :sandbox-mode :approval-policy :allow-network-p
-    :mcp-servers :lsp-servers :skill-directories
-    :workflow-directories :subagent-max-active :subagent-max-depth
-    :subagent-session-directory
-    :enabled-tools :disabled-tools :web
-    :terminal :run-code :worktrees
-    :bundles :disabled-bundles
-    :attachment-directory :attachment-max-files :attachment-max-image-bytes
-    :attachment-max-file-bytes :attachment-max-total-bytes
-    :instruction-files :instruction-max-file-bytes :instruction-max-total-bytes
-    :context)
+  (config-schema-domain-keys (default-config-schema-registry) :runtime)
   "Profile keys consumed by the default runtime assembly.")
 
 (defparameter +runtime-context-keys+
-  '(:context-window :output-reserve :pressure-threshold :critical-threshold
-    :keep-recent-turns :keep-recent-events :prune-tool-results
-    :keep-recent-tool-results :max-summary-chars
-    :spill-max-inline-bytes :spill-preview-bytes :spill-enabled
-    :artifact-directory)
+  (config-schema-domain-keys (default-config-schema-registry) :runtime-context)
   "Allowed keys in the profile :CONTEXT runtime section.")
 
 (defparameter +runtime-mcp-config-keys+
-  '(:id :transport :command :arguments :environment :working-directory
-    :url :headers :timeout :allow-tools :deny-tools :tool-loading-policy
-    :auto-approve-read-only-p :require-approval-for-writes-p
-    :authorization :roots :sampling-policy :sampling-max-tokens
-    :elicitation-policy))
+  (config-schema-domain-keys (default-config-schema-registry) :mcp-server))
 
 (defparameter +runtime-lsp-config-keys+
-  '(:id :command :arguments :environment :working-directory
-    :language-id :workspace-roots :timeout))
+  (config-schema-domain-keys (default-config-schema-registry) :lsp-server))
 
 (defparameter +runtime-web-config-keys+
-  '(:enabled :allowed-domains :denied-domains :max-redirects :max-bytes
-    :timeout :search-backend :search-endpoint :search-api-key-env
-    :allow-private-network-p))
+  (config-schema-domain-keys (default-config-schema-registry) :web))
 
 (defparameter +runtime-default-bundles+
   '(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)
@@ -115,20 +93,12 @@
            (progn (length value) t)
          (error () nil)))))
 
-(defun %runtime-validate-plist-keys (plist allowed description)
-  (unless (and (%runtime-proper-plist-p plist :allow-nil t)
-               (evenp (length plist)))
-    (%runtime-invalid "~A must be a property list, got ~S." description plist))
-  (let ((seen '()))
-    (loop for (key nil) on plist by #'cddr
-          do (unless (keywordp key)
-               (%runtime-invalid "~A key ~S must be a keyword." description key))
-             (unless (member key allowed :test #'eq)
-               (%runtime-invalid "Unknown ~A key ~S." description key))
-             (when (member key seen :test #'eq)
-               (%runtime-invalid "Duplicate ~A key ~S." description key))
-             (push key seen))
-  plist))
+(defun %runtime-validate-domain-plist (plist domain description)
+  (validate-config-plist
+   (default-config-schema-registry) domain plist
+   :error-function #'%runtime-invalid
+   :description description
+   :validate-children t))
 
 (defun %runtime-normalize-keyword (value description allowed &key allow-string)
   (let ((keyword
@@ -235,7 +205,7 @@
     ((not (listp item))
      (%runtime-invalid "MCP server configuration must be a plist, got ~S." item))
     (t
-     (%runtime-validate-plist-keys item +runtime-mcp-config-keys+ "MCP server configuration")
+     (%runtime-validate-domain-plist item :mcp-server "MCP server configuration")
      (let ((plist (copy-list item)))
        (when (%runtime-plist-key-p plist :command)
          (let ((command (getf plist :command)))
@@ -275,7 +245,7 @@
     ((not (listp item))
      (%runtime-invalid "LSP server configuration must be a plist, got ~S." item))
     (t
-     (%runtime-validate-plist-keys item +runtime-lsp-config-keys+ "LSP server configuration")
+     (%runtime-validate-domain-plist item :lsp-server "LSP server configuration")
      (let ((plist (copy-list item)))
        (when (%runtime-plist-key-p plist :command)
          (let ((command (getf plist :command)))
@@ -327,7 +297,7 @@
     ((null value) (make-web-config))
     ((typep value '<web-config>) value)
     ((listp value)
-     (%runtime-validate-plist-keys value +runtime-web-config-keys+ "Profile :WEB")
+     (%runtime-validate-domain-plist value :web "Profile :WEB")
      (let ((args '()))
        (flet ((maybe (key target)
                 (when (%runtime-plist-key-p value key)
@@ -356,7 +326,7 @@
     ((null value) (make-terminal-config))
     ((typep value '<terminal-config>) value)
     ((listp value)
-     (%runtime-validate-plist-keys value +terminal-config-keys+ "Profile :TERMINAL")
+     (%runtime-validate-domain-plist value :terminal "Profile :TERMINAL")
      (let ((args '()))
        (flet ((maybe (key target)
                 (when (%runtime-plist-key-p value key)
@@ -379,8 +349,8 @@
 (defun %runtime-normalize-code-language (entry)
   (unless (and (listp entry) (evenp (length entry)))
     (%runtime-invalid "Profile :RUN-CODE language must be a plist, got ~S." entry))
-  (%runtime-validate-plist-keys entry +run-code-language-keys+
-                                "Profile :RUN-CODE language")
+  (%runtime-validate-domain-plist entry :run-code-language
+                                    "Profile :RUN-CODE language")
   (let ((args '()))
     (flet ((maybe (key target)
              (when (%runtime-plist-key-p entry key)
@@ -396,8 +366,7 @@
     ((null value) (make-run-code-config))
     ((typep value '<run-code-config>) value)
     ((listp value)
-     (%runtime-validate-plist-keys value +run-code-config-keys+
-                                   "Profile :RUN-CODE")
+     (%runtime-validate-domain-plist value :run-code "Profile :RUN-CODE")
      (let ((args '()))
        (flet ((maybe (key target)
                 (when (%runtime-plist-key-p value key)
@@ -430,8 +399,7 @@
     ((null value) (make-worktree-config))
     ((typep value '<worktree-config>) value)
     ((listp value)
-     (%runtime-validate-plist-keys value +worktree-config-keys+
-                                   "Profile :WORKTREES")
+     (%runtime-validate-domain-plist value :worktree "Profile :WORKTREES")
      (let ((args '()))
        (flet ((maybe (key target)
                 (when (%runtime-plist-key-p value key)
@@ -763,8 +731,7 @@
                    :artifact-directory artifact-directory)))
 
 (defun %runtime-context-args-from-plist (context-plist)
-  (%runtime-validate-plist-keys context-plist +runtime-context-keys+
-                                "Profile :CONTEXT")
+  (%runtime-validate-domain-plist context-plist :runtime-context "Profile :CONTEXT")
   (let ((args '()))
     (flet ((maybe (key target &optional transform)
              (when (%runtime-plist-key-p context-plist key)
@@ -792,6 +759,11 @@
   "Parse runtime-related keys from a validated profile PLIST into a <RUNTIME-CONFIG>."
   (unless (%runtime-proper-plist-p plist :allow-nil t)
     (%runtime-invalid "Profile must be a property list."))
+  (validate-config-keys (default-config-schema-registry) :profile plist
+                        :allow-control-p t
+                        :error-function
+                        (lambda (control &rest arguments)
+                          (%runtime-invalid "~A" (apply #'format nil control arguments))))
   (let* ((context-plist (%runtime-value plist :context '()))
          (context-args (%runtime-context-args-from-plist context-plist))
          (base (%runtime-resolve-pathname base-directory base-directory :directory t))
@@ -1010,133 +982,18 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
            (runtime-config-lsp-servers config))))
 
 (defun runtime-config-schema ()
-  "Return a safe schema/description plist for profile runtime configuration."
-  (list
-   :top-level
-   (list
-    (list :key :workspace-root :type "directory path"
-          :description "Workspace root used for instructions, sandbox, and containment.")
-    (list :key :workspace-directory :type "directory path"
-          :description "Instruction/working directory below the workspace root.")
-    (list :key :additional-roots :type "list of directory paths"
-          :description "Additional read-only roots allowed by sandbox policy.")
-    (list :key :sandbox-mode :type ":read-only | :workspace-write | :danger-full-access"
-          :description "Sandbox capability mode for the runtime executor.")
-    (list :key :approval-policy :type ":ask | :never"
-          :description "Approval policy for tool permissions requiring approval.")
-    (list :key :allow-network-p :type "boolean"
-          :description "Whether sandboxed child processes may use the network.")
-    (list :key :mcp-servers :type "list of MCP server configuration plists"
-          :description "Auto-started MCP servers and their tool filters/loading policy.")
-    (list :key :lsp-servers :type "list of LSP server configuration plists"
-          :description "Auto-started LSP servers and navigation tool installation.")
-    (list :key :bundles :type "list of bundle names"
-          :description "Enabled pluggable runtime capability bundles.")
-    (list :key :disabled-bundles :type "list of bundle names"
-          :description "Default bundles disabled for this runtime.")
-    (list :key :attachment-directory :type "directory path or NIL" :default nil
-          :description "File-backed local attachment store directory; NIL stores in memory.")
-    (list :key :attachment-max-files :type "positive integer"
-          :default +attachment-max-files+
-          :description "Maximum number of multimodal attachments retained by the store.")
-    (list :key :attachment-max-image-bytes :type "positive integer"
-          :default +attachment-max-image-bytes+
-          :description "Per-image attachment byte bound.")
-    (list :key :attachment-max-file-bytes :type "positive integer"
-          :default +attachment-max-file-bytes+
-          :description "Per-file attachment byte bound.")
-    (list :key :attachment-max-total-bytes :type "positive integer"
-          :default +attachment-max-total-bytes+
-          :description "Total attachment store byte bound.")
-    (list :key :terminal :type "plist"
-          :description "Persistent terminal session bounds, timeout, mode, and shell.")
-    (list :key :run-code :type "plist"
-          :description "External run_code language allowlist, source/output bounds, and timeout.")
-    (list :key :worktrees :type "plist"
-          :description "Git worktree directory, limits, and optional git executable.")
-    (list :key :skill-directories :type "list of directory paths"
-          :description "Directories containing skill.sexp descriptors.")
-    (list :key :workflow-directories :type "list of directory paths"
-          :description "Directories containing workflow.sexp descriptor subdirectories.")
-    (list :key :subagent-max-active :type "positive integer" :default 4
-          :description "Maximum concurrently active managed subagents.")
-    (list :key :subagent-max-depth :type "non-negative integer" :default 2
-          :description "Maximum managed subagent nesting depth.")
-    (list :key :subagent-session-directory :type "directory path or NIL" :default nil
-          :description "Durable session backend directory for managed subagent child sessions.")
-    (list :key :enabled-tools :type "list of tool names"
-          :description "When non-nil, only these tools remain registered.")
-    (list :key :disabled-tools :type "list of tool names"
-          :description "Tools removed after manager installation.")
-    (list :key :web :type "plist"
-          :description "Web fetch/search domain policy, bounds, and search backend settings.")
-    (list :key :instruction-files :type "list of filenames"
-          :description "Bound workspace instruction filenames; NIL disables loading.")
-    (list :key :instruction-max-file-bytes :type "positive integer"
-          :description "Per-file workspace instruction byte bound.")
-    (list :key :instruction-max-total-bytes :type "positive integer"
-          :description "Total workspace instruction byte bound.")
-    (list :key :context :type "plist"
-          :description "Token budget, compaction, spill, and artifact settings."))
-   :context
-   (list
-    (list :key :context-window :type "positive integer" :default 8192)
-    (list :key :output-reserve :type "non-negative integer" :default 0)
-    (list :key :pressure-threshold :type "real in (0,1]" :default 0.75)
-    (list :key :critical-threshold :type "real in [pressure,1]" :default 0.9)
-    (list :key :keep-recent-turns :type "non-negative integer" :default 1)
-    (list :key :keep-recent-events :type "non-negative integer" :default 4)
-    (list :key :prune-tool-results :type "boolean" :default t)
-    (list :key :keep-recent-tool-results :type "non-negative integer" :default 2)
-    (list :key :max-summary-chars :type "positive integer" :default 4000)
-    (list :key :spill-max-inline-bytes :type "positive integer" :default 2048)
-    (list :key :spill-preview-bytes :type "non-negative integer" :default 256)
-    (list :key :spill-enabled :type "boolean" :default t)
-    (list :key :artifact-directory :type "directory path or NIL" :default nil))
-   :web
-   (list
-    (list :key :enabled :type "boolean" :default t)
-    (list :key :allowed-domains :type "list of domain strings" :default '())
-    (list :key :denied-domains :type "list of domain strings" :default '())
-    (list :key :max-redirects :type "integer in [0,10]" :default 3)
-    (list :key :max-bytes :type "integer in [1,10485760]" :default 65536)
-    (list :key :timeout :type "real in (0,300]" :default 15)
-    (list :key :search-backend :type ":none | :tavily" :default :none)
-    (list :key :search-endpoint :type "http(s) URL or NIL" :default nil)
-    (list :key :search-api-key-env :type "environment variable name or NIL"
-          :default nil)
-    (list :key :allow-private-network-p :type "boolean" :default nil))
-   :terminal
-   (list
-    (list :key :enabled :type "boolean" :default t)
-    (list :key :max-sessions :type "integer in [1,64]" :default 4)
-    (list :key :max-buffer-bytes :type "integer in [1024,16777216]"
-          :default (* 256 1024))
-    (list :key :max-output-bytes :type "integer in [1,2097152]" :default 65536)
-    (list :key :default-timeout :type "real in (0,300]" :default 2.0)
-    (list :key :default-mode :type ":auto | :pty | :pipe" :default :auto)
-    (list :key :shell :type "absolute executable path or NIL" :default nil))
-   :run-code
-   (list
-    (list :key :enabled :type "boolean" :default t)
-    (list :key :max-source-bytes :type "integer in [1,1048576]" :default 65536)
-    (list :key :timeout :type "real in (0,3600]" :default 30)
-    (list :key :max-output-bytes :type "integer in [1,4194304]" :default 65536)
-    (list :key :default-language :type "configured language name" :default :shell)
-    (list :key :languages :type "list of language plists"
-          :description "Each language plist supports :name :executable :arguments :extension."))
-   :worktrees
-   (list
-    (list :key :enabled :type "boolean" :default t)
-    (list :key :directory :type "safe relative path" :default ".lisp-harness/worktrees")
-    (list :key :max-worktrees :type "integer in [1,64]" :default 8)
-    (list :key :git-executable :type "absolute executable path or NIL" :default nil))
-   :mcp-server
-   (mapcar (lambda (key) (list :key key))
-           +runtime-mcp-config-keys+)
-   :lsp-server
-   (mapcar (lambda (key) (list :key key))
-           +runtime-lsp-config-keys+)))
+  "Return a safe schema/description plist derived from the shared registry."
+  (let ((registry (default-config-schema-registry)))
+    (list
+     :top-level (config-schema-domain-plists registry :runtime)
+     :context (config-schema-domain-plists registry :runtime-context)
+     :web (config-schema-domain-plists registry :web)
+     :terminal (config-schema-domain-plists registry :terminal)
+     :run-code (config-schema-domain-plists registry :run-code)
+     :worktrees (config-schema-domain-plists registry :worktree)
+     :attachment (config-schema-domain-plists registry :attachment)
+     :mcp-server (config-schema-domain-plists registry :mcp-server)
+     :lsp-server (config-schema-domain-plists registry :lsp-server))))
 
 (defun runtime-config-enabled-bundles (config)
   "Return CONFIG's enabled bundle ids in declared order."

@@ -102,6 +102,10 @@
                 #:validate-json-schema-value
                 #:cl-value->json
                 #:tool-args->json)
+  (:import-from #:lisp-harness.config
+                #:config-schema-domain-keys
+                #:default-config-schema-registry
+                #:validate-config-plist)
   (:import-from #:lisp-harness.transport
                 #:transport-error
                 #:transport-error-reason

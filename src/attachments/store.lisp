@@ -2,10 +2,18 @@
 
 ;;; Attachment model, bounded store, and content blocks
 
-(defparameter +attachment-max-files+ 8)
-(defparameter +attachment-max-image-bytes+ (* 2 1024 1024))
-(defparameter +attachment-max-file-bytes+ (* 1024 1024))
-(defparameter +attachment-max-total-bytes+ (* 4 1024 1024))
+(defun %attachment-default (key fallback)
+  (multiple-value-bind (value supplied-p)
+      (config-default-value (default-config-schema-registry) :attachment key)
+    (if supplied-p value fallback)))
+
+(defparameter +attachment-max-files+ (%attachment-default :attachment-max-files 8))
+(defparameter +attachment-max-image-bytes+
+  (%attachment-default :attachment-max-image-bytes (* 2 1024 1024)))
+(defparameter +attachment-max-file-bytes+
+  (%attachment-default :attachment-max-file-bytes (* 1024 1024)))
+(defparameter +attachment-max-total-bytes+
+  (%attachment-default :attachment-max-total-bytes (* 4 1024 1024)))
 
 (defun %proper-list-p (value)
   (handler-case
@@ -158,12 +166,6 @@
 (defmacro %with-attachment-lock ((store) &body body)
   `(progn ,store ,@body))
 
-(defun %positive-integer (value description)
-  (unless (and (integerp value) (plusp value))
-    (error 'invalid-attachment
-           :reason (format nil "~A must be a positive integer, got ~S." description value)))
-  value)
-
 (defun %attachment-meta-path (store id)
   (merge-pathnames (format nil "~A.meta" id)
                    (uiop:ensure-directory-pathname
@@ -282,11 +284,24 @@
 
 When DIRECTORY is NIL the store is memory-only; otherwise bytes/meta files are
 persisted under DIRECTORY and existing attachments are loaded on creation."
-  (%positive-integer max-files "Attachment max files")
-  (%positive-integer max-image-bytes "Attachment max image bytes")
-  (%positive-integer max-file-bytes "Attachment max file bytes")
-  (%positive-integer max-total-bytes "Attachment max total bytes")
-  (let ((canonical
+  (let* ((normalized
+           (normalize-config-plist
+            (default-config-schema-registry) :attachment
+            (list :attachment-directory directory
+                  :attachment-max-files max-files
+                  :attachment-max-image-bytes max-image-bytes
+                  :attachment-max-file-bytes max-file-bytes
+                  :attachment-max-total-bytes max-total-bytes)
+            :error-function
+            (lambda (control &rest arguments)
+              (error 'invalid-attachment
+                     :reason (apply #'format nil control arguments)))))
+         (directory (getf normalized :attachment-directory))
+         (max-files (getf normalized :attachment-max-files))
+         (max-image-bytes (getf normalized :attachment-max-image-bytes))
+         (max-file-bytes (getf normalized :attachment-max-file-bytes))
+         (max-total-bytes (getf normalized :attachment-max-total-bytes)))
+    (let ((canonical
           (when directory
             (handler-case
                 (let ((pathname (uiop:ensure-directory-pathname directory)))
@@ -303,7 +318,7 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
                                 :max-file-bytes max-file-bytes
                                 :max-total-bytes max-total-bytes)))
       (%load-attachments store)
-      store)))
+      store))))
 
 (defun attachment-store-count (store)
   (check-type store <attachment-store>)

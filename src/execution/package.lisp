@@ -1,5 +1,11 @@
 (defpackage #:lisp-harness.execution
   (:use #:cl)
+  (:import-from #:lisp-harness.config
+                #:config-schema-domain-keys
+                #:default-config-schema-registry
+                #:normalize-config-plist
+                #:validate-config-keys
+                #:config-normalize-keyword)
   (:import-from #:lisp-harness.kernel
                 #:harness-error)
   (:import-from #:lisp-harness.tools

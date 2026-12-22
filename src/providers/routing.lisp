@@ -14,10 +14,10 @@
   (:documentation "One ordered target in a model route."))
 
 (defparameter +model-route-target-keys+
-  '(:provider-id :model :requires))
+  (config-schema-domain-keys (default-config-schema-registry) :model-route-target))
 
 (defparameter +model-route-config-keys+
-  '(:id :targets :fallback-on))
+  (config-schema-domain-keys (default-config-schema-registry) :model-route))
 
 (defparameter +model-route-fallback-kinds+
   '(:timeout :rate-limit :transient :response :unexpected :authentication
@@ -85,11 +85,10 @@
   (cond
     ((typep entry '<model-route-target>) entry)
     ((%route-proper-plist-p entry)
-     (dolist (key (loop for (key nil) on entry by #'cddr collect key))
-       (unless (member key +model-route-target-keys+ :test #'eq)
-         (%route-invalid "Unknown model route target key ~S." key))
-       (unless (keywordp key)
-         (%route-invalid "Model route target keys must be keywords, got ~S." key)))
+     (validate-config-keys (default-config-schema-registry) :model-route-target entry
+                           :error-function (lambda (control &rest args)
+                                             (%route-invalid "~A"
+                                                             (apply #'format nil control args))))
      (apply #'make-model-route-target entry))
     (t
      (%route-invalid "Model route target must be a plist or <MODEL-ROUTE-TARGET>, got ~S."
@@ -464,9 +463,10 @@ unknown-provider when omitted; pass NIL to disable fallback."
 (defun %parse-model-route-config-plist (plist)
   (unless (%route-proper-plist-p plist)
     (%route-invalid "Model route configuration must be a property list."))
-  (dolist (key (loop for (key nil) on plist by #'cddr collect key))
-    (unless (member key +model-route-config-keys+ :test #'eq)
-      (%route-invalid "Unknown model route configuration key ~S." key)))
+  (validate-config-keys (default-config-schema-registry) :model-route plist
+                        :error-function (lambda (control &rest args)
+                                          (%route-invalid "~A"
+                                                          (apply #'format nil control args))))
   (let* ((id (getf plist :id))
          (targets (getf plist :targets))
          (fallback-on-p (loop for (key nil) on plist by #'cddr thereis (eq key :fallback-on)))

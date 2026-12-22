@@ -35,3 +35,25 @@
           (tools-symbol (find-symbol name :lisp-harness.tools)))
       (is (symbolp ir-symbol))
       (is (eq ir-symbol tools-symbol)))))
+
+(test shared-config-schema-system-boundaries
+  (let ((config-deps (%direct-system-dependencies "lisp-harness/config"))
+        (runtime-deps (%direct-system-dependencies "lisp-harness/runtime"))
+        (provider-deps (%direct-system-dependencies "lisp-harness/providers"))
+        (builtins-deps (%direct-system-dependencies "lisp-harness/builtins"))
+        (execution-deps (%direct-system-dependencies "lisp-harness/execution"))
+        (integrations-deps (%direct-system-dependencies "lisp-harness/integrations"))
+        (management-deps (%direct-system-dependencies "lisp-harness/management"))
+        (cli-deps (%direct-system-dependencies "lisp-harness/cli"))
+        (attachment-deps (%direct-system-dependencies "lisp-harness/attachments")))
+    (is (member "lisp-harness" config-deps :test #'string=))
+    (dolist (forbidden '("lisp-harness/json" "lisp-harness/transport"
+                         "lisp-harness/providers" "lisp-harness/runtime"
+                         "lisp-harness/integrations" "lisp-harness/builtins"
+                         "lisp-harness/execution" "lisp-harness/management"
+                         "lisp-harness/cli"))
+      (is (not (member forbidden config-deps :test #'string=))))
+    (dolist (dependent (list runtime-deps provider-deps builtins-deps
+                             execution-deps integrations-deps management-deps
+                             cli-deps attachment-deps))
+      (is (member "lisp-harness/config" dependent :test #'string=)))))

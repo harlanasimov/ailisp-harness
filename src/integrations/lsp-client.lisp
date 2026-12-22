@@ -18,6 +18,21 @@
                                     (language-id "plaintext") workspace-roots
                                     (timeout +integration-default-timeout+))
   "Create and validate an <LSP-SERVER-CONFIG>."
+  (validate-config-plist
+   (default-config-schema-registry) :lsp-server
+   (list :id id
+         :command command
+         :arguments arguments
+         :environment environment
+         :working-directory working-directory
+         :language-id language-id
+         :workspace-roots workspace-roots
+         :timeout timeout)
+   :error-function
+   (lambda (control &rest arguments)
+     (error 'invalid-integration-config
+            :reason (apply #'format nil control arguments)))
+   :validate-children t)
   (let* ((normalized-id (%normalize-integration-id id "LSP server"))
          (normalized-timeout (%normalize-timeout timeout "LSP request"))
          (args (%validate-string-list arguments "LSP arguments" :allow-empty t))

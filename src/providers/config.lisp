@@ -1,12 +1,7 @@
 (in-package #:lisp-harness.providers)
 
 (defparameter +provider-config-keys+
-  '(:kind :id :base-url :endpoint :model :credential-reference
-    :credential-env :credential-name :credential-provider :transport
-    :timeout :idle-timeout :headers :attribution-headers :app-name :app-url
-    :model-capabilities :diagnostics :auth-header-name :auth-prefix
-    :default-max-tokens :api-version :include-stream-usage
-    :reasoning-effort)
+  (config-schema-domain-keys (default-config-schema-registry) :provider)
   "Allowed keys for declarative provider configuration plists.")
 
 (defun %config-plist-p (config)
@@ -33,14 +28,17 @@
               :reason (format nil "Unknown provider kind ~S (expected :deepseek or :openai-compatible)."
                               kind))))))
 
+(defun %provider-config-error (control &rest arguments)
+  (error 'invalid-provider-config
+         :reason (apply #'format nil control arguments)))
+
 (defun %validate-provider-config (config kind)
   (unless (%config-plist-p config)
     (error 'invalid-provider-config
            :reason "Provider configuration must be an even-length property list."))
-  (dolist (key (loop for (key nil) on config by #'cddr collect key))
-    (unless (member key +provider-config-keys+ :test #'eq)
-      (error 'invalid-provider-config
-             :reason (format nil "Unknown provider configuration key ~S." key))))
+  (validate-config-plist (default-config-schema-registry) :provider config
+                         :error-function #'%provider-config-error
+                         :validate-children nil)
   (when (and (eq kind :deepseek) (%config-has-key-p config :include-stream-usage))
     (error 'invalid-provider-config
            :reason "Provider option :include-stream-usage is only valid for :openai-compatible."))
@@ -110,21 +108,17 @@
     (append app-headers explicit)))
 
 (defparameter +model-capability-config-keys+
-  '(:model :context-window :max-output-tokens :supports-streaming-p
-    :supports-tools-p :supports-reasoning-p :supports-images-p
-    :supports-files-p :supports-streaming-v2-p :supports-system-prompt-p
-    :supports-temperature-p :supports-max-tokens-p :supports-tool-choice-p
-    :supports-parallel-tool-calls-p :metadata))
+  (config-schema-domain-keys (default-config-schema-registry) :model-capability)
+  "Allowed keys for declarative model capability plists.")
 
 (defun %normalize-model-capability-entry (entry)
   (cond
     ((typep entry '<model-capability>) entry)
     ((stringp entry) (make-model-capability :model entry))
     ((and (listp entry) (evenp (length entry)) (or (null entry) (keywordp (car entry))))
-     (dolist (key (loop for (key nil) on entry by #'cddr collect key))
-       (unless (member key +model-capability-config-keys+ :test #'eq)
-         (error 'invalid-provider-config
-                :reason (format nil "Unknown model capability key ~S." key))))
+     (validate-config-plist (default-config-schema-registry) :model-capability entry
+                            :error-function #'%provider-config-error
+                            :validate-children nil)
      (unless (getf entry :model)
        (error 'invalid-provider-config
               :reason "Model capability plists require a :model string."))

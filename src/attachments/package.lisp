@@ -1,5 +1,9 @@
 (defpackage #:lisp-harness.attachments
   (:use #:cl)
+  (:import-from #:lisp-harness.config
+                #:config-default-value
+                #:default-config-schema-registry
+                #:normalize-config-plist)
   (:import-from #:lisp-harness.kernel
                 #:harness-error)
   (:import-from #:lisp-harness.llm

@@ -1,5 +1,38 @@
 # Release Notes
 
+## 0.1.0 — Unified configuration schema and validation (M28)
+
+### Highlights
+
+- **Schema registry:** new `lisp-harness/config` system with declarative
+  `<config-field>`/`<config-domain>`/`<config-schema-registry>` metadata,
+  domain inheritance, defaults, type/range/enum/required/control/secret flags,
+  nested child/item domain validation, built-in normalizers, and effective
+  value/schema dumps.
+- **Unified validation:** profile, runtime, provider, capability/route, web,
+  terminal, run-code/worktree, MCP server/authorization, LSP server, and
+  attachment configuration now validate through the canonical registry while
+  preserving existing condition classes and profile v2 compatibility. Duplicate
+  key lists and basic validators were removed from CLI, management, runtime,
+  web, execution, provider, integration, and attachment config modules.
+- **Schema inspection/docs:** `profile-config-schema` and
+  `runtime-config-schema` (and thus `lisp-harness --dump-config-schema`) derive
+  from the registry and include schema version/domain coverage. Precedence for
+  schema defaults, shipped compositions, `:extends`, profiles, patches,
+  bundles, environment-backed secret references, and credential resolution is
+  documented in `docs/configuration.md`; ADR-0081 and architecture/roadmap/docs
+  updated.
+- **Tests:** new `:lisp-harness.configuration` suite (94 checks) plus config
+  architecture dependency coverage; existing suites remain green.
+
+### Verification (M28)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6634 FiveAM checks
+(6632 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 53
+relative links), benchmark/stability, coverage (66.6%), and reproducible
+release smoke checks.
+
 ## 0.1.0 — Architecture modernization foundation (M26–M27)
 
 ### Highlights

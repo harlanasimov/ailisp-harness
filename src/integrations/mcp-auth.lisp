@@ -3,8 +3,8 @@
 ;;; MCP remote authorization (environment bearer and OAuth token grants)
 
 (defparameter +mcp-authorization-keys+
-  '(:type :token-env :token-url :client-id :client-secret-env
-    :refresh-token-env :scope :audience :client-auth-method :timeout)
+  (config-schema-domain-keys (default-config-schema-registry)
+                             :mcp-authorization)
   "Allowed keys in an MCP server :AUTHORIZATION configuration plist.")
 
 (defgeneric mcp-authorization-headers (provider)
@@ -62,21 +62,13 @@
      (error 'invalid-integration-config
             :reason "MCP :AUTHORIZATION must be NIL or a plist."))
     (t
-     (unless (evenp (length value))
-       (error 'invalid-integration-config
-              :reason "MCP :AUTHORIZATION must be a proper plist."))
-     (let ((seen '()))
-       (loop for (key nil) on value by #'cddr
-             do (unless (keywordp key)
-                  (error 'invalid-integration-config
-                         :reason "MCP :AUTHORIZATION keys must be keywords."))
-                (unless (member key +mcp-authorization-keys+ :test #'eq)
-                  (error 'invalid-integration-config
-                         :reason (format nil "Unknown MCP :AUTHORIZATION key ~S." key)))
-                (when (member key seen :test #'eq)
-                  (error 'invalid-integration-config
-                         :reason (format nil "Duplicate MCP :AUTHORIZATION key ~S." key)))
-                (push key seen)))
+     (validate-config-plist
+      (default-config-schema-registry) :mcp-authorization value
+      :error-function
+      (lambda (control &rest arguments)
+        (error 'invalid-integration-config
+               :reason (apply #'format nil control arguments)))
+      :validate-children t)
      (let* ((type (let ((raw (getf value :type)))
                     (cond
                       ((keywordp raw) raw)

@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-版本 `0.1.0`。M0–M25.5 里程碑已完成，并完成了首轮产品化收尾（端到端验收、性能/稳定性基线、用户文档）、可选真实环境验收、行情数据 MCP 健康检查、双语 RFC 文档，以及架构现代化基础（M26–M27：共享 IR、JSON 与传输/HTTP/进程原语）。详情参见 [路线图](docs/roadmap.md) 和 [发布说明](docs/release-notes.md)。
+版本 `0.1.0`。M0–M25.5 里程碑已完成，并完成了首轮产品化收尾（端到端验收、性能/稳定性基线、用户文档）、可选真实环境验收、行情数据 MCP 健康检查、双语 RFC 文档，以及架构现代化基础（M26–M28：共享 IR、JSON/传输原语与声明式配置 schema）。详情参见 [路线图](docs/roadmap.md) 和 [发布说明](docs/release-notes.md)。
 
 ## 核心能力
 
@@ -155,7 +155,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 
 - Emacs 接口：`emacs/lisp-harness.el` 提供协议驱动的内省和审批缓冲区；参见 [用户指南](docs/user-guide.md)。
 - 控制服务：`serve`（stdio 控制）、`serve socket`、`serve acp`、`serve sdk`；需要时通过 `remote ...` 经回环连接。
-- 细节与限制：[架构](docs/architecture.md) 和 [可观测性](docs/observability.md)。
+- 细节与限制：[架构](docs/architecture.md)、[配置](docs/configuration.md) 和 [可观测性](docs/observability.md)。
 
 ## 开发与质量门禁
 
@@ -170,7 +170,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ./scripts/check.sh              # Full quality gate
 ```
 
-当前基线：`./scripts/check.sh` 通过，零编译器警告，6522 项 FiveAM 检查（6520 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（约 66.5%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
+当前基线：`./scripts/check.sh` 通过，零编译器警告，6634 项 FiveAM 检查（6632 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（约 66.6%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
 
 当面向用户的 CLI、配置档案、脚本、工作流或文档行为发生变化时，请同步更新 `README.md` 与 `README.zh.md`。
 

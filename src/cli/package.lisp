@@ -1,4 +1,7 @@
 (defpackage #:lisp-harness.cli
+  (:import-from #:lisp-harness.config
+                #:default-config-schema-registry
+                #:validate-config-plist)
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error
@@ -69,7 +72,6 @@
                 #:<routing-provider>
                 #:routing-provider-default-model)
   (:import-from #:lisp-harness.management
-                #:+profile-keys+
                 #:invalid-management-profile
                 #:management-error
                 #:management-error-reason
@@ -136,7 +138,6 @@
                 #:attachment->image-block
                 #:attachment->file-block)
   (:import-from #:lisp-harness.runtime
-                #:+runtime-profile-keys+
                 #:<runtime>
                 #:<runtime-config>
                 #:make-runtime

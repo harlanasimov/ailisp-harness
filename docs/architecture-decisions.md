@@ -2979,3 +2979,73 @@ require shared, bounded runtime infrastructure.
   permission/sandbox-specific policy wrapper. The shared process tree cleanup
   is best-effort and uses `/bin/ps`; HTTP remains curl-subprocess based with no
   persistent connection pool or asynchronous HTTP client.
+
+## ADR-0081: Declarative configuration schema registry and unified validation
+
+**Status:** Accepted (M28)
+
+**Context:** Profile composition, runtime assembly, concrete providers, built-in
+web policy, execution configs, attachment storage, MCP/LSP configuration, and
+CLI profile loading each carried their own key lists, duplicate-key/keyword
+checks, bounds checks, defaults, and schema dumps. RFC-0003 requires
+configuration to be explicit, validated, redaction-safe, and testable, while
+the M28 roadmap requires `--dump-config-schema`, profile loading, runtime
+assembly, and effective diagnostics to derive from one schema.
+
+**Decision:**
+
+- Add `lisp-harness/config` (`src/config/`) depending only on the kernel. It
+  provides `<config-field>`, `<config-domain>`, `<config-schema-registry>`,
+  domain registration with `:extends` inheritance, field metadata (key, type,
+  type label, default/supplied-p, description, required/secret/
+  secret-reference/control flags, choices, bounds, element/child/item domains,
+  normalizer, validator, allow-nil), and conditions `config-error`,
+  `invalid-config-domain`, `invalid-config-field`, and
+  `invalid-configuration`.
+- `validate-config-keys` / `validate-config-plist` validate shape, keyword and
+  duplicate keys, unknown keys, control-key policy, required fields, type
+  bounds, enum choices, nested child/item domains, and built-in normalizers
+  (`:keyword`, `:boolean`, `:domain-list`, `:http-url`, `:env-var-name`,
+  `:safe-relative-directory`, `:path-or-path-list`) or function normalizers.
+  Callers supply an error function so existing subsystem condition classes
+  and messages remain compatible. `normalize-config-plist`,
+  `config-effective-values`, `config-default-value`, and schema dump helpers
+  provide normalized/effective values and safe printable schema metadata.
+- `default-config-schema-registry` registers canonical domains:
+  `:runtime-context`, `:web`, `:terminal`, `:run-code`,
+  `:run-code-language`, `:worktree`, `:attachment`, `:mcp-authorization`,
+  `:mcp-server`, `:lsp-server`, `:runtime`, `:profile-management`,
+  `:profile-control`, `:profile`, `:provider`, `:model-capability`,
+  `:model-route-target`, and `:model-route`.
+- Wire consumers to the registry: provider/capability/route validation and key
+  lists; web constructor normalization; terminal/run-code/worktree constructors
+  and key lists; MCP authorization/server and LSP server constructors plus
+  runtime MCP/LSP/web/terminal/run-code/worktree/context validation; attachment
+  store validation and default constants; management profile validation and
+  `profile-config-schema`; runtime `runtime-config-schema` generation; CLI
+  profile key validation. Remove the superseded local key lists and basic
+  validators from those modules. `profile-config-schema` includes schema
+  version/domain names, and `--dump-config-schema` derives profile/runtime
+  sections from the registry.
+- Document precedence in [configuration.md](configuration.md): schema defaults,
+  shipped composition layer, `:extends` parent chain, current profile,
+  profile `:patches`, CLI `--patch`; `:context`/`:web` key-wise merge; bundle
+  enable/disable semantics; explicit CLI/config injection overrides;
+  environment-backed secret references and credential-provider precedence; raw
+  secret rejection and redaction.
+
+**Consequences:**
+
+- Configuration schema/defaults/type checks are defined once and reused for
+  validation, effective-value dumps, and CLI schema inspection; existing
+  profile v2 files and public error conditions remain compatible. Schema
+  objects are constructed per call with no global mutable registry state.
+- Business-specific invariants (filesystem containment, executable existence,
+  cross-field rules such as Tavily requiring endpoint+env, MCP stdio/HTTP
+  conflict checks, provider kind-specific options) remain in subsystem
+  constructors as domain normalizers/validators after generic schema checks.
+- There is still no implicit environment-variable override layer for arbitrary
+  profile scalars; environment variables act through declared secret references
+  and explicit CLI/runtime options. MCP/LSP protocol-specific validation and
+  client correlation behavior are unchanged. Schema versioning is a single
+  integer (`1`) with no migration engine yet.

@@ -1,5 +1,5 @@
 (defpackage #:lisp-harness.tests
-  (:use #:cl #:fiveam #:lisp-harness.kernel #:lisp-harness.json #:lisp-harness.tools
+  (:use #:cl #:fiveam #:lisp-harness.kernel #:lisp-harness.json #:lisp-harness.config #:lisp-harness.tools
         #:lisp-harness.llm #:lisp-harness.agent #:lisp-harness.session
         #:lisp-harness.context #:lisp-harness.orchestration #:lisp-harness.control
         #:lisp-harness.providers #:lisp-harness.cli

@@ -191,6 +191,10 @@
   :in :lisp-harness
   :description "Shared JSON-RPC, framing, process, and HTTP transport tests.")
 
+(def-suite :lisp-harness.configuration
+  :in :lisp-harness
+  :description "Declarative configuration schema registry, validation, and effective dump tests.")
+
 (def-suite :lisp-harness.architecture
   :in :lisp-harness
   :description "Architecture dependency boundary and shared IR compatibility tests.")

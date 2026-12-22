@@ -55,6 +55,9 @@
                 #:attachment-size
                 #:attachment-digest
                 #:attachment-error)
+  (:import-from #:lisp-harness.config
+                #:default-config-schema-registry
+                #:normalize-config-plist)
   (:import-from #:lisp-harness.json
                 #:json-decode
                 #:json-encode

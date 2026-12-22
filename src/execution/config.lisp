@@ -63,46 +63,6 @@
   (error 'invalid-execution-config
          :reason (apply #'format nil control arguments)))
 
-(defun %config-boolean (value description)
-  (unless (member value '(t nil) :test #'eq)
-    (%config-invalid "~A must be T or NIL, got ~S." description value))
-  value)
-
-(defun %config-integer (value description &key minimum maximum)
-  (unless (and (integerp value)
-               (or (null minimum) (>= value minimum))
-               (or (null maximum) (<= value maximum)))
-    (%config-invalid "~A must be an integer in ~A, got ~S."
-                     description
-                     (cond ((and minimum maximum)
-                            (format nil "[~D, ~D]" minimum maximum))
-                           (minimum (format nil ">= ~D" minimum))
-                           (maximum (format nil "<= ~D" maximum))
-                           (t "range"))
-                     value))
-  value)
-
-(defun %config-positive-real (value description &key maximum)
-  (unless (and (realp value) (plusp value)
-               (or (null maximum) (<= value maximum)))
-    (%config-invalid "~A must be a positive real~@[ <= ~A~], got ~S."
-                     description maximum value))
-  value)
-
-(defun %normalize-mode-keyword (value description allowed)
-  (let ((name (cond
-                ((keywordp value) value)
-                ((and (stringp value) (plusp (length value)))
-                 (intern (string-upcase (substitute #\- #\_ value)) :keyword))
-                ((and (symbolp value) value)
-                 (intern (string-upcase (substitute #\- #\_ (symbol-name value)))
-                         :keyword))
-                (t nil))))
-    (unless (member name allowed :test #'eq)
-      (%config-invalid "~A must be one of ~{~S~^, ~}, got ~S."
-                       description allowed value))
-    name))
-
 (defun %valid-name-string-p (value)
   (and (stringp value) (plusp (length value)) (<= (length value) 64)
        (every (lambda (character)
@@ -114,8 +74,7 @@
 ;;; Terminal configuration
 
 (defparameter +terminal-config-keys+
-  '(:enabled :max-sessions :max-buffer-bytes :max-output-bytes
-    :default-timeout :default-mode :shell))
+  (config-schema-domain-keys (default-config-schema-registry) :terminal))
 
 (defclass <terminal-config> ()
   ((enabled-p :initarg :enabled-p :reader terminal-config-enabled-p)
@@ -137,25 +96,29 @@
                                   (default-mode :auto)
                                   shell)
   "Create and validate a <TERMINAL-CONFIG>."
-  (%config-boolean enabled-p "Terminal enabled flag")
-  (%config-integer max-sessions "Terminal max sessions" :minimum 1 :maximum 64)
-  (%config-integer max-buffer-bytes "Terminal max buffer bytes"
-                   :minimum 1024 :maximum (* 16 1024 1024))
-  (%config-integer max-output-bytes "Terminal max output bytes"
-                   :minimum 1 :maximum (* 2 1024 1024))
-  (%config-positive-real default-timeout "Terminal default timeout" :maximum 300)
-  (let ((mode (%normalize-mode-keyword default-mode "Terminal default mode"
-                                       '(:auto :pty :pipe)))
-        (shell-path (when shell (or (%executable-file-p shell)
-                                    (%config-invalid "Terminal shell does not exist: ~S"
-                                                     shell)))))
+  (let* ((normalized
+           (normalize-config-plist
+            (default-config-schema-registry) :terminal
+            (list :enabled enabled-p
+                  :max-sessions max-sessions
+                  :max-buffer-bytes max-buffer-bytes
+                  :max-output-bytes max-output-bytes
+                  :default-timeout default-timeout
+                  :default-mode default-mode
+                  :shell shell)
+            :error-function #'%config-invalid))
+         (shell-value (getf normalized :shell))
+         (shell-path (when shell-value
+                       (or (%executable-file-p shell-value)
+                           (%config-invalid "Terminal shell does not exist: ~S"
+                                            shell-value)))))
     (make-instance '<terminal-config>
-                   :enabled-p enabled-p
-                   :max-sessions max-sessions
-                   :max-buffer-bytes max-buffer-bytes
-                   :max-output-bytes max-output-bytes
-                   :default-timeout default-timeout
-                   :default-mode mode
+                   :enabled-p (getf normalized :enabled)
+                   :max-sessions (getf normalized :max-sessions)
+                   :max-buffer-bytes (getf normalized :max-buffer-bytes)
+                   :max-output-bytes (getf normalized :max-output-bytes)
+                   :default-timeout (getf normalized :default-timeout)
+                   :default-mode (getf normalized :default-mode)
                    :shell shell-path)))
 
 (defun terminal-config-effective-plist (config)
@@ -172,11 +135,10 @@
 ;;; Run-code configuration
 
 (defparameter +run-code-config-keys+
-  '(:enabled :max-source-bytes :timeout :max-output-bytes
-    :default-language :languages))
+  (config-schema-domain-keys (default-config-schema-registry) :run-code))
 
 (defparameter +run-code-language-keys+
-  '(:name :executable :arguments :extension))
+  (config-schema-domain-keys (default-config-schema-registry) :run-code-language))
 
 (defclass <run-code-config> ()
   ((enabled-p :initarg :enabled-p :reader run-code-config-enabled-p)
@@ -206,23 +168,15 @@
                :test #'eq))))
 
 (defun %normalize-code-language-entry (entry)
-  (unless (and (listp entry) (evenp (length entry)))
-    (%config-invalid "Run-code language must be a plist, got ~S." entry))
-  (loop for (key nil) on entry by #'cddr
-        do (unless (member key +run-code-language-keys+ :test #'eq)
-             (%config-invalid "Unknown run-code language key ~S." key)))
-  (let* ((name (getf entry :name))
-         (normalized-name
-           (cond
-             ((keywordp name) name)
-             ((and (stringp name) (plusp (length name)))
-              (intern (string-upcase (substitute #\- #\_ name)) :keyword))
-             ((and (symbolp name) name)
-              (intern (string-upcase (substitute #\- #\_ (symbol-name name))) :keyword))
-             (t (%config-invalid "Run-code language :NAME is invalid: ~S." name))))
-         (executable (getf entry :executable))
-         (arguments (or (getf entry :arguments) '("{script}")))
-         (extension (getf entry :extension "txt"))
+  (let* ((normalized
+           (normalize-config-plist
+            (default-config-schema-registry) :run-code-language entry
+            :include-defaults t
+            :error-function #'%config-invalid))
+         (normalized-name (getf normalized :name))
+         (executable (getf normalized :executable))
+         (arguments (or (getf normalized :arguments) '("{script}")))
+         (extension (getf normalized :extension "txt"))
          (true-executable (%executable-file-p executable)))
     (unless (%valid-name-string-p (format nil "~(~A~)" normalized-name))
       (%config-invalid "Run-code language name ~S contains unsupported characters."
@@ -321,23 +275,29 @@
                                   (default-language :shell)
                                   languages)
   "Create and validate a <RUN-CODE-CONFIG>."
-  (%config-boolean enabled-p "Run-code enabled flag")
-  (%config-integer max-source-bytes "Run-code max source bytes"
-                   :minimum 1 :maximum (* 1024 1024))
-  (%config-positive-real timeout "Run-code timeout" :maximum 3600)
-  (%config-integer max-output-bytes "Run-code max output bytes"
-                   :minimum 1 :maximum (* 4 1024 1024))
-  (let* ((normalized-languages (%normalize-run-code-languages languages))
-         (normalized-default
-           (%normalize-mode-keyword default-language "Run-code default language"
-                                    (mapcar (lambda (entry) (getf entry :name))
-                                            normalized-languages))))
+  (let* ((schema-values
+           (normalize-config-plist
+            (default-config-schema-registry) :run-code
+            (list :enabled enabled-p
+                  :max-source-bytes max-source-bytes
+                  :timeout timeout
+                  :max-output-bytes max-output-bytes
+                  :default-language default-language
+                  :languages languages)
+            :error-function #'%config-invalid
+            :validate-children nil))
+         (normalized-languages (%normalize-run-code-languages languages))
+         (requested-default (getf schema-values :default-language)))
+    (unless (find requested-default normalized-languages
+                  :key (lambda (entry) (getf entry :name)) :test #'eq)
+      (%config-invalid "Run-code default language ~S is not configured."
+                       requested-default))
     (make-instance '<run-code-config>
-                   :enabled-p enabled-p
-                   :max-source-bytes max-source-bytes
-                   :timeout timeout
-                   :max-output-bytes max-output-bytes
-                   :default-language normalized-default
+                   :enabled-p (getf schema-values :enabled)
+                   :max-source-bytes (getf schema-values :max-source-bytes)
+                   :timeout (getf schema-values :timeout)
+                   :max-output-bytes (getf schema-values :max-output-bytes)
+                   :default-language requested-default
                    :languages normalized-languages)))
 
 (defun run-code-config-effective-plist (config)
@@ -357,26 +317,7 @@
 ;;; Worktree configuration
 
 (defparameter +worktree-config-keys+
-  '(:enabled :directory :max-worktrees :git-executable))
-
-(defun %safe-relative-directory-string (value description)
-  (unless (and (stringp value) (plusp (length value))
-               (<= (length value) 256)
-               (not (position #\Null value)))
-    (%config-invalid "~A must be a non-empty relative path string, got ~S."
-                     description value))
-  (let ((parts (remove "" (uiop:split-string value :separator '(#\\ #\/))
-                       :test #'string=)))
-    (when (or (zerop (length parts))
-              (member ".." parts :test #'string=)
-              (member "." parts :test #'string=))
-      (%config-invalid "~A must not contain . or .. components: ~S." description value))
-    (let ((joined (format nil "~{~A~^/~}" parts)))
-      (when (or (zerop (length joined))
-                (and (plusp (length value)) (char= (char value 0) #\/)))
-        (%config-invalid "~A must be a relative path under the workspace: ~S."
-                         description value))
-      joined)))
+  (config-schema-domain-keys (default-config-schema-registry) :worktree))
 
 (defclass <worktree-config> ()
   ((enabled-p :initarg :enabled-p :reader worktree-config-enabled-p)
@@ -391,19 +332,24 @@
                                   (max-worktrees 8)
                                   git-executable)
   "Create and validate a <WORKTREE-CONFIG>."
-  (%config-boolean enabled-p "Worktree enabled flag")
-  (%config-integer max-worktrees "Worktree max worktrees" :minimum 1 :maximum 64)
-  (let ((normalized-directory (%safe-relative-directory-string
-                               directory "Worktree directory"))
-        (git (if git-executable
-                 (or (%executable-file-p git-executable)
-                     (%config-invalid "Worktree git executable does not exist: ~S"
-                                      git-executable))
-                 (%find-executable-default "git"))))
+  (let* ((normalized
+           (normalize-config-plist
+            (default-config-schema-registry) :worktree
+            (list :enabled enabled-p
+                  :directory directory
+                  :max-worktrees max-worktrees
+                  :git-executable git-executable)
+            :error-function #'%config-invalid))
+         (git-value (getf normalized :git-executable))
+         (git (if git-value
+                  (or (%executable-file-p git-value)
+                      (%config-invalid "Worktree git executable does not exist: ~S"
+                                       git-value))
+                  (%find-executable-default "git"))))
     (make-instance '<worktree-config>
-                   :enabled-p enabled-p
-                   :directory normalized-directory
-                   :max-worktrees max-worktrees
+                   :enabled-p (getf normalized :enabled)
+                   :directory (getf normalized :directory)
+                   :max-worktrees (getf normalized :max-worktrees)
                    :git-executable git)))
 
 (defun worktree-config-effective-plist (config)

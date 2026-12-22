@@ -3,19 +3,15 @@
 ;;; Layered profile composition: shipped defaults, composition, profiles, patches
 
 (defparameter +management-profile-keys+
-  '(:id :session-directory :plugin-directory :plugin-directories
-    :start-plugins :providers :provider-id :model :system-prompt
-    :max-turns :auth-token :composition :model-routes)
+  (config-schema-domain-keys (default-config-schema-registry) :profile-management)
   "Non-runtime keys accepted in composed headless profiles.")
 
 (defparameter +profile-composition-control-keys+
-  '(:extends :patches)
+  (config-schema-domain-keys (default-config-schema-registry) :profile-control)
   "Profile keys that control composition and are not passed to runtime config.")
 
 (defparameter +profile-keys+
-  (append +management-profile-keys+
-          +profile-composition-control-keys+
-          +runtime-profile-keys+)
+  (config-schema-domain-keys (default-config-schema-registry) :profile)
   "All keys accepted in a profile layer or explicit patch overlay.")
 
 (defparameter +shipped-profile-compositions+
@@ -148,77 +144,20 @@
                         name (profile-composition-names)))))
 
 (defun validate-profile-plist (plist &key (allow-control-keys t) (source nil))
-  "Validate PLIST keys/safety and return PLIST."
+  "Validate PLIST keys/safety against the declarative profile schema and return PLIST."
   (unless (and (%profile-safe-p plist)
                (listp plist)
                (evenp (length plist)))
     (%profile-error "Profile layer~@[ ~A~] must be a safe property list." source))
-  (let ((seen '())
-        (allowed +profile-keys+))
-    (loop for (key value) on plist by #'cddr
-          do (unless (keywordp key)
-               (%profile-error "Profile key ~S must be a keyword~@[ (~A)~]." key source))
-             (when (and (member key +profile-composition-control-keys+ :test #'eq)
-                        (not allow-control-keys))
-               (%profile-error "Profile patch~@[ ~A~] cannot use control key ~S." source key))
-             (unless (member key allowed :test #'eq)
-               (%profile-error "Unknown profile key ~S~@[ in ~A~]." key source))
-             (when (member key seen :test #'eq)
-               (%profile-error "Duplicate profile key ~S~@[ in ~A~]." key source))
-             (push key seen)
-             (case key
-               (:start-plugins
-                (unless (member value '(t nil))
-                  (%profile-error "Profile :START-PLUGINS must be T or NIL~@[ in ~A~]."
-                                  source)))
-               (:max-turns
-                (unless (and (integerp value) (plusp value))
-                  (%profile-error "Profile :MAX-TURNS must be a positive integer~@[ in ~A~]."
-                                  source)))
-               (:providers
-                (unless (or (null value) (listp value))
-                  (%profile-error "Profile :PROVIDERS must be a list~@[ in ~A~]." source)))
-               (:model-routes
-                (unless (or (null value) (listp value))
-                  (%profile-error "Profile :MODEL-ROUTES must be a list~@[ in ~A~]." source)))
-               (:plugin-directory
-                (unless (or (null value) (stringp value) (pathnamep value))
-                  (%profile-error "Profile :PLUGIN-DIRECTORY must be a path or NIL~@[ in ~A~]."
-                                  source)))
-               (:plugin-directories
-                (unless (and (listp value)
-                             (every (lambda (item)
-                                      (or (stringp item) (pathnamep item)))
-                                    value))
-                  (%profile-error "Profile :PLUGIN-DIRECTORIES must be a list of paths~@[ in ~A~]."
-                                  source)))
-               (:extends
-                (unless (or (and (stringp value) (plusp (length value)))
-                            (pathnamep value)
-                            (and (listp value)
-                                 value
-                                 (every (lambda (item)
-                                          (or (and (stringp item)
-                                                   (plusp (length item)))
-                                              (pathnamep item)))
-                                        value)))
-                  (%profile-error "Profile :EXTENDS must be a path or non-empty list of paths~@[ in ~A~]."
-                                  source)))
-               (:patches
-                (unless (and (listp value)
-                             (every (lambda (item)
-                                      (or (and (stringp item)
-                                               (plusp (length item)))
-                                          (pathnamep item)))
-                                    value))
-                  (%profile-error "Profile :PATCHES must be a list of paths~@[ in ~A~]."
-                                  source)))
-               (:composition
-                (unless (or (keywordp value)
-                            (and (stringp value) (plusp (length value)))
-                            (and (symbolp value) value))
-                  (%profile-error "Profile :COMPOSITION must be a name~@[ in ~A~]."
-                                  source))))))
+  (validate-config-plist
+   (default-config-schema-registry) :profile plist
+   :allow-control-p allow-control-keys
+   :validate-children nil
+   :description "profile"
+   :error-function
+   (lambda (control &rest arguments)
+     (let ((reason (apply #'format nil control arguments)))
+       (%profile-error "~A~@[ (~A)~]" reason source))))
   plist)
 
 (defun %resolve-path-value (value base)
@@ -454,37 +393,22 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
   (profile-composition-dump (compose-profile :composition composition)))
 
 (defun profile-config-schema ()
-  "Return a safe schema report for profile layers, runtime config, and bundles."
-  (list
-   :profile
-   (list
-    (list :key :id :type "string" :description "Profile identifier.")
-    (list :key :composition :type ":headless | :tui | :serve"
-          :description "Shipped profile composition layer.")
-    (list :key :extends :type "path or list of paths"
-          :description "Parent safe profile file(s), loaded before this profile.")
-    (list :key :patches :type "list of paths"
-          :description "Patch overlay files applied after this profile.")
-    (list :key :session-directory :type "directory path or NIL")
-    (list :key :plugin-directory :type "directory path or NIL")
-    (list :key :plugin-directories :type "list of directory paths")
-    (list :key :start-plugins :type "boolean" :default nil)
-    (list :key :providers :type "list of provider config plists")
-    (list :key :model-routes :type "list of model route configuration plists"
-          :description "Ordered provider/model fallback routes installed as routing providers.")
-    (list :key :provider-id :type "symbol or NIL")
-    (list :key :model :type "string or NIL")
-    (list :key :system-prompt :type "string or NIL")
-    (list :key :max-turns :type "positive integer" :default 8)
-    (list :key :auth-token :type "string or NIL"))
-   :runtime (runtime-config-schema)
-   :bundles (runtime-bundle-definitions)
-   :compositions
-   (mapcar (lambda (entry)
-             (list :name (getf entry :name)
-                   :description (getf entry :description)
-                   :values (copy-tree (getf entry :values))))
-           +shipped-profile-compositions+)))
+  "Return a safe schema report derived from the shared configuration registry."
+  (let ((registry (default-config-schema-registry)))
+    (list
+     :schema-version (lisp-harness.config:config-schema-version)
+     :profile
+     (append (config-schema-domain-plists registry :profile-management)
+             (config-schema-domain-plists registry :profile-control))
+     :runtime (runtime-config-schema)
+     :bundles (runtime-bundle-definitions)
+     :compositions
+     (mapcar (lambda (entry)
+               (list :name (getf entry :name)
+                     :description (getf entry :description)
+                     :values (copy-tree (getf entry :values))))
+             +shipped-profile-compositions+)
+     :domains (config-schema-domain-names registry))))
 
 (defun profile-plugin-directories (composition)
   "Return configured plugin directories resolved against COMPOSITION's base."

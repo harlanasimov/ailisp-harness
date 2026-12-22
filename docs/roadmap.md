@@ -1904,25 +1904,31 @@ Verification: `lisp-harness/json` and `lisp-harness/transport` introduced;
 builtins/observability/CLI suites and the full quality gate pass; ADR-0080
 records the boundaries and compatibility re-exports.
 
-### M28 — Unified configuration schema and validation (planned)
+### M28 — Unified configuration schema and validation (complete)
 
 Priority: P0. Depends on: M27.
 
 Tasks:
 
-- [ ] Introduce a declarative configuration schema registry with domain
+- [x] Introduce a declarative configuration schema registry with domain
   registration, defaults, type constraints, normalizers, and effective-value
   dumps.
-- [ ] Unify profile, runtime, provider, web, execution, MCP, LSP, and
+- [x] Unify profile, runtime, provider, web, execution, MCP, LSP, and
   attachment config validation behind that registry.
-- [ ] Remove duplicate profile/runtime key lists and validators from CLI,
+- [x] Remove duplicate profile/runtime key lists and validators from CLI,
   management, runtime, and subsystem config modules.
-- [ ] Document precedence for base profiles, patches, bundles, environment
+- [x] Document precedence for base profiles, patches, bundles, environment
   overrides, and secret references.
 
 Exit criteria: `--dump-config-schema`, profile loading, runtime assembly, and
 effective diagnostics derive from the same schema; invalid configs fail closed;
 existing profile v2 files remain readable.
+
+Verification: `lisp-harness/config` introduced with canonical domains and
+schema/effective dumps; profile/runtime/provider/web/execution/MCP/LSP/
+attachment validation and key constants derive from the registry;
+`:lisp-harness.configuration` and architecture boundary tests pass; ADR-0081
+and [configuration.md](configuration.md) document design and precedence.
 
 ### M29 — Application service layer and control/CLI decomposition (planned)
 

@@ -1,7 +1,7 @@
 # Architecture
 
 This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M27 architecture modernization foundation) and the
+productization plus the M26–M28 architecture modernization foundation) and the
 boundaries that later milestones must preserve. The design specification series is indexed in
 [RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
 [RFC glossary](rfcs/glossary.md).
@@ -627,9 +627,11 @@ M25.3 added advanced execution services over the existing tool pipeline:
 ```
 
 The kernel is the foundation: it must remain independent of any specific
-capability. Dependency direction is strictly one-way: `json` and `ir` depend
-only on the kernel, `transport` depends on the kernel and `json`, and `tools`
-depends on `ir`. `llm` and `providers` depend on `ir` (providers also on
+capability. Dependency direction is strictly one-way: `config`, `json`, and
+`ir` depend only on the kernel, `transport` depends on the kernel and `json`,
+and `tools` depends on `ir`. Configuration consumers in `runtime`,
+`providers`, `builtins`, `execution`, `integrations`, `attachments`, and
+`management` depend on `config`, never the reverse. `llm` and `providers` depend on `ir` (providers also on
 `json`, `transport`, and `llm`) but never on `tools`. `agent` builds on `tools`,
 `llm`, and the transport cancellation protocol. `context`, `session`,
 `orchestration`, `control`, `protocols`, `integrations`, `builtins`, and
@@ -643,12 +645,13 @@ these layers (or ship as plugins), never inside the kernel.
 | System | Path | Responsibility |
 | --- | --- | --- |
 | `lisp-harness` | `src/kernel/` | Core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
+| `lisp-harness/config` | `src/config/` | Declarative configuration schema registry, field/domain metadata, defaults, bounds/type validation, normalizers, and effective/schema dumps |
 | `lisp-harness/json` | `src/json/` | Shared JSON parser/encoder, value/key conversion, and bounded JSON Schema subset validation |
 | `lisp-harness/ir` | `src/ir/` | Shared provider-independent tool-call, tool-parameter, and tool-definition IR plus base validation conditions |
 | `lisp-harness/transport` | `src/transport/` | Shared JSON-RPC 2.0 codec/client and conditions, line/Content-Length framing, bounded cancellable process runner with process-tree cleanup, and curl-backed HTTP transport |
 | `lisp-harness/tools` | `src/tools/` | Tool validation/registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries; re-exports the shared tool IR API |
 | `lisp-harness/llm` | `src/llm/` | LLM model/content blocks, v2 streaming assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
-| `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters over shared JSON/transport primitives, credential references/providers, provider configuration, richer capability catalogs, model routing/fallback, diagnostics, compatibility re-exports |
+| `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters over shared JSON/transport primitives, schema-validated provider/capability/route configuration, credential references/providers, richer capability catalogs, model routing/fallback, diagnostics, compatibility re-exports |
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
@@ -656,12 +659,12 @@ these layers (or ship as plugins), never inside the kernel.
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, live agent/tool event bridge, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, single-user stream/socket client, legacy inspection |
 | `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log/trace/metric exporters, session telemetry summary, payload batching, export conditions |
-| `lisp-harness/execution` | `src/execution/` | Terminal/run_code/worktree config validation and executable discovery, persistent PTY/pipe terminal manager, git worktree manager/active workspace state, browser/computer-use adapter protocols, advanced execution facade/report |
+| `lisp-harness/execution` | `src/execution/` | Schema-backed terminal/run_code/worktree configuration and executable discovery, persistent PTY/pipe terminal manager, git worktree manager/active workspace state, browser/computer-use adapter protocols, advanced execution facade/report |
 | `lisp-harness/attachments` | `src/attachments/` | Base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable attachments, bounded memory/file-backed store, image/file content-block adapters |
 | `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, attachment store/config wiring, effective config and diagnostics |
 | `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export (logs/traces/metrics) commands, streaming one-shot/interactive runs, terminal approval/question prompts, slash commands, TUI facade, stdio/socket serve, remote client, exit codes |
 | `lisp-harness/protocols` | `src/protocols/` | Protocol adapters over the shared JSON-RPC codec/client/framing: control adapter, ACP stdio server, SDK JSON-RPC stdio endpoint |
-| `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager (tools/resources/prompts/subscriptions/elicitation/sampling/roots/OAuth authorization), LSP Content-Length client/manager with document sync/format/rename/code-action tools, shared transport process/framing and JSON conversion wrappers |
+| `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager (schema-backed server/authorization config, tools/resources/prompts/subscriptions/elicitation/sampling/roots/OAuth authorization), LSP Content-Length client/manager (schema-backed server config, document sync/format/rename/code-action tools), shared transport process/framing and JSON conversion wrappers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
 | `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, runtime, agent, session, context, orchestration, control, CLI, and example plugin |
 | `emacs/lisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
@@ -693,6 +696,19 @@ Load order inside the core system is serial:
 19. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
 20. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
 
+
+Load order inside `lisp-harness/config` is serial:
+
+1. `package.lisp` — exports schema registry classes/accessors, conditions,
+   validation/normalization APIs, and dump helpers.
+2. `conditions.lisp` — `config-error`, invalid domain/field/configuration
+   conditions.
+3. `schema.lisp` — `<config-field>`, `<config-domain>`, `<config-schema-registry>`,
+   registration/inheritance, bounds/type/enum/normalizer/secret metadata,
+   validation, effective values, and schema/field dumps.
+4. `domains.lisp` — canonical domain registry for profile, runtime, provider,
+   web, execution, attachment, MCP, LSP, context, capability, and routing
+   configuration.
 
 Load order inside `lisp-harness/json` is serial:
 
@@ -940,6 +956,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | Package | Purpose |
 | --- | --- |
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions |
+| `lisp-harness.config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
 | `lisp-harness.json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `lisp-harness.ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
 | `lisp-harness.transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, HTTP transport/curl fallback, and transport conditions |
@@ -3396,6 +3413,11 @@ a separate multi-agent chat bus.
 
 ## Profile, bundle, and plugin management (M24)
 
+Configuration schema domains, validation precedence (schema defaults, shipped
+composition, `:extends`, profile, profile/CLI patches, bundles, environment
+references, and secret references) are documented in
+[configuration.md](configuration.md).
+
 M24 keeps operational/configuration knowledge out of the kernel and puts it in
 the `lisp-harness/management` system plus runtime config/CLI seams:
 
@@ -3901,9 +3923,10 @@ for provider errors).
 
 ## Boundaries and non-goals
 
-- Dependency direction is one-way: `kernel ← json`, `kernel ← ir ← tools`,
-  `kernel ← json ← transport`, and `kernel ← ir ← llm ← agent`; concrete
-  providers depend on `ir`, `json`, `transport`, and `llm` but not `tools`.
+- Dependency direction is one-way: `kernel ← config`, `kernel ← json`,
+  `kernel ← ir ← tools`, `kernel ← json ← transport`, and
+  `kernel ← ir ← llm ← agent`; concrete providers depend on `config`, `ir`,
+  `json`, `transport`, and `llm` but not `tools`.
   Protocols, integrations, builtins, and observability depend on the shared
   transport layer without importing provider internals. `context`, `session`,
   `orchestration`, `control`, `cli`, and `integrations` are separate consumers

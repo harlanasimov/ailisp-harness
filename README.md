@@ -12,8 +12,8 @@ wrapper around an LLM API.
 Version `0.1.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, bilingual RFC
-documentation, and the architecture modernization foundation (M26–M27: shared
-IR, JSON, transport/HTTP/process primitives). See [Roadmap](docs/roadmap.md)
+documentation, and the architecture modernization foundation (M26–M28: shared
+IR, JSON/transport primitives, and declarative configuration schema). See [Roadmap](docs/roadmap.md)
 and [Release notes](docs/release-notes.md) for details.
 
 ## Highlights
@@ -200,7 +200,8 @@ skip conditions, options, and outputs.
   and approval buffers; see [User guide (中文)](docs/user-guide.md).
 - Control services: `serve` (stdio control), `serve socket`, `serve acp`,
   `serve sdk`; connect over loopback with `remote ...` when needed.
-- Details and limitations: [Architecture](docs/architecture.md) and
+- Details and limitations: [Architecture](docs/architecture.md),
+  [Configuration](docs/configuration.md), and
   [Observability](docs/observability.md).
 
 ## Development and quality gates
@@ -217,8 +218,8 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-6522 FiveAM checks (6520 pass, 2 opt-in live-provider skips), 6 Emacs ERT
-tests, coverage gate (~66.5%), and reproducible release checks. Focused suites:
+6634 FiveAM checks (6632 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+tests, coverage gate (~66.6%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
 23 docs consistency checks.
 Details: [Performance](docs/performance.md) and

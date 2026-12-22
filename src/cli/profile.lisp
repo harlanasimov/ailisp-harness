@@ -181,18 +181,15 @@
                (evenp (length form)))
     (error 'invalid-headless-profile
            :reason "Headless profile must be a safe property list."))
-  (let ((seen '()))
-    (loop for (key nil) on form by #'cddr
-          do (unless (keywordp key)
-               (error 'invalid-headless-profile
-                      :reason (format nil "Profile key ~S must be a keyword." key)))
-             (unless (member key +profile-keys+ :test #'eq)
-               (error 'invalid-headless-profile
-                      :reason (format nil "Unknown profile key ~S." key)))
-             (when (member key seen :test #'eq)
-               (error 'invalid-headless-profile
-                      :reason (format nil "Duplicate profile key ~S." key)))
-             (push key seen)))
+  (validate-config-plist
+   (default-config-schema-registry) :profile form
+   :allow-control-p t
+   :validate-children nil
+   :description "profile"
+   :error-function
+   (lambda (control &rest arguments)
+     (error 'invalid-headless-profile
+            :reason (apply #'format nil control arguments))))
   form)
 
 (defun %profile-boolean (form key default)

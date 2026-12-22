@@ -30,6 +30,11 @@
                 #:json-null-p
                 #:json-plist-with-symbol-keys-p
                 #:lisp-value->json)
+  (:import-from #:lisp-harness.config
+                #:config-schema-domain-keys
+                #:default-config-schema-registry
+                #:validate-config-plist
+                #:validate-config-keys)
   (:import-from #:lisp-harness.transport
                 #:transport-error-reason
                 #:<http-request>

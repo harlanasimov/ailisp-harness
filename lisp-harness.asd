@@ -27,6 +27,18 @@
                              (:file "loader"))))
   :in-order-to ((test-op (test-op "lisp-harness-tests"))))
 
+
+(asdf:defsystem "lisp-harness/config"
+  :description "Declarative configuration schema registry, validation, normalizers, and effective-value dumps."
+  :version "0.1.0"
+  :depends-on ("lisp-harness")
+  :pathname "src/config"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "schema")
+               (:file "domains")))
+
 (asdf:defsystem "lisp-harness/json"
   :description "Shared JSON codec, value conversion, and JSON Schema subset validation."
   :version "0.1.0"
@@ -105,7 +117,7 @@
 (asdf:defsystem "lisp-harness/execution"
   :description "Persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools")
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools")
   :pathname "src/execution"
   :serial t
   :components ((:file "package")
@@ -119,7 +131,7 @@
 (asdf:defsystem "lisp-harness/attachments"
   :description "Bounded local multimodal attachment storage, base64/media helpers, and content-block adapters."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/llm")
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/llm")
   :pathname "src/attachments"
   :serial t
   :components ((:file "package")
@@ -131,8 +143,9 @@
 (asdf:defsystem "lisp-harness/providers"
   :description "Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE providers, credential-reference resolution, and provider configuration."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/ir" "lisp-harness/json"
-               "lisp-harness/transport" "lisp-harness/llm")
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/ir"
+               "lisp-harness/json" "lisp-harness/transport"
+               "lisp-harness/llm")
   :pathname "src/providers"
   :serial t
   :components ((:file "package")
@@ -262,7 +275,7 @@
 (asdf:defsystem "lisp-harness/integrations"
   :description "External integrations: MCP stdio/HTTP clients and manager plus LSP code-navigation tools over the guarded tool pipeline."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/context"
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools" "lisp-harness/context"
                "lisp-harness/providers" "lisp-harness/json"
                "lisp-harness/transport")
   :pathname "src/integrations"
@@ -282,7 +295,7 @@
 (asdf:defsystem "lisp-harness/builtins"
   :description "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded tool pipeline."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/context"
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools" "lisp-harness/context"
                "lisp-harness/providers" "lisp-harness/attachments"
                "lisp-harness/execution" "lisp-harness/json"
                "lisp-harness/transport")
@@ -303,10 +316,11 @@
 (asdf:defsystem "lisp-harness/runtime"
   :description "Default runtime assembly: profile v2 configuration, tool/context governance wiring, MCP/LSP managers, and agent factory."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
-               "lisp-harness/agent" "lisp-harness/session" "lisp-harness/context"
-               "lisp-harness/orchestration" "lisp-harness/integrations"
-               "lisp-harness/providers" "lisp-harness/attachments"
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools"
+               "lisp-harness/llm" "lisp-harness/agent" "lisp-harness/session"
+               "lisp-harness/context" "lisp-harness/orchestration"
+               "lisp-harness/integrations" "lisp-harness/providers"
+               "lisp-harness/attachments"
                "lisp-harness/execution" "lisp-harness/builtins")
   :pathname "src/runtime"
   :serial t
@@ -318,7 +332,8 @@
 (asdf:defsystem "lisp-harness/management"
   :description "Layered profile composition, local plugin store/CLI management, bundles, health diagnostics, and reload UX."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/runtime" "lisp-harness/providers")
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/runtime"
+               "lisp-harness/providers")
   :pathname "src/management"
   :serial t
   :components ((:file "package")
@@ -330,7 +345,7 @@
 (asdf:defsystem "lisp-harness/cli"
   :description "Headless CLI, safe profile loader, one-shot/interactive runs, and control server entry points."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/control"
                "lisp-harness/runtime" "lisp-harness/providers"
                "lisp-harness/management" "lisp-harness/protocols"

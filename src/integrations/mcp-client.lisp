@@ -160,6 +160,32 @@
                                      (sampling-max-tokens 1024)
                                      (elicitation-policy :disabled))
   "Create and validate an <MCP-SERVER-CONFIG>."
+  (validate-config-plist
+   (default-config-schema-registry) :mcp-server
+   (list :id id
+         :transport transport
+         :command command
+         :arguments arguments
+         :environment environment
+         :working-directory working-directory
+         :url url
+         :headers headers
+         :timeout timeout
+         :allow-tools allow-tools
+         :deny-tools deny-tools
+         :tool-loading-policy tool-loading-policy
+         :auto-approve-read-only-p auto-approve-read-only-p
+         :require-approval-for-writes-p require-approval-for-writes-p
+         :authorization authorization
+         :roots roots
+         :sampling-policy sampling-policy
+         :sampling-max-tokens sampling-max-tokens
+         :elicitation-policy elicitation-policy)
+   :error-function
+   (lambda (control &rest arguments)
+     (error 'invalid-integration-config
+            :reason (apply #'format nil control arguments)))
+   :validate-children t)
   (let* ((normalized-id (%normalize-integration-id id "MCP server"))
          (normalized-transport (%normalize-transport transport "MCP server"))
          (normalized-timeout (%normalize-timeout timeout "MCP request"))

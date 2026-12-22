@@ -5,6 +5,12 @@
                 #:<context>
                 #:context-set
                 #:context-get)
+  (:import-from #:lisp-harness.config
+                #:config-schema-domain-keys
+                #:config-schema-domain-plists
+                #:default-config-schema-registry
+                #:validate-config-keys
+                #:validate-config-plist)
   (:import-from #:lisp-harness.tools
                 #:<tool-registry>
                 #:make-tool-registry
