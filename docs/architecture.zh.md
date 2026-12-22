@@ -45,6 +45,98 @@ AILisp Harness 是由内聚的 ASDF system 组成的单一产品。系统名、�
 `portability/` 与 `stress/` 套件。`ailh-plugin-example`
 （`ailh-plugin-example.asd`）是隔离的示例插件。
 
+## 目标模块所有权与依赖矩阵（R0）
+
+[重构路线图（R0–R6）](refactoring-roadmap.zh.md) 规定了把当前 system 分阶段
+重构到目标模块边界的执行计划。本节记录 R0-01 的所有权基线：每个现有源码目录
+都在目标层级中有明确归属，允许的导入方向也被显式列出。对应架构决策记录在
+ADR-0101。
+
+### 目标层级与目录所有权
+
+| 层级 | 目标模块 | 当前源码归属 | 目标动作 |
+| --- | --- | --- | --- |
+| L0 平台与内核 | `kernel` | `src/kernel/`、`src/kernel/platform/`（`ailh-kernel`、`ailh-platform`） | 保持为无业务能力的基础层 |
+| L1 共享契约 | `foundation` | `src/foundation/config/`、`event-registry/`、`ir/`、`json/`、`telemetry/`、`transport/` | R1 增加共享事件/定义/运行时协议 |
+| L2 能力域 | `llm` | `src/llm/`、`src/llm/providers/`（`ailh-llm`、`ailh-llm-providers`） | Provider 适配器保留在模块内部 |
+| L2 能力域 | `security` | `src/execution/security/`（`ailh-security`） | R3 抽到 `src/security/`；未来 identity/governance 复用其协议 |
+| L2 能力域 | `execution` | `src/execution/execution-core/`（`ailh-execution-core`） | R3 抽到 `src/execution/`；接收 tools 中的执行适配器 |
+| L2 能力域 | `tools` | `src/tools/`（`ailh-tools`） | 保留定义/受保护管线；R3 把 `execution-adapters/` 移到 execution |
+| L2 能力域 | `builtins` | `src/control/builtins/`（`ailh-builtins`） | R3 抽到 `src/builtins/`；通过 tool/runtime 注册表注册 |
+| L2 能力域 | `persistence` | `src/session/persistence/`（`ailh-persistence`） | R2 抽到 `src/persistence/`；只依赖 codec/snapshot 协议 |
+| L2 能力域 | `session` | `src/session/`（`ailh-session`） | 保留 session 模型/日志/投影/replay；R2 移除持久化与附件实现 |
+| L2 能力域 | `content` | `src/session/attachments/`（`ailh-attachments`） | R2 抽出共享 artifact/attachment 契约 |
+| L2 能力域 | `agent` | `src/agent/`、`src/agent/context/`（`ailh-agent`、`ailh-context`） | R1 通过运行时协议解耦 context |
+| L2 能力域 | `agent-lifecycle` | `src/agent-lifecycle/`（`ailh-agent-lifecycle`） | 保留定义/实例/运行生命周期与调度 |
+| L2 能力域 | `orchestration` | `src/orchestration/`（`ailh-orchestration`） | 精简为协调/任务核心；R4 移出产品胶水 |
+| L2 能力域 | `workflow` | 当前位于 `src/orchestration/` 内 | R4 抽到 `src/workflow/`，包含 workflow/planning/持久化执行 |
+| L2 能力域 | `skills` | 当前位于 `src/orchestration/` 内 | R4 抽到 `src/skills/`，包含 skill 目录/选择/加载 |
+| L2 能力域 | `integrations` | `src/integrations/`（`ailh-integrations`） | 保持 MCP/LSP 为协议驱动的集成 |
+| L2 能力域 | `observability` | `src/control/observability/`（`ailh-observability`） | R5 抽到 `src/observability/`；通用 telemetry context 留在 foundation |
+| L2 能力域 | 未来 `memory` / `governance` / `dsl` | 暂无源码目录 | 仅在对应 roadmap 任务（M36/M39/M37）边界门禁通过后新增 |
+| L3 应用与控制面 | `runtime` | `src/control/runtime/`（`ailh-runtime`） | R5 抽取组合根到 `src/runtime/` |
+| L3 应用与控制面 | `management` | `src/control/management/`（`ailh-management`） | R5 抽到 `src/management/` |
+| L3 应用与控制面 | `services` | `src/control/services/`（`ailh-services`） | R5 抽应用 facade 到 `src/services/` |
+| L3 应用与控制面 | `protocols` | `src/control/protocols/`（`ailh-protocols`） | R5 抽取 ACP/SDK/JSON-RPC/control wire 适配器 |
+| L3 应用与控制面 | `control` | `src/control/` 根目录与 `src/control/host-services/`（`ailh-control`） | 各类抽取完成后保留 host/plane/client/transport/inspect/human 命令 |
+| L4 交互体验与运维 | `cli` / `emacs` / `devtools` | `src/cli/`、`emacs/`、未来 `src/devtools/` | 只使用应用服务/协议客户端；工作台属于未来 R6/M38 |
+| L4 交互体验与运维 | 测试与运维 | `t/`、`scripts/` | 测试镜像目标模块；工具保持离线、确定性 |
+| 产品聚合 | `product` | `ailh.asd`、`ailh-product` | 仅做产品聚合，不含业务逻辑 |
+| 示例插件 | `ailh-plugin-example` | `plugins/example/` | 隔离示例，不属于核心能力 |
+
+### 允许的导入方向
+
+| 导入方 | 允许导入 | 禁止导入 |
+| --- | --- | --- |
+| `kernel` / platform | kernel/platform 内部与 CL | 任何能力、应用或 UI 模块 |
+| `foundation` | `kernel`、foundation 协议/工具模块 | 能力、应用、UI 模块；具体 provider/backend/exporter |
+| 能力域 | `kernel`、`foundation` 以及下方列出的低层能力协议 | `control`、`runtime`、`services`、`protocols`、`cli`、`product`、UI，或核心代码直接依赖具体 provider/storage/execution/exporter 实现 |
+| `runtime` | 任意能力模块（仅作为组合根） | UI；能力模块绝不能被 `runtime` 反向依赖 |
+| `management` / `services` / `control` / `protocols` | `runtime` 以及下层公开服务/协议 API | 能力内部 package、可变运行时内部状态、循环依赖、UI |
+| `cli` / Emacs / 未来工作台 | 仅 `services` 与公开协议客户端 | 能力内部、直接状态修改、持久化内部 |
+| `product` | 对能力 system 的聚合依赖 | 业务逻辑或隐藏的重导出 |
+
+能力域目标依赖边：
+
+- `security` 只导入 `kernel` 与 `foundation`。
+- `execution` 导入 `kernel`、`foundation` 与 `security`。
+- `llm` 及其 provider 适配器导入 `kernel`/`foundation`（provider 可使用
+  config、JSON、transport）；不导入 `tools` 或 `agent`。
+- `tools` 导入 `kernel`、`foundation`、`ir`、`security` 与执行协议；不导入
+  具体执行适配器。
+- `builtins` 导入 `tools`、`execution`、`security`、context/content/config
+  协议；不导入 `control`。
+- `persistence` 导入 `kernel`、`foundation` 与事件/定义/快照协议；不导入
+  `agent` 或 `session` 实现。
+- `session` 导入 `kernel`、`foundation` 与 agent/persistence/content 协议；
+  R2 之后不再拥有持久化或附件实现。
+- `agent` 导入 `llm`、`tools`、`security`、执行/持久化协议以及 context 协议；
+  `agent-lifecycle` 使用 agent/session/persistence 协议。
+- `orchestration`、`workflow`、`skills` 导入 agent/lifecycle/tool/execution/
+  security/persistence 协议，彼此之间只能通过显式协议交互；产品/runtime 胶水
+  留在这些领域之外。
+- `observability` 导入 foundation telemetry 以及事件/持久化协议；不导入
+  `control`，也不让领域代码依赖具体 exporter。
+- 未来 `memory` 与 `governance` 模块导入 foundation、security、persistence
+  以及各自声明的领域协议；不扩展 `session` 或 `control` 内部。
+
+当前仓库存在已知遗留边（例如 `persistence` 依赖 `agent`/`session`、`tools`
+依赖执行适配器、`control` 拥有 observability/builtins）。R0-03 会把它们登记为
+显式临时例外，并按 roadmap 门禁逐步移除；新增违规必须失败。
+
+### ASDF system 提取规则
+
+- 保留现有粗粒度 system，先通过 package、目录、协议和架构测试建立严格模块边界。
+- 只有当代码具有独立依赖方向、可选加载需求、分发边界或可替换实现边界时，才
+  提升为新的 ASDF system；否则在现有 system 内保持 package/目录边界。
+- 不要把各个 RFC 独立提出的大量微 system 直接复制到一个产品中。目标模块与
+  提取任务以 [重构路线图（R0–R6）](refactoring-roadmap.zh.md) 为准。
+- 每个新 system 使用 `ailh-` lowercase kebab-case 命名，共享 `VERSION`，声明
+  `AGPL-3.0-only`，把 `test-op` 委托给 `ailh-tests`，源码目录与 package 对齐，
+  且必须通过 package 循环与层级守卫。
+- 计划中的模块在对应 roadmap 任务门禁通过前只作为逻辑目标，不提前添加占位
+  system。
+
 ## 目标
 
 AILisp Harness 是一个用 Common Lisp 为 SBCL 编写的 Lisp 原生 AI 代理工具。

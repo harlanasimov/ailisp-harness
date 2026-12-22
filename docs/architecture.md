@@ -48,6 +48,107 @@ deterministic data in `t/fixtures/`, and dedicated `property/`, `portability/`,
 and `stress/` suites. `ailh-plugin-example` (`ailh-plugin-example.asd`) is an
 isolated example plugin.
 
+## Target module ownership and dependency matrix (R0)
+
+The [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md) governs the staged
+refactoring of the current systems into the target module boundaries. This
+section records the ownership baseline for R0-01: every current source
+directory has an owner in the target layers, and the allowed import direction
+is explicit. The architecture decision is recorded in ADR-0101.
+
+### Target layers and directory ownership
+
+| Layer | Target module | Current source ownership | Target action |
+| --- | --- | --- | --- |
+| L0 Platform and kernel | `kernel` | `src/kernel/`, `src/kernel/platform/` (`ailh-kernel`, `ailh-platform`) | Keep as the capability-free base |
+| L1 Shared contracts | `foundation` | `src/foundation/config/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` | Add shared event/definition/runtime protocols in R1 |
+| L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | Keep provider adapters nested in the module |
+| L2 Capability domain | `security` | `src/execution/security/` (`ailh-security`) | Extract to `src/security/` in R3; later identity/governance use its protocols |
+| L2 Capability domain | `execution` | `src/execution/execution-core/` (`ailh-execution-core`) | Extract to `src/execution/` in R3; absorb execution adapters from `tools` |
+| L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Keep definitions/guarded pipeline; move `execution-adapters/` to execution in R3 |
+| L2 Capability domain | `builtins` | `src/control/builtins/` (`ailh-builtins`) | Extract to `src/builtins/` in R3; register through tool/runtime registries |
+| L2 Capability domain | `persistence` | `src/session/persistence/` (`ailh-persistence`) | Extract to `src/persistence/` in R2; depend on codec/snapshot protocols only |
+| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay; remove persistence and attachments in R2 |
+| L2 Capability domain | `content` | `src/session/attachments/` (`ailh-attachments`) | Extract shared artifact/attachment contracts in R2 |
+| L2 Capability domain | `agent` | `src/agent/`, `src/agent/context/` (`ailh-agent`, `ailh-context`) | Decouple context via runtime protocols in R1 |
+| L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
+| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface; move product glue out in R4 |
+| L2 Capability domain | `workflow` | Currently inside `src/orchestration/` | Extract workflow/planning/durable execution to `src/workflow/` in R4 |
+| L2 Capability domain | `skills` | Currently inside `src/orchestration/` | Extract skill catalog/selection/loading to `src/skills/` in R4 |
+| L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
+| L2 Capability domain | `observability` | `src/control/observability/` (`ailh-observability`) | Extract to `src/observability/` in R5; keep generic telemetry context in foundation |
+| L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
+| L3 Application and control | `runtime` | `src/control/runtime/` (`ailh-runtime`) | Extract composition root to `src/runtime/` in R5 |
+| L3 Application and control | `management` | `src/control/management/` (`ailh-management`) | Extract to `src/management/` in R5 |
+| L3 Application and control | `services` | `src/control/services/` (`ailh-services`) | Extract application facade to `src/services/` in R5 |
+| L3 Application and control | `protocols` | `src/control/protocols/` (`ailh-protocols`) | Extract ACP/SDK/JSON-RPC/control wire adapters in R5 |
+| L3 Application and control | `control` | `src/control/` root and `src/control/host-services/` (`ailh-control`) | Keep host/plane/client/transport/inspect/human commands after extractions |
+| L4 Experience and operations | `cli` / `emacs` / `devtools` | `src/cli/`, `emacs/`, future `src/devtools/` | Use application services/protocol clients only; workbench is future R6/M38 |
+| L4 Experience and operations | tests and operations | `t/`, `scripts/` | Mirror target modules in tests; keep tooling offline and deterministic |
+| Product umbrella | `product` | `ailh.asd`, `ailh-product` | Umbrella only; no business logic |
+| Example plugin | `ailh-plugin-example` | `plugins/example/` | Isolated example; not a core capability |
+
+### Allowed import directions
+
+| Importer | Allowed imports | Forbidden imports |
+| --- | --- | --- |
+| `kernel` / platform | kernel/platform internals and CL | Any capability, application, or UI module |
+| `foundation` | `kernel`, foundation protocol/utility modules | Capability, application, or UI modules; concrete providers/backends/exporters |
+| Capability domains | `kernel`, `foundation`, and the lower capability protocols listed below | `control`, `runtime`, `services`, `protocols`, `cli`, `product`, UI, or concrete provider/storage/execution/exporter implementations from core code |
+| `runtime` | Any capability module (composition root only) | UI; capability modules must never import `runtime` |
+| `management` / `services` / `control` / `protocols` | `runtime` and public service/protocol APIs from lower layers | Capability internal packages, mutable runtime internals, cycles, UI |
+| `cli` / Emacs / future workbench | `services` and public protocol clients only | Capability internals, direct state mutation, persistence internals |
+| `product` | Umbrella dependency on capability systems | Business logic or hidden re-exports |
+
+Capability-specific target edges:
+
+- `security` imports only `kernel` and `foundation`.
+- `execution` imports `kernel`, `foundation`, and `security`.
+- `llm` and its provider adapters import `kernel`/`foundation` (providers may
+  use config, JSON, and transport); they do not import `tools` or `agent`.
+- `tools` imports `kernel`, `foundation`, `ir`, `security`, and the execution
+  protocol; it does not import concrete execution adapters.
+- `builtins` imports `tools`, `execution`, `security`, context/content/config
+  protocols; it does not import `control`.
+- `persistence` imports `kernel`, `foundation`, and event/definition/snapshot
+  protocols; it does not import `agent` or `session` implementations.
+- `session` imports `kernel`, `foundation`, and agent/persistence/content
+  protocols; it does not own persistence or attachment implementations after R2.
+- `agent` imports `llm`, `tools`, `security`, execution/persistence protocols,
+  and context protocols; `agent-lifecycle` consumes agent/session/persistence
+  protocols.
+- `orchestration`, `workflow`, and `skills` import agent/lifecycle/tool/
+  execution/security/persistence protocols plus each other only through explicit
+  protocols; product/runtime glue stays outside these domains.
+- `observability` imports foundation telemetry plus event/persistence protocols;
+  it does not import `control` or concrete exporters from domain code.
+- Future `memory` and `governance` modules import foundation, security,
+  persistence, and their declared domain protocols; they do not extend
+  `session` or `control` internals.
+
+The current repository has known legacy edges (for example `persistence` to
+`agent`/`session`, `tools` to execution adapters, and `control` ownership of
+observability/builtins). R0-03 records these as explicit temporary exceptions
+and removes them according to the roadmap gates; new violations must fail.
+
+### ASDF system extraction rule
+
+- Keep existing coarse systems; make module boundaries strict with packages,
+  directories, protocols, and architecture tests first.
+- Promote code to a new ASDF system only when it has an independent dependency
+  direction, optional loading requirement, distribution seam, or replaceable
+  implementation boundary. Otherwise keep a package/directory boundary inside
+  the existing system.
+- Do not copy the many micro-systems proposed by individual RFCs into one
+  product. The target modules and extraction tasks are those in the
+  [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md).
+- Every new system uses the `ailh-` lowercase kebab-case naming convention,
+  shares `VERSION`, declares `AGPL-3.0-only`, delegates `test-op` to
+  `ailh-tests`, aligns its source directory with its package, and must pass the
+  package-cycle and layer guards.
+- Planned modules remain logical targets until their roadmap task gate; no
+  placeholder system is added ahead of the extraction task.
+
 ## Goals
 
 AILisp Harness is a Lisp-native AI Agent Harness written in Common Lisp for SBCL.

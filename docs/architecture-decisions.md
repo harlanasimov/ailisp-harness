@@ -4187,3 +4187,97 @@ did not publish test or coverage reports.
 - CI exposes machine-readable JUnit test results and LCOV/summary coverage
   reports; missing expected reports fail the upload step. Generated reports
   remain untracked (ignored build/coverage directories).
+
+## ADR-0101: Establish target module ownership and dependency direction for the refactoring
+
+**Status:** Accepted (R0-01)
+
+**Context:** The RFC series describes a modular monolith with explicit ports and
+adapters, but the current implementation still groups unrelated
+responsibilities in a few large systems: `src/control` owns builtins, runtime,
+management, services, protocols, and observability; `src/orchestration` owns
+coordination, workflow execution, skills, and product glue; `src/session` owns
+session models, persistence/recovery, and attachments; and `persistence`,
+`context`, `tools`, and `execution` have legacy upward or concrete
+dependencies. Refactoring tasks need one agreed target ownership map before
+code moves, otherwise new modules can recreate the same coupling.
+
+**Decision:**
+
+- Adopt the five logical layers from the [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md):
+  L0 platform/kernel, L1 shared contracts, L2 capability domains, L3
+  application/control plane, and L4 experience/operations.
+- Record the ownership of every existing source directory:
+
+  | Layer | Target modules | Current source ownership |
+  | --- | --- | --- |
+  | L0 | `kernel` | `src/kernel/`, `src/kernel/platform/` |
+  | L1 | `foundation` | `src/foundation/config/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` |
+  | L2 | `llm` | `src/llm/`, `src/llm/providers/` |
+  | L2 | `security` | `src/execution/security/` (extract to `src/security/` in R3) |
+  | L2 | `execution` | `src/execution/execution-core/` (target `src/execution/` in R3; absorbs `src/tools/execution-adapters/`) |
+  | L2 | `tools` | `src/tools/` (definitions/guarded pipeline; execution adapters leave in R3) |
+  | L2 | `builtins` | `src/control/builtins/` (extract to `src/builtins/` in R3) |
+  | L2 | `persistence` | `src/session/persistence/` (extract to `src/persistence/` in R2) |
+  | L2 | `session` | `src/session/` (remove persistence and attachments in R2) |
+  | L2 | `content` | `src/session/attachments/` (shared content/artifact contract in R2) |
+  | L2 | `agent` | `src/agent/`, `src/agent/context/` (decouple context in R1) |
+  | L2 | `agent-lifecycle` | `src/agent-lifecycle/` |
+  | L2 | `orchestration` | `src/orchestration/` (slim to coordination/tasks in R4) |
+  | L2 | `workflow` / `skills` | Currently inside `src/orchestration/`; extract in R4 |
+  | L2 | `integrations` | `src/integrations/` |
+  | L2 | `observability` | `src/control/observability/` (extract to `src/observability/` in R5) |
+  | L2 | future `memory` / `governance` / `dsl` | No current directory; add only through M36/M39/M37 after gates |
+  | L3 | `runtime` / `management` / `services` / `protocols` | `src/control/runtime/`, `management/`, `services/`, `protocols/` (extract in R5) |
+  | L3 | `control` | `src/control/` root and `src/control/host-services/` (host/plane/client/transport/inspect/human commands) |
+  | L4 | `cli` / workbench / tests / operations | `src/cli/`, `emacs/`, `t/`, `scripts/`; future `src/devtools/` |
+  | Umbrella | `product` / example | `ailh.asd`, `ailh-product`, `plugins/example/` |
+
+- Allow imports only in the downward direction:
+  - `kernel`/platform depend on nothing outside kernel/platform; `foundation`
+    depends on kernel/foundation only.
+  - Capability domains depend on kernel/foundation plus their explicitly
+    declared lower capability protocols; they never import `control`, `runtime`,
+    `services`, `protocols`, `cli`, `product`, or UI, and core code does not
+    import concrete provider/storage/execution/exporter implementations.
+  - Target capability edges stay within the boundaries listed in
+    [Architecture](architecture.md): `security` -> kernel/foundation;
+    `execution` -> kernel/foundation/security; `tools` -> kernel/foundation/
+    `ir`/security/execution protocol; `builtins` -> tools/execution/security/
+    context/content/config protocols; `persistence` -> kernel/foundation plus
+    event/definition/snapshot protocols and never agent/session
+    implementations; `session` -> kernel/foundation plus agent/persistence/
+    content protocols; `agent`/`agent-lifecycle` -> llm/tools/security/
+    execution/persistence/context protocols; `orchestration`/`workflow`/
+    `skills` -> capability protocols only; `observability` -> foundation
+    telemetry plus event/persistence protocols; future `memory`/`governance`
+    -> foundation/security/persistence and declared domain protocols.
+  - `runtime` is the composition root and may depend on capability modules, but
+    no capability module may depend on `runtime`. `management`, `services`,
+    `control`, and `protocols` depend on `runtime` and public lower-layer
+    services/protocols only; `cli`, Emacs, and future workbench use application
+    services or public protocol clients only. `product` is an umbrella with no
+    business logic.
+- Require the following ASDF extraction rule:
+  - Keep existing coarse systems and enforce package/directory/protocol
+    boundaries first.
+  - Promote code to a new ASDF system only for an independent dependency
+    direction, optional loading/distribution requirement, or replaceable
+    implementation seam; otherwise keep a package/module boundary.
+  - Do not copy the micro-system proposals from individual RFCs into the
+    product. Every new system uses lowercase kebab-case `ailh-` naming, shares
+    `VERSION`, declares `AGPL-3.0-only`, delegates `test-op` to `ailh-tests`,
+    aligns its source directory with its package, and must pass package-cycle
+    and layer guard tests.
+  - Planned modules remain logical targets until their roadmap task gate; no
+    placeholder ASDF system is created early.
+
+**Consequences:**
+
+- Every current directory has a named target owner and a planned extraction or
+  retention action; `docs/architecture.md` and this ADR are the review baseline
+  for R0-02/R0-03 and later milestone gates.
+- Existing legacy edges are treated as temporary exceptions to be recorded and
+  removed by the roadmap tasks rather than as precedent for new code.
+- R0-01 changes documentation only; no runtime behavior or compatibility
+  surface changes.

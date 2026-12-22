@@ -4151,3 +4151,84 @@ ASDF 系统和包昵称的明确前缀；重复完整的
   压力运行可通过环境变量显式选择。
 - CI 提供机器可读的 JUnit 测试报告与 LCOV/摘要覆盖率报告；预期报告缺失会使
   上传步骤失败。生成的报告目录（`build/`、`coverage/`）保持不纳入版本控制。
+
+## ADR-0101：为重构建立目标模块所有权与依赖方向
+
+**状态：** 已接受（R0-01）
+
+**上下文：** RFC 系列描述了带显式端口与适配器的模块化单体，但当前实现仍把
+无关职责集中在少数大 system 中：`src/control` 拥有 builtins、runtime、
+management、services、protocols 和 observability；`src/orchestration` 拥有
+coordination、workflow 执行、skills 和产品胶水；`src/session` 拥有 session
+模型、持久化/恢复和附件；`persistence`、`context`、`tools` 与 `execution`
+还存在遗留的向上或具体实现依赖。重构任务在移动代码前必须先有一份共同认可的
+目标所有权图，否则新模块会重新制造同样的耦合。
+
+**决定：**
+
+- 采用 [重构路线图（R0–R6）](refactoring-roadmap.zh.md) 定义的五个逻辑层级：
+  L0 平台/内核、L1 共享契约、L2 能力域、L3 应用/控制面和 L4 交互体验/运维。
+- 记录每个现有源码目录的归属：
+
+  | 层级 | 目标模块 | 当前源码归属 |
+  | --- | --- | --- |
+  | L0 | `kernel` | `src/kernel/`、`src/kernel/platform/` |
+  | L1 | `foundation` | `src/foundation/config/`、`event-registry/`、`ir/`、`json/`、`telemetry/`、`transport/` |
+  | L2 | `llm` | `src/llm/`、`src/llm/providers/` |
+  | L2 | `security` | `src/execution/security/`（R3 抽到 `src/security/`） |
+  | L2 | `execution` | `src/execution/execution-core/`（R3 目标为 `src/execution/`；接收 `src/tools/execution-adapters/`） |
+  | L2 | `tools` | `src/tools/`（定义/受保护管线；R3 移出执行适配器） |
+  | L2 | `builtins` | `src/control/builtins/`（R3 抽到 `src/builtins/`） |
+  | L2 | `persistence` | `src/session/persistence/`（R2 抽到 `src/persistence/`） |
+  | L2 | `session` | `src/session/`（R2 移除持久化和附件实现） |
+  | L2 | `content` | `src/session/attachments/`（R2 建立共享 content/artifact 契约） |
+  | L2 | `agent` | `src/agent/`、`src/agent/context/`（R1 解耦 context） |
+  | L2 | `agent-lifecycle` | `src/agent-lifecycle/` |
+  | L2 | `orchestration` | `src/orchestration/`（R4 精简为协调/任务核心） |
+  | L2 | `workflow` / `skills` | 当前位于 `src/orchestration/` 内；R4 抽取 |
+  | L2 | `integrations` | `src/integrations/` |
+  | L2 | `observability` | `src/control/observability/`（R5 抽到 `src/observability/`） |
+  | L2 | 未来 `memory` / `governance` / `dsl` | 暂无目录；仅在门禁通过后按 M36/M39/M37 新增 |
+  | L3 | `runtime` / `management` / `services` / `protocols` | `src/control/runtime/`、`management/`、`services/`、`protocols/`（R5 抽取） |
+  | L3 | `control` | `src/control/` 根目录和 `src/control/host-services/`（host/plane/client/transport/inspect/human 命令） |
+  | L4 | `cli` / 工作台 / 测试 / 运维 | `src/cli/`、`emacs/`、`t/`、`scripts/`；未来 `src/devtools/` |
+  | 聚合层 | `product` / 示例 | `ailh.asd`、`ailh-product`、`plugins/example/` |
+
+- 只允许向下的导入方向：
+  - `kernel`/platform 不依赖 kernel/platform 之外的模块；`foundation` 只依赖
+    kernel/foundation。
+  - 能力域依赖 kernel/foundation 以及显式声明的低层能力协议；绝不导入
+    `control`、`runtime`、`services`、`protocols`、`cli`、`product` 或 UI，
+    核心代码不直接导入具体 provider/storage/execution/exporter 实现。
+  - 目标能力边保持在 [架构](architecture.zh.md) 列出的边界：
+    `security` -> kernel/foundation；`execution` -> kernel/foundation/security；
+    `tools` -> kernel/foundation/`ir`/security/execution protocol；
+    `builtins` -> tools/execution/security/context/content/config protocols；
+    `persistence` -> kernel/foundation 加事件/定义/快照协议，绝不依赖
+    agent/session 实现；`session` -> kernel/foundation 加 agent/persistence/
+    content 协议；`agent`/`agent-lifecycle` -> llm/tools/security/
+    execution/persistence/context 协议；`orchestration`/`workflow`/`skills`
+    -> 能力协议；`observability` -> foundation telemetry 加事件/持久化协议；
+    未来 `memory`/`governance` -> foundation/security/persistence 及声明的
+    领域协议。
+  - `runtime` 是组合根，可以依赖能力模块，但能力模块不得依赖 `runtime`。
+    `management`、`services`、`control`、`protocols` 只依赖 `runtime` 和下层
+    公开服务/协议；`cli`、Emacs 与未来工作台只使用应用服务或公开协议客户端。
+    `product` 只是产品聚合，不含业务逻辑。
+- 采用以下 ASDF 提取规则：
+  - 保留现有粗粒度 system，先强制执行 package/目录/协议边界。
+  - 只有存在独立依赖方向、可选加载/分发需求或可替换实现边界时，才将代码提升为
+    新 ASDF system；否则保持 package/模块边界。
+  - 不要把各个 RFC 的微 system 提议直接复制到产品中。每个新 system 使用
+    lowercase kebab-case 的 `ailh-` 命名，共享 `VERSION`，声明
+    `AGPL-3.0-only`，把 `test-op` 委托给 `ailh-tests`，源码目录与 package
+    对齐，并通过 package 循环与层级守卫测试。
+  - 计划模块在对应 roadmap 任务门禁通过前只作为逻辑目标，不提前创建占位
+    ASDF system。
+
+**后果：**
+
+- 每个现有目录都有明确的目标归属和计划中的抽取/保留动作；
+  `docs/architecture.md` 与本 ADR 成为 R0-02/R0-03 及后续里程碑门禁的评审基线。
+- 现存遗留边被视为需要登记并移除的临时例外，而不是新代码的先例。
+- R0-01 仅修改文档，不改变运行时行为或兼容性表面。
