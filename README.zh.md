@@ -176,7 +176,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ./scripts/check.sh              # Full quality gate
 ```
 
-当前基线：`./scripts/check.sh` 通过，零编译器警告，9836 项 FiveAM 检查（9834 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（66.9%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查、682 项 M32 执行/安全检查、342 项 M33 持久化/恢复检查、203 项 M34 智能体运行时/插件生命周期检查，以及 782 项 M35 编排/版本化工作流检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
+当前基线：`./scripts/check.sh` 通过，零编译器警告，9761 项 FiveAM 检查（9759 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（66.5%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查、64 项仓库合规检查、682 项 M32 执行/安全检查、342 项 M33 持久化/恢复检查、203 项 M34 智能体运行时/插件生命周期检查，以及 782 项 M35 编排/版本化工作流检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
 
 当面向用户的 CLI、配置档案、脚本、工作流或文档行为发生变化时，请同步更新 `README.md` 与 `README.zh.md`。
 
@@ -185,7 +185,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ```text
 ailisp-harness/
 ├── src/                 # Capability modules organized by ASDF system
-├── tests/               # FiveAM suites and deterministic fixtures/mock servers
+├── t/                   # FiveAM suites and deterministic fixtures/mock servers
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs
 │   └── rfcs/            # RFC-0001–RFC-0018 in English/中文 + glossary
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers
@@ -196,7 +196,12 @@ ailisp-harness/
 ├── ailh.asd             # Product entry point + sibling system loader
 ├── ailh-*.asd           # Capability and product ASDF systems
 ├── ailh-plugin-example.asd
-└── ailh-tests.asd
+├── ailh-tests.asd
+├── CHANGELOG.md         # Release history (Keep a Changelog)
+├── CONTRIBUTING.md      # Contribution workflow and validation gates
+├── CODE_OF_CONDUCT.md   # Community conduct policy
+├── LICENSE              # GNU Affero General Public License v3.0 only
+└── .editorconfig        # Shared editor defaults
 ```
 
 ## 文档
@@ -204,6 +209,8 @@ ailisp-harness/
 | 文档 | 内容 |
 | --- | --- |
 | [开发指南](docs/developer-guide.md) | 仓库结构、架构边界、开发流程、测试与提交检查清单 |
+| [贡献指南](CONTRIBUTING.md) | 贡献流程、编码规范、验证门禁与许可条款 |
+| [变更日志](CHANGELOG.md) | 重要项目变更与发布历史 |
 | [用户指南](docs/user-guide.md) | CLI、配置档案参考、Lisp API、工作流、限制 |
 | [架构](docs/architecture.md) | 已实现架构与子系统细节 |
 | [RFC-0001–RFC-0006 核心状态](docs/rfc-0001-0006-core-status.md) | 当前代码核查：已实现核心、部分实现与暂缓项 |
@@ -231,3 +238,10 @@ ailisp-harness/
 - 真实环境验收需主动启用，需要用户凭据和用户配置的行情数据 MCP；不捆绑厂商行情数据适配器，价格估算为本地估算而非提供方账单。切勿在配置档案中写入密钥。
 
 完整限制和配置参考请参见 [架构](docs/architecture.md) 与 [用户指南](docs/user-guide.md)。
+
+## 许可证
+
+Copyright (C) 2026 AILisp Harness contributors.
+
+AILisp Harness 仅采用 GNU Affero General Public License v3.0 许可。
+完整许可文本见 [LICENSE](LICENSE)。

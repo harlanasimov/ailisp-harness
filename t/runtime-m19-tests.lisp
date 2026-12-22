@@ -8,7 +8,7 @@
   (asdf:system-source-directory "ailh"))
 
 (defun m19-mock-script ()
-  (namestring (merge-pathnames "tests/mock-integration-server.lisp"
+  (namestring (merge-pathnames "t/mock-integration-server.lisp"
                                (m19-repo-root))))
 
 (defun m19-sbcl-command ()

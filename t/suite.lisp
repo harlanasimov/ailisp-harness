@@ -211,6 +211,10 @@
   :in :ailh
   :description "Architecture dependency boundary and shared IR compatibility tests.")
 
+(def-suite :ailh-compliance
+  :in :ailh
+  :description "Repository, license, ASDF metadata, and layout compliance tests.")
+
 (def-suite :ailh-m31
   :in :ailh
   :description "M31 model gateway, telemetry instrumentation, correlation, pricing, and OTLP bridge tests.")

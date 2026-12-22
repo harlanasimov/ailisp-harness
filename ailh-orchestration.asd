@@ -1,7 +1,9 @@
 (asdf:defsystem "ailh-orchestration"
   :description "AILisp Harness orchestration, coordination, and workflows."
   :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel" "ailh-execution" "ailh-tools" "ailh-llm" "ailh-agent" "ailh-session")
+  :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/orchestration"
   :serial t
   :components (

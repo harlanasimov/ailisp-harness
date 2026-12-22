@@ -2,6 +2,34 @@
 
 English | [中文概览](release-notes.zh.md)
 
+## Unreleased — Repository and release compliance (RFC-0000 Phase 1)
+
+### Added
+
+- Added GNU Affero General Public License v3.0 only (`LICENSE`) and declared
+  `:license "AGPL-3.0-only"` in every ASDF system.
+- Added `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, and
+  `.editorconfig`.
+- Release archives now record Git commit/dirty state, Lisp implementation and
+  version, ASDF version, dependency versions, build configuration, and target
+  platform in `BUILD-MANIFEST.sexp`; `scripts/check-release.sh` validates the
+  required metadata.
+
+### Changed
+
+- Renamed the test directory from `tests/` to RFC-0000's `t/` and updated
+  `ailh-tests.asd`, test fixture paths, scripts, and documentation.
+- Every production ASDF system now provides a `test-op` that delegates to the
+  `ailh-tests` suite; `asdf:test-system` works for `ailh` and capability systems
+  when sibling system definitions are loaded.
+
+### Verification
+
+- `./scripts/check.sh` passes with zero compiler warnings, 9761 FiveAM checks
+  (9759 pass, 2 opt-in live-provider skips), 6 Emacs ERT tests, coverage gate
+  (66.5%), documentation consistency checks, and release manifest/executable
+  smoke checks.
+
 ## 0.2.0 — Orchestration and workflow core decomposition (M35)
 
 ### Highlights
@@ -722,7 +750,7 @@ external provider or market-data network call is made by the automated suite.
 ### Highlights
 
 - **End-to-end product acceptance:** new FiveAM suite
-  `:ailh-acceptance` (`tests/product-acceptance-tests.lisp`, 66 checks)
+  `:ailh-acceptance` (`t/product-acceptance-tests.lisp`, 66 checks)
   and focused `./scripts/check-acceptance.sh`. Scenarios exercise the actual
   `scripts/ailisp-harness` subprocess with a local HTTP OpenAI-compatible
   provider over `curl` and SSE streaming, built-in `write`/`read` tools,

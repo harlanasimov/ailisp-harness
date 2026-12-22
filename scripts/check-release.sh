@@ -16,9 +16,34 @@ fi
 version="$(tr -d '[:space:]' < VERSION)"
 archive="$tmp/release-a/ailisp-harness-$version.tar.gz"
 tar -xzf "$archive" -C "$tmp/unpack"
-[ -f "$tmp/unpack/ailisp-harness-$version/VERSION" ]
-[ -f "$tmp/unpack/ailisp-harness-$version/BUILD-MANIFEST.sexp" ]
-[ -f "$tmp/unpack/ailisp-harness-$version/scripts/ailisp-harness" ]
+unpacked="$tmp/unpack/ailisp-harness-$version"
+manifest="$unpacked/BUILD-MANIFEST.sexp"
+[ -f "$unpacked/VERSION" ]
+[ -f "$manifest" ]
+[ -f "$unpacked/scripts/ailisp-harness" ]
+for field in ':name' ':version' ':release' ':license' ':git-commit' ':git-dirty' \
+             ':lisp-implementation' ':lisp-version' ':asdf-version' ':dependencies' \
+             ':build-configuration' ':target-platform' ':files'; do
+  if ! grep -Fq "$field" "$manifest"; then
+    echo "ERROR: BUILD-MANIFEST.sexp is missing $field." >&2
+    exit 1
+  fi
+done
+grep -Fq ':name "ailisp-harness"' "$manifest" || { echo "ERROR: unexpected manifest name." >&2; exit 1; }
+grep -Fq ":version \"$version\"" "$manifest" || { echo "ERROR: manifest version does not match VERSION." >&2; exit 1; }
+grep -Fq ':license "AGPL-3.0-only"' "$manifest" || { echo "ERROR: manifest license mismatch." >&2; exit 1; }
+if grep -Fq ':git-commit "unknown"' "$manifest"; then
+  echo "ERROR: manifest is missing a real git commit." >&2
+  exit 1
+fi
+if ! grep -Eq ':git-dirty (t|nil)$' "$manifest"; then
+  echo "ERROR: manifest git-dirty must be t or nil." >&2
+  exit 1
+fi
+if ! grep -Eq ':target-platform "[^"]+"' "$manifest"; then
+  echo "ERROR: manifest is missing target platform." >&2
+  exit 1
+fi
 executable="$(./scripts/build-executable.sh "$tmp/bin/ailisp-harness")"
 [ -x "$executable" ]
 "$executable" version | grep -q "ailisp-harness $version"

@@ -1,6 +1,7 @@
 (asdf:defsystem "ailh"
   :description "AILisp Harness product entry point."
   :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
   :depends-on ("ailh-product")
   :in-order-to ((test-op (test-op "ailh-tests"))))
 

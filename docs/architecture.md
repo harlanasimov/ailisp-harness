@@ -761,7 +761,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-control` | `src/control/` | Built-in tools (`builtins/`), default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and observability (`observability/`) |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
 | `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
-| `ailh-tests` | `tests/` | FiveAM tests and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
+| `ailh-tests` | `t/` | FiveAM tests and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
 | `ailh-plugin-example` | `plugins/example/` | Isolated example plugin |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
 | `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh-cli:cli-main` |
@@ -4141,8 +4141,11 @@ See [observability.md](observability.md).
 - `scripts/build-executable.sh` saves a standalone SBCL executable with
   `cli-main` as toplevel. `scripts/build-release.sh` builds a reproducible
   source tarball from Git-visible files plus `BUILD-MANIFEST.sexp`, normalizes
-  mtimes/ownership and gzip headers, and writes `.sha256`; `check-release.sh`
-  asserts two builds share a digest and smoke-tests the extracted CLI and
+  mtimes/ownership and gzip headers, and writes `.sha256`. The manifest records
+  the product version/release/license, Git commit and dirty state, Lisp
+  implementation/version, ASDF version, dependency versions, build
+  configuration, and target platform; `check-release.sh` verifies those fields,
+  asserts two builds share a digest, and smoke-tests the extracted CLI and
   standalone executable.
 - `scripts/check.sh` runs clean compilation of every system (including
   observability), FiveAM tests (including acceptance), Emacs checks, CLI smoke

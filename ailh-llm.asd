@@ -1,7 +1,9 @@
 (asdf:defsystem "ailh-llm"
   :description "AILisp Harness model gateway and providers."
   :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
   :depends-on ("ailh-foundation")
+  :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/llm"
   :serial t
   :components (

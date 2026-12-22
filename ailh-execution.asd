@@ -1,7 +1,9 @@
 (asdf:defsystem "ailh-execution"
   :description "AILisp Harness security and execution core."
   :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel")
+  :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/execution"
   :serial t
   :components (

@@ -8,7 +8,7 @@
   (asdf:system-source-directory "ailh"))
 
 (defun m18-fixture-path ()
-  (merge-pathnames "tests/fixtures/m18-session.sexp" (m18-repo-root)))
+  (merge-pathnames "t/fixtures/m18-session.sexp" (m18-repo-root)))
 
 (defun m18-file-bytes (pathname)
   (with-open-file (stream pathname :direction :input

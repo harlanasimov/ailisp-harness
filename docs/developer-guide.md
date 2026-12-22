@@ -27,7 +27,8 @@ Load complete dependencies through the corresponding ASDF system; do not load an
 Unless you are iterating only on a small scope of functionality, do not treat optimized partial verification as a completion criterion; code,
 Runtime or compatibility changes should eventually implement `./scripts/check.sh`.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
   Splitting of tools, persistence, orchestration and other capabilities;
-- `tests/`: FiveAM tests, fixtures, mock/loopback components;
+- `t/`: FiveAM tests, fixtures, mock/loopback components;
+- Root documents: `README.md`/`README.zh.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;
 - `scripts/`: CLI packaging, testing, acceptance, documentation, Emacs, benchmark, coverage and release access control;
 - `emacs/`: Emacs Lisp interface and ERT testing;
 - `profiles/`: configuration template;
@@ -104,13 +105,13 @@ It's okay to extract shared interfaces, but don't build reverse dependencies or 
 ./scripts/run-tests.sh
 ```
 
-It loads `ailh.asd` and `ailh-tests.asd`, and runs the FiveAM test of `ailh-tests`.
+It loads `ailh.asd` and `ailh-tests.asd`, and runs the FiveAM test of `ailh-tests`. Production ASDF systems also provide a `test-op` that delegates to `ailh-tests`.
 Behavior changes should add focused tests to cover:- normal path;
 - Boundary, error and exception recovery;
 - Permissions, approvals, policies and data verification;
 - Serialization, version or migration compatibility;
 - Concurrency, cancellation, timeouts and cleanup (if involved in this behavior).New test files should:1. Add the test file to `ailh-tests.asd`’s `:components`;
-2. Register or reuse the appropriate FiveAM suite in `tests/suite.lisp`;
+2. Register or reuse the appropriate FiveAM suite in `t/suite.lisp`;
 3. Import the required implementation symbols into the test package;
 4. Keep testing deterministic, offline and independent;
 5. Clean up the temporary directory, restore dynamic state, and terminate external processes.Prioritize expansion of existing test files adjacent to the target module. Do not use ordinary accessors, constants, or implementation-only

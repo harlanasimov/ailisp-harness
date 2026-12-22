@@ -776,7 +776,7 @@ Delivered:
 - Control-plane M14 introspection: `kernel-config-data`,
   `kernel-config-schema-data`, `kernel-services-data`,
   `kernel-transactions-data`, and matching `render-kernel-*` renderers.
-- FiveAM suite `:ailh-kernel-v2` (`tests/kernel-v2-tests.lisp`) and
+- FiveAM suite `:ailh-kernel-v2` (`t/kernel-v2-tests.lisp`) and
   updated dynamic rollback tests covering effects/scopes, services, events,
   scoped registries/agents/subagents, plugin lifecycle disposal, transactional
   unload/replace/rollback-failure, layered config validation/precedence/startup
@@ -835,7 +835,7 @@ Delivered:
   durable step/run error records, and `resume-workflow` from the projected next
   unfinished step without rerunning completed steps.
 - New FiveAM suite `:ailh-orchestration-m15`
-  (`tests/orchestration-m15-tests.lisp`) covering layered priority/duplicates/
+  (`t/orchestration-m15-tests.lisp`) covering layered priority/duplicates/
   scoped catalog/injection/invalidation/lazy loading, task DAG CAS/cycles/ready/
   replay/tools, todos/plan-mode/goals/jobs/schedules/job tools, provider
   registry/subagent spawn/fork/capacity/depth/cancel/interrupt/messaging/
@@ -937,7 +937,7 @@ Delivered:
   `:lsp_workspace_symbols`, `:lsp_diagnostics`) confined to workspace roots and
   M11 path authorization.
 - Deterministic mock SBCL MCP/LSP server and FiveAM suite
-  `:ailh-integrations` (`tests/integrations-m17-tests.lisp`) covering
+  `:ailh-integrations` (`t/integrations-m17-tests.lisp`) covering
   stdio/HTTP/SSE discovery, calls, pagination, filtering, lazy loading,
   instructions, pipeline approval/guards/observer events, path denial, unknown
   server, timeout/cancellation, malformed input, and MCP agent output spill with
@@ -992,8 +992,8 @@ Delivered:
   (resource/scope/attributes/optional timestamps), bounded batching, injected
   transport or curl HTTP POST, and typed `observability-error`/
   `invalid-otlp-config`/`otlp-export-error` conditions; CLI depends on it.
-- Deterministic committed fixture `tests/fixtures/m18-session.sexp` and new
-  FiveAM suite `:ailh-hardening` (`tests/m18-hardening-tests.lisp`) with
+- Deterministic committed fixture `t/fixtures/m18-session.sexp` and new
+  FiveAM suite `:ailh-hardening` (`t/m18-hardening-tests.lisp`) with
   163 checks covering fixture load/replay/refresh byte identity,
   recorded-provider replay/rewind/exhaustion, mock provider fault matrix
   (8 error kinds + mid-stream fault), control projections/search/capabilities/
@@ -1131,7 +1131,7 @@ Delivered:
 - CLI `config dump`/`schema dump`/`diagnostics` include effective runtime
   config, runtime schema, and live runtime diagnostics; `headless-profile-
   runtime` is exposed and CLI-owned runtimes are closed at command teardown.
-- New FiveAM suite `:ailh-runtime-m19` (`tests/runtime-m19-tests.lisp`,
+- New FiveAM suite `:ailh-runtime-m19` (`t/runtime-m19-tests.lisp`,
   97 checks) covering config validation/schema/redaction, mock MCP tool loop,
   plugin-style tool registration through context keys, workspace instructions,
   token/compaction/spill/artifact policies, malformed MCP server isolation,
@@ -1784,7 +1784,7 @@ without generic tool spans/protobuf/async retry.
 
 ## Productization wrap-up: E2E acceptance, performance/stability baseline, and user docs (complete)
 
-- **E2E acceptance:** `tests/product-acceptance-tests.lisp`
+- **E2E acceptance:** `t/product-acceptance-tests.lisp`
   (`:ailh-acceptance`, 66 checks) and `scripts/check-acceptance.sh`
   cover a real CLI subprocess, local real HTTP OpenAI-compatible SSE provider,
   built-in tools, durable session lifecycle/resume, interactive approval with

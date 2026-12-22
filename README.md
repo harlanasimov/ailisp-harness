@@ -251,12 +251,13 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-9836 FiveAM checks (9834 pass, 2 opt-in live-provider skips), 6 Emacs ERT
-tests, coverage gate (66.9%), and reproducible release checks. Focused suites:
+9761 FiveAM checks (9759 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+tests, coverage gate (66.5%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
-23 docs consistency checks, 682 M32 execution/security checks, 342 M33
-persistence/recovery checks, 203 M34 agent-lifecycle/plugin-lifecycle checks, and
-782 M35 orchestration/versioned-workflow checks.
+23 docs consistency checks, 64 repository compliance checks, 682 M32
+execution/security checks, 342 M33 persistence/recovery checks, 203 M34
+agent-lifecycle/plugin-lifecycle checks, and 782 M35
+orchestration/versioned-workflow checks.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 
@@ -268,7 +269,7 @@ script, workflow, or documentation behavior changes.
 ```text
 ailisp-harness/
 ├── src/                 # Capability modules organized by ASDF system
-├── tests/               # FiveAM suites and deterministic fixtures/mock servers
+├── t/                   # FiveAM suites and deterministic fixtures/mock servers
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs
 │   └── rfcs/            # RFC-0001–RFC-0018 in English/中文 + glossary
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers
@@ -279,7 +280,12 @@ ailisp-harness/
 ├── ailh.asd             # Product entry point + sibling system loader
 ├── ailh-*.asd           # Capability and product ASDF systems
 ├── ailh-plugin-example.asd
-└── ailh-tests.asd
+├── ailh-tests.asd
+├── CHANGELOG.md         # Release history (Keep a Changelog)
+├── CONTRIBUTING.md      # Contribution workflow and validation gates
+├── CODE_OF_CONDUCT.md   # Community conduct policy
+├── LICENSE              # GNU Affero General Public License v3.0 only
+└── .editorconfig        # Shared editor defaults
 ```
 
 ## Documentation
@@ -287,6 +293,8 @@ ailisp-harness/
 | Document | Contents |
 | --- | --- |
 | [Developer guide](docs/developer-guide.md) | Repository layout, architecture boundaries, development workflow, tests, and contribution checklist |
+| [Contributing guide](CONTRIBUTING.md) | Contribution workflow, coding rules, validation gates, and license terms |
+| [Changelog](CHANGELOG.md) | Notable project changes and release history |
 | [User guide](docs/user-guide.md) | CLI, profile reference, Lisp API, workflows, limits |
 | [Architecture](docs/architecture.md) | Implemented architecture and subsystem details |
 | [RFC-0001–RFC-0006 core status](docs/rfc-0001-0006-core-status.md) | Current code audit: implemented core, partial and deferred RFC areas |
@@ -346,3 +354,10 @@ ailisp-harness/
 
 See [Architecture](docs/architecture.md) and [User guide (中文)](docs/user-guide.md)
 for the complete limitations and configuration reference.
+
+## License
+
+Copyright (C) 2026 AILisp Harness contributors.
+
+AILisp Harness is licensed under the GNU Affero General Public License v3.0
+only. See [LICENSE](LICENSE) for the complete license text.

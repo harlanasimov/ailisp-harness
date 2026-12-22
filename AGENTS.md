@@ -148,7 +148,7 @@ documentation as part of the change.
   change and cover relevant edge, error, policy, and security cases. Prefer
   extending existing test files and suites.
 - Register new test files in `ailh-tests.asd` and new suites in
-  `tests/suite.lisp`. Keep tests deterministic and offline by default: use
+  `t/suite.lisp`. Keep tests deterministic and offline by default: use
   local mocks, loopback servers, and fixtures rather than external network or
   real credentials.
 - Keep tests independent and order-free. Restore dynamic/global state, remove

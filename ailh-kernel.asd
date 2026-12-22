@@ -1,6 +1,8 @@
 (asdf:defsystem "ailh-kernel"
   :description "AILisp Harness minimal plugin kernel."
   :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
+  :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/kernel"
   :serial t
   :components (

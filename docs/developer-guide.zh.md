@@ -51,7 +51,8 @@ sbcl --noinform --non-interactive \
 
 - `src/<component>/`：Common Lisp 实现，按 kernel、LLM、agent、session、
   tools、persistence、orchestration 等能力拆分；
-- `tests/`：FiveAM 测试、fixtures、mock/loopback 组件；
+- `t/`：FiveAM 测试、fixtures、mock/loopback 组件；
+- 根目录文档：`README.md`/`README.zh.md`、`LICENSE`、`CHANGELOG.md`、`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`.editorconfig`；
 - `scripts/`：CLI 包装、测试、验收、文档、Emacs、benchmark、覆盖率与发布门禁；
 - `emacs/`：Emacs Lisp 接口与 ERT 测试；
 - `profiles/`：配置模板；
@@ -170,7 +171,7 @@ Common Lisp 模块一般遵循：
 ./scripts/run-tests.sh
 ```
 
-它加载 `ailh.asd` 与 `ailh-tests.asd`，运行 `ailh-tests` 的 FiveAM 测试。
+它加载 `ailh.asd` 与 `ailh-tests.asd`，运行 `ailh-tests` 的 FiveAM 测试。所有生产 ASDF system 的 `test-op` 也都委托到 `ailh-tests`。
 行为改动应增加聚焦测试，覆盖：
 
 - 正常路径；
@@ -182,7 +183,7 @@ Common Lisp 模块一般遵循：
 新增测试文件应：
 
 1. 将测试文件加入 `ailh-tests.asd` 的 `:components`；
-2. 在 `tests/suite.lisp` 注册或复用合适的 FiveAM suite；
+2. 在 `t/suite.lisp` 注册或复用合适的 FiveAM suite；
 3. 在测试 package 中导入所需实现符号；
 4. 保持测试确定性、离线和相互独立；
 5. 清理临时目录、恢复动态状态、终止外部进程。

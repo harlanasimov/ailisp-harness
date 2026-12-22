@@ -3808,7 +3808,7 @@ backends and the execution ledger compatible.
   status/deadline/idempotency fields, rejects duplicate execution ids, routes
   cancel/terminate/status/cleanup over the channel, and reports usage to the
   ledger. Add `make-remote-worker-execution-profile`.
-- Add focused M32 tests (`tests/m32-isolation-tests.lisp`) covering plan
+- Add focused M32 tests (`t/m32-isolation-tests.lisp`) covering plan
   partition/validation, service integration/compatibility, container profile
   rejection/cleanup/native limits, worker registry/protocol validation, and
   remote backend success/failure/selection/cancel/duplicate paths.

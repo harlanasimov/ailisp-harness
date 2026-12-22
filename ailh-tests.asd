@@ -1,8 +1,9 @@
 (asdf:defsystem "ailh-tests"
   :description "FiveAM test suite for ailh."
   :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
   :depends-on ("ailh-product" "ailh-plugin-example" "fiveam")
-  :pathname "tests"
+  :pathname "t"
   :serial t
   :components ((:file "package")
                (:file "suite")
@@ -53,6 +54,7 @@
                (:file "market-mcp-health-tests")
                (:file "docs-consistency-tests")
                (:file "architecture-tests")
+               (:file "compliance-tests")
                (:file "json-tests")
                (:file "transport-tests")
                (:file "config-schema-tests")

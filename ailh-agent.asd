@@ -1,7 +1,9 @@
 (asdf:defsystem "ailh-agent"
   :description "AILisp Harness agent runtime and context governance."
   :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-tools")
+  :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/agent"
   :serial t
   :components (

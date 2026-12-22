@@ -1,7 +1,9 @@
 (asdf:defsystem "ailh-tools"
   :description "AILisp Harness guarded tool runtime and execution adapters."
   :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel" "ailh-foundation" "ailh-execution")
+  :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/tools"
   :serial t
   :components (

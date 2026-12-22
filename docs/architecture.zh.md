@@ -751,7 +751,7 @@ M25.3 在现有工具管道上添加了高级执行服务：
 | `ailh-control` | `src/control/` | 内置工具（`builtins/`）、默认 runtime（`runtime/`）、管理（`management/`）、控制面（`host-services/`）、应用服务（`services/`）、协议适配器（`protocols/`）和可观测性（`observability/`） |
 | `ailh-cli` | `src/cli/` | 无头 CLI、TUI/REPL、流式渲染器、命令处理器和传输层 |
 | `ailh-product` | 全部能力系统 | 依赖上述能力系统的完整产品聚合系统 |
-| `ailh-tests` | `tests/` | FiveAM 测试和确定性 fixture；依赖 `ailh-product`、`ailh-plugin-example` 与 FiveAM |
+| `ailh-tests` | `t/` | FiveAM 测试和确定性 fixture；依赖 `ailh-product`、`ailh-plugin-example` 与 FiveAM |
 | `ailh-plugin-example` | `plugins/example/` | 隔离的示例插件 |
 | `emacs/ailisp-harness.el` | `emacs/` | 协议驱动的 Emacs 检查、快照/事件/审批缓冲区（非 ASDF 系统） |
 | `scripts/ailisp-harness` | `scripts/` | `ailh-cli:cli-main` 的可执行 shell/ASDF 包装器 |
@@ -4119,11 +4119,12 @@ OTLP JSON `resourceLogs` 有效负载（规范事件 S 表达式主体加上
   增量日志记录，发出 `coverage/lcov.info`，仅计数 `src/` 系统
   文件，并且低于 `LISP_HARNESS_COVERAGE_MIN`（默认 40%）时失败。
 - `scripts/build-executable.sh` 保存独立的 SBCL 可执行文件
-  `cli-main` 作为顶层。 `scripts/build-release.sh` 构建一个可重复的
-  来自 Git 可见文件的源 tarball 加上 `BUILD-MANIFEST.sexp`，标准化
-  mtimes/ownership 和 gzip 标头，并写入 `.sha256`； `check-release.sh`
-  断言两个构建共享一个摘要并对提取的 CLI 进行冒烟测试
-  独立的可执行文件。
+  `cli-main` 作为顶层。`scripts/build-release.sh` 从 Git 可见文件构建可复现源
+  tarball，并生成 `BUILD-MANIFEST.sexp`、标准化 mtimes/ownership 和 gzip
+  标头以及写入 `.sha256`。manifest 记录产品版本/release/许可证、Git commit
+  与工作区状态、Lisp 实现及版本、ASDF 版本、依赖版本、构建配置和目标平台；
+  `check-release.sh` 校验这些字段、断言两个构建共享摘要，并对解压后的 CLI
+  与独立可执行文件进行冒烟测试。
 - `scripts/check.sh` 运行每个系统的干净编译（包括
   可观察性）、FiveAM 测试（包括验收）、Emacs 检查、CLI 烟雾
   测试、双语自述文件一致性检查、基准/稳定性、覆盖范围
