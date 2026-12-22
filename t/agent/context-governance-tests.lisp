@@ -572,6 +572,35 @@
                      (message-content
                       (agent-run-result-final-message result)))))))
 
+(test context-governor-manual-compaction-uses-valid-log-boundaries
+  (let* ((history (context-test-rich-log))
+         (provider (make-fake-provider :id :fake :responses nil))
+         (context (context-test-provider-context provider))
+         (meter (make-token-meter
+                 :model "test-model"
+                 :budget (make-context-budget :context-window 100000)))
+         (governor (make-context-governor
+                    :token-meter meter
+                    :compaction-policy (make-compaction-policy
+                                        :keep-recent-turns 0
+                                        :keep-recent-events 1)))
+         (agent (make-agent
+                 :context context
+                 :provider-id :fake
+                 :model "test-model"
+                 :conversation (make-conversation :messages '())
+                 :event-log history
+                 :context-controller governor)))
+    (let ((result (agent-compact-context governor agent :reason "manual")))
+      (is (getf result :compacted-p))
+      (is (string= "manual" (getf result :reason)))
+      (is (typep (find-if (lambda (event)
+                            (typep event 'compaction-event))
+                          (session-log-events history))
+                 'compaction-event))
+      (is (eq :compaction (agent-runtime-event-type
+                           (car (last (session-log-events history)))))))))
+
 (test tool-output-spill-and-artifact-persistence-across-agent
   (session-with-temp-dir (directory)
     (let* ((store-dir (merge-pathnames "content/" directory))
@@ -657,3 +686,16 @@
                        (content-store-get
                         reopened-store
                         (artifact-event-locator artifact-event)))))))))
+
+(test context-event-log-protocol-delegates-to-session-log
+  (let* ((log (make-session-log))
+         (message (make-user-message "hello"))
+         (event (make-message-event :message message :turn 1 :step 1)))
+    (is (typep log 'agent-runtime-log))
+    (is (eq event (agent-runtime-log-append log event)))
+    (is (= 1 (agent-runtime-log-length log)))
+    (is (not (agent-runtime-log-frozen-p log)))
+    (is (equal (list event) (agent-runtime-log-events log)))
+    (is (equal (list message) (agent-runtime-log-model-messages log)))
+    (is (= 1 (agent-runtime-event-sequence event)))
+    (is (eq message (agent-runtime-event-message event)))))

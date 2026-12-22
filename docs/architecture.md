@@ -68,7 +68,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `persistence` | `src/session/persistence/` (`ailh-persistence`) | Extract to `src/persistence/` in R2; depend on codec/snapshot protocols only |
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay; remove persistence and attachments in R2 |
 | L2 Capability domain | `content` | `src/session/attachments/` (`ailh-attachments`) | Extract shared artifact/attachment contracts in R2 |
-| L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`) | Implement and consume the runtime protocol in R1; decouple context via the protocol; keep owner-domain event/payload codecs in agent |
+| L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface; move product glue out in R4 |
 | L2 Capability domain | `workflow` | Currently inside `src/orchestration/` | Extract workflow/planning/durable execution to `src/workflow/` in R4 |
@@ -180,10 +180,11 @@ session-level chat**:
   history management, recovery, fork/export/replay, and fixtures are
   event-sourced in `ailh-session` with memory/file backends.
 - **Context is an independent runtime capability.** Prompt assembly, workspace
-  instructions, token budgets, context governance/compaction, artifacts,
-  content stores, and context controller/governor seams live in
-  `ailh-context` and the agent runtime. Context consumes session history
-  but is not a second business persistence model.
+  instructions, token budgets, compaction policy, artifacts, and content stores
+  live in the pure `ailh-context` package. Agent-specific governance and durable
+  event/log integration live in `ailh-context-bridge`, connected through
+  `ailh-agent-protocol`; context consumes session history but is not a second
+  business persistence model.
 - **Deferred to later RFCs:** cross-session memory, long-term project
   management, and personal knowledge bases (for example RFC-0007 / M36). The
   M33 persistence layer is optional runtime infrastructure (generic state
@@ -383,9 +384,10 @@ M10 added context governance, prompt assembly, compaction, and artifacts:
   and `file-content-store`, `artifact://` locators and retrieval guidance,
   spill policies for oversized tool output, and durable `artifact-event`
   references;
-- protocol-owned `context-controller` seams (`ailh-agent-protocol`) and
-  `context-governor` integration around model request preparation, response
-  observation, overflow recovery, and tool-output projection.
+- protocol-owned `context-controller` seams (`ailh-agent-protocol`) and the
+  agent-side `ailh-context-bridge` `context-governor` integration around model
+  request preparation, response observation, overflow recovery, and
+  tool-output projection.
 
 M11 centralized tool execution and added sandbox/concurrency controls:
 
@@ -871,8 +873,8 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
 | `ailh-execution` | `src/execution/` | Security Manager and capabilities (`security/`), execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`) |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
-| `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and context governance (`context/`); implements `ailh-agent-protocol` |
-| `ailh-agent-protocol` | `src/agent/protocol/` | Provider-, session-, and control-independent agent runtime protocol: run state/transitions, context hooks, event query, tool dispatch, lifecycle observations, and run entry; package boundary inside the `ailh-agent` ASDF system |
+| `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and pure context primitives (`context/`) plus agent-side context bridge (`context-bridge/`); implements `ailh-agent-protocol` |
+| `ailh-agent-protocol` | `src/agent/protocol/` | Provider-, session-, and control-independent agent runtime protocol: run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry; package boundary inside the `ailh-agent` ASDF system |
 | `ailh-agent-codec` | `src/agent/codec/` | Owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry`; package boundary inside the `ailh-agent` ASDF system |
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), and persistence/recovery (`persistence/`); public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
@@ -1083,8 +1085,8 @@ Load order inside `ailh-llm` is serial:
 Load order inside `ailh-agent-protocol` (`src/agent/protocol/`) is serial:
 
 1. `package.lisp` — exports protocol conditions, run state/transition API,
-   context hook generic functions, event query, tool dispatch, lifecycle
-   observation, and run entry.
+   context hook generic functions, event query, context log/event protocol,
+   tool dispatch, lifecycle observation, and run entry.
 2. `conditions.lisp` — `agent-runtime-error` and
    `invalid-agent-runtime-transition`.
 3. `state.lisp` — `agent-run-state`, phase/transition table, validation, and
@@ -1093,14 +1095,17 @@ Load order inside `ailh-agent-protocol` (`src/agent/protocol/`) is serial:
    functions with default pass-through/empty behavior.
 5. `events.lisp` — runtime event type/sequence accessors, query generic,
    deterministic event filtering, and latest-event helper.
-6. `tools.lisp` — tool definition lookup, catalog listing, and guarded dispatch
+6. `event-log.lisp` — `agent-runtime-log`, log generics, context event payload
+   accessors, and compaction/instruction/artifact event factory generics.
+7. `tools.lisp` — tool definition lookup, catalog listing, and guarded dispatch
    generic functions.
-7. `lifecycle.lisp` — lifecycle observation and runtime run entry generics.
+8. `lifecycle.lisp` — lifecycle observation and runtime run entry generics.
 
 Load order inside `ailh-agent` is serial:
 
 1. `protocol/` — `ailh-agent-protocol`, loaded before the agent package so the
-   existing run-state/context symbols can be imported and re-exported unchanged.
+   existing run-state/context symbols can be imported and re-exported unchanged;
+   `event-log.lisp` adds the context log/event protocol generics.
 2. `package.lisp` — imports and re-exports protocol state/context symbols and
    exports the public agent API.
 3. `conditions.lisp` — agent/event/log condition hierarchy.
@@ -1161,17 +1166,28 @@ Load order inside `ailh-session` is serial:
 14. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
 15. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
 
-Load order inside `ailh-context` is serial:
+Load order inside pure `ailh-context` is serial:
 
-1. `package.lisp` — exports the public context governance API.
+1. `package.lisp` — exports the pure context API and imports only shared IR, LLM,
+   and `ailh-agent-protocol` symbols.
 2. `conditions.lisp` — context governance condition hierarchy.
 3. `util.lisp` — canonical digests and UTF-8 length/truncation helpers.
 4. `prompt.lisp` — `prompt-section`, registry, notices, `prompt-snapshot`.
-5. `instructions.lisp` — workspace instruction chain loading, refresh, and sync.
+5. `instructions.lisp` — workspace instruction chain loading, refresh, and
+   protocol-backed instruction event sync.
 6. `token-meter.lisp` — `context-budget`, budgets registry, `token-meter`.
 7. `artifacts.lisp` — `artifact`, content stores, spill policy and guidance.
-8. `compaction.lisp` — compaction policy/result, summaries, region/prune ops.
-9. `governor.lisp` — overflow classification and `context-governor`.
+8. `overflow.lisp` — context-overflow classification predicates.
+9. `compaction.lisp` — compaction policy/result, summaries, region/prune ops
+   over protocol log/event operations.
+
+Load order inside `ailh-context-bridge` is serial:
+
+1. `package.lisp` — exports the agent-side `context-governor` API.
+2. `events.lisp` — `session-log` and concrete event specializations of the
+   protocol log/event generics.
+3. `governor.lisp` — `context-governor` implementing the context controller
+   hooks for the concrete agent runtime.
 
 Load order inside `ailh-orchestration` is serial:
 
@@ -1432,7 +1448,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
 | `ailh-session` | Session snapshots, context-resolved stores, registered projections, replay/inspection; public session error boundary over descriptor-backed event serialization/upcasting |
 | `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
-| `ailh-context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
+| `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, artifacts/spill, overflow classification; protocol-dependent only |
+| `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
 | `ailh-control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
 | `ailh-observability` | OTLP/HTTP JSON log exporter, payload/batch construction, export conditions |
@@ -2822,10 +2839,13 @@ owning business persistence. Durable context-related facts are recorded as
 session events/projections (for example instruction/compaction/artifact
 events).
 
-The `ailh-context` system depends on kernel, tools, LLM, and agent. It
-implements context governance without making the agent runtime depend on it:
-the runtime protocol (`ailh-agent-protocol`) exposes `context-controller`
-generic seams, and `context-governor` specializes them.
+Pure `ailh-context` depends on kernel, shared IR, LLM, and
+`ailh-agent-protocol`; it no longer imports the concrete `ailh-agent`
+implementation. The runtime protocol exposes both the `context-controller`
+seams and the log/event protocol operations used by prompt, instruction,
+compaction, and artifact logic. Agent-specific event/log specializations and
+`context-governor` live in `ailh-context-bridge`, which depends on
+`ailh-context`, `ailh-agent`, `ailh-agent-protocol`, and `ailh-llm`.
 
 ### Prompt assembly
 
@@ -2929,6 +2949,28 @@ generic seams, and `context-governor` specializes them.
   returns artifact metadata for the agent to append an `artifact-event`.
   Agent runs bound overflow recovery retries with `max-context-recoveries` and
   record zero-delay `retry-event`s for successful context recovery.
+
+### Context protocol decoupling (R1-05)
+
+`ailh-agent-protocol` owns the minimal event/log protocol used by pure context
+logic:
+
+- marker class `agent-runtime-log` and log generics
+  `agent-runtime-log-events`, `agent-runtime-log-model-messages`,
+  `agent-runtime-log-length`, `agent-runtime-log-frozen-p`, and
+  `agent-runtime-log-append`;
+- event payload accessors for message, instruction, tool-call, tool-result,
+  and compaction events (`agent-runtime-event-*`);
+- event factory/append generics `agent-runtime-append-compaction-event`,
+  `agent-runtime-append-instruction-event`, and
+  `agent-runtime-make-artifact-event`.
+
+`ailh-context-bridge` specializes those generics for the concrete `session-log`
+and agent event classes and owns `context-governor`. The package boundary is
+enforced by architecture tests: `ailh-context` may depend only on
+`ailh-kernel`, `ailh-platform`, `ailh-ir`, `ailh-llm`, and
+`ailh-agent-protocol`, and never on `ailh-agent` or other concrete runtime
+packages.
 
 ## Skills, workflows, and subagents (M6)
 
@@ -4464,7 +4506,7 @@ agent runtime.
   contribute tools/services. `:enabled-tools`/`:disabled-tools` filter installed
   tools; MCP lazy loading should use per-server allow/deny filters.
 - `runtime-create-agent` creates an agent using the runtime registry/executor,
-  a per-model token meter and `context-governor`, system prompt combined with
+  a per-model token meter and `context-governor` (`ailh-context-bridge`), system prompt combined with
   assembled prompt sections, durable workspace instruction sync, and an
   optional host-provided session handle/checkpoint function. The control host
   prepares session handles/event logs/hooks and passes them to `:agent-factory`;

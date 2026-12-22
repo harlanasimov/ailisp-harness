@@ -143,7 +143,8 @@
                 #:content-store
                 #:make-memory-content-store
                 #:make-file-content-store
-                #:file-content-store-directory
+                #:file-content-store-directory)
+  (:import-from #:ailh-context-bridge
                 #:make-context-governor)
   (:import-from #:ailh-orchestration
                 #:skill-registry

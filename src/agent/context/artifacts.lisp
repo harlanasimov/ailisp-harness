@@ -86,7 +86,7 @@
 (defun artifact-to-event (artifact &key source-sequence turn step metadata)
   "Create an ARTIFACT-EVENT referencing ARTIFACT."
   (check-type artifact artifact)
-  (make-artifact-event
+  (agent-runtime-make-artifact-event
    :artifact-id (artifact-id artifact)
    :kind (artifact-kind artifact)
    :locator (artifact-locator artifact)

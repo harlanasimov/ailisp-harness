@@ -4502,3 +4502,56 @@ know which concrete model or registry they were using.
   172 edges, and zero cycles.
 - Existing CLI, profile, session, event wire, and domain registry behavior is
   unchanged; persistence snapshot migration to descriptor data remains R2-02.
+
+## ADR-0106: Decouple pure context logic from the concrete agent via a protocol bridge
+
+**Status:** Accepted (R1-05)
+
+**Context:** `ailh-context` imported concrete `ailh-agent` classes, log
+operations, event constructors, and agent accessors, so prompt/instruction,
+token-budget, compaction, and artifact logic could not be used or tested
+against protocol implementations. Agent-specific governance and event
+integration were mixed into the same package as pure context primitives.
+
+**Decision:**
+
+- Extend `ailh-agent-protocol` with a small context log/event protocol. The
+  marker class `agent-runtime-log` plus log generics
+  (`agent-runtime-log-events`, `agent-runtime-log-model-messages`,
+  `agent-runtime-log-length`, `agent-runtime-log-frozen-p`,
+  `agent-runtime-log-append`), event payload accessors, and factory/append
+  generics (`agent-runtime-append-compaction-event`,
+  `agent-runtime-append-instruction-event`,
+  `agent-runtime-make-artifact-event`) keep protocol package dependencies
+  limited to `ailh-kernel`.
+- Make pure `ailh-context` depend on `ailh-agent-protocol` plus shared
+  `ailh-ir`/`ailh-llm` contracts only. Remove all `ailh-agent` imports;
+  instruction sync, compaction, and artifact-to-event use protocol generics.
+  Move overflow classification into `src/agent/context/overflow.lisp`.
+- Add the agent-side `ailh-context-bridge` package under
+  `src/agent/context-bridge/` (a module of the `ailh-agent` ASDF system after
+  `context`). Its `events.lisp` specializes log/event generics for concrete
+  `session-log` and agent events; `governor.lisp` owns `context-governor` and
+  specializes the context-controller hooks, importing concrete agent state.
+  `session-log` subclasses `agent-runtime-log`.
+- Move `context-governor` exports from `ailh-context` to
+  `ailh-context-bridge`; runtime and tests import the bridge package directly.
+  Manual compaction passes NIL turn/step so log-only compaction events remain
+  valid outside a turn boundary.
+- Add an architecture test that permits `ailh-context` to depend only on
+  kernel/platform/shared foundation contracts, shared IR, LLM, and
+  `ailh-agent-protocol`, and forbids concrete agent/runtime/application
+  packages.
+
+**Consequences:**
+
+- Pure context behavior is protocol-based and testable without the concrete
+  agent runtime; existing context behavior, event wire formats, and CLI/profile
+  compatibility are unchanged.
+- The production package graph becomes 34 packages, 177 edges, and zero cycles;
+  `ailh-context -> ailh-agent` and `ailh-context -> ailh-tools` are removed,
+  and `ailh-agent` system loading order is protocol -> agent -> pure context ->
+  context bridge.
+- Agent-specific context governance and event/log specializations are isolated
+  in one bridge package so later context extraction or alternative runtimes can
+  replace them without changing pure context logic.

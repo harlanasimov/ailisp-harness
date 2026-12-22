@@ -1,29 +1,4 @@
-(in-package #:ailh-context)
-
-(defparameter *context-overflow-message-patterns*
-  '("context length" "context window" "context_length_exceeded"
-    "maximum context" "too many tokens" "token limit" "prompt is too long")
-  "Case-insensitive provider message patterns classified as context overflow.")
-
-(defun context-overflow-kind (condition)
-  "Classify CONDITION's context-overflow kind, or NIL when it is unrelated."
-  (cond
-    ((and (typep condition 'provider-error)
-          (eql (provider-error-status-code condition) 413))
-     :status-413)
-    ((typep condition 'provider-context-overflow-error)
-     :provider-context-overflow)
-    ((typep condition 'provider-error)
-     (let ((message (string-downcase (or (provider-error-message condition) ""))))
-       (when (some (lambda (pattern)
-                     (not (null (search pattern message))))
-                   *context-overflow-message-patterns*)
-         :message-pattern)))
-    (t nil)))
-
-(defun context-overflow-condition-p (condition)
-  "Return true when CONDITION represents a model context-window overflow."
-  (not (null (context-overflow-kind condition))))
+(in-package #:ailh-context-bridge)
 
 (defclass context-governor (context-controller)
   ((token-meter :initarg :token-meter
@@ -37,8 +12,9 @@
    (content-store :initarg :content-store
                   :initform (make-memory-content-store)
                   :reader context-governor-content-store))
-  (:documentation "Agent context controller combining token metering, compaction,
-overflow recovery, and oversized tool-output spill storage."))
+  (:documentation "Agent-side context controller combining token metering,
+compaction, overflow recovery, and oversized tool-output spill storage.
+Specializes the agent runtime context protocol for the concrete agent event log."))
 
 (defun make-context-governor (&key token-meter
                                    (compaction-policy (make-compaction-policy))
@@ -121,15 +97,15 @@ overflow recovery, and oversized tool-output spill storage."))
                 :messages (conversation-messages (agent-conversation agent))
                 :temperature (agent-temperature agent)
                 :max-tokens (agent-max-tokens agent)
-                :tools (tool-registry-definitions (agent-tool-registry agent)))))
+                :tools (agent-runtime-tool-definitions agent))))
          (estimated (estimate-request-tokens meter effective-request))
          (pressure (context-budget-pressure
                     budget estimated
                     :request-max-tokens (completion-request-max-tokens effective-request)))
          (log (agent-event-log agent))
          (compaction-events
-           (loop for event in (session-log-events log)
-                 when (typep event 'compaction-event)
+           (loop for event in (agent-runtime-log-events log)
+                 when (eq :compaction (agent-runtime-event-type event))
                    collect event))
          (last-compaction (and compaction-events (car (last compaction-events))))
          (policy (context-governor-compaction-policy governor)))
@@ -148,7 +124,7 @@ overflow recovery, and oversized tool-output spill storage."))
                                    :max-summary-chars (compaction-policy-max-summary-chars policy))
           :compaction-count (length compaction-events)
           :last-compaction (when last-compaction
-                             (list :sequence (session-event-sequence last-compaction)
+                             (list :sequence (agent-runtime-event-sequence last-compaction)
                                    :strategy (compaction-event-strategy last-compaction)
                                    :reason (compaction-event-reason last-compaction)
                                    :start-sequence (compaction-event-start-sequence last-compaction)
@@ -163,8 +139,8 @@ overflow recovery, and oversized tool-output spill storage."))
              :meter (context-governor-token-meter governor)
              :policy (context-governor-compaction-policy governor)
              :reason (or reason "Manual context compaction.")
-             :turn 0
-             :step 0)))
+             :turn nil
+             :step nil)))
       (list :compacted-p (compaction-result-compacted-p result)
             :strategy (compaction-result-strategy result)
             :reason (compaction-result-reason result)

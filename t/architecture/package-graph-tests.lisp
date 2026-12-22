@@ -74,7 +74,7 @@
     (:foundation "ailh-config" "ailh-definition-registry" "ailh-event-registry"
                  "ailh-ir" "ailh-json" "ailh-telemetry" "ailh-transport")
     (:capability "ailh-agent" "ailh-agent-codec" "ailh-agent-protocol" "ailh-agent-lifecycle" "ailh-attachments"
-                 "ailh-builtins" "ailh-context" "ailh-execution-adapters"
+                 "ailh-builtins" "ailh-context" "ailh-context-bridge" "ailh-execution-adapters"
                  "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-persistence" "ailh-security"
@@ -289,3 +289,21 @@
       (is (not (member forbidden dependencies :test #'string=))
           "definition registry imports concrete domain package ~A"
           forbidden))))
+
+(test context-capability-has-no-concrete-agent-dependency
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (dependencies (cdr (assoc "ailh-context" graph :test #'string=)))
+         (allowed '("ailh-kernel" "ailh-platform" "ailh-ir" "ailh-llm"
+                    "ailh-agent-protocol")))
+    (is (not (null dependencies)))
+    (is (member "ailh-agent-protocol" dependencies :test #'string=))
+    (dolist (dependency dependencies)
+      (is (member dependency allowed :test #'string=)
+          "context must depend only on protocols and shared layers, found ~A"
+          dependency))
+    (dolist (forbidden '("ailh-agent" "ailh-tools" "ailh-llm-providers"
+                         "ailh-session" "ailh-persistence" "ailh-control"
+                         "ailh-orchestration" "ailh-cli"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "context imports concrete implementation package ~A" forbidden))))

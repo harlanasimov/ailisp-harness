@@ -48,6 +48,29 @@
    #:agent-runtime-query-events
    #:agent-runtime-filter-events
    #:agent-runtime-latest-event
+   ;; Context log and event protocol
+   #:agent-runtime-log
+   #:agent-runtime-log-events
+   #:agent-runtime-log-model-messages
+   #:agent-runtime-log-length
+   #:agent-runtime-log-frozen-p
+   #:agent-runtime-log-append
+   #:agent-runtime-event-message
+   #:agent-runtime-event-instruction-source
+   #:agent-runtime-event-instruction-message
+   #:agent-runtime-event-instruction-digest
+   #:agent-runtime-event-instruction-supersedes
+   #:agent-runtime-event-tool-call
+   #:agent-runtime-event-tool-name
+   #:agent-runtime-event-tool-observation
+   #:agent-runtime-event-tool-status
+   #:agent-runtime-event-compaction-summary
+   #:agent-runtime-event-compaction-start-sequence
+   #:agent-runtime-event-compaction-end-sequence
+   #:agent-runtime-event-compaction-pruned-sequences
+   #:agent-runtime-append-compaction-event
+   #:agent-runtime-append-instruction-event
+   #:agent-runtime-make-artifact-event
    ;; Tool dispatch
    #:agent-runtime-tool-definition
    #:agent-runtime-tool-definitions

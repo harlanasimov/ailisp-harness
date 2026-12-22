@@ -32,6 +32,7 @@
                 #:agent-context-report
                 #:agent-compact-context
                 #:agent-context-project-tool-output
+                #:agent-runtime-log
                 #:agent-runtime-event-type
                 #:agent-runtime-event-sequence
                 #:agent-runtime-query-events

@@ -127,25 +127,25 @@
   "Return a fresh COMPLETION-REQUEST with MODEL/TOOLS/OPTIONS from REQUEST
 and messages projected from LOG."
   (check-type request completion-request)
-  (check-type log session-log)
+  (check-type log agent-runtime-log)
   (make-completion-request
    :model (completion-request-model request)
-   :messages (session-log-model-messages log)
+   :messages (agent-runtime-log-model-messages log)
    :temperature (completion-request-temperature request)
    :max-tokens (completion-request-max-tokens request)
    :tools (copy-list (completion-request-tools request))))
 
 (defun session-log-compaction-ranges (log)
   "Return compacted event ranges in LOG as plists (:START :END :EVENT)."
-  (check-type log session-log)
+  (check-type log agent-runtime-log)
   (let ((ranges '()))
-    (dolist (event (session-log-events log))
-      (when (and (typep event 'compaction-event)
-                 (compaction-event-start-sequence event))
+    (dolist (event (agent-runtime-log-events log))
+      (when (and (eq :compaction (agent-runtime-event-type event))
+                 (agent-runtime-event-compaction-start-sequence event))
         (setf ranges
               (append ranges
-                      (list (list :start (compaction-event-start-sequence event)
-                                  :end (compaction-event-end-sequence event)
+                      (list (list :start (agent-runtime-event-compaction-start-sequence event)
+                                  :end (agent-runtime-event-compaction-end-sequence event)
                                   :event event))))))
     ranges))
 
@@ -172,33 +172,34 @@ and messages projected from LOG."
                (concatenate 'string
                             (subseq text 0 (min max-item-chars (length text)))
                             "..."))))
-    (cond
-      ((typep event 'message-event)
-       (let ((message (message-event-message event)))
+    (case (agent-runtime-event-type event)
+      (:message
+       (let ((message (agent-runtime-event-message event)))
          (format nil "- ~A: ~A"
                  (string-upcase (symbol-name (message-role message)))
                  (bounded (message-content message)))))
-      ((typep event 'instruction-event)
+      (:instruction
        (format nil "- INSTRUCTIONS(~A): ~A"
-               (instruction-event-source event)
-               (bounded (message-content (instruction-event-message event)))))
-      ((typep event 'tool-call-event)
-       (let ((call (tool-call-event-tool-call event)))
+               (agent-runtime-event-instruction-source event)
+               (bounded (message-content
+                         (agent-runtime-event-instruction-message event)))))
+      (:tool-call
+       (let ((call (agent-runtime-event-tool-call event)))
          (format nil "- TOOL CALL ~A(~A): ~A"
                  (tool-call-name call)
                  (tool-call-id call)
                  (bounded (%canonical-sexp-string (tool-call-arguments call))))))
-      ((typep event 'tool-result-event)
+      (:tool-result
        (format nil "- TOOL RESULT ~A [~A]: ~A"
-               (tool-result-event-tool-name event)
-               (tool-result-event-status event)
-               (bounded (tool-result-event-observation event))))
-      ((typep event 'compaction-event)
-       (let ((summary (compaction-event-summary event)))
+               (agent-runtime-event-tool-name event)
+               (agent-runtime-event-tool-status event)
+               (bounded (agent-runtime-event-tool-observation event))))
+      (:compaction
+       (let ((summary (agent-runtime-event-compaction-summary event)))
          (when summary
            (format nil "- PREVIOUS SUMMARY: ~A"
                    (bounded (message-content summary))))))
-      (t nil))))
+      (otherwise nil))))
 
 (defgeneric summarize-compaction-region (policy events &key reason)
   (:documentation "Return a deterministic summary string for EVENTS under POLICY.
@@ -233,7 +234,7 @@ to plug in custom compaction strategies without changing log/event semantics."))
            max-summary)))))
 
 (defun %event-range (log start-sequence end-sequence)
-  (let* ((events (session-log-events log))
+  (let* ((events (agent-runtime-log-events log))
          (total (length events)))
     (unless (and (integerp start-sequence) (plusp start-sequence)
                  (integerp end-sequence) (>= end-sequence start-sequence)
@@ -252,7 +253,7 @@ to plug in custom compaction strategies without changing log/event semantics."))
                                                      turn step)
   "Append a log-only COMPACTION-EVENT replacing START-SEQUENCE..END-SEQUENCE
 with a summary message in derived model history. Original events remain intact."
-  (check-type log session-log)
+  (check-type log agent-runtime-log)
   (check-type policy compaction-policy)
   (unless (member strategy '(:region :manual :overflow) :test #'eq)
     (error 'invalid-compaction
@@ -267,7 +268,8 @@ with a summary message in derived model history. Original events remain intact."
       (error 'invalid-compaction
              :reason (format nil "Summary message must be a MESSAGE, got ~S." summary)))
     (let ((event
-            (make-compaction-event
+            (agent-runtime-append-compaction-event
+             log
              :strategy strategy
              :reason reason
              :start-sequence start-sequence
@@ -276,7 +278,6 @@ with a summary message in derived model history. Original events remain intact."
              :metadata (list :event-count (length events))
              :turn turn
              :step step)))
-      (session-log-append log event)
       (%make-compaction-result
        :compacted-p t
        :strategy strategy
@@ -288,9 +289,11 @@ with a summary message in derived model history. Original events remain intact."
 
 (defun %pruned-sequences (log)
   (let ((pruned '()))
-    (dolist (event (session-log-events log))
-      (when (typep event 'compaction-event)
-        (setf pruned (append pruned (compaction-event-pruned-sequences event)))))
+    (dolist (event (agent-runtime-log-events log))
+      (when (eq :compaction (agent-runtime-event-type event))
+        (setf pruned
+              (append pruned
+                      (agent-runtime-event-compaction-pruned-sequences event)))))
     pruned))
 
 (defun prune-tool-results (log &key (reason "Pruned old tool results.")
@@ -300,7 +303,7 @@ with a summary message in derived model history. Original events remain intact."
 
 Keeps the newest KEEP-RECENT tool results (default from POLICY) and prunes
 older ones outside existing compaction ranges. Returns a COMPACTION-RESULT."
-  (check-type log session-log)
+  (check-type log agent-runtime-log)
   (check-type policy compaction-policy)
   (let* ((keep (or keep-recent (compaction-policy-keep-recent-tool-results policy)))
          (ranges (session-log-compaction-ranges log))
@@ -310,13 +313,14 @@ older ones outside existing compaction ranges. Returns a COMPACTION-RESULT."
              :reason (format nil "Keep recent tool results must be a non-negative integer, got ~S."
                              keep)))
     (let ((candidates '()))
-      (dolist (event (session-log-events log))
-        (when (and (typep event 'tool-result-event)
-                   (not (%sequence-covered-p (session-event-sequence event) ranges))
-                   (not (member (session-event-sequence event) already-pruned :test #'=)))
+      (dolist (event (agent-runtime-log-events log))
+        (when (and (eq :tool-result (agent-runtime-event-type event))
+                   (not (%sequence-covered-p (agent-runtime-event-sequence event) ranges))
+                   (not (member (agent-runtime-event-sequence event)
+                                already-pruned :test #'=)))
           (setf candidates
                 (append candidates
-                        (list (session-event-sequence event))))))
+                        (list (agent-runtime-event-sequence event))))))
       (let* ((keep-count (min keep (length candidates)))
              (pruned (if (zerop keep-count)
                          candidates
@@ -324,14 +328,14 @@ older ones outside existing compaction ranges. Returns a COMPACTION-RESULT."
         (if (null pruned)
             (%make-compaction-result :compacted-p nil :reason reason)
             (let ((event
-                    (make-compaction-event
+                    (agent-runtime-append-compaction-event
+                     log
                      :strategy :prune
                      :reason reason
                      :pruned-sequences pruned
                      :metadata (list :pruned-count (length pruned))
                      :turn turn
                      :step step)))
-              (session-log-append log event)
               (%make-compaction-result
                :compacted-p t
                :strategy :prune
@@ -341,18 +345,20 @@ older ones outside existing compaction ranges. Returns a COMPACTION-RESULT."
                :pruned-sequences pruned)))))))
 
 (defun %visible-model-event-p (event)
-  (typep event '(or message-event instruction-event tool-result-event)))
+  (member (agent-runtime-event-type event)
+          '(:message :instruction :tool-result)
+          :test #'eq))
 
 (defun %select-compaction-region (log policy)
-  (let* ((events (session-log-events log))
+  (let* ((events (agent-runtime-log-events log))
          (ranges (session-log-compaction-ranges log))
          (last-end (reduce #'max ranges
                            :key (lambda (range) (getf range :end))
                            :initial-value 0))
          (turn-ends
            (loop for event in events
-                 for sequence = (session-event-sequence event)
-                 when (and (typep event 'turn-end-event)
+                 for sequence = (agent-runtime-event-sequence event)
+                 when (and (eq :turn-end (agent-runtime-event-type event))
                            (> sequence last-end)
                            (not (%sequence-covered-p sequence ranges)))
                    collect sequence))
@@ -364,14 +370,14 @@ older ones outside existing compaction ranges. Returns a COMPACTION-RESULT."
           (when (and (<= start end)
                      (some #'%visible-model-event-p
                            (remove-if-not (lambda (event)
-                                            (let ((sequence (session-event-sequence event)))
+                                            (let ((sequence (agent-runtime-event-sequence event)))
                                               (and (>= sequence start)
                                                    (<= sequence end))))
                                           events)))
             (values start end)))
         (let* ((visible
                  (loop for event in events
-                       for sequence = (session-event-sequence event)
+                       for sequence = (agent-runtime-event-sequence event)
                        when (and (%visible-model-event-p event)
                                  (> sequence last-end)
                                  (not (%sequence-covered-p sequence ranges)))
@@ -400,7 +406,7 @@ older ones outside existing compaction ranges. Returns a COMPACTION-RESULT."
   "Force compaction of LOG by pruning old tool results and compacting an old region.
 
 Original event-log facts are never removed. Returns a COMPACTION-RESULT."
-  (check-type log session-log)
+  (check-type log agent-runtime-log)
   (check-type policy compaction-policy)
   (let* ((tokens-before (%token-count-before meter request))
          (prune-result
@@ -454,7 +460,7 @@ Original event-log facts are never removed. Returns a COMPACTION-RESULT."
 
 Prunes old tool results first, then compacts an old region if pressure remains
 elevated. Returns a COMPACTION-RESULT."
-  (check-type log session-log)
+  (check-type log agent-runtime-log)
   (check-type meter token-meter)
   (check-type request completion-request)
   (check-type policy compaction-policy)

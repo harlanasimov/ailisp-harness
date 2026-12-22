@@ -35,17 +35,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04 from the current
-production tree:
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05 from
+the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
-| Production packages | 33 |
-| Package dependency edges | 172 |
+| Production packages | 34 |
+| Package dependency edges | 177 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5333 |
-| Production Lisp source files | 324 |
-| Production Lisp source lines | 99627 |
+| Total exported symbols | 5355 |
+| Production Lisp source files | 328 |
+| Production Lisp source lines | 99913 |
 
 ## 3. Per-package export counts
 
@@ -63,9 +63,9 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-tools` | 249 |
 | `ailh-control` | 216 |
 | `ailh-integrations` | 175 |
-| `ailh-context` | 167 |
 | `ailh-session` | 167 |
 | `ailh-platform` | 165 |
+| `ailh-context` | 161 |
 | `ailh-agent-lifecycle` | 157 |
 | `ailh-services` | 157 |
 | `ailh-llm-providers` | 156 |
@@ -76,17 +76,18 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-cli` | 98 |
 | `ailh-telemetry` | 91 |
 | `ailh-protocols` | 79 |
+| `ailh-agent-protocol` | 67 |
 | `ailh-config` | 67 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
 | `ailh-management` | 53 |
 | `ailh-attachments` | 50 |
-| `ailh-agent-protocol` | 45 |
 | `ailh-builtins` | 42 |
 | `ailh-json` | 39 |
 | `ailh-observability` | 38 |
 | `ailh-ir` | 32 |
 | `ailh-agent-codec` | 25 |
+| `ailh-context-bridge` | 6 |
 
 The largest export surfaces are the primary refactoring targets:
 `ailh-orchestration` (to split into orchestration/workflow/skills and reduce its

@@ -17,6 +17,9 @@
                 #:agent-context-project-tool-output
                 #:agent-runtime-event-type #:agent-runtime-event-sequence #:agent-runtime-query-events
                 #:agent-runtime-filter-events #:agent-runtime-latest-event
+                #:agent-runtime-log #:agent-runtime-log-events #:agent-runtime-log-model-messages
+                #:agent-runtime-log-length #:agent-runtime-log-frozen-p #:agent-runtime-log-append
+                #:agent-runtime-event-message
                 #:agent-runtime-tool-definition #:agent-runtime-tool-definitions #:agent-runtime-dispatch-tool
                 #:agent-runtime-observe-lifecycle #:agent-runtime-run)
   (:import-from #:ailh-agent
@@ -101,8 +104,10 @@
                 #:make-memory-content-store #:make-file-content-store #:file-content-store-directory #:make-spill-policy #:spill-policy-enabled-p #:spill-content
                 #:spill-tool-output #:make-compaction-policy #:compaction-policy-prune-tool-results-p #:compaction-result-compacted-p #:compaction-result-strategy #:compaction-result-reason
                 #:compaction-result-event #:compaction-result-pruned-sequences #:compaction-result-summary #:compaction-result-tokens-before #:compaction-result-tokens-after #:compact-region
-                #:prune-tool-results #:compact-if-needed #:request-with-log-messages #:context-overflow-kind #:context-overflow-condition-p #:context-governor
-                #:make-context-governor #:context-governor-token-meter #:context-governor-compaction-policy #:context-governor-spill-policy)
+                #:prune-tool-results #:compact-if-needed #:request-with-log-messages #:context-overflow-kind #:context-overflow-condition-p)
+  (:import-from #:ailh-context-bridge
+                #:context-governor #:make-context-governor #:context-governor-token-meter
+                #:context-governor-compaction-policy #:context-governor-spill-policy)
   (:import-from #:ailh-control
                 #:make-control-plane #:*control-plane* #:default-control-plane #:install-control-plane #:control-kernel-register #:control-kernel-find
                 #:control-kernel-remove #:control-kernel-ids #:control-agent-register #:control-agent-find #:control-agent-remove #:control-agent-ids

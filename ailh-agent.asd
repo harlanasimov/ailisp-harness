@@ -10,7 +10,7 @@
    (:module "protocol"
     :pathname "protocol"
     :serial t
-    :components ((:file "package") (:file "conditions") (:file "state") (:file "context") (:file "events") (:file "tools") (:file "lifecycle")))
+    :components ((:file "package") (:file "conditions") (:file "state") (:file "context") (:file "events") (:file "event-log") (:file "tools") (:file "lifecycle")))
    (:file "package")
    (:file "conditions")
    (:file "event")
@@ -32,6 +32,10 @@
    (:module "context"
     :pathname "context"
     :serial t
-    :components ((:file "package") (:file "conditions") (:file "util") (:file "prompt") (:file "instructions") (:file "token-meter") (:file "artifacts") (:file "compaction") (:file "governor")))
+    :components ((:file "package") (:file "conditions") (:file "util") (:file "prompt") (:file "instructions") (:file "token-meter") (:file "artifacts") (:file "overflow") (:file "compaction")))
+   (:module "context-bridge"
+    :pathname "context-bridge"
+    :serial t
+    :components ((:file "package") (:file "events") (:file "governor")))
   )
 )

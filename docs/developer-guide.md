@@ -155,10 +155,16 @@ native compatibility tests may use implementation-specific helpers directly.
   lifecycle/content-hash. Domain packages specialize the adapter generic; the
   foundation registry package must not import concrete domain packages.
 - Agent runtime consumers use `ailh-agent-protocol` generic functions for run
-  state/transitions, context hooks, event query, tool dispatch, lifecycle
-  observations, and run entry. `ailh-agent-protocol` imports only the kernel
-  and must not depend on concrete provider, session, tool, or control packages;
-  `ailh-agent` implements it in `runtime-protocol.lisp`.
+  state/transitions, context hooks, event query, context log/event operations,
+  tool dispatch, lifecycle observations, and run entry. `ailh-agent-protocol`
+  imports only the kernel and must not depend on concrete provider, session,
+  tool, or control packages; `ailh-agent` implements it in
+  `runtime-protocol.lisp`.
+- Keep `ailh-context` pure: prompt, instruction, token-budget, compaction, and
+  artifact logic may use shared contracts and the `ailh-agent-protocol`
+  log/event generics, but must not import concrete `ailh-agent` classes or
+  accessors. Put agent-specific `context-governor` and concrete log/event
+  specializations in `ailh-context-bridge` (`src/agent/context-bridge/`).
 - Keep source files below 1000 lines and package definitions below 600 lines;
   split same-package companions into the owning `.asd` in dependency order.
 - Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
@@ -174,7 +180,7 @@ native compatibility tests may use implementation-specific helpers directly.
 | Security, policy, capabilities, execution core | `src/execution/` (`ailh-execution`) |
 | Tool definitions, guarded pipeline, execution adapters | `src/tools/` (`ailh-tools`) |
 | Agent runtime protocol, run state/transitions, context hooks, event query, tool dispatch, lifecycle observations | `src/agent/protocol/` (`ailh-agent-protocol`) |
-| Agent loop, events, event codecs, context governance, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`) |
+| Agent loop, events, event codecs, pure context primitives, context bridge, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) |
 | Sessions, attachments, persistence/recovery | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
 | Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |

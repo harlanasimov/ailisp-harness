@@ -232,18 +232,19 @@ Canonical paths and symlink targets must remain inside ROOT."
 
 (defun record-instruction-chain (log chain &key (role :developer))
   "Append sourced INSTRUCTION-EVENTs for CHAIN to LOG and return them."
+  (check-type log agent-runtime-log)
   (check-type chain workspace-instruction-chain)
   (let ((events '()))
     (dolist (instruction (%workspace-instruction-chain-instructions chain))
       (let ((event
-              (make-instruction-event
+              (agent-runtime-append-instruction-event
+               log
                :source (workspace-instruction-path instruction)
                :digest (workspace-instruction-digest instruction)
                :message (workspace-instruction-message instruction :role role)
                :truncated-p (workspace-instruction-truncated-p instruction)
                :metadata (list :name (workspace-instruction-name instruction)
                                :size (workspace-instruction-size instruction)))))
-        (session-log-append log event)
         (setf events (append events (list event)))))
     events))
 
@@ -312,19 +313,22 @@ Canonical paths and symlink targets must remain inside ROOT."
   (let ((superseded '())
         (active (make-hash-table :test #'equal))
         (order '()))
-    (dolist (event (session-log-events log))
-      (when (typep event 'instruction-event)
-        (setf superseded (append superseded (instruction-event-supersedes event)))))
-    (dolist (event (session-log-events log))
-      (when (and (typep event 'instruction-event)
-                 (not (member (session-event-sequence event) superseded :test #'=)))
-        (let ((source (instruction-event-source event)))
+    (dolist (event (agent-runtime-log-events log))
+      (when (eq :instruction (agent-runtime-event-type event))
+        (setf superseded
+              (append superseded
+                      (agent-runtime-event-instruction-supersedes event)))))
+    (dolist (event (agent-runtime-log-events log))
+      (when (and (eq :instruction (agent-runtime-event-type event))
+                 (not (member (agent-runtime-event-sequence event)
+                              superseded :test #'=)))
+        (let ((source (agent-runtime-event-instruction-source event)))
           (unless (nth-value 1 (gethash source active))
             (setf order (append order (list source))))
           (setf (gethash source active)
                 (append (gethash source active)
-                        (list (list :sequence (session-event-sequence event)
-                                    :digest (instruction-event-digest event))))))))
+                        (list (list :sequence (agent-runtime-event-sequence event)
+                                    :digest (agent-runtime-event-instruction-digest event))))))))
     (values active order)))
 
 (defun sync-workspace-instructions (loader log)
@@ -334,6 +338,7 @@ Only changed instruction sources produce new events. Each replacement event
 supersedes prior active events for that source; disappeared sources receive a
 retirement instruction event that supersedes their prior active messages.
 Returns the newly appended INSTRUCTION-EVENT list."
+  (check-type log agent-runtime-log)
   (check-type loader workspace-instruction-loader)
   (multiple-value-bind (chain changed-p)
       (refresh-workspace-instructions loader)
@@ -351,7 +356,8 @@ Returns the newly appended INSTRUCTION-EVENT list."
             (unless (and latest-digest
                          (string= latest-digest (workspace-instruction-digest instruction)))
               (let ((event
-                      (make-instruction-event
+                      (agent-runtime-append-instruction-event
+                       log
                        :source source
                        :digest (workspace-instruction-digest instruction)
                        :message (workspace-instruction-message instruction :role role)
@@ -360,13 +366,13 @@ Returns the newly appended INSTRUCTION-EVENT list."
                                            entries)
                        :metadata (list :name (workspace-instruction-name instruction)
                                        :size (workspace-instruction-size instruction)))))
-                (session-log-append log event)
                 (setf events (append events (list event)))))))
         (dolist (source active-order)
           (unless (gethash source seen)
             (let ((entries (gethash source active)))
               (let ((event
-                      (make-instruction-event
+                      (agent-runtime-append-instruction-event
+                       log
                        :source source
                        :digest (%context-digest (list :retired source))
                        :message (make-message
@@ -377,6 +383,5 @@ Returns the newly appended INSTRUCTION-EVENT list."
                        :supersedes (mapcar (lambda (entry) (getf entry :sequence))
                                            entries)
                        :metadata (list :retired-p t))))
-                (session-log-append log event)
                 (setf events (append events (list event)))))))
         events))))

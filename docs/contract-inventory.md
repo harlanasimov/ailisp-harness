@@ -71,6 +71,27 @@ compatibility facades until their owning extraction tasks consolidate them:
 | `security-manager` policies / `security-policy` | `:policy`, schema `:security-policy-v1`, owner `:security`, default version `0.1.0` | Policy list keyed by id maps to kind/id/version; enabled/disabled maps to `:active`/`:disabled` lifecycle status | R3-01 |
 | `skill-registry` / `skill-catalog` / `skill` | `:skill`, schema `:skill-v1`, owner `:orchestration`, default version `0.1.0` | ID-only skill registry maps to versioned descriptors; catalog remains a layered source resolver | R4-04 |
 
+### Context log/event protocol and agent bridge (R1-05)
+
+`ailh-context` is now protocol-dependent only: it imports `ailh-kernel`,
+`ailh-ir`, `ailh-llm`, and `ailh-agent-protocol`, but no concrete `ailh-agent`
+symbols or tool-registry implementation. Its instruction, compaction, and
+artifact-to-event paths use the `agent-runtime-log`/`agent-runtime-event-*`
+generic protocol.
+
+`ailh-context-bridge` (`src/agent/context-bridge/`, package of the same name)
+owns the concrete `session-log`/event specializations and the
+`context-governor` context-controller implementation. `session-log` subclasses
+`agent-runtime-log`; the bridge maps log operations, event payload accessors,
+and compaction/instruction/artifact event constructors to the concrete agent
+classes. Runtime and tests import `context-governor` from the bridge; pure
+context tests remain unchanged and protocol delegation is covered by focused
+tests.
+
+Architecture tests guard the boundary: `ailh-context` may depend only on the
+protocol/shared packages above and must not import `ailh-agent` or concrete
+runtime/application packages.
+
 ## 3. Request/result contracts
 
 | Contract family | Current owner / source | Producers | Consumers | Target protocol / owner | Migration task |
@@ -79,6 +100,7 @@ compatibility facades until their owning extraction tasks consolidate them:
 | **Tool call, tool result, and tool schema snapshot** | Shared IR in `src/foundation/ir/tool-schema.lisp`; validation/pipeline in `src/tools/`; event form `tool-call-event`/`tool-result-event` in `src/agent/event.lisp` | Agent/tool pipeline, builtins, MCP/LSP integration tools | LLM message encoding, session log/projections, control/NDJSON, telemetry, orchestration tools | Shared IR + tools protocol; event payloads use the session event descriptor/codec contract | R1-02, R1-04, R3-03 |
 | **Execution request, result, profile, and usage ledger** | `src/execution/execution-core/model.lisp`, `profile.lisp`, `service.lisp`, `ledger.lisp` | Tools pipeline, runtime/control assembly, execution adapters | Execution backends, execution service, ledger/budget selection, telemetry | `execution` owns request/result/profile/ledger protocol; security decision enters through the security protocol, not ad hoc fields | R3-02, R3-03 |
 | **Agent runtime state, run result, and lifecycle run** | `agent`/`agent-run-result` (`src/agent/agent.lisp`), run state/transitions, context hooks, event query, tool dispatch, and lifecycle observations in `src/agent/protocol/` (`ailh-agent-protocol`), concrete protocol adapter in `src/agent/runtime-protocol.lisp`, `agent-run` (`src/agent-lifecycle/registry.lisp`) | Agent loop (protocol generic consumers), runtime-protocol adapter, hook/control layer, lifecycle manager, control host runs | Control host/CLI, session/trace projection, orchestration, context hook specializers, agent recovery | `ailh-agent-protocol` owns run state/transitions, context hooks, event query, tool dispatch, lifecycle observations, and run entry (implemented by `agent` in R1-03); `agent-run-result` remains concrete agent data until result extraction; lifecycle owns definition/instance/run lifecycle; control consumes public service protocol | R1-03 (protocol), R1-04, later context/control consumers |
+| **Context log/event and governance protocol** | Pure context primitives in `src/agent/context/` (`ailh-context`); protocol log/event generics in `src/agent/protocol/event-log.lisp` (`ailh-agent-protocol`); agent bridge specializations and `context-governor` in `src/agent/context-bridge/` (`ailh-context-bridge`) | Agent log/events (`ailh-agent`), context bridge event methods, context governor, runtime/caller orchestration | Prompt/instruction/compaction/artifact logic, context governor controller hooks, runtime and context tests | `ailh-agent-protocol` owns the context log/event protocol; `ailh-context` depends only on protocol/shared contracts; `ailh-context-bridge` owns concrete session-log/event specializations and governance integration | R1-05 (protocol + bridge) |
 | **Orchestration, task, workflow, and subagent results** | `agent-result` (`result-aggregation.lisp`), `task-result` (`task.lisp`), `workflow-step-result`/`workflow-run-result` (`workflow-definition.lisp`), `workflow-version-run-result`/`workflow-activity-result` (`workflow-version-events.lisp`), `subagent-run-result` (`subagent.lisp`) | Orchestration coordinators/supervisors/workflows/subagents, product runtime | Orchestration projections, aggregation/coordination, control services, CLI/control results | Split protocols: `orchestration` coordination/task results; `workflow` activity/run results; `skills` selection results; all cross-boundary results use definition/event descriptors | R4-03, R4-04, R4-05 |
 | **Control request/response/event envelopes and protocol adapter results** | Control protocol plists (`src/control/protocol.lisp`), host dispatch (`host.lisp`, `host-services/`), application service requests (`services/application.lisp`), ACP/SDK/wire adapters (`protocols/`) | CLI, Emacs, external ACP/SDK/control clients, control host | Control host/plane/client, protocol adapters, CLI/TUI/Emacs, automation | `protocols` owns wire adapters over public `services`/`control` protocol; result envelopes use versioned control protocol, not raw domain objects | R5-04, R5-06 |
 | **Persistence state, event, checkpoint, recovery, and delivery results** | `state-repository`/`persistent-record` (`persistence/model.lisp`), `persistent-event`/`event-store` (`event-store.lisp`), `agent-checkpoint`/`definition-snapshot` (`snapshot.lisp`), `recovery-candidate`/`recovery-result` (`recovery.lisp`), outbox/inbox/idempotency/reconciliation records | Persistence service, runtime/agent/orchestration callers, session event adapter | Recovery manager, runtime startup, session replay, outbox/inbox/idempotency/reconciliation consumers, orchestration projections | `persistence` owns backend-independent repository/event/checkpoint/snapshot/recovery protocols and codecs; domain modules register snapshot/event codecs without importing persistence internals | R2-01, R2-02, R2-05 |
@@ -152,7 +174,9 @@ R1–R5; no entry is an allowed permanent exception.
   keeping the session public error boundary and wire format compatible; R1-03
   added the agent runtime protocol; R1-04 added the shared definition
   descriptor/registry contract and domain adapters for agent, tool, workflow,
-  policy, and skill definitions. Extension-event kinds remain generic
+  policy, and skill definitions; R1-05 decoupled pure `ailh-context` from the
+  concrete agent through `ailh-agent-protocol` and isolated governance/event
+  integration in `ailh-context-bridge`. Extension-event kinds remain generic
   compatibility transport until their owning domains register versioned
   descriptors in R2/R4/R5.
 - **R2** owns persistence extraction and codec independence; it must preserve

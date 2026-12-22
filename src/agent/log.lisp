@@ -3,7 +3,7 @@
 (defun %invalid-log (reason)
   (error 'invalid-session-log :reason reason))
 
-(defclass session-log ()
+(defclass session-log (agent-runtime-log)
   ((events :initform (make-array 0 :adjustable t :fill-pointer 0)
            :reader %session-log-events)
    (frozen-p :initform nil

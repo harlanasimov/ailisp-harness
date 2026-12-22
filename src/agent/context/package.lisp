@@ -9,7 +9,7 @@
                 #:scope-find
                 #:scope-effective-entries
                 #:scope-register)
-  (:import-from #:ailh-tools
+  (:import-from #:ailh-ir
                 #:tool-definition
                 #:tool-definition-id
                 #:tool-definition-description
@@ -18,8 +18,7 @@
                 #:tool-parameter-name
                 #:tool-parameter-type
                 #:tool-parameter-description
-                #:tool-parameter-required-p
-                #:tool-registry-definitions)
+                #:tool-parameter-required-p)
   (:import-from #:ailh-llm
                 #:message
                 #:make-message
@@ -54,78 +53,29 @@
                 #:provider-error-message
                 #:provider-error-status-code
                 #:provider-context-overflow-error)
-  (:import-from #:ailh-agent
-                #:session-event
-                #:session-event-type
-                #:session-event-sequence
-                #:session-event-turn
-                #:session-event-step
-                #:message-event
-                #:make-message-event
-                #:message-event-message
-                #:turn-end-event
-                #:turn-end-event-status
-                #:tool-call-event
-                #:tool-call-event-tool-call
-                #:tool-result-event
-                #:make-tool-result-event
-                #:tool-result-event-tool-call-id
-                #:tool-result-event-tool-name
-                #:tool-result-event-observation
-                #:tool-result-event-status
-                #:compaction-event
-                #:make-compaction-event
-                #:compaction-event-strategy
-                #:compaction-event-reason
-                #:compaction-event-start-sequence
-                #:compaction-event-end-sequence
-                #:compaction-event-summary
-                #:compaction-event-pruned-sequences
-                #:compaction-event-artifact-references
-                #:compaction-event-metadata
-                #:artifact-event
-                #:make-artifact-event
-                #:artifact-event-artifact-id
-                #:artifact-event-kind
-                #:artifact-event-locator
-                #:artifact-event-media-type
-                #:artifact-event-size
-                #:artifact-event-digest
-                #:artifact-event-source-sequence
-                #:artifact-event-metadata
-                #:instruction-event
-                #:make-instruction-event
-                #:instruction-event-source
-                #:instruction-event-digest
-                #:instruction-event-message
-                #:instruction-event-truncated-p
-                #:instruction-event-supersedes
-                #:instruction-event-metadata
-                #:session-log
-                #:session-log-append
-                #:session-log-append-many
-                #:session-log-events
-                #:session-log-length
-                #:session-log-frozen-p
-                #:session-log-model-messages
-                #:agent-event-log
-                #:agent-model
-                #:agent-conversation
-                #:agent-tool-registry
-                #:agent-temperature
-                #:agent-max-tokens
-                #:conversation-messages
-                #:agent-context-report
-                #:agent-compact-context
-                #:context-controller
-                #:agent-context-prepare-request
-                #:agent-context-recover-request
-                #:agent-context-observe-response
-                #:agent-context-project-tool-output
-                #:agent-run-state-agent
-                #:agent-run-state-current-turn
-                #:agent-run-state-current-step)
-  (:documentation "Context governance: prompt assembly, instruction loading, token budgets, compaction, and artifacts.")
+  (:import-from #:ailh-agent-protocol
+                #:agent-runtime-log
+                #:agent-runtime-log-events
+                #:agent-runtime-log-model-messages
+                #:agent-runtime-event-type
+                #:agent-runtime-event-sequence
+                #:agent-runtime-event-message
+                #:agent-runtime-event-instruction-source
+                #:agent-runtime-event-instruction-message
+                #:agent-runtime-event-instruction-digest
+                #:agent-runtime-event-instruction-supersedes
+                #:agent-runtime-event-tool-call
+                #:agent-runtime-event-tool-name
+                #:agent-runtime-event-tool-observation
+                #:agent-runtime-event-tool-status
+                #:agent-runtime-event-compaction-summary
+                #:agent-runtime-event-compaction-start-sequence
+                #:agent-runtime-event-compaction-end-sequence
+                #:agent-runtime-event-compaction-pruned-sequences
+                #:agent-runtime-append-compaction-event
+                #:agent-runtime-append-instruction-event
+                #:agent-runtime-make-artifact-event)
+  (:documentation "Pure context primitives: prompt assembly, instruction loading, token budgets, compaction policy, and artifacts. Depends on the agent runtime protocol, not the concrete agent implementation.")
   (:export
    ;; Conditions
    #:context-governance-error
@@ -292,12 +242,6 @@
    #:compact-if-needed
    #:request-with-log-messages
    #:session-log-compaction-ranges
-   ;; Context governor
+   ;; Context overflow classification
    #:context-overflow-kind
-   #:context-overflow-condition-p
-   #:context-governor
-   #:make-context-governor
-   #:context-governor-token-meter
-   #:context-governor-compaction-policy
-   #:context-governor-spill-policy
-   #:context-governor-content-store))
+   #:context-overflow-condition-p))
