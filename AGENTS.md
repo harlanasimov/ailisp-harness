@@ -53,6 +53,7 @@ The goal is a production-oriented Common Lisp Agent Runtime, not a thin wrapper 
 - Update architecture documentation when interfaces change.
 - Keep README.md and README.zh.md in sync whenever user-facing CLI, profile,
   script, workflow, or documentation behavior changes.
+- Run `./scripts/check-docs.sh` after changing README.md or README.zh.md.
 - Do not introduce new dependencies without justification.
 
 ## Coding Style

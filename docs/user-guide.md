@@ -963,11 +963,12 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/bench.sh             # 确定性性能/稳定性 benchmark
 ./scripts/check-coverage.sh    # SBCL sb-cover LCOV 覆盖率（默认最低 40%）
 ./scripts/check-release.sh     # 可复现源码包 + 可执行文件 smoke
+./scripts/check-docs.sh        # 校验 README.md 与 README.zh.md 的标题/代码块/相对链接一致性
 ./scripts/build-release.sh     # 生成发布包、BUILD-MANIFEST.sexp 和 .sha256
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查完成时）：`check.sh` 通过，零编译警告，6412 FiveAM checks（6410 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查完成时）：`check.sh` 通过，零编译警告，6435 FiveAM checks（6433 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、52 relative links），benchmark、覆盖率门禁（66.7%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
 
 ### 8.1 端到端验收与性能/稳定性基线
 

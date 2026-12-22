@@ -1,5 +1,35 @@
 # Release Notes
 
+## 0.1.0 — Bilingual README consistency check
+
+### Highlights
+
+- **Documentation consistency script:** new `scripts/check-docs.sh` wrapper and
+  `scripts/docs-consistency-check.lisp` SBCL helper compare `README.md` and
+  `README.zh.md` for matching heading level sequences, identical fenced code
+  blocks, cross-language link target parity (ignoring the language-switch
+  link), and valid relative links. Exit codes are 0 (success), 1
+  (mismatch/broken link), and 2 (usage error); optional `PROJECT_ROOT` supports
+  isolated testing, and `--help` prints usage.
+- **Quality gate integration:** `scripts/check.sh` now runs
+  `./scripts/check-docs.sh`; both README command lists and
+  `docs/user-guide.md` document the command, and `AGENTS.md` requires running
+  it after README changes.
+- **Tests/docs:** new deterministic FiveAM suite `:lisp-harness.docs` (23
+  checks) covers repository pass, usage/error handling, a minimal matching
+  pair, heading/code mismatch detection, broken relative links, and link
+  target mismatch detection. Architecture and user guide updated.
+
+### Verification (documentation consistency check)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6435 FiveAM checks
+(6433 pass, 2 opt-in live-provider skips, 0 failures; new
+`:lisp-harness.docs` adds 23 checks), 6 Emacs ERT tests, CLI smoke,
+documentation consistency check (15 headings, 11 code blocks, 52 relative
+links), benchmark/stability, coverage (66.7%), and reproducible release smoke
+checks. The script verifies structure, code blocks, and links; it does not
+judge semantic translation quality.
+
 ## 0.1.0 — Optional market-data MCP health check and wrapper example
 
 ### Highlights

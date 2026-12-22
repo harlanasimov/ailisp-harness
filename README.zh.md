@@ -166,10 +166,11 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ./scripts/bench.sh              # Deterministic benchmark/stability gate
 ./scripts/check-coverage.sh     # SBCL sb-cover LCOV gate (default minimum 40%)
 ./scripts/check-release.sh      # Reproducible release + executable smoke
+./scripts/check-docs.sh         # Bilingual README structure/code/link consistency
 ./scripts/check.sh              # Full quality gate
 ```
 
-当前基线：`./scripts/check.sh` 通过，零编译器警告，6412 项 FiveAM 检查（6410 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（约 66.6%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
+当前基线：`./scripts/check.sh` 通过，零编译器警告，6435 项 FiveAM 检查（6433 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（约 66.7%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
 
 当面向用户的 CLI、配置档案、脚本、工作流或文档行为发生变化时，请同步更新 `README.md` 与 `README.zh.md`。
 

@@ -59,6 +59,7 @@
                (:file "product-acceptance-tests")
                (:file "live-acceptance-tests")
                (:file "market-mcp-health-tests")
+               (:file "docs-consistency-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

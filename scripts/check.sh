@@ -45,6 +45,8 @@ fi
 ./scripts/lisp-harness help >/dev/null
 echo "CLI smoke checks passed."
 
+./scripts/check-docs.sh
+
 ./scripts/bench.sh >/dev/null
 echo "Benchmark/stability gate passed."
 

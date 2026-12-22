@@ -211,13 +211,15 @@ skip conditions, options, and outputs.
 ./scripts/bench.sh              # Deterministic benchmark/stability gate
 ./scripts/check-coverage.sh     # SBCL sb-cover LCOV gate (default minimum 40%)
 ./scripts/check-release.sh      # Reproducible release + executable smoke
+./scripts/check-docs.sh         # Bilingual README structure/code/link consistency
 ./scripts/check.sh              # Full quality gate
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-6412 FiveAM checks (6410 pass, 2 opt-in live-provider skips), 6 Emacs ERT
-tests, coverage gate (~66.6%), and reproducible release checks. Focused suites:
-66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks.
+6435 FiveAM checks (6433 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+tests, coverage gate (~66.7%), and reproducible release checks. Focused suites:
+66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
+23 docs consistency checks.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 

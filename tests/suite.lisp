@@ -179,6 +179,10 @@
   :in :lisp-harness
   :description "Optional market-data MCP health/diagnostics command, example profile/wrapper, filtering, and guarded tool calls.")
 
+(def-suite :lisp-harness.docs
+  :in :lisp-harness
+  :description "Bilingual README documentation consistency checker tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")
