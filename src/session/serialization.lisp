@@ -199,7 +199,7 @@
       (format nil "Unsupported session step ~S." step)))))
 
 (defun %encode-session-data (session)
-  (list :lisp-harness-session
+  (list :ailisp-harness-session
         :version +session-format-version+
         :id (session-id session)
         :metadata (session-metadata session)
@@ -392,7 +392,7 @@
 
 (defun %decode-session-data (form)
   (handler-case
-      (let ((plist (%require-tag form :lisp-harness-session "session")))
+      (let ((plist (%require-tag form :ailisp-harness-session "session")))
         (unless (eql (getf plist :version) +session-format-version+)
           (%invalid-data
            (format nil "Unsupported session format version ~S (expected ~D)."

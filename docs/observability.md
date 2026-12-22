@@ -35,7 +35,7 @@ only covers one session at a time.
 
 `:diagnostics/report` (CLI `diagnostics report`) composes:
 
-- runtime metadata (`lisp-harness-runtime-info`: implementation/version/release);
+- runtime metadata (`ailisp-harness-runtime-info`: implementation/version/release);
 - the control protocol version;
 - health `:ok` (no diagnostics/config issues);
 - control host capabilities;

@@ -24,7 +24,7 @@
            (cons "capabilities" (make-json-object capabilities))
            (cons "clientInfo"
                  (make-json-object
-                  (list (cons "name" "lisp-harness")
+                  (list (cons "name" "ailisp-harness")
                         (cons "version" "0.1.0"))))))))
 
 (defun %mcp-capabilities->data (capabilities)

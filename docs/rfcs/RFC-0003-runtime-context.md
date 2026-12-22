@@ -249,7 +249,7 @@ Every model invocation, tool execution, handoff, and context update MUST be obse
 The initial ASDF system SHOULD use:
 
 ```text
-lisp-harness-agents/
+ailisp-harness-agents/
 ├── package.lisp
 ├── agents.asd
 │

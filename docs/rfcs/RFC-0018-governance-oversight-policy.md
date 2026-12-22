@@ -2523,7 +2523,7 @@ At a minimum, verify:
 It is recommended to add:
 
 ```text
-lisp-harness/
+ailisp-harness/
   src/
     governance/
       package.lisp
@@ -2596,16 +2596,16 @@ lisp-harness/
 ASDF Systems:
 
 ```text
-lisp-harness-governance
-lisp-harness-risk
-lisp-harness-oversight
-lisp-harness-approval
-lisp-harness-policy-lifecycle
-lisp-harness-behavior
-lisp-harness-production-governance
-lisp-harness-emergency
-lisp-harness-governance-dsl
-lisp-harness-governance-tests
+ailisp-harness-governance
+ailisp-harness-risk
+ailisp-harness-oversight
+ailisp-harness-approval
+ailisp-harness-policy-lifecycle
+ailisp-harness-behavior
+ailisp-harness-production-governance
+ailisp-harness-emergency
+ailisp-harness-governance-dsl
+ailisp-harness-governance-tests
 ```
 
 Dependency Principles:

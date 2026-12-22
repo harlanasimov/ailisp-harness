@@ -360,7 +360,7 @@ A Workspace may be associated with multiple Runtimes, but the target Runtime mus
 
 ## 5.2 Project
 
-A Project represents a AILisp Harness application that can be developed and deployed independently.
+A Project represents an AILisp Harness application that can be developed and deployed independently.
 
 ```lisp
 (defclass workbench-project ()
@@ -2698,33 +2698,33 @@ Forbidden by default:
 Suggested:
 
 ```text
-lisp-harness.workbench
-lisp-harness.workbench.core
-lisp-harness.workbench.session
-lisp-harness.workbench.workspace
+ailisp-harness.workbench
+ailisp-harness.workbench.core
+ailisp-harness.workbench.session
+ailisp-harness.workbench.workspace
 
-lisp-harness.workbench.repl
-lisp-harness.workbench.cli
-lisp-harness.workbench.api
-lisp-harness.workbench.web
+ailisp-harness.workbench.repl
+ailisp-harness.workbench.cli
+ailisp-harness.workbench.api
+ailisp-harness.workbench.web
 
-lisp-harness.workbench.inspector
-lisp-harness.workbench.trace
-lisp-harness.workbench.debugger
-lisp-harness.workbench.replay
+ailisp-harness.workbench.inspector
+ailisp-harness.workbench.trace
+ailisp-harness.workbench.debugger
+ailisp-harness.workbench.replay
 
-lisp-harness.workbench.definition
-lisp-harness.workbench.model
-lisp-harness.workbench.tool
-lisp-harness.workbench.memory
+ailisp-harness.workbench.definition
+ailisp-harness.workbench.model
+ailisp-harness.workbench.tool
+ailisp-harness.workbench.memory
 
-lisp-harness.workbench.evaluation
-lisp-harness.workbench.runtime
-lisp-harness.workbench.security
-lisp-harness.workbench.extensions
+ailisp-harness.workbench.evaluation
+ailisp-harness.workbench.runtime
+ailisp-harness.workbench.security
+ailisp-harness.workbench.extensions
 
-lisp-harness.workbench.persistence
-lisp-harness.workbench.tests
+ailisp-harness.workbench.persistence
+ailisp-harness.workbench.tests
 ```
 
 ## 25.2 ASDF Systems
@@ -2732,26 +2732,26 @@ lisp-harness.workbench.tests
 Suggested:
 
 ```text
-lisp-harness-workbench
-lisp-harness-workbench-core
-lisp-harness-workbench-session
-lisp-harness-workbench-repl
-lisp-harness-workbench-cli
-lisp-harness-workbench-api
-lisp-harness-workbench-inspector
-lisp-harness-workbench-trace
-lisp-harness-workbench-debugger
-lisp-harness-workbench-replay
-lisp-harness-workbench-definition
-lisp-harness-workbench-model
-lisp-harness-workbench-tool
-lisp-harness-workbench-memory
-lisp-harness-workbench-evaluation
-lisp-harness-workbench-runtime
-lisp-harness-workbench-security
-lisp-harness-workbench-extensions
-lisp-harness-workbench-persistence
-lisp-harness-workbench-tests
+ailisp-harness-workbench
+ailisp-harness-workbench-core
+ailisp-harness-workbench-session
+ailisp-harness-workbench-repl
+ailisp-harness-workbench-cli
+ailisp-harness-workbench-api
+ailisp-harness-workbench-inspector
+ailisp-harness-workbench-trace
+ailisp-harness-workbench-debugger
+ailisp-harness-workbench-replay
+ailisp-harness-workbench-definition
+ailisp-harness-workbench-model
+ailisp-harness-workbench-tool
+ailisp-harness-workbench-memory
+ailisp-harness-workbench-evaluation
+ailisp-harness-workbench-runtime
+ailisp-harness-workbench-security
+ailisp-harness-workbench-extensions
+ailisp-harness-workbench-persistence
+ailisp-harness-workbench-tests
 ```
 
 ## 25.3 Dependencies

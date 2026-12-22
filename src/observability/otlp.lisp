@@ -71,9 +71,9 @@
 
 (defun make-otlp-exporter (&key endpoint headers transport
                                  traces-endpoint metrics-endpoint
-                                 (service-name "lisp-harness")
-                                 (scope-name "lisp-harness.session")
-                                 (service-version +lisp-harness-version+)
+                                 (service-name "ailisp-harness")
+                                 (scope-name "ailisp-harness.session")
+                                 (service-version +ailisp-harness-version+)
                                  (timeout 10)
                                  (max-records-per-request 100)
                                  timestamp-function)
@@ -191,7 +191,7 @@
            (list
             (%attribute "service.name" (otlp-exporter-service-name exporter))
             (%attribute "service.version" (otlp-exporter-service-version exporter))
-            (%attribute "telemetry.sdk.name" "lisp-harness")
+            (%attribute "telemetry.sdk.name" "ailisp-harness")
             (%attribute "telemetry.sdk.language" "common-lisp")))))))
 
 (defun %otlp-scope (exporter)

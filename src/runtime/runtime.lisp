@@ -125,11 +125,11 @@
 
 (defun %runtime-user-home-skills-directory ()
   (let ((home (user-homedir-pathname)))
-    (and home (merge-pathnames ".lisp-harness/skills/" home))))
+    (and home (merge-pathnames ".ailisp-harness/skills/" home))))
 
 (defun %runtime-user-home-workflows-directory ()
   (let ((home (user-homedir-pathname)))
-    (and home (merge-pathnames ".lisp-harness/workflows/" home))))
+    (and home (merge-pathnames ".ailisp-harness/workflows/" home))))
 
 (defun %runtime-build-skill-layers (config)
   (let ((layers '()))

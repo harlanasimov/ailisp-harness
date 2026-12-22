@@ -64,15 +64,15 @@ fail closed when the profile uses `:APPROVAL-POLICY :NEVER`.
   command and deterministic key=value helper.
 
 ```sh
-cp profiles/market-mcp.sexp.example ~/.config/lisp-harness/market-mcp.sexp
+cp profiles/market-mcp.sexp.example ~/.config/ailisp-harness/market-mcp.sexp
 # Edit /path/to/... placeholders and point :COMMAND at your real MCP server or
 # copied wrapper; never add secrets to the profile.
 
-./scripts/check-market-mcp.sh --profile ~/.config/lisp-harness/market-mcp.sexp
+./scripts/check-market-mcp.sh --profile ~/.config/ailisp-harness/market-mcp.sexp
 
 # Optional one-shot read-only tool probe through the guarded pipeline:
 ./scripts/check-market-mcp.sh \
-  --profile ~/.config/lisp-harness/market-mcp.sexp \
+  --profile ~/.config/ailisp-harness/market-mcp.sexp \
   --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
 ```
 
@@ -124,7 +124,7 @@ HTTP provider + mock MCP server.
   are never printed.
 
 Copy a template outside version control (for example
-`~/.config/lisp-harness/live-acceptance.sexp`), replace every `/path/to/...`
+`~/.config/ailisp-harness/live-acceptance.sexp`), replace every `/path/to/...`
 placeholder and the MCP command/arguments, and restrict `:allow-tools` to
 read-only market-data tools. Before a live model call, run
 `./scripts/check-market-mcp.sh --profile <your-profile>` to validate the MCP
@@ -258,7 +258,7 @@ export DEEPSEEK_API_KEY="..."
 
 - Exit code 0.
 - Stdout contains versioned NDJSON envelopes (`schema:
-  "lisp-harness.run.event"`, `version: 1`).
+  "ailisp-harness.run.event"`, `version: 1`).
 - `run.finished` includes the final message and token usage.
 - The workspace and session directory contain only expected files under the
   configured sandbox/paths.

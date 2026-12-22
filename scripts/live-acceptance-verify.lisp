@@ -257,7 +257,7 @@
 (defun %ndjson-final-summary (events)
   (dolist (line events)
     (unless (and (json-object-p line)
-                 (string= "lisp-harness.run.event"
+                 (string= "ailisp-harness.run.event"
                           (or (%json-string line "schema") ""))
                  (= 1 (or (json-object-get line "version") -1)))
       (error "Unexpected NDJSON event envelope."))

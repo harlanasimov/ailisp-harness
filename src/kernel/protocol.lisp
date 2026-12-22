@@ -57,10 +57,10 @@ Called by the kernel on shutdown and during rollback. A plugin may be
 stopped after initialize even if start was never reached."))
 
 (defgeneric plugin-runtime-min-version (plugin)
-  (:documentation "Return the minimum compatible Lisp Harness runtime version, or NIL."))
+  (:documentation "Return the minimum compatible AILisp Harness runtime version, or NIL."))
 
 (defgeneric plugin-runtime-max-version (plugin)
-  (:documentation "Return the maximum compatible Lisp Harness runtime version, or NIL."))
+  (:documentation "Return the maximum compatible AILisp Harness runtime version, or NIL."))
 
 (defgeneric plugin-manifest-version (plugin)
   (:documentation "Return the plugin manifest schema version integer."))

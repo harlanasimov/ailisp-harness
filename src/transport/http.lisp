@@ -253,7 +253,7 @@ on the command line or in logs."))
 (defun %make-http-temp-directory ()
   (loop for attempt from 0 below 10000
         for directory = (merge-pathnames
-                         (format nil "lisp-harness-http-~D-~D/"
+                         (format nil "ailisp-harness-http-~D-~D/"
                                  (platform-universal-time) (random 1000000000))
                          (uiop:temporary-directory))
         unless (probe-file directory)

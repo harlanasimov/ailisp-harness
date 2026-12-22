@@ -419,7 +419,7 @@
                           :base-url "http://127.0.0.1:9"
                           :model "deepseek-chat"
                           :credential-env "LISP_HARNESS_TEST_KEY"
-                          :app-name "Lisp Harness Tests"
+                          :app-name "AILisp Harness Tests"
                           :app-url "https://example.invalid/harness"
                           :headers '(("X-Custom" . "value"))
                           :timeout 20
@@ -433,7 +433,7 @@
     (is (string= "LISP_HARNESS_TEST_KEY"
                  (environment-credential-reference-variable
                   (http-provider-credential-reference provider))))
-    (is (string= "Lisp Harness Tests"
+    (is (string= "AILisp Harness Tests"
                  (cdr (assoc "X-Title" (http-provider-attribution-headers provider) :test #'string=))))
     (is (string= "https://example.invalid/harness"
                  (cdr (assoc "HTTP-Referer" (http-provider-attribution-headers provider) :test #'string=))))

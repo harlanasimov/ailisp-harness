@@ -2858,7 +2858,7 @@ Workbench 应支持：
 建议新增：
 
 ```text
-lisp-harness/
+ailisp-harness/
   src/
     identity/
       package.lisp
@@ -2936,18 +2936,18 @@ lisp-harness/
 ASDF Systems：
 
 ```text
-lisp-harness-identity
-lisp-harness-tenant
-lisp-harness-authentication
-lisp-harness-authorization
-lisp-harness-capability
-lisp-harness-delegation
-lisp-harness-trust
-lisp-harness-federation
-lisp-harness-governance
-lisp-harness-security
-lisp-harness-security-dsl
-lisp-harness-security-tests
+ailisp-harness-identity
+ailisp-harness-tenant
+ailisp-harness-authentication
+ailisp-harness-authorization
+ailisp-harness-capability
+ailisp-harness-delegation
+ailisp-harness-trust
+ailisp-harness-federation
+ailisp-harness-governance
+ailisp-harness-security
+ailisp-harness-security-dsl
+ailisp-harness-security-tests
 ```
 
 依赖原则：

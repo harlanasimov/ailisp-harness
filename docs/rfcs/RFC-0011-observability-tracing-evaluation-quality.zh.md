@@ -2671,7 +2671,7 @@ Payload Reference 应包含：
 建议结构：
 
 ```text
-lisp-harness-observability/
+ailisp-harness-observability/
 ├── package.lisp
 ├── observability.asd
 │
@@ -2730,18 +2730,18 @@ lisp-harness-observability/
 ASDF Systems：
 
 ```text
-lisp-harness-observability-core
-lisp-harness-observability-tracing
-lisp-harness-observability-metrics
-lisp-harness-observability-logging
-lisp-harness-observability-provenance
-lisp-harness-observability-cost
-lisp-harness-evaluation
-lisp-harness-replay
-lisp-harness-quality
-lisp-harness-observability-otlp
-lisp-harness-observability-postgres
-lisp-harness-observability-tests
+ailisp-harness-observability-core
+ailisp-harness-observability-tracing
+ailisp-harness-observability-metrics
+ailisp-harness-observability-logging
+ailisp-harness-observability-provenance
+ailisp-harness-observability-cost
+ailisp-harness-evaluation
+ailisp-harness-replay
+ailisp-harness-quality
+ailisp-harness-observability-otlp
+ailisp-harness-observability-postgres
+ailisp-harness-observability-tests
 ```
 
 Core MUST NOT 依赖具体的 Observability Backend。

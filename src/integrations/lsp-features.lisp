@@ -63,7 +63,7 @@
       (cons "processId" :null)
       (cons "clientInfo"
             (make-json-object
-             (list (cons "name" "lisp-harness")
+             (list (cons "name" "ailisp-harness")
                    (cons "version" "0.1.0"))))
       (cons "rootUri" (if root (%pathname->file-uri root) :null))
       (cons "workspaceFolders"

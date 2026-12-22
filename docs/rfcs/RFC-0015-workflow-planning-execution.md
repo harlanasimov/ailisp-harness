@@ -2679,70 +2679,70 @@ State updates SHOULD use Version Checks to prevent concurrent overwrites.
 Recommended:
 
 ```text
-lisp-harness.workflow
-lisp-harness.workflow.core
-lisp-harness.workflow.registry
-lisp-harness.workflow.compiler
-lisp-harness.workflow.engine
-lisp-harness.workflow.scheduler
-lisp-harness.workflow.steps
-lisp-harness.workflow.activities
+ailisp-harness.workflow
+ailisp-harness.workflow.core
+ailisp-harness.workflow.registry
+ailisp-harness.workflow.compiler
+ailisp-harness.workflow.engine
+ailisp-harness.workflow.scheduler
+ailisp-harness.workflow.steps
+ailisp-harness.workflow.activities
 
-lisp-harness.workflow.planning
-lisp-harness.workflow.validation
-lisp-harness.workflow.optimization
+ailisp-harness.workflow.planning
+ailisp-harness.workflow.validation
+ailisp-harness.workflow.optimization
 
-lisp-harness.workflow.durable
-lisp-harness.workflow.checkpoint
-lisp-harness.workflow.recovery
+ailisp-harness.workflow.durable
+ailisp-harness.workflow.checkpoint
+ailisp-harness.workflow.recovery
 
-lisp-harness.workflow.retry
-lisp-harness.workflow.compensation
-lisp-harness.workflow.timer
-lisp-harness.workflow.signal
+ailisp-harness.workflow.retry
+ailisp-harness.workflow.compensation
+ailisp-harness.workflow.timer
+ailisp-harness.workflow.signal
 
-lisp-harness.workflow.approval
-lisp-harness.workflow.human-task
+ailisp-harness.workflow.approval
+ailisp-harness.workflow.human-task
 
-lisp-harness.workflow.security
-lisp-harness.workflow.persistence
-lisp-harness.workflow.observability
-lisp-harness.workflow.testing
-lisp-harness.workflow.tests
+ailisp-harness.workflow.security
+ailisp-harness.workflow.persistence
+ailisp-harness.workflow.observability
+ailisp-harness.workflow.testing
+ailisp-harness.workflow.tests
 ```
 
 ## 23.2 ASDF Systems
 
 ```text
-lisp-harness-workflow
-lisp-harness-workflow-core
-lisp-harness-workflow-registry
-lisp-harness-workflow-compiler
-lisp-harness-workflow-engine
-lisp-harness-workflow-scheduler
-lisp-harness-workflow-activities
+ailisp-harness-workflow
+ailisp-harness-workflow-core
+ailisp-harness-workflow-registry
+ailisp-harness-workflow-compiler
+ailisp-harness-workflow-engine
+ailisp-harness-workflow-scheduler
+ailisp-harness-workflow-activities
 
-lisp-harness-workflow-planning
-lisp-harness-workflow-validation
-lisp-harness-workflow-optimization
+ailisp-harness-workflow-planning
+ailisp-harness-workflow-validation
+ailisp-harness-workflow-optimization
 
-lisp-harness-workflow-durable
-lisp-harness-workflow-checkpoint
-lisp-harness-workflow-recovery
+ailisp-harness-workflow-durable
+ailisp-harness-workflow-checkpoint
+ailisp-harness-workflow-recovery
 
-lisp-harness-workflow-retry
-lisp-harness-workflow-compensation
-lisp-harness-workflow-timer
-lisp-harness-workflow-signal
+ailisp-harness-workflow-retry
+ailisp-harness-workflow-compensation
+ailisp-harness-workflow-timer
+ailisp-harness-workflow-signal
 
-lisp-harness-workflow-approval
-lisp-harness-workflow-human-task
+ailisp-harness-workflow-approval
+ailisp-harness-workflow-human-task
 
-lisp-harness-workflow-security
-lisp-harness-workflow-persistence
-lisp-harness-workflow-observability
-lisp-harness-workflow-testing
-lisp-harness-workflow-tests
+ailisp-harness-workflow-security
+ailisp-harness-workflow-persistence
+ailisp-harness-workflow-observability
+ailisp-harness-workflow-testing
+ailisp-harness-workflow-tests
 ```
 
 ## 23.3 Core Generic Functions

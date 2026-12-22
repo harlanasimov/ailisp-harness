@@ -693,7 +693,7 @@ Signals INVALID-SESSION-DATA when FORM is malformed or the event is invalid."
 (defun encode-session-log (log &key (registry (current-event-registry)))
   "Encode LOG as a safe S-expression datum preserving event order and freeze state."
   (check-type log <session-log>)
-  (list :lisp-harness-session-log
+  (list :ailisp-harness-session-log
         :version +session-log-format-version+
         :frozen-p (session-log-frozen-p log)
         :events (mapcar (lambda (event) (encode-session-event event :registry registry))
@@ -702,7 +702,7 @@ Signals INVALID-SESSION-DATA when FORM is malformed or the event is invalid."
 (defun decode-session-log (form &key (registry (current-event-registry)))
   "Decode and validate a <SESSION-LOG> from FORM."
   (handler-case
-      (let ((plist (%require-tag form :lisp-harness-session-log "session log")))
+      (let ((plist (%require-tag form :ailisp-harness-session-log "session log")))
         (unless (eql (getf plist :version) +session-log-format-version+)
           (%invalid-data
            (format nil "Unsupported session log format version ~S (expected ~D)."

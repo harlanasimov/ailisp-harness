@@ -330,7 +330,7 @@
             (let* ((extension (getf language :extension))
                    (script-path
                      (merge-pathnames
-                      (format nil ".lisp-harness-run-code-~D-~D.~A"
+                      (format nil ".ailisp-harness-run-code-~D-~D.~A"
                               (platform-universal-time) (random 1000000000) extension)
                       workspace)))
               (unwind-protect
@@ -477,7 +477,7 @@
   (make-tool-definition
    :id :worktree_create
    :description
-   "Create a git worktree under .lisp-harness/worktrees for the workspace; optional branch creates a new branch."
+   "Create a git worktree under .ailisp-harness/worktrees for the workspace; optional branch creates a new branch."
    :parameters
    (list (make-tool-parameter :name :name :type 'string :required-p t
                               :description "Safe worktree name (letters, digits, _ . -).")

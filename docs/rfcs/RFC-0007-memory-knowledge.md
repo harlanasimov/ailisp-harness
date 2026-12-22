@@ -636,7 +636,7 @@ For example:
 ```lisp
 (make-instance 'memory-fact
   :memory-type :semantic
-  :subject "project:lisp-harness"
+  :subject "project:ailisp-harness"
   :predicate :uses-language
   :object "Common Lisp"
   :fact-status :verified
@@ -2336,7 +2336,7 @@ Plugin types:
 The Memory System's core dependencies:
 
 ```text
-lisp-harness-core
+ailisp-harness-core
     |
     +-- runtime
     |
@@ -2594,43 +2594,43 @@ Production environments must not expose to unauthorized callers whether memory e
 Recommended ASDF Systems:
 
 ```text
-lisp-harness-memory
-lisp-harness-memory-core
-lisp-harness-memory-model
-lisp-harness-memory-api
-lisp-harness-memory-write
-lisp-harness-memory-retrieval
-lisp-harness-memory-episodic
-lisp-harness-memory-semantic
-lisp-harness-memory-procedural
-lisp-harness-memory-graph
-lisp-harness-memory-consolidation
-lisp-harness-memory-persistence
-lisp-harness-memory-vector
-lisp-harness-memory-security
-lisp-harness-memory-events
-lisp-harness-memory-dsl
-lisp-harness-memory-tests
+ailisp-harness-memory
+ailisp-harness-memory-core
+ailisp-harness-memory-model
+ailisp-harness-memory-api
+ailisp-harness-memory-write
+ailisp-harness-memory-retrieval
+ailisp-harness-memory-episodic
+ailisp-harness-memory-semantic
+ailisp-harness-memory-procedural
+ailisp-harness-memory-graph
+ailisp-harness-memory-consolidation
+ailisp-harness-memory-persistence
+ailisp-harness-memory-vector
+ailisp-harness-memory-security
+ailisp-harness-memory-events
+ailisp-harness-memory-dsl
+ailisp-harness-memory-tests
 ```
 
 ### 21.1 Package Boundaries
 
 ```text
-org.lisp-harness.memory
-org.lisp-harness.memory.model
-org.lisp-harness.memory.api
-org.lisp-harness.memory.write
-org.lisp-harness.memory.retrieval
-org.lisp-harness.memory.episodic
-org.lisp-harness.memory.semantic
-org.lisp-harness.memory.procedural
-org.lisp-harness.memory.graph
-org.lisp-harness.memory.consolidation
-org.lisp-harness.memory.persistence
-org.lisp-harness.memory.vector
-org.lisp-harness.memory.security
-org.lisp-harness.memory.events
-org.lisp-harness.memory.dsl
+org.ailisp-harness.memory
+org.ailisp-harness.memory.model
+org.ailisp-harness.memory.api
+org.ailisp-harness.memory.write
+org.ailisp-harness.memory.retrieval
+org.ailisp-harness.memory.episodic
+org.ailisp-harness.memory.semantic
+org.ailisp-harness.memory.procedural
+org.ailisp-harness.memory.graph
+org.ailisp-harness.memory.consolidation
+org.ailisp-harness.memory.persistence
+org.ailisp-harness.memory.vector
+org.ailisp-harness.memory.security
+org.ailisp-harness.memory.events
+org.ailisp-harness.memory.dsl
 ```
 
 The Core Package should not depend on a specific Vector Store, Embedding Provider, or Graph Database.
@@ -2706,7 +2706,7 @@ Provides a Common Lisp DSL to simplify the definition of Memory Policies and Sco
 ```lisp
 (define-memory-scope project-memory
   (:type :project)
-  (:owner "lisp-harness")
+  (:owner "ailisp-harness")
   (:sharing-policy :explicit)
   (:retention :long-term))
 ```

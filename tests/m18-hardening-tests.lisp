@@ -113,7 +113,7 @@
                (encode-session-fixture (decode-session-fixture
                                         (encode-session-fixture fixture)))))
     (signals invalid-session-fixture
-      (decode-session-fixture '(:lisp-harness-session-fixture :version 99))))
+      (decode-session-fixture '(:ailisp-harness-session-fixture :version 99))))
   (session-with-temp-dir (directory)
     (let* ((source (m18-fixture-path))
            (copy-a (merge-pathnames "fixture-a.sexp" directory))
@@ -282,9 +282,9 @@
                     (control-host-request host :diagnostics/report)))
            (runtime (getf report :runtime)))
       (is (getf report :ok))
-      (is (string= ailh.kernel:+lisp-harness-version+
+      (is (string= ailh.kernel:+ailisp-harness-version+
                    (getf runtime :version)))
-      (is (string= ailh.kernel:+lisp-harness-release+
+      (is (string= ailh.kernel:+ailisp-harness-release+
                    (getf runtime :release)))
       (is (= ailh.control:+control-protocol-version+
              (getf runtime :protocol-version)))
@@ -303,7 +303,7 @@
                     :endpoint "http://collector.invalid/v1/logs"
                     :headers '(("X-Mock" . "yes"))
                     :transport transport
-                    :service-name "lisp-harness-test"
+                    :service-name "ailisp-harness-test"
                     :max-records-per-request 2
                     :timestamp-function (lambda (event)
                                          (+ 1000 (session-event-sequence event))))))
@@ -326,7 +326,7 @@
              (records (json-array-items (json-object-get (first scope-logs) "logRecords"))))
         (is (= 1 (length resource-logs)))
         (is (= 2 (length records)))
-        (is (string= "lisp-harness-test"
+        (is (string= "ailisp-harness-test"
                      (let ((attr (first (json-array-items
                                          (json-object-get resource "attributes")))))
                        (json-object-get (json-object-get attr "value") "stringValue"))))
@@ -362,18 +362,18 @@
 ;;; CLI projection/search/errors/diagnostics/export and version metadata
 
 (test m18-cli-observability-commands-and-version-metadata
-  (is (stringp ailh.kernel:+lisp-harness-version+))
-  (is (stringp ailh.kernel:+lisp-harness-release+))
-  (let ((info (ailh.kernel:lisp-harness-runtime-info)))
+  (is (stringp ailh.kernel:+ailisp-harness-version+))
+  (is (stringp ailh.kernel:+ailisp-harness-release+))
+  (let ((info (ailh.kernel:ailisp-harness-runtime-info)))
     (is (eq :sbcl (getf info :implementation)))
-    (is (string= ailh.kernel:+lisp-harness-version+ (getf info :version)))
-    (is (string= ailh.kernel:+lisp-harness-release+ (getf info :release))))
+    (is (string= ailh.kernel:+ailisp-harness-version+ (getf info :version)))
+    (is (string= ailh.kernel:+ailisp-harness-release+ (getf info :release))))
   (multiple-value-bind (code output error)
       (m18-cli-run '("version"))
     (is (zerop code))
     (is (string= "" error))
-    (is (search ailh.kernel:+lisp-harness-version+ output))
-    (is (search ailh.kernel:+lisp-harness-release+ output)))
+    (is (search ailh.kernel:+ailisp-harness-version+ output))
+    (is (search ailh.kernel:+ailisp-harness-release+ output)))
   (multiple-value-bind (code output error)
       (m18-cli-run '("errors"))
     (is (zerop code))

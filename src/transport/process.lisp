@@ -119,12 +119,12 @@ NIL means not cancelled; function tokens are called with no arguments."))
 (defun %unique-process-error-path ()
   (loop for attempt from 0 below 1000
         for path = (merge-pathnames
-                    (format nil "lisp-harness-transport-~D-~D-~D.err"
+                    (format nil "ailisp-harness-transport-~D-~D-~D.err"
                             (platform-universal-time) (random 1000000000) attempt)
                     (uiop:temporary-directory))
         unless (probe-file path) return path
         finally (return (merge-pathnames
-                         (format nil "lisp-harness-transport-~D.err"
+                         (format nil "ailisp-harness-transport-~D.err"
                                  (platform-universal-time))
                          (uiop:temporary-directory)))))
 

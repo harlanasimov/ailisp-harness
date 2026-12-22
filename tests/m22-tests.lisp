@@ -41,7 +41,7 @@
                                  :test #'string=)))
             (is (not (null lines)))
             (is (every (lambda (line)
-                         (and (string= "lisp-harness.run.event"
+                         (and (string= "ailisp-harness.run.event"
                                        (json-object-get line "schema"))
                               (= 1 (json-object-get line "version"))))
                        lines))
@@ -157,7 +157,7 @@
                (let ((exported (json-decode
                                 (uiop:read-file-string output-file
                                                        :external-format :utf-8))))
-                 (is (string= "lisp-harness.session.transcript"
+                 (is (string= "ailisp-harness.session.transcript"
                               (json-object-get exported "schema")))
                  (is (string= "s2" (json-object-get exported "id")))
                  (is (= 1 (json-object-get exported "event_count")))
@@ -501,7 +501,7 @@
                       (result (getf response :result)))
                  (is (getf response :ok))
                  (is (eq :json (getf result :format)))
-                 (is (string= "lisp-harness.session.transcript"
+                 (is (string= "ailisp-harness.session.transcript"
                               (getf (getf result :data) :schema)))
                  (is (plusp (getf (getf result :data) :event-count))))
                (let* ((response (control-host-request

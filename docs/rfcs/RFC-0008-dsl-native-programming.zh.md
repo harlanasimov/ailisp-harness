@@ -1089,7 +1089,7 @@ Plugin DSL 遵循 RFC-0004。
 
   (:requires
     (:system "postmodern")
-    (:system "lisp-harness-memory-core"))
+    (:system "ailisp-harness-memory-core"))
 
   (:provides
     :memory-storage
@@ -1150,7 +1150,7 @@ Plugin 可以通过注册 Generic Function Methods 扩展核心行为。
 ```lisp
 (define-memory-scope project-memory
   (:type :project)
-  (:owner "lisp-harness")
+  (:owner "ailisp-harness")
   (:sharing-policy :explicit)
   (:retention :long-term))
 ```
@@ -1488,9 +1488,9 @@ Definition Name 应采用 Package Namespace。
 例如：
 
 ```lisp
-(lisp-harness.agents:research-agent)
-(lisp-harness.tools:web-search)
-(lisp-harness.workflows:research-workflow)
+(ailisp-harness.agents:research-agent)
+(ailisp-harness.tools:web-search)
+(ailisp-harness.workflows:research-workflow)
 ```
 
 禁止不同 Package 中的同名 Definition 被无意覆盖。
@@ -2243,35 +2243,35 @@ RFC-0008 初始实现至少满足：
 建议系统拆分：
 
 ```text
-lisp-harness-dsl
-lisp-harness-dsl-core
-lisp-harness-dsl-parser
-lisp-harness-dsl-expander
-lisp-harness-dsl-validator
-lisp-harness-dsl-compiler
-lisp-harness-dsl-registry
+ailisp-harness-dsl
+ailisp-harness-dsl-core
+ailisp-harness-dsl-parser
+ailisp-harness-dsl-expander
+ailisp-harness-dsl-validator
+ailisp-harness-dsl-compiler
+ailisp-harness-dsl-registry
 
-lisp-harness-dsl-agent
-lisp-harness-dsl-tool
-lisp-harness-dsl-workflow
-lisp-harness-dsl-policy
-lisp-harness-dsl-plugin
-lisp-harness-dsl-memory
-lisp-harness-dsl-execution
-lisp-harness-dsl-model
-lisp-harness-dsl-team
-lisp-harness-dsl-runtime
+ailisp-harness-dsl-agent
+ailisp-harness-dsl-tool
+ailisp-harness-dsl-workflow
+ailisp-harness-dsl-policy
+ailisp-harness-dsl-plugin
+ailisp-harness-dsl-memory
+ailisp-harness-dsl-execution
+ailisp-harness-dsl-model
+ailisp-harness-dsl-team
+ailisp-harness-dsl-runtime
 
-lisp-harness-dsl-repl
-lisp-harness-dsl-introspection
-lisp-harness-dsl-documentation
-lisp-harness-dsl-tests
+ailisp-harness-dsl-repl
+ailisp-harness-dsl-introspection
+ailisp-harness-dsl-documentation
+ailisp-harness-dsl-tests
 ```
 
 ### 27.1 Dependency Direction
 
 ```text
-lisp-harness-dsl-core
+ailisp-harness-dsl-core
        |
        +-- expander
        |

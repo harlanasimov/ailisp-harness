@@ -2245,7 +2245,7 @@ Live Programming 激活新版本时，不改变已有 Run 的 Definition Snapsho
 建议：
 
 ```text
-lisp-harness-persistence/
+ailisp-harness-persistence/
     package.lisp
     persistence.lisp
 
@@ -2313,15 +2313,15 @@ lisp-harness-persistence/
 建议拆分 ASDF Systems：
 
 ```text
-lisp-harness-persistence
-lisp-harness-persistence-postgres
-lisp-harness-event-store
-lisp-harness-event-bus-bridge
-lisp-harness-checkpoint
-lisp-harness-definition-store
-lisp-harness-recovery
-lisp-harness-artifacts
-lisp-harness-persistence-tests
+ailisp-harness-persistence
+ailisp-harness-persistence-postgres
+ailisp-harness-event-store
+ailisp-harness-event-bus-bridge
+ailisp-harness-checkpoint
+ailisp-harness-definition-store
+ailisp-harness-recovery
+ailisp-harness-artifacts
+ailisp-harness-persistence-tests
 ```
 
 核心 Persistence Protocol 不应依赖 PostgreSQL 实现细节。

@@ -213,7 +213,7 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
                      (%normalize-service-contracts service-contracts source)))))
 
 (defun plugin-descriptor-compatibility-report
-    (descriptor &key (runtime-version +lisp-harness-version+))
+    (descriptor &key (runtime-version +ailisp-harness-version+))
   "Return a compatibility report for DESCRIPTOR against RUNTIME-VERSION."
   (check-type descriptor <plugin-descriptor>)
   (let ((issues '()))
@@ -257,7 +257,7 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
           :issues (nreverse issues))))
 
 (defun validate-plugin-descriptor-compatibility
-    (descriptor &key (runtime-version +lisp-harness-version+))
+    (descriptor &key (runtime-version +ailisp-harness-version+))
   "Signal PLUGIN-COMPATIBILITY-ERROR when DESCRIPTOR is incompatible."
   (let ((report (plugin-descriptor-compatibility-report
                  descriptor :runtime-version runtime-version)))

@@ -2042,50 +2042,50 @@ Plugin 的加载和执行权限应当分开管理。
 建议：
 
 ```text
-lisp-harness-security
-lisp-harness-security-principal
-lisp-harness-security-capabilities
-lisp-harness-security-policy
-lisp-harness-security-audit
+ailisp-harness-security
+ailisp-harness-security-principal
+ailisp-harness-security-capabilities
+ailisp-harness-security-policy
+ailisp-harness-security-audit
 
-lisp-harness-execution-protocol
-lisp-harness-execution-profiles
-lisp-harness-execution-service
-lisp-harness-execution-router
-lisp-harness-execution-process
-lisp-harness-execution-filesystem
-lisp-harness-execution-shell
-lisp-harness-execution-browser
-lisp-harness-execution-container
-lisp-harness-execution-worker
-lisp-harness-execution-artifacts
-lisp-harness-execution-persistence
+ailisp-harness-execution-protocol
+ailisp-harness-execution-profiles
+ailisp-harness-execution-service
+ailisp-harness-execution-router
+ailisp-harness-execution-process
+ailisp-harness-execution-filesystem
+ailisp-harness-execution-shell
+ailisp-harness-execution-browser
+ailisp-harness-execution-container
+ailisp-harness-execution-worker
+ailisp-harness-execution-artifacts
+ailisp-harness-execution-persistence
 
-lisp-harness-execution-tests
-lisp-harness-security-tests
+ailisp-harness-execution-tests
+ailisp-harness-security-tests
 ```
 
 建议 Package：
 
 ```text
-lisp-harness.security.protocol
-lisp-harness.security.principal
-lisp-harness.security.capability
-lisp-harness.security.policy
-lisp-harness.security.audit
+ailisp-harness.security.protocol
+ailisp-harness.security.principal
+ailisp-harness.security.capability
+ailisp-harness.security.policy
+ailisp-harness.security.audit
 
-lisp-harness.execution.protocol
-lisp-harness.execution.profile
-lisp-harness.execution.service
-lisp-harness.execution.backend
-lisp-harness.execution.process
-lisp-harness.execution.filesystem
-lisp-harness.execution.shell
-lisp-harness.execution.browser
-lisp-harness.execution.container
-lisp-harness.execution.worker
-lisp-harness.execution.artifacts
-lisp-harness.execution.conditions
+ailisp-harness.execution.protocol
+ailisp-harness.execution.profile
+ailisp-harness.execution.service
+ailisp-harness.execution.backend
+ailisp-harness.execution.process
+ailisp-harness.execution.filesystem
+ailisp-harness.execution.shell
+ailisp-harness.execution.browser
+ailisp-harness.execution.container
+ailisp-harness.execution.worker
+ailisp-harness.execution.artifacts
+ailisp-harness.execution.conditions
 ```
 
 依赖方向：

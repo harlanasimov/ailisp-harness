@@ -258,12 +258,12 @@ Delivered:
    (`render-kernel`, `render-plugins`, `render-sessions`, `render-session`,
    `render-agents`, `render-agent-trace`) for kernel state/plugins, sessions,
    and agent conversations/traces.
-3. **Emacs package** — project-local `emacs/lisp-harness.el` with read-only
-   `lisp-harness-mode` buffers, refresh (`g`)/quit (`q`) bindings, SLY/SLIME or
+3. **Emacs package** — project-local `emacs/ailisp-harness.el` with read-only
+   `ailisp-harness-mode` buffers, refresh (`g`)/quit (`q`) bindings, SLY/SLIME or
    injected-evaluator transport, and commands for kernel, plugins, sessions,
    session details, agents, and agent traces.
 4. **Tests and checks** — Lisp `:ailh.control` FiveAM suite plus Emacs
-   ERT tests (`emacs/lisp-harness-test.el`) and `scripts/check-emacs.sh`
+   ERT tests (`emacs/ailisp-harness-test.el`) and `scripts/check-emacs.sh`
    performing warning-as-error byte compilation and ERT execution in a
    temporary directory; `scripts/check.sh` invokes it when Emacs is available.
 
@@ -1344,7 +1344,7 @@ and exit codes remain compatible.
 M22 delivered:
 
 - **M22.1 NDJSON headless mode:** `run --json` emits
-  `lisp-harness.run.event` v1 envelopes (`schema`, `version`, `type`,
+  `ailisp-harness.run.event` v1 envelopes (`schema`, `version`, `type`,
   `sequence`, `run_id`, snake_case `data`) for assistant deltas/usage, turn/
   step/tool lifecycle, approvals, `attachment.ingested`, `agent.compacted`,
   and `run.finished` (final message + usage); `cli.error` envelopes preserve
@@ -1352,7 +1352,7 @@ M22 delivered:
   schema/exit codes documented in `docs/json-events.md`.
 - **M22.2 Session lifecycle UX:** session summaries/detail include title and
   lineage; `sessions update`, `fork` (cut sequence + lineage), `export`
-  (`lisp-harness.session.transcript` v1 JSON or Markdown with event-log
+  (`ailisp-harness.session.transcript` v1 JSON or Markdown with event-log
   provenance and optional `--output`), `replay`, and numbered `sessions pick`/
   `chat --pick-session`; metadata merge/rematerialization preserves events;
   control protocol adds `:session/update`, `:session/fork`,
@@ -1423,7 +1423,7 @@ replay deterministically; orchestration remains behind explicit tools/policies.
 M23 delivered:
 
 - **M23.1 Layered skills + lazy loading:** runtime builds ordered skill layers
-  (user `~/.lisp-harness/skills`, workspace, project, profile
+  (user `~/.ailisp-harness/skills`, workspace, project, profile
   `:skill-directories`), injects a durable skill-catalog instruction into
   agent sessions only when skills exist, registers the lazy `skill` tool and
   `skills list/reload` CLI plus `/skill` slash commands, and invalidates/reloads
@@ -1511,7 +1511,7 @@ M24 delivered:
   replace semantics elsewhere, cycle/depth/unsafe-file checks, effective config
   plus layers dump (`--dump-config`), default dump, and profile/runtime/bundle
   schema (`--dump-config-schema`) with raw secrets still rejected.
-- **M24.2 Local plugin management:** `<plugin-store>` (`~/.lisp-harness/plugins/`
+- **M24.2 Local plugin management:** `<plugin-store>` (`~/.ailisp-harness/plugins/`
   default, profile `:plugin-directory`/`:plugin-directories`, CLI
   `--plugin-dir`) supports transactional directory/manifest installs
   (`plugin-install`, `plugin-install-system`), safe removal, descriptor/duplicate

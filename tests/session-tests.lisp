@@ -7,7 +7,7 @@
         (path (gensym "PATH")))
     `(let* ((,base (uiop:temporary-directory))
             (,path (merge-pathnames
-                    (format nil "lisp-harness-session-~D-~D/"
+                    (format nil "ailisp-harness-session-~D-~D/"
                             (get-universal-time) (random 1000000))
                     (uiop:ensure-directory-pathname ,base))))
        (ensure-directories-exist ,path)
@@ -368,13 +368,13 @@
             (trailing (merge-pathnames "trailing.sexp" directory))
             (version (merge-pathnames "version.sexp" directory))
             (unsafe (merge-pathnames "unsafe.sexp" directory)))
-        (session-test-write-text broken "(:lisp-harness-session :version 1")
+        (session-test-write-text broken "(:ailisp-harness-session :version 1")
         (session-test-write-text
          trailing
-         "(:lisp-harness-session :version 1 :id \"trailing\" :metadata nil :messages nil :steps nil) extra")
+         "(:ailisp-harness-session :version 1 :id \"trailing\" :metadata nil :messages nil :steps nil) extra")
         (session-test-write-text
          version
-         "(:lisp-harness-session :version 99 :id \"version\" :metadata nil :messages nil :steps nil)")
+         "(:ailisp-harness-session :version 99 :id \"version\" :metadata nil :messages nil :steps nil)")
         (session-test-write-text unsafe "#.(error \"should not execute\")"))
       (signals invalid-session-data (session-store-load store "broken"))
       (signals invalid-session-data (session-store-load store "trailing"))

@@ -181,7 +181,7 @@ Return Response / Stream Events
 初始 ASDF 系统 SHOULD 采用以下组织方式：
 
 ```text
-lisp-harness-models/
+ailisp-harness-models/
 ├── package.lisp
 ├── models.asd
 │

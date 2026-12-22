@@ -249,7 +249,7 @@
 初始 ASDF 系统**应该**使用：
 
 ```text
-lisp-harness-agents/
+ailisp-harness-agents/
 ├── package.lisp
 ├── agents.asd
 │

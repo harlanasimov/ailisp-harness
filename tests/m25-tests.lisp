@@ -201,7 +201,7 @@
                  (is (not (null init)))
                  (is (= 1 (json-object-get (json-object-get init "result")
                                            "protocolVersion")))
-                 (is (equal "lisp-harness"
+                 (is (equal "ailisp-harness"
                             (json-object-get
                              (json-object-get (json-object-get init "result") "serverInfo")
                              "name")))
@@ -332,7 +332,7 @@
                              (json-object-get
                               (json-object-get init "result") "agentCapabilities")
                              "loadSession")))
-                 (is (equal "lisp-harness"
+                 (is (equal "ailisp-harness"
                             (json-object-get
                              (json-object-get (json-object-get init "result") "agentInfo")
                              "name")))

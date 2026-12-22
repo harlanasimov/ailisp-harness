@@ -41,42 +41,52 @@
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
+### Non-CLI identifiers and source documentation naming cleanup
+
+- Standardized source docstrings, Emacs UI copy, protocol `title` fields,
+  plugin descriptions, benchmark comments, and test fixtures on the product
+  name `AILisp Harness`.
+- Renamed remaining non-CLI identifiers from the previous `lisp-harness` form
+  to `ailisp-harness`: Emacs package/files/commands/buffer names, config and
+  workspace directories (`~/.ailisp-harness`, `~/.config/ailisp-harness`,
+  `.ailisp-harness`), session/control/JSON/transcript/OTLP wire tags and
+  schemas, HTTP User-Agent, protocol client/server names, telemetry fallback
+  session id, runtime helper symbols (`+ailisp-harness-version+`,
+  `+ailisp-harness-release+`, `ailisp-harness-version-string`,
+  `ailisp-harness-runtime-info`), temporary path prefixes, documentation paths,
+  and RFC-0001 filenames/links (ADR-0097).
+- Updated source, tests, fixtures, Emacs ERT tests, scripts, and documentation
+  together; historical ADR/release notes and legacy-name architecture checks
+  retain prior names intentionally.
+
 ### CLI named `ailisp-harness`
 
-- Renamed the CLI wrapper `scripts/lisp-harness` → `scripts/ailisp-harness` and
-  updated CLI usage/help, version output, error prefixes, control-socket notice,
-  executable smoke paths, docs examples, and tests to `ailisp-harness`.
+- Renamed the CLI wrapper script to `scripts/ailisp-harness` and updated CLI
+  usage/help, version output, error prefixes, control-socket notice, executable
+  smoke paths, docs examples, and tests to `ailisp-harness`.
 - Changed the default built executable to `build/ailisp-harness` and release
   archive/manifest names to `ailisp-harness-*`; `scripts/check-release.sh`
   verifies the new wrapper, binary, and version output (ADR-0096).
-- Preserved non-CLI identifiers: Emacs package/functions
-  (`emacs/lisp-harness.el`, `lisp-harness-*` commands), config directories
-  (`~/.lisp-harness`, `.lisp-harness`), session/control/JSON/transcript/OTLP
-  wire tags and schemas, HTTP User-Agent, protocol client/server names, and
-  `ailh` ASDF/package names.
+- Non-CLI identifiers were left unchanged at this step and subsequently
+  standardized to `ailisp-harness` (ADR-0097).
 
 ### Canonical `ailh` system and package prefix
 
-- Renamed the primary kernel system `lisp-harness` → `ailh`, test system
-  `lisp-harness-tests` → `ailh-tests`, and every subsystem
-  `lisp-harness-<component>` → `ailh-<component>` (where `ailh` abbreviates
-  AILisp Harness), together with matching root `.asd` files.
-- Renamed all Common Lisp packages from `lisp-harness.*` to `ailh.*` (for
-  example `ailh.kernel`, `ailh.event.registry`, `ailh.execution.core`,
-  `ailh.agent.lifecycle`, `ailh.llm.providers`, `ailh.plugin.example`) and
-  renamed helper script packages to dot-separated `ailh.*` names. FiveAM suite
-  keywords and context keys follow the same prefix.
+- Renamed the primary kernel system to `ailh`, the test system to `ailh-tests`,
+  and every subsystem to `ailh-<component>` (where `ailh` abbreviates AILisp
+  Harness), together with matching root `.asd` files.
+- Renamed all Common Lisp packages to `ailh.*` (for example `ailh.kernel`,
+  `ailh.event.registry`, `ailh.execution.core`, `ailh.agent.lifecycle`,
+  `ailh.llm.providers`, `ailh.plugin.example`) and renamed helper script
+  packages to dot-separated `ailh.*` names. FiveAM suite keywords and context
+  keys follow the same prefix.
 - Applied a hard switch without ASDF aliases/package nicknames across systems,
   scripts, tests, plugin manifests, and active documentation; the architecture
-  naming test now rejects legacy `lisp-harness*` system/package names (ADR-0095).
-- Preserved non-system/package identifiers: Emacs package
-  `emacs/lisp-harness.el`/`lisp-harness-*` commands, config directories
-  (`~/.lisp-harness`, `.lisp-harness`), session/control format tags
-  (`:lisp-harness-session`, `:lisp-harness-control`), JSON/transcript/OTLP
-  schemas and protocol client names (`lisp-harness.run.event`,
-  `lisp-harness.session.*`), User-Agent, and `lisp-harness-runtime-info`. The
-  CLI wrapper and release artifact names were later renamed to `ailisp-harness`
-  (ADR-0096).
+  naming test now rejects legacy system/package names (ADR-0095).
+- Non-system/package identifiers were left unchanged at this step and later
+  standardized to `ailisp-harness` by ADR-0097 (Emacs package/commands, config
+  directories, session/control tags, JSON/transcript/OTLP schemas, User-Agent,
+  protocol names, and runtime helper symbols).
 
 ### ASDF system and package naming standardization
 
@@ -95,13 +105,12 @@
 
 ### Module naming alignment
 
-- Renamed `lisp-harness-agent-runtime` → `ailh-agent-lifecycle`
-  (`src/agent-lifecycle/`, package `ailh.agent.lifecycle`),
-  `lisp-harness/execution-protocol` → `ailh-execution-core`
-  (`src/execution-core/`, package `ailh.execution.core`), and
-  `lisp-harness/execution` → `ailh-execution-adapters`
-  (`src/execution-adapters/`, package `ailh.execution.adapters`) to
-  clarify core/adapters/lifecycle layering.
+- Renamed the legacy agent-runtime module → `ailh-agent-lifecycle`
+  (`src/agent-lifecycle/`, package `ailh.agent.lifecycle`), the legacy
+  execution-protocol module → `ailh-execution-core` (`src/execution-core/`,
+  package `ailh.execution.core`), and the legacy execution module →
+  `ailh-execution-adapters` (`src/execution-adapters/`, package
+  `ailh.execution.adapters`) to clarify core/adapters/lifecycle layering.
 - Renamed condition bases to `agent-lifecycle-error` /
   `execution-core-error`, internal lifecycle helpers to `agent-lifecycle-*`,
   and the FiveAM suite to `:ailh.execution.adapters.m25`. This is a
@@ -1040,7 +1049,7 @@ external authorization.
   subagents, and MCP/LSP managers, report enabled/disabled definitions via
   `runtime-bundle-report`, and appear in effective config/diagnostics.
 - Local plugin management store and CLI (`src/management/plugins.lisp`,
-  default `~/.lisp-harness/plugins/`, profile `:plugin-directory`/
+  default `~/.ailisp-harness/plugins/`, profile `:plugin-directory`/
   `:plugin-directories`, CLI `--plugin-dir`): `plugin list`, `plugin add PATH`
   or `--system SYSTEM --id ID --factory FACTORY`, `plugin remove ID`, `plugin
   why ID`, `plugin doctor [ID]`, `plugin reload ID`, `plugin restart ID`, and
@@ -1090,7 +1099,7 @@ setup and has not run on a hosted runner yet.
   `job_list/status/run/run_due`; `subagent_spawn/fork/list/status/wait/message/
   cancel/interrupt`; and `workflow_list/status/run/resume`.
 - Layered skills and lazy loading: runtime builds ordered layers from user
-  `~/.lisp-harness/skills`, workspace, project, and profile `:skill-directories`;
+  `~/.ailisp-harness/skills`, workspace, project, and profile `:skill-directories`;
   agent creation injects a durable skill-catalog instruction only when skills
   exist; `skills list/reload` CLI and `/skill` (list/load/reload) operate on the
   same catalog with deterministic revision/digest invalidation.
@@ -1133,7 +1142,7 @@ archive/executable smoke checks.
 ### Highlights
 
 - Versioned NDJSON headless run mode (`run --json`): one
-  `lisp-harness.run.event` v1 envelope per control event (streaming deltas,
+  `ailisp-harness.run.event` v1 envelope per control event (streaming deltas,
   usage, turn/step/tool lifecycle, approvals, `attachment.ingested`,
   `agent.compacted`, `run.finished` with final message/usage), `cli.error`
   envelopes preserving exit codes, bounded `run -` stdin prompts,
@@ -1142,7 +1151,7 @@ archive/executable smoke checks.
 - Session lifecycle UX: titles and fork lineage in summaries/detail;
   metadata-update rematerialization preserving events; `sessions update`,
   `sessions fork` (with cut sequence), `sessions export` (versioned
-  `lisp-harness.session.transcript` JSON or Markdown transcript with event-log
+  `ailisp-harness.session.transcript` JSON or Markdown transcript with event-log
   provenance and `--output`), `sessions replay`, numbered `sessions pick`, and
   `chat --pick-session`; control protocol adds `:session/update`,
   `:session/fork`, `:session/export`, `:session/replay`, `:agent/context`, and
@@ -1284,8 +1293,8 @@ reproducible release archive/executable smoke checks.
 
 ### Highlights
 
-- Runtime version/release metadata (`lisp-harness-version-string`,
-  `lisp-harness-runtime-info`) plus root `VERSION` (`0.1.0`) and CLI version
+- Runtime version/release metadata (`ailisp-harness-version-string`,
+  `ailisp-harness-runtime-info`) plus root `VERSION` (`0.1.0`) and CLI version
   release suffix.
 - Control-host and CLI session inspection: `:session/projection`,
   `:session/search`, `:errors`, `:inspect/error-codes`, `:diagnostics/report`;

@@ -264,7 +264,7 @@ Plugin Manifest 是插件分发和依赖解析的基础。
 ```json
 {
   "schema_version": "1.0",
-  "id": "com.lisp-harness.model.openai",
+  "id": "com.ailisp-harness.model.openai",
   "name": "OpenAI Model Provider",
   "version": "1.0.0",
   "description": "OpenAI-compatible model provider plugin",
@@ -272,19 +272,19 @@ Plugin Manifest 是插件分发和依赖解析的基础。
   "license": "MIT",
   "homepage": "https://example.org",
   "runtime": {
-    "name": "lisp-harness",
+    "name": "ailisp-harness",
     "version": ">=0.1.0"
   },
   "implementation": {
     "language": "common-lisp",
-    "asdf_system": "lisp-harness-plugin-openai",
-    "entry_package": "lisp-harness.plugin.openai",
+    "asdf_system": "ailisp-harness-plugin-openai",
+    "entry_package": "ailisp-harness.plugin.openai",
     "entry_class": "openai-provider-plugin"
   },
   "dependencies": {
     "plugins": [
       {
-        "id": "com.lisp-harness.models",
+        "id": "com.ailisp-harness.models",
         "version": ">=0.1.0 <1.0.0"
       }
     ],
@@ -344,17 +344,17 @@ Plugin Manifest 是插件分发和依赖解析的基础。
 推荐使用反向域名形式：
 
 ```text
-com.lisp-harness.models
-com.lisp-harness.agents
-com.lisp-harness.tools
-com.lisp-harness.memory
-com.lisp-harness.execution
-com.lisp-harness.model.openai
-com.lisp-harness.model.anthropic
-com.lisp-harness.model.ollama
-com.lisp-harness.memory.postgresql
-com.lisp-harness.execution.local
-com.lisp-harness.execution.docker
+com.ailisp-harness.models
+com.ailisp-harness.agents
+com.ailisp-harness.tools
+com.ailisp-harness.memory
+com.ailisp-harness.execution
+com.ailisp-harness.model.openai
+com.ailisp-harness.model.anthropic
+com.ailisp-harness.model.ollama
+com.ailisp-harness.memory.postgresql
+com.ailisp-harness.execution.local
+com.ailisp-harness.execution.docker
 ```
 
 Plugin ID 不应包含版本号。
@@ -418,11 +418,11 @@ Common Lisp 插件以 ASDF System 作为代码加载单元。
 例如：
 
 ```lisp
-(asdf:defsystem "lisp-harness-plugin-openai"
+(asdf:defsystem "ailisp-harness-plugin-openai"
   :description "OpenAI Model Provider Plugin"
   :version "1.0.0"
-  :depends-on ("lisp-harness-models"
-               "lisp-harness-plugin-api")
+  :depends-on ("ailisp-harness-models"
+               "ailisp-harness-plugin-api")
   :serial t
   :components
   ((:file "src/package")
@@ -1504,7 +1504,7 @@ Plugin Manager 是插件系统的主要入口。
 
 ```lisp
 (install-plugin manager
-                "com.lisp-harness.model.openai"
+                "com.ailisp-harness.model.openai"
                 :configuration
                 '(:api-key-secret "secret://openai/api-key"
                   :timeout 30))
@@ -1520,12 +1520,12 @@ Common Lisp 宏提供声明式插件定义。
 
 ```lisp
 (define-plugin openai-provider
-  (:id "com.lisp-harness.model.openai")
+  (:id "com.ailisp-harness.model.openai")
   (:version "1.0.0")
   (:name "OpenAI Model Provider")
 
   (:depends-on
-    ("com.lisp-harness.models" ">=0.1.0"))
+    ("com.ailisp-harness.models" ">=0.1.0"))
 
   (:provides
     (:model-provider :version "1.0"))
@@ -1631,24 +1631,24 @@ Agent Runtime 不应该知道 OpenAI 插件的存在。
 
 | Plugin ID | Category | Responsibility |
 |---|---|---|
-| `com.lisp-harness.runtime` | Core | Runtime 基础设施 |
-| `com.lisp-harness.models` | Core | Model Gateway |
-| `com.lisp-harness.agents` | Core | Agent Runtime |
-| `com.lisp-harness.tools` | Core | Tool Runtime |
-| `com.lisp-harness.memory` | Core | Memory Service |
-| `com.lisp-harness.execution` | Core | Execution Runtime |
-| `com.lisp-harness.events` | Core | Event Bus |
-| `com.lisp-harness.persistence` | Core | Persistence |
-| `com.lisp-harness.security` | Core | Security |
-| `com.lisp-harness.model.openai` | Provider | OpenAI |
-| `com.lisp-harness.model.anthropic` | Provider | Anthropic |
-| `com.lisp-harness.model.ollama` | Provider | Ollama |
-| `com.lisp-harness.memory.postgresql` | Backend | PostgreSQL |
-| `com.lisp-harness.execution.local` | Backend | Local Execution |
-| `com.lisp-harness.execution.docker` | Backend | Docker Execution |
-| `com.lisp-harness.tools.mcp` | Integration | MCP |
-| `com.lisp-harness.protocol.acp` | Integration | ACP |
-| `com.lisp-harness.observability.otel` | Observability | OpenTelemetry |
+| `com.ailisp-harness.runtime` | Core | Runtime 基础设施 |
+| `com.ailisp-harness.models` | Core | Model Gateway |
+| `com.ailisp-harness.agents` | Core | Agent Runtime |
+| `com.ailisp-harness.tools` | Core | Tool Runtime |
+| `com.ailisp-harness.memory` | Core | Memory Service |
+| `com.ailisp-harness.execution` | Core | Execution Runtime |
+| `com.ailisp-harness.events` | Core | Event Bus |
+| `com.ailisp-harness.persistence` | Core | Persistence |
+| `com.ailisp-harness.security` | Core | Security |
+| `com.ailisp-harness.model.openai` | Provider | OpenAI |
+| `com.ailisp-harness.model.anthropic` | Provider | Anthropic |
+| `com.ailisp-harness.model.ollama` | Provider | Ollama |
+| `com.ailisp-harness.memory.postgresql` | Backend | PostgreSQL |
+| `com.ailisp-harness.execution.local` | Backend | Local Execution |
+| `com.ailisp-harness.execution.docker` | Backend | Docker Execution |
+| `com.ailisp-harness.tools.mcp` | Integration | MCP |
+| `com.ailisp-harness.protocol.acp` | Integration | ACP |
+| `com.ailisp-harness.observability.otel` | Observability | OpenTelemetry |
 
 ### 20.1 Core Plugin vs Provider Plugin
 
@@ -1982,35 +1982,35 @@ Restart 只能在操作具有明确安全语义时使用。
 建议初始系统结构：
 
 ```text
-lisp-harness-plugin-api
-lisp-harness-plugin-manifest
-lisp-harness-plugin-registry
-lisp-harness-plugin-resolver
-lisp-harness-plugin-manager
-lisp-harness-plugin-lifecycle
-lisp-harness-plugin-scope
-lisp-harness-plugin-services
-lisp-harness-plugin-security
-lisp-harness-plugin-persistence
-lisp-harness-plugin-dsl
-lisp-harness-plugin-tests
+ailisp-harness-plugin-api
+ailisp-harness-plugin-manifest
+ailisp-harness-plugin-registry
+ailisp-harness-plugin-resolver
+ailisp-harness-plugin-manager
+ailisp-harness-plugin-lifecycle
+ailisp-harness-plugin-scope
+ailisp-harness-plugin-services
+ailisp-harness-plugin-security
+ailisp-harness-plugin-persistence
+ailisp-harness-plugin-dsl
+ailisp-harness-plugin-tests
 ```
 
 推荐 Package：
 
 ```text
-lisp-harness.plugin.protocol
-lisp-harness.plugin.manifest
-lisp-harness.plugin.registry
-lisp-harness.plugin.resolver
-lisp-harness.plugin.manager
-lisp-harness.plugin.lifecycle
-lisp-harness.plugin.scope
-lisp-harness.plugin.services
-lisp-harness.plugin.security
-lisp-harness.plugin.persistence
-lisp-harness.plugin.dsl
-lisp-harness.plugin.conditions
+ailisp-harness.plugin.protocol
+ailisp-harness.plugin.manifest
+ailisp-harness.plugin.registry
+ailisp-harness.plugin.resolver
+ailisp-harness.plugin.manager
+ailisp-harness.plugin.lifecycle
+ailisp-harness.plugin.scope
+ailisp-harness.plugin.services
+ailisp-harness.plugin.security
+ailisp-harness.plugin.persistence
+ailisp-harness.plugin.dsl
+ailisp-harness.plugin.conditions
 ```
 
 依赖方向：

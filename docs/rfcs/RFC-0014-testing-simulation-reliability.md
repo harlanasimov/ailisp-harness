@@ -2384,67 +2384,67 @@ Historical test results must not be destroyed by ordinary cleanup operations whi
 Recommended:
 
 ```text
-lisp-harness.testing
-lisp-harness.testing.core
-lisp-harness.testing.registry
-lisp-harness.testing.runner
-lisp-harness.testing.assertions
-lisp-harness.testing.fixtures
+ailisp-harness.testing
+ailisp-harness.testing.core
+ailisp-harness.testing.registry
+ailisp-harness.testing.runner
+ailisp-harness.testing.assertions
+ailisp-harness.testing.fixtures
 
-lisp-harness.testing.unit
-lisp-harness.testing.contract
-lisp-harness.testing.integration
-lisp-harness.testing.e2e
-lisp-harness.testing.behavior
+ailisp-harness.testing.unit
+ailisp-harness.testing.contract
+ailisp-harness.testing.integration
+ailisp-harness.testing.e2e
+ailisp-harness.testing.behavior
 
-lisp-harness.testing.simulation
-lisp-harness.testing.simulation.model
-lisp-harness.testing.simulation.tool
-lisp-harness.testing.simulation.memory
-lisp-harness.testing.simulation.user
-lisp-harness.testing.simulation.clock
+ailisp-harness.testing.simulation
+ailisp-harness.testing.simulation.model
+ailisp-harness.testing.simulation.tool
+ailisp-harness.testing.simulation.memory
+ailisp-harness.testing.simulation.user
+ailisp-harness.testing.simulation.clock
 
-lisp-harness.testing.fault
-lisp-harness.testing.chaos
-lisp-harness.testing.reliability
-lisp-harness.testing.security
-lisp-harness.testing.regression
+ailisp-harness.testing.fault
+ailisp-harness.testing.chaos
+ailisp-harness.testing.reliability
+ailisp-harness.testing.security
+ailisp-harness.testing.regression
 
-lisp-harness.testing.scheduler
-lisp-harness.testing.reporting
-lisp-harness.testing.quality-gate
-lisp-harness.testing.persistence
-lisp-harness.testing.tests
+ailisp-harness.testing.scheduler
+ailisp-harness.testing.reporting
+ailisp-harness.testing.quality-gate
+ailisp-harness.testing.persistence
+ailisp-harness.testing.tests
 ```
 
 ## 23.2 ASDF Systems
 
 ```text
-lisp-harness-testing
-lisp-harness-testing-core
-lisp-harness-testing-registry
-lisp-harness-testing-runner
-lisp-harness-testing-assertions
-lisp-harness-testing-fixtures
+ailisp-harness-testing
+ailisp-harness-testing-core
+ailisp-harness-testing-registry
+ailisp-harness-testing-runner
+ailisp-harness-testing-assertions
+ailisp-harness-testing-fixtures
 
-lisp-harness-testing-unit
-lisp-harness-testing-contract
-lisp-harness-testing-integration
-lisp-harness-testing-e2e
-lisp-harness-testing-behavior
+ailisp-harness-testing-unit
+ailisp-harness-testing-contract
+ailisp-harness-testing-integration
+ailisp-harness-testing-e2e
+ailisp-harness-testing-behavior
 
-lisp-harness-testing-simulation
-lisp-harness-testing-fault
-lisp-harness-testing-chaos
-lisp-harness-testing-reliability
-lisp-harness-testing-security
-lisp-harness-testing-regression
+ailisp-harness-testing-simulation
+ailisp-harness-testing-fault
+ailisp-harness-testing-chaos
+ailisp-harness-testing-reliability
+ailisp-harness-testing-security
+ailisp-harness-testing-regression
 
-lisp-harness-testing-scheduler
-lisp-harness-testing-reporting
-lisp-harness-testing-quality-gate
-lisp-harness-testing-persistence
-lisp-harness-testing-tests
+ailisp-harness-testing-scheduler
+ailisp-harness-testing-reporting
+ailisp-harness-testing-quality-gate
+ailisp-harness-testing-persistence
+ailisp-harness-testing-tests
 ```
 
 ## 23.3 Core Generic Functions

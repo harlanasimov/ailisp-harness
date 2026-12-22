@@ -8,10 +8,10 @@
 introspection, diagnostics, and plugin loading.")
   (:export
    ;; Version metadata
-   #:+lisp-harness-version+
-   #:+lisp-harness-release+
-   #:lisp-harness-version-string
-   #:lisp-harness-runtime-info
+   #:+ailisp-harness-version+
+   #:+ailisp-harness-release+
+   #:ailisp-harness-version-string
+   #:ailisp-harness-runtime-info
    ;; Kernel
    #:<kernel>
    #:make-kernel

@@ -27,7 +27,7 @@
 
 (defun %cli-json-default-event-envelope (event)
   (make-json-object
-   (list (cons "schema" "lisp-harness.run.event")
+   (list (cons "schema" "ailisp-harness.run.event")
          (cons "version" 1)
          (cons "type" (string-downcase (symbol-name (getf event :type))))
          (cons "sequence" (or (getf event :sequence) :null))
@@ -57,7 +57,7 @@ override and a :DEFAULT fallback."
 (defun cli-json-error-envelope (condition &key code sequence run-id)
   "Return a JSON error envelope for CONDITION."
   (make-json-object
-   (list (cons "schema" "lisp-harness.run.event")
+   (list (cons "schema" "ailisp-harness.run.event")
          (cons "version" 1)
          (cons "type" "cli.error")
          (cons "sequence" (or sequence :null))

@@ -1,17 +1,17 @@
 ; Optional market-data MCP health/diagnostics profile (no LLM provider needed).
 ;
 ; Copy this file to a private location (for example
-; ~/.config/lisp-harness/market-mcp.sexp), replace every /path/to/...
+; ~/.config/ailisp-harness/market-mcp.sexp), replace every /path/to/...
 ; placeholder, and point :COMMAND at your installed market-data MCP server or
 ; a local credential wrapper derived from
 ; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
 ;
 ; Check health without an LLM call:
-;   ./scripts/check-market-mcp.sh --profile ~/.config/lisp-harness/market-mcp.sexp
+;   ./scripts/check-market-mcp.sh --profile ~/.config/ailisp-harness/market-mcp.sexp
 ;
 ; Optional single read-only tool probe through the guarded tool pipeline:
 ;   ./scripts/check-market-mcp.sh \
-;     --profile ~/.config/lisp-harness/market-mcp.sexp \
+;     --profile ~/.config/ailisp-harness/market-mcp.sexp \
 ;     --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
 ;
 ; Security: never put API keys or market-data secrets in this profile. The

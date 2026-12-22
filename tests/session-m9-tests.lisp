@@ -404,7 +404,7 @@
            (log (session-generation-log generation))
            (messages (session-log-model-messages log))
            (steps (agent-trace-steps (session-log-project-trace log))))
-      (is (and (eq :lisp-harness-session (first v1-form))
+      (is (and (eq :ailisp-harness-session (first v1-form))
                (eql 1 (getf (rest v1-form) :version))))
       (is (eql 2 (getf (rest v2-form) :version)))
       (is (string= "legacy-v1" (session-generation-id generation)))
@@ -431,7 +431,7 @@
       (signals unsupported-session-version
         (migrate-session-data v1-form :target-version 3))
       (signals invalid-session-migration
-        (migrate-session-data '(:lisp-harness-session :version 0)))))
+        (migrate-session-data '(:ailisp-harness-session :version 0)))))
   (session-with-temp-dir (directory)
     (let* ((agent (m9-run-tool-agent))
            (session (progn (run-agent agent)
@@ -774,7 +774,7 @@
                                   (agent-trace replay-agent)))))))
           (signals invalid-session-fixture
             (decode-session-fixture
-             '(:lisp-harness-session-fixture :version 99)))
+             '(:ailisp-harness-session-fixture :version 99)))
           (signals invalid-session-fixture
             (load-session-fixture
              (merge-pathnames "missing-fixture.sexp" directory)))))))

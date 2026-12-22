@@ -328,7 +328,7 @@
   (:documentation "Validated configuration for workspace git worktrees."))
 
 (defun make-worktree-config (&key (enabled-p t)
-                                  (directory ".lisp-harness/worktrees")
+                                  (directory ".ailisp-harness/worktrees")
                                   (max-worktrees 8)
                                   git-executable)
   "Create and validate a <WORKTREE-CONFIG>."

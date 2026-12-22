@@ -1750,7 +1750,7 @@ contents:
 
 dependencies:
   plugins:
-    - id: "lisp-harness.web-provider"
+    - id: "ailisp-harness.web-provider"
       version: "^1.0.0"
 
   skills: []
@@ -1894,7 +1894,7 @@ root:
   hash: "sha256:..."
 
 dependencies:
-  - id: "lisp-harness.web-provider"
+  - id: "ailisp-harness.web-provider"
     version: "1.1.0"
     hash: "sha256:..."
 
@@ -2546,7 +2546,7 @@ The Skill and Tool DSLs must follow RFC-0008:
 
   (:dependencies
    (:plugins
-    ("lisp-harness.web-provider" "^1.0.0")))
+    ("ailisp-harness.web-provider" "^1.0.0")))
 
   (:tests
    web-research-test-suite))

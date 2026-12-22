@@ -10,7 +10,7 @@
                           :fields fields))
 
 (defun default-config-schema-registry ()
-  "Return the canonical configuration schema registry for Lisp Harness."
+  "Return the canonical configuration schema registry for AILisp Harness."
   (let ((registry (make-config-schema-registry)))
     (labels ((f (key type &rest options)
                (append (list :key key :type type) options)))
@@ -111,7 +111,7 @@
        (list
         (f :enabled :boolean :default t)
         (f :directory :string :normalizer :safe-relative-directory
-           :default ".lisp-harness/worktrees")
+           :default ".ailisp-harness/worktrees")
         (f :max-worktrees :integer :minimum 1 :maximum 64 :default 8)
         (f :git-executable :path :allow-nil t :default nil))
        "Git worktree directory, limits, and executable configuration.")

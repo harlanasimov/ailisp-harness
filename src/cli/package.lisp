@@ -1,7 +1,7 @@
 (defpackage #:ailh.cli
   (:use #:cl)
   (:import-from #:ailh.kernel
-                #:+lisp-harness-release+)
+                #:+ailisp-harness-release+)
   (:import-from #:ailh.services
                 #:harness-error
                 #:unknown-session

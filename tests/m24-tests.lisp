@@ -7,7 +7,7 @@
         (path (gensym "PATH")))
     `(let* ((,base (uiop:temporary-directory))
             (,path (merge-pathnames
-                    (format nil "lisp-harness-m24-~D-~D/"
+                    (format nil "ailisp-harness-m24-~D-~D/"
                             (get-universal-time) (random 1000000))
                     (uiop:ensure-directory-pathname ,base))))
        (ensure-directories-exist ,path)

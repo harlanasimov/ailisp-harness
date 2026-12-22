@@ -9,7 +9,7 @@
         (raw (gensym "RAW")))
     `(let* ((,base (uiop:temporary-directory))
             (,raw (merge-pathnames
-                   (format nil "lisp-harness-m255-~D-~D/"
+                   (format nil "ailisp-harness-m255-~D-~D/"
                            (get-universal-time) (random 1000000))
                    (uiop:ensure-directory-pathname ,base))))
        (ensure-directories-exist ,raw)
@@ -879,7 +879,7 @@
                    (let ((attr (first (json-array-items
                                        (json-object-get resource "attributes")))))
                      (json-object-get (json-object-get attr "value") "stringValue"))))
-      (is (string= "lisp-harness.session.traces"
+      (is (string= "ailisp-harness.session.traces"
                    (json-object-get scope "name")))
       (is (= 3 (length spans)))
       (is (not (null turn-span)))
@@ -911,7 +911,7 @@
                     "lisp_harness.turn")))
       (is (= 1 (json-object-get (json-object-get turn-span "status") "code")))
       (is (= 1 (json-object-get (json-object-get model-span "status") "code")))
-      (is (string= "lisp-harness.session.traces"
+      (is (string= "ailisp-harness.session.traces"
                    (json-object-get scope "name"))))
     ;; Metrics
     (let* ((resource-metrics (json-array-items
@@ -927,7 +927,7 @@
                                           (json-object-get metric "name"))
                                    :test #'string=))))
       (is (= 1 (length resource-metrics)))
-      (is (string= "lisp-harness.session.metrics" (json-object-get scope "name")))
+      (is (string= "ailisp-harness.session.metrics" (json-object-get scope "name")))
       (is (= 8 (length metric-items)))
       (flet ((metric-value (name)
                (let* ((metric (funcall metric-by-name name))

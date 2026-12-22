@@ -1,18 +1,18 @@
 (in-package #:ailh.kernel)
 
-(defparameter +lisp-harness-version+ "0.1.0"
-  "Public Lisp Harness version string shared by runtime, control, and CLI.")
+(defparameter +ailisp-harness-version+ "0.1.0"
+  "Public AILisp Harness version string shared by runtime, control, and CLI.")
 
-(defparameter +lisp-harness-release+ "M25"
+(defparameter +ailisp-harness-release+ "M25"
   "Current documentation milestone/release identifier.")
 
-(defun lisp-harness-version-string ()
+(defun ailisp-harness-version-string ()
   "Return the human-readable runtime version string."
-  (format nil "ailisp-harness ~A (~A)" +lisp-harness-version+ +lisp-harness-release+))
+  (format nil "ailisp-harness ~A (~A)" +ailisp-harness-version+ +ailisp-harness-release+))
 
-(defun lisp-harness-runtime-info ()
+(defun ailisp-harness-runtime-info ()
   "Return deterministic runtime implementation metadata for diagnostics."
   (list :implementation :sbcl
         :implementation-version (lisp-implementation-version)
-        :version +lisp-harness-version+
-        :release +lisp-harness-release+))
+        :version +ailisp-harness-version+
+        :release +ailisp-harness-release+))

@@ -40,9 +40,9 @@
                 #:plugin-transaction-status
                 #:plugin-transaction-condition
                 #:plugin-transaction-rollback-errors
-                #:+lisp-harness-version+
-                #:+lisp-harness-release+
-                #:lisp-harness-runtime-info)
+                #:+ailisp-harness-version+
+                #:+ailisp-harness-release+
+                #:ailisp-harness-runtime-info)
   (:import-from #:ailh.tools
                 #:<tool-call>
                 #:tool-call-id

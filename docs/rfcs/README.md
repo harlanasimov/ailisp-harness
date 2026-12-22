@@ -10,7 +10,7 @@ For the current code audit of the core capabilities in RFC-0001 through RFC-0006
 
 | RFC | English | 中文 | Topic |
 | --- | --- | --- | --- |
-| RFC-0001 | [English](./RFC-0001-lisp-harness-architecture.md) | [中文](./RFC-0001-lisp-harness-architecture.zh.md) | AILisp Harness architecture and runtime specification |
+| RFC-0001 | [English](./RFC-0001-ailisp-harness-architecture.md) | [中文](./RFC-0001-ailisp-harness-architecture.zh.md) | AILisp Harness architecture and runtime specification |
 | RFC-0002 | [English](./RFC-0002-gateway-provider.md) | [中文](./RFC-0002-gateway-provider.zh.md) | Model Gateway and provider protocol |
 | RFC-0003 | [English](./RFC-0003-runtime-context.md) | [中文](./RFC-0003-runtime-context.zh.md) | Agent Runtime and Context Management |
 | RFC-0004 | [English](./RFC-0004-plugin-lifecycle.md) | [中文](./RFC-0004-plugin-lifecycle.zh.md) | Plugin Packaging and Lifecycle |

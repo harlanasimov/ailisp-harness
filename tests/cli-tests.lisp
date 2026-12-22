@@ -7,7 +7,7 @@
         (raw (gensym "RAW")))
     `(let* ((,base (uiop:temporary-directory))
             (,raw (merge-pathnames
-                   (format nil "lisp-harness-cli-~D-~D/"
+                   (format nil "ailisp-harness-cli-~D-~D/"
                            (get-universal-time) (random 1000000))
                    (uiop:ensure-directory-pathname ,base))))
        (ensure-directories-exist ,raw)

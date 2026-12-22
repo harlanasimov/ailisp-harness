@@ -107,7 +107,7 @@ Create `profile-deepseek.sexp` (never put API keys in a profile):
 
 ```lisp
 (:id "local"
- :session-directory "/tmp/lisp-harness-sessions/"
+ :session-directory "/tmp/ailisp-harness-sessions/"
  :providers
  ((:kind :deepseek
    :id :deepseek
@@ -178,14 +178,14 @@ Start from the secret-free template and point `:COMMAND` at your installed MCP
 server or local wrapper:
 
 ```sh
-cp profiles/market-mcp.sexp.example ~/.config/lisp-harness/market-mcp.sexp
+cp profiles/market-mcp.sexp.example ~/.config/ailisp-harness/market-mcp.sexp
 # Edit /path/to/... placeholders and :COMMAND; never put secrets in the profile.
 
-./scripts/check-market-mcp.sh --profile ~/.config/lisp-harness/market-mcp.sexp
+./scripts/check-market-mcp.sh --profile ~/.config/ailisp-harness/market-mcp.sexp
 
 # Optional one-shot read-only tool probe through the guarded tool pipeline:
 ./scripts/check-market-mcp.sh \
-  --profile ~/.config/lisp-harness/market-mcp.sexp \
+  --profile ~/.config/ailisp-harness/market-mcp.sexp \
   --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
 ```
 
@@ -229,7 +229,7 @@ skip conditions, options, and outputs.
 
 ### 5. Emacs and protocol interfaces
 
-- Emacs interface: `emacs/lisp-harness.el` provides protocol-backed inspection
+- Emacs interface: `emacs/ailisp-harness.el` provides protocol-backed inspection
   and approval buffers; see [User guide (中文)](docs/user-guide.md).
 - Control services: `serve` (stdio control), `serve socket`, `serve acp`,
   `serve sdk`; connect over loopback with `remote ...` when needed.
@@ -266,7 +266,7 @@ script, workflow, or documentation behavior changes.
 ## Project layout
 
 ```text
-lisp-harness/
+ailisp-harness/
 ├── src/                 # Common Lisp ASDF systems (kernel through CLI/runtime)
 ├── tests/               # FiveAM suites and deterministic fixtures/mock servers
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs

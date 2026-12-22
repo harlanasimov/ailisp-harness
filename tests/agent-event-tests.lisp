@@ -842,7 +842,7 @@
               (read-from-string (write-to-string encoded-log)))))
          (original-events (session-log-events log))
          (decoded-events (session-log-events roundtripped-log)))
-    (is (equal :lisp-harness-session-log (first encoded-log)))
+    (is (equal :ailisp-harness-session-log (first encoded-log)))
     (is (every (lambda (form)
                  (and (typep form 'list)
                       (eq :session-event (first form))))

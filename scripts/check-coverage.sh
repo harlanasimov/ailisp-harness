@@ -3,12 +3,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 minimum="${LISP_HARNESS_COVERAGE_MIN:-40}"
 rm -f coverage/lcov.info
-sbcl --noinform --non-interactive --load scripts/coverage-run.lisp >/tmp/lisp-harness-coverage-tests.out 2>/tmp/lisp-harness-coverage-tests.err || {
-  cat /tmp/lisp-harness-coverage-tests.out >&2
-  cat /tmp/lisp-harness-coverage-tests.err >&2
+sbcl --noinform --non-interactive --load scripts/coverage-run.lisp >/tmp/ailisp-harness-coverage-tests.out 2>/tmp/ailisp-harness-coverage-tests.err || {
+  cat /tmp/ailisp-harness-coverage-tests.out >&2
+  cat /tmp/ailisp-harness-coverage-tests.err >&2
   exit 1
 }
-tail -8 /tmp/lisp-harness-coverage-tests.out
+tail -8 /tmp/ailisp-harness-coverage-tests.out
 [ -s coverage/lcov.info ] || { echo "ERROR: coverage/lcov.info was not generated." >&2; exit 1; }
 # Only count project source files (skip dependencies and tests).
 awk -v minimum="$minimum" '

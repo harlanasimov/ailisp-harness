@@ -78,7 +78,7 @@ Events are preserved while the session is rematerialized."
                         log :metadata (session-handle-metadata handle)))
            (metadata (session-handle-metadata handle))
            (messages (getf projection :messages)))
-      (list :schema "lisp-harness.session.transcript"
+      (list :schema "ailisp-harness.session.transcript"
             :version 1
             :id (session-handle-id handle)
             :title (getf metadata :title)

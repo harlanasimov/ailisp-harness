@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh.kernel
                 #:harness-error
-                #:+lisp-harness-version+)
+                #:+ailisp-harness-version+)
   (:import-from #:ailh.session
                 #:<session-log>
                 #:<session-handle>

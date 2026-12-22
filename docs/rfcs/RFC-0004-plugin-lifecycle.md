@@ -264,7 +264,7 @@ Example:
 ```json
 {
   "schema_version": "1.0",
-  "id": "com.lisp-harness.model.openai",
+  "id": "com.ailisp-harness.model.openai",
   "name": "OpenAI Model Provider",
   "version": "1.0.0",
   "description": "OpenAI-compatible model provider plugin",
@@ -272,19 +272,19 @@ Example:
   "license": "MIT",
   "homepage": "https://example.org",
   "runtime": {
-    "name": "lisp-harness",
+    "name": "ailisp-harness",
     "version": ">=0.1.0"
   },
   "implementation": {
     "language": "common-lisp",
-    "asdf_system": "lisp-harness-plugin-openai",
-    "entry_package": "lisp-harness.plugin.openai",
+    "asdf_system": "ailisp-harness-plugin-openai",
+    "entry_package": "ailisp-harness.plugin.openai",
     "entry_class": "openai-provider-plugin"
   },
   "dependencies": {
     "plugins": [
       {
-        "id": "com.lisp-harness.models",
+        "id": "com.ailisp-harness.models",
         "version": ">=0.1.0 <1.0.0"
       }
     ],
@@ -344,17 +344,17 @@ A plugin ID must be stable and globally unique.
 The reverse-domain-name form is recommended:
 
 ```text
-com.lisp-harness.models
-com.lisp-harness.agents
-com.lisp-harness.tools
-com.lisp-harness.memory
-com.lisp-harness.execution
-com.lisp-harness.model.openai
-com.lisp-harness.model.anthropic
-com.lisp-harness.model.ollama
-com.lisp-harness.memory.postgresql
-com.lisp-harness.execution.local
-com.lisp-harness.execution.docker
+com.ailisp-harness.models
+com.ailisp-harness.agents
+com.ailisp-harness.tools
+com.ailisp-harness.memory
+com.ailisp-harness.execution
+com.ailisp-harness.model.openai
+com.ailisp-harness.model.anthropic
+com.ailisp-harness.model.ollama
+com.ailisp-harness.memory.postgresql
+com.ailisp-harness.execution.local
+com.ailisp-harness.execution.docker
 ```
 
 A plugin ID should not contain a version number.
@@ -418,11 +418,11 @@ Common Lisp plugins use an ASDF System as their code-loading unit.
 For example:
 
 ```lisp
-(asdf:defsystem "lisp-harness-plugin-openai"
+(asdf:defsystem "ailisp-harness-plugin-openai"
   :description "OpenAI Model Provider Plugin"
   :version "1.0.0"
-  :depends-on ("lisp-harness-models"
-               "lisp-harness-plugin-api")
+  :depends-on ("ailisp-harness-models"
+               "ailisp-harness-plugin-api")
   :serial t
   :components
   ((:file "src/package")
@@ -1504,7 +1504,7 @@ An installation request may use:
 
 ```lisp
 (install-plugin manager
-                "com.lisp-harness.model.openai"
+                "com.ailisp-harness.model.openai"
                 :configuration
                 '(:api-key-secret "secret://openai/api-key"
                   :timeout 30))
@@ -1520,12 +1520,12 @@ Common Lisp macros provide declarative plugin definitions.
 
 ```lisp
 (define-plugin openai-provider
-  (:id "com.lisp-harness.model.openai")
+  (:id "com.ailisp-harness.model.openai")
   (:version "1.0.0")
   (:name "OpenAI Model Provider")
 
   (:depends-on
-    ("com.lisp-harness.models" ">=0.1.0"))
+    ("com.ailisp-harness.models" ">=0.1.0"))
 
   (:provides
     (:model-provider :version "1.0"))
@@ -1631,24 +1631,24 @@ It is recommended that Phase 1 provide the following plugins.
 
 | Plugin ID | Category | Responsibility |
 |---|---|---|
-| `com.lisp-harness.runtime` | Core | Runtime infrastructure |
-| `com.lisp-harness.models` | Core | Model Gateway |
-| `com.lisp-harness.agents` | Core | Agent Runtime |
-| `com.lisp-harness.tools` | Core | Tool Runtime |
-| `com.lisp-harness.memory` | Core | Memory Service |
-| `com.lisp-harness.execution` | Core | Execution Runtime |
-| `com.lisp-harness.events` | Core | Event Bus |
-| `com.lisp-harness.persistence` | Core | Persistence |
-| `com.lisp-harness.security` | Core | Security |
-| `com.lisp-harness.model.openai` | Provider | OpenAI |
-| `com.lisp-harness.model.anthropic` | Provider | Anthropic |
-| `com.lisp-harness.model.ollama` | Provider | Ollama |
-| `com.lisp-harness.memory.postgresql` | Backend | PostgreSQL |
-| `com.lisp-harness.execution.local` | Backend | Local Execution |
-| `com.lisp-harness.execution.docker` | Backend | Docker Execution |
-| `com.lisp-harness.tools.mcp` | Integration | MCP |
-| `com.lisp-harness.protocol.acp` | Integration | ACP |
-| `com.lisp-harness.observability.otel` | Observability | OpenTelemetry |
+| `com.ailisp-harness.runtime` | Core | Runtime infrastructure |
+| `com.ailisp-harness.models` | Core | Model Gateway |
+| `com.ailisp-harness.agents` | Core | Agent Runtime |
+| `com.ailisp-harness.tools` | Core | Tool Runtime |
+| `com.ailisp-harness.memory` | Core | Memory Service |
+| `com.ailisp-harness.execution` | Core | Execution Runtime |
+| `com.ailisp-harness.events` | Core | Event Bus |
+| `com.ailisp-harness.persistence` | Core | Persistence |
+| `com.ailisp-harness.security` | Core | Security |
+| `com.ailisp-harness.model.openai` | Provider | OpenAI |
+| `com.ailisp-harness.model.anthropic` | Provider | Anthropic |
+| `com.ailisp-harness.model.ollama` | Provider | Ollama |
+| `com.ailisp-harness.memory.postgresql` | Backend | PostgreSQL |
+| `com.ailisp-harness.execution.local` | Backend | Local Execution |
+| `com.ailisp-harness.execution.docker` | Backend | Docker Execution |
+| `com.ailisp-harness.tools.mcp` | Integration | MCP |
+| `com.ailisp-harness.protocol.acp` | Integration | ACP |
+| `com.ailisp-harness.observability.otel` | Observability | OpenTelemetry |
 
 ### 20.1 Core Plugin vs Provider Plugin
 
@@ -1982,35 +1982,35 @@ Before retrying irreversible side effects, it must first be determined whether r
 Recommended initial system structure:
 
 ```text
-lisp-harness-plugin-api
-lisp-harness-plugin-manifest
-lisp-harness-plugin-registry
-lisp-harness-plugin-resolver
-lisp-harness-plugin-manager
-lisp-harness-plugin-lifecycle
-lisp-harness-plugin-scope
-lisp-harness-plugin-services
-lisp-harness-plugin-security
-lisp-harness-plugin-persistence
-lisp-harness-plugin-dsl
-lisp-harness-plugin-tests
+ailisp-harness-plugin-api
+ailisp-harness-plugin-manifest
+ailisp-harness-plugin-registry
+ailisp-harness-plugin-resolver
+ailisp-harness-plugin-manager
+ailisp-harness-plugin-lifecycle
+ailisp-harness-plugin-scope
+ailisp-harness-plugin-services
+ailisp-harness-plugin-security
+ailisp-harness-plugin-persistence
+ailisp-harness-plugin-dsl
+ailisp-harness-plugin-tests
 ```
 
 Recommended Packages:
 
 ```text
-lisp-harness.plugin.protocol
-lisp-harness.plugin.manifest
-lisp-harness.plugin.registry
-lisp-harness.plugin.resolver
-lisp-harness.plugin.manager
-lisp-harness.plugin.lifecycle
-lisp-harness.plugin.scope
-lisp-harness.plugin.services
-lisp-harness.plugin.security
-lisp-harness.plugin.persistence
-lisp-harness.plugin.dsl
-lisp-harness.plugin.conditions
+ailisp-harness.plugin.protocol
+ailisp-harness.plugin.manifest
+ailisp-harness.plugin.registry
+ailisp-harness.plugin.resolver
+ailisp-harness.plugin.manager
+ailisp-harness.plugin.lifecycle
+ailisp-harness.plugin.scope
+ailisp-harness.plugin.services
+ailisp-harness.plugin.security
+ailisp-harness.plugin.persistence
+ailisp-harness.plugin.dsl
+ailisp-harness.plugin.conditions
 ```
 
 Dependency direction:

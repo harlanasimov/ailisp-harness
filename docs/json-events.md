@@ -8,7 +8,7 @@ new `data` fields may appear without changing `schema` or `version`.
 
 ```json
 {
-  "schema": "lisp-harness.run.event",
+  "schema": "ailisp-harness.run.event",
   "version": 1,
   "type": "run.finished",
   "sequence": 17,
@@ -17,7 +17,7 @@ new `data` fields may appear without changing `schema` or `version`.
 }
 ```
 
-- `schema`: always `"lisp-harness.run.event"`.
+- `schema`: always `"ailisp-harness.run.event"`.
 - `version`: `1`.
 - `type`: control event type in snake/dot form, e.g. `assistant.delta`,
   `assistant.usage`, `assistant.stream-finished`, `tool.requested`,
@@ -49,7 +49,7 @@ Errors in JSON mode are emitted as a `cli.error` envelope on stdout (and a
 human-readable message on stderr):
 
 ```json
-{"schema":"lisp-harness.run.event","version":1,"type":"cli.error","sequence":null,"run_id":null,
+{"schema":"ailisp-harness.run.event","version":1,"type":"cli.error","sequence":null,"run_id":null,
  "data":{"code":"usage","message":"run requires a prompt."}}
 ```
 

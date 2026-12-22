@@ -1089,7 +1089,7 @@ Plugin DSL follows RFC-0004.
 
   (:requires
     (:system "postmodern")
-    (:system "lisp-harness-memory-core"))
+    (:system "ailisp-harness-memory-core"))
 
   (:provides
     :memory-storage
@@ -1150,7 +1150,7 @@ Simply deleting the Plugin Registry Entry cannot be treated as the plugin having
 ```lisp
 (define-memory-scope project-memory
   (:type :project)
-  (:owner "lisp-harness")
+  (:owner "ailisp-harness")
   (:sharing-policy :explicit)
   (:retention :long-term))
 ```
@@ -1488,9 +1488,9 @@ Definition Names should use Package Namespaces.
 For example:
 
 ```lisp
-(lisp-harness.agents:research-agent)
-(lisp-harness.tools:web-search)
-(lisp-harness.workflows:research-workflow)
+(ailisp-harness.agents:research-agent)
+(ailisp-harness.tools:web-search)
+(ailisp-harness.workflows:research-workflow)
 ```
 
 Definitions with the same name in different Packages must not be inadvertently overwritten.
@@ -2243,35 +2243,35 @@ This avoids prematurely binding to a particular MOP implementation.
 Recommended system decomposition:
 
 ```text
-lisp-harness-dsl
-lisp-harness-dsl-core
-lisp-harness-dsl-parser
-lisp-harness-dsl-expander
-lisp-harness-dsl-validator
-lisp-harness-dsl-compiler
-lisp-harness-dsl-registry
+ailisp-harness-dsl
+ailisp-harness-dsl-core
+ailisp-harness-dsl-parser
+ailisp-harness-dsl-expander
+ailisp-harness-dsl-validator
+ailisp-harness-dsl-compiler
+ailisp-harness-dsl-registry
 
-lisp-harness-dsl-agent
-lisp-harness-dsl-tool
-lisp-harness-dsl-workflow
-lisp-harness-dsl-policy
-lisp-harness-dsl-plugin
-lisp-harness-dsl-memory
-lisp-harness-dsl-execution
-lisp-harness-dsl-model
-lisp-harness-dsl-team
-lisp-harness-dsl-runtime
+ailisp-harness-dsl-agent
+ailisp-harness-dsl-tool
+ailisp-harness-dsl-workflow
+ailisp-harness-dsl-policy
+ailisp-harness-dsl-plugin
+ailisp-harness-dsl-memory
+ailisp-harness-dsl-execution
+ailisp-harness-dsl-model
+ailisp-harness-dsl-team
+ailisp-harness-dsl-runtime
 
-lisp-harness-dsl-repl
-lisp-harness-dsl-introspection
-lisp-harness-dsl-documentation
-lisp-harness-dsl-tests
+ailisp-harness-dsl-repl
+ailisp-harness-dsl-introspection
+ailisp-harness-dsl-documentation
+ailisp-harness-dsl-tests
 ```
 
 ### 27.1 Dependency Direction
 
 ```text
-lisp-harness-dsl-core
+ailisp-harness-dsl-core
        |
        +-- expander
        |

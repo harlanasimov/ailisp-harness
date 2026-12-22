@@ -81,7 +81,7 @@ are absent."
 (defun encode-session-fixture (fixture)
   "Encode FIXTURE as a deterministic, readable S-expression datum."
   (check-type fixture <session-fixture>)
-  (list :lisp-harness-session-fixture
+  (list :ailisp-harness-session-fixture
         :version +session-fixture-format-version+
         :id (session-fixture-id fixture)
         :metadata (session-fixture-metadata fixture)
@@ -92,7 +92,7 @@ are absent."
 (defun decode-session-fixture (form)
   "Decode and validate a <SESSION-FIXTURE> from FORM."
   (handler-case
-      (let ((plist (%require-tag form :lisp-harness-session-fixture "session fixture")))
+      (let ((plist (%require-tag form :ailisp-harness-session-fixture "session fixture")))
         (unless (eql (getf plist :version) +session-fixture-format-version+)
           (error 'invalid-session-fixture
                  :reason (format nil "Unsupported session fixture version ~S."

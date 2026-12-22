@@ -748,7 +748,7 @@ example-plugin/
   },
   "dependencies": [
     {
-      "name": "lisp-harness-core",
+      "name": "ailisp-harness-core",
       "version": ">=0.1.0"
     }
   ],
@@ -2050,33 +2050,33 @@ The project MUST be organized into independently loadable systems.
 ## 18.1 Proposed System Hierarchy
 
 ```text
-lisp-harness.asd
+ailisp-harness.asd
 
-lisp-harness-core.asd
-lisp-harness-plugin.asd
-lisp-harness-events.asd
-lisp-harness-runtime.asd
+ailisp-harness-core.asd
+ailisp-harness-plugin.asd
+ailisp-harness-events.asd
+ailisp-harness-runtime.asd
 
-lisp-harness-models.asd
-lisp-harness-agents.asd
-lisp-harness-tools.asd
-lisp-harness-skills.asd
-lisp-harness-orchestration.asd
+ailisp-harness-models.asd
+ailisp-harness-agents.asd
+ailisp-harness-tools.asd
+ailisp-harness-skills.asd
+ailisp-harness-orchestration.asd
 
-lisp-harness-mcp.asd
-lisp-harness-acp.asd
-lisp-harness-execution.asd
+ailisp-harness-mcp.asd
+ailisp-harness-acp.asd
+ailisp-harness-execution.asd
 
-lisp-harness-memory.asd
-lisp-harness-persistence.asd
-lisp-harness-security.asd
-lisp-harness-observability.asd
+ailisp-harness-memory.asd
+ailisp-harness-persistence.asd
+ailisp-harness-security.asd
+ailisp-harness-observability.asd
 
-lisp-harness-dsl.asd
-lisp-harness-cli.asd
-lisp-harness-api.asd
+ailisp-harness-dsl.asd
+ailisp-harness-cli.asd
+ailisp-harness-api.asd
 
-lisp-harness-tests.asd
+ailisp-harness-tests.asd
 ```
 
 ## 18.2 Dependency Rules
@@ -2099,7 +2099,7 @@ Circular dependencies between ASDF systems MUST be prohibited.
 ## 18.3 Core System Example
 
 ```lisp
-(asdf:defsystem "lisp-harness-core"
+(asdf:defsystem "ailisp-harness-core"
   :description "AILisp Harness Runtime Kernel"
 
   :version "0.1.0"

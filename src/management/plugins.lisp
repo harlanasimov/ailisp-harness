@@ -3,8 +3,8 @@
 ;;; Local plugin store: install/list/remove/why/doctor/reload/restart
 
 (defun default-plugin-directory ()
-  "Return the default per-user local plugin directory (~/.lisp-harness/plugins/)."
-  (merge-pathnames ".lisp-harness/plugins/" (user-homedir-pathname)))
+  "Return the default per-user local plugin directory (~/.ailisp-harness/plugins/)."
+  (merge-pathnames ".ailisp-harness/plugins/" (user-homedir-pathname)))
 
 (defclass <plugin-store> ()
   ((directory :initarg :directory :reader plugin-store-directory)

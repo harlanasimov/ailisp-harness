@@ -1,4 +1,4 @@
-;;; Deterministic synthetic performance benchmark for Lisp Harness.
+;;; Deterministic synthetic performance benchmark for AILisp Harness.
 (require :asdf)
 (let* ((root (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*))))
   (asdf:load-asd (merge-pathnames "ailh.asd" root))
@@ -276,7 +276,7 @@
   (let* ((events (session-log-events log))
          (exporter (make-otlp-exporter
                     :endpoint "http://127.0.0.1:1/v1/logs"
-                    :service-name "lisp-harness-benchmark"
+                    :service-name "ailisp-harness-benchmark"
                     :timestamp-function
                     (lambda (event)
                       (+ 1000 (* 100 (session-event-sequence event))))))
@@ -319,7 +319,7 @@
 (defun benchmark-with-temp-dir (thunk)
   (let* ((base (uiop:temporary-directory))
          (raw (merge-pathnames
-               (format nil "lisp-harness-bench-~D-~D/"
+               (format nil "ailisp-harness-bench-~D-~D/"
                        (get-universal-time) (random 1000000))
                (uiop:ensure-directory-pathname base))))
     (ensure-directories-exist raw)
@@ -367,7 +367,7 @@
                         "Deterministic benchmark digest mismatch for ~D turns.~%" *turns*)
                 (uiop:quit 1))
               (list :benchmark :ailh
-                    :version ailh.kernel:+lisp-harness-version+
+                    :version ailh.kernel:+ailisp-harness-version+
                     :turns *turns*
                     :events events
                     :iterations *iterations*

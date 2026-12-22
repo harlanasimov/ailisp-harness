@@ -181,7 +181,7 @@ Middleware MUST NOT silently change the semantic meaning of the request.
 The initial ASDF system SHOULD use the following organization:
 
 ```text
-lisp-harness-models/
+ailisp-harness-models/
 ├── package.lisp
 ├── models.asd
 │

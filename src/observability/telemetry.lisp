@@ -26,7 +26,7 @@
                  trimmed)))
 
 (defun %telemetry-trace-id (session-id)
-  (let ((seed (or session-id "lisp-harness-session")))
+  (let ((seed (or session-id "ailisp-harness-session")))
     (concatenate 'string
                  (%telemetry-hex
                   (%telemetry-fnv64 (format nil "trace|~A|0" seed))
@@ -36,7 +36,7 @@
                   16))))
 
 (defun %telemetry-span-id (session-id kind turn step)
-  (let* ((seed (or session-id "lisp-harness-session"))
+  (let* ((seed (or session-id "ailisp-harness-session"))
          (value (%telemetry-fnv64
                  (format nil "span|~A|~A|~A|~A" seed kind turn step))))
     (if (zerop value)

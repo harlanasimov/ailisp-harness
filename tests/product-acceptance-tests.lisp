@@ -13,7 +13,7 @@
         (raw (gensym "RAW")))
     `(let* ((,base (uiop:temporary-directory))
             (,raw (merge-pathnames
-                   (format nil "lisp-harness-pa-~D-~D/"
+                   (format nil "ailisp-harness-pa-~D-~D/"
                            (get-universal-time) (random 1000000))
                    (uiop:ensure-directory-pathname ,base))))
        (ensure-directories-exist ,raw)
@@ -423,7 +423,7 @@
                                    :test #'string=)))
               (is (not (null lines)))
               (is (every (lambda (line)
-                           (and (string= "lisp-harness.run.event"
+                           (and (string= "ailisp-harness.run.event"
                                          (json-object-get line "schema"))
                                 (= 1 (json-object-get line "version"))))
                          lines))

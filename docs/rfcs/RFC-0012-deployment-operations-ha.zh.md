@@ -439,7 +439,7 @@ Publish Artifact
 
 ```yaml
 image:
-  name: lisp-harness
+  name: ailisp-harness
   version: 0.1.0
   build_id: build-20261222-001
   source_revision: git-commit-hash
@@ -450,10 +450,10 @@ platform:
   architecture: x86_64
 
 systems:
-  - lisp-harness-core
-  - lisp-harness-runtime
-  - lisp-harness-agents
-  - lisp-harness-observability
+  - ailisp-harness-core
+  - ailisp-harness-runtime
+  - ailisp-harness-agents
+  - ailisp-harness-observability
 
 database:
   schema_min: 1

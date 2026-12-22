@@ -198,7 +198,7 @@ if [ ! -f "$profile" ]; then
   exit 1
 fi
 
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/lisp-harness-live.XXXXXX")"
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/ailisp-harness-live.XXXXXX")"
 cleanup() {
   rm -rf "$tmp_dir"
 }

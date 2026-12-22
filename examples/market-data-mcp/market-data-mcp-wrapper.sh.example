@@ -20,7 +20,7 @@ if [ -z "${MARKET_DATA_API_KEY:-}" ] \
    && [ "${LISP_HARNESS_MARKET_DISABLE_KEYCHAIN:-0}" != "1" ] \
    && command -v security >/dev/null 2>&1; then
   if key="$(security find-generic-password \
-      -s "${LISP_HARNESS_MARKET_KEYCHAIN_SERVICE:-lisp-harness-market-data}" \
+      -s "${LISP_HARNESS_MARKET_KEYCHAIN_SERVICE:-ailisp-harness-market-data}" \
       -w 2>/dev/null)"; then
     MARKET_DATA_API_KEY="$key"
     export MARKET_DATA_API_KEY

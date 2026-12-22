@@ -3,9 +3,9 @@
 ;;; Versioned UI-neutral control protocol
 
 (defconstant +control-protocol-version+ 1
-  "Current version of the Lisp Harness control protocol.")
+  "Current version of the AILisp Harness control protocol.")
 
-(defconstant +control-message-tag+ :lisp-harness-control
+(defconstant +control-message-tag+ :ailisp-harness-control
   "Wire tag identifying a control protocol envelope.")
 
 (defconstant +control-max-wire-depth+ 32)
@@ -126,7 +126,7 @@ structures, and oversized values are rejected."
   "Validate REQUEST structurally and return it, signaling INVALID-CONTROL-REQUEST."
   (unless (%control-envelope-p request)
     (error 'invalid-control-request
-           :reason "Control request must be a :LISP-HARNESS-CONTROL property list."))
+           :reason "Control request must be a :AILISP-HARNESS-CONTROL property list."))
   (let ((version (getf request :version))
         (id (getf request :id))
         (method (getf request :method))
@@ -153,7 +153,7 @@ structures, and oversized values are rejected."
   "Validate RESPONSE structurally and return it."
   (unless (%control-envelope-p response)
     (error 'invalid-control-message
-           :reason "Control response must be a :LISP-HARNESS-CONTROL property list."))
+           :reason "Control response must be a :AILISP-HARNESS-CONTROL property list."))
   (let ((version (getf response :version))
         (id (getf response :id))
         (ok (getf response :ok)))

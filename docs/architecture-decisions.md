@@ -777,7 +777,7 @@ trace state that callers can mutate without corrupting stored sessions.
 **Decision:**
 
 - Encode sessions as a versioned S-expression
-  `(:lisp-harness-session :version 1 :id ... :metadata ... :messages ... :steps ...)`
+  `(:ailisp-harness-session :version 1 :id ... :metadata ... :messages ... :steps ...)`
   using explicit tagged forms for messages, tool calls, token usage, completion
   requests/responses, tool parameters/definitions, model/tool steps, and
   serialized condition metadata.
@@ -978,11 +978,11 @@ configuration untouched.
 
 **Decision:**
 
-- Provide `emacs/lisp-harness.el` as a standalone project-local package loaded
-  explicitly by users. It defines `lisp-harness-mode` derived from
+- Provide `emacs/ailisp-harness.el` as a standalone project-local package loaded
+  explicitly by users. It defines `ailisp-harness-mode` derived from
   `special-mode` with read-only buffers, `g` refresh, and `q` quit bindings.
-- Abstract evaluation through `lisp-harness--eval`, which uses
-  `lisp-harness-eval-function` when set, else `sly-eval` when available, else
+- Abstract evaluation through `ailisp-harness--eval`, which uses
+  `ailisp-harness-eval-function` when set, else `sly-eval` when available, else
   `slime-eval`, else signals `user-error`. Commands build quoted Lisp forms
   calling `ailh.control:render-*` and display formatted results in
   fixed named buffers; empty interactive prompts pass NIL to select first
@@ -1142,7 +1142,7 @@ for deterministic replay.
   `genN.sexp` generations plus an append-only `journal.sexp` of checksummed
   records tied to a base generation.
 - Use storage format version 2 for `<session-generation>` values
-  (`:lisp-harness-session :version 2 ...`) with deterministic canonical
+  (`:ailisp-harness-session :version 2 ...`) with deterministic canonical
   S-expression printing and FNV-1a 64 checksums; allow checksum omission only
   where explicitly requested.
 - Write new generations via a temporary file plus atomic rename and fsync on
@@ -1953,7 +1953,7 @@ no transport for headless clients. ACP/Web/SDK compatibility is deferred, so the
 protocol must be stable and client-neutral without coupling to one UI.
 
 **Decision:** Define protocol version 1 using tagged S-expression envelopes
-(`:lisp-harness-control t`) with request id, bearer token, method keyword, and
+(`:ailisp-harness-control t`) with request id, bearer token, method keyword, and
 safe bounded wire params; success/error responses carry structured error
 code/message/details. Decoding disables reader evaluation, reads in the keyword
 package, validates recursively, and rejects trailing forms/unsafe symbols.
@@ -2020,7 +2020,7 @@ version/auth/params and maps conditions to structured error codes.
 snapshot/events/approval UI. Existing users and tests still rely on legacy
 inspection forms.
 
-**Decision:** Add `lisp-harness-protocol-transport-function`; when set, Emacs
+**Decision:** Add `ailisp-harness-protocol-transport-function`; when set, Emacs
 commands send protocol request plists and validate `:ok`/`:error` responses.
 When nil, the default bridge evaluates `ailh.control:control-default-call`
 through SLY/SLIME or the existing injected evaluator. Existing kernel/plugins/
@@ -2029,8 +2029,8 @@ sessions/session/agents/agent-trace commands consume protocol
 preserve the legacy render-form forms as a compatibility adapter. New commands
 provide snapshot display with cursor, cursor-follow events buffer without
 duplicate events, approval buffer (`a`/`d`/`g`/`q`) in
-`lisp-harness-approval-mode`, and prompt-based approvals using
-`lisp-harness-read-approval-function`. ERT tests inject both evaluator and
+`ailisp-harness-approval-mode`, and prompt-based approvals using
+`ailisp-harness-read-approval-function`. ERT tests inject both evaluator and
 protocol transports.
 
 **Consequences:**
@@ -2378,7 +2378,7 @@ control host behavior and risk coupling.
 governor, runtime assembly, and providers package:
 
 - Add `<cli-json-renderer>` to render every control event as one versioned
-  `lisp-harness.run.event` v1 envelope (`schema`, `version`, `type`,
+  `ailisp-harness.run.event` v1 envelope (`schema`, `version`, `type`,
   `sequence`, `run_id`, snake_case `data`). Errors become `cli.error`
   envelopes with matching exit codes; `run -` reads bounded stdin and
   `--session-id` aliases `--session`. Envelope schema is documented in
@@ -3829,12 +3829,12 @@ backends and the execution ledger compatible.
 
 **Status:** Accepted (module naming refactor)
 
-**Context:** `ailh-agent` already held the core agent loop while
-`lisp-harness-agent-runtime` held definitions/instances/runs/manager/recovery,
-overlapping with both `agent` and the top-level `ailh-runtime`.
-`lisp-harness/execution-protocol` had grown to include profiles, event/service
+**Context:** `ailh-agent` already held the core agent loop while the legacy
+`agent-runtime` module held definitions/instances/runs/manager/recovery,
+overlapping with both `agent` and the top-level `ailh-runtime`. The legacy
+`execution-protocol` module had grown to include profiles, event/service
 models, ledger, isolation plans, container/remote adapters, and execution
-service, while `lisp-harness/execution` was actually a higher-level set of
+service, while the legacy `execution` module was actually a higher-level set of
 terminal/run_code/browser/worktree adapters. The names obscured dependency
 direction.
 
@@ -3874,9 +3874,8 @@ direction.
 
 **Status:** Accepted (naming standardization; prefix updated by ADR-0095)
 
-**Context:** The implementation previously used slash ASDF names such as
-`lisp-harness/execution-core` and packages with hyphenated segments such as
-`lisp-harness.execution-core`, while RFC-0001/0004/0005/0006/0010 and
+**Context:** The implementation previously used slash-subsystem ASDF names and
+packages with hyphenated segments, while RFC-0001/0004/0005/0006/0010 and
 RFC-0011/0014/0015/0018 describe hyphenated multi-system ASDF definitions and
 dot-separated package hierarchies such as `ailh.<domain>.<subdomain>`. Slash
 system names and hyphenated package segments were inconsistent with ASDF
@@ -3914,51 +3913,45 @@ organization less clear.
 
 ## ADR-0095: Adopt `ailh` as the canonical system and package prefix
 
-**Status:** Accepted (naming standardization)
+**Status:** Accepted (naming standardization; CLI and non-CLI identifiers later
+updated by ADR-0096/ADR-0097)
 
 **Context:** ADR-0094 established hyphenated per-component ASDF systems and
-dot-separated package hierarchies, but repeated the product's long name in
-every system (`lisp-harness-<component>`) and package (`lisp-harness.*`).
-Common Lisp ecosystem practice favors short, stable, unambiguous prefixes for
-ASDF systems and package nicknames; repeating the full product name makes
-dependencies noisy and harder to distinguish from product/CLI identifiers. The
-project's abbreviated identity is `ailh` (AILisp Harness).
+dot-separated package hierarchies, but repeated the product's long prefix in
+every system and package. Common Lisp ecosystem practice favors short, stable,
+unambiguous prefixes for ASDF systems and package nicknames; repeating the full
+product name makes dependencies noisy and harder to distinguish from
+product/CLI identifiers. The project's abbreviated identity is `ailh` (AILisp
+Harness).
 
 **Decision:**
 
-- Rename the primary kernel system `lisp-harness` → `ailh`, the test system
-  `lisp-harness-tests` → `ailh-tests`, and every component system
-  `lisp-harness-<component>` → `ailh-<component>`, along with matching root
+- Rename the primary kernel system to `ailh`, the test system to `ailh-tests`,
+  and every component system to `ailh-<component>`, along with matching root
   `.asd` files. `ailh.asd` retains the sibling-definition loader.
-- Rename packages `lisp-harness.*` → `ailh.*`, preserving the dot hierarchy
-  and one-package-per-system mapping (for example `ailh.kernel`,
+- Rename packages to `ailh.*`, preserving the dot hierarchy and
+  one-package-per-system mapping (for example `ailh.kernel`,
   `ailh.event.registry`, `ailh.execution.core`, `ailh.agent.lifecycle`,
   `ailh.llm.providers`, and `ailh.plugin.example`). Script/helper packages use
   dot-separated `ailh.*` names: `ailh.benchmark`, `ailh.docs.check`,
   `ailh.live.acceptance`, `ailh.market.mcp.health`, and `ailh.tests.mock`.
-- Rename FiveAM suite keywords `:lisp-harness*` → `:ailh*`, package context
-  keys, and plugin manifest `:system`/factory strings.
+- Rename FiveAM suite keywords to `:ailh*`, package context keys, and plugin
+  manifest `:system`/factory strings.
 - Apply a hard switch without ASDF alias systems or package nicknames: update
   systems, dependencies, scripts, tests, manifests, and active documentation,
   and extend the architecture convention test to reject legacy
-  `lisp-harness*` system/package names and verify each system has a matching
-  `.asd` filename.
-- Preserve identifiers that are not system/package names: Emacs package
-  `emacs/lisp-harness.el` and `lisp-harness-*` commands/mode, config directories
-  (`~/.lisp-harness`, `.lisp-harness`), session/control wire tags
-  (`:lisp-harness-session`, `:lisp-harness-session-fixture`,
-  `:lisp-harness-control`), JSON/transcript and OTLP schema names
-  (`lisp-harness.run.event`, `lisp-harness.session.*`), MCP/LSP/ACP/SDK
-  client/server names, OTLP service/scope names, User-Agent, telemetry fallback
-  session id, `lisp-harness-runtime-info`, and RFC design documents under
-  `docs/rfcs/`. The CLI wrapper and release artifact names were subsequently
-  renamed to `ailisp-harness` by ADR-0096.
+  system/package names and verify each system has a matching `.asd` filename.
+- Non-system/package identifiers were left unchanged at this step and were
+  standardized to `ailisp-harness` by ADR-0097: Emacs package/commands, config
+  directories, session/control wire tags, JSON/transcript/OTLP schemas and
+  names, MCP/LSP/ACP/SDK and OTLP names, User-Agent, telemetry fallback session
+  id, runtime helper symbols, and RFC design documents.
 
 **Consequences:**
 
 - System and package names are shorter and uniform; every `ailh-*` system is
   defined in its own `ailh-*.asd` file and maps to one package under `ailh.*`.
-- External callers using `lisp-harness*` system/package names must migrate to
+- External callers using legacy long-form system/package names must migrate to
   the `ailh` names. Runtime/CLI/Emacs/session-format compatibility is
   unaffected.
 - Historical release notes and RFC design documents may mention the previous
@@ -3967,33 +3960,76 @@ project's abbreviated identity is `ailh` (AILisp Harness).
 
 ## ADR-0096: Rename the CLI command and wrapper to `ailisp-harness`
 
-**Status:** Accepted (CLI naming standardization)
+**Status:** Accepted (CLI naming standardization; non-CLI identifiers later
+updated by ADR-0097)
 
-**Context:** Documentation now uses the product name AILisp Harness, while the
-command-line interface and wrapper script still used `lisp-harness`. Keeping
-the old command name in scripts and guides made the user-facing brand and
-executable name inconsistent.
+**Context:** Documentation uses the product name AILisp Harness, while the
+command-line interface and wrapper script still used the previous
+product-like command name. Keeping the legacy command name in scripts and
+guides made the user-facing brand and executable name inconsistent.
 
 **Decision:**
 
-- Rename the CLI wrapper `scripts/lisp-harness` → `scripts/ailisp-harness` and
-  update all build, test, coverage, live-acceptance, and release scripts to call
-  the new path.
+- Rename the CLI wrapper script to `scripts/ailisp-harness` and update all
+  build, test, coverage, live-acceptance, and release scripts to call the new
+  path.
 - Change the CLI usage/help header, command examples in help, version output,
   error prefixes, and control-socket notice to `ailisp-harness`.
 - Change the default built executable path to `build/ailisp-harness` and release
   archive/manifest names to `ailisp-harness-*`; update `check-release.sh` and
   CLI tests accordingly.
-- Apply a hard switch with no `lisp-harness` wrapper alias. Preserve non-CLI
-  identifiers: Emacs package/functions (`emacs/lisp-harness.el`,
-  `lisp-harness-*`), config directories (`~/.lisp-harness`, `.lisp-harness`),
-  session/control/JSON/transcript/OTLP wire tags and schemas, HTTP User-Agent,
-  protocol client/server names, and `ailh` ASDF/package names.
+- Apply a hard switch with no legacy wrapper alias. Non-CLI identifiers were
+  left unchanged at this step and were standardized to `ailisp-harness` by
+  ADR-0097.
 
 **Consequences:**
 
 - Users invoke `./scripts/ailisp-harness ...` or `ailisp-harness ...`, and
   version/help/error output matches the AILisp Harness brand.
-- External scripts and documentation using `lisp-harness` as a command name
-  must migrate; existing session/config data and Emacs integration continue to
-  work unchanged.
+- External scripts and documentation using the legacy command name must
+  migrate; existing session/config data and Emacs integration continue to work
+  unchanged.
+
+## ADR-0097: Standardize non-CLI identifiers and source documentation naming
+
+**Status:** Accepted (naming standardization)
+
+**Context:** After the CLI rename (ADR-0096), remaining references to the old
+name survived in non-CLI identifiers: Emacs package/files/commands, config
+directories and workspace paths, session/control/JSON/transcript/OTLP wire
+identifiers, HTTP User-Agent, protocol client/server names, runtime helper
+symbols, temporary path prefixes, documentation paths, and RFC filenames. Source
+docstrings, Emacs UI text, protocol `title` fields, plugin metadata, and test
+fixtures also still used the short product name.
+
+**Decision:**
+
+- Standardize the product name written in source docstrings, Emacs UI copy,
+  protocol `title` fields, plugin descriptions, benchmark comments, and test
+  fixtures on `AILisp Harness`.
+- Rename non-CLI identifiers from the previous `lisp-harness` form to
+  `ailisp-harness`, including:
+  - Emacs interface files `emacs/ailisp-harness.el`/`emacs/ailisp-harness-test.el`,
+    feature/group/mode/command/buffer names;
+  - config/worktree/skill/plugin directories (`~/.ailisp-harness`,
+    `~/.config/ailisp-harness`, `.ailisp-harness`, `.ailisp-harness/worktrees`)
+    and temporary path prefixes;
+  - session/control wire tags (`:ailisp-harness-session`,
+    `:ailisp-harness-session-log`, `:ailisp-harness-session-fixture`,
+    `:ailisp-harness-control`), JSON/transcript/OTLP schema and scope names,
+    HTTP User-Agent, MCP/LSP/ACP/SDK names, and telemetry fallback session id;
+  - kernel symbols `+ailisp-harness-version+`, `+ailisp-harness-release+`,
+    `ailisp-harness-version-string`, and `ailisp-harness-runtime-info`;
+  - documentation paths, links, and RFC-0001 filenames under `docs/rfcs/`.
+- Update all source, tests, fixtures, Emacs ERT tests, scripts, and documents in
+  the same change. Retain legacy names only in architecture tests that assert
+  their absence and in historical decision/release notes describing earlier
+  renames.
+
+**Consequences:**
+
+- Source documentation, Emacs integration, protocol/data formats, runtime
+  helpers, paths, and tests consistently use `AILisp Harness`/`ailisp-harness`.
+- External users with old config directories, session fixtures, Emacs
+  configuration, or wire payloads must migrate to the new identifiers; the
+  change is a hard switch with no aliases.

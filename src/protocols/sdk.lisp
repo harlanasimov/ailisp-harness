@@ -45,10 +45,10 @@
            (cons "transport" "stdio-jsonrpc")
            (cons "serverInfo"
                  (make-json-object
-                  (list (cons "name" "lisp-harness")
-                        (cons "title" "Lisp Harness")
-                        (cons "version" +lisp-harness-version+)
-                        (cons "release" +lisp-harness-release+))))
+                  (list (cons "name" "ailisp-harness")
+                        (cons "title" "AILisp Harness")
+                        (cons "version" +ailisp-harness-version+)
+                        (cons "release" +ailisp-harness-release+))))
            (cons "capabilities"
                  (make-json-object
                   (list (cons "controlProtocolVersion" +control-protocol-version+)

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$(pwd)"
 version="$(tr -d '[:space:]' < VERSION)"
-release="$(sed -n 's/.*+lisp-harness-release+ "\([^"]*\)".*/\1/p' src/kernel/version.lisp | head -n 1)"
+release="$(sed -n 's/.*+ailisp-harness-release+ "\([^"]*\)".*/\1/p' src/kernel/version.lisp | head -n 1)"
 release="${release:-M24}"
 output_dir="${1:-$root/build/release}"
 mkdir -p "$output_dir"

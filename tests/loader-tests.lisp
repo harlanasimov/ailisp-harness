@@ -7,7 +7,7 @@
 
 (defun call-with-temp-descriptor-file (content function)
   (let ((path (merge-pathnames
-               (format nil "lisp-harness-test-~A.sexp" (gensym))
+               (format nil "ailisp-harness-test-~A.sexp" (gensym))
                (uiop:temporary-directory))))
     (unwind-protect
          (progn
@@ -118,7 +118,7 @@
 (test load-plugin-system-wraps-asdf-errors
   (let* ((descriptor (make-plugin-descriptor
                       :id :missing
-                      :system "lisp-harness-definitely-missing-system"
+                      :system "ailisp-harness-definitely-missing-system"
                       :factory "CL:IDENTITY"))
          (catalog (make-plugin-catalog :descriptors (list descriptor))))
     (handler-case
@@ -127,7 +127,7 @@
           (fail "Expected PLUGIN-LOAD-ERROR to be signaled."))
       (plugin-load-error (condition)
         (is (eq :missing (plugin-load-error-plugin-id condition)))
-        (is (string= "lisp-harness-definitely-missing-system"
+        (is (string= "ailisp-harness-definitely-missing-system"
                      (plugin-load-error-system condition)))
         (is (typep (plugin-load-error-cause condition) 'error))))))
 

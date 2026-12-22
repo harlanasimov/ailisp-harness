@@ -7,7 +7,7 @@
          (config (getf diagnostics :config))
          (issues (getf diagnostics :issues))
          (config-error (and (listp config) (getf config :error))))
-    (list :runtime (append (lisp-harness-runtime-info)
+    (list :runtime (append (ailisp-harness-runtime-info)
                            (list :protocol-version +control-protocol-version+))
           :ok (and (null issues) (null config-error))
           :capabilities (control-host-capabilities host)

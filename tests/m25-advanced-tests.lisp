@@ -101,7 +101,7 @@
         (is (eq :shell (run-code-config-default-language run-code-default)))
         (is (not (null (run-code-config-language run-code-default :shell))))
         (is (worktree-config-enabled-p worktree-default))
-        (is (string= ".lisp-harness/worktrees"
+        (is (string= ".ailisp-harness/worktrees"
                      (worktree-config-directory worktree-default)))
         (signals invalid-execution-config
           (make-terminal-config :max-sessions 0))
@@ -344,7 +344,7 @@
                (is (search "exit_code: 3" output))
                (is (search "oops" output)))
              (is (null (uiop:directory-files
-                        workspace ".lisp-harness-run-code-*")))
+                        workspace ".ailisp-harness-run-code-*")))
              (signals tool-outcome-unknown
                (m20-call runtime context :run_code
                          '(:language "missing" :code "x")))
@@ -391,7 +391,7 @@
                  (m20-call custom-runtime custom-context :run_code
                            '(:code "sleep 2" :timeout 0.2)))
                (is (null (uiop:directory-files
-                          workspace ".lisp-harness-run-code-*"))))
+                          workspace ".ailisp-harness-run-code-*"))))
           (ignore-errors (runtime-close custom-runtime))))
       (let ((disabled-context (make-context))
             (disabled-runtime nil)
@@ -628,7 +628,7 @@
                    (setf runtime
                          (m253-make-runtime context workspace
                                             :worktrees
-                                            '(:directory ".lisp-harness/worktrees"
+                                            '(:directory ".ailisp-harness/worktrees"
                                               :max-worktrees 2)))))
              (let ((listed (m253-json (m20-call runtime context :worktree_list nil))))
                (is (null (m253-json-list-get listed "worktrees"))))
@@ -641,7 +641,7 @@
                                         '(:name "feature"))))
                     (path (m253-get created "path")))
                (is (equal "feature" (m253-get created "name")))
-               (is (search ".lisp-harness/worktrees/feature" path))
+               (is (search ".ailisp-harness/worktrees/feature" path))
                (is (probe-file (merge-pathnames ".git" (uiop:ensure-directory-pathname path))))
                (is (not (m253-true-p (m253-get created "active_p"))))
                (signals tool-outcome-unknown
@@ -720,7 +720,7 @@
         #+sbcl
         (progn
           (sb-posix:symlink (namestring outside)
-                            (namestring (merge-pathnames ".lisp-harness" escape-workspace)))
+                            (namestring (merge-pathnames ".ailisp-harness" escape-workspace)))
           (signals worktree-error
             (make-worktree-manager
              :workspace-root escape-workspace

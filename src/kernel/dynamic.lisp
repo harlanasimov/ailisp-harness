@@ -38,7 +38,7 @@ nothing and re-signal the plugin's condition."
           (append (%kernel-start-order kernel) (list plugin)))
     plugin))
 
-(defun %plugin-runtime-compatible-p (plugin &optional (runtime-version +lisp-harness-version+))
+(defun %plugin-runtime-compatible-p (plugin &optional (runtime-version +ailisp-harness-version+))
   (let ((min-version (plugin-runtime-min-version plugin))
         (max-version (plugin-runtime-max-version plugin)))
     (and (or (null min-version)
@@ -51,10 +51,10 @@ nothing and re-signal the plugin's condition."
     (error 'plugin-compatibility-error
            :plugin-id (plugin-id plugin)
            :reason (format nil "Runtime ~A is outside plugin ~S compatibility bounds."
-                           +lisp-harness-version+ (plugin-id plugin))
+                           +ailisp-harness-version+ (plugin-id plugin))
            :required-version (or (plugin-runtime-min-version plugin)
                                  (plugin-runtime-max-version plugin))
-           :actual-version +lisp-harness-version+))
+           :actual-version +ailisp-harness-version+))
   plugin)
 
 (defun kernel-resolve-plugin (kernel plugin-or-id &key (run-resolver t))
@@ -81,7 +81,7 @@ invoked."
             :plugin-id (plugin-id plugin)
             :version (plugin-version plugin)
             :status (plugin-status plugin)
-            :runtime-version +lisp-harness-version+
+            :runtime-version +ailisp-harness-version+
             :runtime-compatible-p t
             :manifest-version (plugin-manifest-version plugin)
             :dependencies (copy-list (plugin-depends-on plugin))

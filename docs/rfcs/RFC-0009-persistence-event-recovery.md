@@ -2245,7 +2245,7 @@ When Live Programming activates a new version, it does not change the Definition
 Recommended:
 
 ```text
-lisp-harness-persistence/
+ailisp-harness-persistence/
     package.lisp
     persistence.lisp
 
@@ -2313,15 +2313,15 @@ lisp-harness-persistence/
 Recommended split of ASDF Systems:
 
 ```text
-lisp-harness-persistence
-lisp-harness-persistence-postgres
-lisp-harness-event-store
-lisp-harness-event-bus-bridge
-lisp-harness-checkpoint
-lisp-harness-definition-store
-lisp-harness-recovery
-lisp-harness-artifacts
-lisp-harness-persistence-tests
+ailisp-harness-persistence
+ailisp-harness-persistence-postgres
+ailisp-harness-event-store
+ailisp-harness-event-bus-bridge
+ailisp-harness-checkpoint
+ailisp-harness-definition-store
+ailisp-harness-recovery
+ailisp-harness-artifacts
+ailisp-harness-persistence-tests
 ```
 
 The core Persistence Protocol should not depend on PostgreSQL implementation details.

@@ -71,15 +71,15 @@
            (mapcar #'encode-session-event
                    (session-log-events (session-generation-log generation))))))
     (if checksum-p
-        (append (list :lisp-harness-session)
+        (append (list :ailisp-harness-session)
                 payload
                 (list :checksum (%session-checksum payload)))
-        (append (list :lisp-harness-session) payload))))
+        (append (list :ailisp-harness-session) payload))))
 
 (defun decode-session-generation (form)
   "Decode and validate a version-2 <SESSION-GENERATION> datum."
   (handler-case
-      (let ((plist (%require-tag form :lisp-harness-session "session generation")))
+      (let ((plist (%require-tag form :ailisp-harness-session "session generation")))
         (unless (eql (getf plist :version) +session-storage-format-version+)
           (%invalid-data
            (format nil "Expected session storage version ~D, got ~S."
@@ -241,7 +241,7 @@ tool steps so derived messages and trace match the snapshot."
 ;;; Adjacent migrations
 
 (defun %session-form-version (form)
-  (let ((plist (%require-tag form :lisp-harness-session "session data")))
+  (let ((plist (%require-tag form :ailisp-harness-session "session data")))
     (let ((version (getf plist :version)))
       (unless (and (integerp version) (plusp version))
         (error 'invalid-session-migration
@@ -268,7 +268,7 @@ unsupported version jumps signal UNSUPPORTED-SESSION-VERSION."
        (cond
          ((= version +session-storage-format-version+)
           (let* ((generation (decode-session-generation form))
-                 (plist (%require-tag form :lisp-harness-session "session data"))
+                 (plist (%require-tag form :ailisp-harness-session "session data"))
                  (checksum-p (%plist-has-key-p plist :checksum)))
             (encode-session-generation generation :checksum-p checksum-p)))
          (t

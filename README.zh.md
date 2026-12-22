@@ -56,7 +56,7 @@ sbcl --noinform --non-interactive \
 
 ```lisp
 (:id "local"
- :session-directory "/tmp/lisp-harness-sessions/"
+ :session-directory "/tmp/ailisp-harness-sessions/"
  :providers
  ((:kind :deepseek
    :id :deepseek
@@ -120,14 +120,14 @@ export DEEPSEEK_API_KEY="sk-..."
 从无密钥模板开始，将 `:COMMAND` 指向你安装的 MCP 服务器或本地包装脚本：
 
 ```sh
-cp profiles/market-mcp.sexp.example ~/.config/lisp-harness/market-mcp.sexp
+cp profiles/market-mcp.sexp.example ~/.config/ailisp-harness/market-mcp.sexp
 # Edit /path/to/... placeholders and :COMMAND; never put secrets in the profile.
 
-./scripts/check-market-mcp.sh --profile ~/.config/lisp-harness/market-mcp.sexp
+./scripts/check-market-mcp.sh --profile ~/.config/ailisp-harness/market-mcp.sexp
 
 # Optional one-shot read-only tool probe through the guarded tool pipeline:
 ./scripts/check-market-mcp.sh \
-  --profile ~/.config/lisp-harness/market-mcp.sexp \
+  --profile ~/.config/ailisp-harness/market-mcp.sexp \
   --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
 ```
 
@@ -159,7 +159,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 
 ### 5. Emacs 与协议接口
 
-- Emacs 接口：`emacs/lisp-harness.el` 提供协议驱动的内省和审批缓冲区；参见 [用户指南](docs/user-guide.md)。
+- Emacs 接口：`emacs/ailisp-harness.el` 提供协议驱动的内省和审批缓冲区；参见 [用户指南](docs/user-guide.md)。
 - 控制服务：`serve`（stdio 控制）、`serve socket`、`serve acp`、`serve sdk`；需要时通过 `remote ...` 经回环连接。
 - 细节与限制：[架构](docs/architecture.md)、[配置](docs/configuration.md) 和 [可观测性](docs/observability.md)。
 
@@ -183,7 +183,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ## 项目结构
 
 ```text
-lisp-harness/
+ailisp-harness/
 ├── src/                 # Common Lisp ASDF systems (kernel through CLI/runtime)
 ├── tests/               # FiveAM suites and deterministic fixtures/mock servers
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs

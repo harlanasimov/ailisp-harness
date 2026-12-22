@@ -51,7 +51,7 @@
       (is (eq :unauthorized (getf (getf wrong :error) :code))))
     (let ((unsupported (m16-dispatch host :ping nil :version 99))
           (unknown (m16-dispatch host :does-not-exist nil))
-          (invalid (control-host-dispatch host '(:lisp-harness-control t :version 1))))
+          (invalid (control-host-dispatch host '(:ailisp-harness-control t :version 1))))
       (is (eq :unsupported-version (getf (getf unsupported :error) :code)))
       (is (eq :unknown-method (getf (getf unknown :error) :code)))
       (is (eq :invalid-request (getf (getf invalid :error) :code))))

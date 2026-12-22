@@ -2,8 +2,8 @@
   (:use #:cl)
   (:import-from #:ailh.kernel
                 #:harness-error
-                #:+lisp-harness-version+
-                #:+lisp-harness-release+)
+                #:+ailisp-harness-version+
+                #:+ailisp-harness-release+)
   (:import-from #:ailh.services
                 #:ensure-application-service
                 #:application-service-host

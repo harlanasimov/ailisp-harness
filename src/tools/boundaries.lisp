@@ -356,7 +356,7 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
 
 (defun %unique-process-temp-path (prefix)
   (loop for attempt from 0 below 1000
-        for name = (format nil "lisp-harness-tool-~A-~D-~D.tmp"
+        for name = (format nil "ailisp-harness-tool-~A-~D-~D.tmp"
                            prefix (platform-universal-time) (random 1000000000))
         for path = (merge-pathnames name (uiop:temporary-directory))
         unless (probe-file path)

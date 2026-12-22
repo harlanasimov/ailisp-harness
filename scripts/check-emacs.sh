@@ -9,7 +9,7 @@ fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-cp emacs/lisp-harness.el emacs/lisp-harness-test.el "$tmp/"
+cp emacs/ailisp-harness.el emacs/ailisp-harness-test.el "$tmp/"
 
 EMACS_TEST_DIR="$tmp" emacs --batch -Q --eval '
 (progn
@@ -17,7 +17,7 @@ EMACS_TEST_DIR="$tmp" emacs --batch -Q --eval '
   (setq byte-compile-error-on-warn t)
   (let ((dir (getenv "EMACS_TEST_DIR")))
     (add-to-list (quote load-path) dir)
-    (byte-compile-file (expand-file-name "lisp-harness.el" dir))
-    (byte-compile-file (expand-file-name "lisp-harness-test.el" dir))
-    (load (expand-file-name "lisp-harness-test.el" dir))
+    (byte-compile-file (expand-file-name "ailisp-harness.el" dir))
+    (byte-compile-file (expand-file-name "ailisp-harness-test.el" dir))
+    (load (expand-file-name "ailisp-harness-test.el" dir))
     (ert-run-tests-batch-and-exit)))'

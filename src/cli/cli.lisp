@@ -73,7 +73,7 @@ Options:
   --auth-token TOKEN   Local control token (or LISP_HARNESS_CONTROL_TOKEN).
   --session ID         Session id for run/chat (default generated).
   --session-id ID      Alias for --session.
-  --json               Emit versioned NDJSON run events (schema lisp-harness.run.event v1).
+  --json               Emit versioned NDJSON run events (schema ailisp-harness.run.event v1).
   --compact            Compact the session context before the first prompt.
   --attach FILE        Repeatable bounded text file attachment (max 4 files, 64 KiB each, 128 KiB total).
   --image FILE         Repeatable bounded image attachment (PNG/JPEG/GIF/WebP).
@@ -149,7 +149,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
       (when (getf options :version)
         (%print-text output
                      (format nil "ailisp-harness ~A (control protocol v1, release ~A)"
-                             +cli-version+ +lisp-harness-release+))
+                             +cli-version+ +ailisp-harness-release+))
         (return-from %dispatch-cli-command +exit-ok+))
       (%usage-error "No command specified. Use `help` for usage."))
     (let ((command (first positional)))
@@ -160,7 +160,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         ((or (string= command "version") (string= command "--version"))
          (%print-text output
                       (format nil "ailisp-harness ~A (control protocol v1, release ~A)"
-                              +cli-version+ +lisp-harness-release+))
+                              +cli-version+ +ailisp-harness-release+))
          +exit-ok+)
         ((string= command "serve")
          (let ((profile (%resolve-cli-profile context options)))

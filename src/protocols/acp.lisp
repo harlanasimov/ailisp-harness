@@ -159,7 +159,7 @@
         ((json-array-p servers)
          (when (plusp (length (json-array-items servers)))
            (error 'json-rpc-invalid-params
-                  :message (format nil "~A ACP mcpServers are not supported; configure MCP servers in the Lisp Harness profile." context))))
+                  :message (format nil "~A ACP mcpServers are not supported; configure MCP servers in the AILisp Harness profile." context))))
         (t
          (error 'json-rpc-invalid-params
                 :message (format nil "~A \"mcpServers\" must be a JSON array." context)))))))
@@ -523,9 +523,9 @@
    "authMethods" (make-json-array nil)
    "agentInfo"
    (%acp-json-object
-    "name" "lisp-harness"
-    "title" "Lisp Harness"
-    "version" +lisp-harness-version+)))
+    "name" "ailisp-harness"
+    "title" "AILisp Harness"
+    "version" +ailisp-harness-version+)))
 
 (defun %acp-handle-request (server message)
   (let ((method (json-rpc-message-method message))

@@ -489,9 +489,9 @@ Session Mode：
 建议提供独立开发 Package：
 
 ```lisp
-(defpackage #:lisp-harness-user
+(defpackage #:ailisp-harness-user
   (:use #:cl)
-  (:import-from #:lisp-harness
+  (:import-from #:ailisp-harness
                 #:find-runtime
                 #:list-runtimes
                 #:run-agent
@@ -590,15 +590,15 @@ ASDF 是主要 System Loader。
 推荐：
 
 ```text
-lisp-harness.asd
-lisp-harness-core.asd
-lisp-harness-runtime.asd
-lisp-harness-agents.asd
-lisp-harness-tools.asd
-lisp-harness-memory.asd
-lisp-harness-dsl.asd
-lisp-harness-persistence.asd
-lisp-harness-development.asd
+ailisp-harness.asd
+ailisp-harness-core.asd
+ailisp-harness-runtime.asd
+ailisp-harness-agents.asd
+ailisp-harness-tools.asd
+ailisp-harness-memory.asd
+ailisp-harness-dsl.asd
+ailisp-harness-persistence.asd
+ailisp-harness-development.asd
 ```
 
 通过 ASDF 管理：
@@ -723,19 +723,19 @@ Build Features
 推荐 Package 命名：
 
 ```text
-lisp-harness
-lisp-harness.core
-lisp-harness.runtime
-lisp-harness.agents
-lisp-harness.tools
-lisp-harness.memory
-lisp-harness.persistence
-lisp-harness.execution
-lisp-harness.dsl
-lisp-harness.development
+ailisp-harness
+ailisp-harness.core
+ailisp-harness.runtime
+ailisp-harness.agents
+ailisp-harness.tools
+ailisp-harness.memory
+ailisp-harness.persistence
+ailisp-harness.execution
+ailisp-harness.dsl
+ailisp-harness.development
 
-lisp-harness.plugins.<plugin-name>
-lisp-harness.user.<session-id>
+ailisp-harness.plugins.<plugin-name>
+ailisp-harness.user.<session-id>
 ```
 
 ### 9.2 Package Ownership
@@ -768,9 +768,9 @@ Definition DSL 应使用明确 Package Namespace。
 推荐：
 
 ```lisp
-(lisp-harness.dsl:define-agent ...)
-(lisp-harness.dsl:define-tool ...)
-(lisp-harness.dsl:define-workflow ...)
+(ailisp-harness.dsl:define-agent ...)
+(ailisp-harness.dsl:define-tool ...)
+(ailisp-harness.dsl:define-workflow ...)
 ```
 
 不同 Plugin 不应使用未经限定的公共 Macro 名称。
@@ -1675,7 +1675,7 @@ REPL 应提供：
 建议：
 
 ```text
-lisp-harness-development/
+ailisp-harness-development/
     package.lisp
 
     image/
@@ -1745,15 +1745,15 @@ lisp-harness-development/
 建议 ASDF Systems：
 
 ```text
-lisp-harness-development
-lisp-harness-image
-lisp-harness-repl
-lisp-harness-code-loader
-lisp-harness-live-update
-lisp-harness-class-migration
-lisp-harness-resource-manager
-lisp-harness-remote-admin
-lisp-harness-development-tests
+ailisp-harness-development
+ailisp-harness-image
+ailisp-harness-repl
+ailisp-harness-code-loader
+ailisp-harness-live-update
+ailisp-harness-class-migration
+ailisp-harness-resource-manager
+ailisp-harness-remote-admin
+ailisp-harness-development-tests
 ```
 
 ---

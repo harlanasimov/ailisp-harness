@@ -242,7 +242,7 @@
            (broken
              (list :id "missing-command"
                    :transport :stdio
-                   :command "/nonexistent/lisp-harness-market-mcp"
+                   :command "/nonexistent/ailisp-harness-market-mcp"
                    :arguments nil
                    :environment (list (cons :lang "C"))
                    :working-directory (namestring directory)

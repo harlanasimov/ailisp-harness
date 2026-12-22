@@ -154,7 +154,7 @@ M6 added skills, workflows, and subagents in `ailh-orchestration`:
   subagent tool/turn budgets, provider failures, and task orchestration.
 
 M7 added Emacs-native inspection in `ailh-control` and
-`emacs/lisp-harness.el`:
+`emacs/ailisp-harness.el`:
 
 - explicit `<control-plane>` registries for kernels, agents, and session stores
   with duplicate/unknown/invalid-id conditions and an optional default plane
@@ -164,7 +164,7 @@ M7 added Emacs-native inspection in `ailh-control` and
   `session-data`, `agents-data`, `agent-trace-data`) and formatted render strings
   (`render-kernel`, `render-plugins`, `render-sessions`, `render-session`,
   `render-agents`, `render-agent-trace`);
-- project-local Emacs Lisp `emacs/lisp-harness.el` with `lisp-harness-mode`
+- project-local Emacs Lisp `emacs/ailisp-harness.el` with `ailisp-harness-mode`
   read-only buffers, refresh/quit bindings, SLY/SLIME/injected-evaluator
   transport, and inspection commands;
 - Lisp `:ailh.control` FiveAM tests plus Emacs ERT tests and
@@ -515,7 +515,7 @@ M22 added headless automation, session lifecycle UX, context/model visibility,
 and bounded text attachments:
 
 - versioned NDJSON renderer (`<cli-json-renderer>` and `src/cli/json.lisp`)
-  emitting `lisp-harness.run.event` v1 envelopes and `cli.error` events;
+  emitting `ailisp-harness.run.event` v1 envelopes and `cli.error` events;
 - session metadata update/export/fork/replay control methods, titles/lineage in
   summaries/detail, `src/session/export.lisp` transcript JSON/Markdown with
   event-log provenance, and `sessions` update/fork/export/replay/pick CLI plus
@@ -746,7 +746,7 @@ primary kernel system (`ailh.kernel`) and tests (`ailh.tests`).
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager (schema-backed server/authorization config, tools/resources/prompts/subscriptions/elicitation/sampling/roots/OAuth authorization), LSP Content-Length client/manager (schema-backed server config, document sync/format/rename/code-action tools), shared transport process/framing and JSON conversion wrappers |
 | `ailh-plugin-example` | `plugins/example/` | Example plugin |
 | `ailh-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, runtime, agent, session, context, orchestration, control, CLI, and example plugin |
-| `emacs/lisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
+| `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed/legacy Emacs inspection, snapshot/events/approval buffers (separate, not an ASDF system) |
 | `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh.cli:cli-main` |
 | `scripts/*` (M18) | `scripts/` | Benchmark, coverage gate, reproducible archive/executable builders, release smoke checks, and `check.sh` orchestration |
 
@@ -1134,8 +1134,8 @@ Load order inside `ailh-integrations` is serial:
     pipeline handlers, workspace-root read/write path checks, approval-gated
     apply operations, diagnostics.
 
-The Emacs Lisp interface lives outside ASDF in `emacs/lisp-harness.el` with
-tests in `emacs/lisp-harness-test.el`.
+The Emacs Lisp interface lives outside ASDF in `emacs/ailisp-harness.el` with
+tests in `emacs/ailisp-harness-test.el`.
 
 ## Packages
 
@@ -2496,7 +2496,7 @@ runtime and does not alter the agent loop or provider protocol.
 
 - `+session-storage-format-version+` is 2. `encode-session-generation` and
   `decode-session-generation` serialize `<session-generation>` values as
-  `(:lisp-harness-session :version 2 :id ... :metadata ... :generation ...
+  `(:ailisp-harness-session :version 2 :id ... :metadata ... :generation ...
   :events (...) [:checksum "..."])`; checksums use deterministic canonical
   printing and FNV-1a 64 over the payload.
 - `migrate-session-data` performs adjacent migrations: version 1 snapshots are
@@ -3638,7 +3638,7 @@ the sequential `<workflow>` API and M23 product tools.
 inspection functions, and adds a versioned, UI-neutral protocol on top of
 `protocol.lisp` and `host.lisp`.
 
-- Envelopes are property lists tagged `:lisp-harness-control t` with a version
+- Envelopes are property lists tagged `:ailisp-harness-control t` with a version
   (`+control-protocol-version+` = 1), request id, optional local bearer token,
   method keyword, and safe wire params; responses carry `:ok t` + `:result` or
   `:ok nil` + `:error` (`:code`, `:message`, `:details`). Allowed wire data is
@@ -3724,23 +3724,23 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
 
 ### Protocol-backed Emacs adapter
 
-`emacs/lisp-harness.el` now supports both modes:
+`emacs/ailisp-harness.el` now supports both modes:
 
-- When `lisp-harness-protocol-transport-function` is set (tests/custom clients),
+- When `ailisp-harness-protocol-transport-function` is set (tests/custom clients),
   requests are sent as protocol plists and responses checked for `:ok`/`:error`;
   when nil, the default bridge evaluates
   `ailh.control:control-default-call` through SLY/SLIME or an injected
-  `lisp-harness-eval-function`. The legacy inspection commands
-  (`lisp-harness-kernel/plugins/sessions/session/agents/agent-trace`) consume
+  `ailisp-harness-eval-function`. The legacy inspection commands
+  (`ailisp-harness-kernel/plugins/sessions/session/agents/agent-trace`) consume
   protocol `:inspect/*`/`:session/*` methods when a transport is configured and
   otherwise preserve the original render-form compatibility path.
-- New `lisp-harness-snapshot` displays protocol snapshots and stores its cursor;
-  `lisp-harness-events`/`lisp-harness-follow-events` append cursor-followed
-  events without duplicates; `lisp-harness-approvals` renders pending approvals
-  in `lisp-harness-approval-mode` (`a` approve, `d` deny, `g` refresh, `q`
-  quit); `lisp-harness-prompt-pending-approvals` prompts via
-  `lisp-harness-read-approval-function` (default `y-or-n-p`) and sends
-  `:approval/decide` decisions; `lisp-harness-prompt` sends `:agent/prompt`.
+- New `ailisp-harness-snapshot` displays protocol snapshots and stores its cursor;
+  `ailisp-harness-events`/`ailisp-harness-follow-events` append cursor-followed
+  events without duplicates; `ailisp-harness-approvals` renders pending approvals
+  in `ailisp-harness-approval-mode` (`a` approve, `d` deny, `g` refresh, `q`
+  quit); `ailisp-harness-prompt-pending-approvals` prompts via
+  `ailisp-harness-read-approval-function` (default `y-or-n-p`) and sends
+  `:approval/decide` decisions; `ailisp-harness-prompt` sends `:agent/prompt`.
 - ERT tests cover injected protocol snapshot/events/cursor reconnect, protocol
   inspection commands, approval buffer/prompt decisions, and legacy form
   compatibility without a live SLY/SLIME server.
@@ -4044,8 +4044,8 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
 
 ### Runtime metadata and error-code reference
 
-`ailh.kernel` exposes `+lisp-harness-version+`/`+lisp-harness-release+`,
-`lisp-harness-version-string`, and `lisp-harness-runtime-info` (implementation,
+`ailh.kernel` exposes `+ailisp-harness-version+`/`+ailisp-harness-release+`,
+`ailisp-harness-version-string`, and `ailisp-harness-runtime-info` (implementation,
 implementation version, version, release). The CLI version output includes the
 release suffix, and `VERSION` at the repository root records `0.1.0`.
 
@@ -4292,7 +4292,7 @@ and terminal users without adding a second runtime:
 
 - **NDJSON renderer:** `<cli-json-renderer>` subclasses the event renderer and
   emits one versioned envelope per control event
-  (`{"schema":"lisp-harness.run.event","version":1,"type":...,
+  (`{"schema":"ailisp-harness.run.event","version":1,"type":...,
   "sequence":...,"run_id":...,"data":...}`). `cli-json-value` normalizes Lisp
   plists/keywords/t as snake_case objects/strings/booleans; errors become
   `cli.error` envelopes and preserve exit codes. `run -` reads bounded stdin;
@@ -4300,7 +4300,7 @@ and terminal users without adding a second runtime:
   `docs/json-events.md`.
 - **Session lifecycle:** `session-handle-update-metadata` merges metadata/title
   and rematerializes while preserving events; `session-handle-export-data`
-  (`lisp-harness.session.transcript` v1) and
+  (`ailisp-harness.session.transcript` v1) and
   `session-handle-export-markdown` preserve event-log provenance and support
   cut sequences. Control host adds `:session/update`, `:session/fork`,
   `:session/export`, `:session/replay`, `:agent/context`, and `:agent/compact`
@@ -4349,7 +4349,7 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   `tool-execution-context-agent` → `agent-event-log`, so parent and subagent
   tools write to their own durable logs.
 - **Layered skills:** `make-runtime` builds ordered layers from
-  `~/.lisp-harness/skills` (user, priority 10), `<workspace-directory>/skills`
+  `~/.ailisp-harness/skills` (user, priority 10), `<workspace-directory>/skills`
   (workspace, 25), `<workspace-root>/skills` (project, 30), and configured
   `:skill-directories` (profile, 40+). Existing directories are canonicalized
   and passed to `<skill-catalog>`; lazy `skill`, `skills list/reload`,
@@ -4432,7 +4432,7 @@ the `ailh-management` system plus runtime config/CLI seams:
   Unknown bundle names fail validation; disabling orchestration skips skill
   registry installation and context injection safely.
 - **Plugin store:** `<plugin-store>` uses a primary directory (default
-  `~/.lisp-harness/plugins/`, profile `:plugin-directory`, or CLI
+  `~/.ailisp-harness/plugins/`, profile `:plugin-directory`, or CLI
   `--plugin-dir`) plus extra discovery directories (`:plugin-directories`).
   `plugin-install` copies a source directory containing `plugin.sexp`
   transactionally (temp directory + replacement, optional `:force`),
@@ -4623,7 +4623,7 @@ kernel changes:
   actions, emit JSON results, and return no raw graphics payloads.
 - **Worktree manager (`src/execution-adapters/worktree.lisp`):**
   `<worktree-config>` validates enabled flag, safe workspace-relative directory
-  (default `.lisp-harness/worktrees`), max worktrees (default 8), and git
+  (default `.ailisp-harness/worktrees`), max worktrees (default 8), and git
   executable discovery. `<worktree-manager>` canonicalizes workspace root,
   rejects `.`/`..`/absolute traversal and symlink escapes, runs real
   `git worktree add [--detach|-b branch]` and `git worktree remove --force`
@@ -4660,7 +4660,7 @@ approval.
 
 The `ailh-control` system provides a read-only control plane and
 inspection commands designed to be called from SLY/SLIME or any external
-evaluator. The Emacs Lisp package `emacs/lisp-harness.el` renders their results
+evaluator. The Emacs Lisp package `emacs/ailisp-harness.el` renders their results
 in read-only buffers.
 
 ### Control plane and registries
@@ -4708,13 +4708,13 @@ that SLY/SLIME can marshal as simple values:
 
 ### Emacs buffers and transport
 
-- `emacs/lisp-harness.el` evaluates Lisp control forms through `sly-eval`, then
-  `slime-eval`, or an injected `lisp-harness-eval-function` (used for tests and
+- `emacs/ailisp-harness.el` evaluates Lisp control forms through `sly-eval`, then
+  `slime-eval`, or an injected `ailisp-harness-eval-function` (used for tests and
   custom transports); with none available it signals a user error.
-- Commands `lisp-harness-kernel`, `lisp-harness-plugins`,
-  `lisp-harness-sessions`, `lisp-harness-session`,
-  `lisp-harness-agents`, and `lisp-harness-agent-trace` evaluate the matching
-  render command and display the string in a read-only `lisp-harness-mode`
+- Commands `ailisp-harness-kernel`, `ailisp-harness-plugins`,
+  `ailisp-harness-sessions`, `ailisp-harness-session`,
+  `ailisp-harness-agents`, and `ailisp-harness-agent-trace` evaluate the matching
+  render command and display the string in a read-only `ailisp-harness-mode`
   buffer (derived from `special-mode`). Session/agent prompts accept an empty
   string to select the first entry.
 - `g` refreshes the buffer by re-evaluating its form, `q` quits the window, and
