@@ -21,10 +21,19 @@
                 #:tool-registry-register
                 #:make-tool-definition
                 #:make-tool-parameter
+                #:tool-definition-id
                 #:<tool-call>
                 #:tool-call-name
                 #:tool-registry-definitions
                 #:tool-registry-scope
+                #:tool-registry-find
+                #:tool-registry-ids
+                #:tool-execution-context-agent
+                #:tool-execution-context-context
+                #:tool-execution-context-cancellation-token
+                #:make-tool-permission
+                #:tool-executor-register
+                #:tool-executor-register-permission
                 #:execute-tool-call)
   (:import-from #:lisp-harness.llm
                 #:<message>
@@ -48,6 +57,8 @@
                 #:agent-conversation
                 #:conversation-append-message
                 #:agent-event-log
+                #:agent-provider-id
+                #:agent-model
                 #:make-system-message
                 #:make-message-event
                 #:make-instruction-event
@@ -313,6 +324,51 @@
    #:job-manager-run-due-jobs
    #:job-tool-definitions
    #:job-tool-handlers
+   ;; M23 productization
+   #:+orchestration-runtime-context-key+
+   #:context-orchestration-runtime
+   #:install-orchestration-runtime
+   #:<orchestration-runtime>
+   #:make-orchestration-runtime
+   #:orchestration-runtime-skill-catalog
+   #:orchestration-runtime-workflow-registry
+   #:orchestration-runtime-subagent-manager
+   #:orchestration-runtime-tool-registry
+   #:orchestration-runtime-tool-executor
+   #:orchestration-runtime-workflow-agent-factory
+   #:orchestration-runtime-report
+   #:orchestration-reload-skill-catalog
+   #:orchestration-inject-skill-catalog
+   #:orchestration-register-job
+   #:orchestration-run-due-jobs
+   #:orchestration-session-state
+   #:orchestration-session-job-manager
+   #:orchestration-session-task-store
+   #:orchestration-tool-definitions
+   #:orchestration-tool-ids
+   #:orchestration-tool-id-p
+   #:orchestration-register-tools
+   #:project-jobs
+   #:project-subagents
+   #:project-orchestration-state
+   #:load-workflow-file
+   #:discover-workflow-files
+   #:load-workflow-registry
+   #:run-orchestration-workflow
+   #:resume-orchestration-workflow
+   #:orchestration-workflow-result-summary
+   #:orchestration-worker-spec
+   #:orchestration-runtime-subagent-list
+   #:orchestration-cancel-subagent
+   #:orchestration-interrupt-subagent
+   #:orchestration-wait-subagent
+   #:orchestration-send-subagent-message
+   #:orchestration-skill-text
+   #:orchestration-register-workflow
+   #:product-planning-tool-definitions
+   #:product-goal-tool-definitions
+   #:product-subagent-tool-definitions
+   #:product-workflow-tool-definitions
    ;; M15 managed subagents
    #:<subagent-provider>
    #:<local-subagent-provider>

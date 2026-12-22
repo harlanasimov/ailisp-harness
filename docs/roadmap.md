@@ -1031,8 +1031,8 @@ optional or ecosystem-facing and does not block ordinary use.
 ```text
 M19
 ├──> M20 ──> M21 ──> M22 ──> M25
-│              └────> M23 (also depends on M20)
-└──> M24 (can run in parallel after M19)
+│              └────> M23 (complete)
+└──> M24 (next, can run in parallel after M19)
 ```
 
 | Milestone | Priority | Depends on | Primary outcome |
@@ -1041,7 +1041,7 @@ M19
 | M20 — Core built-in tools and guarded execution | P0 | M19, M11 | Filesystem, shell/process, web, and ask-user tools work under permissions/sandbox |
 | M21 — Interactive CLI/TUI streams, cancellation, approvals | P0 | M19, M20 | Streaming terminal chat with tool progress, cancel, approval prompts, slash commands |
 | M22 — Headless automation, sessions, and context visibility (complete) | P0/P1 | M19, M21 | JSON run events, session resume/fork/export, usage/compaction visibility, model UX |
-| M23 — Orchestration productization | P1 | M19, M20, M21 | Skills, plan/todo/goal, tasks, jobs, subagents/teams, workflows exposed to users |
+| M23 — Orchestration productization (complete) | P1 | M19, M20, M21 | Skills, plan/todo/goal, tasks, jobs, subagents/teams, workflows exposed to users |
 | M24 — Plugin/profile management and distribution UX | P1 | M14, M19 | Layered profiles/bundles/patches, local plugin management, shipped default bundles |
 | M25 — External protocols, attachments, advanced execution | P2 | M21, M22 | ACP/SDK adapters, multimodal attachments, persistent terminal/PTC/browser, advanced LSP/MCP |
 
@@ -1375,7 +1375,7 @@ warnings, 4836 FiveAM checks (4834 passed, 2 opt-in live-provider skips, 0
 failures), 6 Emacs ERT tests, CLI smoke checks, benchmark gate, coverage gate,
 and reproducible release/executable smoke checks.
 
-### M23 — Orchestration productization (P1, next)
+### M23 — Orchestration productization (complete, P1)
 
 Type: Capability/UX. Depends on M19, M20, and M21. Priority: P1.
 
@@ -1409,7 +1409,54 @@ update a plan/task DAG, spawn and wait for a bounded subagent, run a due job,
 and resume a durable workflow; all actions are visible in projections/events and
 replay deterministically; orchestration remains behind explicit tools/policies.
 
-### M24 — Plugin/profile management, bundles/patches, and distribution UX (P1)
+M23 delivered:
+
+- **M23.1 Layered skills + lazy loading:** runtime builds ordered skill layers
+  (user `~/.lisp-harness/skills`, workspace, project, profile
+  `:skill-directories`), injects a durable skill-catalog instruction into
+  agent sessions only when skills exist, registers the lazy `skill` tool and
+  `skills list/reload` CLI plus `/skill` slash commands, and invalidates/reloads
+  catalog visibility without restarting the runtime.
+- **M23.2 Planning, goals, tasks, and jobs:** `src/orchestration/product.lisp`
+  registers `todo_write`, `plan_enter`, `exit_plan_mode`,
+  `goal_get/set/continue/complete/cancel`, `task_create/update/query`, and
+  `job_list/status/run/run_due` over durable session extension events; runtime
+  job templates (`runtime-register-job`) are synced into per-session job
+  managers; CLI/slash projections (`orchestration`, `/plan`, `/todos`,
+  `/goal`, `/tasks`, `/jobs`) render the same durable state.
+- **M23.3 Bounded subagents:** `subagent_spawn/fork/list/status/wait/message/
+  cancel/interrupt` tools reuse the delegated agent/tool/sandbox pipeline,
+  enforce runtime `:subagent-max-active`/`:subagent-max-depth`, support optional
+  file-backed child session storage (`:subagent-session-directory`), append
+  parent-visible `:subagent` events, and expose `/subagents` list/cancel/
+  interrupt plus control methods.
+- **M23.4 Workflow productization:** safe `workflows/<id>/workflow.sexp`
+  descriptors load from workspace/user/`:workflow-directories` (later
+  directories override earlier) with sequential steps, skill injection,
+  structured outputs, and durable run/step events; `workflow_list/status/run/
+  resume` tools, `workflows list/run/resume/status` CLI, `/workflow`, and
+  control methods share `run-orchestration-workflow`/
+  `resume-orchestration-workflow`; cancellation after a step and durable resume
+  replay deterministically.
+- **M23.5 Visibility and tests:** control host adds `:orchestration` to session
+  projections/detail, adds orchestration report to snapshot/capabilities/
+  methods, emits `:orchestration.updated` NDJSON/control events, and TUI status
+  renders plan/goal/todos/tasks/jobs/workflows/subagents. New FiveAM suite
+  `:lisp-harness.orchestration.m23` (238 checks) covers the acceptance flow and
+  durable replay end to end.
+
+M23 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 5074 FiveAM checks (5072 passed, 2 opt-in live-provider skips, 0
+failures), 6 Emacs ERT tests, CLI smoke checks, benchmark gate, coverage gate,
+and reproducible release/executable smoke checks. Known M23 limits: orchestration
+tools are medium risk without approval prompts (underlying fs/shell tools keep
+their own approvals/sandbox); workflows are sequential and descriptor files
+cannot encode Lisp output parsers; job schedules are caller-ticked in memory;
+goals/plan mode are advisory; subagent child sessions default to memory unless
+configured; team collaboration is parent-child/task-DAG based without a separate
+agent chat bus.
+
+### M24 — Plugin/profile management, bundles/patches, and distribution UX (next, P1)
 
 Type: Ecosystem/operations. Depends on M14 and M19. Priority: P1.
 

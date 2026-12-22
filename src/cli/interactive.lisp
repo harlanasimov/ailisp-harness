@@ -79,7 +79,8 @@
 
 (defmethod cli-ui-write-line ((renderer <cli-event-renderer>) text &key kind)
   (when (or (cli-renderer-status-p renderer)
-            (member kind '(:approval :question :error :cancel :cancelled)
+            (member kind '(:approval :question :error :cancel :cancelled
+                           :orchestration)
                     :test #'eq))
     (%ui-write-line (cli-renderer-error-output renderer) text)))
 
@@ -233,7 +234,8 @@
 (defun cli-tui-status-string (tui)
   (let* ((fields (cli-tui-status-fields tui))
          (parts '()))
-    (dolist (key '(:session :model :permission-mode :approval-policy :tool :tokens))
+    (dolist (key '(:session :model :permission-mode :approval-policy :tool :tokens
+                   :plan :goal :todos :tasks :jobs :subagents :workflows))
       (when (getf fields key)
         (push (format nil "~A=~A"
                       (string-downcase (symbol-name key))
@@ -561,6 +563,40 @@
                              (getf data :tokens-after)
                              (getf data :reason))
                      :kind :compact))
+      (:orchestration.updated
+       (let* ((state (getf data :state))
+              (todos (getf state :todos))
+              (tasks (getf state :tasks))
+              (jobs (getf state :jobs))
+              (workflows (getf state :workflow-runs))
+              (subagents (getf state :subagents))
+              (plan (getf state :plan-mode))
+              (goal (getf state :goal))
+              (open-subagents
+                (count-if-not (lambda (entry)
+                                (member (getf entry :status)
+                                        '(:settled :error :cancelled)
+                                        :test #'eq))
+                              subagents)))
+         (when (typep renderer '<cli-tui>)
+           (cli-tui-set-status-field renderer :todos (length todos))
+           (cli-tui-set-status-field renderer :tasks (length tasks))
+           (cli-tui-set-status-field renderer :jobs (length jobs))
+           (cli-tui-set-status-field renderer :subagents open-subagents)
+           (cli-tui-set-status-field renderer :workflows (length workflows))
+           (cli-tui-set-status-field renderer :plan
+                                     (if (and plan (getf plan :enabled-p)) "on" "off"))
+           (cli-tui-set-status-field renderer :goal
+                                     (and goal (string-downcase
+                                                (symbol-name (getf goal :status))))))
+         (%status-line
+          renderer
+          (format nil "[orchestration] todos=~D tasks=~D jobs=~D workflows=~D subagents=~D plan=~A goal=~A"
+                  (length todos) (length tasks) (length jobs)
+                  (length workflows) (length subagents)
+                  (if (and plan (getf plan :enabled-p)) "on" "off")
+                  (if goal (string-downcase (symbol-name (getf goal :status))) "-"))
+          :kind :orchestration)))
       (t nil)))
   event)
 

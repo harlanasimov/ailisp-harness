@@ -139,6 +139,10 @@
   :in :lisp-harness
   :description "M22 headless NDJSON, session lifecycle UX, context/model visibility, and attachments tests.")
 
+(def-suite :lisp-harness.orchestration.m23
+  :in :lisp-harness.orchestration
+  :description "M23 orchestration productization tools, CLI, control projections, and TUI visibility tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

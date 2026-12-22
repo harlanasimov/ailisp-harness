@@ -6,6 +6,8 @@
   '(:workspace-root :workspace-directory :additional-roots
     :sandbox-mode :approval-policy :allow-network-p
     :mcp-servers :lsp-servers :skill-directories
+    :workflow-directories :subagent-max-active :subagent-max-depth
+    :subagent-session-directory
     :enabled-tools :disabled-tools :web
     :instruction-files :instruction-max-file-bytes :instruction-max-total-bytes
     :context)
@@ -306,6 +308,14 @@
                 :reader runtime-config-lsp-servers)
    (skill-directories :initarg :skill-directories :initform nil
                       :reader runtime-config-skill-directories)
+   (workflow-directories :initarg :workflow-directories :initform nil
+                         :reader runtime-config-workflow-directories)
+   (subagent-max-active :initarg :subagent-max-active :initform 4
+                        :reader runtime-config-subagent-max-active)
+   (subagent-max-depth :initarg :subagent-max-depth :initform 2
+                       :reader runtime-config-subagent-max-depth)
+   (subagent-session-directory :initarg :subagent-session-directory :initform nil
+                               :reader runtime-config-subagent-session-directory)
    (enabled-tools :initarg :enabled-tools :initform nil
                   :reader runtime-config-enabled-tools)
    (disabled-tools :initarg :disabled-tools :initform nil
@@ -370,6 +380,10 @@
                                  (mcp-servers '())
                                  (lsp-servers '())
                                  (skill-directories '())
+                                 (workflow-directories '())
+                                 (subagent-max-active 4)
+                                 (subagent-max-depth 2)
+                                 subagent-session-directory
                                  (enabled-tools nil)
                                  (disabled-tools nil)
                                  web
@@ -423,6 +437,17 @@
                        "LSP server"))
          (skill-dirs (%runtime-normalize-directory-list
                       skill-directories base ":SKILL-DIRECTORIES"))
+         (workflow-dirs (%runtime-normalize-directory-list
+                         workflow-directories base ":WORKFLOW-DIRECTORIES"))
+         (subagent-max-active
+           (%runtime-integer-option subagent-max-active
+                                    ":SUBAGENT-MAX-ACTIVE" :minimum 1))
+         (subagent-max-depth
+           (%runtime-integer-option subagent-max-depth
+                                    ":SUBAGENT-MAX-DEPTH" :minimum 0))
+         (subagent-session-directory
+           (when subagent-session-directory
+             (%runtime-resolve-pathname subagent-session-directory base :directory t)))
          (enabled (%runtime-normalize-tool-names enabled-tools ":ENABLED-TOOLS"))
          (disabled (%runtime-normalize-tool-names disabled-tools ":DISABLED-TOOLS"))
          (web-config (%runtime-normalize-web-config web))
@@ -484,6 +509,10 @@
                    :mcp-servers mcp-configs
                    :lsp-servers lsp-configs
                    :skill-directories skill-dirs
+                   :workflow-directories workflow-dirs
+                   :subagent-max-active subagent-max-active
+                   :subagent-max-depth subagent-max-depth
+                   :subagent-session-directory subagent-session-directory
                    :enabled-tools enabled
                    :disabled-tools disabled
                    :web web-config
@@ -553,6 +582,11 @@
                 :mcp-servers (%runtime-value plist :mcp-servers '())
                 :lsp-servers (%runtime-value plist :lsp-servers '())
                 :skill-directories (%runtime-value plist :skill-directories '())
+                :workflow-directories (%runtime-value plist :workflow-directories '())
+                :subagent-max-active (%runtime-value plist :subagent-max-active 4)
+                :subagent-max-depth (%runtime-value plist :subagent-max-depth 2)
+                :subagent-session-directory
+                (%runtime-value plist :subagent-session-directory nil)
                 :enabled-tools (%runtime-value plist :enabled-tools nil)
                 :disabled-tools (%runtime-value plist :disabled-tools nil)
                 :web (%runtime-value plist :web nil))))
@@ -593,6 +627,10 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
            :mcp-servers (copy-list (runtime-config-mcp-servers config))
            :lsp-servers (copy-list (runtime-config-lsp-servers config))
            :skill-directories (copy-list (runtime-config-skill-directories config))
+           :workflow-directories (copy-list (runtime-config-workflow-directories config))
+           :subagent-max-active (runtime-config-subagent-max-active config)
+           :subagent-max-depth (runtime-config-subagent-max-depth config)
+           :subagent-session-directory (runtime-config-subagent-session-directory config)
            :enabled-tools (copy-list (runtime-config-enabled-tools config))
            :disabled-tools (copy-list (runtime-config-disabled-tools config))
            :web (runtime-config-web config)
@@ -630,6 +668,14 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
    :disabled-tools (copy-list (runtime-config-disabled-tools config))
    :web (web-config-effective-plist (runtime-config-web config))
    :skill-directories (mapcar #'namestring (runtime-config-skill-directories config))
+   :workflow-directories
+   (mapcar #'namestring (runtime-config-workflow-directories config))
+   :orchestration
+   (list :subagent-max-active (runtime-config-subagent-max-active config)
+         :subagent-max-depth (runtime-config-subagent-max-depth config)
+         :subagent-session-directory
+         (and (runtime-config-subagent-session-directory config)
+              (namestring (runtime-config-subagent-session-directory config))))
    :context (list
              :context-window (runtime-config-context-window config)
              :output-reserve (runtime-config-output-reserve config)
@@ -714,6 +760,14 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
           :description "Auto-started LSP servers and navigation tool installation.")
     (list :key :skill-directories :type "list of directory paths"
           :description "Directories containing skill.sexp descriptors.")
+    (list :key :workflow-directories :type "list of directory paths"
+          :description "Directories containing workflow.sexp descriptor subdirectories.")
+    (list :key :subagent-max-active :type "positive integer" :default 4
+          :description "Maximum concurrently active managed subagents.")
+    (list :key :subagent-max-depth :type "non-negative integer" :default 2
+          :description "Maximum managed subagent nesting depth.")
+    (list :key :subagent-session-directory :type "directory path or NIL" :default nil
+          :description "Durable session backend directory for managed subagent child sessions.")
     (list :key :enabled-tools :type "list of tool names"
           :description "When non-nil, only these tools remain registered.")
     (list :key :disabled-tools :type "list of tool names"

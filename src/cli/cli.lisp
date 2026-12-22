@@ -54,6 +54,12 @@ Usage:
   lisp-harness [--profile FILE] [--session-dir DIR] sessions delete ID
   lisp-harness [--profile FILE] context [SESSION-ID] [--with-prompt] [--with-instructions]
   lisp-harness [--profile FILE] model [PROVIDER-ID]
+  lisp-harness [--profile FILE] orchestration [SESSION-ID]
+  lisp-harness [--profile FILE] skills [list|reload]
+  lisp-harness [--profile FILE] workflows list
+  lisp-harness [--profile FILE] workflows run WORKFLOW-ID [--input TEXT] [--session ID]
+  lisp-harness [--profile FILE] workflows resume WORKFLOW-ID RUN-ID --session ID
+  lisp-harness [--profile FILE] workflows status SESSION-ID [RUN-ID]
   lisp-harness [--profile FILE] config dump
   lisp-harness [--profile FILE] schema dump
   lisp-harness [--profile FILE] diagnostics [report]
@@ -96,6 +102,8 @@ Options:
   --output FILE        Write exported transcript to FILE instead of stdout.
   --with-prompt        Include assembled prompt text in context output.
   --with-instructions  Include workspace instruction content in context output.
+  --input TEXT         Input text for `workflows run`.
+  --run-id ID          Workflow run id for `workflows status`/resume.
   --endpoint URL       OTLP/HTTP log endpoint for export otlp.
   --header K=V         Repeatable OTLP HTTP header.
   --max-records N      Maximum OTLP log records per export request.
@@ -180,7 +188,8 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                 "--max-turns" "--request-id" "--endpoint"
                                 "--header" "--max-records" "--permission-mode"
                                 "--approval-policy" "--add-dir" "--attach"
-                                "--title" "--format" "--cut-sequence" "--output")
+                                "--title" "--format" "--cut-sequence" "--output"
+                                "--input" "--run-id")
                           :test #'string=)
                   (unless rest
                     (%usage-error (format nil "Option ~A requires a value." arg)))
@@ -225,6 +234,10 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                       ((string= arg "--cut-sequence")
                        (setf (getf options :cut-sequence)
                              (%parse-nonnegative-int value "--cut-sequence")))
+                      ((string= arg "--input")
+                       (setf (getf options :input) value))
+                      ((string= arg "--run-id")
+                       (setf (getf options :run-id) value))
                       (t
                        (setf (getf options
                                    (intern (string-upcase (subseq arg 2)) :keyword))
@@ -975,6 +988,126 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                           (otlp-export-session-handle exporter handle)))
         (session-handle-close handle)))))
 
+(defun %cli-write-json-or-text (value formatter)
+  (if *cli-json-mode-p*
+      (%cli-json-write *cli-output* (cli-json-value value))
+      (%print-text *cli-output* (funcall formatter value))))
+
+(defun %cli-format-workflow-result (result)
+  (with-output-to-string (stream)
+    (format stream "Workflow ~A run ~A status=~A steps=~D~@[ condition=~A~]~%"
+            (getf result :workflow-id) (getf result :run-id)
+            (getf result :status) (length (getf result :steps))
+            (getf result :condition-text))
+    (when (getf result :session-id)
+      (format stream "Session: ~A~%" (getf result :session-id)))
+    (dolist (step (getf result :steps))
+      (format stream "  - ~A [~A]~@[ output=~A~]~%"
+              (getf step :step-id) (getf step :status)
+              (let ((output (getf step :output-preview)))
+                (and output (plusp (length output)) output))))
+    (when (getf result :final-output-preview)
+      (format stream "Final: ~A~%" (getf result :final-output-preview)))))
+
+(defun %handle-orchestration (profile positional)
+  (let* ((host (%cli-host profile))
+         (session-id (or (second positional) (getf *cli-options* :session)))
+         (result (control-host-orchestration host :session-id session-id)))
+    (%cli-write-json-or-text result #'cli-format-orchestration-state))
+  nil)
+
+(defun %handle-skills (profile positional)
+  (let* ((host (%cli-host profile))
+         (subcommand (or (second positional) "list")))
+    (cond
+      ((string= subcommand "list")
+       (%cli-write-json-or-text
+        (control-host-orchestration host)
+        (lambda (result)
+          (cli-format-orchestration-report (getf result :runtime)))))
+      ((string= subcommand "reload")
+       (let ((result (control-host-reload-skills host)))
+         (%cli-write-json-or-text
+          result
+          (lambda (value)
+            (format nil "Skill catalog reloaded: ~{~A~^, ~}"
+                    (or (getf (getf (getf value :runtime) :skills) :ids) '()))))))
+      (t (%usage-error "skills supports list or reload."))))
+  nil)
+
+(defun %handle-workflows (profile positional)
+  (let* ((host (%cli-host profile))
+         (subcommand (or (second positional) "list"))
+         (provider-id (or (%symbol-from-option (getf *cli-options* :provider-id))
+                          (headless-profile-provider-id profile)))
+         (model (or (getf *cli-options* :model)
+                    (headless-profile-model profile))))
+    (cond
+      ((string= subcommand "list")
+       (%cli-write-json-or-text
+        (getf (getf (control-host-orchestration host) :runtime) :workflows)
+        (lambda (workflows)
+          (let ((definitions (getf workflows :definitions)))
+            (if (null definitions)
+                "(no workflows)"
+                (with-output-to-string (stream)
+                  (dolist (workflow definitions)
+                    (format stream "~A (~D steps)~@[ — ~A~]~%"
+                            (getf workflow :id)
+                            (getf workflow :step-count)
+                            (getf workflow :description)))))))))
+      ((string= subcommand "run")
+       (let ((workflow-id (third positional)))
+         (unless workflow-id
+           (%usage-error "workflows run requires WORKFLOW-ID."))
+         (let ((result (control-host-run-workflow
+                        host workflow-id
+                        :input (or (getf *cli-options* :input) "")
+                        :session-id (getf *cli-options* :session)
+                        :provider-id provider-id
+                        :model model
+                        :run-id (getf *cli-options* :run-id))))
+           (%cli-write-json-or-text result #'%cli-format-workflow-result))))
+      ((string= subcommand "resume")
+       (let ((workflow-id (third positional))
+             (run-id (or (fourth positional) (getf *cli-options* :run-id)))
+             (session-id (getf *cli-options* :session)))
+         (unless (and workflow-id run-id)
+           (%usage-error "workflows resume requires WORKFLOW-ID and RUN-ID."))
+         (unless session-id
+           (%usage-error "workflows resume requires --session ID."))
+         (let ((result (control-host-resume-workflow
+                        host workflow-id run-id
+                        :session-id session-id
+                        :provider-id provider-id
+                        :model model)))
+           (%cli-write-json-or-text result #'%cli-format-workflow-result))))
+      ((string= subcommand "status")
+       (let* ((session-id (or (third positional) (getf *cli-options* :session)))
+              (run-id (or (fourth positional) (getf *cli-options* :run-id))))
+         (unless session-id
+           (%usage-error "workflows status requires SESSION-ID."))
+         (let* ((result (control-host-orchestration host :session-id session-id))
+                (runs (getf (getf result :state) :workflow-runs))
+                (selected (if run-id
+                              (remove-if-not
+                               (lambda (run) (equal run-id (getf run :run-id)))
+                               runs)
+                              runs)))
+           (%cli-write-json-or-text
+            selected
+            (lambda (items)
+              (if (null items)
+                  "(no workflow runs)"
+                  (with-output-to-string (stream)
+                    (dolist (run items)
+                      (format stream "~A/~A [~A] next-step=~A steps=~D~%"
+                              (getf run :workflow-id) (getf run :run-id)
+                              (getf run :status) (getf run :next-step-index)
+                              (length (getf run :step-results)))))))))))
+      (t (%usage-error "workflows supports list, run, resume, or status."))))
+  nil)
+
 (defun %handle-run (profile positional)
   (let* ((args (cdr positional))
          (prompt-text
@@ -1210,6 +1343,18 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         ((string= command "model")
          (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
            (%handle-model profile positional))
+         +exit-ok+)
+        ((string= command "orchestration")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-orchestration profile positional))
+         +exit-ok+)
+        ((string= command "skills")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-skills profile positional))
+         +exit-ok+)
+        ((string= command "workflows")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-workflows profile positional))
          +exit-ok+)
         ((string= command "run")
          (let ((profile (%resolve-cli-profile options *cli-profile-override*)))

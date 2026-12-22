@@ -31,6 +31,7 @@ around an LLM API.
 **M20 — Core built-in tools and guarded execution (complete)**
 **M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (complete)**
 **M22 — Headless automation, session lifecycle UX, and context visibility (complete)**
+**M23 — Orchestration productization: skills, planning, tasks, jobs, subagents, workflows (complete)**
 
 M1 delivers:
 
@@ -594,6 +595,50 @@ M22 delivers:
   streaming/stdin/errors, session id resume/replay, fork/export/update/picker,
   context/model visibility, reasoning-effort/config validation, control
   methods/agent context, and attachment bounds/completion/events.
+
+M23 delivers:
+
+- Runtime orchestration productization through `src/orchestration/product.lisp`:
+  `<orchestration-runtime>` and per-session `<orchestration-session-state>`
+  bind layered skill catalogs, workflow registries, task DAG stores, job
+  managers, and managed subagent managers to assembled runtime agents.
+- Model-facing orchestration tools registered by default and filterable via
+  `:enabled-tools`/`:disabled-tools`: `skill`; `todo_write`, `plan_enter`,
+  `exit_plan_mode`, `goal_get/set/continue/complete/cancel`;
+  `task_create/update/query`; `job_list/status/run/run_due`;
+  `subagent_spawn/fork/list/status/wait/message/cancel/interrupt`; and
+  `workflow_list/status/run/resume` (28 tools), all reusing the existing
+  tool pipeline, permissions, audit, and durable extension events.
+- Layered skill discovery from user (`~/.lisp-harness/skills`), workspace,
+  project, and profile `:skill-directories`; durable catalog prompt injection
+  per agent/session; lazy `skill` loading; and `skills list/reload` / `/skill`
+  reload without restarting the runtime.
+- Durable planning, goal, task DAG, and background job projections with
+  cross-session runtime job templates (`runtime-register-job`), `/plan`,
+  `/todos`, `/goal`, `/tasks`, `/jobs`, `/orchestration` slash commands, and
+  CLI `orchestration [SESSION-ID]` / `orchestration --json`.
+- Managed subagent tools with local/fork providers, capacity/depth bounds from
+  `:subagent-max-active`/`:subagent-max-depth`, optional file-backed child
+  session storage (`:subagent-session-directory`), parent-visible durable
+  `:subagent` extension projections, and `/subagents` cancel/interrupt.
+- Workflow descriptor loading from `workflows/<id>/workflow.sexp` plus
+  `:workflow-directories` (later directories override earlier), `workflows
+  list/run/resume/status` CLI, `/workflow`, model tools, structured outputs,
+  cancellation/resume, and durable replayable run/step events; programmatic
+  workflows keep Lisp output parsers via `runtime-register-workflow`.
+- Control-host M23 surfaces: session projection/detail include `:orchestration`;
+  snapshot includes the orchestration runtime report; capabilities advertise
+  `:orchestration`, `:skill-catalog`, `:tasks`, `:jobs`, `:subagents`,
+  `:workflows`, `:workflow-runs`; additive methods `:orchestration/get`,
+  `:orchestration/skills/reload`, `:orchestration/workflow/run`,
+  `:orchestration/workflow/resume`, `:orchestration/subagents`, and
+  `:orchestration/subagent/cancel`; tool completion emits
+  `:orchestration.updated` events with the session state; TUI status fields and
+  lines render plan/goal/todos/tasks/jobs/subagents/workflows.
+- New FiveAM suite `:lisp-harness.orchestration.m23` (238 checks) covering
+  skill layering/reload, planning/goals/tasks/jobs, task DAG CAS/readiness,
+  subagent spawn/fork/wait/cancel/depth bounds, workflow descriptors/CLI/
+  control/cancel/resume, NDJSON events, durable projections, and TUI rendering.
 
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
@@ -1514,6 +1559,20 @@ lisp-harness/
   `:allow-tools`/`:deny-tools`. MCP env/header values are not echoed by
   effective config dumps, but profiles can still contain non-secret literal
   environment/header values and plugin ASDF code remains trusted.
+- M23 orchestration tools are registered by default in `make-runtime` and can
+  be filtered with `:enabled-tools`/`:disabled-tools`; orchestration tools
+  report medium risk without approval prompts, while underlying filesystem/
+  shell actions keep their own permissions/sandbox/approval enforcement.
+  Workflow execution is sequential (no branching/parallel steps) and relies on
+  the runtime agent factory; `workflow.sexp` descriptors cannot encode custom
+  Lisp output parsers (use `runtime-register-workflow` for those). Background
+  job schedules are in-memory and ticked explicitly (`job_run_due` or caller),
+  goals/plan mode are advisory session state, and subagent child sessions use
+  the memory backend unless `:subagent-session-directory` is configured.
+  Workflow resume/cancel relies on durable workflow extension events; skill
+  catalog injection only occurs when the catalog is non-empty. Role/team
+  collaboration is limited to parent-child managed subagents plus the task DAG
+  and parent-visible subagent events; there is no separate multi-agent chat bus.
 - M22 headless NDJSON is line-oriented stdout output (streaming chunks only
   when streaming is enabled; `--json` is not a full bidirectional protocol);
   attachments are bounded UTF-8 text only (no images/binary/PDF, no markdown

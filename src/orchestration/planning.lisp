@@ -51,13 +51,12 @@
   "Return the model-facing :TODO_WRITE tool definition."
   (make-tool-definition
    :id :todo_write
-   :description "Replace the session todo list with validated items."
+   :description "Write session todos."
    :parameters
    (list (make-tool-parameter
           :name :items
           :type 'list
-          :required-p t
-          :description "List of todo plists with :content, optional :id and :status."))
+          :required-p t))
    :side-effect-p nil))
 
 (defun todo-tool-handler (target)
@@ -422,17 +421,17 @@ job after each run and leave it :REGISTERED for the next occurrence."
   (list
    (make-tool-definition
     :id :job_list
-    :description "List registered and settled background jobs."
+    :description "List jobs."
     :parameters nil
     :side-effect-p nil)
    (make-tool-definition
     :id :job_status
-    :description "Show background job status, output ring, and result/error."
+    :description "Job status."
     :parameters (list (make-tool-parameter :name :id :type 'string :required-p t))
     :side-effect-p nil)
    (make-tool-definition
     :id :job_run
-    :description "Run a registered background job to settlement."
+    :description "Run job."
     :parameters (list (make-tool-parameter :name :id :type 'string :required-p t))
     :side-effect-p t)))
 

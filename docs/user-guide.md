@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M22 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M23 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -13,7 +13,7 @@
 ./scripts/lisp-harness version
 ```
 
-输出示例：`lisp-harness 0.1.0 (control protocol v1, release M22)`。
+输出示例：`lisp-harness 0.1.0 (control protocol v1, release M23)`。
 
 ### 1.2 最小 profile
 
@@ -70,6 +70,13 @@ export DEEPSEEK_API_KEY="sk-..."
 ./scripts/lisp-harness --profile profile-deepseek.sexp run --attach notes.txt "分析 @notes.txt"
 ./scripts/lisp-harness --profile profile-deepseek.sexp context chat-1 --with-instructions
 ./scripts/lisp-harness --profile profile-deepseek.sexp model
+./scripts/lisp-harness --profile profile-deepseek.sexp orchestration chat-1
+./scripts/lisp-harness --profile profile-deepseek.sexp skills list
+./scripts/lisp-harness --profile profile-deepseek.sexp skills reload
+./scripts/lisp-harness --profile profile-deepseek.sexp workflows list
+./scripts/lisp-harness --profile profile-deepseek.sexp workflows run flow --input "AAPL" --session chat-1 --run-id r1
+./scripts/lisp-harness --profile profile-deepseek.sexp workflows resume flow r1 --session chat-1
+./scripts/lisp-harness --profile profile-deepseek.sexp workflows status chat-1 --run-id r1
 ```
 
 `chat` 中输入 `/quit`、`:quit`、`:exit` 或 `quit` 退出。OpenAI 兼容服务可用 `:kind :openai-compatible`，并设置 `:base-url`/`:endpoint`（默认凭据环境变量为 `OPENAI_API_KEY`）。
@@ -97,7 +104,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 内置工具（M20） | `read`/`write`/`edit`/`apply_patch`/`glob`/`grep` 文件系统工具、`bash` 一次性受控 shell、`web_fetch`/`web_search` 网页与搜索（域名/沙箱/重定向/大小限制、curl 回退与可注入 transport）、`ask_user_question` 控制 host 问答、`read_artifact` 大输出 artifact 读取；统一经过权限/审批/沙箱/审计/指标管线 |
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
-| 编排 | Skill 分层目录和懒加载、任务 DAG、todo/plan 模式/goal、后台 job/schedule、顺序 workflow、workflow 结构化输出/取消/审批/恢复、同步/持久化/fork subagent、managed subagent provider、团队消息和取消 |
+| 编排（M23 产品化） | Skill 分层目录和懒加载（runtime 默认注入 catalog、`/skill`/`skills` CLI 重载）、任务 DAG（`task_*` 工具 + CAS/依赖）、todo/plan 模式/goal、后台 job 模板与 `job_run_due`、顺序 workflow（`workflow.sexp` 文件/工具/CLI/取消恢复）、managed subagent（spawn/fork/wait/message/cancel/interrupt、容量/深度限制、持久化子会话）、持久化投影与 TUI/控制协议展示 |
 | 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、实时助手/工具/步骤事件桥、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、流式 CLI/TUI、交互式审批/问题、权限 preset、slash/human 命令、NDJSON `run --json`、会话标题/fork/导出/回放/选择器、context/model 可见性、`@file`/`--attach` 文本附件、完整 CLI 命令和导出码 |
 | Emacs | 只读检查 buffer、snapshot/events/approval buffer、审批提示、legacy SLY/SLIME 兼容命令、可注入 transport |
 | 外部集成 | MCP stdio/HTTP 客户端与管理器（工具/资源/指令/过滤/懒加载）、LSP stdio 导航工具（定义/引用/文档符号/工作区符号/诊断），统一走权限/审批/审计/spill 管线 |
@@ -125,6 +132,8 @@ export DEEPSEEK_API_KEY="sk-..."
 | `--cut-sequence N` | `sessions export`/`fork` 按事件序列截断 |
 | `--output FILE` | 将导出的 transcript 写入文件 |
 | `--with-prompt` / `--with-instructions` | `context` 输出包含完整 prompt 文本/工作区指令内容 |
+| `--input TEXT` | `workflows run` 的输入文本 |
+| `--run-id ID` | `workflows run/resume/status` 的持久化 run id |
 | `--metadata KEY=VALUE` | 会话元数据/过滤条件，可重复 |
 | `--limit N` | 限制查询/follow/search 结果数量 |
 | `--after N` | `follow` 的事件游标 |
@@ -173,6 +182,15 @@ lisp-harness --profile profile.sexp sessions query [--id ID] [--metadata k=v] [-
 lisp-harness --profile profile.sexp sessions projection ID [--with-messages] [--with-trace]
 lisp-harness --profile profile.sexp sessions search ID TEXT [--case-sensitive] [--limit N]
 lisp-harness --profile profile.sexp sessions delete ID
+
+# 编排（M23）
+lisp-harness --profile profile.sexp orchestration [SESSION-ID] [--json]
+lisp-harness --profile profile.sexp skills list [--json]
+lisp-harness --profile profile.sexp skills reload [--json]
+lisp-harness --profile profile.sexp workflows list [--json]
+lisp-harness --profile profile.sexp workflows run WORKFLOW-ID [--input TEXT] [--session ID] [--run-id ID] [--json]
+lisp-harness --profile profile.sexp workflows resume WORKFLOW-ID RUN-ID --session ID [--json]
+lisp-harness --profile profile.sexp workflows status SESSION-ID [RUN-ID] [--json]
 
 # 配置/诊断/上下文/模型
 lisp-harness --profile profile.sexp context [SESSION-ID] [--with-prompt] [--with-instructions]
@@ -237,6 +255,15 @@ lisp-harness --profile profile.sexp export otlp SESSION-ID \
   | `/context` | 查看估算 token、上下文压力、压缩状态、prompt sections 与指令来源 |
   | `/permissions` | 查看当前 sandbox/审批/网络/工作区/附加根目录 |
   | `/skills` | 列出 runtime 发现的 skills |
+  | `/skill [ID|reload]` | 查看 skill id、懒加载完整指令或重载分层 skill catalog（M23） |
+  | `/orchestration` | 显示当前会话 plan/goal/todos/tasks/jobs/workflows/subagents 与 skill catalog（M23） |
+  | `/plan [enter|exit|show]` | 查看/切换软 plan 模式（M23） |
+  | `/todos [add TEXT]` | 查看或追加持久化 todo（M23） |
+  | `/goal [TEXT|complete|continue|cancel|show]` | 查看/设置/推进/完成/取消会话 goal（M23） |
+  | `/tasks` | 查看持久化任务 DAG（M23） |
+  | `/jobs [run ID]` | 列出后台 job 或同步运行一个 job（M23） |
+  | `/subagents [cancel ID|interrupt ID]` | 列出/取消/中断 managed subagent（M23） |
+  | `/workflow [list|run ID [INPUT]|resume ID RUN-ID|status [RUN-ID]]` | 列出/运行/恢复/查看 workflow（M23） |
   | `/compact` | 立即请求上下文压缩（调用 `agent-compact-context`） |
   | `/quit` | 退出 chat |
 - TUI：`chat --tui`（TTY 默认）使用 ANSI 备用屏幕、滚动历史、状态栏、工具卡片；
@@ -290,7 +317,11 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 | `:instruction-max-file-bytes` / `:instruction-max-total-bytes` | 指令文件/总大小限制（默认 16384 / 65536） |
 | `:mcp-servers` | MCP server 配置 plist 列表（见下） |
 | `:lsp-servers` | LSP server 配置 plist 列表（见下） |
-| `:skill-directories` | `skill.sexp` 所在目录列表 |
+| `:skill-directories` | 额外的 profile skill 层目录列表（叠加 user/workspace/project 层） |
+| `:workflow-directories` | 额外的 `workflows/<id>/workflow.sexp` 目录列表（后加载覆盖先加载） |
+| `:subagent-max-active` | managed subagent 最大活跃数（默认 4） |
+| `:subagent-max-depth` | managed subagent 最大嵌套深度（默认 2） |
+| `:subagent-session-directory` | 子会话文件存储目录；省略时子会话使用内存 backend |
 | `:enabled-tools` / `:disabled-tools` | 运行时工具白名单/黑名单（名字不区分大小写） |
 | `:web` | Web 工具策略与搜索后端配置 plist（见下） |
 | `:context` | 上下文预算/压缩/spill/artifact 配置 plist |
@@ -400,6 +431,7 @@ MCP server 键：`:id`、`:transport`（`:stdio`/`:http`）、`:command`、`:arg
 - `make-runtime` 创建并安装 prompt registry、工作区指令 loader、token 预算/压缩/spill 策略、artifact store、skill registry、工具 registry/executor（含 sandbox/approval policy）；注册 M20 内置工具、自动启动配置的 MCP/LSP manager 并安装工具。可注入 `:approval-hook`、`:question-hook`、`:web-transport`、`:web-search-function`（测试/嵌入时使用）。
 - `runtime-make-agent-factory` / `runtime-create-agent` 创建带上下文治理、工作区指令同步、`<context-governor>` 和 runtime 内置/MCP/LSP 工具的 Agent；控制 host 的 `:agent-factory` 会收到 host 准备好的 `:event-log`/`:session-handle`/`:hooks`。
 - Runtime context keys 可让插件贡献工具：`context-runtime`、`context-runtime-tool-registry`、`context-runtime-tool-executor`。
+- M23 runtime 额外提供：`runtime-skill-catalog`、`runtime-workflow-registry`、`runtime-subagent-manager`、`runtime-orchestration`、`runtime-orchestration-report`、`runtime-reload-skill-catalog`、`runtime-register-job`、`runtime-orchestration-state`、`runtime-skill-text`、`runtime-register-workflow`。`make-runtime` 默认构建分层 skill catalog（`~/.lisp-harness/skills`、workspace/project skills、`:skill-directories`）、加载 workflow 目录、创建 managed subagent manager 并注册 28 个编排工具（可用 `:enabled-tools`/`:disabled-tools` 过滤）。
 - `runtime-effective-config`/`runtime-diagnostics` 输出安全有效的配置、内置工具、MCP/LSP 和 `:web` 状态；`runtime-close` 幂等关闭 manager。
 - CLI `config dump`/`schema dump`/`diagnostics` 分别追加 `:runtime`、`:runtime-schema`、`:runtime`（report 为 `:runtime-assembly`）数据。
 
@@ -505,6 +537,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - **任务/计划**：`task-store-create`/`task-store-update`/`task-store-query`、`task-projection`、task 工具（`:task_create`、`:task_update`、`:task_query`）；`:todo_write`、plan mode、goal；job 管理器和 `:job_list`/`:job_status`/`:job_run`。
 - **Workflow**：`make-workflow-step`、`make-workflow`、`make-workflow-registry`、`run-workflow`；步骤模板支持 `{{input}}`、`{{previous}}`、`{{step:ID}}`；可传入 `:event-log` 持久化运行，支持 `:cancellation-token`、`:approval-hook`、`:output-parser` 和 `resume-workflow`（按持久化投影从下一个未完成步骤恢复）。
 - **Subagent**：`make-subagent`、`run-subagent`、`run-subagent-tasks`（独立子 context、turn/tool 预算、fork 历史）；M15 增加 managed subagent provider、异步句柄、消息/中断/等待/取消和持久化子会话。
+- **M23 产品化入口**：`<orchestration-runtime>`/`make-orchestration-runtime` 将 catalog、workflow registry、subagent manager 和 runtime tool registry/executor 绑定到会话；`orchestration-tool-definitions`/`orchestration-register-tools` 注册模型工具；`orchestration-session-state` 创建持久化任务/任务管理器；`load-workflow-file`/`load-workflow-registry`/`workflow-from-descriptor` 安全读取 `workflow.sexp`（键 `:id :description :steps :metadata :max-turns`，step 键 `:id :description :prompt :skill-id :max-turns :metadata`）；`run-orchestration-workflow`/`resume-orchestration-workflow`/`orchestration-workflow-result-summary` 执行/恢复并输出结构化摘要；`project-orchestration-state` 汇总 todos/plan/goal/tasks/jobs/workflow-runs/subagents/skill-catalog。
 
 ### 5.5 插件
 
@@ -631,7 +664,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M22 完成时）：`check.sh` 通过，零编译警告，4836 FiveAM checks（4834 pass，2 个 opt-in live provider skip，0 fail；M22 新增 `:lisp-harness.cli.m22` 133 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M23 完成时）：`check.sh` 通过，零编译警告，5074 FiveAM checks（5072 pass，2 个 opt-in live provider skip，0 fail；M23 新增 `:lisp-harness.orchestration.m23` 238 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
@@ -656,4 +689,5 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - [发布说明](./release-notes.md)
 - [路线图](./roadmap.md)
 11. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；附件仅支持有界 UTF-8 文本，`@path` 按空白分词，`--attach` 相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不支持图片/二进制/PDF 或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
+13. **M23 编排限制**：编排工具默认注册且多数为 medium risk，但本身不触发额外审批（底层文件/shell/web 工具仍走各自权限/审批/沙箱）；workflow 顺序执行、无分支/并行，`workflow.sexp` 描述文件不能携带自定义 Lisp output parser（需 `runtime-register-workflow` 程序化注册），且 descriptor/CLI 运行需显式 provider/model（工具/CLI 从当前 agent/profile 继承）；job schedule 为内存态、需 `job_run_due` 或调用方 tick，重启不恢复；plan 模式/goal 为同会话建议性状态；subagent 子会话默认内存 backend，需 `:subagent-session-directory` 才落盘；团队/角色协作限于 parent-child subagent + task DAG + 父会话事件，没有独立多 agent 聊天总线；skill catalog 为空时不会注入提示。
 12. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

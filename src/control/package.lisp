@@ -80,6 +80,24 @@
                 #:request-user-question
                 #:tool-executor-set-question-hook
                 #:tool-question-error)
+  (:import-from #:lisp-harness.orchestration
+                #:context-orchestration-runtime
+                #:orchestration-runtime-report
+                #:orchestration-runtime-skill-catalog
+                #:orchestration-reload-skill-catalog
+                #:orchestration-inject-skill-catalog
+                #:orchestration-runtime-subagent-manager
+                #:orchestration-runtime-subagent-list
+                #:orchestration-cancel-subagent
+                #:orchestration-interrupt-subagent
+                #:orchestration-tool-id-p
+                #:project-orchestration-state
+                #:run-orchestration-workflow
+                #:resume-orchestration-workflow
+                #:orchestration-workflow-result-summary
+                #:subagent-manager-find
+                #:managed-subagent-status
+                #:unknown-managed-subagent)
   (:import-from #:lisp-harness.llm
                 #:<message>
                 #:make-system-message
@@ -335,6 +353,13 @@
    #:control-host-session-fork
    #:control-host-session-export
    #:control-host-session-replay
+   #:control-host-orchestration
+   #:control-host-reload-skills
+   #:control-host-run-workflow
+   #:control-host-resume-workflow
+   #:control-host-orchestration-subagents
+   #:control-host-cancel-subagent
+   #:control-host-agent-event-log
    #:control-host-session-resume
    #:control-host-session-delete
    #:control-host-session-query

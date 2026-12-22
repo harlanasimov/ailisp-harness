@@ -23,6 +23,10 @@
    (mcp-manager :initarg :mcp-manager :initform nil :reader runtime-mcp-manager)
    (lsp-manager :initarg :lsp-manager :initform nil :reader runtime-lsp-manager)
    (skill-registry :initarg :skill-registry :reader runtime-skill-registry)
+   (skill-catalog :initarg :skill-catalog :initform nil
+                  :reader runtime-skill-catalog)
+   (orchestration-runtime :initarg :orchestration-runtime :initform nil
+                          :reader runtime-orchestration)
    (closed-p :initform nil :accessor %runtime-closed-p))
   (:documentation "Assembled default runtime shared by CLI/control agents."))
 
@@ -76,12 +80,78 @@
   (let ((context (runtime-context runtime)))
     (install-prompt-registry context (runtime-prompt-registry runtime))
     (install-skill-registry context (runtime-skill-registry runtime))
+    (when (runtime-orchestration runtime)
+      (install-orchestration-runtime context (runtime-orchestration runtime)))
     (context-set context +runtime-tool-registry-context-key+
                  (runtime-tool-registry runtime))
     (context-set context +runtime-tool-executor-context-key+
                  (runtime-tool-executor runtime))
     (context-set context +runtime-context-key+ runtime))
   runtime)
+
+(defun %runtime-existing-directory (directory)
+  (handler-case
+      (let ((true (truename (uiop:ensure-directory-pathname directory))))
+        (and (uiop:directory-pathname-p true)
+             (uiop:ensure-directory-pathname true)))
+    (error () nil)))
+
+(defun %runtime-user-home-skills-directory ()
+  (let ((home (user-homedir-pathname)))
+    (and home (merge-pathnames ".lisp-harness/skills/" home))))
+
+(defun %runtime-user-home-workflows-directory ()
+  (let ((home (user-homedir-pathname)))
+    (and home (merge-pathnames ".lisp-harness/workflows/" home))))
+
+(defun %runtime-build-skill-layers (config)
+  (let ((layers '()))
+    (flet ((add (name directory priority)
+             (let ((existing (%runtime-existing-directory directory)))
+               (when existing
+                 (setf layers (append layers
+                                      (list (make-skill-layer
+                                             :name name
+                                             :directory existing
+                                             :priority priority))))))))
+      (add :user (%runtime-user-home-skills-directory) 10)
+      (add :project (merge-pathnames "skills/"
+                                     (runtime-config-workspace-root config))
+           30)
+      (let ((workspace-skills
+              (merge-pathnames "skills/" (runtime-config-workspace-directory config)))
+            (root-skills
+              (merge-pathnames "skills/" (runtime-config-workspace-root config))))
+        (unless (equal (namestring (uiop:ensure-directory-pathname workspace-skills))
+                       (namestring (uiop:ensure-directory-pathname root-skills)))
+          (add :workspace workspace-skills 25)))
+      (loop for directory in (runtime-config-skill-directories config)
+            for index from 0
+            do (add (if (zerop index)
+                        :profile
+                        (intern (format nil "PROFILE-~D" (1+ index)) :keyword))
+                    directory
+                    (+ 40 index))))
+    layers))
+
+(defun %runtime-build-workflow-directories (config)
+  (let ((directories '()))
+    (flet ((add (directory)
+             (let ((existing (%runtime-existing-directory directory)))
+               (when (and existing
+                          (not (member existing directories :test #'equal)))
+                 (setf directories (append directories (list existing)))))))
+      (add (merge-pathnames "workflows/" (runtime-config-workspace-root config)))
+      (add (%runtime-user-home-workflows-directory))
+      (dolist (directory (runtime-config-workflow-directories config))
+        (add directory)))
+    directories))
+
+(defun %runtime-subagent-session-backend (config)
+  (let ((directory (runtime-config-subagent-session-directory config)))
+    (if directory
+        (make-file-session-backend :directory directory)
+        (make-memory-session-backend))))
 
 (defun make-runtime (&key context
                           (config (make-runtime-config))
@@ -102,7 +172,11 @@
         (compaction-policy nil)
         (spill-policy nil)
         (content-store nil)
+        (skill-catalog nil)
         (skill-registry nil)
+        (workflow-registry nil)
+        (subagent-manager nil)
+        (orchestration-runtime nil)
         (tool-registry nil)
         (tool-executor nil)
         (mcp-manager nil)
@@ -145,9 +219,18 @@
                  :max-inline-bytes (runtime-config-spill-max-inline-bytes config)
                  :preview-bytes (runtime-config-spill-preview-bytes config)
                  :enabled-p (runtime-config-spill-enabled-p config)))
-          (setf skill-registry (make-skill-registry))
-          (dolist (directory (runtime-config-skill-directories config))
-            (load-skill-registry directory :registry skill-registry))
+          (setf skill-catalog
+                (make-skill-catalog
+                 :layers (%runtime-build-skill-layers config))
+                skill-registry (skill-catalog-registry skill-catalog))
+          (setf workflow-registry
+                (load-workflow-registry
+                 (%runtime-build-workflow-directories config)))
+          (setf subagent-manager
+                (make-subagent-manager
+                 :backend (%runtime-subagent-session-backend config)
+                 :max-active-subagents (runtime-config-subagent-max-active config)
+                 :max-depth (runtime-config-subagent-max-depth config)))
           (setf tool-registry (make-tool-registry))
           (when (and web-search-function
                      (not (or (functionp web-search-function)
@@ -175,6 +258,16 @@
            :web-config (runtime-config-web config)
            :web-transport web-transport
            :web-search-function web-search-function)
+          (setf orchestration-runtime
+                (make-orchestration-runtime
+                 :context context
+                 :tool-registry tool-registry
+                 :tool-executor tool-executor
+                 :skill-catalog skill-catalog
+                 :workflow-registry workflow-registry
+                 :subagent-manager subagent-manager))
+          (orchestration-register-tools orchestration-runtime
+                                        tool-registry tool-executor)
           (when start-managers
             (when (runtime-config-mcp-servers config)
               (setf mcp-manager
@@ -205,7 +298,19 @@
                                  :tool-executor tool-executor
                                  :mcp-manager mcp-manager
                                  :lsp-manager lsp-manager
-                                 :skill-registry skill-registry)))
+                                 :skill-registry skill-registry
+                                 :skill-catalog skill-catalog
+                                 :orchestration-runtime orchestration-runtime)))
+            (setf (orchestration-runtime-workflow-agent-factory orchestration-runtime)
+                  (lambda (&key provider-id model system-prompt max-turns event-log)
+                    (runtime-create-agent
+                     runtime
+                     :context context
+                     :provider-id provider-id
+                     :model model
+                     :system-prompt system-prompt
+                     :max-turns (or max-turns 4)
+                     :event-log event-log)))
             (%runtime-install-context runtime)
             (%runtime-apply-tool-filter runtime)
             runtime))
@@ -301,6 +406,8 @@ session creation/checkpointing remains host-owned."
       (when (runtime-workspace-instruction-loader runtime)
         (sync-workspace-instructions
          (runtime-workspace-instruction-loader runtime) log))
+      (when (runtime-orchestration runtime)
+        (orchestration-inject-skill-catalog (runtime-orchestration runtime) log))
       agent)))
 
 (defun runtime-make-agent-factory (runtime)
@@ -327,6 +434,11 @@ session creation/checkpointing remains host-owned."
       (ignore-errors (mcp-manager-close (runtime-mcp-manager runtime))))
     (when (runtime-lsp-manager runtime)
       (ignore-errors (lsp-manager-close (runtime-lsp-manager runtime))))
+    (let ((manager (runtime-subagent-manager runtime)))
+      (when manager
+        (dolist (handle (subagent-manager-list manager))
+          (when (not (eq (managed-subagent-status handle) :settled))
+            (ignore-errors (subagent-cancel handle "Runtime closed."))))))
     (setf (%runtime-closed-p runtime) t))
   runtime)
 
@@ -379,6 +491,7 @@ session creation/checkpointing remains host-owned."
                                (runtime-tool-registry runtime)))
     :skills (mapcar #'%runtime-name-string
                     (skill-registry-ids (runtime-skill-registry runtime)))
+    :orchestration (runtime-orchestration-report runtime)
     :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))))
 
@@ -419,6 +532,7 @@ session creation/checkpointing remains host-owned."
                                   (runtime-config-disabled-tools (runtime-config runtime))))
           :skills (mapcar #'%runtime-name-string
                           (skill-registry-ids (runtime-skill-registry runtime)))
+          :orchestration (runtime-orchestration-report runtime)
           :web (web-config-effective-plist (runtime-config-web (runtime-config runtime)))
           :mcp mcp
           :lsp lsp
@@ -571,3 +685,70 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
         :instruction-error error-message)
        (when include-prompt
          (list :prompt-text (prompt-snapshot-text snapshot)))))))
+
+;;; Orchestration runtime accessors and helpers (M23)
+
+(defun runtime-workflow-registry (runtime)
+  "Return RUNTIME's workflow registry, or NIL."
+  (check-type runtime <runtime>)
+  (let ((orchestration (runtime-orchestration runtime)))
+    (and orchestration (orchestration-runtime-workflow-registry orchestration))))
+
+(defun runtime-subagent-manager (runtime)
+  "Return RUNTIME's managed subagent manager, or NIL."
+  (check-type runtime <runtime>)
+  (let ((orchestration (runtime-orchestration runtime)))
+    (and orchestration (orchestration-runtime-subagent-manager orchestration))))
+
+(defun runtime-orchestration-report (runtime)
+  "Return a safe orchestration report for RUNTIME, or NIL."
+  (check-type runtime <runtime>)
+  (let ((orchestration (runtime-orchestration runtime)))
+    (and orchestration (orchestration-runtime-report orchestration))))
+
+(defun runtime-reload-skill-catalog (runtime)
+  "Reload RUNTIME's layered skill catalog and return RUNTIME."
+  (check-type runtime <runtime>)
+  (let ((orchestration (runtime-orchestration runtime)))
+    (when orchestration
+      (orchestration-reload-skill-catalog orchestration)))
+  runtime)
+
+(defun runtime-register-job (runtime id function &key (kind :task)
+                                                   (output-limit 20) metadata
+                                                   due-at interval)
+  "Register a background job template on RUNTIME for session job managers."
+  (check-type runtime <runtime>)
+  (let ((orchestration (runtime-orchestration runtime)))
+    (unless orchestration
+      (%runtime-invalid "Runtime has no orchestration runtime."))
+    (orchestration-register-job orchestration id function
+                                :kind kind :output-limit output-limit
+                                :metadata metadata :due-at due-at
+                                :interval interval)))
+
+(defun runtime-orchestration-state (runtime target)
+  "Return durable orchestration projections for TARGET under RUNTIME."
+  (check-type runtime <runtime>)
+  (let ((orchestration (runtime-orchestration runtime)))
+    (unless orchestration
+      (%runtime-invalid "Runtime has no orchestration runtime."))
+    (project-orchestration-state target)))
+
+
+(defun runtime-skill-text (runtime identifier)
+  "Return full instruction text for skill IDENTIFIER, or signal UNKNOWN-SKILL."
+  (check-type runtime <runtime>)
+  (let ((orchestration (runtime-orchestration runtime)))
+    (unless orchestration
+      (%runtime-invalid "Runtime has no orchestration runtime."))
+    (orchestration-skill-text orchestration identifier)))
+
+
+(defun runtime-register-workflow (runtime workflow)
+  "Register or replace WORKFLOW in RUNTIME's workflow registry and return it."
+  (check-type runtime <runtime>)
+  (let ((orchestration (runtime-orchestration runtime)))
+    (unless orchestration
+      (%runtime-invalid "Runtime has no orchestration runtime."))
+    (orchestration-register-workflow orchestration workflow)))

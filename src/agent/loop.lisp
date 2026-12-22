@@ -648,6 +648,7 @@
                         (make-tool-execution-context
                          :context (agent-context agent)
                          :definition definition
+                         :agent agent
                          :cancellation-token (agent-run-state-cancellation-token state)
                          :observer (%tool-execution-observer state turn step))))
                   (setf result
@@ -678,6 +679,7 @@
            (make-tool-execution-context
             :context (agent-context agent)
             :definition definition
+            :agent agent
             :cancellation-token cancellation-token
             :observer observer)))
     (handler-case

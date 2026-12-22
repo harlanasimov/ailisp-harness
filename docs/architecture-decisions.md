@@ -2423,3 +2423,66 @@ governor, runtime assembly, and providers package:
 - Attachments remain deliberately narrow: text-only, bounded, workspace-root
   contained; binary/image/PDF and rich file-reference syntax wait for M25, and
   NDJSON is one-way stdout rather than a bidirectional protocol.
+
+## ADR-0072: Orchestration productization via runtime-bound tools and durable projections
+
+**Status:** Accepted (M23)
+
+**Context:** M6/M15 built layered skills, planning/goals, task DAG, background
+jobs, managed subagents, and durable workflows as Lisp APIs, but ordinary
+`run`/`chat` agents could not invoke them and CLI/TUI/control surfaces had no
+user-visible orchestration state. Adding a second orchestration stack, putting
+schedule/state mutability into the kernel, or letting each surface read raw
+orchestration objects would duplicate logic and weaken replay/permission
+boundaries.
+
+**Decision:** Keep orchestration engines unchanged and add one productization
+layer:
+
+- Introduce `<orchestration-runtime>` and `<orchestration-session-state>` in
+  `src/orchestration/product.lisp`. The runtime binds the M15 skill catalog,
+  workflow registry, subagent manager, and the active runtime tool registry/
+  executor; session states lazily create task stores/job managers over a
+  session log or durable handle. Tool handlers resolve the target session from
+  the execution-context agent (`tool-execution-context-agent` → agent event
+  log), preserving per-session durability for parent and child agents.
+- Register orchestration capabilities as ordinary tool definitions/handlers/
+  permissions in the existing tool pipeline: read tools are low risk, mutating
+  tools medium risk with no orchestration-level approval prompt; risky actions
+  still pass through underlying filesystem/shell/web permissions, sandboxing,
+  approvals, spill, and audit. `:enabled-tools`/`:disabled-tools` remain the
+  single filter.
+- Build layered skills at runtime from existing directories (user, workspace,
+  project, profile `:skill-directories`), inject a durable catalog instruction
+  only when skills exist, expose lazy `skill` loading/reload, and preserve
+  deterministic revision/digest/supersedes events.
+- Load `workflows/<id>/workflow.sexp` descriptors with safe `*read-eval* nil`
+  reading and keyword-package plists (later directories override earlier),
+  while keeping sequential workflow execution, cancellation/resume, structured
+  outputs, and durable run/step events in the M15 engine. Programmatic
+  workflows with Lisp output parsers remain available through
+  `runtime-register-workflow`; descriptor tool/CLI runs require explicit
+  provider/model (or inherit them from the active agent/profile).
+- Surface state exclusively through durable projections and existing control
+  seams: add `:orchestration` to session projection/detail and snapshot,
+  additive protocol methods/capabilities, `:orchestration.updated` events after
+  orchestration tool completion, CLI `orchestration`/`skills`/`workflows`
+  commands, orchestration slash commands, and TUI status fields. Subagent child
+  sessions use the existing memory backend by default and the file backend when
+  `:subagent-session-directory` is set. Job schedules remain in-memory and
+  caller-ticked (`job_run_due`).
+
+**Consequences:**
+
+- Agents can use skills, plan/goal/todos, task DAGs, jobs, bounded subagents,
+  and durable workflows through normal tool calls while all state stays
+  event-sourced and replayable; no new global mutable runtime state or second
+  execution stack is introduced.
+- CLI/TUI/Emacs/control users see the same projections and can reload skills,
+  run/resume workflows, inspect/cancel subagents, and render orchestration
+  status without reading internal Lisp objects.
+- Workflows remain sequential, descriptor files cannot carry arbitrary Lisp
+  (output parsers require programmatic registration), orchestration tool calls
+  do not add a second approval layer above tool permissions, job scheduling is
+  not a persistent daemon, goals/plan mode are advisory, and team collaboration
+  is parent-child + task-DAG based rather than a separate multi-agent chat bus.

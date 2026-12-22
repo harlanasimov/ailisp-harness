@@ -270,12 +270,11 @@ the previous catalog instruction. Returns the current or newly appended event."
   "Return the <TOOL-DEFINITION> for the lazy :SKILL loader tool."
   (make-tool-definition
    :id :skill
-   :description "Load full instructions for a skill listed in the skill catalog."
+   :description "Load skill instructions."
    :parameters (list (make-tool-parameter
                       :name :id
                       :type 'string
-                      :required-p t
-                      :description "Skill id to load."))
+                      :required-p t))
    :side-effect-p nil))
 
 (defun skill-loader-handler (catalog)

@@ -23,14 +23,18 @@ new `data` fields may appear without changing `schema` or `version`.
   `assistant.usage`, `assistant.stream-finished`, `tool.requested`,
   `tool.started`, `tool.finished`, `tool.denied`, `tool.failed`,
   `turn.started`, `turn.finished`, `step.started`, `step.finished`,
-  `attachment.ingested`, `agent.compacted`, `run.started`,
-  `run.cancel-requested`, `run.finished`.
+  `attachment.ingested`, `agent.compacted`, `orchestration.updated`,
+  `run.started`, `run.cancel-requested`, `run.finished`.
 - `sequence`: control-host event sequence (integer).
 - `run_id`: active run id when known, otherwise `null`.
 - `data`: event-specific payload. Keys are snake_case (`tool_id`,
   `final_message`, `prompt_tokens`, ...). Keywords/symbols are lower-case
   strings, `t` is `true`, Lisp `nil` is encoded as `null`, and nested plists
   become objects.
+
+`orchestration.updated` is emitted after an orchestration tool completes and
+carries the current session projection under `data.state` (todos, plan_mode,
+goal, tasks, jobs, workflow_runs, subagents, skill_catalog).
 
 Streaming chunks are emitted only when streaming is enabled (`--stream`, or a
 TTY default). `run.finished` always contains `final_message`, `status`,

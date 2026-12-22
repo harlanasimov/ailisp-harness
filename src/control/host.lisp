@@ -326,7 +326,10 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
     :inspect/kernel :inspect/plugins :inspect/kernel-config
     :inspect/kernel-config-schema :inspect/kernel-services
     :inspect/kernel-transactions :inspect/store-sessions
-    :inspect/store-session :inspect/agents :inspect/agent-trace))
+    :inspect/store-session :inspect/agents :inspect/agent-trace
+    :orchestration/get :orchestration/skills/reload
+    :orchestration/workflow/run :orchestration/workflow/resume
+    :orchestration/subagents :orchestration/subagent/cancel))
 
 (defun control-host-capabilities (host)
   "Return capability discovery data for HOST."
@@ -340,7 +343,9 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
                     :diagnostics-report
                     :live-events :streaming :human-commands :interactive-control
                     :session-update :session-fork :session-export :session-replay
-                    :context-reports :agent-compaction)
+                    :context-reports :agent-compaction
+                    :orchestration :skill-catalog :tasks :jobs :subagents
+                    :workflows :workflow-runs)
         :auth-required-p t
         :max-follow-limit +control-max-follow-limit+
         :event-limit (control-host-event-limit host)
@@ -465,7 +470,11 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
             :store-sessions store-sessions
             :runs runs
             :approvals approvals
-            :questions questions))))
+            :questions questions
+            :orchestration
+            (let* ((context (control-host-context host))
+                   (orchestration (context-orchestration-runtime context)))
+              (and orchestration (orchestration-runtime-report orchestration)))))))
 
 (defun %agent-summary-data (plane id)
   (let ((agent (control-agent-find plane id)))
@@ -516,7 +525,8 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
                  :steps (mapcar #'%step-data trace)
                  :tool-usage (getf projection :tool-usage)
                  :token-usage (getf projection :token-usage)
-                 :compaction-state (getf projection :compaction-state)))
+                 :compaction-state (getf projection :compaction-state)
+                 :orchestration (project-orchestration-state handle)))
       (session-handle-close handle))))
 
 (defun control-host-session-summaries (host &key id metadata limit)
@@ -551,7 +561,8 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
                   :trace-length (getf projection :trace-length)
                   :tool-usage (copy-tree (getf projection :tool-usage))
                   :token-usage (copy-tree (getf projection :token-usage))
-                  :compaction-state (copy-tree (getf projection :compaction-state)))
+                  :compaction-state (copy-tree (getf projection :compaction-state))
+                  :orchestration (project-orchestration-state handle))
             (when include-messages
               (list :messages (mapcar #'%message-data
                                       (getf projection :messages))))
@@ -903,7 +914,20 @@ projections are returned."
                 :step step
                 :kind :tool
                 :status status
-                :outcome outcome))))
+                :outcome outcome))
+         (when (orchestration-tool-id-p tool-id)
+           (handler-case
+               (let ((agent (control-agent-find (control-host-plane host) agent-id)))
+                 (when (and agent (agent-event-log agent))
+                   (control-host-emit
+                    host :orchestration.updated
+                    (list :agent-id agent-id
+                          :run-id run-id
+                          :turn turn
+                          :step step
+                          :state (project-orchestration-state
+                                  (agent-event-log agent))))))
+             (error () nil)))))
       (t nil))))
 
 (defun %control-agent-assistant-stream-hook (host agent-id info)
@@ -1772,6 +1796,190 @@ events and records matching extension events in the attached agent session log."
             :compaction-state (and session-report
                                    (getf session-report :compaction-state))))))
 
+;;; Orchestration productization (M23)
+
+(defun %host-orchestration-runtime (host)
+  (context-orchestration-runtime (control-host-context host)))
+
+(defun %host-project-orchestration (host target)
+  (declare (ignore host))
+  (project-orchestration-state target))
+
+(defun control-host-agent-event-log (host agent-id)
+  "Return the event log for attached control agent AGENT-ID."
+  (check-type host <control-host>)
+  (multiple-value-bind (agent actual)
+      (%lookup-control-entry (control-host-plane host) :agent agent-id)
+    (declare (ignore actual))
+    (agent-event-log agent)))
+
+(defun control-host-orchestration (host &key agent-id session-id)
+  "Return safe orchestration state for an agent/session plus runtime report."
+  (check-type host <control-host>)
+  (let* ((orchestration (%host-orchestration-runtime host))
+         (runtime-report (and orchestration
+                              (orchestration-runtime-report orchestration)))
+         (agent nil)
+         (actual-agent-id nil)
+         (actual-session-id session-id)
+         (state nil))
+    (when agent-id
+      (multiple-value-bind (found actual)
+          (%lookup-control-entry (control-host-plane host) :agent agent-id)
+        (setf agent found
+              actual-agent-id actual))
+      (unless actual-session-id
+        (setf actual-session-id
+              (%with-host-lock (host)
+                (gethash actual-agent-id (%host-agent-sessions host))))))
+    (cond
+      ((and agent (agent-event-log agent))
+       (setf state (project-orchestration-state (agent-event-log agent))))
+      (actual-session-id
+       (let ((handle (open-session-handle (control-host-session-backend host)
+                                          actual-session-id :mode :read)))
+         (unwind-protect
+              (setf state (project-orchestration-state handle))
+           (session-handle-close handle)))))
+    (list :agent-id actual-agent-id
+          :session-id actual-session-id
+          :state state
+          :runtime runtime-report)))
+
+(defun control-host-reload-skills (host &key agent-id)
+  "Reload the runtime skill catalog and refresh the attached agent instruction."
+  (check-type host <control-host>)
+  (let* ((orchestration (%host-orchestration-runtime host))
+         (agent nil)
+         (actual-agent-id nil))
+    (unless orchestration
+      (error 'invalid-control-request
+             :reason "No orchestration runtime is installed in the host context."))
+    (orchestration-reload-skill-catalog orchestration)
+    (when agent-id
+      (multiple-value-bind (found actual)
+          (%lookup-control-entry (control-host-plane host) :agent agent-id)
+        (setf agent found actual-agent-id actual))
+      (when (and agent (agent-event-log agent))
+        (orchestration-inject-skill-catalog orchestration
+                                            (agent-event-log agent)
+                                            :force t)))
+    (list :reloaded-p t
+          :agent-id actual-agent-id
+          :runtime (orchestration-runtime-report orchestration))))
+
+(defun control-host-orchestration-subagents (host)
+  "Return safe metadata for managed subagents in HOST's runtime."
+  (check-type host <control-host>)
+  (let ((orchestration (%host-orchestration-runtime host)))
+    (if orchestration
+        (orchestration-runtime-subagent-list orchestration)
+        '())))
+
+(defun control-host-cancel-subagent (host identifier &key interrupt reason)
+  "Cancel or interrupt managed subagent IDENTIFIER and return its status plist."
+  (check-type host <control-host>)
+  (let* ((orchestration (%host-orchestration-runtime host))
+         (manager (and orchestration
+                       (orchestration-runtime-subagent-manager orchestration))))
+    (unless manager
+      (error 'invalid-control-request
+             :reason "No subagent manager is installed in the host context."))
+    (let ((handle (or (subagent-manager-find manager identifier)
+                      (error 'unknown-managed-subagent :identifier identifier))))
+      (if interrupt
+          (orchestration-interrupt-subagent orchestration identifier reason)
+          (orchestration-cancel-subagent orchestration identifier reason))
+      (list :interrupted-p (not (null interrupt))
+            :cancelled-p (not (null (null interrupt)))
+            :identifier identifier
+            :status (let ((manager-list (orchestration-runtime-subagent-list
+                                         orchestration)))
+                      (or (getf (find identifier manager-list
+                                      :key (lambda (entry) (getf entry :name))
+                                      :test #'equal)
+                                :status)
+                          :unknown))
+            :handle-status (managed-subagent-status handle)))))
+
+(defun %host-workflow-target (host &key agent-id session-id)
+  (let ((agent nil)
+        (actual-agent-id nil)
+        (handle nil))
+    (when agent-id
+      (multiple-value-bind (found actual)
+          (%lookup-control-entry (control-host-plane host) :agent agent-id)
+        (setf agent found actual-agent-id actual))
+      (setf session-id (or session-id
+                           (%with-host-lock (host)
+                             (gethash actual-agent-id (%host-agent-sessions host)))))
+      (when (and agent (agent-event-log agent))
+        (return-from %host-workflow-target
+          (values (agent-event-log agent)
+                  (agent-provider-id agent)
+                  (agent-model agent)
+                  session-id
+                  nil))))
+    (let ((effective-session (or session-id
+                                 (%with-host-lock (host)
+                                   (%host-generate-session-id host)))))
+      (setf handle (open-session-handle (control-host-session-backend host)
+                                        effective-session :mode :write))
+      (values handle nil nil effective-session handle))))
+
+(defun control-host-run-workflow (host workflow-id &key (input "")
+                                                    agent-id session-id
+                                                    provider-id model run-id)
+  "Run WORKFLOW-ID against an agent session log or durable session handle."
+  (check-type host <control-host>)
+  (let ((orchestration (%host-orchestration-runtime host)))
+    (unless orchestration
+      (error 'invalid-control-request
+             :reason "No orchestration runtime is installed in the host context."))
+    (multiple-value-bind (target agent-provider agent-model actual-session handle)
+        (%host-workflow-target host :agent-id agent-id :session-id session-id)
+      (unwind-protect
+           (let* ((effective-provider (or provider-id agent-provider))
+                  (effective-model (or model agent-model))
+                  (result (run-orchestration-workflow
+                           orchestration workflow-id
+                           :input input
+                           :target target
+                           :provider-id effective-provider
+                           :model effective-model
+                           :run-id run-id))
+                  (summary (orchestration-workflow-result-summary result)))
+             (append (list :session-id actual-session) summary))
+        (when handle
+          (ignore-errors (session-handle-close handle)))))))
+
+(defun control-host-resume-workflow (host workflow-id run-id
+                                     &key agent-id session-id provider-id model)
+  "Resume durable workflow run RUN-ID for WORKFLOW-ID."
+  (check-type host <control-host>)
+  (unless (and (stringp run-id) (plusp (length run-id)))
+    (error 'invalid-control-request
+           :reason "Workflow resume requires a non-empty :RUN-ID."))
+  (let ((orchestration (%host-orchestration-runtime host)))
+    (unless orchestration
+      (error 'invalid-control-request
+             :reason "No orchestration runtime is installed in the host context."))
+    (multiple-value-bind (target agent-provider agent-model actual-session handle)
+        (%host-workflow-target host :agent-id agent-id :session-id session-id)
+      (unwind-protect
+           (let* ((effective-provider (or provider-id agent-provider))
+                  (effective-model (or model agent-model))
+                  (result (resume-orchestration-workflow
+                           orchestration workflow-id
+                           :run-id run-id
+                           :target target
+                           :provider-id effective-provider
+                           :model effective-model))
+                  (summary (orchestration-workflow-result-summary result)))
+             (append (list :session-id actual-session) summary))
+        (when handle
+          (ignore-errors (session-handle-close handle)))))))
+
 ;;; Diagnostics
 
 (defun control-host-diagnostics (host &key kernel-id)
@@ -1886,6 +2094,39 @@ events and records matching extension events in the attached agent session log."
       :cut-sequence (%param params :cut-sequence nil)))
     (:session/replay
      (control-host-session-replay host (%require-string params :id)))
+    ;; Orchestration (M23)
+    (:orchestration/get
+     (control-host-orchestration
+      host
+      :agent-id (%param params :agent-id nil)
+      :session-id (%param params :session-id nil)))
+    (:orchestration/skills/reload
+     (control-host-reload-skills host
+                                 :agent-id (%param params :agent-id nil)))
+    (:orchestration/workflow/run
+     (control-host-run-workflow
+      host (%require-string params :workflow-id)
+      :input (%param params :input "")
+      :agent-id (%param params :agent-id nil)
+      :session-id (%param params :session-id nil)
+      :provider-id (%param params :provider-id nil)
+      :model (%param params :model nil)
+      :run-id (%param params :run-id nil)))
+    (:orchestration/workflow/resume
+     (control-host-resume-workflow
+      host (%require-string params :workflow-id)
+      (%require-string params :run-id)
+      :agent-id (%param params :agent-id nil)
+      :session-id (%param params :session-id nil)
+      :provider-id (%param params :provider-id nil)
+      :model (%param params :model nil)))
+    (:orchestration/subagents
+     (control-host-orchestration-subagents host))
+    (:orchestration/subagent/cancel
+     (control-host-cancel-subagent
+      host (%require-string params :id)
+      :interrupt (%require-boolean params :interrupt :default nil)
+      :reason (%param params :reason nil)))
     ;; Agents
     (:agent/create
      (control-host-create-agent

@@ -15,6 +15,23 @@
                 #:+lisp-harness-release+)
   (:import-from #:lisp-harness.llm
                 #:make-completion-request)
+  (:import-from #:lisp-harness.orchestration
+                #:session-goal
+                #:set-session-goal
+                #:continue-session-goal
+                #:complete-session-goal
+                #:cancel-session-goal
+                #:plan-mode-state
+                #:enter-plan-mode
+                #:exit-plan-mode
+                #:project-todos
+                #:write-todos
+                #:make-todo-item
+                #:orchestration-session-state
+                #:orchestration-session-job-manager
+                #:job-manager-run-job
+                #:job-manager-find
+                #:job-status)
   (:import-from #:lisp-harness.context
                 #:make-token-meter-for-model
                 #:token-meter-budget
@@ -51,6 +68,11 @@
                 #:runtime-config-workspace-directory
                 #:runtime-config-additional-roots
                 #:runtime-budget-registry
+                #:runtime-orchestration
+                #:runtime-orchestration-report
+                #:runtime-orchestration-state
+                #:runtime-reload-skill-catalog
+                #:runtime-skill-text
                 #:runtime-make-agent-factory
                 #:context-runtime
                 #:runtime-close
@@ -88,6 +110,13 @@
                 #:control-host-session-fork
                 #:control-host-session-export
                 #:control-host-session-replay
+                #:control-host-orchestration
+                #:control-host-reload-skills
+                #:control-host-run-workflow
+                #:control-host-resume-workflow
+                #:control-host-orchestration-subagents
+                #:control-host-cancel-subagent
+                #:control-host-agent-event-log
                 #:control-host-human-command-registry
                 #:parse-human-command
                 #:find-human-command
@@ -182,6 +211,8 @@
    #:<cli-command-state>
    #:make-cli-command-state
    #:install-cli-human-commands
+   #:cli-format-orchestration-state
+   #:cli-format-orchestration-report
    ;; M22 JSON/attachments/context
    #:cli-json-value
    #:cli-json-encode

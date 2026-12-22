@@ -161,13 +161,15 @@
                (:file "planning")
                (:file "workflow")
                (:file "subagent")
-               (:file "subagent-runtime")))
+               (:file "subagent-runtime")
+               (:file "product")))
 
 (asdf:defsystem "lisp-harness/control"
   :description "SLY/SLIME-friendly control plane and read-only inspection for kernels, plugins, sessions, and agent traces."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
-               "lisp-harness/agent" "lisp-harness/session")
+               "lisp-harness/agent" "lisp-harness/session"
+               "lisp-harness/orchestration")
   :pathname "src/control"
   :serial t
   :components ((:file "package")

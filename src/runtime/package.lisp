@@ -35,7 +35,9 @@
                 #:session-log-model-messages
                 #:make-message-event)
   (:import-from #:lisp-harness.session
-                #:make-session-checkpoint-function)
+                #:make-session-checkpoint-function
+                #:make-memory-session-backend
+                #:make-file-session-backend)
   (:import-from #:lisp-harness.context
                 #:invalid-prompt-section
                 #:invalid-prompt-registry
@@ -92,7 +94,58 @@
                 #:make-skill-registry
                 #:load-skill-registry
                 #:install-skill-registry
-                #:skill-registry-ids)
+                #:skill-registry-ids
+                #:<skill-layer>
+                #:make-skill-layer
+                #:skill-layer-name
+                #:skill-layer-priority
+                #:skill-layer-directory
+                #:<skill-catalog>
+                #:make-skill-catalog
+                #:skill-catalog-registry
+                #:skill-catalog-reload
+                #:skill-catalog-ids
+                #:skill-catalog-layers
+                #:skill-catalog-skills
+                #:skill-catalog-revision
+                #:inject-skill-catalog
+                #:<workflow-registry>
+                #:make-workflow-registry
+                #:load-workflow-registry
+                #:workflow-registry-ids
+                #:workflow-registry-workflows
+                #:workflow-id
+                #:workflow-description
+                #:workflow-step-count
+                #:<subagent-manager>
+                #:make-subagent-manager
+                #:subagent-manager-list
+                #:subagent-manager-active-count
+                #:managed-subagent-status
+                #:subagent-cancel
+                #:<orchestration-runtime>
+                #:make-orchestration-runtime
+                #:orchestration-runtime-skill-catalog
+                #:orchestration-runtime-workflow-registry
+                #:orchestration-runtime-subagent-manager
+                #:orchestration-runtime-tool-registry
+                #:orchestration-runtime-tool-executor
+                #:orchestration-runtime-workflow-agent-factory
+                #:orchestration-runtime-report
+                #:orchestration-inject-skill-catalog
+                #:orchestration-reload-skill-catalog
+                #:orchestration-register-tools
+                #:orchestration-register-job
+                #:orchestration-session-state
+                #:orchestration-run-due-jobs
+                #:orchestration-skill-text
+                #:orchestration-register-workflow
+                #:orchestration-tool-ids
+                #:orchestration-tool-id-p
+                #:install-orchestration-runtime
+                #:context-orchestration-runtime
+                #:+orchestration-runtime-context-key+
+                #:project-orchestration-state)
   (:import-from #:lisp-harness.providers
                 #:provider-model-capabilities
                 #:provider-model-capability
@@ -190,6 +243,21 @@
    #:runtime-config-mcp-servers
    #:runtime-config-lsp-servers
    #:runtime-config-skill-directories
+   #:runtime-config-workflow-directories
+   #:runtime-config-subagent-max-active
+   #:runtime-config-subagent-max-depth
+   #:runtime-config-subagent-session-directory
+   ;; M23 orchestration runtime
+   #:runtime-skill-catalog
+   #:runtime-workflow-registry
+   #:runtime-subagent-manager
+   #:runtime-orchestration
+   #:runtime-orchestration-report
+   #:runtime-reload-skill-catalog
+   #:runtime-register-job
+   #:runtime-orchestration-state
+   #:runtime-skill-text
+   #:runtime-register-workflow
    #:runtime-config-enabled-tools
    #:runtime-config-disabled-tools
    #:runtime-config-web

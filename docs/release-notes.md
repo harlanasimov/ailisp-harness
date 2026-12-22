@@ -1,5 +1,55 @@
 # Release Notes
 
+## 0.1.0 — M23: Orchestration productization
+
+### Highlights
+
+- Orchestration runtime binding: new `src/orchestration/product.lisp` defines
+  `<orchestration-runtime>` and per-session `<orchestration-session-state>` and
+  registers 28 model-facing orchestration tools by default through the standard
+  tool registry/executor/permission/audit pipeline: `skill`; `todo_write`,
+  `plan_enter`/`exit_plan_mode`, session goals; `task_create/update/query`;
+  `job_list/status/run/run_due`; `subagent_spawn/fork/list/status/wait/message/
+  cancel/interrupt`; and `workflow_list/status/run/resume`.
+- Layered skills and lazy loading: runtime builds ordered layers from user
+  `~/.lisp-harness/skills`, workspace, project, and profile `:skill-directories`;
+  agent creation injects a durable skill-catalog instruction only when skills
+  exist; `skills list/reload` CLI and `/skill` (list/load/reload) operate on the
+  same catalog with deterministic revision/digest invalidation.
+- Planning, goals, tasks, and jobs: durable todo/plan/goal/task-DAG/job
+  projections are exposed via tools, `/plan`, `/todos`, `/goal`, `/tasks`,
+  `/jobs`, `/orchestration`, and `orchestration [SESSION-ID]`; runtime job
+  templates (`runtime-register-job`) sync into per-session job managers and are
+  ticked by `job_run_due`.
+- Subagent and workflow productization: bounded managed subagents use runtime
+  `:subagent-max-active`/`:subagent-max-depth`, optional file-backed child
+  sessions via `:subagent-session-directory`, fork lineage, parent-visible
+  `:subagent` events, and `/subagents` cancel/interrupt; safe
+  `workflows/<id>/workflow.sexp` descriptors (plus `:workflow-directories`,
+  later directories overriding earlier) run/resume sequentially with structured
+  outputs, cancellation, and durable run/step events through
+  `workflows list/run/resume/status`, `/workflow`, model tools, and control
+  methods. Programmatic workflows with Lisp output parsers remain available via
+  `runtime-register-workflow`.
+- Visibility and control/CLI/TUI: control session projection/detail include
+  `:orchestration`; snapshot includes the orchestration report; capabilities and
+  methods add orchestration endpoints; tool completion emits
+  `:orchestration.updated` (also available in `run --json` NDJSON); TUI status
+  fields render plan/goal/todos/tasks/jobs/subagents/workflows; new profile keys
+  `:workflow-directories`, `:subagent-max-active`, `:subagent-max-depth`,
+  `:subagent-session-directory`; new CLI options `--input`/`--run-id`.
+- New FiveAM suite `:lisp-harness.orchestration.m23` (238 checks) covering
+  skill layering/reload, planning/goals/tasks/jobs durability, subagent
+  spawn/fork/wait/cancel/depth bounds, workflow descriptors/CLI/control/cancel/
+  resume, NDJSON events, projections, and TUI status.
+
+### Verification (M23)
+
+`./scripts/check.sh` passes with zero compiler warnings, 5074 FiveAM checks
+(5072 passed, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage gate, and reproducible release
+archive/executable smoke checks.
+
 ## 0.1.0 — M22: Headless automation, session lifecycle UX, and context visibility
 
 ### Highlights

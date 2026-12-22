@@ -327,7 +327,7 @@
   (list
    (make-tool-definition
     :id :task_create
-    :description "Create a durable task record in the task DAG."
+    :description "Create task."
     :parameters
     (list (make-tool-parameter :name :id :type 'string :required-p t)
           (make-tool-parameter :name :title :type 'string :required-p t)
@@ -337,7 +337,7 @@
           (make-tool-parameter :name :write_scopes :type 'list :default nil)))
    (make-tool-definition
     :id :task_update
-    :description "Compare-and-set update a durable task record."
+    :description "Update task."
     :parameters
     (list (make-tool-parameter :name :id :type 'string :required-p t)
           (make-tool-parameter :name :expected_revision :type 'integer :required-p t)
@@ -349,7 +349,7 @@
           (make-tool-parameter :name :write_scopes :type 'list :default nil)))
    (make-tool-definition
     :id :task_query
-    :description "Query durable task records and readiness."
+    :description "Query tasks."
     :parameters
     (list (make-tool-parameter :name :status :type '(or null string) :default nil)
           (make-tool-parameter :name :owner :type '(or null string) :default nil)

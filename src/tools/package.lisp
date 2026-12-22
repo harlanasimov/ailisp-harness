@@ -109,6 +109,7 @@ tool definitions.")
    #:tool-execution-context-cancellation-token
    #:tool-execution-context-question-hook
    #:tool-execution-context-timeout
+   #:tool-execution-context-agent
    #:tool-cancellation-requested-p
    #:tool-execution-cancelled-p
    #:<tool-executor>

@@ -321,4 +321,406 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      (lambda (arguments context)
        (declare (ignore arguments context))
        (%command-result "" :action :quit))))
+  (install-orchestration-commands host state)
   (control-host-human-command-registry host))
+
+;;; M23 orchestration visibility and slash commands
+
+(defun cli-format-orchestration-report (report)
+  "Format ORCHESTRATION-RUNTIME-REPORT for terminal users."
+  (if (null report)
+      "No orchestration runtime is available."
+      (with-output-to-string (stream)
+        (let* ((skills (getf report :skills))
+               (workflows (getf report :workflows))
+               (subagents (getf report :subagents))
+               (jobs (getf report :jobs)))
+          (format stream "Skills: ~{~A~^, ~}~@[ (revision ~D)~]~%"
+                  (or (getf skills :ids) '())
+                  (getf skills :revision))
+          (format stream "Skill layers: ~{~A~^, ~}~%"
+                  (mapcar (lambda (layer)
+                            (format nil "~A(~A)@~A"
+                                    (getf layer :name)
+                                    (getf layer :priority)
+                                    (getf layer :directory)))
+                          (getf skills :layers)))
+          (format stream "Workflows: ~{~A~^, ~}~%"
+                  (or (getf workflows :ids) '()))
+          (when subagents
+            (format stream "Subagents: active=~D/~D max-depth=~D providers=~{~A~^, ~}~%"
+                    (or (getf subagents :active-count) 0)
+                    (or (getf subagents :max-active) 0)
+                    (or (getf subagents :max-depth) 0)
+                    (or (getf subagents :providers) '())))
+          (format stream "Runtime job templates: ~{~A~^, ~}~%"
+                  (or jobs '()))))))
+
+(defun cli-format-orchestration-state (result)
+  "Format CONTROL-HOST-ORCHESTRATION output as a readable summary."
+  (let* ((runtime (getf result :runtime))
+         (state (getf result :state)))
+    (with-output-to-string (stream)
+      (format stream "Agent: ~A  Session: ~A~%"
+              (or (getf result :agent-id) "(none)")
+              (or (getf result :session-id) "(none)"))
+      (when runtime
+        (write-string (cli-format-orchestration-report runtime) stream))
+      (if (null state)
+          (format stream "Session orchestration: (no session state)~%")
+          (progn
+            (let ((goal (getf state :goal))
+                  (plan (getf state :plan-mode))
+                  (todos (getf state :todos))
+                  (tasks (getf state :tasks))
+                  (jobs (getf state :jobs))
+                  (workflows (getf state :workflow-runs))
+                  (subagents (getf state :subagents))
+                  (catalog (getf state :skill-catalog)))
+              (format stream "Plan mode: ~A~@[ reason=~A~]~%"
+                      (if (and plan (getf plan :enabled-p)) "on" "off")
+                      (and plan (getf plan :reason)))
+              (format stream "Goal: ~@[~A [~A] ~A~]~@[ summary=~A~]~%"
+                      (and goal (getf goal :id))
+                      (and goal (getf goal :status))
+                      (or (and goal (getf goal :text)) "(none)")
+                      (and goal (getf goal :summary)))
+              (format stream "Todos (~D):~%" (length todos))
+              (dolist (todo todos)
+                (format stream "  - [~A] ~A~@[ (id=~A)~]~%"
+                        (getf todo :status) (getf todo :content) (getf todo :id)))
+              (format stream "Tasks (~D):~%" (length tasks))
+              (dolist (task tasks)
+                (format stream "  - ~A [~A] rev=~A owner=~A blocked-by=~{~A~^,~}~@[ title=~A~]~%"
+                        (getf task :id) (getf task :status) (getf task :revision)
+                        (or (getf task :owner) "-")
+                        (getf task :blocked-by)
+                        (getf task :title)))
+              (format stream "Jobs (~D):~%" (length jobs))
+              (dolist (job jobs)
+                (format stream "  - ~A [~A] kind=~A~@[ result=~A~]~@[ error=~A~]~%"
+                        (getf job :id) (getf job :status) (getf job :kind)
+                        (getf job :result-summary) (getf job :error)))
+              (format stream "Workflow runs (~D):~%" (length workflows))
+              (dolist (run workflows)
+                (format stream "  - ~A/~A [~A] next-step=~A steps=~D~%"
+                        (getf run :workflow-id) (getf run :run-id)
+                        (getf run :status) (getf run :next-step-index)
+                        (length (getf run :step-results))))
+              (format stream "Subagents (~D):~%" (length subagents))
+              (dolist (subagent subagents)
+                (format stream "  - ~A [~A] session=~A provider=~A depth=~A~@[ output=~A~]~%"
+                        (getf subagent :name) (getf subagent :status)
+                        (getf subagent :session-id) (getf subagent :provider-id)
+                        (getf subagent :depth)
+                        (getf subagent :output-preview)))
+              (when catalog
+                (format stream "Injected skill catalog: revision=~A skills=~{~A~^, ~}~%"
+                        (getf catalog :revision)
+                        (getf catalog :skill-ids)))))))))
+
+(defun %command-state-orchestration (state)
+  (control-host-orchestration
+   (cli-command-state-host state)
+   :agent-id (cli-command-state-agent-id state)
+   :session-id (cli-command-state-session-id state)))
+
+(defun %command-agent-event-log (state)
+  (control-host-agent-event-log
+   (cli-command-state-host state)
+   (cli-command-state-agent-id state)))
+
+(defun %command-runtime (state)
+  (%cli-runtime-for-state state))
+
+(defun install-orchestration-commands (host state)
+  "Install M23 orchestration slash commands on HOST using STATE."
+  (flet ((register (name description usage handler)
+           (control-host-register-human-command
+            host name
+            :description description
+            :usage usage
+            :source "cli-orchestration"
+            :handler handler)))
+    (register
+     "skill" "List/load skills or reload the layered skill catalog."
+     "/skill [ID|reload]"
+     (lambda (arguments context)
+       (declare (ignore context))
+       (let* ((runtime (%command-runtime state))
+              (trimmed (string-trim '(#\Space #\Tab #\Return) (or arguments ""))))
+         (cond
+           ((zerop (length trimmed))
+            (%command-result
+             (format nil "~{~A~^, ~}"
+                     (or (getf (getf (runtime-orchestration-report runtime) :skills) :ids)
+                         '()))))
+           ((string-equal trimmed "reload")
+            (let ((result (control-host-reload-skills
+                           host :agent-id (cli-command-state-agent-id state))))
+              (%command-result
+               (format nil "Skill catalog reloaded: ~{~A~^, ~}"
+                       (or (getf (getf (getf result :runtime) :skills) :ids)
+                           '())))))
+           (t
+            (handler-case
+                (%command-result (runtime-skill-text runtime trimmed))
+              (error (condition)
+                (%command-result (format nil "Cannot load skill ~A: ~A"
+                                         trimmed condition)))))))))
+    (register
+     "orchestration" "Show plan, goal, todos, tasks, jobs, workflows, subagents, and skills."
+     "/orchestration"
+     (lambda (arguments context)
+       (declare (ignore arguments context))
+       (%command-result
+        (cli-format-orchestration-state (%command-state-orchestration state)))))
+    (register
+     "plan" "Show or toggle soft plan mode."
+     "/plan [enter|exit|show]"
+     (lambda (arguments context)
+       (declare (ignore context))
+       (let* ((log (%command-agent-event-log state))
+              (action (string-downcase
+                       (string-trim '(#\Space #\Tab #\Return) (or arguments "")))))
+         (cond
+           ((string= action "enter")
+            (enter-plan-mode log :reason "Slash command /plan enter.")
+            (%command-result "Plan mode entered."))
+           ((string= action "exit")
+            (exit-plan-mode log :summary "Slash command /plan exit.")
+            (%command-result "Plan mode exited."))
+           (t
+            (let ((mode (plan-mode-state log)))
+              (%command-result
+               (format nil "Plan mode: ~A~@[ reason=~A~]~@[ summary=~A~]"
+                       (if (and mode (getf mode :enabled-p)) "on" "off")
+                       (and mode (getf mode :reason))
+                       (and mode (getf mode :summary))))))))))
+    (register
+     "todos" "Show or replace the durable todo list."
+     "/todos [add TEXT]"
+     (lambda (arguments context)
+       (declare (ignore context))
+       (let* ((log (%command-agent-event-log state))
+              (args (string-trim '(#\Space #\Tab #\Return) (or arguments ""))))
+         (when (and (plusp (length args))
+                    (<= 4 (length args))
+                    (string-equal (subseq args 0 4) "add "))
+           (let ((text (string-trim '(#\Space #\Tab) (subseq args 4))))
+             (write-todos log
+                          (append (project-todos log)
+                                  (list (make-todo-item
+                                         :content text :status :pending))))))
+         (let ((todos (project-todos log)))
+           (%command-result
+            (if (null todos)
+                "(no todos)"
+                (with-output-to-string (stream)
+                  (dolist (todo todos)
+                    (format stream "[~A] ~A~%" (getf todo :status)
+                            (getf todo :content))))))))))
+    (register
+     "goal" "Show, set, complete, continue, or cancel the session goal."
+     "/goal [TEXT|complete [SUMMARY]|continue [REASON]|cancel [REASON]|show]"
+     (lambda (arguments context)
+       (declare (ignore context))
+       (let* ((log (%command-agent-event-log state))
+              (args (string-trim '(#\Space #\Tab #\Return) (or arguments ""))))
+         (handler-case
+             (cond
+               ((or (zerop (length args)) (string-equal args "show"))
+                (%command-result
+                 (let ((goal (session-goal log)))
+                   (if (null goal)
+                       "(no goal)"
+                       (format nil "Goal ~A [~A] continuations=~D text=~A~@[ summary=~A~]"
+                               (getf goal :id) (getf goal :status)
+                               (or (getf goal :continuations) 0)
+                               (getf goal :text) (getf goal :summary))))))
+               ((string-equal args "complete")
+                (%command-result
+                 (format nil "Goal completed: ~A"
+                         (getf (complete-session-goal log :summary "Slash command.")
+                               :id))))
+               ((string-equal args "continue")
+                (%command-result
+                 (format nil "Goal continued: continuations=~D"
+                         (getf (continue-session-goal log :reason "Slash command.")
+                               :continuations))))
+               ((string-equal args "cancel")
+                (%command-result
+                 (format nil "Goal cancelled: ~A"
+                         (getf (cancel-session-goal log :reason "Slash command.")
+                               :id))))
+               (t
+                (%command-result
+                 (format nil "Goal set: ~A"
+                         (getf (set-session-goal log args) :text)))))
+           (error (condition)
+             (%command-result (format nil "Goal command failed: ~A" condition)))))))
+    (register
+     "tasks" "Show the durable task DAG."
+     "/tasks"
+     (lambda (arguments context)
+       (declare (ignore arguments context))
+       (let ((tasks (getf (getf (%command-state-orchestration state) :state) :tasks)))
+         (%command-result
+          (if (null tasks)
+              "(no tasks)"
+              (with-output-to-string (stream)
+                (dolist (task tasks)
+                  (format stream "~A [~A] rev=~A owner=~A blocked-by=~{~A~^,~} title=~A~%"
+                          (getf task :id) (getf task :status)
+                          (getf task :revision) (or (getf task :owner) "-")
+                          (getf task :blocked-by) (getf task :title)))))))))
+    (register
+     "jobs" "List durable background jobs or run one job."
+     "/jobs [run ID]"
+     (lambda (arguments context)
+       (declare (ignore context))
+       (let* ((args (string-trim '(#\Space #\Tab #\Return) (or arguments "")))
+              (runtime (%command-runtime state))
+              (log (%command-agent-event-log state)))
+         (if (and (>= (length args) 4) (string-equal (subseq args 0 4) "run "))
+             (let* ((id (string-trim '(#\Space #\Tab) (subseq args 4)))
+                    (orchestration (runtime-orchestration runtime))
+                    (state-object (and orchestration
+                                       (orchestration-session-state orchestration log)))
+                    (manager (and state-object
+                                  (orchestration-session-job-manager state-object)))
+                    (job (and manager (job-manager-find manager id))))
+               (%command-result
+                (if (null job)
+                    (format nil "Unknown job ~A." id)
+                    (progn
+                      (job-manager-run-job manager id)
+                      (format nil "Job ~A [~A]." id (job-status job))))))
+             (let ((jobs (getf (getf (%command-state-orchestration state) :state) :jobs)))
+               (%command-result
+                (if (null jobs)
+                    "(no jobs)"
+                    (with-output-to-string (stream)
+                      (dolist (job jobs)
+                        (format stream "~A [~A] kind=~A~@[ result=~A~]~@[ error=~A~]~%"
+                                (getf job :id) (getf job :status)
+                                (getf job :kind) (getf job :result-summary)
+                                (getf job :error)))))))))))
+    (register
+     "subagents" "List managed subagents or cancel/interrupt one."
+     "/subagents [cancel ID|interrupt ID]"
+     (lambda (arguments context)
+       (declare (ignore context))
+       (let* ((args (string-trim '(#\Space #\Tab #\Return) (or arguments "")))
+              (words (loop for start = 0 then (1+ end)
+                           for end = (position #\Space args :start start)
+                           while start
+                           collect (subseq args start end)
+                           while end)))
+         (cond
+           ((and (second words) (string-equal (first words) "cancel"))
+            (let ((result (control-host-cancel-subagent
+                           host (second words))))
+              (%command-result
+               (format nil "Subagent ~A cancel requested (status=~A)."
+                       (second words) (getf result :handle-status)))))
+           ((and (second words) (string-equal (first words) "interrupt"))
+            (let ((result (control-host-cancel-subagent
+                           host (second words) :interrupt t)))
+              (%command-result
+               (format nil "Subagent ~A interrupt requested (status=~A)."
+                       (second words) (getf result :handle-status)))))
+           (t
+            (let ((handles (control-host-orchestration-subagents host)))
+              (%command-result
+               (if (null handles)
+                   "(no subagents)"
+                   (with-output-to-string (stream)
+                     (dolist (handle handles)
+                       (format stream "~A [~A] session=~A provider=~A depth=~A~@[ parent=~A~]~%"
+                               (getf handle :name) (getf handle :status)
+                               (getf handle :session-id) (getf handle :provider-id)
+                               (getf handle :depth) (getf handle :parent-name))))))))))))
+    (register
+     "workflow" "List, run, resume, or inspect durable workflows."
+     "/workflow [list|run ID [INPUT]|resume ID RUN-ID|status [RUN-ID]]"
+     (lambda (arguments context)
+       (declare (ignore context))
+       (let* ((runtime (%command-runtime state))
+              (args (string-trim '(#\Space #\Tab #\Return) (or arguments "")))
+              (words (loop for start = 0 then (1+ end)
+                           for end = (position #\Space args :start start)
+                           while start
+                           collect (subseq args start end)
+                           while end)))
+         (handler-case
+             (cond
+               ((or (null words) (string-equal (first words) "list"))
+                (let ((workflows (getf (getf (runtime-orchestration-report runtime) :workflows)
+                                       :definitions)))
+                  (%command-result
+                   (if (null workflows)
+                       "(no workflows)"
+                       (with-output-to-string (stream)
+                         (dolist (workflow workflows)
+                           (format stream "~A (~D steps)~@[ — ~A~]~%"
+                                   (getf workflow :id)
+                                   (getf workflow :step-count)
+                                   (getf workflow :description))))))))
+               ((string-equal (first words) "run")
+                (let ((id (second words))
+                      (input (format nil "~{~A~^ ~}" (cddr words))))
+                  (if (null id)
+                      (%command-result "Usage: /workflow run ID [INPUT]")
+                      (let* ((result (control-host-run-workflow
+                                      host id
+                                      :input input
+                                      :agent-id (cli-command-state-agent-id state)
+                                      :provider-id (cli-command-state-provider-id state)
+                                      :model (cli-command-state-model state))))
+                        (%command-result
+                         (format nil "Workflow ~A run ~A status=~A steps=~D~@[ condition=~A~]"
+                                 (getf result :workflow-id) (getf result :run-id)
+                                 (getf result :status)
+                                 (length (getf result :steps))
+                                 (getf result :condition-text)))))))
+               ((string-equal (first words) "resume")
+                (let* ((id (second words))
+                       (run-id (third words)))
+                  (if (or (null id) (null run-id))
+                      (%command-result "Usage: /workflow resume ID RUN-ID")
+                      (let* ((result (control-host-resume-workflow
+                                      host id run-id
+                                      :agent-id (cli-command-state-agent-id state)
+                                      :provider-id (cli-command-state-provider-id state)
+                                      :model (cli-command-state-model state))))
+                        (%command-result
+                         (format nil "Workflow ~A run ~A status=~A steps=~D~@[ condition=~A~]"
+                                 (getf result :workflow-id) (getf result :run-id)
+                                 (getf result :status)
+                                 (length (getf result :steps))
+                                 (getf result :condition-text)))))))
+               ((string-equal (first words) "status")
+                (let* ((run-id (second words))
+                       (result (%command-state-orchestration state))
+                       (runs (getf (getf result :state) :workflow-runs))
+                       (selected (if run-id
+                                     (remove-if-not
+                                      (lambda (run) (equal run-id (getf run :run-id)))
+                                      runs)
+                                     runs)))
+                  (%command-result
+                   (if (null selected)
+                       "(no workflow runs)"
+                       (with-output-to-string (stream)
+                         (dolist (run selected)
+                           (format stream "~A/~A [~A] next-step=~A steps=~D~%"
+                                   (getf run :workflow-id) (getf run :run-id)
+                                   (getf run :status) (getf run :next-step-index)
+                                   (length (getf run :step-results)))))))))
+               (t (%command-result
+                   "Usage: /workflow [list|run ID [INPUT]|resume ID RUN-ID|status [RUN-ID]]")))
+           (error (condition)
+             (%command-result (format nil "Workflow command failed: ~A" condition)))))))
+  (control-host-human-command-registry host))
+)
