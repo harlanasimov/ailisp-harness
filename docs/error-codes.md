@@ -1,5 +1,7 @@
 # Error Codes and Exit Codes
 
+English | [中文概览](error-codes.zh.md)
+
 This reference documents the stable error codes exposed by the control protocol,
 the CLI exit codes, and the canonical LLM/provider failure kinds. The machine-
 readable reference lives in `src/control/errors.lisp` and is available at

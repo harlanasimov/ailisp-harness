@@ -1,5 +1,7 @@
 # RFC-0001–RFC-0006 Core Implementation Status
 
+English | [中文概览](rfc-0001-0006-core-status.zh.md)
+
 This document audits the current implementation against the core capabilities
 of RFC-0001 through RFC-0006. It describes the code that exists today, not only
 the long-term design targets in the RFCs.

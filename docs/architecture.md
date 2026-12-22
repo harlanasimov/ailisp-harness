@@ -1,5 +1,7 @@
 # Architecture
 
+English | [中文概览](architecture.zh.md)
+
 This document describes the current architecture of AILisp Harness: the M0–M25.5
 product foundation plus the M26–M35 architecture modernization foundation,
 including the M29 application service/CLI-control decomposition, M31 model

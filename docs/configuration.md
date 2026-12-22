@@ -1,5 +1,7 @@
 # Configuration Schema and Precedence
 
+English | [中文概览](configuration.zh.md)
+
 AILisp Harness validates application configuration through the declarative
 schema registry in `ailh-config` (`src/config/`). The registry is the
 single source of truth for known domains, keys, types, defaults, normalizers,

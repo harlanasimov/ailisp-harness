@@ -1,5 +1,7 @@
 # Headless NDJSON events (`--json`)
 
+English | [中文概览](json-events.zh.md)
+
 `ailisp-harness run --json` emits one JSON object per line to standard output.
 The format is versioned and additive-compatible: new event `type` values and
 new `data` fields may appear without changing `schema` or `version`.

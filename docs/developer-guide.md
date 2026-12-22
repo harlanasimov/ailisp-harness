@@ -1,20 +1,20 @@
-# 开发指南
+# Developer Guide
 
-本文面向需要阅读、调试或修改 AILisp Harness 源码的开发者。用户侧 CLI、
-配置和工作流请先阅读 [用户指南](user-guide.md)；系统分层、模块职责和 RFC
-对应关系请结合 [架构文档](architecture.md) 与
-[架构决策](architecture-decisions.md) 阅读。
+[English](developer-guide.md) | [中文](developer-guide.zh.md)
 
-## 1. 开发环境与最小启动
+This guide is for contributors who read, debug, or modify AILisp Harness.
+For user-facing CLI/profile workflows, see [User Guide](user-guide.md).
+For subsystem boundaries and RFC mappings, see [Architecture](architecture.md)
+and [Architecture Decisions](architecture-decisions.md).
 
-主要依赖：
+## Development environment
 
-- SBCL（仓库当前验证环境为 2.6.11）；
-- ASDF（通常随 SBCL 提供）；
-- Quicklisp + FiveAM，用于测试；
-- Git、`curl`；文档、Emacs、发布与覆盖率检查可能使用各自的附加工具。
+- SBCL 2.6.11 and ASDF 3.3.1 in the repository reference environment.
+- Quicklisp and FiveAM for tests.
+- Git and `curl`; Emacs, release, coverage, and documentation checks may have
+  additional optional tools.
 
-在仓库根目录加载主系统：
+Load the repository systems:
 
 ```sh
 sbcl --noinform --non-interactive \
@@ -24,237 +24,125 @@ sbcl --noinform --non-interactive \
   --eval '(asdf:load-system "ailh")'
 ```
 
-`ailh.asd` 是主内核 ASDF 系统，同时负责加载仓库中的兄弟系统定义。
-组件系统通常位于根目录的 `ailh-*.asd`；不要假设直接加载一个子目录即可加载
-完整依赖，应通过对应的 ASDF 系统加载。
+## Repository map
 
-常用仓库入口：
+- `src/<component>/`: Common Lisp implementation.
+- `tests/`: FiveAM suites and deterministic fixtures.
+- `scripts/`: CLI wrapper and quality gates.
+- `emacs/`: Emacs Lisp interface and ERT tests.
+- `profiles/`: profile templates.
+- `examples/` and `plugins/`: integration and plugin examples.
+- `docs/`: architecture, guides, acceptance, and operations documents.
+- Root `ailh*.asd`: ASDF systems.
+- `AGENTS.md`: repository engineering constraints.
 
-```sh
-./scripts/run-tests.sh
-./scripts/ailisp-harness help
-./scripts/ailisp-harness version
-./scripts/check-acceptance.sh
-./scripts/check-emacs.sh
-./scripts/check-docs.sh
-./scripts/check.sh
-```
+Before editing, locate the public package/API, ASDF component, neighboring
+implementation, existing tests, and affected documentation.
 
-除非只在迭代某个小范围功能，否则不要把优化后的局部验证当作完成标准；代码、
-运行时或兼容性改动应最终执行 `./scripts/check.sh`。
+## Layering
 
-## 2. 仓库地图
-
-主要目录如下：
-
-- `src/<component>/`：Common Lisp 实现，按 kernel、LLM、agent、session、
-  tools、persistence、orchestration 等能力拆分；
-- `tests/`：FiveAM 测试、fixtures、mock/loopback 组件；
-- `scripts/`：CLI 包装、测试、验收、文档、Emacs、benchmark、覆盖率与发布门禁；
-- `emacs/`：Emacs Lisp 接口与 ERT 测试；
-- `profiles/`：配置模板；
-- `examples/` 与 `plugins/`：集成及插件示例；
-- `docs/`：架构、指南、验收、观测和发布文档；
-- 根目录 `ailh*.asd`：ASDF 系统定义；
-- `AGENTS.md`：编码智能体和贡献者应遵循的工程约束。
-
-修改代码前先定位：
-
-1. 公开入口或包名；
-2. 对应 ASDF system 的依赖和 `:components` 顺序；
-3. 现有实现及相邻模块；
-4. 已覆盖该行为的测试文件和 FiveAM suite；
-5. 会受影响的用户文档、协议或兼容性说明。
-
-可先用文件名和符号搜索建立调用链，例如从 CLI 命令、control
-service、runtime/service 入口向下追踪到具体实现，而不是只修改一个孤立文件。
-
-## 3. 分层与依赖方向
-
-仓库的核心原则是保持 Kernel 小而无能力依赖，能力通过分层模块、插件或应用
-服务提供。常见依赖方向可概括为：
+Keep the kernel capability-free. Common Lisp modules should flow through explicit
+interfaces and contexts rather than hidden mutable globals:
 
 ```text
 kernel/platform/config/json/transport
   -> provider/LLM/agent/context/tool/security/execution
   -> session/persistence/runtime
-  -> services/control/CLI/protocol integrations
+  -> services/control/CLI/protocol/integrations
 ```
 
-具体模块的依赖可能更窄，应以对应 `.asd` 文件为准。重要约束：
+Use the component `.asd` files as the source of truth for dependencies. Do not
+introduce reverse or circular ASDF dependencies. Separate agent logic, concrete
+providers, tool definitions, tool execution, and session state.
 
-- Kernel 不应依赖 agent、LLM、tool、session 或 workflow 能力；
-- interface 与 implementation 分开，公共协议优先使用 CLOS、Generic Function
-  和条件；
-- agent 逻辑、具体 provider、tool 定义、tool execution 和 session state 不应
-  相互隐式耦合；
-- 不新增反向依赖或 ASDF 循环依赖；
-- 应按上下文显式注入依赖，不把隐藏的可变全局状态作为模块间契约；
-- 能力模块通常应能在独立 ASDF system 中加载和测试。
+## Code conventions
 
-公共依赖和初始化入口应优先通过包、context、registry、service 或协议暴露；
-不要仅为方便跨模块调用而依赖随意导出的符号或包 nickname。
+- Use one explicit package per module and export only the public API.
+- Qualify cross-module symbols instead of relying on accidental exports.
+- Follow existing CLOS, Generic Function, condition, and naming conventions.
+- Add new files to the correct ASDF system and test-only dependencies to
+  `ailh-tests`.
+- Use `unwind-protect` for streams, files, processes, locks, and other
+  resources.
+- Treat model output, tool arguments/results, MCP/LSP messages, profiles,
+  attachments, URLs, and environment input as untrusted.
+- Tool calls must use the centralized guarded pipeline.
+- Never execute arbitrary model-generated code in the main Lisp process.
+- S-expression input should disable `*read-eval*`, reject trailing data, and
+  enforce bounded input.
 
-## 4. 代码组织与命名
+## Common change locations
 
-Common Lisp 模块一般遵循：
-
-- 一个显式包对应一个模块；
-- 使用 `defpackage`，用 `#:...` 管理不导出的内部符号；
-- 只导出稳定公共 API；
-- 跨模块调用使用限定符号；
-- 按 `<class>`、`make-...`、`...-p`、`*special*`、`+constant+`、
-  `with-...` 等现有惯例命名；
-- 可扩展行为使用 Generic Function；公共类、条件、函数和 Generic Function
-  应补充文档或 `:documentation`；
-- structured condition 通常放在模块或 harness error 层次中，并提供有用的
-  `:report` 上下文；
-- 资源使用 `unwind-protect` 清理流、文件、进程、锁等；
-- special variable 只用于有意的动态绑定，离开作用域前恢复；
-- shared mutable state 使用明确同步机制，不使用隐式全局状态。
-
-新文件必须加入正确的 `.asd` 的 `:components`，而且应保持 ASDF `:serial`
-或模块现有依赖顺序。测试专用依赖应保留在 `ailh-tests` 中，不应悄悄成为运行时
-核心依赖。
-
-安全、文件、进程、网络和配置相关代码需要额外注意：
-
-- S-expression 文件读取应禁用 `*read-eval*`、拒绝尾随数据并限制输入；
-- 不对 untrusted 数据调用 `eval`；
-- 使用 UIOP 做 pathname/subprocess 操作；
-- 文本 I/O 明确使用 UTF-8；
-- 不拼接 untrusted 字符串构造 shell 命令；
-- 模型输出、工具参数、MCP/LSP 消息、附件、URL、profile 和环境输入都应视为
-  untrusted；
-- tool call 应走统一 guarded pipeline，不绕过权限、审批、sandbox、审计和
-  输出边界；
-- `run_code` 等外部执行不能直接在主 Lisp image 中执行任意模型生成代码。
-
-## 5. 常见修改入口
-
-修改前先判断应落在哪一层：
-
-| 修改目标 | 通常涉及的位置 |
+| Area | Typical location |
 | --- | --- |
-| Kernel/plugin 生命周期、作用域、配置、内省 | `src/kernel/`、对应 `ailh.asd` 或插件系统 |
-| Provider、模型协议、流式和路由 | `src/llm/`、`src/providers/` |
-| Agent loop、事件和 runtime 状态机 | `src/agent/`、`src/agent-lifecycle/` |
-| 工具定义、权限、审批和执行管线 | `src/tools/`、`src/builtins/` |
-| Execution backend、Security Manager、隔离配额 | `src/security/`、`src/execution-core/`、`src/execution-adapters/` |
-| Session、持久化、检查点与恢复 | `src/session/`、`src/persistence/` |
-| 编排、任务、workflow、subagent | `src/orchestration/` |
-| CLI、控制协议和 transport | `src/cli/`、`src/control/`、`src/protocols/`、`src/transport/` |
-| MCP/LSP、附件和外部集成 | `src/integrations/`、`src/attachments/` |
-| 配置 schema 和 profile | `src/config/`、`src/services/profile.lisp`、`profiles/` |
-| 遥测、OTLP、diagnostics | `src/telemetry/`、`src/observability/` |
-| Emacs 交互 | `emacs/` |
+| Kernel/plugin lifecycle | `src/kernel/`, `ailh.asd` |
+| Providers, model protocol, streaming, routing | `src/llm/`, `src/providers/` |
+| Agent loop and lifecycle | `src/agent/`, `src/agent-lifecycle/` |
+| Tools and built-ins | `src/tools/`, `src/builtins/` |
+| Security and execution backends | `src/security/`, `src/execution-core/`, `src/execution-adapters/` |
+| Sessions and persistence | `src/session/`, `src/persistence/` |
+| Orchestration | `src/orchestration/` |
+| CLI/control/protocol/transport | `src/cli/`, `src/control/`, `src/protocols/`, `src/transport/` |
+| MCP/LSP/attachments | `src/integrations/`, `src/attachments/` |
+| Configuration | `src/config/`, `src/services/`, `profiles/` |
+| Telemetry/observability | `src/telemetry/`, `src/observability/` |
+| Emacs interface | `emacs/` |
 
-该表是定位起点，不是强制分层。若改动跨越多个模块，先检查依赖方向和兼容性；
-可以提取共享接口，但不要为了一次修改建立反向依赖或主干式全局 registry。
+## Tests
 
-## 6. 测试与新增测试
-
-仓库默认测试入口是：
+Run the FiveAM suite:
 
 ```sh
 ./scripts/run-tests.sh
 ```
 
-它加载 `ailh.asd` 与 `ailh-tests.asd`，运行 `ailh-tests` 的 FiveAM 测试。
-行为改动应增加聚焦测试，覆盖：
+Register new test files in `ailh-tests.asd` and new suites in `tests/suite.lisp`.
+Tests should be deterministic and offline, cover normal/error/bounds/security
+behavior, restore shared state, clean temporary resources, and terminate
+spawned processes.
 
-- 正常路径；
-- 边界、错误和异常恢复；
-- 权限、审批、policy 和数据校验；
-- 序列化、版本或迁移兼容性；
-- 并发、取消、超时和 cleanup（若该行为涉及）。
+Live-provider and credential-dependent tests must remain opt-in.
 
-新增测试文件应：
+## Iteration and debugging
 
-1. 将测试文件加入 `ailh-tests.asd` 的 `:components`；
-2. 在 `tests/suite.lisp` 注册或复用合适的 FiveAM suite；
-3. 在测试 package 中导入所需实现符号；
-4. 保持测试确定性、离线和相互独立；
-5. 清理临时目录、恢复动态状态、终止外部进程。
-
-优先扩展与目标模块相邻的现有测试文件。不要把普通 accessor、常量或仅对实现
-细节的断言写成测试；测试应能在相应行为缺失或错误时失败。
-
-默认门禁不应依赖真实 provider、凭据或付费网络调用。live、market-data 和
-凭据相关检查必须 opt-in，并提供清晰 skip/warning。
-
-## 7. 调试与迭代
-
-推荐先用最小 ASDF/脚本复现，再逐步扩大到完整门禁：
+Useful focused gates:
 
 ```sh
-# 加载并编译目标系统（示例）
-sbcl --noinform --non-interactive \
-  --eval '(require :asdf)' \
-  --eval '(asdf:load-asd (truename "ailh-tools.asd"))' \
-  --eval '(asdf:load-system "ailh-tools")'
-
-# 编译并运行完整 FiveAM 测试
-./scripts/run-tests.sh
-
-# 聚焦文档、Emacs、验收或其他门禁
-./scripts/check-docs.sh
-./scripts/check-emacs.sh
 ./scripts/check-acceptance.sh
+./scripts/check-emacs.sh
+./scripts/check-docs.sh
+./scripts/check-coverage.sh
+./scripts/check-release.sh
 ```
 
-若要在 SBCL REPL 调试，可加载对应 `.asd` 后加载需要的 system，再在包的
-qualified symbol 或包 nickname 下调用现有公开入口。不要在仓库文档或代码里
-加入临时的全局读表、秘密、网络地址或机器专属路径。
+For runtime/code changes, finish with `./scripts/check.sh`. Distinguish ASDF/
+package failures, compiler warnings, FiveAM failures/skips, CLI/protocol
+integration failures, documentation failures, benchmark/coverage failures, and
+release environment failures.
 
-遇到失败时先区分：
+Do not hide root causes with broad `handler-case` or success-shaped fallbacks.
+Signal structured conditions with sufficient context.
 
-- ASDF/system 或包加载失败；
-- 编译器警告/错误；
-- FiveAM assertion/failure/skip；
-- CLI 或协议的集成失败；
-- 文档一致性失败；
-- benchmark、覆盖率或 release 环境失败。
+## Documentation and compatibility
 
-不要用成功形态的 fallback 或广泛 `handler-case` 隐藏根因。模块边界应信号
-结构化 condition，并保留足够上下文供上层日志、diagnostics 和测试判断。
+Update directly related docs for public interfaces, CLI flags, profiles,
+control/ACP/SDK protocols, session formats, event schemas, or workflows.
+Keep `README.md` and `README.zh.md` synchronized and run
+`./scripts/check-docs.sh` after README changes.
 
-## 8. 文档与兼容性
+Compatibility surfaces require versioning/migration or explicit negotiation for
+intentional breaking changes. Cross-cutting proposals belong in `docs/rfcs/`.
 
-改动公共接口、CLI、profile、control/ACP/SDK、session、event 或用户工作流时，
-应同步更新直接相关文档：
+## Pre-commit checklist
 
-- [架构](architecture.md)：已实现架构与模块边界；
-- [架构决策](architecture-decisions.md)：显著权衡与 ADR；
-- [用户指南](user-guide.md)：CLI、profile、Lisp API 与限制；
-- [验收指南](acceptance.md)：自动化与手动验收；
-- [观测与错误文档](observability.md)、[错误码](error-codes.md)、
-  [JSON events](json-events.md)：协议、诊断与错误码；
-- [路线图](roadmap.md)、[发布说明](release-notes.md)：范围与发布状态；
-- 跨模块协议或语义提案：仅在 `docs/rfcs/` 下维护配套中英文 RFC，
-  不在普通开发指南中代替 RFC。
+- Target module, neighboring implementation, tests, and docs reviewed.
+- ASDF/package/dependency direction correct.
+- Focused tests added for meaningful behavior.
+- Clean compilation; no new warnings.
+- Minimum relevant gate and `./scripts/check.sh` run where applicable.
+- `git diff --check` and final diff reviewed.
+- Temporary files, artifacts, secrets, and unrelated changes removed.
+- Test results, skips, failures, limitations, and follow-up work reported.
 
-修改 `README.md` 或 `README.zh.md` 后运行 `./scripts/check-docs.sh`。
-不要留下未经验证的测试数量、基线、版本或平台支持声明；行为、门禁和已知
-限制变化时同步更新。
-
-兼容性表面包括 CLI flags、profile 格式、control/ACP/SDK schemas、session 文件、
-event schema 和 MCP/LSP 集成。故意 breaking 时应提供版本/迁移或协商机制，
-并在架构决策和用户文档中说明。
-
-## 9. 完成前检查清单
-
-提交前至少确认：
-
-- 已阅读目标模块、相邻实现、测试和直接相关文档；
-- ASDF system、包和依赖方向正确，没有新增循环；
-- 新/修改行为有聚焦测试且不依赖实时凭据；
-- clean compilation 无新增 warning；
-- 已运行最小覆盖变更的门禁；
-- runtime 代码改动已运行 `./scripts/check.sh`（或明确报告无法运行的环境项）；
-- README 若变化已运行 `./scripts/check-docs.sh`；
-- `git diff --check` 和 `git --no-pager diff` 已审查；
-- 临时文件、coverage/release/session artifacts、secret 和无关改动已清理；
-- 已说明测试、skip、失败、已知限制和后续工作。
-
-完整工程约束与最终报告格式见仓库根目录 [AGENTS.md](../AGENTS.md)。
+Repository-wide engineering constraints are in [AGENTS.md](../AGENTS.md).
+The Chinese version is [developer-guide.zh.md](developer-guide.zh.md).

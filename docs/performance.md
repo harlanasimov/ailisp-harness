@@ -1,5 +1,7 @@
 # Performance and Stability Baseline
 
+English | [中文概览](performance.zh.md)
+
 This document defines the reproducible performance/stability baseline for the
 first productization wrap-up. The benchmark is deterministic and records
 informational timings while gating on structural invariants and digests, not

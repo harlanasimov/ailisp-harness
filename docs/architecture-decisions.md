@@ -1,5 +1,7 @@
 # Architecture Decisions
 
+English | [中文概览](architecture-decisions.zh.md)
+
 This document records the architecture decisions made so far. Each entry
 follows a lightweight ADR format.
 

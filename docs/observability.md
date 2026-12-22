@@ -1,5 +1,7 @@
 # Observability
 
+English | [中文概览](observability.zh.md)
+
 AILisp Harness keeps its durable session event log as the runtime source of
 truth. M18 adds read-only inspection surfaces, a structured diagnostics report,
 and an optional outbound OTLP/HTTP JSON exporter; M25.5 extends it with OTLP

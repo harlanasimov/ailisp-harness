@@ -1,5 +1,7 @@
 # Product Acceptance Guide
 
+English | [中文概览](acceptance.zh.md)
+
 This document records the end-to-end acceptance scope for the first
 productization wrap-up. The automated suite is deterministic and offline: it
 starts local HTTP providers and the repository's mock MCP server, but exercises

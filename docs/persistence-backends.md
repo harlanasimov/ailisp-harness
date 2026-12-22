@@ -1,5 +1,7 @@
 # Optional relational persistence backends (SQLite / PostgreSQL)
 
+English | [中文概览](persistence-backends.zh.md)
+
 This document records the implementation plan for optional relational storage
 backends behind the M33 persistence protocols. The local Common Lisp runtime
 does **not** require SQLite, PostgreSQL, or any database driver: the default
