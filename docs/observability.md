@@ -131,8 +131,9 @@ outbound; failures never alter the durable session log.
   is never part of `check.sh`; it validates profiles and prints a token/cost
   warning, requires `LISP_HARNESS_LIVE_E2E=1` plus provider key/profile, skips
   cleanly otherwise, and verifies successful MCP tool results and persisted
-  session events. Deterministic tests live in `:lisp-harness.live-acceptance`
-  (65 checks).
+  session events. Optional user-configured token prices produce a local
+  `ESTIMATED_COST` summary from session token usage (not a provider invoice).
+  Deterministic tests live in `:lisp-harness.live-acceptance` (95 checks).
 
 ## Coverage and release gates
 

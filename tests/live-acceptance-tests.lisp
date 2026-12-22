@@ -62,6 +62,14 @@
     (pa-write-text destination text)
     destination))
 
+(defun la-output-value (text key)
+  (let* ((prefix (concatenate 'string key "="))
+         (position (search prefix text)))
+    (when position
+      (let* ((start (+ position (length prefix)))
+             (end (position #\Newline text :start start)))
+        (subseq text start (or end (length text)))))))
+
 (test live-acceptance-script-skip-gates-and-cost-notice
   (la-call-with-env
    '(("LISP_HARNESS_LIVE_E2E" nil)
@@ -139,7 +147,10 @@
                    (list "LISP_HARNESS_LIVE_PROVIDER" provider)
                    (list key-env "sk-fake-live-key")
                    (list "LISP_HARNESS_LIVE_PROFILE" (namestring profile))
-                   (list "LISP_HARNESS_LIVE_DRY_RUN" "1"))
+                   (list "LISP_HARNESS_LIVE_DRY_RUN" "1")
+                   (list "LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "1.25")
+                   (list "LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" "3.5")
+                   (list "LISP_HARNESS_LIVE_PRICE_CURRENCY" "USD"))
              (lambda ()
                (multiple-value-bind (code output error-output)
                    (la-run-script (list "--profile" (namestring profile)))
@@ -150,10 +161,15 @@
                  (is (search (format nil "Model:          ~A" model) error-output))
                  (is (search "Max turns:      4" error-output))
                  (is (search "Output cap:     profile :DEFAULT-MAX-TOKENS=512" error-output))
+                 (is (search "Token pricing:  input=1.250000/M output=3.500000/M USD"
+                             error-output))
                  (is (search "DRY_RUN: preflight passed" output))
                  (is (search (format nil "DRY_RUN_PROVIDER=~A" expected-kind) output))
                  (is (search "DRY_RUN_MCP_IDS=market-data" output))
                  (is (search "DRY_RUN_MODEL=" output))
+                 (is (search "DRY_RUN_PRICE_INPUT_PER_MILLION=1.250000" output))
+                 (is (search "DRY_RUN_PRICE_OUTPUT_PER_MILLION=3.500000" output))
+                 (is (search "DRY_RUN_PRICE_CURRENCY=USD" output))
                  (is (search "DRY_RUN_PROMPT_CHARS=" output))))))))
       ;; Mismatched provider gate is caught before any live call.
       (let ((deepseek-profile (merge-pathnames "profile-deepseek.sexp" directory)))
@@ -170,6 +186,35 @@
              (is (= 1 code))
              (is (search "preflight failed" error-output))
              (is (search "provider mismatch" error-output))))))
+      ;; Price configuration are validated during preflight (both set or neither).
+      (let ((openai-profile (merge-pathnames "profile-openai.sexp" directory)))
+        (la-call-with-env
+         '(("LISP_HARNESS_LIVE_E2E" "1")
+           ("LISP_HARNESS_LIVE_PROVIDER" "openai")
+           ("OPENAI_API_KEY" "sk-fake-live-key")
+           ("LISP_HARNESS_LIVE_DRY_RUN" "1")
+           ("LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "abc")
+           ("LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" "1"))
+         (lambda ()
+           (multiple-value-bind (code output error-output)
+               (la-run-script (list "--profile" (namestring openai-profile)))
+             (declare (ignore output))
+             (is (= 1 code))
+             (is (search "PRICE_INPUT_PER_MILLION" error-output))
+             (is (search "non-negative decimal" error-output)))))
+        (la-call-with-env
+         '(("LISP_HARNESS_LIVE_E2E" "1")
+           ("LISP_HARNESS_LIVE_PROVIDER" "openai")
+           ("OPENAI_API_KEY" "sk-fake-live-key")
+           ("LISP_HARNESS_LIVE_DRY_RUN" "1")
+           ("LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "1.5")
+           ("LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" nil))
+         (lambda ()
+           (multiple-value-bind (code output error-output)
+               (la-run-script (list "--profile" (namestring openai-profile)))
+             (declare (ignore output))
+             (is (= 1 code))
+             (is (search "Set both LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" error-output))))))
       ;; A profile without MCP fails require-MCP preflight unless explicitly skipped.
       (let ((profile-file (merge-pathnames "profile-no-mcp.sexp" directory)))
         (pa-write-profile
@@ -208,6 +253,7 @@
              (sessions (merge-pathnames "sessions/" directory))
              (output-dir (merge-pathnames "artifacts/" directory))
              (profile-file (merge-pathnames "live-profile.sexp" directory))
+             (session-id nil)
              (state (make-pa-mock-state :mode :mcp)))
         (ensure-directories-exist workspace)
         (ensure-directories-exist sessions)
@@ -236,20 +282,39 @@
                        "Live acceptance mock prompt using market data MCP."))
            (lambda ()
              (multiple-value-bind (code output error-output)
-                 (la-run-script (list "--profile" (namestring profile-file)))
+                 (la-run-script (list "--profile" (namestring profile-file)
+                                      "--price-input-per-million" "2"
+                                      "--price-output-per-million" "8"
+                                      "--price-currency" "USD"))
                (is (= 0 code) "live mock script failed: ~A" error-output)
                (is (search "WARNING: LIVE ACCEPTANCE" error-output))
                (is (search "POSSIBLE API CHARGES" error-output))
+               (is (search "Token pricing:  input=2.000000/M output=8.000000/M USD"
+                           error-output))
                (is (search "Running live acceptance" error-output))
                (is (search "VERIFY_OK=1" output))
                (is (search "MCP_SUCCESS_COUNT=1" output))
                (is (search "MCP_TOOLS=MCP__MOCK__ECHO" output))
-               (is (search "TOTAL_TOKENS=20" output))
+               (is (search "FINAL_RESPONSE_TOTAL_TOKENS=20" output))
+               (is (search "PROMPT_TOKENS=24" output))
+               (is (search "COMPLETION_TOKENS=16" output))
+               (is (search "TOTAL_TOKENS=40" output))
+               (is (search "RESPONSES_WITH_USAGE=2" output))
+               (is (search "RESPONSES_WITHOUT_USAGE=0" output))
+               (is (search "PRICE_INPUT_PER_MILLION=2.000000" output))
+               (is (search "PRICE_OUTPUT_PER_MILLION=8.000000" output))
+               (is (search "PRICE_CURRENCY=USD" output))
+               (is (search "ESTIMATED_INPUT_COST=0.000048 USD" output))
+               (is (search "ESTIMATED_OUTPUT_COST=0.000128 USD" output))
+               (is (search "ESTIMATED_COST=0.000176 USD" output))
+               (is (search "COST_ESTIMATE_NOTE=user-configured prices" output))
                (is (search "FINAL_MESSAGE:" output))
                (is (search "MCP analysis complete." output))
                (is (search "LIVE_ACCEPTANCE_PASSED=1" output))
                (is (search "LIVE_ACCEPTANCE_ARTIFACTS=" output))
-               (is (search "SESSION_ID=live-accept-" output)))))
+               (let ((parsed (la-output-value output "SESSION_ID")))
+                 (is (and parsed (uiop:string-prefix-p "live-accept-" parsed)))
+                 (setf session-id parsed)))))
           (let* ((files (uiop:directory-files output-dir))
                  (ndjson (find-if (lambda (path)
                                     (string= "ndjson" (pathname-type path)))
@@ -264,4 +329,29 @@
             (when markdown
               (let ((text (pa-read-text markdown)))
                 (is (search "MCP__MOCK__ECHO" text))
-                (is (search "echo: AAPL" text))))))))))
+                (is (search "echo: AAPL" text))))
+            ;; Without user-configured prices, verification reports unavailable
+            ;; rather than fabricating a cost.
+            (when (and session-id ndjson)
+              (la-call-with-env
+               '(("LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" nil)
+                 ("LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" nil)
+                 ("LISP_HARNESS_LIVE_PRICE_CURRENCY" nil))
+               (lambda ()
+                 (multiple-value-bind (verify-output verify-error verify-code)
+                     (sb-ext:with-timeout 60
+                       (uiop:run-program
+                        (list (pa-sbcl-command) "--noinform" "--script"
+                              (namestring
+                               (merge-pathnames "scripts/live-acceptance-verify.lisp"
+                                                (la-root)))
+                              "verify" (namestring profile-file)
+                              session-id (namestring ndjson) "1")
+                        :output :string
+                        :error-output :string
+                        :ignore-error-status t))
+                   (is (= 0 verify-code)
+                       "no-price verify failed: ~A" verify-error)
+                   (is (search "PRICE_INPUT_PER_MILLION=unset" verify-output))
+                   (is (search "PRICE_OUTPUT_PER_MILLION=unset" verify-output))
+                   (is (search "ESTIMATED_COST=unavailable" verify-output))))))))))))

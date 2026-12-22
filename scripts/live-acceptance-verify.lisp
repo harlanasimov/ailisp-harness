@@ -35,7 +35,8 @@
                 #:session-handle-close
                 #:session-handle-log
                 #:session-log-events
-                #:session-handle-export-markdown)
+                #:session-handle-export-markdown
+                #:project-session-handle)
   (:import-from #:lisp-harness.agent
                 #:<tool-call-event>
                 #:tool-call-event-tool-call
@@ -63,6 +64,89 @@
 (defun %plist-string (plist key)
   (let ((value (getf plist key)))
     (and (stringp value) (plusp (length value)) value)))
+
+(defun %getenv-nonempty (name)
+  (let ((value (uiop:getenv name)))
+    (and (stringp value)
+         (let ((trimmed (string-trim '(#\Space #\Tab #\Return #\Newline) value)))
+           (and (plusp (length trimmed)) trimmed)))))
+
+(defun %parse-price (value name)
+  (let ((trimmed (string-trim '(#\Space #\Tab #\Return #\Newline) value)))
+    (unless (and (plusp (length trimmed))
+                 (every (lambda (character)
+                          (or (digit-char-p character)
+                              (char= character #\.)))
+                        trimmed)
+                 (<= (count #\. trimmed) 1)
+                 (some #'digit-char-p trimmed))
+      (error "~A must be a non-negative decimal number, got ~S." name value))
+    (let* ((dot (position #\. trimmed))
+           (integer-part (if dot (subseq trimmed 0 dot) trimmed))
+           (fraction-part (if dot (subseq trimmed (1+ dot)) "")))
+      (float (+ (if (zerop (length integer-part))
+                    0
+                    (parse-integer integer-part))
+                (/ (if (zerop (length fraction-part))
+                       0
+                       (parse-integer fraction-part))
+                   (expt 10 (length fraction-part))))
+             1.0d0))))
+
+(defun %price-config ()
+  (let ((input-text (%getenv-nonempty "LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION"))
+        (output-text (%getenv-nonempty "LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION"))
+        (currency (%getenv-nonempty "LISP_HARNESS_LIVE_PRICE_CURRENCY")))
+    (when (and (null input-text) (null output-text))
+      (return-from %price-config
+        (values nil nil (or currency "USD"))))
+    (unless (and input-text output-text)
+      (error "Set both LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION for a cost estimate (or unset both)."))
+    (let ((input-price (%parse-price input-text "LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION"))
+          (output-price (%parse-price output-text "LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION"))
+          (label (or currency "USD")))
+      (unless (and (plusp (length label))
+                   (<= (length label) 32)
+                   (every #'graphic-char-p label)
+                   (not (find #\Space label)))
+        (error "LISP_HARNESS_LIVE_PRICE_CURRENCY must be a short non-empty label such as USD."))
+      (values input-price output-price label))))
+
+(defun %format-price (value)
+  (if value
+      (format nil "~,6F" value)
+      "unset"))
+
+(defun %report-cost-estimate (token-usage)
+  (let ((prompt-tokens (or (getf token-usage :prompt-tokens) 0))
+        (completion-tokens (or (getf token-usage :completion-tokens) 0))
+        (total-tokens (or (getf token-usage :total-tokens) 0))
+        (with-usage (or (getf token-usage :responses-with-usage) 0))
+        (without-usage (or (getf token-usage :responses-without-usage) 0)))
+    (format t "PROMPT_TOKENS=~D~%" prompt-tokens)
+    (format t "COMPLETION_TOKENS=~D~%" completion-tokens)
+    (format t "TOTAL_TOKENS=~D~%" total-tokens)
+    (format t "RESPONSES_WITH_USAGE=~D~%" with-usage)
+    (format t "RESPONSES_WITHOUT_USAGE=~D~%" without-usage)
+    (multiple-value-bind (input-price output-price currency)
+        (%price-config)
+      (format t "PRICE_INPUT_PER_MILLION=~A~%" (%format-price input-price))
+      (format t "PRICE_OUTPUT_PER_MILLION=~A~%" (%format-price output-price))
+      (format t "PRICE_CURRENCY=~A~%" currency)
+      (if (and input-price output-price)
+          (let* ((input-cost (* prompt-tokens (/ input-price 1000000.0d0)))
+                 (output-cost (* completion-tokens (/ output-price 1000000.0d0)))
+                 (total-cost (+ input-cost output-cost)))
+            (format t "ESTIMATED_INPUT_COST=~,6F ~A~%" input-cost currency)
+            (format t "ESTIMATED_OUTPUT_COST=~,6F ~A~%" output-cost currency)
+            (format t "ESTIMATED_COST=~,6F ~A~%" total-cost currency)
+            (format t "COST_ESTIMATE_NOTE=user-configured prices; not a provider invoice~%")
+            (when (plusp without-usage)
+              (format t "COST_ESTIMATE_WARNING=~D response(s) had no token usage; estimate may be incomplete.~%"
+                      without-usage)))
+          (progn
+            (format t "ESTIMATED_COST=unavailable~%")
+            (format t "COST_ESTIMATE_NOTE=set LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION to estimate; check provider pricing~%"))))))
 
 (defun %provider-kind-matches-p (expected kind)
   (cond
@@ -104,6 +188,7 @@
          (session-directory (%require-profile-session-directory effective base))
          (workspace-root (runtime-config-workspace-root runtime-config))
          provider summary kind model max-turns default-max-tokens)
+    (%price-config)
     (unless providers
       (error "Live acceptance profile must configure at least one provider."))
     (when (and provider-id
@@ -143,6 +228,11 @@
     (format t "MCP_IDS=~{~A~^,~}~%" mcp-ids)
     (format t "SESSION_DIRECTORY=~A~%" (namestring session-directory))
     (format t "WORKSPACE_ROOT=~A~%" (namestring workspace-root))
+    (multiple-value-bind (input-price output-price currency)
+        (%price-config)
+      (format t "PRICE_INPUT_PER_MILLION=~A~%" (%format-price input-price))
+      (format t "PRICE_OUTPUT_PER_MILLION=~A~%" (%format-price output-price))
+      (format t "PRICE_CURRENCY=~A~%" currency))
     (format t "CREDENTIAL_AVAILABLE=true~%")))
 
 (defun %read-ndjson (path)
@@ -249,17 +339,21 @@
                                          :if-does-not-exist :create
                                          :external-format :utf-8)
                    (write-string (session-handle-export-markdown handle) stream)))
-               (format t "VERIFY_OK=1~%")
-               (format t "SESSION_ID=~A~%" session-id)
-               (format t "EVENT_COUNT=~D~%" (length session-events))
-               (format t "MCP_CALL_COUNT=~D~%" (length mcp-calls))
-               (format t "MCP_SUCCESS_COUNT=~D~%" (length mcp-successes))
-               (format t "MCP_TOOLS=~{~A~^,~}~%" (nreverse mcp-successes))
-               (format t "MCP_FAILURE_COUNT=~D~%" (length mcp-failures))
-               (format t "TOTAL_TOKENS=~A~%" total-tokens)
-               (when markdown-output
-                 (format t "MARKDOWN_EXPORT=~A~%" markdown-output))
-               (format t "FINAL_MESSAGE:~%~A~%" final-message)))
+               (let* ((projection (project-session-handle
+                                   handle :include-messages nil :include-trace nil))
+                      (token-usage (getf projection :token-usage)))
+                 (format t "VERIFY_OK=1~%")
+                 (format t "SESSION_ID=~A~%" session-id)
+                 (format t "EVENT_COUNT=~D~%" (length session-events))
+                 (format t "MCP_CALL_COUNT=~D~%" (length mcp-calls))
+                 (format t "MCP_SUCCESS_COUNT=~D~%" (length mcp-successes))
+                 (format t "MCP_TOOLS=~{~A~^,~}~%" (nreverse mcp-successes))
+                 (format t "MCP_FAILURE_COUNT=~D~%" (length mcp-failures))
+                 (format t "FINAL_RESPONSE_TOTAL_TOKENS=~A~%" total-tokens)
+                 (%report-cost-estimate token-usage)
+                 (when markdown-output
+                   (format t "MARKDOWN_EXPORT=~A~%" markdown-output))
+                 (format t "FINAL_MESSAGE:~%~A~%" final-message))))
         (when handle
           (session-handle-close handle))))))
 

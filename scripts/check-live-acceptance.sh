@@ -11,6 +11,9 @@ usage() {
 Usage: ./scripts/check-live-acceptance.sh [--profile FILE] [--dry-run]
                                            [--prompt TEXT] [--model MODEL]
                                            [--max-turns N] [--skip-mcp-check]
+                                           [--price-input-per-million N]
+                                           [--price-output-per-million N]
+                                           [--price-currency NAME]
 
 Optional LIVE acceptance against a real DeepSeek/OpenAI-compatible provider and
 a user-configured market-data MCP server. It is NOT part of ./scripts/check.sh
@@ -32,12 +35,21 @@ Environment options:
                                       0 allows a provider-only smoke test
   LISP_HARNESS_LIVE_OUTPUT_DIR=DIR    keep NDJSON events and Markdown transcript
   LISP_HARNESS_LIVE_DRY_RUN=1         validate + print cost warning, no live call
+  LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION=N
+  LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION=N
+  LISP_HARNESS_LIVE_PRICE_CURRENCY=USD
+                                      optional user-configured token prices;
+                                      set both N values to print a post-run
+                                      estimated cost summary (not a provider
+                                      invoice; check your current pricing)
   SBCL=path/to/sbcl                   SBCL executable override
 
 COST NOTICE: live runs send a short prompt to the real provider and may incur
 API charges. The templates cap provider output tokens (:DEFAULT-MAX-TOKENS 512)
 and this script caps turns (default 4), but actual token usage/cost depends on
 provider pricing and the MCP tool schemas/results returned by your server.
+Optional price parameters only produce a local estimate from session token
+usage; they do not query billing APIs or guarantee the provider invoice.
 Never place API secrets in the profile file; use environment variables or a
 credential-managing wrapper for your MCP server.
 USAGE
@@ -54,6 +66,9 @@ model_override="${LISP_HARNESS_LIVE_MODEL:-}"
 max_turns="${LISP_HARNESS_LIVE_MAX_TURNS:-4}"
 require_mcp="${LISP_HARNESS_LIVE_REQUIRE_MCP:-1}"
 output_dir="${LISP_HARNESS_LIVE_OUTPUT_DIR:-}"
+price_input="${LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION:-}"
+price_output="${LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION:-}"
+price_currency="${LISP_HARNESS_LIVE_PRICE_CURRENCY:-USD}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -88,6 +103,21 @@ while [ "$#" -gt 0 ]; do
     --skip-mcp-check)
       require_mcp=0
       shift
+      ;;
+    --price-input-per-million)
+      [ "$#" -ge 2 ] || { warn "ERROR: --price-input-per-million requires a number"; exit 2; }
+      price_input="$2"
+      shift 2
+      ;;
+    --price-output-per-million)
+      [ "$#" -ge 2 ] || { warn "ERROR: --price-output-per-million requires a number"; exit 2; }
+      price_output="$2"
+      shift 2
+      ;;
+    --price-currency)
+      [ "$#" -ge 2 ] || { warn "ERROR: --price-currency requires a label"; exit 2; }
+      price_currency="$2"
+      shift 2
       ;;
     *)
       warn "ERROR: unknown argument: $1 (use --help)"
@@ -172,6 +202,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
+export LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION="$price_input"
+export LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION="$price_output"
+export LISP_HARNESS_LIVE_PRICE_CURRENCY="$price_currency"
+
 preflight_file="$tmp_dir/preflight.txt"
 if ! "$sbcl_bin" --noinform --script "$verify_script" inspect \
     "$profile" "$provider" "$require_mcp" >"$preflight_file"; then
@@ -191,7 +225,16 @@ default_max_tokens="$(field DEFAULT_MAX_TOKENS)"
 mcp_count="$(field MCP_COUNT)"
 mcp_ids="$(field MCP_IDS)"
 session_directory="$(field SESSION_DIRECTORY)"
+price_in_field="$(field PRICE_INPUT_PER_MILLION)"
+price_out_field="$(field PRICE_OUTPUT_PER_MILLION)"
+price_currency_field="$(field PRICE_CURRENCY)"
 model_display="${model_override:-$profile_model}"
+
+if [ "$price_in_field" = "unset" ] && [ "$price_out_field" = "unset" ]; then
+  pricing_summary="not configured (set LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION for a post-run estimate; check provider pricing)"
+else
+  pricing_summary="input=${price_in_field}/M output=${price_out_field}/M ${price_currency_field} (user-configured estimate after run; not billing)"
+fi
 
 if [ "$require_mcp" = "1" ] && [ "$mcp_count" = "0" ]; then
   warn "ERROR: LISP_HARNESS_LIVE_REQUIRE_MCP=1 but profile has no :MCP-SERVERS configuration."
@@ -211,6 +254,7 @@ Max turns:      ${max_turns} (profile default: ${profile_max_turns})
 Output cap:     profile :DEFAULT-MAX-TOKENS=${default_max_tokens}
                (unset means the provider default may be larger; set ~512 in
                 your profile for a strict cost cap)
+Token pricing:  ${pricing_summary}
 Session dir:    ${session_directory}
 Scope:          one short prompt plus a few model steps. A market-data MCP
                 tool schema/result can add prompt tokens. Actual token usage
@@ -233,6 +277,9 @@ if [ "$dry_run" = "1" ]; then
   printf 'DRY_RUN_MCP_IDS=%s\n' "$mcp_ids"
   printf 'DRY_RUN_MAX_TURNS=%s\n' "$max_turns"
   printf 'DRY_RUN_DEFAULT_MAX_TOKENS=%s\n' "$default_max_tokens"
+  printf 'DRY_RUN_PRICE_INPUT_PER_MILLION=%s\n' "$price_in_field"
+  printf 'DRY_RUN_PRICE_OUTPUT_PER_MILLION=%s\n' "$price_out_field"
+  printf 'DRY_RUN_PRICE_CURRENCY=%s\n' "$price_currency_field"
   printf 'DRY_RUN_PROMPT_CHARS=%s\n' "${#prompt}"
   exit 0
 fi

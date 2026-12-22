@@ -1266,7 +1266,9 @@ manual acceptance checklist, and the **optional live acceptance template**
 (`scripts/check-live-acceptance.sh` + `profiles/live-acceptance-*.sexp.example`)
 that makes real DeepSeek/OpenAI-compatible + user market-data MCP calls with
 explicit `LISP_HARNESS_LIVE_E2E=1` gating, clear token/cost warnings, dry-run
-preflight, and skip conditions. Never put provider or MCP secrets in profiles.
+preflight, optional user-configured token price estimates (`--price-input-per-million`
+/ `--price-output-per-million` / `--price-currency`, local estimate only — not a
+provider invoice), and skip conditions. Never put provider or MCP secrets in profiles.
 See [docs/performance.md](docs/performance.md) for the workload definitions,
 invariants, and recorded baseline.
 
@@ -1552,7 +1554,7 @@ lisp-harness/
 │   ├── m25-advanced-protocol-tests.lisp # MCP/LSP advanced capability tests
 │   ├── m25-ecosystem-tests.lisp    # Provider catalog/routing, remote client, OTLP traces/metrics
 │   ├── product-acceptance-tests.lisp # Real CLI/provider/tool/session/MCP/OTLP acceptance workflows
-│   ├── live-acceptance-tests.lisp  # Live template skip gates, cost warning/dry-run, mock live orchestration
+│   ├── live-acceptance-tests.lisp  # Live template skip gates, cost warning/dry-run, token cost estimate, mock live orchestration
 │   ├── runtime-m19-tests.lisp      # Profile v2, runtime assembly, MCP/LSP, context tests
 │   ├── builtins-m20-tests.lisp     # Built-in tools, guarded shell/web/question, quant reference
 │   ├── fixtures/
@@ -1935,8 +1937,10 @@ lisp-harness/
   call no external LLM or market-data service. The optional
   `scripts/check-live-acceptance.sh` flow is the explicit opt-in exception: it
   requires `LISP_HARNESS_LIVE_E2E=1`, a provider key, and a user-edited profile
-  with a real market-data MCP; it prints token/cost warnings before running and
-  skips (exit 0) when opt-in gates are absent. Profiles must not contain raw
+  with a real market-data MCP; it prints token/cost warnings before running,
+  optionally estimates costs from user-supplied prices and session token totals
+  (local estimate only, not a provider invoice), and skips (exit 0) when
+  opt-in gates are absent. Profiles must not contain raw
   secrets; user MCP credentials need an environment/keychain-managing wrapper.
   A GitHub Actions workflow (`.github/workflows/check.yml`) mirrors
   `scripts/check.sh`, but it requires network access to install

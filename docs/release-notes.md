@@ -1,6 +1,6 @@
 # Release Notes
 
-## 0.1.0 — Optional live acceptance template (real provider + market-data MCP)
+## 0.1.0 — Optional live acceptance template with user-priced cost estimate (real provider + market-data MCP)
 
 ### Highlights
 
@@ -26,24 +26,40 @@
   `LISP_HARNESS_LIVE_PROMPT`, `LISP_HARNESS_LIVE_MAX_TURNS`,
   `LISP_HARNESS_LIVE_REQUIRE_MCP`/`--skip-mcp-check`, and
   `LISP_HARNESS_LIVE_OUTPUT_DIR` (NDJSON + Markdown artifacts) are supported.
+- **Optional token cost estimate (user-configured prices):** new
+  `--price-input-per-million`, `--price-output-per-million`, and
+  `--price-currency` flags (or
+  `LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION`/`...OUTPUT...`/`...CURRENCY`
+  environment variables, default `USD`). Both prices must be supplied together
+  as non-negative decimals; invalid or partial values fail preflight before any
+  network call. The warning and dry-run output show the configured
+  `Token pricing:` line. Post-run verification reports session-wide prompt/
+  completion/total tokens and response usage counts, then either computes
+  `ESTIMATED_INPUT_COST`/`ESTIMATED_OUTPUT_COST`/`ESTIMATED_COST` with
+  `COST_ESTIMATE_NOTE=user-configured prices; not a provider invoice` (plus a
+  warning when any successful response lacked usage) or prints
+  `ESTIMATED_COST=unavailable`. This is a local estimate from user-entered
+  prices and session token usage, not billing-API data or a provider invoice.
 - **Verification helper (`scripts/live-acceptance-verify.lisp`):** preflight
-  safely validates profile/runtime/provider/MCP config without network and
-  without printing secrets; post-run verification checks NDJSON schema/
-  `run.finished`/final message/token usage and durable session events, requiring
-  a successful `MCP__*` tool result when MCP checking is enabled (default),
-  then prints `VERIFY_OK=1` and `LIVE_ACCEPTANCE_PASSED=1`.
+  safely validates profile/runtime/provider/MCP config and optional prices
+  without network and without printing secrets; post-run verification checks
+  NDJSON schema/`run.finished`/final message/session token usage and durable
+  session events, requiring a successful `MCP__*` tool result when MCP checking
+  is enabled (default), then prints `VERIFY_OK=1` and
+  `LIVE_ACCEPTANCE_PASSED=1`.
 - **Tests/docs:** new deterministic FiveAM suite `:lisp-harness.live-acceptance`
-  (65 checks) covers skip gates/help cost notice, both template preflights and
-  dry-run warnings, provider mismatch, no-MCP require/skip behavior, and full
+  (95 checks) covers skip gates/help cost notice, both template preflights and
+  dry-run warnings, provider mismatch, price validation and estimation,
+  unavailable-without-prices behavior, no-MCP require/skip behavior, and full
   script orchestration against a local mock HTTP provider + mock MCP server.
   Docs updated in `docs/acceptance.md`, Chinese user guide, README, architecture,
   observability guide, roadmap, and limitations.
 
 ### Verification (live acceptance template)
 
-`./scripts/check.sh` passes with zero compiler warnings, 6294 FiveAM checks
-(6292 pass, 2 opt-in live-provider skips, 0 failures; new
-`:lisp-harness.live-acceptance` adds 65 checks), 6 Emacs ERT tests, CLI smoke,
+`./scripts/check.sh` passes with zero compiler warnings, 6324 FiveAM checks
+(6322 pass, 2 opt-in live-provider skips, 0 failures; new
+`:lisp-harness.live-acceptance` adds 95 checks), 6 Emacs ERT tests, CLI smoke,
 benchmark/stability, coverage, and reproducible release smoke checks. No
 external provider or market-data network call is made by the automated suite.
 

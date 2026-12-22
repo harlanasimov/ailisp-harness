@@ -1794,14 +1794,17 @@ without generic tool spans/protobuf/async retry.
   provide an explicit opt-in (`LISP_HARNESS_LIVE_E2E=1`) real-provider +
   user-market-data-MCP flow with dry-run preflight, prominent token/cost
   warning, `:DEFAULT-MAX-TOKENS 512`/`--max-turns 4` caps, clean SKIP behavior
-  when gates are missing, and post-run NDJSON/session/MCP result verification.
-  Deterministic `:lisp-harness.live-acceptance` coverage (65 checks) runs in
+  when gates are missing, optional user-configured token price cost estimation
+  (local estimate, not a provider invoice), and post-run NDJSON/session/MCP
+  result verification. Deterministic `:lisp-harness.live-acceptance` coverage
+  (95 checks) runs in
   the full suite and exercises templates, skip gates, dry-run cost warnings,
-  provider mismatch, and local mock provider+MCP orchestration.
+  provider mismatch, optional user-configured token price validation/cost
+  estimation, and local mock provider+MCP orchestration.
 
-Verification: `./scripts/check.sh` passes with zero compiler warnings, 6294
-FiveAM checks (6292 pass, 2 opt-in live-provider skips, 0 failures; acceptance
-66 checks + live-template 65 checks), 6 Emacs ERT tests, CLI smoke,
+Verification: `./scripts/check.sh` passes with zero compiler warnings, 6324
+FiveAM checks (6322 pass, 2 opt-in live-provider skips, 0 failures; acceptance
+66 checks + live-template 95 checks), 6 Emacs ERT tests, CLI smoke,
 benchmark/stability, coverage, and reproducible release smoke checks.
 
 ## Out of scope for now

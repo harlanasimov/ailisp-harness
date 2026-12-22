@@ -3052,9 +3052,11 @@ See [observability.md](observability.md).
   gates skip (exit 0), preflight validates config/credential/kind mismatch
   without network, a prominent token/cost warning precedes any live request,
   and post-run verification requires a non-empty final answer plus successful
-  `MCP__*` tool result when MCP checking is enabled. The `:lisp-harness.live-acceptance`
-  suite tests skip gates, templates/dry-run, and local-mock orchestration
-  deterministically.
+  `MCP__*` tool result when MCP checking is enabled. Optional user-supplied
+  token prices produce a local estimated cost summary from session token totals
+  (explicitly not a provider invoice). The `:lisp-harness.live-acceptance`
+  suite (95 checks) tests skip gates, templates/dry-run, price validation and
+  estimation, and local-mock orchestration deterministically.
 - `scripts/check-coverage.sh` runs the full FiveAM suite under SBCL `sb-cover`
   increment logging, emits `coverage/lcov.info`, counts only `src/` system
   files, and fails below `LISP_HARNESS_COVERAGE_MIN` (default 40%).
