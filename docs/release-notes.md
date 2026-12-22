@@ -1,5 +1,62 @@
 # Release Notes
 
+## 0.1.0 — M24: Plugin/profile management, bundles/patches, and distribution UX
+
+### Highlights
+
+- Layered safe profile composition in new `lisp-harness/management` system
+  (`src/management/profile.lisp`): shipped defaults, `headless`/`tui`/`serve`
+  compositions (`--composition`), `:extends` inheritance chains, profile
+  `:patches`, repeatable CLI `--patch FILE` overlays, ordered provenance layers,
+  `:context`/`:web` key-by-key deep merge, cycle/depth/safety/type validation,
+  control-key stripping, `--dump-config`, `--dump-default-config`, and
+  `--dump-config-schema` (profile/runtime/bundle schema) while keeping
+  `*read-eval* nil` and rejecting raw provider secrets.
+- Default pluggable runtime bundles: profile/runtime keys
+  `:bundles`/`:disabled-bundles` with definitions `(:builtin-tools
+  :workspace-instructions :orchestration :mcp :lsp)`. Disabled bundles gate
+  built-in tools, workspace instructions, orchestration/skills/workflows/
+  subagents, and MCP/LSP managers, report enabled/disabled definitions via
+  `runtime-bundle-report`, and appear in effective config/diagnostics.
+- Local plugin management store and CLI (`src/management/plugins.lisp`,
+  default `~/.lisp-harness/plugins/`, profile `:plugin-directory`/
+  `:plugin-directories`, CLI `--plugin-dir`): `plugin list`, `plugin add PATH`
+  or `--system SYSTEM --id ID --factory FACTORY`, `plugin remove ID`, `plugin
+  why ID`, `plugin doctor [ID]`, `plugin reload ID`, `plugin restart ID`, and
+  `--force`; transactional directory/manifest installs, safe ID/path checks,
+  descriptor/duplicate discovery, ASDF/factory/dependency diagnostics, and
+  kernel transactional replace/restart.
+- Manual reload and health diagnostics: `runtime-reload-mcp`/
+  `runtime-reload-lsp` remove old tools, replace managers, reapply filters, roll
+  back on startup failure, and return `:bundle-disabled` when gated;
+  `runtime-reload-skills`/`runtime-reload-all`; combined
+  `management-health-report` (runtime/MCP/LSP/tools, kernel/plugin state, plugin
+  doctor, composition, bundles, issues); CLI `health [--json]` and
+  `reload [all|skills|mcp|lsp]`; text formatters and degraded diagnostics.
+- Distribution hardening: `.github/workflows/check.yml` mirrors
+  `scripts/check.sh` (installs SBCL/Emacs/curl, Quicklisp/FiveAM, runs the gate,
+  uploads release artifacts); `scripts/build-release.sh` derives the manifest
+  release from `src/kernel/version.lisp`; README, architecture/ADR, roadmap, and
+  user-guide documentation updated with M24 installation/profile/plugin notes
+  and limits.
+- New FiveAM suite `:lisp-harness.management.m24` (200 checks) covering layered
+  composition/patches/compositions/dumps/schema, bundle gating/reporting, plugin
+  store/CLI/reload/restart, mock MCP/LSP/skill reload, health/degraded reports,
+  and diagnostics/JSON output.
+
+### Verification (M24)
+
+`./scripts/check.sh` passes with zero compiler warnings, 5274 FiveAM checks
+(5272 passed, 2 opt-in live-provider skips, 0 failures), 200 checks in the new
+`:lisp-harness.management.m24` suite, 6 Emacs ERT tests, CLI smoke checks,
+benchmark gate, coverage gate, and reproducible release/executable smoke checks.
+Known M24 limits: plugin store is local copy/manifest based without package
+manager/marketplace/signature checks/watched reload; ASDF/factory checks depend
+on the current image; transactional reload cannot undo arbitrary plugin side
+effects; only `:context`/`:web` deep-merge; MCP/LSP reload restarts managers
+without prompt-section retirement; the CI workflow requires network Quicklisp
+setup and has not run on a hosted runner yet.
+
 ## 0.1.0 — M23: Orchestration productization
 
 ### Highlights

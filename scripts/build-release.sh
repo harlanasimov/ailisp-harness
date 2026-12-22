@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$(pwd)"
 version="$(tr -d '[:space:]' < VERSION)"
+release="$(sed -n 's/.*+lisp-harness-release+ "\([^"]*\)".*/\1/p' src/kernel/version.lisp | head -n 1)"
+release="${release:-M24}"
 output_dir="${1:-$root/build/release}"
 mkdir -p "$output_dir"
 output_dir="$(cd "$output_dir" && pwd)"
@@ -20,7 +22,7 @@ while IFS= read -r file; do
   cp -p "$file" "$dest/$file"
 done <<<"$files"
 {
-  printf '(:name "lisp-harness" :version "%s" :release "M18" :files (' "$version"
+  printf '(:name "lisp-harness" :version "%s" :release "%s" :files (' "$version" "$release"
   while IFS= read -r file; do
     [ -z "$file" ] && continue
     printf '"%s" ' "$file"

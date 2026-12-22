@@ -31,7 +31,13 @@
    (model :initarg :model :initform nil :reader headless-profile-model)
    (system-prompt :initarg :system-prompt :initform nil :reader headless-profile-system-prompt)
    (max-turns :initarg :max-turns :initform 8 :reader headless-profile-max-turns)
-   (path :initarg :path :initform nil :reader headless-profile-path))
+   (path :initarg :path :initform nil :reader headless-profile-path)
+   (composition :initarg :composition :initform nil
+                :reader headless-profile-composition)
+   (plugin-directories :initarg :plugin-directories :initform '()
+                       :reader headless-profile-plugin-directories)
+   (effective-plist :initarg :effective-plist :initform nil
+                    :reader headless-profile-effective-plist))
   (:documentation "Immutable headless runtime profile assembled from Lisp values or a safe profile file."))
 
 (defun make-headless-profile (&key (id "default")
@@ -46,7 +52,10 @@
                                    model
                                    system-prompt
                                    (max-turns 8)
-                                   path)
+                                   path
+                                   composition
+                                   (plugin-directories '())
+                                   effective-plist)
   "Create a validated <HEADLESS-PROFILE>."
   (unless (and (stringp id) (plusp (length id)))
     (error 'invalid-headless-profile
@@ -70,6 +79,12 @@
   (unless (and (integerp max-turns) (plusp max-turns))
     (error 'invalid-headless-profile
            :reason "Headless profile max-turns must be a positive integer."))
+  (when (and composition (not (typep composition '<profile-composition>)))
+    (error 'invalid-headless-profile
+           :reason "Headless profile :COMPOSITION must be a <PROFILE-COMPOSITION> or NIL."))
+  (unless (listp plugin-directories)
+    (error 'invalid-headless-profile
+           :reason "Headless profile plugin directories must be a list."))
   (when (and kernel (null (control-kernel-ids plane)))
     (control-kernel-register plane :main kernel))
   (when (and runtime runtime-config)
@@ -94,12 +109,10 @@
                    :model model
                    :system-prompt system-prompt
                    :max-turns max-turns
-                   :path path)))
-
-(defparameter +profile-keys+
-  (append '(:id :session-directory :plugin-directory :start-plugins :providers
-            :provider-id :model :system-prompt :max-turns :auth-token)
-          +runtime-profile-keys+))
+                   :path path
+                   :composition composition
+                   :plugin-directories (copy-list plugin-directories)
+                   :effective-plist (and effective-plist (copy-tree effective-plist)))))
 
 (defun %profile-safe-p (value)
   (let ((seen (make-hash-table :test #'eq)))
@@ -189,16 +202,28 @@
              :reason (format nil "Profile ~S must be T or NIL." key)))
     value))
 
-(defun load-headless-profile (pathname &key session-directory)
-  "Load and validate a safe headless profile from PATHNAME.
+(defun %compose-profile-or-error (pathname patches composition)
+  (handler-case
+      (compose-profile :profile-path pathname
+                       :patches patches
+                       :composition composition
+                       :base-directory (uiop:getcwd))
+    (invalid-management-profile (condition)
+      (error 'invalid-headless-profile
+             :reason (management-error-reason condition)))))
 
-The profile plist supports :ID, :SESSION-DIRECTORY, :PLUGIN-DIRECTORY,
-:START-PLUGINS, :PROVIDERS, :PROVIDER-ID, :MODEL, :SYSTEM-PROMPT, :MAX-TURNS,
-:AUTH-TOKEN, and the runtime keys in +RUNTIME-PROFILE-KEYS+. Reading disables
-evaluation and rejects unknown/duplicate keys."
-  (let* ((source (merge-pathnames pathname))
-         (form (%validate-profile-keys (%read-profile-sexp source)))
-         (base (uiop:pathname-directory-pathname (truename source)))
+(defun load-headless-profile (pathname &key session-directory patches composition)
+  "Load, compose, and validate a safe headless profile from PATHNAME.
+
+PATHNAME may be NIL when composing shipped defaults/composition with PATCHES.
+The profile supports shipped compositions, :EXTENDS chains, and :PATCHES plus
+explicit PATCHES; reading disables evaluation and rejects unknown/duplicate
+keys. Plugin directories from :PLUGIN-DIRECTORY/:PLUGIN-DIRECTORIES are
+discovered and loaded (started when :START-PLUGINS is true)."
+  (let* ((composition-object
+           (%compose-profile-or-error pathname patches composition))
+         (form (profile-composition-effective composition-object))
+         (base (profile-composition-base-directory composition-object))
          (id (or (getf form :id) "default"))
          (context (make-context))
          (kernel (make-kernel :context context))
@@ -215,10 +240,10 @@ evaluation and rejects unknown/duplicate keys."
          (system-prompt (getf form :system-prompt))
          (max-turns (getf form :max-turns 8))
          (auth-token (getf form :auth-token))
-         (plugin-directory (getf form :plugin-directory))
          (start-plugins (%profile-boolean form :start-plugins nil))
          (first-provider (and (listp providers) (first providers)))
-         (runtime nil))
+         (runtime nil)
+         (plugin-directories '()))
     (unless (or (null providers) (listp providers))
       (error 'invalid-headless-profile
              :reason "Profile :PROVIDERS must be a list of provider config plists."))
@@ -234,13 +259,14 @@ evaluation and rejects unknown/duplicate keys."
                  :context context
                  :config (runtime-config-from-profile-plist
                           form :base-directory base :id id)))
-          (when plugin-directory
-            (let* ((directory (%resolve-profile-directory plugin-directory base))
-                   (descriptors (discover-plugin-descriptors directory))
-                   (catalog (make-plugin-catalog)))
-              (dolist (descriptor descriptors)
-                (catalog-register-descriptor catalog descriptor))
-              (dolist (descriptor descriptors)
+          (setf plugin-directories
+                (profile-plugin-directories composition-object))
+          (when plugin-directories
+            (let ((catalog (make-plugin-catalog)))
+              (dolist (directory plugin-directories)
+                (dolist (descriptor (discover-plugin-descriptors directory))
+                  (catalog-register-descriptor catalog descriptor)))
+              (dolist (descriptor (catalog-descriptors catalog))
                 (catalog-load-plugin catalog (plugin-descriptor-id descriptor)
                                      :kernel kernel))
               (when start-plugins
@@ -256,7 +282,10 @@ evaluation and rejects unknown/duplicate keys."
                                  :model model
                                  :system-prompt system-prompt
                                  :max-turns max-turns
-                                 :path (truename source)))
+                                 :path (profile-composition-path composition-object)
+                                 :composition composition-object
+                                 :plugin-directories plugin-directories
+                                 :effective-plist form))
       (invalid-headless-profile (condition)
         (when runtime (ignore-errors (runtime-close runtime)))
         (error condition))

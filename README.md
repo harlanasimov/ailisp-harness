@@ -32,6 +32,7 @@ around an LLM API.
 **M21 — Interactive CLI/TUI, streaming events, cancellation, and approvals (complete)**
 **M22 — Headless automation, session lifecycle UX, and context visibility (complete)**
 **M23 — Orchestration productization: skills, planning, tasks, jobs, subagents, workflows (complete)**
+**M24 — Plugin/profile management, bundles/patches, and distribution UX (complete)**
 
 M1 delivers:
 
@@ -640,6 +641,48 @@ M23 delivers:
   subagent spawn/fork/wait/cancel/depth bounds, workflow descriptors/CLI/
   control/cancel/resume, NDJSON events, durable projections, and TUI rendering.
 
+M24 delivers:
+
+- Layered safe profile composition in new `lisp-harness/management` system
+  (`src/management/profile.lisp`): shipped defaults (`:bundle` defaults,
+  workspace-write/ask, max-turns 8), shipped compositions `headless`/`tui`/
+  `serve` (`--composition`), `:extends` profile inheritance chains, `:patches`
+  overlays, repeatable CLI `--patch FILE`, ordered provenance layers with
+  priority/source, deep merging for `:context`/`:web`, control-key stripping,
+  cycle/depth/unsafe-file validation, `--dump-config`, `--dump-default-config`,
+  and `--dump-config-schema` (profile/runtime/bundle schema), while keeping
+  `*read-eval*` disabled and raw secrets rejected.
+- Default pluggable runtime bundles (`:builtin-tools`, `:workspace-instructions`,
+  `:orchestration`, `:mcp`, `:lsp`) configurable through profile keys
+  `:bundles`/`:disabled-bundles` or `make-runtime-config`; disabled bundles gate
+  built-in tools, workspace instructions, orchestration/skills/workflows/
+  subagents, and MCP/LSP managers, report enabled/disabled definitions, and are
+  visible in runtime diagnostics/effective config without putting capability
+  knowledge into the kernel.
+- Local plugin management CLI and store (`~/.lisp-harness/plugins/` by default,
+  profile `:plugin-directory`/`:plugin-directories`, CLI `--plugin-dir`):
+  `plugin list`, `plugin add PATH|--system SYSTEM --id ID --factory FACTORY`,
+  `plugin remove ID`, `plugin why ID`, `plugin doctor [ID]`, `plugin reload ID`,
+  and `plugin restart ID` with `--force`, descriptor/catalog validation,
+  transactionally copied installs, safe ID/path checks, and kernel
+  transactional replace/restart diagnostics.
+- Health and reload UX (`src/management/health.lisp`): runtime
+  `runtime-reload-mcp`/`runtime-reload-lsp`/`runtime-reload-skills` with old
+  tool removal, server restart, rollback on startup failure, and
+  `:bundle-disabled` reasons; `runtime-reload-all`; combined
+  `management-health-report` (runtime/MCP/LSP/tools, kernel/plugin state,
+  plugin doctor, composition layers, bundles, issues); CLI `health [--json]` and
+  `reload [all|skills|mcp|lsp]`; text formatters and degraded/not-started
+  diagnostics.
+- Distribution hardening: checked-in `.github/workflows/check.yml` mirroring
+  `scripts/check.sh` (Quicklisp/FiveAM setup, SBCL/Emacs/curl, release artifact
+  upload), `scripts/build-release.sh` derives the manifest release from
+  `src/kernel/version.lisp` (M24), and M24 installation/profile/plugin notes.
+- New FiveAM suite `:lisp-harness.management.m24` (200 checks) covering layered
+  composition/patches/compositions/dumps/schema, bundle gating/reporting,
+  plugin store install/remove/why/doctor/reload/restart and CLI, MCP/LSP/skill
+  reload with mock servers, health/degraded reports, and diagnostics output.
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -1145,6 +1188,12 @@ lisp-harness/
 │   │   ├── interactive.lisp        # Streaming/NDJSON renderers, TUI facade, approvals, event loop
 │   │   ├── commands.lisp           # Default slash commands wired to CLI state
 │   │   └── cli.lisp                # CLI parser/commands/exit codes and cli-main
+│   ├── management/
+│   │   ├── package.lisp            # Public management API exports
+│   │   ├── conditions.lisp         # Management condition hierarchy
+│   │   ├── profile.lisp            # Layered profile composition, dumps, schema
+│   │   ├── plugins.lisp            # Local plugin store and plugin CLI support
+│   │   └── health.lisp             # Health reports and runtime reload helpers
 │   └── integrations/
 │       ├── package.lisp            # Public MCP/LSP integration API exports
 │       ├── conditions.lisp         # Integration/MCP/LSP conditions
@@ -1193,6 +1242,9 @@ lisp-harness/
 │   ├── mock-integration-server.lisp # Deterministic stdio MCP/LSP test server
 │   ├── m18-hardening-tests.lisp    # Replay/fault matrix, OTLP, projections, CLI gates
 │   ├── m21-cli-tests.lisp          # Live events, streaming CLI/TUI, approvals, slash commands
+│   ├── m22-tests.lisp              # Headless NDJSON, session lifecycle, context visibility tests
+│   ├── m23-tests.lisp              # Orchestration productization tests
+│   ├── m24-tests.lisp              # Profile composition, plugin store, health/reload tests
 │   ├── runtime-m19-tests.lisp      # Profile v2, runtime assembly, MCP/LSP, context tests
 │   ├── builtins-m20-tests.lisp     # Built-in tools, guarded shell/web/question, quant reference
 │   ├── fixtures/
@@ -1206,7 +1258,7 @@ lisp-harness/
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
     ├── json-events.md            # Headless NDJSON event schema, errors, exit codes
-    ├── release-notes.md          # 0.1.0/M18-M22 highlights, build/package, runtime dependencies
+    ├── release-notes.md          # 0.1.0/M18-M24 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1548,8 +1600,10 @@ lisp-harness/
 - M18 benchmarks are deterministic synthetic event/projection fixtures with
   wall-clock timings reported for information; only the event/result digest is
   asserted. There is no comparative benchmark history, profiling harness,
-  memory benchmark, or latency SLO gate, and no CI workflow file is checked in
-  beyond the single-command `scripts/check.sh` gate.
+  memory benchmark, or latency SLO gate. A GitHub Actions workflow
+  (`.github/workflows/check.yml`) mirrors `scripts/check.sh`, but it requires
+  network access to install Quicklisp/FiveAM and has not been run on a hosted
+  runner from this local session.
 - M19 runtime assembly creates a shared tool executor/registry per runtime;
   concurrent control-host agents share that executor and its approval hook
   (host registration replaces the executor approval hook). MCP/LSP startup
@@ -1573,6 +1627,20 @@ lisp-harness/
   catalog injection only occurs when the catalog is non-empty. Role/team
   collaboration is limited to parent-child managed subagents plus the task DAG
   and parent-visible subagent events; there is no separate multi-agent chat bus.
+- M24 plugin management is local and copy-based: `plugin add` copies a local
+  directory containing `plugin.sexp` into the store (or writes a manifest for
+  an existing ASDF system); there is no package manager/version solver,
+  marketplace, download/signature verification, or automatic watched reload.
+  `plugin why/doctor` inspect ASDF availability in the current image, and
+  factory binding checks require the plugin package/factory to be readable from
+  that image. `plugin reload` replaces an already registered kernel plugin
+  transactionally (or registers an unloaded one), while `plugin restart` only
+  starts a stopped kernel plugin; reload still executes trusted ASDF/plugin
+  code and cannot undo arbitrary side effects. Profile composition layers use
+  replace semantics for all keys except `:context`/`:web` (deep merged), and
+  composition control keys cannot appear in patch overlays. MCP/LSP reload
+  restarts managers wholesale without retiring stale prompt instruction
+  sections; there is no daemon/watch mode or config migration command yet.
 - M22 headless NDJSON is line-oriented stdout output (streaming chunks only
   when streaming is enabled; `--json` is not a full bidirectional protocol);
   attachments are bounded UTF-8 text only (no images/binary/PDF, no markdown

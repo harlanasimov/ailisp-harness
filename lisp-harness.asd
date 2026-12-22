@@ -230,12 +230,25 @@
                (:file "config")
                (:file "runtime")))
 
+(asdf:defsystem "lisp-harness/management"
+  :description "Layered profile composition, local plugin store/CLI management, bundles, health diagnostics, and reload UX."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/runtime" "lisp-harness/providers")
+  :pathname "src/management"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "profile")
+               (:file "plugins")
+               (:file "health")))
+
 (asdf:defsystem "lisp-harness/cli"
   :description "Headless CLI, safe profile loader, one-shot/interactive runs, and control server entry points."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/control"
                "lisp-harness/runtime" "lisp-harness/providers"
+               "lisp-harness/management"
                "lisp-harness/observability")
   :pathname "src/cli"
   :serial t

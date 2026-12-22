@@ -62,6 +62,19 @@ Usage:
   lisp-harness [--profile FILE] workflows status SESSION-ID [RUN-ID]
   lisp-harness [--profile FILE] config dump
   lisp-harness [--profile FILE] schema dump
+  lisp-harness [--profile FILE] [--patch FILE]... [--composition NAME] --dump-config
+  lisp-harness [--profile FILE] [--patch FILE]... --dump-config-schema
+  lisp-harness [--composition NAME] --dump-default-config
+  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin list
+  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin add PATH [--force]
+  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin add --system SYSTEM --id ID --factory FACTORY
+  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin remove ID
+  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin why ID
+  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin doctor [ID]
+  lisp-harness [--profile FILE] [--plugin-dir DIR] plugin reload ID
+  lisp-harness [--profile FILE] plugin restart ID
+  lisp-harness [--profile FILE] [--plugin-dir DIR] health [--json]
+  lisp-harness [--profile FILE] reload [all|skills|mcp|lsp]
   lisp-harness [--profile FILE] diagnostics [report]
   lisp-harness errors
   lisp-harness [--profile FILE] run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--stream|--no-stream] PROMPT...|-
@@ -70,6 +83,17 @@ Usage:
 
 Options:
   --profile FILE       Load a safe S-expression headless profile.
+  --patch FILE         Repeatable safe profile patch overlay applied last.
+  --composition NAME   Shipped profile composition: headless, tui, serve.
+  --plugin-dir DIR     Local plugin store directory for plugin commands/health.
+  --force              Overwrite an existing plugin directory for `plugin add`.
+  --system SYSTEM      Existing ASDF system for `plugin add --system`.
+  --id ID              Plugin id for `plugin add --system`.
+  --factory FACTORY    Factory function for `plugin add --system`.
+  --description TEXT   Optional description for `plugin add --system`.
+  --dump-config        Print the composed profile layers, effective config, and runtime config.
+  --dump-config-schema Print the profile/runtime/bundle configuration schema.
+  --dump-default-config Print the shipped default profile composition dump.
   --session-dir DIR    Override durable session directory (file backend).
   --auth-token TOKEN   Local control token (or LISP_HARNESS_CONTROL_TOKEN).
   --session ID         Session id for run/chat (default generated).
@@ -182,6 +206,10 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                  ((string= arg "--pick-session") (setf (getf options :pick-session) t))
                  ((string= arg "--with-prompt") (setf (getf options :with-prompt) t))
                  ((string= arg "--with-instructions") (setf (getf options :with-instructions) t))
+                 ((string= arg "--dump-config") (setf (getf options :dump-config) t))
+                 ((string= arg "--dump-config-schema") (setf (getf options :dump-config-schema) t))
+                 ((string= arg "--dump-default-config") (setf (getf options :dump-default-config) t))
+                 ((string= arg "--force") (setf (getf options :force) t))
                  ((member arg '("--profile" "--session-dir" "--auth-token"
                                 "--session" "--session-id" "--metadata" "--limit" "--after"
                                 "--id" "--provider-id" "--model" "--system-prompt"
@@ -189,7 +217,9 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                 "--header" "--max-records" "--permission-mode"
                                 "--approval-policy" "--add-dir" "--attach"
                                 "--title" "--format" "--cut-sequence" "--output"
-                                "--input" "--run-id")
+                                "--input" "--run-id" "--patch" "--composition"
+                                "--plugin-dir" "--id" "--system" "--factory"
+                                "--description")
                           :test #'string=)
                   (unless rest
                     (%usage-error (format nil "Option ~A requires a value." arg)))
@@ -238,6 +268,19 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                        (setf (getf options :input) value))
                       ((string= arg "--run-id")
                        (setf (getf options :run-id) value))
+                      ((string= arg "--patch")
+                       (when (zerop (length value))
+                         (%usage-error "--patch requires a non-empty profile path."))
+                       (setf (getf options :patches)
+                             (append (getf options :patches) (list value))))
+                      ((string= arg "--composition")
+                       (when (zerop (length value))
+                         (%usage-error "--composition requires a non-empty name."))
+                       (setf (getf options :composition) value))
+                      ((string= arg "--plugin-dir")
+                       (when (zerop (length value))
+                         (%usage-error "--plugin-dir requires a non-empty path."))
+                       (setf (getf options :plugin-dir) value))
                       (t
                        (setf (getf options
                                    (intern (string-upcase (subseq arg 2)) :keyword))
@@ -258,6 +301,10 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
       (%usage-error "Option --format must be json or markdown."))
     (when (and (getf options :pick-session) (getf options :session))
       (%usage-error "Options --pick-session and --session cannot be combined."))
+    (when (> (count-if (lambda (key) (getf options key))
+                       '(:dump-config :dump-config-schema :dump-default-config))
+             1)
+      (%usage-error "Options --dump-config, --dump-config-schema, and --dump-default-config are mutually exclusive."))
     (values (nreverse positional) options)))
 
 (defun %symbol-from-option (value)
@@ -310,7 +357,10 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
    :model (or model (headless-profile-model profile))
    :system-prompt (or system-prompt (headless-profile-system-prompt profile))
    :max-turns (or max-turns (headless-profile-max-turns profile))
-   :path (headless-profile-path profile)))
+   :path (headless-profile-path profile)
+   :composition (headless-profile-composition profile)
+   :plugin-directories (headless-profile-plugin-directories profile)
+   :effective-plist (headless-profile-effective-plist profile)))
 
 (defun %resolve-cli-profile (options supplied-profile)
   (let* ((profile-path (getf options :profile))
@@ -323,19 +373,23 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                          (uiop:getenv "LISP_HARNESS_CONTROL_TOKEN")))
          (runtime-overrides-p (%runtime-overrides-present-p options))
          (base
-           (cond
-             (supplied-profile supplied-profile)
-             (profile-path
-              (load-headless-profile profile-path
-                                    :session-directory session-dir))
-             (t
-              (make-headless-profile :id "cli"
-                                     :session-backend (%resolve-cli-session-backend session-dir)
-                                     :auth-token auth-token
-                                     :provider-id provider-id
-                                     :model model
-                                     :system-prompt system-prompt
-                                     :max-turns (or max-turns 8)))))
+           (let ((patches (getf options :patches))
+                 (composition (getf options :composition)))
+             (cond
+               (supplied-profile supplied-profile)
+               ((or profile-path patches composition)
+                (load-headless-profile profile-path
+                                       :session-directory session-dir
+                                       :patches patches
+                                       :composition composition))
+               (t
+                (make-headless-profile :id "cli"
+                                       :session-backend (%resolve-cli-session-backend session-dir)
+                                       :auth-token auth-token
+                                       :provider-id provider-id
+                                       :model model
+                                       :system-prompt system-prompt
+                                       :max-turns (or max-turns 8))))))
          (any-override-p
            (or provider-id model system-prompt max-turns auth-token runtime-overrides-p)))
     (if (not any-override-p)
@@ -1108,6 +1162,171 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
       (t (%usage-error "workflows supports list, run, resume, or status."))))
   nil)
 
+(defun %cli-plugin-store (profile options)
+  (let* ((explicit (getf options :plugin-dir))
+         (profile-dirs (headless-profile-plugin-directories profile))
+         (primary (cond
+                    (explicit (%resolve-profile-directory explicit (uiop:getcwd)))
+                    (profile-dirs (first profile-dirs))
+                    (t (default-plugin-directory))))
+         (extras (if explicit
+                     profile-dirs
+                     (rest profile-dirs))))
+    (make-plugin-store :directory primary :extra-directories extras)))
+
+(defun %format-plugin-action (result)
+  (cond
+    ((getf result :removed-p)
+     (format nil "Removed plugin ~A (~A)~%"
+             (getf result :plugin-id) (or (getf result :path) "-")))
+    ((getf result :restarted-p)
+     (format nil "Plugin ~A restarted status=~A stopped=~A~%"
+             (getf result :plugin-id) (getf result :status)
+             (getf result :stopped-p)))
+    ((getf result :reloaded-p)
+     (format nil "Plugin ~A reloaded status=~A replaced=~A transaction=~A~%"
+             (getf result :plugin-id) (getf result :status)
+             (getf result :replaced-p) (or (getf result :transaction-status) "-")))
+    (t (format-plugin-report result))))
+
+(defun %handle-plugin (profile positional options)
+  (let* ((subcommand (or (second positional) "list"))
+         (store (%cli-plugin-store profile options))
+         (kernel (headless-profile-kernel profile))
+         (arg (third positional)))
+    (cond
+      ((string= subcommand "list")
+       (let* ((descriptors (plugin-store-descriptors store))
+              (plugins (mapcar (lambda (descriptor)
+                                 (plugin-why store (plugin-descriptor-id descriptor)
+                                             :kernel kernel))
+                               descriptors)))
+         (%cli-write-json-or-text
+          (list :ok t
+                :directory (namestring (plugin-store-directory store))
+                :directories (mapcar #'namestring (plugin-store-directories store))
+                :plugins plugins)
+          #'format-plugin-report)))
+      ((string= subcommand "add")
+       (if (getf options :system)
+           (let ((id (or (getf options :id) arg))
+                 (system (getf options :system))
+                 (factory (getf options :factory))
+                 (description (getf options :description)))
+             (unless (and id factory)
+               (%usage-error "plugin add --system requires --id and --factory."))
+             (let ((descriptor (plugin-install-system
+                                store :id id :system system :factory factory
+                                      :description description
+                                      :force (getf options :force))))
+               (%cli-write-json-or-text
+                (append (list :ok t :installed-p t)
+                        (plugin-why store (plugin-descriptor-id descriptor)
+                                    :kernel kernel))
+                #'format-plugin-report)))
+           (progn
+             (unless arg
+               (%usage-error "plugin add requires a local plugin path or --system."))
+             (let ((descriptor (plugin-install store arg :force (getf options :force))))
+               (%cli-write-json-or-text
+                (append (list :ok t :installed-p t)
+                        (plugin-why store (plugin-descriptor-id descriptor)
+                                    :kernel kernel))
+                #'format-plugin-report)))))
+      ((string= subcommand "remove")
+       (unless arg (%usage-error "plugin remove requires PLUGIN-ID."))
+       (let* ((removed (plugin-remove store arg))
+              (result (list :ok t :removed-p t
+                            :plugin-id arg
+                            :path (namestring removed))))
+         (%cli-write-json-or-text result #'%format-plugin-action)))
+      ((string= subcommand "why")
+       (unless arg (%usage-error "plugin why requires PLUGIN-ID."))
+       (let ((result (plugin-why store arg :kernel kernel)))
+         (%cli-write-json-or-text result #'format-plugin-report)))
+      ((string= subcommand "doctor")
+       (if arg
+           (let* ((why (plugin-why store arg :kernel kernel))
+                  (issues (mapcar (lambda (issue)
+                                    (append (list :plugin-id (getf why :id)) issue))
+                                  (getf why :issues)))
+                  (report (list :ok (null issues)
+                                :plugins (list why)
+                                :issues issues)))
+             (%cli-write-json-or-text report #'format-plugin-report))
+           (let ((report (plugin-doctor store :kernel kernel)))
+             (%cli-write-json-or-text report #'format-plugin-report))))
+      ((string= subcommand "reload")
+       (unless arg (%usage-error "plugin reload requires PLUGIN-ID."))
+       (let ((result (append (list :ok t)
+                             (plugin-reload store arg :kernel kernel))))
+         (%cli-write-json-or-text result #'%format-plugin-action)))
+      ((string= subcommand "restart")
+       (unless arg (%usage-error "plugin restart requires PLUGIN-ID."))
+       (unless kernel
+         (%usage-error "plugin restart requires a profile with a kernel."))
+       (let ((result (append (list :ok t)
+                             (plugin-restart kernel arg))))
+         (%cli-write-json-or-text result #'%format-plugin-action)))
+      (t (%usage-error (format nil "plugin supports list, add, remove, why, doctor, reload, or restart; got ~A." subcommand)))))
+  nil)
+
+(defun %handle-health (profile options)
+  (let* ((host (%cli-host profile))
+         (diagnostics (control-host-diagnostics host))
+         (runtime (headless-profile-runtime profile))
+         (store (%cli-plugin-store profile options))
+         (report (management-health-report
+                  runtime
+                  :kernel (headless-profile-kernel profile)
+                  :control-diagnostics diagnostics
+                  :plugin-store store
+                  :composition (headless-profile-composition profile))))
+    (%cli-write-json-or-text report #'format-health-report)))
+
+(defun %format-reload-result (result)
+  (with-output-to-string (stream)
+    (format stream "Reload: ok=~A~%" (getf result :ok))
+    (dolist (entry (getf result :results))
+      (format stream "  ~A: reloaded=~A~@[ reason=~A~]~@[ error=~A~]~%"
+              (getf entry :kind)
+              (getf entry :reloaded-p)
+              (getf entry :reason)
+              (getf entry :error)))))
+
+(defun %handle-reload (profile positional)
+  (let* ((target (string-downcase (or (second positional) "all")))
+         (runtime (headless-profile-runtime profile))
+         (result
+           (cond
+             ((string= target "all")
+              (runtime-reload-all runtime))
+             ((string= target "skills")
+              (runtime-reload-all runtime :skills t :mcp nil :lsp nil))
+             ((string= target "mcp")
+              (runtime-reload-all runtime :skills nil :mcp t :lsp nil))
+             ((string= target "lsp")
+              (runtime-reload-all runtime :skills nil :mcp nil :lsp t))
+             (t (%usage-error "reload supports all, skills, mcp, or lsp.")))))
+    (%cli-write-json-or-text result #'%format-reload-result)))
+
+(defun %cli-dump-config-data (profile)
+  (let* ((composition (or (headless-profile-composition profile)
+                          (compose-profile :composition :headless)))
+         (runtime (headless-profile-runtime profile)))
+    (append (profile-composition-dump composition)
+            (list :runtime (runtime-effective-config runtime)))))
+
+(defun %cli-dump-schema-data (profile)
+  (let ((base (profile-config-schema)))
+    (if (and profile (headless-profile-kernel profile))
+        (let ((host (%cli-host profile)))
+          (append base
+                  (list :kernel
+                        (%cli-request host :inspect/kernel-config-schema nil
+                                      :error-exit +exit-config+))))
+        base)))
+
 (defun %handle-run (profile positional)
   (let* ((args (cdr positional))
          (prompt-text
@@ -1236,6 +1455,23 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
 
 (defun %dispatch-cli-command (positional options)
   (let ((*cli-options* options))
+    (when (or (getf options :dump-config)
+              (getf options :dump-config-schema)
+              (getf options :dump-default-config))
+      (let ((data
+              (cond
+                ((getf options :dump-default-config)
+                 (default-profile-config-dump
+                  :composition (or (getf options :composition) :headless)))
+                ((getf options :dump-config-schema)
+                 (let ((profile (and (or (getf options :profile) *cli-profile-override*)
+                                     (%resolve-cli-profile options *cli-profile-override*))))
+                   (%cli-dump-schema-data profile)))
+                (t
+                 (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+                   (%cli-dump-config-data profile))))))
+        (%print-data *cli-output* data)
+        (return-from %dispatch-cli-command +exit-ok+)))
     (unless positional
       (when (getf options :help)
         (%print-text *cli-output* (cli-usage))
@@ -1355,6 +1591,18 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         ((string= command "workflows")
          (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
            (%handle-workflows profile positional))
+         +exit-ok+)
+        ((string= command "plugin")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-plugin profile positional options))
+         +exit-ok+)
+        ((string= command "health")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-health profile options))
+         +exit-ok+)
+        ((string= command "reload")
+         (let ((profile (%resolve-cli-profile options *cli-profile-override*)))
+           (%handle-reload profile positional))
          +exit-ok+)
         ((string= command "run")
          (let ((profile (%resolve-cli-profile options *cli-profile-override*)))

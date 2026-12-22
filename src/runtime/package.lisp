@@ -10,6 +10,7 @@
                 #:make-tool-registry
                 #:tool-registry-ids
                 #:tool-registry-remove
+                #:tool-definition-id
                 #:<tool-executor>
                 #:make-tool-executor
                 #:tool-executor-unregister
@@ -183,6 +184,7 @@
                 #:make-mcp-manager
                 #:mcp-manager-start
                 #:mcp-manager-close
+                #:mcp-manager-tools
                 #:mcp-manager-diagnostics
                 #:<lsp-server-config>
                 #:make-lsp-server-config
@@ -198,7 +200,8 @@
                 #:make-lsp-manager
                 #:lsp-manager-start
                 #:lsp-manager-close
-                #:lsp-manager-diagnostics)
+                #:lsp-manager-diagnostics
+                #:lsp-navigation-tool-definitions)
   (:import-from #:lisp-harness.builtins
                 #:<web-config>
                 #:make-web-config
@@ -224,6 +227,13 @@
    #:invalid-runtime-config-reason
    ;; Profile/runtime configuration
    #:+runtime-profile-keys+
+   #:+runtime-default-bundles+
+   #:runtime-bundle-definitions
+   #:runtime-bundle-report
+   #:runtime-config-bundles
+   #:runtime-config-disabled-bundles
+   #:runtime-config-enabled-bundles
+   #:runtime-config-bundle-enabled-p
    #:<runtime-config>
    #:make-runtime-config
    #:runtime-config-from-profile-plist
@@ -302,5 +312,8 @@
    #:runtime-close
    #:runtime-effective-config
    #:runtime-diagnostics
+   #:runtime-reload-mcp
+   #:runtime-reload-lsp
+   #:runtime-reload-skills
    #:runtime-model-report
    #:runtime-prompt-report))

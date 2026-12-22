@@ -79,7 +79,8 @@
 (defun %runtime-install-context (runtime)
   (let ((context (runtime-context runtime)))
     (install-prompt-registry context (runtime-prompt-registry runtime))
-    (install-skill-registry context (runtime-skill-registry runtime))
+    (when (runtime-skill-registry runtime)
+      (install-skill-registry context (runtime-skill-registry runtime)))
     (when (runtime-orchestration runtime)
       (install-orchestration-runtime context (runtime-orchestration runtime)))
     (context-set context +runtime-tool-registry-context-key+
@@ -166,7 +167,15 @@
   (check-type config <runtime-config>)
   (unless (member start-managers '(t nil) :test #'eq)
     (%runtime-invalid "Start-managers must be T or NIL, got ~S." start-managers))
-  (let ((prompt-registry nil)
+  (let ((builtin-tools-p
+          (runtime-config-bundle-enabled-p config :builtin-tools))
+        (workspace-instructions-p
+          (runtime-config-bundle-enabled-p config :workspace-instructions))
+        (orchestration-p
+          (runtime-config-bundle-enabled-p config :orchestration))
+        (mcp-p (runtime-config-bundle-enabled-p config :mcp))
+        (lsp-p (runtime-config-bundle-enabled-p config :lsp))
+        (prompt-registry nil)
         (instruction-loader nil)
         (budget-registry nil)
         (compaction-policy nil)
@@ -184,7 +193,8 @@
     (handler-case
         (progn
           (setf prompt-registry (make-prompt-section-registry))
-          (when (runtime-config-instruction-filenames config)
+          (when (and workspace-instructions-p
+                     (runtime-config-instruction-filenames config))
             (setf instruction-loader
                   (make-workspace-instruction-loader
                    :root (runtime-config-workspace-root config)
@@ -219,18 +229,19 @@
                  :max-inline-bytes (runtime-config-spill-max-inline-bytes config)
                  :preview-bytes (runtime-config-spill-preview-bytes config)
                  :enabled-p (runtime-config-spill-enabled-p config)))
-          (setf skill-catalog
-                (make-skill-catalog
-                 :layers (%runtime-build-skill-layers config))
-                skill-registry (skill-catalog-registry skill-catalog))
-          (setf workflow-registry
-                (load-workflow-registry
-                 (%runtime-build-workflow-directories config)))
-          (setf subagent-manager
-                (make-subagent-manager
-                 :backend (%runtime-subagent-session-backend config)
-                 :max-active-subagents (runtime-config-subagent-max-active config)
-                 :max-depth (runtime-config-subagent-max-depth config)))
+          (when orchestration-p
+            (setf skill-catalog
+                  (make-skill-catalog
+                   :layers (%runtime-build-skill-layers config))
+                  skill-registry (skill-catalog-registry skill-catalog))
+            (setf workflow-registry
+                  (load-workflow-registry
+                   (%runtime-build-workflow-directories config)))
+            (setf subagent-manager
+                  (make-subagent-manager
+                   :backend (%runtime-subagent-session-backend config)
+                   :max-active-subagents (runtime-config-subagent-max-active config)
+                   :max-depth (runtime-config-subagent-max-depth config))))
           (setf tool-registry (make-tool-registry))
           (when (and web-search-function
                      (not (or (functionp web-search-function)
@@ -249,27 +260,29 @@
                   :workspace-roots (list (runtime-config-workspace-root config))
                   :additional-roots (runtime-config-additional-roots config)
                   :allow-network-p (runtime-config-allow-network-p config))))
-          (register-builtin-tools
-           tool-registry tool-executor
-           :workspace-root (runtime-config-workspace-root config)
-           :workspace-directory (runtime-config-workspace-directory config)
-           :additional-roots (runtime-config-additional-roots config)
-           :content-store content-store
-           :web-config (runtime-config-web config)
-           :web-transport web-transport
-           :web-search-function web-search-function)
-          (setf orchestration-runtime
-                (make-orchestration-runtime
-                 :context context
-                 :tool-registry tool-registry
-                 :tool-executor tool-executor
-                 :skill-catalog skill-catalog
-                 :workflow-registry workflow-registry
-                 :subagent-manager subagent-manager))
-          (orchestration-register-tools orchestration-runtime
-                                        tool-registry tool-executor)
+          (when builtin-tools-p
+            (register-builtin-tools
+             tool-registry tool-executor
+             :workspace-root (runtime-config-workspace-root config)
+             :workspace-directory (runtime-config-workspace-directory config)
+             :additional-roots (runtime-config-additional-roots config)
+             :content-store content-store
+             :web-config (runtime-config-web config)
+             :web-transport web-transport
+             :web-search-function web-search-function))
+          (when orchestration-p
+            (setf orchestration-runtime
+                  (make-orchestration-runtime
+                   :context context
+                   :tool-registry tool-registry
+                   :tool-executor tool-executor
+                   :skill-catalog skill-catalog
+                   :workflow-registry workflow-registry
+                   :subagent-manager subagent-manager))
+            (orchestration-register-tools orchestration-runtime
+                                          tool-registry tool-executor))
           (when start-managers
-            (when (runtime-config-mcp-servers config)
+            (when (and mcp-p (runtime-config-mcp-servers config))
               (setf mcp-manager
                     (make-mcp-manager
                      :servers (runtime-config-mcp-servers config)
@@ -278,7 +291,7 @@
               (mcp-manager-start mcp-manager
                                  :registry tool-registry
                                  :executor tool-executor))
-            (when (runtime-config-lsp-servers config)
+            (when (and lsp-p (runtime-config-lsp-servers config))
               (setf lsp-manager
                     (make-lsp-manager :servers (runtime-config-lsp-servers config)))
               (lsp-manager-start lsp-manager
@@ -301,16 +314,17 @@
                                  :skill-registry skill-registry
                                  :skill-catalog skill-catalog
                                  :orchestration-runtime orchestration-runtime)))
-            (setf (orchestration-runtime-workflow-agent-factory orchestration-runtime)
-                  (lambda (&key provider-id model system-prompt max-turns event-log)
-                    (runtime-create-agent
-                     runtime
-                     :context context
-                     :provider-id provider-id
-                     :model model
-                     :system-prompt system-prompt
-                     :max-turns (or max-turns 4)
-                     :event-log event-log)))
+            (when orchestration-runtime
+              (setf (orchestration-runtime-workflow-agent-factory orchestration-runtime)
+                    (lambda (&key provider-id model system-prompt max-turns event-log)
+                      (runtime-create-agent
+                       runtime
+                       :context context
+                       :provider-id provider-id
+                       :model model
+                       :system-prompt system-prompt
+                       :max-turns (or max-turns 4)
+                       :event-log event-log))))
             (%runtime-install-context runtime)
             (%runtime-apply-tool-filter runtime)
             runtime))
@@ -489,8 +503,11 @@ session creation/checkpointing remains host-owned."
     :registered-tools (mapcar #'%runtime-name-string
                               (tool-registry-ids
                                (runtime-tool-registry runtime)))
-    :skills (mapcar #'%runtime-name-string
-                    (skill-registry-ids (runtime-skill-registry runtime)))
+    :skills (let ((registry (runtime-skill-registry runtime)))
+              (and registry
+                   (mapcar #'%runtime-name-string
+                           (skill-registry-ids registry))))
+    :bundles (runtime-bundle-report runtime)
     :orchestration (runtime-orchestration-report runtime)
     :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))))
@@ -530,8 +547,11 @@ session creation/checkpointing remains host-owned."
                                  (runtime-config-enabled-tools (runtime-config runtime)))
                        :disabled (copy-list
                                   (runtime-config-disabled-tools (runtime-config runtime))))
-          :skills (mapcar #'%runtime-name-string
-                          (skill-registry-ids (runtime-skill-registry runtime)))
+          :skills (let ((registry (runtime-skill-registry runtime)))
+                    (and registry
+                         (mapcar #'%runtime-name-string
+                                 (skill-registry-ids registry))))
+          :bundles (runtime-bundle-report runtime)
           :orchestration (runtime-orchestration-report runtime)
           :web (web-config-effective-plist (runtime-config-web (runtime-config runtime)))
           :mcp mcp
@@ -714,6 +734,10 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
       (orchestration-reload-skill-catalog orchestration)))
   runtime)
 
+(defun runtime-reload-skills (runtime)
+  "Alias for RUNTIME-RELOAD-SKILL-CATALOG used by management reload UX."
+  (runtime-reload-skill-catalog runtime))
+
 (defun runtime-register-job (runtime id function &key (kind :task)
                                                    (output-limit 20) metadata
                                                    due-at interval)
@@ -752,3 +776,135 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
     (unless orchestration
       (%runtime-invalid "Runtime has no orchestration runtime."))
     (orchestration-register-workflow orchestration workflow)))
+
+(defun runtime-bundle-report (runtime)
+  "Return enabled/disabled bundle metadata for RUNTIME."
+  (check-type runtime <runtime>)
+  (let* ((config (runtime-config runtime))
+         (enabled (runtime-config-enabled-bundles config))
+         (disabled (runtime-config-disabled-bundles config)))
+    (list :enabled (copy-list enabled)
+          :disabled (copy-list disabled)
+          :definitions (runtime-bundle-definitions))))
+
+(defun %runtime-remove-tool-ids (runtime tool-ids)
+  (let ((registry (runtime-tool-registry runtime))
+        (executor (runtime-tool-executor runtime)))
+    (dolist (tool-id tool-ids)
+      (ignore-errors (tool-registry-remove registry tool-id))
+      (ignore-errors (tool-executor-unregister executor tool-id))
+      (ignore-errors (tool-executor-remove-permission executor tool-id)))
+    runtime))
+
+(defun %runtime-restart-mcp-manager (runtime server-configs)
+  (let ((manager (make-mcp-manager
+                  :servers server-configs
+                  :prompt-registry (runtime-prompt-registry runtime))))
+    (mcp-manager-start manager
+                       :registry (runtime-tool-registry runtime)
+                       :executor (runtime-tool-executor runtime))
+    manager))
+
+(defun %runtime-restart-lsp-manager (runtime server-configs)
+  (let ((manager (make-lsp-manager :servers server-configs)))
+    (lsp-manager-start manager
+                       :registry (runtime-tool-registry runtime)
+                       :executor (runtime-tool-executor runtime))
+    manager))
+
+(defun runtime-reload-mcp (runtime)
+  "Reload configured MCP servers, replacing the manager and its tools.
+
+The previous manager is closed only after its tools are removed; if creating
+the replacement manager signals an error, the previous configuration is started
+again and a safe reload report is returned."
+  (check-type runtime <runtime>)
+  (let* ((config (runtime-config runtime))
+         (server-configs (runtime-config-mcp-servers config))
+         (old-manager (runtime-mcp-manager runtime)))
+    (cond
+      ((not (runtime-config-bundle-enabled-p config :mcp))
+       (list :reloaded-p nil :reason :bundle-disabled :kind :mcp :diagnostics '()))
+      ((null server-configs)
+       (list :reloaded-p nil :reason :not-configured :kind :mcp :diagnostics '()))
+      (t
+       (let ((old-tools (and old-manager (mcp-manager-tools old-manager))))
+         (when old-manager (ignore-errors (mcp-manager-close old-manager)))
+         (%runtime-remove-tool-ids runtime old-tools)
+         (handler-case
+             (let ((new-manager (%runtime-restart-mcp-manager runtime server-configs)))
+               (setf (slot-value runtime 'mcp-manager) new-manager)
+               (%runtime-apply-tool-filter runtime)
+               (let ((diagnostics (%runtime-sanitize-mcp-diagnostics new-manager)))
+                 (list :reloaded-p t :kind :mcp :diagnostics diagnostics
+                       :ok (every (lambda (entry)
+                                    (not (eq :error (getf entry :status))))
+                                  diagnostics))))
+           (error (condition)
+             (let ((current-tools
+                     (loop for tool-id in (tool-registry-ids (runtime-tool-registry runtime))
+                           for name = (string-upcase (symbol-name tool-id))
+                           when (and (>= (length name) 5)
+                                     (string= "MCP__" name :end2 5))
+                             collect tool-id)))
+               (%runtime-remove-tool-ids runtime current-tools))
+             (let ((restored nil)
+                   (rollback-error nil))
+               (handler-case
+                   (setf restored (%runtime-restart-mcp-manager runtime server-configs))
+                 (error (rollback-condition)
+                   (setf rollback-error (princ-to-string rollback-condition))))
+               (setf (slot-value runtime 'mcp-manager) restored)
+               (%runtime-apply-tool-filter runtime)
+               (list :reloaded-p nil
+                     :rolled-back-p (not (null restored))
+                     :reload-failed-p t
+                     :kind :mcp
+                     :error (princ-to-string condition)
+                     :rollback-error rollback-error
+                     :diagnostics (and restored
+                                       (%runtime-sanitize-mcp-diagnostics restored)))))))))))
+
+(defun runtime-reload-lsp (runtime)
+  "Reload configured LSP servers, replacing the manager and navigation tools."
+  (check-type runtime <runtime>)
+  (let* ((config (runtime-config runtime))
+         (server-configs (runtime-config-lsp-servers config))
+         (old-manager (runtime-lsp-manager runtime))
+         (lsp-tool-ids (mapcar #'tool-definition-id
+                               (lsp-navigation-tool-definitions))))
+    (cond
+      ((not (runtime-config-bundle-enabled-p config :lsp))
+       (list :reloaded-p nil :reason :bundle-disabled :kind :lsp :diagnostics '()))
+      ((null server-configs)
+       (list :reloaded-p nil :reason :not-configured :kind :lsp :diagnostics '()))
+      (t
+       (when old-manager (ignore-errors (lsp-manager-close old-manager)))
+       (%runtime-remove-tool-ids runtime lsp-tool-ids)
+       (handler-case
+           (let ((new-manager (%runtime-restart-lsp-manager runtime server-configs)))
+             (setf (slot-value runtime 'lsp-manager) new-manager)
+             (%runtime-apply-tool-filter runtime)
+             (let ((diagnostics (%runtime-sanitize-lsp-diagnostics new-manager)))
+               (list :reloaded-p t :kind :lsp :diagnostics diagnostics
+                     :ok (every (lambda (entry)
+                                  (not (eq :error (getf entry :status))))
+                                diagnostics))))
+         (error (condition)
+           (%runtime-remove-tool-ids runtime lsp-tool-ids)
+           (let ((restored nil)
+                 (rollback-error nil))
+             (handler-case
+                 (setf restored (%runtime-restart-lsp-manager runtime server-configs))
+               (error (rollback-condition)
+                 (setf rollback-error (princ-to-string rollback-condition))))
+             (setf (slot-value runtime 'lsp-manager) restored)
+             (%runtime-apply-tool-filter runtime)
+             (list :reloaded-p nil
+                   :rolled-back-p (not (null restored))
+                   :reload-failed-p t
+                   :kind :lsp
+                   :error (princ-to-string condition)
+                   :rollback-error rollback-error
+                   :diagnostics (and restored
+                                     (%runtime-sanitize-lsp-diagnostics restored))))))))))

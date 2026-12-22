@@ -1456,7 +1456,7 @@ goals/plan mode are advisory; subagent child sessions default to memory unless
 configured; team collaboration is parent-child/task-DAG based without a separate
 agent chat bus.
 
-### M24 — Plugin/profile management, bundles/patches, and distribution UX (next, P1)
+### M24 — Plugin/profile management, bundles/patches, and distribution UX (complete, P1)
 
 Type: Ecosystem/operations. Depends on M14 and M19. Priority: P1.
 
@@ -1491,7 +1491,55 @@ schema, and see plugin/MCP/context contributions in diagnostics; bundled
 defaults can be disabled without breaking kernel isolation; CI and release
 checks pass reproducibly.
 
-### M25 — External protocols, attachments, and advanced execution (P2)
+M24 delivered:
+
+- **M24.1 Layered profiles/compositions/patches:** new `lisp-harness/management`
+  system composes ordered safe layers (shipped defaults, `headless`/`tui`/`serve`
+  compositions, `:extends` profile chains, profile `:patches`, repeatable CLI
+  `--patch` overlays) with provenance priorities, `:context`/`:web` deep merge,
+  replace semantics elsewhere, cycle/depth/unsafe-file checks, effective config
+  plus layers dump (`--dump-config`), default dump, and profile/runtime/bundle
+  schema (`--dump-config-schema`) with raw secrets still rejected.
+- **M24.2 Local plugin management:** `<plugin-store>` (`~/.lisp-harness/plugins/`
+  default, profile `:plugin-directory`/`:plugin-directories`, CLI
+  `--plugin-dir`) supports transactional directory/manifest installs
+  (`plugin-install`, `plugin-install-system`), safe removal, descriptor/duplicate
+  discovery, `plugin list/add/remove/why/doctor/reload/restart` CLI with
+  `--force`/`--system`/`--id`/`--factory`, kernel transactional replace/restart,
+  and clear diagnostics for missing ASDF systems/factories/dependencies.
+- **M24.3 Default bundles:** runtime config `:bundles`/`:disabled-bundles`
+  default to `(:builtin-tools :workspace-instructions :orchestration :mcp
+  :lsp)`, gate built-in tool registration, workspace instructions, skill/
+  workflow/subagent/orchestration runtime tools, and MCP/LSP managers, and
+  report enabled/disabled definitions through `runtime-bundle-report` and
+  diagnostics/effective config.
+- **M24.4 Health/reload:** `runtime-reload-mcp`/`runtime-reload-lsp` remove old
+  tools, close/replace managers, reapply filters, roll back on failure, and
+  return `:bundle-disabled` when gated; `runtime-reload-skills`/`runtime-reload-all`,
+  combined `management-health-report` (runtime/MCP/LSP/tools, kernel/plugin
+  state, plugin doctor, composition, bundles, issues), CLI `health [--json]` and
+  `reload [all|skills|mcp|lsp]`, and text formatters/degraded diagnostics.
+- **M24.5 Distribution/CI:** `.github/workflows/check.yml` checks in a CI job
+  mirroring `scripts/check.sh` with Quicklisp/FiveAM setup and artifact upload;
+  `scripts/build-release.sh` derives release metadata from
+  `src/kernel/version.lisp` (M24); installation/upgrade/profile/plugin notes and
+  limitations documented in README/user guide.
+- New FiveAM suite `:lisp-harness.management.m24` (200 checks) covers layered
+  composition/patches/compositions/dumps/schema, bundle gating/reporting, plugin
+  store/CLI/reload/restart, mock MCP/LSP/skill reload, health/degraded reports,
+  and diagnostics/JSON output.
+
+M24 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 5274 FiveAM checks (5272 passed, 2 opt-in live-provider skips, 0
+failures), 6 Emacs ERT tests, CLI smoke checks, benchmark gate, coverage gate,
+and reproducible release/executable smoke checks. Known M24 limits: plugin store
+is local copy/manifest based without package manager/marketplace/watched reload;
+ASDF/factory inspection depends on the current image; transactional reload
+cannot undo arbitrary plugin side effects; only `:context`/`:web` deep-merge;
+MCP/LSP reload restarts managers without prompt-section retirement; CI workflow
+requires network Quicklisp setup and has not run on a hosted runner yet.
+
+### M25 — External protocols, attachments, and advanced execution (next, P2)
 
 Type: Ecosystem/multimodal. Depends on M21 and M22. Priority: P2.
 

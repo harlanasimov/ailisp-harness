@@ -8,7 +8,8 @@
                "lisp-harness/cli"
                "lisp-harness/plugin-example" "lisp-harness/providers"
                "lisp-harness/integrations" "lisp-harness/observability"
-               "lisp-harness/runtime" "lisp-harness/builtins" "fiveam")
+               "lisp-harness/runtime" "lisp-harness/builtins"
+               "lisp-harness/management" "fiveam")
   :pathname "tests"
   :serial t
   :components ((:file "package")
@@ -49,6 +50,7 @@
                (:file "m21-cli-tests")
                (:file "m22-tests")
                (:file "m23-tests")
+               (:file "m24-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

@@ -1,0 +1,224 @@
+(in-package #:lisp-harness.management)
+
+;;; Health reporting and manual reload/restart diagnostics
+
+(defun runtime-health-report (runtime)
+  "Return a safe health report for RUNTIME."
+  (check-type runtime <runtime>)
+  (let* ((diagnostics (runtime-diagnostics runtime))
+         (issues (copy-list (getf diagnostics :issues)))
+         (closed (runtime-closed-p runtime)))
+    (when closed
+      (setf issues (append issues (list (list :kind :runtime
+                                              :issue :closed
+                                              :message "Runtime has been closed.")))))
+    (list :ok (and (getf diagnostics :ok) (not closed))
+          :status (if (and (getf diagnostics :ok) (not closed))
+                      :healthy
+                      :degraded)
+          :closed-p closed
+          :bundles (getf diagnostics :bundles)
+          :diagnostics diagnostics
+          :issues issues)))
+
+(defun %kernel-health-summary (kernel &optional control-diagnostics)
+  (cond
+    (control-diagnostics
+     (list :available-p t
+           :state (getf control-diagnostics :state)
+           :plugins (copy-tree (getf control-diagnostics :plugins))
+           :issues (copy-tree (getf control-diagnostics :issues))
+           :config (copy-tree (getf control-diagnostics :config))))
+    (kernel
+     (let* ((snapshot (kernel-snapshot kernel))
+            (plugins (mapcar (lambda (info)
+                               (list :id (plugin-info-id info)
+                                     :name (plugin-info-name info)
+                                     :version (plugin-info-version info)
+                                     :status (plugin-info-status info)
+                                     :dependencies (copy-list
+                                                    (plugin-info-dependencies info))
+                                     :optional-dependencies
+                                     (copy-list
+                                      (plugin-info-optional-dependencies info))))
+                             (kernel-snapshot-plugins snapshot)))
+            (issues '()))
+       (when (eq (kernel-snapshot-state snapshot) :running)
+         (dolist (plugin plugins)
+           (unless (eq (getf plugin :status) :started)
+             (push (list :plugin-id (getf plugin :id)
+                         :issue :not-started
+                         :status (getf plugin :status))
+                   issues))))
+       (list :available-p t
+             :state (kernel-snapshot-state snapshot)
+             :plugins plugins
+             :issues (nreverse issues)
+             :config nil)))
+    (t (list :available-p nil :state nil :plugins '() :issues '() :config nil))))
+
+(defun %composition-health-summary (composition)
+  (when composition
+    (check-type composition <profile-composition>)
+    (list :composition (profile-composition-name composition)
+          :profile (and (profile-composition-path composition)
+                        (namestring (profile-composition-path composition)))
+          :base-directory (namestring (profile-composition-base-directory composition))
+          :patches (copy-list (profile-composition-patch-paths composition))
+          :layers (mapcar (lambda (layer)
+                            (list :name (profile-layer-name layer)
+                                  :priority (profile-layer-priority layer)
+                                  :source (profile-layer-source layer)))
+                          (profile-composition-layers composition)))))
+
+(defun management-health-report (runtime &key kernel control-diagnostics
+                                            plugin-store composition)
+  "Return a combined health report for runtime, kernel/plugins, and profile."
+  (check-type runtime <runtime>)
+  (let* ((runtime-report (runtime-health-report runtime))
+         (kernel-summary (%kernel-health-summary kernel control-diagnostics))
+         (plugin-report (and plugin-store
+                             (plugin-doctor plugin-store :kernel kernel)))
+         (issues (copy-list (getf runtime-report :issues))))
+    (dolist (issue (getf kernel-summary :issues))
+      (push (append (list :kind :plugin) (copy-tree issue)) issues))
+    (dolist (issue (getf plugin-report :issues))
+      (push (append (list :kind :plugin-store) (copy-tree issue)) issues))
+    (let ((sorted (nreverse issues)))
+      (list :ok (null sorted)
+            :status (if (null sorted) :healthy :degraded)
+            :runtime runtime-report
+            :kernel kernel-summary
+            :plugins plugin-report
+            :composition (%composition-health-summary composition)
+            :bundles (runtime-bundle-report runtime)
+            :issues sorted))))
+
+(defun runtime-reload-all (runtime &key (skills t) (mcp t) (lsp t))
+  "Manually reload runtime layers: skill catalog, MCP servers, and LSP servers."
+  (check-type runtime <runtime>)
+  (let* ((skill-result
+           (when skills
+             (handler-case
+                 (progn (runtime-reload-skills runtime)
+                        (list :reloaded-p t :kind :skills))
+               (error (condition)
+                 (list :reloaded-p nil :kind :skills
+                       :error (princ-to-string condition))))))
+         (mcp-result (and mcp (runtime-reload-mcp runtime)))
+         (lsp-result (and lsp (runtime-reload-lsp runtime)))
+         (results (remove nil (list skill-result mcp-result lsp-result)))
+         (failures (remove-if (lambda (result)
+                                (or (getf result :reloaded-p)
+                                    (member (getf result :reason)
+                                            '(:not-configured :bundle-disabled)
+                                            :test #'eq)))
+                              results)))
+    (list :ok (null failures)
+          :reloaded-p (and results
+                           (every (lambda (result)
+                                    (or (getf result :reloaded-p)
+                                        (member (getf result :reason)
+                                                '(:not-configured :bundle-disabled)
+                                                :test #'eq)))
+                                  results)
+                           t)
+          :skills skill-result
+          :mcp mcp-result
+          :lsp lsp-result
+          :results results)))
+
+(defun format-health-report (report)
+  "Format a management health report as readable text."
+  (with-output-to-string (stream)
+    (format stream "Health: ~A (~A)~%"
+            (if (getf report :ok) "ok" "degraded")
+            (getf report :status))
+    (let* ((runtime (getf report :runtime))
+           (diagnostics (getf runtime :diagnostics))
+           (bundles (getf report :bundles))
+           (kernel (getf report :kernel))
+           (plugins (getf report :plugins)))
+      (when bundles
+        (format stream "Bundles enabled: ~{~A~^, ~}~%"
+                (getf bundles :enabled))
+        (when (getf bundles :disabled)
+          (format stream "Bundles disabled: ~{~A~^, ~}~%"
+                  (getf bundles :disabled))))
+      (format stream "Tools: ~D registered~%"
+              (length (or (getf (getf diagnostics :tools) :registered) '())))
+      (when (getf diagnostics :mcp)
+        (format stream "MCP servers:~%")
+        (dolist (entry (getf diagnostics :mcp))
+          (format stream "  ~A [~A] ready=~A tools=~D~@[ error=~A~]~%"
+                  (getf entry :id) (getf entry :status)
+                  (getf entry :ready-p) (length (getf entry :tools))
+                  (getf entry :last-error))))
+      (when (getf diagnostics :lsp)
+        (format stream "LSP servers:~%")
+        (dolist (entry (getf diagnostics :lsp))
+          (format stream "  ~A [~A] ready=~A~@[ error=~A~]~%"
+                  (getf entry :id) (getf entry :status)
+                  (getf entry :ready-p) (getf entry :last-error))))
+      (when (getf kernel :available-p)
+        (format stream "Kernel: ~A plugins=~D~%"
+                (getf kernel :state) (length (getf kernel :plugins)))
+        (dolist (plugin (getf kernel :plugins))
+          (format stream "  ~A [~A] version=~A~%"
+                  (getf plugin :id) (getf plugin :status)
+                  (getf plugin :version))))
+      (when plugins
+        (format stream "Plugin store: ~D plugin~:P installed~%"
+                (length (getf plugins :plugins))))
+      (when (getf report :composition)
+        (format stream "Profile composition: ~A layers=~D~%"
+                (getf (getf report :composition) :composition)
+                (length (getf (getf report :composition) :layers))))
+      (if (null (getf report :issues))
+          (format stream "Issues: none~%")
+          (progn
+            (format stream "Issues (~D):~%" (length (getf report :issues)))
+            (dolist (issue (getf report :issues))
+              (format stream "  - [~A] ~A~@[ (~A)~] ~@[~A~]~%"
+                      (getf issue :kind)
+                      (or (getf issue :plugin-id)
+                          (getf issue :id)
+                          (getf issue :issue))
+                      (getf issue :issue)
+                      (getf issue :message))))))))
+
+(defun format-plugin-report (report)
+  "Format plugin list/why/doctor/reload data as readable text."
+  (with-output-to-string (stream)
+    (cond
+      ((and (listp report) (getf report :plugins) (listp (getf report :plugins)))
+       (dolist (entry (getf report :plugins))
+         (format stream "~A system=~A status=~A issues=~D~%"
+                 (getf entry :id) (getf entry :system)
+                 (or (getf entry :status) :not-loaded)
+                 (length (getf entry :issues))))
+       (unless (getf report :ok)
+         (format stream "Plugin issues:~%")
+         (dolist (issue (getf report :issues))
+           (format stream "  - ~A: ~A~@[ (~A)~]~%"
+                   (getf issue :plugin-id) (getf issue :issue)
+                   (getf issue :message)))))
+      ((and (listp report) (getf report :id))
+       (format stream "Plugin ~A~%  system: ~A~%  factory: ~A (~A)~%  manifest: ~A~%  system-available: ~A~%  system-loaded: ~A~%  registered: ~A~%  status: ~A~%"
+               (getf report :id) (getf report :system)
+               (getf report :factory) (getf report :factory-status)
+               (or (getf report :manifest) "-")
+               (getf report :system-available-p)
+               (getf report :system-loaded-p)
+               (getf report :registered-p)
+               (or (getf report :status) :not-loaded))
+       (dolist (issue (getf report :issues))
+         (format stream "  issue: ~A~@[ — ~A~]~%"
+                 (getf issue :issue) (getf issue :message))))
+      ((and (listp report) (getf report :ok))
+       (format stream "Ok: ~A~@[ reloaded=~A~]~@[ replaced=~A~]~@[ status=~A~]~@[ transaction=~A~]~%"
+               (getf report :ok) (getf report :reloaded-p)
+               (getf report :replaced-p) (getf report :status)
+               (getf report :transaction-status)))
+      (t
+       (format stream "~S~%" report)))))

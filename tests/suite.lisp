@@ -143,6 +143,10 @@
   :in :lisp-harness.orchestration
   :description "M23 orchestration productization tools, CLI, control projections, and TUI visibility tests.")
 
+(def-suite :lisp-harness.management.m24
+  :in :lisp-harness
+  :description "M24 layered profiles/patches, bundles, local plugin management, health, reload, and distribution tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

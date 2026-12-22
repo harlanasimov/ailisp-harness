@@ -2486,3 +2486,66 @@ layer:
   do not add a second approval layer above tool permissions, job scheduling is
   not a persistent daemon, goals/plan mode are advisory, and team collaboration
   is parent-child + task-DAG based rather than a separate multi-agent chat bus.
+
+## ADR-0073: Layered profile composition, local plugin store, and runtime capability bundles
+
+**Status:** Accepted (M24)
+
+**Context:** M14/M16/M19 provided kernel plugin lifecycle, a single safe
+headless profile file, and runtime assembly, but users could not compose
+profiles reproducibly, inspect effective configuration/schema, manage local
+plugins, disable capability groups, or diagnose/reload MCP/LSP/plugin state.
+Putting these operations in the kernel would couple it to providers, built-in
+tools, and distribution policy; silently merging configuration or hiding
+plugin failures would weaken the existing safety and isolation boundaries.
+
+**Decision:** Keep operational UX in a new `lisp-harness/management` system and
+runtime/CLI seams:
+
+- Compose profiles as ordered safe layers in `src/management/profile.lisp`:
+  shipped defaults, shipped `headless`/`tui`/`serve` compositions, `:extends`
+  parent chains, the leaf profile, profile `:patches`, and repeatable CLI
+  `--patch` overlays. Only `:context`/`:web` deep-merge key-by-key; other keys
+  replace. Strip `:extends`/`:patches`/`:composition` from effective values,
+  validate all keys/types/cycles/depth and reject raw secrets, but preserve
+  `*read-eval* nil` and safe readers for every layer and patch. Expose
+  provenance layers, dumps, default dumps, and schema rather than hiding
+  composition.
+- Model default runtime capabilities as bundle names
+  (`:builtin-tools`, `:workspace-instructions`, `:orchestration`, `:mcp`,
+  `:lsp`) in runtime config (`:bundles`/`:disabled-bundles`), gating tool
+  registration, workspace instruction loading, orchestration/skill/workflow/
+  subagent assembly, and MCP/LSP managers without adding capability knowledge
+  to the kernel. Reports/diagnostics list enabled/disabled definitions and
+  unknown names fail validation.
+- Implement a local file-based `<plugin-store>` in
+  `src/management/plugins.lisp` (primary directory plus discovery extras):
+  transactional directory copy for `plugin-add`, manifest writing for existing
+  ASDF systems, safe removal, and why/doctor/reload/restart diagnostics through
+  `kernel-replace-plugin`/`kernel-register-plugin`/`kernel-start-plugin`.
+  Descriptor manifests are data; loading still executes trusted plugin/ASDF
+  code and transactional replacement remains the rollback authority.
+- Keep reload/health explicit and manual: `runtime-reload-mcp/lsp/skills`
+  remove/recreate managers and tools with rollback on startup failure,
+  `runtime-reload-all` aggregates results, and `management-health-report`
+  combines runtime/kernel/plugin/composition/bundle diagnostics. CLI `health`
+  and `reload` render text or JSON; no watcher/daemon is introduced.
+- Harden distribution with a checked-in GitHub Actions workflow mirroring
+  `scripts/check.sh` and derive release manifest metadata from
+  `src/kernel/version.lisp`; document install/upgrade/profile/plugin limits.
+
+**Consequences:**
+
+- Users can switch between `headless`/`tui`/`serve` baseline profiles, extend or
+  patch them with safe overlays, dump/verify effective configuration and schema,
+  and disable whole capability bundles without breaking kernel isolation.
+- Local plugins can be installed, inspected, replaced, removed, and diagnosed
+  from CLI, while kernel replacement transactions and tool filters remain
+  authoritative.
+- Plugin management stays local copy/manifest based (no package manager,
+  marketplace, signature verification, or watched reload), ASDF/factory checks
+  depend on the current image, reload cannot undo arbitrary plugin side effects,
+  only `:context`/`:web` deep-merge, and MCP/LSP reload restarts managers
+  wholesale without retiring stale prompt instruction sections. The CI workflow
+  requires network Quicklisp/FiveAM setup and is not validated on hosted runners
+  from this session.

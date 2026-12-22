@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M23) and the
+This document describes the current architecture of Lisp Harness (M24) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M23)
+## Current scope (M24)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -481,6 +481,21 @@ use without adding new orchestration engines:
   orchestration slash commands; TUI status/rendering surfaces plan/goal/todos/
   tasks/jobs/subagents/workflows.
 
+M24 added profile/plugin operations without expanding kernel responsibilities:
+
+- `lisp-harness/management` (`src/management/`) owns layered safe profile
+  composition (`compose-profile`, `:extends`/`:patches`, shipped
+  `headless`/`tui`/`serve` compositions, provenance layers, deep-merged
+  `:context`/`:web`, dumps/schema/default config);
+- local plugin store management (`<plugin-store>`, transactional
+  install/remove/why/doctor/reload/restart) and CLI `plugin` commands;
+- runtime bundle gating (`:bundles`/`:disabled-bundles` for built-ins,
+  instructions, orchestration, MCP, LSP), combined health reporting, and manual
+  skill/MCP/LSP reload/rollback helpers (`runtime-reload-*`,
+  `runtime-reload-all`, `management-health-report`, CLI `health`/`reload`);
+- distribution hardening: checked-in CI workflow, release manifest release
+  derived from kernel version metadata, and M24 user/profile/plugin docs.
+
 ## Layered view
 
 ```text
@@ -489,6 +504,8 @@ use without adding new orchestration engines:
   │  versioned host · cursor events · snapshots │
   │  live stream/tool events · human commands   │
   │  orchestration projections/tools/CLI (M23)  │
+  │  profile composition · plugin store (M24)   │
+  │  bundles · health/reload · CI/release (M24) │
   │  projections/search · error codes/diagnostics│
   │  approvals/questions · stdio/socket · CLI/TUI│
   │  protocol-backed/legacy Emacs buffers       │
@@ -3002,6 +3019,64 @@ backend unless configured; team/role collaboration is represented by
 parent-child managed subagents, task DAG, and parent-visible events rather than
 a separate multi-agent chat bus.
 
+## Profile, bundle, and plugin management (M24)
+
+M24 keeps operational/configuration knowledge out of the kernel and puts it in
+the `lisp-harness/management` system plus runtime config/CLI seams:
+
+- **Layered profiles:** `read-safe-profile-file` reads one S-expression plist
+  with `*read-eval* nil` under a safe reader/package setup. `compose-profile`
+  layers shipped defaults (priority 0), a selected shipped composition
+  (`:headless`/`:tui`/`:serve`, priority 5), `:extends` profile parent chains
+  (priority increments, relative paths resolved from the referencing profile
+  directory), the leaf profile, profile `:patches`, and CLI `--patch` overlays
+  (each patch path resolved from cwd). Only `:context` and `:web` deep-merge
+  key-by-key; other keys replace. Composition control keys (`:extends`,
+  `:patches`, `:composition`) are stripped from effective values before runtime
+  config. Cycles, excess depth, duplicates/unknown keys, unsafe values, and
+  invalid types raise `invalid-management-profile`; profile readers still
+  reject raw provider secrets. Dumps expose layer provenance, effective plist,
+  runtime config, and schema without environment/header values.
+- **Bundles:** runtime config adds `:bundles`/`:disabled-bundles` with default
+  definitions `(:builtin-tools :workspace-instructions :orchestration :mcp
+  :lsp)`. `make-runtime` consults `runtime-config-bundle-enabled-p` before
+  registering built-in tools, loading workspace instructions, building
+  skills/workflows/subagents/orchestration tools, and creating MCP/LSP managers;
+  `runtime-bundle-report` and diagnostics render enabled/disabled definitions.
+  Unknown bundle names fail validation; disabling orchestration skips skill
+  registry installation and context injection safely.
+- **Plugin store:** `<plugin-store>` uses a primary directory (default
+  `~/.lisp-harness/plugins/`, profile `:plugin-directory`, or CLI
+  `--plugin-dir`) plus extra discovery directories (`:plugin-directories`).
+  `plugin-install` copies a source directory containing `plugin.sexp`
+  transactionally (temp directory + replacement, optional `:force`),
+  `plugin-install-system` writes a safe manifest for an existing ASDF system,
+  and `plugin-remove`/`plugin-why`/`plugin-doctor` validate IDs and report
+  descriptor/system/factory/dependency/loaded/registered status. CLI `plugin
+  list/add/remove/why/doctor/reload/restart` resolves the store, loads the
+  profile kernel when needed, and uses `kernel-replace-plugin`/
+  `kernel-register-plugin`/`kernel-start-plugin` for transactional lifecycle
+  operations.
+- **Health and reload:** `runtime-reload-mcp`/`runtime-reload-lsp` remove old
+  tool IDs, close old managers, build/start replacements, reapply tool filters,
+  and restart the old config on failure; disabled bundles return
+  `:bundle-disabled` without starting servers. `runtime-reload-skills` aliases
+  catalog reload, and `runtime-reload-all` aggregates skill/MCP/LSP results.
+  `management-health-report` combines runtime diagnostics, kernel/plugin
+  snapshot or control diagnostics, plugin doctor, composition summary, bundle
+  report, and tagged issues (`:healthy`/`:degraded`); CLI `health [--json]`
+  renders text or JSON, and `reload [all|skills|mcp|lsp]` reports per-layer
+  status. Manual reload is authoritative; no watcher/daemon is started.
+
+Known M24 limits: plugin store is local copy/manifest based with no package
+manager, marketplace, signature verification, or automatic watched reload;
+ASDF/factory checks depend on systems loaded in the current image; transactional
+kernel replacement cannot undo arbitrary plugin side effects; `:context`/`:web`
+are the only deep-merged profile keys; MCP/LSP reload restarts managers wholesale
+without retiring stale prompt instruction sections; CI workflow requires network
+Quicklisp installation and is not exercised by hosted-runner smoke tests in
+this repository.
+
 ## Emacs-native interface (M7)
 
 The `lisp-harness/control` system provides a read-only control plane and
@@ -3422,7 +3497,14 @@ for provider errors).
   dependencies, and has no signing/notarization/installer.
 - Benchmarks use deterministic synthetic fixtures and assert only the digest;
   timings are informational with no memory/profiling harness, history, or SLO
-  gate. Quality gates run via `scripts/check.sh`; no CI workflow is shipped.
+  gate. Quality gates run via `scripts/check.sh`; `.github/workflows/check.yml`
+  mirrors it but installs Quicklisp/FiveAM over the network.
+- M24 profile/plugin surfaces are additive: plugin management is local
+  copy/manifest based (no package manager/marketplace/signature checks or
+  watched reload), ASDF/factory checks depend on the current image, reload
+  cannot undo arbitrary plugin side effects, only `:context`/`:web` deep-merge,
+  MCP/LSP reload restarts managers without prompt-section retirement, and the CI
+  workflow depends on network Quicklisp setup.
 - M23 orchestration product surfaces are additive: orchestration tools are
   registered by default and filterable with `:enabled-tools`/`:disabled-tools`;
   workflows are sequential and workflow descriptors cannot encode custom Lisp

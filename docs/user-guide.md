@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M23 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M24 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -13,7 +13,7 @@
 ./scripts/lisp-harness version
 ```
 
-输出示例：`lisp-harness 0.1.0 (control protocol v1, release M23)`。
+输出示例：`lisp-harness 0.1.0 (control protocol v1, release M24)`。
 
 ### 1.2 最小 profile
 
@@ -105,6 +105,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排（M23 产品化） | Skill 分层目录和懒加载（runtime 默认注入 catalog、`/skill`/`skills` CLI 重载）、任务 DAG（`task_*` 工具 + CAS/依赖）、todo/plan 模式/goal、后台 job 模板与 `job_run_due`、顺序 workflow（`workflow.sexp` 文件/工具/CLI/取消恢复）、managed subagent（spawn/fork/wait/message/cancel/interrupt、容量/深度限制、持久化子会话）、持久化投影与 TUI/控制协议展示 |
+| Profile/Bundle/插件管理（M24） | 分层安全 profile（默认层、`headless`/`tui`/`serve` composition、`:extends`、`:patches`、CLI `--patch`）、`--dump-config`/`--dump-default-config`/`--dump-config-schema`、runtime capability bundles（`:bundles`/`:disabled-bundles`）、本地插件仓库（列表/安装/删除/why/doctor/reload/restart）、`health [--json]`、`reload [all|skills|mcp|lsp]`、CI workflow 与发布清单 release 元数据 |
 | 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、实时助手/工具/步骤事件桥、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、流式 CLI/TUI、交互式审批/问题、权限 preset、slash/human 命令、NDJSON `run --json`、会话标题/fork/导出/回放/选择器、context/model 可见性、`@file`/`--attach` 文本附件、完整 CLI 命令和导出码 |
 | Emacs | 只读检查 buffer、snapshot/events/approval buffer、审批提示、legacy SLY/SLIME 兼容命令、可注入 transport |
 | 外部集成 | MCP stdio/HTTP 客户端与管理器（工具/资源/指令/过滤/懒加载）、LSP stdio 导航工具（定义/引用/文档符号/工作区符号/诊断），统一走权限/审批/审计/spill 管线 |
@@ -119,7 +120,15 @@ export DEEPSEEK_API_KEY="sk-..."
 
 | 选项 | 说明 |
 | --- | --- |
-| `--profile FILE` | 加载安全 S-expression profile |
+| `--profile FILE` | 加载安全 S-expression profile（可省略以使用默认/composition/patch） |
+| `--patch FILE` | 追加安全 profile patch 覆盖层，可重复（按 cwd 解析相对路径，最后应用） |
+| `--composition NAME` | 选择内置 profile composition：`headless`、`tui`、`serve` |
+| `--plugin-dir DIR` | `plugin`/`health` 命令使用的本地插件仓库目录 |
+| `--dump-config` | 输出组合后的 profile 层、有效配置和 runtime 配置 |
+| `--dump-default-config` | 输出内置默认 profile composition 的完整 dump |
+| `--dump-config-schema` | 输出 profile/runtime/bundle 配置 schema |
+| `--force` | `plugin add` 覆盖已有插件目录 |
+| `--system SYSTEM` / `--id ID` / `--factory FACTORY` / `--description TEXT` | `plugin add --system` 创建 ASDF 系统插件清单 |
 | `--session-dir DIR` | 覆盖持久化 session 目录（file backend） |
 | `--auth-token TOKEN` | 控制协议本地 token（也可用 `LISP_HARNESS_CONTROL_TOKEN`） |
 | `--session ID` / `--session-id ID` | `run`/`chat` 使用的会话 ID，缺省自动生成 |
@@ -199,6 +208,23 @@ lisp-harness --profile profile.sexp config dump
 lisp-harness --profile profile.sexp schema dump
 lisp-harness --profile profile.sexp diagnostics
 lisp-harness --profile profile.sexp diagnostics report
+
+# Profile 组合/配置导出（M24）
+lisp-harness --composition headless --dump-default-config
+lisp-harness --profile profile.sexp --composition tui --patch override.sexp --dump-config
+lisp-harness --profile profile.sexp --dump-config-schema
+
+# 本地插件管理与健康/重载（M24）
+lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin list
+lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add ./plugins/example
+lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin add --system lisp-harness/plugin-example \
+  --id example --factory LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN
+lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin why example
+lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin doctor [ID]
+lisp-harness --plugin-dir ~/.lisp-harness/plugins plugin reload example
+lisp-harness --profile profile.sexp plugin restart example
+lisp-harness --profile profile.sexp --plugin-dir ~/.lisp-harness/plugins health [--json]
+lisp-harness --profile profile.sexp reload [all|skills|mcp|lsp]
 
 # 运行（流式终端输出/审批/权限/slash 命令）
 lisp-harness --profile profile.sexp run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--stream|--no-stream] PROMPT...|-
@@ -302,6 +328,7 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 - 不接受 raw API key；`credential-reference`/`credential-provider`/`transport`/`diagnostics` 对象需在 Lisp 中直接传构造器。
 - 相对路径（会话/插件/工作区/指令/技能/MCP/LSP 路径）相对于 profile 文件所在目录解析。
 - `:start-plugins t` 在 runtime 创建并安装 context keys 之后调用 `kernel-start`，插件可通过 runtime context keys 贡献工具。
+- 分层组合（M24）：profile 可包含控制键 `:composition`、`:extends`（父 profile 路径或名称链）和 `:patches`（patch 文件路径列表）；CLI 可追加 `--composition` 与可重复 `--patch`。层顺序为内置默认 → composition → 父 profile 链 → 当前 profile → profile 内部 patch → CLI patch，每层记录优先级/来源。除 `:context`/`:web` 按 key 深度合并外，其余键后者覆盖前者；控制键从有效配置移除。相对路径按引用它的 profile 或 patch 文件所在目录解析（CLI `--patch` 相对 cwd）。检测循环继承、过深层级、未知/重复键、非法类型和 raw secret。`--dump-config` 查看层来源与有效配置，`--dump-default-config`/`--dump-config-schema` 查看默认与 schema。
 
 ### 4.2 Runtime 键
 
@@ -322,6 +349,7 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 | `:subagent-max-active` | managed subagent 最大活跃数（默认 4） |
 | `:subagent-max-depth` | managed subagent 最大嵌套深度（默认 2） |
 | `:subagent-session-directory` | 子会话文件存储目录；省略时子会话使用内存 backend |
+| `:bundles` / `:disabled-bundles` | runtime capability bundle 白名单/禁用列表（M24），默认 `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`；未知名称报错 |
 | `:enabled-tools` / `:disabled-tools` | 运行时工具白名单/黑名单（名字不区分大小写） |
 | `:web` | Web 工具策略与搜索后端配置 plist（见下） |
 | `:context` | 上下文预算/压缩/spill/artifact 配置 plist |
@@ -432,7 +460,9 @@ MCP server 键：`:id`、`:transport`（`:stdio`/`:http`）、`:command`、`:arg
 - `runtime-make-agent-factory` / `runtime-create-agent` 创建带上下文治理、工作区指令同步、`<context-governor>` 和 runtime 内置/MCP/LSP 工具的 Agent；控制 host 的 `:agent-factory` 会收到 host 准备好的 `:event-log`/`:session-handle`/`:hooks`。
 - Runtime context keys 可让插件贡献工具：`context-runtime`、`context-runtime-tool-registry`、`context-runtime-tool-executor`。
 - M23 runtime 额外提供：`runtime-skill-catalog`、`runtime-workflow-registry`、`runtime-subagent-manager`、`runtime-orchestration`、`runtime-orchestration-report`、`runtime-reload-skill-catalog`、`runtime-register-job`、`runtime-orchestration-state`、`runtime-skill-text`、`runtime-register-workflow`。`make-runtime` 默认构建分层 skill catalog（`~/.lisp-harness/skills`、workspace/project skills、`:skill-directories`）、加载 workflow 目录、创建 managed subagent manager 并注册 28 个编排工具（可用 `:enabled-tools`/`:disabled-tools` 过滤）。
-- `runtime-effective-config`/`runtime-diagnostics` 输出安全有效的配置、内置工具、MCP/LSP 和 `:web` 状态；`runtime-close` 幂等关闭 manager。
+- M24 runtime 额外提供：`runtime-bundle-definitions`、`runtime-config-enabled-bundles`、`runtime-config-bundle-enabled-p`、`runtime-bundle-report`、`runtime-reload-mcp`、`runtime-reload-lsp`、`runtime-reload-skills`、`runtime-reload-all`；profile 键 `:bundles`/`:disabled-bundles` 可关闭内置工具、工作区指令、编排工具/技能/workflow/subagent 或 MCP/LSP manager（禁用后相关 manager 为 nil、诊断报告仍可读）。重载会移除旧工具、关闭并重建 manager、重新应用过滤，失败时回滚旧配置。
+- `lisp-harness/management` 提供分层 profile 与本地插件管理：`compose-profile`、`profile-composition-effective`/`profile-composition-layers`/`profile-composition-dump`、`default-profile-config-dump`、`profile-config-schema`、`read-safe-profile-file`、`validate-profile-plist`、`make-plugin-store`、`plugin-install`、`plugin-install-system`、`plugin-remove`、`plugin-why`、`plugin-doctor`、`plugin-reload`、`plugin-restart`、`management-health-report`、`runtime-health-report`、`format-health-report`、`format-plugin-report`。
+- `runtime-effective-config`/`runtime-diagnostics` 输出安全有效的配置、内置工具、MCP/LSP、`:web` 和 `:bundles` 状态；`runtime-close` 幂等关闭 manager。
 - CLI `config dump`/`schema dump`/`diagnostics` 分别追加 `:runtime`、`:runtime-schema`、`:runtime`（report 为 `:runtime-assembly`）数据。
 
 ### 5.1 Provider 与补全
@@ -564,6 +594,23 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 插件可声明配置 schema、依赖/版本约束、服务、分层 scope 资源（tool/provider/skill/prompt 等）、效果 disposer，并支持事务性 start/stop/unload/replace。
 
+本地插件仓库（M24，默认 `~/.lisp-harness/plugins/`）：
+
+```lisp
+(asdf:load-system "lisp-harness/management")
+(let* ((store (lisp-harness.management:make-plugin-store
+               :directory #P"~/.lisp-harness/plugins/"))
+       (kernel (lisp-harness.kernel:make-kernel)))
+  (lisp-harness.management:plugin-install store #P"plugins/example" :force t)
+  (lisp-harness.management:plugin-why store :example :kernel kernel)
+  (lisp-harness.management:plugin-doctor store :kernel kernel)
+  (lisp-harness.management:plugin-reload store :example :kernel kernel)
+  (lisp-harness.management:management-health-report
+   runtime :kernel kernel :plugin-store store))
+```
+
+`plugin-install` 将包含 `plugin.sexp` 的本地目录事务性复制到仓库（`plugin-install-system` 为已有 ASDF 系统写清单）；`plugin-reload` 对已注册 kernel 插件使用事务性替换，否则注册插件；`plugin-restart` 仅启动已停止的 kernel 插件。`plugin why/doctor` 报告 manifest/ASDF/factory/依赖/加载/注册/状态和问题，ASDF/factory 检查依赖当前 Lisp image。
+
 ### 5.6 MCP 与 LSP
 
 ```lisp
@@ -664,7 +711,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M23 完成时）：`check.sh` 通过，零编译警告，5074 FiveAM checks（5072 pass，2 个 opt-in live provider skip，0 fail；M23 新增 `:lisp-harness.orchestration.m23` 238 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M24 完成时）：`check.sh` 通过，零编译警告，5274 FiveAM checks（5272 pass，2 个 opt-in live provider skip，0 fail；M24 新增 `:lisp-harness.management.m24` 200 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
@@ -677,7 +724,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 7. **工具与沙箱限制**：in-process handler 拥有宿主 Lisp 权限，边界辅助函数需显式使用；OS 沙箱只包裹子进程且为 best-effort（macOS seatbelt/Linux bwrap/Landlock，Windows 后端不可用则 fail-closed）；无 CPU/内存/fd 资源限制；超时/取消为协作式。
 8. **编排限制**：Workflow 顺序执行、不分支/不并行；approval hook 同步；计划/goal 为同会话建议性状态；job 调度为内存态、由调用方 tick 执行，重启不自动恢复；skills 是 `skill.sexp` 属性列表，不支持 Markdown front-matter/参数 schema。
 9. **MCP/LSP 限制**：MCP 不实现 prompt templates、elicitation、资源订阅、sampling、OAuth、MCP roots；LSP 仅 stdio 且只读导航/拉取诊断，不实现 didOpen/didChange、rename/completion/formatting/code action 或 push 诊断。
-10. **观测/发布限制**：OTLP 仅同步 HTTP JSON 日志（无 trace spans/metrics/protobuf/gRPC/重试队列）；覆盖率是 `sb-cover` 聚合行覆盖率；可复现归档优先依赖 GNU tar（`bsdtar` 为尽力回退）；独立可执行文件平台相关且未签名；无 CI workflow 文件，门禁由 `scripts/check.sh` 提供。
+10. **观测/发布限制**：OTLP 仅同步 HTTP JSON 日志（无 trace spans/metrics/protobuf/gRPC/重试队列）；覆盖率是 `sb-cover` 聚合行覆盖率；可复现归档优先依赖 GNU tar（`bsdtar` 为尽力回退）；独立可执行文件平台相关且未签名；已提供 `.github/workflows/check.yml` 镜像 `scripts/check.sh`（需联网安装 Quicklisp/FiveAM，尚未在托管 runner 验证）。
 
 ## 10. 相关文档
 
@@ -690,4 +737,5 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - [路线图](./roadmap.md)
 11. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；附件仅支持有界 UTF-8 文本，`@path` 按空白分词，`--attach` 相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不支持图片/二进制/PDF 或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
 13. **M23 编排限制**：编排工具默认注册且多数为 medium risk，但本身不触发额外审批（底层文件/shell/web 工具仍走各自权限/审批/沙箱）；workflow 顺序执行、无分支/并行，`workflow.sexp` 描述文件不能携带自定义 Lisp output parser（需 `runtime-register-workflow` 程序化注册），且 descriptor/CLI 运行需显式 provider/model（工具/CLI 从当前 agent/profile 继承）；job schedule 为内存态、需 `job_run_due` 或调用方 tick，重启不恢复；plan 模式/goal 为同会话建议性状态；subagent 子会话默认内存 backend，需 `:subagent-session-directory` 才落盘；团队/角色协作限于 parent-child subagent + task DAG + 父会话事件，没有独立多 agent 聊天总线；skill catalog 为空时不会注入提示。
+14. **M24 Profile/插件限制**：本地插件仓库为复制/清单模式，无包管理器、marketplace、下载签名校验或自动 watched reload；`plugin why/doctor` 的 ASDF/factory 检查依赖当前 Lisp image 已加载的系统和包；事务性 reload/restart 不能撤销任意插件副作用；profile 仅 `:context`/`:web` 深度合并，其余键覆盖，patch 不允许控制键；MCP/LSP reload 会整体重建 manager，未实现旧 prompt instruction section 退役；`--patch` 的相对路径相对 cwd，profile 内 `:extends`/`:patches` 相对 profile 文件目录；CI workflow 依赖网络 Quicklisp 且未在本次本地会话用托管 runner 实际运行。
 12. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

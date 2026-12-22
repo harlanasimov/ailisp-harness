@@ -1,0 +1,423 @@
+(in-package #:lisp-harness.management)
+
+;;; Local plugin store: install/list/remove/why/doctor/reload/restart
+
+(defun default-plugin-directory ()
+  "Return the default per-user local plugin directory (~/.lisp-harness/plugins/)."
+  (merge-pathnames ".lisp-harness/plugins/" (user-homedir-pathname)))
+
+(defclass <plugin-store> ()
+  ((directory :initarg :directory :reader plugin-store-directory)
+   (directories :initarg :directories :initform nil
+                :accessor %plugin-store-directory-list))
+  (:documentation "Local plugin installation directory plus optional read-only discovery directories."))
+
+(defun make-plugin-store (&key (directory (default-plugin-directory))
+                               (extra-directories '())
+                               (directories nil))
+  "Create a validated local plugin store.
+DIRECTORY is the primary install/remove directory; EXTRA-DIRECTORIES (or
+DIRECTORIES) are additional discovery-only directories."
+  (unless (or (stringp directory) (pathnamep directory))
+    (error 'invalid-plugin-store
+           :reason (format nil "Plugin store directory must be a path, got ~S." directory)))
+  (let* ((primary (uiop:ensure-directory-pathname
+                   (if (pathnamep directory)
+                       directory
+                       (merge-pathnames directory (uiop:getcwd)))))
+         (extras (mapcar (lambda (item)
+                           (unless (or (stringp item) (pathnamep item))
+                             (error 'invalid-plugin-store
+                                    :reason (format nil "Plugin directory must be a path, got ~S." item)))
+                           (uiop:ensure-directory-pathname
+                            (if (pathnamep item)
+                                item
+                                (merge-pathnames item (uiop:getcwd)))))
+                         (or directories extra-directories))))
+    (make-instance '<plugin-store>
+                   :directory primary
+                   :directories (remove-duplicates
+                                 (cons primary extras)
+                                 :test (lambda (left right)
+                                         (string= (namestring left)
+                                                  (namestring right)))))))
+
+(defun %plugin-id-directory-name (id)
+  (let ((raw (cond
+               ((symbolp id) (symbol-name id))
+               ((stringp id) id)
+               (t nil))))
+    (unless (and raw (plusp (length raw)))
+      (error 'invalid-plugin-store
+             :reason (format nil "Plugin id must be a non-empty symbol or string, got ~S." id)))
+    (let ((name (string-downcase raw)))
+      (unless (every (lambda (char)
+                       (or (alphanumericp char)
+                           (member char '(#\- #\_) :test #'char=)))
+                     name)
+        (error 'invalid-plugin-store
+               :reason (format nil "Plugin id ~S contains unsupported characters." id)))
+      name)))
+
+(defun plugin-store-directories (store)
+  (check-type store <plugin-store>)
+  (copy-list (%plugin-store-directory-list store)))
+
+(defun plugin-store-descriptors (store)
+  "Return all descriptors discovered in STORE's directories, rejecting duplicate ids."
+  (check-type store <plugin-store>)
+  (let ((descriptors '())
+        (seen (make-hash-table :test #'eq)))
+    (dolist (directory (plugin-store-directories store) (nreverse descriptors))
+      (dolist (descriptor (discover-plugin-descriptors directory))
+        (let ((id (plugin-descriptor-id descriptor)))
+          (when (nth-value 1 (gethash id seen))
+            (error 'invalid-plugin-store
+                   :reason (format nil "Duplicate plugin descriptor id ~S across plugin directories."
+                                   id)))
+          (setf (gethash id seen) t)
+          (push descriptor descriptors))))))
+
+(defun plugin-store-find-descriptor (store id)
+  "Return the descriptor for plugin ID in STORE, or NIL."
+  (let ((keyword (cond
+                   ((keywordp id) id)
+                   ((symbolp id) (intern (string-upcase (symbol-name id)) :keyword))
+                   ((stringp id)
+                    (intern (string-upcase (substitute #\- #\_ id)) :keyword))
+                   (t nil))))
+    (and keyword
+         (find keyword (plugin-store-descriptors store)
+               :key #'plugin-descriptor-id :test #'eq))))
+
+(defun %ensure-plugin-descriptor (store id &key (signal-class 'plugin-store-error))
+  (or (plugin-store-find-descriptor store id)
+      (error signal-class
+             :reason (format nil "Plugin ~S is not installed in ~A."
+                             id (namestring (plugin-store-directory store)))
+             :plugin-id id)))
+
+(defun %copy-file-tree (source destination)
+  (let ((source-dir (uiop:ensure-directory-pathname source))
+        (destination-dir (uiop:ensure-directory-pathname destination)))
+    (ensure-directories-exist destination-dir)
+    (dolist (file (uiop:directory-files source-dir))
+      (unless (uiop:directory-pathname-p file)
+        (uiop:copy-file file (merge-pathnames (file-namestring file) destination-dir))))
+    (dolist (subdirectory (uiop:subdirectories source-dir))
+      (%copy-file-tree subdirectory
+                       (merge-pathnames
+                        (car (last (pathname-directory subdirectory)))
+                        destination-dir)))
+    destination-dir))
+
+(defun plugin-install (store source &key force)
+  "Install a local plugin directory or plugin.sexp into STORE.
+SOURCE must contain a valid plugin.sexp manifest. Returns the installed descriptor."
+  (check-type store <plugin-store>)
+  (unless (or (stringp source) (pathnamep source))
+    (error 'invalid-plugin-store
+           :reason (format nil "Plugin source must be a path, got ~S." source)))
+  (let* ((resolved (if (pathnamep source)
+                       source
+                       (merge-pathnames source (uiop:getcwd))))
+         (true (handler-case (truename resolved)
+                 (error ()
+                   (error 'plugin-store-error
+                          :reason (format nil "Plugin source ~A does not exist." resolved))))))
+    (let* ((source-dir
+             (cond
+               ((uiop:directory-pathname-p true)
+                (uiop:ensure-directory-pathname true))
+               ((string-equal (file-namestring true) "plugin.sexp")
+                (uiop:pathname-directory-pathname true))
+               (t (error 'plugin-store-error
+                         :reason (format nil "Plugin source ~A must be a directory or plugin.sexp file."
+                                         resolved)))))
+           (manifest (merge-pathnames "plugin.sexp" source-dir)))
+      (unless (probe-file manifest)
+        (error 'plugin-store-error
+               :reason (format nil "Plugin source ~A has no plugin.sexp manifest." source-dir)))
+      (let ((descriptor (load-plugin-descriptor manifest)))
+        (let* ((id (plugin-descriptor-id descriptor))
+               (name (%plugin-id-directory-name id))
+               (store-dir (plugin-store-directory store))
+               (target (merge-pathnames (format nil "~A/" name) store-dir)))
+          (when (and (probe-file target) (not force))
+            (error 'plugin-store-error
+                   :plugin-id id
+                   :reason (format nil "Plugin ~S is already installed at ~A (use force to replace)."
+                                   id target)))
+          (ensure-directories-exist store-dir)
+          (let ((temp (merge-pathnames
+                       (format nil ".installing-~A-~D/" name (random 1000000))
+                       store-dir)))
+            (unwind-protect
+                 (progn
+                   (%copy-file-tree source-dir temp)
+                   (when (probe-file target)
+                     (uiop:delete-directory-tree
+                      (uiop:ensure-directory-pathname (truename target))
+                      :validate t :if-does-not-exist :ignore))
+                   (rename-file temp target)
+                   (load-plugin-descriptor
+                    (merge-pathnames "plugin.sexp" target)))
+              (when (probe-file temp)
+                (ignore-errors
+                  (uiop:delete-directory-tree
+                   (uiop:ensure-directory-pathname (truename temp))
+                   :validate t :if-does-not-exist :ignore))))))))))
+
+(defun %serialize-descriptor-plist (id system factory description)
+  (with-output-to-string (out)
+    (with-standard-io-syntax
+      (let ((*package* (find-package '#:keyword)))
+        (write (list :id id
+                     :system system
+                     :factory factory
+                     :description description)
+               :stream out :escape t :readably t)
+        (terpri out)))))
+
+(defun plugin-install-system (store &key id system factory description force)
+  "Install a plugin manifest referencing an existing ASDF SYSTEM local plugin.
+ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
+  (check-type store <plugin-store>)
+  (unless (and id system (stringp system) (plusp (length system))
+               (stringp factory) (plusp (length factory)))
+    (error 'invalid-plugin-store
+           :reason "plugin install --system requires :ID, :SYSTEM, and :FACTORY."))
+  (let* ((keyword-id (cond
+                       ((keywordp id) id)
+                       ((symbolp id) (intern (string-upcase (symbol-name id)) :keyword))
+                       ((stringp id)
+                        (intern (string-upcase (substitute #\- #\_ id)) :keyword))
+                       (t (error 'invalid-plugin-store
+                                 :reason (format nil "Invalid plugin id ~S." id)))))
+         (name (%plugin-id-directory-name keyword-id))
+         (store-dir (plugin-store-directory store))
+         (target-dir (merge-pathnames (format nil "~A/" name) store-dir))
+         (manifest (merge-pathnames "plugin.sexp" target-dir)))
+    (when (and (probe-file target-dir) (not force))
+      (error 'plugin-store-error
+             :plugin-id keyword-id
+             :reason (format nil "Plugin ~S is already installed at ~A (use force to replace)."
+                             keyword-id target-dir)))
+    (ensure-directories-exist target-dir)
+    (with-open-file (stream manifest :direction :output :if-exists :supersede
+                                        :if-does-not-exist :create :external-format :utf-8)
+      (write-string (%serialize-descriptor-plist keyword-id system factory description) stream))
+    (load-plugin-descriptor manifest)))
+
+(defun plugin-remove (store id)
+  "Remove installed plugin ID from STORE's primary directory and return its pathname."
+  (check-type store <plugin-store>)
+  (let* ((name (%plugin-id-directory-name id))
+         (target (merge-pathnames (format nil "~A/" name)
+                                  (plugin-store-directory store))))
+    (unless (and (probe-file target)
+                 (probe-file (merge-pathnames "plugin.sexp" target)))
+      (error 'plugin-store-error
+             :plugin-id id
+             :reason (format nil "Plugin ~S is not installed in ~A."
+                             id (namestring (plugin-store-directory store)))))
+    (let ((true (uiop:ensure-directory-pathname (truename target))))
+      (uiop:delete-directory-tree true :validate t :if-does-not-exist :ignore)
+      true)))
+
+(defun %factory-symbol-status (factory)
+  (let ((text (cond
+                ((functionp factory) nil)
+                ((symbolp factory) (symbol-name factory))
+                ((stringp factory) factory)
+                (t nil))))
+    (if (functionp factory)
+        (values :function nil)
+        (handler-case
+            (with-standard-io-syntax
+              (let* ((*read-eval* nil)
+                     (symbol (read-from-string text)))
+                (if (and symbol (symbolp symbol))
+                    (if (fboundp symbol)
+                        (values :fbound symbol)
+                        (values :unbound symbol))
+                    (values :invalid symbol))))
+          (error ()
+            (values :invalid nil))))))
+
+(defun plugin-why (store id &key kernel)
+  "Explain descriptor/system/factory/runtime status for plugin ID in STORE."
+  (check-type store <plugin-store>)
+  (let* ((descriptor (%ensure-plugin-descriptor store id))
+         (system (plugin-descriptor-system descriptor))
+         (asdf-system (handler-case (asdf:find-system system nil) (error () nil)))
+         (system-path (and asdf-system
+                           (handler-case (asdf:system-source-file asdf-system)
+                             (error () nil))))
+         (system-available-p (not (null asdf-system)))
+         (system-loaded-p (handler-case (asdf:component-loaded-p system)
+                            (error () nil))))
+    (multiple-value-bind (factory-status factory-symbol)
+        (%factory-symbol-status (plugin-descriptor-factory descriptor))
+      (let* ((kernel-plugin (and kernel
+                                 (kernel-find-plugin
+                                  kernel (plugin-descriptor-id descriptor))))
+             (kernel-info (and kernel-plugin (plugin-info kernel-plugin)))
+             (issues '()))
+        (unless system-available-p
+          (push (list :issue :asdf-system-missing
+                      :message (format nil "ASDF system ~A is not registered." system))
+                issues))
+        (unless (member factory-status '(:fbound :function) :test #'eq)
+          (push (list :issue :factory-unbound
+                      :message (format nil "Factory ~A is not bound (~A)."
+                                       (plugin-descriptor-factory descriptor)
+                                       factory-status))
+                issues))
+        (when (and kernel-plugin (kernel-running-p kernel)
+                   (not (eq (plugin-info-status kernel-info) :started)))
+          (push (list :issue :not-started
+                      :message (format nil "Kernel is running but plugin ~S is ~S."
+                                       (plugin-info-id kernel-info)
+                                       (plugin-info-status kernel-info)))
+                issues))
+        (let ((dependencies (if kernel-info
+                                (copy-list (plugin-info-dependencies kernel-info))
+                                '())))
+          (when (and kernel-plugin (kernel-running-p kernel)
+                     (some (lambda (dependency)
+                             (not (kernel-find-plugin kernel dependency)))
+                           dependencies))
+            (push (list :issue :missing-dependencies
+                        :message (format nil "Missing required dependencies: ~{~S~^, ~}."
+                                         (remove-if (lambda (dependency)
+                                                      (kernel-find-plugin kernel dependency))
+                                                    dependencies)))
+                  issues)))
+        (list :id (plugin-descriptor-id descriptor)
+              :system system
+              :factory (plugin-descriptor-factory descriptor)
+              :factory-status factory-status
+              :factory-symbol (and factory-symbol (symbol-name factory-symbol))
+              :description (plugin-descriptor-description descriptor)
+              :manifest (namestring (plugin-descriptor-source descriptor))
+              :source-directory
+              (and (plugin-descriptor-source descriptor)
+                   (namestring
+                    (uiop:pathname-directory-pathname
+                     (plugin-descriptor-source descriptor))))
+              :system-available-p system-available-p
+              :system-loaded-p (not (null system-loaded-p))
+              :system-path (and system-path (namestring system-path))
+              :registered-p (not (null kernel-plugin))
+              :status (and kernel-info (plugin-info-status kernel-info))
+              :version (and kernel-info (plugin-info-version kernel-info))
+              :dependencies (and kernel-info
+                                 (copy-list (plugin-info-dependencies kernel-info)))
+              :optional-dependencies
+              (and kernel-info
+                   (copy-list (plugin-info-optional-dependencies kernel-info)))
+              :version-requirements
+              (and kernel-info
+                   (copy-tree (plugin-info-version-requirements kernel-info)))
+              :config (and kernel-info (copy-tree (plugin-info-config kernel-info)))
+              :issues (nreverse issues))))))
+(defun plugin-doctor (store &key kernel)
+  "Validate all installed plugins in STORE and return a deterministic report."
+  (check-type store <plugin-store>)
+  (let* ((descriptors (plugin-store-descriptors store))
+         (plugins (mapcar (lambda (descriptor)
+                            (plugin-why store (plugin-descriptor-id descriptor)
+                                        :kernel kernel))
+                          descriptors))
+         (issues '()))
+    (dolist (entry plugins)
+      (dolist (issue (getf entry :issues))
+        (push (append (list :plugin-id (getf entry :id)) issue) issues)))
+    ;; Kernel plugins registered but not present in the store are still health-relevant.
+    (when kernel
+      (dolist (plugin (kernel-plugins kernel))
+        (let ((info (plugin-info plugin)))
+          (when (and (kernel-running-p kernel)
+                     (not (eq (plugin-info-status info) :started)))
+            (push (list :plugin-id (plugin-info-id info)
+                        :issue :not-started
+                        :message (format nil "Kernel plugin ~S is ~S."
+                                         (plugin-info-id info)
+                                         (plugin-info-status info)))
+                  issues)))))
+    (let ((sorted (nreverse issues)))
+      (list :ok (null sorted)
+            :store-directories (mapcar #'namestring (plugin-store-directories store))
+            :plugins plugins
+            :issues sorted))))
+
+(defun plugin-reload (store id &key kernel initargs)
+  "Reload plugin ID from its manifest, replacing it transactionally when registered."
+  (check-type store <plugin-store>)
+  (let* ((descriptor (%ensure-plugin-descriptor store id))
+         (catalog (make-plugin-catalog :descriptors (list descriptor)))
+         (plugin-id (plugin-descriptor-id descriptor))
+         (new-plugin (catalog-load-plugin catalog plugin-id :initargs initargs))
+         (registered-p (and kernel (kernel-find-plugin kernel plugin-id))))
+    (cond
+      ((null kernel)
+       (list :reloaded-p t
+             :replaced-p nil
+             :plugin-id plugin-id
+             :status (plugin-info-status (plugin-info new-plugin))
+             :transaction-status nil))
+      (registered-p
+       (kernel-replace-plugin kernel plugin-id new-plugin)
+       (let* ((info (plugin-info new-plugin))
+              (transaction (car (last (kernel-transactions kernel)))))
+         (list :reloaded-p t
+               :replaced-p t
+               :plugin-id plugin-id
+               :status (plugin-info-status info)
+               :transaction-status (and transaction
+                                        (plugin-transaction-status transaction)))))
+      (t
+       (kernel-register-plugin kernel new-plugin)
+       (list :reloaded-p t
+             :replaced-p nil
+             :plugin-id plugin-id
+             :status (plugin-info-status (plugin-info new-plugin))
+             :transaction-status nil)))))
+
+(defun plugin-restart (kernel id)
+  "Restart plugin ID in a running KERNEL (stop then start when active)."
+  (check-type kernel <kernel>)
+  (let* ((plugin-id
+           (cond
+             ((keywordp id) id)
+             ((symbolp id) (intern (string-upcase (symbol-name id)) :keyword))
+             ((stringp id)
+              (intern (string-upcase (substitute #\- #\_ id)) :keyword))
+             (t (error 'plugin-store-error
+                       :plugin-id id
+                       :reason (format nil "Invalid plugin id ~S." id)))))
+         (plugin (or (kernel-find-plugin kernel plugin-id)
+                     (error 'plugin-store-error
+                            :plugin-id plugin-id
+                            :reason (format nil "Plugin ~S is not registered in the kernel."
+                                            plugin-id)))))
+    (let* ((info (plugin-info plugin))
+           (status (plugin-info-status info))
+           (stopped-p nil))
+      (when (eq status :started)
+        (kernel-stop-plugin kernel (plugin-info-id info))
+        (setf stopped-p t))
+      (kernel-start-plugin kernel (plugin-info-id info))
+      (let ((after (plugin-info plugin)))
+        (list :restarted-p t
+              :stopped-p stopped-p
+              :plugin-id (plugin-info-id after)
+              :status (plugin-info-status after))))))
+
+(defun plugin-store-directory-report (store)
+  "Return safe metadata for STORE's directories and descriptors."
+  (check-type store <plugin-store>)
+  (list :directory (namestring (plugin-store-directory store))
+        :directories (mapcar #'namestring (plugin-store-directories store))
+        :plugins (mapcar #'plugin-descriptor-id (plugin-store-descriptors store))))

@@ -10,6 +10,7 @@
                 #:discover-plugin-descriptors
                 #:make-plugin-catalog
                 #:catalog-register-descriptor
+                #:catalog-descriptors
                 #:catalog-load-plugin
                 #:plugin-descriptor-id
                 #:+lisp-harness-release+)
@@ -55,6 +56,56 @@
                 #:make-json-array
                 #:json-object-p
                 #:json-array-p)
+  (:import-from #:lisp-harness.management
+                #:+profile-keys+
+                #:invalid-management-profile
+                #:management-error
+                #:management-error-reason
+                #:invalid-plugin-store
+                #:plugin-store-error
+                #:plugin-store-error-plugin-id
+                #:<profile-layer>
+                #:profile-layer-name
+                #:profile-layer-priority
+                #:profile-layer-source
+                #:profile-layer-values
+                #:<profile-composition>
+                #:profile-composition-layers
+                #:profile-composition-effective
+                #:profile-composition-path
+                #:profile-composition-base-directory
+                #:profile-composition-name
+                #:profile-composition-patch-paths
+                #:shipped-profile-compositions
+                #:profile-composition-names
+                #:read-safe-profile-file
+                #:validate-profile-plist
+                #:compose-profile
+                #:profile-composition-dump
+                #:default-profile-config-dump
+                #:profile-config-schema
+                #:profile-plugin-directories
+                #:profile-directory-value
+                #:default-plugin-directory
+                #:<plugin-store>
+                #:make-plugin-store
+                #:plugin-store-directory
+                #:plugin-store-directories
+                #:plugin-store-descriptors
+                #:plugin-store-find-descriptor
+                #:plugin-install
+                #:plugin-install-system
+                #:plugin-remove
+                #:plugin-why
+                #:plugin-doctor
+                #:plugin-reload
+                #:plugin-restart
+                #:plugin-store-directory-report
+                #:runtime-health-report
+                #:management-health-report
+                #:runtime-reload-all
+                #:format-health-report
+                #:format-plugin-report)
   (:import-from #:lisp-harness.runtime
                 #:+runtime-profile-keys+
                 #:<runtime>
@@ -172,6 +223,9 @@
    #:headless-profile-system-prompt
    #:headless-profile-max-turns
    #:headless-profile-path
+   #:headless-profile-composition
+   #:headless-profile-plugin-directories
+   #:headless-profile-effective-plist
    #:cli-usage
    #:run-cli
    #:cli-main

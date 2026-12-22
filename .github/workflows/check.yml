@@ -1,0 +1,42 @@
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sbcl emacs-nox curl git coreutils tar gzip
+      - name: Install Quicklisp and FiveAM
+        run: |
+          curl -fsSL https://beta.quicklisp.org/quicklisp.lisp -o /tmp/quicklisp.lisp
+          sbcl --noinform --non-interactive --load /tmp/quicklisp.lisp \
+            --eval '(quicklisp-quickstart:install)' \
+            --eval '(ql:quickload :fiveam :silent t)'
+          grep -q 'quicklisp/setup.lisp' "$HOME/.sbclrc" 2>/dev/null || \
+            echo '(load (expand-file-name "~/quicklisp/setup.lisp"))' >> "$HOME/.sbclrc"
+      - name: Verify toolchain
+        run: |
+          sbcl --noinform --non-interactive --eval '(format t "SBCL ~A~%" (lisp-implementation-version))'
+          emacs --version | head -n 1
+          curl --version | head -n 1
+      - name: Run quality gate
+        run: ./scripts/check.sh
+      - name: Upload release artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: |
+            build/release/*.tar.gz
+            build/release/*.sha256
+          if-no-files-found: ignore

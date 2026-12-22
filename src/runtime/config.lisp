@@ -9,6 +9,7 @@
     :workflow-directories :subagent-max-active :subagent-max-depth
     :subagent-session-directory
     :enabled-tools :disabled-tools :web
+    :bundles :disabled-bundles
     :instruction-files :instruction-max-file-bytes :instruction-max-total-bytes
     :context)
   "Profile keys consumed by the default runtime assembly.")
@@ -34,6 +35,54 @@
   '(:enabled :allowed-domains :denied-domains :max-redirects :max-bytes
     :timeout :search-backend :search-endpoint :search-api-key-env
     :allow-private-network-p))
+
+(defparameter +runtime-default-bundles+
+  '(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)
+  "Default pluggable capability bundles enabled by runtime assembly.")
+
+(defun runtime-bundle-definitions ()
+  "Return safe metadata for pluggable runtime capability bundles."
+  (list
+   (list :id :builtin-tools
+         :description "Built-in filesystem, shell, web, interaction, and artifact tools (M20)."
+         :default-enabled-p t)
+   (list :id :workspace-instructions
+         :description "Workspace instruction discovery and prompt synchronization."
+         :default-enabled-p t)
+   (list :id :orchestration
+         :description "Skills, planning/tasks/goals, jobs, subagents, and workflow tools (M23)."
+         :default-enabled-p t)
+   (list :id :mcp
+         :description "MCP server manager startup and tool/prompt integration."
+         :default-enabled-p t)
+   (list :id :lsp
+         :description "LSP server manager startup and navigation tool integration."
+         :default-enabled-p t)))
+
+(defun %runtime-normalize-bundle-list (value description)
+  (unless (listp value)
+    (%runtime-invalid "~A must be a list of bundle names, got ~S." description value))
+  (let ((known (mapcar (lambda (entry) (getf entry :id))
+                       (runtime-bundle-definitions)))
+        (result '())
+        (seen '()))
+    (dolist (item value)
+      (let ((name (cond
+                    ((keywordp item) item)
+                    ((and (stringp item) (plusp (length item)))
+                     (intern (string-upcase (substitute #\- #\_ item)) :keyword))
+                    ((and (symbolp item) item)
+                     (intern (string-upcase
+                              (substitute #\- #\_ (symbol-name item)))
+                             :keyword))
+                    (t nil))))
+        (unless (and name (member name known :test #'eq))
+          (%runtime-invalid "Unknown ~A ~S; expected one of ~{~S~^, ~}."
+                            description item known))
+        (unless (member name seen :test #'eq)
+          (push name seen)
+          (setf result (append result (list name))))))
+    result))
 
 (defun %runtime-invalid (format-control &rest arguments)
   (error 'invalid-runtime-config
@@ -306,6 +355,10 @@
                 :reader runtime-config-mcp-servers)
    (lsp-servers :initarg :lsp-servers :initform nil
                 :reader runtime-config-lsp-servers)
+   (bundles :initarg :bundles :initform +runtime-default-bundles+
+            :reader runtime-config-bundles)
+   (disabled-bundles :initarg :disabled-bundles :initform nil
+                     :reader runtime-config-disabled-bundles)
    (skill-directories :initarg :skill-directories :initform nil
                       :reader runtime-config-skill-directories)
    (workflow-directories :initarg :workflow-directories :initform nil
@@ -379,6 +432,8 @@
                                  (allow-network-p nil)
                                  (mcp-servers '())
                                  (lsp-servers '())
+                                 (bundles nil bundles-supplied-p)
+                                 (disabled-bundles '())
                                  (skill-directories '())
                                  (workflow-directories '())
                                  (subagent-max-active 4)
@@ -435,6 +490,12 @@
          (lsp-configs (%runtime-normalize-server-list
                        lsp-servers base #'%runtime-normalize-lsp-config-item
                        "LSP server"))
+         (normalized-bundles
+           (%runtime-normalize-bundle-list
+            (if bundles-supplied-p bundles +runtime-default-bundles+)
+            ":BUNDLES"))
+         (normalized-disabled-bundles
+           (%runtime-normalize-bundle-list disabled-bundles ":DISABLED-BUNDLES"))
          (skill-dirs (%runtime-normalize-directory-list
                       skill-directories base ":SKILL-DIRECTORIES"))
          (workflow-dirs (%runtime-normalize-directory-list
@@ -508,6 +569,8 @@
                    :allow-network-p allow-network-p
                    :mcp-servers mcp-configs
                    :lsp-servers lsp-configs
+                   :bundles normalized-bundles
+                   :disabled-bundles normalized-disabled-bundles
                    :skill-directories skill-dirs
                    :workflow-directories workflow-dirs
                    :subagent-max-active subagent-max-active
@@ -590,7 +653,11 @@
                 :enabled-tools (%runtime-value plist :enabled-tools nil)
                 :disabled-tools (%runtime-value plist :disabled-tools nil)
                 :web (%runtime-value plist :web nil))))
-    (apply #'make-runtime-config (append args context-args))))
+      (when (%runtime-plist-key-p plist :bundles)
+        (setf args (append args (list :bundles (getf plist :bundles)))))
+      (when (%runtime-plist-key-p plist :disabled-bundles)
+        (setf args (append args (list :disabled-bundles (getf plist :disabled-bundles)))))
+      (apply #'make-runtime-config (append args context-args))))
 
 (defun runtime-config-with-permission-overrides (config &key
                                                           (sandbox-mode nil sandbox-mode-p)
@@ -626,6 +693,8 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
                                 (runtime-config-allow-network-p config))
            :mcp-servers (copy-list (runtime-config-mcp-servers config))
            :lsp-servers (copy-list (runtime-config-lsp-servers config))
+           :bundles (copy-list (runtime-config-bundles config))
+           :disabled-bundles (copy-list (runtime-config-disabled-bundles config))
            :skill-directories (copy-list (runtime-config-skill-directories config))
            :workflow-directories (copy-list (runtime-config-workflow-directories config))
            :subagent-max-active (runtime-config-subagent-max-active config)
@@ -691,6 +760,8 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
              :spill-enabled (runtime-config-spill-enabled-p config)
              :artifact-directory (and (runtime-config-artifact-directory config)
                                       (namestring (runtime-config-artifact-directory config))))
+   :bundles (copy-list (runtime-config-bundles config))
+   :disabled-bundles (copy-list (runtime-config-disabled-bundles config))
    :mcp-servers
    (mapcar (lambda (server)
              (list :id (mcp-server-config-id server)
@@ -758,6 +829,10 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
           :description "Auto-started MCP servers and their tool filters/loading policy.")
     (list :key :lsp-servers :type "list of LSP server configuration plists"
           :description "Auto-started LSP servers and navigation tool installation.")
+    (list :key :bundles :type "list of bundle names"
+          :description "Enabled pluggable runtime capability bundles.")
+    (list :key :disabled-bundles :type "list of bundle names"
+          :description "Default bundles disabled for this runtime.")
     (list :key :skill-directories :type "list of directory paths"
           :description "Directories containing skill.sexp descriptors.")
     (list :key :workflow-directories :type "list of directory paths"
@@ -816,3 +891,24 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
    :lsp-server
    (mapcar (lambda (key) (list :key key))
            +runtime-lsp-config-keys+)))
+
+(defun runtime-config-enabled-bundles (config)
+  "Return CONFIG's enabled bundle ids in declared order."
+  (check-type config <runtime-config>)
+  (let ((disabled (runtime-config-disabled-bundles config)))
+    (remove-if (lambda (bundle) (member bundle disabled :test #'eq))
+               (copy-list (runtime-config-bundles config)))))
+
+(defun runtime-config-bundle-enabled-p (config bundle-id)
+  "Return true when BUNDLE-ID is enabled in CONFIG."
+  (check-type config <runtime-config>)
+  (let ((bundle (cond
+                  ((keywordp bundle-id) bundle-id)
+                  ((stringp bundle-id)
+                   (intern (string-upcase (substitute #\- #\_ bundle-id)) :keyword))
+                  ((symbolp bundle-id)
+                   (intern (string-upcase
+                            (substitute #\- #\_ (symbol-name bundle-id)))
+                           :keyword))
+                  (t nil))))
+    (and bundle (member bundle (runtime-config-enabled-bundles config) :test #'eq) t)))
