@@ -3,7 +3,7 @@
 - **状态：** 草案（Draft）
 - **版本：** 0.1
 - **日期：** 2026-12-22
-- **依赖：** RFC-0001 — Lisp Harness 架构
+- **依赖：** RFC-0001 — AILisp Harness 架构
 - **依赖：** RFC-0002 — 模型网关与提供方协议
 - **目标实现：** Common Lisp / SBCL
 - **对象模型：** CLOS
@@ -15,7 +15,7 @@
 
 # 1. 摘要
 
-本 RFC 规定了 Lisp Harness 的智能体运行时（Agent Runtime）与上下文管理（Context Management）子系统。
+本 RFC 规定了 AILisp Harness 的智能体运行时（Agent Runtime）与上下文管理（Context Management）子系统。
 
 智能体运行时负责通过受控、可观测、可中断且可恢复的执行生命周期来执行 AI 智能体。
 
@@ -3170,7 +3170,7 @@ REPL 操作**必须**使用与普通 API 操作相同的生命周期和安全规
 
 # 34. 最终设计原则
 
-智能体运行时是 Lisp Harness 的执行控制平面。
+智能体运行时是 AILisp Harness 的执行控制平面。
 
 其长期稳定性取决于七条规则：
 

@@ -3,7 +3,7 @@
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Created:** 2026-12-22
-- **Target:** Lisp Harness
+- **Target:** AILisp Harness
 - **Language:** Common Lisp
 - **Primary Implementation:** SBCL
 - **Object System:** CLOS
@@ -15,7 +15,7 @@
 
 ## 1. Abstract
 
-本文定义 Lisp Harness 的统一记忆架构（Memory Architecture）与知识管理系统（Knowledge Management System）。
+本文定义 AILisp Harness 的统一记忆架构（Memory Architecture）与知识管理系统（Knowledge Management System）。
 
 Memory System 为 Agent 提供跨 Turn、跨 Run、跨 Session 乃至跨 Runtime 的信息保存、检索、更新、压缩、关联和遗忘能力。
 
@@ -1835,7 +1835,7 @@ Shared Memory 允许多个 Agent 共同使用知识。
 例如：
 
 ```text
-Project: Lisp Harness
+Project: AILisp Harness
 
 Shared Knowledge:
   Architecture Decisions
@@ -3163,5 +3163,5 @@ RFC-0007 最终确定以下原则：
 16. Memory System 必须支持幂等写入、异步索引和可靠删除。
 17. 初始架构采用模块化单体，不提前引入不必要的分布式基础设施。
 
-**最终架构定位：Memory System 是 Lisp Harness 的长期知识基础设施。它将 Agent 的对话、经历、事实、流程、实体和关系转化为可检索、可验证、可修订、可共享且受权限控制的知识资产。**
+**最终架构定位：Memory System 是 AILisp Harness 的长期知识基础设施。它将 Agent 的对话、经历、事实、流程、实体和关系转化为可检索、可验证、可修订、可共享且受权限控制的知识资产。**
 

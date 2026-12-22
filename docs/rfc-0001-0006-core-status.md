@@ -52,7 +52,7 @@ Known session-centric limitations are listed in the
 notes below. In particular, the default stores are memory/file based; the
 optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 
-## RFC-0001: Lisp Harness Architecture — core implemented, long-term items deferred
+## RFC-0001: AILisp Harness Architecture — core implemented, long-term items deferred
 
 | Area | Status | Notes |
 | --- | --- | --- |

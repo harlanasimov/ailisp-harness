@@ -13,7 +13,7 @@
 
 ## 1. Abstract
 
-本 RFC 定义 Lisp Harness 的可观测性（Observability）、分布式追踪（Tracing）、运行评估（Evaluation）和 Agent 质量管理（Agent Quality）体系。
+本 RFC 定义 AILisp Harness 的可观测性（Observability）、分布式追踪（Tracing）、运行评估（Evaluation）和 Agent 质量管理（Agent Quality）体系。
 
 系统需要能够回答以下问题：
 
@@ -121,7 +121,7 @@ Definition / Prompt / Tool Improvement
 ### 3.1 Observability Architecture
 
 ```text
-                   Lisp Harness
+                   AILisp Harness
                          |
              +-----------+-----------+
              |           |           |
@@ -2058,7 +2058,7 @@ Generic Functions：
 推荐采用：
 
 ```text
-Lisp Harness
+AILisp Harness
      |
      v
 Internal Telemetry API
@@ -3037,4 +3037,4 @@ RFC-0011 确定以下架构原则：
 
 最终目标：
 
-**Lisp Harness 不仅能够运行 Agent，还能够解释其可观察的执行过程、追踪决策依据、核算真实成本、复现历史行为、量化输出质量，并通过持续评估推动 Agent 系统迭代。**
+**AILisp Harness 不仅能够运行 Agent，还能够解释其可观察的执行过程、追踪决策依据、核算真实成本、复现历史行为、量化输出质量，并通过持续评估推动 Agent 系统迭代。**

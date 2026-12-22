@@ -3,7 +3,7 @@
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Created:** 2026-12-22
-- **Target:** Lisp Harness
+- **Target:** AILisp Harness
 - **Language:** Common Lisp
 - **Primary Implementation:** SBCL
 - **Object System:** CLOS
@@ -16,7 +16,7 @@
 
 ## 1. Abstract
 
-This document defines the Agent DSL (Domain-Specific Language) and Lisp-Native Programming Model for Lisp Harness.
+This document defines the Agent DSL (Domain-Specific Language) and Lisp-Native Programming Model for AILisp Harness.
 
 The goal is to use the native capabilities of Common Lisp to unify the core components of an Agent Harness into a single declarative, composable, extensible, compilable, and dynamically modifiable programming model.
 
@@ -41,7 +41,7 @@ The system must support:
 
 This RFC does not aim to reinvent a separate language on top of Common Lisp.
 
-Instead, Lisp Harness should preserve Common Lisp's language features to the greatest extent possible:
+Instead, AILisp Harness should preserve Common Lisp's language features to the greatest extent possible:
 
 - S-Expression.
 - Homoiconicity.
@@ -1668,7 +1668,7 @@ Restarts allow callers to participate in recovery, but they cannot bypass mandat
 
 ### 20.1 Goals
 
-Lisp Harness must make full use of Common Lisp's dynamic programming capabilities.
+AILisp Harness must make full use of Common Lisp's dynamic programming capabilities.
 
 Developers should be able to:
 
@@ -2458,7 +2458,7 @@ Goal: Further enhance the system's extensibility.
 
 RFC-0008 ultimately establishes:
 
-1. Common Lisp is the primary programming language of Lisp Harness, not a peripheral language used only for writing Agent Prompts.
+1. Common Lisp is the primary programming language of AILisp Harness, not a peripheral language used only for writing Agent Prompts.
 2. Agents, Tools, Workflows, Policies, Plugins, Memory, and Execution Profiles are all first-class Lisp definition objects.
 3. Macro DSL is responsible for declaration and structure generation.
 4. CLOS is responsible for the runtime object model.
@@ -2477,7 +2477,7 @@ RFC-0008 ultimately establishes:
 17. The concrete behavior of Runtime, Agent, Memory, and Execution is still defined by their respective RFCs.
 18. Developers must be able to inspect, debug, and modify the Harness through the REPL.
 
-**Final architectural positioning: Lisp Harness is not merely an Agent Framework written in Common Lisp, but a Lisp-native Agent Runtime with Common Lisp as its native control language, CLOS as its runtime object system, macros as its declarative programming interface, and the REPL as its interactive development environment.**
+**Final architectural positioning: AILisp Harness is not merely an Agent Framework written in Common Lisp, but a Lisp-native Agent Runtime with Common Lisp as its native control language, CLOS as its runtime object system, macros as its declarative programming interface, and the REPL as its interactive development environment.**
 
 ---
 

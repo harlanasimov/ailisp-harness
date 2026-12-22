@@ -14,7 +14,7 @@
 
 ## 1. Abstract
 
-This document defines the persistence, event recording, consistency control, Checkpoint, crash recovery, and runtime reconstruction mechanisms of Lisp Harness.
+This document defines the persistence, event recording, consistency control, Checkpoint, crash recovery, and runtime reconstruction mechanisms of AILisp Harness.
 
 Harness is a long-running Agent Runtime. An Agent Run may last minutes, hours, or even days, and involves multiple Tasks, Model Requests, Tool Executions, Workflows, Memory operations, and external Execution Backends.
 
@@ -2653,7 +2653,7 @@ Final architecture:
 ```text
                  Common Lisp / SBCL
                          |
-                 Lisp Harness Runtime
+                 AILisp Harness Runtime
                          |
           +--------------+--------------+
           |              |              |

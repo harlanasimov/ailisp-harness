@@ -15,11 +15,11 @@
 
 ## 1. 摘要（Abstract）
 
-本文定义 Lisp Harness 的开发者体验（Developer Experience，DX）、交互式调试（Interactive Debugging）和 Agent Development Workbench。
+本文定义 AILisp Harness 的开发者体验（Developer Experience，DX）、交互式调试（Interactive Debugging）和 Agent Development Workbench。
 
 RFC-0013 将分散的开发、调试、观察、评估和运维能力统一为一个 Lisp-native Agent Development Environment，使开发者能够通过 Common Lisp REPL、CLI、可选 Web UI 和管理 API，完成 Agent 系统从定义、开发、执行、调试、评估到部署的完整生命周期。
 
-Workbench 不只是一个图形化管理界面，而是 Lisp Harness 的统一开发控制台。
+Workbench 不只是一个图形化管理界面，而是 AILisp Harness 的统一开发控制台。
 
 它需要整合以下能力：
 
@@ -360,7 +360,7 @@ Workspace 至少包含：
 
 ## 5.2 Project
 
-Project 表示一个可独立开发和部署的 Lisp Harness 应用。
+Project 表示一个可独立开发和部署的 AILisp Harness 应用。
 
 ```lisp
 (defclass workbench-project ()
@@ -482,7 +482,7 @@ Session 关闭时 MUST 释放其拥有的调试会话、订阅和临时资源。
 
 ## 6.1 REPL 定位
 
-REPL 是 Lisp Harness 最重要的开发入口。
+REPL 是 AILisp Harness 最重要的开发入口。
 
 它不仅用于执行表达式，还应提供结构化的系统检查和操作能力。
 
@@ -3147,7 +3147,7 @@ RFC-0013 是这些能力面向开发者的统一入口。
 
 # 31. Conclusion
 
-RFC-0013 将 Lisp Harness 从一组 Agent Runtime、Model Gateway、Tool、Memory 和 Execution Backend 组件，提升为完整的 Lisp-native Agent Development Environment。
+RFC-0013 将 AILisp Harness 从一组 Agent Runtime、Model Gateway、Tool、Memory 和 Execution Backend 组件，提升为完整的 Lisp-native Agent Development Environment。
 
 其核心不是增加一个 Web Dashboard，而是把 Common Lisp 的交互式编程能力与现代 Agent 工程体系结合起来。
 
@@ -3202,4 +3202,4 @@ Observe
 - Workbench 是统一交互层。
 - Security Manager 是所有敏感操作的授权边界。
 
-Lisp Harness 应当保留 Lisp Machine 式的交互性，同时具备现代软件工程所需要的版本管理、测试、调试、可观察性、安全控制和生产运维能力。
+AILisp Harness 应当保留 Lisp Machine 式的交互性，同时具备现代软件工程所需要的版本管理、测试、调试、可观察性、安全控制和生产运维能力。

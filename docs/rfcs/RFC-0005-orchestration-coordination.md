@@ -12,7 +12,7 @@
 
 # 1. Abstract
 
-This RFC defines the Multi-Agent Orchestration and Coordination architecture of Lisp Harness.
+This RFC defines the Multi-Agent Orchestration and Coordination architecture of AILisp Harness.
 
 The goal is to enable multiple Agents to run independently within a shared Runtime and to complete complex tasks through a unified Task, Message, Handoff, and Coordination Protocol.
 
@@ -70,7 +70,7 @@ However, each Agent maintains an independent:
 Shared services do not imply shared internal state.
 
 ```text
-                   Lisp Harness Runtime
+                   AILisp Harness Runtime
                             |
        +--------------------+--------------------+
        |                    |                    |
@@ -2547,7 +2547,7 @@ RFC-0004: Plugin Lifecycle        RFC-0002: Model Gateway
 
 ## 33. Final Architectural Principle
 
-The Multi-Agent system of Lisp Harness should follow this division of responsibilities:
+The Multi-Agent system of AILisp Harness should follow this division of responsibilities:
 
 - Agents are responsible for intelligent decision-making and concrete task execution.
 - Tasks are responsible for expressing work objectives, inputs, outputs, and dependencies.

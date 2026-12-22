@@ -15,7 +15,7 @@
 
 ## 1. 摘要（Abstract）
 
-本文定义 Lisp Harness 的统一测试、仿真和可靠性工程体系。
+本文定义 AILisp Harness 的统一测试、仿真和可靠性工程体系。
 
 Agent 系统具有传统软件测试之外的复杂性。它不仅包含确定性的函数和状态机，还涉及概率性模型输出、动态 Context、Tool 调用、Memory Retrieval、异步任务、外部执行环境、多 Agent 协作以及不可逆副作用。
 
@@ -2909,7 +2909,7 @@ Workbench 可以通过 Test Explorer 查看：
 
 # 30. Conclusion
 
-RFC-0014 为 Lisp Harness 建立完整的 Agent Quality Engineering 体系。
+RFC-0014 为 AILisp Harness 建立完整的 Agent Quality Engineering 体系。
 
 它将传统软件工程中的测试方法与 Agent 系统特有的行为测试、模型仿真、故障注入和可靠性工程结合起来。
 
@@ -2951,7 +2951,7 @@ Feedback
   +------> Improve Definition
 ```
 
-Lisp Harness 的质量保障不应仅依赖模型最终输出是否正确。
+AILisp Harness 的质量保障不应仅依赖模型最终输出是否正确。
 
 它必须能够回答：
 

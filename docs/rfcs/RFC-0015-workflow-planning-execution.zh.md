@@ -15,7 +15,7 @@
 
 ## 1. 摘要（Abstract）
 
-本文定义 Lisp Harness 的 Agent Workflow、Planning 和 Durable Execution 体系。
+本文定义 AILisp Harness 的 Agent Workflow、Planning 和 Durable Execution 体系。
 
 Agent Runtime（RFC-0003）负责单个 Agent Run 的执行循环；Multi-Agent Orchestration（RFC-0005）负责多个 Agent 之间的协调；Persistence and Recovery（RFC-0009）负责持久化状态、事件记录和恢复机制。
 
@@ -3240,7 +3240,7 @@ Simulation Environment 应支持：
 
 ## 27.1 Deployment Model
 
-Workflow Engine 初始运行在 Lisp Harness Runtime 中。
+Workflow Engine 初始运行在 AILisp Harness Runtime 中。
 
 Workflow Instance 的持久化状态独立于 Image。
 
@@ -3514,7 +3514,7 @@ RFC-0015 最终确定：
 
 # 32. Conclusion
 
-RFC-0015 为 Lisp Harness 建立统一的复杂任务规划、工作流编排和持久化执行体系。
+RFC-0015 为 AILisp Harness 建立统一的复杂任务规划、工作流编排和持久化执行体系。
 
 整个 Agent 平台的执行模型由此形成明确分层：
 
@@ -3589,4 +3589,4 @@ Next Step / Wait / Compensation / Completion
 
 **Common Lisp-native Planning + Durable Workflow + Multi-Agent Orchestration + Human-in-the-loop + Reliable Execution。**
 
-Lisp Harness 不再只是一个 Agent Runtime，而是一个能够规划、协调、执行、等待、恢复和持续完成复杂任务的长期运行 Agent Operating Environment。
+AILisp Harness 不再只是一个 Agent Runtime，而是一个能够规划、协调、执行、等待、恢复和持续完成复杂任务的长期运行 Agent Operating Environment。

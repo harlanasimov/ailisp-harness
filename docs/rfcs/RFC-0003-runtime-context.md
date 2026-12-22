@@ -3,7 +3,7 @@
 - **Status:** Draft
 - **Version:** 0.1
 - **Date:** 2026-12-22
-- **Depends on:** RFC-0001 — Lisp Harness Architecture
+- **Depends on:** RFC-0001 — AILisp Harness Architecture
 - **Depends on:** RFC-0002 — Model Gateway and Provider Protocol
 - **Target Implementation:** Common Lisp / SBCL
 - **Object Model:** CLOS
@@ -15,7 +15,7 @@
 
 # 1. Abstract
 
-This RFC specifies the Agent Runtime and Context Management subsystem of Lisp Harness.
+This RFC specifies the Agent Runtime and Context Management subsystem of AILisp Harness.
 
 The Agent Runtime is responsible for executing AI Agents through a controlled, observable, interruptible, and recoverable execution lifecycle.
 
@@ -3170,7 +3170,7 @@ The following RFCs SHOULD extend this specification:
 
 # 34. Final Design Principle
 
-The Agent Runtime is the execution control plane of Lisp Harness.
+The Agent Runtime is the execution control plane of AILisp Harness.
 
 Its long-term stability depends on seven rules:
 

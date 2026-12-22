@@ -2609,7 +2609,7 @@ kernel would violate kernel isolation.
 **Status:** Accepted (M25.2)
 
 **Context:** Providers increasingly accept user-side image and file content
-blocks, but Lisp Harness must keep kernel isolation, bounded memory/session
+blocks, but AILisp Harness must keep kernel isolation, bounded memory/session
 growth, workspace containment, provider independence, and the existing
 permission/approval/audit pipeline. Session logs and replay must also remain
 deterministic and replayable without silently dropping inline attachments or
@@ -3922,7 +3922,7 @@ every system (`lisp-harness-<component>`) and package (`lisp-harness.*`).
 Common Lisp ecosystem practice favors short, stable, unambiguous prefixes for
 ASDF systems and package nicknames; repeating the full product name makes
 dependencies noisy and harder to distinguish from product/CLI identifiers. The
-project's abbreviated identity is `ailh` (AI Lisp Harness).
+project's abbreviated identity is `ailh` (AILisp Harness).
 
 **Decision:**
 

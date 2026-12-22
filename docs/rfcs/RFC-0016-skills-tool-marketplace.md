@@ -15,7 +15,7 @@
 
 # 1. Abstract
 
-This document defines the architecture for Agent Skills, Tool Discovery, and Capability Marketplace in Lisp Harness.
+This document defines the architecture for Agent Skills, Tool Discovery, and Capability Marketplace in AILisp Harness.
 
 With the establishment of Agent Runtime, Multi-Agent Orchestration, and Durable Workflow, the system requires a standardized mechanism that enables Agents to discover, understand, select, compose, and use reusable capabilities.
 
@@ -3467,13 +3467,13 @@ RFC-0016 finalizes the following architectural decisions:
 17. **Version-bound Execution**: Agent Runs and Workflows must bind explicit Skill, Tool Contract, and Bundle versions.
 18. **Quality Evidence**: Capability quality provides traceable evidence through RFC-0011 and RFC-0014.
 19. **Workbench Integration**: Capability discovery, composition, installation, debugging, and auditing all enter RFC-0013 uniformly.
-20. **Modular Monolith First**: The initial implementation is an internal module of Lisp Harness; the Marketplace and remote Providers are deployed independently on demand.
+20. **Modular Monolith First**: The initial implementation is an internal module of AILisp Harness; the Marketplace and remote Providers are deployed independently on demand.
 
 ---
 
 # 33. Conclusion
 
-RFC-0016 establishes a unified Agent Capability Management System for Lisp Harness.
+RFC-0016 establishes a unified Agent Capability Management System for AILisp Harness.
 
 The overall capability system forms the following structure:
 
@@ -3538,7 +3538,7 @@ This forms a clear responsibility system:
 - **Security Manager**: Determines whether an operation is permitted.
 - **Workflow Engine**: Organizes these capabilities into complex tasks with durable execution.
 
-Ultimately, Lisp Harness will evolve from a system with an Agent Runtime and a Workflow Engine into a Lisp-native Agent Platform with an open capability ecosystem.
+Ultimately, AILisp Harness will evolve from a system with an Agent Runtime and a Workflow Engine into a Lisp-native Agent Platform with an open capability ecosystem.
 
 Its core loop is:
 

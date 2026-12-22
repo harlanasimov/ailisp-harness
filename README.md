@@ -1,4 +1,4 @@
-# Lisp Harness
+# AILisp Harness
 
 English | [简体中文](README.zh.md)
 

@@ -1,6 +1,6 @@
-# Lisp Harness RFC Glossary
+# AILisp Harness RFC Glossary
 
-**Lisp Harness RFC 术语表**
+**AILisp Harness RFC 术语表**
 
 This glossary is the canonical bilingual terminology reference for the RFC-0001–RFC-0018 series in this directory. It is maintained alongside the [RFC index](./README.md). Use these terms consistently across English and Simplified Chinese RFCs, architecture notes, implementation comments, and review discussions.
 
@@ -10,7 +10,7 @@ This glossary is the canonical bilingual terminology reference for the RFC-0001�
 
 - **Code and identifiers stay verbatim.** Do not translate API names, DSL forms, condition names, JSON fields, file names, protocol method names, CLI flags, or code spans. 代码与标识符保持原样，不翻译。
 - **First mention may be bilingual.** In Chinese prose, write `English Term（中文术语）` on first mention when disambiguation is useful, then use the canonical Chinese term. 中文正文首次出现时可写 `English Term（中文术语）`，之后使用规范中文术语。
-- **Keep established acronyms and product names.** Lisp Harness, Common Lisp, SBCL, CLOS, MOP, ASDF, REPL, FASL, MCP, ACP, JSON-RPC, OTLP, HTTP, SSE, PostgreSQL, and RFC numbers remain unchanged. 既有缩写和产品名保持不变。
+- **Keep established acronyms and product names.** AILisp Harness, Common Lisp, SBCL, CLOS, MOP, ASDF, REPL, FASL, MCP, ACP, JSON-RPC, OTLP, HTTP, SSE, PostgreSQL, and RFC numbers remain unchanged. 既有缩写和产品名保持不变。
 - **RFC normative keywords** map as follows: `MUST` = 必须; `MUST NOT` = 不得 (or 禁止 for a hard prohibition); `SHOULD` = 应当; `SHOULD NOT` = 不应; `MAY` = 可以; `RECOMMENDED` = 建议; `OPTIONAL` = 可选. RFC 规范性关键词保持 `MUST`/`SHOULD`/`MAY` 的规范强度，不将其弱化为普通建议。
 - **Do not conflate related but distinct concepts.** In particular: Identity ≠ Authorization; Authentication ≠ Authorization; Permission ≠ Capability; Skill ≠ Tool ≠ Capability; Plugin ≠ Skill Package; Runtime State ≠ Persistent State; Trace ≠ Log ≠ Metric; Replay ≠ Re-execution; Approval ≠ permanent Permission.
 
@@ -53,7 +53,7 @@ Primary sources: RFC-0001, RFC-0004, RFC-0008, RFC-0010.
 
 | English | 中文 | Definition / 说明 | RFC |
 | --- | --- | --- | --- |
-| **Lisp Harness** | Lisp Harness（项目名） | The Lisp-native AI Agent Harness specified by this RFC series; keep the project name untranslated. | RFC-0001 |
+| **AILisp Harness** | AILisp Harness（项目名） | The Lisp-native AI Agent Harness specified by this RFC series; keep the project name untranslated. | RFC-0001 |
 | **Common Lisp** | Common Lisp | Primary implementation language; standard language features are treated as architectural primitives. | RFC-0001 |
 | **SBCL** | SBCL | Primary target Common Lisp implementation. | RFC-0001 |
 | **Lisp-native** | Lisp 原生 | Using Common Lisp capabilities (CLOS, generic functions, macros, conditions/restarts, MOP, REPL) as first-class architectural building blocks. | RFC-0001 |

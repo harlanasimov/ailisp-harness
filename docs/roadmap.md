@@ -324,7 +324,7 @@ Verified architectural findings from official docs and source:
    not ship an owned long-term vector memory store, an evaluation harness, OTel
    trace spans or container packaging.
 
-### What Lisp Harness should preserve
+### What AILisp Harness should preserve
 
 - CLOS/generic-function protocols, explicit context dependency injection, small
   plugin kernel and one-way ASDF dependency layering.
@@ -670,7 +670,7 @@ suites).
 
 Type: New core capability. Depends on M12. Priority: P1.
 
-Goal: connect Lisp Harness to real models without embedding credentials or
+Goal: connect AILisp Harness to real models without embedding credentials or
 leaking provider details into the agent loop.
 
 Scope:

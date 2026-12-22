@@ -15,7 +15,7 @@
 
 ## 1. Abstract
 
-This document defines the Agent Workflow, Planning, and Durable Execution system of the Lisp Harness.
+This document defines the Agent Workflow, Planning, and Durable Execution system of the AILisp Harness.
 
 Agent Runtime (RFC-0003) is responsible for the execution loop of a single Agent Run; Multi-Agent Orchestration (RFC-0005) is responsible for coordination among multiple Agents; Persistence and Recovery (RFC-0009) is responsible for persisted state, event recording, and recovery mechanisms.
 
@@ -3236,7 +3236,7 @@ Tests MUST verify that after a restart the Workflow can recover from persisted s
 
 ## 27.1 Deployment Model
 
-The Workflow Engine initially runs inside the Lisp Harness Runtime.
+The Workflow Engine initially runs inside the AILisp Harness Runtime.
 
 The persisted state of a Workflow Instance is independent of the Image.
 
@@ -3510,7 +3510,7 @@ RFC-0015 finalizes:
 
 # 32. Conclusion
 
-RFC-0015 establishes a unified system of complex task planning, workflow orchestration, and durable execution for the Lisp Harness.
+RFC-0015 establishes a unified system of complex task planning, workflow orchestration, and durable execution for the AILisp Harness.
 
 The execution model of the entire Agent platform thus forms clear layers:
 
@@ -3585,4 +3585,4 @@ The result is:
 
 **Common Lisp-native Planning + Durable Workflow + Multi-Agent Orchestration + Human-in-the-loop + Reliable Execution.**
 
-The Lisp Harness is no longer merely an Agent Runtime, but a long-running Agent Operating Environment capable of planning, coordinating, executing, waiting, recovering, and continuously completing complex tasks.
+The AILisp Harness is no longer merely an Agent Runtime, but a long-running Agent Operating Environment capable of planning, coordinating, executing, waiting, recovering, and continuously completing complex tasks.

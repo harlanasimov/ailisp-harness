@@ -3,7 +3,7 @@
 - **Status / 状态:** Draft（草案）
 - **Version / 版本:** 0.1
 - **Date / 日期:** 2026-12-22
-- **Depends on / 依赖:** RFC-0001 — Lisp Harness Architecture（Lisp Harness 架构）
+- **Depends on / 依赖:** RFC-0001 — AILisp Harness Architecture（AILisp Harness 架构）
 - **Target Implementation / 目标实现:** Common Lisp / SBCL
 - **Primary Runtime Model / 主要运行时模型:** CLOS + ASDF
 - **Initial Providers / 初始提供方:** OpenAI-compatible APIs（OpenAI 兼容 API）、Anthropic、Google Gemini
@@ -14,7 +14,7 @@
 
 ## 1. 摘要
 
-本 RFC 规定 Lisp Harness 的模型网关（Model Gateway）子系统。
+本 RFC 规定 AILisp Harness 的模型网关（Model Gateway）子系统。
 
 模型网关提供与提供方无关的接口，用于与大语言模型（Large Language Model，LLM）交互，包括：
 

@@ -13,11 +13,11 @@
 
 ## 1. Abstract
 
-This document defines the long-running Lisp Image lifecycle, Live Programming, REPL, dynamic code loading, hot updates, Runtime state migration, and development environment of Lisp Harness.
+This document defines the long-running Lisp Image lifecycle, Live Programming, REPL, dynamic code loading, hot updates, Runtime state migration, and development environment of AILisp Harness.
 
 A major advantage of Common Lisp is that programs can be inspected, modified, extended, and recompiled while running. CLOS, Generic Functions, Conditions/Restarts, Macros, the Package System, ASDF, and SBCL Image provide the foundation for building dynamic software systems.
 
-Lisp Harness will fully leverage these capabilities so that it is not merely an Agent Framework implemented in Common Lisp, but a dynamic Agent Operating Environment that can be developed, extended, debugged, updated, and managed through Common Lisp itself.
+AILisp Harness will fully leverage these capabilities so that it is not merely an Agent Framework implemented in Common Lisp, but a dynamic Agent Operating Environment that can be developed, extended, debugged, updated, and managed through Common Lisp itself.
 
 However, dynamic capabilities must be constrained by explicit lifecycle, dependency, security boundary, and state migration rules.
 
@@ -431,7 +431,7 @@ The REPL and other Runtimes can continue running.
 
 ### 7.1 REPL Philosophy
 
-The REPL is a first-class development and management interface for Lisp Harness.
+The REPL is a first-class development and management interface for AILisp Harness.
 
 It is used not only to evaluate Lisp expressions, but should also support:
 
@@ -2111,4 +2111,4 @@ It is recommended to form the following in the next stage:
 
 - **RFC-0011: Observability, Tracing, Evaluation and Agent Quality**: Unify Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmarking, and quality assessment.
 - **RFC-0012: Runtime Deployment, Operations and High Availability**: Define multi-Image deployment, Worker Pools, Blue-Green Deployment, database high availability, backup and recovery, and operations.
-- **RFC-0013: Lisp Harness Developer Experience and Interactive Debugging**: Define in depth the REPL workflow, condition system debugging, Agent Trace, interactive debugger, Inspector, and visual development tools.
+- **RFC-0013: AILisp Harness Developer Experience and Interactive Debugging**: Define in depth the REPL workflow, condition system debugging, Agent Trace, interactive debugger, Inspector, and visual development tools.

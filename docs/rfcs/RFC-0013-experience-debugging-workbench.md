@@ -15,11 +15,11 @@
 
 ## 1. Abstract
 
-This document defines the Developer Experience (DX), Interactive Debugging, and Agent Development Workbench of Lisp Harness.
+This document defines the Developer Experience (DX), Interactive Debugging, and Agent Development Workbench of AILisp Harness.
 
 RFC-0013 unifies the scattered capabilities of development, debugging, observation, evaluation, and operations into a single Lisp-native Agent Development Environment, enabling developers to complete the full lifecycle of an Agent system—from definition, development, execution, debugging, and evaluation to deployment—through the Common Lisp REPL, CLI, optional Web UI, and management API.
 
-The Workbench is not merely a graphical management interface; it is the unified development console of Lisp Harness.
+The Workbench is not merely a graphical management interface; it is the unified development console of AILisp Harness.
 
 It needs to integrate the following capabilities:
 
@@ -360,7 +360,7 @@ A Workspace may be associated with multiple Runtimes, but the target Runtime mus
 
 ## 5.2 Project
 
-A Project represents a Lisp Harness application that can be developed and deployed independently.
+A Project represents a AILisp Harness application that can be developed and deployed independently.
 
 ```lisp
 (defclass workbench-project ()
@@ -482,7 +482,7 @@ When a Session closes, it MUST release the debug sessions, subscriptions, and te
 
 ## 6.1 The Role of the REPL
 
-The REPL is the most important development entry point of Lisp Harness.
+The REPL is the most important development entry point of AILisp Harness.
 
 It is not only used to evaluate expressions; it should also provide structured system inspection and operation capabilities.
 
@@ -3147,7 +3147,7 @@ This RFC finalizes the following architectural decisions:
 
 # 31. Conclusion
 
-RFC-0013 elevates Lisp Harness from a set of Agent Runtime, Model Gateway, Tool, Memory, and Execution Backend components into a complete Lisp-native Agent Development Environment.
+RFC-0013 elevates AILisp Harness from a set of Agent Runtime, Model Gateway, Tool, Memory, and Execution Backend components into a complete Lisp-native Agent Development Environment.
 
 Its core is not adding a Web Dashboard, but combining Common Lisp's interactive programming capabilities with modern Agent engineering systems.
 
@@ -3202,4 +3202,4 @@ Observe
 - The Workbench is the unified interaction layer.
 - The Security Manager is the authorization boundary for all sensitive operations.
 
-Lisp Harness should preserve Lisp Machine-style interactivity while possessing the version management, testing, debugging, observability, security control, and production operations capabilities required by modern software engineering.
+AILisp Harness should preserve Lisp Machine-style interactivity while possessing the version management, testing, debugging, observability, security control, and production operations capabilities required by modern software engineering.

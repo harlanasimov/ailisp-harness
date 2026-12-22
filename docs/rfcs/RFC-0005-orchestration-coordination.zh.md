@@ -12,7 +12,7 @@
 
 # 1. Abstract
 
-本 RFC 定义 Lisp Harness 的 Multi-Agent Orchestration and Coordination 架构。
+本 RFC 定义 AILisp Harness 的 Multi-Agent Orchestration and Coordination 架构。
 
 目标是让多个 Agent 能够在共享 Runtime 中独立运行，并通过统一的 Task、Message、Handoff 和 Coordination Protocol 完成复杂任务。
 
@@ -70,7 +70,7 @@
 共享服务不意味着共享内部状态。
 
 ```text
-                   Lisp Harness Runtime
+                   AILisp Harness Runtime
                             |
        +--------------------+--------------------+
        |                    |                    |
@@ -2547,7 +2547,7 @@ RFC-0004: Plugin Lifecycle        RFC-0002: Model Gateway
 
 ## 33. Final Architectural Principle
 
-Lisp Harness 的 Multi-Agent 系统应遵循以下分工：
+AILisp Harness 的 Multi-Agent 系统应遵循以下分工：
 
 - Agent 负责智能决策和具体任务执行。
 - Task 负责表达工作目标、输入、输出和依赖。

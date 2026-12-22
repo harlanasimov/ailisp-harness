@@ -13,9 +13,9 @@
 
 ## 1. Abstract
 
-This RFC defines the production deployment, operations and maintenance, release and upgrade, high availability, fault recovery, and capacity management architecture for Lisp Harness.
+This RFC defines the production deployment, operations and maintenance, release and upgrade, high availability, fault recovery, and capacity management architecture for AILisp Harness.
 
-RFC-0001 through RFC-0011 have established the core capabilities of Lisp Harness:
+RFC-0001 through RFC-0011 have established the core capabilities of AILisp Harness:
 
 - Runtime Architecture.
 - Model Gateway.
@@ -31,7 +31,7 @@ RFC-0001 through RFC-0011 have established the core capabilities of Lisp Harness
 
 RFC-0012 integrates these capabilities into a complete production deployment system.
 
-The goal is to evolve Lisp Harness from an Agent Runtime that can run in an SBCL REPL into a production system capable of long-term operation, reliable recovery, smooth upgrades, horizontal scaling, and continuous operations.
+The goal is to evolve AILisp Harness from an Agent Runtime that can run in an SBCL REPL into a production system capable of long-term operation, reliable recovery, smooth upgrades, horizontal scaling, and continuous operations.
 
 The system must support:
 
@@ -139,7 +139,7 @@ Independent services should be split out only when actual throughput, fault isol
                             |
                             v
               +---------------------------+
-              |     Lisp Harness Nodes    |
+              |     AILisp Harness Nodes    |
               |                           |
               |  +---------------------+  |
               |  |    SBCL Lisp Image  |  |
@@ -288,7 +288,7 @@ It is recommended to manage the PostgreSQL data directory, Artifact Storage, and
 ### 4.2 Topology B: Separated Workers
 
 ```text
-               Lisp Harness Node
+               AILisp Harness Node
                        |
                        v
                   PostgreSQL
@@ -1314,7 +1314,7 @@ Rollback cannot be considered complete simply because the Image has been switche
 
 ### 13.1 PostgreSQL Role
 
-PostgreSQL is the core persistence infrastructure of Lisp Harness.
+PostgreSQL is the core persistence infrastructure of AILisp Harness.
 
 It stores:
 
@@ -2672,7 +2672,7 @@ In a multi-node environment, Runtimes must maintain unique Ownership through Lea
 
 Workers must be able to register, scale, isolate, upgrade, and be replaced independently.
 
-A Worker Crash should not directly crash the entire Lisp Harness.
+A Worker Crash should not directly crash the entire AILisp Harness.
 
 ### 27.4 PostgreSQL Is the Persistence Authority
 
@@ -2775,7 +2775,7 @@ Do not introduce full microservices, a complex service mesh, or distributed mess
 
 ## 28. Conclusion
 
-RFC-0012 advances the Lisp Harness architecture from a Runtime and Agent Framework to a complete Production System.
+RFC-0012 advances the AILisp Harness architecture from a Runtime and Agent Framework to a complete Production System.
 
 The entire system forms the following closed loop:
 

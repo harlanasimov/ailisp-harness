@@ -46,7 +46,7 @@
 - Renamed the primary kernel system `lisp-harness` → `ailh`, test system
   `lisp-harness-tests` → `ailh-tests`, and every subsystem
   `lisp-harness-<component>` → `ailh-<component>` (where `ailh` abbreviates AI
-  Lisp Harness), together with matching root `.asd` files.
+  AILisp Harness), together with matching root `.asd` files.
 - Renamed all Common Lisp packages from `lisp-harness.*` to `ailh.*` (for
   example `ailh.kernel`, `ailh.event.registry`, `ailh.execution.core`,
   `ailh.agent.lifecycle`, `ailh.llm.providers`, `ailh.plugin.example`) and

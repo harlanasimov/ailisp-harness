@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness: the M0–M25.5
+This document describes the current architecture of AILisp Harness: the M0–M25.5
 product foundation plus the M26–M35 architecture modernization foundation,
 including the M29 application service/CLI-control decomposition, M31 model
 gateway and telemetry instrumentation, M32 unified execution backend protocol
@@ -14,7 +14,7 @@ of RFC-0001 through RFC-0006 is in
 
 ## Goals
 
-Lisp Harness is a Lisp-native AI Agent Harness written in Common Lisp for SBCL.
+AILisp Harness is a Lisp-native AI Agent Harness written in Common Lisp for SBCL.
 It aims to be a production-oriented agent runtime with:
 
 - a small, capability-free kernel;

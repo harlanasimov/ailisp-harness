@@ -13,11 +13,11 @@
 
 ## 1. Abstract
 
-本文定义 Lisp Harness 的长期运行 Lisp Image 生命周期、Live Programming、REPL、动态代码加载、热更新、Runtime 状态迁移和开发环境。
+本文定义 AILisp Harness 的长期运行 Lisp Image 生命周期、Live Programming、REPL、动态代码加载、热更新、Runtime 状态迁移和开发环境。
 
 Common Lisp 的一个重要优势是程序可以在运行过程中被检查、修改、扩展和重新编译。CLOS、Generic Functions、Conditions/Restarts、Macros、Package System、ASDF 和 SBCL Image 提供了构建动态软件系统的基础。
 
-Lisp Harness 将充分利用这些能力，使其不仅是一个使用 Common Lisp 实现的 Agent Framework，而是一个能够通过 Common Lisp 自身进行开发、扩展、调试、更新和管理的动态 Agent Operating Environment。
+AILisp Harness 将充分利用这些能力，使其不仅是一个使用 Common Lisp 实现的 Agent Framework，而是一个能够通过 Common Lisp 自身进行开发、扩展、调试、更新和管理的动态 Agent Operating Environment。
 
 但是，动态能力必须受到明确的生命周期、依赖关系、安全边界和状态迁移规则约束。
 
@@ -431,7 +431,7 @@ REPL 和其他 Runtime 可以继续运行。
 
 ### 7.1 REPL Philosophy
 
-REPL 是 Lisp Harness 的一等开发和管理接口。
+REPL 是 AILisp Harness 的一等开发和管理接口。
 
 它不仅用于执行 Lisp 表达式，还应支持：
 
@@ -2111,4 +2111,4 @@ RFC-0010 完成实施必须满足：
 
 - **RFC-0011: Observability, Tracing, Evaluation and Agent Quality**：统一 Metrics、Tracing、Logging、Agent Evaluation、Replay-based Testing、Benchmark 和质量评估。
 - **RFC-0012: Runtime Deployment, Operations and High Availability**：定义多 Image 部署、Worker Pool、Blue-Green Deployment、数据库高可用、备份恢复和运维。
-- **RFC-0013: Lisp Harness Developer Experience and Interactive Debugging**：深入定义 REPL 工作流、条件系统调试、Agent Trace、交互式调试器、Inspector 和可视化开发工具。
+- **RFC-0013: AILisp Harness Developer Experience and Interactive Debugging**：深入定义 REPL 工作流、条件系统调试、Agent Trace、交互式调试器、Inspector 和可视化开发工具。

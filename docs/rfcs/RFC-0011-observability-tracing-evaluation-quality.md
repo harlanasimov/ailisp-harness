@@ -13,7 +13,7 @@
 
 ## 1. Abstract
 
-This RFC defines the Observability, distributed Tracing, runtime Evaluation, and Agent Quality system for Lisp Harness.
+This RFC defines the Observability, distributed Tracing, runtime Evaluation, and Agent Quality system for AILisp Harness.
 
 The system must be able to answer the following questions:
 
@@ -121,7 +121,7 @@ This RFC is not responsible for:
 ### 3.1 Observability Architecture
 
 ```text
-                   Lisp Harness
+                   AILisp Harness
                          |
              +-----------+-----------+
              |           |           |
@@ -2058,7 +2058,7 @@ The system SHOULD provide an OpenTelemetry-compatible Exporter.
 Recommended adoption:
 
 ```text
-Lisp Harness
+AILisp Harness
      |
      v
 Internal Telemetry API
@@ -3037,4 +3037,4 @@ RFC-0011 establishes the following architectural principles:
 
 Final Objective:
 
-**Lisp Harness can not only run Agents, but also explain their observable execution process, trace the basis of decisions, account for real costs, reproduce historical behavior, quantify output quality, and drive Agent system iteration through continuous evaluation.**
+**AILisp Harness can not only run Agents, but also explain their observable execution process, trace the basis of decisions, account for real costs, reproduce historical behavior, quantify output quality, and drive Agent system iteration through continuous evaluation.**

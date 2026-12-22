@@ -13,7 +13,7 @@
 
 # 1. Abstract
 
-本 RFC 定义 Lisp Harness 的 Execution Backend and Security Isolation 架构。
+本 RFC 定义 AILisp Harness 的 Execution Backend and Security Isolation 架构。
 
 目标是为 Agent、Tool 和 Multi-Agent 系统提供统一、安全、可审计的外部执行基础设施。
 
@@ -274,7 +274,7 @@ Common Lisp Package、CLOS Object、Dynamic Binding、Agent Context 和 Plugin N
 ## 5.1 Architecture Overview
 
 ```text
-                  Lisp Harness Runtime
+                  AILisp Harness Runtime
                            |
              +-------------+-------------+
              |             |             |
@@ -1437,7 +1437,7 @@ Remote Worker 用于：
 ## 16.2 Architecture
 
 ```text
-             Lisp Harness Runtime
+             AILisp Harness Runtime
                        |
                 Execution Service
                        |
@@ -2580,7 +2580,7 @@ RFC-0004: Plugin Lifecycle   RFC-0002: Model Gateway
 
 # 35. Final Architectural Principle
 
-Lisp Harness 必须坚持以下安全边界：
+AILisp Harness 必须坚持以下安全边界：
 
 1. Agent 是决策主体，不是权限主体。
 2. Tool 是操作入口，不是安全边界。
@@ -2595,4 +2595,4 @@ Lisp Harness 必须坚持以下安全边界：
 
 **最重要的原则：Agent 可以决定请求什么操作，但不能决定自己拥有什么权限；执行环境必须由 Runtime 和操作系统共同约束，而不能依赖模型遵守 Prompt 中的安全要求。**
 
-Lisp Harness 的安全设计应采用“Lisp 控制平面 + 操作系统隔离执行平面”的结构。Common Lisp 负责 Agent、Policy、调度、生命周期和协调；操作系统、容器和虚拟化技术负责真正的进程、文件、网络和资源隔离。
+AILisp Harness 的安全设计应采用“Lisp 控制平面 + 操作系统隔离执行平面”的结构。Common Lisp 负责 Agent、Policy、调度、生命周期和协调；操作系统、容器和虚拟化技术负责真正的进程、文件、网络和资源隔离。

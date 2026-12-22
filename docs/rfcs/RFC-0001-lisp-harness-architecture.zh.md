@@ -1,6 +1,6 @@
-# Lisp Harness 架构 RFC v0.1
+# AILisp Harness 架构 RFC v0.1
 
-**标题：** Lisp Harness —— 架构与运行时规范  
+**标题：** AILisp Harness —— 架构与运行时规范  
 **RFC：** 0001  
 **版本：** 0.1.0  
 **状态：** Proposed（提案中）  
@@ -15,7 +15,7 @@
 
 # 1. 摘要
 
-Lisp Harness 是一个以 Lisp 为原生语言、可扩展的多智能体（multi-agent）计算环境，主要使用 Common Lisp 实现。
+AILisp Harness 是一个以 Lisp 为原生语言、可扩展的多智能体（multi-agent）计算环境，主要使用 Common Lisp 实现。
 
 其目标是提供统一的运行时，用于构建、运行、扩展和演进个人 AI Agent 系统。
 
@@ -29,7 +29,7 @@ Lisp Harness 是一个以 Lisp 为原生语言、可扩展的多智能体（mult
 - 运行时自省（runtime introspection）、实时编程（live programming）与受控热更新。
 - 与外部 Agent 生态系统和协议的互操作性。
 
-Lisp Harness 的架构灵感来自：
+AILisp Harness 的架构灵感来自：
 
 - Cordis：运行时上下文（Runtime Context）、服务注入、类型化事件、生命周期管理与 Effect（效果/副作用）。
 - Claude Code：Agent 循环（Agent Loop）、Hooks、Skills、子 Agent、上下文工程与权限管理。
@@ -57,7 +57,7 @@ Common Lisp 的各项能力被视为架构原语（architectural primitive），
 
 ## 2.1 目标
 
-Lisp Harness 必须提供以下能力。
+AILisp Harness 必须提供以下能力。
 
 ### G1. 运行时可扩展性
 
@@ -741,7 +741,7 @@ example-plugin/
 {
   "name": "example-plugin",
   "version": "0.1.0",
-  "description": "Example Lisp Harness plugin",
+  "description": "Example AILisp Harness plugin",
   "runtime": {
     "type": "common-lisp",
     "system": "example-plugin"
@@ -2100,7 +2100,7 @@ lisp-harness-tests.asd
 
 ```lisp
 (asdf:defsystem "lisp-harness-core"
-  :description "Lisp Harness Runtime Kernel"
+  :description "AILisp Harness Runtime Kernel"
 
   :version "0.1.0"
 
@@ -2702,7 +2702,7 @@ REPL 集成、运行时检查、热更新、事务式插件升级、镜像部署
 
 # 25. 最终架构声明
 
-Lisp Harness 并非旨在成为又一个用 Common Lisp 实现的 LLM Agent 框架。
+AILisp Harness 并非旨在成为又一个用 Common Lisp 实现的 LLM Agent 框架。
 
 它旨在成为一个 Lisp 原生的 Agent 计算环境。
 

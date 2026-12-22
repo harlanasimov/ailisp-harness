@@ -13,9 +13,9 @@
 
 ## 1. Abstract
 
-本 RFC 定义 Lisp Harness 的生产部署、运行维护、升级发布、高可用性、故障恢复和容量管理架构。
+本 RFC 定义 AILisp Harness 的生产部署、运行维护、升级发布、高可用性、故障恢复和容量管理架构。
 
-RFC-0001 至 RFC-0011 已经建立了 Lisp Harness 的核心能力：
+RFC-0001 至 RFC-0011 已经建立了 AILisp Harness 的核心能力：
 
 - Runtime Architecture。
 - Model Gateway。
@@ -31,7 +31,7 @@ RFC-0001 至 RFC-0011 已经建立了 Lisp Harness 的核心能力：
 
 RFC-0012 将这些能力整合为完整的生产部署体系。
 
-目标是让 Lisp Harness 从一个可以在 SBCL REPL 中运行的 Agent Runtime，演进为能够长期运行、可靠恢复、平滑升级、水平扩展和持续运维的生产系统。
+目标是让 AILisp Harness 从一个可以在 SBCL REPL 中运行的 Agent Runtime，演进为能够长期运行、可靠恢复、平滑升级、水平扩展和持续运维的生产系统。
 
 系统必须支持：
 
@@ -139,7 +139,7 @@ Phase 5: Multi-Region / Disaster Recovery
                             |
                             v
               +---------------------------+
-              |     Lisp Harness Nodes    |
+              |     AILisp Harness Nodes    |
               |                           |
               |  +---------------------+  |
               |  |    SBCL Lisp Image  |  |
@@ -288,7 +288,7 @@ Execution Plane 不得自行扩大权限或绕过 RFC-0006。
 ### 4.2 Topology B：Separated Workers
 
 ```text
-               Lisp Harness Node
+               AILisp Harness Node
                        |
                        v
                   PostgreSQL
@@ -1314,7 +1314,7 @@ Rollback 必须考虑：
 
 ### 13.1 PostgreSQL Role
 
-PostgreSQL 是 Lisp Harness 的核心持久化基础设施。
+PostgreSQL 是 AILisp Harness 的核心持久化基础设施。
 
 保存：
 
@@ -2672,7 +2672,7 @@ Image 可以重启、升级、替换和迁移。
 
 Worker 必须能够独立注册、扩展、隔离、升级和替换。
 
-Worker Crash 不应直接导致整个 Lisp Harness 崩溃。
+Worker Crash 不应直接导致整个 AILisp Harness 崩溃。
 
 ### 27.4 PostgreSQL Is the Persistence Authority
 
@@ -2775,7 +2775,7 @@ Disaster Recovery
 
 ## 28. Conclusion
 
-RFC-0012 将 Lisp Harness 的架构从 Runtime 和 Agent Framework 推进到完整的 Production System。
+RFC-0012 将 AILisp Harness 的架构从 Runtime 和 Agent Framework 推进到完整的 Production System。
 
 整个系统形成以下闭环：
 

@@ -13,7 +13,7 @@
 
 # 1. Abstract
 
-This RFC defines the Execution Backend and Security Isolation architecture for Lisp Harness.
+This RFC defines the Execution Backend and Security Isolation architecture for AILisp Harness.
 
 The goal is to provide unified, secure, and auditable external execution infrastructure for Agents, Tools, and Multi-Agent systems.
 
@@ -274,7 +274,7 @@ In particular, multiple untrusted Agents must not be placed in the same Lisp Ima
 ## 5.1 Architecture Overview
 
 ```text
-                  Lisp Harness Runtime
+                  AILisp Harness Runtime
                            |
              +-------------+-------------+
              |             |             |
@@ -1437,7 +1437,7 @@ Remote Workers are used for:
 ## 16.2 Architecture
 
 ```text
-             Lisp Harness Runtime
+             AILisp Harness Runtime
                        |
                 Execution Service
                        |
@@ -2580,7 +2580,7 @@ RFC-0004: Plugin Lifecycle   RFC-0002: Model Gateway
 
 # 35. Final Architectural Principle
 
-Lisp Harness must uphold the following security boundaries:
+AILisp Harness must uphold the following security boundaries:
 
 1. Agents are decision-making principals, not permission principals.
 2. Tools are operation entry points, not security boundaries.
@@ -2595,4 +2595,4 @@ Lisp Harness must uphold the following security boundaries:
 
 **The most important principle: Agents can decide what operations to request, but cannot decide what permissions they hold; the execution environment must be constrained jointly by the Runtime and the operating system, rather than relying on the model to comply with security requirements in the Prompt.**
 
-The security design of Lisp Harness should use a “Lisp control plane + operating-system isolated execution plane” architecture. Common Lisp is responsible for Agents, Policy, scheduling, lifecycle, and coordination; the operating system, containers, and virtualization technologies are responsible for actual process, file, network, and resource isolation.
+The security design of AILisp Harness should use a “Lisp control plane + operating-system isolated execution plane” architecture. Common Lisp is responsible for Agents, Policy, scheduling, lifecycle, and coordination; the operating system, containers, and virtualization technologies are responsible for actual process, file, network, and resource isolation.

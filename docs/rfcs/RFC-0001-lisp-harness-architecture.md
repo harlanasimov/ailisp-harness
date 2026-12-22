@@ -1,6 +1,6 @@
-# Lisp Harness Architecture RFC v0.1
+# AILisp Harness Architecture RFC v0.1
 
-**Title:** Lisp Harness — Architecture and Runtime Specification  
+**Title:** AILisp Harness — Architecture and Runtime Specification  
 **RFC:** 0001  
 **Version:** 0.1.0  
 **Status:** Proposed  
@@ -15,7 +15,7 @@
 
 # 1. Abstract
 
-Lisp Harness is a Lisp-native, extensible, multi-agent computing environment implemented primarily in Common Lisp.
+AILisp Harness is a Lisp-native, extensible, multi-agent computing environment implemented primarily in Common Lisp.
 
 Its purpose is to provide a unified runtime for building, operating, extending, and evolving personal AI Agent systems.
 
@@ -29,7 +29,7 @@ The platform supports:
 - Runtime introspection, live programming, and controlled hot updates.
 - Interoperability with external Agent ecosystems and protocols.
 
-Lisp Harness draws architectural inspiration from:
+AILisp Harness draws architectural inspiration from:
 
 - Cordis: Runtime Context, Service Injection, Typed Events, Lifecycle Management, and Effects.
 - Claude Code: Agent Loop, Hooks, Skills, Subagents, Context Engineering, and Permission Management.
@@ -57,7 +57,7 @@ The project is designed to evolve from a modular single-process Runtime into a d
 
 ## 2.1 Goals
 
-Lisp Harness MUST provide the following capabilities.
+AILisp Harness MUST provide the following capabilities.
 
 ### G1. Runtime Extensibility
 
@@ -741,7 +741,7 @@ example-plugin/
 {
   "name": "example-plugin",
   "version": "0.1.0",
-  "description": "Example Lisp Harness plugin",
+  "description": "Example AILisp Harness plugin",
   "runtime": {
     "type": "common-lisp",
     "system": "example-plugin"
@@ -2100,7 +2100,7 @@ Circular dependencies between ASDF systems MUST be prohibited.
 
 ```lisp
 (asdf:defsystem "lisp-harness-core"
-  :description "Lisp Harness Runtime Kernel"
+  :description "AILisp Harness Runtime Kernel"
 
   :version "0.1.0"
 
@@ -2702,7 +2702,7 @@ REPL integration, runtime inspection, hot updates, transactional plugin upgrades
 
 # 25. Final Architectural Statement
 
-Lisp Harness is not intended to be merely another LLM Agent Framework implemented in Common Lisp.
+AILisp Harness is not intended to be merely another LLM Agent Framework implemented in Common Lisp.
 
 It is intended to become a Lisp-native Agent Computing Environment.
 

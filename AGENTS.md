@@ -1,4 +1,4 @@
-# Lisp Harness — Engineering Agent Guide
+# AILisp Harness — Engineering Agent Guide
 
 ## Mission
 

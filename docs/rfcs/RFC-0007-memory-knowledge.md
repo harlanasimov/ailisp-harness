@@ -3,7 +3,7 @@
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Created:** 2026-12-22
-- **Target:** Lisp Harness
+- **Target:** AILisp Harness
 - **Language:** Common Lisp
 - **Primary Implementation:** SBCL
 - **Object System:** CLOS
@@ -15,7 +15,7 @@
 
 ## 1. Abstract
 
-This document defines the unified Memory Architecture and Knowledge Management System for Lisp Harness.
+This document defines the unified Memory Architecture and Knowledge Management System for AILisp Harness.
 
 The Memory System provides Agents with the ability to store, retrieve, update, compress, associate, and forget information across Turns, Runs, Sessions, and even Runtimes.
 
@@ -1835,7 +1835,7 @@ Shared Memory allows multiple Agents to use knowledge together.
 For example:
 
 ```text
-Project: Lisp Harness
+Project: AILisp Harness
 
 Shared Knowledge:
   Architecture Decisions
@@ -3163,5 +3163,5 @@ RFC-0007 establishes the following final principles:
 16. The Memory System must support idempotent writes, asynchronous indexing, and reliable deletion.
 17. The initial architecture uses a modular monolith and does not prematurely introduce unnecessary distributed infrastructure.
 
-**Final architectural positioning: The Memory System is Lisp Harness's long-term knowledge infrastructure. It transforms an Agent's conversations, experiences, facts, workflows, entities, and relationships into knowledge assets that are retrievable, verifiable, revisable, shareable, and permission-controlled.**
+**Final architectural positioning: The Memory System is AILisp Harness's long-term knowledge infrastructure. It transforms an Agent's conversations, experiences, facts, workflows, entities, and relationships into knowledge assets that are retrievable, verifiable, revisable, shareable, and permission-controlled.**
 

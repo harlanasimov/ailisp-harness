@@ -3,7 +3,7 @@
 - **Status:** Draft
 - **Version:** 0.1
 - **Date:** 2026-12-22
-- **Depends on:** RFC-0001 — Lisp Harness Architecture
+- **Depends on:** RFC-0001 — AILisp Harness Architecture
 - **Target Implementation:** Common Lisp / SBCL
 - **Primary Runtime Model:** CLOS + ASDF
 - **Initial Providers:** OpenAI-compatible APIs, Anthropic, Google Gemini
@@ -14,7 +14,7 @@
 
 ## 1. Abstract
 
-This RFC specifies the Model Gateway subsystem of Lisp Harness.
+This RFC specifies the Model Gateway subsystem of AILisp Harness.
 
 The Model Gateway provides a provider-independent interface for interacting with Large Language Models (LLMs), including:
 

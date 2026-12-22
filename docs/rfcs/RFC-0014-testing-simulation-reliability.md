@@ -15,7 +15,7 @@
 
 ## 1. Abstract
 
-This document defines the unified testing, simulation, and reliability engineering system for Lisp Harness.
+This document defines the unified testing, simulation, and reliability engineering system for AILisp Harness.
 
 Agent systems exhibit complexity beyond that of traditional software testing. They include not only deterministic functions and state machines, but also probabilistic model output, dynamic Context, Tool invocation, Memory Retrieval, asynchronous tasks, external execution environments, multi-Agent collaboration, and irreversible side effects.
 
@@ -2909,7 +2909,7 @@ This RFC finalizes the following architectural decisions:
 
 # 30. Conclusion
 
-RFC-0014 establishes a complete Agent Quality Engineering system for Lisp Harness.
+RFC-0014 establishes a complete Agent Quality Engineering system for AILisp Harness.
 
 It combines traditional software engineering testing methods with Agent-system-specific behavior testing, model simulation, fault injection, and reliability engineering.
 
@@ -2951,7 +2951,7 @@ Feedback
   +------> Improve Definition
 ```
 
-Quality assurance for Lisp Harness should not rely solely on whether the model's final output is correct.
+Quality assurance for AILisp Harness should not rely solely on whether the model's final output is correct.
 
 It must be able to answer:
 

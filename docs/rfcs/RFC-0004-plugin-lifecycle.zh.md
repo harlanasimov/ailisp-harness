@@ -6,16 +6,16 @@
 - **Architecture:** Modular Monolith, Plugin-oriented Runtime
 - **Persistence:** PostgreSQL
 - **Primary Object Model:** CLOS
-- **Package Management:** ASDF + Lisp Harness Plugin Registry
+- **Package Management:** ASDF + AILisp Harness Plugin Registry
 - **Dependencies:** RFC-0001, RFC-0002, RFC-0003
 
 ---
 
 ## 1. Abstract
 
-本 RFC 定义 Lisp Harness 的统一 Plugin Packaging and Lifecycle 规范。
+本 RFC 定义 AILisp Harness 的统一 Plugin Packaging and Lifecycle 规范。
 
-Lisp Harness 采用插件化架构，将 Model Gateway、Agent Runtime、Tool Runtime、Memory、Execution Backend、Observability、MCP、ACP 等能力作为可安装、可配置、可组合的插件提供。
+AILisp Harness 采用插件化架构，将 Model Gateway、Agent Runtime、Tool Runtime、Memory、Execution Backend、Observability、MCP、ACP 等能力作为可安装、可配置、可组合的插件提供。
 
 插件系统负责：
 
@@ -193,7 +193,7 @@ Lisp Image 中的 CLOS 对象不是持久化数据源。
 插件系统由以下组件构成：
 
 ```text
-                    Lisp Harness Runtime
+                    AILisp Harness Runtime
                              |
                      Plugin Manager
                              |
@@ -268,7 +268,7 @@ Plugin Manifest 是插件分发和依赖解析的基础。
   "name": "OpenAI Model Provider",
   "version": "1.0.0",
   "description": "OpenAI-compatible model provider plugin",
-  "authors": ["Lisp Harness Community"],
+  "authors": ["AILisp Harness Community"],
   "license": "MIT",
   "homepage": "https://example.org",
   "runtime": {
@@ -862,7 +862,7 @@ agent-runtime
 
 ### Runtime Dependency
 
-要求特定版本的 Lisp Harness Runtime。
+要求特定版本的 AILisp Harness Runtime。
 
 ### Capability Dependency
 
@@ -1052,7 +1052,7 @@ Service Contract 与插件实现分离。
 
 # 12. Extension Points
 
-Lisp Harness 必须提供统一的 Extension Point 机制。
+AILisp Harness 必须提供统一的 Extension Point 机制。
 
 初始需要支持：
 
@@ -2277,7 +2277,7 @@ RFC-0004 是系统扩展基础设施，不拥有其他业务模块的核心协�
 
 ## 32. Final Architectural Principle
 
-Lisp Harness 的插件系统不应退化为一个简单的动态代码加载器。
+AILisp Harness 的插件系统不应退化为一个简单的动态代码加载器。
 
 它应该成为整个系统的统一组件管理机制：
 

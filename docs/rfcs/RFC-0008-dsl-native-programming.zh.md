@@ -3,7 +3,7 @@
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Created:** 2026-12-22
-- **Target:** Lisp Harness
+- **Target:** AILisp Harness
 - **Language:** Common Lisp
 - **Primary Implementation:** SBCL
 - **Object System:** CLOS
@@ -16,7 +16,7 @@
 
 ## 1. Abstract
 
-本文定义 Lisp Harness 的 Agent DSL（Domain-Specific Language）与 Lisp-Native Programming Model。
+本文定义 AILisp Harness 的 Agent DSL（Domain-Specific Language）与 Lisp-Native Programming Model。
 
 目标是利用 Common Lisp 原生语言能力，将 Agent Harness 的核心组件统一为一套可声明、可组合、可扩展、可编译、可动态修改的编程模型。
 
@@ -41,7 +41,7 @@
 
 本 RFC 不希望在 Common Lisp 之上重新发明一种独立语言。
 
-相反，Lisp Harness 应该最大限度地保留 Common Lisp 的语言特性：
+相反，AILisp Harness 应该最大限度地保留 Common Lisp 的语言特性：
 
 - S-Expression。
 - Homoiconicity。
@@ -1668,7 +1668,7 @@ Restarts 允许调用方参与恢复，但不能绕过强制安全策略。
 
 ### 20.1 Goals
 
-Lisp Harness 必须充分利用 Common Lisp 的动态编程能力。
+AILisp Harness 必须充分利用 Common Lisp 的动态编程能力。
 
 开发者应能够：
 
@@ -2458,7 +2458,7 @@ show-definition-source
 
 RFC-0008 最终确定：
 
-1. Common Lisp 是 Lisp Harness 的主要编程语言，不是仅用于编写 Agent Prompt 的外围语言。
+1. Common Lisp 是 AILisp Harness 的主要编程语言，不是仅用于编写 Agent Prompt 的外围语言。
 2. Agent、Tool、Workflow、Policy、Plugin、Memory 和 Execution Profile 都是 Lisp 一等定义对象。
 3. Macro DSL 负责声明和生成结构。
 4. CLOS 负责运行时对象模型。
@@ -2477,7 +2477,7 @@ RFC-0008 最终确定：
 17. Runtime、Agent、Memory 和 Execution 的具体行为仍由各自 RFC 定义。
 18. 开发者必须能够通过 REPL 检查、调试和修改 Harness。
 
-**最终架构定位：Lisp Harness 不只是一个使用 Common Lisp 编写的 Agent Framework，而是一个以 Common Lisp 为原生控制语言、以 CLOS 为运行时对象系统、以宏为声明式编程接口、以 REPL 为交互式开发环境的 Lisp-native Agent Runtime。**
+**最终架构定位：AILisp Harness 不只是一个使用 Common Lisp 编写的 Agent Framework，而是一个以 Common Lisp 为原生控制语言、以 CLOS 为运行时对象系统、以宏为声明式编程接口、以 REPL 为交互式开发环境的 Lisp-native Agent Runtime。**
 
 ---
 

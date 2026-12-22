@@ -14,7 +14,7 @@
 
 ## 1. Abstract
 
-本文定义 Lisp Harness 的持久化、事件记录、一致性控制、Checkpoint、崩溃恢复和运行时重建机制。
+本文定义 AILisp Harness 的持久化、事件记录、一致性控制、Checkpoint、崩溃恢复和运行时重建机制。
 
 Harness 是一个长期运行的 Agent Runtime。Agent Run 可能持续数分钟、数小时甚至数天，并涉及多个 Task、Model Request、Tool Execution、Workflow、Memory 操作和外部 Execution Backend。
 
@@ -2653,7 +2653,7 @@ RFC-0009 完成实施必须满足：
 ```text
                  Common Lisp / SBCL
                          |
-                 Lisp Harness Runtime
+                 AILisp Harness Runtime
                          |
           +--------------+--------------+
           |              |              |

@@ -6,16 +6,16 @@
 - **Architecture:** Modular Monolith, Plugin-oriented Runtime
 - **Persistence:** PostgreSQL
 - **Primary Object Model:** CLOS
-- **Package Management:** ASDF + Lisp Harness Plugin Registry
+- **Package Management:** ASDF + AILisp Harness Plugin Registry
 - **Dependencies:** RFC-0001, RFC-0002, RFC-0003
 
 ---
 
 ## 1. Abstract
 
-This RFC defines the unified Plugin Packaging and Lifecycle specification for Lisp Harness.
+This RFC defines the unified Plugin Packaging and Lifecycle specification for AILisp Harness.
 
-Lisp Harness adopts a plugin-based architecture, providing capabilities such as Model Gateway, Agent Runtime, Tool Runtime, Memory, Execution Backend, Observability, MCP, and ACP as installable, configurable, composable plugins.
+AILisp Harness adopts a plugin-based architecture, providing capabilities such as Model Gateway, Agent Runtime, Tool Runtime, Memory, Execution Backend, Observability, MCP, and ACP as installable, configurable, composable plugins.
 
 The plugin system is responsible for:
 
@@ -193,7 +193,7 @@ This RFC defines how these subsystems are installed and run as plugins; it does 
 The plugin system consists of the following components:
 
 ```text
-                    Lisp Harness Runtime
+                    AILisp Harness Runtime
                              |
                      Plugin Manager
                              |
@@ -268,7 +268,7 @@ Example:
   "name": "OpenAI Model Provider",
   "version": "1.0.0",
   "description": "OpenAI-compatible model provider plugin",
-  "authors": ["Lisp Harness Community"],
+  "authors": ["AILisp Harness Community"],
   "license": "MIT",
   "homepage": "https://example.org",
   "runtime": {
@@ -862,7 +862,7 @@ agent-runtime
 
 ### Runtime Dependency
 
-Requires a specific version of the Lisp Harness Runtime.
+Requires a specific version of the AILisp Harness Runtime.
 
 ### Capability Dependency
 
@@ -1052,7 +1052,7 @@ Service Contracts are separate from plugin implementations.
 
 # 12. Extension Points
 
-Lisp Harness must provide a unified Extension Point mechanism.
+AILisp Harness must provide a unified Extension Point mechanism.
 
 The initial set must support:
 
@@ -2277,7 +2277,7 @@ Other RFCs define their own business interfaces, and RFC-0004 is responsible for
 
 ## 32. Final Architectural Principle
 
-The Lisp Harness plugin system must not degenerate into a simple dynamic code loader.
+The AILisp Harness plugin system must not degenerate into a simple dynamic code loader.
 
 It should become the unified component management mechanism for the entire system:
 

@@ -15,7 +15,7 @@
 
 # 1. 摘要（Abstract）
 
-本文定义 Lisp Harness 的 Agent Skills、Tool Discovery 和 Capability Marketplace 架构。
+本文定义 AILisp Harness 的 Agent Skills、Tool Discovery 和 Capability Marketplace 架构。
 
 随着 Agent Runtime、Multi-Agent Orchestration 和 Durable Workflow 的建立，系统需要一种标准化机制，使 Agent 能够发现、理解、选择、组合和使用可复用的能力。
 
@@ -3467,13 +3467,13 @@ RFC-0016 最终确定以下架构决策：
 17. **Version-bound Execution**：Agent Run 和 Workflow 必须绑定明确的 Skill、Tool Contract 和 Bundle 版本。
 18. **Quality Evidence**：能力质量通过 RFC-0011 和 RFC-0014 提供可追溯证据。
 19. **Workbench Integration**：能力发现、组合、安装、调试和审计统一进入 RFC-0013。
-20. **Modular Monolith First**：初期实现为 Lisp Harness 内部模块，Marketplace 和远程 Provider 按需独立部署。
+20. **Modular Monolith First**：初期实现为 AILisp Harness 内部模块，Marketplace 和远程 Provider 按需独立部署。
 
 ---
 
 # 33. Conclusion
 
-RFC-0016 为 Lisp Harness 建立统一的 Agent Capability Management System。
+RFC-0016 为 AILisp Harness 建立统一的 Agent Capability Management System。
 
 整个能力体系形成如下结构：
 
@@ -3538,7 +3538,7 @@ RFC-0016 为 Lisp Harness 建立统一的 Agent Capability Management System。
 - **Security Manager**：决定操作是否被允许。
 - **Workflow Engine**：将这些能力组织成可持久化执行的复杂任务。
 
-最终，Lisp Harness 将从一个拥有 Agent Runtime 和 Workflow Engine 的系统，发展为一个具有开放能力生态的 Lisp-native Agent Platform。
+最终，AILisp Harness 将从一个拥有 Agent Runtime 和 Workflow Engine 的系统，发展为一个具有开放能力生态的 Lisp-native Agent Platform。
 
 其核心闭环为：
 
