@@ -206,3 +206,38 @@ used by the execution pipeline."))
                  :host-mode host-mode
                  :concurrency-safety concurrency-safety
                  :side-effect-p side-effect-p))
+
+(defun %tool-definition-content (definition)
+  (list :id (tool-definition-id definition)
+        :description (tool-definition-description definition)
+        :parameters
+        (mapcar (lambda (parameter)
+                  (let ((entry
+                          (list :name (tool-parameter-name parameter)
+                                :type (tool-parameter-type parameter)
+                                :description (tool-parameter-description parameter)
+                                :required-p (tool-parameter-required-p parameter))))
+                    (when (tool-parameter-default-supplied-p parameter)
+                      (setf entry (append entry
+                                          (list :default (tool-parameter-default parameter)))))
+                    entry))
+                (tool-definition-parameters definition))
+        :output-type (tool-definition-output-type definition)
+        :output-validator-p (not (null (tool-definition-output-validator definition)))
+        :content-projector-p (not (null (tool-definition-content-projector definition)))
+        :timeout (tool-definition-timeout definition)
+        :host-mode (tool-definition-host-mode definition)
+        :concurrency-safety (tool-definition-concurrency-safety definition)
+        :side-effect-p (tool-definition-side-effect-p definition)))
+
+(defmethod definition-descriptor-of ((definition tool-definition))
+  (make-definition-descriptor
+   :id (tool-definition-id definition)
+   :kind :tool
+   :version +definition-default-version+
+   :schema :tool-definition-v1
+   :source :builtin
+   :owner :tools
+   :status :active
+   :metadata (list :description (tool-definition-description definition))
+   :content (%tool-definition-content definition)))

@@ -9,6 +9,10 @@
                 #:make-lock
                 #:with-lock
                 #:platform-universal-time)
+  (:import-from #:ailh-definition-registry
+                #:+definition-default-version+
+                #:definition-descriptor-of
+                #:make-definition-descriptor)
   (:documentation "Explicit security manager, capability-aware policy decisions, and security decision records.")
   (:export
    ;; Conditions

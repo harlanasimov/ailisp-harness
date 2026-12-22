@@ -211,6 +211,10 @@
   :in :ailh
   :description "M30 event descriptors, versioning/upcasting, and registered handler dispatch tests.")
 
+(def-suite :ailh-definition-registry
+  :in :ailh
+  :description "Shared definition descriptor, lifecycle/versioning, and domain adaptation tests.")
+
 (def-suite :ailh-architecture
   :in :ailh
   :description "Architecture dependency boundary and shared IR compatibility tests.")

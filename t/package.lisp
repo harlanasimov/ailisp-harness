@@ -124,6 +124,30 @@
                 #:control-client-token #:control-client-last-cursor #:control-client-connected-p #:control-client-request #:control-client-call #:control-client-ping
                 #:control-client-capabilities #:control-client-snapshot #:control-client-follow #:control-client-close #:control-client-transport-error #:control-remote-error
                 #:control-remote-error-response #:control-protocol-error-code #:invalid-control-request #:invalid-control-message #:invalid-control-cursor)
+  (:import-from #:ailh-definition-registry
+                #:invalid-definition-descriptor #:unknown-definition #:duplicate-definition
+                #:duplicate-definition-kind #:duplicate-definition-id #:duplicate-definition-version
+                #:duplicate-definition-existing-content-hash #:duplicate-definition-content-hash
+                #:invalid-definition-transition #:invalid-definition-transition-from
+                #:invalid-definition-transition-to #:+definition-default-version+
+                #:+definition-initial-status+ #:valid-definition-id-p #:valid-definition-version-p
+                #:definition-status-p #:definition-terminal-status-p
+                #:definition-transition-allowed-p #:definition-descriptor
+                #:make-definition-descriptor #:definition-descriptor-p #:definition-descriptor-id
+                #:definition-descriptor-kind #:definition-descriptor-version
+                #:definition-descriptor-schema #:definition-descriptor-source
+                #:definition-descriptor-owner #:definition-descriptor-status
+                #:definition-descriptor-lifecycle #:definition-descriptor-content-hash
+                #:definition-descriptor-metadata #:definition-descriptor-content
+                #:definition-descriptor-canonical-data #:definition-descriptor-data
+                #:definition-descriptor-from-data #:definition-descriptor-valid-p
+                #:definition-descriptor-with-status #:definition-digest
+                #:definition-descriptor-of #:definition-registry #:make-definition-registry
+                #:definition-registry-register #:definition-registry-unregister
+                #:definition-registry-find #:definition-registry-list
+                #:definition-registry-ids #:definition-registry-versions
+                #:definition-registry-count #:definition-registry-set-status
+                #:definition-registry-dump)
   (:import-from #:ailh-event-registry
                 #:invalid-event-registry-entry #:unknown-event-type #:invalid-event-version #:event-descriptor #:event-descriptor-type #:event-descriptor-version
                 #:event-descriptor-class-name #:event-descriptor-encoder #:event-descriptor-decoder #:event-descriptor-upcasters #:event-descriptor-metadata #:event-handler-priority

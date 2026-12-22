@@ -436,3 +436,31 @@ placeholders signal INVALID-WORKFLOW-TEMPLATE."
         :key (lambda (state) (getf state :run-id))
         :test #'equal))
 
+(defun %workflow-definition-content (workflow)
+  (list :id (workflow-id workflow)
+        :description (workflow-description workflow)
+        :steps (mapcar (lambda (step)
+                         (list :id (workflow-step-id step)
+                               :description (workflow-step-description step)
+                               :prompt (workflow-step-prompt step)
+                               :skill-id (workflow-step-skill-id step)
+                               :max-turns (workflow-step-max-turns step)
+                               :metadata (workflow-step-metadata step)
+                               :output-parser-p
+                               (not (null (workflow-step-output-parser step)))))
+                       (workflow-steps workflow))
+        :metadata (workflow-metadata workflow)
+        :max-turns (workflow-max-turns workflow)))
+
+(defmethod definition-descriptor-of ((workflow workflow))
+  (let ((metadata (workflow-metadata workflow)))
+    (make-definition-descriptor
+     :id (workflow-id workflow)
+     :kind :workflow
+     :version +definition-default-version+
+     :schema :workflow-definition-v1
+     :source (or (getf metadata :source) :builtin)
+     :owner :orchestration
+     :status :active
+     :metadata metadata
+     :content (%workflow-definition-content workflow))))

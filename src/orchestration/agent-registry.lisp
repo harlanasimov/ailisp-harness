@@ -297,3 +297,16 @@
                                 (agent-descriptor-supported-tasks descriptor)
                                 :test #'eq)))
             collect descriptor)))
+
+(defmethod definition-descriptor-of ((descriptor agent-descriptor))
+  (let ((metadata (agent-descriptor-metadata descriptor)))
+    (make-definition-descriptor
+     :id (agent-descriptor-id descriptor)
+     :kind :agent
+     :version (agent-descriptor-version descriptor)
+     :schema :agent-descriptor-v1
+     :source (or (getf metadata :source) :builtin)
+     :owner :orchestration
+     :status :active
+     :metadata metadata
+     :content (%descriptor-canonical-data descriptor))))

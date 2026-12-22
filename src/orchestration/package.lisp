@@ -14,6 +14,10 @@
                 #:scope-child
                 #:scope-disposed-p
                 #:scope-dispose)
+  (:import-from #:ailh-definition-registry
+                #:+definition-default-version+
+                #:definition-descriptor-of
+                #:make-definition-descriptor)
   (:import-from #:ailh-security
                 #:security-manager
                 #:security-request

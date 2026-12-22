@@ -594,3 +594,19 @@ When CREATE is true, install and return a fresh default manager if none exists."
   (or (context-get context +security-manager-context-key+ nil)
       (when create
         (install-security-manager context (default-security-manager)))))
+
+(defmethod definition-descriptor-of ((policy security-policy))
+  (make-definition-descriptor
+   :id (security-policy-id policy)
+   :kind :policy
+   :version +definition-default-version+
+   :schema :security-policy-v1
+   :source :builtin
+   :owner :security
+   :status (if (security-policy-enabled-p policy) :active :disabled)
+   :metadata nil
+   :content (list :id (security-policy-id policy)
+                  :name (security-policy-name policy)
+                  :priority (security-policy-priority policy)
+                  :enabled-p (security-policy-enabled-p policy)
+                  :function-p (not (null (%security-policy-function policy))))))

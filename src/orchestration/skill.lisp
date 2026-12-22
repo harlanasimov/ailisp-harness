@@ -421,3 +421,21 @@ Signal SKILL-REGISTRY-MISSING when none is installed."
   (check-type registry skill-registry)
   (context-set context +skill-registry-context-key+ registry)
   registry)
+
+(defmethod definition-descriptor-of ((skill skill))
+  (let ((metadata (skill-metadata skill)))
+    (make-definition-descriptor
+     :id (skill-id skill)
+     :kind :skill
+     :version +definition-default-version+
+     :schema :skill-v1
+     :source (or (getf metadata :source) :builtin)
+     :owner :orchestration
+     :status :active
+     :metadata metadata
+     :content (list :id (skill-id skill)
+                    :name (skill-name skill)
+                    :description (skill-description skill)
+                    :instructions (skill-instructions skill)
+                    :keywords (skill-keywords skill)
+                    :metadata metadata))))

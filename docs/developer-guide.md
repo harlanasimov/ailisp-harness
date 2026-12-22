@@ -150,6 +150,10 @@ native compatibility tests may use implementation-specific helpers directly.
 - Domain-owned event/payload codecs register descriptors through
   `ailh-event-registry`; session error/serialization wrappers and persistence
   adapters must not import or switch on concrete agent event classes.
+- Domain definitions adapt to `ailh-definition-registry:definition-descriptor-of`;
+  the shared descriptor carries identity/version/schema/source/owner/status/
+  lifecycle/content-hash. Domain packages specialize the adapter generic; the
+  foundation registry package must not import concrete domain packages.
 - Agent runtime consumers use `ailh-agent-protocol` generic functions for run
   state/transitions, context hooks, event query, tool dispatch, lifecycle
   observations, and run entry. `ailh-agent-protocol` imports only the kernel
@@ -165,7 +169,7 @@ native compatibility tests may use implementation-specific helpers directly.
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
 | Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |
-| Config, event registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`) |
+| Config, event registry, definition registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`) |
 | LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`) |
 | Security, policy, capabilities, execution core | `src/execution/` (`ailh-execution`) |
 | Tool definitions, guarded pipeline, execution adapters | `src/tools/` (`ailh-tools`) |

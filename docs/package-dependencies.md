@@ -20,15 +20,16 @@ project root can be supplied for fixture and seeded-cycle tests.
 ## R0-02 baseline
 
 The R0-02 initial baseline captured 30 packages, 158 edges, and no cycles.
-After R1-02 added the owner-domain `ailh-agent-codec` package and R1-03 added
-the `ailh-agent-protocol` package, the current production graph has 32 packages,
-166 edges, and no cycles.
+After R1-02 added the owner-domain `ailh-agent-codec` package, R1-03 added
+the `ailh-agent-protocol` package, and R1-04 added the shared
+`ailh-definition-registry` package, the current production graph has 33
+packages, 172 edges, and no cycles.
 
 ```text
-Package dependency graph: 32 packages, 166 edges
+Package dependency graph: 33 packages, 172 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
-  ailh-agent-lifecycle -> ailh-agent, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
+  ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
   ailh-attachments -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-builtins -> ailh-attachments, ailh-config, ailh-context, ailh-execution-adapters, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
@@ -36,23 +37,24 @@ Package dependency graph: 32 packages, 166 edges
   ailh-config -> ailh-kernel
   ailh-context -> ailh-agent, ailh-kernel, ailh-llm, ailh-tools
   ailh-control -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-session, ailh-tools
+  ailh-definition-registry -> ailh-kernel, ailh-platform
   ailh-event-registry -> ailh-kernel
   ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
   ailh-execution-core -> ailh-kernel, ailh-platform, ailh-security
   ailh-integrations -> ailh-config, ailh-context, ailh-json, ailh-kernel, ailh-llm-providers, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
-  ailh-ir -> ailh-kernel
+  ailh-ir -> ailh-definition-registry, ailh-kernel
   ailh-json -> ailh-kernel
   ailh-kernel -> ailh-platform
   ailh-llm -> ailh-config, ailh-ir, ailh-kernel, ailh-platform, ailh-telemetry
   ailh-llm-providers -> ailh-config, ailh-ir, ailh-json, ailh-kernel, ailh-llm, ailh-platform, ailh-transport
   ailh-management -> ailh-config, ailh-kernel, ailh-runtime
   ailh-observability -> ailh-event-registry, ailh-json, ailh-kernel, ailh-session, ailh-telemetry, ailh-transport
-  ailh-orchestration -> ailh-agent, ailh-execution-core, ailh-kernel, ailh-llm, ailh-platform, ailh-security, ailh-session, ailh-tools
+  ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-kernel, ailh-llm, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-persistence -> ailh-agent, ailh-kernel, ailh-platform, ailh-session
   ailh-platform -> (none)
   ailh-protocols -> ailh-control, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-attachments, ailh-builtins, ailh-config, ailh-context, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-security, ailh-session, ailh-tools
-  ailh-security -> ailh-kernel, ailh-platform
+  ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
   ailh-services -> ailh-attachments, ailh-config, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-runtime, ailh-session
   ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform

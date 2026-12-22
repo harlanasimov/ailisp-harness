@@ -39,7 +39,8 @@
     :components ((:file "json-tests")
                  (:file "transport-tests")
                  (:file "config-schema-tests")
-                 (:file "event-registry-tests")))
+                 (:file "event-registry-tests")
+                 (:file "definition-registry-tests")))
    (:module "llm"
     :pathname "llm"
     :serial t

@@ -4432,3 +4432,73 @@ implementation-neutral contract that a fake runtime could satisfy in tests.
 - The production package graph gains `ailh-agent-protocol` (32 packages, 166
   edges, zero cycles). The public JSON/session wire and CLI/profile compatibility
   surfaces are unchanged.
+
+## ADR-0105: Shared definition descriptor and versioned registry contract
+
+**Status:** Accepted (R1-04)
+
+**Context:** Agent lifecycle definitions, orchestration agent descriptors,
+tool definitions, legacy/versioned workflows, security policies, and skills
+each maintained separate identity/version fields, canonicalized data, digest
+helpers, duplicate checks, and registry lookup behavior. There was no common
+definition contract for identity, version, schema, source, owner, status,
+lifecycle, or content hashing, and cross-domain definition consumers had to
+know which concrete model or registry they were using.
+
+**Decision:**
+
+- Add the foundation package `ailh-definition-registry` under
+  `src/foundation/definition-registry/` as a module of `ailh-foundation`. It
+  imports only `ailh-kernel` (conditions and version comparison) and
+  `ailh-platform` (locks); it has no concrete domain dependency.
+- Define `definition-descriptor` with the shared contract fields: `id`,
+  `kind`, `version`, `schema`, `source`, `owner`, `status`, `lifecycle`,
+  `metadata`, `content`, and deterministic `content-hash`. `content-hash` is a
+  64-bit FNV-1a hex digest over canonical data (`id`, `kind`, `version`,
+  `schema`, `source`, `owner`, `metadata`, `content`); `status`, `lifecycle`,
+  and the cached hash are excluded so lifecycle changes preserve definition
+  identity. `definition-descriptor-data`/`from-data` provide a portable
+  round-trip for later snapshot migration.
+- Versioning uses three-part numeric SemVer-style strings (`MAJOR.MINOR.PATCH`)
+  with default `0.1.0` for definitions without a native version. Existing
+  domain versions and hashes remain unchanged; the shared descriptor exposes one
+  canonical contract for new cross-domain consumers and future migration.
+- Lifecycle statuses and transitions cover the RFC-0008 lifecycle (`:draft`,
+  `:expanded`, `:validated`, `:compiled`, `:registered`, `:active`,
+  `:deprecated`, `:disabled`, `:retired`, plus explicit failure states).
+  `definition-descriptor-with-status` validates transitions, appends history,
+  and preserves content hash; invalid transitions signal
+  `invalid-definition-transition`.
+- Add the generic adaptation protocol `definition-descriptor-of`. Domain
+  packages specialize it for `agent-definition` and `agent-descriptor`
+  (`:agent`, schema `:agent-definition-v1`/`:agent-descriptor-v1`, owners
+  `:agent-lifecycle`/`:orchestration`), `tool-definition` (`:tool`,
+  `:tool-definition-v1`, `:tools`), legacy `workflow` and `workflow-version`
+  (`:workflow`, `:workflow-definition-v1`/`:workflow-version-v1`,
+  `:orchestration`), `security-policy` (`:policy`, `:security-policy-v1`,
+  `:security`; enabled/disabled maps to `:active`/`:disabled`), and `skill`
+  (`:skill`, `:skill-v1`, `:orchestration`).
+- Add thread-safe `definition-registry` keyed by `(kind id version)`. Identical
+  id/version/content-hash registration is idempotent; different content for an
+  existing key signals `duplicate-definition`. Multiple versions coexist and
+  lookup without a version returns the latest using `compare-versions`.
+  Registration never replaces an existing version; content changes require a
+  new version. Lifecycle status updates are explicit registry operations.
+- Map existing domain registry semantics in the contract inventory rather than
+  replacing them in this task: agent/tool/workflow/skill/security registries
+  remain compatibility facades, with consolidation assigned to R3-01, R3-03,
+  R4-03, R4-04, and R4-05. Architecture tests classify the new package in the
+  foundation layer and guard that it imports no concrete domain package.
+
+**Consequences:**
+
+- All five required definition families expose one inspectable descriptor
+  contract without introducing a foundation-to-domain dependency.
+- Versioning, duplicate handling, canonical content hashing, and lifecycle
+  transitions are documented and covered by focused tests.
+- `ailh-security` and `ailh-orchestration` now declare their direct
+  `ailh-foundation` ASDF dependency, and `ailh-ir` adapts the shared tool
+  definition in foundation. The production package graph becomes 33 packages,
+  172 edges, and zero cycles.
+- Existing CLI, profile, session, event wire, and domain registry behavior is
+  unchanged; persistence snapshot migration to descriptor data remains R2-02.

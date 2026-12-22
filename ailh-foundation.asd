@@ -19,6 +19,10 @@
     :pathname "json"
     :serial t
     :components ((:file "package") (:file "conditions") (:file "codec") (:file "conversion")))
+   (:module "definition-registry"
+    :pathname "definition-registry"
+    :serial t
+    :components ((:file "package") (:file "conditions") (:file "descriptor") (:file "registry")))
    (:module "ir"
     :pathname "ir"
     :serial t

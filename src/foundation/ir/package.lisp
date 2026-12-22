@@ -2,6 +2,10 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error)
+  (:import-from #:ailh-definition-registry
+                #:+definition-default-version+
+                #:definition-descriptor-of
+                #:make-definition-descriptor)
   (:documentation "Provider-independent model/tool intermediate representation.
 
 This layer owns tool calls, tool parameter schemas, tool definitions, and their

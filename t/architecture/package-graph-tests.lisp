@@ -71,8 +71,8 @@
 
 (defparameter *dependency-layer-packages*
   '((:kernel "ailh-kernel" "ailh-platform")
-    (:foundation "ailh-config" "ailh-event-registry" "ailh-ir"
-                 "ailh-json" "ailh-telemetry" "ailh-transport")
+    (:foundation "ailh-config" "ailh-definition-registry" "ailh-event-registry"
+                 "ailh-ir" "ailh-json" "ailh-telemetry" "ailh-transport")
     (:capability "ailh-agent" "ailh-agent-codec" "ailh-agent-protocol" "ailh-agent-lifecycle" "ailh-attachments"
                  "ailh-builtins" "ailh-context" "ailh-execution-adapters"
                  "ailh-execution-core" "ailh-integrations" "ailh-llm"
@@ -272,4 +272,20 @@
                          "ailh-cli" "ailh-orchestration"))
       (is (not (member forbidden dependencies :test #'string=))
           "agent runtime protocol imports concrete runtime dependency ~A"
+          forbidden))))
+
+(test definition-registry-foundation-boundary
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (dependencies (cdr (assoc "ailh-definition-registry" graph :test #'string=)))
+         (allowed '("ailh-kernel" "ailh-platform")))
+    (is (not (null dependencies)))
+    (is (member "ailh-kernel" dependencies :test #'string=))
+    (dolist (dependency dependencies)
+      (is (member dependency allowed :test #'string=)
+          "definition registry must not depend on ~A" dependency))
+    (dolist (forbidden '("ailh-agent" "ailh-tools" "ailh-orchestration"
+                         "ailh-security" "ailh-session" "ailh-control"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "definition registry imports concrete domain package ~A"
           forbidden))))

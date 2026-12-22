@@ -14,6 +14,9 @@
                 #:make-lock
                 #:with-lock
                 #:platform-now)
+  (:import-from #:ailh-definition-registry
+                #:definition-descriptor-of
+                #:make-definition-descriptor)
   (:import-from #:ailh-ir
                 #:tool-call
                 #:make-tool-call

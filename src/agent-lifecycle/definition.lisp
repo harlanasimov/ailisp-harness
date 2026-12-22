@@ -205,3 +205,16 @@ Instances are configured by definitions but retain separate runtime state."))
    :handoff-policy (getf data :handoff-policy)
    :metadata (getf data :metadata)
    :content-hash (getf data :content-hash)))
+
+(defmethod definition-descriptor-of ((definition agent-definition))
+  (let ((metadata (agent-definition-metadata definition)))
+    (make-definition-descriptor
+     :id (agent-definition-id definition)
+     :kind :agent
+     :version (agent-definition-version definition)
+     :schema :agent-definition-v1
+     :source (or (getf metadata :source) :builtin)
+     :owner :agent-lifecycle
+     :status :active
+     :metadata metadata
+     :content (agent-definition-data definition))))

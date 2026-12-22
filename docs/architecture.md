@@ -22,7 +22,7 @@ its module files directly and one subdirectory per subpackage.
 | ASDF system | Source directory | Responsibility |
 | --- | --- | --- |
 | `ailh-kernel` | `src/kernel/` | platform primitives and minimal plugin kernel |
-| `ailh-foundation` | `src/foundation/` | config, event registry, JSON, IR, transport, telemetry |
+| `ailh-foundation` | `src/foundation/` | config, event registry, definition registry, JSON, IR, transport, telemetry |
 | `ailh-llm` | `src/llm/` | provider-neutral LLM gateway and concrete providers |
 | `ailh-execution` | `src/execution/` | security manager, capabilities, execution core |
 | `ailh-tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
@@ -59,7 +59,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | Layer | Target module | Current source ownership | Target action |
 | --- | --- | --- | --- |
 | L0 Platform and kernel | `kernel` | `src/kernel/`, `src/kernel/platform/` (`ailh-kernel`, `ailh-platform`) | Keep as the capability-free base |
-| L1 Shared contracts | `foundation` | `src/foundation/config/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` | Add shared event/definition/runtime protocols in R1 |
+| L1 Shared contracts | `foundation` | `src/foundation/config/`, `definition-registry/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` | Shared event/definition/runtime protocols; R1-04 adds the definition descriptor/registry contract |
 | L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | Keep provider adapters nested in the module |
 | L2 Capability domain | `security` | `src/execution/security/` (`ailh-security`) | Extract to `src/security/` in R3; later identity/governance use its protocols |
 | L2 Capability domain | `execution` | `src/execution/execution-core/` (`ailh-execution-core`) | Extract to `src/execution/` in R3; absorb execution adapters from `tools` |
@@ -867,7 +867,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | System | Path | Responsibility |
 | --- | --- | --- |
 | `ailh-kernel` | `src/kernel/` | Injectable platform primitives and host runtime adapter (`src/kernel/platform/`) plus the core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
-| `ailh-foundation` | `src/foundation/` | Config (`config/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
+| `ailh-foundation` | `src/foundation/` | Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
 | `ailh-execution` | `src/execution/` | Security Manager and capabilities (`security/`), execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`) |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
@@ -962,6 +962,19 @@ Load order inside `ailh-event-registry` is serial:
    descriptor/upcaster/handler registration, versioned encode/decode with
    upcasting, envelope codecs, priority/fallback dispatch, and deterministic
    introspection.
+
+Load order inside `ailh-definition-registry` (`src/foundation/definition-registry/`) is serial:
+
+1. `package.lisp` — exports conditions, status/version helpers, descriptor API,
+   `definition-descriptor-of`, and registry APIs.
+2. `conditions.lisp` — definition descriptor, unknown/duplicate definition, and
+   invalid lifecycle transition conditions.
+3. `descriptor.lisp` — status/version validation, lifecycle transition table,
+   `definition-descriptor`, canonical data/content hashing, descriptor data
+   round-trip, and the domain adaptation generic.
+4. `registry.lisp` — thread-safe versioned registry keyed by `(kind id version)`,
+   idempotent/duplicate handling, latest-version lookup, filtering, removal,
+   lifecycle status updates, and portable dumps.
 
 Load order inside `ailh-config` is serial:
 
@@ -1355,6 +1368,48 @@ Load order inside `ailh-integrations` is serial:
 The Emacs Lisp interface lives outside ASDF in `emacs/ailisp-harness.el` with
 tests in `emacs/ailisp-harness-test.el`.
 
+## Shared definition descriptors and registry (R1-04)
+
+`ailh-definition-registry` (`src/foundation/definition-registry/`) provides a
+domain-neutral contract for definition identity, versioning, lifecycle, and
+content hashing. It imports only `ailh-kernel` and `ailh-platform`; concrete
+domain packages specialize `definition-descriptor-of` to adapt their existing
+definition objects without reverse dependencies into the foundation layer.
+
+A `definition-descriptor` carries:
+
+- `id` (non-nil symbol or non-empty string) and keyword `kind`;
+- three-part numeric `version` (default `0.1.0`);
+- `schema` (schema identifier keyword/symbol/string), `source` (NIL, string,
+  symbol, or plist), and `owner` (owner identifier);
+- lifecycle `status` and ordered `lifecycle` status history;
+- portable `metadata` and domain `content` used for canonical hashing;
+- a deterministic 64-bit FNV-1a `content-hash` (`definition-digest`).
+
+The descriptor statuses and transition table cover the RFC-0008 lifecycle:
+`:draft`, `:expanded`, `:validated`, `:compiled`, `:registered`, `:active`,
+`:deprecated`, `:disabled`, `:retired`, plus explicit failure states. Status and
+lifecycle changes are validated by `definition-descriptor-with-status` and do
+not alter the content hash.
+
+`definition-registry` is keyed by `(kind id version)` and stores multiple
+versions per definition. Registering identical content for an existing key is
+idempotent; different content for the same key signals `duplicate-definition`.
+Lookup without an explicit version returns the latest version using
+`compare-versions`; registering new content requires a new version. Existing
+domain registries remain compatibility facades during the refactoring and are
+mapped to shared descriptors through the domain adapters:
+
+| Definition source | Descriptor kind | Schema | Owner |
+| --- | --- | --- | --- |
+| `agent-definition` | `:agent` | `:agent-definition-v1` | `:agent-lifecycle` |
+| `agent-descriptor` | `:agent` | `:agent-descriptor-v1` | `:orchestration` |
+| `tool-definition` | `:tool` | `:tool-definition-v1` | `:tools` |
+| `workflow` | `:workflow` | `:workflow-definition-v1` | `:orchestration` |
+| `workflow-version` | `:workflow` | `:workflow-version-v1` | `:orchestration` |
+| `security-policy` | `:policy` | `:security-policy-v1` | `:security` |
+| `skill` | `:skill` | `:skill-v1` | `:orchestration` |
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -1364,6 +1419,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions, error-policy restarts |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
+| `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
 | `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
@@ -2200,7 +2256,9 @@ Invalid values signal `invalid-tool-call`.
 (`make-tool-registry`, `tool-registry-register`, `tool-registry-find`,
 `tool-registry-remove`, `tool-registry-definitions`, `tool-registry-ids`).
 Registering a duplicate id signals `duplicate-tool`. The registry never
-executes tools.
+executes tools. `tool-definition` also adapts to the shared definition
+descriptor via `ailh-definition-registry:definition-descriptor-of` (kind
+`:tool`, schema `:tool-definition-v1`).
 
 ### Execution context and executor
 

@@ -523,3 +523,16 @@
             (setf (gethash id (%workflow-version-registry-versions registry)) remaining)
             (remhash id (%workflow-version-registry-versions registry))))
       (nreverse removed))))
+
+(defmethod definition-descriptor-of ((workflow-version workflow-version))
+  (let ((metadata (workflow-version-metadata workflow-version)))
+    (make-definition-descriptor
+     :id (workflow-version-id workflow-version)
+     :kind :workflow
+     :version (workflow-version-version workflow-version)
+     :schema :workflow-version-v1
+     :source (or (getf metadata :source) :builtin)
+     :owner :orchestration
+     :status :active
+     :metadata metadata
+     :content (%workflow-version-canonical-data workflow-version))))
