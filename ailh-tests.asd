@@ -136,6 +136,7 @@
     :serial t
     :components ((:file "architecture-tests")
                  (:file "package-graph-tests")
+                 (:file "architecture-metrics-tests")
                  (:file "compliance-tests")
                  (:file "docs-consistency-tests"))))
   :perform (test-op (operation component)

@@ -104,6 +104,20 @@ ailh-kernel
 公共依赖和初始化入口应优先通过包、context、registry、service 或协议暴露；
 不要仅为方便跨模块调用而依赖随意导出的符号或包 nickname。
 
+## 3.1 重构冻结规则（R0–R6）
+
+架构重构按 [重构路线图](refactoring-roadmap.zh.md) 中的 R0–R6 工作流推进。
+在此期间：
+
+- 不得向当前单体目录 `src/control/`、`src/orchestration/`、`src/session/`
+  加入新的领域逻辑；只有迁移任务可以把已有代码移出这些目录。
+- 新代码应放入 [目标所有权矩阵](architecture.zh.md) 与 ADR-0101 描述的
+  目标模块或协议模块。
+- 遗留依赖只能作为架构测试中的显式临时例外，必须包含所有者和移除里程碑；
+  不得在其上构建新功能。
+- 基线保存在 [架构基线指标](architecture-baseline.zh.md)；迁移任务后运行
+  `./scripts/architecture-metrics.sh`，并在任务报告中记录有意的指标变化。
+
 ## 4. 代码组织与命名
 
 Common Lisp 模块一般遵循：

@@ -1,0 +1,158 @@
+# Architecture Baseline Metrics (R0-05)
+
+English | [中文](architecture-baseline.zh.md)
+
+This document stores the R0-05 architecture refactoring baseline. The metrics
+are reproducible with `./scripts/architecture-metrics.sh` and cover package
+export counts, large-file hotspots, and the package dependency/forbidden-edge
+baseline. The baseline is a snapshot for comparing R0–R6 progress; it is not a
+permanent cap.
+
+Related documents:
+
+- [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md)
+- [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
+- [Package Dependency Graph](package-dependencies.md)
+- [Cross-Domain Contract and Duplication Inventory](contract-inventory.md)
+- [Developer Guide](developer-guide.md)
+
+## 1. Reproduce the report
+
+Run from the repository root:
+
+```sh
+./scripts/architecture-metrics.sh
+```
+
+The script scans production `src/` source files and package definitions,
+reads the package dependency graph with
+`./scripts/check-package-dependencies.sh --format sexp`, and prints a
+deterministic report. It does not load external services or require
+credentials. Use an optional project root argument for a copy of the
+repository:
+
+```sh
+./scripts/architecture-metrics.sh /path/to/project-root
+```
+
+## 2. Baseline summary
+
+Captured for R0-05 from the current production tree:
+
+| Metric | Baseline |
+| --- | --- |
+| Production packages | 30 |
+| Package dependency edges | 158 |
+| Package dependency cycles | 0 |
+| Total exported symbols | 5176 |
+| Production Lisp source files | 308 |
+| Production Lisp source lines | 97668 |
+
+## 3. Per-package export counts
+
+Export counts come from the production `src/**/package.lisp` `defpackage`
+`:export` lists and are sorted by descending count, then package name.
+
+| Package | Exports |
+| --- | --- |
+| `ailh-orchestration` | 674 |
+| `ailh-llm` | 420 |
+| `ailh-kernel` | 392 |
+| `ailh-execution-core` | 337 |
+| `ailh-persistence` | 318 |
+| `ailh-agent` | 282 |
+| `ailh-tools` | 249 |
+| `ailh-control` | 216 |
+| `ailh-integrations` | 175 |
+| `ailh-context` | 167 |
+| `ailh-session` | 167 |
+| `ailh-platform` | 165 |
+| `ailh-agent-lifecycle` | 157 |
+| `ailh-services` | 157 |
+| `ailh-llm-providers` | 156 |
+| `ailh-transport` | 149 |
+| `ailh-runtime` | 132 |
+| `ailh-execution-adapters` | 125 |
+| `ailh-security` | 106 |
+| `ailh-cli` | 98 |
+| `ailh-telemetry` | 91 |
+| `ailh-protocols` | 79 |
+| `ailh-config` | 67 |
+| `ailh-management` | 53 |
+| `ailh-attachments` | 50 |
+| `ailh-event-registry` | 43 |
+| `ailh-builtins` | 42 |
+| `ailh-json` | 39 |
+| `ailh-observability` | 38 |
+| `ailh-ir` | 32 |
+
+The largest export surfaces are the primary refactoring targets:
+`ailh-orchestration` (to split into orchestration/workflow/skills and reduce its
+facade), `ailh-llm` (to keep gateway/providers behind protocols), and
+`ailh-kernel` (to keep only the small public kernel API). Export counts should
+be reviewed at every extraction task; this table is the comparison baseline,
+not a requirement to preserve every current export.
+
+## 4. Large-file hotspots
+
+Top 15 production Lisp files by line count at R0-05:
+
+| File | Lines |
+| --- | --- |
+| `src/session/persistence/recovery.lisp` | 999 |
+| `src/execution/execution-core/remote.lisp` | 997 |
+| `src/integrations/mcp-client.lisp` | 962 |
+| `src/orchestration/coordination-strategy.lisp` | 931 |
+| `src/llm/providers/openai-compatible.lisp` | 926 |
+| `src/orchestration/task.lisp` | 925 |
+| `src/foundation/config/schema.lisp` | 915 |
+| `src/control/services/application.lisp` | 896 |
+| `src/orchestration/result-aggregation.lisp` | 880 |
+| `src/agent/loop-steps.lisp` | 877 |
+| `src/orchestration/group.lisp` | 847 |
+| `src/agent/event.lisp` | 846 |
+| `src/llm/providers/deepseek.lisp` | 833 |
+| `src/execution/security/capability.lisp` | 802 |
+| `src/cli/interactive.lisp` | 798 |
+
+The compliance limit is 1000 lines per source file and 600 lines per
+`package.lisp`. The hotspots above are scheduled for responsibility-based
+splits in R2–R6; they must not grow further, and files at the limit should be
+split before adding new responsibilities.
+
+## 5. Forbidden-edge baseline
+
+The package dependency graph has **30 packages, 158 edges, and 0 cycles**. R0-03
+forbidden-dependency rules currently have **0 unlisted violations** and **2
+explicit temporary exceptions**:
+
+| Rule | From | To | Owner | Removal milestone |
+| --- | --- | --- | --- | --- |
+| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R3-03/R3-04 (builtins/execution) | R3 |
+| Core/concrete adapter | `ailh-integrations` | `ailh-llm-providers` | R6-01 (integrations/transport) | R6 |
+
+The complete edge list and exception rationale are in
+[Package Dependency Graph](package-dependencies.md). The architecture tests
+fail on new package cycles, unlisted forbidden edges, stale exceptions, or a new
+production package without a target-layer classification.
+
+## 6. Refactoring freeze rule (R0–R6)
+
+During the R0–R6 refactoring series:
+
+- Do not add new domain logic to the current monolith directories
+  `src/control/`, `src/orchestration/`, or `src/session/`; migration tasks may
+  move existing code out of them.
+- Put new code in the target module or protocol module first, following the
+  [target ownership matrix](architecture.md#target-module-ownership-and-dependency-matrix-r0)
+  and [ADR-0101](architecture-decisions.md#adr-0101-establish-target-module-ownership-and-dependency-direction-for-the-refactoring).
+- Treat existing legacy edges as explicit temporary exceptions only; a new
+  dependency or feature must not rely on an old monolith boundary.
+- Update the relevant bilingual docs, contract inventory, and architecture
+  tests in the same change. Rerun `./scripts/architecture-metrics.sh` after a
+  migration task and record intentional baseline changes in the roadmap/task
+  report.
+
+The rule and its milestone gates are also recorded in the
+[Refactoring Roadmap](refactoring-roadmap.md) and
+[Developer Guide](developer-guide.md).

@@ -127,7 +127,9 @@ ADR-0101。
 可通过 `./scripts/check-package-dependencies.sh` 运行。R0-03 在同一文档中
 记录了能力域/应用、核心/具体适配器、UI/内部状态的禁止依赖规则及显式临时例外
 注册表。R0-04 的跨领域契约所有权、生产者/消费者映射和重复实现登记表位于
-[跨领域契约与重复实现盘点](contract-inventory.zh.md)。
+[跨领域契约与重复实现盘点](contract-inventory.zh.md)。R0-05 的指标基线（各
+package 导出数量、文件热点、package 图与禁止依赖边基线）记录在
+[架构基线指标](architecture-baseline.zh.md)。
 
 ### ASDF system 提取规则
 

@@ -132,7 +132,9 @@ is scheduled to move until the owning milestone gate has passed.
 During R0–R6, new domain logic must not be added to the current monolith
 packages (`src/control`, `src/orchestration`, `src/session`) unless the task is
 a migration task. New code goes into the target module or a protocol module
-first.
+first. The baseline metrics and frozen baseline are recorded in
+[Architecture Baseline Metrics](architecture-baseline.md) and reproduced with
+`./scripts/architecture-metrics.sh`.
 
 ### Recommended order and parallel tracks
 
@@ -168,7 +170,7 @@ visible immediately.
 | R0-02 | Add package dependency graph extraction and cycle guard. Derive package edges from existing `defpackage` relationships and add an architecture test that fails on any package-level dependency cycle. | P0 | M | R0-01 | The check runs offline; reports package edges and cycles; a seeded cycle test proves it fails; current baseline is recorded. | Done |
 | R0-03 | Add forbidden-dependency rules. Enforce capability domains cannot import `control`, `runtime`, `services`, `protocols`, `cli`, or `product`; core layers cannot import concrete adapters; UI cannot reach internal state. Temporary exceptions must be explicit and assigned a removal milestone. | P0 | M | R0-02 | Architecture tests fail on each forbidden edge; allowlist entries include owner and removal milestone; no unlisted violations exist. | Done |
 | R0-04 | Inventory cross-domain contracts and duplication. Document current events, definitions, requests/results, security/approval decisions, configuration schemas, and persistence codecs with owner, producers, consumers, and target protocol. | P0 | M | R0-01 | The inventory is linked from the architecture docs; every duplicated config/policy/event path has a target owner and migration task ID. | Done |
-| R0-05 | Capture baseline metrics and add the refactoring freeze rule. Record per-package export counts, large-file hotspots, and forbidden-edge baseline; document the rule that new domain logic does not enter old monoliths during R0–R6. | P1 | S | R0-02 | A reproducible metrics report exists; baseline is stored; the freeze rule is documented in the developer guide and roadmap. | Planned |
+| R0-05 | Capture baseline metrics and add the refactoring freeze rule. Record per-package export counts, large-file hotspots, and forbidden-edge baseline; document the rule that new domain logic does not enter old monoliths during R0–R6. | P1 | S | R0-02 | A reproducible metrics report exists; baseline is stored; the freeze rule is documented in the developer guide and roadmap. | Done |
 
 Exit gate R0:
 

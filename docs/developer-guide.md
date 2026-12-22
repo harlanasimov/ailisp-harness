@@ -62,7 +62,27 @@ The dependencies of specific modules may be narrower, and the corresponding `.as
 - No new reverse dependencies or ASDF circular dependencies are added;
 - Dependencies should be injected explicitly by context and hidden mutable global state should not be used as an inter-module contract;
 - Capability modules should generally be able to be loaded and tested in a stand-alone ASDF system.Public dependencies and initialization entries should be exposed first through packages, context, registry, services or protocols;
-Don't rely on arbitrary exported symbols or package nicknames just to facilitate cross-module calling.## 4. Code organization and namingCommon Lisp modules generally follow:- An explicit package corresponds to a module;
+Don't rely on arbitrary exported symbols or package nicknames just to facilitate cross-module calling.
+
+## 3.1 Refactoring freeze rule (R0–R6)
+
+The architecture refactoring runs as the R0–R6 workstream in the
+[Refactoring Roadmap](refactoring-roadmap.md). During this series:
+
+- New domain logic must not be added to the current monolith directories
+  `src/control/`, `src/orchestration/`, or `src/session/`; only migration tasks
+  may move existing code out of them.
+- New code belongs in the target module or protocol module described in the
+  [target ownership matrix](architecture.md) and ADR-0101.
+- Legacy dependencies are allowed only as explicit temporary exceptions in the
+  architecture tests, with an owner and removal milestone. Do not build new
+  features on them.
+- Keep the reproducible baseline in
+  [Architecture Baseline Metrics](architecture-baseline.md); run
+  `./scripts/architecture-metrics.sh` after a migration task and record
+  intentional metric changes in the task report.
+
+## 4. Code organization and namingCommon Lisp modules generally follow:- An explicit package corresponds to a module;
 - Use `defpackage` and `#:...` to manage internal symbols that are not exported;
 - Only export stable public APIs;
 - Use qualified symbols for cross-module calls;

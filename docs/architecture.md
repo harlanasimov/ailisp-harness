@@ -137,7 +137,10 @@ capability/application, core/concrete-adapter, and UI/internal-state edges with
 the explicit temporary exception registry in the same document. The R0-04
 cross-domain contract ownership, producer/consumer map, and duplication
 register are in
-[Cross-Domain Contract and Duplication Inventory](contract-inventory.md).
+[Cross-Domain Contract and Duplication Inventory](contract-inventory.md). The
+R0-05 metrics baseline (per-package exports, file hotspots, package graph and
+forbidden-edge baseline) is recorded in
+[Architecture Baseline Metrics](architecture-baseline.md).
 
 ### ASDF system extraction rule
 
