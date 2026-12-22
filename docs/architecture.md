@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M25.1) and the
+This document describes the current architecture of Lisp Harness (M25.2) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M25.1)
+## Current scope (M25.2)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -507,6 +507,24 @@ changing the kernel or default runtime/TUI paths:
 - SDK JSON-RPC stdio endpoint (`initialize`, `ping`, `shutdown`, `control/call`,
   direct control-method dispatch) and CLI `serve [control|acp|sdk]`.
 
+M25.2 added bounded multimodal attachments without changing the kernel or
+bypassing the tool/security pipeline:
+
+- new `lisp-harness/attachments` system (`src/attachments/`) with base64/digest
+  helpers, PNG/JPEG/GIF/WebP media sniffing, immutable `<attachment>` records,
+  a bounded memory-/file-backed `<attachment-store>`, and image/file block
+  adapters embedding bounded base64 `:data`;
+- LLM user messages accept ordered text/image/file content blocks; session
+  serialization, recorded/fake providers, and request digests preserve inline
+  attachment data;
+- DeepSeek user payloads encode text/image/document blocks (`source` base64 or
+  URL) and OpenAI-compatible user payloads encode `text`/`image_url`/`file`
+  parts (data URIs or textual file fallback);
+- runtime/profile attachment bounds and store injection (`runtime-attachment-store`),
+  effective-config/schema/diagnostics reporting, built-in guarded `read_image`,
+  CLI `--image`/`--file` ingestion with `attachment.ingested` events, and
+  control `:agent/prompt :content-blocks` support.
+
 ## Layered view
 
 ```text
@@ -526,9 +544,10 @@ changing the kernel or default runtime/TUI paths:
   │  profile v2 · runtime-config · agent factory │
   │  prompt/instructions · token/compaction/spill│
   │  tool registry/executor · MCP/LSP managers   │
+  │  bounded attachment store (M25.2)            │
   ├─────────────────────────────────────────────┤
   │ Built-in tool catalog (M20)                 │
-  │  fs · bash · web · ask/artifact · policy    │
+  │  fs · image · bash · web · ask/artifact     │
   ├─────────────────────────────────────────────┤
   │ Observability & distribution (M18)          │
   │  OTLP/HTTP JSON log exporter · version info │
@@ -599,7 +618,8 @@ plugins), never inside the kernel.
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
 | `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, live agent/tool event bridge, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, legacy inspection |
 | `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log exporter, payload batching, export conditions |
-| `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, effective config and diagnostics |
+| `lisp-harness/attachments` | `src/attachments/` | Base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable attachments, bounded memory/file-backed store, image/file content-block adapters |
+| `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, attachment store/config wiring, effective config and diagnostics |
 | `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export commands, streaming one-shot/interactive runs, terminal approval/question prompts, slash commands, TUI facade, stdio serve, exit codes |
 | `lisp-harness/protocols` | `src/protocols/` | JSON-RPC 2.0 codec/minimal client, control adapter, ACP stdio server, SDK JSON-RPC stdio endpoint |
 | `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP Content-Length client/manager, guarded navigation tools, schema/URI/process helpers |
@@ -3143,6 +3163,64 @@ ACP-managed MCP servers, no interactive question mapping); `cwd` is recorded but
 runtime workspace remains profile-defined; SDK exposes the control protocol over
 local stdio without HTTP/TLS or per-call external authorization.
 
+## Multimodal attachments (M25.2)
+
+Multimodal support is an additive layer over the existing LLM model, runtime,
+provider, CLI, and built-in tool pipeline:
+
+- **Attachment subsystem:** `lisp-harness/attachments` (`src/attachments/`)
+  provides base64 encode/decode, an FNV-1a 64-bit hex digest, media sniffing for
+  PNG/JPEG/GIF/WebP only, and `<attachment>` metadata (`id`, `kind`, `media-type`,
+  `name`, `size`, `digest`, `bytes`, safe `metadata`) with `attachment://id`
+  locators. `<attachment-store>` is memory-backed by default or file-backed with
+  a directory (`.bytes`/`.meta` safe S-expression files, loaded best-effort on
+  creation). Default bounds are 8 attachments, 2 MiB per image, 1 MiB per file,
+  and 4 MiB total; bytes are deduplicated by digest-derived id and validated for
+  kind/media/limits/count/total. `attachment->image-block`/`file-block` embed
+  base64 `:data` unless `:include-data nil`.
+- **Content model:** `<image-block>`/`<file-block>` gained an optional non-empty
+  base64 `data` slot; user messages accept ordered text/image/file blocks;
+  system/developer/tool messages still reject blocks. Session snapshot encoding,
+  recorded/fake providers, and request digests preserve `:data` when present
+  (omitted when NIL to keep existing fixtures/digests stable). The embedded
+  base64 payload is bounded by the attachment store limits but is duplicated in
+  session logs/blocks and inflates wire/session size by roughly 4/3.
+- **Provider payloads:** the DeepSeek adapter encodes user content blocks as
+  `text`/`image`/`document` JSON entries using base64 `source` when inline data
+  exists, otherwise URL `source`; existing assistant block encoding is shared
+  unchanged. The OpenAI-compatible adapter encodes user content as `text`,
+  `image_url` (data URI or URI), and `file` parts (data URI when inline data
+  exists, otherwise a textual `[file attachment: ...]` placeholder). Text
+  without blocks remains a plain string for backward compatibility. ACP prompt
+  content remains text-only.
+- **Runtime/config/built-in:** profile/runtime keys `:attachment-directory`,
+  `:attachment-max-files`, `:attachment-max-image-bytes`,
+  `:attachment-max-file-bytes`, and `:attachment-max-total-bytes` configure the
+  runtime store; `make-runtime` accepts an injected `:attachment-store`, passes
+  the shared store to `register-builtin-tools`, exposes
+  `runtime-attachment-store`, and surfaces `:attachments` in effective config and
+  diagnostics. `read_image` is a low-risk, read-root, no-approval built-in that
+  resolves a workspace-contained file through the standard executor permission/
+  audit pipeline, validates an image via the store, and returns JSON descriptor
+  metadata/locator (not a model-visible image block or OCR).
+- **CLI/control:** `--image FILE`/`--file FILE` (repeatable) on `run`/`chat`
+  resolve workspace-contained paths, ingest into the runtime store, emit
+  `attachment.ingested` events with kind/media-type/attachment-id/locator, and
+  pass image/file blocks with the prompt text; `--attach` retains bounded UTF-8
+  text semantics. Chat media options apply to the next prompt and clear after
+  submission. Control `:agent/prompt` accepts optional `:content-blocks` safe
+  wire plists (`:type :text|:image|:file` plus type-specific fields and optional
+  base64 `:data`); `control-host-start-agent-prompt`/`control-host-prompt`
+  accept block objects and allow an empty prompt when blocks are present.
+  Inline data over the control wire remains subject to its bounded string limit.
+
+Known M25.2 limits: attachments are bounded local payloads (no arbitrary media
+transcoding, OCR/vision analysis, SVG, or eviction beyond clear); `read_image`
+returns metadata/locator only; `--image`/`--file` chat options are one-shot for
+the next prompt with no mid-chat attachment command; ACP prompts stay text-only;
+OpenAI-compatible files without data degrade to text placeholders; control wire
+inline data is size-limited.
+
 ## Emacs-native interface (M7)
 
 The `lisp-harness/control` system provides a read-only control plane and
@@ -3570,6 +3648,17 @@ for provider errors).
   MCP servers/config, no image/resource-link blocks, no question mapping, `cwd`
   does not override profile workspace), SDK has no HTTP/TLS or external auth,
   and the optional Web Remote API is not implemented.
+- M25.2 attachments are bounded local base64/file payloads: default store limits
+  (8 files, 2 MiB/image, 1 MiB/file, 4 MiB total) are configurable, images are
+  sniffed as PNG/JPEG/GIF/WebP only, payload bytes are embedded as base64
+  `:data` in content blocks/session snapshots (4/3 inflation plus store
+  duplication), and there is no eviction except `attachment-store-clear`.
+  `read_image` validates/stores and returns metadata/locator rather than a
+  model-visible image block or OCR; CLI `--image`/`--file` applies to `run` or
+  the next `chat` prompt (`--attach` stays UTF-8 text); ACP prompts remain
+  text-only; OpenAI-compatible file blocks without data become text placeholders;
+  control `:agent/prompt :content-blocks` inline data is limited by the control
+  wire string bound.
 - M24 profile/plugin surfaces are additive: plugin management is local
   copy/manifest based (no package manager/marketplace/signature checks or
   watched reload), ASDF/factory checks depend on the current image, reload
@@ -3585,10 +3674,10 @@ for provider errors).
   the active agent/profile); orchestration tool completions emit bounded
   `:orchestration.updated` snapshots rather than incremental deltas.
 - M22 headless NDJSON covers run events and errors only (no interactive
-  reverse channel); attachments are UTF-8 text bounded to 4 files/64 KiB each/
-  128 KiB total with workspace-root containment, not binary/image/markdown
-  embeddings; `--compact` applies to `run`/`chat` before the first prompt, not
-  to `context`. Session metadata update cannot run while a live agent holds the
+  reverse channel); `--attach`/`@path` attachments are UTF-8 text bounded to 4
+  files/64 KiB each/128 KiB total with workspace-root containment (multimodal
+  `--image`/`--file` blocks arrive in M25.2; no markdown embeddings); `--compact`
+  applies to `run`/`chat` before the first prompt, not to `context`. Session metadata update cannot run while a live agent holds the
   session write handle. Reasoning effort is supported only by the
   OpenAI-compatible adapter.
 - M19/M20/M21 default runtime assembly shares one tool registry/executor,

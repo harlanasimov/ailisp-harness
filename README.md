@@ -33,7 +33,7 @@ around an LLM API.
 **M22 — Headless automation, session lifecycle UX, and context visibility (complete)**
 **M23 — Orchestration productization: skills, planning, tasks, jobs, subagents, workflows (complete)**
 **M24 — Plugin/profile management, bundles/patches, and distribution UX (complete)**
-**M25 — External protocols, attachments, and advanced execution (in progress; M25.1 complete)**
+**M25 — External protocols, attachments, and advanced execution (in progress; M25.1 and M25.2 complete)**
 
 M1 delivers:
 
@@ -592,7 +592,9 @@ M22 delivers:
   inline `@path` ingestion (max 4 files, 64 KiB each, 128 KiB total, UTF-8,
   NUL/binary rejection, canonical workspace/additional-root containment),
   annotated prompt blocks, `attachment.ingested` events, and deterministic
-  `@` file completion in the TUI/helper; binary/image attachments remain M25.
+  `@` file completion in the TUI/helper; binary/image attachments remain
+  M25.2 (`--image`/`--file` with the bounded multimodal store; `--attach`
+  itself stays UTF-8 text only).
 - New FiveAM suite `:lisp-harness.cli.m22` (133 checks) covering NDJSON
   streaming/stdin/errors, session id resume/replay, fork/export/update/picker,
   context/model visibility, reasoning-effort/config validation, control
@@ -713,6 +715,52 @@ M25.1 delivers external protocol adapters over the existing M16 control host:
   mapping/client, SDK endpoint and `serve sdk` CLI smoke, ACP initialize/session/
   prompt streaming/load replay/errors, cancellation, approval bridge, and
   `serve acp` CLI smoke.
+
+M25.2 delivers multimodal attachments and bounded local attachment storage:
+
+- New `lisp-harness/attachments` system (`src/attachments/`): base64
+  encode/decode, deterministic FNV-1a digest, PNG/JPEG/GIF/WebP media sniffing,
+  immutable `<attachment>` records with `attachment://id` locators, and a
+  bounded memory- or file-backed `<attachment-store>` (defaults: 8 files,
+  2 MiB/image, 1 MiB/file, 4 MiB total; deduplication, per-kind/total/count
+  checks, persisted `.bytes`/`.meta` files). `attachment->image-block` and
+  `attachment->file-block` produce base64 `:data` payloads by default.
+- LLM model/content blocks: user messages accept ordered text/image/file content
+  blocks; `<image-block>`/`<file-block>` carry optional bounded base64 `:data`;
+  session snapshots, recorded/fake providers preserve data and request digests
+  include it when present. System/developer/tool messages still reject blocks.
+- Provider payload conversion: DeepSeek user messages encode text/image/document
+  content arrays with base64 `source` (or URL when no inline data); existing
+  assistant encoding is unchanged. OpenAI-compatible user messages encode
+  `text`, `image_url` (data URI or URI), and `file` parts (data URI when
+  inline, otherwise a textual file placeholder).
+- Runtime/profile config: `:attachment-directory`, `:attachment-max-files`,
+  `:attachment-max-image-bytes`, `:attachment-max-file-bytes`, and
+  `:attachment-max-total-bytes`; runtime accepts an injected
+  `:attachment-store`, exposes `runtime-attachment-store`, passes the shared
+  store to built-in tools, and reports `:attachments` in effective config and
+  diagnostics.
+- Built-in `read_image` tool (`src/builtins/image.lisp`): low-risk read-root
+  permission (no approval), workspace containment/symlink protection, image
+  validation, bounded ingestion into the runtime attachment store, and JSON
+  descriptor metadata (`attachment_id`, `locator`, `kind`, `media_type`,
+  `size`, `digest`, `alt_text`). It executes through the standard built-in
+  permission/audit pipeline and returns metadata, not a model-visible image
+  block.
+- CLI `run`/`chat` `--image FILE` and `--file FILE` (repeatable): ingest bounded
+  workspace-contained attachments through the runtime store, emit
+  `attachment.ingested` events with kind/media-type/attachment-id/locator, and
+  send user image/file content blocks with prompt text. Existing `--attach`
+  UTF-8 text semantics are preserved; chat media applies to the next prompt and
+  clears after submission.
+- Control host `:agent/prompt` accepts optional `:content-blocks` wire plists
+  (`:type :text|:image|:file`) and `control-host-start-agent-prompt`/
+  `control-host-prompt` accept `:content-blocks` block objects; empty prompt
+  strings are allowed when blocks are present.
+- New FiveAM suite `:lisp-harness.multimodal.m25` (164 checks) covers
+  base64/media sniffing, store dedup/bounds/persistence, block/model/session
+  roundtrips, DeepSeek/OpenAI payloads, CLI `--image`/`--file` (run and chat),
+  control content blocks, and guarded `read_image` behavior.
 
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
@@ -1206,6 +1254,12 @@ lisp-harness/
 │   │   ├── package.lisp            # Public observability exports
 │   │   ├── conditions.lisp         # OTLP configuration/export conditions
 │   │   └── otlp.lisp               # OTLP/HTTP JSON log payload, batching, export
+│   ├── attachments/
+│   │   ├── package.lisp            # Public attachment/bounds/store exports
+│   │   ├── conditions.lisp         # Attachment validation/limit/not-found conditions
+│   │   ├── base64.lisp             # Base64 encode/decode and deterministic digest
+│   │   ├── media.lisp              # PNG/JPEG/GIF/WebP image sniffing and media types
+│   │   └── store.lisp              # <attachment>, bounded store, block adapters
 │   ├── runtime/
 │   │   ├── package.lisp            # Public runtime/config/agent-factory exports
 │   │   ├── conditions.lisp         # Runtime configuration error conditions
@@ -1215,7 +1269,7 @@ lisp-harness/
 │   │   ├── package.lisp            # Public CLI/profile API exports
 │   │   ├── profile.lisp            # Safe headless profile loader and validation
 │   │   ├── json.lisp               # Versioned NDJSON event and JSON conversion helpers
-│   │   ├── attachments.lisp        # Bounded @file/--attach ingestion and @ completion
+│   │   ├── attachments.lisp        # Bounded text @file/--attach plus multimodal --image/--file ingestion
 │   │   ├── interactive.lisp        # Streaming/NDJSON renderers, TUI facade, approvals, event loop
 │   │   ├── commands.lisp           # Default slash commands wired to CLI state
 │   │   └── cli.lisp                # CLI parser/commands/exit codes and cli-main
@@ -1298,7 +1352,7 @@ lisp-harness/
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
     ├── json-events.md            # Headless NDJSON event schema, errors, exit codes
-    ├── release-notes.md          # 0.1.0/M18-M25.1 highlights, build/package, runtime dependencies
+    ├── release-notes.md          # 0.1.0/M18-M25.2 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1678,6 +1732,21 @@ lisp-harness/
   no Web Remote API/websocket/SSE/HTTP remote adapter is implemented yet.
   SDK JSON-RPC exposes the control protocol over local stdio; it does not
   implement HTTP/TLS or authorization beyond the adapter-managed host token.
+- M25.2 multimodal attachments are bounded local base64/file payloads, not a
+  rich media pipeline: default store bounds are 8 files, 2 MiB per image, 1 MiB
+  per file, 4 MiB total (configurable); supported images are PNG/JPEG/GIF/WebP
+  (no SVG), stored attachment payloads are also embedded as bounded base64
+  `:data` in content blocks/session logs (roughly 4/3 size inflation and
+  payload duplication with file-backed stores), and there is no eviction beyond
+  `attachment-store-clear`. `read_image` authorizes/validates/stores an image
+  and returns JSON metadata/locator; it does not return a model-visible image
+  block or perform OCR/vision analysis. The CLI attaches `--image`/`--file`
+  blocks to user messages (`run`, or the next `chat` prompt), `--attach` remains
+  UTF-8 text only (4 files/64 KiB each/128 KiB total), and ACP prompts remain
+  text-only. Control `:agent/prompt :content-blocks` is subject to the control
+  wire's bounded string limit for inline base64 data; in-process CLI paths are
+  not. OpenAI-compatible file blocks without inline data fall back to a textual
+  placeholder.
 - M24 plugin management is local and copy-based: `plugin add` copies a local
   directory containing `plugin.sexp` into the store (or writes a manifest for
   an existing ASDF system); there is no package manager/version solver,
@@ -1694,9 +1763,10 @@ lisp-harness/
   sections; there is no daemon/watch mode or config migration command yet.
 - M22 headless NDJSON is line-oriented stdout output (streaming chunks only
   when streaming is enabled; `--json` is not a full bidirectional protocol);
-  attachments are bounded UTF-8 text only (no images/binary/PDF, no markdown
-  file reference parsing beyond whitespace `@path` tokens), and `--attach`
-  paths resolve relative to the workspace directory (absolute paths and
+  `--attach`/`@path` attachments are bounded UTF-8 text only (multimodal
+  `--image`/`--file` blocks are provided separately by M25.2; no PDF extraction
+  or markdown file-reference parsing beyond whitespace `@path` tokens), and
+  attachment paths resolve relative to the workspace directory (absolute paths and
   workspace/additional-root containment are enforced). Session metadata
   updates require the session not be held by a live agent write handle, and
   context/model diagnostics are read-only snapshots. Reasoning effort is sent

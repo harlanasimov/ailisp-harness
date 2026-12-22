@@ -77,8 +77,8 @@ Usage:
   lisp-harness [--profile FILE] reload [all|skills|mcp|lsp]
   lisp-harness [--profile FILE] diagnostics [report]
   lisp-harness errors
-  lisp-harness [--profile FILE] run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--stream|--no-stream] PROMPT...|-
-  lisp-harness [--profile FILE] chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--tui|--plain] [--stream|--no-stream]
+  lisp-harness [--profile FILE] run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
+  lisp-harness [--profile FILE] chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
   lisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--header K=V] [--max-records N]
 
 Options:
@@ -101,6 +101,8 @@ Options:
   --json               Emit versioned NDJSON run events (schema lisp-harness.run.event v1).
   --compact            Compact the session context before the first prompt.
   --attach FILE        Repeatable bounded text file attachment (max 4 files, 64 KiB each, 128 KiB total).
+  --image FILE         Repeatable bounded image attachment (PNG/JPEG/GIF/WebP).
+  --file FILE          Repeatable bounded binary/file attachment.
   --metadata KEY=VALUE Repeatable session metadata filter/value.
   --limit N            Bound query/follow results.
   --after N            Event cursor for follow.
@@ -215,7 +217,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                 "--id" "--provider-id" "--model" "--system-prompt"
                                 "--max-turns" "--request-id" "--endpoint"
                                 "--header" "--max-records" "--permission-mode"
-                                "--approval-policy" "--add-dir" "--attach"
+                                "--approval-policy" "--add-dir" "--attach" "--image" "--file"
                                 "--title" "--format" "--cut-sequence" "--output"
                                 "--input" "--run-id" "--patch" "--composition"
                                 "--plugin-dir" "--id" "--system" "--factory"
@@ -259,6 +261,16 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                          (%usage-error "--attach requires a non-empty file path."))
                        (setf (getf options :attach)
                              (append (getf options :attach) (list value))))
+                      ((string= arg "--image")
+                       (when (zerop (length value))
+                         (%usage-error "--image requires a non-empty file path."))
+                       (setf (getf options :image)
+                             (append (getf options :image) (list value))))
+                      ((string= arg "--file")
+                       (when (zerop (length value))
+                         (%usage-error "--file requires a non-empty file path."))
+                       (setf (getf options :file)
+                             (append (getf options :file) (list value))))
                       ((string= arg "--session-id")
                        (setf (getf options :session) value))
                       ((string= arg "--cut-sequence")
@@ -565,7 +577,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
     (control-host-compact-agent host agent-id :reason reason)
     (%cli-render-pending-events host renderer before)))
 
-(defun %run-prompt (profile host session-id prompt &key attachments)
+(defun %run-prompt (profile host session-id prompt &key attachments content-blocks)
   (let ((provider-id (or (%symbol-from-option (getf *cli-options* :provider-id))
                          (headless-profile-provider-id profile)))
         (model (or (getf *cli-options* :model)
@@ -607,7 +619,8 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
               (let ((summary
                       (run-cli-agent-prompt host agent-id prompt renderer
                                             :max-turns max-turns
-                                            :cancel-state cancel-state)))
+                                            :cancel-state cancel-state
+                                            :content-blocks content-blocks)))
                 (case (getf summary :status)
                   (:completed
                    (let ((final-message (or (getf summary :final-message) "")))
@@ -696,12 +709,13 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
             (otherwise :continue))))))
 
 (defun %handle-chat-prompt (host agent-id renderer trimmed
-                            max-turns cancel-state)
+                            max-turns cancel-state &key content-blocks)
   (when (typep renderer '<cli-tui>)
     (cli-ui-write-line renderer (format nil "> ~A" trimmed) :kind :user))
   (let ((summary (run-cli-agent-prompt host agent-id trimmed renderer
                                        :max-turns max-turns
-                                       :cancel-state cancel-state)))
+                                       :cancel-state cancel-state
+                                       :content-blocks content-blocks)))
     (case (getf summary :status)
       (:completed
        (cli-ui-present-final renderer (or (getf summary :final-message) "")))
@@ -794,7 +808,9 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                  :provider-id provider-id :model model
                  :permission-mode (getf *cli-options* :permission-mode)
                  :approval-policy (getf *cli-options* :approval-policy)
-                 :attachments (getf *cli-options* :attach)))
+                 :attachments (getf *cli-options* :attach)
+                 :images (getf *cli-options* :image)
+                 :files (getf *cli-options* :file)))
     (install-cli-human-commands host state)
     (%create-chat-agent host agent-id provider-id model effective-session-id
                         system-prompt max-turns streaming-p
@@ -849,17 +865,29 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                        (return-from chat-loop nil)))
                     (t
                      (handler-case
-                         (let ((config (runtime-config (headless-profile-runtime profile))))
+                         (let* ((runtime (headless-profile-runtime profile))
+                                (config (runtime-config runtime)))
                            (multiple-value-bind (annotated attachments)
                                (cli-ingest-attachments
                                 trimmed
                                 (cli-command-state-attachments state)
                                 config)
-                             (setf (cli-command-state-attachments state) nil)
-                             (when attachments
-                               (%cli-emit-attachment-events host renderer attachments))
-                             (%handle-chat-prompt host agent-id renderer
-                                                  annotated max-turns cancel-state)))
+                             (multiple-value-bind (content-blocks media-records)
+                                 (cli-ingest-media-attachments
+                                  (runtime-attachment-store runtime)
+                                  (cli-command-state-images state)
+                                  (cli-command-state-files state)
+                                  config)
+                               (setf (cli-command-state-attachments state) nil
+                                     (cli-command-state-images state) nil
+                                     (cli-command-state-files state) nil)
+                               (when (or attachments media-records)
+                                 (%cli-emit-attachment-events
+                                  host renderer
+                                  (append attachments media-records)))
+                               (%handle-chat-prompt host agent-id renderer
+                                                    annotated max-turns cancel-state
+                                                    :content-blocks content-blocks))))
                        (invalid-cli-arguments (condition)
                          (cli-ui-write-line
                           renderer
@@ -1340,10 +1368,17 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
            (config (runtime-config runtime)))
       (multiple-value-bind (prompt attachments)
           (cli-ingest-attachments prompt-text (getf *cli-options* :attach) config)
-        (let* ((host (%cli-host profile))
-               (session-id (getf *cli-options* :session)))
-          (%run-prompt profile host session-id prompt
-                       :attachments attachments)))))
+        (multiple-value-bind (content-blocks media-records)
+            (cli-ingest-media-attachments
+             (runtime-attachment-store runtime)
+             (getf *cli-options* :image)
+             (getf *cli-options* :file)
+             config)
+          (let* ((host (%cli-host profile))
+                 (session-id (getf *cli-options* :session)))
+            (%run-prompt profile host session-id prompt
+                         :attachments (append attachments media-records)
+                         :content-blocks content-blocks))))))
   nil)
 
 (defun %handle-context (profile positional)

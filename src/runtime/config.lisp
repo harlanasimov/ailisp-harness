@@ -10,6 +10,8 @@
     :subagent-session-directory
     :enabled-tools :disabled-tools :web
     :bundles :disabled-bundles
+    :attachment-directory :attachment-max-files :attachment-max-image-bytes
+    :attachment-max-file-bytes :attachment-max-total-bytes
     :instruction-files :instruction-max-file-bytes :instruction-max-total-bytes
     :context)
   "Profile keys consumed by the default runtime assembly.")
@@ -359,6 +361,20 @@
             :reader runtime-config-bundles)
    (disabled-bundles :initarg :disabled-bundles :initform nil
                      :reader runtime-config-disabled-bundles)
+   (attachment-directory :initarg :attachment-directory :initform nil
+                         :reader runtime-config-attachment-directory)
+   (attachment-max-files :initarg :attachment-max-files
+                         :initform +attachment-max-files+
+                         :reader runtime-config-attachment-max-files)
+   (attachment-max-image-bytes :initarg :attachment-max-image-bytes
+                               :initform +attachment-max-image-bytes+
+                               :reader runtime-config-attachment-max-image-bytes)
+   (attachment-max-file-bytes :initarg :attachment-max-file-bytes
+                              :initform +attachment-max-file-bytes+
+                              :reader runtime-config-attachment-max-file-bytes)
+   (attachment-max-total-bytes :initarg :attachment-max-total-bytes
+                               :initform +attachment-max-total-bytes+
+                               :reader runtime-config-attachment-max-total-bytes)
    (skill-directories :initarg :skill-directories :initform nil
                       :reader runtime-config-skill-directories)
    (workflow-directories :initarg :workflow-directories :initform nil
@@ -434,6 +450,11 @@
                                  (lsp-servers '())
                                  (bundles nil bundles-supplied-p)
                                  (disabled-bundles '())
+                                 attachment-directory
+                                 (attachment-max-files +attachment-max-files+)
+                                 (attachment-max-image-bytes +attachment-max-image-bytes+)
+                                 (attachment-max-file-bytes +attachment-max-file-bytes+)
+                                 (attachment-max-total-bytes +attachment-max-total-bytes+)
                                  (skill-directories '())
                                  (workflow-directories '())
                                  (subagent-max-active 4)
@@ -496,6 +517,21 @@
             ":BUNDLES"))
          (normalized-disabled-bundles
            (%runtime-normalize-bundle-list disabled-bundles ":DISABLED-BUNDLES"))
+         (attachment-directory
+           (when attachment-directory
+             (%runtime-resolve-pathname attachment-directory base :directory t)))
+         (attachment-max-files
+           (%runtime-integer-option attachment-max-files
+                                    "Attachment max files" :minimum 1))
+         (attachment-max-image-bytes
+           (%runtime-integer-option attachment-max-image-bytes
+                                    "Attachment max image bytes" :minimum 1))
+         (attachment-max-file-bytes
+           (%runtime-integer-option attachment-max-file-bytes
+                                    "Attachment max file bytes" :minimum 1))
+         (attachment-max-total-bytes
+           (%runtime-integer-option attachment-max-total-bytes
+                                    "Attachment max total bytes" :minimum 1))
          (skill-dirs (%runtime-normalize-directory-list
                       skill-directories base ":SKILL-DIRECTORIES"))
          (workflow-dirs (%runtime-normalize-directory-list
@@ -571,6 +607,11 @@
                    :lsp-servers lsp-configs
                    :bundles normalized-bundles
                    :disabled-bundles normalized-disabled-bundles
+                   :attachment-directory attachment-directory
+                   :attachment-max-files attachment-max-files
+                   :attachment-max-image-bytes attachment-max-image-bytes
+                   :attachment-max-file-bytes attachment-max-file-bytes
+                   :attachment-max-total-bytes attachment-max-total-bytes
                    :skill-directories skill-dirs
                    :workflow-directories workflow-dirs
                    :subagent-max-active subagent-max-active
@@ -657,6 +698,11 @@
         (setf args (append args (list :bundles (getf plist :bundles)))))
       (when (%runtime-plist-key-p plist :disabled-bundles)
         (setf args (append args (list :disabled-bundles (getf plist :disabled-bundles)))))
+      (dolist (key '(:attachment-directory :attachment-max-files
+                     :attachment-max-image-bytes :attachment-max-file-bytes
+                     :attachment-max-total-bytes))
+        (when (%runtime-plist-key-p plist key)
+          (setf args (append args (list key (getf plist key))))))
       (apply #'make-runtime-config (append args context-args))))
 
 (defun runtime-config-with-permission-overrides (config &key
@@ -695,6 +741,11 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
            :lsp-servers (copy-list (runtime-config-lsp-servers config))
            :bundles (copy-list (runtime-config-bundles config))
            :disabled-bundles (copy-list (runtime-config-disabled-bundles config))
+           :attachment-directory (runtime-config-attachment-directory config)
+           :attachment-max-files (runtime-config-attachment-max-files config)
+           :attachment-max-image-bytes (runtime-config-attachment-max-image-bytes config)
+           :attachment-max-file-bytes (runtime-config-attachment-max-file-bytes config)
+           :attachment-max-total-bytes (runtime-config-attachment-max-total-bytes config)
            :skill-directories (copy-list (runtime-config-skill-directories config))
            :workflow-directories (copy-list (runtime-config-workflow-directories config))
            :subagent-max-active (runtime-config-subagent-max-active config)
@@ -762,6 +813,13 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
                                       (namestring (runtime-config-artifact-directory config))))
    :bundles (copy-list (runtime-config-bundles config))
    :disabled-bundles (copy-list (runtime-config-disabled-bundles config))
+   :attachments
+   (list :directory (and (runtime-config-attachment-directory config)
+                         (namestring (runtime-config-attachment-directory config)))
+         :max-files (runtime-config-attachment-max-files config)
+         :max-image-bytes (runtime-config-attachment-max-image-bytes config)
+         :max-file-bytes (runtime-config-attachment-max-file-bytes config)
+         :max-total-bytes (runtime-config-attachment-max-total-bytes config))
    :mcp-servers
    (mapcar (lambda (server)
              (list :id (mcp-server-config-id server)
@@ -833,6 +891,20 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
           :description "Enabled pluggable runtime capability bundles.")
     (list :key :disabled-bundles :type "list of bundle names"
           :description "Default bundles disabled for this runtime.")
+    (list :key :attachment-directory :type "directory path or NIL" :default nil
+          :description "File-backed local attachment store directory; NIL stores in memory.")
+    (list :key :attachment-max-files :type "positive integer"
+          :default +attachment-max-files+
+          :description "Maximum number of multimodal attachments retained by the store.")
+    (list :key :attachment-max-image-bytes :type "positive integer"
+          :default +attachment-max-image-bytes+
+          :description "Per-image attachment byte bound.")
+    (list :key :attachment-max-file-bytes :type "positive integer"
+          :default +attachment-max-file-bytes+
+          :description "Per-file attachment byte bound.")
+    (list :key :attachment-max-total-bytes :type "positive integer"
+          :default +attachment-max-total-bytes+
+          :description "Total attachment store byte bound.")
     (list :key :skill-directories :type "list of directory paths"
           :description "Directories containing skill.sexp descriptors.")
     (list :key :workflow-directories :type "list of directory paths"

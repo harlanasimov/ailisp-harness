@@ -66,6 +66,13 @@ found, `4` profile/config error.
   total). Each ingested file emits an `attachment.ingested` event and is
   appended to the model prompt as an annotated text block. Binary/NUL/invalid
   UTF-8/oversized/outside-root files are rejected.
+- Repeatable `--image FILE`/`--file FILE` ingest M25.2 bounded multimodal
+  attachments (PNG/JPEG/GIF/WebP for images; default 8 files, 2 MiB/image,
+  1 MiB/file, 4 MiB total) from workspace/additional roots into the runtime
+  attachment store and attach image/file user content blocks. Their
+  `attachment.ingested` events include `data.kind`, `data.media_type`,
+  `data.attachment_id`, and `data.locator` in addition to name/path/bytes/
+  source; duplicate paths/content are deduplicated.
 - `--compact` compacts the context before the first prompt and emits
   `agent.compacted`.
 

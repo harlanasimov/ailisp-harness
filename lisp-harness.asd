@@ -69,6 +69,18 @@
                (:file "recorded")))
 
 
+(asdf:defsystem "lisp-harness/attachments"
+  :description "Bounded local multimodal attachment storage, base64/media helpers, and content-block adapters."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/llm")
+  :pathname "src/attachments"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "base64")
+               (:file "media")
+               (:file "store")))
+
 (asdf:defsystem "lisp-harness/providers"
   :description "Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE providers, credential-reference resolution, and provider configuration."
   :version "0.1.0"
@@ -217,7 +229,7 @@
   :description "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded tool pipeline."
   :version "0.1.0"
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/context"
-               "lisp-harness/providers")
+               "lisp-harness/providers" "lisp-harness/attachments")
   :pathname "src/builtins"
   :serial t
   :components ((:file "package")
@@ -225,6 +237,7 @@
                (:file "util")
                (:file "web-config")
                (:file "filesystem")
+               (:file "image")
                (:file "process")
                (:file "web")
                (:file "interaction")
@@ -236,7 +249,8 @@
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/context"
                "lisp-harness/orchestration" "lisp-harness/integrations"
-               "lisp-harness/providers" "lisp-harness/builtins")
+               "lisp-harness/providers" "lisp-harness/attachments"
+               "lisp-harness/builtins")
   :pathname "src/runtime"
   :serial t
   :components ((:file "package")
@@ -263,7 +277,7 @@
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/control"
                "lisp-harness/runtime" "lisp-harness/providers"
                "lisp-harness/management" "lisp-harness/protocols"
-               "lisp-harness/observability")
+               "lisp-harness/attachments" "lisp-harness/observability")
   :pathname "src/cli"
   :serial t
   :components ((:file "package")

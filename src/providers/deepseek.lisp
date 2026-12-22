@@ -83,6 +83,38 @@ environment reference is DEEPSEEK_API_KEY."
          (cons "name" (string-downcase (symbol-name (tool-call-name call))))
          (cons "input" (%tool-arguments->json (tool-call-arguments call))))))
 
+(defun %deepseek-media-source (uri media-type data &key (default-media-type "application/octet-stream"))
+  (if data
+      (make-json-object
+       (list (cons "type" "base64")
+             (cons "media_type" (or media-type default-media-type))
+             (cons "data" data)))
+      (make-json-object
+       (list (cons "type" "url")
+             (cons "url" uri)))))
+
+(defun %deepseek-image-content-block (block)
+  (make-json-object
+   (list (cons "type" "image")
+         (cons "source" (%deepseek-media-source
+                         (image-block-uri block)
+                         (image-block-media-type block)
+                         (image-block-data block)
+                         :default-media-type "image/png")))))
+
+(defun %deepseek-file-content-block (block)
+  (make-json-object
+   (append
+    (list (cons "type" "document")
+          (cons "source" (%deepseek-media-source
+                          (file-block-uri block)
+                          (file-block-media-type block)
+                          (file-block-data block))))
+    (when (file-block-media-type block)
+      (list (cons "media_type" (file-block-media-type block))))
+    (when (file-block-name block)
+      (list (cons "title" (file-block-name block)))))))
+
 (defun %deepseek-assistant-content-block (block)
   (cond
     ((typep block '<text-block>)
@@ -91,24 +123,44 @@ environment reference is DEEPSEEK_API_KEY."
     ((typep block '<tool-call-block>)
      (%deepseek-tool-use-block (tool-call-block-tool-call block)))
     ((typep block '<image-block>)
-     (make-json-object
-      (list (cons "type" "image")
-            (cons "source" (make-json-object
-                            (list (cons "type" "url")
-                                  (cons "url" (image-block-uri block))))))))
+     (%deepseek-image-content-block block))
     ((typep block '<file-block>)
-     (make-json-object
-      (list (cons "type" "document")
-            (cons "source" (make-json-object
-                            (list (cons "type" "url")
-                                  (cons "url" (file-block-uri block)))))
-            (when (file-block-media-type block)
-              (cons "media_type" (file-block-media-type block)))
-            (when (file-block-name block)
-              (cons "title" (file-block-name block))))))
+     (%deepseek-file-content-block block))
     ((typep block '<reasoning-block>)
      nil)
     (t nil)))
+
+(defun %deepseek-user-content-block (block)
+  (cond
+    ((typep block '<text-block>)
+     (make-json-object (list (cons "type" "text")
+                             (cons "text" (text-block-text block)))))
+    ((typep block '<image-block>)
+     (%deepseek-image-content-block block))
+    ((typep block '<file-block>)
+     (%deepseek-file-content-block block))
+    (t nil)))
+
+(defun %deepseek-user-message-json (message)
+  (let* ((blocks (message-content-blocks message))
+         (text (%message-text-for-wire message)))
+    (if blocks
+        (let ((encoded '())
+              (has-text-block
+                (some (lambda (block) (typep block '<text-block>)) blocks)))
+          (when (and (plusp (length text)) (not has-text-block))
+            (push (make-json-object (list (cons "type" "text")
+                                          (cons "text" text)))
+                  encoded))
+          (dolist (block blocks)
+            (let ((value (%deepseek-user-content-block block)))
+              (when value (push value encoded))))
+          (make-json-object
+           (list (cons "role" "user")
+                 (cons "content" (make-json-array (nreverse encoded))))))
+        (make-json-object
+         (list (cons "role" "user")
+               (cons "content" text))))))
 
 (defun %deepseek-assistant-message-json (message)
   (let* ((blocks (message-content-blocks message))
@@ -143,10 +195,7 @@ environment reference is DEEPSEEK_API_KEY."
                ((member (message-role message) '(:system :developer) :test #'eq)
                 nil)
                ((eq (message-role message) :user)
-                (push (make-json-object
-                       (list (cons "role" "user")
-                             (cons "content" (%message-text-for-wire message))))
-                      encoded))
+                (push (%deepseek-user-message-json message) encoded))
                ((eq (message-role message) :assistant)
                 (push (%deepseek-assistant-message-json message)
                       encoded))

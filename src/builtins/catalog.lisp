@@ -2,6 +2,7 @@
 
 (defun %builtin-definitions ()
   (append (builtin-filesystem-definitions)
+          (builtin-image-definitions)
           (builtin-process-definitions)
           (builtin-web-definitions)
           (builtin-interaction-definitions)))
@@ -47,7 +48,7 @@
 (defun %builtin-permission-for (tool-id read-roots write-roots shell-executable
                                 workspace-root)
   (case tool-id
-    ((:read :glob :grep)
+    ((:read :glob :grep :read_image)
      (make-tool-permission :tool-id tool-id
                            :filesystem-read-roots read-roots
                            :risk-level :low
@@ -76,6 +77,7 @@
                                &key workspace-root workspace-directory
                                  (additional-roots '())
                                  content-store
+                                 attachment-store
                                  (web-config (make-web-config))
                                  web-transport
                                  web-search-function
@@ -98,6 +100,8 @@ tool pipeline, permissions, approval, and sandbox policy."
             "Workspace directory"))
          (effective-content-store
            (or content-store (make-memory-content-store)))
+         (effective-attachment-store
+           (or attachment-store (make-attachment-store)))
          (effective-transport
            (or web-transport (make-curl-web-transport)))
          (shell (%resolve-shell-executable shell-executable))
@@ -111,6 +115,8 @@ tool pipeline, permissions, approval, and sandbox policy."
                               (string= (namestring left) (namestring right)))))
          (write-roots (list workspace-root))
          (handlers (append (make-filesystem-handlers workspace-directory)
+                           (make-image-handlers workspace-directory
+                                                effective-attachment-store)
                            (make-process-handlers workspace-directory shell)
                            (make-web-handlers web-config effective-transport
                                               web-search-function)
@@ -118,6 +124,9 @@ tool pipeline, permissions, approval, and sandbox policy."
     (unless (typep effective-transport '<web-transport>)
       (%builtin-error "Web transport must satisfy <WEB-TRANSPORT>, got ~S."
                       effective-transport))
+    (unless (typep effective-attachment-store '<attachment-store>)
+      (%builtin-error "Attachment store must satisfy <ATTACHMENT-STORE>, got ~S."
+                      effective-attachment-store))
     (dolist (definition (%builtin-definitions) registry)
       (let* ((tool-id (tool-definition-id definition))
              (handler (getf handlers tool-id)))

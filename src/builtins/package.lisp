@@ -43,6 +43,18 @@
                 #:make-memory-content-store
                 #:content-store-get
                 #:artifact-not-found)
+  (:import-from #:lisp-harness.attachments
+                #:<attachment-store>
+                #:make-attachment-store
+                #:attachment-store-ingest-file
+                #:attachment-id
+                #:attachment-locator
+                #:attachment-kind
+                #:attachment-media-type
+                #:attachment-name
+                #:attachment-size
+                #:attachment-digest
+                #:attachment-error)
   (:import-from #:lisp-harness.providers
                 #:json-decode
                 #:json-encode

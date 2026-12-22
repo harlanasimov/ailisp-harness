@@ -175,10 +175,16 @@ Binary, NUL-containing, invalid-UTF-8, and oversized files are rejected."
 (defun cli-attachment-event-data (attachments)
   "Return safe event data for ingested ATTACHMENTS."
   (mapcar (lambda (attachment)
-            (list :name (getf attachment :name)
-                  :path (getf attachment :display-path)
-                  :bytes (getf attachment :bytes)
-                  :source (getf attachment :source)))
+            (append (list :name (getf attachment :name)
+                          :path (or (getf attachment :display-path)
+                                    (getf attachment :path))
+                          :bytes (getf attachment :bytes)
+                          :source (getf attachment :source))
+                    (when (getf attachment :kind)
+                      (list :kind (getf attachment :kind)
+                            :media-type (getf attachment :media-type)
+                            :attachment-id (getf attachment :attachment-id)
+                            :locator (getf attachment :locator)))))
           attachments))
 
 (defun %cli-relative-display-path (path root)
@@ -243,3 +249,61 @@ Binary, NUL-containing, invalid-UTF-8, and oversized files are rejected."
                                   (uiop:string-prefix-p prefix display)))
                               entries))))
           (sort (remove-duplicates names :test #'string=) #'string<))))))
+
+;;; Multimodal image/file attachments
+
+(defun cli-multimodal-attachment-record (attachment canonical source roots)
+  (list :name (or (attachment-name attachment) (file-namestring canonical))
+        :path (enough-namestring canonical (first roots))
+        :bytes (attachment-size attachment)
+        :source source
+        :kind (attachment-kind attachment)
+        :attachment-id (attachment-id attachment)
+        :locator (attachment-locator attachment)
+        :media-type (attachment-media-type attachment)))
+
+(defun cli-ingest-media-attachments (store image-paths file-paths config)
+  "Ingest bounded IMAGE-PATHS and FILE-PATHS into attachment STORE.
+
+Returns (values content-blocks records). Paths must stay inside workspace/
+additional roots; images are validated as PNG/JPEG/GIF/WebP and all bounds are
+enforced by the attachment store. Duplicate paths/content are deduplicated."
+  (let* ((roots (cli-attachment-roots config))
+         (seen-paths (make-hash-table :test #'equal))
+         (seen-ids (make-hash-table :test #'equal))
+         (blocks '())
+         (records '()))
+    (flet ((ingest (raw-path kind source)
+             (let* ((canonical (%cli-resolve-attachment-path raw-path config roots))
+                    (path-key (namestring canonical)))
+               (unless (gethash path-key seen-paths)
+                 (setf (gethash path-key seen-paths) t)
+                 (handler-case
+                     (let* ((attachment
+                              (attachment-store-ingest-file
+                               store canonical
+                               :kind kind
+                               :name (file-namestring canonical)))
+                            (id (attachment-id attachment)))
+                       (unless (gethash id seen-ids)
+                         (setf (gethash id seen-ids) t)
+                         (push (if (eq kind :image)
+                                   (attachment->image-block attachment :include-data t)
+                                   (attachment->file-block attachment :include-data t))
+                               blocks)
+                         (push (cli-multimodal-attachment-record
+                                attachment canonical source roots)
+                               records)))
+                   (attachment-error (condition)
+                     (error 'invalid-cli-arguments
+                            :reason (format nil "Attachment ~A rejected: ~A"
+                                            raw-path condition)))
+                   (error (condition)
+                     (error 'invalid-cli-arguments
+                            :reason (format nil "Could not read attachment ~A: ~A"
+                                            raw-path condition))))))))
+      (dolist (path image-paths)
+        (ingest path :image :image-flag))
+      (dolist (path file-paths)
+        (ingest path :file :file-flag)))
+    (values (nreverse blocks) (nreverse records))))

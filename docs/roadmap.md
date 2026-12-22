@@ -1539,7 +1539,7 @@ cannot undo arbitrary plugin side effects; only `:context`/`:web` deep-merge;
 MCP/LSP reload restarts managers without prompt-section retirement; CI workflow
 requires network Quicklisp setup and has not run on a hosted runner yet.
 
-### M25 — External protocols, attachments, and advanced execution (in progress; M25.1 complete, P2)
+### M25 — External protocols, attachments, and advanced execution (in progress; M25.1 and M25.2 complete, P2)
 
 Type: Ecosystem/multimodal. Depends on M21 and M22. Priority: P2.
 
@@ -1551,7 +1551,7 @@ Tasks:
 1. **M25.1 External protocol adapters (complete)** — ACP stdio server, SDK JSON-RPC stdio
    endpoint, and optional Web Remote API built as clients/adapters over the M16
    control protocol; add smoke tests against a minimal client.
-2. **M25.2 Multimodal attachments** — user-side image/file content blocks,
+2. **M25.2 Multimodal attachments (complete)** — user-side image/file content blocks,
    attachment storage/bounds, `read_image`, and provider adapter support where
    the wire API permits it.
 3. **M25.3 Advanced execution** — persistent terminal/PTY tools, PTC-style
@@ -1613,6 +1613,53 @@ ACP supports text prompts and permission approval bridging only (no images/
 resource links, no ACP-managed MCP servers, no interactive question mapping);
 `cwd` is recorded but runtime workspace remains profile-defined; SDK endpoint
 has no HTTP/TLS transport or per-call authorization beyond the internal token.
+
+M25.2 delivered:
+
+- **Attachment subsystem (`src/attachments/`):** new `lisp-harness/attachments`
+  system with base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing,
+  immutable `<attachment>` records (`attachment://id` locators), bounded
+  memory-/file-backed `<attachment-store>` (defaults 8 files, 2 MiB/image,
+  1 MiB/file, 4 MiB total; dedup/limits/persistence), and
+  `attachment->image-block`/`file-block` adapters embedding bounded base64
+  `:data` by default.
+- **Content model/providers:** optional non-empty base64 `:data` on image/file
+  blocks; user messages accept ordered text/image/file blocks; session snapshots,
+  recorded/fake providers, and request digests preserve data when present;
+  DeepSeek user payloads encode text/image/document with base64 or URL source;
+  OpenAI-compatible user payloads encode `text`/`image_url`/`file` (data URI or
+  textual file fallback). Existing text-only payloads and assistant blocks stay
+  compatible.
+- **Runtime/tools/config:** profile/runtime `:attachment-directory`,
+  `:attachment-max-files`, `:attachment-max-image-bytes`,
+  `:attachment-max-file-bytes`, `:attachment-max-total-bytes`; runtime
+  `:attachment-store` injection, `runtime-attachment-store`, shared store with
+  built-in tools, effective-config/schema/diagnostics `:attachments`; guarded
+  built-in `read_image` (low risk, read roots, no approval, workspace/symlink
+  containment, image validation, bounded ingestion, JSON descriptor metadata)
+  through the standard permission/audit pipeline.
+- **CLI/control:** repeatable `--image`/`--file` for `run`/`chat` with
+  workspace-contained ingestion, extended `attachment.ingested` event data
+  (kind/media-type/attachment-id/locator), and user content blocks (chat media
+  clears after the next prompt); `--attach` retains M22 UTF-8 text semantics.
+  Control `:agent/prompt` accepts optional safe `:content-blocks` wire plists and
+  host prompt helpers accept block objects (empty prompt allowed with blocks).
+- **Tests:** new `:lisp-harness.multimodal.m25` suite (164 checks) covers
+  base64/media sniffing, store dedup/bounds/persistence, block/model/session
+  roundtrips, DeepSeek/OpenAI payloads, CLI `--image`/`--file` (run and chat),
+  control content blocks, and guarded `read_image` behavior.
+
+M25.2 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 5520 FiveAM checks (5518 passed, 2 opt-in live-provider skips, 0
+failures; `:lisp-harness.multimodal.m25` adds 164 checks), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage gate, and reproducible
+release/executable smoke checks. Known M25.2 limits: bounded local base64/file
+payloads (PNG/JPEG/GIF/WebP only, no SVG/OCR/eviction), inline `:data` duplicated
+in content blocks/session snapshots (~4/3 inflation), `read_image` returns
+metadata/locator not a model-visible image block, CLI media options apply to
+`run`/next `chat` prompt while `--attach` stays text-only, ACP prompts remain
+text-only, OpenAI file blocks without data become text placeholders, and control
+wire inline data is limited by the control string bound.
 
 ## Out of scope for now
 

@@ -45,6 +45,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:make-system-message
    #:make-developer-message
    #:make-user-message
+   #:make-user-message-from-blocks
    #:make-assistant-message
    #:make-tool-message
    #:message-role
@@ -69,6 +70,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:image-block-uri
    #:image-block-media-type
    #:image-block-alt-text
+   #:image-block-data
    #:<file-block>
    #:make-file-block
    #:file-block-uri
@@ -76,6 +78,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:file-block-name
    #:file-block-size
    #:file-block-digest
+   #:file-block-data
    #:<tool-call-block>
    #:make-tool-call-block
    #:tool-call-block-tool-call

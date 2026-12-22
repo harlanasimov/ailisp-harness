@@ -14,11 +14,15 @@
    (approval-policy :initarg :approval-policy :initform nil
                     :accessor cli-command-state-approval-policy)
    (attachments :initarg :attachments :initform nil
-                :accessor cli-command-state-attachments)))
+                :accessor cli-command-state-attachments)
+   (images :initarg :images :initform nil
+           :accessor cli-command-state-images)
+   (files :initarg :files :initform nil
+          :accessor cli-command-state-files)))
 
 (defun make-cli-command-state (&key host profile agent-id session-id
                                     provider-id model permission-mode approval-policy
-                                    attachments)
+                                    attachments images files)
   (make-instance '<cli-command-state>
                  :host host
                  :profile profile
@@ -28,7 +32,9 @@
                  :model model
                  :permission-mode permission-mode
                  :approval-policy approval-policy
-                 :attachments (copy-list attachments)))
+                 :attachments (copy-list attachments)
+                 :images (copy-list images)
+                 :files (copy-list files)))
 
 
 (defun cli-format-model-report (report)

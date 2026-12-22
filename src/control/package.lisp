@@ -101,6 +101,7 @@
   (:import-from #:lisp-harness.llm
                 #:<message>
                 #:make-system-message
+                #:make-user-message
                 #:message-role
                 #:message-content
                 #:message-tool-calls
@@ -137,6 +138,24 @@
                 #:token-usage-prompt-tokens
                 #:token-usage-completion-tokens
                 #:token-usage-total-tokens
+                #:<content-block>
+                #:<text-block>
+                #:make-text-block
+                #:text-block-text
+                #:<image-block>
+                #:make-image-block
+                #:image-block-uri
+                #:image-block-media-type
+                #:image-block-alt-text
+                #:image-block-data
+                #:<file-block>
+                #:make-file-block
+                #:file-block-uri
+                #:file-block-media-type
+                #:file-block-name
+                #:file-block-size
+                #:file-block-digest
+                #:file-block-data
                 #:<completion-request>
                 #:completion-request-model
                 #:completion-request-messages

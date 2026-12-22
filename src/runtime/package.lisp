@@ -202,6 +202,14 @@
                 #:lsp-manager-close
                 #:lsp-manager-diagnostics
                 #:lsp-navigation-tool-definitions)
+  (:import-from #:lisp-harness.attachments
+                #:+attachment-max-files+
+                #:+attachment-max-image-bytes+
+                #:+attachment-max-file-bytes+
+                #:+attachment-max-total-bytes+
+                #:<attachment-store>
+                #:make-attachment-store
+                #:attachment-store-summary)
   (:import-from #:lisp-harness.builtins
                 #:<web-config>
                 #:make-web-config
@@ -233,6 +241,11 @@
    #:runtime-config-bundles
    #:runtime-config-disabled-bundles
    #:runtime-config-enabled-bundles
+   #:runtime-config-attachment-directory
+   #:runtime-config-attachment-max-files
+   #:runtime-config-attachment-max-image-bytes
+   #:runtime-config-attachment-max-file-bytes
+   #:runtime-config-attachment-max-total-bytes
    #:runtime-config-bundle-enabled-p
    #:<runtime-config>
    #:make-runtime-config
@@ -312,6 +325,7 @@
    #:runtime-close
    #:runtime-effective-config
    #:runtime-diagnostics
+   #:runtime-attachment-store
    #:runtime-reload-mcp
    #:runtime-reload-lsp
    #:runtime-reload-skills

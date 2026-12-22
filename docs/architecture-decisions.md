@@ -2602,3 +2602,66 @@ kernel would violate kernel isolation.
   websocket adapter yet, text-only ACP prompt content, no ACP-managed MCP
   servers or question mapping, `cwd` does not override profile workspace, and
   SDK has no HTTP/TLS or per-call external authorization.
+
+
+## ADR-0075: Bounded multimodal attachments with inline base64 payloads and a shared store
+
+**Status:** Accepted (M25.2)
+
+**Context:** Providers increasingly accept user-side image and file content
+blocks, but Lisp Harness must keep kernel isolation, bounded memory/session
+growth, workspace containment, provider independence, and the existing
+permission/approval/audit pipeline. Session logs and replay must also remain
+deterministic and replayable without silently dropping inline attachments or
+changing historical request digests for existing text-only conversations.
+
+**Decision:** Add a bounded attachment layer and extend the existing content
+model rather than creating a separate media subsystem:
+
+- Add `lisp-harness/attachments` (`src/attachments/`) with base64/digest
+  helpers, PNG/JPEG/GIF/WebP media sniffing, immutable `<attachment>` records
+  (`att-<fnv1a64>` ids, `attachment://id` locators), and a bounded
+  `<attachment-store>` (memory or file-backed `.bytes`/`.meta` safe files;
+  defaults 8 files, 2 MiB/image, 1 MiB/file, 4 MiB total; configurable via
+  `:attachment-*` profile/runtime keys). Validate kind/media/limits/count/total
+  and deduplicate by digest-derived id; reject kind/media conflicts on dedup.
+  Store persisted metadata as safe S-expressions (`*read-eval* nil`).
+- Extend `<image-block>`/`<file-block>` with an optional non-empty base64
+  `:data` slot; allow ordered text/image/file blocks on user messages while
+  keeping system/developer/tool block rejection. Preserve `:data` in session
+  snapshots, recorded/fake providers, and request digests only when present so
+  existing fixtures/digests remain stable. `attachment->image-block`/
+  `attachment->file-block` embed bounded base64 by default.
+- Convert user blocks in the existing provider adapters: DeepSeek emits
+  `text`/`image`/`document` parts with base64 `source` when data exists else URL
+  source; OpenAI-compatible emits `text`, `image_url` (data URI or URI), and
+  `file` parts (data URI when inline, otherwise textual placeholder). Messages
+  without blocks keep the existing plain-string wire shape.
+- Wire runtime/config/tools/CLI/control without touching the kernel: runtime
+  builds or accepts an injected store (`make-runtime :attachment-store`), shares
+  it with `register-builtin-tools`, reports `:attachments` in effective config/
+  diagnostics, and configures bounds from profile keys. Add guarded `read_image`
+  (low risk, read roots, no approval, workspace containment, image validation,
+  bounded ingestion) returning JSON metadata/locator through the existing tool
+  pipeline. CLI `run`/`chat` accept repeatable `--image`/`--file` (workspace
+  contained, bounded, `attachment.ingested` events) while preserving M22
+  `--attach` UTF-8 text semantics. Control `:agent/prompt` accepts optional
+  `:content-blocks` wire plists (and host helpers accept block objects).
+- Keep ACP prompts text-only in M25.2 and treat inline base64 over the control
+  wire as subject to the existing wire string bound; in-process CLI paths are
+  not serialized through that bound.
+
+**Consequences:**
+
+- Users can attach bounded images/files to `run`/`chat` prompts and control
+  prompts; both shipped provider adapters translate them appropriately; sessions
+  and recorded providers round-trip inline data deterministically.
+- Security boundaries are reused: CLI/control paths enforce workspace roots,
+  `read_image` goes through executor permissions/audit/sandbox behavior, and
+  attachment sizes/counts are bounded by configurable store limits.
+- Trade-offs are explicit: base64 `:data` is duplicated in content blocks/
+  session logs (about 4/3 inflation) in addition to the attachment store; there
+  is no eviction except `attachment-store-clear`, no arbitrary media/Ocr/SVG
+  support, `read_image` returns metadata/locator rather than a model-visible
+  block, OpenAI file blocks without data degrade to text placeholders, ACP
+  prompts remain text-only, and control wire inline payloads are size-limited.

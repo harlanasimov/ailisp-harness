@@ -92,6 +92,7 @@
                 #:image-block-uri
                 #:image-block-media-type
                 #:image-block-alt-text
+                #:image-block-data
                 #:<file-block>
                 #:make-file-block
                 #:file-block-uri
@@ -99,6 +100,7 @@
                 #:file-block-name
                 #:file-block-size
                 #:file-block-digest
+                #:file-block-data
                 #:<tool-call-block>
                 #:make-tool-call-block
                 #:tool-call-block-tool-call

@@ -18,6 +18,7 @@
                       :reader runtime-compaction-policy)
    (spill-policy :initarg :spill-policy :reader runtime-spill-policy)
    (content-store :initarg :content-store :reader runtime-content-store)
+   (attachment-store :initarg :attachment-store :reader runtime-attachment-store)
    (tool-registry :initarg :tool-registry :reader runtime-tool-registry)
    (tool-executor :initarg :tool-executor :reader runtime-tool-executor)
    (mcp-manager :initarg :mcp-manager :initform nil :reader runtime-mcp-manager)
@@ -161,7 +162,8 @@
                           approval-hook
                           question-hook
                           web-transport
-                          web-search-function)
+                          web-search-function
+                          attachment-store)
   "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
   (check-type context <context>)
   (check-type config <runtime-config>)
@@ -181,6 +183,7 @@
         (compaction-policy nil)
         (spill-policy nil)
         (content-store nil)
+        (effective-attachment-store attachment-store)
         (skill-catalog nil)
         (skill-registry nil)
         (workflow-registry nil)
@@ -208,6 +211,17 @@
                     (make-file-content-store
                      :directory (runtime-config-artifact-directory config))
                     (make-memory-content-store)))
+          (unless effective-attachment-store
+            (setf effective-attachment-store
+                  (make-attachment-store
+                   :directory (runtime-config-attachment-directory config)
+                   :max-files (runtime-config-attachment-max-files config)
+                   :max-image-bytes (runtime-config-attachment-max-image-bytes config)
+                   :max-file-bytes (runtime-config-attachment-max-file-bytes config)
+                   :max-total-bytes (runtime-config-attachment-max-total-bytes config))))
+          (unless (typep effective-attachment-store '<attachment-store>)
+            (%runtime-invalid "Attachment store must satisfy <ATTACHMENT-STORE>, got ~S."
+                              effective-attachment-store))
           (setf budget-registry
                 (make-context-budget-registry
                  :default-budget
@@ -267,6 +281,7 @@
              :workspace-directory (runtime-config-workspace-directory config)
              :additional-roots (runtime-config-additional-roots config)
              :content-store content-store
+             :attachment-store effective-attachment-store
              :web-config (runtime-config-web config)
              :web-transport web-transport
              :web-search-function web-search-function))
@@ -307,6 +322,7 @@
                                  :compaction-policy compaction-policy
                                  :spill-policy spill-policy
                                  :content-store content-store
+                                 :attachment-store effective-attachment-store
                                  :tool-registry tool-registry
                                  :tool-executor tool-executor
                                  :mcp-manager mcp-manager
@@ -509,6 +525,7 @@ session creation/checkpointing remains host-owned."
                            (skill-registry-ids registry))))
     :bundles (runtime-bundle-report runtime)
     :orchestration (runtime-orchestration-report runtime)
+    :attachments (attachment-store-summary (runtime-attachment-store runtime))
     :mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime))
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))))
 
@@ -554,6 +571,7 @@ session creation/checkpointing remains host-owned."
           :bundles (runtime-bundle-report runtime)
           :orchestration (runtime-orchestration-report runtime)
           :web (web-config-effective-plist (runtime-config-web (runtime-config runtime)))
+          :attachments (attachment-store-summary (runtime-attachment-store runtime))
           :mcp mcp
           :lsp lsp
           :issues issues)))

@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.1 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.2 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -101,13 +101,14 @@ export DEEPSEEK_API_KEY="sk-..."
 | LLM Provider | Provider 抽象、消息/工具调用/用量模型、同步补全和流式协议 v2、内容块、取消、重试/超时/错误分类、脚本 fake provider、录制/回放 provider、DeepSeek Messages 和 OpenAI-compatible HTTP/SSE 适配器、环境/内存凭据解析和脱敏 |
 | Agent Runtime | 事件日志源真、显式 turn/step 状态机、hook、steer/followup 收件箱、协作取消、步级重试、模型/工具步骤 trace、会话投影 |
 | 工具与安全 | 工具定义/注册表/执行器、参数 schema 校验、权限声明、审批 hook/策略、预执行 hook、guard、失败关闭沙箱协议和平台后端、路径/进程边界、超时/取消、并行安全工具批次、审计事件和指标 |
-| 内置工具（M20） | `read`/`write`/`edit`/`apply_patch`/`glob`/`grep` 文件系统工具、`bash` 一次性受控 shell、`web_fetch`/`web_search` 网页与搜索（域名/沙箱/重定向/大小限制、curl 回退与可注入 transport）、`ask_user_question` 控制 host 问答、`read_artifact` 大输出 artifact 读取；统一经过权限/审批/沙箱/审计/指标管线 |
+| 内置工具（M20/M25.2） | `read`/`write`/`edit`/`apply_patch`/`glob`/`grep`/`read_image` 文件系统与图片检查工具、`bash` 一次性受控 shell、`web_fetch`/`web_search` 网页与搜索（域名/沙箱/重定向/大小限制、curl 回退与可注入 transport）、`ask_user_question` 控制 host 问答、`read_artifact` 大输出 artifact 读取；统一经过权限/审批/沙箱/审计/指标管线 |
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排（M23 产品化） | Skill 分层目录和懒加载（runtime 默认注入 catalog、`/skill`/`skills` CLI 重载）、任务 DAG（`task_*` 工具 + CAS/依赖）、todo/plan 模式/goal、后台 job 模板与 `job_run_due`、顺序 workflow（`workflow.sexp` 文件/工具/CLI/取消恢复）、managed subagent（spawn/fork/wait/message/cancel/interrupt、容量/深度限制、持久化子会话）、持久化投影与 TUI/控制协议展示 |
+| 多模态附件（M25.2） | 有界图片/文件附件模型与 `attachment://` locator、内存/文件后端附件仓库（默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量，可配置）、PNG/JPEG/GIF/WebP 嗅探、base64 `:data` 内容块与 session 往返、DeepSeek/OpenAI-compatible 用户多模态载荷转换、`read_image` 内置工具、CLI `--image`/`--file` 与控制协议 `:content-blocks` |
 | 外部协议适配器（M25.1） | JSON-RPC 2.0 编解码/错误映射/最小 stdio client；ACP stdio server（`initialize`、`session/new`、`session/load` 回放、`session/prompt` 流式 `session/update`、`session/cancel`、`session/request_permission` 审批桥）；SDK JSON-RPC stdio 端点（`initialize`/`ping`/`shutdown`/`control/call`/直接 control 方法）；CLI `serve [control|acp|sdk]` |
 | Profile/Bundle/插件管理（M24） | 分层安全 profile（默认层、`headless`/`tui`/`serve` composition、`:extends`、`:patches`、CLI `--patch`）、`--dump-config`/`--dump-default-config`/`--dump-config-schema`、runtime capability bundles（`:bundles`/`:disabled-bundles`）、本地插件仓库（列表/安装/删除/why/doctor/reload/restart）、`health [--json]`、`reload [all|skills|mcp|lsp]`、CI workflow 与发布清单 release 元数据 |
-| 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、实时助手/工具/步骤事件桥、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、流式 CLI/TUI、交互式审批/问题、权限 preset、slash/human 命令、NDJSON `run --json`、会话标题/fork/导出/回放/选择器、context/model 可见性、`@file`/`--attach` 文本附件、完整 CLI 命令和导出码 |
+| 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、实时助手/工具/步骤事件桥、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、流式 CLI/TUI、交互式审批/问题、权限 preset、slash/human 命令、NDJSON `run --json`、会话标题/fork/导出/回放/选择器、context/model 可见性、`@file`/`--attach` 文本附件、`--image`/`--file` 多模态附件、完整 CLI 命令和导出码 |
 | Emacs | 只读检查 buffer、snapshot/events/approval buffer、审批提示、legacy SLY/SLIME 兼容命令、可注入 transport |
 | 外部集成 | MCP stdio/HTTP 客户端与管理器（工具/资源/指令/过滤/懒加载）、LSP stdio 导航工具（定义/引用/文档符号/工作区符号/诊断），统一走权限/审批/审计/spill 管线 |
 | 观测与运维 | session projection/search、结构化错误码参考、diagnostics report、OTLP/HTTP JSON 日志导出、版本/运行时元数据 |
@@ -136,6 +137,8 @@ export DEEPSEEK_API_KEY="sk-..."
 | `--json` | 以版本化 NDJSON（`lisp-harness.run.event` v1）输出 `run` 事件；错误为 `cli.error` |
 | `--compact` | `run`/`chat` 首条消息前压缩当前上下文并发出 `agent.compacted` 事件 |
 | `--attach FILE` | 追加有界 UTF-8 文本附件，可重复（最多 4 文件/64 KiB 每文件/128 KiB 总大小） |
+| `--image FILE` | 追加有界图片附件（PNG/JPEG/GIF/WebP，workspace 根目录内），可重复（M25.2） |
+| `--file FILE` | 追加有界普通文件附件（workspace 根目录内），可重复（M25.2） |
 | `--pick-session` | `chat` 启动时以编号列表交互选择已有会话 |
 | `--title TITLE` | 创建/更新/fork 会话的标题 |
 | `--format json\|markdown` | `sessions export` 导出格式（默认 json） |
@@ -228,8 +231,8 @@ lisp-harness --profile profile.sexp --plugin-dir ~/.lisp-harness/plugins health 
 lisp-harness --profile profile.sexp reload [all|skills|mcp|lsp]
 
 # 运行（流式终端输出/审批/权限/slash 命令）
-lisp-harness --profile profile.sexp run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--stream|--no-stream] PROMPT...|-
-lisp-harness --profile profile.sexp chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--tui|--plain] [--stream|--no-stream]
+lisp-harness --profile profile.sexp run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
+lisp-harness --profile profile.sexp chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
 lisp-harness --profile profile.sexp --permission-mode read-only --approval-policy never --add-dir /data run "检查文件"
 lisp-harness --profile profile.sexp --stream run "hello"
 
@@ -320,10 +323,16 @@ lisp-harness --profile profile.sexp export otlp SESSION-ID \
   状态/次数、prompt sections/digest、工作区指令链来源；`--with-prompt`/
   `--with-instructions` 可包含完整文本/指令内容。`model [PROVIDER-ID]` 与 `/model`
   展示能力目录/上下文上限/reasoning effort 等。
-- 文本附件：`--attach FILE`（可重复）与提示词中的 `@path` 会读取工作区允许根目录内
+- 文本附件（M22，保持不变）：`--attach FILE`（可重复）与提示词中的 `@path` 会读取工作区允许根目录内
   的有界 UTF-8 文本（4 文件、64 KiB/文件、128 KiB 总量；拒绝目录/二进制/NUL/非法
   UTF-8/越界/超限），去重后以 `--- file: ... ---` 块追加到 prompt，并发出
-  `attachment.ingested` 事件；二进制/图片附件仍留待 M25。
+  `attachment.ingested` 事件。
+- 多模态附件（M25.2）：`--image FILE`/`--file FILE`（均可重复）会把工作区允许根目录内
+  的有界图片/文件写入 runtime attachment store，作为用户 image/file content block
+  连同 prompt 文本发送给 provider（图片限制默认 2 MiB、文件 1 MiB、总数 8、总量 4 MiB；
+  图片只接受 PNG/JPEG/GIF/WebP；去重按内容 digest），并在 NDJSON/控制事件流中发出带
+  `kind`/`media_type`/`attachment_id`/`locator` 的 `attachment.ingested` 事件。
+  `chat` 的 `--image`/`--file` 只作用于下一条用户 prompt，提交后清空。
 
 ## 4. Profile 配置参考（Profile v2）
 
@@ -358,6 +367,11 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 | `:subagent-max-active` | managed subagent 最大活跃数（默认 4） |
 | `:subagent-max-depth` | managed subagent 最大嵌套深度（默认 2） |
 | `:subagent-session-directory` | 子会话文件存储目录；省略时子会话使用内存 backend |
+| `:attachment-directory` | 文件后端附件仓库目录；省略/`nil` 时附件只存内存（M25.2） |
+| `:attachment-max-files` | attachment store 最大附件数量，默认 8（M25.2） |
+| `:attachment-max-image-bytes` | 单张图片最大字节数，默认 2 MiB（M25.2） |
+| `:attachment-max-file-bytes` | 单个普通文件最大字节数，默认 1 MiB（M25.2） |
+| `:attachment-max-total-bytes` | attachment store 总字节上限，默认 4 MiB（M25.2） |
 | `:bundles` / `:disabled-bundles` | runtime capability bundle 白名单/禁用列表（M24），默认 `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`；未知名称报错 |
 | `:enabled-tools` / `:disabled-tools` | 运行时工具白名单/黑名单（名字不区分大小写） |
 | `:web` | Web 工具策略与搜索后端配置 plist（见下） |
@@ -668,6 +682,33 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - SDK JSON-RPC：`initialize`、`ping`、`shutdown`、`control/call`（params 为 `{"method":"session/create","params":{...}}`）以及直接方法派发（如 `session/create`、`session/list`、`snapshot`）；JSON params 转 control plist，control 结果转 snake_case JSON。最小 client：`make-json-rpc-client`、`json-rpc-client-request`、`json-rpc-client-call`、`json-rpc-client-notifications`。
 - Control `:agent/create` 新增可选参数 `:streaming-p`（默认 nil），供适配器启用流式事件；不改变既有调用者。
 
+### 5.8 多模态附件（M25.2）
+
+```lisp
+(asdf:load-system "lisp-harness/attachments")
+;; 直接创建有界附件仓库并转换为用户内容块
+(let* ((store (make-attachment-store :max-image-bytes (* 2 1024 1024)))
+       (attachment (attachment-store-ingest-file store "chart.png" :kind :image))
+       (block (attachment->image-block attachment :alt-text "AAPL chart")))
+  (list (attachment-id attachment)          ; att-<digest>
+        (attachment-locator attachment)     ; attachment://att-...
+        (image-block-data block)))          ; base64（默认 include-data t）
+;; 从 runtime 获取共享附件仓库
+(let ((store (runtime-attachment-store runtime)))
+  (attachment-store-summary store))
+;; 用户消息/请求可携带有序 text/image/file content blocks
+(make-user-message "请分析这张图"
+                   :content-blocks (list (attachment->image-block attachment)))
+```
+
+- 新增 `lisp-harness/attachments` 系统（`src/attachments/`）：base64 编解码、FNV-1a digest、PNG/JPEG/GIF/WebP 嗅探、`<attachment>` 与内存/文件后端 `<attachment-store>`（默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量，按 digest 去重并持久化 `.bytes`/`.meta` 安全 S-expression 文件）、`attachment->image-block`/`attachment->file-block`。
+- `<image-block>`/`<file-block>` 新增可选非空 base64 `:data`；用户消息可携带有序 text/image/file 块；system/developer/tool 仍拒绝内容块。session snapshot、recorded/fake provider 与 request digest 在存在时保留 `:data`（为 nil 时省略以兼容既有 fixture/digest）。
+- Provider 转换：DeepSeek 用户消息输出 `text`/`image`/`document` 数组（有 `:data` 用 base64 `source`，否则 URL）；OpenAI-compatible 输出 `text`/`image_url`（data URI 或原 URI）/`file`（有 `:data` 用 data URI，否则文本占位符）。无内容块的普通文本消息保持原有字符串载荷。
+- Runtime/profile：`make-runtime` 支持注入 `:attachment-store`，未注入时按 `:attachment-*` 配置构建；`runtime-attachment-store` 暴露共享 store，built-in 工具注册与 `read_image` 共用；有效配置/schema/diagnostics 包含 `:attachments` 信息。
+- `read_image` 内置工具：低风险、仅读根目录、无需审批；通过统一执行器的权限/沙箱/审计管线校验工作区路径与图片格式，写入共享 store，并返回 JSON 描述（`attachment_id`/`locator`/`kind`/`media_type`/`name`/`size`/`digest`/`alt_text`）。注意它返回元数据/locator，不直接把图片作为模型可见的 image block，也不做 OCR。
+- 控制 host：`:agent/prompt` 支持可选 `:content-blocks` 安全 wire plist（`:type` 为 `:text`/`:image`/`:file`，附带 `:uri`/`:media-type`/`:alt-text`/`:name`/`:size`/`:digest`/`:data` 等）；`control-host-start-agent-prompt`/`control-host-prompt` 支持 `:content-blocks` 内容块对象，存在内容块时允许空 prompt 字符串。控制 wire 的内联 base64 数据仍受控制协议字符串长度上限约束；进程内 CLI 路径不经过该限制。
+- 已知边界：附件是有界本地 base64/文件载荷（无 OCR/视觉分析/SVG/自动淘汰）；内联 `:data` 会同时出现在内容块与 session snapshot 中（约 4/3 膨胀并与文件 store 重复）；OpenAI 文件块无内联数据时降级为文本占位符；ACP prompt 仍仅支持文本。
+
 ## 6. 控制协议与 Emacs
 
 ### 6.1 控制协议 v1
@@ -743,13 +784,13 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.1 完成时）：`check.sh` 通过，零编译警告，5352 FiveAM checks（5350 pass，2 个 opt-in live provider skip，0 fail；M25.1 新增 `:lisp-harness.protocols.m25` 78 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M25.2 完成时）：`check.sh` 通过，零编译警告，5520 FiveAM checks（5518 pass，2 个 opt-in live provider skip，0 fail；M25.2 新增 `:lisp-harness.multimodal.m25` 164 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
-1. **内置工具已可用但仍有边界**：`read`/`write`/`edit`/`apply_patch`/`glob`/`grep`、`bash`、`web_fetch`/`web_search`、`ask_user_question`、`read_artifact` 已随 runtime 默认注册；但 `glob`/`grep` 跳过 symlink，`grep` 正则仅支持小型子集，shell 为一次性 `/bin/sh -c`（无持久 PTY/job control，不限制 shell 内部再启动的子命令，仅靠沙箱/权限），curl web 响应下载后再按字节上限截断，内置搜索仅支持 Tavily（环境变量凭据）或注入函数；`bash` 默认高风险需审批，终端交互下会提示审批，非交互运行自动拒绝。
+1. **内置工具已可用但仍有边界**：`read`/`write`/`edit`/`apply_patch`/`glob`/`grep`/`read_image`、`bash`、`web_fetch`/`web_search`、`ask_user_question`、`read_artifact` 已随 runtime 默认注册；但 `glob`/`grep` 跳过 symlink，`grep` 正则仅支持小型子集，shell 为一次性 `/bin/sh -c`（无持久 PTY/job control，不限制 shell 内部再启动的子命令，仅靠沙箱/权限），curl web 响应下载后再按字节上限截断，内置搜索仅支持 Tavily（环境变量凭据）或注入函数；`bash` 默认高风险需审批，终端交互下会提示审批，非交互运行自动拒绝。
 2. **MCP/LSP 现可通过 profile 配置自动启动**，但 MCP/LSP manager 是每个 CLI 进程独立启动并在退出时关闭；MCP 资源/工具会受 allow/deny 与全局 enabled/disabled 过滤。MCP 高级能力（prompt templates、elicitation、资源订阅、sampling、OAuth、roots）和 LSP 编辑能力仍不提供。
-3. **Provider 范围**：仅实现 DeepSeek Messages 与 OpenAI-compatible chat completions；HTTP 依赖外部 `curl`，无原生 TLS/HTTP 栈；请求为单次尝试，重试发生在 agent 步边界；不支持用户侧图片/文件请求块和 DeepSeek reasoning block 回放。
+3. **Provider 范围**：仅实现 DeepSeek Messages 与 OpenAI-compatible chat completions；HTTP 依赖外部 `curl`，无原生 TLS/HTTP 栈；请求为单次尝试，重试发生在 agent 步边界；M25.2 已支持用户侧图片/文件请求块（DeepSeek 使用 base64/URL source，OpenAI-compatible 使用 data URI/文件 part 或文本占位符；无内联数据的 OpenAI 文件块降级为文本），仍不支持 DeepSeek reasoning block 回放。
 4. **Profile 安全限制**：禁止 raw secret、只读安全 S-expression；插件加载仍会通过 ASDF 执行受信任的 Lisp 代码；没有通用设置文件/环境变量覆盖解析器或配置迁移。
 5. **会话并发限制**：文件 backend 有 generation/journal/校验和/恢复，但 writer 所有权仅限单 Lisp 进程内，没有跨进程文件锁、压缩或 SQLite/FTS；搜索是线性扫描、无索引、不支持跨会话搜索。
 6. **控制协议限制**：事件、运行、审批、问题状态在 host 进程内存中，host 重启后不恢复；事件环溢出需要 snapshot/resync；本地 token 认证，无 TLS/多用户授权；TCP 仅 loopback；Emacs buffer 无实时推送。
@@ -767,8 +808,9 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - [可观测性](./observability.md)
 - [发布说明](./release-notes.md)
 - [路线图](./roadmap.md)
-11. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；附件仅支持有界 UTF-8 文本，`@path` 按空白分词，`--attach` 相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不支持图片/二进制/PDF 或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
+11. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；`--attach`/`@path` 仍只支持有界 UTF-8 文本（多模态图片/二进制由 M25.2 的 `--image`/`--file` 提供），`@path` 按空白分词，附件相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不做 PDF 文本抽取或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
 13. **M23 编排限制**：编排工具默认注册且多数为 medium risk，但本身不触发额外审批（底层文件/shell/web 工具仍走各自权限/审批/沙箱）；workflow 顺序执行、无分支/并行，`workflow.sexp` 描述文件不能携带自定义 Lisp output parser（需 `runtime-register-workflow` 程序化注册），且 descriptor/CLI 运行需显式 provider/model（工具/CLI 从当前 agent/profile 继承）；job schedule 为内存态、需 `job_run_due` 或调用方 tick，重启不恢复；plan 模式/goal 为同会话建议性状态；subagent 子会话默认内存 backend，需 `:subagent-session-directory` 才落盘；团队/角色协作限于 parent-child subagent + task DAG + 父会话事件，没有独立多 agent 聊天总线；skill catalog 为空时不会注入提示。
 15. **M25.1 外部协议限制**：`serve acp`/`serve sdk` 仅为本地 stdio 适配器并信任启动进程边界（内部使用 host token 调控制协议）；可选 Web Remote API（HTTP/WebSocket/SSE）尚未实现。ACP 仅支持文本 prompt 和工具审批权限桥：拒绝非空 `mcpServers`（MCP 走 profile/runtime 配置），不映射交互问题（自动返回不支持提示），`session/new` 的 `cwd` 仅记录不改变 profile workspace；不支持图片/resource link 内容块。SDK 端点无 HTTP/TLS 与额外外部鉴权。ACP prompt 在 SBCL 下使用线程异步执行并串行化 stdout 写入；非线程实现退化为同步。
+16. **M25.2 多模态附件限制**：附件是有界本地 base64/文件载荷：默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量（profile 可配），图片仅嗅探 PNG/JPEG/GIF/WebP（不支持 SVG/OCR/视觉分析），除 `attachment-store-clear` 外无淘汰机制；附件字节还会以 base64 `:data` 写入内容块与 session snapshot（约 4/3 膨胀并与文件 store 重复）；`read_image` 返回元数据/locator 而非模型可见 image block；CLI `--image`/`--file` 作用于 `run` 或 `chat` 的下一条 prompt（`--attach` 仍为纯文本且限制不变），chat 中途没有单独添加图片的 slash 命令；ACP prompt 仍仅支持文本；控制协议 `:agent/prompt :content-blocks` 的内联 base64 受 wire 字符串长度上限约束。
 14. **M24 Profile/插件限制**：本地插件仓库为复制/清单模式，无包管理器、marketplace、下载签名校验或自动 watched reload；`plugin why/doctor` 的 ASDF/factory 检查依赖当前 Lisp image 已加载的系统和包；事务性 reload/restart 不能撤销任意插件副作用；profile 仅 `:context`/`:web` 深度合并，其余键覆盖，patch 不允许控制键；MCP/LSP reload 会整体重建 manager，未实现旧 prompt instruction section 退役；`--patch` 的相对路径相对 cwd，profile 内 `:extends`/`:patches` 相对 profile 文件目录；CI workflow 依赖网络 Quicklisp 且未在本次本地会话用托管 runner 实际运行。
 12. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

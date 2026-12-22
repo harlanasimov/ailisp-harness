@@ -28,8 +28,11 @@
                :reader image-block-media-type)
    (alt-text :initarg :alt-text
              :initform nil
-             :reader image-block-alt-text))
-  (:documentation "An image content block referenced by URI."))
+             :reader image-block-alt-text)
+   (data :initarg :data
+         :initform nil
+         :reader image-block-data))
+  (:documentation "An image content block referenced by URI with optional inline base64 DATA."))
 
 (defclass <file-block> (<content-block>)
   ((uri :initarg :uri
@@ -45,8 +48,11 @@
          :reader file-block-size)
    (digest :initarg :digest
            :initform nil
-           :reader file-block-digest))
-  (:documentation "A file content block referenced by URI or locator."))
+           :reader file-block-digest)
+   (data :initarg :data
+         :initform nil
+         :reader file-block-data))
+  (:documentation "A file content block referenced by URI or locator with optional inline base64 DATA."))
 
 (defclass <tool-call-block> (<content-block>)
   ((tool-call :initarg :tool-call
@@ -78,22 +84,25 @@
     (%invalid-content-block (format nil "Reasoning block text must be a string, got ~S." text)))
   (make-instance '<reasoning-block> :text text))
 
-(defun make-image-block (uri &key media-type alt-text)
-  "Create an <IMAGE-BLOCK> for URI."
+(defun make-image-block (uri &key media-type alt-text data)
+  "Create an <IMAGE-BLOCK> for URI with optional base64 DATA."
   (%validate-optional-string media-type "Image media type")
   (%validate-optional-string alt-text "Image alt text")
+  (%validate-optional-string data "Image data" :non-empty t)
   (unless (and (stringp uri) (plusp (length uri)))
     (%invalid-content-block (format nil "Image URI must be a non-empty string, got ~S." uri)))
   (make-instance '<image-block>
                  :uri uri
                  :media-type media-type
-                 :alt-text alt-text))
+                 :alt-text alt-text
+                 :data data))
 
-(defun make-file-block (uri &key media-type name size digest)
-  "Create a <FILE-BLOCK> for URI."
+(defun make-file-block (uri &key media-type name size digest data)
+  "Create a <FILE-BLOCK> for URI with optional base64 DATA."
   (%validate-optional-string media-type "File media type")
   (%validate-optional-string name "File name")
   (%validate-optional-string digest "File digest")
+  (%validate-optional-string data "File data" :non-empty t)
   (unless (and (stringp uri) (plusp (length uri)))
     (%invalid-content-block (format nil "File URI must be a non-empty string, got ~S." uri)))
   (unless (or (null size) (and (integerp size) (>= size 0)))
@@ -104,7 +113,8 @@
                  :media-type media-type
                  :name name
                  :size size
-                 :digest digest))
+                 :digest digest
+                 :data data))
 
 (defun make-tool-call-block (&key tool-call id name arguments)
   "Create a <TOOL-CALL-BLOCK> from TOOL-CALL or ID/NAME/ARGUMENTS."
@@ -163,13 +173,15 @@
     ((typep block '<image-block>)
      (make-image-block (image-block-uri block)
                        :media-type (image-block-media-type block)
-                       :alt-text (image-block-alt-text block)))
+                       :alt-text (image-block-alt-text block)
+                       :data (image-block-data block)))
     ((typep block '<file-block>)
      (make-file-block (file-block-uri block)
                       :media-type (file-block-media-type block)
                       :name (file-block-name block)
                       :size (file-block-size block)
-                      :digest (file-block-digest block)))
+                      :digest (file-block-digest block)
+                      :data (file-block-data block)))
     ((typep block '<tool-call-block>)
      (let ((call (tool-call-block-tool-call block)))
        (make-tool-call-block

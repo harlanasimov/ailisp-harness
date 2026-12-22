@@ -130,7 +130,7 @@
                   (executor (runtime-tool-executor runtime))
                   (ids (tool-registry-ids registry)))
              (dolist (tool-id '(:read :write :edit :apply_patch :glob :grep
-                                :bash :web_fetch :web_search
+                                :read_image :bash :web_fetch :web_search
                                 :ask_user_question :read_artifact))
                (is (member tool-id ids))
                (is (not (null (tool-executor-find executor tool-id))))

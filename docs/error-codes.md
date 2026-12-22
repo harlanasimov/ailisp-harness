@@ -64,6 +64,21 @@ invalid-request, context-overflow responses to context-overflow, and malformed
 or unexpected responses to response/unexpected/generic as appropriate. Concrete
 provider adapters redact resolved credentials from messages and diagnostics.
 
+## Attachment conditions (M25.2)
+
+`lisp-harness.attachments` defines `attachment-error` with:
+
+- `invalid-attachment` — invalid bytes/base64/digest, unsupported or mismatched
+  image media, invalid kind/metadata, missing/unreadable file, or dedup
+  kind/media conflicts.
+- `attachment-limit-exceeded` — image/file/total/count bound exceeded.
+- `attachment-not-found` — unknown attachment id or `attachment://` locator.
+
+CLI `--image`/`--file` ingestion converts attachment failures into
+`invalid-cli-arguments` (exit code 2); `read_image` converts them into
+`builtin-tool-error` tool failures while path authorization failures remain
+`tool-permission-denied` from the executor permission pipeline.
+
 ## CLI exit codes
 
 Defined in `src/cli/cli.lisp` (`+exit-ok+` … `+exit-config+`, exported from

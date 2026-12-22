@@ -111,6 +111,18 @@
                 #:acp-serve-stream
                 #:make-sdk-server
                 #:sdk-serve-stream)
+  (:import-from #:lisp-harness.attachments
+                #:<attachment-store>
+                #:attachment-error
+                #:attachment-id
+                #:attachment-kind
+                #:attachment-locator
+                #:attachment-media-type
+                #:attachment-name
+                #:attachment-size
+                #:attachment-store-ingest-file
+                #:attachment->image-block
+                #:attachment->file-block)
   (:import-from #:lisp-harness.runtime
                 #:+runtime-profile-keys+
                 #:<runtime>
@@ -133,6 +145,7 @@
                 #:context-runtime
                 #:runtime-close
                 #:runtime-effective-config
+                #:runtime-attachment-store
                 #:runtime-diagnostics
                 #:runtime-model-report
                 #:runtime-prompt-report
@@ -278,6 +291,8 @@
    #:cli-json-event-envelope
    #:cli-json-error-envelope
    #:cli-ingest-attachments
+   #:cli-ingest-media-attachments
+   #:cli-multimodal-attachment-record
    #:cli-annotate-prompt-with-attachments
    #:cli-attachment-complete
    #:cli-attachment-roots

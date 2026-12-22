@@ -56,8 +56,10 @@
   (signals invalid-llm-message (make-image-block "u" :alt-text 42))
   (signals invalid-llm-message (make-file-block "u" :size -1))
   (signals invalid-llm-message (make-tool-call-block :id nil :name :echo))
-  (signals invalid-llm-message
-    (make-message :user nil :content-blocks (list (make-text-block "x"))))
+  (let ((message (make-message :user nil
+                               :content-blocks (list (make-text-block "x")))))
+    (is (string= "x" (message-content message)))
+    (is (= 1 (length (message-content-blocks message)))))
   (signals invalid-llm-message
     (make-message :user "x" :content-blocks (list "not-a-block")))
   (signals invalid-llm-message

@@ -151,6 +151,10 @@
   :in :lisp-harness
   :description "M25 ACP/SDK JSON-RPC stdio adapters, codec, cancellation, and control bridge tests.")
 
+(def-suite :lisp-harness.multimodal.m25
+  :in :lisp-harness
+  :description "M25.2 multimodal attachments, bounded store, read_image, and provider payload tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

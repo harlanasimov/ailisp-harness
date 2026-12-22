@@ -61,9 +61,17 @@ TOOL-CALL-ID and TOOL-NAME correlating the observation with its invocation."))
     (unless (or (null tool-calls) (eq role :assistant))
       (error 'invalid-llm-message
              :reason "Only :assistant messages may carry tool calls."))
-    (unless (or (null blocks) (eq role :assistant))
+    (when (and blocks (eq role :user))
+      (unless (every (lambda (block)
+                       (or (typep block '<text-block>)
+                           (typep block '<image-block>)
+                           (typep block '<file-block>)))
+                     blocks)
+        (error 'invalid-llm-message
+               :reason "User messages may carry only text, image, or file content blocks.")))
+    (unless (or (null blocks) (member role '(:assistant :user) :test #'eq))
       (error 'invalid-llm-message
-             :reason "Only :assistant messages may carry content blocks."))
+             :reason "Only :assistant and :user messages may carry content blocks."))
     (unless (or (null tool-call-id)
                 (and (eq role :tool)
                      (stringp tool-call-id)
@@ -106,9 +114,13 @@ explicit TOOL-CALLS are supplied."
   "Create a :developer <MESSAGE> with CONTENT."
   (make-message :developer content))
 
-(defun make-user-message (content)
-  "Create a :user <MESSAGE> with CONTENT."
-  (make-message :user content))
+(defun make-user-message (content &key content-blocks)
+  "Create a :user <MESSAGE> with CONTENT and optional image/file CONTENT-BLOCKS."
+  (make-message :user content :content-blocks content-blocks))
+
+(defun make-user-message-from-blocks (blocks)
+  "Create a :user <MESSAGE> from ordered CONTENT-BLOCKS."
+  (make-message :user nil :content-blocks blocks))
 
 (defun make-assistant-message (content &key (tool-calls nil) content-blocks)
   "Create an :assistant <MESSAGE> with CONTENT and optional TOOL-CALLS/BLOCKS."
@@ -430,15 +442,19 @@ lists are copied so later caller mutation cannot affect the prepared call."
                         (content-block-text block)
                         (cond
                           ((typep block '<image-block>)
-                           (list (image-block-uri block)
-                                 (image-block-media-type block)
-                                 (image-block-alt-text block)))
+                           (append (list (image-block-uri block)
+                                         (image-block-media-type block)
+                                         (image-block-alt-text block))
+                                   (when (image-block-data block)
+                                     (list (image-block-data block)))))
                           ((typep block '<file-block>)
-                           (list (file-block-uri block)
-                                 (file-block-media-type block)
-                                 (file-block-name block)
-                                 (file-block-size block)
-                                 (file-block-digest block)))
+                           (append (list (file-block-uri block)
+                                         (file-block-media-type block)
+                                         (file-block-name block)
+                                         (file-block-size block)
+                                         (file-block-digest block))
+                                   (when (file-block-data block)
+                                     (list (file-block-data block)))))
                           ((typep block '<tool-call-block>)
                            (let ((call (tool-call-block-tool-call block)))
                              (list (tool-call-id call)

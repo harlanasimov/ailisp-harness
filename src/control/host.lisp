@@ -1232,12 +1232,82 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
                                 0)
                             nil condition)))))
 
-(defun control-host-start-agent-prompt (host agent-id prompt &key max-turns)
-  "Start an asynchronous agent run and return its running summary."
-  (check-type host <control-host>)
-  (unless (and (stringp prompt) (plusp (length prompt)))
+(defun %control-block-plist-p (value)
+  (and (%proper-list-p value) (evenp (length value))))
+
+(defun %control-block-optional-string (plist key context)
+  (when (%has-param-p plist key)
+    (let ((value (%param plist key)))
+      (unless (or (null value) (eq value :null) (stringp value))
+        (error 'invalid-control-request
+               :reason (format nil "~A :~A must be a string." context key)))
+      (if (stringp value) value nil))))
+
+(defun %control-parse-content-block (form)
+  (unless (%control-block-plist-p form)
     (error 'invalid-control-request
-           :reason "Agent prompt must be a non-empty string."))
+           :reason "Content block must be a property list."))
+  (let* ((raw-type (%param form :type))
+         (type (cond
+                 ((keywordp raw-type) raw-type)
+                 ((stringp raw-type)
+                  (intern (string-upcase raw-type) :keyword))
+                 (t raw-type))))
+    (case type
+      (:text
+       (unless (and (stringp (%param form :text))
+                    (plusp (length (%param form :text))))
+         (error 'invalid-control-request
+                :reason "Text content block requires a non-empty :TEXT string."))
+       (make-text-block (%param form :text)))
+      (:image
+       (let ((uri (%param form :uri))
+             (media-type (%control-block-optional-string form :media-type "Image block"))
+             (alt-text (%control-block-optional-string form :alt-text "Image block"))
+             (data (%control-block-optional-string form :data "Image block")))
+         (unless (and (stringp uri) (plusp (length uri)))
+           (error 'invalid-control-request
+                  :reason "Image content block requires a non-empty :URI string."))
+         (make-image-block uri :media-type media-type :alt-text alt-text :data data)))
+      (:file
+       (let ((uri (%param form :uri))
+             (media-type (%control-block-optional-string form :media-type "File block"))
+             (name (%control-block-optional-string form :name "File block"))
+             (data (%control-block-optional-string form :data "File block"))
+             (size (%param form :size nil))
+             (digest (%control-block-optional-string form :digest "File block")))
+         (unless (and (stringp uri) (plusp (length uri)))
+           (error 'invalid-control-request
+                  :reason "File content block requires a non-empty :URI string."))
+         (make-file-block uri :media-type media-type :name name
+                              :size size :digest digest :data data)))
+      (otherwise
+       (error 'invalid-control-request
+              :reason (format nil "Content block :TYPE must be :TEXT, :IMAGE, or :FILE, got ~S." type))))))
+
+(defun %control-parse-content-blocks (value)
+  (when value
+    (unless (%proper-list-p value)
+      (error 'invalid-control-request
+             :reason "Content :BLOCKS must be a proper list of block plists."))
+    (mapcar #'%control-parse-content-block value)))
+
+(defun control-host-start-agent-prompt (host agent-id prompt &key max-turns content-blocks)
+  "Start an asynchronous agent run and return its running summary.
+
+PROMPT is a string; optional CONTENT-BLOCKS may carry user text/image/file
+blocks (the prompt string remains the textual message content)."
+  (check-type host <control-host>)
+  (unless (and (stringp prompt)
+               (or (plusp (length prompt)) content-blocks))
+    (error 'invalid-control-request
+           :reason "Agent prompt must be a non-empty string or include content blocks."))
+  (when (and content-blocks
+             (not (and (listp content-blocks)
+                       (every (lambda (block) (typep block '<content-block>))
+                              content-blocks))))
+    (error 'invalid-control-request
+           :reason "Agent prompt content blocks must be a list of <CONTENT-BLOCK> instances."))
   (when (and max-turns (not (and (integerp max-turns) (plusp max-turns))))
     (error 'invalid-control-request
            :reason "Agent :MAX-TURNS must be NIL or a positive integer."))
@@ -1251,7 +1321,11 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
         (let* ((token (agent-reset-cancellation agent))
                (run-id (format nil "run-~D" (incf (%host-run-counter host))))
                (session-id (gethash actual-id (%host-agent-sessions host))))
-          (agent-inject-message agent prompt)
+          (agent-inject-message
+           agent
+           (if content-blocks
+               (make-user-message prompt :content-blocks content-blocks)
+               prompt))
           (setf run (make-instance '<control-run>
                                    :run-id run-id
                                    :agent-id actual-id
@@ -1301,10 +1375,11 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
           (error 'control-wait-timeout :kind :run :id run-id))
         (sleep 0.005)))))
 
-(defun control-host-prompt (host agent-id prompt &key wait max-turns)
+(defun control-host-prompt (host agent-id prompt &key wait max-turns content-blocks)
   "Prompt an agent, optionally waiting for the run to settle."
   (let ((summary (control-host-start-agent-prompt host agent-id prompt
-                                                  :max-turns max-turns)))
+                                                  :max-turns max-turns
+                                                  :content-blocks content-blocks)))
     (if wait
         (control-host-wait-for-run host (getf summary :run-id))
         summary)))
@@ -2146,11 +2221,21 @@ events and records matching extension events in the attached agent session log."
     (:agent/remove
      (control-host-unregister-agent host (%agent-id-param params)))
     (:agent/prompt
-     (let ((agent-id (%agent-id-param params))
-           (prompt (%require-string params :prompt))
-           (wait (%require-boolean params :wait :default nil))
-           (max-turns (%param params :max-turns nil)))
-       (control-host-prompt host agent-id prompt :wait wait :max-turns max-turns)))
+     (let* ((agent-id (%agent-id-param params))
+            (content-blocks (%control-parse-content-blocks
+                             (%param params :content-blocks nil)))
+            (prompt (%param params :prompt nil))
+            (wait (%require-boolean params :wait :default nil))
+            (max-turns (%param params :max-turns nil)))
+       (unless (stringp prompt)
+         (error 'invalid-control-request
+                :reason "Parameter :PROMPT must be a string."))
+       (unless (or (plusp (length prompt)) content-blocks)
+         (error 'invalid-control-request
+                :reason "Parameter :PROMPT must be non-empty unless :CONTENT-BLOCKS are supplied."))
+       (control-host-prompt host agent-id prompt
+                            :wait wait :max-turns max-turns
+                            :content-blocks content-blocks)))
     (:agent/steer
      (control-host-steer-agent host (%agent-id-param params)
                                (%require-string params :message)))

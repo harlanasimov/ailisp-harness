@@ -704,7 +704,7 @@
         :test #'string=))
 
 (defun run-cli-agent-prompt (host agent-id prompt renderer
-                             &key max-turns cancel-state)
+                             &key max-turns cancel-state content-blocks)
   "Run AGENT-ID with PROMPT while streaming events into RENDERER.
 
 Handles approvals/questions interactively or fails-closed non-interactively,
@@ -712,7 +712,8 @@ and returns the final run summary plist."
   (check-type host <control-host>)
   (let* ((start-cursor (control-host-current-cursor host))
          (start-summary (control-host-start-agent-prompt host agent-id prompt
-                                                         :max-turns max-turns))
+                                                         :max-turns max-turns
+                                                         :content-blocks content-blocks))
          (run-id (getf start-summary :run-id))
          (cursor start-cursor)
          (final-summary nil)

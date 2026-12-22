@@ -274,7 +274,7 @@
                                                :allow-tools '("echo" "add")
                                                :deny-tools '("write")))
                            :disabled-tools '("MCP__MOCK__ADD")
-                           :context (list :context-window 4096
+                           :context (list :context-window 6144
                                           :output-reserve 128
                                           :pressure-threshold 0.6
                                           :critical-threshold 0.85
@@ -378,7 +378,7 @@
                                     (instruction-event-message event))))
                          instruction-events))
                (is (typep controller '<context-governor>))
-               (is (= 4096 (context-budget-context-window budget)))
+               (is (= 6144 (context-budget-context-window budget)))
                (is (= 128 (context-budget-output-reserve budget)))
                (is (null (compaction-policy-prune-tool-results-p
                           (context-governor-compaction-policy controller))))

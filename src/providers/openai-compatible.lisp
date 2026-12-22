@@ -84,6 +84,60 @@ always resolved from a credential reference, never from raw secret strings."
                       (cons "arguments" (json-encode (%tool-arguments->json
                                                       (tool-call-arguments call))))))))))
 
+(defun %openai-text-part (text)
+  (make-json-object (list (cons "type" "text")
+                          (cons "text" text))))
+
+(defun %openai-image-part (block)
+  (let ((url (if (image-block-data block)
+                 (format nil "data:~A;base64,~A"
+                         (or (image-block-media-type block) "image/png")
+                         (image-block-data block))
+                 (image-block-uri block))))
+    (make-json-object
+     (list (cons "type" "image_url")
+           (cons "image_url"
+                 (make-json-object (list (cons "url" url))))))))
+
+(defun %openai-file-part (block)
+  (if (file-block-data block)
+      (make-json-object
+       (list (cons "type" "file")
+             (cons "file"
+                   (make-json-object
+                    (list (cons "filename"
+                                (or (file-block-name block) "attachment.bin"))
+                          (cons "file_data"
+                                (format nil "data:~A;base64,~A"
+                                        (or (file-block-media-type block)
+                                            "application/octet-stream")
+                                        (file-block-data block))))))))
+      (%openai-text-part
+       (format nil "[file attachment: ~A (~A, ~D bytes)]"
+               (or (file-block-name block) "attachment")
+               (or (file-block-media-type block) "application/octet-stream")
+               (or (file-block-size block) 0)))))
+
+(defun %openai-user-content (message)
+  (let ((blocks (message-content-blocks message))
+        (text (%message-text-for-wire message)))
+    (if blocks
+        (let ((parts '())
+              (has-text-block
+                (some (lambda (block) (typep block '<text-block>)) blocks)))
+          (when (and (plusp (length text)) (not has-text-block))
+            (push (%openai-text-part text) parts))
+          (dolist (block blocks)
+            (cond
+              ((typep block '<text-block>)
+               (push (%openai-text-part (text-block-text block)) parts))
+              ((typep block '<image-block>)
+               (push (%openai-image-part block) parts))
+              ((typep block '<file-block>)
+               (push (%openai-file-part block) parts))))
+          (make-json-array (nreverse parts)))
+        text)))
+
 (defun %openai-assistant-content-text (message)
   (let ((blocks (message-content-blocks message)))
     (if blocks
@@ -108,7 +162,7 @@ always resolved from a credential reference, never from raw secret strings."
                                (cons "content" (%message-text-for-wire message)))))
       ((eq role :user)
        (make-json-object (list (cons "role" "user")
-                               (cons "content" (%message-text-for-wire message)))))
+                               (cons "content" (%openai-user-content message)))))
       ((eq role :assistant)
        (let* ((tool-calls (%openai-assistant-tool-calls message))
               (content (%openai-assistant-content-text message))

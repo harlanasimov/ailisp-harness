@@ -9,6 +9,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "lisp-harness" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/tools" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/llm" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/attachments" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/agent" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/session" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/orchestration" :force t)' \

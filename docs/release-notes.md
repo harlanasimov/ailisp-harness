@@ -1,5 +1,67 @@
 # Release Notes
 
+## 0.1.0 — M25.2: Multimodal attachments
+
+### Highlights
+
+- New `lisp-harness/attachments` ASDF system (`src/attachments/`): base64
+  encode/decode, FNV-1a digest, PNG/JPEG/GIF/WebP media sniffing, immutable
+  `<attachment>` records (`attachment://id` locators), and a bounded memory- or
+  file-backed `<attachment-store>` (defaults: 8 files, 2 MiB/image, 1 MiB/file,
+  4 MiB total; dedup and persisted `.bytes`/`.meta` safe files). Block adapters
+  embed bounded base64 `:data`.
+- LLM content blocks/model: optional non-empty base64 `:data` on image/file
+  blocks; user messages accept ordered text/image/file blocks; session
+  snapshots, recorded/fake providers, and request digests preserve inline data
+  when present. System/developer/tool messages still reject blocks.
+- Provider payload conversion: DeepSeek user messages emit text/image/document
+  arrays with base64 `source` (or URL when no inline data); OpenAI-compatible
+  user messages emit `text`, `image_url` (data URI or URI), and `file` parts
+  (data URI when inline, otherwise textual placeholder). Existing text-only
+  payloads stay unchanged.
+- Runtime/profile config: new `:attachment-directory`, `:attachment-max-files`,
+  `:attachment-max-image-bytes`, `:attachment-max-file-bytes`, and
+  `:attachment-max-total-bytes` keys; runtime accepts `:attachment-store`
+  injection, exposes `runtime-attachment-store`, shares the store with built-in
+  tools, and reports `:attachments` in effective config/schema/diagnostics.
+- Built-in `read_image` tool (`src/builtins/image.lisp`): low-risk read-root
+  permission, no approval, workspace containment/symlink protection, image
+  validation, bounded ingestion into the runtime store, and JSON descriptor
+  output (`attachment_id`, `locator`, `kind`, `media_type`, `name`, `size`,
+  `digest`, `alt_text`); executes through the standard permission/audit
+  pipeline.
+- CLI `run`/`chat` `--image FILE`/`--file FILE` (repeatable): workspace-root
+  contained ingestion, `attachment.ingested` event data extended with
+  kind/media-type/attachment-id/locator, and user image/file blocks with prompt
+  text (chat media clears after the next prompt). Existing `--attach` UTF-8
+  text behavior is preserved.
+- Control host `:agent/prompt` accepts optional `:content-blocks` safe wire
+  plists (`:type :text|:image|:file`); `control-host-start-agent-prompt`/
+  `control-host-prompt` accept `:content-blocks` block objects and allow an
+  empty prompt string when blocks are present.
+- New FiveAM suite `:lisp-harness.multimodal.m25` (164 checks) covers
+  base64/media sniffing, store dedup/bounds/persistence, block/model/session
+  roundtrips, provider payloads, CLI `--image`/`--file` (run/chat), control
+  content blocks, and guarded `read_image` behavior.
+- Docs/ADR/roadmap/user guide updated for M25.2; M25.3 advanced execution,
+  M25.4 advanced LSP/MCP, M25.5 provider/session ecosystem extensions, and the
+  optional Web Remote API remain pending M25 tasks.
+
+### Verification (M25.2)
+
+`./scripts/check.sh` passes with zero compiler warnings, 5520 FiveAM checks
+(5518 passed, 2 opt-in live-provider skips, 0 failures), 164 checks in the new
+`:lisp-harness.multimodal.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+benchmark gate, coverage gate, and reproducible release/executable smoke checks.
+Known M25.2 limits: attachments are bounded local base64/file payloads (PNG/
+JPEG/GIF/WebP only, no SVG/OCR/eviction); base64 `:data` is duplicated in blocks
+and session snapshots (~4/3 inflation); `read_image` returns metadata/locator,
+not a model-visible image block; CLI `--image`/`--file` applies to `run` or the
+next `chat` prompt while `--attach` stays text-only; ACP prompts remain
+text-only; OpenAI file blocks without data fall back to text placeholders; and
+control `:agent/prompt :content-blocks` inline data is limited by the control
+wire string bound.
+
 ## 0.1.0 — M25.1: External protocol adapters (ACP and SDK JSON-RPC stdio)
 
 ### Highlights

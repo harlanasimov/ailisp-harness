@@ -191,13 +191,15 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
          (:image-block
           (make-image-block (getf body :uri)
                             :media-type (getf body :media-type)
-                            :alt-text (getf body :alt-text)))
+                            :alt-text (getf body :alt-text)
+                            :data (getf body :data)))
          (:file-block
           (make-file-block (getf body :uri)
                            :media-type (getf body :media-type)
                            :name (getf body :name)
                            :size (getf body :size)
-                           :digest (getf body :digest)))
+                           :digest (getf body :digest)
+                           :data (getf body :data)))
          (:tool-call-block
           (make-tool-call-block :tool-call (getf body :tool-call)
                                 :id (getf body :id)
