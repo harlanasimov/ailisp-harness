@@ -57,7 +57,16 @@
                   (getf summary :kind)
                   (getf summary :base-url)
                   (getf summary :endpoint)
-                  (getf summary :reasoning-effort)))
+                  (getf summary :reasoning-effort))
+          (when (getf summary :targets)
+            (format stream "Model route targets: ~{~{~A~^/~}~^ -> ~}~%Fallback on: ~{~A~^, ~}~%"
+                    (mapcar (lambda (target)
+                              (let ((model (getf target :model)))
+                                (if model
+                                    (list (getf target :provider-id) model)
+                                    (list (getf target :provider-id)))))
+                            (getf summary :targets))
+                    (getf summary :fallback-on))))
         (when context
           (format stream "Context: configured=~A model=~A effective=~A output-reserve=~A pressure=~A critical=~A~%"
                   (getf context :configured-window)
@@ -67,15 +76,25 @@
                   (getf context :pressure-threshold)
                   (getf context :critical-threshold)))
         (if capability
-            (format stream "Capabilities (~A): streaming=~A tools=~A reasoning=~A images=~A files=~A max-output=~A~%"
+            (format stream "Capabilities (~A): streaming=~A streaming-v2=~A tools=~A tool-choice=~A parallel-tools=~A reasoning=~A images=~A files=~A system-prompt=~A temperature=~A max-tokens=~A max-output=~A~%"
                     (getf capability :model)
                     (if (getf capability :supports-streaming-p) "yes" "no")
+                    (if (getf capability :supports-streaming-v2-p) "yes" "no")
                     (if (getf capability :supports-tools-p) "yes" "no")
+                    (if (getf capability :supports-tool-choice-p) "yes" "no")
+                    (if (getf capability :supports-parallel-tool-calls-p) "yes" "no")
                     (if (getf capability :supports-reasoning-p) "yes" "no")
                     (if (getf capability :supports-images-p) "yes" "no")
                     (if (getf capability :supports-files-p) "yes" "no")
+                    (if (getf capability :supports-system-prompt-p) "yes" "no")
+                    (if (getf capability :supports-temperature-p) "yes" "no")
+                    (if (getf capability :supports-max-tokens-p) "yes" "no")
                     (or (getf capability :max-output-tokens) "unknown"))
             (format stream "Capabilities: no catalog entry for model~%"))
+        (when (getf report :provider-catalog)
+          (let ((features (getf (getf report :provider-catalog) :features)))
+            (when features
+              (format stream "Provider features: ~{~A~^, ~}~%" features))))
         (when capabilities
           (format stream "Catalog models: ~{~A~^, ~}~%"
                   (mapcar (lambda (entry) (getf entry :model)) capabilities)))))))

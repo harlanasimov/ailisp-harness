@@ -5,7 +5,7 @@
 (defparameter +management-profile-keys+
   '(:id :session-directory :plugin-directory :plugin-directories
     :start-plugins :providers :provider-id :model :system-prompt
-    :max-turns :auth-token :composition)
+    :max-turns :auth-token :composition :model-routes)
   "Non-runtime keys accepted in composed headless profiles.")
 
 (defparameter +profile-composition-control-keys+
@@ -178,6 +178,9 @@
                (:providers
                 (unless (or (null value) (listp value))
                   (%profile-error "Profile :PROVIDERS must be a list~@[ in ~A~]." source)))
+               (:model-routes
+                (unless (or (null value) (listp value))
+                  (%profile-error "Profile :MODEL-ROUTES must be a list~@[ in ~A~]." source)))
                (:plugin-directory
                 (unless (or (null value) (stringp value) (pathnamep value))
                   (%profile-error "Profile :PLUGIN-DIRECTORY must be a path or NIL~@[ in ~A~]."
@@ -467,6 +470,8 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
     (list :key :plugin-directories :type "list of directory paths")
     (list :key :start-plugins :type "boolean" :default nil)
     (list :key :providers :type "list of provider config plists")
+    (list :key :model-routes :type "list of model route configuration plists"
+          :description "Ordered provider/model fallback routes installed as routing providers.")
     (list :key :provider-id :type "symbol or NIL")
     (list :key :model :type "string or NIL")
     (list :key :system-prompt :type "string or NIL")

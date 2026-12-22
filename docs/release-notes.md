@@ -1,5 +1,59 @@
 # Release Notes
 
+## 0.1.0 — M25.5: Provider/session ecosystem extensions
+
+### Highlights
+
+- **Provider capability catalog:** additional model capability flags
+  (`supports-streaming-v2-p`, `supports-system-prompt-p`,
+  `supports-temperature-p`, `supports-max-tokens-p`, `supports-tool-choice-p`,
+  `supports-parallel-tool-calls-p`), feature queries/plists, and
+  `provider-capability-catalog` (adapter/model features, default model, models,
+  credential availability, safe summary); runtime model reports and CLI `model`
+  output include the richer catalog, and config normalization accepts the new
+  flags.
+- **Model fallback/routing (`src/providers/routing.lisp`):**
+  `<model-route-target>`/`<routing-provider>` with ordered targets, optional
+  model overrides, feature requirements (`:requires` checked against advisory
+  model capabilities), configurable `:fallback-on` failure kinds, request/model
+  rewriting, stream and stream-v2 setup fallback, attempt records, redacted
+  fallback diagnostics, and fail-closed nested/ineligible route handling.
+  Profiles add `:model-routes` installed after providers; route provider default
+  models derive from the first effective target; CLI/runtime diagnostics expose
+  safe route summaries.
+- **Single-user remote control client (`src/control/client.lisp`):**
+  stream/socket `<control-client>`, `control-client-request`/`call` with
+  response validation/correlation, typed `control-remote-error` (code/details/
+  response) and transport errors, ping/capabilities/snapshot/follow helpers with
+  cursor tracking, loopback-only socket connect with timeout, CLI `serve socket
+  [--port N]`, and CLI `remote` (`ping|capabilities|snapshot|follow|approvals|
+  questions|request METHOD [--params-file FILE]`) mapping remote codes to exit
+  codes. Single-user loopback/tunneled design, not multi-user/TLS deployment.
+- **OTLP traces/metrics (`src/observability/telemetry.lisp`):**
+  deterministic `otlp-trace-payload` turn/step spans with trace/span IDs,
+  parent relationships, status, token attributes, and timestamp-function
+  fallback; `otlp-metrics-payload` cumulative session counters/token sums;
+  `session-telemetry-summary`; `otlp-export-traces`/`otlp-export-metrics` and
+  session-handle convenience exporters with derived or explicit `v1/traces` /
+  `v1/metrics` endpoints; CLI `export otlp --signal logs|traces|metrics`.
+- **Tests:** new FiveAM suite `:lisp-harness.ecosystem.m25` (287 checks) covers
+  catalog/config/runtime/CLI report output, routing validation/fallback/stream/
+  feature gating/all-fail/profile loading, remote socket/stream clients and CLI
+  remote commands, and OTLP trace/metric payload/export/CLI signal behavior.
+- Docs/ADR/roadmap/user guide/error-code/observability documentation updated.
+
+### Verification (M25.5)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6163 FiveAM checks
+(6161 pass, 2 opt-in live-provider skips, 0 failures), 287 checks in the new
+`:lisp-harness.ecosystem.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+benchmark gate, coverage gate, and reproducible release/executable smoke checks.
+Known M25.5 limits: routing is sequential/non-nested and feature checks depend
+on advisory capability catalogs; streaming fallback only covers stream setup;
+remote clients are single-user loopback line-protocol clients without TLS/multi-
+user auth; OTLP traces span turns/steps only and metrics use cumulative sums with
+no protobuf/gRPC/async retry queue.
+
 ## 0.1.0 — M25.4: Advanced LSP/MCP capabilities
 
 ### Highlights
@@ -99,9 +153,9 @@ failures surface as `tool-outcome-unknown`.
   languages/bounds/approval/sandbox/timeout/cleanup, browser/computer adapters/
   network policy/audit, worktree create/enter/exit/remove/symlink rejection, and
   output spill reuse.
-- Docs/ADR/roadmap/user guide updated for M25.3; M25.4 advanced LSP/MCP, M25.5
-  provider/session ecosystem extensions, and the optional Web Remote API remain
-  pending M25 tasks.
+- Docs/ADR/roadmap/user guide updated for M25.3; M25.4 advanced LSP/MCP and
+  M25.5 provider/session ecosystem extensions were subsequently delivered, while
+  the optional Web Remote API remains pending.
 
 ### Verification (M25.3)
 
@@ -161,8 +215,8 @@ hooks/instructions, and create/remove need high-risk approval.
   roundtrips, provider payloads, CLI `--image`/`--file` (run/chat), control
   content blocks, and guarded `read_image` behavior.
 - Docs/ADR/roadmap/user guide updated for M25.2; M25.3 advanced execution,
-  M25.4 advanced LSP/MCP, M25.5 provider/session ecosystem extensions, and the
-  optional Web Remote API remain pending M25 tasks.
+  M25.4 advanced LSP/MCP, and M25.5 provider/session extensions were subsequently
+  delivered, while the optional Web Remote API remains pending.
 
 ### Verification (M25.2)
 

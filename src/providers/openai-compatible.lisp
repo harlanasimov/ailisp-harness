@@ -20,6 +20,11 @@
   (declare (ignore provider))
   :openai-compatible)
 
+(defmethod provider-adapter-features ((provider <openai-compatible-provider>))
+  (if (%openai-provider-reasoning-effort provider)
+      (append (call-next-method) (list :reasoning-effort))
+      (call-next-method)))
+
 (defmethod provider-config-summary ((provider <openai-compatible-provider>))
   (let ((effort (%openai-provider-reasoning-effort provider)))
     (append (call-next-method)

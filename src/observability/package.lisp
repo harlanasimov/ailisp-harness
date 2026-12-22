@@ -43,7 +43,18 @@
    #:otlp-exporter-timeout
    #:otlp-exporter-max-records-per-request
    #:otlp-exporter-transport
+   #:otlp-exporter-traces-endpoint
+   #:otlp-exporter-metrics-endpoint
    #:otlp-log-payload
    #:otlp-export-events
    #:otlp-export-session-log
-   #:otlp-export-session-handle))
+   #:otlp-export-session-handle
+   #:otlp-trace-payload
+   #:otlp-metrics-payload
+   #:session-telemetry-summary
+   #:otlp-export-traces
+   #:otlp-export-metrics
+   #:otlp-export-session-traces
+   #:otlp-export-session-metrics
+   #:otlp-export-session-handle-traces
+   #:otlp-export-session-handle-metrics))

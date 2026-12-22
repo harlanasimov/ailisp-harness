@@ -15,7 +15,10 @@
                 #:plugin-descriptor-id
                 #:+lisp-harness-release+)
   (:import-from #:lisp-harness.llm
-                #:make-completion-request)
+                #:make-completion-request
+                #:provider-registry-find
+                #:context-provider-registry
+                #:provider-registry-missing)
   (:import-from #:lisp-harness.orchestration
                 #:session-goal
                 #:set-session-goal
@@ -48,9 +51,15 @@
                 #:unknown-session)
   (:import-from #:lisp-harness.observability
                 #:make-otlp-exporter
-                #:otlp-export-session-handle)
+                #:otlp-export-session-handle
+                #:otlp-export-session-handle-traces
+                #:otlp-export-session-handle-metrics
+                #:session-telemetry-summary)
   (:import-from #:lisp-harness.providers
                 #:install-provider-from-config
+                #:install-model-routes-from-config
+                #:<routing-provider>
+                #:routing-provider-default-model
                 #:json-encode
                 #:make-json-object
                 #:make-json-array
@@ -210,6 +219,21 @@
                 #:control-host-request
                 #:control-host-result
                 #:control-serve-stream
+                #:start-control-socket-server
+                #:stop-control-socket-server
+                #:control-socket-server-port
+                #:control-socket-server-running-p
+                #:connect-control-socket-client
+                #:control-client-call
+                #:control-client-ping
+                #:control-client-capabilities
+                #:control-client-snapshot
+                #:control-client-follow
+                #:control-client-close
+                #:control-client-error
+                #:control-client-transport-error
+                #:control-remote-error
+                #:control-protocol-error-reason
                 #:encode-control-message
                 #:decode-control-message
                 #:make-control-request

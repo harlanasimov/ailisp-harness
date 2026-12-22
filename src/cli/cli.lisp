@@ -34,7 +34,8 @@
 Usage:
   lisp-harness help
   lisp-harness version
-  lisp-harness [--profile FILE] [--session-dir DIR] [--auth-token TOKEN] serve [control|acp|sdk]
+  lisp-harness [--profile FILE] [--session-dir DIR] [--auth-token TOKEN] serve [control|socket|acp|sdk] [--port N]
+  lisp-harness [--auth-token TOKEN] remote [--remote-host HOST] [--remote-port PORT] ping|capabilities|snapshot|follow [--after N] [--limit N]|approvals [--pending-only]|questions [--pending-only]|request METHOD [--params-file FILE]
   lisp-harness [--profile FILE] [--session-dir DIR] snapshot
   lisp-harness [--profile FILE] [--session-dir DIR] capabilities
   lisp-harness [--profile FILE] [--session-dir DIR] follow [--after N] [--limit N]
@@ -79,7 +80,7 @@ Usage:
   lisp-harness errors
   lisp-harness [--profile FILE] run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
   lisp-harness [--profile FILE] chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
-  lisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--header K=V] [--max-records N]
+  lisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--signal logs|traces|metrics] [--header K=V] [--max-records N]
 
 Options:
   --profile FILE       Load a safe S-expression headless profile.
@@ -130,9 +131,14 @@ Options:
   --with-instructions  Include workspace instruction content in context output.
   --input TEXT         Input text for `workflows run`.
   --run-id ID          Workflow run id for `workflows status`/resume.
-  --endpoint URL       OTLP/HTTP log endpoint for export otlp.
+  --endpoint URL       OTLP/HTTP log endpoint for export otlp (traces/metrics derive sibling v1 paths).
+  --signal SIGNAL      OTLP signal for export otlp: logs (default), traces, or metrics.
   --header K=V         Repeatable OTLP HTTP header.
   --max-records N      Maximum OTLP log records per export request.
+  --port N             Loopback control socket port for `serve socket` (0 selects an ephemeral port).
+  --remote-host HOST   Loopback control host for `remote` (default 127.0.0.1; localhost also accepted).
+  --remote-port PORT   Control socket port for `remote` (required).
+  --params-file FILE   Safe S-expression params plist for `remote request METHOD`.
 
 Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error."))
 
@@ -216,12 +222,13 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                 "--session" "--session-id" "--metadata" "--limit" "--after"
                                 "--id" "--provider-id" "--model" "--system-prompt"
                                 "--max-turns" "--request-id" "--endpoint"
-                                "--header" "--max-records" "--permission-mode"
+                                "--header" "--max-records" "--signal" "--permission-mode"
                                 "--approval-policy" "--add-dir" "--attach" "--image" "--file"
                                 "--title" "--format" "--cut-sequence" "--output"
                                 "--input" "--run-id" "--patch" "--composition"
                                 "--plugin-dir" "--id" "--system" "--factory"
-                                "--description")
+                                "--description" "--port" "--remote-host" "--remote-port"
+                                "--params-file")
                           :test #'string=)
                   (unless rest
                     (%usage-error (format nil "Option ~A requires a value." arg)))
@@ -289,6 +296,33 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                        (when (zerop (length value))
                          (%usage-error "--composition requires a non-empty name."))
                        (setf (getf options :composition) value))
+                      ((string= arg "--port")
+                       (let ((port (parse-integer value :junk-allowed t)))
+                         (unless (and port (<= 0 port 65535))
+                           (%usage-error (format nil "--port must be an integer from 0 to 65535, got ~S."
+                                                 value)))
+                         (setf (getf options :port) port)))
+                      ((string= arg "--remote-port")
+                       (let ((port (parse-integer value :junk-allowed t)))
+                         (unless (and port (<= 1 port 65535))
+                           (%usage-error (format nil "--remote-port must be an integer from 1 to 65535, got ~S."
+                                                 value)))
+                         (setf (getf options :remote-port) port)))
+                      ((string= arg "--remote-host")
+                       (when (zerop (length value))
+                         (%usage-error "--remote-host requires a non-empty host."))
+                       (setf (getf options :remote-host) value))
+                      ((string= arg "--signal")
+                       (let ((signal (string-downcase value)))
+                         (unless (member signal '("logs" "traces" "metrics") :test #'string=)
+                           (%usage-error (format nil "--signal must be logs, traces, or metrics, got ~S."
+                                                 value)))
+                         (setf (getf options :signal)
+                               (intern (string-upcase signal) :keyword))))
+                      ((string= arg "--params-file")
+                       (when (zerop (length value))
+                         (%usage-error "--params-file requires a non-empty file path."))
+                       (setf (getf options :params-file) value))
                       ((string= arg "--plugin-dir")
                        (when (zerop (length value))
                          (%usage-error "--plugin-dir requires a non-empty path."))
@@ -1054,7 +1088,8 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
     (%usage-error "export requires the `otlp` subcommand."))
   (let ((session-id (third positional))
         (endpoint (getf *cli-options* :endpoint))
-        (headers (getf *cli-options* :headers)))
+        (headers (getf *cli-options* :headers))
+        (signal (or (getf *cli-options* :signal) :logs)))
     (unless session-id
       (%usage-error "export otlp requires a session id."))
     (unless endpoint
@@ -1067,7 +1102,10 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                             :headers headers
                             :max-records-per-request (or (getf *cli-options* :max-records) 100))))
              (%print-data *cli-output*
-                          (otlp-export-session-handle exporter handle)))
+                          (ecase signal
+                            (:logs (otlp-export-session-handle exporter handle))
+                            (:traces (otlp-export-session-handle-traces exporter handle))
+                            (:metrics (otlp-export-session-handle-metrics exporter handle)))))
         (session-handle-close handle)))))
 
 (defun %cli-write-json-or-text (value formatter)
@@ -1488,6 +1526,96 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                       (runtime-diagnostics runtime)))
         data)))
 
+(defun %remote-method-keyword (value)
+  (unless (and (stringp value) (plusp (length value)))
+    (%usage-error "remote request requires a METHOD name."))
+  (intern (string-upcase value) :keyword))
+
+(defun %remote-read-params (pathname)
+  (unless pathname
+    (return-from %remote-read-params nil))
+  (handler-case
+      (read-safe-profile-file pathname)
+    (error (condition)
+      (%usage-error (format nil "Could not read --params-file ~A: ~A" pathname condition)))))
+
+(defun %remote-print-error (condition)
+  (when *cli-json-mode-p*
+    (%cli-json-write *cli-output*
+                     (list :error (list :code (control-protocol-error-code condition)
+                                        :message (control-protocol-error-reason condition)))))
+  (format *cli-error-output* "lisp-harness: ~A~%" condition)
+  (finish-output *cli-error-output*))
+
+(defun %handle-remote (options positional)
+  (let* ((command (second positional))
+         (port (getf options :remote-port))
+         (host (or (getf options :remote-host) "127.0.0.1"))
+         (token (or (getf options :auth-token)
+                    (uiop:getenv "LISP_HARNESS_CONTROL_TOKEN"))))
+    (unless command
+      (%usage-error "remote requires a subcommand: ping, capabilities, snapshot, follow, approvals, questions, or request."))
+    (unless port
+      (%usage-error "remote requires --remote-port PORT."))
+    (unless (and token (plusp (length token)))
+      (%usage-error "remote requires --auth-token or LISP_HARNESS_CONTROL_TOKEN."))
+    (when (and (string= command "request") (null (third positional)))
+      (%usage-error "remote request requires a METHOD name."))
+    (when (and (not (string= command "request")) (third positional))
+      (%usage-error (format nil "remote ~A does not accept extra arguments." command)))
+    (let ((client (connect-control-socket-client :host host :port port :token token)))
+      (unwind-protect
+           (handler-case
+               (let ((result
+                       (cond
+                         ((string= command "ping")
+                          (control-client-ping client))
+                         ((string= command "capabilities")
+                          (control-client-capabilities client))
+                         ((string= command "snapshot")
+                          (control-client-snapshot client))
+                         ((string= command "follow")
+                          (control-client-follow
+                           client
+                           :after (getf options :after)
+                           :limit (getf options :limit)))
+                         ((string= command "approvals")
+                          (control-client-call
+                           client :approval/list
+                           :params (list :pending-only
+                                         (not (null (getf options :pending-only))))))
+                         ((string= command "questions")
+                          (control-client-call
+                           client :question/list
+                           :params (list :pending-only
+                                         (not (null (getf options :pending-only))))))
+                         ((string= command "request")
+                          (control-client-call
+                           client (%remote-method-keyword (third positional))
+                           :params (%remote-read-params (getf options :params-file))))
+                         (t
+                          (%usage-error
+                           (format nil "Unknown remote subcommand ~A; expected ping, capabilities, snapshot, follow, approvals, questions, or request."
+                                   command))))))
+                 (%print-data *cli-output* result)
+                 +exit-ok+)
+             (control-remote-error (condition)
+               (%remote-print-error condition)
+               (let ((code (control-protocol-error-code condition)))
+                 (cond
+                   ((member code '(:not-found :unknown-approval :unknown-question :no-host)
+                            :test #'eq)
+                    +exit-not-found+)
+                   ((member code '(:invalid-request :unsupported-version :unknown-method
+                                   :invalid-cursor :resync-required)
+                            :test #'eq)
+                    +exit-usage+)
+                   (t +exit-error+))))
+             (control-client-transport-error (condition)
+               (%remote-print-error condition)
+               +exit-error+))
+        (control-client-close client)))))
+
 (defun %dispatch-cli-command (positional options)
   (let ((*cli-options* options))
     (when (or (getf options :dump-config)
@@ -1527,15 +1655,27 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
          +exit-ok+)
         ((string= command "serve")
          (when (> (length positional) 2)
-           (%usage-error "serve accepts at most one transport: control, acp, or sdk."))
+           (%usage-error "serve accepts at most one transport: control, socket, acp, or sdk."))
          (let* ((mode (or (second positional) "control"))
                 (profile (%resolve-cli-profile options *cli-profile-override*))
                 (host (%cli-host profile
                                  :require-auth
-                                 (member mode '("control" "sexp") :test #'string=))))
+                                 (member mode '("control" "sexp" "socket") :test #'string=))))
            (cond
              ((member mode '("control" "sexp") :test #'string=)
               (control-serve-stream host :input *cli-input* :output *cli-output*))
+             ((string= mode "socket")
+              (let* ((port (or (getf options :port) 0))
+                     (server (start-control-socket-server host :port port)))
+                (unwind-protect
+                     (progn
+                       (format *cli-output*
+                               "lisp-harness control socket listening on 127.0.0.1:~D~%"
+                               (control-socket-server-port server))
+                       (finish-output *cli-output*)
+                       (loop while (control-socket-server-running-p server)
+                             do (sleep 0.2)))
+                  (stop-control-socket-server server))))
              ((string= mode "acp")
               (acp-serve-stream
                (make-acp-server :host host
@@ -1549,8 +1689,10 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                (make-sdk-server :host host)
                :input *cli-input* :output *cli-output*))
              (t
-              (%usage-error (format nil "Unknown serve transport ~A; expected control, acp, or sdk." mode)))))
+              (%usage-error (format nil "Unknown serve transport ~A; expected control, socket, acp, or sdk." mode)))))
          +exit-ok+)
+        ((string= command "remote")
+         (%handle-remote options positional))
         ((string= command "snapshot")
          (let* ((profile (%resolve-cli-profile options *cli-profile-override*))
                 (host (%cli-host profile)))

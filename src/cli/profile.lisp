@@ -235,6 +235,7 @@ discovered and loaded (started when :START-PLUGINS is true)."
                 :directory (%resolve-profile-directory session-dir base))
                (make-memory-session-backend)))
          (providers (getf form :providers))
+         (model-routes (getf form :model-routes))
          (provider-id (getf form :provider-id))
          (model (getf form :model))
          (system-prompt (getf form :system-prompt))
@@ -251,9 +252,20 @@ discovered and loaded (started when :START-PLUGINS is true)."
         (progn
           (dolist (config providers)
             (install-provider-from-config context config))
+          (install-model-routes-from-config context model-routes)
           (when first-provider
-            (setf provider-id (or provider-id (getf first-provider :id))
-                  model (or model (getf first-provider :model))))
+            (setf provider-id (or provider-id (getf first-provider :id))))
+          (when (null model)
+            (let* ((route-provider
+                     (and provider-id
+                          (handler-case
+                              (let ((registry (context-provider-registry context)))
+                                (provider-registry-find registry provider-id))
+                            (provider-registry-missing () nil)))))
+              (when (typep route-provider '<routing-provider>)
+                (setf model (routing-provider-default-model route-provider)))))
+          (when (null model)
+            (setf model (and first-provider (getf first-provider :model))))
           (setf runtime
                 (make-runtime
                  :context context

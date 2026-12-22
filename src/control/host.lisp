@@ -345,7 +345,8 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
                     :session-update :session-fork :session-export :session-replay
                     :context-reports :agent-compaction
                     :orchestration :skill-catalog :tasks :jobs :subagents
-                    :workflows :workflow-runs)
+                    :workflows :workflow-runs :remote-control :socket-client
+                    :model-routing :provider-capability-catalog)
         :auth-required-p t
         :max-follow-limit +control-max-follow-limit+
         :event-limit (control-host-event-limit host)

@@ -74,6 +74,14 @@
     "Optional control transport could not be started."
     '("CONTROL-TRANSPORT-UNAVAILABLE"))
    (%error-code-entry
+    :transport-error :control :transport
+    "Control client transport is closed or could not connect/read/write."
+    '("CONTROL-CLIENT-TRANSPORT-ERROR"))
+   (%error-code-entry
+    :invalid-response-id :control :protocol
+    "Control client received a response whose id did not match the request."
+    '("CONTROL-CLIENT-ERROR"))
+   (%error-code-entry
     :no-host :control :not-found
     "No default control host is installed."
     '("CONTROL-HOST-MISSING")
@@ -114,6 +122,10 @@
    (%error-code-entry
     :invalid-request :provider :client
     "Provider rejected the request as invalid."
+    '("PROVIDER-INVALID-REQUEST-ERROR"))
+   (%error-code-entry
+    :no-eligible-target :provider :client
+    "No model route target satisfies feature requirements or is available."
     '("PROVIDER-INVALID-REQUEST-ERROR"))
    (%error-code-entry
     :context-overflow :provider :client

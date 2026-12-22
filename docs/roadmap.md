@@ -1043,7 +1043,7 @@ M19
 | M22 — Headless automation, sessions, and context visibility (complete) | P0/P1 | M19, M21 | JSON run events, session resume/fork/export, usage/compaction visibility, model UX |
 | M23 — Orchestration productization (complete) | P1 | M19, M20, M21 | Skills, plan/todo/goal, tasks, jobs, subagents/teams, workflows exposed to users |
 | M24 — Plugin/profile management and distribution UX | P1 | M14, M19 | Layered profiles/bundles/patches, local plugin management, shipped default bundles |
-| M25 — External protocols, attachments, advanced execution | P2 | M21, M22 | ACP/SDK adapters, multimodal attachments, persistent terminal/PTC/browser, advanced LSP/MCP |
+| M25 — External protocols, attachments, advanced execution (complete) | P2 | M21, M22 | ACP/SDK adapters, multimodal attachments, persistent terminal/PTC/browser, advanced LSP/MCP, provider routing/remote client/telemetry |
 
 ### M19 — Default runtime assembly, profile v2, and MCP/tool wiring (complete, P0)
 
@@ -1539,7 +1539,7 @@ cannot undo arbitrary plugin side effects; only `:context`/`:web` deep-merge;
 MCP/LSP reload restarts managers without prompt-section retirement; CI workflow
 requires network Quicklisp setup and has not run on a hosted runner yet.
 
-### M25 — External protocols, attachments, and advanced execution (in progress; M25.1–M25.4 complete, P2)
+### M25 — External protocols, attachments, and advanced execution (complete; M25.1–M25.5, P2)
 
 Type: Ecosystem/multimodal. Depends on M21 and M22. Priority: P2.
 
@@ -1562,10 +1562,10 @@ Tasks:
    templates, elicitation, resource subscriptions, sampling, OAuth/remote
    authorization, and MCP roots where the protocol and security model justify
    them.
-5. **M25.5 Provider/session ecosystem extensions** — model fallback/routing,
-   richer provider capability catalogs, single-user remote control clients (not
-   multi-user server deployment), and optional telemetry extensions beyond
-   log-only OTLP.
+5. **M25.5 Provider/session ecosystem extensions (complete)** — model
+   fallback/routing, richer provider capability catalogs, single-user remote
+   control clients (not multi-user server deployment), and optional telemetry
+   extensions beyond log-only OTLP.
 
 Acceptance verification: each adapter is independently testable without
 changing the kernel or default TUI path; attachments and advanced tools remain
@@ -1739,6 +1739,36 @@ primitive schemas; LSP remains stdio/UTF-16-only without push diagnostics,
 completion, or workspace file operations; server-initiated `workspace/applyEdit`
 requires an explicit authorized handler.
 
+M25.5 delivered:
+
+- **Provider capability catalog:** new advisory model capability flags,
+  `model-capability-feature-p`/`model-capability-features`/`model-capability-plist`,
+  `provider-adapter-features`, and `provider-capability-catalog`; runtime model
+  report `:provider-catalog`, CLI `model` extended output, config normalization.
+- **Model routing/fallback:** `<model-route-target>`/`<routing-provider>`,
+  `:model-routes` profile configs installed after providers, ordered targets
+  with model overrides/feature requirements/`:fallback-on`, complete/stream/
+  stream-v2 setup fallback, attempt records, redacted diagnostics, route
+  summaries/default model derivation, and typed `invalid-model-route` errors.
+- **Remote control client:** `<control-client>` stream/socket clients, typed
+  remote/transport errors, request/call/ping/capabilities/snapshot/follow
+  helpers, loopback socket connect timeout, CLI `serve socket` and `remote`
+  commands with safe params file and mapped exit codes.
+- **OTLP traces/metrics:** deterministic trace/metric payload builders,
+  `session-telemetry-summary`, trace/metric exporters with derived/explicit
+  endpoints, CLI `export otlp --signal`, and docs/error-code updates.
+- **Tests:** new `:lisp-harness.ecosystem.m25` suite (287 checks).
+
+M25.5 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 6163 FiveAM checks (6161 passed, 2 opt-in live-provider skips, 0
+failures; `:lisp-harness.ecosystem.m25` adds 287 checks), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage gate, and reproducible
+release/executable smoke checks. Known M25.5 limits: routing is sequential and
+non-nested, feature gating depends on advisory capability catalogs, streaming
+fallback covers setup only, remote clients are single-user loopback clients
+without TLS/multi-user auth, and OTLP trace/metric export is synchronous JSON
+without generic tool spans/protobuf/async retry.
+
 ## Out of scope for now
 
 - Web UI and Desktop UI (terminal/TUI and protocol adapters come first).
@@ -1746,8 +1776,8 @@ requires an explicit authorized handler.
 - Non-SBCL runtime support guarantees.
 - Full plugin marketplace/marketplace UI, module HMR and package-manager UI
   (M24 covers local plugin/profile management; marketplace/HMR remain deferred).
-- Owned vector/long-term memory store, scripted PTC workflow engine, OTel trace
-  spans and model-quality eval harness unless a future requirement explicitly
-  prioritizes them.
+- Owned vector/long-term memory store, scripted PTC workflow engine, and
+  model-quality eval harness unless a future requirement explicitly prioritizes
+  them.
 - Model-quality evaluation harness and hosted vendor market-data services;
   M20 uses injectable transports/mock MCP servers for deterministic tests.

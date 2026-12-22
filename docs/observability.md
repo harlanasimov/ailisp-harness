@@ -2,7 +2,8 @@
 
 Lisp Harness keeps its durable session event log as the runtime source of
 truth. M18 adds read-only inspection surfaces, a structured diagnostics report,
-and an optional outbound OTLP/HTTP JSON log exporter.
+and an optional outbound OTLP/HTTP JSON exporter; M25.5 extends it with OTLP
+traces and metrics derived from the same session event log.
 
 ## Session projections and search
 
@@ -72,9 +73,35 @@ lisp-harness --profile profile.sexp export otlp SESSION-ID \
   --max-records 100
 ```
 
-Limitations: log-only JSON over HTTP, synchronous with no retry/queue daemon,
-no metrics/trace spans, no protobuf/gRPC, and no cross-session batching. Export
-is outbound; failures never alter the durable session log.
+### OTLP traces, metrics, and telemetry summary (M25.5)
+
+- `otlp-trace-payload` derives deterministic `resourceSpans` from session events:
+  turn spans plus child model/tool step spans with trace/span/parent IDs, status,
+  start/end timestamps (via `:timestamp-function` or sequence fallback), and
+  token attributes from assistant-attempt responses.
+- `otlp-metrics-payload` emits cumulative `resourceMetrics` sums for session
+  events, completed turns/model steps, tool calls/errors, and prompt/completion/
+  total tokens (aggregation temporality 2, monotonic).
+- `session-telemetry-summary` returns counts/token totals without exporting.
+- `otlp-export-traces`/`otlp-export-metrics` and session-handle helpers POST one
+  JSON payload to `otlp-exporter-traces-endpoint`/`metrics-endpoint`; endpoints
+  derive from the logs endpoint when it ends in `/v1/logs` (`/v1/traces`,
+  `/v1/metrics`) or default to appended `/v1/<signal>`, and can be explicitly
+  configured/validated.
+
+```sh
+lisp-harness --profile profile.sexp export otlp SESSION-ID \
+  --signal traces --endpoint http://127.0.0.1:4318/v1/logs
+lisp-harness --profile profile.sexp export otlp SESSION-ID \
+  --signal metrics --endpoint http://127.0.0.1:4318/v1/logs
+```
+
+Limitations: JSON over HTTP, synchronous with no retry/queue daemon, no
+protobuf/gRPC, and no cross-session batching. Trace spans cover turns and model/
+tool steps only (no generic per-tool-call spans or distributed context
+propagation); metric values summarize the exported event list and use
+sequence-derived timestamps when no timestamp function is supplied. Export is
+outbound; failures never alter the durable session log.
 
 ## Deterministic replay and benchmark fixtures
 

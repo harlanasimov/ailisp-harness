@@ -167,7 +167,9 @@
                 #:model-capability-supports-reasoning-p
                 #:model-capability-supports-images-p
                 #:model-capability-supports-files-p
-                #:model-capability-metadata)
+                #:model-capability-metadata
+                #:model-capability-plist
+                #:provider-capability-catalog)
   (:import-from #:lisp-harness.integrations
                 #:integration-error
                 #:invalid-integration-config

@@ -2814,3 +2814,71 @@ path, or M17–M25.3 behavior.
   primitive schemas only; LSP remains stdio/UTF-16 only with no push diagnostics,
   completion, or workspace file operations; high-risk LSP apply handler
   validation failures surface as `tool-outcome-unknown`.
+
+## ADR-0078: Provider capability catalog, model routing fallback, single-user remote client, and OTLP traces/metrics
+
+**Status:** Accepted (M25.5)
+
+**Context:** M13/M22 exposed advisory per-model capabilities and a simple
+provider registry; M16 exposed local stdio/loopback control transports; M18
+exported OTLP logs only. M25.5 extends provider diagnostics, adds sequential
+model fallback/routing, provides a single-user remote control client, and adds
+trace/metric telemetry without changing the kernel, default TUI path, or
+M19–M25.4 behavior.
+
+**Decision:**
+
+- Extend `<model-capability>` with conservative advisory flags
+  (`supports-streaming-v2-p`, `supports-system-prompt-p`,
+  `supports-temperature-p`, `supports-max-tokens-p`, `supports-tool-choice-p`,
+  `supports-parallel-tool-calls-p`), feature queries/plists, and
+  `provider-capability-catalog` reporting adapter/model features, default model,
+  credential availability, and safe summary. Runtime model reports and CLI
+  `model` output include the catalog; config plists normalize the new flags.
+  Capabilities remain descriptive metadata, never wire guarantees.
+- Implement routing as a provider composition (`<routing-provider>` in
+  `src/providers/routing.lisp`) registered under a route id in the ordinary
+  provider registry. Routes are ordered non-nested targets with optional model
+  overrides and advisory feature requirements (`:requires`). Fallback occurs on
+  configured `:fallback-on` failure kinds for `complete`, `stream`, and
+  `stream-v2` setup; mid-stream failures propagate unchanged. Missing capability
+  entries make feature-gated targets ineligible (fail closed), all-ineligible or
+  self/nested routes signal typed errors, attempt records are bounded to the
+  last invocation, and fallback diagnostics carry only safe provider/model/
+  reason metadata. Profiles accept `:model-routes` installed after providers;
+  route default models derive from the first target's explicit or configured
+  model.
+- Add a single-user line-protocol `<control-client>` (`src/control/client.lisp`)
+  over existing stdio-like streams or a loopback-only TCP socket
+  (`127.0.0.1`/`localhost`, optional connect timeout). Client requests validate
+  response envelopes and correlation; `control-client-call` maps remote `:ok nil`
+  envelopes to typed `control-remote-error` carrying code/details/response;
+  transport/EOF failures map to `control-client-transport-error`. CLI adds
+  `serve socket [--port N]` and `remote` subcommands (ping/capabilities/
+  snapshot/follow/approvals/questions/request with safe `--params-file`) and maps
+  remote codes to existing exit codes. No TLS, multi-user auth, or non-loopback
+  server binding is introduced.
+- Extend `lisp-harness/observability` with `telemetry.lisp` building
+  deterministic OTLP JSON traces (turn spans with child model/tool step spans,
+  stable synthetic IDs, parent ids, status, token attributes, timestamp-function
+  or sequence-derived times) and cumulative metrics (session event/turn/step/
+  tool counts and token sums; aggregation temporality cumulative) from session
+  events. Trace/metric endpoints derive sibling `/v1/traces`/`/v1/metrics` paths
+  from a `/v1/logs` endpoint or can be configured/validated explicitly. Exports
+  are one synchronous POST per signal; CLI `export otlp --signal logs|traces|
+  metrics` preserves the log default. No protobuf/gRPC, async retry queue,
+  generic per-tool-call spans, or distributed context propagation is added.
+
+**Consequences:**
+
+- Operators can inspect richer capability catalogs, configure ordered
+  provider/model fallback with feature gates and redacted diagnostics, drive
+  loopback control servers from a typed Lisp client or CLI `remote`, and export
+  session traces/metrics alongside logs.
+- Everything is independently testable with fake capability providers,
+  deterministic socket servers, and in-memory/mock transports
+  (`:lisp-harness.ecosystem.m25`).
+- Limits remain explicit: routing is sequential/non-nested and capability checks
+  are advisory; streaming fallback covers setup only; remote clients are
+  single-user loopback/tunneled without TLS/multi-user auth; OTLP traces cover
+  turns/steps only and exports are synchronous JSON without retry queues.

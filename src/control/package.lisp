@@ -438,6 +438,27 @@
    #:control-socket-server-port
    #:control-socket-server-host-address
    #:control-socket-server-running-p
+   ;; Control clients (M25.5)
+   #:<control-client>
+   #:make-control-stream-client
+   #:connect-control-socket-client
+   #:control-client-transport
+   #:control-client-token
+   #:control-client-host
+   #:control-client-port
+   #:control-client-last-cursor
+   #:control-client-connected-p
+   #:control-client-request
+   #:control-client-call
+   #:control-client-ping
+   #:control-client-capabilities
+   #:control-client-snapshot
+   #:control-client-follow
+   #:control-client-close
+   #:control-client-error
+   #:control-client-transport-error
+   #:control-remote-error
+   #:control-remote-error-response
    ;; M16 conditions
    #:control-protocol-error
    #:control-protocol-error-reason

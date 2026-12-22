@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.4 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -107,6 +107,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 编排（M23 产品化） | Skill 分层目录和懒加载（runtime 默认注入 catalog、`/skill`/`skills` CLI 重载）、任务 DAG（`task_*` 工具 + CAS/依赖）、todo/plan 模式/goal、后台 job 模板与 `job_run_due`、顺序 workflow（`workflow.sexp` 文件/工具/CLI/取消恢复）、managed subagent（spawn/fork/wait/message/cancel/interrupt、容量/深度限制、持久化子会话）、持久化投影与 TUI/控制协议展示 |
 | 高级执行（M25.3） | 持久 PTY/pipe terminal（`terminal_open/send/read/close/list`，运行时级会话、有界缓冲/输出、超时/取消、审批/沙箱/审计、runtime-close 清理）；外部 `run_code` 语言边界（默认发现 shell/lisp/python3/node 或 profile 配置语言，临时脚本写到 workspace 后清理、exec 外部进程、绝不在主 Lisp 镜像 eval、源/输出/超时边界、显式 argv）；`browser`/`computer` adapter 协议（默认 disabled/fail-closed，可注入 function adapter；HTTP(S) URL/网络策略校验、审批/审计）；git worktree `worktree_create/enter/exit/list/remove`（per-agent 活跃 worktree，后续文件/搜索/bash/terminal/run_code 自动切换 workspace，symlink/越界拒绝，高风险管理审批） |
 | 高级 MCP/LSP（M25.4） | MCP prompt templates（`prompts/list`/`prompts/get` + `LIST_PROMPTS`/`GET_PROMPT` 工具）、资源订阅与通知（`SUBSCRIBE_RESOURCE`/`UNSUBSCRIBE_RESOURCE`/`POLL_NOTIFICATIONS`，有界通知队列/ping poll）、elicitation（stdio 服务端请求，经标准 question hook 或处理器接受，扁平基础 schema，否则 decline）、sampling（显式 opt-in 的 provider/处理器，有界文本请求，绝不让服务端调用 harness 工具）、MCP roots（配置根目录 + `roots/list`/变更通知）、HTTP OAuth/bearer 授权（仅环境变量引用，client-credentials/refresh-token，缓存 token/401 重试/脱敏）；LSP 文档同步（didOpen/didChange/didClose）与 9 个编辑工具（`lsp_open_document`/`lsp_change_document`/`lsp_close_document`/`lsp_format`/`lsp_apply_format`/`lsp_rename`/`lsp_apply_rename`/`lsp_code_actions`/`lsp_apply_code_action`），UTF-16 位置/版本/重叠校验、拒绝文件创建/重命名/删除操作、写入路径授权和审批；服务端 `workspace/applyEdit` 默认拒绝。 |
+| 生态扩展（M25.5） | Provider 能力目录增强（新增 streaming-v2/system-prompt/temperature/max-tokens/tool-choice/parallel-tool-calls 能力标志、feature 查询、`provider-capability-catalog`，runtime report/CLI `model` 展示）；模型路由/回退（`<model-route-target>`/`<routing-provider>`、profile `:model-routes`、有序目标/模型覆盖/`:requires` 能力筛选/`:fallback-on`、complete/stream/stream-v2 建流回退、尝试记录与脱敏诊断）；单用户远程控制客户端（stream/socket `<control-client>`、typed remote/transport error、CLI `serve socket` 与 `remote` 命令）；OTLP traces/metrics 与 `session-telemetry-summary`（`export otlp --signal logs|traces|metrics`）。 |
 | 多模态附件（M25.2） | 有界图片/文件附件模型与 `attachment://` locator、内存/文件后端附件仓库（默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量，可配置）、PNG/JPEG/GIF/WebP 嗅探、base64 `:data` 内容块与 session 往返、DeepSeek/OpenAI-compatible 用户多模态载荷转换、`read_image` 内置工具、CLI `--image`/`--file` 与控制协议 `:content-blocks` |
 | 外部协议适配器（M25.1） | JSON-RPC 2.0 编解码/错误映射/最小 stdio client；ACP stdio server（`initialize`、`session/new`、`session/load` 回放、`session/prompt` 流式 `session/update`、`session/cancel`、`session/request_permission` 审批桥）；SDK JSON-RPC stdio 端点（`initialize`/`ping`/`shutdown`/`control/call`/直接 control 方法）；CLI `serve [control|acp|sdk]` |
 | Profile/Bundle/插件管理（M24） | 分层安全 profile（默认层、`headless`/`tui`/`serve` composition、`:extends`、`:patches`、CLI `--patch`）、`--dump-config`/`--dump-default-config`/`--dump-config-schema`、runtime capability bundles（`:bundles`/`:disabled-bundles`）、本地插件仓库（列表/安装/删除/why/doctor/reload/restart）、`health [--json]`、`reload [all|skills|mcp|lsp]`、CI workflow 与发布清单 release 元数据 |
@@ -168,6 +169,11 @@ export DEEPSEEK_API_KEY="sk-..."
 | `--endpoint URL` | OTLP/HTTP 日志端点 |
 | `--header K=V` | OTLP HTTP header，可重复 |
 | `--max-records N` | 每次 OTLP 导出的最大事件数 |
+| `--signal SIGNAL` | `export otlp` 信号：`logs`（默认）、`traces`、`metrics`（M25.5） |
+| `--port N` | `serve socket` 的 loopback 端口（0 表示自动分配） |
+| `--remote-host HOST` | `remote` 连接的 loopback 主机（默认 `127.0.0.1`，也接受 `localhost`） |
+| `--remote-port PORT` | `remote` 控制 socket 端口（必填） |
+| `--params-file FILE` | `remote request METHOD` 的安全 S-expression 参数 plist 文件 |
 
 ### 3.2 命令列表
 
@@ -240,6 +246,12 @@ lisp-harness --profile profile.sexp --stream run "hello"
 
 # 长期控制服务（stdio，需要 token）
 lisp-harness --profile profile.sexp --auth-token "$TOKEN" serve
+# 单用户 loopback socket 控制服务与远程客户端（M25.5）
+lisp-harness --profile profile.sexp --auth-token "$TOKEN" serve socket --port 0
+lisp-harness --auth-token "$TOKEN" remote --remote-port 12345 ping
+lisp-harness --auth-token "$TOKEN" remote --remote-port 12345 snapshot
+lisp-harness --auth-token "$TOKEN" remote --remote-port 12345 follow --after 0 --limit 20
+lisp-harness --auth-token "$TOKEN" remote --remote-port 12345 request session/create --params-file params.sexp
 
 # 外部协议适配器（M25.1；使用 profile 的 provider/model/system-prompt/max-turns）
 lisp-harness --profile profile.sexp serve acp
@@ -249,11 +261,15 @@ lisp-harness --profile profile.sexp serve sdk
 # {"jsonrpc":"2.0","id":"2","method":"session/new","params":{"cwd":"/tmp","mcpServers":[]}}
 # {"jsonrpc":"2.0","id":"3","method":"session/prompt","params":{"sessionId":"acp-session-1","prompt":[{"type":"text","text":"hello"}]}}
 
-# 导出会话日志到 OTLP/HTTP（JSON）
+# 导出会话日志/轨迹/指标到 OTLP/HTTP（JSON）
 lisp-harness --profile profile.sexp export otlp SESSION-ID \
   --endpoint http://127.0.0.1:4318/v1/logs \
   --header "Authorization=Bearer $TOKEN" \
   --max-records 100
+lisp-harness --profile profile.sexp export otlp SESSION-ID \
+  --signal traces --endpoint http://127.0.0.1:4318/v1/logs
+lisp-harness --profile profile.sexp export otlp SESSION-ID \
+  --signal metrics --endpoint http://127.0.0.1:4318/v1/logs
 ```
 
 退出码：
@@ -342,8 +358,9 @@ Profile 是安全的 S-expression 属性列表（不会执行代码，拒绝未�
 
 ### 4.1 基础与会话键
 
-`:id`、`:session-directory`、`:plugin-directory`、`:start-plugins`、`:providers`、`:provider-id`、`:model`、`:system-prompt`、`:max-turns`、`:auth-token`。
+`:id`、`:session-directory`、`:plugin-directory`、`:start-plugins`、`:providers`、`:model-routes`（M25.5）、`:provider-id`、`:model`、`:system-prompt`、`:max-turns`、`:auth-token`。
 
+- `:model-routes`（M25.5）是模型路由配置 plist 列表：每项 `:id`（非 nil symbol）、`:targets`（1–16 个 `:provider-id` + 可选 `:model`/`:requires` 目标）、可选 `:fallback-on`（默认 `(:timeout :rate-limit :transient :response :unexpected :authentication :unknown-provider)`；设为 `nil` 禁用回退）。路由在 `:providers` 之后安装，目标必须指向已安装的具体 provider（不允许自引用或嵌套路由）；`provider-id` 可指向路由 id，若未设置 `:model` 则从首个目标的显式或 provider 配置 model 推导。
 - `:providers` 是 provider 配置 plist 列表，支持 `:kind`（`:deepseek` 或 `:openai-compatible`）、`:id`、`:model`、`:base-url`、`:endpoint`、`:credential-env`/`:credential-name`、`:timeout`、`:headers`、`:app-name`/`:app-url`、`:auth-header-name`/`:auth-prefix`、`:default-max-tokens`、`:api-version`（DeepSeek）、`:include-stream-usage`（OpenAI-compatible）、`:reasoning-effort`（仅 OpenAI-compatible：`:low`/`:medium`/`:high`）以及 `:model-capabilities`（`<model-capability>` 或 plist/模型字符串列表，用于诊断/上下文上限）等。
 - 不接受 raw API key；`credential-reference`/`credential-provider`/`transport`/`diagnostics` 对象需在 Lisp 中直接传构造器。
 - 相对路径（会话/插件/工作区/指令/技能/MCP/LSP 路径）相对于 profile 文件所在目录解析。
@@ -808,6 +825,71 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - **LSP 文档同步/编辑：** 客户端跟踪打开的文档（`didOpen`/`didChange`/`didClose`/sync，单调版本、拒绝无变化重复同步）；新增 `lsp-client-format-edits`/`format-document`、`rename-edit`/`rename`、`code-actions-data`/`code-actions`、`execute-command`；`WorkspaceEdit` 同时解析 `changes`/`documentChanges`（含版本文本编辑和资源操作元数据）；UTF-16 位置（含代理对）转换、越界/逆序/重叠拒绝、结果大小上限；apply 工具先对每个目标执行 `authorize-tool-path :write` 与所选 server 的 workspace-root 包含检查，校验打开文档版本，通过受保护边界读写并重新同步文档；拒绝文件 create/rename/delete 操作。服务端 `workspace/applyEdit` 默认返回 `applied:false`，仅 code-action command 路径提供经授权的 handler。
 - **LSP 新工具与权限：** `lsp_open_document`/`lsp_change_document`/`lsp_close_document`/`lsp_format`/`lsp_rename`/`lsp_code_actions` 为低风险只读/同步/预览（无需审批，读根目录）；`lsp_apply_format`/`lsp_apply_rename`/`lsp_apply_code_action` 为中等风险（需审批，读写根目录）；能力不满足返回 `lsp-capability-error`。`runtime-reload-lsp` 会移除全部 14 个 LSP 工具；LSP 诊断包含打开的文档摘要。
 
+### 5.11 Provider 能力目录、模型路由、远程控制与遥测（M25.5）
+
+```lisp
+;; Provider 能力目录（<model-capability> 新标志与 provider 级 catalog）
+(let* ((capability (lisp-harness.providers:make-model-capability
+                    :model "my-model"
+                    :context-window 64000
+                    :supports-tools-p t
+                    :supports-tool-choice-p t))
+       (provider (lisp-harness.providers:make-provider-from-config
+                  (list :kind :openai-compatible
+                        :id :my-provider
+                        :model "my-model"
+                        :credential-env "MY_API_KEY"
+                        :model-capabilities (list capability)))))
+  (lisp-harness.providers:model-capability-feature-p capability :tool-choice)
+  (lisp-harness.providers:model-capability-plist capability)
+  (lisp-harness.providers:provider-capability-catalog provider))
+
+;; Profile 中的模型路由示例
+;; (:providers ((:kind :deepseek :id :deepseek :model "deepseek-chat" :credential-env "DEEPSEEK_API_KEY")
+;;              (:kind :openai-compatible :id :backup :model "gpt-4o-mini" :credential-env "OPENAI_API_KEY"))
+;;  :model-routes ((:id :auto
+;;                  :targets ((:provider-id :deepseek :requires (:tools))
+;;                            (:provider-id :backup :model "gpt-4o-mini"))
+;;                  :fallback-on (:timeout :rate-limit :transient)))
+;;  :provider-id :auto)
+;; 程序化路由（目标 provider 必须已在 registry 中）
+(let* ((registry (lisp-harness.llm:make-provider-registry :providers (list provider)))
+       (route (lisp-harness.providers:make-routing-provider
+               :id :auto
+               :targets '((:provider-id :my-provider :model "my-model"))
+               :fallback-on '(:timeout :transient)
+               :registry registry)))
+  (lisp-harness.llm:provider-registry-register registry route)
+  (lisp-harness.providers:routing-provider-last-attempts route))
+
+;; 单用户 loopback 控制客户端
+#+sbcl
+(let ((client (lisp-harness.control:connect-control-socket-client
+               :host "127.0.0.1" :port 12345 :token "secret" :timeout 5)))
+  (unwind-protect
+       (progn
+         (lisp-harness.control:control-client-ping client)
+         (lisp-harness.control:control-client-call
+          client :session/create :params '(:id "remote-s1"))
+         (lisp-harness.control:control-client-follow client :after 0 :limit 20))
+    (lisp-harness.control:control-client-close client)))
+
+;; OTLP traces/metrics（会话日志事件 -> payload 或直接导出）
+(let* ((exporter (lisp-harness.observability:make-otlp-exporter
+                  :endpoint "http://127.0.0.1:4318/v1/logs"))
+       (events (lisp-harness.session:session-log-events log)))
+  (lisp-harness.observability:session-telemetry-summary events)
+  (lisp-harness.observability:otlp-trace-payload exporter events :session-id "s1")
+  (lisp-harness.observability:otlp-metrics-payload exporter events :session-id "s1")
+  (lisp-harness.observability:otlp-export-traces exporter events :session-id "s1")
+  (lisp-harness.observability:otlp-export-metrics exporter events :session-id "s1"))
+```
+
+- **能力目录：** 新增能力标志 `:supports-streaming-v2-p`、`:supports-system-prompt-p`、`:supports-temperature-p`、`:supports-max-tokens-p`、`:supports-tool-choice-p`、`:supports-parallel-tool-calls-p`；`model-capability-feature-p`/`model-capability-features`/`model-capability-plist`、`provider-adapter-features`、`provider-capability-catalog`。runtime `runtime-model-report` 增加 `:provider-catalog`；CLI `model` 展示新标志/provider features/路由目标与 fallback 策略。能力仍是 advisory 元数据，不是协议保证。
+- **模型路由：** 路由是普通 provider（`<routing-provider>`），可用 `provider-id` 直接选择。按顺序尝试目标，支持目标 `:model` 覆盖、`:requires` 能力筛选（能力目录缺少对应模型或缺少特性则跳过该目标；全部不合格返回 `provider-invalid-request-error` code `:no-eligible-target`）、`:fallback-on` 指定可回退错误 kind（默认 timeout/rate-limit/transient/response/unexpected/authentication/unknown-provider，`nil` 禁用）。`complete`、`stream`、`stream-v2` 的**建流阶段**支持回退；流已建立后的中途错误仍原样传播。`routing-provider-last-attempts` 返回最近一次尝试记录（target/provider/model/status/reason），回退诊断写入 context diagnostics（仅安全元数据）。
+- **远程控制客户端：** `<control-client>` 支持已有 stream（`make-control-stream-client`）或 loopback socket（`connect-control-socket-client`，仅 `127.0.0.1`/`localhost`，可选 timeout）。`control-client-request` 返回校验后的响应 envelope（校验协议版本、响应 id 关联），`control-client-call` 返回 result 或抛 `control-remote-error`（含服务端 code/details/response）；传输/EOF/超时错误为 `control-client-transport-error`。便捷函数 `control-client-ping/capabilities/snapshot/follow`（follow 维护 `control-client-last-cursor`）。CLI `serve socket [--port N]` 绑定 127.0.0.1、打印实际端口并要求 token；`remote` 子命令支持 `ping/capabilities/snapshot/follow/approvals/questions/request METHOD [--params-file FILE]`，未知/无效/未找到等远程错误映射到 CLI 退出码（2/3/1）。仅单用户本地/SSH 端口转发场景，无 TLS/多用户授权。
+- **遥测：** `otlp-trace-payload` 从会话事件构造确定性 `resourceSpans`（turn span + model/tool step 子 span，trace/span/parent id、状态、token 属性、`:timestamp-function` 或序列时间回退；仅 step-start/step-end/assistant-attempt-end 产生 step span）；`otlp-metrics-payload` 生成累计 sum metrics（事件数、完成 turn、model step、tool call/error、prompt/completion/total tokens，aggregation temporality 2、monotonic）；`session-telemetry-summary` 返回本地摘要。exporter 新增 `:traces-endpoint`/`:metrics-endpoint`（未提供时从 `/v1/logs` 推导为 `/v1/traces`/`/v1/metrics` 或追加 `/v1/<signal>`）；`otlp-export-traces`/`otlp-export-metrics` 及 session-handle 版本各同步 POST 一次；CLI `export otlp --signal logs|traces|metrics` 默认 logs。仍是同步 JSON over HTTP，无 protobuf/gRPC、重试队列、逐 tool-call span 或分布式 trace context。
+
 ## 6. 控制协议与 Emacs
 
 ### 6.1 控制协议 v1
@@ -883,7 +965,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.4 完成时）：`check.sh` 通过，零编译警告，5876 FiveAM checks（5874 pass，2 个 opt-in live provider skip，0 fail；M25.4 新增 `:lisp-harness.integrations.m25` 183 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M25.5 完成时）：`check.sh` 通过，零编译警告，6163 FiveAM checks（6161 pass，2 个 opt-in live provider skip，0 fail；M25.5 新增 `:lisp-harness.ecosystem.m25` 287 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
@@ -913,5 +995,6 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 16. **M25.2 多模态附件限制**：附件是有界本地 base64/文件载荷：默认 8 文件/2 MiB 图片/1 MiB 文件/4 MiB 总量（profile 可配），图片仅嗅探 PNG/JPEG/GIF/WebP（不支持 SVG/OCR/视觉分析），除 `attachment-store-clear` 外无淘汰机制；附件字节还会以 base64 `:data` 写入内容块与 session snapshot（约 4/3 膨胀并与文件 store 重复）；`read_image` 返回元数据/locator 而非模型可见 image block；CLI `--image`/`--file` 作用于 `run` 或 `chat` 的下一条 prompt（`--attach` 仍为纯文本且限制不变），chat 中途没有单独添加图片的 slash 命令；ACP prompt 仍仅支持文本；控制协议 `:agent/prompt :content-blocks` 的内联 base64 受 wire 字符串长度上限约束。
 17. **M25.3 高级执行限制**：terminal 工具捕获的是文本流（无完整终端仿真/屏幕模型/光标控制），session 在单个 runtime 内按 id 共享，PTY 仅支持 SBCL/POSIX（否则 pipe，需要 POSIX shell），等待/关闭为有界 sleep + 协作取消；`run_code` 只执行配置的外部语言可执行文件（默认发现依赖宿主是否存在 shell/SBCL/Python/Node），临时脚本位于 workspace 并在结束时清理，使用干净 `LANG=C` 环境，不提供回调 harness 工具的 live bridge（防止绕过审批）；browser/computer-use adapter 默认 disabled/fail-closed，仓库不捆绑浏览器引擎或真实桌面输入/显示驱动，需通过程序化注入可信 adapter，且 adapter 内部行为在沙箱之外；worktree 要求存在 `.git`，仅管理 workspace 相对目录下的当前 runtime 创建项（runtime 重启不恢复列表），enter/exit 不迁移 git hooks/config 或重载 workspace instructions，create/remove 需要高风险审批和 git 权限；高 risk side-effect 工具在 handler 内部校验失败时统一表现为 `tool-outcome-unknown`（cause 为具体 builtin 错误），权限/审批/沙箱拒绝/超时/取消保留各自条件。
 18. **M25.4 高级 MCP/LSP 限制**：MCP elicitation/sampling/roots 服务端请求仅 stdio 同步处理，HTTP 回调 fail-closed；MCP 通知无后台 reader 推送，只能在读取响应或 `poll_notifications`（带 timeout 时发送 ping）时获取，且队列上限 100；MCP sampling 默认 disabled，仅在显式配置处理器/provider 后声明，文本内容上限/64 消息/64 KiB systemPrompt，maxTokens 受限于 `:sampling-max-tokens`（最大 32768）；elicitation 仅支持扁平基础类型属性（最多 32）且需 question hook/处理器才能 accept；MCP roots 需显式配置/更新；OAuth bearer/OAuth 令牌只来自环境变量或注入凭据处理器，令牌仅进程内存缓存、不落盘，不提供交互式授权码/PKCE、动态客户端注册或受保护资源元数据发现，HTTP 401 仅自动重试一次。LSP 文档同步/编辑仅支持 UTF-16 位置与 stdio，apply 工具需审批及读写根目录，版本不匹配/重叠编辑/越界/超过 4 MiB/文件 create/rename/delete 均拒绝；服务端 `workspace/applyEdit` 默认拒绝，仅 authorized code-action command 路径可按授权应用；push 诊断/completion/非 stdio 传输未实现；高 risk side-effect apply 工具在 handler 内部校验失败时表现为 `tool-outcome-unknown`（cause 为 `lsp-edit-error`/`lsp-capability-error` 等），权限/审批/沙箱/超时/取消保留原条件。
+19. **M25.5 生态扩展限制**：模型路由按顺序执行且不允许嵌套（目标不能是另一 routing provider、不能自引用）；`:requires` 依赖 advisory 能力目录，目录缺少目标模型条目时判定为不合格（fail closed），不会自动探测真实模型能力；流式回退只覆盖建流阶段，已建立流的中途失败原样传播；路由尝试记录与回退诊断仅在内存，不持久化。远程控制客户端为单用户 loopback 行协议（`127.0.0.1`/`localhost`），无 TLS/多用户授权/连接池；`serve socket` 仅绑定 loopback，跨主机请用 SSH/本地端口转发；`--params-file` 仅接受安全 S-expression 属性列表。OTLP traces/metrics 由会话事件确定性推导：trace/span id 为合成值而非实时追踪，span 仅覆盖 turn 与 model/tool step（无逐 tool-call span 或 W3C trace context 传播），metrics 为对整段事件列表的累计 sum；导出为同步 JSON over HTTP，无 protobuf/gRPC、异步队列/重试、跨会话批量；traces/metrics 请求不按 `--max-records` 分批。
 14. **M24 Profile/插件限制**：本地插件仓库为复制/清单模式，无包管理器、marketplace、下载签名校验或自动 watched reload；`plugin why/doctor` 的 ASDF/factory 检查依赖当前 Lisp image 已加载的系统和包；事务性 reload/restart 不能撤销任意插件副作用；profile 仅 `:context`/`:web` 深度合并，其余键覆盖，patch 不允许控制键；MCP/LSP reload 会整体重建 manager，未实现旧 prompt instruction section 退役；`--patch` 的相对路径相对 cwd，profile 内 `:extends`/`:patches` 相对 profile 文件目录；CI workflow 依赖网络 Quicklisp 且未在本次本地会话用托管 runner 实际运行。
 12. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

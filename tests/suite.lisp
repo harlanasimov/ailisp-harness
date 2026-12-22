@@ -163,6 +163,10 @@
   :in :lisp-harness.integrations
   :description "M25.4 advanced LSP editing/document sync and MCP prompts, elicitation, subscriptions, sampling, auth, and roots tests.")
 
+(def-suite :lisp-harness.ecosystem.m25
+  :in :lisp-harness
+  :description "M25.5 provider capability catalog, model routing/fallback, remote control client, and OTLP traces/metrics tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

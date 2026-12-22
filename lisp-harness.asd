@@ -111,7 +111,8 @@
                (:file "sse-stream")
                (:file "deepseek")
                (:file "openai-compatible")
-               (:file "config")))
+               (:file "config")
+               (:file "routing")))
 
 (asdf:defsystem "lisp-harness/agent"
   :description "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded model/tool loop."
@@ -206,7 +207,8 @@
                (:file "inspect")
                (:file "human-command")
                (:file "host")
-               (:file "transport")))
+               (:file "transport")
+               (:file "client")))
 
 (asdf:defsystem "lisp-harness/protocols"
   :description "External protocol adapters: ACP and SDK JSON-RPC stdio endpoints over the M16 control host."
@@ -314,7 +316,8 @@
   :serial t
   :components ((:file "package")
                (:file "conditions")
-               (:file "otlp")))
+               (:file "otlp")
+               (:file "telemetry")))
 
 (asdf:defsystem "lisp-harness/plugin-example"
   :description "Minimal example plugin demonstrating the lisp-harness plugin protocol."

@@ -676,15 +676,7 @@ session creation/checkpointing remains host-owned."
 
 (defun %runtime-model-capability-data (capability)
   (when capability
-    (list :model (model-capability-model capability)
-          :context-window (model-capability-context-window capability)
-          :max-output-tokens (model-capability-max-output-tokens capability)
-          :supports-streaming-p (model-capability-supports-streaming-p capability)
-          :supports-tools-p (model-capability-supports-tools-p capability)
-          :supports-reasoning-p (model-capability-supports-reasoning-p capability)
-          :supports-images-p (model-capability-supports-images-p capability)
-          :supports-files-p (model-capability-supports-files-p capability)
-          :metadata (copy-list (model-capability-metadata capability)))))
+    (model-capability-plist capability)))
 
 (defun runtime-model-report (runtime &key provider-id model)
   "Return a safe, deterministic provider/model diagnostics plist for RUNTIME.
@@ -721,13 +713,18 @@ included; only availability is reported."
       (setf selected-data (%runtime-model-capability-data selected-capability))
       (let* ((config (runtime-config runtime))
              (cap-window (and selected-data (getf selected-data :context-window)))
-             (effective-window (or cap-window (runtime-config-context-window config))))
+             (effective-window (or cap-window (runtime-config-context-window config)))
+             (provider-catalog (and provider
+                                    (handler-case
+                                        (provider-capability-catalog provider)
+                                      (error () nil)))))
         (list
          :provider-id selected-id
          :registered-providers registered
          :provider-found-p (not (null provider))
          :model configured-model
          :summary summary
+         :provider-catalog provider-catalog
          :credential-available-p (and provider
                                       (provider-credential-available-p provider))
          :capabilities capabilities

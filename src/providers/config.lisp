@@ -112,7 +112,9 @@
 (defparameter +model-capability-config-keys+
   '(:model :context-window :max-output-tokens :supports-streaming-p
     :supports-tools-p :supports-reasoning-p :supports-images-p
-    :supports-files-p :metadata))
+    :supports-files-p :supports-streaming-v2-p :supports-system-prompt-p
+    :supports-temperature-p :supports-max-tokens-p :supports-tool-choice-p
+    :supports-parallel-tool-calls-p :metadata))
 
 (defun %normalize-model-capability-entry (entry)
   (cond

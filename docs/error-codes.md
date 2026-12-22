@@ -137,6 +137,31 @@ types. MCP server-initiated request errors are returned as JSON-RPC error
 responses to the server; HTTP server-initiated requests fail closed with
 `mcp-protocol-error`.
 
+## Provider routing and remote client conditions (M25.5)
+
+`lisp-harness.providers` adds:
+
+- `invalid-model-route` (subclass of `invalid-provider-config`) — invalid route
+  id/targets/fallback kinds/feature requirements, self-targeting or nested
+  routing providers, or unknown route target providers; profile loading maps
+  these to invalid profile/config errors (CLI exit code 4).
+- Route invocation exhaustion/ineligibility signals
+  `provider-invalid-request-error` with code `:no-eligible-target`; fallback
+  failures re-signal the last provider error (for example timeout/transient).
+
+`lisp-harness.control` adds:
+
+- `control-client-error` — malformed/mismatched control responses from a client
+  transport (`:invalid-response-id`).
+- `control-client-transport-error` (`:transport-error`) — closed client,
+  connection/setup timeout, loopback validation failure, or read/write/EOF
+  failures.
+- `control-remote-error` — remote host returned `:ok nil`; carries server
+  `:code`/`:details` and the response envelope. CLI `remote` maps
+  not-found/approval/question/no-host codes to exit 3, invalid-request/version/
+  method/cursor/resync codes to exit 2, and other remote/transport codes to
+  exit 1.
+
 ## CLI exit codes
 
 Defined in `src/cli/cli.lisp` (`+exit-ok+` … `+exit-config+`, exported from

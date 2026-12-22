@@ -26,6 +26,24 @@
    (supports-files-p :initarg :supports-files-p
                      :initform nil
                      :reader model-capability-supports-files-p)
+   (supports-streaming-v2-p :initarg :supports-streaming-v2-p
+                            :initform t
+                            :reader model-capability-supports-streaming-v2-p)
+   (supports-system-prompt-p :initarg :supports-system-prompt-p
+                             :initform t
+                             :reader model-capability-supports-system-prompt-p)
+   (supports-temperature-p :initarg :supports-temperature-p
+                           :initform t
+                           :reader model-capability-supports-temperature-p)
+   (supports-max-tokens-p :initarg :supports-max-tokens-p
+                          :initform t
+                          :reader model-capability-supports-max-tokens-p)
+   (supports-tool-choice-p :initarg :supports-tool-choice-p
+                           :initform nil
+                           :reader model-capability-supports-tool-choice-p)
+   (supports-parallel-tool-calls-p :initarg :supports-parallel-tool-calls-p
+                                   :initform nil
+                                   :reader model-capability-supports-parallel-tool-calls-p)
    (metadata :initarg :metadata
              :initform nil
              :reader model-capability-metadata))
@@ -57,7 +75,14 @@ never send undocumented capability flags on the wire."))
                         (cons "supports-tools-p" (model-capability-supports-tools-p capability))
                         (cons "supports-reasoning-p" (model-capability-supports-reasoning-p capability))
                         (cons "supports-images-p" (model-capability-supports-images-p capability))
-                        (cons "supports-files-p" (model-capability-supports-files-p capability))))
+                        (cons "supports-files-p" (model-capability-supports-files-p capability))
+                        (cons "supports-streaming-v2-p" (model-capability-supports-streaming-v2-p capability))
+                        (cons "supports-system-prompt-p" (model-capability-supports-system-prompt-p capability))
+                        (cons "supports-temperature-p" (model-capability-supports-temperature-p capability))
+                        (cons "supports-max-tokens-p" (model-capability-supports-max-tokens-p capability))
+                        (cons "supports-tool-choice-p" (model-capability-supports-tool-choice-p capability))
+                        (cons "supports-parallel-tool-calls-p"
+                              (model-capability-supports-parallel-tool-calls-p capability))))
       (unless (member (cdr flag) '(t nil))
         (error 'invalid-provider-config
                :reason (format nil "Model capability ~A must be T or NIL." (car flag)))))))
@@ -68,6 +93,12 @@ never send undocumented capability flags on the wire."))
                                    (supports-reasoning-p nil)
                                    (supports-images-p nil)
                                    (supports-files-p nil)
+                                   (supports-streaming-v2-p t)
+                                   (supports-system-prompt-p t)
+                                   (supports-temperature-p t)
+                                   (supports-max-tokens-p t)
+                                   (supports-tool-choice-p nil)
+                                   (supports-parallel-tool-calls-p nil)
                                    metadata)
   "Create advisory model capability metadata for MODEL."
   (make-instance '<model-capability>
@@ -79,7 +110,65 @@ never send undocumented capability flags on the wire."))
                  :supports-reasoning-p supports-reasoning-p
                  :supports-images-p supports-images-p
                  :supports-files-p supports-files-p
+                 :supports-streaming-v2-p supports-streaming-v2-p
+                 :supports-system-prompt-p supports-system-prompt-p
+                 :supports-temperature-p supports-temperature-p
+                 :supports-max-tokens-p supports-max-tokens-p
+                 :supports-tool-choice-p supports-tool-choice-p
+                 :supports-parallel-tool-calls-p supports-parallel-tool-calls-p
                  :metadata metadata))
+
+(defparameter +model-capability-feature-keywords+
+  '(:streaming :streaming-v2 :tools :reasoning :images :files
+    :system-prompt :temperature :max-tokens :tool-choice :parallel-tool-calls)
+  "Feature keywords recognized by MODEL-CAPABILITY-FEATURE-P and routing rules.")
+
+(defun model-capability-feature-p (capability feature)
+  "Return true when CAPABILITY advertises FEATURE."
+  (check-type capability <model-capability>)
+  (case feature
+    (:streaming (model-capability-supports-streaming-p capability))
+    (:streaming-v2 (model-capability-supports-streaming-v2-p capability))
+    (:tools (model-capability-supports-tools-p capability))
+    (:reasoning (model-capability-supports-reasoning-p capability))
+    (:images (model-capability-supports-images-p capability))
+    (:files (model-capability-supports-files-p capability))
+    (:system-prompt (model-capability-supports-system-prompt-p capability))
+    (:temperature (model-capability-supports-temperature-p capability))
+    (:max-tokens (model-capability-supports-max-tokens-p capability))
+    (:tool-choice (model-capability-supports-tool-choice-p capability))
+    (:parallel-tool-calls (model-capability-supports-parallel-tool-calls-p capability))
+    (otherwise
+     (error 'invalid-provider-config
+            :reason (format nil "Unknown model capability feature ~S." feature)))))
+
+(defun model-capability-features (capability)
+  "Return the feature keywords advertised by CAPABILITY."
+  (check-type capability <model-capability>)
+  (remove-if-not (lambda (feature)
+                   (model-capability-feature-p capability feature))
+                 +model-capability-feature-keywords+))
+
+(defun model-capability-plist (capability)
+  "Return a safe descriptor plist for CAPABILITY."
+  (check-type capability <model-capability>)
+  (list :model (model-capability-model capability)
+        :context-window (model-capability-context-window capability)
+        :max-output-tokens (model-capability-max-output-tokens capability)
+        :supports-streaming-p (model-capability-supports-streaming-p capability)
+        :supports-tools-p (model-capability-supports-tools-p capability)
+        :supports-reasoning-p (model-capability-supports-reasoning-p capability)
+        :supports-images-p (model-capability-supports-images-p capability)
+        :supports-files-p (model-capability-supports-files-p capability)
+        :supports-streaming-v2-p (model-capability-supports-streaming-v2-p capability)
+        :supports-system-prompt-p (model-capability-supports-system-prompt-p capability)
+        :supports-temperature-p (model-capability-supports-temperature-p capability)
+        :supports-max-tokens-p (model-capability-supports-max-tokens-p capability)
+        :supports-tool-choice-p (model-capability-supports-tool-choice-p capability)
+        :supports-parallel-tool-calls-p
+        (model-capability-supports-parallel-tool-calls-p capability)
+        :features (model-capability-features capability)
+        :metadata (copy-list (model-capability-metadata capability))))
 
 (defun deepseek-default-model-capabilities ()
   "Return a fresh advisory capability catalog for common DeepSeek models."
@@ -398,6 +487,49 @@ Never returns or exposes the secret and never signals resolution errors."))
 (defmethod provider-credential-available-p ((provider <llm-provider>))
   (declare (ignore provider))
   nil)
+
+(defgeneric provider-adapter-features (provider)
+  (:documentation "Return adapter-level feature keywords supported by PROVIDER."))
+
+(defmethod provider-adapter-features ((provider <llm-provider>))
+  (declare (ignore provider))
+  '(:streaming :streaming-v2))
+
+(defmethod provider-adapter-features ((provider <http-llm-provider>))
+  (declare (ignore provider))
+  '(:streaming :streaming-v2 :tools :system-prompt :temperature :max-tokens :images :files))
+
+(defgeneric provider-capability-catalog (provider)
+  (:documentation "Return a safe provider-level capability catalog plist for PROVIDER."))
+
+(defun %provider-catalog-models (provider)
+  (mapcar #'model-capability-plist (provider-model-capabilities provider)))
+
+(defun %merge-features (&rest feature-lists)
+  (let ((result '()))
+    (dolist (features feature-lists)
+      (dolist (feature features)
+        (unless (member feature result :test #'eq)
+          (setf result (append result (list feature))))))
+    result))
+
+(defmethod provider-capability-catalog ((provider <llm-provider>))
+  (let* ((summary (provider-config-summary provider))
+         (models (%provider-catalog-models provider))
+         (adapter-features (provider-adapter-features provider)))
+    (list :provider-id (provider-id provider)
+          :kind (getf summary :kind)
+          :default-model (getf summary :model)
+          :summary summary
+          :credential-available-p (provider-credential-available-p provider)
+          :adapter-features (copy-list adapter-features)
+          :models models
+          :model-count (length models)
+          :features (%merge-features
+                     adapter-features
+                     (mapcan #'model-capability-features
+                             (provider-model-capabilities provider))))))
+
 
 (defgeneric provider-diagnostics (provider level message &key data)
   (:documentation "Emit a provider diagnostic MESSAGE through PROVIDER's optional sink.

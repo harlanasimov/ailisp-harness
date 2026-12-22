@@ -37,8 +37,25 @@
     (mapcar (lambda (entry) (cons (copy-seq (car entry)) (copy-seq (cdr entry))))
             entries)))
 
+(defun %derive-signal-endpoint (endpoint signal)
+  (let* ((suffix "/v1/logs")
+         (suffix-length (length suffix))
+         (endpoint-length (length endpoint)))
+    (if (and (>= endpoint-length suffix-length)
+             (string= suffix (subseq endpoint (- endpoint-length suffix-length))))
+        (concatenate 'string
+                     (subseq endpoint 0 (- endpoint-length suffix-length))
+                     "/v1/" signal)
+        (concatenate 'string
+                     (string-right-trim '(#\/) endpoint)
+                     "/v1/" signal))))
+
 (defclass <otlp-exporter> ()
   ((endpoint :initarg :endpoint :reader otlp-exporter-endpoint)
+   (traces-endpoint :initarg :traces-endpoint
+                    :reader %otlp-exporter-traces-endpoint-slot)
+   (metrics-endpoint :initarg :metrics-endpoint
+                     :reader %otlp-exporter-metrics-endpoint-slot)
    (headers :initarg :headers :initform nil :reader %otlp-exporter-headers)
    (transport :initarg :transport :reader otlp-exporter-transport)
    (service-name :initarg :service-name :reader otlp-exporter-service-name)
@@ -50,9 +67,10 @@
    (timestamp-function :initarg :timestamp-function
                        :initform nil
                        :reader %otlp-exporter-timestamp-function))
-  (:documentation "OTLP/HTTP JSON log exporter configuration."))
+  (:documentation "OTLP/HTTP JSON log/trace/metric exporter configuration."))
 
 (defun make-otlp-exporter (&key endpoint headers transport
+                                 traces-endpoint metrics-endpoint
                                  (service-name "lisp-harness")
                                  (scope-name "lisp-harness.session")
                                  (service-version +lisp-harness-version+)
@@ -74,13 +92,26 @@
                       max-records-per-request)))
   (when (and timestamp-function (not (functionp timestamp-function)))
     (%invalid "OTLP timestamp-function must be NIL or a function."))
-  (let ((effective-transport
-          (or transport
-              (make-curl-http-transport))))
+  (let* ((validated-endpoint (%validate-endpoint endpoint))
+         (effective-transport
+           (or transport
+               (make-curl-http-transport)))
+         (validated-traces
+           (%validate-endpoint
+            (if traces-endpoint
+                traces-endpoint
+                (%derive-signal-endpoint validated-endpoint "traces"))))
+         (validated-metrics
+           (%validate-endpoint
+            (if metrics-endpoint
+                metrics-endpoint
+                (%derive-signal-endpoint validated-endpoint "metrics")))))
     (unless (typep effective-transport '<http-transport>)
       (%invalid "OTLP transport must be NIL or an <HTTP-TRANSPORT>."))
     (make-instance '<otlp-exporter>
-                   :endpoint (%validate-endpoint endpoint)
+                   :endpoint validated-endpoint
+                   :traces-endpoint validated-traces
+                   :metrics-endpoint validated-metrics
                    :headers (%validate-headers headers)
                    :transport effective-transport
                    :service-name service-name
@@ -89,6 +120,16 @@
                    :timeout timeout
                    :max-records-per-request max-records-per-request
                    :timestamp-function timestamp-function)))
+
+(defun otlp-exporter-traces-endpoint (exporter)
+  "Return the OTLP traces endpoint for EXPORTER."
+  (check-type exporter <otlp-exporter>)
+  (%otlp-exporter-traces-endpoint-slot exporter))
+
+(defun otlp-exporter-metrics-endpoint (exporter)
+  "Return the OTLP metrics endpoint for EXPORTER."
+  (check-type exporter <otlp-exporter>)
+  (%otlp-exporter-metrics-endpoint-slot exporter))
 
 (defun %any-value (value)
   (cond
@@ -190,13 +231,14 @@
                     (make-json-array
                      (list (%otlp-scope-logs exporter events session-id))))))))))))
 
-(defun %otlp-post (exporter body)
-  (let* ((headers (append (%otlp-exporter-headers exporter)
+(defun %otlp-post (exporter body &key (endpoint nil))
+  (let* ((target-endpoint (or endpoint (otlp-exporter-endpoint exporter)))
+         (headers (append (%otlp-exporter-headers exporter)
                           (list (cons "Content-Type" "application/json")
                                 (cons "Accept" "application/json"))))
          (request (make-http-request
                    :method :post
-                   :url (otlp-exporter-endpoint exporter)
+                   :url target-endpoint
                    :headers headers
                    :body body
                    :timeout (otlp-exporter-timeout exporter)

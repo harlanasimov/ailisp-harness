@@ -359,7 +359,11 @@ M25.4 extends the same system with MCP prompt templates, resource
 subscriptions/notifications, elicitation, sampling, roots, and OAuth bearer/
 client-credentials/refresh authorization; and with LSP document synchronization,
 formatting, rename, and code-action tools over the guarded edit pipeline. See
-"Advanced LSP/MCP capabilities (M25.4)" below.
+"Advanced LSP/MCP capabilities (M25.4)" below. M25.5 adds provider capability
+catalog fields/provider catalogs, sequential model routing/fallback, a
+single-user loopback control client, and OTLP trace/metric exporters over
+session events; see "Provider capability catalog, model routing, remote client,
+and telemetry (M25.5)" below.
 
 M18 added observability, quality gates, and distribution hardening without
 creating a new runtime layer:
@@ -633,18 +637,18 @@ plugins), never inside the kernel.
 | `lisp-harness` | `src/kernel/` | Core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
 | `lisp-harness/tools` | `src/tools/` | Tool calls, definitions, registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries |
 | `lisp-harness/llm` | `src/llm/` | LLM model/content blocks, v2 streaming assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
-| `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters, curl HTTP transport, JSON codec, credential references/providers, provider configuration, capabilities, diagnostics |
+| `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters, curl HTTP transport, JSON codec, credential references/providers, provider configuration, richer capability catalogs, model routing/fallback, diagnostics |
 | `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
 | `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness/builtins` | `src/builtins/` | Built-in filesystem/shell/web/interaction/artifact tools, web policy/transport seam, default catalog and permissions |
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
-| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, live agent/tool event bridge, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, legacy inspection |
-| `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log exporter, payload batching, export conditions |
+| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, live agent/tool event bridge, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, single-user stream/socket client, legacy inspection |
+| `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log/trace/metric exporters, session telemetry summary, payload batching, export conditions |
 | `lisp-harness/execution` | `src/execution/` | Terminal/run_code/worktree config validation and executable discovery, persistent PTY/pipe terminal manager, git worktree manager/active workspace state, browser/computer-use adapter protocols, advanced execution facade/report |
 | `lisp-harness/attachments` | `src/attachments/` | Base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable attachments, bounded memory/file-backed store, image/file content-block adapters |
 | `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, attachment store/config wiring, effective config and diagnostics |
-| `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export commands, streaming one-shot/interactive runs, terminal approval/question prompts, slash commands, TUI facade, stdio serve, exit codes |
+| `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export (logs/traces/metrics) commands, streaming one-shot/interactive runs, terminal approval/question prompts, slash commands, TUI facade, stdio/socket serve, remote client, exit codes |
 | `lisp-harness/protocols` | `src/protocols/` | JSON-RPC 2.0 codec/minimal client, control adapter, ACP stdio server, SDK JSON-RPC stdio endpoint |
 | `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager (tools/resources/prompts/subscriptions/elicitation/sampling/roots/OAuth authorization), LSP Content-Length client/manager with document sync/format/rename/code-action tools, schema/URI/process helpers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
@@ -808,13 +812,17 @@ Load order inside `lisp-harness/control` is serial:
    dispatch/persistence, manual compaction, projections/search/diagnostics,
    dispatch/bridge.
 9. `transport.lisp` — line-delimited stdio and loopback TCP transports.
+10. `client.lisp` — single-user line-protocol stream/loopback socket client,
+    response validation/correlation, remote/transport error conditions.
 
 Load order inside `lisp-harness/observability` is serial:
 
 1. `package.lisp` — exports OTLP exporter classes/accessors and conditions.
 2. `conditions.lisp` — invalid OTLP configuration and export failure conditions.
-3. `otlp.lisp` — endpoint/header validation, OTLP JSON payload construction,
-   batching, HTTP POST via injected transport or curl, typed errors.
+3. `otlp.lisp` — endpoint/header/signal validation, OTLP JSON log payload
+   construction, batching, HTTP POST via injected transport or curl, typed errors.
+4. `telemetry.lisp` — deterministic OTLP trace spans/metrics derived from session
+   events, telemetry summary, trace/metric export helpers.
 
 Load order inside `lisp-harness/builtins` is serial:
 
@@ -2878,6 +2886,105 @@ TUI path. New typed conditions are `mcp-authorization-error`,
   and M10 spill projection. LSP diagnostics include open-document summaries;
   runtime sanitization exposes them safely.
 
+## Provider capability catalog, model routing, remote client, and telemetry (M25.5)
+
+M25.5 extends existing provider, control, and observability systems without
+changing the kernel, default TUI path, or M19–M25.4 behavior.
+
+### Provider capability catalog
+
+- `<model-capability>` adds advisory boolean flags
+  `supports-streaming-v2-p`, `supports-system-prompt-p`,
+  `supports-temperature-p`, `supports-max-tokens-p`,
+  `supports-tool-choice-p`, and `supports-parallel-tool-calls-p` (validated,
+  defaulting conservative for existing catalog entries). `model-capability-feature-p`
+  maps feature keywords to flags, `model-capability-features` returns supported
+  features, and `model-capability-plist` emits the safe descriptor.
+  `+model-capability-feature-keywords+` defines the supported feature vocabulary.
+- `provider-adapter-features` reports adapter-level features (`:streaming`,
+  `:streaming-v2`, tools/system/temperature/max-tokens/images/files for HTTP
+  adapters; OpenAI-compatible adds `:reasoning-effort` when configured).
+  `provider-capability-catalog` composes provider-id/kind/default-model/safe
+  summary, credential availability, adapter features, model descriptors, model
+  count, and merged features. Routing providers include their safe target/
+  fallback summary.
+- Config `:model-capabilities` plists accept all new flags; runtime
+  `runtime-model-report` includes `:provider-catalog` and the richer
+  `:model-capability`/`:capabilities`, and CLI `model` prints the new flags,
+  provider features, and route targets/fallback policy.
+
+### Model routing and fallback (`src/providers/routing.lisp`)
+
+- `<model-route-target>` holds a target provider id, optional model override,
+  and optional `:requires` feature list (validated against the model feature
+  vocabulary). `<routing-provider>` is an ordinary `<llm-provider>` registered
+  under a route id in the provider registry; it holds ordered targets (1–16),
+  a `:fallback-on` list, registry reference, optional diagnostics callback, and
+  the last invocation attempt records.
+- Route configuration plists (`:id :targets :fallback-on`) are validated with
+  typed `invalid-model-route`; self-targeting and targeting another routing
+  provider are rejected (installation validates targets exist). Default
+  fallback kinds are timeout/rate-limit/transient/response/unexpected/
+  authentication/unknown-provider; `NIL` disables fallback. Profiles accept
+  `:model-routes`, invoked after provider installation; route provider default
+  model derives from the first target's explicit or provider-configured model.
+- Invocation (`provider-complete`, `provider-stream`, `provider-stream-v2`)
+  resolves each target provider, derives the effective model (target override,
+  provider configured model, or request model), rebuilds the request only when
+  the model changes, checks `:requires` against `provider-model-capability`
+  (missing catalog entry or missing feature marks the target ineligible), and
+  invokes the target error-safe boxed as provider errors. Fallback happens only
+  on configured failure kinds and only when another target exists; streaming
+  fallback applies to stream setup (once a stream is returned, mid-stream
+  failures propagate unchanged). All-ineligible routes signal
+  `provider-invalid-request-error` with code `:no-eligible-target`.
+  Attempt records expose target/provider/model/status/reason/safe condition
+  metadata; diagnostics callbacks receive safe route/from/to/attempt/reason
+  plists and are wired to the context diagnostics sink at profile installation.
+
+### Single-user remote control client (`src/control/client.lisp`)
+
+- `<control-client>` wraps either user-supplied input/output streams
+  (`make-control-stream-client`) or an SBCL loopback TCP socket
+  (`connect-control-socket-client`, host restricted to `127.0.0.1`/`localhost`,
+  port 1–65535, optional setup timeout). It is thread-unsafe and single-user by
+  design; socket clients own/close their stream/socket.
+- `control-client-request` assigns sequential request ids, writes a versioned
+  token-authenticated envelope, reads/validates the response envelope, verifies
+  id correlation, and returns the envelope. `control-client-call` returns
+  `:result` or signals `control-remote-error` carrying server code/details and
+  the response; transport failures signal `control-client-transport-error`.
+  Helpers provide ping/capabilities/snapshot/follow with last-cursor tracking.
+- CLI adds `serve socket [--port N]` (requires auth token like `serve control`,
+  binds `127.0.0.1`, prints the listening line with actual port, runs until
+  stopped) and `remote` (`ping|capabilities|snapshot|follow|approvals|questions|
+  request METHOD [--params-file FILE]`) over loopback with token requirement and
+  remote-code-to-exit-code mapping. Control host capabilities advertise
+  `:remote-control`, `:socket-client`, `:model-routing`, and
+  `:provider-capability-catalog`. This is not multi-user/TLS deployment; remote
+  hosts are expected to be reached via SSH/local port forwarding.
+
+### OTLP traces, metrics, and telemetry summary (`src/observability/telemetry.lisp`)
+
+- `otlp-trace-payload` derives deterministic `resourceSpans` from session events:
+  turn spans and child model/tool step spans (only step-start/end and assistant
+  attempts create step spans), 32-hex trace ids, 16-hex span ids/parent ids via
+  deterministic FNV-1a hashing, status codes, start/end times from the exporter
+  `:timestamp-function` or sequence-derived fallback, and token attributes from
+  assistant-attempt responses.
+- `otlp-metrics-payload` builds cumulative `resourceMetrics` sums (aggregation
+  temporality 2, monotonic) for session events, completed turns, model steps,
+  tool calls, tool errors, and prompt/completion/total token totals.
+  `session-telemetry-summary` exposes the same counts/tokens locally.
+- `<otlp-exporter>` adds validated `traces-endpoint`/`metrics-endpoint` slots;
+  when omitted they derive from a `/v1/logs` endpoint to `/v1/traces` and
+  `/v1/metrics` or append `/v1/<signal>` otherwise. `otlp-export-traces`/
+  `otlp-export-metrics` and session-handle convenience exporters perform one
+  synchronous JSON POST per signal; `export otlp --signal logs|traces|metrics`
+  keeps logs as the default. Export remains outbound and never mutates the
+  durable session log; there is no protobuf/gRPC, async retry queue, generic
+  per-tool-call span, or distributed context propagation.
+
 ## Observability, quality gates, and distribution (M18)
 
 ### Runtime metadata and error-code reference
@@ -3859,11 +3966,22 @@ for provider errors).
   Projection message/trace payloads are opt-in and bounded only by session
   contents; search is a linear event scan without an index or cross-session
   endpoint.
-- OTLP export is log-only JSON over HTTP: no trace spans, metrics, protobuf,
-  gRPC, asynchronous queue/retry daemon, or batching across sessions. Requests
-  are synchronous and bounded by `--max-records`; endpoint must be absolute
-  `http(s)`, headers are explicit, default transport shells out to `curl`, and
-  export failures surface as typed errors without retry.
+- OTLP export supports JSON logs, traces, and metrics over HTTP but not
+  protobuf/gRPC, an asynchronous queue/retry daemon, or cross-session batching.
+  Log requests are synchronous/batched within `--max-records`; trace/metric
+  requests are one synchronous POST per signal derived from the event list
+  (turn/step spans only, sequence/timestamp-function timing). Endpoints must be
+  absolute `http(s)` (trace/metric paths derive from logs unless explicit),
+  headers are explicit, default transport shells out to `curl`, and export
+  failures surface as typed errors without retry.
+- M25.5 model routing/fallback is sequential and non-nested; feature gating uses
+  advisory model capability catalogs (missing capability entry is ineligible);
+  fallback applies to complete and stream setup only (mid-stream errors
+  propagate); attempt records/diagnostics are in-memory. Remote control clients
+  are single-user loopback line-protocol clients without TLS/multi-user auth.
+  OTLP trace/metric derivation uses deterministic synthetic IDs and event-log
+  timestamps rather than live wall-clock tracing, with no generic tool-call
+  spans or distributed trace context.
 - The coverage gate is SBCL/sb-cover-specific, runs the full suite with forced
   loading (~20s), reports aggregate `src/` line coverage rather than per-file/
   branch thresholds, and can vary with opt-in skipped tests and SBCL versions.

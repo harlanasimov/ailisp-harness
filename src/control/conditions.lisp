@@ -190,3 +190,21 @@
              (declare (ignore condition))
              (format stream "No default control host is installed.")))
   (:documentation "Signaled when a default-host protocol bridge is called without an installed host."))
+
+(define-condition control-client-error (control-protocol-error)
+  ()
+  (:documentation "Base condition for local/remote control client failures."))
+
+(define-condition control-client-transport-error (control-client-error)
+  ()
+  (:default-initargs :code :transport-error)
+  (:documentation "Signaled when a control client cannot write/read its transport."))
+
+(define-condition control-remote-error (control-client-error)
+  ((response :initarg :response
+             :reader control-remote-error-response))
+  (:report (lambda (condition stream)
+             (format stream "Remote control error [~A]: ~A"
+                     (control-protocol-error-code condition)
+                     (control-protocol-error-reason condition))))
+  (:documentation "Signaled when a remote control host returns an :OK NIL response."))
