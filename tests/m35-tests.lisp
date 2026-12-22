@@ -1170,3 +1170,788 @@
         (is (equal :task-execution-failed
                    (getf (task-error task) :type)))
         (is (search "rfc boom" (getf (task-error task) :message)))))))
+
+(test rfc0005-agent-groups-membership-lifecycle-and-registry
+  (let* ((log (make-session-log))
+         (descriptor (make-agent-descriptor
+                      :id :analyst :version "1.0.0"
+                      :capabilities '(:research :market)))
+         (lead (make-agent-group-member
+                :agent-id :lead :role :coordinator
+                :allowed-capabilities '(:research)
+                :communication-policy '(:mode :group)
+                :task-assignment-policy '(:max-tasks 2)
+                :metadata '(:seniority 10)))
+         (group (make-agent-group
+                 :id :team :name "Research Team" :type :dynamic
+                 :members (list lead descriptor)
+                 :coordinator :lead :strategy :sequential
+                 :policy '(:access :group) :metadata '(:team "alpha")
+                 :log log)))
+    (is (eq :team (agent-group-id group)))
+    (is (string= "Research Team" (agent-group-name group)))
+    (is (eq :dynamic (agent-group-type group)))
+    (is (eq :created (agent-group-state group)))
+    (is (not (agent-group-active-p group)))
+    (is (not (agent-group-stopped-p group)))
+    (is (not (agent-group-disposed-p group)))
+    (is (= 2 (length (agent-group-members group))))
+    (is (equal '(:lead :analyst) (agent-group-member-ids group)))
+    (is (eq :lead (agent-group-coordinator group)))
+    (is (equal '(:research) (agent-group-member-allowed-capabilities lead)))
+    (is (equal '(:mode :group) (agent-group-member-communication-policy lead)))
+    (is (equal '(:max-tasks 2) (agent-group-member-task-assignment-policy lead)))
+    (is (equal '(:seniority 10) (agent-group-member-metadata lead)))
+    (let* ((analyst-member (agent-group-member group :analyst))
+           (plist (agent-group-member-to-plist analyst-member))
+           (restored (agent-group-member-from-plist plist)))
+      (is (typep analyst-member '<agent-group-member>))
+      (is (eq :worker (agent-group-member-role analyst-member)))
+      (is (equal '(:research :market)
+                 (agent-group-member-allowed-capabilities analyst-member)))
+      (is (equal plist (agent-group-member-to-plist restored))))
+    (is (typep (agent-group-strategy group) '<coordination-strategy>))
+    (is (eq :sequential (coordination-strategy-kind (agent-group-strategy group))))
+    (is (eq :sequential (coordination-strategy-name (agent-group-strategy group))))
+    (is (equal '(:access :group) (agent-group-policy group)))
+    (is (equal '(:team "alpha") (agent-group-metadata group)))
+    (is (valid-agent-group-transition-p :created :initialized))
+    (is (valid-agent-group-transition-p :created :initialized :active))
+    (is (not (valid-agent-group-transition-p :created :active)))
+    (is (valid-agent-group-transition-p :active :draining))
+    (is (valid-agent-group-transition-p :draining :stopped))
+    (is (not (valid-agent-group-transition-p :disposed :active)))
+    (signals invalid-agent-group
+      (make-agent-group :id :bad :members (list :a :a)))
+    (signals invalid-agent-group
+      (make-agent-group :id :bad :type :unknown :members (list :a)))
+    (signals invalid-agent-group
+      (make-agent-group :id :bad :members (list :a) :coordinator :missing))
+    (signals invalid-agent-group
+      (make-agent-group-member :agent-id nil))
+    (signals invalid-agent-group
+      (make-agent-group-member :agent-id :a :role nil))
+    (signals invalid-agent-group
+      (make-agent-group-member :agent-id :a :allowed-capabilities (list 42)))
+    (signals invalid-agent-group
+      (make-agent-group-member :agent-id :a :metadata '(:odd)))
+    ;; Dynamic groups accept membership changes while active; static groups do not.
+    (start-agent-group group)
+    (is (eq :active (agent-group-state group)))
+    (is (agent-group-active-p group))
+    (is (> (agent-group-revision group) 1))
+    (add-agent-to-group group :reviewer :role :reviewer
+                        :allowed-capabilities '(:review))
+    (is (equal '(:lead :analyst :reviewer) (agent-group-member-ids group)))
+    (signals invalid-agent-group
+      (add-agent-to-group group :reviewer))
+    (remove-agent-from-group group :reviewer)
+    (is (equal '(:lead :analyst) (agent-group-member-ids group)))
+    (signals invalid-agent-group
+      (remove-agent-from-group group :missing))
+    (remove-agent-from-group group :lead)
+    (is (null (agent-group-coordinator group)))
+    (add-agent-to-group group :lead :role :coordinator
+                        :allowed-capabilities '(:research))
+    (is (eq :lead (agent-group-coordinator group)))
+    (drain-agent-group group :reason "draining")
+    (is (eq :draining (agent-group-state group)))
+    (signals invalid-agent-group
+      (add-agent-to-group group :extra))
+    (stop-agent-group group :reason "done")
+    (is (eq :stopped (agent-group-state group)))
+    (is (agent-group-stopped-p group))
+    (is (equal '(:analyst :lead) (agent-group-member-ids group)))
+    (dispose-agent-group group)
+    (is (eq :disposed (agent-group-state group)))
+    (is (agent-group-disposed-p group))
+    (is (eq group (dispose-agent-group group)))
+    (signals invalid-agent-group-transition
+      (start-agent-group group))
+    (signals invalid-agent-group-transition
+      (stop-agent-group group))
+    (let* ((report (agent-group-report group))
+           (audit-events
+             (remove-if-not
+              (lambda (event)
+                (and (typep event '<extension-event>)
+                     (eq (extension-event-kind event) :agent-group)))
+              (session-log-events log))))
+      (is (eq :team (getf report :id)))
+      (is (eq :disposed (getf report :state)))
+      (is (= 2 (length (getf report :members))))
+      (is (eq :sequential (getf (getf report :strategy) :kind)))
+      (is (>= (length audit-events) 8))
+      (is (some (lambda (event)
+                  (eq :member-added (getf (extension-event-data event) :event)))
+                audit-events))
+      (is (some (lambda (event)
+                  (eq :active (getf (extension-event-data event) :event)))
+                audit-events)))
+    ;; Static group lifecycle and membership restrictions.
+    (let ((static (make-agent-group
+                   :id :static-team :type :static
+                   :members (list :a :b) :strategy :parallel)))
+      (is (eq :static (agent-group-type static)))
+      (start-agent-group static)
+      (signals invalid-agent-group
+        (add-agent-to-group static :c))
+      (signals invalid-agent-group
+        (remove-agent-from-group static :a))
+      (stop-agent-group static)
+      (is (equal '(:a :b) (agent-group-member-ids static)))
+      (is (eq :stopped (agent-group-state static)))
+      (dispose-agent-group static)
+      (is (agent-group-disposed-p static)))
+    ;; Registry and one-shot creation API.
+    (let* ((registry (make-agent-group-registry))
+           (registered (create-agent-group
+                        registry
+                        '(:id :registry-team :type :static
+                          :members (:a :b) :strategy :parallel))))
+      (is (eq registered (find-agent-group registry :registry-team)))
+      (is (equal '(:registry-team) (agent-group-registry-ids registry)))
+      (is (= 1 (length (agent-group-registry-groups registry))))
+      (signals duplicate-agent-group
+        (register-agent-group
+         registry (make-agent-group :id :registry-team :members (list :a))))
+      (let ((one-shot (create-agent-group
+                       '(:id :one-shot :type :hierarchical
+                         :members (:lead :worker) :coordinator :lead))))
+        (is (eq :one-shot (agent-group-id one-shot)))
+        (is (eq :hierarchical (agent-group-type one-shot)))
+        (is (eq :hierarchical
+                (coordination-strategy-kind (agent-group-strategy one-shot)))))
+      (is (eq registered (unregister-agent-group registry :registry-team)))
+      (is (null (find-agent-group registry :registry-team)))
+      (is (null (agent-group-registry-ids registry))))
+    ;; Group coordination requires ACTIVE state and uses the group strategy/members.
+    (let* ((coord-group
+             (make-agent-group
+              :id :coord-team :type :static
+              :members (list (make-agent-group-member
+                              :agent-id :worker :role :worker
+                              :allowed-capabilities '(:x)))
+              :coordinator nil :strategy :sequential))
+           (executor (lambda (agent task context)
+                       (declare (ignore context))
+                       (list :agent agent :input (getf task :input)))))
+      (signals invalid-agent-group
+        (coordinate-agent-group coord-group "not-active"
+                                (list :executor executor)))
+      (start-agent-group coord-group)
+      (let ((run (coordinate-agent-group
+                  coord-group
+                  (list :id "coord-task" :input "hello" :agent-id :worker)
+                  (list :executor executor))))
+        (is (eq :coord-team (getf run :group-id)))
+        (is (eq :active (getf run :group-state)))
+        (is (eq :completed (getf run :status)))
+        (is (equal '((:agent :worker :input "hello"))
+                   (agent-result-output (getf run :aggregated))))))))
+
+(test rfc0005-agent-results-aggregation-and-conflict-resolution
+  (let* ((r1 (make-agent-result
+              :id "r1" :task-id "task-a" :agent-id :analyst :run-id "run-1"
+              :status :completed :output '(:answer 42)
+              :output-schema '(:type :object :required (:answer))
+              :artifacts '("a.txt") :provenance '(:source :agent)
+              :confidence 0.8 :metadata '(:priority 1 :evidence-score 2)))
+         (r2 (make-agent-result
+              :id "r2" :task-id "task-a" :agent-id :writer :run-id "run-2"
+              :status :completed :output '(:answer 7)
+              :artifacts '("b.txt") :provenance '(:source :agent)
+              :confidence 0.5 :metadata '(:priority 5 :evidence-score 5)))
+         (r3 (make-agent-result
+              :id "r3" :task-id "task-b" :agent-id :analyst
+              :status :completed :output '(:answer 42))))
+    (is (string= "r1" (agent-result-id r1)))
+    (is (equal "task-a" (agent-result-task-id r1)))
+    (is (eq :analyst (agent-result-agent-id r1)))
+    (is (string= "run-1" (agent-result-run-id r1)))
+    (is (eq :completed (agent-result-status r1)))
+    (is (agent-result-completed-p r1))
+    (is (equal '(:answer 42) (agent-result-output r1)))
+    (is (equal '(:type :object :required (:answer)) (agent-result-output-schema r1)))
+    (is (equal '("a.txt") (agent-result-artifacts r1)))
+    (is (equal '(:source :agent) (agent-result-provenance r1)))
+    (is (= 0.8 (agent-result-confidence r1)))
+    (is (realp (agent-result-created-at r1)))
+    (is (equal '(:priority 1 :evidence-score 2) (agent-result-metadata r1)))
+    (let ((output (agent-result-output r1)))
+      (setf (getf output :answer) 0)
+      (is (equal '(:answer 42) (agent-result-output r1))))
+    (let* ((plist (agent-result-to-plist r1))
+           (restored (agent-result-from-plist plist)))
+      (is (equal plist (agent-result-to-plist restored)))
+      (is (null (agent-result-from-plist nil))))
+    (is (eq r1 (validate-agent-result
+                r1 :expected-task-id "task-a" :expected-agent-id :analyst
+                :allowed-agent-ids '(:analyst :writer)
+                :available-artifacts '("a.txt" "b.txt"))))
+    (signals invalid-agent-result
+      (validate-agent-result r1 :expected-task-id "other"))
+    (signals invalid-agent-result
+      (validate-agent-result r1 :expected-agent-id :writer))
+    (signals invalid-agent-result
+      (validate-agent-result r1 :allowed-agent-ids '(:writer)))
+    (signals invalid-agent-result
+      (validate-agent-result r1 :available-artifacts '("b.txt")))
+    (signals invalid-agent-result
+      (validate-agent-result r1 :stale-before (+ (agent-result-created-at r1) 1)))
+    (signals invalid-agent-result
+      (make-agent-result :id "bad" :task-id "t" :agent-id :a
+                         :output '(:wrong 1)
+                         :output-schema '(:type :object :required (:answer))))
+    (signals invalid-agent-result
+      (make-agent-result :id "bad" :task-id "t" :agent-id :a
+                         :output "x" :confidence 1.2))
+    (signals invalid-agent-result
+      (make-agent-result :id "bad" :task-id nil :agent-id :a :output "x"))
+    (signals invalid-agent-result
+      (make-agent-result :id "bad" :task-id "t" :agent-id :a
+                         :metadata '(:odd)))
+    (signals invalid-agent-result
+      (validate-agent-results (list r1 r1)))
+    (signals invalid-agent-result
+      (validate-agent-results
+       (list r1 (make-agent-result
+                 :id "dup-source" :task-id "task-a" :agent-id :analyst
+                 :output '(:other 1)))))
+    (signals invalid-agent-result
+      (validate-agent-results (list r1 r3)
+                              :expected-task-ids '("task-a" "task-b" "task-c")))
+    (is (equal (list r1 r3)
+               (validate-agent-results (list r1 r3)
+                                       :expected-task-ids '("task-a" "task-b"))))
+    (is (results-conflict-p (list r1 r2)))
+    (is (not (results-conflict-p (list r1 r3))))
+    (let* ((r4 (make-agent-result :id "r4" :task-id "task-a" :agent-id :editor
+                                  :output '(:answer 42)))
+           (r5 (make-agent-result :id "r5" :task-id "task-a" :agent-id :editor-2
+                                  :output '(:answer 42))))
+      (is (not (results-conflict-p (list r1 r4 r5)))))
+    ;; Conflict resolution policies.
+    (let ((report (resolve-result-conflicts (list r1 r2) :policy :conflict-report)))
+      (is (eq :unresolved (getf report :status)))
+      (is (eq :conflict-report (getf report :resolution)))
+      (is (= 1 (length (getf report :conflicts)))))
+    (signals aggregation-conflict
+      (resolve-result-conflicts (list r1 r2) :policy :fail))
+    (let* ((priority (resolve-result-conflicts (list r1 r2) :policy :priority))
+           (selected (first (getf priority :selected-results))))
+      (is (eq :resolved (getf priority :status)))
+      (is (eq :priority (getf priority :resolution)))
+      (is (string= "r2" (agent-result-id selected)))
+      (is (equal "r2" (getf (first (getf priority :selections)) :result-id))))
+    (let ((evidence (resolve-result-conflicts (list r1 r2) :policy :evidence)))
+      (is (eq :resolved (getf evidence :status)))
+      (is (string= "r2" (agent-result-id (first (getf evidence :selected-results))))))
+    (let* ((tie1 (make-agent-result
+                  :id "tie1" :task-id "task-x" :agent-id :a
+                  :output "one" :metadata '(:evidence-score 3)))
+           (tie2 (make-agent-result
+                  :id "tie2" :task-id "task-x" :agent-id :b
+                  :output "two" :metadata '(:evidence-score 3)))
+           (report (resolve-result-conflicts (list tie1 tie2) :policy :evidence)))
+      (is (eq :unresolved (getf report :status))))
+    (let* ((v1 (make-agent-result :id "v1" :task-id "task-v" :agent-id :a
+                                  :output "A"))
+           (v2 (make-agent-result :id "v2" :task-id "task-v" :agent-id :b
+                                  :output "A"))
+           (v3 (make-agent-result :id "v3" :task-id "task-v" :agent-id :c
+                                  :output "B"))
+           (vote (resolve-result-conflicts (list v1 v2 v3) :policy :vote))
+           (tie (resolve-result-conflicts (list v1 v3) :policy :vote)))
+      (is (eq :resolved (getf vote :status)))
+      (is (string= "v1" (agent-result-id (first (getf vote :selected-results)))))
+      (is (string= "Voting is not authoritative for factual claims."
+                   (getf vote :warning)))
+      (is (eq :unresolved (getf tie :status))))
+    (let ((consensus (resolve-result-conflicts (list r1 r2) :policy :consensus)))
+      (is (eq :unresolved (getf consensus :status)))
+      (is (eq :consensus (getf consensus :resolution))))
+    (let ((missing-reviewer
+            (resolve-result-conflicts (list r1 r2) :policy :reviewer))
+          (reviewed
+            (resolve-result-conflicts
+             (list r1 r2) :policy :reviewer
+             :context (list :reviewer
+                            (lambda (conflicts results context)
+                              (declare (ignore conflicts results context))
+                              (first (list r2)))))))
+      (is (eq :requires-reviewer (getf missing-reviewer :status)))
+      (is (getf missing-reviewer :requires-reviewer-p))
+      (is (eq :resolved (getf reviewed :status)))
+      (is (string= "r2" (agent-result-id (first (getf reviewed :selected-results))))))
+    (let ((missing-approval
+            (resolve-result-conflicts (list r1 r2) :policy :human-approval))
+          (denied
+            (resolve-result-conflicts
+             (list r1 r2) :policy :human-approval
+             :context (list :human-approval
+                            (lambda (conflicts results context)
+                              (declare (ignore conflicts results context))
+                              '(:approved nil)))))
+          (approved
+            (resolve-result-conflicts
+             (list r1 r2) :policy :human-approval
+             :context (list :human-approval
+                            (lambda (conflicts results context)
+                              (declare (ignore conflicts results context))
+                              r2)))))
+      (is (eq :requires-human-approval (getf missing-approval :status)))
+      (is (getf missing-approval :requires-human-approval-p))
+      (is (eq :requires-human-approval (getf denied :status)))
+      (is (eq :resolved (getf approved :status)))
+      (is (string= "r2" (agent-result-id (first (getf approved :selected-results))))))
+    ;; Aggregators.
+    (let ((concatenated (aggregate-results :concatenate (list r1 r3) nil)))
+      (is (eq :completed (agent-result-status concatenated)))
+      (is (equal '((:answer 42) (:answer 42))
+                 (agent-result-output concatenated)))
+      (is (equal '("a.txt") (agent-result-artifacts concatenated)))
+      (is (eq :concatenate
+              (getf (agent-result-metadata concatenated) :aggregator))))
+    (let* ((m1 (make-agent-result
+                :id "m1" :task-id "task-m" :agent-id :a
+                :output '(:x 1 :nested (:a 1))))
+           (m2 (make-agent-result
+                :id "m2" :task-id "task-m" :agent-id :b
+                :output '(:x 2 :nested (:b 2))))
+           (merged (aggregate-results :structured-merge (list m1 m2) nil)))
+      (is (eq :completed (agent-result-status merged)))
+      (is (equal '(:x 2 :nested (:a 1 :b 2))
+                 (agent-result-output merged))))
+    (let ((priority (aggregate-results :priority (list r1 r2) nil)))
+      (is (eq :completed (agent-result-status priority)))
+      (is (equal '(:answer 7) (agent-result-output priority)))
+      (is (equal "r2" (getf (agent-result-metadata priority)
+                            :selected-result-id))))
+    (let* ((v1 (make-agent-result :id "v1" :task-id "task-v" :agent-id :a
+                                  :output "A"))
+           (v2 (make-agent-result :id "v2" :task-id "task-v" :agent-id :b
+                                  :output "A"))
+           (v3 (make-agent-result :id "v3" :task-id "task-v" :agent-id :c
+                                  :output "B"))
+           (voted (aggregate-results :vote (list v1 v2 v3) nil))
+           (consensus (aggregate-results :consensus (list r1 r2) nil)))
+      (is (eq :completed (agent-result-status voted)))
+      (is (string= "A" (agent-result-output voted)))
+      (is (eq :conflict (agent-result-status consensus)))
+      (is (getf (agent-result-metadata consensus) :conflict-resolution)))
+    (let ((reviewed
+            (aggregate-results
+             :reviewer (list r1 r2)
+             (list :reviewer (lambda (conflicts results context)
+                               (declare (ignore conflicts results context))
+                               r2))))
+          (no-reviewer (aggregate-results :reviewer (list r1 r2) nil)))
+      (is (eq :completed (agent-result-status reviewed)))
+      (is (equal '(:answer 7) (agent-result-output reviewed)))
+      (is (eq :conflict (agent-result-status no-reviewer)))
+      (is (getf (agent-result-metadata no-reviewer) :requires-reviewer-p)))
+    (let ((custom
+            (aggregate-results
+             (lambda (results context)
+               (declare (ignore context))
+               (list :count (length results)))
+             (list r1 r3) nil))
+          (spec-custom
+            (aggregate-results
+             (list :aggregator :custom
+                   :function (lambda (results context)
+                               (declare (ignore context))
+                               (list :spec-count (length results))))
+             (list r1 r3) nil)))
+      (is (equal '(:count 2) (agent-result-output custom)))
+      (is (equal '(:spec-count 2) (agent-result-output spec-custom))))
+    (signals invalid-coordination
+      (aggregate-results :unknown-aggregator (list r1) nil))
+    (signals invalid-agent-result
+      (aggregate-results :concatenate (list r1 r1) nil))))
+
+(test rfc0005-blackboard-strategies-and-dynamic-collaboration
+  (let* ((board (create-shared-context
+                 :shared-group :default-access-policy :group
+                 :metadata '(:scope :group)))
+         (a1 (blackboard-publish
+              board :id :a1 :owner :agent-a :content '(:claim 1)
+              :schema '(:type :object :required (:claim))
+              :provenance '(:source-agent :agent-a)
+              :trust-level :untrusted :metadata '(:kind :fact))))
+    (is (eq :shared-group (blackboard-id board)))
+    (is (eq :group (blackboard-default-access-policy board)))
+    (is (equal '(:scope :group) (blackboard-metadata board)))
+    (is (eq :a1 (shared-artifact-id a1)))
+    (is (= 1 (shared-artifact-version a1)))
+    (is (eq :agent-a (shared-artifact-owner a1)))
+    (is (eq :group (shared-artifact-access-policy a1)))
+    (is (equal '(:type :object :required (:claim)) (shared-artifact-schema a1)))
+    (is (equal '(:source-agent :agent-a) (shared-artifact-provenance a1)))
+    (is (eq :untrusted (shared-artifact-trust-level a1)))
+    (is (realp (shared-artifact-created-at a1)))
+    (is (realp (shared-artifact-updated-at a1)))
+    (is (equal '(:claim 1) (shared-artifact-content a1)))
+    (is (equal '(:kind :fact) (shared-artifact-metadata a1)))
+    (let ((content (shared-artifact-content a1)))
+      (setf (getf content :claim) 99)
+      (is (equal '(:claim 1) (shared-artifact-content a1))))
+    (is (eq a1 (blackboard-artifact board :a1)))
+    (is (= 1 (length (blackboard-artifacts board))))
+    (is (= 1 (length (blackboard-snapshot board :reader :agent-b))))
+    (let* ((a2 (blackboard-update
+                board :a1 :expected-version 1 :content '(:claim 2)
+                :writer :agent-a))
+           (history (blackboard-artifact-history board :a1)))
+      (is (= 2 (shared-artifact-version a2)))
+      (is (equal '(:claim 2) (shared-artifact-content a2)))
+      (is (= (shared-artifact-created-at a1) (shared-artifact-created-at a2)))
+      (is (>= (shared-artifact-updated-at a2) (shared-artifact-updated-at a1)))
+      (is (= 2 (length history)))
+      (is (= 1 (shared-artifact-version (first history))))
+      (is (= 2 (shared-artifact-version (second history))))
+      (is (equal '(:claim 1)
+                 (shared-artifact-content (blackboard-artifact board :a1 :version 1))))
+      (signals blackboard-version-conflict
+        (blackboard-update board :a1 :expected-version 1 :content '(:claim 3)))
+      (signals invalid-blackboard
+        (blackboard-update board :a1 :expected-version 0 :content '(:claim 3))))
+    (signals unknown-blackboard-artifact
+      (blackboard-artifact board :missing))
+    (signals unknown-blackboard-artifact
+      (blackboard-update board :missing :expected-version 1 :content nil))
+    (signals invalid-blackboard
+      (blackboard-publish board :id :a1 :owner :agent-a :content '(:claim 9)))
+    (signals invalid-blackboard
+      (blackboard-publish board :id :bad-schema :owner :agent-a
+                          :content '(:wrong 1)
+                          :schema '(:type :object :required (:claim))))
+    (signals invalid-blackboard
+      (blackboard-publish board :id :bad-content :owner :agent-a
+                          :content (list (cons :dotted 1))))
+    (signals blackboard-access-denied
+      (blackboard-update board :a1 :expected-version 2 :content '(:claim 3)
+                         :writer :agent-b))
+    (let ((updated (update-shared-context
+                    board :a1 :expected-version 2 :content '(:claim 3)
+                    :writer :agent-a)))
+      (is (= 3 (shared-artifact-version updated)))
+      (is (equal '(:claim 3) (shared-artifact-content updated))))
+    (let* ((task-artifact (publish-task-artifact
+                           board "task-1" '(:result 42)
+                           :artifact-id :task-art :owner :agent-a))
+           (retrieved (retrieve-task-artifact
+                       board "task-1" :task-art :reader :agent-a)))
+      (is (eq :task-art (shared-artifact-id task-artifact)))
+      (is (equal '(:result 42) (shared-artifact-content retrieved)))
+      (is (equal "task-1" (getf (shared-artifact-provenance retrieved) :task-id)))
+      (signals invalid-blackboard
+        (retrieve-task-artifact board "task-2" :task-art)))
+    (let* ((private-board (make-blackboard :id :private-board))
+           (private-artifact (blackboard-publish
+                              private-board :id :secret :owner :agent-a
+                              :content "hidden" :access-policy :private))
+           (limited (blackboard-publish
+                     private-board :id :limited :owner :agent-a
+                     :content "limited"
+                     :access-policy '(:mode :private :readers (:agent-b)))))
+      (is (eq :private (shared-artifact-access-policy private-artifact)))
+      (is (eq private-artifact
+              (blackboard-artifact private-board :secret :reader :agent-a)))
+      (signals blackboard-access-denied
+        (blackboard-artifact private-board :secret :reader :agent-b))
+      (is (eq limited
+              (blackboard-artifact private-board :limited :reader :agent-b)))
+      (signals blackboard-access-denied
+        (blackboard-artifact private-board :limited :reader :agent-c))
+      (is (= 2 (length (blackboard-snapshot private-board :reader :agent-a))))
+      (is (= 1 (length (blackboard-snapshot private-board :reader :agent-b))))
+      (let* ((target-board (make-blackboard :id :target-board))
+             (shared (share-agent-context
+                      private-board target-board
+                      '(:mode :private :readers (:agent-b))
+                      :owner :agent-a)))
+        (is (eq :untrusted (shared-artifact-trust-level shared)))
+        (is (eq :private-board
+                (getf (shared-artifact-provenance shared) :source-blackboard)))
+        (is (= 2 (length (shared-artifact-content shared)))))))
+
+  ;; Coordination strategies, blackboard strategy, and dynamic adjustments.
+  (let* ((members (list (make-agent-group-member
+                         :agent-id :a :role :worker
+                         :allowed-capabilities '(:research))
+                        (make-agent-group-member
+                         :agent-id :b :role :worker
+                         :allowed-capabilities '(:market))))
+         (ctx (list :members members
+                    :executor
+                    (lambda (agent task context)
+                      (list :output
+                            (list :agent agent
+                                  :task (getf task :id)
+                                  :previous
+                                  (length (getf context :previous-results)))))))
+         (tasks (list (list :id "s1" :input "one"
+                            :required-capabilities '(:research))
+                      (list :id "s2" :input "two"
+                            :required-capabilities '(:market))))
+         (strategy (make-sequential-coordination-strategy
+                    :policy '(:aggregator :concatenate)))
+         (run (run-coordination-strategy strategy tasks ctx))
+         (plan (getf run :plan)))
+    (is (eq :sequential (coordination-strategy-kind strategy)))
+    (is (eq :sequential (coordination-strategy-name strategy)))
+    (is (equal '(:aggregator :concatenate)
+               (coordination-strategy-policy strategy)))
+    (is (eq :sequential (getf plan :kind)))
+    (is (= 2 (length (getf plan :assignments))))
+    (is (eq :completed (getf run :status)))
+    (is (eq :completed (agent-result-status (getf run :aggregated))))
+    (is (equal '((:agent :a :task "s1" :previous 0)
+                 (:agent :b :task "s2" :previous 1))
+               (agent-result-output (getf run :aggregated))))
+    (is (equal '(:a :b) (mapcar (lambda (result)
+                                  (agent-result-agent-id result))
+                                (getf run :results))))
+    (is (equal '(:completed :completed)
+               (mapcar (lambda (result)
+                         (agent-result-status result))
+                       (getf run :results))))
+    (is (equal '(:finalized) (list (getf (getf run :finalized) :status))))
+    (is (= 2 (length (collect-coordination-results strategy plan ctx))))
+    ;; Sequential failure stops downstream assignments when configured.
+    (let* ((failure-strategy
+             (make-sequential-coordination-strategy
+              :policy '(:stop-on-error t)))
+           (failure-run
+             (run-coordination-strategy
+              failure-strategy
+              (list (list :id "f1" :agent-id :a)
+                    (list :id "f2" :agent-id :b))
+              (list :members members
+                    :executor (lambda (agent task context)
+                                (declare (ignore task context))
+                                (if (eq agent :a)
+                                    (error "sequential boom")
+                                    (list :output agent)))))))
+      (is (eq :failed (getf failure-run :status)))
+      (is (= 1 (length (getf failure-run :results))))
+      (is (= 1 (length (getf (getf failure-run :plan)
+                            :skipped-assignment-ids))))
+      (is (eq 'simple-error
+              (getf (agent-result-metadata (first (getf failure-run :results)))
+                    :error-type))))
+    (signals invalid-coordination
+      (run-coordination-strategy
+       (make-parallel-coordination-strategy :policy '(:max-concurrency 0))
+       (list :id "bad" :agent-id :a)
+       (list :members members
+             :executor (lambda (agent task context)
+                         (declare (ignore agent task context))
+                         "x"))))
+    ;; Parallel strategy preserves plan order in results and bounds concurrency.
+    (let* ((parallel (make-parallel-coordination-strategy
+                      :policy '(:max-concurrency 2)))
+           (parallel-tasks (list (list :id "p1" :agent-id :a :input 1)
+                                 (list :id "p2" :agent-id :b :input 2)
+                                 (list :id "p3" :agent-id :a :input 3)))
+           (parallel-run
+             (run-coordination-strategy
+              parallel parallel-tasks
+              (list :members members
+                    :executor (lambda (agent task context)
+                                (declare (ignore context))
+                                (list :agent agent :input (getf task :input)))))))
+      (is (eq :parallel (coordination-strategy-kind parallel)))
+      (is (= 2 (getf (getf parallel-run :plan) :max-concurrency)))
+      (is (eq :completed (getf parallel-run :status)))
+      (is (equal '((:agent :a :input 1)
+                   (:agent :b :input 2)
+                   (:agent :a :input 3))
+                 (agent-result-output (getf parallel-run :aggregated)))))
+    ;; Hierarchical strategy orders leads before workers and records parent links.
+    (let* ((hier-members (list (make-agent-group-member :agent-id :lead :role :lead)
+                               (make-agent-group-member :agent-id :w1 :role :worker)
+                               (make-agent-group-member :agent-id :w2 :role :worker)))
+           (hier (make-hierarchical-coordination-strategy))
+           (hier-run
+             (run-coordination-strategy
+              hier
+              (list (list :id "h1" :agent-id :lead :input 1)
+                    (list :id "h2" :agent-id :w1 :input 2)
+                    (list :id "h3" :agent-id :w2 :input 3))
+              (list :members hier-members
+                    :coordinator :lead
+                    :hierarchy '(:lead (:w1 :w2))
+                    :executor (lambda (agent task context)
+                                (declare (ignore context))
+                                (list :agent agent :task (getf task :id)))))))
+      (is (eq :hierarchical (coordination-strategy-kind hier)))
+      (is (eq :completed (getf hier-run :status)))
+      (let ((assignments (getf (getf hier-run :plan) :assignments)))
+        (is (equal '("h1" "h2" "h3")
+                   (mapcar (lambda (assignment) (getf assignment :task-id))
+                           assignments)))
+        (is (= 0 (getf (first assignments) :level)))
+        (is (eq :lead (getf (second assignments) :parent-agent-id)))
+        (is (eq :lead (getf (third assignments) :parent-agent-id)))))
+    ;; Supervisor-worker reassigns a failed worker once and records the decision.
+    (let* ((worker-members
+             (list (make-agent-group-member :agent-id :sup :role :supervisor)
+                   (make-agent-group-member
+                    :agent-id :w1 :role :worker
+                    :allowed-capabilities '(:build))
+                   (make-agent-group-member
+                    :agent-id :w2 :role :worker
+                    :allowed-capabilities '(:build))))
+           (supervisor (make-supervisor-worker-coordination-strategy))
+           (supervisor-run
+             (run-coordination-strategy
+              supervisor
+              (list :id "sw" :input "build" :required-capabilities '(:build))
+              (list :members worker-members
+                    :executor (lambda (agent task context)
+                                (declare (ignore task context))
+                                (if (eq agent :w1)
+                                    (error "worker failure")
+                                    (list :output (list :agent agent))))))))
+      (is (eq :supervisor-worker (coordination-strategy-kind supervisor)))
+      (is (eq :completed (getf supervisor-run :status)))
+      (is (equal '((:agent :w2))
+                 (agent-result-output (getf supervisor-run :aggregated))))
+      (is (eq :sup (getf (getf supervisor-run :plan) :supervisor-id)))
+      (let ((decisions (getf (getf supervisor-run :plan) :supervisor-decisions)))
+        (is (= 1 (length decisions)))
+        (is (eq :reassign (getf (first decisions) :action)))
+        (is (eq :w1 (getf (first decisions) :from)))
+        (is (eq :w2 (getf (first decisions) :to)))))
+    ;; Debate/review gathers proposals and passes them to the reviewer.
+    (let* ((debate-members
+             (list (make-agent-group-member :agent-id :p1 :role :proposer)
+                   (make-agent-group-member :agent-id :p2 :role :proposer)
+                   (make-agent-group-member :agent-id :rev :role :reviewer)))
+           (debate (make-debate-review-coordination-strategy))
+           (reviewer-saw-proposals nil)
+           (debate-run
+             (run-coordination-strategy
+              debate (list :id "d1" :input "question")
+              (list :members debate-members
+                    :executor
+                    (lambda (agent task context)
+                      (declare (ignore task))
+                      (if (eq agent :rev)
+                          (progn
+                            (setf reviewer-saw-proposals
+                                  (length (getf context :proposals)))
+                            (list :output
+                                  (list :final
+                                        (mapcar #'agent-result-output
+                                                (getf context :proposals)))))
+                          (list :output (list :proposal agent))))))))
+      (is (eq :debate-review (coordination-strategy-kind debate)))
+      (is (= 2 reviewer-saw-proposals))
+      (is (eq :completed (getf debate-run :status)))
+      (is (equal '(:final ((:proposal :p1) (:proposal :p2)))
+                 (agent-result-output (getf debate-run :aggregated))))
+      (is (eq :rev (getf (agent-result-metadata (getf debate-run :aggregated))
+                         :reviewer-id)))
+      (is (equal :reviewer
+                 (getf (first (getf (agent-result-metadata
+                                     (getf debate-run :aggregated))
+                                    :task-outputs))
+                       :source))))
+    ;; Blackboard strategy stores versioned input/output artifacts.
+    (let* ((bb (make-blackboard :id :strategy-board))
+           (blackboard-strategy
+             (make-blackboard-coordination-strategy :blackboard bb))
+           (blackboard-run
+             (run-coordination-strategy
+              blackboard-strategy
+              (list :id "b1" :agent-id :a :input "payload")
+              (list :members (list (make-agent-group-member :agent-id :a))
+                    :executor
+                    (lambda (agent task context)
+                      (declare (ignore agent task))
+                      (list :output
+                            (list :snapshot
+                                  (length (getf context :blackboard-snapshot)))))))))
+      (is (eq :completed (getf blackboard-run :status)))
+      (is (eq :strategy-board (getf (getf blackboard-run :plan) :blackboard-id)))
+      (is (= 2 (length (getf (getf blackboard-run :plan)
+                            :blackboard-artifact-ids))))
+      (is (= 2 (length (blackboard-artifacts bb))))
+      (is (equal '((:snapshot 1))
+                 (agent-result-output (getf blackboard-run :aggregated))))
+      (let ((result-artifact (find-if (lambda (artifact)
+                                        (member (shared-artifact-owner artifact)
+                                                '(:a)))
+                                      (blackboard-artifacts bb))))
+        (is (eq :untrusted (shared-artifact-trust-level result-artifact)))
+        (is (equal :untrusted
+                   (getf (shared-artifact-provenance result-artifact)
+                         :trust-level)))))
+    ;; Dynamic collaboration applies adjustments and records an audit trail.
+    (let* ((dynamic-members
+             (list (make-agent-group-member :agent-id :a :role :worker)
+                   (make-agent-group-member :agent-id :b :role :worker)))
+           (dynamic (make-dynamic-coordination-strategy))
+           (dynamic-seen '())
+           (dynamic-run
+             (run-coordination-strategy
+              dynamic
+              (list (list :id "dy1" :agent-id :a :input 1)
+                    (list :id "dy2" :agent-id :a :input 2))
+              (list :members dynamic-members
+                    :dynamic-planner
+                    (lambda (state context)
+                      (declare (ignore context))
+                      (when (= 1 (length (getf state :results)))
+                        (list (list :action :reassign-task
+                                    :task-id "dy2" :agent-id :b :reason "load")
+                              (list :action :raise-priority
+                                    :task-id "dy2" :priority 5 :reason "priority")
+                              (list :action :add-agent
+                                    :agent-id :c :reason "capacity")
+                              (list :action :change-aggregation-policy
+                                    :aggregator :concatenate :reason "override"))))
+                    :executor
+                    (lambda (agent task context)
+                      (declare (ignore context))
+                      (push (list agent (getf task :id)) dynamic-seen)
+                      (list :output (list agent (getf task :id))))))))
+      (is (eq :dynamic (coordination-strategy-kind dynamic)))
+      (is (eq :completed (getf dynamic-run :status)))
+      (is (equal '((:a "dy1") (:b "dy2"))
+                 (reverse dynamic-seen)))
+      (is (equal '((:a "dy1") (:b "dy2"))
+                 (agent-result-output (getf dynamic-run :aggregated))))
+      (let ((audit (getf (getf dynamic-run :plan) :audit)))
+        (is (= 4 (length audit)))
+        (is (equal '(:reassign-task :raise-priority :add-agent
+                     :change-aggregation-policy)
+                   (mapcar (lambda (entry) (getf entry :action)) audit)))
+        (is (member :c (getf (getf dynamic-run :plan) :dynamic-agents)
+                    :test #'eq))))
+    ;; Human approval adjustment pauses the dynamic run when no callback exists.
+    (let* ((approval-run
+             (run-coordination-strategy
+              (make-dynamic-coordination-strategy)
+              (list (list :id "ap1" :agent-id :a)
+                    (list :id "ap2" :agent-id :a))
+              (list :members (list (make-agent-group-member :agent-id :a))
+                    :dynamic-planner
+                    (lambda (state context)
+                      (declare (ignore context))
+                      (when (= 1 (length (getf state :results)))
+                        (list :action :request-human-approval
+                              :reason "risk")))
+                    :executor (lambda (agent task context)
+                                (declare (ignore agent task context))
+                                (list :output :ok))))))
+      (is (eq :waiting-approval (getf (getf approval-run :plan) :status)))
+      (is (getf (getf approval-run :plan) :human-approval-requested))
+      (is (= 1 (length (getf approval-run :results))))
+      (is (equal :pending
+                 (getf (first (getf (getf approval-run :plan) :audit))
+                       :status))))))

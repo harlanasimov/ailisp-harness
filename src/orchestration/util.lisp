@@ -161,3 +161,76 @@
     (funcall condition-maker
              (format nil "~A must contain only safe Lisp data, got ~S." description value)))
   (%copy-data value))
+
+(defun %schema-type-matches-p (value type)
+  (case type
+    ((:any :*) t)
+    ((:null nil) (null value))
+    ((:string) (stringp value))
+    ((:number :real) (and (numberp value) (realp value)))
+    ((:integer) (integerp value))
+    ((:boolean) (or (eq value t) (null value)))
+    ((:symbol) (symbolp value))
+    ((:keyword) (keywordp value))
+    ((:list :proper-list) (%proper-list-p value))
+    ((:array) (or (listp value) (vectorp value)))
+    ((:object :plist) (%plist-p value))
+    ((:cons) (consp value))
+    (otherwise nil)))
+
+(defun %validate-value-schema (value schema condition-maker description)
+  "Validate VALUE against the declarative SCHEMA subset used by orchestration APIs."
+  (cond
+    ((null schema) t)
+    ((functionp schema)
+     (unless (funcall schema value)
+       (funcall condition-maker
+                (format nil "~A failed schema validation." description))))
+    ((%plist-p schema)
+     (let ((type (getf schema :type :any)))
+       (unless (%schema-type-matches-p value type)
+         (funcall condition-maker
+                  (format nil "~A must have schema type ~S, got ~S."
+                          description type value)))
+       (when (%plist-has-key-p schema :enum)
+         (let ((allowed (getf schema :enum)))
+           (unless (and (%proper-list-p allowed)
+                        (member value allowed :test #'equal))
+             (funcall condition-maker
+                      (format nil "~A must be one of ~S, got ~S."
+                              description allowed value)))))
+       (when (and (member type '(:object :plist))
+                  (%plist-p value))
+         (let ((required (getf schema :required)))
+           (when required
+             (unless (%proper-list-p required)
+               (funcall condition-maker
+                        (format nil "~A schema :required must be a proper list." description)))
+             (dolist (key required)
+               (unless (%plist-has-key-p value key)
+                 (funcall condition-maker
+                          (format nil "~A is missing required key ~S." description key)))))
+           (let ((properties (getf schema :properties)))
+             (when properties
+               (unless (%plist-p properties)
+                 (funcall condition-maker
+                          (format nil "~A schema :properties must be a plist." description)))
+               (loop for (key sub-schema) on properties by #'cddr
+                     do (when (%plist-has-key-p value key)
+                          (%validate-value-schema
+                           (getf value key) sub-schema condition-maker
+                           (format nil "~A key ~S" description key))))))))
+       (when (and (member type '(:array :list :proper-list))
+                  (%proper-list-p value))
+         (let ((item-schema (getf schema :items)))
+           (when item-schema
+             (loop for item in value
+                   for index from 0
+                   do (%validate-value-schema
+                       item item-schema condition-maker
+                       (format nil "~A item ~D" description index))))))))
+    (t
+     (funcall condition-maker
+              (format nil "~A schema must be NIL, a function, or a plist, got ~S."
+                      description schema))))
+  value)

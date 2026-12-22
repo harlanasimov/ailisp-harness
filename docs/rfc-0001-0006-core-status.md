@@ -103,7 +103,7 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 | External plugin protocol, trust/signing, marketplace/package distribution | **Deferred** | Plugins are native in-process ASDF/Common Lisp plugins in the local store. Remote packages, signatures, marketplace, and sandboxed external plugin processes are not implemented. |
 | Plugin DSL / persisted plugin registry | **Deferred** | Declarative plugin DSL is planned for M37; plugin administration uses local manifests/store rather than PostgreSQL tables. |
 
-## RFC-0005: Multi-Agent Orchestration and Coordination — foundational core implemented, advanced strategies partial
+## RFC-0005: Multi-Agent Orchestration and Coordination — core and collaboration strategies implemented, advanced selection partial
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -112,8 +112,9 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 | Supervisor/worker execution, durable state and restore | **Implemented** | Delegated child supervision, depth/budget limits, durable supervisor events, projection/restore and cancellation (M35). |
 | Hierarchical budgets and coordinator | **Implemented** | Thread-safe turns/tool-calls/tokens budgets with child limits, timeouts/deadlines, usage propagation, coordinator wiring (`budget.lisp`, `coordinator.lisp`). |
 | Workflows | **Implemented** | Legacy sequential workflow API plus M35 versioned DAG workflows with agent/handler/timer/signal/approval activities, branch/skip propagation, parallel waves, retries/timeouts, compensation, version/hash checks (`workflow-version-*.lisp`). |
-| Agent groups and full coordination strategy interface | **Partial / Deferred** | Static/dynamic/hierarchical/peer agent groups, debate/review, blackboard/shared context, and a single unified strategy interface are not implemented. Specialized strategy patterns beyond scheduler/supervisor/workflow are deferred. |
-| Result aggregation, conflict resolution, advanced selection | **Deferred** | Result aggregation/conflict resolution and load/availability/security-policy/execution-budget selection are not implemented; current selection uses descriptors, task types, and budgets. |
+| Agent groups and coordination strategy interface | **Implemented** | Static/dynamic/hierarchical/peer `<agent-group>` models with immutable member records (role, allowed capabilities, communication/task-assignment policy, metadata), explicit lifecycle (`:created` → `:initialized` → `:active` → `:draining` → `:stopped` → `:disposed`), dynamic membership rules, registry, optional `:agent-group` session audit events, and `coordinate-agent-group`; unified `<coordination-strategy>` generic interface with sequential, parallel, hierarchical, supervisor-worker, debate/review, blackboard, and dynamic collaboration strategies (`group.lisp`, `coordination-strategy.lisp`). |
+| Result aggregation, conflict resolution, shared blackboard | **Implemented** | `<agent-result>` validation/serialization (schema, task/source/artifacts, duplicate/staleness/completeness), `aggregate-results` (`:concatenate`, `:structured-merge`, `:priority`, `:vote`, `:consensus`, `:reviewer`, `:human-approval`, custom), conflict detection/resolution (`:conflict-report`, `:fail`, `:priority`, `:evidence`, `:vote`, `:consensus`, reviewer/human/custom), and versioned immutable `<blackboard>`/`<shared-artifact>` with optimistic concurrency, access policies, provenance/trust levels, snapshots, and shared-context APIs (`result-aggregation.lisp`, `blackboard.lisp`). |
+| Advanced agent selection | **Partial** | Selection honors descriptor/group capabilities, roles, allowed/denied agent filters, availability, member task-assignment policy, load hints, and agent budget exhaustion hints. Full Security Manager principal/policy-bound selection, execution-backend resource feedback, and distributed/durable strategy runs remain deferred. |
 
 ## RFC-0006: Execution Backend and Security Isolation — local core implemented, advanced backends deferred
 
@@ -132,11 +133,11 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 The latest full quality gate (`./scripts/check.sh`) recorded:
 
 - SBCL/ASDF compilation with zero compiler warnings.
-- 8761 FiveAM checks: 8759 passed, 2 opt-in live-provider skips, 0 failures.
+- 9033 FiveAM checks: 9031 passed, 2 opt-in live-provider skips, 0 failures.
 - M31 gateway suite: 278 checks; M33 persistence suite: 342 checks; M35 suite:
-  393 checks; architecture boundary suite: 445 checks; 6 Emacs ERT tests.
+  665 checks; architecture boundary suite: 445 checks; 6 Emacs ERT tests.
 - Documentation consistency check (16 headings, 11 code blocks, 62 relative
-  links), release, CLI, benchmark/stability, and coverage (~66.5%) checks passed.
+  links), release, CLI, benchmark/stability, and coverage (66.7%) checks passed.
 
 Run `./scripts/check-docs.sh` after documentation changes and
 `./scripts/check.sh` for the complete quality gate.

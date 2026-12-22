@@ -574,3 +574,130 @@
              (format stream "Invalid orchestration coordinator: ~A"
                      (invalid-coordinator-reason condition))))
   (:documentation "Signaled when coordinator input or state is malformed."))
+
+;;; RFC-0005 shared blackboard conditions
+
+(define-condition blackboard-error (orchestration-error)
+  ()
+  (:documentation "Base condition for shared blackboard and artifact operations."))
+
+(define-condition invalid-blackboard (blackboard-error)
+  ((reason :initarg :reason :reader invalid-blackboard-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid blackboard operation: ~A"
+                     (invalid-blackboard-reason condition))))
+  (:documentation "Signaled when a blackboard, artifact, or update is malformed."))
+
+(define-condition unknown-blackboard-artifact (blackboard-error)
+  ((artifact-id :initarg :artifact-id :reader unknown-blackboard-artifact-id))
+  (:report (lambda (condition stream)
+             (format stream "No shared artifact with id ~S exists."
+                     (unknown-blackboard-artifact-id condition))))
+  (:documentation "Signaled when reading an unknown blackboard artifact."))
+
+(define-condition blackboard-version-conflict (blackboard-error)
+  ((artifact-id :initarg :artifact-id
+                :reader blackboard-version-conflict-artifact-id)
+   (expected :initarg :expected
+             :reader blackboard-version-conflict-expected)
+   (current :initarg :current
+            :reader blackboard-version-conflict-current))
+  (:report (lambda (condition stream)
+             (format stream "Blackboard artifact ~S version conflict: expected ~D, current ~D."
+                     (blackboard-version-conflict-artifact-id condition)
+                     (blackboard-version-conflict-expected condition)
+                     (blackboard-version-conflict-current condition))))
+  (:documentation "Signaled when an optimistic update uses a stale artifact version."))
+
+(define-condition blackboard-access-denied (blackboard-error)
+  ((artifact-id :initarg :artifact-id
+                :reader blackboard-access-denied-artifact-id)
+   (reader :initarg :reader :reader blackboard-access-denied-reader))
+  (:report (lambda (condition stream)
+             (format stream "Reader ~S is not allowed to read blackboard artifact ~S."
+                     (blackboard-access-denied-reader condition)
+                     (blackboard-access-denied-artifact-id condition))))
+  (:documentation "Signaled when a blackboard read violates the artifact access policy."))
+
+;;; RFC-0005 result aggregation conditions
+
+(define-condition invalid-agent-result (orchestration-error)
+  ((reason :initarg :reason :reader invalid-agent-result-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid agent result: ~A"
+                     (invalid-agent-result-reason condition))))
+  (:documentation "Signaled when an agent result or result set is malformed."))
+
+(define-condition aggregation-conflict (orchestration-error)
+  ((conflicts :initarg :conflicts
+              :reader aggregation-conflict-conflicts))
+  (:report (lambda (condition stream)
+             (format stream "Result aggregation conflict: ~S."
+                     (aggregation-conflict-conflicts condition))))
+  (:documentation "Signaled when conflict policy requires failing on conflicting results."))
+
+;;; RFC-0005 coordination strategy conditions
+
+(define-condition coordination-error (orchestration-error)
+  ()
+  (:documentation "Base condition for coordination strategies."))
+
+(define-condition invalid-coordination (coordination-error)
+  ((reason :initarg :reason :reader invalid-coordination-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid coordination operation: ~A"
+                     (invalid-coordination-reason condition))))
+  (:documentation "Signaled when a coordination request, plan, or strategy is malformed."))
+
+(define-condition invalid-coordination-transition (coordination-error)
+  ((id :initarg :id :reader invalid-coordination-transition-id)
+   (from :initarg :from :reader invalid-coordination-transition-from)
+   (to :initarg :to :reader invalid-coordination-transition-to))
+  (:report (lambda (condition stream)
+             (format stream "Invalid coordination transition for ~S from ~S to ~S."
+                     (invalid-coordination-transition-id condition)
+                     (invalid-coordination-transition-from condition)
+                     (invalid-coordination-transition-to condition))))
+  (:documentation "Signaled when a coordination run or group transition is not allowed."))
+
+;;; RFC-0005 agent group conditions
+
+(define-condition agent-group-error (orchestration-error)
+  ()
+  (:documentation "Base condition for agent group operations."))
+
+(define-condition invalid-agent-group (agent-group-error)
+  ((reason :initarg :reason :reader invalid-agent-group-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid agent group: ~A"
+                     (invalid-agent-group-reason condition))))
+  (:documentation "Signaled when an agent group definition or membership is malformed."))
+
+(define-condition duplicate-agent-group (agent-group-error)
+  ((group-id :initarg :group-id :reader duplicate-agent-group-id))
+  (:report (lambda (condition stream)
+             (format stream "Agent group ~S is already registered."
+                     (duplicate-agent-group-id condition))))
+  (:documentation "Signaled when registering a duplicate agent group id."))
+
+(define-condition unknown-agent-group (agent-group-error)
+  ((group-id :initarg :group-id :reader unknown-agent-group-id))
+  (:report (lambda (condition stream)
+             (format stream "No agent group with id ~S is registered."
+                     (unknown-agent-group-id condition))))
+  (:documentation "Signaled when finding an unknown agent group id."))
+
+(define-condition invalid-agent-group-transition (agent-group-error)
+  ((group-id :initarg :group-id
+             :reader invalid-agent-group-transition-group-id)
+   (from :initarg :from :reader invalid-agent-group-transition-from)
+   (to :initarg :to :reader invalid-agent-group-transition-to)
+   (reason :initarg :reason :initform nil
+           :reader invalid-agent-group-transition-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid agent group ~S transition from ~S to ~S~@[ (~A)~]."
+                     (invalid-agent-group-transition-group-id condition)
+                     (invalid-agent-group-transition-from condition)
+                     (invalid-agent-group-transition-to condition)
+                     (invalid-agent-group-transition-reason condition))))
+  (:documentation "Signaled when an agent group lifecycle or membership transition is not allowed."))
