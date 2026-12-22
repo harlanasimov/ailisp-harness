@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M28 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.5 及架构现代化 M26–M30 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -969,7 +969,13 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M28 完成时）：`check.sh` 通过，零编译警告，6634 FiveAM checks（6632 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.6%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M30 完成时）：`check.sh` 通过，零编译警告，6844 FiveAM checks（6842 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.5%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+
+### 平台原语与事件注册表（M30）
+
+- 运行时时钟、deadline、sleep、锁、原子单元、取消令牌、worker/scheduler、进程与文件系统边界由 `lisp-harness/platform` 提供；默认使用 native 实现，测试可注入 `<fake-platform>` 与 deterministic clock/manual scheduler。
+- 会话事件通过 `lisp-harness/event-registry` 注册类型、版本、编码/解码和 upcaster；序列化、投影、telemetry、control hook 映射和 NDJSON envelope 通过已注册 handler 分发，旧版 v1 会话日志保持可读。
+- 架构细节见 [architecture.md](./architecture.md) 与 ADR-0082。
 
 ### 8.1 端到端验收与性能/稳定性基线
 

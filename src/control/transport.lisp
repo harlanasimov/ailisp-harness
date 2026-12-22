@@ -65,7 +65,7 @@ Returns NIL at end of input. Blank lines are ignored."
 
 #+sbcl
 (defun %control-socket-remove-connection (server connection)
-  (sb-thread:with-mutex ((%control-socket-server-mutex server))
+  (with-lock ((%control-socket-server-mutex server))
     (setf (%control-socket-server-connections server)
           (remove connection (%control-socket-server-connections server)))))
 
@@ -119,10 +119,9 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
                                    :listener listener
                                    :port bound-port
                                    :host-address host-address
-                                   :mutex (sb-thread:make-mutex
-                                           :name "control-socket-server"))))
+                                   :mutex (make-lock :name "control-socket-server"))))
               (setf (%control-socket-server-thread server)
-                    (sb-thread:make-thread
+                    (spawn-thread
                      (lambda ()
                        (loop until (%control-socket-server-stopped-p server)
                              do (handler-case
@@ -137,19 +136,17 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
                                             (ignore-errors
                                               (sb-bsd-sockets:socket-close connection))
                                             (progn
-                                              (sb-thread:with-mutex
-                                                  ((%control-socket-server-mutex server))
+                                              (with-lock ((%control-socket-server-mutex server))
                                                 (setf (%control-socket-server-connections server)
                                                       (cons connection
                                                             (%control-socket-server-connections server))))
                                               (let ((thread
-                                                      (sb-thread:make-thread
+                                                      (spawn-thread
                                                        (lambda ()
                                                          (%control-socket-serve-connection
                                                           server connection))
                                                        :name "control-socket-connection")))
-                                                (sb-thread:with-mutex
-                                                    ((%control-socket-server-mutex server))
+                                                (with-lock ((%control-socket-server-mutex server))
                                                   (setf (%control-socket-server-connection-threads server)
                                                         (cons thread
                                                               (%control-socket-server-connection-threads
@@ -170,7 +167,7 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
   (let ((thread (%control-socket-server-thread server)))
     (and (not (%control-socket-server-stopped-p server))
          thread
-         (sb-thread:thread-alive-p thread))))
+         (thread-alive-p thread))))
 
 #+sbcl
 (defun stop-control-socket-server (server)
@@ -179,13 +176,12 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
   (setf (%control-socket-server-stopped-p server) t)
   (ignore-errors (sb-bsd-sockets:socket-close (%control-socket-server-listener server)))
   (let ((thread (%control-socket-server-thread server)))
-    (when (and thread (sb-thread:thread-alive-p thread))
+    (when (and thread (thread-alive-p thread))
       (handler-case
-          (sb-ext:with-timeout 1
-            (sb-thread:join-thread thread))
+          (join-thread thread :timeout 1)
         (error () nil))))
   (let ((connections nil) (threads nil))
-    (sb-thread:with-mutex ((%control-socket-server-mutex server))
+    (with-lock ((%control-socket-server-mutex server))
       (setf connections (%control-socket-server-connections server)
             threads (%control-socket-server-connection-threads server)
             (%control-socket-server-connections server) nil
@@ -194,10 +190,9 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
       (ignore-errors (sb-bsd-sockets:socket-close connection)))
     (dolist (connection-thread threads)
       (when (and connection-thread
-                 (sb-thread:thread-alive-p connection-thread))
+                 (thread-alive-p connection-thread))
         (handler-case
-            (sb-ext:with-timeout 0.5
-              (sb-thread:join-thread connection-thread))
+            (join-thread connection-thread :timeout 0.5)
           (error () nil)))))
   server)
 

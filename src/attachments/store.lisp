@@ -152,19 +152,13 @@
    (max-total-bytes :initarg :max-total-bytes
                     :initform +attachment-max-total-bytes+
                     :reader attachment-store-max-total-bytes)
-   (mutex :initform #+sb-thread (sb-thread:make-mutex :name "attachment-store")))
+   (lock :initform (make-lock :name "attachment-store")
+         :reader %attachment-store-lock))
   (:documentation "Bounded attachment store; memory-backed by default or file-backed with a directory."))
 
-#+sb-thread
 (defmacro %with-attachment-lock ((store) &body body)
-  `(let ((mutex (slot-value ,store 'mutex)))
-     (if mutex
-         (sb-thread:with-mutex (mutex) ,@body)
-         (progn ,@body))))
-
-#-sb-thread
-(defmacro %with-attachment-lock ((store) &body body)
-  `(progn ,store ,@body))
+  `(with-lock ((%attachment-store-lock ,store))
+     ,@body))
 
 (defun %attachment-meta-path (store id)
   (merge-pathnames (format nil "~A.meta" id)

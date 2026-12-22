@@ -345,7 +345,7 @@
    (capabilities :initform nil :accessor mcp-client-capabilities)
    (instructions :initform nil :accessor mcp-client-instructions)
    (next-id :initform 0 :accessor %mcp-client-next-id)
-   (mutex :initarg :mutex :initform nil :accessor %mcp-client-mutex)
+   (mutex :initform (make-lock :name "mcp-client") :accessor %mcp-client-mutex)
    (tools :initform '() :accessor %mcp-client-tools-cache)
    (authorization-provider :initarg :authorization-provider
                            :initform nil
@@ -394,8 +394,7 @@
                    :authorization-provider provider
                    :roots (copy-tree (mcp-server-config-roots config))
                    :sampling-handler sampling-handler
-                   :elicitation-handler elicitation-handler
-                   :mutex #+sb-thread (sb-thread:make-mutex :name "mcp-client"))))
+                   :elicitation-handler elicitation-handler)))
 
 (defun mcp-client-initialized-p (client)
   (check-type client <mcp-client>)
@@ -405,15 +404,8 @@
   (mcp-server-config-id (%mcp-client-config client)))
 
 (defmacro %with-mcp-client-lock ((client) &body body)
-  `(let ((mutex (%mcp-client-mutex ,client)))
-     (if (and mutex #+sb-thread t #-sb-thread nil)
-         (sb-thread:with-mutex (mutex) ,@body)
-         (progn ,@body))))
-
-#-sb-thread
-(defmacro %with-mcp-client-lock ((client) &body body)
-  (declare (ignore client))
-  `(progn ,@body))
+  `(with-lock ((%mcp-client-mutex ,client))
+     ,@body))
 
 (defmacro %with-mcp-errors ((client) &body body)
   `(handler-case

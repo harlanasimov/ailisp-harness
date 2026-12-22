@@ -160,7 +160,79 @@ Signals INVALID-SESSION-LOG on structural problems."
                 "[Tool result pruned to save context; original observation retained at session event ~D.]"
                 sequence))))
 
-(defun session-log-model-messages (log)
+(defclass <model-message-projection> ()
+  ((superseded :initform '() :accessor %model-projection-superseded)
+   (pruned :initform '() :accessor %model-projection-pruned)
+   (regions :initform (make-hash-table :test #'eql)
+            :reader %model-projection-regions)
+   (artifacts :initform (make-hash-table :test #'eql)
+              :reader %model-projection-artifacts)
+   (messages :initform '() :accessor %model-projection-messages)
+   (skip-until :initform 0 :accessor %model-projection-skip-until)))
+
+(defun %model-message-projection-state ()
+  (make-instance '<model-message-projection>))
+
+(defun %project-instruction-index (event state)
+  (setf (%model-projection-superseded state)
+        (append (%model-projection-superseded state)
+                (instruction-event-supersedes event))))
+
+(defun %project-compaction-index (event state)
+  (setf (%model-projection-pruned state)
+        (append (%model-projection-pruned state)
+                (compaction-event-pruned-sequences event)))
+  (when (compaction-event-start-sequence event)
+    (setf (gethash (compaction-event-start-sequence event)
+                   (%model-projection-regions state))
+          event)))
+
+(defun %project-artifact-index (event state)
+  (when (artifact-event-source-sequence event)
+    (setf (gethash (artifact-event-source-sequence event)
+                   (%model-projection-artifacts state))
+          event)))
+
+(defun %project-model-instruction (event state)
+  (declare (ignore state))
+  (instruction-event-message event))
+
+(defun %project-model-message (event state)
+  (declare (ignore state))
+  (message-event-message event))
+
+(defun %project-model-tool-result (event state)
+  (let ((sequence (session-event-sequence event)))
+    (make-tool-message
+     (if (member sequence (%model-projection-pruned state) :test #'=)
+         (%pruned-tool-result-observation
+          event (gethash sequence (%model-projection-artifacts state)))
+         (tool-result-event-observation event))
+     :tool-call-id (tool-result-event-tool-call-id event)
+     :tool-name (tool-result-event-tool-name event))))
+
+(defun %project-model-noop (event state)
+  (declare (ignore event state))
+  nil)
+
+(defun %register-model-message-projections (&optional (registry (current-event-registry)))
+  (dolist (spec (list (list :instruction #'%project-instruction-index)
+                      (list :compaction #'%project-compaction-index)
+                      (list :artifact #'%project-artifact-index)))
+    (register-event-handler registry :projection (first spec) (second spec)
+                            :name :model-messages-index))
+  (dolist (spec (list (list :message #'%project-model-message)
+                      (list :instruction #'%project-model-instruction)
+                      (list :tool-result #'%project-model-tool-result)
+                      (list :compaction #'%project-model-noop)
+                      (list :artifact #'%project-model-noop)))
+    (register-event-handler registry :projection (first spec) (second spec)
+                            :name :model-messages))
+  registry)
+
+(%register-model-message-projections)
+
+(defun session-log-model-messages (log &optional (registry (current-event-registry)))
   "Derive the chronological model-visible <MESSAGE> history from LOG.
 
 Message and instruction events contribute their message. Tool result events
@@ -171,50 +243,38 @@ observations while the original facts remain in the log. Artifact, attempt,
 retry, stream, permission, approval, interruption, and closer events never
 contribute messages directly."
   (check-type log <session-log>)
-  (let ((events (session-log-events log))
-        (superseded '())
-        (pruned '())
-        (regions (make-hash-table :test #'eql))
-        (artifacts (make-hash-table :test #'eql))
-        (messages '())
-        (skip-until 0))
+  (let* ((events (session-log-events log))
+         (state (%model-message-projection-state)))
     (dolist (event events)
-      (cond
-        ((typep event '<instruction-event>)
-         (setf superseded (append superseded (instruction-event-supersedes event))))
-        ((typep event '<compaction-event>)
-         (setf pruned (append pruned (compaction-event-pruned-sequences event)))
-         (when (compaction-event-start-sequence event)
-           (setf (gethash (compaction-event-start-sequence event) regions) event)))
-        ((typep event '<artifact-event>)
-         (when (artifact-event-source-sequence event)
-           (setf (gethash (artifact-event-source-sequence event) artifacts) event)))))
-    (dolist (event events (nreverse messages))
+      (dispatch-event-handlers registry
+                               :projection
+                               (session-event-type event)
+                               (list event state)
+                               :name :model-messages-index))
+    (dolist (event events (nreverse (%model-projection-messages state)))
       (let ((sequence (session-event-sequence event)))
         (cond
-          ((member sequence superseded :test #'=) nil)
-          ((and (> skip-until 0) (<= sequence skip-until)) nil)
-          ((gethash sequence regions)
-           (let* ((compaction (gethash sequence regions))
+          ((member sequence (%model-projection-superseded state) :test #'=) nil)
+          ((and (> (%model-projection-skip-until state) 0)
+                (<= sequence (%model-projection-skip-until state)))
+           nil)
+          ((gethash sequence (%model-projection-regions state))
+           (let* ((compaction (gethash sequence (%model-projection-regions state)))
                   (summary (compaction-event-summary compaction)))
              (when summary
-               (push summary messages))
-             (setf skip-until (compaction-event-end-sequence compaction))))
-          ((typep event '<compaction-event>) nil)
-          ((typep event '<artifact-event>) nil)
-          ((typep event '<instruction-event>)
-           (push (instruction-event-message event) messages))
-          ((typep event '<message-event>)
-           (push (message-event-message event) messages))
-          ((typep event '<tool-result-event>)
-           (push (make-tool-message
-                  (if (member sequence pruned :test #'=)
-                      (%pruned-tool-result-observation
-                       event (gethash sequence artifacts))
-                      (tool-result-event-observation event))
-                  :tool-call-id (tool-result-event-tool-call-id event)
-                  :tool-name (tool-result-event-tool-name event))
-                 messages)))))))
+               (push summary (%model-projection-messages state)))
+             (setf (%model-projection-skip-until state)
+                   (compaction-event-end-sequence compaction))))
+          (t
+           (let ((message
+                   (call-event-handler registry
+                                       :projection
+                                       (session-event-type event)
+                                       (list event state)
+                                       :name :model-messages
+                                       :default nil)))
+             (when message
+               (push message (%model-projection-messages state))))))))))
 
 (defun session-log-conversation (log)
   "Return a fresh <CONVERSATION> containing LOG's derived model messages."

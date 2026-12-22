@@ -48,6 +48,19 @@
                 #:tool-cancellation-requested-p)
   (:import-from #:lisp-harness.transport
                 #:transport-cancellation-requested-p)
+  (:import-from #:lisp-harness.platform
+                #:<cancellation-token>
+                #:make-cancellation-token
+                #:cancellation-token-cancelled-p
+                #:cancellation-token-reason
+                #:cancel-cancellation-token
+                #:make-lock
+                #:with-lock
+                #:spawn-thread
+                #:join-thread
+                #:thread-alive-p
+                #:platform-sleep
+                #:platform-threading-supported-p)
   (:import-from #:lisp-harness.llm
                 #:<message>
                 #:make-message
@@ -103,6 +116,16 @@
                 #:make-provider-error
                 #:provider-rate-limit-error
                 #:provider-rate-limit-error-retry-after)
+  (:import-from #:lisp-harness.platform
+                #:platform-threading-supported-p
+                #:platform-sleep
+                #:platform-universal-time
+)
+  (:import-from #:lisp-harness.event-registry
+                #:current-event-registry
+                #:register-event-handler
+                #:dispatch-event-handlers
+                #:call-event-handler)
   (:documentation "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded tool loop.")
   (:export
    ;; Conversation

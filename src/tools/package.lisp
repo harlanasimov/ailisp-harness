@@ -40,6 +40,15 @@
                 #:tool-definition-host-mode
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p)
+  (:import-from #:lisp-harness.platform
+                #:platform-sleep
+                #:platform-now
+                #:platform-universal-time
+                #:platform-process-kill
+                #:current-platform
+                #:call-with-platform-timeout
+                #:platform-timeout
+)
   (:documentation "Tool calls, tool definitions, definition registry, and executor.
 
 Tool definitions are descriptive metadata registered in a <TOOL-REGISTRY>.

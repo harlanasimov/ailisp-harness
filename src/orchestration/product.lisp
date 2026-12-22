@@ -838,14 +838,13 @@ Returns REGISTRY."
      (lambda (arguments execution-context)
        (let* ((handle (%find-managed-subagent (manager) (getf arguments :id)))
               (timeout (or (getf arguments :timeout) 30.0))
-              (deadline (+ (get-internal-real-time)
-                           (round (* timeout internal-time-units-per-second)))))
+              (deadline (make-platform-deadline timeout)))
          (loop
            (when (eq (managed-subagent-status handle) :settled)
              (return))
-           (when (>= (get-internal-real-time) deadline)
+           (when (deadline-expired-p deadline)
              (return))
-           (sleep 0.02))
+           (platform-sleep 0.02))
          (let* ((status (managed-subagent-status handle))
                 (data (%subagent-result-data handle)))
            (when (eq status :settled)
@@ -1241,14 +1240,13 @@ Returns REGISTRY."
   "Wait up to TIMEOUT seconds for managed subagent IDENTIFIER to settle."
   (let* ((manager (%orchestration-require-manager orchestration-runtime))
          (handle (%find-managed-subagent manager identifier))
-         (deadline (+ (get-internal-real-time)
-                      (round (* timeout internal-time-units-per-second)))))
+         (deadline (make-platform-deadline timeout)))
     (loop
       (when (eq (managed-subagent-status handle) :settled)
         (return handle))
-      (when (>= (get-internal-real-time) deadline)
+      (when (deadline-expired-p deadline)
         (return handle))
-      (sleep 0.02))))
+      (platform-sleep 0.02))))
 
 (defun orchestration-send-subagent-message (orchestration-runtime identifier message
                                             &key (delivery :steer))

@@ -659,7 +659,7 @@ Callers must pass only safe, already-redacted data."))
                   (minute (parse-integer (second time-parts)))
                   (second (parse-integer (third time-parts))))
               (let ((target (encode-universal-time second minute hour day month year 0))
-                    (now (get-universal-time)))
+                    (now (platform-universal-time)))
                 (max 0 (- target now)))))))
     (error () nil)))
 

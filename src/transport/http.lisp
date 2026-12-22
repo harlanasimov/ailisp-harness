@@ -1,15 +1,10 @@
 (in-package #:lisp-harness.transport)
 
-#+sbcl
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (require :sb-posix))
-
 (defvar *http-configuration-error-condition* 'http-configuration-error
   "Condition class signaled when an HTTP request fails validation.")
 
 (defun %now-seconds ()
-  (/ (float (get-internal-real-time) 1.0d0)
-     internal-time-units-per-second))
+  (platform-now))
 
 (defun %invalid-http-value-p (value)
   (or (not (stringp value))
@@ -204,10 +199,10 @@ on the command line or in logs."))
   thread)
 
 (defun %start-line-reader (stream)
-  (let* ((mutex (sb-thread:make-mutex :name "http-line-reader"))
+  (let* ((mutex (make-lock :name "http-line-reader"))
          (reader (%make-line-reader stream mutex nil nil nil nil nil)))
     (setf (%line-reader-thread reader)
-          (sb-thread:make-thread
+          (spawn-thread
            (lambda ()
              (unwind-protect
                   (handler-case
@@ -216,7 +211,7 @@ on the command line or in logs."))
                             do (when (and (plusp (length line))
                                           (char= (char line (1- (length line))) #\Return))
                                  (setf line (subseq line 0 (1- (length line)))))
-                               (sb-thread:with-mutex ((%line-reader-mutex reader))
+                               (with-lock ((%line-reader-mutex reader))
                                  (let ((cell (list line)))
                                    (if (%line-reader-tail reader)
                                        (setf (cdr (%line-reader-tail reader)) cell
@@ -224,15 +219,15 @@ on the command line or in logs."))
                                        (setf (%line-reader-queue reader) cell
                                              (%line-reader-tail reader) cell)))))
                     (error (condition)
-                      (sb-thread:with-mutex ((%line-reader-mutex reader))
+                      (with-lock ((%line-reader-mutex reader))
                         (setf (%line-reader-error reader) condition))))
-               (sb-thread:with-mutex ((%line-reader-mutex reader))
+               (with-lock ((%line-reader-mutex reader))
                  (setf (%line-reader-closed-p reader) t))))
            :name "http-line-reader"))
     reader))
 
 (defun %line-reader-pop (reader)
-  (sb-thread:with-mutex ((%line-reader-mutex reader))
+  (with-lock ((%line-reader-mutex reader))
     (let ((queue (%line-reader-queue reader)))
       (if queue
           (let ((line (car queue)))
@@ -259,14 +254,15 @@ on the command line or in logs."))
   (loop for attempt from 0 below 10000
         for directory = (merge-pathnames
                          (format nil "lisp-harness-http-~D-~D/"
-                                 (get-universal-time) (random 1000000000))
+                                 (platform-universal-time) (random 1000000000))
                          (uiop:temporary-directory))
         unless (probe-file directory)
           do (handler-case
                  (progn
-                   (sb-posix:mkdir (namestring directory) #o700)
+                   (platform-make-private-directory (current-platform)
+                                                    (namestring directory))
                    (return directory))
-               (file-error () nil))
+               (error () nil))
         finally (error 'http-transport-error
                         :kind :connection
                         :message "Could not allocate a temporary HTTP directory.")))
@@ -278,8 +274,8 @@ on the command line or in logs."))
                           :if-does-not-exist :create
                           :external-format :utf-8)
     (write-string text stream))
-  #+sbcl
-  (ignore-errors (sb-posix:chmod (namestring path) #o600))
+  (ignore-errors (platform-set-private-file-mode (current-platform)
+                                                (namestring path)))
   path)
 
 (defun %read-file-safe (path)
@@ -400,7 +396,7 @@ on the command line or in logs."))
     (when (and process (not (%curl-http-stream-exited-p stream)))
       (loop repeat 20
             while (sb-ext:process-alive-p process)
-            do (sleep 0.01))
+            do (platform-sleep 0.01))
       (when (not (sb-ext:process-alive-p process))
         (setf (%curl-http-stream-exited-p stream) t))))
   (%curl-stream-exit-code stream))
@@ -414,7 +410,8 @@ on the command line or in logs."))
     (when body-path
       (ignore-errors (delete-file body-path)))
     (when temp-directory
-      (ignore-errors (sb-posix:rmdir (namestring temp-directory)))))
+      (ignore-errors (platform-remove-directory (current-platform)
+                                                (namestring temp-directory)))))
   nil)
 
 (defun %close-curl-stream (stream &key (kill t))
@@ -426,11 +423,9 @@ on the command line or in logs."))
       (when output
         (ignore-errors (close output))))
     (let ((thread (%line-reader-thread (%curl-http-stream-reader stream))))
-      (when (and thread (sb-thread:thread-alive-p thread))
+      (when (and thread (thread-alive-p thread))
         (handler-case
-            (sb-ext:with-timeout 0.5
-              (sb-thread:join-thread thread))
-          (sb-ext:timeout () nil)
+            (join-thread thread :timeout 0.5)
           (error () nil))))
     (%curl-stream-cleanup-files stream))
   nil)
@@ -463,8 +458,11 @@ on the command line or in logs."))
   (let* ((start (%curl-http-stream-start-time stream))
          (timeout (%curl-http-stream-timeout stream))
          (idle-timeout (%curl-http-stream-idle-timeout stream))
-         (total-deadline (and timeout (+ start timeout)))
-         (idle-deadline (and idle-timeout (+ (%now-seconds) idle-timeout)))
+         (total-deadline
+           (and timeout
+                (make-platform-deadline
+                 (max 0 (- timeout (- (platform-now) start))))))
+         (idle-deadline (and idle-timeout (make-platform-deadline idle-timeout)))
          (token (%curl-http-stream-cancellation-token stream))
          (reader (%curl-http-stream-reader stream)))
     (loop
@@ -500,16 +498,15 @@ on the command line or in logs."))
                  stream exit-code
                  (%read-file-safe (%curl-http-stream-error-path stream)))))))
           (t
-           (let ((now (%now-seconds)))
-             (when (and idle-deadline (> now idle-deadline))
-               (%curl-stream-timeout-error
-                stream :idle-timeout
-                (format nil "HTTP stream was idle for ~As." idle-timeout)))
-             (when (and total-deadline (> now total-deadline))
-               (%curl-stream-timeout-error
-                stream :total-timeout
-                (format nil "HTTP request exceeded total timeout ~As." timeout)))
-             (sleep 0.01))))))))
+           (when (and idle-deadline (deadline-expired-p idle-deadline))
+             (%curl-stream-timeout-error
+              stream :idle-timeout
+              (format nil "HTTP stream was idle for ~As." idle-timeout)))
+           (when (and total-deadline (deadline-expired-p total-deadline))
+             (%curl-stream-timeout-error
+              stream :total-timeout
+              (format nil "HTTP request exceeded total timeout ~As." timeout)))
+           (platform-sleep 0.01)))))))
 
 (defmethod http-stream-next-line ((stream <curl-http-stream>))
   (%curl-stream-next-raw-line stream))
@@ -637,7 +634,9 @@ on the command line or in logs."))
         (when output-stream (ignore-errors (close output-stream)))
         (when error-path (ignore-errors (delete-file error-path)))
         (when body-path (ignore-errors (delete-file body-path)))
-        (when temp-directory (ignore-errors (sb-posix:rmdir (namestring temp-directory))))
+        (when temp-directory
+          (ignore-errors (platform-remove-directory (current-platform)
+                                                    (namestring temp-directory))))
         (if (typep condition 'transport-error)
             (error condition)
             (error 'http-transport-error

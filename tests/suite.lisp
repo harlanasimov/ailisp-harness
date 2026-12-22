@@ -195,6 +195,14 @@
   :in :lisp-harness
   :description "Declarative configuration schema registry, validation, and effective dump tests.")
 
+(def-suite :lisp-harness.platform
+  :in :lisp-harness
+  :description "M30 injectable platform runtime primitives and deterministic fixtures tests.")
+
+(def-suite :lisp-harness.event-registry
+  :in :lisp-harness
+  :description "M30 event descriptors, versioning/upcasting, and registered handler dispatch tests.")
+
 (def-suite :lisp-harness.architecture
   :in :lisp-harness
   :description "Architecture dependency boundary and shared IR compatibility tests.")

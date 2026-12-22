@@ -28,6 +28,12 @@
                 #:http-response-status
                 #:http-response-body
                 #:http-transport-error)
+  (:import-from #:lisp-harness.event-registry
+                #:current-event-registry
+                #:register-event-handler
+                #:call-event-handler
+                #:find-event-handler
+                #:dispatch-event-handlers)
   (:documentation "Optional OTLP/HTTP log/event exporter; session logs remain the primary durable record.")
   (:export
    #:observability-error

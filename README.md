@@ -12,8 +12,9 @@ wrapper around an LLM API.
 Version `0.1.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, bilingual RFC
-documentation, and the architecture modernization foundation (M26–M28: shared
-IR, JSON/transport primitives, and declarative configuration schema). See [Roadmap](docs/roadmap.md)
+documentation, and the architecture modernization foundation (M26–M30: shared
+IR, JSON/transport primitives, declarative configuration schema, and event
+registry/platform primitives). See [Roadmap](docs/roadmap.md)
 and [Release notes](docs/release-notes.md) for details.
 
 ## Highlights
@@ -218,8 +219,8 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-6634 FiveAM checks (6632 pass, 2 opt-in live-provider skips), 6 Emacs ERT
-tests, coverage gate (~66.6%), and reproducible release checks. Focused suites:
+6844 FiveAM checks (6842 pass, 2 opt-in live-provider skips), 6 Emacs ERT
+tests, coverage gate (~66.5%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
 23 docs consistency checks.
 Details: [Performance](docs/performance.md) and

@@ -57,3 +57,42 @@
                              execution-deps integrations-deps management-deps
                              cli-deps attachment-deps))
       (is (member "lisp-harness/config" dependent :test #'string=)))))
+
+(defun %m30-source-files ()
+  (labels ((walk (directory)
+             (append
+              (uiop:directory-files directory "*.lisp")
+              (mapcan (lambda (subdirectory)
+                        (walk subdirectory))
+                      (uiop:subdirectories directory)))))
+    (walk (merge-pathnames "src/" (asdf:system-source-directory "lisp-harness")))))
+
+(defun %m30-platform-literal-p (pathname)
+  (let ((text (uiop:read-file-string pathname)))
+    (some (lambda (needle)
+            (search needle text))
+          '("sb-thread" "sb-posix" "sb-ext:with-timeout"
+            "get-internal-real-time" "get-universal-time" "(sleep "))))
+
+(test m30-platform-and-event-registry-boundaries
+  (let ((platform-deps (%direct-system-dependencies "lisp-harness/platform"))
+        (event-deps (%direct-system-dependencies "lisp-harness/event-registry"))
+        (main-deps (%direct-system-dependencies "lisp-harness"))
+        (session-deps (%direct-system-dependencies "lisp-harness/session"))
+        (agent-deps (%direct-system-dependencies "lisp-harness/agent"))
+        (control-deps (%direct-system-dependencies "lisp-harness/control"))
+        (observability-deps (%direct-system-dependencies "lisp-harness/observability"))
+        (cli-deps (%direct-system-dependencies "lisp-harness/cli")))
+    (is (null platform-deps))
+    (is (member "lisp-harness" event-deps :test #'string=))
+    (is (not (member "lisp-harness/platform" event-deps :test #'string=)))
+    (is (member "lisp-harness/platform" main-deps :test #'string=))
+    (dolist (dependent (list session-deps agent-deps control-deps
+                             observability-deps cli-deps))
+      (is (member "lisp-harness/event-registry" dependent :test #'string=))))
+  (let ((offenders '()))
+    (dolist (pathname (%m30-source-files))
+      (unless (search "/src/platform/" (namestring pathname))
+        (when (%m30-platform-literal-p pathname)
+          (push pathname offenders))))
+    (is (null offenders))))

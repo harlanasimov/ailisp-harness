@@ -70,7 +70,7 @@
    (closed-p :initform nil :accessor %lsp-client-closed-p)
    (initialized-p :initform nil :accessor %lsp-client-initialized-p-slot)
    (next-id :initform 0 :accessor %lsp-client-next-id)
-   (mutex :initarg :mutex :initform nil :accessor %lsp-client-mutex)
+   (mutex :initform (make-lock :name "lsp-client") :accessor %lsp-client-mutex)
    (capabilities :initform nil :accessor lsp-client-capabilities)
    (server-info :initform nil :accessor lsp-client-server-info)
    (open-documents :initform (make-hash-table :test #'equal)
@@ -81,8 +81,7 @@
   "Create an <LSP-CLIENT> for CONFIG."
   (check-type config <lsp-server-config>)
   (make-instance '<lsp-client>
-                 :config config
-                 :mutex #+sb-thread (sb-thread:make-mutex :name "lsp-client")))
+                 :config config))
 
 (defun lsp-client-initialized-p (client)
   (check-type client <lsp-client>)
@@ -91,13 +90,9 @@
 (defun %lsp-server-id (client)
   (lsp-server-config-id (%lsp-client-config client)))
 
-#+sb-thread
 (defmacro %with-lsp-client-lock ((client) &body body)
-  `(sb-thread:with-mutex ((%lsp-client-mutex ,client)) ,@body))
-
-#-sb-thread
-(defmacro %with-lsp-client-lock ((client) &body body)
-  `(progn ,client ,@body))
+  `(with-lock ((%lsp-client-mutex ,client))
+     ,@body))
 
 (defmacro %with-lsp-errors ((client) &body body)
   `(handler-case

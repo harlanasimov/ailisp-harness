@@ -305,6 +305,22 @@
                 #:session-log-conversation
                 #:session-log-recover
                 #:session-log-project-trace)
+  (:import-from #:lisp-harness.platform
+                #:current-platform
+                #:platform-sync-file
+                #:platform-sync-stream
+                #:platform-sync-directory
+)
+  (:import-from #:lisp-harness.event-registry
+                #:current-event-registry
+                #:unknown-event-type
+                #:register-event-type
+                #:encode-event-payload
+                #:decode-event-payload
+                #:register-event-handler
+                #:dispatch-event-handlers
+                #:call-event-handler
+                #:event-registry-handlers)
   (:documentation "Session snapshots, serialization, pluggable stores, and replay.
 
 Sessions are immutable snapshots of an agent's conversation messages and

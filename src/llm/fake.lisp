@@ -92,7 +92,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
       ((null delay) nil)
       ((and (realp delay) (not (minusp delay)))
        (when (plusp delay)
-         (sleep delay)))
+         (platform-sleep delay)))
       (t
        (error 'provider-response-error
               :provider-id (provider-id provider)
@@ -336,7 +336,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
           while (not (or (%fake-stream-closed-p stream)
                          (%fake-stream-cancelled-p stream)))
           do (let ((step (min 0.01 remaining)))
-               (sleep step)
+               (platform-sleep step)
                (decf remaining step)))))
 
 (defmethod llm-stream-next ((stream <fake-stream>))

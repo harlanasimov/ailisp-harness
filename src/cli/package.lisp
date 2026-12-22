@@ -246,6 +246,14 @@
                 #:invalid-control-request
                 #:unknown-control-entry
                 #:invalid-control-message)
+  (:import-from #:lisp-harness.event-registry
+                #:current-event-registry
+                #:register-event-handler
+                #:call-event-handler)
+  (:import-from #:lisp-harness.platform
+                #:platform-sleep
+                #:platform-universal-time
+)
   (:documentation "Headless CLI and profile launcher for Lisp Harness.")
   (:export
    #:+cli-version+

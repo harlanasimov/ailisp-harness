@@ -43,35 +43,22 @@ MULTIPLIER must be a real >= 1."
        (* (retry-policy-base-delay policy)
           (expt (retry-policy-multiplier policy) (1- attempt)))))
 
-#+sbcl
 (defun call-with-timeout (timeout function provider-id)
   "Call FUNCTION with an optional per-attempt TIMEOUT in seconds.
 
-On SBCL, expiry is mapped to PROVIDER-TIMEOUT-ERROR for PROVIDER-ID."
+Expiry is mapped to PROVIDER-TIMEOUT-ERROR for PROVIDER-ID."
   (check-type timeout (or null (real (0))))
   (check-type function function)
   (if (null timeout)
       (funcall function)
       (handler-case
-          (sb-ext:with-timeout timeout
-            (funcall function))
-        (sb-ext:timeout ()
+          (call-with-platform-timeout timeout function)
+        (platform-timeout ()
           (error 'provider-timeout-error
                  :provider-id provider-id
                  :code :timeout
                  :message (format nil "Provider ~S timed out after ~A second~:P."
                                   provider-id timeout))))))
-
-#-sbcl
-(defun call-with-timeout (timeout function provider-id)
-  "Call FUNCTION with an optional TIMEOUT.
-
-On implementations other than SBCL timeout enforcement is not available and
-FUNCTION is called directly."
-  (declare (ignore provider-id))
-  (check-type timeout (or null (real (0))))
-  (check-type function function)
-  (funcall function))
 
 (defun call-with-retry (provider-id operation &key
                         (policy (make-retry-policy))
@@ -93,7 +80,7 @@ to PROVIDER-UNEXPECTED-ERROR."
   (check-type sleep-function (or null function))
   (check-type on-retry (or null function))
   (let ((max-attempts (retry-policy-max-attempts policy))
-        (sleeper (or sleep-function #'sleep))
+        (sleeper (or sleep-function #'platform-sleep))
         (attempt 1))
     (loop
       (handler-case

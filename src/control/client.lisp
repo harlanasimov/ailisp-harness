@@ -81,7 +81,7 @@ the socket/stream."
           (flet ((connect ()
                    (sb-bsd-sockets:socket-connect socket #(127 0 0 1) port)))
             (if timeout
-                (sb-ext:with-timeout timeout (connect))
+                (call-with-platform-timeout timeout #'connect)
                 (connect)))
           (let ((stream (sb-bsd-sockets:socket-make-stream
                          socket
@@ -98,7 +98,7 @@ the socket/stream."
                            :transport :socket
                            :host host
                            :port port)))
-      (sb-ext:timeout ()
+      (platform-timeout ()
         (ignore-errors (sb-bsd-sockets:socket-close socket))
         (error 'control-client-transport-error
                :reason (format nil "Timed out connecting to control socket 127.0.0.1:~D." port)))

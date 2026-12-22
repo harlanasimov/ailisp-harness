@@ -7,23 +7,12 @@
   #+(and sbcl (not win32)) t
   #-(and sbcl (not win32)) nil)
 
-#+sb-thread
 (defun %make-lock (name)
-  (sb-thread:make-mutex :name name))
-
-#-sb-thread
-(defun %make-lock (name)
-  (declare (ignore name))
-  nil)
+  (make-lock :name name))
 
 (defmacro %with-terminal-lock ((lock) &body body)
-  #+sb-thread
-  `(let ((mutex ,lock))
-     (if mutex
-         (sb-thread:with-mutex (mutex) ,@body)
-         (progn ,@body)))
-  #-sb-thread
-  `(progn ,lock ,@body))
+  `(with-lock (,lock)
+     ,@body))
 
 (defun %terminal-tool-id (execution-context)
   (or (let ((definition (tool-execution-context-definition execution-context)))
@@ -127,22 +116,19 @@
         (values text truncated)))))
 
 (defun %terminal-start-reader (session max-buffer-bytes)
-  #+sb-thread
-  (let ((stream (%terminal-session-output session)))
-    (setf (%terminal-session-reader session)
-          (sb-thread:make-thread
-           (lambda ()
-             (handler-case
-                 (loop for character = (read-char stream nil nil)
-                       while character
-                       do (%terminal-append-output session character max-buffer-bytes))
-               (error () nil))
-             (%with-terminal-lock ((%terminal-session-lock session))
-               (setf (%terminal-session-exited-p session) t)))
-           :name (format nil "terminal-~A" (terminal-session-id session)))))
-  #-sb-thread
-  (declare (ignore session max-buffer-bytes))
-  #-sb-thread nil)
+  (when (platform-threading-supported-p)
+    (let ((stream (%terminal-session-output session)))
+      (setf (%terminal-session-reader session)
+            (spawn-thread
+             (lambda ()
+               (handler-case
+                   (loop for character = (read-char stream nil nil)
+                         while character
+                         do (%terminal-append-output session character max-buffer-bytes))
+                 (error () nil))
+               (%with-terminal-lock ((%terminal-session-lock session))
+                 (setf (%terminal-session-exited-p session) t)))
+             :name (format nil "terminal-~A" (terminal-session-id session)))))))
 
 (defun %terminal-close-process (session)
   #+sbcl
@@ -162,14 +148,13 @@
          (write-string "exit" input)
          (write-char #\Newline input)
          (finish-output input))))
-    (sleep 0.03)
+    (platform-sleep 0.03)
     (setf (%terminal-session-closed-p session) t
           (%terminal-session-exited-p session) t)
     (%terminal-close-process session)
-    #+sb-thread
     (let ((reader (%terminal-session-reader session)))
       (when reader
-        (ignore-errors (sb-thread:join-thread reader :timeout 0.5 :default nil))))
+        (ignore-errors (join-thread reader :timeout 0.5))))
     #+sbcl
     (let ((process (%terminal-session-process session)))
       (when process
@@ -300,7 +285,7 @@
                                   (terminal-manager-config manager)))))
         (incf (%terminal-manager-counter manager)))
       (let* ((id (format nil "term-~D" (%terminal-manager-counter manager)))
-             (created-at (get-universal-time))
+             (created-at (platform-universal-time))
              (session nil))
         (multiple-value-bind (process input-stream output-stream)
             (%terminal-spawn-process execution-context manager effective-mode
@@ -323,7 +308,7 @@
           (%terminal-start-reader session
                                   (terminal-config-max-buffer-bytes
                                    (terminal-manager-config manager)))
-          (sleep 0.02)
+          (platform-sleep 0.02)
           (when (eq effective-mode :pipe)
             (unless (%terminal-session-alive-p session)
               (let ((output (%terminal-drain-output session)))
@@ -348,7 +333,7 @@
                       :tool-id (%terminal-tool-id execution-context)
                       :reason "Terminal wait was cancelled."))
              (let ((slice (min 20 remaining)))
-               (sleep (/ slice 1000.0))
+               (platform-sleep (/ slice 1000.0))
                (decf remaining slice)))))
 
 (defun %terminal-truncate-output (text max-bytes)

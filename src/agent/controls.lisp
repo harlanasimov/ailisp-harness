@@ -1,39 +1,5 @@
 (in-package #:lisp-harness.agent)
 
-;;; Cancellation tokens
-
-(defclass <cancellation-token> ()
-  ((cancelled-p :initform nil
-                :accessor %cancellation-token-cancelled-p)
-   (reason :initform nil
-           :accessor %cancellation-token-reason))
-  (:documentation "Cooperative cancellation flag shared with an active agent run."))
-
-(defun make-cancellation-token ()
-  "Create an uncancelled <CANCELLATION-TOKEN>."
-  (make-instance '<cancellation-token>))
-
-(defun cancellation-token-cancelled-p (token)
-  "Return true when TOKEN has been cancelled."
-  (check-type token <cancellation-token>)
-  (%cancellation-token-cancelled-p token))
-
-(defun cancellation-token-reason (token)
-  "Return TOKEN's cancellation reason, or NIL."
-  (check-type token <cancellation-token>)
-  (%cancellation-token-reason token))
-
-(defun cancel-cancellation-token (token &optional reason)
-  "Cancel TOKEN with optional REASON string and return TOKEN."
-  (check-type token <cancellation-token>)
-  (when (and reason (not (stringp reason)))
-    (error 'invalid-agent-configuration
-           :reason (format nil "Cancellation reason must be a string, got ~S." reason)))
-  (setf (%cancellation-token-cancelled-p token) t
-        (%cancellation-token-reason token)
-        (or reason (%cancellation-token-reason token) "Agent run was cancelled."))
-  token)
-
 ;;; Agent inbox controls
 
 (defclass <agent-inbox> ()
@@ -41,30 +7,21 @@
           :accessor %inbox-steer)
    (followup :initform '()
              :accessor %inbox-followup)
-   (mutex :initarg :mutex
-          :initform nil
-          :reader %inbox-mutex))
+   (lock :initform (make-lock :name "agent-inbox")
+         :reader %inbox-lock))
   (:documentation "Queue of steer and followup user messages for an agent run.
 
 Message lists are stored oldest-first. INJECT messages are logged immediately
 by AGENT-INJECT-MESSAGE instead of waiting in the inbox. Queue operations are
-serialized when SBCL threads are available."))
+serialized through the platform lock."))
 
-#+sb-thread
 (defmacro %with-inbox-lock ((inbox) &body body)
-  `(let ((mutex (%inbox-mutex ,inbox)))
-     (if mutex
-         (sb-thread:with-mutex (mutex) ,@body)
-         (progn ,@body))))
-
-#-sb-thread
-(defmacro %with-inbox-lock ((inbox) &body body)
-  `(progn ,inbox ,@body))
+  `(with-lock ((%inbox-lock ,inbox))
+     ,@body))
 
 (defun make-agent-inbox ()
   "Create an empty <AGENT-INBOX>."
-  (make-instance '<agent-inbox>
-                 :mutex #+sb-thread (sb-thread:make-mutex :name "agent-inbox")))
+  (make-instance '<agent-inbox>))
 
 (defun %inbox-queue-slot (delivery)
   (ecase delivery

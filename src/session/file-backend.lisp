@@ -1,37 +1,15 @@
 (in-package #:lisp-harness.session)
 
-#+sbcl
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (require :sb-posix))
-
 (defun %sync-stream (stream)
-  (finish-output stream)
-  #+sbcl
-  (sb-posix:fsync (sb-sys:fd-stream-fd stream))
-  #-sbcl
-  nil)
+  (platform-sync-stream (current-platform) stream))
 
 (defun %sync-file-path (pathname)
-  #+sbcl
-  (let ((fd (sb-posix:open (namestring pathname) sb-posix:o-rdonly)))
-    (unwind-protect
-         (sb-posix:fsync fd)
-      (sb-posix:close fd)))
-  #-sbcl
-  (declare (ignore pathname))
-  nil)
+  (platform-sync-file (current-platform) pathname))
 
 (defun %sync-directory (directory)
-  #+sbcl
   (handler-case
-      (let ((fd (sb-posix:open (namestring directory) sb-posix:o-rdonly)))
-        (unwind-protect
-             (sb-posix:fsync fd)
-          (sb-posix:close fd)))
-    (error () nil))
-  #-sbcl
-  (declare (ignore directory))
-  nil)
+      (platform-sync-directory (current-platform) directory)
+    (error () nil)))
 
 (defclass <file-session-backend> (<session-backend>)
   ((directory :initarg :directory

@@ -29,22 +29,16 @@
    (executor :initform nil :accessor %lsp-manager-executor)
    (tool-scope :initform nil :accessor %lsp-manager-tool-scope)
    (tools-installed-p :initform nil :accessor %lsp-manager-tools-installed-p)
-   (mutex :initarg :mutex :initform nil :accessor %lsp-manager-mutex))
+   (mutex :initform (make-lock :name "lsp-manager") :accessor %lsp-manager-mutex))
   (:documentation "Settings-driven manager for local LSP servers and navigation tools."))
 
-#+sb-thread
 (defmacro %with-lsp-manager-lock ((manager) &body body)
-  `(sb-thread:with-mutex ((%lsp-manager-mutex ,manager)) ,@body))
-
-#-sb-thread
-(defmacro %with-lsp-manager-lock ((manager) &body body)
-  `(progn ,manager ,@body))
+  `(with-lock ((%lsp-manager-mutex ,manager))
+     ,@body))
 
 (defun make-lsp-manager (&key servers)
   "Create an <LSP-MANAGER> with optional initial server configurations."
-  (let ((manager (make-instance '<lsp-manager>
-                                :mutex #+sb-thread
-                                (sb-thread:make-mutex :name "lsp-manager"))))
+  (let ((manager (make-instance '<lsp-manager>)))
     (dolist (config (or servers '()) manager)
       (lsp-manager-register-server manager config))))
 

@@ -1,9 +1,5 @@
 (in-package #:lisp-harness.transport)
 
-#+sbcl
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (require :sb-posix))
-
 (defparameter +transport-max-message-bytes+ (* 8 1024 1024)
   "Hard bound for one external line/Content-Length frame.")
 
@@ -124,12 +120,12 @@ NIL means not cancelled; function tokens are called with no arguments."))
   (loop for attempt from 0 below 1000
         for path = (merge-pathnames
                     (format nil "lisp-harness-transport-~D-~D-~D.err"
-                            (get-universal-time) (random 1000000000) attempt)
+                            (platform-universal-time) (random 1000000000) attempt)
                     (uiop:temporary-directory))
         unless (probe-file path) return path
         finally (return (merge-pathnames
                          (format nil "lisp-harness-transport-~D.err"
-                                 (get-universal-time))
+                                 (platform-universal-time))
                          (uiop:temporary-directory)))))
 
 (defun start-transport-process (&key command arguments working-directory environment)
@@ -212,20 +208,20 @@ temporary file."
     (let ((root-pid (ignore-errors (sb-ext:process-pid process))))
       (when root-pid
         (dolist (pid (reverse (%process-tree-pids root-pid)))
-          (ignore-errors (sb-posix:kill pid 15))))
+          (ignore-errors (platform-process-kill (current-platform) pid :term))))
       (when (sb-ext:process-alive-p process)
         (ignore-errors (sb-ext:process-kill process 15))
         (loop repeat 10
               while (sb-ext:process-alive-p process)
-              do (sleep 0.01))
+              do (platform-sleep 0.01))
         (when (sb-ext:process-alive-p process)
           (when root-pid
             (dolist (pid (reverse (%process-tree-pids root-pid)))
-              (ignore-errors (sb-posix:kill pid 9))))
+              (ignore-errors (platform-process-kill (current-platform) pid :kill))))
           (ignore-errors (sb-ext:process-kill process 9))
           (loop repeat 20
                 while (sb-ext:process-alive-p process)
-                do (sleep 0.01))))
+                do (platform-sleep 0.01))))
     (ignore-errors (sb-ext:process-wait process 0.2))))
   nil)
 
@@ -262,7 +258,7 @@ temporary file."
         (when (sb-ext:process-alive-p handle)
           (loop repeat 10
                 while (sb-ext:process-alive-p handle)
-                do (sleep 0.01))
+                do (platform-sleep 0.01))
           (when (sb-ext:process-alive-p handle)
             (terminate-process-tree handle)))
         (ignore-errors (close (%transport-process-output process)))
@@ -280,7 +276,7 @@ temporary file."
   (loop
     (when (%cancelled-p cancellation-token cancellation-predicate)
       (return :cancelled))
-    (when (and deadline (>= (get-internal-real-time) deadline))
+    (when (and deadline (deadline-expired-p deadline))
       (return :timeout))
     (let* ((output (%transport-process-output process))
            (fd (handler-case (sb-sys:fd-stream-fd output)
@@ -399,7 +395,7 @@ Return NIL at clean EOF; signal conditions for timeout/cancel or oversized data.
                                              (transport-condition 'transport-error))
   (when (%cancelled-p cancellation-token cancellation-predicate)
     (error cancel-condition :reason "External request was cancelled."))
-  (when (and deadline (>= (get-internal-real-time) deadline))
+  (when (and deadline (deadline-expired-p deadline))
     (error timeout-condition :reason "External request timed out."))
   (handler-case
       (let ((stream (%transport-process-input process)))

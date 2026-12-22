@@ -630,7 +630,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
     (let* ((agent-id "cli-agent")
            (effective-session-id
              (or session-id
-                 (format nil "cli-~D-~D" (get-universal-time)
+                 (format nil "cli-~D-~D" (platform-universal-time)
                          (random 1000000))))
            (renderer (%make-cli-renderer streaming-p))
            (cancel-state (make-cli-cancel-state)))
@@ -834,7 +834,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
       (setf session-id (getf (%cli-pick-session host) :id)))
     (setf effective-session-id
           (or session-id
-              (format nil "cli-~D-~D" (get-universal-time)
+              (format nil "cli-~D-~D" (platform-universal-time)
                       (random 1000000))))
     (setf state (make-cli-command-state
                  :host host :profile profile :agent-id agent-id
@@ -1674,7 +1674,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                (control-socket-server-port server))
                        (finish-output *cli-output*)
                        (loop while (control-socket-server-running-p server)
-                             do (sleep 0.2)))
+                             do (platform-sleep 0.2)))
                   (stop-control-socket-server server))))
              ((string= mode "acp")
               (acp-serve-stream

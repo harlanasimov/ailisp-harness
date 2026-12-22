@@ -1,5 +1,9 @@
 (defpackage #:lisp-harness.kernel
   (:use #:cl)
+  (:import-from #:lisp-harness.platform
+                #:spawn-thread
+                #:join-thread
+)
   (:documentation "Plugin kernel: registry, lifecycle, configuration, events,
 introspection, diagnostics, and plugin loading.")
   (:export

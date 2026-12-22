@@ -330,7 +330,7 @@
                    (script-path
                      (merge-pathnames
                       (format nil ".lisp-harness-run-code-~D-~D.~A"
-                              (get-universal-time) (random 1000000000) extension)
+                              (platform-universal-time) (random 1000000000) extension)
                       workspace)))
               (unwind-protect
                    (progn

@@ -121,6 +121,14 @@
                 #:run-code-config-default-language
                 #:run-code-config-languages
                 #:run-code-config-language)
+  (:import-from #:lisp-harness.platform
+                #:platform-file-kind
+                #:current-platform
+                #:platform-process-kill
+                #:platform-sleep
+                #:platform-now
+                #:platform-universal-time
+)
   (:documentation "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded pipeline.")
   (:export
    ;; Conditions

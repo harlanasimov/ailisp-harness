@@ -162,16 +162,12 @@
    (registry :initform nil :accessor %mcp-manager-registry)
    (executor :initform nil :accessor %mcp-manager-executor)
    (tool-scope :initform nil :accessor %mcp-manager-tool-scope)
-   (mutex :initarg :mutex :initform nil :accessor %mcp-manager-mutex))
+   (mutex :initform (make-lock :name "mcp-manager") :accessor %mcp-manager-mutex))
   (:documentation "Settings-driven MCP server manager, tool filter, and guarded tool installer."))
 
-#+sb-thread
 (defmacro %with-mcp-manager-lock ((manager) &body body)
-  `(sb-thread:with-mutex ((%mcp-manager-mutex ,manager)) ,@body))
-
-#-sb-thread
-(defmacro %with-mcp-manager-lock ((manager) &body body)
-  `(progn ,manager ,@body))
+  `(with-lock ((%mcp-manager-mutex ,manager))
+     ,@body))
 
 (defun %coerce-mcp-config (config)
   (cond
@@ -206,9 +202,7 @@
                                 :prompt-registry prompt-registry
                                 :prompt-scope prompt-scope
                                 :sampling-handler sampling-handler
-                                :elicitation-handler elicitation-handler
-                                :mutex #+sb-thread
-                                (sb-thread:make-mutex :name "mcp-manager"))))
+                                :elicitation-handler elicitation-handler)))
     (dolist (config (or servers '()) manager)
       (mcp-manager-register-server manager config))))
 

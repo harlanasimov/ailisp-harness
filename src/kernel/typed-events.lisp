@@ -287,13 +287,12 @@ SCOPE selects only unscoped listeners."
                    :diagnostics-context diagnostics-context)))
 
 (defun %dispatch-parallel (listeners context)
-  #+sbcl
   (let* ((children
            (mapcar (lambda (listener)
                      (let ((child (%make-child-event-context
                                    context (event-context-value context))))
                        (list listener child
-                             (sb-thread:make-thread
+                             (spawn-thread
                               (lambda ()
                                 (%invoke-event-listener listener child))
                               :name "event-dispatch"))))
@@ -306,7 +305,7 @@ SCOPE selects only unscoped listeners."
                (child (second entry))
                (thread (third entry)))
           (handler-case
-              (sb-thread:join-thread thread)
+              (join-thread thread)
             (error (condition)
               (%record-event-error context listener condition)))
           (setf results (append results (copy-list (%event-context-results child)))
@@ -318,9 +317,6 @@ SCOPE selects only unscoped listeners."
             (append (%event-context-errors context) errors)
             (%event-context-stopped-p context)
             stopped-p)))
-  #-sbcl
-  (dolist (listener listeners)
-    (%invoke-event-listener listener context))
   context)
 
 (defun dispatch-event (registry event &key (mode :emit) (value *event-value-unset*)

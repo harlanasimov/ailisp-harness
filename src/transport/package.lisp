@@ -24,6 +24,23 @@
                 #:json-key->string
                 #:json-value->lisp
                 #:lisp-value->json)
+  (:import-from #:lisp-harness.platform
+                #:make-lock
+                #:current-platform
+                #:platform-now
+                #:with-lock
+                #:spawn-thread
+                #:join-thread
+                #:thread-alive-p
+                #:platform-sleep
+                #:platform-universal-time
+                #:make-platform-deadline
+                #:deadline-expired-p
+                #:platform-process-kill
+                #:platform-make-private-directory
+                #:platform-set-private-file-mode
+                #:platform-remove-directory
+)
   (:documentation "Shared JSON-RPC codec, framing, process, and HTTP transport primitives.")
   (:export
    ;; Conditions

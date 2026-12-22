@@ -1,7 +1,7 @@
 # Architecture
 
 This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M28 architecture modernization foundation) and the
+productization plus the M26–M30 architecture modernization foundation) and the
 boundaries that later milestones must preserve. The design specification series is indexed in
 [RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
 [RFC glossary](rfcs/glossary.md).
@@ -644,7 +644,9 @@ these layers (or ship as plugins), never inside the kernel.
 
 | System | Path | Responsibility |
 | --- | --- | --- |
+| `lisp-harness/platform` | `src/platform/` | Injectable platform runtime primitives: clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, native and deterministic fake implementations |
 | `lisp-harness` | `src/kernel/` | Core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
+| `lisp-harness/event-registry` | `src/event-registry/` | Declarative event descriptors, metadata, versioned payload encoding/decoding/upcasting, and registered projection/telemetry/control/NDJSON handler dispatch |
 | `lisp-harness/config` | `src/config/` | Declarative configuration schema registry, field/domain metadata, defaults, bounds/type validation, normalizers, and effective/schema dumps |
 | `lisp-harness/json` | `src/json/` | Shared JSON parser/encoder, value/key conversion, and bounded JSON Schema subset validation |
 | `lisp-harness/ir` | `src/ir/` | Shared provider-independent tool-call, tool-parameter, and tool-definition IR plus base validation conditions |
@@ -652,13 +654,13 @@ these layers (or ship as plugins), never inside the kernel.
 | `lisp-harness/tools` | `src/tools/` | Tool validation/registry, permissions, approvals, execution pipeline, sandbox policy/backends, boundaries; re-exports the shared tool IR API |
 | `lisp-harness/llm` | `src/llm/` | LLM model/content blocks, v2 streaming assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters over shared JSON/transport primitives, schema-validated provider/capability/route configuration, credential references/providers, richer capability catalogs, model routing/fallback, diagnostics, compatibility re-exports |
-| `lisp-harness/agent` | `src/agent/` | Session event log, projections, hooks, controls, explicit turn/step state machine, trace |
-| `lisp-harness/session` | `src/session/` | Session snapshots, event/log serialization, stores, durable handles/backends, migrations, projections, query, fixtures, replay, inspection |
+| `lisp-harness/agent` | `src/agent/` | Session event log, registered model-message projections, hooks, controls over platform primitives, explicit turn/step state machine, trace |
+| `lisp-harness/session` | `src/session/` | Session snapshots, descriptor-backed event/log serialization and upcasting, stores, durable handles/backends, migrations, registered projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness/builtins` | `src/builtins/` | Built-in filesystem/shell/web/interaction/artifact tools, web policy over the shared HTTP transport, default catalog and permissions |
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
-| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, live agent/tool event bridge, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, single-user stream/socket client, legacy inspection |
-| `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log/trace/metric exporters, session telemetry summary, payload batching, export conditions |
+| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, registered live agent/tool event hook mappings, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, single-user stream/socket client, legacy inspection |
+| `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log/trace/metric exporters, registered session telemetry summary/span mappings, payload batching, export conditions |
 | `lisp-harness/execution` | `src/execution/` | Schema-backed terminal/run_code/worktree configuration and executable discovery, persistent PTY/pipe terminal manager, git worktree manager/active workspace state, browser/computer-use adapter protocols, advanced execution facade/report |
 | `lisp-harness/attachments` | `src/attachments/` | Base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable attachments, bounded memory/file-backed store, image/file content-block adapters |
 | `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, attachment store/config wiring, effective config and diagnostics |
@@ -696,6 +698,35 @@ Load order inside the core system is serial:
 19. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
 20. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
 
+Load order inside `lisp-harness/platform` is serial:
+
+1. `package.lisp` — exports platform conditions, clock/deadline/lock/atomic/
+   cancellation/thread/scheduler/process APIs.
+2. `conditions.lisp` — `platform-error`, timeout, cancellation, unavailable, and
+   invalid-argument conditions.
+3. `protocol.lisp` — `<platform>`, `<clock>`, primitive classes, and generic
+   operation protocol.
+4. `clock.lisp` — `<deadline>`, deadline calculations, and convenience clock/
+   sleep/timeout entry points.
+5. `native.lisp` — native SBCL clock, timeout, mutex/atomic, worker thread,
+   POSIX process kill/alive, and file sync/directory/metadata operations.
+6. `fake.lisp` — deterministic fake clock/platform, recorded sleepers,
+   synchronous fake workers, fake locks/atomics/file delegate operations.
+7. `scheduler.lisp` — `<scheduler-task>`, native worker scheduler, and manual
+   FIFO scheduler fixture with wait/stop semantics.
+8. `cancellation.lisp` — thread-safe `<cancellation-token>` backed by platform
+   atomic/lock primitives.
+9. `platform.lisp` — default native platform binding, dynamic `*current-platform*`,
+   `with-platform`, lock/atomic/scheduler/thread convenience wrappers.
+
+Load order inside `lisp-harness/event-registry` is serial:
+
+1. `package.lisp` — exports descriptor/handler classes, conditions, registry,
+   codec, upcasting, and dispatch APIs.
+2. `conditions.lisp` — registry, unknown-type, and invalid-version conditions.
+3. `registry.lisp` — `<event-descriptor>`, `<event-handler>`, `<event-registry>`,
+   descriptor/upcaster/handler registration, versioned encode/decode with
+   upcasting, priority/fallback dispatch, and deterministic introspection.
 
 Load order inside `lisp-harness/config` is serial:
 
@@ -791,11 +822,13 @@ Load order inside `lisp-harness/agent` is serial:
 1. `package.lisp` — exports the public agent API.
 2. `conditions.lisp` — agent/event/log condition hierarchy.
 3. `event.lisp` — `<session-event>` classes, validation, constructors.
-4. `log.lisp` — `<session-log>`, append/freeze/validation, message projection,
-   recovery, and conversation projection.
+4. `log.lisp` — `<session-log>`, append/freeze/validation, registered
+   model-message projection handlers and runner, recovery, and conversation
+   projection.
 5. `conversation.lisp` — `<conversation>` (standalone or event-backed).
 6. `trace.lisp` — steps, event-to-trace projection, `<agent-trace>`, log replay.
-7. `controls.lisp` — cancellation tokens and inbox queues.
+7. `controls.lisp` — platform cancellation-token re-exports and inbox queues
+   over platform locks.
 8. `hooks.lisp` — `<agent-hooks>` and callback validation.
 9. `context-controller.lisp` — `<agent-context-controller>` seam and generics.
 10. `agent.lisp` — `<agent>`, `make-agent`, control helpers, `<agent-run-result>`.
@@ -809,12 +842,14 @@ Load order inside `lisp-harness/session` is serial:
 3. `model.lisp` — `<session>`, id/metadata validation, accessors.
 4. `checksum.lisp` — canonical S-expression printing and checksum helpers.
 5. `serialization.lisp` — safe S-expression encoding and decoding.
-6. `event-serialization.lisp` — event and session-log S-expression codecs.
+6. `event-serialization.lisp` — registered built-in session event descriptors
+   (encoders/decoders), envelope version compatibility, and session-log codecs.
 7. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
 8. `store.lisp` — store generics, memory/file stores, context helpers.
 9. `migration.lisp` — storage format versions, `<session-generation>`, migration.
 10. `persistence.lisp` — backend seam, `<session-handle>`, fork/import helpers.
-11. `projections.lisp` — tool usage, token usage, compaction projections.
+11. `projections.lisp` — registered projection handlers/runners for tool usage,
+    token usage, and compaction state.
 12. `query.lisp` — event search and backend metadata/id queries.
 13. `memory-backend.lisp` — in-memory durable backend.
 14. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
@@ -865,11 +900,14 @@ Load order inside `lisp-harness/control` is serial:
 6. `inspect.lisp` — data conversion and formatted render functions.
 7. `human-command.lisp` — UI-neutral human/slash command registry and parser.
 8. `host.lisp` — `<control-host>`, event ring/subscriptions, sessions, agents,
-   runs, approvals, questions, live/streaming event bridge, human-command
-   dispatch/persistence, manual compaction, projections/search/diagnostics,
-   dispatch/bridge.
-9. `transport.lisp` — line-delimited stdio and loopback TCP transports.
-10. `client.lisp` — single-user line-protocol stream/loopback socket client,
+   runs, approvals, questions, live/streaming event bridge dispatch,
+   human-command dispatch/persistence, manual compaction,
+   projections/search/diagnostics, dispatch/bridge.
+9. `event-handlers.lisp` — registered control hook mapping handlers for
+   pre-step, turn-stopping, tool-event, and assistant-stream hooks.
+10. `transport.lisp` — line-delimited stdio and loopback TCP transports over
+    platform locks/workers.
+11. `client.lisp` — single-user line-protocol stream/loopback socket client,
     response validation/correlation, remote/transport error conditions.
 
 Load order inside `lisp-harness/observability` is serial:
@@ -879,7 +917,8 @@ Load order inside `lisp-harness/observability` is serial:
 3. `otlp.lisp` — endpoint/header/signal validation, OTLP JSON log payload
    construction, batching, HTTP POST via injected transport or curl, typed errors.
 4. `telemetry.lisp` — deterministic OTLP trace spans/metrics derived from session
-   events, telemetry summary, trace/metric export helpers.
+   events via registered telemetry summary/span handlers, trace/metric export
+   helpers.
 
 Load order inside `lisp-harness/builtins` is serial:
 
@@ -955,7 +994,9 @@ The project uses explicit package definitions and avoids accidental exports.
 
 | Package | Purpose |
 | --- | --- |
+| `lisp-harness.platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, native and deterministic fake implementations |
 | `lisp-harness.kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions |
+| `lisp-harness.event-registry` | Event descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `lisp-harness.config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
 | `lisp-harness.json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `lisp-harness.ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
@@ -963,8 +1004,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | `lisp-harness.tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
 | `lisp-harness.llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness.providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
-| `lisp-harness.agent` | Conversation, scoped agent configuration, bounded loop, step trace |
-| `lisp-harness.session` | Session snapshots, context-resolved stores, serialization, replay/inspection |
+| `lisp-harness.agent` | Conversation, session events/logs, registered projections, scoped agent configuration, bounded loop, step trace |
+| `lisp-harness.session` | Session snapshots, descriptor-backed event serialization/upcasting, context-resolved stores, registered projections, replay/inspection |
 | `lisp-harness.orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
 | `lisp-harness.context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness.builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |

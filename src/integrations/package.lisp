@@ -132,6 +132,12 @@
                 #:http-response-url
                 #:http-transport-error
                 #:redact-secret)
+  (:import-from #:lisp-harness.platform
+                #:make-lock
+                #:with-lock
+                #:make-platform-deadline
+                #:deadline-expired-p
+)
   (:documentation "External integrations: MCP stdio/HTTP clients and manager, and LSP code-navigation tools.")
   (:export
    ;; Shared constants/helpers

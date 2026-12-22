@@ -11,6 +11,10 @@
                 #:make-image-block
                 #:<file-block>
                 #:make-file-block)
+  (:import-from #:lisp-harness.platform
+                #:make-lock
+                #:with-lock
+)
   (:documentation "Bounded local attachment storage, base64/media helpers, and content-block adapters.")
   (:export
    ;; Conditions

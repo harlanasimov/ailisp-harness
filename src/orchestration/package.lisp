@@ -105,6 +105,16 @@
                 #:<session-backend>
                 #:<memory-session-backend>
                 #:make-memory-session-backend)
+  (:import-from #:lisp-harness.platform
+                #:platform-sleep
+                #:platform-now
+                #:make-platform-deadline
+                #:deadline-expired-p
+                #:deadline-remaining
+                #:spawn-thread
+                #:platform-threading-supported-p
+                #:join-thread
+)
   (:documentation "Skills, workflow definitions/execution, and bounded subagent orchestration.")
   (:export
    ;; Skills

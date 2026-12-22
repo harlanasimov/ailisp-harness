@@ -1,6 +1,22 @@
+(asdf:defsystem "lisp-harness/platform"
+  :description "Injectable platform runtime primitives: clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, and bounded OS operations."
+  :version "0.1.0"
+  :pathname "src/platform"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "protocol")
+               (:file "clock")
+               (:file "native")
+               (:file "fake")
+               (:file "scheduler")
+               (:file "cancellation")
+               (:file "platform")))
+
 (asdf:defsystem "lisp-harness"
   :description "A Lisp-native AI agent harness built around a minimal plugin kernel."
   :version "0.1.0"
+  :depends-on ("lisp-harness/platform")
   :serial t
   :pathname "src"
   :components ((:module "kernel"
@@ -38,6 +54,16 @@
                (:file "conditions")
                (:file "schema")
                (:file "domains")))
+
+(asdf:defsystem "lisp-harness/event-registry"
+  :description "Declarative event type descriptors, versioning/upcasting, and consumer handler registry."
+  :version "0.1.0"
+  :depends-on ("lisp-harness")
+  :pathname "src/event-registry"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "registry")))
 
 (asdf:defsystem "lisp-harness/json"
   :description "Shared JSON codec, value conversion, and JSON Schema subset validation."
@@ -163,7 +189,7 @@
 (asdf:defsystem "lisp-harness/agent"
   :description "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded model/tool loop."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
+  :depends-on ("lisp-harness" "lisp-harness/event-registry" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/transport")
   :pathname "src/agent"
   :serial t
@@ -183,7 +209,7 @@
 (asdf:defsystem "lisp-harness/session"
   :description "Session snapshots, pluggable stores, S-expression persistence, inspection, and replay."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent")
+  :depends-on ("lisp-harness" "lisp-harness/event-registry" "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent")
   :pathname "src/session"
   :serial t
   :components ((:file "package")
@@ -241,7 +267,8 @@
 (asdf:defsystem "lisp-harness/control"
   :description "SLY/SLIME-friendly control plane and read-only inspection for kernels, plugins, sessions, and agent traces."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
+  :depends-on ("lisp-harness" "lisp-harness/event-registry"
+               "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session"
                "lisp-harness/orchestration")
   :pathname "src/control"
@@ -254,6 +281,7 @@
                (:file "inspect")
                (:file "human-command")
                (:file "host")
+               (:file "event-handlers")
                (:file "transport")
                (:file "client")))
 
@@ -345,7 +373,7 @@
 (asdf:defsystem "lisp-harness/cli"
   :description "Headless CLI, safe profile loader, one-shot/interactive runs, and control server entry points."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/tools" "lisp-harness/llm"
+  :depends-on ("lisp-harness" "lisp-harness/event-registry" "lisp-harness/config" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/control"
                "lisp-harness/runtime" "lisp-harness/providers"
                "lisp-harness/management" "lisp-harness/protocols"
@@ -363,7 +391,8 @@
 (asdf:defsystem "lisp-harness/observability"
   :description "Optional OTLP/HTTP log/event exporter over session logs."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/session" "lisp-harness/json"
+  :depends-on ("lisp-harness" "lisp-harness/event-registry"
+               "lisp-harness/session" "lisp-harness/json"
                "lisp-harness/transport")
   :pathname "src/observability"
   :serial t

@@ -13,9 +13,9 @@
   ((adapter :initarg :adapter :reader %acp-server-adapter)
    (sessions :initform (make-hash-table :test #'equal) :reader %acp-server-sessions-table)
    (counter :initform 0 :accessor %acp-server-counter)
-   (mutex :initform #+sb-thread (sb-thread:make-mutex :name "acp-server")
+   (mutex :initform (make-lock :name "acp-server")
           :reader %acp-server-mutex)
-   (writer-mutex :initform #+sb-thread (sb-thread:make-mutex :name "acp-writer")
+   (writer-mutex :initform (make-lock :name "acp-writer")
                  :reader %acp-server-writer-mutex)
    (output :initform nil :accessor %acp-server-output)
    (pending-requests :initform (make-hash-table :test #'equal)
@@ -27,21 +27,13 @@
    (closing-p :initform nil :accessor acp-server-closing-p))
   (:documentation "ACP stdio server over the M16 control host."))
 
-#+sb-thread
 (defmacro %with-acp-lock ((server) &body body)
-  `(sb-thread:with-mutex ((%acp-server-mutex ,server)) ,@body))
+  `(with-lock ((%acp-server-mutex ,server))
+     ,@body))
 
-#-sb-thread
-(defmacro %with-acp-lock ((server) &body body)
-  `(progn ,server ,@body))
-
-#+sb-thread
 (defmacro %with-acp-writer-lock ((server) &body body)
-  `(sb-thread:with-mutex ((%acp-server-writer-mutex ,server)) ,@body))
-
-#-sb-thread
-(defmacro %with-acp-writer-lock ((server) &body body)
-  `(progn ,server ,@body))
+  `(with-lock ((%acp-server-writer-mutex ,server))
+     ,@body))
 
 (defun make-acp-server (&key host adapter provider-id model system-prompt (max-turns 8))
   "Create an ACP stdio server backed by HOST or an existing CONTROL-ADAPTER."
@@ -321,7 +313,7 @@
           (%with-acp-lock (server)
             (remhash id (%acp-server-pending-requests server)))
           (return nil)))
-      (sleep 0.01))))
+      (platform-sleep 0.01))))
 
 (defun %acp-deliver-client-response (server message)
   (let ((id (json-rpc-message-id message)))
@@ -441,7 +433,7 @@
                            ((and (eq type :run.finished)
                                  (equal (getf data :run-id) run-id))
                             (setf finished data)))))
-                     (unless finished (sleep 0.01))))
+                     (unless finished (platform-sleep 0.01))))
           (let* ((status (getf finished :status))
                  (stop (getf finished :stop-reason))
                  (final (getf finished :final-message))
@@ -478,14 +470,13 @@
 (defun %acp-start-prompt-worker (server session run-id cursor request-id)
   (let ((launch (lambda ()
                   (%acp-prompt-worker server session run-id cursor request-id))))
-    #+sb-thread
-    (let ((thread (sb-thread:make-thread launch
-                                         :name (format nil "acp-prompt-~A" run-id))))
-      (%with-acp-lock (server)
-        (push thread (%acp-server-workers server)))
-      thread)
-    #-sb-thread
-    (progn (funcall launch) nil)))
+    (if (platform-threading-supported-p)
+        (let ((thread (spawn-thread launch
+                                    :name (format nil "acp-prompt-~A" run-id))))
+          (%with-acp-lock (server)
+            (push thread (%acp-server-workers server)))
+          thread)
+        (progn (funcall launch) nil))))
 
 (defun %acp-session-prompt (server message params)
   (let* ((object (%acp-require-params-object params "session/prompt"))
@@ -620,12 +611,9 @@ converted to JSON-RPC error responses)."
     (setf (acp-server-closing-p server) t))
   (let ((workers (%with-acp-lock (server)
                    (copy-list (%acp-server-workers server)))))
-    #+sb-thread
     (dolist (thread workers)
-      (when (and thread (sb-thread:thread-alive-p thread))
-        (ignore-errors (sb-thread:join-thread thread))))
-    #-sb-thread
-    (declare (ignore workers))
+      (when (and thread (thread-alive-p thread))
+        (ignore-errors (join-thread thread))))
     nil)
   (%with-acp-lock (server)
     (setf (%acp-server-workers server) '()))

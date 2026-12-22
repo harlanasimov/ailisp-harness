@@ -6,8 +6,10 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "lisp-harness.asd"))' \
   --eval '(asdf:load-asd (truename "lisp-harness-tests.asd"))' \
+  --eval '(asdf:compile-system "lisp-harness/platform" :force t)' \
   --eval '(asdf:compile-system "lisp-harness" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/config" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/event-registry" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/json" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/transport" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/ir" :force t)' \

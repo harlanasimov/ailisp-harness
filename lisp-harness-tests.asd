@@ -1,7 +1,7 @@
 (asdf:defsystem "lisp-harness-tests"
   :description "FiveAM test suite for lisp-harness."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/json" "lisp-harness/transport"
+  :depends-on ("lisp-harness" "lisp-harness/platform" "lisp-harness/event-registry" "lisp-harness/config" "lisp-harness/json" "lisp-harness/transport"
                "lisp-harness/ir" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session"
                "lisp-harness/context"
@@ -65,6 +65,8 @@
                (:file "json-tests")
                (:file "transport-tests")
                (:file "config-schema-tests")
+               (:file "platform-tests")
+               (:file "event-registry-tests")
                (:file "kernel-v2-tests"))
   :perform (test-op (operation component)
              (declare (ignore operation component))

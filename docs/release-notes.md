@@ -1,5 +1,39 @@
 # Release Notes
 
+## 0.1.0 — Event registry, versioning, and platform runtime primitives (M30)
+
+### Highlights
+
+- **Platform primitives:** new dependency-free `lisp-harness/platform` system
+  provides injectable clocks/deadlines/sleepers, thread-safe locks, atomics,
+  cancellation tokens, workers/schedulers, process signaling, and file sync/
+  metadata operations. Native SBCL/POSIX implementations are default; a fake
+  platform/clock and manual FIFO scheduler provide deterministic tests. Core
+  modules no longer call `sb-thread`, `sb-ext:with-timeout`, `sb-posix`,
+  `get-internal-real-time`, `get-universal-time`, or bare `sleep` directly.
+- **Event registry:** new `lisp-harness/event-registry` system registers
+  descriptor metadata, versions, encoders/decoders, and ordered upcasters for
+  all 23 built-in session events. v1 remains implicit in encoded envelopes for
+  byte-compatible old logs/fixtures; missing versions decode as v1 and future/
+  invalid versions fail closed. New event types need one class definition and
+  descriptor registration.
+- **Registered consumers:** session serialization, session/agent projections,
+  telemetry summary/span/metric mappings, control live-hook mappings, and CLI
+  NDJSON envelopes dispatch through registered handlers with priority/fallback
+  semantics and dynamic registry overrides.
+- **Tests/docs:** new `:lisp-harness.platform` (64 checks) and
+  `:lisp-harness.event-registry` (136 checks) suites plus M30 architecture
+  boundary checks; ADR-0082 and architecture/roadmap/user-guide/README docs
+  updated. No CLI or profile behavior changed.
+
+### Verification (M30)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6844 FiveAM checks
+(6842 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 54
+relative links), benchmark/stability, coverage (66.5%), and reproducible
+release smoke checks.
+
 ## 0.1.0 — Unified configuration schema and validation (M28)
 
 ### Highlights

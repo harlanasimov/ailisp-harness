@@ -768,7 +768,7 @@ and returns the final run summary plist."
                                    (when drained (setf final-summary drained)))))
                            (error () nil))
                          (return (or final-summary summary))))))))
-           (sleep 0.01))
+           (platform-sleep 0.01))
       (when cancel-state
         (setf (cli-cancel-state-requested-p cancel-state) nil)))))
 

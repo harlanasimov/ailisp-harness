@@ -201,6 +201,9 @@
                 #:provider-registry-find
                 #:provider-registry-remove
                 #:install-provider-registry)
+  (:import-from #:lisp-harness.platform
+                #:platform-universal-time
+)
   (:export
    ;; Conditions
    #:provider-adapter-error

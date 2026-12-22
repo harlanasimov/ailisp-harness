@@ -282,24 +282,16 @@
                               '(:medium :high) :test #'eq))
       (and definition (eq (tool-definition-host-mode definition) :process))))
 
-#+sbcl
 (defun %invoke-with-timeout (timeout function tool-id)
   (if timeout
       (handler-case
-          (sb-ext:with-timeout timeout
-            (funcall function))
-        (sb-ext:timeout (condition)
-          (declare (ignore condition))
+          (call-with-platform-timeout timeout function)
+        (platform-timeout ()
           (error 'tool-timeout-error
                  :tool-id tool-id
                  :timeout timeout
                  :reason "Tool handler exceeded its execution timeout.")))
       (funcall function)))
-
-#-sbcl
-(defun %invoke-with-timeout (timeout function tool-id)
-  (declare (ignore timeout tool-id))
-  (funcall function))
 
 (defun %call-handler-with-wrappers (executor tool-call definition permission
                                     handler frozen-arguments execution-context)

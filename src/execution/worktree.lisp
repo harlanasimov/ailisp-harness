@@ -235,7 +235,7 @@
     (let ((entry (list :name name
                        :path (string-right-trim "/" (namestring target))
                        :branch branch
-                       :created-at (get-universal-time))))
+                       :created-at (platform-universal-time))))
       (%with-terminal-lock ((%worktree-manager-lock manager))
         (setf (gethash name (%worktree-manager-entries manager)) entry))
       (%worktree-entry-copy entry :active-p nil))))

@@ -78,6 +78,16 @@
                 #:json-rpc-client-read-response
                 #:json-rpc-client-notifications
                 #:json-rpc-client-clear-notifications)
+  (:import-from #:lisp-harness.platform
+                #:make-lock
+                #:with-lock
+                #:spawn-thread
+                #:join-thread
+                #:thread-alive-p
+                #:platform-threading-supported-p
+                #:platform-sleep
+                #:platform-universal-time
+)
   (:export
    ;; Conditions
    #:protocol-error

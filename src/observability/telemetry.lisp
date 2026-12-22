@@ -99,11 +99,131 @@
         :total-tokens 0
         :usage-p nil))
 
+(defun %telemetry-span-turn-start (event encoded entry ts sequence)
+  (declare (ignore event encoded))
+  (setf (getf entry :start-ts) ts
+        (getf entry :start-seq) sequence))
+
+(defun %telemetry-span-turn-end (event encoded entry ts sequence)
+  (declare (ignore event))
+  (setf (getf entry :end-ts) ts
+        (getf entry :end-seq) sequence
+        (getf entry :status)
+        (or (%telemetry-payload-value encoded :status) :ok))
+  (let ((stop-reason (%telemetry-payload-value encoded :stop-reason)))
+    (when stop-reason
+      (setf (getf entry :stop-reason) stop-reason))))
+
+(defun %telemetry-span-step-start (event encoded entry ts sequence)
+  (declare (ignore event))
+  (setf (getf entry :start-ts) ts
+        (getf entry :start-seq) sequence)
+  (let ((kind (%telemetry-payload-value encoded :kind)))
+    (when kind
+      (setf (getf entry :kind) kind))))
+
+(defun %telemetry-span-step-end (event encoded entry ts sequence)
+  (declare (ignore event))
+  (let ((kind (%telemetry-payload-value encoded :kind))
+        (status (%telemetry-payload-value encoded :status)))
+    (setf (getf entry :end-ts) ts
+          (getf entry :end-seq) sequence
+          (getf entry :status) (or status :ok))
+    (when kind
+      (setf (getf entry :kind) kind))))
+
+(defun %telemetry-span-attempt-end (event encoded entry ts sequence)
+  (declare (ignore event ts sequence))
+  (let ((prompt (%telemetry-token-count encoded :prompt-tokens))
+        (completion (%telemetry-token-count encoded :completion-tokens))
+        (total (%telemetry-token-count encoded :total-tokens)))
+    (when (or prompt completion total)
+      (setf (getf entry :usage-p) t
+            (getf entry :prompt-tokens)
+            (+ (getf entry :prompt-tokens) (or prompt 0))
+            (getf entry :completion-tokens)
+            (+ (getf entry :completion-tokens) (or completion 0))
+            (getf entry :total-tokens)
+            (+ (getf entry :total-tokens)
+               (or total (+ (or prompt 0) (or completion 0))))))))
+
+(defun %telemetry-summarize-rows (rows)
+  (let ((counts (make-hash-table :test #'eq))
+        (registry (current-event-registry)))
+    (dolist (key '(:turns :model-steps :tool-calls :tool-errors
+                   :prompt-tokens :completion-tokens :total-tokens))
+      (setf (gethash key counts) 0))
+    (dolist (row rows)
+      (let* ((event (car row))
+             (contribution
+               (call-event-handler registry
+                                   :telemetry
+                                   (session-event-type event)
+                                   (list event (cdr row))
+                                   :name :summary
+                                   :default nil)))
+        (loop for (key value) on contribution by #'cddr
+              do (incf (gethash key counts 0) (or value 0)))))
+    (list :events (length rows)
+          :turns (gethash :turns counts)
+          :model-steps (gethash :model-steps counts)
+          :tool-calls (gethash :tool-calls counts)
+          :tool-errors (gethash :tool-errors counts)
+          :prompt-tokens (gethash :prompt-tokens counts)
+          :completion-tokens (gethash :completion-tokens counts)
+          :total-tokens (gethash :total-tokens counts))))
+
+(defun %telemetry-turn-end-summary (event encoded)
+  (declare (ignore event encoded))
+  (list :turns 1))
+
+(defun %telemetry-tool-call-summary (event encoded)
+  (declare (ignore event encoded))
+  (list :tool-calls 1))
+
+(defun %telemetry-step-end-summary (event encoded)
+  (declare (ignore event))
+  (when (eq (%telemetry-payload-value encoded :kind) :model)
+    (list :model-steps 1)))
+
+(defun %telemetry-tool-result-summary (event encoded)
+  (declare (ignore event))
+  (unless (eq (or (%telemetry-payload-value encoded :status :ok) :ok) :ok)
+    (list :tool-errors 1)))
+
+(defun %telemetry-attempt-end-summary (event encoded)
+  (declare (ignore event))
+  (list :prompt-tokens (or (%telemetry-token-count encoded :prompt-tokens) 0)
+        :completion-tokens (or (%telemetry-token-count encoded :completion-tokens) 0)
+        :total-tokens (or (%telemetry-token-count encoded :total-tokens) 0)))
+
+(defun %register-telemetry-handlers (&optional (registry (current-event-registry)))
+  (dolist (spec (list (list :turn-end #'%telemetry-turn-end-summary)
+                      (list :tool-call #'%telemetry-tool-call-summary)
+                      (list :step-end #'%telemetry-step-end-summary)
+                      (list :tool-result #'%telemetry-tool-result-summary)
+                      (list :assistant-attempt-end #'%telemetry-attempt-end-summary)))
+    (register-event-handler registry :telemetry (first spec) (second spec)
+                            :name :summary))
+  (dolist (spec (list (list :turn-start #'%telemetry-span-turn-start)
+                      (list :turn-end #'%telemetry-span-turn-end)))
+    (register-event-handler registry :telemetry (first spec) (second spec)
+                            :name :span))
+  (dolist (spec (list (list :step-start #'%telemetry-span-step-start)
+                      (list :step-end #'%telemetry-span-step-end)
+                      (list :assistant-attempt-end #'%telemetry-span-attempt-end)))
+    (register-event-handler registry :telemetry (first spec) (second spec)
+                            :name :span-step))
+  registry)
+
+(%register-telemetry-handlers)
+
 (defun %telemetry-span-data (exporter rows session-id)
   (let ((turns (make-hash-table :test #'eql))
         (turn-order '())
         (steps (make-hash-table :test #'equal))
-        (step-order '()))
+        (step-order '())
+        (registry (current-event-registry)))
     (flet ((ensure-entry (table key)
              (or (gethash key table)
                  (let ((entry (%telemetry-new-entry)))
@@ -127,25 +247,18 @@
               (when (> ts (or (getf entry :end-ts) 0))
                 (setf (getf entry :end-ts) ts
                       (getf entry :end-seq) sequence))
-              (when (eq type :turn-start)
-                (setf (getf entry :start-ts) ts
-                      (getf entry :start-seq) sequence))
-              (when (eq type :turn-end)
-                (setf (getf entry :end-ts) ts
-                      (getf entry :end-seq) sequence
-                      (getf entry :status)
-                      (or (%telemetry-payload-value encoded :status) :ok))
-                (when (%telemetry-payload-value encoded :stop-reason)
-                  (setf (getf entry :stop-reason)
-                        (%telemetry-payload-value encoded :stop-reason))))
+              (when (find-event-handler registry :telemetry type
+                                        :name :span :fallback-p nil)
+                (dispatch-event-handlers
+                 registry :telemetry type
+                 (list event encoded entry ts sequence)
+                 :name :span))
               (setf (gethash turn turns) entry)))
           (when (and turn step
-                     (member type '(:step-start :step-end :assistant-attempt-end)
-                             :test #'eq))
+                     (find-event-handler registry :telemetry type
+                                         :name :span-step :fallback-p nil))
             (let* ((key (list turn step))
-                   (entry (ensure-entry steps key))
-                   (kind (%telemetry-payload-value encoded :kind))
-                   (status (%telemetry-payload-value encoded :status)))
+                   (entry (ensure-entry steps key)))
               (unless (member key step-order :test #'equal)
                 (setf step-order (append step-order (list key))))
               (unless (getf entry :start-ts)
@@ -154,30 +267,10 @@
               (when (> ts (or (getf entry :end-ts) 0))
                 (setf (getf entry :end-ts) ts
                       (getf entry :end-seq) sequence))
-              (when kind (setf (getf entry :kind) kind))
-              (when (eq type :step-start)
-                (setf (getf entry :start-ts) ts
-                      (getf entry :start-seq) sequence)
-                (when kind (setf (getf entry :kind) kind)))
-              (when (eq type :step-end)
-                (setf (getf entry :end-ts) ts
-                      (getf entry :end-seq) sequence
-                      (getf entry :status) (or status :ok))
-                (when kind (setf (getf entry :kind) kind)))
-              (when (eq type :assistant-attempt-end)
-                (let ((prompt (%telemetry-token-count encoded :prompt-tokens))
-                      (completion (%telemetry-token-count encoded :completion-tokens))
-                      (total (%telemetry-token-count encoded :total-tokens)))
-                  (when (or prompt completion total)
-                    (setf (getf entry :usage-p) t
-                          (getf entry :prompt-tokens)
-                          (+ (getf entry :prompt-tokens) (or prompt 0))
-                          (getf entry :completion-tokens)
-                          (+ (getf entry :completion-tokens) (or completion 0))
-                          (getf entry :total-tokens)
-                          (+ (getf entry :total-tokens)
-                             (or total
-                                 (+ (or prompt 0) (or completion 0))))))))
+              (dispatch-event-handlers
+               registry :telemetry type
+               (list event encoded entry ts sequence)
+               :name :span-step)
               (setf (gethash key steps) entry)))))
       (let ((spans '()))
         (dolist (turn turn-order)
@@ -305,79 +398,59 @@
                           (cons "spans" (make-json-array spans))))))))))))))))
 
 (defun %session-telemetry-metrics (exporter rows session-id)
-  (flet ((sum-event-type (type)
-           (count-if (lambda (row)
-                       (eq (session-event-type (car row)) type))
-                     rows))
-         (sum-token (key)
-           (loop for row in rows
-                 when (eq (session-event-type (car row)) :assistant-attempt-end)
-                 sum (or (%telemetry-token-count (cdr row) key) 0))))
-    (let* ((first-ts (if rows
-                         (%telemetry-time-ns exporter (car (first rows)))
-                         0))
-           (last-ts (if rows
-                        (%telemetry-time-ns exporter (car (car (last rows))))
-                        first-ts))
-           (end-ts (max first-ts last-ts))
-           (tool-errors
-             (count-if (lambda (row)
-                         (and (eq (session-event-type (car row)) :tool-result)
-                              (not (eq (or (%telemetry-payload-value
-                                            (cdr row) :status :ok)
-                                           :ok)
-                                       :ok))))
-                       rows))
-           (model-steps
-             (count-if (lambda (row)
-                         (and (eq (session-event-type (car row)) :step-end)
-                              (eq (%telemetry-payload-value (cdr row) :kind)
-                                  :model)))
-                       rows))
-           (attributes
-             (make-json-array
-              (when session-id
-                (list (%attribute "lisp_harness.session.id" session-id)))))
+  (let* ((summary (%telemetry-summarize-rows rows))
+         (first-ts (if rows
+                       (%telemetry-time-ns exporter (car (first rows)))
+                       0))
+         (last-ts (if rows
+                      (%telemetry-time-ns exporter (car (car (last rows))))
+                      first-ts))
+         (end-ts (max first-ts last-ts))
+         (attributes
+           (make-json-array
+            (when session-id
+              (list (%attribute "lisp_harness.session.id" session-id)))))
          (values-list
            (list
-             (list "lisp_harness.session.events" "Total session events" "1" (length rows))
+             (list "lisp_harness.session.events" "Total session events" "1"
+                   (getf summary :events))
              (list "lisp_harness.session.turns" "Completed turns" "1"
-                   (sum-event-type :turn-end))
+                   (getf summary :turns))
              (list "lisp_harness.session.model_steps" "Completed model steps" "1"
-                   model-steps)
+                   (getf summary :model-steps))
              (list "lisp_harness.session.tool_calls" "Tool calls" "1"
-                   (sum-event-type :tool-call))
+                   (getf summary :tool-calls))
              (list "lisp_harness.session.tool_errors" "Tool result errors" "1"
-                   tool-errors)
+                   (getf summary :tool-errors))
              (list "lisp_harness.provider.prompt_tokens" "Prompt tokens" "1"
-                   (sum-token :prompt-tokens))
+                   (getf summary :prompt-tokens))
              (list "lisp_harness.provider.completion_tokens" "Completion tokens" "1"
-                   (sum-token :completion-tokens))
+                   (getf summary :completion-tokens))
              (list "lisp_harness.provider.total_tokens" "Total tokens" "1"
-                   (sum-token :total-tokens)))))
-      (mapcar
-       (lambda (spec)
-         (destructuring-bind (name description unit value) spec
-           (make-json-object
-            (list
-             (cons "name" name)
-             (cons "description" description)
-             (cons "unit" unit)
-             (cons "sum"
-                   (make-json-object
-                    (list
-                     (cons "dataPoints"
-                           (make-json-array
+                   (getf summary :total-tokens)))))
+    (mapcar
+     (lambda (spec)
+       (destructuring-bind (name description unit value) spec
+         (make-json-object
+          (list
+           (cons "name" name)
+           (cons "description" description)
+           (cons "unit" unit)
+           (cons "sum"
+                 (make-json-object
+                  (list
+                   (cons "dataPoints"
+                         (make-json-array
+                          (list
+                           (make-json-object
                             (list
-                             (make-json-object
-                              (list
-                               (cons "attributes" attributes)
-                               (cons "startTimeUnixNano" (format nil "~D" first-ts))
-                               (cons "timeUnixNano" (format nil "~D" end-ts))
-                               (cons "asInt" (format nil "~D" value)))))))
-                     (cons "aggregationTemporality" 2)
-                     (cons "isMonotonic" :true))))))))
-       values-list))))
+                             (cons "attributes" attributes)
+                             (cons "startTimeUnixNano" (format nil "~D" first-ts))
+                             (cons "timeUnixNano" (format nil "~D" end-ts))
+                             (cons "asInt" (format nil "~D" value)))))))
+                   (cons "aggregationTemporality" 2)
+                   (cons "isMonotonic" :true))))))))
+     values-list)))
 
 (defun otlp-metrics-payload (exporter events &key session-id)
   "Return an OTLP/HTTP JSON metrics payload (<JSON-OBJECT>) for EVENTS."
@@ -407,35 +480,7 @@
   "Return a deterministic plist of session telemetry counts and token sums."
   (unless (%telemetry-event-list-p events)
     (%invalid "Telemetry events must be a proper list."))
-  (let ((rows (%telemetry-event-rows events)))
-    (flet ((count-type (type)
-             (count-if (lambda (row)
-                         (eq (session-event-type (car row)) type))
-                       rows))
-           (sum-token (key)
-             (loop for row in rows
-                   when (eq (session-event-type (car row)) :assistant-attempt-end)
-                   sum (or (%telemetry-token-count (cdr row) key) 0))))
-      (list :events (length rows)
-            :turns (count-type :turn-end)
-            :model-steps
-            (count-if (lambda (row)
-                        (and (eq (session-event-type (car row)) :step-end)
-                             (eq (%telemetry-payload-value (cdr row) :kind)
-                                 :model)))
-                      rows)
-            :tool-calls (count-type :tool-call)
-            :tool-errors
-            (count-if (lambda (row)
-                        (and (eq (session-event-type (car row)) :tool-result)
-                             (not (eq (or (%telemetry-payload-value
-                                           (cdr row) :status :ok)
-                                          :ok)
-                                      :ok))))
-                      rows)
-            :prompt-tokens (sum-token :prompt-tokens)
-            :completion-tokens (sum-token :completion-tokens)
-            :total-tokens (sum-token :total-tokens)))))
+  (%telemetry-summarize-rows (%telemetry-event-rows events)))
 
 (defun otlp-export-traces (exporter events &key session-id)
   "Export OTLP traces derived from EVENTS to EXPORTER's traces endpoint."

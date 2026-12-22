@@ -366,11 +366,10 @@
 
 (defun %deadline-from-timeout (timeout)
   (when timeout
-    (+ (get-internal-real-time)
-       (round (* timeout internal-time-units-per-second)))))
+    (make-platform-deadline timeout)))
 
 (defun %deadline-expired-p (deadline)
-  (and deadline (>= (get-internal-real-time) deadline)))
+  (and deadline (deadline-expired-p deadline)))
 
 (defun %base64-encode-string (text)
   "Encode TEXT's UTF-8 octets as standard base64 without line breaks."

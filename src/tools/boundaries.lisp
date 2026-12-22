@@ -1,9 +1,5 @@
 (in-package #:lisp-harness.tools)
 
-#+sbcl
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (require :sb-posix))
-
 (defun %boundary-tool-id (execution-context)
   (or (let ((permission (tool-execution-context-permission execution-context)))
         (and permission (tool-permission-tool-id permission)))
@@ -251,7 +247,7 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
 (defun %unique-process-temp-path (prefix)
   (loop for attempt from 0 below 1000
         for name = (format nil "lisp-harness-tool-~A-~D-~D.tmp"
-                           prefix (get-universal-time) (random 1000000000))
+                           prefix (platform-universal-time) (random 1000000000))
         for path = (merge-pathnames name (uiop:temporary-directory))
         unless (probe-file path)
           return path
@@ -289,16 +285,16 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
   (let ((root-pid (ignore-errors (sb-ext:process-pid process))))
     (when root-pid
       (dolist (pid (reverse (%process-tree-pids root-pid)))
-        (ignore-errors (sb-posix:kill pid 15)))
+        (ignore-errors (platform-process-kill (current-platform) pid :term)))
       (ignore-errors (sb-ext:process-kill process 15))
-      (sleep 0.05)
+      (platform-sleep 0.05)
       (dolist (pid (reverse (%process-tree-pids root-pid)))
-        (ignore-errors (sb-posix:kill pid 9)))
+        (ignore-errors (platform-process-kill (current-platform) pid :kill)))
       (when (sb-ext:process-alive-p process)
         (ignore-errors (sb-ext:process-kill process 9)))
       (loop repeat 20
             while (sb-ext:process-alive-p process)
-            do (sleep 0.01))))
+            do (platform-sleep 0.01))))
   process)
 
 #+sbcl
@@ -312,7 +308,7 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
         (stdout-truncated-p nil)
         (stderr-truncated-p nil)
         (exit-code nil)
-        (start (get-internal-real-time)))
+        (start (platform-now)))
     (unwind-protect
          (handler-case
              (progn
@@ -335,9 +331,7 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                           :tool-id (%boundary-tool-id execution-context)
                           :reason "Tool process execution was cancelled."))
                  (when (and timeout
-                            (> (/ (float (- (get-internal-real-time) start))
-                                  internal-time-units-per-second)
-                               timeout))
+                            (> (- (platform-now) start) timeout))
                    (%kill-process-tree process)
                    (error 'tool-timeout-error
                           :tool-id (%boundary-tool-id execution-context)
@@ -350,7 +344,7 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                      (%read-file-utf8 err-path :max-bytes max-output-bytes))
                    (setf exit-code (or (sb-ext:process-exit-code process) -1))
                    (return))
-                 (sleep 0.01))
+                 (platform-sleep 0.01))
                (make-instance '<tool-process-result>
                               :exit-code exit-code
                               :stdout stdout

@@ -176,19 +176,12 @@
    (token :initform nil :accessor %mcp-oauth-token)
    (expires-at :initform nil :accessor %mcp-oauth-expires-at)
    (refresh-token :initform nil :accessor %mcp-oauth-refresh-token)
-   (mutex :initarg :mutex :initform nil :accessor %mcp-oauth-mutex))
+   (mutex :initform (make-lock :name "mcp-oauth") :accessor %mcp-oauth-mutex))
   (:documentation "OAuth 2.0 client-credentials or refresh-token MCP authorization provider."))
 
-#+sb-thread
 (defmacro %with-mcp-oauth-lock ((provider) &body body)
-  `(let ((mutex (%mcp-oauth-mutex ,provider)))
-     (if mutex
-         (sb-thread:with-mutex (mutex) ,@body)
-         (progn ,@body))))
-
-#-sb-thread
-(defmacro %with-mcp-oauth-lock ((provider) &body body)
-  `(progn ,@body))
+  `(with-lock ((%mcp-oauth-mutex ,provider))
+     ,@body))
 
 (defmethod mcp-authorization-description ((provider <mcp-oauth-authorization-provider>))
   (mcp-authorization-configuration provider))
@@ -300,9 +293,7 @@
             (setf (%mcp-oauth-token provider) access-token
                   (%mcp-oauth-expires-at provider)
                   (when expires-in
-                    (+ (get-internal-real-time)
-                       (* (max 0 (- expires-in 30))
-                          internal-time-units-per-second)))
+                    (make-platform-deadline (max 0 (- expires-in 30))))
                   (%mcp-oauth-refresh-token provider)
                   (or (and (stringp refresh-token) (plusp (length refresh-token)) refresh-token)
                       (%mcp-oauth-refresh-token provider)))
@@ -313,7 +304,7 @@
     (if (and (not force-refresh)
              (%mcp-oauth-token provider)
              (or (null expires-at)
-                 (< (get-internal-real-time) expires-at)))
+                 (not (deadline-expired-p expires-at))))
         (%mcp-oauth-token provider)
         (progn
           (%mcp-oauth-request-token provider)
@@ -348,5 +339,4 @@
                         :server-id server-id
                         :configuration normalized
                         :http-transport http-transport
-                        :getenv (or getenv #'uiop:getenv)
-                        :mutex #+sb-thread (sb-thread:make-mutex :name "mcp-oauth")))))))
+                        :getenv (or getenv #'uiop:getenv)))))))

@@ -89,16 +89,12 @@ Bind or install it explicitly; core modules never read it.")
    (human-commands :initarg :human-commands
                    :initform (make-human-command-registry)
                    :reader control-host-human-command-registry)
-   (mutex :initarg :mutex :initform nil :reader %host-mutex))
+   (mutex :initform (make-lock :name "control-host") :reader %host-mutex))
   (:documentation "UI-neutral control host owning registries, durable sessions, async runs, approvals, questions, and an ordered bounded event ring."))
 
-#+sb-thread
 (defmacro %with-host-lock ((host) &body body)
-  `(sb-thread:with-mutex ((%host-mutex ,host)) ,@body))
-
-#-sb-thread
-(defmacro %with-host-lock ((host) &body body)
-  `(progn ,host ,@body))
+  `(with-lock ((%host-mutex ,host))
+     ,@body))
 
 (defun make-control-host (&key (plane (make-control-plane))
                                (session-backend (make-memory-session-backend))
@@ -139,8 +135,7 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
                    :event-limit event-limit
                    :approval-timeout approval-timeout
                    :question-timeout question-timeout
-                   :auth-token token
-                   :mutex #+sb-thread (sb-thread:make-mutex :name "control-host"))))
+                   :auth-token token)))
 
 (defun install-control-host (host)
   "Install HOST as the optional default control host and return HOST."
@@ -794,224 +789,25 @@ projections are returned."
           :name (tool-call-name call)
           :arguments (copy-tree (tool-call-arguments call)))))
 
+(defun %dispatch-control-mapping (mapping host agent-id info)
+  (call-event-handler (current-event-registry)
+                      :control
+                      mapping
+                      (list host agent-id info)
+                      :name :agent-event
+                      :default nil))
+
 (defun %control-agent-pre-step-hook (host agent-id info)
-  (let* ((run *control-current-run*)
-         (run-id (and run (control-run-id run)))
-         (turn (getf info :turn))
-         (step (getf info :step))
-         (kind (getf info :kind))
-         (tool-call (getf info :tool-call)))
-    (when turn
-      (let ((new-turn-p nil))
-        (%with-host-lock (host)
-          (let ((previous (gethash agent-id (%host-agent-turns host))))
-            (unless (eql previous turn)
-              (setf (gethash agent-id (%host-agent-turns host)) turn
-                    new-turn-p t)
-              (when new-turn-p
-                (%host-emit-locked host :turn.started
-                                   (list :agent-id agent-id
-                                         :run-id run-id
-                                         :turn turn))))))))
-    (control-host-emit
-     host :agent.pre-step
-     (list :agent-id agent-id
-           :run-id run-id
-           :phase (getf info :phase)
-           :turn turn
-           :step step
-           :kind kind
-           :tool-call (%control-tool-call-data tool-call)))
-    (control-host-emit
-     host :step.started
-     (list :agent-id agent-id
-           :run-id run-id
-           :turn turn
-           :step step
-           :kind kind
-           :tool-call (%control-tool-call-data tool-call)))
-    (when (and tool-call (eq kind :tool))
-      (control-host-emit
-       host :tool.requested
-       (list :agent-id agent-id
-             :run-id run-id
-             :turn turn
-             :step step
-             :tool-call-id (tool-call-id tool-call)
-             :tool-id (tool-call-name tool-call)
-             :arguments (copy-tree (tool-call-arguments tool-call)))))))
+  (%dispatch-control-mapping :hook/pre-step host agent-id info))
 
 (defun %control-agent-turn-stopping-hook (host agent-id info)
-  (let* ((run *control-current-run*)
-        (condition (getf info :condition))
-        (data (list :agent-id agent-id
-                    :run-id (and run (control-run-id run))
-                    :phase (getf info :phase)
-                    :turn (getf info :turn)
-                    :step (getf info :step)
-                    :stop-reason (getf info :stop-reason)
-                    :condition (%condition-text condition)
-                    :condition-type (%condition-type condition))))
-    (control-host-emit host :agent.turn-stopping data)
-    (control-host-emit host :turn.finished
-                       (list :agent-id agent-id
-                             :run-id (and run (control-run-id run))
-                             :turn (getf info :turn)
-                             :stop-reason (getf info :stop-reason)
-                             :condition (%condition-text condition)
-                             :condition-type (%condition-type condition)))))
+  (%dispatch-control-mapping :hook/turn-stopping host agent-id info))
 
 (defun %control-agent-tool-event-hook (host agent-id info)
-  (let* ((run *control-current-run*)
-         (run-id (and run (control-run-id run)))
-         (phase (getf info :phase))
-         (tool-call (getf info :tool-call))
-         (tool-call-id (or (getf info :tool-call-id)
-                           (and tool-call (tool-call-id tool-call))))
-         (tool-id (or (getf info :tool-id)
-                      (and tool-call (tool-call-name tool-call))))
-         (status (getf info :status))
-         (outcome (getf info :outcome))
-         (condition (getf info :condition))
-         (turn (getf info :turn))
-         (step (getf info :step)))
-    (case phase
-      (:started
-       (control-host-emit
-        host :tool.started
-        (list :agent-id agent-id
-              :run-id run-id
-              :turn turn
-              :step step
-              :tool-call-id tool-call-id
-              :tool-id tool-id
-              :arguments (and tool-call (copy-tree (tool-call-arguments tool-call))))))
-      (:finished
-       (let* ((event-type (cond
-                            ((eq outcome :denied) :tool.denied)
-                            ((or (eq status :cancelled)
-                                 (eq status :error)
-                                 (eq status :unknown))
-                             :tool.failed)
-                            (t :tool.finished)))
-              (data (list :agent-id agent-id
-                          :run-id run-id
-                          :turn turn
-                          :step step
-                          :tool-call-id tool-call-id
-                          :tool-id tool-id
-                          :status status
-                          :outcome outcome
-                          :condition (%condition-text condition)
-                          :condition-type (%condition-type condition)
-                          :output-preview (%control-bounded-text
-                                           (getf info :observation) 512))))
-         (control-host-emit host event-type data)
-         (control-host-emit
-          host :step.finished
-          (list :agent-id agent-id
-                :run-id run-id
-                :turn turn
-                :step step
-                :kind :tool
-                :status status
-                :outcome outcome))
-         (when (orchestration-tool-id-p tool-id)
-           (handler-case
-               (let ((agent (control-agent-find (control-host-plane host) agent-id)))
-                 (when (and agent (agent-event-log agent))
-                   (control-host-emit
-                    host :orchestration.updated
-                    (list :agent-id agent-id
-                          :run-id run-id
-                          :turn turn
-                          :step step
-                          :state (project-orchestration-state
-                                  (agent-event-log agent))))))
-             (error () nil)))))
-      (t nil))))
+  (%dispatch-control-mapping :hook/tool-event host agent-id info))
 
 (defun %control-agent-assistant-stream-hook (host agent-id info)
-  (let* ((run *control-current-run*)
-         (run-id (and run (control-run-id run)))
-         (event (getf info :stream-event))
-         (turn (getf info :turn))
-         (step (getf info :step))
-         (attempt (getf info :attempt))
-         (kind (stream-event-kind event))
-         (base (list :agent-id agent-id
-                     :run-id run-id
-                     :turn turn
-                     :step step
-                     :attempt attempt)))
-    (handler-case
-        (cond
-          ((typep event '<text-delta>)
-           (control-host-emit host :assistant.delta
-                              (append base
-                                      (list :kind :text-delta
-                                            :text (text-delta-text event)
-                                            :block-index (text-delta-block-index event)
-                                            :index (stream-event-index event)
-                                            :elapsed-seconds (stream-event-elapsed-seconds event)))))
-          ((typep event '<reasoning-delta>)
-           (control-host-emit host :assistant.delta
-                              (append base
-                                      (list :kind :reasoning-delta
-                                            :text (reasoning-delta-text event)
-                                            :block-index (reasoning-delta-block-index event)
-                                            :index (stream-event-index event)
-                                            :elapsed-seconds (stream-event-elapsed-seconds event)))))
-          ((typep event '<tool-call-delta>)
-           (control-host-emit host :assistant.tool-call-delta
-                              (append base
-                                      (list :block-index (tool-call-delta-block-index event)
-                                            :tool-call-id (tool-call-delta-tool-call-id event)
-                                            :tool-call-name (tool-call-delta-tool-call-name event)
-                                            :arguments-delta (copy-tree (tool-call-delta-arguments-delta event))
-                                            :index (stream-event-index event)
-                                            :elapsed-seconds (stream-event-elapsed-seconds event)))))
-          ((typep event '<usage-event>)
-           (let* ((usage (usage-event-usage event))
-                  (usage-data (%control-usage-data usage)))
-             (when run
-               (%with-host-lock (host)
-                 (%host-note-usage-locked run usage)))
-             (control-host-emit host :assistant.usage
-                                (append base (list :usage usage-data)))))
-          ((typep event '<stream-finish>)
-           (let* ((usage (stream-finish-usage event))
-                  (usage-data (%control-usage-data usage))
-                  (error (stream-finish-error event)))
-             (when usage
-               (when run
-                 (%with-host-lock (host)
-                   (%host-note-usage-locked run usage)))
-               (control-host-emit host :assistant.usage
-                                  (append base (list :usage usage-data))))
-             (control-host-emit host :assistant.stream-finished
-                                (append base
-                                        (list :finish-reason (stream-finish-finish-reason event)
-                                              :usage usage-data
-                                              :error (and error (%condition-text error))
-                                              :error-type (and error (%condition-type error)))))
-             (control-host-emit host :step.finished
-                                (append base (list :kind :model
-                                                   :finish-reason (stream-finish-finish-reason event))))))
-          ((typep event '<block-start>)
-           (control-host-emit host :assistant.block
-                              (append base (list :phase :start
-                                                 :block-index (block-start-block-index event)
-                                                 :block-type (block-start-block-type event)))))
-          ((typep event '<block-end>)
-           (control-host-emit host :assistant.block
-                              (append base (list :phase :end
-                                                 :block-index (block-end-block-index event)
-                                                 :block-type (block-end-block-type event)))))
-          (t
-           (control-host-emit host :assistant.stream
-                              (append base (list :stream-kind kind)))))
-      (error () nil))))
+  (%dispatch-control-mapping :hook/assistant-stream host agent-id info))
 
 (defun %control-agent-hooks (host agent-id)
   (make-agent-hooks
@@ -1343,15 +1139,15 @@ blocks (the prompt string remains the textual message content)."
           (let ((started-summary (control-host-run-summary host run)))
             (%host-emit-locked host :run.started started-summary)
             (setf (control-run-thread run)
-                  #+sb-thread
-                  (sb-thread:make-thread
-                   (lambda () (%control-run-worker host run))
-                   :name (format nil "control-run-~A" run-id))
-                  #-sb-thread nil)))))
+                  (when (platform-threading-supported-p)
+                    (spawn-thread
+                     (lambda () (%control-run-worker host run))
+                     :name (format nil "control-run-~A" run-id))))))))
     (unless run
       (error 'invalid-control-request :reason "Could not start agent run."))
     (progn
-      #-sb-thread (%control-run-worker host run)
+      (unless (platform-threading-supported-p)
+        (%control-run-worker host run))
       (control-host-run-summary host run))))
 
 (defun control-host-wait-for-run (host run-id &key timeout)
@@ -1363,18 +1159,16 @@ blocks (the prompt string remains the textual message content)."
   (when (and timeout (not (and (realp timeout) (plusp timeout))))
     (error 'invalid-control-request
            :reason "Wait timeout must be NIL or a positive real."))
-  (let ((deadline (when timeout
-                    (+ (get-internal-real-time)
-                       (round (* timeout internal-time-units-per-second))))))
+  (let ((deadline (when timeout (make-platform-deadline timeout))))
     (loop
       (let ((run (gethash run-id (%host-runs host))))
         (unless run
           (error 'unknown-control-entry :kind :run :id run-id))
         (unless (eq (control-run-status run) :running)
           (return (control-host-run-summary host run)))
-        (when (and deadline (>= (get-internal-real-time) deadline))
+        (when (and deadline (deadline-expired-p deadline))
           (error 'control-wait-timeout :kind :run :id run-id))
-        (sleep 0.005)))))
+        (platform-sleep 0.005)))))
 
 (defun control-host-prompt (host agent-id prompt &key wait max-turns content-blocks)
   "Prompt an agent, optionally waiting for the run to settle."
@@ -1510,9 +1304,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
               (append (%host-approval-order host) (list request-id)))
         (%host-emit-locked host :approval.requested
                            (%host-approval-snapshot record))))
-    (let ((deadline (when timeout
-                      (+ (get-internal-real-time)
-                         (round (* timeout internal-time-units-per-second))))))
+    (let ((deadline (when timeout (make-platform-deadline timeout))))
       (loop
         (let ((resolved nil) (approved nil) (reason nil))
           (%with-host-lock (host)
@@ -1536,7 +1328,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
                        reason (control-approval-reason record))))))
           (when resolved
             (return (values approved reason))))
-        (when (and deadline (>= (get-internal-real-time) deadline))
+        (when (and deadline (deadline-expired-p deadline))
           (let ((reason "Approval request timed out."))
             (%with-host-lock (host)
               (let ((record (gethash request-id (%host-approvals host))))
@@ -1548,7 +1340,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
                   (%host-emit-locked host :approval.decided
                                      (%host-approval-snapshot record)))))
             (return (values nil reason))))
-        (sleep 0.005)))))
+        (platform-sleep 0.005)))))
 
 (defun control-host-decide-approval (host request-id approved &key reason)
   "Decide pending approval REQUEST-ID with APPROVED boolean and optional REASON."
@@ -1630,18 +1422,16 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
 (defun control-host-wait-for-question (host request-id &key timeout)
   "Wait for question REQUEST-ID to be answered and return its answer."
   (check-type host <control-host>)
-  (let ((deadline (when timeout
-                    (+ (get-internal-real-time)
-                       (round (* timeout internal-time-units-per-second))))))
+  (let ((deadline (when timeout (make-platform-deadline timeout))))
     (loop
       (let ((question (gethash request-id (%host-questions host))))
         (unless question
           (error 'unknown-question-request :request-id request-id))
         (unless (eq (control-question-status question) :pending)
           (return (control-question-answer question))))
-      (when (and deadline (>= (get-internal-real-time) deadline))
+      (when (and deadline (deadline-expired-p deadline))
         (error 'control-wait-timeout :kind :question :id request-id))
-      (sleep 0.005))))
+      (platform-sleep 0.005))))
 
 (defclass <control-question-hook> (<question-hook>)
   ((host :initarg :host :reader control-question-hook-host))
@@ -1689,9 +1479,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
         (%host-emit-locked host :question.requested
                            (%host-question-snapshot question))))
     (let ((deadline (when effective-timeout
-                      (+ (get-internal-real-time)
-                         (round (* effective-timeout
-                                   internal-time-units-per-second)))))
+                      (make-platform-deadline effective-timeout)))
           (outcome :pending)
           (answer nil))
       (loop
@@ -1715,7 +1503,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
                        answer (control-question-answer question))))))
           (when resolved
             (return)))
-        (when (and deadline (>= (get-internal-real-time) deadline))
+        (when (and deadline (deadline-expired-p deadline))
           (%with-host-lock (host)
             (let ((question (gethash request-id (%host-questions host))))
               (when (eq (control-question-status question) :pending)
@@ -1726,7 +1514,7 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
                                    (%host-question-snapshot question)))))
           (setf outcome :timed-out answer nil)
           (return))
-        (sleep 0.005))
+        (platform-sleep 0.005))
       (case outcome
         (:answered answer)
         (:cancelled

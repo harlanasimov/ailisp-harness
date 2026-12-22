@@ -670,7 +670,6 @@
         (%maybe-signal-tool-cancellation condition))
       observation)))
 
-#+sb-thread
 (defun %parallel-tool-worker (agent tool-call definition cancellation-token)
   (let* ((events (make-array 0 :adjustable t :fill-pointer 0))
          (observer (lambda (event)
@@ -695,7 +694,6 @@
               :condition condition
               :events (coerce events 'list))))))
 
-#+sb-thread
 (defun %run-tool-step-batch (state infos)
   (let ((threads '()))
     (dolist (info infos)
@@ -706,11 +704,12 @@
         (setf threads
               (append threads
                       (list
-                       (sb-thread:make-thread
+                       (spawn-thread
                         (lambda ()
                           (%parallel-tool-worker agent tool-call definition
-                                                 token))))))))
-    (let* ((workers (mapcar #'sb-thread:join-thread threads))
+                                                 token))
+                        :name "agent-tool-worker"))))))
+    (let* ((workers (mapcar #'join-thread threads))
            (cancellation nil))
       (loop for info in infos
             for worker in workers
@@ -745,8 +744,7 @@
          (eq (tool-definition-concurrency-safety definition) :parallel-safe))))
 
 (defun %parallel-batch-eligible-p (agent calls)
-  (and #+sb-thread t
-       #-sb-thread nil
+  (and (platform-threading-supported-p)
        (agent-parallel-tool-execution-p agent)
        (> (length calls) 1)
        (every (lambda (call) (%parallel-safe-tool-call-p agent call)) calls)))
@@ -777,11 +775,7 @@
                        :tool-call-id (tool-call-id tool-call)
                        :tool-id (tool-call-name tool-call))
                  (%run-state-hook-info state)))))
-    #+sb-thread
     (%run-tool-step-batch state infos)
-    #-sb-thread
-    (dolist (info infos)
-      (declare (ignore info)))
     nil))
 
 (defun %run-tool-calls (state tool-calls)

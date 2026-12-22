@@ -1834,7 +1834,7 @@ M26 (shared IR)
   |      +--> M31 (Model Gateway)
   |      +--> M32 (execution/security)
   |
-  +--> M30 (events/platform)
+  +--> M30 (events/platform) [complete]
   |
   +--> M29 (services/control/CLI)
          |
@@ -1954,26 +1954,34 @@ Exit criteria: control and CLI become thin transport/UI layers over services;
 public CLI/control/protocol behaviors remain backward compatible; focused CLI,
 control, Emacs, ACP, and SDK tests pass.
 
-### M30 — Event registry, versioning, and platform runtime primitives (planned)
+### M30 — Event registry, versioning, and platform runtime primitives (complete)
 
 Priority: P0. Depends on: M26.
 
 Tasks:
 
-- [ ] Replace manual event class/encoder/decoder/projector edits with an event
+- [x] Replace manual event class/encoder/decoder/projector edits with an event
   registry supporting type metadata, versioning, encoding, decoding, and
   upcasting.
-- [ ] Consolidate event serialization, projection, telemetry, control, and
+- [x] Consolidate event serialization, projection, telemetry, control, and
   NDJSON mappings behind registered event handlers.
-- [ ] Abstract clock, deadline, sleeper, cancellation token, scheduler/worker,
+- [x] Abstract clock, deadline, sleeper, cancellation token, scheduler/worker,
   lock, atomic, and process operations behind injectable platform interfaces.
-- [ ] Migrate core modules away from scattered `sb-thread`, `sb-ext:with-timeout`,
+- [x] Migrate core modules away from scattered `sb-thread`, `sb-ext:with-timeout`,
   `sb-posix`, and polling-sleep implementations.
-- [ ] Add deterministic clock/scheduler fixtures for tests.
+- [x] Add deterministic clock/scheduler fixtures for tests.
 
 Exit criteria: adding an event requires one definition + registration; old
 session logs remain readable; core behavior can be tested deterministically
 without real sleeps or SBCL-specific call sites.
+
+Verification: `lisp-harness/platform` and `lisp-harness/event-registry` added;
+all 23 built-in session event types register descriptors; malformed/legacy/
+current-version envelope decoding and v1-compatible encoding are covered;
+projection/telemetry/control/NDJSON handlers are registry-driven;
+`:lisp-harness.platform` (64 checks), `:lisp-harness.event-registry` (136
+checks), and M30 architecture boundary checks pass; ADR-0082 documents the
+design and limitations.
 
 ### M31 — Model Gateway and observability instrumentation (planned)
 

@@ -36,6 +36,11 @@
                 #:tool-parameter-required-p
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
+  (:import-from #:lisp-harness.platform
+                #:call-with-platform-timeout
+                #:platform-timeout
+                #:platform-sleep
+)
   (:documentation "LLM provider abstraction: message/request/response model,
 streaming protocol, provider registry, retry/timeout handling, and fake provider.")
   (:export

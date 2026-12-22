@@ -327,15 +327,14 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
             (append (slot-value manager 'order) (list name)))
       (setf (managed-subagent-status handle) :running)
       (setf (managed-subagent-result handle) nil)
-      #+sbcl
       (setf (%managed-subagent-thread handle)
-            (sb-thread:make-thread
-             (lambda () (%run-managed-in-thread manager handle provider))
-             :name (format nil "subagent-~A" name)))
-      #-sbcl
-      (progn
-        (%run-managed-in-thread manager handle provider)
-        nil)
+            (if (platform-threading-supported-p)
+                (spawn-thread
+                 (lambda () (%run-managed-in-thread manager handle provider))
+                 :name (format nil "subagent-~A" name))
+                (progn
+                  (%run-managed-in-thread manager handle provider)
+                  nil)))
       handle)))
 
 (defun subagent-manager-spawn (manager name task spec &key (provider :local)
@@ -585,7 +584,7 @@ and runs independently using SPEC."
   "Wait until HANDLE settles and return its structured <SUBAGENT-RUN-RESULT>."
   (check-type handle <managed-subagent>)
   (loop until (eq (managed-subagent-status handle) :settled)
-        do (sleep 0.005))
+        do (platform-sleep 0.005))
   (managed-subagent-result handle))
 
 (defun subagent-cancel (handle &optional reason)

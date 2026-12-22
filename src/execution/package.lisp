@@ -26,6 +26,16 @@
                 #:tool-process-result-stderr
                 #:tool-process-result-stdout-truncated-p
                 #:tool-process-result-stderr-truncated-p)
+  (:import-from #:lisp-harness.platform
+                #:make-lock
+                #:with-lock
+                #:spawn-thread
+                #:join-thread
+                #:thread-alive-p
+                #:platform-threading-supported-p
+                #:platform-sleep
+                #:platform-universal-time
+)
   (:documentation "Advanced execution: persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees.")
   (:export
    ;; Conditions

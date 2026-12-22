@@ -256,6 +256,25 @@
                 #:session-handle-update-metadata
                 #:session-handle-export-data
                 #:session-handle-export-markdown)
+  (:import-from #:lisp-harness.platform
+                #:make-lock
+                #:with-lock
+                #:spawn-thread
+                #:join-thread
+                #:thread-alive-p
+                #:platform-threading-supported-p
+                #:platform-sleep
+                #:platform-universal-time
+                #:make-platform-deadline
+                #:deadline-expired-p
+                #:call-with-platform-timeout
+                #:platform-timeout
+)
+  (:import-from #:lisp-harness.event-registry
+                #:current-event-registry
+                #:register-event-handler
+                #:call-event-handler
+                #:dispatch-event-handlers)
   (:documentation "SLY/SLIME-friendly control plane and read-only inspection for Emacs.")
   (:export
    ;; Control plane

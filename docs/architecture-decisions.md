@@ -3049,3 +3049,72 @@ assembly, and effective diagnostics to derive from one schema.
   and explicit CLI/runtime options. MCP/LSP protocol-specific validation and
   client correlation behavior are unchanged. Schema versioning is a single
   integer (`1`) with no migration engine yet.
+
+## ADR-0082: Event registry, versioned payload codecs, and injectable platform primitives
+
+**Status:** Accepted (M30)
+
+**Context:** Session event serialization, model/projection logic, telemetry
+mapping, control hook mapping, and NDJSON envelope construction each contained
+manual event-type branches. Concurrently, clock/timeout/lock/atomic/process and
+sleep calls were scattered across core modules with direct `sb-thread`,
+`sb-ext:with-timeout`, `sb-posix`, `get-internal-real-time`, `get-universal-time`,
+and `sleep` calls, preventing deterministic tests and coupling core code to one
+implementation. RFC-0009 requires payload versioning and upcasting while
+preserving readability of older session logs.
+
+**Decision:**
+
+- Add the standalone `lisp-harness/platform` system (`src/platform/`, no ASDF
+  dependencies) as the lowest-level runtime abstraction. It defines
+  `<clock>`/deadline/sleeper protocol, thread-safe cancellation tokens,
+  priority-independent locks and atomics, `<platform-scheduler>` workers with a
+  manual FIFO fixture, process kill/alive operations, and file sync/directory/
+  metadata operations. `<native-platform>` implements these with SBCL/POSIX
+  primitives; `<fake-platform>` provides a deterministic clock, recorded sleeps,
+  synchronous workers, and an injectable timeout hook. `*current-platform*` is
+  dynamically bindable through `with-platform`; the main system depends on
+  platform and core modules use platform wrappers rather than SBCL-specific
+  forms. HTTP/control socket syscalls remain implementation-specific, but
+  locks, workers, timeouts, deadlines, sleeps, process signaling, and file sync
+  go through platform primitives.
+- Add `lisp-harness/event-registry` (`src/event-registry/`) for declarative
+  event type descriptors with keyword type, current version, optional class
+  metadata, encoder/decoder functions, ordered upcasters, and metadata plists.
+  Decoding defaults missing envelope versions to 1, rejects future or invalid
+  versions, and applies registered upcasters in version order. Consumer
+  handlers are registered by `(kind, type, name)` with priority ordering,
+  replacement, and `:default` fallback (`:projection`, `:telemetry`, `:control`,
+  `:ndjson`); core paths accept or dynamically bind a registry for overrides.
+- Session serialization registers all 23 built-in event types through
+  `register-event-type` and dispatches payload encode/decode through the
+  registry. Version 1 remains implicit in encoded envelopes so existing
+  canonical fixtures and logs stay byte-compatible; non-1 versions emit
+  `:version` and decode through upcasters. Session tool/token/compaction
+  projections, agent model-message projection, observability summary/metrics/
+  span mappings, control live-hook mappings, and CLI NDJSON envelopes are
+  registered handlers instead of manual per-type branches.
+- Tests add `:lisp-harness.platform` deterministic clock/deadline/sleeper/scheduler/
+  lock/atomic/cancellation/native-worker coverage, `:lisp-harness.event-registry`
+  descriptor/upcaster/dispatch/override coverage, and architecture checks that
+  platform is dependency-free and core source outside `src/platform/` contains
+  no `sb-thread`, `sb-posix`, `sb-ext:with-timeout`, `get-internal-real-time`,
+  `get-universal-time`, or `(sleep ...)` call sites.
+
+**Consequences:**
+
+- Adding an event requires one event class/constructor definition plus one
+  descriptor registration; adding consumer behavior requires only registering
+  a handler. Old logs without `:version` remain readable and v1 encoding is
+  unchanged; payload upcasting is explicit and testable.
+- Tests can inject a fake clock/platform and manual scheduler to verify wait,
+  timeout, deadline, and cancellation decisions without real sleeps or SBCL
+  call sites. Native behavior remains the default with no user-facing CLI or
+  profile change.
+- The platform scheduler is an in-process worker launcher, not a durable
+  distributed scheduler; fake timeouts do not preempt arbitrary code (tests
+  supply an explicit timeout hook). Control/transport TCP socket I/O and
+  subprocess spawning still use SBCL APIs outside platform. Event handlers
+  register into the default registry at load time; fresh registries can be used
+  directly or via dynamic binding, but there is no persistent registry
+  configuration file or automatic handler migration between versions.

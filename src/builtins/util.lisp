@@ -1,9 +1,5 @@
 (in-package #:lisp-harness.builtins)
 
-#+sbcl
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (require :sb-posix))
-
 (defun %builtin-error (format-control &rest arguments)
   (error 'builtin-tool-error
          :reason (apply #'format nil format-control arguments)))
@@ -364,20 +360,18 @@ Returns (values text truncated-p)."
 
 ;;; Safe directory traversal
 
-#+sbcl
 (defun %path-lstat-kind (path)
   (handler-case
       (let* ((name (namestring path))
              (trimmed (if (and (> (length name) 1)
                                (char= (char name (1- (length name))) #\/))
                           (subseq name 0 (1- (length name)))
-                          name))
-             (stat (sb-posix:lstat trimmed))
-             (mode (sb-posix:stat-mode stat)))
-        (cond ((sb-posix:s-isdir mode) :dir)
-              ((sb-posix:s-islnk mode) :symlink)
-              ((sb-posix:s-isreg mode) :regular)
-              (t :other)))
+                          name)))
+        (case (platform-file-kind (current-platform) trimmed)
+          (:directory :dir)
+          (:symlink :symlink)
+          (:regular :regular)
+          (otherwise :other)))
     (error () :other)))
 
 #+sbcl
