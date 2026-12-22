@@ -1539,7 +1539,7 @@ cannot undo arbitrary plugin side effects; only `:context`/`:web` deep-merge;
 MCP/LSP reload restarts managers without prompt-section retirement; CI workflow
 requires network Quicklisp setup and has not run on a hosted runner yet.
 
-### M25 — External protocols, attachments, and advanced execution (next, P2)
+### M25 — External protocols, attachments, and advanced execution (in progress; M25.1 complete, P2)
 
 Type: Ecosystem/multimodal. Depends on M21 and M22. Priority: P2.
 
@@ -1548,7 +1548,7 @@ solid; keep the kernel and core agent loop independent of these adapters.
 
 Tasks:
 
-1. **M25.1 External protocol adapters** — ACP stdio server, SDK JSON-RPC stdio
+1. **M25.1 External protocol adapters (complete)** — ACP stdio server, SDK JSON-RPC stdio
    endpoint, and optional Web Remote API built as clients/adapters over the M16
    control protocol; add smoke tests against a minimal client.
 2. **M25.2 Multimodal attachments** — user-side image/file content blocks,
@@ -1570,6 +1570,49 @@ Acceptance verification: each adapter is independently testable without
 changing the kernel or default TUI path; attachments and advanced tools remain
 subject to the same permission/approval/sandbox/audit pipeline; enabling none of
 M25 leaves M19–M24 functional and tested.
+
+M25.1 delivered:
+
+- **JSON-RPC 2.0 foundation:** new `lisp-harness/protocols` system with safe
+  JSON/control wire conversion (`json->protocol-data`, `protocol-data->json`),
+  JSON-RPC request/notification/response codec, standard error mapping
+  (`-32700`/`-32600`/`-32601`/`-32602`/`-32603` plus control-code mapping to
+  `-32004`/`-32001`/`-32000`), minimal line-oriented `<json-rpc-client>`, and
+  `<control-adapter>` that calls the M16 control host with its auth token.
+- **ACP stdio server (`src/protocols/acp.lisp`):** `initialize` capability
+  advertisement, `session/new` (creates control session + streaming agent from
+  adapter/provider/model defaults), `session/load` (resumes durable session and
+  replays user/assistant text), `session/prompt` (text content blocks only;
+  async control run translated into `session/update` notifications for assistant/
+  reasoning chunks, tool calls/updates, and final stop reason), `session/cancel`
+  notification/request cancellation via control `:agent/cancel`, and approval
+  bridging via `session/request_permission` -> control `:approval/decide`.
+  Non-empty `mcpServers` are rejected with profile guidance; interactive
+  questions are answered with an unsupported notice.
+- **SDK JSON-RPC stdio endpoint (`src/protocols/sdk.lisp`):** `initialize`,
+  `ping`, `shutdown`, `control/call` (method + params), direct dispatch of
+  advertised control methods, incremental JSON lines, parse-error continuation,
+  and JSON-RPC error responses with control error data.
+- **CLI/control integration:** `serve [control|acp|sdk]` (control mode retains
+  existing token requirement; ACP/SDK stdio are local-trust adapters using
+  internal host token), optional `:streaming-p` on control `:agent/create`, and
+  no changes to kernel/runtime default paths.
+- **Smoke tests:** new `:lisp-harness.protocols.m25` suite covers codec/error
+  mapping/minimal client, SDK endpoint and `serve sdk` CLI, ACP initialize/
+  session/prompt streaming/load replay/errors, cancellation, approval bridging,
+  and `serve acp` CLI against the deterministic runtime provider/MCP test
+  harness.
+
+M25.1 completion verification: `./scripts/check.sh` passes with zero compiler
+warnings, 5352 FiveAM checks (5350 passed, 2 opt-in live-provider skips, 0
+failures; `:lisp-harness.protocols.m25` adds 78 checks), 6 Emacs ERT tests,
+CLI smoke checks, benchmark gate, coverage gate, and reproducible
+release/executable smoke checks. Known M25.1 limits:
+stdio-only local-trust adapters; optional Web Remote API is not implemented;
+ACP supports text prompts and permission approval bridging only (no images/
+resource links, no ACP-managed MCP servers, no interactive question mapping);
+`cwd` is recorded but runtime workspace remains profile-defined; SDK endpoint
+has no HTTP/TLS transport or per-call authorization beyond the internal token.
 
 ## Out of scope for now
 

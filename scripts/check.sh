@@ -16,6 +16,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "lisp-harness/cli" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/providers" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/integrations" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/protocols" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/observability" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/builtins" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/runtime" :force t)' \

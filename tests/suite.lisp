@@ -147,6 +147,10 @@
   :in :lisp-harness
   :description "M24 layered profiles/patches, bundles, local plugin management, health, reload, and distribution tests.")
 
+(def-suite :lisp-harness.protocols.m25
+  :in :lisp-harness
+  :description "M25 ACP/SDK JSON-RPC stdio adapters, codec, cancellation, and control bridge tests.")
+
 (def-suite :lisp-harness.example-plugin
   :in :lisp-harness
   :description "Example plugin tests.")

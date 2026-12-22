@@ -33,6 +33,7 @@ around an LLM API.
 **M22 — Headless automation, session lifecycle UX, and context visibility (complete)**
 **M23 — Orchestration productization: skills, planning, tasks, jobs, subagents, workflows (complete)**
 **M24 — Plugin/profile management, bundles/patches, and distribution UX (complete)**
+**M25 — External protocols, attachments, and advanced execution (in progress; M25.1 complete)**
 
 M1 delivers:
 
@@ -683,6 +684,36 @@ M24 delivers:
   plugin store install/remove/why/doctor/reload/restart and CLI, MCP/LSP/skill
   reload with mock servers, health/degraded reports, and diagnostics output.
 
+M25.1 delivers external protocol adapters over the existing M16 control host:
+
+- New `lisp-harness/protocols` system (`src/protocols/`): JSON-RPC 2.0 codec,
+  error mapping, minimal line-oriented stdio client, JSON/control wire
+  conversion, and `<control-adapter>` authenticating internal calls with the
+  host token (no kernel or runtime changes).
+- ACP stdio server (`make-acp-server`, `acp-serve-stream`) over line-delimited
+  JSON-RPC 2.0: `initialize`, `session/new`, `session/load` (resumes durable
+  control sessions and replays user/assistant text as `session/update`),
+  `session/prompt` with async control runs translated into `agent_message_chunk`
+  / `agent_thought_chunk` / `tool_call` / `tool_call_update` notifications,
+  `session/cancel` notification/request cancellation, and approval bridging via
+  `session/request_permission` -> control `:approval/decide`. Text prompt
+  content only; non-empty ACP `mcpServers` are rejected with profile guidance.
+- SDK JSON-RPC 2.0 stdio endpoint (`make-sdk-server`, `sdk-serve-stream`):
+  `initialize`, `ping`, `shutdown`, explicit `control/call` (method + params),
+  and direct control-method dispatch (e.g. `session/create`, `session/list`,
+  `snapshot`) with JSON params/results, JSON-RPC error mapping, and
+  incremental line handling.
+- CLI `serve [control|acp|sdk]` selects the existing S-expression control
+  transport (still requires auth token), ACP stdio, or SDK JSON-RPC stdio;
+  ACP/SDK stdio modes are local-trust adapters that use the profile's provider/
+  model/max-turns defaults and authenticate internally to the control host.
+- Control `:agent/create` accepts optional `:streaming-p` so adapters can enable
+  token streaming without changing existing callers.
+- New FiveAM suite `:lisp-harness.protocols.m25` (78 checks) covers codec/error
+  mapping/client, SDK endpoint and `serve sdk` CLI smoke, ACP initialize/session/
+  prompt streaming/load replay/errors, cancellation, approval bridge, and
+  `serve acp` CLI smoke.
+
 M14 plugin-kernel capabilities are delivered in `src/kernel/`, with scoped
 registries in tools/LLM/orchestration/context and control-plane introspection.
 Concrete LLM provider adapters and credential resolution are delivered in
@@ -1194,6 +1225,14 @@ lisp-harness/
 │   │   ├── profile.lisp            # Layered profile composition, dumps, schema
 │   │   ├── plugins.lisp            # Local plugin store and plugin CLI support
 │   │   └── health.lisp             # Health reports and runtime reload helpers
+│   ├── protocols/
+│   │   ├── package.lisp            # Public protocol adapter API exports
+│   │   ├── conditions.lisp         # Protocol/JSON-RPC conditions
+│   │   ├── wire.lisp               # JSON <-> control wire conversion
+│   │   ├── json-rpc.lisp           # JSON-RPC 2.0 codec, errors, minimal client
+│   │   ├── adapter.lisp            # Control host adapter and method mapping
+│   │   ├── sdk.lisp                # SDK JSON-RPC stdio endpoint
+│   │   └── acp.lisp                # ACP stdio server and approval bridge
 │   └── integrations/
 │       ├── package.lisp            # Public MCP/LSP integration API exports
 │       ├── conditions.lisp         # Integration/MCP/LSP conditions
@@ -1245,6 +1284,7 @@ lisp-harness/
 │   ├── m22-tests.lisp              # Headless NDJSON, session lifecycle, context visibility tests
 │   ├── m23-tests.lisp              # Orchestration productization tests
 │   ├── m24-tests.lisp              # Profile composition, plugin store, health/reload tests
+│   ├── m25-tests.lisp              # JSON-RPC codec, SDK/ACP adapters, CLI smoke tests
 │   ├── runtime-m19-tests.lisp      # Profile v2, runtime assembly, MCP/LSP, context tests
 │   ├── builtins-m20-tests.lisp     # Built-in tools, guarded shell/web/question, quant reference
 │   ├── fixtures/
@@ -1258,7 +1298,7 @@ lisp-harness/
     ├── error-codes.md            # Control protocol/CLI/provider error and exit-code reference
     ├── observability.md          # Projections, search, diagnostics report, OTLP export
     ├── json-events.md            # Headless NDJSON event schema, errors, exit codes
-    ├── release-notes.md          # 0.1.0/M18-M24 highlights, build/package, runtime dependencies
+    ├── release-notes.md          # 0.1.0/M18-M25.1 highlights, build/package, runtime dependencies
     └── roadmap.md
 ```
 
@@ -1627,6 +1667,17 @@ lisp-harness/
   catalog injection only occurs when the catalog is non-empty. Role/team
   collaboration is limited to parent-child managed subagents plus the task DAG
   and parent-visible subagent events; there is no separate multi-agent chat bus.
+- M25.1 external adapters are stdio-only and local-trust: `serve acp`/`serve
+  sdk` use the profile's provider/model defaults and internally authenticate to
+  the control host (the process launch boundary is trusted; the existing
+  `serve` S-expression transport still requires a client token). ACP supports
+  text prompt content and approval-permission bridging only: non-empty
+  `mcpServers` in `session/new`/`session/load` are rejected (configure MCP via
+  profile/runtime), `cwd` is recorded but does not override the profile
+  workspace, interactive questions are answered with an unsupported notice, and
+  no Web Remote API/websocket/SSE/HTTP remote adapter is implemented yet.
+  SDK JSON-RPC exposes the control protocol over local stdio; it does not
+  implement HTTP/TLS or authorization beyond the adapter-managed host token.
 - M24 plugin management is local and copy-based: `plugin add` copies a local
   directory containing `plugin.sexp` into the store (or writes a manifest for
   an existing ASDF system); there is no package manager/version solver,

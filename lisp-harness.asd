@@ -182,6 +182,20 @@
                (:file "host")
                (:file "transport")))
 
+(asdf:defsystem "lisp-harness/protocols"
+  :description "External protocol adapters: ACP and SDK JSON-RPC stdio endpoints over the M16 control host."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/control" "lisp-harness/providers")
+  :pathname "src/protocols"
+  :serial t
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "wire")
+               (:file "json-rpc")
+               (:file "adapter")
+               (:file "sdk")
+               (:file "acp")))
+
 (asdf:defsystem "lisp-harness/integrations"
   :description "External integrations: MCP stdio/HTTP clients and manager plus LSP code-navigation tools over the guarded tool pipeline."
   :version "0.1.0"
@@ -248,7 +262,7 @@
   :depends-on ("lisp-harness" "lisp-harness/tools" "lisp-harness/llm"
                "lisp-harness/agent" "lisp-harness/session" "lisp-harness/control"
                "lisp-harness/runtime" "lisp-harness/providers"
-               "lisp-harness/management"
+               "lisp-harness/management" "lisp-harness/protocols"
                "lisp-harness/observability")
   :pathname "src/cli"
   :serial t

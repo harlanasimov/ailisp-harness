@@ -1,6 +1,6 @@
 # Lisp Harness 功能列表与使用指南
 
-本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M24 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
+本文面向普通用户和首次接入的开发者，基于当前代码（`0.1.0`，M0–M25.1 已完成）整理可用功能、CLI/Emacs 用法、配置方式、Lisp API 入口和已知限制。
 
 > 运行环境：SBCL（当前验证 2.6.11）、ASDF、`curl`。测试需要 Quicklisp + FiveAM；Emacs 接口可选。项目不修改全局 Emacs/SBCL 配置。
 
@@ -13,7 +13,7 @@
 ./scripts/lisp-harness version
 ```
 
-输出示例：`lisp-harness 0.1.0 (control protocol v1, release M24)`。
+输出示例：`lisp-harness 0.1.0 (control protocol v1, release M25)`。
 
 ### 1.2 最小 profile
 
@@ -105,6 +105,7 @@ export DEEPSEEK_API_KEY="sk-..."
 | 会话与回放 | 持久化 session backend（内存/文件）、事件日志 generation+journal、校验和、截断恢复、session handle、投影、查询、搜索、fixture 录制/回放/刷新、快照和 replay |
 | 上下文治理 | Prompt section 注册表、工作区指令链、token 预算/计量、上下文压力、日志压缩/裁剪、溢出恢复、内容寻址 artifact、工具输出 spill 和持久化引用 |
 | 编排（M23 产品化） | Skill 分层目录和懒加载（runtime 默认注入 catalog、`/skill`/`skills` CLI 重载）、任务 DAG（`task_*` 工具 + CAS/依赖）、todo/plan 模式/goal、后台 job 模板与 `job_run_due`、顺序 workflow（`workflow.sexp` 文件/工具/CLI/取消恢复）、managed subagent（spawn/fork/wait/message/cancel/interrupt、容量/深度限制、持久化子会话）、持久化投影与 TUI/控制协议展示 |
+| 外部协议适配器（M25.1） | JSON-RPC 2.0 编解码/错误映射/最小 stdio client；ACP stdio server（`initialize`、`session/new`、`session/load` 回放、`session/prompt` 流式 `session/update`、`session/cancel`、`session/request_permission` 审批桥）；SDK JSON-RPC stdio 端点（`initialize`/`ping`/`shutdown`/`control/call`/直接 control 方法）；CLI `serve [control|acp|sdk]` |
 | Profile/Bundle/插件管理（M24） | 分层安全 profile（默认层、`headless`/`tui`/`serve` composition、`:extends`、`:patches`、CLI `--patch`）、`--dump-config`/`--dump-default-config`/`--dump-config-schema`、runtime capability bundles（`:bundles`/`:disabled-bundles`）、本地插件仓库（列表/安装/删除/why/doctor/reload/restart）、`health [--json]`、`reload [all|skills|mcp|lsp]`、CI workflow 与发布清单 release 元数据 |
 | 控制协议与 CLI | 版本化控制协议 v1、能力发现、游标事件流/重连/resync、实时助手/工具/步骤事件桥、session/agent 生命周期、异步运行、审批/问答往返、stdio/loopback TCP 传输、本地 token 认证、安全 headless profile、流式 CLI/TUI、交互式审批/问题、权限 preset、slash/human 命令、NDJSON `run --json`、会话标题/fork/导出/回放/选择器、context/model 可见性、`@file`/`--attach` 文本附件、完整 CLI 命令和导出码 |
 | Emacs | 只读检查 buffer、snapshot/events/approval buffer、审批提示、legacy SLY/SLIME 兼容命令、可注入 transport |
@@ -234,6 +235,14 @@ lisp-harness --profile profile.sexp --stream run "hello"
 
 # 长期控制服务（stdio，需要 token）
 lisp-harness --profile profile.sexp --auth-token "$TOKEN" serve
+
+# 外部协议适配器（M25.1；使用 profile 的 provider/model/system-prompt/max-turns）
+lisp-harness --profile profile.sexp serve acp
+lisp-harness --profile profile.sexp serve sdk
+# ACP 示例：逐行 JSON-RPC 2.0（stdout 返回响应/通知）
+# {"jsonrpc":"2.0","id":"1","method":"initialize","params":{}}
+# {"jsonrpc":"2.0","id":"2","method":"session/new","params":{"cwd":"/tmp","mcpServers":[]}}
+# {"jsonrpc":"2.0","id":"3","method":"session/prompt","params":{"sessionId":"acp-session-1","prompt":[{"type":"text","text":"hello"}]}}
 
 # 导出会话日志到 OTLP/HTTP（JSON）
 lisp-harness --profile profile.sexp export otlp SESSION-ID \
@@ -636,6 +645,29 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - LSP：`make-lsp-server-config`（绝对可执行文件、工作目录、`:workspace-roots`、语言 id、超时）+ `make-lsp-manager` + `lsp-manager-start :registry ... :executor ...`，安装五个只读工具：`:lsp_definition`、`:lsp_references`、`:lsp_document_symbols`、`:lsp_workspace_symbols`、`:lsp_diagnostics`。路径必须位于工作区内并经过权限检查。
 - MCP/LSP 工具都是普通管线工具，经过权限/审批/guard/取消/审计，输出可被 M10 spill 成 artifact。
 
+### 5.7 外部协议适配器（M25.1）
+
+```lisp
+(asdf:load-system "lisp-harness/protocols")
+;; ACP stdio server over a control host (provider/model defaults required)
+(let* ((host *control-host*)
+       (acp (lisp-harness.protocols:make-acp-server
+             :host host :provider-id :fake :model "fake-model" :max-turns 8)))
+  ;; Usually called from CLI `serve acp` with streams:
+  (lisp-harness.protocols:acp-serve-stream
+   acp :input *standard-input* :output *standard-output*))
+;; SDK JSON-RPC stdio endpoint
+(let ((sdk (lisp-harness.protocols:make-sdk-server :host *control-host*)))
+  (lisp-harness.protocols:sdk-serve-stream
+   sdk :input *standard-input* :output *standard-output*))
+```
+
+- 适配器通过 `make-control-adapter` 使用控制 host 的本地 token 调用 `control-host-request`，不绕过 M16 会话/agent/审批/问题/事件状态，也不会修改 kernel、runtime 或默认 TUI 路径。
+- JSON-RPC 2.0 行协议：标准错误码 `-32700`/`-32600`/`-32601`/`-32602`/`-32603`；control 错误映射为 `-32602`（invalid-request）、`-32601`（unknown-method）、`-32004`（not-found）、`-32001`（unauthorized）、其他 `-32000`，并在 error `data` 中带 `control_code`/`details`。
+- ACP：`initialize` 声明 protocolVersion 1、`agentInfo`、`loadSession`、prompt/mcp capabilities；`session/new` 创建持久化 control session + streaming agent（agent/model/max-turns 来自 adapter/profile）；`session/load` 恢复 session 并以 `user_message_chunk`/`agent_message_chunk` 回放已有文本；`session/prompt` 仅接受 text content block，启动异步 control run 并将 `:assistant.delta`/工具事件转换为 `session/update` 的 `agent_message_chunk`、`agent_thought_chunk`、`tool_call`、`tool_call_update`，最终返回 `stopReason`（`end_turn`/`cancelled`/`max_turn_requests`）；`session/cancel`（通知或请求）映射到 control `:agent/cancel`；工具审批通过 server→client 的 `session/request_permission` 与 control `:approval/decide` 往返（allow_once/reject_once）。非空 ACP `mcpServers` 会被拒绝（MCP 请在 profile 配置）；交互问题自动回答“不支持”提示。
+- SDK JSON-RPC：`initialize`、`ping`、`shutdown`、`control/call`（params 为 `{"method":"session/create","params":{...}}`）以及直接方法派发（如 `session/create`、`session/list`、`snapshot`）；JSON params 转 control plist，control 结果转 snake_case JSON。最小 client：`make-json-rpc-client`、`json-rpc-client-request`、`json-rpc-client-call`、`json-rpc-client-notifications`。
+- Control `:agent/create` 新增可选参数 `:streaming-p`（默认 nil），供适配器启用流式事件；不改变既有调用者。
+
 ## 6. 控制协议与 Emacs
 
 ### 6.1 控制协议 v1
@@ -711,7 +743,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M24 完成时）：`check.sh` 通过，零编译警告，5274 FiveAM checks（5272 pass，2 个 opt-in live provider skip，0 fail；M24 新增 `:lisp-harness.management.m24` 200 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
+当前基线（M25.1 完成时）：`check.sh` 通过，零编译警告，5352 FiveAM checks（5350 pass，2 个 opt-in live provider skip，0 fail；M25.1 新增 `:lisp-harness.protocols.m25` 78 checks），6 个 Emacs ERT 测试，benchmark、覆盖率门禁与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。Benchmark 接受可选位置参数 `TURNS` 和 `ITERATIONS`（默认 40 和 2），例如 `./scripts/bench.sh 80 3`；输出 digest 用于确定性校验。
 
 ## 9. 已知限制与注意事项
 
@@ -737,5 +769,6 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 - [路线图](./roadmap.md)
 11. **M22 自动化/附件限制**：`--json` 仅为 stdout 单行 NDJSON 输出（不是双向协议），流式 chunk 仍取决于 streaming 开关；附件仅支持有界 UTF-8 文本，`@path` 按空白分词，`--attach` 相对路径按 workspace directory 解析（绝对路径可用且必须位于允许根目录内），不支持图片/二进制/PDF 或 Markdown 链接解析；`--compact` 仅作用于 `run`/`chat` 首条消息前（`context` 命令不支持压缩）；活动 agent 持有会话写句柄时 `sessions update` 会因写锁失败；`reasoning_effort` 仅 OpenAI-compatible 适配器支持；TUI 的 `@` 补全是辅助 API，尚未接入 raw-mode 按键补全。
 13. **M23 编排限制**：编排工具默认注册且多数为 medium risk，但本身不触发额外审批（底层文件/shell/web 工具仍走各自权限/审批/沙箱）；workflow 顺序执行、无分支/并行，`workflow.sexp` 描述文件不能携带自定义 Lisp output parser（需 `runtime-register-workflow` 程序化注册），且 descriptor/CLI 运行需显式 provider/model（工具/CLI 从当前 agent/profile 继承）；job schedule 为内存态、需 `job_run_due` 或调用方 tick，重启不恢复；plan 模式/goal 为同会话建议性状态；subagent 子会话默认内存 backend，需 `:subagent-session-directory` 才落盘；团队/角色协作限于 parent-child subagent + task DAG + 父会话事件，没有独立多 agent 聊天总线；skill catalog 为空时不会注入提示。
+15. **M25.1 外部协议限制**：`serve acp`/`serve sdk` 仅为本地 stdio 适配器并信任启动进程边界（内部使用 host token 调控制协议）；可选 Web Remote API（HTTP/WebSocket/SSE）尚未实现。ACP 仅支持文本 prompt 和工具审批权限桥：拒绝非空 `mcpServers`（MCP 走 profile/runtime 配置），不映射交互问题（自动返回不支持提示），`session/new` 的 `cwd` 仅记录不改变 profile workspace；不支持图片/resource link 内容块。SDK 端点无 HTTP/TLS 与额外外部鉴权。ACP prompt 在 SBCL 下使用线程异步执行并串行化 stdout 写入；非线程实现退化为同步。
 14. **M24 Profile/插件限制**：本地插件仓库为复制/清单模式，无包管理器、marketplace、下载签名校验或自动 watched reload；`plugin why/doctor` 的 ASDF/factory 检查依赖当前 Lisp image 已加载的系统和包；事务性 reload/restart 不能撤销任意插件副作用；profile 仅 `:context`/`:web` 深度合并，其余键覆盖，patch 不允许控制键；MCP/LSP reload 会整体重建 manager，未实现旧 prompt instruction section 退役；`--patch` 的相对路径相对 cwd，profile 内 `:extends`/`:patches` 相对 profile 文件目录；CI workflow 依赖网络 Quicklisp 且未在本次本地会话用托管 runner 实际运行。
 12. **M19–M21 运行时/交互限制**：runtime 内多个 Agent 共享同一 tool executor/registry、approval hook 和 question hook；`:enabled-tools`/`:disabled-tools` 过滤所有已安装的内置/MCP/LSP 工具（内置工具名为 `READ`、`WRITE`、`EDIT`、`APPLY_PATCH`、`GLOB`、`GREP`、`BASH`、`WEB_FETCH`、`WEB_SEARCH`、`ASK_USER_QUESTION`、`READ_ARTIFACT`），懒加载 MCP 工具请在 server 配置中使用 `:allow-tools`/`:deny-tools`。runtime 默认工作区为当前目录，profile 可显式指定；默认 `:allow-network-p nil` 会阻止 web 出站，需要 profile 显式开启。M21 的 TUI 是文本外壳：全屏 ANSI 重绘但输入按行读取，无 raw-mode 方向键历史/编辑；历史与 slash 补全辅助 API 可用但不驱动实时按键；Ctrl-C 取消为 SBCL 特定且协作式；非交互问题自动回答占位文本；实时事件仍是有界内存游标轮询，落后需 snapshot resync；终端渲染为纯文本，不支持 markdown/图片。

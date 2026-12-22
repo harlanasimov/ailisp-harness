@@ -106,6 +106,11 @@
                 #:runtime-reload-all
                 #:format-health-report
                 #:format-plugin-report)
+  (:import-from #:lisp-harness.protocols
+                #:make-acp-server
+                #:acp-serve-stream
+                #:make-sdk-server
+                #:sdk-serve-stream)
   (:import-from #:lisp-harness.runtime
                 #:+runtime-profile-keys+
                 #:<runtime>

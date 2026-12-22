@@ -34,7 +34,7 @@
 Usage:
   lisp-harness help
   lisp-harness version
-  lisp-harness [--profile FILE] [--session-dir DIR] [--auth-token TOKEN] serve
+  lisp-harness [--profile FILE] [--session-dir DIR] [--auth-token TOKEN] serve [control|acp|sdk]
   lisp-harness [--profile FILE] [--session-dir DIR] snapshot
   lisp-harness [--profile FILE] [--session-dir DIR] capabilities
   lisp-harness [--profile FILE] [--session-dir DIR] follow [--after N] [--limit N]
@@ -1491,9 +1491,30 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                       (format nil "lisp-harness ~A (control protocol v1, release ~A)" +cli-version+ +lisp-harness-release+))
          +exit-ok+)
         ((string= command "serve")
-         (let* ((profile (%resolve-cli-profile options *cli-profile-override*))
-                (host (%cli-host profile :require-auth t)))
-           (control-serve-stream host :input *cli-input* :output *cli-output*))
+         (when (> (length positional) 2)
+           (%usage-error "serve accepts at most one transport: control, acp, or sdk."))
+         (let* ((mode (or (second positional) "control"))
+                (profile (%resolve-cli-profile options *cli-profile-override*))
+                (host (%cli-host profile
+                                 :require-auth
+                                 (member mode '("control" "sexp") :test #'string=))))
+           (cond
+             ((member mode '("control" "sexp") :test #'string=)
+              (control-serve-stream host :input *cli-input* :output *cli-output*))
+             ((string= mode "acp")
+              (acp-serve-stream
+               (make-acp-server :host host
+                                :provider-id (headless-profile-provider-id profile)
+                                :model (headless-profile-model profile)
+                                :system-prompt (headless-profile-system-prompt profile)
+                                :max-turns (headless-profile-max-turns profile))
+               :input *cli-input* :output *cli-output*))
+             ((string= mode "sdk")
+              (sdk-serve-stream
+               (make-sdk-server :host host)
+               :input *cli-input* :output *cli-output*))
+             (t
+              (%usage-error (format nil "Unknown serve transport ~A; expected control, acp, or sdk." mode)))))
          +exit-ok+)
         ((string= command "snapshot")
          (let* ((profile (%resolve-cli-profile options *cli-profile-override*))

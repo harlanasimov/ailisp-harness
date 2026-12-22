@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the current architecture of Lisp Harness (M24) and the
+This document describes the current architecture of Lisp Harness (M25.1) and the
 boundaries that later milestones must preserve.
 
 ## Goals
@@ -15,7 +15,7 @@ It aims to be a production-oriented agent runtime with:
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
 
-## Current scope (M24)
+## Current scope (M25.1)
 
 M0 delivered the engineering foundation and minimal plugin kernel. M1 turned the
 kernel into a production-ready extension foundation:
@@ -496,6 +496,17 @@ M24 added profile/plugin operations without expanding kernel responsibilities:
 - distribution hardening: checked-in CI workflow, release manifest release
   derived from kernel version metadata, and M24 user/profile/plugin docs.
 
+M25.1 added external protocol adapters over the M16 control host without
+changing the kernel or default runtime/TUI paths:
+
+- new `lisp-harness/protocols` system (`src/protocols/`) with JSON/control wire
+  conversion, JSON-RPC 2.0 codec/error mapping/minimal client, and a
+  `<control-adapter>` that authenticates internal control-host calls;
+- ACP stdio server (`initialize`, `session/new`, `session/load`, `session/prompt`
+  streaming translation, `session/cancel`, approval permission bridge);
+- SDK JSON-RPC stdio endpoint (`initialize`, `ping`, `shutdown`, `control/call`,
+  direct control-method dispatch) and CLI `serve [control|acp|sdk]`.
+
 ## Layered view
 
 ```text
@@ -506,6 +517,7 @@ M24 added profile/plugin operations without expanding kernel responsibilities:
   │  orchestration projections/tools/CLI (M23)  │
   │  profile composition · plugin store (M24)   │
   │  bundles · health/reload · CI/release (M24) │
+  │  ACP / SDK JSON-RPC stdio adapters (M25.1)  │
   │  projections/search · error codes/diagnostics│
   │  approvals/questions · stdio/socket · CLI/TUI│
   │  protocol-backed/legacy Emacs buffers       │
@@ -589,6 +601,7 @@ plugins), never inside the kernel.
 | `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log exporter, payload batching, export conditions |
 | `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, effective config and diagnostics |
 | `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export commands, streaming one-shot/interactive runs, terminal approval/question prompts, slash commands, TUI facade, stdio serve, exit codes |
+| `lisp-harness/protocols` | `src/protocols/` | JSON-RPC 2.0 codec/minimal client, control adapter, ACP stdio server, SDK JSON-RPC stdio endpoint |
 | `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP Content-Length client/manager, guarded navigation tools, schema/URI/process helpers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
 | `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, runtime, agent, session, context, orchestration, control, CLI, and example plugin |
@@ -3077,6 +3090,59 @@ without retiring stale prompt instruction sections; CI workflow requires network
 Quicklisp installation and is not exercised by hosted-runner smoke tests in
 this repository.
 
+## External protocol adapters (M25.1)
+
+External protocol support is an adapter layer over the UI-neutral M16 control
+host; the kernel, agent loop, providers, and default CLI/TUI paths are
+unchanged:
+
+- **Transport/codec:** `lisp-harness/protocols` (`src/protocols/`) implements
+  line-delimited JSON-RPC 2.0 over stdio, strict request/notification/response
+  parsing, standard error codes (`-32700`/`-32600`/`-32601`/`-32602`/`-32603`),
+  control-code mapping (`:invalid-request` → `-32602`, `:unknown-method` →
+  `-32601`, `:not-found` → `-32004`, `:unauthorized` → `-32001`, other control
+  failures → `-32000` with `control_code`/`details` data), a minimal
+  `<json-rpc-client>`, and convertible JSON/control wire helpers. Invalid JSON
+  produces a parse-error response and the stdio loop continues.
+- **Control adapter:** `<control-adapter>` wraps a `<control-host>`, normalizes
+  method strings/keywords, and calls `control-host-request` with the host's
+  local auth token. No protocol adapter bypasses the control host's methods or
+  its session/agent/approval/question state; an optional `:streaming-p` parameter
+  on `:agent/create` enables live event streaming for adapter-created agents.
+- **ACP stdio server:** `make-acp-server`/`acp-serve-stream` implement
+  `initialize` (protocol version 1, `agentInfo`, `loadSession`,
+  prompt/mcp capabilities), `session/new` (creates a durable control session and
+  streaming agent from adapter/provider/model/max-turns defaults), `session/load`
+  (resumes a durable control session and replays user/assistant text as
+  `session/update`), `session/prompt` (text content blocks only; starts an async
+  control run and translates control events into ACP `agent_message_chunk`,
+  `agent_thought_chunk`, `tool_call`, and `tool_call_update` notifications, then
+  returns `stopReason`), and `session/cancel` notification/request (maps to
+  control `:agent/cancel`). Pending control approvals are bridged as
+  `session/request_permission` requests with allow/reject options and answered
+  via `:approval/decide`; interactive questions receive an unsupported notice.
+  Non-empty ACP `mcpServers` are rejected with profile guidance; `cwd` is
+  recorded but does not override the profile workspace. ACP prompt workers run
+  in SBCL threads (with a synchronous fallback) and synchronize stdout writes;
+  EOF waits for active prompt workers.
+- **SDK JSON-RPC stdio endpoint:** `make-sdk-server`/`sdk-serve-stream` expose
+  `initialize`, `ping`, `shutdown`, explicit `control/call` (method + params),
+  and direct dispatch of advertised control methods (for example
+  `session/create`, `session/list`, `snapshot`) over JSON-RPC 2.0. JSON params
+  convert to control plists and control results convert to snake_case JSON.
+- **CLI:** `serve [control|acp|sdk]` selects the S-expression control transport
+  (unchanged, still requires an explicit auth token) or the ACP/SDK stdio
+  adapters. ACP/SDK stdio modes use the profile's provider/model/system-prompt/
+  max-turns defaults and are local-trust adapters (the launched process boundary
+  is trusted; internal control host authentication uses the host token).
+
+Known M25.1 limits: adapters are stdio-only and local-trust; the optional Web
+Remote API (HTTP/websocket/SSE) is not implemented. ACP supports text prompts and
+permission approval bridging only (no image/resource-link prompt content, no
+ACP-managed MCP servers, no interactive question mapping); `cwd` is recorded but
+runtime workspace remains profile-defined; SDK exposes the control protocol over
+local stdio without HTTP/TLS or per-call external authorization.
+
 ## Emacs-native interface (M7)
 
 The `lisp-harness/control` system provides a read-only control plane and
@@ -3499,6 +3565,11 @@ for provider errors).
   timings are informational with no memory/profiling harness, history, or SLO
   gate. Quality gates run via `scripts/check.sh`; `.github/workflows/check.yml`
   mirrors it but installs Quicklisp/FiveAM over the network.
+- M25.1 external protocol adapters are stdio-only, local-trust layers over the
+  control host; ACP supports text prompts plus approval bridging only (no ACP
+  MCP servers/config, no image/resource-link blocks, no question mapping, `cwd`
+  does not override profile workspace), SDK has no HTTP/TLS or external auth,
+  and the optional Web Remote API is not implemented.
 - M24 profile/plugin surfaces are additive: plugin management is local
   copy/manifest based (no package manager/marketplace/signature checks or
   watched reload), ASDF/factory checks depend on the current image, reload

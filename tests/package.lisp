@@ -5,7 +5,7 @@
         #:lisp-harness.providers #:lisp-harness.cli
         #:lisp-harness.integrations #:lisp-harness.observability
         #:lisp-harness.runtime #:lisp-harness.builtins
-        #:lisp-harness.management)
+        #:lisp-harness.management #:lisp-harness.protocols)
   (:import-from #:lisp-harness.plugin.example
                 #:+greeting-service-key+
                 #:<example-plugin>

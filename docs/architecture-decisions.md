@@ -2549,3 +2549,56 @@ runtime/CLI seams:
   wholesale without retiring stale prompt instruction sections. The CI workflow
   requires network Quicklisp/FiveAM setup and is not validated on hosted runners
   from this session.
+
+## ADR-0074: External protocol adapters as local stdio translations over the control host
+
+**Status:** Accepted (M25.1)
+
+**Context:** M16 built a UI-neutral control host/protocol with sessions, agents,
+streaming events, approvals, questions, and local auth. External editors/clients
+(ACP clients, SDK/tooling clients) speak JSON-RPC 2.0 over stdio, not the
+control protocol's S-expression envelopes. Implementing a second agent loop,
+session store, or tool pipeline in each protocol would duplicate behavior and
+weaken replay/approval/security boundaries; adding protocol details to the
+kernel would violate kernel isolation.
+
+**Decision:** Add a new `lisp-harness/protocols` system as a translation layer:
+
+- Implement a strict line-delimited JSON-RPC 2.0 codec, standard error mapping,
+  a minimal client, and JSON/control wire conversion in `src/protocols/`; open
+  no sockets and add no new runtime dependency (reuse the M13 JSON codec).
+- Wrap every adapter call in `<control-adapter>` → `control-host-request` with
+  the host's local auth token, using existing control methods and preserving
+  M16 session/agent/approval/question state and error envelopes. The only
+  control protocol addition is the optional `:streaming-p` parameter on
+  `:agent/create` so adapters can request streaming events.
+- Implement ACP as a thin stdio server over control sessions/agents:
+  `session/new` creates a durable control session + streaming agent,
+  `session/prompt` starts an async control run and polls the control event
+  stream to emit ACP `session/update` notifications and a final stop reason,
+  `session/cancel` maps to `:agent/cancel`, `session/load` resumes and replays
+  text messages, and approvals bridge to `session/request_permission` →
+  `:approval/decide`. Keep unsupported ACP features explicit: text prompts
+  only, reject non-empty `mcpServers` (profile owns MCP configuration), record
+  `cwd` without changing workspace, and answer interactive questions with an
+  unsupported notice.
+- Implement the SDK endpoint as generic JSON-RPC 2.0 access to the control
+  protocol (`initialize`, `ping`, `shutdown`, `control/call`, and direct
+  advertised control-method dispatch), with JSON-object params and snake_case
+  result conversion.
+- Add CLI `serve [control|acp|sdk]`: control mode keeps its explicit token
+  requirement, while ACP/SDK stdio modes are local-trust adapters launched by
+  the user and authenticate internally to the control host. Default `run`,
+  `chat`, TUI, kernel, and runtime paths remain unchanged.
+
+**Consequences:**
+
+- ACP and SDK clients can drive sessions, stream assistant/tool updates, cancel
+  runs, and approve/deny high-risk tools through the same control host and
+  tool/permission pipeline as CLI/TUI/Emacs, without kernel changes.
+- Adapters are independently testable with deterministic fake providers and
+  prebuilt stdio request/response streams (`:lisp-harness.protocols.m25`).
+- Limits are explicit: stdio-only/local-trust, no optional Web Remote HTTP/SSE/
+  websocket adapter yet, text-only ACP prompt content, no ACP-managed MCP
+  servers or question mapping, `cwd` does not override profile workspace, and
+  SDK has no HTTP/TLS or per-call external authorization.

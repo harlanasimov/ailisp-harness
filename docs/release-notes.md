@@ -1,5 +1,49 @@
 # Release Notes
 
+## 0.1.0 — M25.1: External protocol adapters (ACP and SDK JSON-RPC stdio)
+
+### Highlights
+
+- New `lisp-harness/protocols` ASDF system (`src/protocols/`): JSON-RPC 2.0
+  codec, standard error/control-code mapping, minimal line-oriented
+  `<json-rpc-client>`, JSON/control wire conversion, and `<control-adapter>`
+  authenticating internal calls through the M16 control host.
+- ACP stdio server (`make-acp-server`, `acp-serve-stream`):
+  `initialize` capability advertisement, `session/new`, `session/load` with
+  durable message replay, `session/prompt` translating async control events
+  into ACP `session/update` notifications (`agent_message_chunk`,
+  `agent_thought_chunk`, `tool_call`, `tool_call_update`) and stop reasons,
+  `session/cancel` cancellation, and approval bridging via
+  `session/request_permission` → `:approval/decide`. Text prompt content only;
+  non-empty ACP `mcpServers` are rejected with profile guidance.
+- SDK JSON-RPC 2.0 stdio endpoint (`make-sdk-server`, `sdk-serve-stream`):
+  `initialize`, `ping`, `shutdown`, `control/call` (method + params), and direct
+  dispatch of control-protocol methods with JSON params/results and structured
+  JSON-RPC errors.
+- CLI `serve [control|acp|sdk]`: existing S-expression control transport
+  preserved (token required); ACP/SDK stdio are local-trust adapters using
+  profile provider/model/system-prompt/max-turns defaults and internal host
+  auth. Control `:agent/create` accepts optional `:streaming-p`.
+- New FiveAM suite `:lisp-harness.protocols.m25` (78 checks) covers codec/error
+  mapping/minimal client, SDK endpoint and `serve sdk` CLI smoke, ACP
+  initialize/session/prompt streaming/load replay/errors, cancellation,
+  approval bridging, and `serve acp` CLI smoke.
+- Docs/ADR/roadmap/user guide updated for M25.1; optional Web Remote API,
+  multimodal attachments, advanced execution, advanced LSP/MCP, and provider/
+  session ecosystem extensions remain pending M25 tasks.
+
+### Verification (M25.1)
+
+`./scripts/check.sh` passes with zero compiler warnings, 5352 FiveAM checks
+(5350 passed, 2 opt-in live-provider skips, 0 failures), 78 checks in the new
+`:lisp-harness.protocols.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+benchmark gate, coverage gate, and reproducible release/executable smoke checks.
+Known M25.1 limits: stdio-only/local-trust adapters; optional Web Remote API not
+implemented; ACP text prompts plus approval bridge only (no images/resource
+links, no ACP mcpServers config, no interactive question mapping; `cwd` recorded
+but does not override profile workspace); SDK stdio has no HTTP/TLS or per-call
+external authorization.
+
 ## 0.1.0 — M24: Plugin/profile management, bundles/patches, and distribution UX
 
 ### Highlights
