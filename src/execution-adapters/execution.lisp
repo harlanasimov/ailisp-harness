@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution)
+(in-package #:lisp-harness.execution-adapters)
 
 ;;; Advanced execution facade combining terminal, run_code, adapters, and worktrees
 
@@ -259,7 +259,7 @@
 
 (defun %terminal-backend-handler (backend request)
   (declare (ignore backend))
-  (let* ((params (lisp-harness.execution-protocol:execution-request-parameters request))
+  (let* ((params (lisp-harness.execution-core:execution-request-parameters request))
          (action (getf params :action))
          (manager (getf params :manager))
          (execution-context (getf params :execution-context)))
@@ -286,14 +286,14 @@
        (:close
         (%terminal-manager-close-body manager (getf params :session-id)))
        (otherwise
-        (error 'lisp-harness.execution-protocol:unsupported-execution-operation
+        (error 'lisp-harness.execution-core:unsupported-execution-operation
                :operation :terminal
                :backend-id :terminal
                :reason (format nil "Unsupported terminal backend action ~S." action)))))))
 
 (defun %browser-backend-handler (backend request)
   (declare (ignore backend))
-  (let* ((params (lisp-harness.execution-protocol:execution-request-parameters request))
+  (let* ((params (lisp-harness.execution-core:execution-request-parameters request))
          (execution (getf params :execution)))
     (%make-backend-result
      :browser
@@ -306,7 +306,7 @@
 
 (defun %computer-backend-handler (backend request)
   (declare (ignore backend))
-  (let* ((params (lisp-harness.execution-protocol:execution-request-parameters request))
+  (let* ((params (lisp-harness.execution-core:execution-request-parameters request))
          (execution (getf params :execution)))
     (%make-backend-result
      :computer
@@ -320,7 +320,7 @@
 
 (defun %worktree-backend-handler (backend request)
   (declare (ignore backend))
-  (let* ((params (lisp-harness.execution-protocol:execution-request-parameters request))
+  (let* ((params (lisp-harness.execution-core:execution-request-parameters request))
          (action (getf params :action))
          (manager (getf params :manager))
          (execution-context (getf params :execution-context)))
@@ -338,7 +338,7 @@
        (:remove
         (%worktree-manager-remove-body manager execution-context (getf params :name)))
        (otherwise
-        (error 'lisp-harness.execution-protocol:unsupported-execution-operation
+        (error 'lisp-harness.execution-core:unsupported-execution-operation
                :operation :worktree
                :backend-id :worktree
                :reason (format nil "Unsupported worktree backend action ~S." action)))))))

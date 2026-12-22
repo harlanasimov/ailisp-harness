@@ -14,15 +14,15 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "lisp-harness/transport" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/ir" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/security" :force t)' \
-  --eval '(asdf:compile-system "lisp-harness/execution-protocol" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/execution-core" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/tools" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/llm" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/attachments" :force t)' \
-  --eval '(asdf:compile-system "lisp-harness/execution" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/execution-adapters" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/agent" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/session" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/persistence" :force t)' \
-  --eval '(asdf:compile-system "lisp-harness/agent-runtime" :force t)' \
+  --eval '(asdf:compile-system "lisp-harness/agent-lifecycle" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/orchestration" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/control" :force t)' \
   --eval '(asdf:compile-system "lisp-harness/cli" :force t)' \

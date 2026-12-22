@@ -1,4 +1,4 @@
-(defpackage #:lisp-harness.agent-runtime
+(defpackage #:lisp-harness.agent-lifecycle
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error
@@ -116,7 +116,7 @@
                 #:persistence-service-event-store)
   (:export
    ;; Conditions
-   #:agent-runtime-error
+   #:agent-lifecycle-error
    #:invalid-agent-definition
    #:invalid-agent-definition-reason
    #:agent-definition-conflict
@@ -139,8 +139,8 @@
    #:unknown-agent-run-id
    #:invalid-agent-middleware
    #:invalid-agent-middleware-reason
-   #:agent-runtime-recovery-error
-   #:agent-runtime-recovery-error-reason
+   #:agent-lifecycle-recovery-error
+   #:agent-lifecycle-recovery-error-reason
    ;; Middleware
    #:<agent-middleware>
    #:make-agent-middleware
@@ -275,7 +275,7 @@
    #:agent-run-paused-p
    #:agent-run-completed-p
    #:agent-run-result-data
-   #:agent-runtime-messages-data
-   #:agent-runtime-messages-from-data
-   #:agent-runtime-build-agent
-   #:agent-runtime-build-resume-log))
+   #:agent-lifecycle-messages-data
+   #:agent-lifecycle-messages-from-data
+   #:agent-lifecycle-build-agent
+   #:agent-lifecycle-build-resume-log))

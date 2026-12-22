@@ -41,6 +41,21 @@
   architecture boundary checks (107 checks); ADR-0088 and roadmap/architecture/
   user-guide/README docs updated with boundaries and limitations.
 
+### Module naming alignment
+
+- Renamed `lisp-harness/agent-runtime` → `lisp-harness/agent-lifecycle`
+  (`src/agent-lifecycle/`, package `lisp-harness.agent-lifecycle`),
+  `lisp-harness/execution-protocol` → `lisp-harness/execution-core`
+  (`src/execution-core/`, package `lisp-harness.execution-core`), and
+  `lisp-harness/execution` → `lisp-harness/execution-adapters`
+  (`src/execution-adapters/`, package `lisp-harness.execution-adapters`) to
+  clarify core/adapters/lifecycle layering.
+- Renamed condition bases to `agent-lifecycle-error` /
+  `execution-core-error`, internal lifecycle helpers to `agent-lifecycle-*`,
+  and the FiveAM suite to `:lisp-harness.execution-adapters.m25`. This is a
+  hard switch with no legacy aliases; ASDF systems, packages, tests, scripts,
+  and documentation were updated together (ADR-0093).
+
 ### RFC-0006 remote/container isolation and unified quota enforcement follow-up
 
 - **Isolation/quota plans:** `isolation.lisp` adds RFC-0006 isolation levels,
@@ -112,7 +127,7 @@
   Execution requests accept `:capability-token` and the execution service
   validates it before policy evaluation.
 - **Execution usage ledger and backend budgets:**
-  `src/execution-protocol/ledger.lisp` adds `<execution-usage-ledger>` tracking
+  `src/execution-core/ledger.lisp` adds `<execution-usage-ledger>` tracking
   backend/principal/agent usage, bounded records, per-backend/default limits,
   remaining/exhausted checks, atomic `execution-budget-exceeded` enforcement,
   and portable data round-trips. `<execution-service>` records normalized
@@ -167,7 +182,7 @@ release smoke checks.
 
 ### Highlights
 
-- **Agent runtime:** new `lisp-harness/agent-runtime` system (main/platform/IR/
+- **Agent lifecycle:** new `lisp-harness/agent-lifecycle` system (main/platform/IR/
   LLM/agent/session/persistence only) splits immutable/versioned
   `<agent-definition>` records (normalized data, content hash, snapshot IDs)
   from `<agent-instance>` and `<agent-run>` state machines with explicit
@@ -269,7 +284,7 @@ release smoke checks.
   using restrictive precedence, merges matched policy ids/obligations,
   `combine-policy-decisions`, `explain-policy-decision`, policy
   registration/removal/lookup, and context injection are available.
-- **Execution protocol and service:** new `lisp-harness/execution-protocol`
+- **Execution core and service:** new `lisp-harness/execution-core`
   system (main + platform + security) defines validated execution profiles
   (isolation `:L0`–`:L5`, allowed operations, filesystem/network/process/
   resource/secret/audit policies plus default/trusted/restricted-shell/
@@ -282,7 +297,7 @@ release smoke checks.
   against its manager, reports backend health, closes/disposes backends, and
   installs through the context.
 - **Tool pipeline migration:** `lisp-harness/tools` now depends on security and
-  execution-protocol. Executors/execution contexts carry explicit security
+  execution-core. Executors/execution contexts carry explicit security
   manager/decision/execution-service fields; `security-policy-denied` subclasses
   `tool-permission-denied`; the pipeline evaluates `:tool-call` policy decisions
   before guards/sandbox/approval without changing observer order and routes
@@ -291,7 +306,7 @@ release smoke checks.
   obligations, and `run-tool-process` executes through the `:local-process`
   function backend/service (with a fresh local service fallback) while
   preserving tool result/error shapes.
-- **Execution/runtime migration:** `lisp-harness/execution` registers
+- **Execution/runtime migration:** `lisp-harness/execution-adapters` registers
   `:terminal`, `:browser`, `:computer`, `:worktree`, and `:local-process`
   backends on a shared execution service; terminal/browser/computer/worktree
   facades keep their telemetry spans/metrics, evaluate Security Manager
@@ -794,7 +809,7 @@ failures surface as `tool-outcome-unknown`.
 
 ### Highlights
 
-- New `lisp-harness/execution` ASDF system (`src/execution/`):
+- New `lisp-harness/execution-adapters` ASDF system (`src/execution-adapters/`):
   `<terminal-config>`/`<terminal-manager>` persistent PTY/pipe shell sessions
   with bounded pending buffers/output, cancellation-aware waits, limits, and
   runtime-owned cleanup; `<run-code-config>` external language allowlist
@@ -825,7 +840,7 @@ failures surface as `tool-outcome-unknown`.
   `/dev/null` writes required by git.
 - Browser network actions validate HTTP(S) URLs and require sandbox
   `:allow-network-p`; adapter results are JSON, with no raw graphics payloads.
-- New FiveAM suite `:lisp-harness.execution.m25` (173 checks) covers config/
+- New FiveAM suite `:lisp-harness.execution-adapters.m25` (173 checks) covers config/
   schema/wiring, persistent pipe/PTY terminal state/bounds/policy, run_code
   languages/bounds/approval/sandbox/timeout/cleanup, browser/computer adapters/
   network policy/audit, worktree create/enter/exit/remove/symlink rejection, and
@@ -838,7 +853,7 @@ failures surface as `tool-outcome-unknown`.
 
 `./scripts/check.sh` passes with zero compiler warnings, 5693 FiveAM checks
 (5691 passed, 2 opt-in live-provider skips, 0 failures), 173 checks in the new
-`:lisp-harness.execution.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
+`:lisp-harness.execution-adapters.m25` suite, 6 Emacs ERT tests, CLI smoke checks,
 benchmark gate, coverage gate, and reproducible release/executable smoke checks.
 Known M25.3 limits: terminal tools capture text without terminal emulation and
 share sessions per runtime; PTY is SBCL/POSIX-only; `run_code` has no live

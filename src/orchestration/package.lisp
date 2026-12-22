@@ -27,7 +27,7 @@
                 #:policy-decision-data
                 #:policy-decision-constraint
                 #:security-manager-name)
-  (:import-from #:lisp-harness.execution-protocol
+  (:import-from #:lisp-harness.execution-core
                 #:<execution-usage-ledger>
                 #:execution-usage-ledger-records
                 #:execution-usage-ledger-agent-usage

@@ -81,7 +81,7 @@ CLI `--image`/`--file` ingestion converts attachment failures into
 
 ## Advanced execution conditions (M25.3)
 
-`lisp-harness.execution` defines `execution-error` with:
+`lisp-harness.execution-adapters` defines `execution-error` with:
 
 - `invalid-execution-config` — invalid terminal/run_code/worktree config,
   missing executables, invalid language templates, or unsafe worktree directory.

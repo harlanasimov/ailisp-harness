@@ -480,7 +480,7 @@
       (ensure-directories-exist bundle-dir)
       (m24-write-file
        manifest
-       "(:id :m34-manifest :system \"lisp-harness/plugin-example\" :factory \"LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.1.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.1.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-runtime :version \"1.0\")))")
+       "(:id :m34-manifest :system \"lisp-harness/plugin-example\" :factory \"LISP-HARNESS.PLUGIN.EXAMPLE:MAKE-EXAMPLE-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.1.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.1.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-lifecycle :version \"1.0\")))")
       (let ((descriptor (load-plugin-descriptor manifest)))
         (is (eq :m34-manifest (plugin-descriptor-id descriptor)))
         (is (string= "1.2.0" (plugin-descriptor-version descriptor)))
@@ -490,7 +490,7 @@
         (is (equal '(:core) (plugin-descriptor-depends-on descriptor)))
         (is (equal '(:extra) (plugin-descriptor-optional-dependencies descriptor)))
         (is (= 1 (length (plugin-descriptor-version-requirements descriptor))))
-        (is (equal '((:id :agent-runtime :version "1.0"))
+        (is (equal '((:id :agent-lifecycle :version "1.0"))
                    (plugin-descriptor-service-contracts descriptor)))
         (let ((report (plugin-descriptor-compatibility-report descriptor)))
           (is (getf report :ok))

@@ -600,7 +600,7 @@ bypassing the tool/security pipeline:
 
 M25.3 added advanced execution services over the existing tool pipeline:
 
-- new `lisp-harness/execution` system (`src/execution/`) with validated
+- new `lisp-harness/execution-adapters` system (`src/execution-adapters/`) with validated
   terminal/run_code/worktree configs, executable discovery, persistent PTY/pipe
   terminal manager, git worktree manager with per-agent active workspace state,
   browser/computer-use adapter protocols, and an `<advanced-execution>` facade;
@@ -689,8 +689,12 @@ The kernel is the foundation: it must remain independent of any specific
 capability. Dependency direction is strictly one-way: `config`, `json`, and
 `ir` depend only on the kernel, `transport` depends on the kernel and `json`,
 and `tools` depends on `ir`. Configuration consumers in `runtime`,
-`providers`, `builtins`, `execution`, `integrations`, `attachments`, and
-`management` depend on `config`, never the reverse. `llm` and `providers` depend on `ir` (providers also on
+`providers`, `builtins`, `execution-adapters`, `integrations`, `attachments`, and
+`management` depend on `config`, never the reverse. `execution-core` is the
+execution domain foundation above kernel/platform/security and below
+`execution-adapters`, `tools`, `orchestration`, and `runtime`; `agent-lifecycle`
+builds on `agent`, `ir`, `llm`, `session`, and `persistence` and is consumed by
+the top-level `runtime` assembly. `llm` and `providers` depend on `ir` (providers also on
 `json`, `transport`, and `llm`) but never on `tools`. `agent` builds on `tools`,
 `llm`, and the transport cancellation protocol. `context`, `session`,
 `orchestration`, `control`, `protocols`, `integrations`, `builtins`, and
@@ -714,6 +718,7 @@ these layers (or ship as plugins), never inside the kernel.
 | `lisp-harness/llm` | `src/llm/` | LLM model/content blocks, v2 streaming assembler/accumulator/adapters, provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `lisp-harness/providers` | `src/providers/` | Concrete DeepSeek Messages and OpenAI-compatible HTTP/SSE adapters over shared JSON/transport primitives, schema-validated provider/capability/route configuration, credential references/providers, richer capability catalogs, model routing/fallback, diagnostics, compatibility re-exports |
 | `lisp-harness/agent` | `src/agent/` | Session event log, registered model-message projections, hooks, controls over platform primitives, explicit turn/step state machine, trace |
+| `lisp-harness/agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle: versioned definitions/registry, state transitions, middleware, scheduler, manager, checkpoint/recovery |
 | `lisp-harness/session` | `src/session/` | Session snapshots, descriptor-backed event/log serialization and upcasting, stores, durable handles/backends, migrations, registered projections, query, fixtures, replay, inspection |
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness/builtins` | `src/builtins/` | Built-in filesystem/shell/web/interaction/artifact tools, web policy over the shared HTTP transport, default catalog and permissions |
@@ -721,7 +726,8 @@ these layers (or ship as plugins), never inside the kernel.
 | `lisp-harness/services` | `src/services/` | Application service layer: safe headless profile composition/validation, CLI attachment ingestion policy, and `<application-service>` facade with session/agent/approval/orchestration/management/diagnostics/event/transport/export components over control, runtime, management, observability, and session services |
 | `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host core, domain service files (session, approval, agent, orchestration, management, diagnostics, protocol), registered live agent/tool event hook mappings, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, single-user stream/socket client, legacy inspection |
 | `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log/trace/metric exporters, registered session telemetry summary/span mappings, payload batching, export conditions |
-| `lisp-harness/execution` | `src/execution/` | Schema-backed terminal/run_code/worktree configuration and executable discovery, persistent PTY/pipe terminal manager, git worktree manager/active workspace state, browser/computer-use adapter protocols, advanced execution facade/report |
+| `lisp-harness/execution-core` | `src/execution-core/` | Execution backend protocol, profiles/requests/results, execution service, usage ledger/budgets, isolation/quota plans, container/remote boundaries, fail-closed security enforcement |
+| `lisp-harness/execution-adapters` | `src/execution-adapters/` | Schema-backed terminal/run_code/worktree configuration and executable discovery, persistent PTY/pipe terminal manager, git worktree manager/active workspace state, browser/computer-use adapter protocols, advanced execution facade/report |
 | `lisp-harness/attachments` | `src/attachments/` | Base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable attachments, bounded memory/file-backed store, image/file content-block adapters |
 | `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, attachment store/config wiring, effective config and diagnostics |
 | `lisp-harness/cli` | `src/cli/` | Thin headless UI over services: explicit `<cli-context>`/`<cli-session>` state, argument parser, command handlers (session, agent, management, transport), renderers/TUI/streaming, slash commands, stdio/socket serve, remote client, exit codes |
@@ -3029,9 +3035,9 @@ browser/computer, and worktree operation.
   `capability-invalid`, `capability-denied`, `capability-expired`,
   `capability-revoked`, and `capability-delegation-denied`.
 
-### Execution protocol and service (`src/execution-protocol/`)
+### Execution core and service (`src/execution-core/`)
 
-- New `lisp-harness/execution-protocol` system depends on the main system,
+- New `lisp-harness/execution-core` system depends on the main system,
   platform, and security. It defines `<execution-profile>` (isolation level
   `:L0`–`:L5`, allowed operations, filesystem/network/process/resource/secret/
   audit policies, default/trusted/restricted-shell/browser-sandbox factories),
@@ -3096,7 +3102,7 @@ browser/computer, and worktree operation.
 
 ### Tool pipeline and built-in execution migration
 
-- `src/tools/` depends on security and execution-protocol. `<tool-executor>`
+- `src/tools/` depends on security and execution-core. `<tool-executor>`
   and `<tool-execution-context>` carry explicit security-manager,
   security-decision, and execution-service fields (no globals);
   `security-policy-denied` subclasses `tool-permission-denied` with the
@@ -3113,7 +3119,7 @@ browser/computer, and worktree operation.
   `run-tool-process`/`execute-with-service`; a fresh local process service is
   used when a caller has no runtime service, preserving existing tool error
   conditions and result shape.
-- `src/execution/` registers `:terminal`, `:browser`, `:computer`, `:worktree`,
+- `src/execution-adapters/` registers `:terminal`, `:browser`, `:computer`, `:worktree`,
   and `:local-process` backends on the shared execution service. Terminal,
   browser/computer-use, and worktree facade functions keep their telemetry
   spans/metrics, evaluate the security manager, route through the backend
@@ -3351,7 +3357,7 @@ construction behind a versioned capability registry.
 
 ### Agent definitions, instances, runs, and manager
 
-- New `lisp-harness/agent-runtime` depends on the main system, platform, IR, LLM,
+- New `lisp-harness/agent-lifecycle` depends on the main system, platform, IR, LLM,
   agent, session, and persistence. `<agent-definition>` stores id/name/version/
   description/instructions/model-policy/tools/skills/capabilities/supported-
   tasks/context-policy/execution-policy/handoff-policy/middleware/metadata plus
@@ -3426,7 +3432,7 @@ construction behind a versioned capability registry.
   objects in the build context, installs providers/agent manager into context,
   and reports capability ids and agent-manager state in effective configuration
   and diagnostics. `lisp-harness/runtime` now depends on
-  `lisp-harness/agent-runtime`.
+  `lisp-harness/agent-lifecycle`.
 
 ### M34 boundaries and limitations
 
@@ -4567,7 +4573,7 @@ Advanced execution is a guarded capability layer over the existing tool,
 permission, approval, sandbox, audit, and output-projection pipeline without
 kernel changes:
 
-- **Terminal manager (`src/execution/terminal.lisp`):** `<terminal-config>`
+- **Terminal manager (`src/execution-adapters/terminal.lisp`):** `<terminal-config>`
   bounds active sessions (default 4), pending output buffer (256 KiB), returned
   output bytes (64 KiB), default wait timeout, mode (`:auto`/`:pty`/`:pipe`),
   and optional shell. `<terminal-manager>` owns runtime-scoped sessions keyed by
@@ -4580,7 +4586,7 @@ kernel changes:
   drains output; `terminal_read` drains; `terminal_list`/`terminal_close` expose
   summaries/close process trees; `runtime-close` closes all sessions. PTY is
   SBCL/POSIX-only; pipe mode requires a POSIX shell.
-- **run_code (`src/execution/config.lisp`, `src/builtins/advanced.lisp`):**
+- **run_code (`src/execution-adapters/config.lisp`, `src/builtins/advanced.lisp`):**
   `<run-code-config>` validates enabled flag, source/timeout/output bounds,
   default language, and a language allowlist (`:name`, absolute existing
   `:executable`, `:arguments` containing `{script}`, safe `:extension`). Default
@@ -4594,7 +4600,7 @@ kernel changes:
   formats `language`/`exit_code`/stdout/stderr, and deletes the script in
   `unwind-protect`. Code is never evaluated in the harness Lisp image; no live
   tool callback bridge is implemented.
-- **Browser/computer-use adapters (`src/execution/adapters.lisp`):**
+- **Browser/computer-use adapters (`src/execution-adapters/adapters.lisp`):**
   `<browser-adapter>` exposes `open/navigate/snapshot/click/type/screenshot/close`
   with explicit session ids; `<computer-use-adapter>` exposes
   `screenshot/click/type/key`. Default disabled adapters fail closed with
@@ -4604,7 +4610,7 @@ kernel changes:
   adapter availability; built-in `browser`/`computer` tools are high-risk/
   approval-required, check sandbox `:allow-network-p` before browser network
   actions, emit JSON results, and return no raw graphics payloads.
-- **Worktree manager (`src/execution/worktree.lisp`):**
+- **Worktree manager (`src/execution-adapters/worktree.lisp`):**
   `<worktree-config>` validates enabled flag, safe workspace-relative directory
   (default `.lisp-harness/worktrees`), max worktrees (default 8), and git
   executable discovery. `<worktree-manager>` canonicalizes workspace root,

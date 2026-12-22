@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution)
+(in-package #:lisp-harness.execution-adapters)
 
 ;;; Browser adapter protocol
 

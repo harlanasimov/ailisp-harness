@@ -2681,7 +2681,7 @@ core must remain kernel-neutral and fail closed without them.
 **Decision:** Implement advanced execution as a runtime-owned service bundle
 plus built-in tools over the existing pipeline:
 
-- Add `lisp-harness/execution` (`src/execution/`) with validated
+- Add `lisp-harness/execution-adapters` (`src/execution-adapters/`) with validated
   `<terminal-config>`, `<run-code-config>`, and `<worktree-config>`, executable
   discovery, and `<advanced-execution>` facade. No kernel changes are required;
   profiles configure `:terminal`, `:run-code`, and `:worktrees` and runtime
@@ -2727,7 +2727,7 @@ plus built-in tools over the existing pipeline:
   available to agents/control/CLI through standard tools with permission,
   approval, sandbox, audit, timeout/cancellation, and spill projection applied.
 - Everything is independently testable with fake adapters, temporary git repos,
-  and deterministic shell/Lisp scripts (`:lisp-harness.execution.m25`).
+  and deterministic shell/Lisp scripts (`:lisp-harness.execution-adapters.m25`).
 - Limits are explicit: terminals capture text without emulation and are shared
   per runtime; PTY is SBCL/POSIX-only; `run_code` has no live tool bridge and
   depends on configured external interpreters; browser/computer-use adapters
@@ -3287,7 +3287,7 @@ would have required duplicating policy and lifecycle logic.
   matched rules/obligations; `combine-policy-decisions`,
   `explain-policy-decision`, policy registration/removal/lookup, and context
   injection are public.
-- Add `lisp-harness/execution-protocol` depending on the main system, platform,
+- Add `lisp-harness/execution-core` depending on the main system, platform,
   and security. It defines `<execution-profile>` (isolation levels, allowed
   operations, filesystem/network/process/resource/secret/audit policy slots and
   default profiles), `<execution-request>`, `<execution-result>`,
@@ -3299,7 +3299,7 @@ would have required duplicating policy and lifecycle logic.
   backends, selects and auto-starts them, evaluates/combines security decisions
   against the service manager (restrictive decisions fail closed), provides
   health/close lifecycle, and installs through the kernel context.
-- Add `lisp-harness/tools` dependencies on security and execution-protocol.
+- Add `lisp-harness/tools` dependencies on security and execution-core.
   `<tool-executor>`/`<tool-execution-context>` carry explicit security-manager,
   security-decision, and execution-service fields; `security-policy-denied`
   subclasses `tool-permission-denied` with the decision attached. The tool
@@ -3309,7 +3309,7 @@ would have required duplicating policy and lifecycle logic.
   `authorize-tool-operation` is shared by filesystem/process/web boundaries,
   and a function-backed `:local-process` execution backend runs prepared
   processes through `run-tool-process`/`execute-with-service`.
-- Migrate `lisp-harness/execution` onto the shared service with registered
+- Migrate `lisp-harness/execution-adapters` onto the shared service with registered
   `:terminal`, `:browser`, `:computer`, `:worktree`, and `:local-process`
   backends. Facade functions keep existing telemetry spans/metrics and public
   signatures (adding optional execution-context/security arguments where
@@ -3435,7 +3435,7 @@ not replace them.
 - Extend `lisp-harness/agent` with `agent-paused`, a `pause-check` slot/setter
   invoked at turn boundaries (checkpoint function receives `:pause`), run-state
   `turn-limit`, `:paused` phase, and `:initial-turn` loop/resume support.
-- Add `lisp-harness/agent-runtime` depending only on main, platform, IR, LLM,
+- Add `lisp-harness/agent-lifecycle` depending only on main, platform, IR, LLM,
   agent, session, and persistence. It defines immutable/versioned
   `<agent-definition>` records with normalized content/data serialization,
   content hashes, and snapshot IDs; `<agent-registry>` definition discovery
@@ -3663,7 +3663,7 @@ metadata without a backend ledger or a full capability lifecycle.
   `:resource-usage`. `evaluate-execution-security`/`execute-with-service`
   validate capability tokens (requiring registration for service execution)
   before policy evaluation; capability failures signal structured conditions.
-- Add `src/execution-protocol/ledger.lisp` with thread-safe
+- Add `src/execution-core/ledger.lisp` with thread-safe
   `<execution-usage-ledger>`, standard resource keys (including
   `:executions`, `:turns`, `:tool-calls`, `:tokens`, CPU/wall/memory/disk/
   output/network/process/artifact metrics), per-backend/default limits,
@@ -3681,7 +3681,7 @@ metadata without a backend ledger or a full capability lifecycle.
   `coordination-budget-feedback-record-execution-result`, and
   `coordinator-sync-execution-ledger`; coordinator optionally stores an
   execution ledger and exposes it in reports. Orchestration depends on
-  `lisp-harness/execution-protocol` for this boundary.
+  `lisp-harness/execution-core` for this boundary.
 
 **Consequences:**
 
@@ -3769,7 +3769,7 @@ backends and the execution ledger compatible.
 
 **Decision:**
 
-- Add `src/execution-protocol/isolation.lisp` with RFC-0006 isolation levels
+- Add `src/execution-core/isolation.lisp` with RFC-0006 isolation levels
   (`:L0`–`:L5`), standard backend capability descriptors
   (`backend-declared-isolation-level`, `backend-declared-resource-enforcement`,
   `backend-enforces-resource-p`, `backend-isolation-descriptor`,
@@ -3783,7 +3783,7 @@ backends and the execution ledger compatible.
   required but unsupported. `execute-with-service` attaches the plan to the
   backend request via `copy-execution-request`, emits isolation metadata on
   results, and retains post-execution limit checks as defense-in-depth.
-- Add `src/execution-protocol/container.lisp`: `<container-profile>` with RFC
+- Add `src/execution-core/container.lisp`: `<container-profile>` with RFC
   security defaults (non-root, read-only root, restricted read-only mounts,
   network allowlist, CPU/memory/PID/FD/disk/timeout limits, safe capabilities,
   seccomp/AppArmor, digest pinning) and `validate-container-profile` signaling
@@ -3793,7 +3793,7 @@ backends and the execution ledger compatible.
   of security-sensitive fields, maps limits into the driver profile, enforces
   reported resource limits, tracks active containers, and guarantees stop/remove
   cleanup. Add `make-container-sandbox-execution-profile`.
-- Add `src/execution-protocol/remote.lisp`: authenticated `<remote-worker>`
+- Add `src/execution-core/remote.lisp`: authenticated `<remote-worker>`
   identities and `<worker-registry>` (`register-worker` rejects unauthenticated
   or fingerprint-less workers, `discover-workers` filters operation/profile/health,
   capacity checks), versioned `<remote-execution-message>` envelopes with auth
@@ -3824,3 +3824,48 @@ backends and the execution ledger compatible.
   on the configured driver/channel. The remote payload digest is an integrity
   check (FNV-1a), not a cryptographic signature, and transport auth context must
   be supplied by deployment.
+
+## ADR-0093: Rename agent-runtime/execution-protocol and align execution adapters
+
+**Status:** Accepted (module naming refactor)
+
+**Context:** `lisp-harness/agent` already held the core agent loop while
+`lisp-harness/agent-runtime` held definitions/instances/runs/manager/recovery,
+overlapping with both `agent` and the top-level `lisp-harness/runtime`.
+`lisp-harness/execution-protocol` had grown to include profiles, event/service
+models, ledger, isolation plans, container/remote adapters, and execution
+service, while `lisp-harness/execution` was actually a higher-level set of
+terminal/run_code/browser/worktree adapters. The names obscured dependency
+direction.
+
+**Decision:**
+
+- Hard-rename the modules, ASDF systems, packages, directories, and package
+  context keys using the new canonical names:
+  - `agent-runtime` → `agent-lifecycle` (`src/agent-lifecycle`,
+    `lisp-harness/agent-lifecycle`, `lisp-harness.agent-lifecycle`).
+  - `execution-protocol` → `execution-core` (`src/execution-core`,
+    `lisp-harness/execution-core`, `lisp-harness.execution-core`).
+  - `execution` → `execution-adapters` (`src/execution-adapters`,
+    `lisp-harness/execution-adapters`, `lisp-harness.execution-adapters`).
+- Rename the base conditions and lifecycle helper symbols:
+  `agent-lifecycle-error`, `agent-lifecycle-recovery-error`,
+  `agent-lifecycle-recovery-error-reason`, `agent-lifecycle-messages-data/from-data`,
+  `agent-lifecycle-build-agent/build-resume-log`, `execution-core-error`, and
+  `execution-core-error-reason`. Update the execution service context key to
+  `:lisp-harness.execution-core/service` and the M25 execution suite to
+  `:lisp-harness.execution-adapters.m25`.
+- Do not retain package nicknames or ASDF alias systems: callers, tests, build
+  scripts, coverage scripts, and documentation are migrated to the canonical
+  names in the same change. Unrelated `subagent-runtime*` symbols and RFC design
+  documents remain untouched.
+
+**Consequences:**
+
+- Dependency direction is explicit: `execution-core` is the shared execution
+  foundation, `execution-adapters` is an upper adapter layer, `agent` is the
+  core loop, `agent-lifecycle` is the upper definition/run lifecycle module, and
+  top-level `runtime` remains the assembly layer.
+- No behavioral changes are intended; the full quality gate validates the
+  rename. External code importing the old systems/packages must migrate to the
+  new canonical names.

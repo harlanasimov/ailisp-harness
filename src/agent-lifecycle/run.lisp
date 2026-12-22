@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent-runtime)
+(in-package #:lisp-harness.agent-lifecycle)
 
 ;;; Portable message data
 
@@ -10,13 +10,13 @@
 
 (defun %tool-call-from-data (data)
   (unless (%proper-plist-p data)
-    (error 'agent-runtime-recovery-error
+    (error 'agent-lifecycle-recovery-error
            :reason "Stored tool call data must be a property list."))
   (make-tool-call :id (getf data :id)
                   :name (getf data :name)
                   :arguments (getf data :arguments)))
 
-(defun agent-runtime-messages-data (messages)
+(defun agent-lifecycle-messages-data (messages)
   "Convert MESSAGES into a portable list of message plists."
   (mapcar (lambda (message)
             (check-type message <message>)
@@ -28,14 +28,14 @@
                   :tool-name (message-tool-name message)))
           messages))
 
-(defun agent-runtime-messages-from-data (data)
+(defun agent-lifecycle-messages-from-data (data)
   "Convert portable message plists DATA into <MESSAGE> instances."
   (unless (listp data)
-    (error 'agent-runtime-recovery-error
+    (error 'agent-lifecycle-recovery-error
            :reason "Stored message data must be a list."))
   (mapcar (lambda (entry)
             (unless (%proper-plist-p entry)
-              (error 'agent-runtime-recovery-error
+              (error 'agent-lifecycle-recovery-error
                      :reason "Stored message entry must be a property list."))
             (make-message
              (getf entry :role)
@@ -65,7 +65,7 @@
   (check-type run <agent-run>)
   (eq (agent-run-status run) :completed))
 
-(defun agent-runtime-build-resume-log (messages)
+(defun agent-lifecycle-build-resume-log (messages)
   "Build a fresh session log seeded with <MESSAGE> instances MESSAGES."
   (let ((log (make-session-log)))
     (dolist (message messages)
@@ -93,7 +93,7 @@
          :status (agent-run-status run)
          :next-turn (agent-run-next-turn run)
          :remaining-turns (agent-run-remaining-turns run)
-         :messages (agent-runtime-messages-data
+         :messages (agent-lifecycle-messages-data
                     (or (%run-conversation-messages agent) '())))
    extra))
 
@@ -107,7 +107,7 @@
                  run (car agent-holder)
                  :extra (list :checkpoint-info (%copy-data info)))))))
 
-(defun agent-runtime-build-agent (manager instance run
+(defun agent-lifecycle-build-agent (manager instance run
                                   &key prompt event-log messages
                                     provider-id model system-prompt max-turns hooks
                                     pause-check checkpoint-function)
@@ -135,7 +135,7 @@
                                 seed-messages))
                (make-conversation :messages seed-messages)))
          (log (or event-log
-                  (agent-runtime-build-resume-log
+                  (agent-lifecycle-build-resume-log
                    (conversation-messages conversation)))))
     (unless effective-provider
       (error 'invalid-agent-definition
@@ -178,7 +178,7 @@
                               :hooks hooks
                               :pause-check pause-check
                               :checkpoint-function checkpoint-function))
-               (agent-runtime-build-agent
+               (agent-lifecycle-build-agent
                 manager instance run
                 :prompt prompt :event-log event-log :messages messages
                 :provider-id provider-id :model model
@@ -451,18 +451,18 @@
              :id (agent-run-definition-id run)
              :version (agent-run-definition-version run)))
     (unless checkpoint
-      (error 'agent-runtime-recovery-error
+      (error 'agent-lifecycle-recovery-error
              :reason (format nil "No valid checkpoint found to resume run ~S."
                              (agent-run-id run))))
     (let* ((payload (checkpoint-payload checkpoint))
-           (messages (agent-runtime-messages-from-data
+           (messages (agent-lifecycle-messages-from-data
                       (or (getf payload :messages) '())))
            (next-turn (or (getf payload :next-turn)
                           (agent-run-next-turn run)))
            (remaining (or (getf payload :remaining-turns)
                           (agent-run-remaining-turns run)))
            (log (or event-log
-                    (agent-runtime-build-resume-log messages))))
+                    (agent-lifecycle-build-resume-log messages))))
       (setf (agent-run-checkpoint-id run) (checkpoint-id checkpoint)
             (agent-run-next-turn run) next-turn
             (agent-run-remaining-turns run) remaining

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent-runtime)
+(in-package #:lisp-harness.agent-lifecycle)
 
 (defclass <agent-manager> ()
   ((registry :initarg :registry :initform nil :reader agent-manager-registry)
@@ -15,7 +15,7 @@
                :accessor agent-manager-middleware)
    (agent-builder :initarg :agent-builder :initform nil
                   :reader agent-manager-agent-builder)
-   (runtime-id :initarg :runtime-id :initform "agent-runtime"
+   (runtime-id :initarg :runtime-id :initform "agent-lifecycle"
                :reader agent-manager-runtime-id)
    (definition-snapshots :initform (make-hash-table :test #'equal)
                          :reader %manager-definition-snapshots)
@@ -31,7 +31,7 @@
                              (scheduler (make-synchronous-agent-scheduler))
                              middleware
                              agent-builder
-                             (runtime-id "agent-runtime")
+                             (runtime-id "agent-lifecycle")
                              persistence-service)
   "Create an <AGENT-MANAGER>.
 
@@ -402,7 +402,7 @@ explicitly provided."
                  (error () nil))
                (find-managed-agent-definition manager definition-id :version version))))
     (unless definition
-      (error 'agent-runtime-recovery-error
+      (error 'agent-lifecycle-recovery-error
              :reason (format nil "Could not restore definition ~S ~A for run ~S."
                              definition-id version (agent-run-id run))))
     (let* ((instance-id (agent-run-agent-id run))

@@ -255,7 +255,7 @@ Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
 tests, coverage gate (66.9%), and reproducible release checks. Focused suites:
 66 acceptance checks, 95 live-acceptance checks, 88 market-MCP health checks,
 23 docs consistency checks, 682 M32 execution/security checks, 342 M33
-persistence/recovery checks, 203 M34 agent-runtime/plugin-lifecycle checks, and
+persistence/recovery checks, 203 M34 agent-lifecycle/plugin-lifecycle checks, and
 782 M35 orchestration/versioned-workflow checks.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).

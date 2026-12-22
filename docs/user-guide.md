@@ -769,7 +769,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ;;  :worktrees (:directory ".lisp-harness/worktrees" :max-worktrees 8))
 
 ;; 程序化注入 browser / computer-use adapter（默认 disabled fail-closed）
-(let* ((browser (lisp-harness.execution:make-function-browser-adapter
+(let* ((browser (lisp-harness.execution-adapters:make-function-browser-adapter
                  :name :my-browser
                  :functions
                  (list :open (lambda (args) "session-1")
@@ -779,7 +779,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
                        :type (lambda (args) "typed")
                        :screenshot (lambda (args) (list :format "png"))
                        :close (lambda (args) "closed"))))
-       (computer (lisp-harness.execution:make-function-computer-use-adapter
+       (computer (lisp-harness.execution-adapters:make-function-computer-use-adapter
                   :name :my-computer
                   :functions (list :screenshot (lambda (args) "screen"))))
        (runtime (lisp-harness.runtime:make-runtime
@@ -790,7 +790,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
   (lisp-harness.runtime:runtime-execution runtime))
 ```
 
-- 新 `lisp-harness/execution` 系统（`src/execution/`）：`<terminal-config>`/`<terminal-manager>`、`<run-code-config>`、`<worktree-config>`/`<worktree-manager>`、`<browser-adapter>`/`<computer-use-adapter>` 协议与 function adapter、`<advanced-execution>` facade/report。
+- 新 `lisp-harness/execution-adapters` 系统（`src/execution-adapters/`）：`<terminal-config>`/`<terminal-manager>`、`<run-code-config>`、`<worktree-config>`/`<worktree-manager>`、`<browser-adapter>`/`<computer-use-adapter>` 协议与 function adapter、`<advanced-execution>` facade/report。
 - 新内置工具（`src/builtins/advanced.lisp`，均走统一权限/审批/沙箱/审计/超时取消/输出 spill 管线）：`terminal_open`、`terminal_send`、`terminal_read`、`terminal_close`、`terminal_list`、`run_code`、`browser`、`computer`、`worktree_create`、`worktree_enter`、`worktree_exit`、`worktree_list`、`worktree_remove`。
 - 终端：SBCL POSIX 支持时默认 `:auto` 使用 PTY，否则 pipe；每个 session 有后台 reader 线程和有界 pending buffer（满时丢弃最旧字符并标记 truncated），`terminal_send` 在可取消的分片等待后交付输出，`terminal_close`/`runtime-close` 清理进程树；输出超限可触发 M10 spill/artifact。
 - `run_code`：语言必须是配置中的绝对可执行文件 + `{script}` 参数模板；默认发现 `:shell`、外部 SBCL `:lisp`（显式 `--core` 以适配 clean env）、以及存在时的 `:python3`/`:node`。脚本临时写入活跃 workspace 的 `.lisp-harness-run-code-*` 文件并用 `unwind-protect` 删除；通过 `run-tool-process` 以干净 `LANG=C` 环境、权限 executable allowlist、fail-closed 沙箱、超时/取消执行，输出带 `language`/`exit_code`/stdout/stderr 边界标记。代码绝不在宿主 Lisp 镜像中 eval，也没有直接把工具回调桥接进子进程（避免绕过审批）。
@@ -1017,9 +1017,9 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ### 统一执行后端与安全管理器（M32）
 
 - 新增 `lisp-harness/security` 系统（仅依赖主系统与 platform），提供 `<security-principal>`、`<security-request>`、`<policy-decision>`（`:allow`/`:deny`/`:require-approval`/`:allow-with-constraints`，含原因、命中规则、obligations、审批标志、审计级别）、`<security-policy>` 和线程安全 `<security-manager>`；`evaluate-policy` 将基线限制与优先级策略按 `deny > require-approval > allow-with-constraints > allow` 合并，保留匹配规则与 obligations，支持 `combine-policy-decisions`、`explain-policy-decision`、策略注册/移除/查询和 context 注入。
-- 新增 `lisp-harness/execution-protocol`（依赖主系统、platform、security），提供 `<execution-profile>`（`:L0`–`:L5` 隔离级别、允许操作及文件系统/网络/进程/资源/secret/audit 策略与默认/可信/受限 shell/浏览器沙箱 profile）、`<execution-request>`（含 `:capability-token`）、`<execution-result>`（含 `:resource-usage`）、统一 backend 生命周期/执行/取消/状态/终止/收集/清理/健康泛型函数以及 `<function-execution-backend>` 适配器；`execute :around` 对缺失/拒绝决策、profile 限制、不支持操作及未运行/不可用/已释放 backend 一律 fail-closed；`<execution-service>` 提供 backend 注册/选择/自动启动、服务级安全管理、能力校验、执行用量账本/backend 级预算、健康报告、关闭释放与 context 注入。该补齐阶段还新增 `src/security/capability.lisp` 能力生命周期模块与 `src/execution-protocol/ledger.lisp` 用量账本模块（自动附加 `:execution-backend-id`/`:execution-usage`/`:execution-usage-sequence` 结果元数据供 orchestration selection/budget feedback 同步）。
+- 新增 `lisp-harness/execution-core`（依赖主系统、platform、security），提供 `<execution-profile>`（`:L0`–`:L5` 隔离级别、允许操作及文件系统/网络/进程/资源/secret/audit 策略与默认/可信/受限 shell/浏览器沙箱 profile）、`<execution-request>`（含 `:capability-token`）、`<execution-result>`（含 `:resource-usage`）、统一 backend 生命周期/执行/取消/状态/终止/收集/清理/健康泛型函数以及 `<function-execution-backend>` 适配器；`execute :around` 对缺失/拒绝决策、profile 限制、不支持操作及未运行/不可用/已释放 backend 一律 fail-closed；`<execution-service>` 提供 backend 注册/选择/自动启动、服务级安全管理、能力校验、执行用量账本/backend 级预算、健康报告、关闭释放与 context 注入。该补齐阶段还新增 `src/security/capability.lisp` 能力生命周期模块与 `src/execution-core/ledger.lisp` 用量账本模块（自动附加 `:execution-backend-id`/`:execution-usage`/`:execution-usage-sequence` 结果元数据供 orchestration selection/budget feedback 同步）。
 - `lisp-harness/tools` 管线接入 Security Manager：executor/execution-context 显式携带 security-manager/decision/execution-service（不使用全局状态），`security-policy-denied` 继承 `tool-permission-denied` 并附带决策，`:tool-call` 决策在 pre-execute hooks 之后、guards/sandbox/approval 之前评估且保持原有 observer 事件顺序；`authorize-tool-operation` 覆盖文件系统/进程/web 网络边界，process 决策的 `:timeout`/`:max-output-bytes` obligations 会约束实际调用；`run-tool-process` 通过 `:local-process` function backend/service 执行（无 runtime service 时自动创建本地服务），保持原有结果/错误条件兼容。
-- `lisp-harness/execution` 将 terminal、browser/computer-use、worktree 与本地进程注册到共享执行服务，保留 M31 telemetry span/metric，先评估安全决策再路由 backend 并解包结果；builtins 将执行上下文传入 browser/computer/terminal，web/browser 网络检查走 Security Manager；`run_code` 继续通过已准备的沙箱化子进程/backend 路径。runtime 创建或接收 manager/service，注入 advanced execution、tool executor 与 context，在 diagnostics/effective config 中暴露 `:security` 与 `:execution-service` 健康，并在关闭时释放服务。架构细节见 [architecture.md](./architecture.md) 与 ADR-0085。
+- `lisp-harness/execution-adapters` 将 terminal、browser/computer-use、worktree 与本地进程注册到共享执行服务，保留 M31 telemetry span/metric，先评估安全决策再路由 backend 并解包结果；builtins 将执行上下文传入 browser/computer/terminal，web/browser 网络检查走 Security Manager；`run_code` 继续通过已准备的沙箱化子进程/backend 路径。runtime 创建或接收 manager/service，注入 advanced execution、tool executor 与 context，在 diagnostics/effective config 中暴露 `:security` 与 `:execution-service` 健康，并在关闭时释放服务。架构细节见 [architecture.md](./architecture.md) 与 ADR-0085。
 
 ### 持久化、检查点、恢复与租约（M33）
 
@@ -1030,7 +1030,7 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 
 ### 智能体运行时与插件生命周期完善（M34）
 
-- 新增 `lisp-harness/agent-runtime`（仅依赖主系统、platform、IR、LLM、agent、session、persistence）：不可变/版本化的 `<agent-definition>`（规范化数据、内容 hash、snapshot ID 与校验）、`<agent-registry>`（最新定义查找与按 capability/task 发现）、`<agent-instance>`/`<agent-run>`（显式状态转换表、历史与数据往返）、有序中间件链、调度器协议与同步参考实现，以及 `<agent-manager>`（注册表、持久化服务、调度器、中间件、agent builder 与 runtime id；持久化 definition snapshot、状态记录与运行事件，提供运行/暂停/恢复/检查点/恢复）。
+- 新增 `lisp-harness/agent-lifecycle`（仅依赖主系统、platform、IR、LLM、agent、session、persistence）：不可变/版本化的 `<agent-definition>`（规范化数据、内容 hash、snapshot ID 与校验）、`<agent-registry>`（最新定义查找与按 capability/task 发现）、`<agent-instance>`/`<agent-run>`（显式状态转换表、历史与数据往返）、有序中间件链、调度器协议与同步参考实现，以及 `<agent-manager>`（注册表、持久化服务、调度器、中间件、agent builder 与 runtime id；持久化 definition snapshot、状态记录与运行事件，提供运行/暂停/恢复/检查点/恢复）。
 - agent loop 支持暂停检查、`:paused`、run-state turn limit 与 `:initial-turn` 续跑；`pause-agent-run` 保存检查点并进入 paused，`resume-agent-run` 从检查点消息/next-turn/remaining-turns 重建会话继续执行；`checkpoint-agent-run` 与 `recover-managed-agent-run` 通过 M33 持久化及 definition snapshot 恢复运行。
 - 插件 manifest 增加 schema/运行时版本范围/依赖版本要求/版本化服务契约校验，提供 compatibility/bundle 报告并在 catalog 加载前检查；新增显式 `plugin-resolve`/`plugin-install-resources`/`plugin-dispose`/`plugin-health`/`plugin-migrate`/`plugin-upgrade-instance` 与 kernel 对应操作；升级要求版本严格递增，先执行迁移再做事务化替换，迁移失败保留旧插件。管理插件库支持新字段序列化、why/doctor 兼容性信息和 `plugin-store-upgrade`。
 - runtime 引入版本化 capability registry 与 `<runtime-capability-plugin>`（启动注册/停止注销/健康报告）；`make-runtime` 通过能力提供者解析 prompt/content/attachment/security/execution/tool/model gateway/agent manager，支持自定义 registry/manager/persistence-service 覆盖默认实现，并在 effective config 与 diagnostics 暴露 capability 与 agent-manager 状态。架构细节见 [architecture.md](./architecture.md) 与 ADR-0087。

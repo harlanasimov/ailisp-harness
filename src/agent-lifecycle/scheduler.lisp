@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.agent-runtime)
+(in-package #:lisp-harness.agent-lifecycle)
 
 (defclass <agent-scheduler> ()
   ()

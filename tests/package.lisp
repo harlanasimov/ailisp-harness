@@ -6,8 +6,8 @@
         #:lisp-harness.integrations #:lisp-harness.observability
         #:lisp-harness.runtime #:lisp-harness.builtins
         #:lisp-harness.management #:lisp-harness.protocols
-        #:lisp-harness.attachments #:lisp-harness.execution #:lisp-harness.persistence
-        #:lisp-harness.agent-runtime)
+        #:lisp-harness.attachments #:lisp-harness.execution-adapters #:lisp-harness.persistence
+        #:lisp-harness.agent-lifecycle)
   (:import-from #:lisp-harness.plugin.example
                 #:+greeting-service-key+
                 #:<example-plugin>
@@ -151,7 +151,7 @@
                 #:effective-capabilities
                 #:register-capability-revocation-listener
                 #:unregister-capability-revocation-listener)
-  (:import-from #:lisp-harness.execution-protocol
+  (:import-from #:lisp-harness.execution-core
                 #:<execution-profile>
                 #:make-execution-profile
                 #:execution-profile-id
@@ -426,7 +426,7 @@
                 #:+execution-service-context-key+
                 #:install-execution-service
                 #:context-execution-service
-                #:execution-protocol-error
+                #:execution-core-error
                 #:invalid-execution-request
                 #:invalid-execution-profile
                 #:invalid-execution-backend

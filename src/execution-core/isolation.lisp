@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.execution-protocol)
+(in-package #:lisp-harness.execution-core)
 
 ;;; Backend isolation and resource quota plan boundary
 

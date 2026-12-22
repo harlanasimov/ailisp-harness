@@ -41,7 +41,7 @@
         (runtime-deps (%direct-system-dependencies "lisp-harness/runtime"))
         (provider-deps (%direct-system-dependencies "lisp-harness/providers"))
         (builtins-deps (%direct-system-dependencies "lisp-harness/builtins"))
-        (execution-deps (%direct-system-dependencies "lisp-harness/execution"))
+        (execution-deps (%direct-system-dependencies "lisp-harness/execution-adapters"))
         (integrations-deps (%direct-system-dependencies "lisp-harness/integrations"))
         (management-deps (%direct-system-dependencies "lisp-harness/management"))
         (services-deps (%direct-system-dependencies "lisp-harness/services"))
@@ -51,7 +51,7 @@
     (dolist (forbidden '("lisp-harness/json" "lisp-harness/transport"
                          "lisp-harness/providers" "lisp-harness/runtime"
                          "lisp-harness/integrations" "lisp-harness/builtins"
-                         "lisp-harness/execution" "lisp-harness/management"
+                         "lisp-harness/execution-adapters" "lisp-harness/management"
                          "lisp-harness/cli"))
       (is (not (member forbidden config-deps :test #'string=))))
     (dolist (dependent (list runtime-deps provider-deps builtins-deps
@@ -175,7 +175,7 @@
         (network-or-provider-deps
           (mapcar (lambda (name) (%direct-system-dependencies name))
                   '("lisp-harness/tools" "lisp-harness/agent"
-                    "lisp-harness/integrations" "lisp-harness/execution"
+                    "lisp-harness/integrations" "lisp-harness/execution-adapters"
                     "lisp-harness/observability"))))
     (is (member "lisp-harness" telemetry-deps :test #'string=))
     (is (member "lisp-harness/platform" telemetry-deps :test #'string=))
@@ -198,36 +198,36 @@
     (is (symbolp gateway-symbol))
     (is (symbolp context-symbol))))
 
-(test m32-security-and-execution-protocol-boundaries
+(test m32-security-and-execution-core-boundaries
   (let ((security-deps (%direct-system-dependencies "lisp-harness/security"))
-        (protocol-deps (%direct-system-dependencies "lisp-harness/execution-protocol"))
+        (protocol-deps (%direct-system-dependencies "lisp-harness/execution-core"))
         (tools-deps (%direct-system-dependencies "lisp-harness/tools"))
-        (execution-deps (%direct-system-dependencies "lisp-harness/execution"))
+        (execution-deps (%direct-system-dependencies "lisp-harness/execution-adapters"))
         (runtime-deps (%direct-system-dependencies "lisp-harness/runtime"))
         (main-deps (%direct-system-dependencies "lisp-harness")))
     (is (member "lisp-harness" security-deps :test #'string=))
     (is (member "lisp-harness/platform" security-deps :test #'string=))
-    (dolist (forbidden '("lisp-harness/tools" "lisp-harness/execution"
-                         "lisp-harness/execution-protocol" "lisp-harness/llm"
+    (dolist (forbidden '("lisp-harness/tools" "lisp-harness/execution-adapters"
+                         "lisp-harness/execution-core" "lisp-harness/llm"
                          "lisp-harness/agent" "lisp-harness/runtime"
                          "lisp-harness/providers" "lisp-harness/builtins"))
       (is (not (member forbidden security-deps :test #'string=))))
     (is (member "lisp-harness" protocol-deps :test #'string=))
     (is (member "lisp-harness/platform" protocol-deps :test #'string=))
     (is (member "lisp-harness/security" protocol-deps :test #'string=))
-    (dolist (forbidden '("lisp-harness/tools" "lisp-harness/execution"
+    (dolist (forbidden '("lisp-harness/tools" "lisp-harness/execution-adapters"
                          "lisp-harness/llm" "lisp-harness/agent"
                          "lisp-harness/runtime" "lisp-harness/providers"
                          "lisp-harness/builtins"))
       (is (not (member forbidden protocol-deps :test #'string=))))
     (is (member "lisp-harness/security" tools-deps :test #'string=))
-    (is (member "lisp-harness/execution-protocol" tools-deps :test #'string=))
+    (is (member "lisp-harness/execution-core" tools-deps :test #'string=))
     (is (member "lisp-harness/security" execution-deps :test #'string=))
-    (is (member "lisp-harness/execution-protocol" execution-deps :test #'string=))
+    (is (member "lisp-harness/execution-core" execution-deps :test #'string=))
     (is (member "lisp-harness/security" runtime-deps :test #'string=))
-    (is (member "lisp-harness/execution-protocol" runtime-deps :test #'string=))
+    (is (member "lisp-harness/execution-core" runtime-deps :test #'string=))
     (is (member "lisp-harness/platform" main-deps :test #'string=)))
-  (let ((execution-source (%m29-read-file "src/execution/execution.lisp"))
+  (let ((execution-source (%m29-read-file "src/execution-adapters/execution.lisp"))
         (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
         (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
         (runtime-source (%m29-read-file "src/runtime/runtime.lisp")))
@@ -255,12 +255,12 @@
                          "MAKE-REMOTE-WORKER-EXECUTION-BACKEND"
                          "VALIDATE-CONTAINER-PROFILE"
                          "VALIDATE-REMOTE-EXECUTION-MESSAGE"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.execution-protocol))))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.execution-core))))
   (dolist (path '("src/security/capability.lisp"
-                  "src/execution-protocol/ledger.lisp"
-                  "src/execution-protocol/isolation.lisp"
-                  "src/execution-protocol/container.lisp"
-                  "src/execution-protocol/remote.lisp"))
+                  "src/execution-core/ledger.lisp"
+                  "src/execution-core/isolation.lisp"
+                  "src/execution-core/container.lisp"
+                  "src/execution-core/remote.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "lisp-harness")))))
   (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :lisp-harness.tools)))
@@ -279,7 +279,7 @@
                          "lisp-harness/services" "lisp-harness/orchestration"
                          "lisp-harness/providers" "lisp-harness/cli"
                          "lisp-harness/management" "lisp-harness/builtins"
-                         "lisp-harness/security" "lisp-harness/execution"))
+                         "lisp-harness/security" "lisp-harness/execution-adapters"))
       (is (not (member forbidden persistence-deps :test #'string=))))
     (is (member "lisp-harness/persistence" services-deps :test #'string=))
     (is (not (member "lisp-harness/persistence" session-deps :test #'string=))))
@@ -328,35 +328,35 @@
   (is (symbolp (find-symbol "APPLICATION-SERVICE-RECOVERY"
                             :lisp-harness.services))))
 
-(test m34-agent-runtime-plugin-lifecycle-and-capability-boundaries
-  (let ((agent-runtime-deps (%direct-system-dependencies "lisp-harness/agent-runtime"))
+(test m34-agent-lifecycle-plugin-lifecycle-and-capability-boundaries
+  (let ((agent-lifecycle-deps (%direct-system-dependencies "lisp-harness/agent-lifecycle"))
         (runtime-deps (%direct-system-dependencies "lisp-harness/runtime"))
         (main-deps (%direct-system-dependencies "lisp-harness")))
     (dolist (required '("lisp-harness" "lisp-harness/platform" "lisp-harness/ir"
                         "lisp-harness/llm" "lisp-harness/agent"
                         "lisp-harness/session" "lisp-harness/persistence"))
-      (is (member required agent-runtime-deps :test #'string=)))
+      (is (member required agent-lifecycle-deps :test #'string=)))
     (dolist (forbidden '("lisp-harness/runtime" "lisp-harness/control"
                          "lisp-harness/services" "lisp-harness/orchestration"
                          "lisp-harness/providers" "lisp-harness/cli"
                          "lisp-harness/integrations" "lisp-harness/management"
-                         "lisp-harness/builtins" "lisp-harness/execution"))
-      (is (not (member forbidden agent-runtime-deps :test #'string=))))
-    (is (member "lisp-harness/agent-runtime" runtime-deps :test #'string=))
+                         "lisp-harness/builtins" "lisp-harness/execution-adapters"))
+      (is (not (member forbidden agent-lifecycle-deps :test #'string=))))
+    (is (member "lisp-harness/agent-lifecycle" runtime-deps :test #'string=))
     (is (member "lisp-harness/platform" main-deps :test #'string=)))
-  (dolist (path '("src/agent-runtime/package.lisp"
-                  "src/agent-runtime/conditions.lisp"
-                  "src/agent-runtime/middleware.lisp"
-                  "src/agent-runtime/scheduler.lisp"
-                  "src/agent-runtime/definition.lisp"
-                  "src/agent-runtime/registry.lisp"
-                  "src/agent-runtime/manager.lisp"
-                  "src/agent-runtime/run.lisp"
+  (dolist (path '("src/agent-lifecycle/package.lisp"
+                  "src/agent-lifecycle/conditions.lisp"
+                  "src/agent-lifecycle/middleware.lisp"
+                  "src/agent-lifecycle/scheduler.lisp"
+                  "src/agent-lifecycle/definition.lisp"
+                  "src/agent-lifecycle/registry.lisp"
+                  "src/agent-lifecycle/manager.lisp"
+                  "src/agent-lifecycle/run.lisp"
                   "src/runtime/capabilities.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "lisp-harness")))))
-  (let ((agent-source (%m29-read-file "src/agent-runtime/run.lisp"))
-        (manager-source (%m29-read-file "src/agent-runtime/manager.lisp"))
+  (let ((agent-source (%m29-read-file "src/agent-lifecycle/run.lisp"))
+        (manager-source (%m29-read-file "src/agent-lifecycle/manager.lisp"))
         (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
         (capability-source (%m29-read-file "src/runtime/capabilities.lisp"))
         (loader-source (%m29-read-file "src/kernel/loader.lisp"))
@@ -381,7 +381,7 @@
                          "CHECKPOINT-AGENT-RUN" "RECOVER-MANAGED-AGENT-RUN"
                          "MAKE-AGENT-MIDDLEWARE" "RUN-AGENT-MIDDLEWARE-CHAIN"
                          "MAKE-SYNCHRONOUS-AGENT-SCHEDULER"))
-    (is (symbolp (find-symbol symbol-name :lisp-harness.agent-runtime))))
+    (is (symbolp (find-symbol symbol-name :lisp-harness.agent-lifecycle))))
   (dolist (symbol-name '("PLUGIN-RESOLVE" "PLUGIN-INSTALL-RESOURCES"
                          "PLUGIN-DISPOSE" "PLUGIN-HEALTH" "PLUGIN-MIGRATE"
                          "PLUGIN-UPGRADE-INSTANCE" "KERNEL-RESOLVE-PLUGIN"
@@ -398,7 +398,7 @@
 (test m35-orchestration-runtime-and-workflow-boundaries
   (let ((orchestration-deps (%direct-system-dependencies "lisp-harness/orchestration")))
     (dolist (required '("lisp-harness" "lisp-harness/platform" "lisp-harness/security"
-                        "lisp-harness/execution-protocol"
+                        "lisp-harness/execution-core"
                         "lisp-harness/tools" "lisp-harness/llm" "lisp-harness/agent"
                         "lisp-harness/session"))
       (is (member required orchestration-deps :test #'string=)))
@@ -406,7 +406,7 @@
                          "lisp-harness/services" "lisp-harness/management"
                          "lisp-harness/providers" "lisp-harness/integrations"
                          "lisp-harness/cli" "lisp-harness/persistence"
-                         "lisp-harness/execution"))
+                         "lisp-harness/execution-adapters"))
       (is (not (member forbidden orchestration-deps :test #'string=)))))
   (let ((modules
           '("src/orchestration/budget.lisp"

@@ -1,4 +1,4 @@
-(defpackage #:lisp-harness.execution-protocol
+(defpackage #:lisp-harness.execution-core
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
                 #:harness-error
@@ -36,8 +36,8 @@
   (:documentation "Unified execution backend protocol, profiles, requests, results, execution service, and fail-closed authorization enforcement.")
   (:export
    ;; Conditions
-   #:execution-protocol-error
-   #:execution-protocol-error-reason
+   #:execution-core-error
+   #:execution-core-error-reason
    #:invalid-execution-request
    #:invalid-execution-request-reason
    #:invalid-execution-profile

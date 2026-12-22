@@ -16,7 +16,7 @@
   (:import-from #:lisp-harness.platform
                 #:make-lock
                 #:with-lock)
-  (:import-from #:lisp-harness.agent-runtime
+  (:import-from #:lisp-harness.agent-lifecycle
                 #:<agent-manager>
                 #:make-agent-manager
                 #:register-managed-agent-definition
@@ -272,11 +272,11 @@
                 #:default-security-manager
                 #:install-security-manager
                 #:security-manager-name)
-  (:import-from #:lisp-harness.execution-protocol
+  (:import-from #:lisp-harness.execution-core
                 #:<execution-service>
                 #:install-execution-service
                 #:execution-service-health)
-  (:import-from #:lisp-harness.execution
+  (:import-from #:lisp-harness.execution-adapters
                 #:<advanced-execution>
                 #:make-advanced-execution
                 #:advanced-execution-close

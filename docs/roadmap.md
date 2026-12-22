@@ -1675,7 +1675,7 @@ wire inline data is limited by the control string bound.
 
 M25.3 delivered:
 
-- **Execution system (`src/execution/`):** new `lisp-harness/execution` system
+- **Execution system (`src/execution-adapters/`):** new `lisp-harness/execution-adapters` system
   with validated terminal/run_code/worktree configs and executable discovery,
   persistent PTY/pipe terminal manager, git worktree manager with per-agent
   active workspace state, browser/computer-use adapter protocols with fail-closed
@@ -1695,14 +1695,14 @@ M25.3 delivered:
   diagnostics/effective config, active worktree resolution for filesystem/image/
   bash/terminal/run_code tools, runtime-close cleanup, and Seatbelt `/dev/null`
   write allowance for git.
-- **Tests:** new `:lisp-harness.execution.m25` suite (173 checks) covers config/
+- **Tests:** new `:lisp-harness.execution-adapters.m25` suite (173 checks) covers config/
   schema/wiring, terminal pipe/PTY state/bounds/policy/audit, run_code languages/
   bounds/approval/sandbox/timeout/cleanup, browser/computer adapters/network
   policy/audit, worktree lifecycle/symlink rejection/approval, and output spill.
 
 M25.3 completion verification: `./scripts/check.sh` passes with zero compiler
 warnings, 5693 FiveAM checks (5691 passed, 2 opt-in live-provider skips, 0
-failures; `:lisp-harness.execution.m25` adds 173 checks), 6 Emacs ERT tests,
+failures; `:lisp-harness.execution-adapters.m25` adds 173 checks), 6 Emacs ERT tests,
 CLI smoke checks, benchmark gate, coverage gate, and reproducible
 release/executable smoke checks. Known M25.3 limits: terminal capture is
 text-only without emulation and shared per runtime; PTY is SBCL/POSIX-only;
@@ -2055,7 +2055,7 @@ itself permissions; existing guarded-tool/security/execution tests pass.
 
 Verification: `lisp-harness/security` provides principal/request/policy-
 decision/policy/manager records, restrictive policy combination, obligations,
-explanation, and context injection; `lisp-harness/execution-protocol` provides
+explanation, and context injection; `lisp-harness/execution-core` provides
 profiles, requests/results, backend lifecycle/execute generics with fail-closed
 `execute :around`, function backend adapter, execution service routing/health/
 close, and context injection. Tools evaluate security decisions in the
@@ -2161,7 +2161,7 @@ Exit criteria: agent definitions are immutable/versioned; agent runs recover
 through persistence; plugin lifecycle is explicit and testable; existing
 plugin and agent behavior remains compatible.
 
-Verification: new `lisp-harness/agent-runtime` provides immutable/versioned
+Verification: new `lisp-harness/agent-lifecycle` provides immutable/versioned
 `<agent-definition>` with content hash/snapshot round-trip, `<agent-registry>`
 discovery, `<agent-instance>`/`<agent-run>` transition tables and history,
 ordered middleware chains, scheduler protocol plus synchronous scheduler, and
