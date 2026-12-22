@@ -4035,3 +4035,46 @@ fixtures also still used the short product name.
 - External users with old config directories, session fixtures, Emacs
   configuration, or wire payloads must migrate to the new identifiers; the
   change is a hard switch with no aliases.
+
+## ADR-0098: Confine SBCL extensions to platform and transport adapters
+
+**Status:** Accepted (RFC-0000 Phase 3)
+
+**Context:** Production modules called `sb-ext`, `sb-sys`, `sb-posix`,
+`sb-thread`, and `sb-bsd-sockets` directly, spread across JSON conversion,
+integrations, tool process boundaries, transport framing, control sockets, CLI
+signals, and platform primitives. Those direct references made host behavior
+hard to mock and prevented a single compatibility boundary.
+
+**Decision:**
+
+- Add the CLOS `runtime-adapter` protocol and `native-runtime-adapter` in
+  `src/kernel/platform/`; `native-runtime.lisp` is the only platform source
+  file allowed to reference `sb-ext`, `sb-sys`, `sb-posix`, `sb-thread`, and
+  `sb-unix`.
+- Add a recording `fake-runtime-adapter` with per-operation overrides, the
+  dynamic `*runtime-adapter*`, and public `ailh-platform` facade functions for
+  UTF-8 conversion, finite-number checks, environment/command-line/path
+  helpers, timeouts, process control, file descriptors, interrupts, and image
+  saving.
+- Make native platform methods delegate to the active runtime adapter instead
+  of containing implementation-specific branches.
+- Add the `socket-adapter` protocol in `ailh-transport` with native
+  `sb-bsd-sockets` implementation in `native-socket.lisp` and a recording
+  `fake-socket-adapter` with fake TCP endpoints and injected streams; refactor
+  control socket server/client to use the TCP facade.
+- Keep `#+sbcl`/`#-sbcl` and the host extension packages confined to the two
+  adapter implementation files, and enforce the boundary with an architecture
+  test. Add native compatibility and mock implementation tests in the platform
+  and transport suites.
+
+**Consequences:**
+
+- Host/OS behavior is injectable and testable without real processes, sockets,
+  or filesystem effects; porting to another implementation only requires new
+  adapter methods.
+- Core modules depend on portable facade symbols and conditions, while SBCL
+  compatibility details remain localized and explicit.
+- Test-only fixtures, native compatibility tests, and coverage/build tooling may
+  still use implementation-specific helpers (for example `sb-bsd-sockets`,
+  `sb-thread`, and `sb-cover`); runtime code stays within the adapter boundary.

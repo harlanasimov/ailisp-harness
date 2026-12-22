@@ -593,8 +593,7 @@
           (format output "[END UNTRUSTED EXTERNAL SEARCH RESULTS]")))))
 
 (defun %get-environment-variable (name)
-  #+sbcl (sb-ext:posix-getenv name)
-  #-sbcl (uiop:getenv name))
+  (ailh-platform:environment-variable name))
 
 (defun %tavily-search (execution-context config transport query limit)
   (let* ((env-name (web-config-search-api-key-env config))

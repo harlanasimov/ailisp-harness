@@ -26,7 +26,7 @@
    (:module "transport"
     :pathname "transport"
     :serial t
-    :components ((:file "package") (:file "conditions") (:file "json-rpc") (:file "process") (:file "http")))
+    :components ((:file "package") (:file "conditions") (:file "socket-adapter") (:file "native-socket") (:file "fake-socket") (:file "json-rpc") (:file "process") (:file "http")))
    (:module "telemetry"
     :pathname "telemetry"
     :serial t

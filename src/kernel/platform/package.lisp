@@ -87,6 +87,85 @@
    #:scheduler-task-completed-p
    #:scheduler-task-result
    #:scheduler-task-error
+   ;; Runtime adapter protocol and mock implementation
+   #:runtime-adapter
+   #:native-runtime-adapter
+   #:fake-runtime-adapter
+   #:make-native-runtime-adapter
+   #:make-fake-runtime-adapter
+   #:*runtime-adapter*
+   #:current-runtime-adapter
+   #:call-with-runtime-adapter
+   #:with-runtime-adapter
+   #:runtime-adapter-implementation-name
+   #:runtime-adapter-threading-supported-p
+   #:runtime-adapter-program-supported-p
+   #:runtime-adapter-call-with-timeout
+   #:runtime-adapter-string-to-octets
+   #:runtime-adapter-octets-to-string
+   #:runtime-adapter-getenv
+   #:runtime-adapter-finite-float-p
+   #:runtime-adapter-command-line-arguments
+   #:runtime-adapter-runtime-pathname
+   #:runtime-adapter-core-pathname
+   #:runtime-adapter-make-mutex
+   #:runtime-adapter-call-with-mutex
+   #:runtime-adapter-make-thread
+   #:runtime-adapter-join-thread
+   #:runtime-adapter-thread-alive-p
+   #:runtime-adapter-run-program
+   #:runtime-adapter-process-alive-p
+   #:runtime-adapter-process-pid
+   #:runtime-adapter-process-exit-code
+   #:runtime-adapter-process-kill
+   #:runtime-adapter-process-wait
+   #:runtime-adapter-process-close
+   #:runtime-adapter-process-input
+   #:runtime-adapter-process-output
+   #:runtime-adapter-process-pty
+   #:runtime-adapter-kill-pid
+   #:runtime-adapter-pid-alive-p
+   #:runtime-adapter-stream-file-descriptor
+   #:runtime-adapter-wait-until-fd-usable
+   #:runtime-adapter-sync-stream
+   #:runtime-adapter-sync-file
+   #:runtime-adapter-sync-directory
+   #:runtime-adapter-make-private-directory
+   #:runtime-adapter-set-private-file-mode
+   #:runtime-adapter-remove-directory
+   #:runtime-adapter-file-kind
+   #:runtime-adapter-call-with-interrupt-handler
+   #:runtime-implementation-name
+   #:runtime-threading-supported-p
+   #:host-program-supported-p
+   #:utf8-string-to-octets
+   #:utf8-octets-to-string
+   #:utf8-octet-length
+   #:environment-variable
+   #:finite-real-number-p
+   #:command-line-arguments
+   #:runtime-executable-pathname
+   #:runtime-core-pathname
+   #:call-with-runtime-timeout
+   #:run-host-program
+   #:host-process-alive-p
+   #:host-process-pid
+   #:host-process-exit-code
+   #:host-process-kill
+   #:host-process-wait
+   #:host-process-close
+   #:host-process-input
+   #:host-process-output
+   #:host-process-pty
+   #:stream-file-descriptor
+   #:wait-until-file-descriptor-usable
+   #:call-with-interrupt-handler
+   #:save-runtime-image
+   #:fake-runtime-adapter-calls
+   #:fake-runtime-adapter-clear-calls
+   #:fake-runtime-adapter-override
+   #:fake-runtime-adapter-environment
+   #:fake-runtime-adapter-threading-supported-p
    ;; Process and filesystem operations
    #:platform-process-kill
    #:platform-process-alive-p

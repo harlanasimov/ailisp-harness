@@ -376,7 +376,7 @@
       (t
        (error "Usage: live-acceptance-verify.lisp inspect|verify ...")))))
 
-(let ((arguments (rest sb-ext:*posix-argv*)))
+(let ((arguments (uiop:command-line-arguments)))
   (handler-case
       (progn
         (main arguments)

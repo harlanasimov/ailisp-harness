@@ -748,8 +748,8 @@ keeping source layout, ASDF systems, and packages aligned.
 
 | System | Path | Responsibility |
 | --- | --- | --- |
-| `ailh-kernel` | `src/kernel/` | Injectable platform primitives (`src/kernel/platform/`) and the core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
-| `ailh-foundation` | `src/foundation/` | Config (`config/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport (`transport/`), and telemetry (`telemetry/`) |
+| `ailh-kernel` | `src/kernel/` | Injectable platform primitives and host runtime adapter (`src/kernel/platform/`) plus the core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
+| `ailh-foundation` | `src/foundation/` | Config (`config/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
 | `ailh-execution` | `src/execution/` | Security Manager and capabilities (`security/`), execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`) |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
@@ -796,23 +796,38 @@ Load order inside the core system is serial:
 Load order inside `ailh-platform` is serial:
 
 1. `package.lisp` — exports platform conditions, clock/deadline/lock/atomic/
-   cancellation/thread/scheduler/process APIs.
+   cancellation/thread/scheduler/process APIs, runtime adapter protocol, and
+   host helper facade APIs.
 2. `conditions.lisp` — `platform-error`, timeout, cancellation, unavailable, and
    invalid-argument conditions.
-3. `protocol.lisp` — `platform`, `clock`, primitive classes, and generic
+3. `runtime-adapter.lisp` — `runtime-adapter` protocol, dynamic
+   `*runtime-adapter*`, `with-runtime-adapter`, and host helper facade functions
+   (UTF-8 conversion, finite-number checks, environment/command-line/path
+   helpers, process and file-descriptor helpers, interrupt handlers, and image
+   save).
+4. `native-runtime.lisp` — native SBCL adapter; the only platform source file
+   allowed to reference `sb-ext`, `sb-sys`, `sb-posix`, `sb-thread`, and
+   `sb-unix`. Implements timeouts, mutexes/threads, process launch/control,
+   POSIX signaling, file sync/directory/metadata, stream descriptors, interrupt
+   handlers, and image saving.
+5. `fake-runtime.lisp` — recording mock runtime adapter with per-operation
+   overrides for deterministic tests.
+6. `protocol.lisp` — `platform`, `clock`, primitive classes, and generic
    operation protocol.
-4. `clock.lisp` — `deadline`, deadline calculations, and convenience clock/
+7. `clock.lisp` — `deadline`, deadline calculations, and convenience clock/
    sleep/timeout entry points.
-5. `native.lisp` — native SBCL clock, timeout, mutex/atomic, worker thread,
-   POSIX process kill/alive, and file sync/directory/metadata operations.
-6. `fake.lisp` — deterministic fake clock/platform, recorded sleepers,
+8. `native.lisp` — native platform implementation delegating host operations to
+   the current runtime adapter: clock, timeout, mutex/atomic, worker thread,
+   process kill/alive, and file sync/directory/metadata operations.
+9. `fake.lisp` — deterministic fake clock/platform, recorded sleepers,
    synchronous fake workers, fake locks/atomics/file delegate operations.
-7. `scheduler.lisp` — `scheduler-task`, native worker scheduler, and manual
-   FIFO scheduler fixture with wait/stop semantics.
-8. `cancellation.lisp` — thread-safe `cancellation-token` backed by platform
-   atomic/lock primitives.
-9. `platform.lisp` — default native platform binding, dynamic `*current-platform*`,
-   `with-platform`, lock/atomic/scheduler/thread convenience wrappers.
+10. `scheduler.lisp` — `scheduler-task`, native worker scheduler, and manual
+    FIFO scheduler fixture with wait/stop semantics.
+11. `cancellation.lisp` — thread-safe `cancellation-token` backed by platform
+    atomic/lock primitives.
+12. `platform.lisp` — default native platform binding, dynamic
+    `*current-platform*`, `with-platform`, lock/atomic/scheduler/thread
+    convenience wrappers.
 
 Load order inside `ailh-event-registry` is serial:
 
@@ -848,15 +863,23 @@ Load order inside `ailh-json` is serial:
 Load order inside `ailh-transport` is serial:
 
 1. `package.lisp` — exports shared transport conditions, JSON-RPC codec,
-   process/framing helpers, and HTTP transport APIs.
+   process/framing helpers, TCP socket adapter protocol, and HTTP transport APIs.
 2. `conditions.lisp` — `transport-error` hierarchy, JSON-RPC conditions, and
    HTTP transport/configuration conditions.
-3. `json-rpc.lisp` — wire data conversion, JSON-RPC 2.0 message codec, line
+3. `socket-adapter.lisp` — `socket-adapter` protocol, `tcp-listener`/
+   `tcp-connection` wrappers, dynamic `*socket-adapter*`,
+   `with-socket-adapter`, and loopback TCP listener/connection facade.
+4. `native-socket.lisp` — native SBCL adapter; the only source file allowed to
+   reference `sb-bsd-sockets`. Provides loopback bind/listen/accept/connect,
+   socket streams, readiness polling via the platform adapter, and socket close.
+5. `fake-socket.lisp` — recording mock socket adapter and fake TCP endpoints
+   with injected in-memory streams and per-operation overrides.
+6. `json-rpc.lisp` — wire data conversion, JSON-RPC 2.0 message codec, line
    framing helpers, and minimal client.
-4. `process.lisp` — `transport-process`, absolute-program launch,
+7. `process.lisp` — `transport-process`, absolute-program launch,
    cancellation/timeout-aware bounded line and Content-Length framing, and
    process-tree termination.
-5. `http.lisp` — `http-request`/`http-response`/`http-transport`,
+8. `http.lisp` — `http-request`/`http-response`/`http-transport`,
    validation, curl config escaping, buffered and streaming curl transport with
    timeout/cancellation cleanup.
 
@@ -1161,13 +1184,13 @@ The project uses explicit package definitions and avoids accidental exports.
 
 | Package | Purpose |
 | --- | --- |
-| `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, native and deterministic fake implementations |
+| `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions |
 | `ailh-event-registry` | Event descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
 | `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
-| `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, HTTP transport/curl fallback, and transport conditions |
+| `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, TCP socket adapter/facade, HTTP transport/curl fallback, and transport conditions |
 | `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
 | `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, retry/errors, fake/recorded/replay providers |
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
@@ -1720,7 +1743,7 @@ condition serialization preserves provider failure metadata in
 `retry-policy` (`make-retry-policy`) defines `max-attempts`, `base-delay`,
 `max-delay`, and `multiplier`. `retry-policy-delay` computes capped exponential
 backoff per failed attempt. `call-with-retry` runs an operation with per-attempt
-timeout (SBCL `sb-ext:with-timeout` mapped to `provider-timeout-error` with code
+timeout (platform timeout adapter mapped to `provider-timeout-error` with code
 `:timeout`), retries only for retryable errors up to `max-attempts`, honors
 rate-limit `retry-after`, uses caller-supplied `sleep-function`, and maps
 non-provider errors into `provider-unexpected-error`.
@@ -2070,7 +2093,7 @@ executes tools.
    affect audit facts or approval decisions.
 9. Wraps handler execution with cooperative cancellation checks, effective
    timeout (`min` of executor, definition, and execution-context timeouts,
-   enforced with `sb-ext:with-timeout`), retries (`max-attempts` plus
+   enforced through the platform timeout adapter), retries (`max-attempts` plus
    `retry-p`), and unknown-outcome semantics. Security conditions
    (`tool-approval-denied`, `tool-permission-denied`, `tool-guard-denied`,
    `sandbox-denied`, `sandbox-unavailable`, `tool-outcome-unknown`) are
@@ -2188,11 +2211,12 @@ environment timeout)`:
   backend (otherwise signals `sandbox-unavailable` fail-closed), and wraps the
   command through `sandbox-backend-wrap-command`;
 - enforces effective timeout (`timeout` argument or execution-context timeout)
-  and cooperative cancellation. On SBCL, the child is launched with
-  `sb-ext:run-program :wait nil`, output is captured through private temporary
-  files, cancellation/timeout kills descendants and the child process tree
-  (best-effort `/bin/ps` discovery via `sb-posix:kill` TERM then KILL), and
-  temporary files are cleaned up. Non-SBCL builds use the UIOP fallback without
+  and cooperative cancellation. The child is launched through
+  `run-host-program` (native adapter: `sb-ext:run-program :wait nil`), output is
+  captured through private temporary files, cancellation/timeout kills
+  descendants and the child process tree (best-effort `/bin/ps` discovery via
+  `platform-process-kill` TERM then KILL), and temporary files are cleaned up.
+  Adapters without program support use the UIOP fallback without
   cancellation/timeout process wrappers;
 - returns `tool-process-result` with exit code, stdout, and stderr; launch
   failures or malformed process requests signal `tool-process-error`.
@@ -5022,9 +5046,10 @@ for provider errors).
   refusal/untrusted/JSON text fallbacks, and rejects video/audio without data.
   DeepSeek reasoning blocks are not replayed back to the API without provider
   signatures, and no provider streams incremental multimodal deltas.
-- Tool handler timeout enforcement is SBCL-specific
-  (`sb-ext:with-timeout`); process timeout/cancellation and process-tree cleanup
-  use SBCL subprocess APIs. Streaming is cooperative: cancellation is checked at
+- Tool handler timeout enforcement delegates to the platform timeout adapter
+  (`sb-ext:with-timeout` in the native SBCL adapter); process timeout/cancellation
+  and process-tree cleanup use the host process adapter facade. Streaming is
+  cooperative: cancellation is checked at
   chunk boundaries or via explicit `llm-stream-cancel`; blocking providers that
   ignore cancellation cannot be preempted. Stream retries restart the whole
   model step rather than resuming mid-stream; backoff has no jitter.

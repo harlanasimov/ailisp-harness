@@ -326,7 +326,7 @@ on the command line or in logs."))
 (defun %terminate-process (process)
   (when process
     (terminate-process-tree process)
-    (ignore-errors (sb-ext:process-close process)))
+    (ignore-errors (ailh-platform:host-process-close process)))
   nil)
 
 (defun %curl-exit-kind (exit-code)
@@ -386,19 +386,19 @@ on the command line or in logs."))
   (let ((process (%curl-http-stream-process stream)))
     (when (and (not (%curl-http-stream-exited-p stream))
                process
-               (not (sb-ext:process-alive-p process)))
+               (not (ailh-platform:host-process-alive-p process)))
       (setf (%curl-http-stream-exited-p stream) t))
     (when (%curl-http-stream-exited-p stream)
-      (or (ignore-errors (sb-ext:process-exit-code process))
+      (or (ignore-errors (ailh-platform:host-process-exit-code process))
           -1))))
 
 (defun %curl-stream-wait-for-exit (stream)
   (let ((process (%curl-http-stream-process stream)))
     (when (and process (not (%curl-http-stream-exited-p stream)))
       (loop repeat 20
-            while (sb-ext:process-alive-p process)
+            while (ailh-platform:host-process-alive-p process)
             do (platform-sleep 0.01))
-      (when (not (sb-ext:process-alive-p process))
+      (when (not (ailh-platform:host-process-alive-p process))
         (setf (%curl-http-stream-exited-p stream) t))))
   (%curl-stream-exit-code stream))
 
@@ -594,15 +594,16 @@ on the command line or in logs."))
           (when body-path
             (%write-utf8-file body-path (http-request-body request)))
           (setf process
-                (sb-ext:run-program (curl-http-transport-executable transport)
-                                    (list "--config" "-")
-                                    :wait nil
-                                    :search nil
-                                    :input :stream
-                                    :output :stream
-                                    :error error-path))
-          (setf input-stream (sb-ext:process-input process)
-                output-stream (sb-ext:process-output process))
+                (ailh-platform:run-host-program
+                 (curl-http-transport-executable transport)
+                 (list "--config" "-")
+                 :wait nil
+                 :search nil
+                 :input :stream
+                 :output :stream
+                 :error error-path))
+          (setf input-stream (ailh-platform:host-process-input process)
+                output-stream (ailh-platform:host-process-output process))
           (let ((config (%curl-config-for-request request body-path)))
             (write-string config input-stream)
             (finish-output input-stream))

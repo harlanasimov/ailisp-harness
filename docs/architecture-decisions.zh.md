@@ -4025,3 +4025,36 @@ ASDF 系统和包昵称的明确前缀；重复完整的
 - 具有旧配置目录、会话装置、Emacs 的外部用户
   配置或线路有效负载必须迁移到新的标识符；的
   更改是一个没有别名的硬切换。
+
+## ADR-0098：将 SBCL 扩展收敛到平台与传输适配器
+
+**状态：** 已接受（RFC-0000 阶段 3）
+
+**上下文：** 生产模块直接调用 `sb-ext`、`sb-sys`、`sb-posix`、`sb-thread`
+与 `sb-bsd-sockets`，散布在 JSON 转换、集成、工具进程边界、传输分帧、
+控制 socket、CLI 信号和平台原语中。这些直接引用使主机行为难以模拟，也缺少
+统一的兼容边界。
+
+**决定：**
+
+- 在 `src/kernel/platform/` 中引入 CLOS `runtime-adapter` 协议与
+  `native-runtime-adapter`；`native-runtime.lisp` 是平台源码中唯一允许引用
+  `sb-ext`、`sb-sys`、`sb-posix`、`sb-thread`、`sb-unix` 的文件。
+- 引入记录操作并支持按操作覆盖的 `fake-runtime-adapter`、动态
+  `*runtime-adapter*`，以及 `ailh-platform` 公共门面函数，覆盖 UTF-8 转换、
+  有限数检查、环境变量/命令行/路径、超时、进程控制、文件描述符、中断与
+  镜像保存。
+- 原生平台方法改为委托当前运行时适配器，不再包含实现专属分支。
+- 在 `ailh-transport` 中引入 `socket-adapter` 协议、`native-socket.lisp`
+  中的 `sb-bsd-sockets` 原生实现，以及带 fake TCP 端点和可注入内存流的
+  `fake-socket-adapter`；控制 socket 服务端/客户端改为调用 TCP 门面。
+- 将 `#+sbcl`/`#-sbcl` 与主机扩展包限制在两个适配器实现文件中，并用架构
+  测试校验边界；在平台和传输套件中增加原生兼容性测试与 mock 实现测试。
+
+**后果：**
+
+- 主机/操作系统行为可注入、可测试，无需真实进程、socket 或文件系统副作用；
+  移植到其他 Lisp 实现只需提供新的适配器方法。
+- 核心模块依赖可移植门面符号和条件，SBCL 兼容细节集中且明确。
+- 测试 fixture、原生兼容性测试与覆盖率/构建工具仍可使用实现专属工具（例如
+  `sb-bsd-sockets`、`sb-thread` 与 `sb-cover`）；运行时代码保持在适配器边界内。

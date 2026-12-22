@@ -21,6 +21,9 @@ and the project uses Semantic Versioning. Detailed release notes live in
   covered by the documented exception.
 - Documented RFC-0000 naming exceptions in `docs/naming-exceptions.md`.
 - Added an exported-symbol naming compliance test.
+- Added CLOS host runtime and TCP socket adapter protocols with native SBCL
+  implementations, recording mock adapters, native compatibility tests, and
+  mock implementation tests.
 
 ### Changed
 
@@ -32,6 +35,10 @@ and the project uses Semantic Versioning. Detailed release notes live in
   classes/structures, renamed conversion helpers from `->` to `-to-`, renamed
   internal status keywords to kebab-case, and renamed `%`-prefixed defstruct
   names to kebab-case.
+- Centralized `sb-ext`, `sb-sys`, `sb-posix`, `sb-thread`, `sb-unix`, and
+  `sb-bsd-sockets` usage in `src/kernel/platform/native-runtime.lisp` and
+  `src/foundation/transport/native-socket.lisp`; core modules, control
+  transports, tools, CLI, and scripts now use portable adapters/facades.
 - Resolved symbol collisions by renaming `plugin-info` to `make-plugin-info`,
   `kernel-snapshot` to `make-kernel-snapshot`, `task-result` to
   `task-result-of`, `inbox-record` to `find-inbox-record`,

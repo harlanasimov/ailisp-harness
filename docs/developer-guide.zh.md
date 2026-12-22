@@ -139,6 +139,25 @@ Common Lisp 模块一般遵循：
   输出边界；
 - `run_code` 等外部执行不能直接在主 Lisp image 中执行任意模型生成代码。
 
+### 4.1 主机平台与传输适配器
+
+SBCL 专属 API 只允许出现在两个适配器实现文件中：
+
+- `src/kernel/platform/native-runtime.lisp` 通过 `runtime-adapter` 协议和
+  `ailh-platform` 公共门面封装 `sb-ext`、`sb-sys`、`sb-posix`、`sb-thread`
+  与 `sb-unix`（`with-runtime-adapter`、`run-host-program`、`host-process-*`、
+  UTF-8 转换、有限数检查、环境变量/命令行/路径、超时、中断与镜像保存）。
+- `src/foundation/transport/native-socket.lisp` 通过 `socket-adapter` 协议与
+  `ailh-transport` TCP 门面封装 `sb-bsd-sockets`（`with-socket-adapter`、
+  `open-tcp-listener`、`open-tcp-connection` 以及 listener/connection 操作）。
+
+其他模块必须调用公共门面或通用协议，不能直接引用 SBCL 包或写
+`#+sbcl`/`#-sbcl` 分支。`fake-runtime-adapter` 与 `fake-socket-adapter`
+记录操作并支持按操作覆盖，用于确定性测试；`t/platform-tests.lisp` 与
+`t/transport-tests.lisp` 覆盖原生兼容性和 mock 行为，
+`t/architecture-tests.lisp` 校验源码边界。测试 fixture 与原生兼容性测试可以
+直接使用实现专属辅助。
+
 ## 5. 常见修改入口
 
 修改前先判断应落在哪一层：

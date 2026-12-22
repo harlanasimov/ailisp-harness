@@ -140,25 +140,25 @@ temporary file."
          (directory (%validate-working-directory working-directory))
          (environment (%normalize-process-environment environment))
          (error-path (%unique-process-error-path)))
-    #+sbcl
     (handler-case
         (let ((process
-                (sb-ext:run-program command-path args
-                                    :wait nil
-                                    :search nil
-                                    :input :stream
-                                    :output :stream
-                                    :error error-path
-                                    :directory (namestring directory)
-                                    :env environment)))
+                (ailh-platform:run-host-program
+                 command-path args
+                 :wait nil
+                 :search nil
+                 :input :stream
+                 :output :stream
+                 :error error-path
+                 :directory (namestring directory)
+                 :environment environment)))
           (make-instance 'transport-process
                          :command command-path
                          :arguments args
                          :working-directory directory
                          :environment environment
                          :process process
-                         :input (sb-ext:process-input process)
-                         :output (sb-ext:process-output process)
+                         :input (ailh-platform:host-process-input process)
+                         :output (ailh-platform:host-process-output process)
                          :error-path error-path))
       (transport-invalid-config (condition) (error condition))
       (error (condition)
@@ -166,14 +166,8 @@ temporary file."
           (ignore-errors (delete-file error-path)))
         (error 'transport-error
                :reason (format nil "Could not launch external process ~S: ~A"
-                               command-path condition))))
-    #-sbcl
-    (progn
-      (ignore-errors (delete-file error-path))
-      (error 'transport-error
-             :reason "Interactive external processes require SBCL."))))
+                               command-path condition))))))
 
-#+sbcl
 (defun %process-tree-pids (root-pid)
   (handler-case
       (let ((output (uiop:run-program (list "/bin/ps" "-A" "-o" "pid=,ppid=")
@@ -200,34 +194,28 @@ temporary file."
         (nreverse result))
     (error () nil)))
 
-#+sbcl
 (defun terminate-process-tree (process &key (grace 0.1) (kill-grace 0.2))
   "Terminate PROCESS and its descendants with SIGTERM then SIGKILL."
   (declare (ignore grace kill-grace))
   (when process
-    (let ((root-pid (ignore-errors (sb-ext:process-pid process))))
+    (let ((root-pid (ignore-errors (ailh-platform:host-process-pid process))))
       (when root-pid
         (dolist (pid (reverse (%process-tree-pids root-pid)))
           (ignore-errors (platform-process-kill (current-platform) pid :term))))
-      (when (sb-ext:process-alive-p process)
-        (ignore-errors (sb-ext:process-kill process 15))
+      (when (ailh-platform:host-process-alive-p process)
+        (ignore-errors (ailh-platform:host-process-kill process :term))
         (loop repeat 10
-              while (sb-ext:process-alive-p process)
+              while (ailh-platform:host-process-alive-p process)
               do (platform-sleep 0.01))
-        (when (sb-ext:process-alive-p process)
+        (when (ailh-platform:host-process-alive-p process)
           (when root-pid
             (dolist (pid (reverse (%process-tree-pids root-pid)))
               (ignore-errors (platform-process-kill (current-platform) pid :kill))))
-          (ignore-errors (sb-ext:process-kill process 9))
+          (ignore-errors (ailh-platform:host-process-kill process :kill))
           (loop repeat 20
-                while (sb-ext:process-alive-p process)
+                while (ailh-platform:host-process-alive-p process)
                 do (platform-sleep 0.01))))
-    (ignore-errors (sb-ext:process-wait process 0.2))))
-  nil)
-
-#-sbcl
-(defun terminate-process-tree (process &key (grace 0.1) (kill-grace 0.2))
-  (declare (ignore process grace kill-grace))
+    (ignore-errors (ailh-platform:host-process-wait process 0.2))))
   nil)
 
 (defun transport-process-stderr (process &key (limit 4096))
@@ -248,7 +236,7 @@ temporary file."
 (defun transport-process-alive-p (process)
   "Return true when transport PROCESS is alive."
   (let ((handle (%transport-process-handle process)))
-    (and handle (sb-ext:process-alive-p handle))))
+    (and handle (ailh-platform:host-process-alive-p handle))))
 
 (defun transport-process-close (process)
   "Close PROCESS streams and terminate the child tree if still alive."
@@ -256,14 +244,14 @@ temporary file."
     (let ((handle (%transport-process-handle process)))
       (ignore-errors (close (%transport-process-input process)))
       (when handle
-        (when (sb-ext:process-alive-p handle)
+        (when (ailh-platform:host-process-alive-p handle)
           (loop repeat 10
-                while (sb-ext:process-alive-p handle)
+                while (ailh-platform:host-process-alive-p handle)
                 do (platform-sleep 0.01))
-          (when (sb-ext:process-alive-p handle)
+          (when (ailh-platform:host-process-alive-p handle)
             (terminate-process-tree handle)))
         (ignore-errors (close (%transport-process-output process)))
-        (ignore-errors (sb-ext:process-close handle)))
+        (ignore-errors (ailh-platform:host-process-close handle)))
       (let ((path (%transport-process-error-path process)))
         (when (probe-file path)
           (ignore-errors (delete-file path))))
@@ -280,14 +268,14 @@ temporary file."
     (when (and deadline (deadline-expired-p deadline))
       (return :timeout))
     (let* ((output (%transport-process-output process))
-           (fd (handler-case (sb-sys:fd-stream-fd output)
+           (fd (handler-case (ailh-platform:stream-file-descriptor output)
                  (error () nil))))
       (when (null fd)
         (return :eof))
       (when (handler-case (listen output) (error () nil))
         (return :ready))
       (let ((ready (handler-case
-                       (sb-sys:wait-until-fd-usable fd :input 0.05)
+                       (ailh-platform:wait-until-file-descriptor-usable fd :input 0.05)
                      (error () nil))))
         (when ready
           (return :ready))))))
@@ -318,7 +306,7 @@ temporary file."
 
 (defun %decode-utf8 (octets protocol-condition)
   (handler-case
-      (sb-ext:octets-to-string octets :external-format :utf-8)
+      (ailh-platform:utf8-octets-to-string octets)
     (error (condition)
       (error protocol-condition
              :reason (format nil "External message is not valid UTF-8: ~A" condition)))))
@@ -410,7 +398,7 @@ Return NIL at clean EOF; signal conditions for timeout/cancel or oversized data.
              :reason (format nil "Could not write to external process: ~A" condition)))))
 
 (defun %string-to-octets (text)
-  (sb-ext:string-to-octets text :external-format :utf-8))
+  (ailh-platform:utf8-string-to-octets text))
 
 (defun transport-write-line (process text &key deadline cancellation-token
                                           (cancellation-predicate #'transport-cancellation-requested-p)

@@ -83,3 +83,96 @@
     (is (not (member "ailh-tools" llm-deps :test #'string=)))
     (is (member "ailh-agent" control-deps :test #'string=))
     (is (member "ailh-control" cli-deps :test #'string=))))
+
+(test native-socket-adapter-compatibility
+  (let ((adapter (ailh-transport:make-native-socket-adapter)))
+    (is (keywordp (ailh-transport:socket-adapter-implementation-name adapter)))
+    #+sbcl
+    (is (eq :sb-bsd-sockets
+            (ailh-transport:socket-adapter-implementation-name adapter)))
+    (ailh-transport:with-socket-adapter (adapter)
+      (let* ((listener (ailh-transport:open-tcp-listener "127.0.0.1" 0))
+             (port (ailh-transport:tcp-listener-port listener))
+             (client nil)
+             (accepted nil)
+             (client-stream nil)
+             (server-stream nil))
+        (unwind-protect
+             (progn
+               (is (and (integerp port) (plusp port)))
+               (setf client (ailh-transport:open-tcp-connection "127.0.0.1" port))
+               (is (typep client 'ailh-transport:tcp-connection))
+               (is (ailh-transport:tcp-listener-readable-p listener 1))
+               (setf accepted (ailh-transport:tcp-listener-accept listener))
+               (is (typep accepted 'ailh-transport:tcp-connection))
+               (setf client-stream (ailh-transport:tcp-connection-stream
+                                    client :buffering :none)
+                     server-stream (ailh-transport:tcp-connection-stream
+                                    accepted :buffering :none))
+               (write-line "ping" client-stream)
+               (finish-output client-stream)
+               (is (string= "ping" (read-line server-stream)))
+               (write-line "pong" server-stream)
+               (finish-output server-stream)
+               (is (string= "pong" (read-line client-stream))))
+          (when client-stream (ignore-errors (close client-stream)))
+          (when server-stream (ignore-errors (close server-stream)))
+          (when accepted (ignore-errors (ailh-transport:close-tcp-connection accepted)))
+          (when client (ignore-errors (ailh-transport:close-tcp-connection client)))
+          (ignore-errors (ailh-transport:close-tcp-listener listener)))))))
+
+(test fake-socket-adapter-records-operations-and-injected-streams
+  (let* ((adapter (ailh-transport:make-fake-socket-adapter :listener-port 4321))
+         (prepared-connection
+           (ailh-transport:make-fake-tcp-connection
+            :adapter adapter
+            :stream (make-two-way-stream
+                     (make-string-input-stream (format nil "pong~%"))
+                     (make-string-output-stream))))
+         (listener nil)
+         (accepted nil)
+         (connected nil)
+         (stream nil))
+    (setf (ailh-transport:fake-socket-adapter-override
+           adapter :listener-readable-p)
+          (lambda (listener timeout)
+            (and listener (plusp timeout))))
+    (setf (ailh-transport:fake-socket-adapter-override
+           adapter :listener-accept)
+          (lambda (listener)
+            (declare (ignore listener))
+            prepared-connection))
+    (ailh-transport:with-socket-adapter (adapter)
+      (is (eq :fake (ailh-transport:socket-adapter-implementation-name adapter)))
+      (setf listener (ailh-transport:open-tcp-listener "127.0.0.1" 0))
+      (is (typep listener 'ailh-transport:tcp-listener))
+      (is (= 4321 (ailh-transport:tcp-listener-port listener)))
+      (is (ailh-transport:tcp-listener-readable-p listener 0.25))
+      (setf accepted (ailh-transport:tcp-listener-accept listener))
+      (is (eq prepared-connection accepted))
+      (setf stream (ailh-transport:tcp-connection-stream
+                    accepted :buffering :full))
+      (is (string= "pong" (read-line stream)))
+      (setf connected (ailh-transport:open-tcp-connection "localhost" 5000))
+      (is (typep connected 'ailh-transport:fake-tcp-connection))
+      (is (null (ailh-transport:close-tcp-connection accepted)))
+      (is (null (ailh-transport:close-tcp-connection connected)))
+      (is (null (ailh-transport:close-tcp-listener listener))))
+    (let ((calls (ailh-transport:fake-socket-adapter-calls adapter)))
+      (is (equal '("127.0.0.1" 0 16)
+                 (cdr (assoc :open-listener calls))))
+      (is (equal '("localhost" 5000)
+                 (cdr (assoc :open-connection calls))))
+      (is (find :listener-port calls :key #'car))
+      (is (find :listener-readable-p calls :key #'car))
+      (is (find :listener-accept calls :key #'car))
+      (is (find :connection-stream calls :key #'car))
+      (is (find :listener-close calls :key #'car))
+      (is (= 2 (count :connection-close calls :key #'car))))
+    (ailh-transport:fake-socket-adapter-clear-calls adapter)
+    (is (null (ailh-transport:fake-socket-adapter-calls adapter)))
+    (setf (ailh-transport:fake-socket-adapter-override
+           adapter :listener-accept)
+          nil)
+    (is (null (ailh-transport:fake-socket-adapter-override
+               adapter :listener-accept)))))

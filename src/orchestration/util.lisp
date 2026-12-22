@@ -122,9 +122,7 @@
     ((and (symbolp value) value) t)
     ((stringp value) t)
     ((realp value) (and (not (complexp value))
-                        (or (not (floatp value))
-                            (not (or (sb-ext:float-nan-p value)
-                                     (sb-ext:float-infinity-p value))))))
+                        (ailh-platform:finite-real-number-p value)))
     ((consp value)
      (let ((slow value) (fast value))
        (loop

@@ -85,7 +85,31 @@ Core dependencies.Security, file, process, network, and configuration related co
   untrusted;
 - Tool calls should go through a unified guarded pipeline without bypassing permissions, approvals, sandboxes, audits and
   output boundary;
-- External implementations such as `run_code` cannot execute arbitrary model generation code directly in the main Lisp image.## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
+- External implementations such as `run_code` cannot execute arbitrary model generation code directly in the main Lisp image.
+
+### 4.1 Host platform and transport adapters
+
+SBCL-specific APIs are confined to two adapter implementation files:
+
+- `src/kernel/platform/native-runtime.lisp` wraps `sb-ext`, `sb-sys`,
+  `sb-posix`, `sb-thread`, and `sb-unix` behind the `runtime-adapter` protocol
+  and public `ailh-platform` facade (`with-runtime-adapter`, `run-host-program`,
+  `host-process-*`, UTF-8 conversion, finite-number checks, environment/command-
+  line/path helpers, timeouts, interrupts, and image save).
+- `src/foundation/transport/native-socket.lisp` wraps `sb-bsd-sockets` behind
+  the `socket-adapter` protocol and public `ailh-transport` TCP facade
+  (`with-socket-adapter`, `open-tcp-listener`, `open-tcp-connection`, listener/
+  connection operations).
+
+Other modules must call the public facade or generic protocol instead of
+referencing SBCL packages or `#+sbcl`/`#-sbcl` directly. `fake-runtime-adapter`
+and `fake-socket-adapter` record operations and accept per-operation overrides
+for deterministic tests; `t/platform-tests.lisp` and `t/transport-tests.lisp`
+cover both native compatibility and mock behavior, and
+`t/architecture-tests.lisp` enforces the source boundary. Test fixtures and
+native compatibility tests may use implementation-specific helpers directly.
+
+## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
 | Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |
 | Config, event registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`) |

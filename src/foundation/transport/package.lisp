@@ -106,6 +106,42 @@
    #:json-rpc-client-read-response
    #:json-rpc-client-notifications
    #:json-rpc-client-clear-notifications
+   ;; Socket adapter protocol and mock implementation
+   #:socket-adapter
+   #:native-socket-adapter
+   #:fake-socket-adapter
+   #:make-native-socket-adapter
+   #:make-fake-socket-adapter
+   #:*socket-adapter*
+   #:current-socket-adapter
+   #:call-with-socket-adapter
+   #:with-socket-adapter
+   #:socket-adapter-implementation-name
+   #:socket-adapter-open-listener
+   #:socket-adapter-open-connection
+   #:socket-adapter-listener-port
+   #:socket-adapter-listener-readable-p
+   #:socket-adapter-listener-accept
+   #:socket-adapter-listener-close
+   #:socket-adapter-connection-stream
+   #:socket-adapter-connection-close
+   #:tcp-listener
+   #:tcp-connection
+   #:fake-tcp-listener
+   #:fake-tcp-connection
+   #:make-fake-tcp-listener
+   #:make-fake-tcp-connection
+   #:fake-socket-adapter-calls
+   #:fake-socket-adapter-clear-calls
+   #:fake-socket-adapter-override
+   #:open-tcp-listener
+   #:open-tcp-connection
+   #:tcp-listener-port
+   #:tcp-listener-readable-p
+   #:tcp-listener-accept
+   #:close-tcp-listener
+   #:tcp-connection-stream
+   #:close-tcp-connection
    ;; Process runner and framing
    #:transport-cancellation-requested-p
    #:transport-process

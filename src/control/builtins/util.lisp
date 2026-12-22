@@ -374,7 +374,6 @@ Returns (values text truncated-p)."
           (otherwise :other)))
     (error () :other)))
 
-#+sbcl
 (defun %directory-entries (directory)
   (handler-case
       (let ((entries '()))
@@ -390,19 +389,6 @@ Returns (values text truncated-p)."
                         :path (uiop:ensure-directory-pathname path)
                         :kind :dir)
                   entries)))
-        (sort entries #'string< :key (lambda (entry) (getf entry :name))))
-    (error () nil)))
-
-#-sbcl
-(defun %directory-entries (directory)
-  (handler-case
-      (let ((entries '()))
-        (dolist (path (uiop:directory-files directory))
-          (push (list :name (file-namestring path) :path path :kind :regular) entries))
-        (dolist (path (uiop:subdirectories directory))
-          (push (list :name (car (last (pathname-directory path)))
-                      :path path :kind :dir)
-                entries))
         (sort entries #'string< :key (lambda (entry) (getf entry :name))))
     (error () nil)))
 

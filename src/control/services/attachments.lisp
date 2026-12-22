@@ -62,8 +62,7 @@
             (setf (aref vector index) byte)
             (incf index))
           (handler-case
-              #+sbcl (sb-ext:octets-to-string vector :external-format :utf-8)
-              #-sbcl (uiop:read-file-string path :external-format :utf-8)
+              (ailh-platform:utf8-octets-to-string vector)
             (error ()
               (error 'invalid-cli-arguments
                      :reason (format nil "Attachment ~A is not valid UTF-8 text."

@@ -791,24 +791,8 @@ final run summary plist."
     nil))
 
 (defun call-with-cli-sigint-handler (function &key enabled cancel-state)
-  "Call FUNCTION with a cooperative SIGINT handler for CANCEL-STATE when ENABLED on SBCL."
-  #+sbcl
+  "Call FUNCTION with a cooperative SIGINT handler for CANCEL-STATE when ENABLED."
   (if enabled
-      (let ((installed nil))
-        (unwind-protect
-             (progn
-               (handler-case
-                   (progn
-                     (sb-sys:enable-interrupt sb-unix:sigint
-                                              (%cli-sigint-handler-for cancel-state))
-                     (setf installed t))
-                 (error () nil))
-               (funcall function))
-          (when installed
-            (ignore-errors
-              (sb-sys:enable-interrupt sb-unix:sigint :default)))))
-      (funcall function))
-  #-sbcl
-  (progn
-    (declare (ignore enabled cancel-state))
-    (funcall function)))
+      (ailh-platform:call-with-interrupt-handler
+       :sigint (%cli-sigint-handler-for cancel-state) function)
+      (funcall function)))

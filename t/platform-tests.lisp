@@ -128,3 +128,209 @@
           (is (= 42 (scheduler-task-result task)))
           (scheduler-stop scheduler)
           (is (scheduler-stopped-p scheduler)))))))
+
+(test native-runtime-adapter-compatibility
+  (is (keywordp (ailh-platform:runtime-implementation-name)))
+  #+sbcl
+  (is (eq :sbcl (ailh-platform:runtime-implementation-name)))
+  #-sbcl
+  (is (eq :portable (ailh-platform:runtime-implementation-name)))
+  (is (eq (not (null (ailh-platform:runtime-threading-supported-p)))
+          (not (null (platform-threading-supported-p (default-native-platform))))))
+  #+sbcl
+  (is (ailh-platform:host-program-supported-p))
+  (let* ((text "héllo 世界")
+         (octets (ailh-platform:utf8-string-to-octets text)))
+    (is (= 13 (length octets)))
+    (is (= 13 (ailh-platform:utf8-octet-length text)))
+    (is (string= text (ailh-platform:utf8-octets-to-string octets))))
+  (is (ailh-platform:finite-real-number-p 42))
+  (is (ailh-platform:finite-real-number-p 1/2))
+  (is (ailh-platform:finite-real-number-p 1.5d0))
+  (is (not (ailh-platform:finite-real-number-p "1.5")))
+  (is (equal (ailh-platform:environment-variable "PATH")
+             (uiop:getenv "PATH")))
+  (is (listp (ailh-platform:command-line-arguments)))
+  (is (every #'stringp (ailh-platform:command-line-arguments)))
+  (let ((runtime (ailh-platform:runtime-executable-pathname))
+        (core (ailh-platform:runtime-core-pathname)))
+    (is (or (null runtime) (pathnamep runtime)))
+    (is (or (null core) (pathnamep core))))
+  (is (eq :ok (ailh-platform:call-with-runtime-timeout nil (lambda () :ok))))
+  (signals platform-timeout
+    (ailh-platform:call-with-runtime-timeout 0.05 (lambda () (sleep 0.5))))
+  (signals invalid-platform-argument
+    (ailh-platform:call-with-runtime-timeout 0 (lambda () :ok)))
+  (is (eq :ok (ailh-platform:call-with-interrupt-handler
+               :sigint (lambda (&rest arguments) (declare (ignore arguments)) nil)
+               (lambda () :ok))))
+  (let ((process (ailh-platform:run-host-program "/bin/sh" '("-c" "exit 0")
+                                                  :wait t :search nil)))
+    (unwind-protect
+         (progn
+           (is (integerp (ailh-platform:host-process-pid process)))
+           (is (eql 0 (ailh-platform:host-process-exit-code process)))
+           (is (not (ailh-platform:host-process-alive-p process))))
+      (ignore-errors (ailh-platform:host-process-close process))))
+  (let ((process (ailh-platform:run-host-program "/bin/cat" nil
+                                                  :wait nil :search nil
+                                                  :input :stream :output :stream
+                                                  :error :output)))
+    (unwind-protect
+         (let ((input (ailh-platform:host-process-input process))
+               (output (ailh-platform:host-process-output process)))
+           (write-line "hello" input)
+           (finish-output input)
+           (is (ailh-platform:host-process-alive-p process))
+           (let ((fd (ailh-platform:stream-file-descriptor output)))
+             (is (integerp fd))
+             (is (loop repeat 50
+                       when (ailh-platform:wait-until-file-descriptor-usable
+                             fd :input 0.05)
+                         return t)))
+           (is (string= "hello" (read-line output)))
+           (is (ailh-platform:platform-process-alive-p
+                (default-native-platform)
+                (ailh-platform:host-process-pid process)))
+           (ailh-platform:host-process-kill process :term)
+           (ailh-platform:host-process-wait process 0.5)
+           (is (not (ailh-platform:host-process-alive-p process))))
+      (ignore-errors (ailh-platform:host-process-close process))))
+  (let* ((root (merge-pathnames
+                (format nil "ailh-platform-adapter-~D-~D/"
+                        (get-universal-time) (random 1000000000))
+                (uiop:temporary-directory)))
+         (directory (merge-pathnames "private/" root))
+         (file (merge-pathnames "file.txt" directory)))
+    (unwind-protect
+         (progn
+           (ensure-directories-exist root)
+           (ailh-platform:platform-make-private-directory
+            (default-native-platform) directory)
+           (is (eq :directory
+                   (ailh-platform:platform-file-kind
+                    (default-native-platform) directory)))
+           (with-open-file (stream file
+                                   :direction :output
+                                   :if-exists :supersede
+                                   :if-does-not-exist :create)
+             (write-string "x" stream))
+           (ailh-platform:platform-set-private-file-mode
+            (default-native-platform) file)
+           (is (eq :regular
+                   (ailh-platform:platform-file-kind
+                    (default-native-platform) file)))
+           (ailh-platform:platform-sync-file (default-native-platform) file)
+           (ailh-platform:platform-sync-directory
+            (default-native-platform) directory)
+           (delete-file file)
+           (ailh-platform:platform-remove-directory
+            (default-native-platform) directory)
+           (is (null (ailh-platform:platform-file-kind
+                      (default-native-platform) directory))))
+      (when (probe-file root)
+        (ignore-errors
+          (uiop:delete-directory-tree
+           (uiop:ensure-directory-pathname root)
+           :validate t :if-does-not-exist :ignore))))))
+
+(test fake-runtime-adapter-records-operations-and-allows-overrides
+  (let* ((adapter (ailh-platform:make-fake-runtime-adapter
+                   :implementation-name :test
+                   :environment '(("AILH_MOCK" . "mock-value"))))
+         (platform (default-native-platform))
+         (token (make-string-output-stream))
+         (started nil))
+    (setf (ailh-platform:fake-runtime-adapter-override
+           adapter :call-with-timeout)
+          (lambda (timeout function)
+            (declare (ignore function))
+            (error 'platform-timeout :timeout-seconds timeout)))
+    (setf (ailh-platform:fake-runtime-adapter-override
+           adapter :kill-pid)
+          (lambda (pid signal)
+            (and (= pid 42) (eq signal :term))))
+    (setf (ailh-platform:fake-runtime-adapter-override
+           adapter :pid-alive-p)
+          (lambda (pid)
+            (= pid 42)))
+    (setf (ailh-platform:fake-runtime-adapter-override
+           adapter :run-program)
+          (lambda (program arguments options)
+            (setf started (list program arguments options))
+            :fake-program))
+    (setf (ailh-platform:fake-runtime-adapter-override
+           adapter :file-kind)
+          (lambda (path)
+            (if (search "regular" (namestring path)) :regular nil)))
+    (setf (ailh-platform:fake-runtime-adapter-override
+           adapter :finite-float-p)
+          (lambda (value)
+            (declare (ignore value))
+            nil))
+    (ailh-platform:with-runtime-adapter (adapter)
+      (is (eq :test (ailh-platform:runtime-implementation-name)))
+      (is (null (ailh-platform:host-program-supported-p)))
+      (is (string= "mock-value"
+                   (ailh-platform:environment-variable "AILH_MOCK")))
+      (is (null (ailh-platform:environment-variable "AILH_MISSING")))
+      (is (string= "ok"
+                   (ailh-platform:utf8-octets-to-string
+                    (ailh-platform:utf8-string-to-octets "ok"))))
+      (is (not (ailh-platform:finite-real-number-p 2.5d0)))
+      (is (ailh-platform:finite-real-number-p 2))
+      (signals platform-timeout
+        (ailh-platform:call-with-runtime-timeout 0.25 (lambda () :unreachable)))
+      (is (eq :fake-program
+              (ailh-platform:run-host-program "program" '("arg")
+                                              :wait nil :input :stream)))
+      (is (equal (list "program" '("arg")
+                       (list :wait nil :search nil :input :stream
+                             :output nil :error nil :directory nil
+                             :environment nil :pty nil :external-format nil))
+                 started))
+      (is (ailh-platform:platform-process-alive-p platform 42))
+      (is (ailh-platform:platform-process-kill platform 42 :term))
+      (is (null (ailh-platform:platform-process-kill platform 41 :term)))
+      (is (eq :regular
+              (ailh-platform:platform-file-kind platform "/tmp/regular-file")))
+      (is (eq :synced
+              (progn
+                (ailh-platform:platform-sync-file platform "/tmp/any")
+                :synced)))
+      (let ((lock (make-lock :name "mock-lock" :platform platform)))
+        (is (eq :locked (with-lock (lock) :locked))))
+      (is (eq :ok
+              (ailh-platform:call-with-interrupt-handler
+               :sigint (lambda (&rest arguments) (declare (ignore arguments)) nil)
+               (lambda () :ok))))
+      (is (null (ailh-platform:host-process-input :fake-handle)))
+      (is (null (ailh-platform:host-process-output :fake-handle)))
+      (is (null (ailh-platform:host-process-pty :fake-handle)))
+      (is (null (ailh-platform:host-process-wait :fake-handle 0.1)))
+      (is (null (ailh-platform:stream-file-descriptor token)))
+      (is (null (ailh-platform:wait-until-file-descriptor-usable 7 :input 0.1)))
+      (is (null (ailh-platform:save-runtime-image "/tmp/fake-image"
+                                                  :executable t))))
+    (let ((calls (ailh-platform:fake-runtime-adapter-calls adapter)))
+      (is (every (lambda (entry)
+                   (and (consp entry) (keywordp (car entry))))
+                 calls))
+      (is (find :call-with-timeout calls :key #'car))
+      (is (find :kill-pid calls :key #'car))
+      (is (find :pid-alive-p calls :key #'car))
+      (is (find :run-program calls :key #'car))
+      (is (find :file-kind calls :key #'car))
+      (is (find :string-to-octets calls :key #'car))
+      (is (find :octets-to-string calls :key #'car))
+      (is (find :finite-float-p calls :key #'car))
+      (is (find :save-image calls :key #'car))
+      (is (find :make-mutex calls :key #'car))
+      (is (find :call-with-mutex calls :key #'car))
+      (is (find :sync-file calls :key #'car))
+      (is (find :call-with-interrupt-handler calls :key #'car))
+      (is (find :wait-until-fd-usable calls :key #'car)))
+    (ailh-platform:fake-runtime-adapter-clear-calls adapter)
+    (is (null (ailh-platform:fake-runtime-adapter-calls adapter)))
+    (setf (ailh-platform:fake-runtime-adapter-override adapter :file-kind) nil)
+    (is (null (ailh-platform:fake-runtime-adapter-override adapter :file-kind)))))

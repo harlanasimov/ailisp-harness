@@ -3,9 +3,10 @@
 ;;; Persistent terminal / PTY sessions
 
 (defun terminal-pty-supported-p ()
-  "Return true when the current SBCL host supports PTY child processes."
-  #+(and sbcl (not win32)) t
-  #-(and sbcl (not win32)) nil)
+  "Return true when the current host adapter supports PTY child processes."
+  (and (ailh-platform:host-program-supported-p)
+       #-win32 t
+       #+win32 nil))
 
 (defun %make-lock (name)
   (make-lock :name name))
@@ -60,12 +61,9 @@
 
 (defun %terminal-session-alive-p (session)
   (let ((process (%terminal-session-process session)))
-    #+sbcl
-    (and process (not (%terminal-session-closed-p session))
-         (sb-ext:process-alive-p process))
-    #-sbcl
-    (declare (ignore process))
-    #-sbcl nil))
+    (and process
+         (not (%terminal-session-closed-p session))
+         (ailh-platform:host-process-alive-p process))))
 
 (defun %terminal-session-summary (session)
   (let ((alive (%terminal-session-alive-p session)))
@@ -131,14 +129,10 @@
              :name (format nil "terminal-~A" (terminal-session-id session)))))))
 
 (defun %terminal-close-process (session)
-  #+sbcl
   (let ((process (%terminal-session-process session)))
     (when process
       (ignore-errors (terminate-tool-process process))
-      (ignore-errors (sb-ext:process-close process))))
-  #-sbcl
-  (declare (ignore session))
-  #-sbcl nil)
+      (ignore-errors (ailh-platform:host-process-close process)))))
 
 (defun %terminal-session-close (session)
   (unless (%terminal-session-closed-p session)
@@ -155,11 +149,10 @@
     (let ((reader (%terminal-session-reader session)))
       (when reader
         (ignore-errors (join-thread reader :timeout 0.5))))
-    #+sbcl
     (let ((process (%terminal-session-process session)))
       (when process
         (ignore-errors (setf (%terminal-session-exit-code session)
-                             (sb-ext:process-exit-code process))))))
+                             (ailh-platform:host-process-exit-code process))))))
   session)
 
 (defclass terminal-manager ()
@@ -220,8 +213,10 @@
         (if (terminal-pty-supported-p) :pty :pipe)
         mode)))
 
-#+sbcl
 (defun %terminal-spawn-process (execution-context manager mode directory)
+  (unless (ailh-platform:host-program-supported-p)
+    (error 'terminal-unavailable
+           :reason "Persistent terminal sessions require a POSIX host program adapter."))
   (let ((shell (terminal-manager-shell manager)))
     (unless shell
       (error 'terminal-unavailable :reason "No shell executable is available for terminals."))
@@ -233,32 +228,29 @@
            (environment (getf prepared :environment)))
       (handler-case
           (if (eq mode :pty)
-              (let ((process (sb-ext:run-program program arguments
-                                                 :wait nil :search nil :pty t
-                                                 :directory (namestring directory)
-                                                 :env environment
-                                                 :external-format :utf-8)))
-                (values process (sb-ext:process-pty process)
-                              (sb-ext:process-pty process)))
-              (let ((process (sb-ext:run-program program arguments
-                                                 :wait nil :search nil
-                                                 :input :stream :output :stream
-                                                 :error :output
-                                                 :directory (namestring directory)
-                                                 :env environment
-                                                 :external-format :utf-8)))
+              (let ((process (ailh-platform:run-host-program
+                              program arguments
+                              :wait nil :search nil :pty t
+                              :directory (namestring directory)
+                              :environment environment
+                              :external-format :utf-8)))
                 (values process
-                        (sb-ext:process-input process)
-                        (sb-ext:process-output process))))
+                        (ailh-platform:host-process-pty process)
+                        (ailh-platform:host-process-pty process)))
+              (let ((process (ailh-platform:run-host-program
+                              program arguments
+                              :wait nil :search nil
+                              :input :stream :output :stream
+                              :error :output
+                              :directory (namestring directory)
+                              :environment environment
+                              :external-format :utf-8)))
+                (values process
+                        (ailh-platform:host-process-input process)
+                        (ailh-platform:host-process-output process))))
         (error (condition)
           (error 'terminal-error
                  :reason (format nil "Could not start terminal shell: ~A" condition)))))))
-
-#-sbcl
-(defun %terminal-spawn-process (execution-context manager mode directory)
-  (declare (ignore execution-context manager mode directory))
-  (error 'terminal-unavailable
-         :reason "Persistent terminal sessions require SBCL on a POSIX host."))
 
 (defun %terminal-manager-open-body (manager execution-context
                                      &key working-directory mode)

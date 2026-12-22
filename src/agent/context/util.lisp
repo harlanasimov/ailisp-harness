@@ -35,22 +35,13 @@
   (format nil "~16,'0X" (%fnv1a-64 (%canonical-sexp-string form))))
 
 (defun %utf8-octet-length (string)
-  #+sbcl
-  (length (sb-ext:string-to-octets string :external-format :utf-8))
-  #-sbcl
-  (length string))
+  (ailh-platform:utf8-octet-length string))
 
 (defun %utf8-octets (string)
-  #+sbcl
-  (sb-ext:string-to-octets string :external-format :utf-8)
-  #-sbcl
-  (map '(vector (unsigned-byte 8)) #'char-code string))
+  (ailh-platform:utf8-string-to-octets string))
 
 (defun %octets-to-string (octets)
-  #+sbcl
-  (sb-ext:octets-to-string octets :external-format :utf-8)
-  #-sbcl
-  (map 'string #'code-char octets))
+  (ailh-platform:utf8-octets-to-string octets))
 
 (defun %truncate-utf8-string (string max-bytes)
   (let ((total 0)

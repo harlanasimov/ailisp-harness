@@ -2,6 +2,37 @@
 
 English | [中文概览](release-notes.zh.md)
 
+## Unreleased — Host adapter consolidation (RFC-0000 Phase 3)
+
+### Added
+
+- Added the CLOS `runtime-adapter` protocol, native SBCL adapter, and
+  recording `fake-runtime-adapter` in `ailh-platform`; added the
+  `socket-adapter` protocol, native `sb-bsd-sockets` adapter, and fake TCP
+  endpoint adapter in `ailh-transport`.
+- Added native compatibility tests and mock implementation tests in
+  `t/platform-tests.lisp` and `t/transport-tests.lisp`, plus an architecture
+  test that confines host extension packages and SBCL feature conditionals to
+  the two adapter implementation files.
+
+### Changed
+
+- Centralized `sb-ext`, `sb-sys`, `sb-posix`, `sb-thread`, and `sb-unix` in
+  `src/kernel/platform/native-runtime.lisp`; native platform methods,
+  JSON/integration utilities, transport process/HTTP handling, tool process and
+  terminal boundaries, CLI interrupt handling, and build scripts now call the
+  portable `ailh-platform` facade.
+- Centralized `sb-bsd-sockets` in
+  `src/foundation/transport/native-socket.lisp`; control socket server/client
+  now use the portable `ailh-transport` TCP facade.
+
+### Verification
+
+- `./scripts/check.sh` passes with zero compiler warnings, 9866 FiveAM checks
+  (9864 pass, 2 opt-in live-provider skips), 6 Emacs ERT tests, coverage gate
+  (66.5%), documentation consistency checks, and release manifest/executable
+  smoke checks.
+
 ## Unreleased — Naming unification (RFC-0000 Phase 2)
 
 ### Changed

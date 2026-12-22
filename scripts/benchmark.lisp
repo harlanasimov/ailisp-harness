@@ -15,7 +15,7 @@
 (defun argv-integers ()
   (handler-case
       (let ((values '()))
-        (dolist (arg sb-ext:*posix-argv*)
+        (dolist (arg (uiop:command-line-arguments))
           (when (every #'digit-char-p arg)
             (push (parse-integer arg) values)))
         (nreverse values))

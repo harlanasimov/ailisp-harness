@@ -338,7 +338,7 @@ fenced code blocks, cross-language link targets, and valid relative links.~%"))
      0)
     (t 1)))
 
-(let ((arguments (rest sb-ext:*posix-argv*)))
+(let ((arguments (uiop:command-line-arguments)))
   (handler-case
       (let ((exit-code (main arguments)))
         (finish-output)

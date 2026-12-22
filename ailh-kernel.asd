@@ -9,7 +9,7 @@
    (:module "platform"
     :pathname "platform"
     :serial t
-    :components ((:file "package") (:file "conditions") (:file "protocol") (:file "clock") (:file "native") (:file "fake") (:file "scheduler") (:file "cancellation") (:file "platform")))
+    :components ((:file "package") (:file "conditions") (:file "runtime-adapter") (:file "native-runtime") (:file "fake-runtime") (:file "protocol") (:file "clock") (:file "native") (:file "fake") (:file "scheduler") (:file "cancellation") (:file "platform")))
    (:file "package")
    (:file "version")
    (:file "protocol")

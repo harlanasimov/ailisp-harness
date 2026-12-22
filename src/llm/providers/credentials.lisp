@@ -100,10 +100,7 @@ write secrets to logs or diagnostics."))
         (setf result (redact-secret result secret))))))
 
 (defun %default-getenv (name)
-  #+sbcl
-  (sb-ext:posix-getenv name)
-  #-sbcl
-  (uiop:getenv name))
+  (ailh-platform:environment-variable name))
 
 (defclass environment-credential-provider (credential-provider)
   ((getenv-function :initarg :getenv-function

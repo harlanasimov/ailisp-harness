@@ -738,8 +738,8 @@ M25.3 在现有工具管道上添加了高级执行服务：
 
 | System | 路径 | 职责 |
 | --- | --- | --- |
-| `ailh-kernel` | `src/kernel/` | 可注入 platform 原语（`src/kernel/platform/`）与核心插件内核：生命周期、effects/scopes、services、typed events、layered config、事务、introspection、loader |
-| `ailh-foundation` | `src/foundation/` | 配置（`config/`）、事件注册表（`event-registry/`）、JSON（`json/`）、IR（`ir/`）、transport（`transport/`）与遥测（`telemetry/`） |
+| `ailh-kernel` | `src/kernel/` | 可注入 platform 原语与主机运行时适配器（`src/kernel/platform/`）及核心插件内核：生命周期、effects/scopes、services、typed events、layered config、事务、introspection、loader |
+| `ailh-foundation` | `src/foundation/` | 配置（`config/`）、事件注册表（`event-registry/`）、JSON（`json/`）、IR（`ir/`）、transport 与 socket 适配器（`transport/`）与遥测（`telemetry/`） |
 | `ailh-llm` | `src/llm/` | 提供方无关的模型网关、内容块、流式、路由、重试和具体 provider（`providers/`） |
 | `ailh-execution` | `src/execution/` | 安全管理器与能力（`security/`）、执行后端协议、profile、用量账本、隔离/配额计划、容器/远程边界（`execution-core/`） |
 | `ailh-tools` | `src/tools/` | 工具契约、权限、审批、sandbox 策略/后端、受保护执行管线，以及执行适配器（`execution-adapters/`） |
@@ -783,26 +783,35 @@ M25.3 在现有工具管道上添加了高级执行服务：
 19. `introspection.lisp` — 插件信息、内核快照、描述函数。
 20. `loader.lisp` — 描述符、目录、发现和 ASDF 加载。
 
-`ailh-platform`内的加载顺序是串行的：
+`ailh-platform` 内的加载顺序是串行的：
 
-1. `package.lisp` — 导出平台条件，时钟/截止日期/锁定/原子/
-   取消/线程/调度程序/进程 API。
-2. `conditions.lisp` — `platform-error`、超时、取消、不可用、以及
+1. `package.lisp` — 导出平台条件、时钟/截止日期/锁/原子/
+   取消/线程/调度/进程 API、运行时适配器协议与主机辅助接口。
+2. `conditions.lisp` — `platform-error`、超时、取消、不可用与
    无效参数条件。
-3. `protocol.lisp` — `platform`、`clock`、原始类和泛型
-   操作协议。
-4. `clock.lisp` — `deadline`、截止日期计算、便利时钟/
-   睡眠/超时入口点。
-5. `native.lisp` — 原生 SBCL 时钟、超时、互斥/原子、工作线程、
-   POSIX 进程kill/alive 和文件同步/目录/元数据操作。
-6. `fake.lisp` — 确定性的假时钟/平台，记录的睡眠者，
-   同步假工人，假锁/原子/文件委托操作。
-7. `scheduler.lisp` — `scheduler-task`，原生worker调度器和手册
-   具有等待/停止语义的 FIFO 调度器装置。
-8. `cancellation.lisp` — 由平台支持的线程安全`cancellation-token`
-   原子/锁原语。
-9. `platform.lisp` — 默认原生平台绑定，动态`*current-platform*`，
-   `with-platform`，锁/原子/调度程序/线程便利包装器。
+3. `runtime-adapter.lisp` — `runtime-adapter` 协议、动态
+   `*runtime-adapter*`、`with-runtime-adapter` 与主机辅助函数
+   （UTF-8 转换、有限数检查、环境变量/命令行/路径辅助、进程与文件
+   描述符辅助、中断处理器与镜像保存）。
+4. `native-runtime.lisp` — 原生 SBCL 适配器；平台源码中唯一允许引用
+   `sb-ext`、`sb-sys`、`sb-posix`、`sb-thread`、`sb-unix` 的文件，
+   实现超时、互斥锁/线程、进程启动与控制、POSIX 信号、文件同步/
+   目录/元数据、流描述符、中断处理器与镜像保存。
+5. `fake-runtime.lisp` — 记录操作并支持按操作覆盖的 mock 运行时适配器，
+   用于确定性测试。
+6. `protocol.lisp` — `platform`、`clock`、原语类与通用操作协议。
+7. `clock.lisp` — `deadline`、截止时间计算与时钟/睡眠/超时便捷入口。
+8. `native.lisp` — 原生平台实现，将主机操作委托给当前运行时适配器：
+   时钟、超时、互斥/原子、工作线程、进程 kill/alive、文件同步/目录/
+   元数据操作。
+9. `fake.lisp` — 确定性 fake 时钟/平台、记录的睡眠、同步 fake 工作线程、
+   fake 锁/原子/文件委托操作。
+10. `scheduler.lisp` — `scheduler-task`、原生工作线程调度器与具有等待/
+    停止语义的手动 FIFO 调度器 fixture。
+11. `cancellation.lisp` — 由平台原子/锁原语支持的线程安全
+    `cancellation-token`。
+12. `platform.lisp` — 默认原生平台绑定、动态 `*current-platform*`、
+    `with-platform`、锁/原子/调度/线程便捷包装。
 
 `ailh-event-registry`内的加载顺序是串行的：
 
@@ -835,20 +844,26 @@ M25.3 在现有工具管道上添加了高级执行服务：
 4. `conversion.lisp` — 键/值转换助手和有界 JSON 模式
    子集验证/cl 值标准化。
 
-`ailh-transport`内的加载顺序是串行的：
+`ailh-transport` 内的加载顺序是串行的：
 
 1. `package.lisp` — 导出共享传输条件、JSON-RPC 编解码器、
-   流程/框架助手和 HTTP 传输 API。
-2. `conditions.lisp` — `transport-error` 层次结构、JSON-RPC 条件以及
+   进程/分帧辅助、TCP socket 适配器协议与 HTTP 传输 API。
+2. `conditions.lisp` — `transport-error` 层次结构、JSON-RPC 条件与
    HTTP 传输/配置条件。
-3. `json-rpc.lisp` — 有线数据转换，JSON-RPC 2.0 消息编解码器，线路
-   框架助手和最小客户端。
-4. `process.lisp` — `transport-process`，绝对程序启动，
-   取消/超时感知边界线和内容长度框架，以及
-   进程树终止。
-5. `http.lisp` — `http-request`/`http-response`/`http-transport`，
-   验证、curl 配置转义、缓冲和流式curl 传输
-   超时/取消清理。
+3. `socket-adapter.lisp` — `socket-adapter` 协议、`tcp-listener`/
+   `tcp-connection` 包装、动态 `*socket-adapter*`、`with-socket-adapter`
+   与回环 TCP listener/connection 门面。
+4. `native-socket.lisp` — 原生 SBCL 适配器；源码中唯一允许引用
+   `sb-bsd-sockets` 的文件，提供回环绑定/监听/接受/连接、socket 流、
+   通过平台适配器的就绪轮询以及关闭操作。
+5. `fake-socket.lisp` — 记录操作、支持注入内存流并按操作覆盖的 mock
+   socket 适配器与 fake TCP 端点。
+6. `json-rpc.lisp` — wire 数据转换、JSON-RPC 2.0 消息编解码器、行分帧
+   辅助与最小客户端。
+7. `process.lisp` — `transport-process`、绝对程序启动、取消/超时感知
+   有界行与 Content-Length 分帧、进程树终止。
+8. `http.lisp` — `http-request`/`http-response`/`http-transport`、
+   验证、curl 配置转义、缓冲与流式 curl 传输及超时/取消清理。
 
 `ailh-ir`内的加载顺序是串行的：
 
@@ -1151,13 +1166,13 @@ Emacs Lisp 接口位于 ASDF 外部的 `emacs/ailisp-harness.el` 中
 
 |套餐 |目的|
 | --- | --- |
-| `ailh-platform` |可注入时钟、截止日期、睡眠者、锁、原子、取消令牌、工作人员/调度程序、进程/文件系统操作、本机和确定性假实现 |
+| `ailh-platform` |可注入时钟、截止时间、睡眠、锁、原子、取消令牌、工作线程/调度器、进程/文件系统操作、主机运行时适配器协议、原生 SBCL 适配器与记录型 mock 适配器 |
 | `ailh-kernel` |内核、上下文、插件协议、配置、事件、诊断、效果、范围、服务、类型化事件、分层配置、事务、内省、加载器、条件 |
 | `ailh-event-registry` |事件描述符、元数据/版本控制、有效负载编解码器/upcasters 和注册的消费者处理程序调度 |
 | `ailh-config` |声明性配置模式注册表、域/字段元数据、边界/类型/枚举/默认值/规范化器、验证/有效转储
 | `ailh-json` |共享 JSON 对象/数组模型、解析器/编码器、键/值转换和有界 JSON 模式子集验证 |
 | `ailh-ir` |共享工具调用、工具参数和工具定义模型/工具 IR 和基本验证条件 |
-| `ailh-transport` |共享 JSON-RPC 2.0 编解码器/客户端、行/内容长度分帧、进程运行程序/进程树清理、HTTP 传输/curl 回退和传输条件 |
+| `ailh-transport` |共享 JSON-RPC 2.0 编解码器/客户端、行/Content-Length 分帧、进程运行与进程树清理、TCP socket 适配器/门面、HTTP 传输/curl 回退与传输条件 |
 | `ailh-tools` |工具验证、范围感知注册表、权限、批准挂钩、执行管道、沙箱策略/后端、文件系统/进程边界；重新导出共享 IR 符号 |
 | `ailh-llm` | LLM 模型/内容块、v2 流事件/汇编器/累加器/适配器、范围感知提供程序协议/注册表、重试/错误、伪造/记录/重播提供程序 |
 | `ailh-llm-providers` |具体的 DeepSeek/OpenAI 兼容 HTTP/SSE 适配器、提供商配置/工厂、功能、诊断；重新导出共享 JSON/传输兼容性符号 |
@@ -1703,7 +1718,7 @@ LLM 条件源自`llm-error`，它源自内核的
 `retry-policy` (`make-retry-policy`) 定义`max-attempts`、`base-delay`、
 `max-delay`和`multiplier`。 `retry-policy-delay` 计算上限指数
 每次失败尝试的退避。 `call-with-retry` 每次尝试运行一个操作
-超时（SBCL `sb-ext:with-timeout` 使用代码映射到 `provider-timeout-error`
+超时（平台超时适配器映射到 `provider-timeout-error`
 `:timeout`)，仅重试可重试错误最多`max-attempts`，荣誉
 速率限制 `retry-after`，使用调用者提供的 `sleep-function` 和地图
 非提供商错误进入`provider-unexpected-error`。
@@ -2053,7 +2068,7 @@ curl 可执行文件（默认`/usr/bin/curl`）作为独立的子进程：
    影响审计事实或批准决定。
 9. 使用协作取消检查包装处理程序执行，有效
    超时（执行器、定义和执行上下文超时`min`，
-   使用`sb-ext:with-timeout`强制执行），重试（`max-attempts`加上
+   通过平台超时适配器强制执行），重试（`max-attempts` 加
    `retry-p`），以及未知结果语义。安全条件
    （`tool-approval-denied`、`tool-permission-denied`、`tool-guard-denied`、
    `sandbox-denied`、`sandbox-unavailable`、`tool-outcome-unknown`）是
@@ -2170,13 +2185,11 @@ environment timeout)`：
   工作目录要在策略下可读，需要一个可用的
   后端（否则发出 `sandbox-unavailable` 失败关闭信号），并包装
   通过`sandbox-backend-wrap-command`进行命令；
-- 强制有效超时（`timeout`参数或执行上下文超时）
-  以及合作取消。在 SBCL 上，孩子被推出
-  `sb-ext:run-program :wait nil`，通过私有临时捕获输出
-  文件、取消/超时会杀死后代和子进程树
-  （通过 `sb-posix:kill` TERM 尽最大努力`/bin/ps`发现，然后杀死），以及
-  临时文件被清理。非 SBCL 构建使用 UIOP 回退，无需
-  取消/超时流程包装器；
+- 强制有效超时（`timeout` 参数或执行上下文超时）以及协作取消。子进程通过
+  `run-host-program` 启动（原生适配器使用 `sb-ext:run-program :wait nil`），
+  通过私有临时文件捕获输出，取消/超时会杀死后代和子进程树（通过
+  `platform-process-kill` 与 `/bin/ps` 发现尽力发送 TERM 然后 KILL），并清理
+  临时文件。不支持程序启动的适配器回退到 UIOP 路径，无需取消/超时进程包装；
 - 返回 `tool-process-result` 以及退出代码、stdout 和 stderr；发射
   失败或格式错误的进程请求信号`tool-process-error`。
   非零退出代码在结果中返回而不是引发。
@@ -4998,9 +5011,9 @@ M18 将 `observability-error` 与 `invalid-otlp-config` 相加，
   拒绝/不受信任/JSON 文本回退，并拒绝没有数据的视频/音频。
   如果没有提供者，DeepSeek 推理块不会重播回 API
   签名，并且没有提供商流增量多模式增量。
-- 工具处理程序超时强制执行是 SBCL 特定的
-  (`sb-ext:with-timeout`);进程超时/取消和进程树清理
-  使用 SBCL 子进程 API。流媒体是合作的：取消检查在
+- 工具处理程序超时通过平台超时适配器强制执行（原生 SBCL 适配器中使用
+  `sb-ext:with-timeout`）；进程超时/取消和进程树清理使用主机进程适配器门面。
+  流式处理是协作的：取消检查在
   块边界或通过显式 `llm-stream-cancel`；阻止提供商
   忽略取消不能被抢占。流重试重新启动整个
   模型步骤而不是中途恢复；退避没有抖动。

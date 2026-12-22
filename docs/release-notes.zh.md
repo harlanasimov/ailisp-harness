@@ -11,6 +11,25 @@
 - 验证门禁与基线；
 - 安全、凭据和部署限制。
 
+## 未发布 — 主机适配层收口（RFC-0000 阶段 3）
+
+- 在 `ailh-platform` 中新增 CLOS `runtime-adapter` 协议、原生 SBCL 适配器与
+  记录型 `fake-runtime-adapter`；在 `ailh-transport` 中新增 `socket-adapter`
+  协议、`sb-bsd-sockets` 原生适配器与 fake TCP 端点适配器。
+- 在 `t/platform-tests.lisp` 与 `t/transport-tests.lisp` 中增加原生兼容性
+  测试和 mock 实现测试；新增架构测试，将主机扩展包与 SBCL feature 条件限制在
+  两个适配器实现文件中。
+- 将 `sb-ext`、`sb-sys`、`sb-posix`、`sb-thread`、`sb-unix` 收敛到
+  `src/kernel/platform/native-runtime.lisp`；原生平台方法、JSON/集成工具、
+  传输进程与 HTTP 处理、工具进程与终端边界、CLI 中断处理和构建脚本统一调用
+  可移植的 `ailh-platform` 门面。
+- 将 `sb-bsd-sockets` 收敛到 `src/foundation/transport/native-socket.lisp`；
+  控制 socket 服务端/客户端改用 `ailh-transport` TCP 门面。
+
+验证：`./scripts/check.sh` 通过，零编译警告，9866 项 FiveAM 检查（9864 项通过，
+2 项可选 live provider 跳过），6 项 Emacs ERT 测试，覆盖率门禁 66.5%，文档一致性
+检查与发布 manifest/可执行文件 smoke 检查通过。
+
 ## 未发布 — 命名统一（RFC-0000 阶段 2）
 
 - 移除所有 CLOS 类和结构体名称中的尖括号，统一采用 lowercase kebab-case 单数名词；

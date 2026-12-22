@@ -220,10 +220,9 @@
                   :arguments (list "{script}")
                   :extension "sh")
             languages))
-    #+sbcl
-    (let ((runtime (%executable-file-p sb-ext:*runtime-pathname*))
+    (let ((runtime (%executable-file-p (ailh-platform:runtime-executable-pathname)))
           (core (ignore-errors
-                  (let* ((core sb-ext:*core-pathname*)
+                  (let* ((core (ailh-platform:runtime-core-pathname))
                          (probe (and core (probe-file core)))
                          (true (and probe (truename probe))))
                     (and true (pathname-name true) true)))))

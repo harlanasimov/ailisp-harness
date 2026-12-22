@@ -1,9 +1,5 @@
 (in-package #:ailh-control)
 
-#+sbcl
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (require :sb-bsd-sockets))
-
 ;;; Line-delimited local control transports
 
 (defun control-handle-line (host line)
@@ -50,7 +46,6 @@ Returns NIL at end of input. Blank lines are ignored."
   "Run the stdio local control transport for HOST."
   (control-serve-stream host :input input :output output))
 
-#+sbcl
 (defclass control-socket-server ()
   ((host :initarg :host :reader control-socket-server-host)
    (listener :initarg :listener :reader %control-socket-server-listener)
@@ -63,17 +58,15 @@ Returns NIL at end of input. Blank lines are ignored."
    (mutex :initarg :mutex :reader %control-socket-server-mutex))
   (:documentation "Loopback TCP socket server exposing the line-delimited control protocol."))
 
-#+sbcl
 (defun %control-socket-remove-connection (server connection)
   (with-lock ((%control-socket-server-mutex server))
     (setf (%control-socket-server-connections server)
           (remove connection (%control-socket-server-connections server)))))
 
-#+sbcl
 (defun %control-socket-serve-connection (server connection)
   (unwind-protect
        (handler-case
-           (let ((stream (sb-bsd-sockets:socket-make-stream
+           (let ((stream (ailh-transport:tcp-connection-stream
                           connection
                           :input t
                           :output t
@@ -87,9 +80,8 @@ Returns NIL at end of input. Blank lines are ignored."
                (ignore-errors (close stream))))
          (error () nil))
     (%control-socket-remove-connection server connection)
-    (ignore-errors (sb-bsd-sockets:socket-close connection))))
+    (ignore-errors (ailh-transport:close-tcp-connection connection))))
 
-#+sbcl
 (defun start-control-socket-server (host &key (host-address "127.0.0.1") (port 0))
   "Start a loopback-only TCP control server for HOST and return it.
 
@@ -103,64 +95,53 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
   (unless (and (integerp port) (<= 0 port 65535))
     (error 'invalid-control-request
            :reason "Control socket port must be an integer from 0 to 65535."))
-  (let ((listener (make-instance 'sb-bsd-sockets:inet-socket
-                                 :type :stream
-                                 :protocol :tcp)))
-    (handler-case
-        (progn
-          (sb-bsd-sockets:socket-bind listener #(127 0 0 1) port)
-          (sb-bsd-sockets:socket-listen listener 16)
-          (multiple-value-bind (address bound-port)
-              (sb-bsd-sockets:socket-name listener)
-            (declare (ignore address))
-            (let ((server
-                    (make-instance 'control-socket-server
-                                   :host host
-                                   :listener listener
-                                   :port bound-port
-                                   :host-address host-address
-                                   :mutex (make-lock :name "control-socket-server"))))
-              (setf (%control-socket-server-thread server)
-                    (spawn-thread
-                     (lambda ()
-                       (loop until (%control-socket-server-stopped-p server)
-                             do (handler-case
-                                    (when (sb-sys:wait-until-fd-usable
-                                           (sb-bsd-sockets:socket-file-descriptor
-                                            (%control-socket-server-listener server))
-                                           :input 0.05)
-                                      (let ((connection
-                                              (sb-bsd-sockets:socket-accept
-                                               (%control-socket-server-listener server))))
-                                        (if (%control-socket-server-stopped-p server)
-                                            (ignore-errors
-                                              (sb-bsd-sockets:socket-close connection))
-                                            (progn
-                                              (with-lock ((%control-socket-server-mutex server))
-                                                (setf (%control-socket-server-connections server)
-                                                      (cons connection
-                                                            (%control-socket-server-connections server))))
-                                              (let ((thread
-                                                      (spawn-thread
-                                                       (lambda ()
-                                                         (%control-socket-serve-connection
-                                                          server connection))
-                                                       :name "control-socket-connection")))
-                                                (with-lock ((%control-socket-server-mutex server))
-                                                  (setf (%control-socket-server-connection-threads server)
-                                                        (cons thread
-                                                              (%control-socket-server-connection-threads
-                                                               server)))))))))
-                                  (error () nil))))
-                     :name "control-socket-accept"))
-              server)))
-      (error (condition)
-        (ignore-errors (sb-bsd-sockets:socket-close listener))
-        (error 'control-transport-unavailable
-               :transport :socket
-               :reason (format nil "Could not start control socket server: ~A" condition))))))
+  (handler-case
+      (let* ((listener (ailh-transport:open-tcp-listener "127.0.0.1" port :backlog 16))
+             (bound-port (ailh-transport:tcp-listener-port listener))
+             (server
+               (make-instance 'control-socket-server
+                              :host host
+                              :listener listener
+                              :port bound-port
+                              :host-address host-address
+                              :mutex (make-lock :name "control-socket-server"))))
+        (setf (%control-socket-server-thread server)
+              (spawn-thread
+               (lambda ()
+                 (loop until (%control-socket-server-stopped-p server)
+                       do (handler-case
+                              (when (ailh-transport:tcp-listener-readable-p
+                                     (%control-socket-server-listener server) 0.05)
+                                (let ((connection
+                                        (ailh-transport:tcp-listener-accept
+                                         (%control-socket-server-listener server))))
+                                  (if (%control-socket-server-stopped-p server)
+                                      (ignore-errors
+                                        (ailh-transport:close-tcp-connection connection))
+                                      (progn
+                                        (with-lock ((%control-socket-server-mutex server))
+                                          (setf (%control-socket-server-connections server)
+                                                (cons connection
+                                                      (%control-socket-server-connections server))))
+                                        (let ((thread
+                                                (spawn-thread
+                                                 (lambda ()
+                                                   (%control-socket-serve-connection
+                                                    server connection))
+                                                 :name "control-socket-connection")))
+                                          (with-lock ((%control-socket-server-mutex server))
+                                            (setf (%control-socket-server-connection-threads server)
+                                                  (cons thread
+                                                        (%control-socket-server-connection-threads
+                                                         server)))))))))
+                            (error () nil))))
+               :name "control-socket-accept"))
+        server)
+    (error (condition)
+      (error 'control-transport-unavailable
+             :transport :socket
+             :reason (format nil "Could not start control socket server: ~A" condition)))))
 
-#+sbcl
 (defun control-socket-server-running-p (server)
   "Return true while SERVER is listening."
   (check-type server control-socket-server)
@@ -169,12 +150,11 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
          thread
          (thread-alive-p thread))))
 
-#+sbcl
 (defun stop-control-socket-server (server)
   "Stop SERVER, close its listener and client connections, and return SERVER."
   (check-type server control-socket-server)
   (setf (%control-socket-server-stopped-p server) t)
-  (ignore-errors (sb-bsd-sockets:socket-close (%control-socket-server-listener server)))
+  (ignore-errors (ailh-transport:close-tcp-listener (%control-socket-server-listener server)))
   (let ((thread (%control-socket-server-thread server)))
     (when (and thread (thread-alive-p thread))
       (handler-case
@@ -187,7 +167,7 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
             (%control-socket-server-connections server) nil
             (%control-socket-server-connection-threads server) nil))
     (dolist (connection connections)
-      (ignore-errors (sb-bsd-sockets:socket-close connection)))
+      (ignore-errors (ailh-transport:close-tcp-connection connection)))
     (dolist (connection-thread threads)
       (when (and connection-thread
                  (thread-alive-p connection-thread))
@@ -195,10 +175,3 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
             (join-thread connection-thread :timeout 0.5)
           (error () nil)))))
   server)
-
-#-sbcl
-(defun start-control-socket-server (host &key host-address port)
-  (declare (ignore host host-address port))
-  (error 'control-transport-unavailable
-         :transport :socket
-         :reason "Socket control transport requires SBCL."))

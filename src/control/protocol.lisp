@@ -15,11 +15,7 @@
 (defconstant +control-max-follow-limit+ 256)
 
 (defun %finite-real-p (value)
-  (and (realp value)
-       (or (not (floatp value))
-           #+sbcl (not (or (sb-ext:float-nan-p value)
-                           (sb-ext:float-infinity-p value)))
-           #-sbcl t)))
+  (ailh-platform:finite-real-number-p value))
 
 (defun %proper-list-p (object)
   (let ((slow object) (fast object))
@@ -277,7 +273,6 @@ Return NIL at end of stream. Blank lines are skipped."
     encoded))
 
 (defun %read-urandom-hex ()
-  #+sbcl
   (handler-case
       (with-open-file (stream "/dev/urandom" :direction :input
                                             :element-type '(unsigned-byte 8))
@@ -289,8 +284,7 @@ Return NIL at end of stream. Blank lines are skipped."
                 do (setf (aref hex index) (digit-char (floor byte 16) 16)
                          (aref hex (1+ index)) (digit-char (mod byte 16) 16)))
           hex))
-    (error () nil))
-  #-sbcl nil)
+    (error () nil)))
 
 (defun make-control-auth-token ()
   "Generate a random local control auth token string."

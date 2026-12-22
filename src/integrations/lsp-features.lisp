@@ -113,7 +113,7 @@
   client)
 
 (defun %lsp-check-result-bytes (client text)
-  (let ((bytes (length (sb-ext:string-to-octets text :external-format :utf-8))))
+  (let ((bytes (ailh-platform:utf8-octet-length text)))
     (when (> bytes +integration-max-result-bytes+)
       (error 'lsp-payload-too-large
              :server-id (%lsp-server-id client)

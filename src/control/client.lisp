@@ -1,9 +1,5 @@
 (in-package #:ailh-control)
 
-#+sbcl
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (require :sb-bsd-sockets))
-
 ;;; Single-user line-delimited control client
 
 (defclass control-client ()
@@ -60,7 +56,6 @@ When CLOSE-STREAMS-P is true, CONTROL-CLIENT-CLOSE closes the streams."
                            port)))
   port)
 
-#+sbcl
 (defun connect-control-socket-client (&key (host "127.0.0.1") port token timeout)
   "Connect a CONTROL-CLIENT to a loopback control socket server.
 
@@ -73,18 +68,18 @@ the socket/stream."
   (when (and timeout (not (and (realp timeout) (plusp timeout))))
     (error 'control-client-transport-error
            :reason "Control socket timeout must be NIL or a positive real."))
-  (let ((socket (make-instance 'sb-bsd-sockets:inet-socket
-                               :type :stream
-                               :protocol :tcp)))
+  (let ((connection nil))
     (handler-case
         (progn
-          (flet ((connect ()
-                   (sb-bsd-sockets:socket-connect socket #(127 0 0 1) port)))
-            (if timeout
-                (call-with-platform-timeout timeout #'connect)
-                (connect)))
-          (let ((stream (sb-bsd-sockets:socket-make-stream
-                         socket
+          (setf connection
+                (if timeout
+                    (call-with-platform-timeout
+                     timeout
+                     (lambda ()
+                       (ailh-transport:open-tcp-connection "127.0.0.1" port)))
+                    (ailh-transport:open-tcp-connection "127.0.0.1" port)))
+          (let ((stream (ailh-transport:tcp-connection-stream
+                         connection
                          :input t
                          :output t
                          :buffering :none
@@ -92,28 +87,23 @@ the socket/stream."
             (make-instance 'control-client
                            :input stream
                            :output stream
-                           :socket socket
+                           :socket connection
                            :token token
                            :owns-streams-p t
                            :transport :socket
                            :host host
                            :port port)))
       (platform-timeout ()
-        (ignore-errors (sb-bsd-sockets:socket-close socket))
+        (when connection
+          (ignore-errors (ailh-transport:close-tcp-connection connection)))
         (error 'control-client-transport-error
                :reason (format nil "Timed out connecting to control socket 127.0.0.1:~D." port)))
       (error (condition)
-        (ignore-errors (sb-bsd-sockets:socket-close socket))
+        (when connection
+          (ignore-errors (ailh-transport:close-tcp-connection connection)))
         (error 'control-client-transport-error
                :reason (format nil "Could not connect to control socket 127.0.0.1:~D: ~A"
                                port condition))))))
-
-#-sbcl
-(defun connect-control-socket-client (&key host port token timeout)
-  (declare (ignore host port token timeout))
-  (error 'control-transport-unavailable
-         :transport :socket
-         :reason "Socket control client requires SBCL."))
 
 (defun control-client-connected-p (client)
   "Return true while CLIENT has not been closed."
@@ -221,5 +211,5 @@ CONTROL-REMOTE-ERROR."
       (ignore-errors (close (%control-client-input client))))
     (let ((socket (%control-client-socket client)))
       (when socket
-        #+sbcl (ignore-errors (sb-bsd-sockets:socket-close socket)))))
+        (ignore-errors (ailh-transport:close-tcp-connection socket)))))
   nil)

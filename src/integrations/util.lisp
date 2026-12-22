@@ -34,10 +34,7 @@
 (defun %utf8-length (text)
   (unless (stringp text)
     (%data-error "Expected a string, got ~S." (type-of text)))
-  #+sbcl
-  (length (sb-ext:string-to-octets text :external-format :utf-8))
-  #-sbcl
-  (length text))
+  (ailh-platform:utf8-octet-length text))
 
 (defun %ensure-payload-size (text max-bytes context)
   (when (> (%utf8-length text) max-bytes)
@@ -197,7 +194,7 @@
                                :reason (format nil "Path ~S cannot be resolved: ~A"
                                                pathname condition)))))
          (path (namestring canonical))
-         (octets (sb-ext:string-to-octets path :external-format :utf-8)))
+         (octets (ailh-platform:utf8-string-to-octets path)))
     (with-output-to-string (out)
       (write-string "file://" out)
       (loop for byte across octets
@@ -242,7 +239,7 @@
     (unless (and (plusp (length rest)) (char= (char rest 0) #\/))
       (%data-error "File URI must use an absolute local path: ~S." uri))
     (let* ((octets (%url-decode-octets rest))
-           (path (handler-case (sb-ext:octets-to-string octets :external-format :utf-8)
+           (path (handler-case (ailh-platform:utf8-octets-to-string octets)
                    (error (condition)
                      (%data-error "Invalid UTF-8 in file URI ~S: ~A" uri condition)))))
       (when (position #\Null path)
@@ -373,7 +370,7 @@
 
 (defun %base64-encode-string (text)
   "Encode TEXT's UTF-8 octets as standard base64 without line breaks."
-  (let* ((octets (sb-ext:string-to-octets text :external-format :utf-8))
+  (let* ((octets (ailh-platform:utf8-string-to-octets text))
          (alphabet "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
          (length (length octets)))
     (with-output-to-string (out)
@@ -395,7 +392,7 @@
 
 (defun %form-urlencode (text)
   "Percent-encode TEXT as UTF-8 application/x-www-form-urlencoded data."
-  (let ((octets (sb-ext:string-to-octets text :external-format :utf-8)))
+  (let ((octets (ailh-platform:utf8-string-to-octets text)))
     (with-output-to-string (out)
       (loop for byte across octets
             for char = (code-char byte)

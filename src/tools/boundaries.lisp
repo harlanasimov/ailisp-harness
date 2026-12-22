@@ -313,18 +313,16 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                                 entry))))
     normalized))
 
-#+sbcl
 (defun %decode-utf8-octets-prefix (octets count)
   (loop for length from count downto 0
         do (handler-case
                (return (if (zerop length)
                            ""
-                           (sb-ext:octets-to-string (subseq octets 0 length)
-                                                    :external-format :utf-8)))
+                           (ailh-platform:utf8-octets-to-string
+                            (subseq octets 0 length))))
              (error () nil))
         finally (return "")))
 
-#+sbcl
 (defun %read-file-utf8 (path &key max-bytes)
   (handler-case
       (with-open-file (stream path :direction :input
@@ -336,22 +334,10 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
           (values (if (zerop count)
                       ""
                       (handler-case
-                          (sb-ext:octets-to-string (subseq octets 0 count)
-                                                   :external-format :utf-8)
+                          (ailh-platform:utf8-octets-to-string
+                           (subseq octets 0 count))
                         (error () (%decode-utf8-octets-prefix octets count))))
                   (and max-bytes (> total max-bytes)))))
-    (error () (values "" nil))))
-
-#-sbcl
-(defun %read-file-utf8 (path &key max-bytes)
-  (handler-case
-      (let ((text
-              (with-open-file (stream path :direction :input :external-format :utf-8)
-                (with-output-to-string (output)
-                  (loop for character = (read-char stream nil nil)
-                        while character
-                        do (write-char character output))))))
-        (%truncate-utf8-string text max-bytes))
     (error () (values "" nil))))
 
 (defun %unique-process-temp-path (prefix)
@@ -363,7 +349,6 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
           return path
         finally (return (merge-pathnames name (uiop:temporary-directory)))))
 
-#+sbcl
 (defun %process-tree-pids (root-pid)
   (handler-case
       (let ((output (uiop:run-program (list "/bin/ps" "-A" "-o" "pid=,ppid=")
@@ -390,24 +375,22 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
         (nreverse result))
     (error () nil)))
 
-#+sbcl
 (defun %kill-process-tree (process)
-  (let ((root-pid (ignore-errors (sb-ext:process-pid process))))
+  (let ((root-pid (ignore-errors (ailh-platform:host-process-pid process))))
     (when root-pid
       (dolist (pid (reverse (%process-tree-pids root-pid)))
         (ignore-errors (platform-process-kill (current-platform) pid :term)))
-      (ignore-errors (sb-ext:process-kill process 15))
+      (ignore-errors (ailh-platform:host-process-kill process :term))
       (platform-sleep 0.05)
       (dolist (pid (reverse (%process-tree-pids root-pid)))
         (ignore-errors (platform-process-kill (current-platform) pid :kill)))
-      (when (sb-ext:process-alive-p process)
-        (ignore-errors (sb-ext:process-kill process 9)))
+      (when (ailh-platform:host-process-alive-p process)
+        (ignore-errors (ailh-platform:host-process-kill process :kill)))
       (loop repeat 20
-            while (sb-ext:process-alive-p process)
+            while (ailh-platform:host-process-alive-p process)
             do (platform-sleep 0.01))))
   process)
 
-#+sbcl
 (defun %run-program-sbcl (execution-context program arguments directory
                           normalized-environment timeout max-output-bytes)
   (let ((out-path (%unique-process-temp-path "stdout"))
@@ -427,13 +410,14 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                         :tool-id (%boundary-tool-id execution-context)
                         :reason "Tool execution was cancelled before process launch."))
                (setf process
-                     (sb-ext:run-program program arguments
-                                         :wait nil
-                                         :search nil
-                                         :output out-path
-                                         :error err-path
-                                         :directory (namestring directory)
-                                         :env normalized-environment))
+                     (ailh-platform:run-host-program
+                      program arguments
+                      :wait nil
+                      :search nil
+                      :output out-path
+                      :error err-path
+                      :directory (namestring directory)
+                      :environment normalized-environment))
                (loop
                  (when (tool-execution-cancelled-p execution-context)
                    (%kill-process-tree process)
@@ -447,12 +431,12 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                           :tool-id (%boundary-tool-id execution-context)
                           :timeout timeout
                           :reason "Tool process execution exceeded its timeout."))
-                 (unless (sb-ext:process-alive-p process)
+                 (unless (ailh-platform:host-process-alive-p process)
                    (multiple-value-setq (stdout stdout-truncated-p)
                      (%read-file-utf8 out-path :max-bytes max-output-bytes))
                    (multiple-value-setq (stderr stderr-truncated-p)
                      (%read-file-utf8 err-path :max-bytes max-output-bytes))
-                   (setf exit-code (or (sb-ext:process-exit-code process) -1))
+                   (setf exit-code (or (ailh-platform:host-process-exit-code process) -1))
                    (return))
                  (platform-sleep 0.01))
                (make-instance 'tool-process-result
@@ -471,9 +455,9 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
                              (format nil "Failed to execute program ~S: ~A"
                                      program condition))))
       (when process
-        (when (sb-ext:process-alive-p process)
+        (when (ailh-platform:host-process-alive-p process)
           (%kill-process-tree process))
-        (ignore-errors (sb-ext:process-close process)))
+        (ignore-errors (ailh-platform:host-process-close process)))
       (when (probe-file out-path) (ignore-errors (delete-file out-path)))
       (when (probe-file err-path) (ignore-errors (delete-file err-path))))))
 
@@ -600,35 +584,34 @@ fails closed when no backend can enforce the policy."
         (normalized-environment (getf prepared :environment))
         (effective-timeout (getf prepared :timeout))
         (effective-max-output (getf prepared :max-output-bytes)))
-    #+sbcl
-    (%run-program-sbcl execution-context effective-program
-                       effective-arguments true-directory
-                       normalized-environment effective-timeout
-                       effective-max-output)
-    #-sbcl
-    (handler-case
-        (multiple-value-bind (stdout stderr exit-code)
-            (uiop:run-program (cons effective-program effective-arguments)
-                              :force-shell nil
-                              :output :string
-                              :error-output :string
-                              :ignore-error-status t
-                              :directory true-directory
-                              :env normalized-environment)
-          (multiple-value-bind (bounded-stdout stdout-truncated)
-              (%truncate-utf8-string (or stdout "") effective-max-output)
-            (multiple-value-bind (bounded-stderr stderr-truncated)
-                (%truncate-utf8-string (or stderr "") effective-max-output)
-              (make-instance 'tool-process-result
-                             :exit-code exit-code
-                             :stdout bounded-stdout
-                             :stderr bounded-stderr
-                             :stdout-truncated-p stdout-truncated
-                             :stderr-truncated-p stderr-truncated))))
-      (error (condition)
-        (%process-error execution-context
-                        (format nil "Failed to execute program ~S: ~A"
-                                effective-program condition))))))
+    (if (ailh-platform:host-program-supported-p)
+        (%run-program-sbcl execution-context effective-program
+                           effective-arguments true-directory
+                           normalized-environment effective-timeout
+                           effective-max-output)
+        (handler-case
+            (multiple-value-bind (stdout stderr exit-code)
+                (uiop:run-program (cons effective-program effective-arguments)
+                                  :force-shell nil
+                                  :output :string
+                                  :error-output :string
+                                  :ignore-error-status t
+                                  :directory true-directory
+                                  :env normalized-environment)
+              (multiple-value-bind (bounded-stdout stdout-truncated)
+                  (%truncate-utf8-string (or stdout "") effective-max-output)
+                (multiple-value-bind (bounded-stderr stderr-truncated)
+                    (%truncate-utf8-string (or stderr "") effective-max-output)
+                  (make-instance 'tool-process-result
+                                 :exit-code exit-code
+                                 :stdout bounded-stdout
+                                 :stderr bounded-stderr
+                                 :stdout-truncated-p stdout-truncated
+                                 :stderr-truncated-p stderr-truncated))))
+          (error (condition)
+            (%process-error execution-context
+                            (format nil "Failed to execute program ~S: ~A"
+                                    effective-program condition)))))))
 
 (defun %local-process-backend-handler (backend request)
   (declare (ignore backend))
@@ -734,9 +717,6 @@ evaluation and execution through the local process backend."
 
 (defun terminate-tool-process (process)
   "Terminate PROCESS and its descendants when possible (best effort)."
-  #+sbcl
   (when process
     (%kill-process-tree process))
-  #-sbcl
-  (declare (ignore process))
   process)
