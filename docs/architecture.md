@@ -134,7 +134,10 @@ R0-02 package dependency baseline and the offline cycle check are documented in
 [Package Dependency Graph](package-dependencies.md) and run with
 `./scripts/check-package-dependencies.sh`. R0-03 enforces the forbidden
 capability/application, core/concrete-adapter, and UI/internal-state edges with
-the explicit temporary exception registry in the same document.
+the explicit temporary exception registry in the same document. The R0-04
+cross-domain contract ownership, producer/consumer map, and duplication
+register are in
+[Cross-Domain Contract and Duplication Inventory](contract-inventory.md).
 
 ### ASDF system extraction rule
 
