@@ -109,6 +109,27 @@ cover both native compatibility and mock behavior, and
 `t/architecture-tests.lisp` enforces the source boundary. Test fixtures and
 native compatibility tests may use implementation-specific helpers directly.
 
+### 4.2 API exports, error policy, and module splits
+
+- Packages export only reviewed public APIs; audit new exports against actual
+  source, test, script, documentation, and dynamic lookup use. Keep internal
+  helpers unexported and use qualified symbols from other systems.
+- Never use `ignore-errors` in production code. Wrap best-effort cleanup in
+  `ailh-kernel:with-cleanup-errors-ignored` (restart `:ignore-cleanup-error`)
+  and best-effort probes in `ailh-kernel:with-best-effort-value` (restart
+  `:use-best-effort-value`). Use explicit `handler-case`/`handler-bind` for
+  other error boundaries, and invoke `:continue-without-timeout` when a caller
+  wants to rerun `call-with-runtime-timeout` without a timeout.
+- Dynamic special variables are hidden implementation details unless they are on
+  the reviewed export allowlist (`*control-host*`, `*control-plane*`,
+  `*current-platform*`, `*runtime-adapter*`, `*socket-adapter*`). Bind event
+  registry and telemetry raw specials through their `with-...` macros.
+- Keep source files below 1000 lines and package definitions below 600 lines;
+  split same-package companions into the owning `.asd` in dependency order.
+- Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
+  do not add project packages to `:use`. `t/compliance-tests.lisp` enforces the
+  no-`ignore-errors` rule, special allowlist, explicit imports, and size bounds.
+
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
 | Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |

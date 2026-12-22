@@ -32,7 +32,6 @@
    #:telemetry-context-metadata
    #:telemetry-context-child
    #:telemetry-context-data
-   #:*telemetry-context*
    #:current-telemetry-context
    #:with-telemetry-context
    ;; Spans and metrics
@@ -99,7 +98,6 @@
    #:export-telemetry-logs
    #:telemetry-exporter-health
    #:dispose-telemetry-exporter
-   #:*telemetry-collector*
    #:current-telemetry-collector
    #:with-telemetry-collector
    #:record-telemetry-span

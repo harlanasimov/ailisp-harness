@@ -6,9 +6,34 @@
   (asdf:load-system "ailh-llm"))
 
 (defpackage #:ailh-benchmark
-  (:use #:cl #:ailh-kernel #:ailh-agent #:ailh-session
-        #:ailh-llm #:ailh-tools #:ailh-runtime
-        #:ailh-observability #:ailh-llm-providers))
+  (:use #:cl)
+  (:import-from #:ailh-agent
+                #:session-event-sequence #:make-message-event #:make-turn-start-event #:make-turn-end-event #:make-step-start-event
+                #:make-step-end-event #:make-assistant-attempt-start-event #:make-assistant-attempt-end-event #:make-tool-call-event #:make-tool-intent-event
+                #:make-tool-result-event #:make-session-log #:session-log-length #:session-log-events #:session-log-append
+                #:agent #:agent-inject-message #:agent-run-result-final-message #:agent-run-result-stop-reason #:agent-run-result-turns
+                #:run-agent)
+  (:import-from #:ailh-kernel
+                #:+ailisp-harness-version+ #:context #:make-context)
+  (:import-from #:ailh-llm
+                #:message #:make-user-message #:make-assistant-message #:message-role #:message-content
+                #:token-usage #:make-token-usage #:make-completion-request #:completion-request-model #:completion-request-messages
+                #:make-completion-response #:llm-provider #:provider-id #:provider-complete #:make-provider-registry
+                #:install-provider-registry)
+  (:import-from #:ailh-llm-providers
+                #:json-encode)
+  (:import-from #:ailh-observability
+                #:make-otlp-exporter #:otlp-trace-payload #:otlp-metrics-payload)
+  (:import-from #:ailh-runtime
+                #:make-runtime-config #:runtime #:make-runtime #:runtime-tool-registry #:runtime-closed-p
+                #:runtime-create-agent #:runtime-close)
+  (:import-from #:ailh-session
+                #:session-id #:open-session-handle #:session-handle-log #:session-handle-append-events #:session-handle-flush
+                #:session-handle-close #:make-file-session-backend #:session-log-tool-usage #:session-log-token-usage #:session-log-compaction-state
+                #:project-session-log #:project-session-handle #:session-log-search #:make-session-fixture #:encode-session-fixture
+                #:decode-session-fixture)
+  (:import-from #:ailh-tools
+                #:tool-call #:make-tool-call #:tool-call-id #:tool-registry-ids))
 
 (in-package #:ailh-benchmark)
 

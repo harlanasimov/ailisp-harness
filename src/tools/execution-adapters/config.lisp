@@ -221,8 +221,8 @@
                   :extension "sh")
             languages))
     (let ((runtime (%executable-file-p (ailh-platform:runtime-executable-pathname)))
-          (core (ignore-errors
-                  (let* ((core (ailh-platform:runtime-core-pathname))
+          (core (ailh-kernel:with-best-effort-value (nil)
+       (let* ((core (ailh-platform:runtime-core-pathname))
                          (probe (and core (probe-file core)))
                          (true (and probe (truename probe))))
                     (and true (pathname-name true) true)))))

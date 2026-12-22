@@ -76,11 +76,14 @@ Returns NIL at end of input. Blank lines are ignored."
                   (control-serve-stream (control-socket-server-host server)
                                         :input stream
                                         :output stream)
-               (ignore-errors (finish-output stream))
-               (ignore-errors (close stream))))
+               (ailh-kernel:with-cleanup-errors-ignored
+       (finish-output stream))
+               (ailh-kernel:with-cleanup-errors-ignored
+       (close stream))))
          (error () nil))
     (%control-socket-remove-connection server connection)
-    (ignore-errors (ailh-transport:close-tcp-connection connection))))
+    (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-transport:close-tcp-connection connection))))
 
 (defun start-control-socket-server (host &key (host-address "127.0.0.1") (port 0))
   "Start a loopback-only TCP control server for HOST and return it.
@@ -116,8 +119,8 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
                                         (ailh-transport:tcp-listener-accept
                                          (%control-socket-server-listener server))))
                                   (if (%control-socket-server-stopped-p server)
-                                      (ignore-errors
-                                        (ailh-transport:close-tcp-connection connection))
+                                      (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-transport:close-tcp-connection connection))
                                       (progn
                                         (with-lock ((%control-socket-server-mutex server))
                                           (setf (%control-socket-server-connections server)
@@ -154,7 +157,8 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
   "Stop SERVER, close its listener and client connections, and return SERVER."
   (check-type server control-socket-server)
   (setf (%control-socket-server-stopped-p server) t)
-  (ignore-errors (ailh-transport:close-tcp-listener (%control-socket-server-listener server)))
+  (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-transport:close-tcp-listener (%control-socket-server-listener server)))
   (let ((thread (%control-socket-server-thread server)))
     (when (and thread (thread-alive-p thread))
       (handler-case
@@ -167,7 +171,8 @@ CONTROL-SOCKET-SERVER-PORT. Requests still require HOST's auth token."
             (%control-socket-server-connections server) nil
             (%control-socket-server-connection-threads server) nil))
     (dolist (connection connections)
-      (ignore-errors (ailh-transport:close-tcp-connection connection)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-transport:close-tcp-connection connection)))
     (dolist (connection-thread threads)
       (when (and connection-thread
                  (thread-alive-p connection-thread))

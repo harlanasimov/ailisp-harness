@@ -250,7 +250,8 @@ SCOPE selects only unscoped listeners."
     (when (event-listener-once-p listener)
       (let ((effect (%event-listener-effect listener)))
         (when effect
-          (ignore-errors (effect-dispose effect)))))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (effect-dispose effect)))))
     (values result failure)))
 
 (defun %dispatch-sequential (listeners context)

@@ -131,15 +131,17 @@
 (defun %terminal-close-process (session)
   (let ((process (%terminal-session-process session)))
     (when process
-      (ignore-errors (terminate-tool-process process))
-      (ignore-errors (ailh-platform:host-process-close process)))))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (terminate-tool-process process))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-close process)))))
 
 (defun %terminal-session-close (session)
   (unless (%terminal-session-closed-p session)
     (let ((input (%terminal-session-input session)))
       (when (and input (not (%terminal-session-exited-p session)))
-        (ignore-errors
-         (write-string "exit" input)
+        (ailh-kernel:with-cleanup-errors-ignored
+       (write-string "exit" input)
          (write-char #\Newline input)
          (finish-output input))))
     (platform-sleep 0.03)
@@ -148,10 +150,12 @@
     (%terminal-close-process session)
     (let ((reader (%terminal-session-reader session)))
       (when reader
-        (ignore-errors (join-thread reader :timeout 0.5))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (join-thread reader :timeout 0.5))))
     (let ((process (%terminal-session-process session)))
       (when process
-        (ignore-errors (setf (%terminal-session-exit-code session)
+        (ailh-kernel:with-best-effort-value (nil)
+       (setf (%terminal-session-exit-code session)
                              (ailh-platform:host-process-exit-code process))))))
   session)
 
@@ -459,7 +463,8 @@
       (setf (%terminal-manager-order manager) '()
             (%terminal-manager-closed-p manager) t))
     (dolist (session sessions)
-      (ignore-errors (%terminal-session-close session)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (%terminal-session-close session)))
     (length sessions)))
 
 

@@ -39,7 +39,8 @@
     (setf (%sse-stream-transport-closed-p stream) t)
     (let ((http-stream (%sse-stream-http-stream stream)))
       (when http-stream
-        (ignore-errors (http-stream-close http-stream)))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (http-stream-close http-stream)))))
   nil)
 
 (defun %sse-fail (stream message &key code transient)
@@ -170,7 +171,8 @@
     (setf (%sse-stream-cancelled-p stream) t)
     (let ((http-stream (%sse-stream-http-stream stream)))
       (when http-stream
-        (ignore-errors (http-stream-cancel http-stream))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (http-stream-cancel http-stream))))
     (%sse-close-http stream)
     (setf (%sse-stream-secret stream) nil))
   nil)

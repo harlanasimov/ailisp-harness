@@ -738,8 +738,10 @@ resource quota enforcement."
               (execution-result-resource-usage result) limits (execution-backend-id backend))
              result))
       (when handle
-        (ignore-errors (container-driver-stop driver handle :reason "execution cleanup"))
-        (ignore-errors (container-driver-remove driver handle)))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (container-driver-stop driver handle :reason "execution cleanup"))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (container-driver-remove driver handle)))
       (%container-backend-unregister-active backend execution-id))))
 
 (defmethod cancel-execution ((backend container-execution-backend) execution-id &key reason)
@@ -770,8 +772,10 @@ resource quota enforcement."
   (let* ((driver (container-execution-backend-driver backend))
          (handle (%container-backend-unregister-active backend execution-id)))
     (when handle
-      (ignore-errors (container-driver-stop driver handle :reason "cleanup"))
-      (ignore-errors (container-driver-remove driver handle))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (container-driver-stop driver handle :reason "cleanup"))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (container-driver-remove driver handle))
       t)))
 
 (defun %container-backend-cleanup-all (backend)

@@ -275,7 +275,8 @@ on the command line or in logs."))
                           :if-does-not-exist :create
                           :external-format :utf-8)
     (write-string text stream))
-  (ignore-errors (platform-set-private-file-mode (current-platform)
+  (ailh-kernel:with-cleanup-errors-ignored
+       (platform-set-private-file-mode (current-platform)
                                                 (namestring path)))
   path)
 
@@ -326,7 +327,8 @@ on the command line or in logs."))
 (defun %terminate-process (process)
   (when process
     (terminate-process-tree process)
-    (ignore-errors (ailh-platform:host-process-close process)))
+    (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-close process)))
   nil)
 
 (defun %curl-exit-kind (exit-code)
@@ -389,7 +391,8 @@ on the command line or in logs."))
                (not (ailh-platform:host-process-alive-p process)))
       (setf (%curl-http-stream-exited-p stream) t))
     (when (%curl-http-stream-exited-p stream)
-      (or (ignore-errors (ailh-platform:host-process-exit-code process))
+      (or (ailh-kernel:with-best-effort-value (nil)
+       (ailh-platform:host-process-exit-code process))
           -1))))
 
 (defun %curl-stream-wait-for-exit (stream)
@@ -407,11 +410,14 @@ on the command line or in logs."))
         (body-path (%curl-http-stream-body-path stream))
         (temp-directory (%curl-http-stream-temp-directory stream)))
     (when error-path
-      (ignore-errors (delete-file error-path)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file error-path)))
     (when body-path
-      (ignore-errors (delete-file body-path)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file body-path)))
     (when temp-directory
-      (ignore-errors (platform-remove-directory (current-platform)
+      (ailh-kernel:with-cleanup-errors-ignored
+       (platform-remove-directory (current-platform)
                                                 (namestring temp-directory)))))
   nil)
 
@@ -422,7 +428,8 @@ on the command line or in logs."))
       (%terminate-process (%curl-http-stream-process stream)))
     (let ((output (%curl-http-stream-output stream)))
       (when output
-        (ignore-errors (close output))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (close output))))
     (let ((thread (line-reader-thread (%curl-http-stream-reader stream))))
       (when (and thread (thread-alive-p thread))
         (handler-case
@@ -633,13 +640,18 @@ on the command line or in logs."))
               (%close-curl-stream stream :kill t)
               (error condition))))
       (error (condition)
-        (when input-stream (ignore-errors (close input-stream)))
+        (when input-stream (ailh-kernel:with-cleanup-errors-ignored
+       (close input-stream)))
         (when process (%terminate-process process))
-        (when output-stream (ignore-errors (close output-stream)))
-        (when error-path (ignore-errors (delete-file error-path)))
-        (when body-path (ignore-errors (delete-file body-path)))
+        (when output-stream (ailh-kernel:with-cleanup-errors-ignored
+       (close output-stream)))
+        (when error-path (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file error-path)))
+        (when body-path (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file body-path)))
         (when temp-directory
-          (ignore-errors (platform-remove-directory (current-platform)
+          (ailh-kernel:with-cleanup-errors-ignored
+       (platform-remove-directory (current-platform)
                                                     (namestring temp-directory))))
         (if (typep condition 'transport-error)
             (error condition)

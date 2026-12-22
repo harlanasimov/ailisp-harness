@@ -250,7 +250,8 @@ Returns REGISTRY."
   (dolist (directory directories registry)
     (dolist (file (discover-workflow-files directory))
       (let ((workflow (%load-workflow-file-safe file)))
-        (ignore-errors (workflow-registry-remove registry (workflow-id workflow)))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (workflow-registry-remove registry (workflow-id workflow)))
         (workflow-registry-register registry workflow)))))
 
 ;;; Skill catalog helpers

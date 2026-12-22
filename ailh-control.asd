@@ -14,7 +14,7 @@
    (:module "runtime"
     :pathname "runtime"
     :serial t
-    :components ((:file "package") (:file "conditions") (:file "config") (:file "capabilities") (:file "runtime")))
+    :components ((:file "package") (:file "conditions") (:file "config-normalize") (:file "config") (:file "capabilities") (:file "runtime") (:file "runtime-report")))
    (:module "management"
     :pathname "management"
     :serial t

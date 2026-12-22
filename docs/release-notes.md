@@ -2,6 +2,46 @@
 
 English | [中文概览](release-notes.zh.md)
 
+## Unreleased — API, error policy, and module cleanup (RFC-0000 Phase 4)
+
+### Added
+
+- Added `ailh-kernel:with-cleanup-errors-ignored` and
+  `ailh-kernel:with-best-effort-value` error-policy macros with explicit
+  `:ignore-cleanup-error` and `:use-best-effort-value` restarts.
+- Added the `:continue-without-timeout` restart to
+  `ailh-platform:call-with-runtime-timeout`.
+- Added tests for error-policy macro/restart behavior, the timeout restart,
+  zero production `ignore-errors`, the dynamic-special export allowlist,
+  explicit test/benchmark imports, orchestration export internalization, and
+  source/package size bounds.
+
+### Changed
+
+- Audited `ailh-orchestration` exports against actual use and removed 274
+  unused exports (946 to 672); compacted the export list into grouped lines.
+- Replaced all 139 production `ignore-errors` forms with explicit error-policy
+  macros or `handler-case`; production source now contains zero
+  `ignore-errors`.
+- Replaced `:use` of project packages in `t/package.lisp` and
+  `scripts/benchmark.lisp` with `(:use #:cl)` plus explicit `:import-from`
+  declarations.
+- Split oversized same-package source files into ASDF-registered companions:
+  `config-normalize.lisp`/`config.lisp`, `runtime.lisp`/`runtime-report.lisp`,
+  `event.lisp`/`event-governance.lisp`, and
+  `gateway.lisp`/`gateway-stream.lisp`/`gateway-api.lisp`.
+- Unexported raw `*event-registry*`, `*telemetry-context*`, and
+  `*telemetry-collector*` dynamic specials; the reviewed export allowlist is
+  `*control-host*`, `*control-plane*`, `*current-platform*`,
+  `*runtime-adapter*`, and `*socket-adapter*`.
+
+### Verification
+
+- `./scripts/check.sh` passes with zero compiler warnings, 10220 FiveAM checks
+  (10218 pass, 2 opt-in live-provider skips), 6 Emacs ERT tests, coverage gate
+  (67.2%; 51273/76318 lines), documentation consistency checks, and release
+  manifest/executable smoke checks.
+
 ## Unreleased — Host adapter consolidation (RFC-0000 Phase 3)
 
 ### Added

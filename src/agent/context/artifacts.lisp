@@ -251,7 +251,8 @@
                        (finish-output stream))
                      (uiop:rename-file-overwriting-target temporary path))
                 (when (probe-file temporary)
-                  (ignore-errors (delete-file temporary))))))
+                  (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file temporary))))))
         (error (condition)
           (error 'invalid-content-store
                  :reason (format nil "Could not store artifact ~A: ~A"

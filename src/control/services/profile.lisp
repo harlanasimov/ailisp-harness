@@ -298,9 +298,11 @@ discovered and loaded (started when :START-PLUGINS is true)."
                                  :plugin-directories plugin-directories
                                  :effective-plist form))
       (invalid-headless-profile (condition)
-        (when runtime (ignore-errors (runtime-close runtime)))
+        (when runtime (ailh-kernel:with-cleanup-errors-ignored
+       (runtime-close runtime)))
         (error condition))
       (error (condition)
-        (when runtime (ignore-errors (runtime-close runtime)))
+        (when runtime (ailh-kernel:with-cleanup-errors-ignored
+       (runtime-close runtime)))
         (error 'invalid-headless-profile
                :reason (format nil "Could not initialize headless profile: ~A" condition))))))

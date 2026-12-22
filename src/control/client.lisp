@@ -95,12 +95,14 @@ the socket/stream."
                            :port port)))
       (platform-timeout ()
         (when connection
-          (ignore-errors (ailh-transport:close-tcp-connection connection)))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-transport:close-tcp-connection connection)))
         (error 'control-client-transport-error
                :reason (format nil "Timed out connecting to control socket 127.0.0.1:~D." port)))
       (error (condition)
         (when connection
-          (ignore-errors (ailh-transport:close-tcp-connection connection)))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-transport:close-tcp-connection connection)))
         (error 'control-client-transport-error
                :reason (format nil "Could not connect to control socket 127.0.0.1:~D: ~A"
                                port condition))))))
@@ -207,9 +209,12 @@ CONTROL-REMOTE-ERROR."
   (unless (%control-client-closed-p client)
     (setf (%control-client-closed-p client) t)
     (when (%control-client-owns-streams-p client)
-      (ignore-errors (finish-output (%control-client-output client)))
-      (ignore-errors (close (%control-client-input client))))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (finish-output (%control-client-output client)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (close (%control-client-input client))))
     (let ((socket (%control-client-socket client)))
       (when socket
-        (ignore-errors (ailh-transport:close-tcp-connection socket)))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-transport:close-tcp-connection socket)))))
   nil)

@@ -56,7 +56,6 @@
                 #:telemetry-context-runtime-id
                 #:telemetry-context-request-id
                 #:telemetry-context-child
-                #:*telemetry-context*
                 #:current-telemetry-context
                 #:with-telemetry-context
                 #:telemetry-collector
@@ -66,7 +65,6 @@
                 #:telemetry-collector-record-metric
                 #:telemetry-collector-spans
                 #:telemetry-collector-metrics
-                #:*telemetry-collector*
                 #:current-telemetry-collector
                 #:record-telemetry-span
                 #:record-telemetry-metric

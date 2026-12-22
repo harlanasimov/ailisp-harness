@@ -681,8 +681,8 @@
                    ;; Response for an older/cancelled request: skip.
                    nil))))))
       (mcp-cancelled (condition)
-        (ignore-errors
-          (%mcp-stdio-write-object
+        (ailh-kernel:with-cleanup-errors-ignored
+       (%mcp-stdio-write-object
            client
            (make-json-object
             (list (cons "jsonrpc" "2.0")
@@ -694,8 +694,8 @@
            :deadline (%deadline-from-timeout 0.2))
         (error condition))
       (mcp-timeout (condition)
-        (ignore-errors
-          (%mcp-stdio-write-object
+        (ailh-kernel:with-cleanup-errors-ignored
+       (%mcp-stdio-write-object
            client
            (make-json-object
             (list (cons "jsonrpc" "2.0")

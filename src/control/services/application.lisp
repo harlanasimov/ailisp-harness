@@ -117,7 +117,8 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
           (when (and runtime-overrides-p
                      (not (eq old-runtime new-runtime))
                      (not supplied-profile))
-            (ignore-errors (runtime-close old-runtime)))
+            (ailh-kernel:with-cleanup-errors-ignored
+       (runtime-close old-runtime)))
           (if supplied-profile
               (if runtime-overrides-p
                   (values profile new-runtime)
@@ -127,7 +128,8 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
 (defun close-service-runtimes (runtimes)
   "Close each owned runtime in RUNTIMES, ignoring individual close errors."
   (dolist (runtime runtimes)
-    (when runtime (ignore-errors (runtime-close runtime)))))
+    (when runtime (ailh-kernel:with-cleanup-errors-ignored
+       (runtime-close runtime)))))
 
 (defclass application-component ()
   ((host :initarg :host :reader component-host)

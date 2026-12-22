@@ -89,3 +89,78 @@
               (push (format nil "~A::~A" name (symbol-name symbol)) offenders))))))
     (is (null (sort offenders #'string<))
         "non-kebab exported symbols: ~{~A~^, ~}" offenders)))
+
+(defun %compliance-source-files ()
+  (labels ((walk (directory)
+             (append
+              (uiop:directory-files directory "*.lisp")
+              (mapcan (lambda (subdirectory)
+                        (walk subdirectory))
+                      (uiop:subdirectories directory)))))
+    (walk (merge-pathnames "src/" (%compliance-root)))))
+
+(defun %compliance-normalized-use-form (relative)
+  (let* ((text (uiop:read-file-string (%compliance-file relative)))
+         (position (search "(:use" text))
+         (end (and position (position #\) text :start position))))
+    (when end
+      (remove-if (lambda (character)
+                   (member character '(#\Space #\Tab #\Newline #\Return)))
+                 (string-downcase (subseq text position (1+ end)))))))
+
+(test production-source-has-no-ignore-errors
+  (let ((offenders '()))
+    (dolist (pathname (%compliance-source-files))
+      (when (search "ignore-errors"
+                    (string-downcase (uiop:read-file-string pathname)))
+        (push (file-namestring pathname) offenders)))
+    (is (null (sort offenders #'string<))
+        "production source must use explicit error policies/restarts: ~{~A~^, ~}"
+        offenders)))
+
+(test test-and-script-packages-use-explicit-imports
+  (dolist (relative '("t/package.lisp" "scripts/benchmark.lisp"))
+    (is (string= "(:use#:cl)" (%compliance-normalized-use-form relative))
+        "~A must use only CL and declare explicit imports" relative)))
+
+(test exported-dynamic-specials-are-deliberate
+  (let ((specials '()))
+    (dolist (package (list-all-packages))
+      (let ((name (package-name package)))
+        (when (and (>= (length name) 5)
+                   (string= "AILH-" (subseq name 0 5)))
+          (do-external-symbols (symbol package)
+            (let ((symbol-name (symbol-name symbol)))
+              (when (and (> (length symbol-name) 2)
+                         (char= (char symbol-name 0) #\*)
+                         (char= (char symbol-name (1- (length symbol-name))) #\*))
+                (push (format nil "~A::~A" name symbol-name) specials)))))))
+    (is (equal '("AILH-CONTROL::*CONTROL-HOST*"
+                 "AILH-CONTROL::*CONTROL-PLANE*"
+                 "AILH-PLATFORM::*CURRENT-PLATFORM*"
+                 "AILH-PLATFORM::*RUNTIME-ADAPTER*"
+                 "AILH-TRANSPORT::*SOCKET-ADAPTER*")
+               (sort specials #'string<))
+        "exported dynamic specials must remain on the reviewed allowlist")))
+
+(test orchestration-export-surface-excludes-internal-helpers
+  (dolist (name '("COORDINATOR-BUDGET-FEEDBACK"
+                  "AGENT-DESCRIPTOR-REGISTRY"
+                  "DISCOVER-WORKFLOW-FILES"))
+    (multiple-value-bind (symbol status) (find-symbol name :ailh-orchestration)
+      (declare (ignore symbol))
+      (is (or (null status) (eq status :internal))
+          "~A must not be exported from ailh-orchestration" name))))
+
+(test source-files-stay-within-size-bounds
+  (dolist (pathname (%compliance-source-files))
+    (let ((lines (count #\Newline (uiop:read-file-string pathname))))
+      (is (<= lines 1000)
+          "~A has ~D lines; split modules before exceeding 1000 lines"
+          (file-namestring pathname) lines)))
+  (dolist (pathname (%compliance-source-files))
+    (when (string= (file-namestring pathname) "package.lisp")
+      (let ((lines (count #\Newline (uiop:read-file-string pathname))))
+        (is (<= lines 600)
+            "~A has ~D lines; keep package definitions compact"
+            (namestring pathname) lines)))))

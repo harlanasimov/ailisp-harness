@@ -386,7 +386,8 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
                             :data (list :plugin-id plugin-id))
           new-plugin)
       (error (condition)
-        (ignore-errors (%dispose-plugin-scope kernel plugin-id))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (%dispose-plugin-scope kernel plugin-id))
         (setf (%kernel-plugins kernel)
               (remove new-plugin (%kernel-plugins kernel) :test #'eq))
         (setf (%kernel-start-order kernel)

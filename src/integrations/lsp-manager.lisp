@@ -101,7 +101,8 @@
               client)
           (error (condition)
             (when client
-              (ignore-errors (lsp-client-close client)))
+              (ailh-kernel:with-cleanup-errors-ignored
+       (lsp-client-close client)))
             (remhash id (%lsp-manager-clients manager))
             (setf (gethash id (%lsp-manager-statuses manager)) :error
                   (gethash id (%lsp-manager-last-errors manager))
@@ -751,7 +752,8 @@
   (%with-lsp-manager-lock (manager)
     (maphash (lambda (server-id client)
                (declare (ignore server-id))
-               (ignore-errors (lsp-client-close client)))
+               (ailh-kernel:with-cleanup-errors-ignored
+       (lsp-client-close client)))
              (%lsp-manager-clients manager))
     (clrhash (%lsp-manager-clients manager))
     (loop for server-id in (%lsp-manager-server-order manager)

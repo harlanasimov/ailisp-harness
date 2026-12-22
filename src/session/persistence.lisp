@@ -529,7 +529,8 @@ session is not modified. Returns the new open write SESSION-HANDLE."
                      (session-handle-flush new-handle)
                      new-handle)
                  (error (condition)
-                   (ignore-errors (session-handle-close new-handle))
+                   (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close new-handle))
                    (error condition))))))
       (session-handle-close source))))
 

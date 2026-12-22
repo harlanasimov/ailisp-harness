@@ -143,976 +143,205 @@
   (:documentation "Skills, workflow definitions/execution, and bounded subagent orchestration.")
   (:export
    ;; Skills
-   #:skill
-   #:make-skill
-   #:skill-id
-   #:skill-name
-   #:skill-description
-   #:skill-instructions
-   #:skill-keywords
-   #:skill-metadata
-   #:skill-registry
-   #:make-skill-registry
-   #:skill-registry-register
-   #:skill-registry-find
-   #:skill-registry-remove
-   #:skill-registry-skills
-   #:skill-registry-ids
-   #:skill-registry-scope
-   #:skill-registry-attach-scope
-   #:resolve-skill
-   #:select-skill
-   #:select-skills
-   #:render-skill-prompt
-   #:load-skill-file
-   #:discover-skill-files
-   #:load-skill-registry
-   #:+skill-registry-context-key+
-   #:context-skill-registry
-   #:install-skill-registry
+   #:skill #:make-skill #:skill-id #:skill-name
+   #:skill-description #:skill-instructions #:skill-keywords #:skill-metadata
+   #:skill-registry #:make-skill-registry #:skill-registry-register #:skill-registry-find
+   #:skill-registry-remove #:skill-registry-skills #:skill-registry-ids #:skill-registry-scope
+   #:skill-registry-attach-scope #:resolve-skill #:select-skill #:select-skills
+   #:render-skill-prompt #:load-skill-file #:discover-skill-files #:load-skill-registry
+   #:+skill-registry-context-key+ #:context-skill-registry #:install-skill-registry
    ;; Workflows
-   #:workflow-step
-   #:make-workflow-step
-   #:workflow-step-id
-   #:workflow-step-description
-   #:workflow-step-prompt
-   #:workflow-step-skill-id
-   #:workflow-step-max-turns
-   #:workflow-step-metadata
-   #:workflow
-   #:make-workflow
-   #:workflow-id
-   #:workflow-description
-   #:workflow-steps
-   #:workflow-metadata
-   #:workflow-max-turns
-   #:workflow-find-step
-   #:workflow-step-count
-   #:workflow-registry
-   #:make-workflow-registry
-   #:workflow-registry-register
-   #:workflow-registry-find
-   #:workflow-registry-remove
-   #:workflow-registry-workflows
-   #:workflow-registry-ids
-   #:render-workflow-prompt
-   #:workflow-step-result
-   #:workflow-step-result-step
-   #:workflow-step-result-step-id
-   #:workflow-step-result-index
-   #:workflow-step-result-prompt
-   #:workflow-step-result-output
-   #:workflow-step-result-agent-run-result
-   #:workflow-step-result-status
-   #:workflow-step-result-condition
-   #:workflow-run-result
-   #:workflow-run-result-workflow-id
-   #:workflow-run-result-stop-reason
-   #:workflow-run-result-step-results
-   #:workflow-run-result-final-output
-   #:workflow-run-result-condition
-   #:run-workflow
+   #:workflow-step #:make-workflow-step #:workflow-step-id #:workflow-step-description
+   #:workflow-step-prompt #:workflow-step-skill-id #:workflow-step-max-turns #:workflow-step-metadata
+   #:workflow #:make-workflow #:workflow-id #:workflow-description
+   #:workflow-steps #:workflow-metadata #:workflow-max-turns #:workflow-find-step
+   #:workflow-step-count #:workflow-registry #:make-workflow-registry #:workflow-registry-register
+   #:workflow-registry-find #:workflow-registry-remove #:workflow-registry-workflows #:workflow-registry-ids
+   #:render-workflow-prompt #:workflow-step-result #:workflow-step-result-step-id #:workflow-step-result-index
+   #:workflow-step-result-prompt #:workflow-step-result-output #:workflow-step-result-agent-run-result #:workflow-step-result-status
+   #:workflow-step-result-condition #:workflow-run-result #:workflow-run-result-workflow-id #:workflow-run-result-stop-reason
+   #:workflow-run-result-step-results #:workflow-run-result-final-output #:workflow-run-result-condition #:run-workflow
    ;; Subagents
-   #:subagent
-   #:make-subagent
-   #:subagent-id
-   #:subagent-provider-id
-   #:subagent-model
-   #:subagent-system-prompt
-   #:subagent-tool-registry
-   #:subagent-scope
-   #:subagent-tool-executor
-   #:subagent-max-turns
-   #:subagent-max-tool-calls
-   #:subagent-temperature
-   #:subagent-max-tokens
-   #:subagent-retry-policy
-   #:subagent-timeout
-   #:subagent-run-result
-   #:subagent-run-result-subagent-id
-   #:subagent-run-result-task
-   #:subagent-run-result-status
-   #:subagent-run-result-condition
-   #:subagent-run-result-agent-run-result
-   #:subagent-run-result-output
-   #:subagent-run-result-stop-reason
-   #:subagent-run-result-turns
-   #:subagent-run-result-tool-call-count
-   #:subagent-run-result-budget-exceeded-p
-   #:subagent-run-result-agent
-   #:subagent-run-result-context
-   #:make-isolated-subagent-context
-   #:run-subagent
-   #:run-subagent-tasks
-   #:subagent-run-result-name
-   #:subagent-run-result-session-id
-   #:subagent-run-result-depth
-   #:subagent-run-result-forked-p
+   #:subagent #:make-subagent #:subagent-id #:subagent-provider-id
+   #:subagent-model #:subagent-system-prompt #:subagent-tool-registry #:subagent-scope
+   #:subagent-tool-executor #:subagent-max-turns #:subagent-max-tool-calls #:subagent-temperature
+   #:subagent-max-tokens #:subagent-retry-policy #:subagent-timeout #:subagent-run-result
+   #:subagent-run-result-subagent-id #:subagent-run-result-task #:subagent-run-result-status #:subagent-run-result-condition
+   #:subagent-run-result-agent-run-result #:subagent-run-result-output #:subagent-run-result-stop-reason #:subagent-run-result-turns
+   #:subagent-run-result-tool-call-count #:subagent-run-result-budget-exceeded-p #:subagent-run-result-agent #:subagent-run-result-context
+   #:make-isolated-subagent-context #:run-subagent #:run-subagent-tasks #:subagent-run-result-name
+   #:subagent-run-result-session-id #:subagent-run-result-depth #:subagent-run-result-forked-p
    ;; M15 skills catalog
-   #:skill-layer
-   #:make-skill-layer
-   #:skill-layer-name
-   #:skill-layer-directory
-   #:skill-layer-priority
-   #:skill-catalog
-   #:make-skill-catalog
-   #:skill-catalog-layers
-   #:skill-catalog-registry
-   #:skill-catalog-revision
-   #:skill-catalog-add-layer
-   #:skill-catalog-remove-layer
-   #:skill-catalog-reload
-   #:skill-catalog-invalidate
-   #:skill-catalog-skills
-   #:skill-catalog-ids
-   #:skill-catalog-find
-   #:skill-catalog-layer-of
-   #:render-skill-catalog
-   #:skill-catalog-message
-   #:skill-catalog-injected-p
-   #:inject-skill-catalog
-   #:invalidate-skill-catalog-visibility
-   #:skill-loader-tool-definition
-   #:skill-loader-handler
-   #:install-skill-loader
-   #:make-skill-loader-executor
+   #:skill-layer #:make-skill-layer #:skill-layer-name #:skill-layer-directory
+   #:skill-layer-priority #:skill-catalog #:make-skill-catalog #:skill-catalog-layers
+   #:skill-catalog-registry #:skill-catalog-revision #:skill-catalog-add-layer #:skill-catalog-remove-layer
+   #:skill-catalog-reload #:skill-catalog-skills #:skill-catalog-ids #:skill-catalog-find
+   #:skill-catalog-layer-of #:render-skill-catalog #:skill-catalog-injected-p #:inject-skill-catalog
+   #:invalidate-skill-catalog-visibility #:skill-loader-tool-definition #:install-skill-loader #:make-skill-loader-executor
    ;; M15 workflows durable
-   #:workflow-step-output-parser
-   #:workflow-step-result-structured-output
-   #:workflow-run-result-run-id
-   #:workflow-run-result-structured-outputs
-   #:workflow-extension-events
-   #:project-workflow-runs
-   #:project-workflow-run
-   #:resume-workflow
+   #:workflow-step-result-structured-output #:workflow-run-result-run-id #:workflow-run-result-structured-outputs #:workflow-extension-events
+   #:project-workflow-runs #:project-workflow-run #:resume-workflow
    ;; M15 task DAG and RFC-0003 task lifecycle
-   #:+task-rfc-statuses+
-   #:+task-legacy-statuses+
-   #:+task-statuses+
-   #:+task-terminal-statuses+
-   #:+task-transition-table+
-   #:task-result
-   #:make-task-result
-   #:task-result-task-id
-   #:task-result-status
-   #:task-result-content
-   #:task-result-artifacts
-   #:task-result-metadata
-   #:task-result-to-plist
-   #:task-result-from-plist
-   #:task-record
-   #:make-task-record
-   #:task-id
-   #:task-title
-   #:task-description
-   #:task-status
-   #:task-state
-   #:task-input
-   #:task-assigned-agent-id
-   #:task-parent-task-id
-   #:task-blocked-by
-   #:task-owner
-   #:task-result-of
-   #:task-error
-   #:task-budget
-   #:task-deadline
-   #:task-created-at
-   #:task-write-scopes
-   #:task-revision
-   #:task-metadata
-   #:task-terminal-status-p
-   #:valid-task-transition-p
-   #:task-record-to-plist
-   #:task-record-from-plist
-   #:project-tasks
-   #:task-projection
-   #:task-store
-   #:make-task-store
-   #:task-store-log
-   #:task-store-create
-   #:task-store-find
-   #:task-store-tasks
-   #:task-store-query
-   #:task-store-update
-   #:task-store-transition
-   #:task-store-queue
-   #:task-store-assign
-   #:task-store-start
-   #:task-store-wait
-   #:task-store-pause
-   #:task-store-resume
-   #:task-store-block
-   #:task-store-requeue
-   #:task-store-complete
-   #:task-store-fail
-   #:task-store-cancel
-   #:task-tool-definitions
-   #:task-tool-handlers
+   #:task-result #:make-task-result #:task-result-task-id #:task-result-status
+   #:task-result-content #:task-result-artifacts #:task-result-metadata #:task-result-from-plist
+   #:task-record #:task-id #:task-description #:task-status
+   #:task-state #:task-input #:task-assigned-agent-id #:task-parent-task-id
+   #:task-blocked-by #:task-owner #:task-result-of #:task-error
+   #:task-budget #:task-deadline #:task-created-at #:task-write-scopes
+   #:task-revision #:task-metadata #:task-terminal-status-p #:valid-task-transition-p
+   #:task-record-to-plist #:task-record-from-plist #:project-tasks #:task-projection
+   #:task-store #:make-task-store #:task-store-create #:task-store-find
+   #:task-store-tasks #:task-store-query #:task-store-update #:task-store-transition
+   #:task-store-queue #:task-store-assign #:task-store-start #:task-store-wait
+   #:task-store-pause #:task-store-resume #:task-store-block #:task-store-requeue
+   #:task-store-complete #:task-store-fail #:task-store-cancel #:task-tool-definitions
    #:make-task-tool-executor
    ;; M15 planning and background jobs
-   #:make-todo-item
-   #:write-todos
-   #:project-todos
-   #:todo-tool-definition
-   #:todo-tool-handler
-   #:plan-mode-state
-   #:plan-mode-p
-   #:enter-plan-mode
-   #:exit-plan-mode
-   #:exit-plan-tool-definition
-   #:exit-plan-tool-handler
-   #:planning-tool-definitions
-   #:planning-tool-handlers
-   #:session-goal
-   #:set-session-goal
-   #:continue-session-goal
-   #:complete-session-goal
-   #:cancel-session-goal
-   #:goal-continuation-message
-   #:background-job
-   #:job-id
-   #:job-kind
-   #:job-status
-   #:job-result
-   #:job-condition
-   #:job-output-limit
-   #:job-output-ring
-   #:job-metadata
-   #:job-failed-p
-   #:job-emit-output
-   #:job-schedule
-   #:job-schedule-job-id
-   #:job-schedule-due-at
-   #:job-schedule-interval
-   #:job-manager
-   #:make-job-manager
-   #:job-manager-target
-   #:job-manager-register
-   #:job-manager-find
-   #:job-manager-jobs
-   #:job-manager-run-job
-   #:job-manager-schedule
-   #:job-manager-schedules
-   #:job-manager-run-due-jobs
-   #:job-tool-definitions
-   #:job-tool-handlers
+   #:make-todo-item #:write-todos #:project-todos #:plan-mode-state
+   #:plan-mode-p #:enter-plan-mode #:exit-plan-mode #:planning-tool-definitions
+   #:planning-tool-handlers #:session-goal #:set-session-goal #:continue-session-goal
+   #:complete-session-goal #:cancel-session-goal #:goal-continuation-message #:background-job
+   #:job-id #:job-status #:job-result #:job-condition
+   #:job-output-ring #:job-failed-p #:job-emit-output #:job-schedule
+   #:job-schedule-job-id #:job-schedule-due-at #:job-manager #:make-job-manager
+   #:job-manager-register #:job-manager-find #:job-manager-run-job #:job-manager-schedule
+   #:job-manager-schedules #:job-manager-run-due-jobs #:job-tool-definitions #:job-tool-handlers
    ;; M23 productization
-   #:+orchestration-runtime-context-key+
-   #:context-orchestration-runtime
-   #:install-orchestration-runtime
-   #:orchestration-runtime
-   #:make-orchestration-runtime
-   #:orchestration-runtime-skill-catalog
-   #:orchestration-runtime-workflow-registry
-   #:orchestration-runtime-subagent-manager
-   #:orchestration-runtime-tool-registry
-   #:orchestration-runtime-tool-executor
-   #:orchestration-runtime-workflow-agent-factory
-   #:orchestration-runtime-report
-   #:orchestration-reload-skill-catalog
-   #:orchestration-inject-skill-catalog
-   #:orchestration-register-job
-   #:orchestration-run-due-jobs
-   #:orchestration-session-state-for
-   #:orchestration-session-job-manager
-   #:orchestration-session-task-store
-   #:orchestration-tool-definitions
-   #:orchestration-tool-ids
-   #:orchestration-tool-id-p
-   #:orchestration-register-tools
-   #:project-jobs
-   #:project-subagents
-   #:project-orchestration-state
-   #:load-workflow-file
-   #:discover-workflow-files
-   #:load-workflow-registry
-   #:run-orchestration-workflow
-   #:resume-orchestration-workflow
-   #:orchestration-workflow-result-summary
-   #:orchestration-worker-spec
-   #:orchestration-runtime-subagent-list
-   #:orchestration-cancel-subagent
-   #:orchestration-interrupt-subagent
-   #:orchestration-wait-subagent
-   #:orchestration-send-subagent-message
-   #:orchestration-skill-text
-   #:orchestration-register-workflow
-   #:product-planning-tool-definitions
-   #:product-goal-tool-definitions
-   #:product-subagent-tool-definitions
-   #:product-workflow-tool-definitions
+   #:+orchestration-runtime-context-key+ #:context-orchestration-runtime #:install-orchestration-runtime #:orchestration-runtime
+   #:make-orchestration-runtime #:orchestration-runtime-skill-catalog #:orchestration-runtime-workflow-registry #:orchestration-runtime-subagent-manager
+   #:orchestration-runtime-tool-registry #:orchestration-runtime-tool-executor #:orchestration-runtime-workflow-agent-factory #:orchestration-runtime-report
+   #:orchestration-reload-skill-catalog #:orchestration-inject-skill-catalog #:orchestration-register-job #:orchestration-run-due-jobs
+   #:orchestration-session-state-for #:orchestration-session-job-manager #:orchestration-tool-definitions #:orchestration-tool-ids
+   #:orchestration-tool-id-p #:orchestration-register-tools #:project-jobs #:project-subagents
+   #:project-orchestration-state #:load-workflow-file #:load-workflow-registry #:run-orchestration-workflow
+   #:resume-orchestration-workflow #:orchestration-workflow-result-summary #:orchestration-runtime-subagent-list #:orchestration-cancel-subagent
+   #:orchestration-interrupt-subagent #:orchestration-skill-text #:orchestration-register-workflow
    ;; M15 managed subagents
-   #:subagent-provider
-   #:local-subagent-provider
-   #:make-local-subagent-provider
-   #:subagent-provider-id
-   #:subagent-provider-fork-p
-   #:subagent-provider-open-session
-   #:subagent-provider-run
-   #:subagent-provider-registry
-   #:make-subagent-provider-registry
-   #:subagent-provider-register
-   #:subagent-provider-find
-   #:subagent-provider-ids
-   #:managed-subagent
-   #:managed-subagent-name
-   #:managed-subagent-session-id
-   #:managed-subagent-provider-id
-   #:managed-subagent-spec
-   #:managed-subagent-task
-   #:managed-subagent-parent-name
-   #:managed-subagent-depth
-   #:managed-subagent-forked-p
-   #:managed-subagent-forked-from
-   #:managed-subagent-status
-   #:managed-subagent-result
-   #:managed-subagent-session-handle
-   #:managed-subagent-agent
-   #:managed-subagent-scope
-   #:managed-subagent-cancellation-token
-   #:managed-subagent-interrupted-p
-   #:subagent-manager
-   #:make-subagent-manager
-   #:subagent-manager-register-provider
-   #:subagent-manager-provider
-   #:subagent-manager-providers
-   #:subagent-manager-backend
-   #:subagent-manager-max-active-subagents
-   #:subagent-manager-max-depth
-   #:subagent-manager-default-context
-   #:subagent-manager-default-scope
-   #:subagent-manager-active-count
-   #:subagent-manager-list
-   #:subagent-manager-names
-   #:subagent-manager-session-ids
-   #:subagent-manager-find
-   #:subagent-manager-spawn
-   #:subagent-manager-fork
-   #:subagent-status
-   #:subagent-result
-   #:subagent-wait
-   #:subagent-cancel
-   #:subagent-interrupt
-   #:subagent-send-message
+   #:subagent-provider #:local-subagent-provider #:subagent-provider-id #:subagent-provider-open-session
+   #:subagent-provider-run #:subagent-provider-registry #:subagent-provider-ids #:managed-subagent
+   #:managed-subagent-session-id #:managed-subagent-parent-name #:managed-subagent-depth #:managed-subagent-forked-from
+   #:managed-subagent-status #:managed-subagent-result #:managed-subagent-session-handle #:managed-subagent-interrupted-p
+   #:subagent-manager #:make-subagent-manager #:subagent-manager-providers #:subagent-manager-backend
+   #:subagent-manager-active-count #:subagent-manager-list #:subagent-manager-names #:subagent-manager-session-ids
+   #:subagent-manager-find #:subagent-manager-spawn #:subagent-manager-fork #:subagent-status
+   #:subagent-wait #:subagent-cancel #:subagent-interrupt #:subagent-send-message
    #:subagent-lineage
    ;; Conditions
-   #:orchestration-error
-   #:skill-error
-   #:invalid-skill
-   #:invalid-skill-reason
-   #:duplicate-skill
-   #:duplicate-skill-id
-   #:unknown-skill
-   #:unknown-skill-id
-   #:skill-registry-missing
-   #:invalid-skill-descriptor
-   #:invalid-skill-descriptor-reason
-   #:skill-load-error
-   #:skill-load-error-pathname
-   #:skill-load-error-reason
-   #:invalid-skill-selection
-   #:invalid-skill-selection-reason
-   #:workflow-error
-   #:invalid-workflow
-   #:invalid-workflow-reason
-   #:invalid-workflow-step
-   #:invalid-workflow-step-reason
-   #:duplicate-workflow
-   #:duplicate-workflow-id
-   #:duplicate-workflow-step
-   #:duplicate-workflow-step-id
-   #:invalid-workflow-template
-   #:invalid-workflow-template-reason
-   #:invalid-workflow-execution
-   #:invalid-workflow-execution-reason
-   #:subagent-error
-   #:invalid-subagent
-   #:invalid-subagent-reason
-   #:invalid-subagent-execution
-   #:invalid-subagent-execution-reason
-   #:subagent-budget-exceeded
-   #:subagent-budget-exceeded-kind
-   #:subagent-budget-exceeded-limit
-   #:subagent-budget-exceeded-used
-   #:subagent-budget-exceeded-tool-id
-   #:invalid-orchestration-target
-   #:invalid-orchestration-target-reason
-   #:skill-catalog-error
-   #:invalid-skill-layer
-   #:invalid-skill-layer-reason
-   #:workflow-approval-denied
-   #:workflow-approval-denied-step-id
-   #:workflow-approval-denied-reason
-   #:workflow-cancelled
-   #:workflow-cancelled-reason
-   #:task-error
-   #:invalid-task
-   #:invalid-task-reason
-   #:invalid-task-transition
-   #:invalid-task-transition-task-id
-   #:invalid-task-transition-from
-   #:invalid-task-transition-to
-   #:unknown-task
-   #:unknown-task-id
-   #:duplicate-task
-   #:duplicate-task-id
-   #:task-revision-conflict
-   #:task-revision-conflict-task-id
-   #:task-revision-conflict-expected
-   #:task-revision-conflict-current
-   #:task-dependency-cycle
-   #:task-dependency-cycle-task-id
-   #:task-dependency-cycle-task-ids
-   #:planning-error
-   #:invalid-planning-state
-   #:invalid-planning-state-reason
-   #:background-job-error
-   #:invalid-job
-   #:invalid-job-reason
-   #:unknown-job
-   #:unknown-job-id
-   #:duplicate-job
-   #:duplicate-job-id
-   #:subagent-runtime-error
-   #:invalid-subagent-provider
-   #:invalid-subagent-provider-reason
-   #:duplicate-subagent-provider
-   #:duplicate-subagent-provider-id
-   #:unknown-subagent-provider
-   #:unknown-subagent-provider-id
-   #:subagent-capacity-exceeded
-   #:subagent-capacity-exceeded-limit
-   #:subagent-capacity-exceeded-active
-   #:subagent-depth-exceeded
-   #:subagent-depth-exceeded-depth
-   #:subagent-depth-exceeded-limit
-   #:unknown-managed-subagent
-   #:unknown-managed-subagent-identifier
-   #:duplicate-managed-subagent
-   #:duplicate-managed-subagent-identifier
+   #:orchestration-error #:skill-error #:invalid-skill #:duplicate-skill
+   #:duplicate-skill-id #:unknown-skill #:unknown-skill-id #:skill-registry-missing
+   #:invalid-skill-descriptor #:skill-load-error #:invalid-skill-selection #:workflow-error
+   #:invalid-workflow #:invalid-workflow-step #:duplicate-workflow #:duplicate-workflow-id
+   #:duplicate-workflow-step #:duplicate-workflow-step-id #:invalid-workflow-template #:invalid-workflow-execution
+   #:subagent-error #:invalid-subagent #:invalid-subagent-execution #:subagent-budget-exceeded
+   #:subagent-budget-exceeded-kind #:subagent-budget-exceeded-limit #:subagent-budget-exceeded-used #:subagent-budget-exceeded-tool-id
+   #:invalid-skill-layer #:workflow-approval-denied #:workflow-approval-denied-reason #:workflow-cancelled
+   #:task-error #:invalid-task #:invalid-task-transition #:unknown-task
+   #:duplicate-task #:task-revision-conflict #:task-dependency-cycle #:invalid-planning-state
+   #:invalid-job #:unknown-job #:duplicate-job #:unknown-subagent-provider
+   #:subagent-capacity-exceeded #:subagent-depth-exceeded #:unknown-managed-subagent #:duplicate-managed-subagent
    ;; M35 budgets and deadlines
-   #:orchestration-budget
-   #:make-orchestration-budget
-   #:budget-id
-   #:budget-name
-   #:budget-parent
-   #:budget-children
-   #:budget-child
-   #:budget-limit
-   #:budget-used
-   #:budget-remaining
-   #:budget-deadline
-   #:budget-expired-p
-   #:budget-exceeded-p
-   #:budget-exceeded-info
-   #:charge-budget
-   #:check-budget
-   #:budget-data
-   #:orchestration-budget-exceeded
-   #:orchestration-budget-exceeded-budget-id
-   #:orchestration-budget-exceeded-resource
-   #:orchestration-budget-exceeded-limit
-   #:orchestration-budget-exceeded-used
-   #:orchestration-budget-exceeded-requested
+   #:orchestration-budget #:make-orchestration-budget #:budget-id #:budget-parent
+   #:budget-children #:budget-child #:budget-limit #:budget-used
+   #:budget-remaining #:budget-deadline #:budget-expired-p #:budget-exceeded-p
+   #:charge-budget #:check-budget #:budget-data #:orchestration-budget-exceeded
+   #:orchestration-budget-exceeded-resource #:orchestration-budget-exceeded-limit #:orchestration-budget-exceeded-used #:orchestration-budget-exceeded-requested
    ;; M35 agent descriptors
-   #:agent-descriptor
-   #:make-agent-descriptor
-   #:agent-descriptor-id
-   #:agent-descriptor-name
-   #:agent-descriptor-description
-   #:agent-descriptor-version
-   #:agent-descriptor-capabilities
-   #:agent-descriptor-supported-tasks
-   #:agent-descriptor-provider-id
-   #:agent-descriptor-model
-   #:agent-descriptor-system-prompt
-   #:agent-descriptor-tool-ids
-   #:agent-descriptor-max-turns
-   #:agent-descriptor-metadata
-   #:agent-descriptor-content-hash
-   #:agent-descriptor-data
-   #:agent-descriptor-from-data
-   #:agent-descriptor-valid-p
-   #:agent-descriptor-registry
-   #:make-agent-descriptor-registry
-   #:register-agent-descriptor
-   #:unregister-agent-descriptor
-   #:find-agent-descriptor
-   #:list-agent-descriptors
-   #:discover-agent-descriptors
+   #:agent-descriptor #:make-agent-descriptor #:agent-descriptor-id #:agent-descriptor-name
+   #:agent-descriptor-description #:agent-descriptor-version #:agent-descriptor-capabilities #:agent-descriptor-supported-tasks
+   #:agent-descriptor-tool-ids #:agent-descriptor-metadata #:agent-descriptor-content-hash #:agent-descriptor-data
+   #:agent-descriptor-from-data #:agent-descriptor-valid-p #:make-agent-descriptor-registry #:register-agent-descriptor
+   #:unregister-agent-descriptor #:find-agent-descriptor #:list-agent-descriptors #:discover-agent-descriptors
    #:agent-descriptor-registry-ids
    ;; M35 message protocol/router
-   #:orchestration-message
-   #:make-orchestration-message
-   #:orchestration-message-id
-   #:orchestration-message-sender
-   #:orchestration-message-recipient
-   #:orchestration-message-kind
-   #:orchestration-message-payload
-   #:orchestration-message-correlation-id
-   #:orchestration-message-timestamp
-   #:orchestration-message-sequence
-   #:orchestration-message-metadata
-   #:message-subscription
-   #:message-subscription-id
-   #:message-subscription-pattern
-   #:message-subscription-handler
-   #:message-router
-   #:make-message-router
-   #:message-router-subscribe
-   #:message-router-unsubscribe
-   #:message-router-publish
-   #:message-router-history
-   #:message-router-subscriptions
+   #:orchestration-message #:make-orchestration-message #:orchestration-message-id #:orchestration-message-kind
+   #:orchestration-message-payload #:orchestration-message-timestamp #:orchestration-message-sequence #:orchestration-message-metadata
+   #:message-subscription-id #:message-router #:make-message-router #:message-router-subscribe
+   #:message-router-unsubscribe #:message-router-publish #:message-router-history #:message-router-subscriptions
    ;; M35 delegation and handoffs
-   #:delegation-context
-   #:make-delegation-context
-   #:delegation-context-id
-   #:delegation-context-parent
-   #:delegation-context-root-id
-   #:delegation-context-depth
-   #:delegation-context-max-depth
-   #:delegation-context-metadata
-   #:delegation-context-child
-   #:delegation-context-can-delegate-p
-   #:delegation-context-chain
-   #:delegation-context-data
-   #:handoff-request
-   #:make-handoff-request
-   #:request-handoff
-   #:handoff-id
-   #:handoff-from-agent
-   #:handoff-to-agent
-   #:handoff-task
-   #:handoff-context
-   #:handoff-artifacts
-   #:handoff-budget
-   #:handoff-delegation-context
-   #:handoff-status
-   #:handoff-reason
-   #:handoff-result
-   #:handoff-metadata
-   #:handoff-created-at
-   #:handoff-history
-   #:handoff-request-transition
-   #:accept-handoff
-   #:complete-handoff
-   #:reject-handoff
-   #:cancel-handoff
-   #:handoff-request-data
-   #:project-handoffs
+   #:delegation-context #:make-delegation-context #:delegation-context-id #:delegation-context-parent
+   #:delegation-context-root-id #:delegation-context-depth #:delegation-context-child #:delegation-context-can-delegate-p
+   #:delegation-context-chain #:delegation-context-data #:handoff-request #:request-handoff
+   #:handoff-id #:handoff-from-agent #:handoff-to-agent #:handoff-task
+   #:handoff-context #:handoff-artifacts #:handoff-budget #:handoff-delegation-context
+   #:handoff-status #:handoff-result #:handoff-metadata #:handoff-history
+   #:handoff-request-transition #:accept-handoff #:complete-handoff #:reject-handoff
+   #:cancel-handoff #:project-handoffs
    ;; M35 orchestration scheduler
-   #:orchestration-scheduler
-   #:make-orchestration-scheduler
-   #:scheduler-max-concurrent
-   #:scheduler-policy
-   #:scheduler-history
-   #:scheduler-plan
-   #:scheduler-run-wave
-   #:scheduler-run-task-graph
+   #:orchestration-scheduler #:make-orchestration-scheduler #:scheduler-history #:scheduler-plan
+   #:scheduler-run-wave #:scheduler-run-task-graph
    ;; M35 supervisor
-   #:supervisor-child
-   #:supervisor-child-id
-   #:supervisor-child-parent-id
-   #:supervisor-child-agent-id
-   #:supervisor-child-task
-   #:supervisor-child-depth
-   #:supervisor-child-status
-   #:supervisor-child-budget
-   #:supervisor-child-cancellation-token
-   #:supervisor-child-result
-   #:supervisor-child-condition-text
-   #:supervisor-child-metadata
-   #:supervisor-child-data
-   #:supervisor
-   #:make-supervisor
-   #:supervisor-id
-   #:supervisor-target
-   #:supervisor-registry
-   #:supervisor-budget
-   #:supervisor-cancellation-token
-   #:supervisor-max-depth
-   #:supervisor-message-router
-   #:supervisor-delegate
-   #:supervisor-run-child
-   #:supervisor-find-child
-   #:supervisor-children
-   #:supervisor-cancel
-   #:supervisor-cancel-child
-   #:supervisor-report
-   #:project-supervisor-state
-   #:project-supervisors
-   #:restore-supervisor
+   #:supervisor-child #:supervisor-child-id #:supervisor-child-parent-id #:supervisor-child-task
+   #:supervisor-child-depth #:supervisor-child-status #:supervisor-child-budget #:supervisor-child-cancellation-token
+   #:supervisor-child-result #:supervisor-child-condition-text #:supervisor #:make-supervisor
+   #:supervisor-id #:supervisor-cancellation-token #:supervisor-delegate #:supervisor-run-child
+   #:supervisor-find-child #:supervisor-children #:supervisor-cancel #:project-supervisor-state
+   #:project-supervisors #:restore-supervisor
    ;; M35 versioned workflow graph
-   #:workflow-activity
-   #:make-workflow-activity
-   #:workflow-activity-id
-   #:workflow-activity-description
-   #:workflow-activity-kind
-   #:workflow-activity-prompt
-   #:workflow-activity-handler
-   #:workflow-activity-depends-on
-   #:workflow-activity-condition
-   #:workflow-activity-max-attempts
-   #:workflow-activity-retry-delay
-   #:workflow-activity-retry-if
-   #:workflow-activity-timeout
-   #:workflow-activity-compensation
-   #:workflow-activity-skill-id
-   #:workflow-activity-max-turns
-   #:workflow-activity-output-parser
-   #:workflow-activity-metadata
-   #:workflow-activity-due-at
-   #:workflow-activity-signal-id
-   #:workflow-activity-approval-id
-   #:workflow-activity-run-after-skip-p
-   #:workflow-activity-output
-   #:workflow-version
-   #:make-workflow-version
-   #:workflow-version-id
-   #:workflow-version-version
-   #:workflow-version-description
-   #:workflow-version-activities
-   #:workflow-version-metadata
-   #:workflow-version-max-turns
-   #:workflow-version-parallel-p
-   #:workflow-version-max-parallel
-   #:workflow-version-content-hash
-   #:workflow-version-activity
-   #:workflow-version-activity-count
-   #:workflow-version-pin
-   #:workflow-version-data
-   #:workflow-version-from-data
-   #:workflow-version-valid-p
-   #:workflow-version-registry
-   #:make-workflow-version-registry
-   #:workflow-version-register
-   #:workflow-version-find
-   #:workflow-version-registry-versions
-   #:workflow-version-registry-ids
-   #:workflow-version-registry-remove
-   #:workflow-activity-result
-   #:workflow-activity-result-activity
-   #:workflow-activity-result-activity-id
-   #:workflow-activity-result-index
-   #:workflow-activity-result-kind
-   #:workflow-activity-result-status
-   #:workflow-activity-result-attempts
-   #:workflow-activity-result-prompt
-   #:workflow-activity-result-output
-   #:workflow-activity-result-structured-output
-   #:workflow-activity-result-condition
-   #:workflow-activity-result-agent-run-result
-   #:workflow-activity-result-waiting-kind
-   #:workflow-activity-result-waiting-for
-   #:workflow-version-run-result
-   #:workflow-version-run-result-workflow-id
-   #:workflow-version-run-result-version
-   #:workflow-version-run-result-definition-hash
-   #:workflow-version-run-result-run-id
-   #:workflow-version-run-result-stop-reason
-   #:workflow-version-run-result-activity-results
-   #:workflow-version-run-result-final-output
-   #:workflow-version-run-result-outputs
-   #:workflow-version-run-result-structured-outputs
-   #:workflow-version-run-result-condition
-   #:workflow-version-run-result-waiting-kind
-   #:workflow-version-run-result-waiting-for
-   #:workflow-version-run-result-resume-at
-   #:workflow-version-run-result-compensation-results
-   #:run-workflow-version
-   #:resume-workflow-version
-   #:workflow-version-decide
-   #:workflow-version-signal
-   #:project-workflow-version-runs
-   #:project-workflow-version-run
-   #:workflow-version-extension-events
-   #:workflow-version-approval-decision
-   #:workflow-version-signal-payload
+   #:workflow-activity #:make-workflow-activity #:workflow-version #:make-workflow-version
+   #:workflow-version-content-hash #:workflow-version-activity #:workflow-version-pin #:workflow-version-data
+   #:workflow-version-from-data #:workflow-version-valid-p #:workflow-version-registry #:make-workflow-version-registry
+   #:workflow-version-register #:workflow-version-find #:workflow-version-registry-versions #:workflow-version-registry-ids
+   #:workflow-version-registry-remove #:workflow-activity-result-activity-id #:workflow-activity-result-status #:workflow-activity-result-attempts
+   #:workflow-activity-result-output #:workflow-version-run-result-workflow-id #:workflow-version-run-result-version #:workflow-version-run-result-definition-hash
+   #:workflow-version-run-result-stop-reason #:workflow-version-run-result-activity-results #:workflow-version-run-result-final-output #:workflow-version-run-result-outputs
+   #:workflow-version-run-result-structured-outputs #:workflow-version-run-result-waiting-kind #:workflow-version-run-result-waiting-for #:workflow-version-run-result-resume-at
+   #:workflow-version-run-result-compensation-results #:run-workflow-version #:resume-workflow-version #:workflow-version-decide
+   #:workflow-version-signal #:project-workflow-version-runs #:project-workflow-version-run #:workflow-version-extension-events
+   #:workflow-version-approval-decision #:workflow-version-signal-payload
    ;; M35 coordinator
-   #:orchestration-coordinator
-   #:make-orchestration-coordinator
-   #:coordinator-id
-   #:coordinator-task-store
-   #:coordinator-agent-registry
-   #:coordinator-scheduler
-   #:coordinator-message-router
-   #:coordinator-supervisor
-   #:coordinator-budget
-   #:coordinator-security-manager
-   #:coordinator-principal
-   #:coordinator-budget-feedback
-   #:coordinator-execution-ledger
-   #:coordinator-cancellation-token
-   #:coordinator-handoffs
-   #:coordinator-submit-task
-   #:coordinator-dispatch-task
-   #:coordinator-run-ready-tasks
-   #:coordinator-run-task-graph
-   #:coordinator-cancel-task
-   #:coordinator-cancel
-   #:coordinator-record-agent-usage
-   #:coordinator-report
+   #:orchestration-coordinator #:make-orchestration-coordinator #:coordinator-task-store #:coordinator-supervisor
+   #:coordinator-cancellation-token #:coordinator-handoffs #:coordinator-submit-task #:coordinator-dispatch-task
+   #:coordinator-run-ready-tasks #:coordinator-run-task-graph #:coordinator-cancel-task #:coordinator-cancel
+   #:coordinator-record-agent-usage #:coordinator-report
    ;; M35 conditions
-   #:delegation-error
-   #:invalid-delegation-context
-   #:invalid-delegation-context-reason
-   #:delegation-depth-exceeded
-   #:delegation-depth-exceeded-depth
-   #:delegation-depth-exceeded-limit
-   #:agent-descriptor-error
-   #:invalid-agent-descriptor
-   #:invalid-agent-descriptor-reason
-   #:duplicate-agent-descriptor
-   #:duplicate-agent-descriptor-id
-   #:duplicate-agent-descriptor-version
-   #:unknown-agent-descriptor
-   #:unknown-agent-descriptor-id
-   #:message-router-error
-   #:invalid-orchestration-message
-   #:invalid-orchestration-message-reason
-   #:unknown-message-subscription
-   #:unknown-message-subscription-id
-   #:handoff-error
-   #:invalid-handoff
-   #:invalid-handoff-reason
-   #:invalid-handoff-transition
-   #:invalid-handoff-transition-id
-   #:invalid-handoff-transition-from
-   #:invalid-handoff-transition-to
-   #:unknown-handoff
-   #:unknown-handoff-id
-   #:orchestration-scheduler-error
-   #:invalid-orchestration-scheduler
-   #:invalid-orchestration-scheduler-reason
-   #:supervisor-error
-   #:invalid-supervisor
-   #:invalid-supervisor-reason
-   #:duplicate-supervisor-child
-   #:duplicate-supervisor-child-id
-   #:unknown-supervisor-child
-   #:unknown-supervisor-child-id
-   #:workflow-version-error
-   #:invalid-workflow-activity
-   #:invalid-workflow-activity-reason
-   #:duplicate-workflow-version
-   #:duplicate-workflow-version-workflow-id
-   #:duplicate-workflow-version-version
-   #:workflow-version-mismatch
-   #:workflow-version-mismatch-expected
-   #:workflow-version-mismatch-actual
-   #:workflow-activity-cycle
-   #:workflow-activity-cycle-workflow-id
-   #:workflow-activity-cycle-activity-id
-   #:workflow-activity-cycle-activity-ids
-   #:coordinator-error
-   #:invalid-coordinator
-   #:invalid-coordinator-reason
+   #:invalid-delegation-context #:delegation-depth-exceeded #:invalid-agent-descriptor #:duplicate-agent-descriptor
+   #:unknown-agent-descriptor #:invalid-orchestration-message #:unknown-message-subscription #:handoff-error
+   #:invalid-handoff #:invalid-handoff-transition #:invalid-orchestration-scheduler #:invalid-supervisor
+   #:duplicate-supervisor-child #:unknown-supervisor-child #:invalid-workflow-activity #:duplicate-workflow-version
+   #:workflow-version-mismatch #:workflow-activity-cycle #:invalid-coordinator
    ;; RFC-0005 result aggregation
-   #:agent-result
-   #:make-agent-result
-   #:agent-result-id
-   #:agent-result-task-id
-   #:agent-result-agent-id
-   #:agent-result-run-id
-   #:agent-result-status
-   #:agent-result-output
-   #:agent-result-output-schema
-   #:agent-result-artifacts
-   #:agent-result-provenance
-   #:agent-result-confidence
-   #:agent-result-created-at
-   #:agent-result-metadata
-   #:agent-result-completed-p
-   #:agent-result-to-plist
-   #:agent-result-from-plist
-   #:validate-agent-result
-   #:validate-agent-results
-   #:results-conflict-p
-   #:resolve-result-conflicts
-   #:aggregate-results
+   #:agent-result #:make-agent-result #:agent-result-id #:agent-result-task-id
+   #:agent-result-agent-id #:agent-result-run-id #:agent-result-status #:agent-result-output
+   #:agent-result-output-schema #:agent-result-artifacts #:agent-result-provenance #:agent-result-confidence
+   #:agent-result-created-at #:agent-result-metadata #:agent-result-completed-p #:agent-result-to-plist
+   #:agent-result-from-plist #:validate-agent-result #:validate-agent-results #:results-conflict-p
+   #:resolve-result-conflicts #:aggregate-results
    ;; RFC-0005 shared blackboard
-   #:shared-artifact
-   #:make-shared-artifact
-   #:shared-artifact-id
-   #:shared-artifact-version
-   #:shared-artifact-owner
-   #:shared-artifact-access-policy
-   #:shared-artifact-schema
-   #:shared-artifact-provenance
-   #:shared-artifact-trust-level
-   #:shared-artifact-created-at
-   #:shared-artifact-updated-at
-   #:shared-artifact-content
-   #:shared-artifact-metadata
-   #:blackboard
-   #:make-blackboard
-   #:blackboard-id
-   #:blackboard-default-access-policy
-   #:blackboard-metadata
-   #:blackboard-artifact
-   #:blackboard-artifacts
-   #:blackboard-snapshot
-   #:blackboard-artifact-history
-   #:blackboard-publish
-   #:blackboard-update
-   #:create-shared-context
-   #:publish-task-artifact
-   #:retrieve-task-artifact
-   #:share-agent-context
-   #:update-shared-context
+   #:shared-artifact #:shared-artifact-id #:shared-artifact-version #:shared-artifact-owner
+   #:shared-artifact-access-policy #:shared-artifact-schema #:shared-artifact-provenance #:shared-artifact-trust-level
+   #:shared-artifact-created-at #:shared-artifact-updated-at #:shared-artifact-content #:shared-artifact-metadata
+   #:blackboard #:make-blackboard #:blackboard-id #:blackboard-default-access-policy
+   #:blackboard-metadata #:blackboard-artifact #:blackboard-artifacts #:blackboard-snapshot
+   #:blackboard-artifact-history #:blackboard-publish #:blackboard-update #:create-shared-context
+   #:publish-task-artifact #:retrieve-task-artifact #:share-agent-context #:update-shared-context
    ;; RFC-0005 coordination strategies
-   #:+coordination-strategy-kinds+
-   #:coordination-strategy
-   #:sequential-coordination-strategy
-   #:parallel-coordination-strategy
-   #:hierarchical-coordination-strategy
-   #:supervisor-worker-coordination-strategy
-   #:debate-review-coordination-strategy
-   #:blackboard-coordination-strategy
-   #:dynamic-coordination-strategy
-   #:make-sequential-coordination-strategy
-   #:make-parallel-coordination-strategy
-   #:make-hierarchical-coordination-strategy
-   #:make-supervisor-worker-coordination-strategy
-   #:make-debate-review-coordination-strategy
-   #:make-blackboard-coordination-strategy
-   #:make-dynamic-coordination-strategy
-   #:make-coordination-strategy
-   #:coordination-strategy-name
-   #:coordination-strategy-kind
-   #:coordination-strategy-policy
-   #:initialize-coordination
-   #:plan-coordination
-   #:dispatch-coordination
-   #:collect-coordination-results
-   #:aggregate-coordination-results
-   #:finalize-coordination
-   #:coordination-member-data
-   #:run-coordination-strategy
+   #:coordination-strategy #:make-sequential-coordination-strategy #:make-parallel-coordination-strategy #:make-hierarchical-coordination-strategy
+   #:make-supervisor-worker-coordination-strategy #:make-debate-review-coordination-strategy #:make-blackboard-coordination-strategy #:make-dynamic-coordination-strategy
+   #:make-coordination-strategy #:coordination-strategy-name #:coordination-strategy-kind #:coordination-strategy-policy
+   #:initialize-coordination #:plan-coordination #:dispatch-coordination #:collect-coordination-results
+   #:aggregate-coordination-results #:finalize-coordination #:run-coordination-strategy
    ;; RFC-0005 agent groups
-   #:+agent-group-types+
-   #:+agent-group-states+
-   #:agent-group-member
-   #:make-agent-group-member
-   #:agent-group-member-agent-id
-   #:agent-group-member-role
-   #:agent-group-member-allowed-capabilities
-   #:agent-group-member-communication-policy
-   #:agent-group-member-task-assignment-policy
-   #:agent-group-member-metadata
-   #:agent-group-member-to-plist
-   #:agent-group-member-from-plist
-   #:agent-group
-   #:make-agent-group
-   #:create-agent-group
-   #:agent-group-id
-   #:agent-group-name
-   #:agent-group-type
-   #:agent-group-members
-   #:agent-group-member-ids
-   #:find-agent-group-member
-   #:agent-group-coordinator
-   #:agent-group-strategy
-   #:agent-group-policy
-   #:agent-group-metadata
-   #:agent-group-state
-   #:agent-group-revision
-   #:agent-group-active-p
-   #:agent-group-stopped-p
-   #:agent-group-disposed-p
-   #:valid-agent-group-transition-p
-   #:add-agent-to-group
-   #:remove-agent-from-group
-   #:transition-agent-group
-   #:initialize-agent-group
-   #:start-agent-group
-   #:drain-agent-group
-   #:stop-agent-group
-   #:dispose-agent-group
-   #:agent-group-report
-   #:coordinate-agent-group
-   #:agent-group-registry
-   #:make-agent-group-registry
-   #:register-agent-group
-   #:find-agent-group
-   #:agent-group-registry-groups
-   #:agent-group-registry-ids
-   #:unregister-agent-group
+   #:agent-group-member #:make-agent-group-member #:agent-group-member-role #:agent-group-member-allowed-capabilities
+   #:agent-group-member-communication-policy #:agent-group-member-task-assignment-policy #:agent-group-member-metadata #:agent-group-member-to-plist
+   #:agent-group-member-from-plist #:agent-group #:make-agent-group #:create-agent-group
+   #:agent-group-id #:agent-group-name #:agent-group-type #:agent-group-members
+   #:agent-group-member-ids #:find-agent-group-member #:agent-group-coordinator #:agent-group-strategy
+   #:agent-group-policy #:agent-group-metadata #:agent-group-state #:agent-group-revision
+   #:agent-group-active-p #:agent-group-stopped-p #:agent-group-disposed-p #:valid-agent-group-transition-p
+   #:add-agent-to-group #:remove-agent-from-group #:start-agent-group #:drain-agent-group
+   #:stop-agent-group #:dispose-agent-group #:agent-group-report #:coordinate-agent-group
+   #:make-agent-group-registry #:register-agent-group #:find-agent-group #:agent-group-registry-groups
+   #:agent-group-registry-ids #:unregister-agent-group
    ;; RFC-0005 security-aware selection and execution budget feedback
-   #:coordination-budget-feedback
-   #:make-coordination-budget-feedback
-   #:coordination-budget-feedback-record-usage
-   #:coordination-budget-feedback-agent-usage
-   #:coordination-budget-feedback-agent-load
-   #:coordination-budget-feedback-exhausted-p
-   #:coordination-budget-feedback-snapshot
-   #:coordination-budget-feedback-sync-execution-ledger
-   #:coordination-budget-feedback-record-execution-result
-   #:coordinator-sync-execution-ledger
-   #:evaluate-agent-selection-security
-   #:authorize-agent-selection
+   #:coordination-budget-feedback #:make-coordination-budget-feedback #:coordination-budget-feedback-snapshot #:coordination-budget-feedback-sync-execution-ledger
+   #:coordination-budget-feedback-record-execution-result #:coordinator-sync-execution-ledger #:evaluate-agent-selection-security #:authorize-agent-selection
    #:coordination-result-usage
-   #:coordination-result-budget-exceeded-p
    ;; RFC-0005 persistence projections and restore
-   #:agent-group-to-plist
-   #:agent-group-from-plist
-   #:project-agent-groups
-   #:project-agent-group
-   #:restore-agent-group
-   #:restore-agent-groups
-   #:shared-artifact-to-plist
-   #:shared-artifact-from-plist
-   #:blackboard-to-plist
-   #:blackboard-from-plist
-   #:project-blackboards
-   #:project-blackboard
-   #:restore-blackboard
-   #:restore-blackboards
-   #:coordination-run-extension-events
-   #:project-coordination-runs
-   #:project-coordination-run
-   #:restore-coordination-run
-   #:restore-coordination-runs
+   #:project-agent-groups #:project-agent-group #:restore-agent-group #:project-blackboards
+   #:restore-blackboard #:coordination-run-extension-events #:project-coordination-runs #:project-coordination-run
+   #:restore-coordination-run #:restore-coordination-runs
    ;; RFC-0005 conditions
-   #:blackboard-error
-   #:invalid-blackboard
-   #:invalid-blackboard-reason
-   #:unknown-blackboard-artifact
-   #:unknown-blackboard-artifact-id
-   #:blackboard-version-conflict
-   #:blackboard-version-conflict-artifact-id
-   #:blackboard-version-conflict-expected
-   #:blackboard-version-conflict-current
-   #:blackboard-access-denied
-   #:blackboard-access-denied-artifact-id
-   #:blackboard-access-denied-reader
-   #:invalid-agent-result
-   #:invalid-agent-result-reason
-   #:aggregation-conflict
-   #:aggregation-conflict-conflicts
-   #:coordination-error
-   #:invalid-coordination
-   #:invalid-coordination-reason
-   #:invalid-coordination-transition
-   #:invalid-coordination-transition-id
-   #:invalid-coordination-transition-from
-   #:invalid-coordination-transition-to
-   #:agent-selection-denied
-   #:agent-selection-denied-reason
-   #:agent-selection-denied-agent-id
-   #:agent-selection-denied-task-id
-   #:agent-selection-denied-decision
-   #:agent-selection-denied-denied-agent-ids
-   #:agent-group-error
-   #:invalid-agent-group
-   #:invalid-agent-group-reason
-   #:duplicate-agent-group
-   #:duplicate-agent-group-id
-   #:unknown-agent-group
-   #:unknown-agent-group-id
-   #:invalid-agent-group-transition
-   #:invalid-agent-group-transition-group-id
-   #:invalid-agent-group-transition-from
-   #:invalid-agent-group-transition-to
-   #:invalid-agent-group-transition-reason))
+   #:invalid-blackboard #:unknown-blackboard-artifact #:blackboard-version-conflict #:blackboard-access-denied
+   #:invalid-agent-result #:aggregation-conflict #:invalid-coordination #:agent-selection-denied
+   #:agent-selection-denied-reason #:agent-selection-denied-agent-id #:agent-selection-denied-task-id #:agent-selection-denied-decision
+   #:agent-selection-denied-denied-agent-ids #:invalid-agent-group #:duplicate-agent-group #:invalid-agent-group-transition))

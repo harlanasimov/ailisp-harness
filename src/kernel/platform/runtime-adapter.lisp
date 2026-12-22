@@ -195,7 +195,11 @@
     (invalid-platform-argument
      (format nil "Timeout must be NIL or a positive real, got ~S." timeout)))
   (check-type function function)
-  (runtime-adapter-call-with-timeout (current-runtime-adapter) timeout function))
+  (restart-case
+      (runtime-adapter-call-with-timeout (current-runtime-adapter) timeout function)
+    (:continue-without-timeout ()
+      :report "Run the operation again without a timeout."
+      (funcall function))))
 
 (defun run-host-program (program arguments
                          &key wait search input output error directory environment

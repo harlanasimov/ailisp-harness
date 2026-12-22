@@ -389,8 +389,8 @@ service evaluates it using SECURITY-MANAGER or the service's security manager."
              (let* ((raw-result
                       (handler-case (execute started backend-request)
                         (error (condition)
-                          (ignore-errors
-                            (execution-usage-ledger-commit
+                          (ailh-kernel:with-best-effort-value (nil)
+       (execution-usage-ledger-commit
                              ledger reservation :usage '(:executions 1)
                              :execution-id execution-id))
                           (error condition))))

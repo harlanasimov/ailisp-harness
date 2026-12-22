@@ -116,7 +116,8 @@
       (if previous
           (%atomic-write-sexp path (%entity-to-data previous))
           (when (probe-file path)
-            (ignore-errors (delete-file path)))))))
+            (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file path)))))))
 
 (defun commit-state-transition (service aggregate new-state event
                                 &key repository-key expected-version

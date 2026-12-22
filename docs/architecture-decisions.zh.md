@@ -4058,3 +4058,53 @@ ASDF 系统和包昵称的明确前缀；重复完整的
 - 核心模块依赖可移植门面符号和条件，SBCL 兼容细节集中且明确。
 - 测试 fixture、原生兼容性测试与覆盖率/构建工具仍可使用实现专属工具（例如
   `sb-bsd-sockets`、`sb-thread` 与 `sb-cover`）；运行时代码保持在适配器边界内。
+
+## ADR-0099：审计导出符号、集中错误策略与 restart、拆分超大模块
+
+**状态：** 已接受（RFC-0000 阶段 4）
+
+**上下文：** RFC-0000 要求缩小公共 API 面、显式处理错误、限制 package 文件规模
+并保持模块可审查。`ailh-orchestration` 导出了 946 个符号，其中许多是内部辅助；
+生产代码中存在 139 处 `ignore-errors`；测试与 benchmark package 依赖宽泛的
+`:use` 列表；多个核心文件超过 1000 行；原始事件注册表与遥测动态特殊变量也与
+注入钩子一起导出。
+
+**决定：**
+
+- 按源码、测试、脚本、文档与动态符号查找的实际使用情况审计
+  `ailh-orchestration` 导出，移除 274 个未使用导出（946 降至 672）；内部协议
+  辅助仍可在 package 内使用，但不再作为公共 API。
+- 在 `src/kernel/error-policy.lisp` 中新增
+  `ailh-kernel:with-cleanup-errors-ignored` 与
+  `ailh-kernel:with-best-effort-value`，分别建立显式 restart
+  （`:ignore-cleanup-error` 与 `:use-best-effort-value`）。用这些宏或显式
+  `handler-case` 替换所有生产 `ignore-errors` 形式；生产源码中
+  `ignore-errors` 归零。
+- 为 `ailh-platform:call-with-runtime-timeout` 增加
+  `:continue-without-timeout` restart，使调用方可以无超时重跑操作。
+- 将 `t/package.lisp` 与 `scripts/benchmark.lisp` 中的项目 `:use` 替换为
+  `(:use #:cl)` 加基于实际使用符号的显式 `:import-from`。
+- 将超大同 package 源文件拆分为 ASDF 登记的伴随文件：
+  `config-normalize.lisp`/`config.lisp`、`runtime.lisp`/`runtime-report.lisp`、
+  `event.lisp`/`event-governance.lisp` 与
+  `gateway.lisp`/`gateway-stream.lisp`/`gateway-api.lisp`；将 orchestration
+  package 导出列表整理为分组紧凑格式。源码文件不超过 1000 行，package 定义
+  不超过 600 行。
+- 取消导出原始 `*event-registry*`、`*telemetry-context*` 与
+  `*telemetry-collector*`；仅保留经评审的动态特殊变量白名单
+  （`*control-host*`、`*control-plane*`、`*current-platform*`、
+  `*runtime-adapter*`、`*socket-adapter*`）。改用 `with-event-registry`、
+  `with-telemetry-context` 与 `with-telemetry-collector`。
+- 通过测试强制执行：错误策略宏/restart 行为、运行时超时 restart、生产代码零
+  `ignore-errors`、动态特殊变量白名单、测试/benchmark 显式导入、
+  orchestration 内部化，以及源码/package 大小上限。
+
+**后果：**
+
+- 公共 API 更小且明确；使用被移除符号的 `ailh-orchestration` 外部调用方需要
+  改用公开的 workflow/task/subagent API。
+- 清理与最佳努力错误处理统一且可 restart，不再静默吞错；超时调用方拥有明确
+  的恢复路径。
+- 大模块按职责边界拆分，package 名称与 ASDF 系统依赖保持不变，合规测试防止
+  回归。
+- 绑定原始事件/遥测特殊变量的外部代码需要迁移到公共 `with-...` 宏或访问器。

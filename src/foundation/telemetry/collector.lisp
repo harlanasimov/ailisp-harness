@@ -225,7 +225,8 @@
                        (setf (telemetry-collector-closed-p collector) t))
                      (telemetry-collector-exporters collector))))
     (dolist (exporter exporters)
-      (ignore-errors (dispose-telemetry-exporter exporter)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (dispose-telemetry-exporter exporter)))
     (telemetry-collector-health collector)))
 
 (defun current-telemetry-collector ()

@@ -64,7 +64,8 @@
                            :handle socket
                            :port bound-port)))
       (error (condition)
-        (ignore-errors (sb-bsd-sockets:socket-close socket))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (sb-bsd-sockets:socket-close socket))
         (error condition)))))
 
 #-sbcl
@@ -87,7 +88,8 @@
                          :adapter adapter
                          :handle socket))
       (error (condition)
-        (ignore-errors (sb-bsd-sockets:socket-close socket))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (sb-bsd-sockets:socket-close socket))
         (error condition)))))
 
 #-sbcl
@@ -146,8 +148,8 @@
 (defmethod socket-adapter-listener-close ((adapter native-socket-adapter)
                                           listener)
   (declare (ignore adapter))
-  (ignore-errors
-    (sb-bsd-sockets:socket-close (%native-tcp-listener-handle listener)))
+  (ailh-kernel:with-cleanup-errors-ignored
+       (sb-bsd-sockets:socket-close (%native-tcp-listener-handle listener)))
   nil)
 
 #-sbcl
@@ -178,8 +180,8 @@
 (defmethod socket-adapter-connection-close ((adapter native-socket-adapter)
                                             connection)
   (declare (ignore adapter))
-  (ignore-errors
-    (sb-bsd-sockets:socket-close (%native-tcp-connection-handle connection)))
+  (ailh-kernel:with-cleanup-errors-ignored
+       (sb-bsd-sockets:socket-close (%native-tcp-connection-handle connection)))
   nil)
 
 #-sbcl

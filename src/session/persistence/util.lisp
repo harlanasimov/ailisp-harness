@@ -98,7 +98,8 @@
              (error () nil))
            pathname)
       (when (probe-file temporary)
-        (ignore-errors (delete-file temporary))))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file temporary))))))
 
 (defun %read-sexp-file (pathname)
   (handler-case

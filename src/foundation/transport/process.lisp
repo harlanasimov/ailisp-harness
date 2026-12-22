@@ -163,7 +163,8 @@ temporary file."
       (transport-invalid-config (condition) (error condition))
       (error (condition)
         (when (probe-file error-path)
-          (ignore-errors (delete-file error-path)))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file error-path)))
         (error 'transport-error
                :reason (format nil "Could not launch external process ~S: ~A"
                                command-path condition))))))
@@ -198,24 +199,30 @@ temporary file."
   "Terminate PROCESS and its descendants with SIGTERM then SIGKILL."
   (declare (ignore grace kill-grace))
   (when process
-    (let ((root-pid (ignore-errors (ailh-platform:host-process-pid process))))
+    (let ((root-pid (ailh-kernel:with-best-effort-value (nil)
+       (ailh-platform:host-process-pid process))))
       (when root-pid
         (dolist (pid (reverse (%process-tree-pids root-pid)))
-          (ignore-errors (platform-process-kill (current-platform) pid :term))))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (platform-process-kill (current-platform) pid :term))))
       (when (ailh-platform:host-process-alive-p process)
-        (ignore-errors (ailh-platform:host-process-kill process :term))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-kill process :term))
         (loop repeat 10
               while (ailh-platform:host-process-alive-p process)
               do (platform-sleep 0.01))
         (when (ailh-platform:host-process-alive-p process)
           (when root-pid
             (dolist (pid (reverse (%process-tree-pids root-pid)))
-              (ignore-errors (platform-process-kill (current-platform) pid :kill))))
-          (ignore-errors (ailh-platform:host-process-kill process :kill))
+              (ailh-kernel:with-cleanup-errors-ignored
+       (platform-process-kill (current-platform) pid :kill))))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-kill process :kill))
           (loop repeat 20
                 while (ailh-platform:host-process-alive-p process)
                 do (platform-sleep 0.01))))
-    (ignore-errors (ailh-platform:host-process-wait process 0.2))))
+    (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-wait process 0.2))))
   nil)
 
 (defun transport-process-stderr (process &key (limit 4096))
@@ -242,7 +249,8 @@ temporary file."
   "Close PROCESS streams and terminate the child tree if still alive."
   (unless (transport-process-closed-p process)
     (let ((handle (%transport-process-handle process)))
-      (ignore-errors (close (%transport-process-input process)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (close (%transport-process-input process)))
       (when handle
         (when (ailh-platform:host-process-alive-p handle)
           (loop repeat 10
@@ -250,11 +258,14 @@ temporary file."
                 do (platform-sleep 0.01))
           (when (ailh-platform:host-process-alive-p handle)
             (terminate-process-tree handle)))
-        (ignore-errors (close (%transport-process-output process)))
-        (ignore-errors (ailh-platform:host-process-close handle)))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (close (%transport-process-output process)))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-close handle)))
       (let ((path (%transport-process-error-path process)))
         (when (probe-file path)
-          (ignore-errors (delete-file path))))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file path))))
       (setf (transport-process-closed-p process) t)))
   process)
 

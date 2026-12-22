@@ -173,7 +173,8 @@ projections are returned."
              (let ((summary (%host-session-summary host session-id)))
                (%host-emit-locked host :session.updated summary)
                summary))
-        (ignore-errors (session-handle-close handle))))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close handle))))))
 
 (defun control-host-session-fork (host source-id new-id &key cut-sequence metadata title)
   "Fork durable SOURCE-ID into NEW-ID and emit :SESSION.FORKED."
@@ -200,7 +201,8 @@ projections are returned."
                                          :cut-sequence cut-sequence))))
                (%host-emit-locked host :session.forked result)
                result))
-        (ignore-errors (session-handle-close handle))))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close handle))))))
 
 (defun control-host-session-export (host session-id &key (format :json) cut-sequence)
   "Export durable SESSION-ID transcript as safe data or Markdown."

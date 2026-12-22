@@ -14,6 +14,7 @@
    (:file "version")
    (:file "protocol")
    (:file "conditions")
+   (:file "error-policy")
    (:file "context")
    (:file "diagnostics")
    (:file "effects")

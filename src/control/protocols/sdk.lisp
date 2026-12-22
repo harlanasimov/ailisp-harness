@@ -122,8 +122,8 @@
          (error (condition)
            (condition-to-json-rpc-error condition (json-rpc-message-id message)))))
       (:notification
-       (ignore-errors
-         (%sdk-dispatch server
+       (ailh-kernel:with-best-effort-value (nil)
+       (%sdk-dispatch server
                         (json-rpc-message-method message)
                         (json-rpc-message-params message)))
        :no-response)

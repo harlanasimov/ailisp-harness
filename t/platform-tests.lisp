@@ -161,6 +161,18 @@
     (ailh-platform:call-with-runtime-timeout 0.05 (lambda () (sleep 0.5))))
   (signals invalid-platform-argument
     (ailh-platform:call-with-runtime-timeout 0 (lambda () :ok)))
+  (let ((attempts 0))
+    (is (eq :completed
+            (handler-bind ((platform-timeout
+                            (lambda (condition)
+                              (declare (ignore condition))
+                              (invoke-restart :continue-without-timeout))))
+              (ailh-platform:call-with-runtime-timeout
+               0.05
+               (lambda ()
+                 (incf attempts)
+                 (if (= attempts 1) (sleep 0.5) :completed))))))
+    (is (= 2 attempts)))
   (is (eq :ok (ailh-platform:call-with-interrupt-handler
                :sigint (lambda (&rest arguments) (declare (ignore arguments)) nil)
                (lambda () :ok))))

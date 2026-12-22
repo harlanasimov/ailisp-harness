@@ -4078,3 +4078,61 @@ hard to mock and prevented a single compatibility boundary.
 - Test-only fixtures, native compatibility tests, and coverage/build tooling may
   still use implementation-specific helpers (for example `sb-bsd-sockets`,
   `sb-thread`, and `sb-cover`); runtime code stays within the adapter boundary.
+
+## ADR-0099: Audit exports, centralize error policy and restarts, and split oversized modules
+
+**Status:** Accepted (RFC-0000 Phase 4)
+
+**Context:** RFC-0000 requires a smaller exported API surface, explicit error
+handling, bounded package files, and reviewable modules. `ailh-orchestration`
+exported 946 symbols even though many were internal helpers; production code
+used 139 `ignore-errors` forms; test and benchmark packages relied on broad
+`:use` lists; several core files exceeded 1000 lines; and raw event-registry and
+telemetry dynamic special variables were exported along with the injection
+hooks.
+
+**Decision:**
+
+- Audit `ailh-orchestration` exports against actual use by source, tests,
+  scripts, documentation, and dynamic symbol lookup, and remove 274 unused
+  exports (946 to 672). Internal protocol helpers remain available inside the
+  package but are no longer public.
+- Add `ailh-kernel:with-cleanup-errors-ignored` and
+  `ailh-kernel:with-best-effort-value` in `src/kernel/error-policy.lisp`, each
+  establishing an explicit restart (`:ignore-cleanup-error` and
+  `:use-best-effort-value`). Replace all production `ignore-errors` forms with
+  these macros or explicit `handler-case` handling; production source has zero
+  `ignore-errors` forms.
+- Add the `:continue-without-timeout` restart to
+  `ailh-platform:call-with-runtime-timeout` so callers can rerun an operation
+  without the timeout.
+- Replace project `:use` lists in `t/package.lisp` and
+  `scripts/benchmark.lisp` with `(:use #:cl)` and explicit `:import-from`
+  declarations for the symbols actually used.
+- Split oversized same-package source files into ASDF-registered companions:
+  `config-normalize.lisp`/`config.lisp`, `runtime.lisp`/`runtime-report.lisp`,
+  `event.lisp`/`event-governance.lisp`, and
+  `gateway.lisp`/`gateway-stream.lisp`/`gateway-api.lisp`. Compact the
+  orchestration package export list into grouped lines. Keep source files at or
+  below 1000 lines and package definitions at or below 600 lines.
+- Unexport raw `*event-registry*`, `*telemetry-context*`, and
+  `*telemetry-collector*`; keep only the reviewed dynamic special allowlist
+  (`*control-host*`, `*control-plane*`, `*current-platform*`,
+  `*runtime-adapter*`, `*socket-adapter*`). Use `with-event-registry`,
+  `with-telemetry-context`, and `with-telemetry-collector` instead.
+- Enforce these rules with tests: error-policy macro/restart behavior, the
+  runtime-timeout restart, zero production `ignore-errors`, the dynamic-special
+  allowlist, explicit test/benchmark imports, orchestration internalization,
+  and source/package size bounds.
+
+**Consequences:**
+
+- The public API is smaller and explicit; callers outside `ailh-orchestration`
+  that used removed symbols must use the public workflows/tasks/subagents API.
+- Cleanup and best-effort error handling is uniform and restartable instead of
+  silently swallowing errors; timeout callers have a documented recovery path.
+- Large modules are split along responsibility boundaries without changing
+  package names or ASDF system dependencies, and compliance tests prevent
+  regression.
+- External code binding raw event/telemetry special variables must migrate to
+  the public `with-...` macros or accessors.

@@ -218,8 +218,8 @@
                 (setf (gethash session-id (%acp-server-sessions-table server)) session))
               (%acp-json-object "sessionId" session-id)))
         (error (condition)
-          (ignore-errors
-            (control-adapter-result (%acp-server-adapter server)
+          (ailh-kernel:with-best-effort-value (nil)
+       (control-adapter-result (%acp-server-adapter server)
                                     :session/delete
                                     (list :id session-id)))
           (error condition))))))
@@ -371,8 +371,8 @@
             (setf approved t
                   reason "Approved by ACP client.")))))
     (when (stringp request-id)
-      (ignore-errors
-        (control-adapter-result (%acp-server-adapter server)
+      (ailh-kernel:with-best-effort-value (nil)
+       (control-adapter-result (%acp-server-adapter server)
                                 :approval/decide
                                 (list :request-id request-id
                                       :approved approved
@@ -381,8 +381,8 @@
 (defun %acp-handle-question (server data)
   (let ((request-id (getf data :request-id)))
     (when (stringp request-id)
-      (ignore-errors
-        (control-adapter-result
+      (ailh-kernel:with-best-effort-value (nil)
+       (control-adapter-result
          (%acp-server-adapter server)
          :question/answer
          (list :request-id request-id
@@ -544,8 +544,8 @@
        (let* ((object (%acp-require-params-object params "session/cancel"))
               (session-id (%acp-required-string object "sessionId" "session/cancel"))
               (session (%acp-session-for-id server session-id)))
-         (ignore-errors
-           (control-adapter-result (%acp-server-adapter server)
+         (ailh-kernel:with-cleanup-errors-ignored
+       (control-adapter-result (%acp-server-adapter server)
                                    :agent/cancel
                                    (list :agent-id (acp-session-agent-id session)
                                          :reason "Cancelled by ACP client.")))
@@ -565,8 +565,8 @@
                             (%with-acp-lock (server)
                               (gethash session-id (%acp-server-sessions-table server))))))
          (when session
-           (ignore-errors
-             (control-adapter-result (%acp-server-adapter server)
+           (ailh-kernel:with-cleanup-errors-ignored
+       (control-adapter-result (%acp-server-adapter server)
                                      :agent/cancel
                                      (list :agent-id (acp-session-agent-id session)
                                            :reason "Cancelled by ACP client."))))))
@@ -614,7 +614,8 @@ converted to JSON-RPC error responses)."
                    (copy-list (%acp-server-workers server)))))
     (dolist (thread workers)
       (when (and thread (thread-alive-p thread))
-        (ignore-errors (join-thread thread))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (join-thread thread))))
     nil)
   (%with-acp-lock (server)
     (setf (%acp-server-workers server) '()))

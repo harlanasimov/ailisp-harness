@@ -739,7 +739,9 @@ Each capability system is defined in its own `ailh-capability.asd` file at the
 repository root. The source tree under `src/` is organized by system: files for
 the primary package sit directly in `src/capability/`, and subpackages live
 in named subdirectories. `ailh.asd` defines the product entry point (`ailh`)
-and loads the sibling system definitions.
+and loads the sibling system definitions. Source files stay below 1000 lines
+and package definitions below 600 lines; larger modules are split into
+same-package companion files registered in the owning `.asd` system.
 
 System and package names use lowercase kebab-case with the `ailh-` prefix
 (for example `ailh-execution-core`, `ailh-execution-adapters`,
@@ -774,24 +776,25 @@ Load order inside the core system is serial:
 2. `version.lisp` — runtime version/release metadata and runtime info.
 3. `protocol.lisp` — generic functions for plugins, observers, and config.
 4. `conditions.lisp` — condition hierarchy (including M14 conditions).
-5. `context.lisp` — `context` and accessor functions.
-6. `diagnostics.lisp` — context-injected diagnostics sinks.
-7. `effects.lisp` — `effect` reversible disposers.
-8. `scopes.lisp` — `scope` contributions, lifetimes, plugin bindings.
-9. `events.lisp` — `lifecycle-event` and `recording-observer`.
-10. `config.lisp` — plugin configuration specs and validation.
-11. `layered-config.lisp` — layered configuration, schema, effective config,
+5. `error-policy.lisp` — best-effort cleanup/value macros with explicit restarts.
+6. `context.lisp` — `context` and accessor functions.
+7. `diagnostics.lisp` — context-injected diagnostics sinks.
+8. `effects.lisp` — `effect` reversible disposers.
+9. `scopes.lisp` — `scope` contributions, lifetimes, plugin bindings.
+10. `events.lisp` — `lifecycle-event` and `recording-observer`.
+11. `config.lisp` — plugin configuration specs and validation.
+12. `layered-config.lisp` — layered configuration, schema, effective config,
     dumps and renderers.
-12. `services.lisp` — `service-registry` definitions and resolution.
-13. `typed-events.lisp` — typed event registry, context, and dispatch modes.
-14. `versions.lisp` — version parsing, comparison, and requirement validation.
-15. `plugin.lisp` — `plugin` base class and initialization validation.
-16. `kernel.lisp` — `kernel`, root scope, services, events, config,
+13. `services.lisp` — `service-registry` definitions and resolution.
+14. `typed-events.lisp` — typed event registry, context, and dispatch modes.
+15. `versions.lisp` — version parsing, comparison, and requirement validation.
+16. `plugin.lisp` — `plugin` base class and initialization validation.
+17. `kernel.lisp` — `kernel`, root scope, services, events, config,
     registry, dependency resolution, lifecycle, and transactions.
-17. `kernel-events.lisp` — kernel typed-event registration/dispatch helpers.
-18. `dynamic.lisp` — transactional single-plugin start/stop, unload, replace.
-19. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
-20. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
+18. `kernel-events.lisp` — kernel typed-event registration/dispatch helpers.
+19. `dynamic.lisp` — transactional single-plugin start/stop, unload, replace.
+20. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
+21. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
 
 Load order inside `ailh-platform` is serial:
 
@@ -926,12 +929,19 @@ Load order inside `ailh-llm` is serial:
    legacy-to-v2 adapter, cancellable stream, collectors, default
    `provider-stream-v2`.
 10. `retry.lisp` — retry policy, timeout helper, and `call-with-retry`.
-11. `fake.lisp` — deterministic `fake-provider` and fault-injecting
+11. `gateway-cost.lisp` — model pricing and token/cost accounting helpers.
+12. `gateway-context.lisp` — model gateway class, request context, and installation helpers.
+13. `gateway-middleware.lisp` — model middleware chain and `process-model-request`.
+14. `client-support.lisp` — low-level provider invocation, timeout, and stream guard helpers.
+15. `gateway.lisp` — model gateway request lifecycle, routing/fallback, capability validation, retries, accounting, and telemetry internals.
+16. `gateway-stream.lisp` — `gateway-llm-stream` wrapper, stream event observation, cancellation, and finish handling.
+17. `gateway-api.lisp` — public gateway completion/stream/resolve/health/close API and routing-provider methods.
+18. `fake.lisp` — deterministic `fake-provider` and fault-injecting
     `fake-stream`.
-12. `client.lisp` — single-attempt helpers (`complete-once-with-context`,
+19. `client.lisp` — single-attempt helpers (`complete-once-with-context`,
     `stream-once-with-context`, `stream-v2-once-with-context`) and legacy retry
     helpers (`complete-with-context`, `stream-with-context`).
-13. `recorded.lisp` — `recording-provider`, `replay-provider`, and stream
+20. `recorded.lisp` — `recording-provider`, `replay-provider`, and stream
     wrappers for deterministic recorded replay including partial stream faults
     and structured provider metadata.
 
@@ -940,21 +950,22 @@ Load order inside `ailh-agent` is serial:
 1. `package.lisp` — exports the public agent API.
 2. `conditions.lisp` — agent/event/log condition hierarchy.
 3. `event.lisp` — `session-event` classes, validation, constructors.
-4. `log.lisp` — `session-log`, append/freeze/validation, registered
+4. `event-governance.lisp` — context-governance events (`compaction-event`, `artifact-event`, `instruction-event`, `extension-event`).
+5. `log.lisp` — `session-log`, append/freeze/validation, registered
    model-message projection handlers and runner, recovery, and conversation
    projection.
-5. `conversation.lisp` — `conversation` (standalone or event-backed).
-6. `trace.lisp` — steps, event-to-trace projection, `agent-trace-log`, log replay.
-7. `controls.lisp` — platform cancellation-token re-exports and inbox queues
+6. `conversation.lisp` — `conversation` (standalone or event-backed).
+7. `trace.lisp` — steps, event-to-trace projection, `agent-trace-log`, log replay.
+8. `controls.lisp` — platform cancellation-token re-exports and inbox queues
    over platform locks.
-8. `hooks.lisp` — `agent-hook-set` and callback validation.
-9. `context-controller.lisp` — context controller class seam and generic functions.
-10. `agent.lisp` — `agent`, `make-agent`, control helpers, `agent-run-result`.
-11. `state.lisp` — explicit `agent-run-state` phases and transitions.
-12. `loop-steps.lisp` — state/event helpers, retry/permission/tool-outcome
+9. `hooks.lisp` — `agent-hook-set` and callback validation.
+10. `context-controller.lisp` — context controller class seam and generic functions.
+11. `agent.lisp` — `agent`, `make-agent`, control helpers, `agent-run-result`.
+12. `state.lisp` — explicit `agent-run-state` phases and transitions.
+13. `loop-steps.lisp` — state/event helpers, retry/permission/tool-outcome
     handling, model/stream request steps, tool-step execution and parallel
     batches.
-13. `loop.lisp` — steer/followup draining, turn orchestration, and `run-agent`.
+14. `loop.lisp` — steer/followup draining, turn orchestration, and `run-agent`.
 
 Load order inside `ailh-session` is serial:
 
@@ -1100,12 +1111,17 @@ Load order inside `ailh-builtins` is serial:
 Load order inside `ailh-runtime` is serial:
 
 1. `package.lisp` — exports runtime conditions, config, assembly, context keys,
-   and agent-factory API.
+   capability, and agent-factory API.
 2. `conditions.lisp` — `runtime-error`, `invalid-runtime-config`.
-3. `config.lisp` — Profile v2 runtime keys, path/config validation, MCP/LSP
-   configuration coercion, schema and sanitized effective config.
-4. `runtime.lisp` — `runtime` assembly, context/tool/manager wiring, tool
-   filters, prompt/workspace/governor agent creation, close, diagnostics.
+3. `config-normalize.lisp` — Profile v2 runtime keys, path/config validation,
+   MCP/LSP configuration coercion, and normalization helpers.
+4. `config.lisp` — `runtime-configuration` class, constructors, profile/override
+   coercion, effective plist, and schema.
+5. `capabilities.lisp` — runtime capability registry and provider plugin.
+6. `runtime.lisp` — `runtime` assembly, context/tool/manager wiring, tool
+   filters, prompt/workspace/governor agent creation, and close.
+7. `runtime-report.lisp` — effective config, diagnostics, model/prompt/bundle
+   reports, skill/workflow reload, and MCP/LSP reload helpers.
 
 Load order inside `ailh-services` is serial:
 
@@ -1185,16 +1201,16 @@ The project uses explicit package definitions and avoids accidental exports.
 | Package | Purpose |
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, native SBCL adapter, and recording mock adapter |
-| `ailh-kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions |
+| `ailh-kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions, error-policy restarts |
 | `ailh-event-registry` | Event descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
 | `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
 | `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, TCP socket adapter/facade, HTTP transport/curl fallback, and transport conditions |
 | `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
-| `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, retry/errors, fake/recorded/replay providers |
+| `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, model gateway middleware/stream/API, retry/errors, fake/recorded/replay providers |
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
-| `ailh-agent` | Conversation, session events/logs, registered projections, scoped agent configuration, bounded loop, step trace |
+| `ailh-agent` | Conversation, session and context-governance events/logs, registered projections, scoped agent configuration, bounded loop, step trace |
 | `ailh-session` | Session snapshots, descriptor-backed event serialization/upcasting, context-resolved stores, registered projections, replay/inspection |
 | `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
 | `ailh-context` | Prompt sections/scope-aware registry, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
@@ -1207,7 +1223,13 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-tests` | FiveAM test suites and runner |
 
 Each package exports only its public API. Internal helpers are prefixed with `%`
-and remain unexported.
+and remain unexported. Export lists are audited against actual use by source,
+tests, scripts, documentation, and dynamic symbol lookups. The only exported
+dynamic special variables are `*control-host*`, `*control-plane*`,
+`*current-platform*`, `*runtime-adapter*`, and `*socket-adapter*`; raw event
+registry and telemetry context/collector specials remain internal and are bound
+through `with-event-registry`, `with-telemetry-context`, and
+`with-telemetry-collector`.
 
 ## Kernel
 
@@ -2973,8 +2995,9 @@ the agent, tools, integrations, execution, and session events.
 - `ailh-telemetry` is loaded before `llm` and depends only on the main
   system and platform. It defines `telemetry-context` (trace, span, parent
   span, correlation, session, agent, run, task, runtime, and request IDs plus
-  metadata), child/override propagation, and dynamically bindable
-  `*telemetry-context*`.
+  metadata), child/override propagation, and the public
+  `with-telemetry-context` binding macro; the raw `*telemetry-context*` dynamic
+  variable is internal.
 - Span/metric/log records are validated CLOS objects with safe data-plist
   representations. `telemetry-collector` provides bounded thread-safe
   buffers, drop counters, health, clear/flush/shutdown, and an exporter generic
@@ -4958,6 +4981,16 @@ conditions use `session-replayed-condition`, a direct `error` subclass carrying
 the original condition type name, report message, and optional metadata plist
 (including structured provider failure kind/code/request-id/status/retry-after
 for provider errors).
+
+Production code does not use `ignore-errors`. Cleanup uses
+`ailh-kernel:with-cleanup-errors-ignored` with the `:ignore-cleanup-error`
+restart; best-effort probes use `ailh-kernel:with-best-effort-value` with the
+`:use-best-effort-value` restart; other failures use explicit
+`handler-case`/`handler-bind`. `call-with-runtime-timeout` exposes the
+`:continue-without-timeout` restart so callers can rerun an operation without a
+timeout. Compliance tests enforce zero production `ignore-errors`, the dynamic
+special export allowlist, explicit test/benchmark package imports, and source
+size bounds.
 
 ## Boundaries and non-goals
 

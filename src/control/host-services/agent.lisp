@@ -258,7 +258,8 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
             agent)
         (error (condition)
           (when handle
-            (ignore-errors (session-handle-close handle)))
+            (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close handle)))
           (error condition))))))
 
 (defun %host-flush-agent-handle (host agent-id)
@@ -517,7 +518,8 @@ blocks (the prompt string remains the textual message content)."
       (agent-cancel agent "Agent unregistered from control host.")
       (let ((handle (gethash actual-id (%host-agent-handles host))))
         (when handle
-          (ignore-errors (session-handle-close handle))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close handle))
           (remhash actual-id (%host-agent-handles host))))
       (remhash actual-id (%host-agent-sessions host))
       (remhash actual-id (%host-active-runs host))

@@ -76,7 +76,8 @@
             :enabled (cli-context-tty-p context)
             :cancel-state cancel-state)
         (cli-ui-stop renderer)
-        (ignore-errors (application-service-unregister-agent
+        (ailh-kernel:with-cleanup-errors-ignored
+       (application-service-unregister-agent
                         service (cli-session-agent-id session)))))))
 
 (defun %create-chat-agent (service agent-id provider-id model session-id
@@ -94,7 +95,8 @@
 
 (defun %replace-chat-agent (service agent-id state provider-id model session-id
                             system-prompt max-turns streaming-p)
-  (ignore-errors (application-service-unregister-agent service agent-id))
+  (ailh-kernel:with-cleanup-errors-ignored
+       (application-service-unregister-agent service agent-id))
   (%create-chat-agent service agent-id provider-id model session-id
                       system-prompt max-turns streaming-p)
   (setf (cli-command-state-agent-id state) agent-id
@@ -303,7 +305,8 @@
           :cancel-state cancel-state)
       (when renderer
         (cli-ui-stop renderer))
-      (ignore-errors (application-service-unregister-agent service agent-id)))))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (application-service-unregister-agent service agent-id)))))
 
 (defun %handle-run (context service profile options positional)
   (let* ((args (cdr positional))

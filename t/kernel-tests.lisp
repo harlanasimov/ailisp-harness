@@ -252,3 +252,22 @@
   (let ((kernel (make-kernel)))
     (is (eq kernel (kernel-stop kernel)))
     (is (eq :stopped (kernel-state kernel)))))
+
+(test error-policy-macros-and-restarts
+  (is (eq :ok (with-cleanup-errors-ignored :ok)))
+  (is (null (with-cleanup-errors-ignored (error "cleanup failed"))))
+  (is (eq :ok (with-cleanup-errors-ignored
+                (when (find-restart :ignore-cleanup-error) :ok))))
+  (is (eq :fallback (with-best-effort-value (:fallback)
+                      (error "probe failed"))))
+  (is (eq :value (with-best-effort-value (:fallback) :value)))
+  (let ((restart-seen nil))
+    (is (eq :fallback
+            (with-best-effort-value (:fallback)
+              (handler-bind ((error
+                              (lambda (condition)
+                                (declare (ignore condition))
+                                (setf restart-seen
+                                      (not (null (find-restart :use-best-effort-value)))))))
+                (error "probe failed")))))
+    (is-true restart-seen)))

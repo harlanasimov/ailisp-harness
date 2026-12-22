@@ -416,8 +416,10 @@
                  (error () nil))
                (funcall function))
           (when installed-p
-            (ignore-errors
-              (sb-sys:enable-interrupt signal-number :default))))))
+            ;; Restoring the default handler must not mask the original condition.
+            (handler-case
+                (sb-sys:enable-interrupt signal-number :default)
+              (error () nil))))))
   #-sbcl
   (declare (ignore signal handler))
   #-sbcl (funcall function))

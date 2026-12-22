@@ -119,5 +119,6 @@
     (unless registry
       (error 'invalid-workflow-execution
              :reason "Orchestration runtime has no workflow registry."))
-    (ignore-errors (workflow-registry-remove registry (workflow-id workflow)))
+    (ailh-kernel:with-cleanup-errors-ignored
+       (workflow-registry-remove registry (workflow-id workflow)))
     (workflow-registry-register registry workflow)))

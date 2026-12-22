@@ -164,8 +164,8 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
                    (load-plugin-descriptor
                     (merge-pathnames "plugin.sexp" target)))
               (when (probe-file temp)
-                (ignore-errors
-                  (uiop:delete-directory-tree
+                (ailh-kernel:with-cleanup-errors-ignored
+       (uiop:delete-directory-tree
                    (uiop:ensure-directory-pathname (truename temp))
                    :validate t :if-does-not-exist :ignore))))))))))
 

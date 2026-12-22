@@ -731,6 +731,8 @@ M25.3 在现有工具管道上添加了高级执行服务：
 每个能力系统都在仓库根目录有独立的 `ailh-capability.asd` 定义。`src/` 下的
 源码按系统组织：主包文件直接位于 `src/capability/`，子包放在对应子目录中。
 `ailh.asd` 定义产品入口（`ailh`），并加载兄弟系统定义。
+源文件保持在 1000 行以内，package 定义保持在 600 行以内；更大的模块会拆分为
+同 package 的伴随文件，并登记到所属 `.asd` 系统。
 
 系统名和包名统一采用带 `ailh-` 前缀的 lowercase kebab-case（例如 `ailh-execution-core`、
 `ailh-execution-adapters`、`ailh-agent-lifecycle`、`ailh-event-registry`、
@@ -764,24 +766,25 @@ M25.3 在现有工具管道上添加了高级执行服务：
 2. `version.lisp` — 运行时版本/发布元数据和运行时信息。
 3. `protocol.lisp` — 插件、观察者和配置的通用函数。
 4. `conditions.lisp` — 条件层次结构（包括 M14 条件）。
-5. `context.lisp` — `context` 和访问器函数。
-6. `diagnostics.lisp` — 上下文注入的诊断接收器。
-7. `effects.lisp` — `effect` 可逆处理器。
-8. `scopes.lisp` — `scope` 贡献、生命周期、插件绑定。
-9. `events.lisp` — `lifecycle-event` 和 `recording-observer`。
-10. `config.lisp` — 插件配置规范和验证。
-11. `layered-config.lisp` — 分层配置、模式、有效配置、
+5. `error-policy.lisp` — 带显式 restart 的最佳努力清理/取值宏。
+6. `context.lisp` — `context` 和访问器函数。
+7. `diagnostics.lisp` — 上下文注入的诊断接收器。
+8. `effects.lisp` — `effect` 可逆处理器。
+9. `scopes.lisp` — `scope` 贡献、生命周期、插件绑定。
+10. `events.lisp` — `lifecycle-event` 和 `recording-observer`。
+11. `config.lisp` — 插件配置规范和验证。
+12. `layered-config.lisp` — 分层配置、模式、有效配置、
 转储和渲染器。
-12. `services.lisp` — `service-registry` 定义和解析。
-13. `typed-events.lisp` — 类型化事件注册、上下文和调度模式。
-14. `versions.lisp`——版本解析、比较、需求验证。
-15. `plugin.lisp` — `plugin` 基类和初始化验证。
-16. `kernel.lisp` — `kernel`，根范围，服务，事件，配置，
+13. `services.lisp` — `service-registry` 定义和解析。
+14. `typed-events.lisp` — 类型化事件注册、上下文和调度模式。
+15. `versions.lisp`——版本解析、比较、需求验证。
+16. `plugin.lisp` — `plugin` 基类和初始化验证。
+17. `kernel.lisp` — `kernel`，根范围，服务，事件，配置，
     注册表、依赖关系解析、生命周期和事务。
-17. `kernel-events.lisp` — 内核类型事件注册/调度助手。
-18. `dynamic.lisp` — 事务性单插件启动/停止、卸载、替换。
-19. `introspection.lisp` — 插件信息、内核快照、描述函数。
-20. `loader.lisp` — 描述符、目录、发现和 ASDF 加载。
+18. `kernel-events.lisp` — 内核类型事件注册/调度助手。
+19. `dynamic.lisp` — 事务性单插件启动/停止、卸载、替换。
+20. `introspection.lisp` — 插件信息、内核快照、描述函数。
+21. `loader.lisp` — 描述符、目录、发现和 ASDF 加载。
 
 `ailh-platform` 内的加载顺序是串行的：
 
@@ -908,12 +911,19 @@ M25.3 在现有工具管道上添加了高级执行服务：
    旧版到 v2 适配器、可取消流、收集器、默认值
    `provider-stream-v2`。
 10. `retry.lisp` — 重试策略、超时助手和 `call-with-retry`。
-11. `fake.lisp` — 确定性 `fake-provider` 和故障注入
+11. `gateway-cost.lisp` — 模型定价与 token/成本计算辅助。
+12. `gateway-context.lisp` — 模型网关类、请求上下文与安装辅助。
+13. `gateway-middleware.lisp` — 模型中间件链与 `process-model-request`。
+14. `client-support.lisp` — 底层 provider 调用、超时与流保护辅助。
+15. `gateway.lisp` — 模型网关请求生命周期、路由/回退、能力验证、重试、计量与遥测内部实现。
+16. `gateway-stream.lisp` — `gateway-llm-stream` 包装、流事件观察、取消与完成处理。
+17. `gateway-api.lisp` — 公共网关 completion/stream/resolve/health/close API 与 routing-provider 方法。
+18. `fake.lisp` — 确定性 `fake-provider` 和故障注入
     `fake-stream`。
-12. `client.lisp` — 单次尝试助手 (`complete-once-with-context`,
+19. `client.lisp` — 单次尝试助手 (`complete-once-with-context`,
     `stream-once-with-context`、`stream-v2-once-with-context`）和旧版重试
     帮助者（`complete-with-context`，`stream-with-context`）。
-13. `recorded.lisp` — `recording-provider`、`replay-provider` 和直播
+20. `recorded.lisp` — `recording-provider`、`replay-provider` 和直播
     用于确定性记录重放（包括部分流故障）的包装器
     和结构化的提供商元数据。
 
@@ -922,21 +932,22 @@ M25.3 在现有工具管道上添加了高级执行服务：
 1. `package.lisp` — 导出公共代理API。
 2. `conditions.lisp` — 代理/事件/日志条件层次结构。
 3. `event.lisp` — `session-event` 类、验证、构造函数。
-4. `log.lisp` — `session-log`，追加/冻结/验证，注册
+4. `event-governance.lisp` — 上下文治理事件（`compaction-event`、`artifact-event`、`instruction-event`、`extension-event`）。
+5. `log.lisp` — `session-log`，追加/冻结/验证，注册
    模型消息投影处理程序和运行程序、恢复和对话
    投影。
-5. `conversation.lisp` — `conversation`（独立或事件支持）。
-6. `trace.lisp` — 步骤、事件到轨迹投影、`agent-trace-log`、日志重放。
-7. `controls.lisp` — 平台取消令牌重新导出和收件箱队列
+6. `conversation.lisp` — `conversation`（独立或事件支持）。
+7. `trace.lisp` — 步骤、事件到轨迹投影、`agent-trace-log`、日志重放。
+8. `controls.lisp` — 平台取消令牌重新导出和收件箱队列
    超过平台锁。
-8. `hooks.lisp` — `agent-hook-set` 和回调验证。
-9. `context-controller.lisp` — 上下文控制器类接缝和泛型函数。
-10. `agent.lisp` — `agent`、`make-agent`、控制助手、`agent-run-result`。
-11. `state.lisp` — 明确的`agent-run-state`阶段和过渡。
-12. `loop-steps.lisp` — 状态/事件助手，重试/权限/工具结果
+9. `hooks.lisp` — `agent-hook-set` 和回调验证。
+10. `context-controller.lisp` — 上下文控制器类接缝和泛型函数。
+11. `agent.lisp` — `agent`、`make-agent`、控制助手、`agent-run-result`。
+12. `state.lisp` — 明确的`agent-run-state`阶段和过渡。
+13. `loop-steps.lisp` — 状态/事件助手，重试/权限/工具结果
     处理、模型/流请求步骤、工具步骤执行和并行
     批次。
-13. `loop.lisp` — 引导/后续排水、轮流编排和 `run-agent`。
+14. `loop.lisp` — 引导/后续排水、轮流编排和 `run-agent`。
 
 `ailh-session`内的加载顺序是串行的：
 
@@ -1081,13 +1092,13 @@ M25.3 在现有工具管道上添加了高级执行服务：
 
 `ailh-runtime`内的加载顺序是串行的：
 
-1. `package.lisp` — 导出运行时条件、配置、程序集、上下文键，
-   和代理工厂 API。
+1. `package.lisp` — 导出运行时条件、配置、程序集、上下文键、能力与代理工厂 API。
 2. `conditions.lisp` — `runtime-error`、`invalid-runtime-config`。
-3. `config.lisp` — Profile v2 运行时密钥、路径/配置验证、MCP/LSP
-   配置强制、模式和清理的有效配置。
-4. `runtime.lisp` — `runtime` 组装、上下文/工具/管理器接线、工具
-   过滤器、提示/工作区/调控器代理创建、关闭、诊断。
+3. `config-normalize.lisp` — Profile v2 运行时密钥、路径/配置验证、MCP/LSP 配置强制与规范化辅助。
+4. `config.lisp` — `runtime-configuration` 类、构造器、profile/覆盖强制、有效 plist 与模式。
+5. `capabilities.lisp` — 运行时能力注册表与提供者插件。
+6. `runtime.lisp` — `runtime` 组装、上下文/工具/管理器接线、工具过滤器、提示/工作区/调控器代理创建与关闭。
+7. `runtime-report.lisp` — 有效配置、诊断、模型/提示/包报告、skill/workflow 重载与 MCP/LSP 重载辅助。
 
 `ailh-services`内的加载顺序是串行的：
 
@@ -1167,16 +1178,16 @@ Emacs Lisp 接口位于 ASDF 外部的 `emacs/ailisp-harness.el` 中
 |套餐 |目的|
 | --- | --- |
 | `ailh-platform` |可注入时钟、截止时间、睡眠、锁、原子、取消令牌、工作线程/调度器、进程/文件系统操作、主机运行时适配器协议、原生 SBCL 适配器与记录型 mock 适配器 |
-| `ailh-kernel` |内核、上下文、插件协议、配置、事件、诊断、效果、范围、服务、类型化事件、分层配置、事务、内省、加载器、条件 |
+| `ailh-kernel` |内核、上下文、插件协议、配置、事件、诊断、效果、范围、服务、类型化事件、分层配置、事务、内省、加载器、条件、错误策略 restart |
 | `ailh-event-registry` |事件描述符、元数据/版本控制、有效负载编解码器/upcasters 和注册的消费者处理程序调度 |
 | `ailh-config` |声明性配置模式注册表、域/字段元数据、边界/类型/枚举/默认值/规范化器、验证/有效转储
 | `ailh-json` |共享 JSON 对象/数组模型、解析器/编码器、键/值转换和有界 JSON 模式子集验证 |
 | `ailh-ir` |共享工具调用、工具参数和工具定义模型/工具 IR 和基本验证条件 |
 | `ailh-transport` |共享 JSON-RPC 2.0 编解码器/客户端、行/Content-Length 分帧、进程运行与进程树清理、TCP socket 适配器/门面、HTTP 传输/curl 回退与传输条件 |
 | `ailh-tools` |工具验证、范围感知注册表、权限、批准挂钩、执行管道、沙箱策略/后端、文件系统/进程边界；重新导出共享 IR 符号 |
-| `ailh-llm` | LLM 模型/内容块、v2 流事件/汇编器/累加器/适配器、范围感知提供程序协议/注册表、重试/错误、伪造/记录/重播提供程序 |
+| `ailh-llm` | LLM 模型/内容块、v2 流事件/汇编器/累加器/适配器、范围感知提供程序协议/注册表、模型网关中间件/流/API、重试/错误、伪造/记录/重播提供程序 |
 | `ailh-llm-providers` |具体的 DeepSeek/OpenAI 兼容 HTTP/SSE 适配器、提供商配置/工厂、功能、诊断；重新导出共享 JSON/传输兼容性符号 |
-| `ailh-agent` |对话、会话事件/日志、注册投影、范围代理配置、有界循环、步骤跟踪 |
+| `ailh-agent` |对话、会话与上下文治理事件/日志、注册投影、范围代理配置、有界循环、步骤跟踪 |
 | `ailh-session` |会话快照、描述符支持的事件序列化/向上转换、上下文解析存储、注册投影、重播/检查 |
 | `ailh-orchestration` |分层技能目录/惰性加载器、持久任务 DAG、规划/作业、持久可恢复工作流程、范围感知技能注册表、隔离和托管/分叉子代理 |
 | `ailh-context` |提示部分/范围感知注册表、工作区说明、令牌预算、压缩、工件/溢出、上下文调控器 |
@@ -1189,7 +1200,11 @@ Emacs Lisp 接口位于 ASDF 外部的 `emacs/ailisp-harness.el` 中
 | `ailh-tests` | FiveAM 测试套件和运行程序 |
 
 每个包仅导出其公共 API。内部助手以 `%` 为前缀
-并保持未出口状态。
+并保持未出口状态。 导出列表按源码、测试、脚本、文档与动态符号查找的实际使用情况审计。
+仅以下动态特殊变量属于导出白名单：`*control-host*`、`*control-plane*`、
+`*current-platform*`、`*runtime-adapter*` 与 `*socket-adapter*`；原始事件
+注册表和遥测上下文/收集器特殊变量保持内部，通过 `with-event-registry`、
+`with-telemetry-context` 与 `with-telemetry-collector` 绑定。
 
 ## 内核
 
@@ -2943,8 +2958,8 @@ M31 提供独立于提供商的`model-gateway` 和结构化遥测
 - `ailh-telemetry`在`llm`之前加载并且仅依赖于主
   系统和平台。它定义了`telemetry-context`（trace、span、parent
   跨度、相关性、会话、代理、运行、任务、运行时和请求 ID 加
-  元数据）、子/覆盖传播和动态可绑定
-  `*telemetry-context*`。
+  元数据）、子/覆盖传播和公共 `with-telemetry-context` 绑定宏；
+  原始 `*telemetry-context*` 动态变量属于内部实现。
 - Span/metric/log记录是经过验证的CLOS对象，具有安全的数据plist
   交涉。 `telemetry-collector` 提供有界线程安全
   缓冲区、掉落计数器、运行状况、清除/刷新/关闭和导出器通用
@@ -4923,6 +4938,15 @@ M18 将 `observability-error` 与 `invalid-otlp-config` 相加，
 原始条件类型名称、报告消息和可选元数据 plist
 （包括结构化提供程序失败类型/代码/请求 ID/状态/重试后
 对于提供商错误）。
+
+生产代码不使用 `ignore-errors`。清理操作使用
+`ailh-kernel:with-cleanup-errors-ignored` 与 `:ignore-cleanup-error` restart；
+最佳努力探测使用 `ailh-kernel:with-best-effort-value` 与
+`:use-best-effort-value` restart；其他失败使用显式
+`handler-case`/`handler-bind`。`call-with-runtime-timeout` 提供
+`:continue-without-timeout` restart，使调用方可在无超时情况下重跑操作。
+合规测试强制检查生产代码零 `ignore-errors`、动态特殊变量导出白名单、
+测试/benchmark package 显式导入以及源码大小上限。
 
 ## 边界和非目标
 

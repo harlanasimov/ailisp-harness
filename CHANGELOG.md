@@ -24,6 +24,13 @@ and the project uses Semantic Versioning. Detailed release notes live in
 - Added CLOS host runtime and TCP socket adapter protocols with native SBCL
   implementations, recording mock adapters, native compatibility tests, and
   mock implementation tests.
+- Added `ailh-kernel:with-cleanup-errors-ignored` and
+  `ailh-kernel:with-best-effort-value` error-policy macros with explicit
+  `:ignore-cleanup-error` and `:use-best-effort-value` restarts, plus a
+  `:continue-without-timeout` restart on `call-with-runtime-timeout`.
+- Added compliance tests for zero production `ignore-errors`, the reviewed
+  dynamic-special export allowlist, explicit test/benchmark package imports,
+  orchestration export internalization, and source/package size bounds.
 
 ### Changed
 
@@ -49,6 +56,21 @@ and the project uses Semantic Versioning. Detailed release notes live in
   colliding classes to `agent-inbox-queue`, `agent-trace-log`, `agent-hook-set`,
   `context-controller`, and `runtime-configuration` (keeping the
   `runtime-config` accessor and profile keyword).
+- Audited `ailh-orchestration` exports against actual source, test, script,
+  documentation, and dynamic lookup use and removed 274 unused exports
+  (946 to 672); compacted the export list into grouped lines.
+- Replaced all 139 production `ignore-errors` forms with explicit error-policy
+  macros or `handler-case`; production source contains zero `ignore-errors`.
+- Replaced project package `:use` lists in `t/package.lisp` and
+  `scripts/benchmark.lisp` with `(:use #:cl)` and explicit `:import-from`.
+- Split oversized same-package source files into ASDF-registered companions:
+  `config-normalize.lisp`/`config.lisp`, `runtime.lisp`/`runtime-report.lisp`,
+  `event.lisp`/`event-governance.lisp`, and
+  `gateway.lisp`/`gateway-stream.lisp`/`gateway-api.lisp`.
+- Unexported raw `*event-registry*`, `*telemetry-context*`, and
+  `*telemetry-collector*` dynamic specials, keeping only the reviewed
+  `*control-host*`, `*control-plane*`, `*current-platform*`,
+  `*runtime-adapter*`, and `*socket-adapter*` export allowlist.
 
 ## [0.2.0] - 2026-12-23
 

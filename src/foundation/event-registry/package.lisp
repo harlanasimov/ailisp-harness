@@ -33,7 +33,6 @@
    ;; Registry
    #:event-registry
    #:make-event-registry
-   #:*event-registry*
    #:current-event-registry
    #:with-event-registry
    #:register-event-type

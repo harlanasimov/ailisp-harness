@@ -203,7 +203,8 @@ Signal SESSION-STORE-MISSING when none is installed."
               (uiop:rename-file-overwriting-target temporary final)
               session)
          (when (probe-file temporary)
-           (ignore-errors (delete-file temporary))))))))
+           (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file temporary))))))))
 
 (defmethod session-store-load ((store file-session-store) session-id)
   (check-type store file-session-store)

@@ -688,13 +688,15 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
     (let ((active (%with-terminal-lock ((%advanced-execution-browser-lock execution))
                     (%advanced-execution-browser-active-session execution))))
       (when active
-        (ignore-errors (browser-adapter-close
+        (ailh-kernel:with-cleanup-errors-ignored
+       (browser-adapter-close
                         (advanced-execution-browser-adapter execution) active))
         (%browser-clear-active-session execution nil)))
-    (ignore-errors (terminal-manager-close-all
+    (ailh-kernel:with-cleanup-errors-ignored
+       (terminal-manager-close-all
                     (advanced-execution-terminal-manager execution)))
     (when (advanced-execution-execution-service execution)
-      (ignore-errors
+      (ailh-kernel:with-cleanup-errors-ignored
        (close-execution-service (advanced-execution-execution-service execution))))
     (setf (%advanced-execution-closed-p execution) t))
   execution)

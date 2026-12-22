@@ -81,7 +81,8 @@ new generation and resets the journal header."))
                                 (directory-namestring pathname)))
               pathname)
          (when (probe-file temporary)
-           (ignore-errors (delete-file temporary))))))))
+           (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file temporary))))))))
 
 (defun %atomic-write-records (pathname forms)
   (%call-store-io
@@ -108,7 +109,8 @@ new generation and resets the journal header."))
                                 (directory-namestring pathname)))
               pathname)
          (when (probe-file temporary)
-           (ignore-errors (delete-file temporary))))))))
+           (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file temporary))))))))
 
 ;;; Journal records
 

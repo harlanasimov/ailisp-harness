@@ -376,7 +376,8 @@
                               :execution.working_directory
                               (namestring directory)))))
                 (when (probe-file script-path)
-                  (ignore-errors (delete-file script-path)))))))))))
+                  (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file script-path)))))))))))
 
 ;;; Browser and computer-use tools
 

@@ -149,8 +149,8 @@
   (when (%lsp-client-process client)
     (when (and (%lsp-client-initialized-p-slot client)
                (integration-process-alive-p (%lsp-client-process client)))
-      (ignore-errors
-        (let ((deadline (%deadline-from-timeout 0.5)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (let ((deadline (%deadline-from-timeout 0.5)))
           (%lsp-write-message
            client
            (make-json-object
@@ -219,8 +219,8 @@
 
 (defun %lsp-send-cancel (client request-id &optional reason)
   (declare (ignore reason))
-  (ignore-errors
-    (when (and (%lsp-client-process client)
+  (ailh-kernel:with-cleanup-errors-ignored
+       (when (and (%lsp-client-process client)
                (integration-process-alive-p (%lsp-client-process client)))
       (%lsp-write-message
        client

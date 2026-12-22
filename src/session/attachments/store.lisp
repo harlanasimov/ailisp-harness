@@ -529,7 +529,8 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
                        (uiop:ensure-directory-pathname
                         (attachment-store-directory store))
                        suffix))
-          (ignore-errors (delete-file file)))))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file file)))))
     (clrhash (%attachment-store-entries store))
     (setf (%attachment-store-total-bytes store) 0))
   store)

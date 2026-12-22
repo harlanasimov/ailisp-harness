@@ -10,6 +10,7 @@
    (:file "package")
    (:file "conditions")
    (:file "event")
+   (:file "event-governance")
    (:file "log")
    (:file "conversation")
    (:file "trace")

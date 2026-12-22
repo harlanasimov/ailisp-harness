@@ -416,7 +416,8 @@
                (%builtin-error "Curl executable ~A is unavailable: ~A"
                                executable (transport-error-reason condition))))
         (when stream
-          (ignore-errors (http-stream-close stream)))))))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (http-stream-close stream)))))))
 
 ;;; Built-in web tools
 

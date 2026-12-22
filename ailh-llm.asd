@@ -24,6 +24,8 @@
    (:file "gateway-middleware")
    (:file "client-support")
    (:file "gateway")
+   (:file "gateway-stream")
+   (:file "gateway-api")
    (:file "fake")
    (:file "client")
    (:file "recorded")

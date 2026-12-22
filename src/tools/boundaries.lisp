@@ -376,16 +376,21 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
     (error () nil)))
 
 (defun %kill-process-tree (process)
-  (let ((root-pid (ignore-errors (ailh-platform:host-process-pid process))))
+  (let ((root-pid (ailh-kernel:with-best-effort-value (nil)
+       (ailh-platform:host-process-pid process))))
     (when root-pid
       (dolist (pid (reverse (%process-tree-pids root-pid)))
-        (ignore-errors (platform-process-kill (current-platform) pid :term)))
-      (ignore-errors (ailh-platform:host-process-kill process :term))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (platform-process-kill (current-platform) pid :term)))
+      (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-kill process :term))
       (platform-sleep 0.05)
       (dolist (pid (reverse (%process-tree-pids root-pid)))
-        (ignore-errors (platform-process-kill (current-platform) pid :kill)))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (platform-process-kill (current-platform) pid :kill)))
       (when (ailh-platform:host-process-alive-p process)
-        (ignore-errors (ailh-platform:host-process-kill process :kill)))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-kill process :kill)))
       (loop repeat 20
             while (ailh-platform:host-process-alive-p process)
             do (platform-sleep 0.01))))
@@ -457,9 +462,12 @@ Return the canonical pathname. IF-EXISTS is :ERROR, :SUPERSEDE, or :APPEND."
       (when process
         (when (ailh-platform:host-process-alive-p process)
           (%kill-process-tree process))
-        (ignore-errors (ailh-platform:host-process-close process)))
-      (when (probe-file out-path) (ignore-errors (delete-file out-path)))
-      (when (probe-file err-path) (ignore-errors (delete-file err-path))))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (ailh-platform:host-process-close process)))
+      (when (probe-file out-path) (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file out-path)))
+      (when (probe-file err-path) (ailh-kernel:with-cleanup-errors-ignored
+       (delete-file err-path))))))
 
 (defun prepare-tool-process (execution-context program arguments
                              &key directory environment timeout max-output-bytes)

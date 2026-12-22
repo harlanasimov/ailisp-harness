@@ -758,7 +758,8 @@
              (prog1 (session-handle-recovered-p handle)
                (session-handle-close handle))
           (when (not (session-handle-closed-p handle))
-            (ignore-errors (session-handle-close handle))))))))
+            (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close handle))))))))
 
 (defun %track-unknown-side-effects (manager candidate)
   (let ((service (recovery-manager-reconciliation-service manager))

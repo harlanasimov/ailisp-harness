@@ -239,8 +239,10 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
                              :forked-p (managed-subagent-forked-p handle)))))
     (let ((session-handle (managed-subagent-session-handle handle)))
       (when (and session-handle (not (session-handle-closed-p session-handle)))
-        (ignore-errors (session-handle-flush session-handle))
-        (ignore-errors (session-handle-close session-handle))))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-flush session-handle))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close session-handle))))
     (setf (managed-subagent-result handle) result
           (managed-subagent-status handle) :settled)
     result))
@@ -533,8 +535,8 @@ and runs independently using SPEC."
                (when (and (managed-subagent-session-handle handle)
                           (not (session-handle-closed-p
                                 (managed-subagent-session-handle handle))))
-                 (ignore-errors
-                  (%append-extension
+                 (ailh-kernel:with-cleanup-errors-ignored
+       (%append-extension
                    (session-handle-log (managed-subagent-session-handle handle))
                    :subagent
                    (list :action :settled

@@ -63,6 +63,9 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-upgrade-plugin
    ;; Plugin configuration
    #:make-config-spec
+   ;; Error policy
+   #:with-cleanup-errors-ignored
+   #:with-best-effort-value
    ;; Context
    #:context
    #:make-context

@@ -158,6 +158,26 @@ SBCL 专属 API 只允许出现在两个适配器实现文件中：
 `t/architecture-tests.lisp` 校验源码边界。测试 fixture 与原生兼容性测试可以
 直接使用实现专属辅助。
 
+### 4.2 API 导出、错误策略与模块拆分
+
+- package 只导出经过审计的公共 API；新增导出前应检查源码、测试、脚本、文档和
+  动态符号查找中的实际使用。内部辅助保持未导出，跨系统调用使用限定符号。
+- 生产代码禁止使用 `ignore-errors`。最佳努力清理使用
+  `ailh-kernel:with-cleanup-errors-ignored`（restart `:ignore-cleanup-error`），
+  最佳努力探测使用 `ailh-kernel:with-best-effort-value`（restart
+  `:use-best-effort-value`）；其他错误边界使用显式
+  `handler-case`/`handler-bind`。调用方需要无超时重跑
+  `call-with-runtime-timeout` 时使用 `:continue-without-timeout` restart。
+- 动态 special variable 默认属于内部实现；仅经过评审的白名单允许导出
+  （`*control-host*`、`*control-plane*`、`*current-platform*`、
+  `*runtime-adapter*`、`*socket-adapter*`）。事件注册表和遥测原始特殊变量
+  应通过对应 `with-...` 宏绑定。
+- 源码文件保持在 1000 行以内，package 定义保持在 600 行以内；拆出的同 package
+  伴随文件按依赖顺序登记到所属 `.asd`。
+- 测试与 benchmark package 使用 `(:use #:cl)` 加显式 `:import-from`，不要再把
+  项目 package 加入 `:use`。`t/compliance-tests.lisp` 强制检查无
+  `ignore-errors`、特殊变量白名单、显式导入和文件大小上限。
+
 ## 5. 常见修改入口
 
 修改前先判断应落在哪一层：

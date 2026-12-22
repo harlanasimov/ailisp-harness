@@ -11,6 +11,35 @@
 - 验证门禁与基线；
 - 安全、凭据和部署限制。
 
+## 未发布 — API、错误策略与模块清理（RFC-0000 阶段 4）
+
+- 在 `ailh-kernel` 中新增 `with-cleanup-errors-ignored` 与
+  `with-best-effort-value` 错误策略宏，分别提供 `:ignore-cleanup-error` 与
+  `:use-best-effort-value` restart。
+- 为 `ailh-platform:call-with-runtime-timeout` 增加
+  `:continue-without-timeout` restart。
+- 增加错误策略宏/restart、超时 restart、生产代码零 `ignore-errors`、动态特殊
+  变量导出白名单、测试/benchmark 显式导入、orchestration 导出内部化和源码/
+  package 大小上限测试。
+- 按实际使用情况审计 `ailh-orchestration` 导出，移除 274 个未使用符号
+  （946 降至 672），并将导出列表整理为紧凑分组格式。
+- 将全部 139 处生产 `ignore-errors` 替换为显式错误策略宏或 `handler-case`；
+  生产源码中 `ignore-errors` 归零。
+- 将 `t/package.lisp` 与 `scripts/benchmark.lisp` 的项目 `:use` 替换为
+  `(:use #:cl)` 加显式 `:import-from`。
+- 将超大同 package 源文件拆分为 ASDF 登记伴随文件：
+  `config-normalize.lisp`/`config.lisp`、`runtime.lisp`/`runtime-report.lisp`、
+  `event.lisp`/`event-governance.lisp` 与
+  `gateway.lisp`/`gateway-stream.lisp`/`gateway-api.lisp`。
+- 取消导出原始 `*event-registry*`、`*telemetry-context*` 与
+  `*telemetry-collector*` 动态特殊变量；导出白名单为 `*control-host*`、
+  `*control-plane*`、`*current-platform*`、`*runtime-adapter*` 与
+  `*socket-adapter*`。
+
+验证：`./scripts/check.sh` 通过，零编译警告，10220 项 FiveAM 检查（10218 项通过，
+2 项可选 live provider 跳过），6 项 Emacs ERT 测试，覆盖率门禁 67.2%
+（51273/76318 行），文档一致性检查与发布 manifest/可执行文件 smoke 检查通过。
+
 ## 未发布 — 主机适配层收口（RFC-0000 阶段 3）
 
 - 在 `ailh-platform` 中新增 CLOS `runtime-adapter` 协议、原生 SBCL 适配器与

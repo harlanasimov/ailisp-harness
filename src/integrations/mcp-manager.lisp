@@ -696,7 +696,8 @@
                 (copy-list (gethash normalized (%mcp-manager-server-tools manager)))))
           (error (condition)
             (when client
-              (ignore-errors (mcp-client-close client)))
+              (ailh-kernel:with-cleanup-errors-ignored
+       (mcp-client-close client)))
             (setf (gethash normalized (%mcp-manager-statuses manager)) :error
                   (gethash normalized (%mcp-manager-last-errors manager))
                   (princ-to-string condition))
@@ -740,7 +741,8 @@ in diagnostics rather than aborting other servers."
   (%with-mcp-manager-lock (manager)
     (maphash (lambda (server-id client)
                (declare (ignore server-id))
-               (ignore-errors (mcp-client-close client)))
+               (ailh-kernel:with-cleanup-errors-ignored
+       (mcp-client-close client)))
              (%mcp-manager-clients manager))
     (clrhash (%mcp-manager-clients manager))
     (loop for server-id in (%mcp-manager-server-order manager)

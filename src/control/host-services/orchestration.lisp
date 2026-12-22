@@ -1,8 +1,8 @@
 (in-package #:ailh-control)
 
 (defun %host-append-extension-event (host agent-id kind data)
-  (let ((agent (ignore-errors
-                 (control-agent-find (control-host-plane host) agent-id))))
+  (let ((agent (ailh-kernel:with-best-effort-value (nil)
+       (control-agent-find (control-host-plane host) agent-id))))
     (when agent
       (session-log-append (agent-event-log agent)
                           (make-extension-event
@@ -283,7 +283,8 @@ events and records matching extension events in the attached agent session log."
                   (summary (orchestration-workflow-result-summary result)))
              (append (list :session-id actual-session) summary))
         (when handle
-          (ignore-errors (session-handle-close handle)))))))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close handle)))))))
 
 (defun control-host-resume-workflow (host workflow-id run-id
                                      &key agent-id session-id provider-id model)
@@ -310,6 +311,7 @@ events and records matching extension events in the attached agent session log."
                   (summary (orchestration-workflow-result-summary result)))
              (append (list :session-id actual-session) summary))
         (when handle
-          (ignore-errors (session-handle-close handle)))))))
+          (ailh-kernel:with-cleanup-errors-ignored
+       (session-handle-close handle)))))))
 
 ;;; Diagnostics

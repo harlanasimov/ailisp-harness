@@ -908,7 +908,8 @@ always resolved from a credential reference, never from raw secret strings."
                            while line do (push line lines))
                      (join-response-lines (nreverse lines)))
                  (error () ""))))
-        (ignore-errors (http-stream-close http-stream))
+        (ailh-kernel:with-cleanup-errors-ignored
+       (http-stream-close http-stream))
         (error (%map-http-provider-error provider
                                          (make-instance 'http-response
                                                         :status status
