@@ -183,6 +183,10 @@
   :in :lisp-harness
   :description "Bilingual README documentation consistency checker tests.")
 
+(def-suite :lisp-harness.services
+  :in :lisp-harness
+  :description "M29 application service facade, explicit CLI state, and module split tests.")
+
 (def-suite :lisp-harness.json
   :in :lisp-harness
   :description "Shared JSON codec, conversion, and JSON Schema validation tests.")

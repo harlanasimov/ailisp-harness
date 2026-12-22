@@ -1,5 +1,49 @@
 # Release Notes
 
+## 0.1.0 — Application service layer and control/CLI decomposition (M29)
+
+### Highlights
+
+- **Application service facade:** new `lisp-harness/services` system owns the
+  safe `<headless-profile>` loader, CLI attachment policy, and
+  `<application-service>` with session, agent, approval/question,
+  orchestration, management, diagnostics, event, transport, and export
+  components. `application-service-*` delegates, `make-application-service`,
+  `make-profile-application-service`, `ensure-application-service`, and
+  `resolve-service-profile` provide a single boundary for CLI, protocols,
+  TUI/Emacs/ACP/SDK, and embedders without exposing runtime/management/
+  observability internals. CLI re-exports the moved profile/attachment symbols
+  for API compatibility.
+- **Control decomposition:** `src/control/host.lisp` now contains the
+  `<control-host>` core model/event/capability layer plus domain service files
+  under `src/control/services/` for session, approval/question, agent/run,
+  orchestration, management, diagnostics, and protocol dispatch. Public control
+  symbols and behavior are unchanged.
+- **Explicit CLI state:** all process-global `*cli-*` dynamic variables,
+  including active-run/JSON flags, were removed. `run-cli` constructs a
+  `<cli-context>` and interactive/one-shot runs use `<cli-session>`; cancellation
+  handlers capture explicit cancel state. CLI is split into context, parser,
+  renderer, session/agent/management/transport handler, and dispatcher modules,
+  and no longer depends directly on runtime, management, observability,
+  providers, or attachments.
+- **Protocol and module splits:** control adapters, ACP, and SDK servers accept
+  `:service` as well as `:host` while preserving existing `:host` behavior;
+  MCP, LSP, orchestration product/workflow, and agent loop files are split along
+  domain boundaries with unchanged package APIs.
+- **Tests/docs:** new `:lisp-harness.services` suite (16 checks) and M29
+  architecture boundary checks (dependency, no-global-state, no-direct-host,
+  module-presence, split-size) cover the decomposition; ADR-0083,
+  architecture/roadmap/README docs updated. Existing CLI/control/Emacs/ACP/SDK
+  behavior remains compatible.
+
+### Verification (M29)
+
+`./scripts/check.sh` passes with zero compiler warnings, 6916 FiveAM checks
+(6914 pass, 2 opt-in live-provider skips, 0 failures), 6 Emacs ERT tests, CLI
+smoke, documentation consistency check (15 headings, 11 code blocks, 54
+relative links), benchmark/stability, coverage (66.4%), and reproducible release
+smoke checks.
+
 ## 0.1.0 — Event registry, versioning, and platform runtime primitives (M30)
 
 ### Highlights

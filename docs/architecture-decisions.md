@@ -3118,3 +3118,64 @@ preserving readability of older session logs.
   register into the default registry at load time; fresh registries can be used
   directly or via dynamic binding, but there is no persistent registry
   configuration file or automatic handler migration between versions.
+
+## ADR-0083: Application service facade and control/CLI decomposition
+
+**Status:** Accepted (M29)
+
+**Context:** `<control-host>` had grown to own session, approval/question,
+agent/run, orchestration, diagnostics, and protocol dispatch in one file, while
+the CLI mixed profile loading, argument parsing, command handlers, rendering,
+runtime/management/observability calls, and process-global `*cli-*` dynamic
+state. Protocols and embedders depended on the concrete control host, large MCP,
+LSP, orchestration, and agent-loop files mixed transport, catalog, runtime, and
+loop concerns, and future transports could not share a stable application
+boundary.
+
+**Decision:**
+
+- Introduce the `lisp-harness/services` system under `src/services/`. Move the
+  safe headless profile loader and CLI attachment policy there (CLI imports and
+  re-exports the same symbols so existing package APIs remain compatible). Add
+  `<application-service>` with component objects for session, agent,
+  approval/question, orchestration, management, diagnostics, event, transport,
+  and export services. The facade wraps a control host, optional profile, and
+  runtime and exposes `application-service-*` delegates for control, plugin
+  store, health, report, context, reload, and OTLP export operations.
+  `make-application-service`, `make-profile-application-service`, and
+  `ensure-application-service` provide service/profile/host coercion, and
+  `resolve-service-profile` preserves owned-runtime tracking semantics.
+- Split `src/control/host.lisp` into a core host model/event/capability file
+  plus domain files under `src/control/services/` in the same package: session,
+  approval, agent, orchestration, management, diagnostics, and protocol
+  dispatch. Public control symbols and behavior are unchanged.
+- Split the CLI monolith into `context.lisp` (explicit `<cli-context>` and
+  `<cli-session>` classes replacing all `*cli-*` dynamic variables),
+  `parser.lisp`, `render.lisp`, `session-handlers.lisp`,
+  `agent-handlers.lisp`, `management-handlers.lisp`,
+  `transport-handlers.lisp`, and a smaller `cli.lisp` dispatcher/entry point.
+  CLI handlers use application service wrappers and the CLI system no longer
+  declares dependencies on runtime, management, observability, providers, or
+  attachments. `run-cli` constructs the context per invocation and closes owned
+  runtimes through `close-service-runtimes`.
+- Extend protocol adapters (`make-control-adapter`, `make-sdk-server`,
+  `make-acp-server`) to accept `:service` as well as `:host`; control requests,
+  follow, and cursor reads use the application service facade, while protocol
+  packages retain host-based callers for compatibility.
+- Split large modules along domain boundaries while keeping package symbols and
+  load order in ASDF: MCP config/client/features, LSP config/features, workflow
+  definition/run, orchestration product runtime/tools, and agent loop
+  steps/loop.
+
+**Consequences:**
+
+- CLI, TUI, ACP, SDK, remote clients, and embedders can share one service facade
+  without reaching into runtime/management/observability internals; CLI state
+  is explicit and safe for concurrent or nested invocations. Existing public
+  CLI symbols and control/protocol `:host` signatures remain compatible.
+- The application service is an in-process facade, not a remote service or
+  process boundary; protocol adapters still translate wire requests and apply
+  auth through the control host. Some CLI formatting/help text and control
+  service files remain large but are domain-scoped; MCP/LSP client splits keep
+  files under 1000 lines without changing their wire behavior.
+

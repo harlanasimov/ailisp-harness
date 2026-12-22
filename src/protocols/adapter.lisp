@@ -18,7 +18,8 @@
             :message (format nil "Invalid control method ~S." method)))))
 
 (defclass <control-adapter> ()
-  ((host :initarg :host :reader control-adapter-host)
+  ((service :initarg :service :reader control-adapter-service)
+   (host :initarg :host :reader control-adapter-host)
    (token :initarg :token :reader control-adapter-token)
    (provider-id :initarg :provider-id :initform nil :reader control-adapter-provider-id)
    (model :initarg :model :initform nil :reader control-adapter-model)
@@ -26,48 +27,63 @@
    (max-turns :initarg :max-turns :initform 8 :reader control-adapter-max-turns))
   (:documentation "Adapter that authenticates and translates protocol calls over a <CONTROL-HOST>."))
 
-(defun make-control-adapter (&key host token provider-id model system-prompt (max-turns 8))
-  "Create a <CONTROL-ADAPTER> for HOST with optional agent defaults."
-  (check-type host <control-host>)
-  (when (and token (not (stringp token)))
+(defun make-control-adapter (&key host service token provider-id model system-prompt (max-turns 8))
+  "Create a <CONTROL-ADAPTER> for HOST or SERVICE with optional agent defaults."
+  (when (and host service)
     (error 'protocol-adapter-error
-           :reason "Control adapter token must be NIL or a string."))
-  (when (and provider-id (not (symbolp provider-id)))
-    (error 'protocol-adapter-error
-           :reason "Control adapter provider id must be NIL or a symbol."))
-  (when (and model (not (and (stringp model) (plusp (length model)))))
-    (error 'protocol-adapter-error
-           :reason "Control adapter model must be NIL or a non-empty string."))
-  (when (and system-prompt (not (stringp system-prompt)))
-    (error 'protocol-adapter-error
-           :reason "Control adapter system prompt must be NIL or a string."))
-  (unless (and (integerp max-turns) (plusp max-turns))
-    (error 'protocol-adapter-error
-           :reason "Control adapter max-turns must be a positive integer."))
-  (make-instance '<control-adapter>
-                 :host host
-                 :token (or token (control-host-auth-token host))
-                 :provider-id provider-id
-                 :model model
-                 :system-prompt system-prompt
-                 :max-turns max-turns))
+           :reason "Specify either :HOST or :SERVICE, not both."))
+  (let* ((effective-service (or service (and host (ensure-application-service host))))
+         (effective-host (or host (and effective-service
+                                       (application-service-host effective-service)))))
+    (check-type effective-host <control-host>)
+    (when (and token (not (stringp token)))
+      (error 'protocol-adapter-error
+             :reason "Control adapter token must be NIL or a string."))
+    (when (and provider-id (not (symbolp provider-id)))
+      (error 'protocol-adapter-error
+             :reason "Control adapter provider id must be NIL or a symbol."))
+    (when (and model (not (and (stringp model) (plusp (length model)))))
+      (error 'protocol-adapter-error
+             :reason "Control adapter model must be NIL or a non-empty string."))
+    (when (and system-prompt (not (stringp system-prompt)))
+      (error 'protocol-adapter-error
+             :reason "Control adapter system prompt must be NIL or a string."))
+    (unless (and (integerp max-turns) (plusp max-turns))
+      (error 'protocol-adapter-error
+             :reason "Control adapter max-turns must be a positive integer."))
+    (make-instance '<control-adapter>
+                   :service effective-service
+                   :host effective-host
+                   :token (or token (control-host-auth-token effective-host))
+                   :provider-id provider-id
+                   :model model
+                   :system-prompt system-prompt
+                   :max-turns max-turns)))
+
+(defun control-adapter-current-cursor (adapter)
+  "Return ADAPTER's control event cursor through the application service facade."
+  (check-type adapter <control-adapter>)
+  (application-service-current-cursor (control-adapter-service adapter)))
+
+(defun control-adapter-follow (adapter &key after limit)
+  "Follow control events through the application service facade."
+  (check-type adapter <control-adapter>)
+  (application-service-follow (control-adapter-service adapter)
+                              :after after :limit limit))
 
 (defun control-adapter-request (adapter method &optional params)
   "Call control METHOD on ADAPTER's host and return the raw response envelope."
   (check-type adapter <control-adapter>)
-  (control-host-request (control-adapter-host adapter)
-                        (control-method-keyword method)
-                        :params (or params '())
-                        :token (control-adapter-token adapter)))
+  (application-service-request (control-adapter-service adapter)
+                               (control-method-keyword method)
+                               :params (or params '())
+                               :token (control-adapter-token adapter)))
 
 (defun control-adapter-result (adapter method &optional params)
   "Call control METHOD and return its result, or signal PROTOCOL-CONTROL-ERROR."
   (check-type adapter <control-adapter>)
   (let* ((keyword (control-method-keyword method))
-         (response (control-host-request (control-adapter-host adapter)
-                                         keyword
-                                         :params (or params '())
-                                         :token (control-adapter-token adapter))))
+         (response (control-adapter-request adapter keyword (or params '()))))
     (if (getf response :ok)
         (getf response :result)
         (let ((error (getf response :error)))

@@ -969,7 +969,13 @@ Agent 由 provider、model、conversation/event log、tool registry/executor 和
 ./scripts/build-executable.sh  # 生成独立 SBCL 可执行文件
 ```
 
-当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M30 完成时）：`check.sh` 通过，零编译警告，6844 FiveAM checks（6842 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.5%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+当前基线（M25.5 + 产品化收尾 + 可选 live 验收模板 + 行情 MCP 健康检查 + 文档一致性检查 + 架构现代化 M26–M30 完成时）：`check.sh` 通过，零编译警告，6916 FiveAM checks（6914 pass，2 个 opt-in live provider skip，0 fail；`:lisp-harness.acceptance` 66 checks、`:lisp-harness.live-acceptance` 95 checks、`:lisp-harness.market-mcp` 88 checks、`:lisp-harness.docs` 23 checks、`:lisp-harness.services` 16 checks、`:lisp-harness.json` 30 checks、`:lisp-harness.transport` 27 checks、`:lisp-harness.configuration` 94 checks、`:lisp-harness.platform` 64 checks、`:lisp-harness.event-registry` 136 checks），6 个 Emacs ERT 测试，文档一致性检查（15 headings、11 code blocks、54 relative links），benchmark、覆盖率门禁（66.4%）与可复现 release smoke 通过。仓库还提供 `.github/workflows/check.yml` 镜像同一门禁（需要联网安装 Quicklisp/FiveAM）。
+
+### 应用服务层与控制/CLI 拆分（M29）
+
+- 新的 `lisp-harness/services` 系统提供 `<application-service>` 门面，统一包装 session、agent、approval/question、orchestration、management、diagnostics、event、transport 与 export 服务，并容纳 safe headless profile 加载与 CLI 附件策略；CLI 包继续 re-export 原有 profile/attachment 符号以保持兼容。
+- `src/control/host.lisp` 只保留 control host 核心模型/事件/能力，领域逻辑拆分到 `src/control/services/`；`src/cli/` 拆分为 context/parser/render/session/agent/management/transport handlers 与 dispatcher，且所有 `*cli-*` 全局动态变量替换为显式 `<cli-context>`/`<cli-session>`。
+- 协议适配器（control adapter/ACP/SDK）同时接受 `:host` 与 `:service`，`ensure-application-service` 也兼容 host/profile/service；大型集成与编排文件（MCP/LSP/workflow/product/agent loop）按领域拆分但保持包 API 不变。架构细节见 [architecture.md](./architecture.md) 与 ADR-0083。
 
 ### 平台原语与事件注册表（M30）
 

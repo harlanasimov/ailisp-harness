@@ -204,6 +204,7 @@
                (:file "context-controller")
                (:file "agent")
                (:file "state")
+               (:file "loop-steps")
                (:file "loop")))
 
 (asdf:defsystem "lisp-harness/session"
@@ -259,10 +260,12 @@
                (:file "skill-catalog")
                (:file "task")
                (:file "planning")
-               (:file "workflow")
+               (:file "workflow-definition")
+               (:file "workflow-run")
                (:file "subagent")
                (:file "subagent-runtime")
-               (:file "product")))
+               (:file "product-runtime")
+               (:file "product-tools")))
 
 (asdf:defsystem "lisp-harness/control"
   :description "SLY/SLIME-friendly control plane and read-only inspection for kernels, plugins, sessions, and agent traces."
@@ -281,15 +284,24 @@
                (:file "inspect")
                (:file "human-command")
                (:file "host")
+               (:module "services"
+                :serial t
+                :components ((:file "session")
+                             (:file "approval")
+                             (:file "agent")
+                             (:file "orchestration")
+                             (:file "management")
+                             (:file "diagnostics")
+                             (:file "protocol")))
                (:file "event-handlers")
                (:file "transport")
                (:file "client")))
 
 (asdf:defsystem "lisp-harness/protocols"
-  :description "External protocol adapters: ACP and SDK JSON-RPC stdio endpoints over the M16 control host."
+  :description "External protocol adapters: ACP and SDK JSON-RPC stdio endpoints over the control host or application service facade."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/control" "lisp-harness/json"
-               "lisp-harness/transport")
+  :depends-on ("lisp-harness" "lisp-harness/control" "lisp-harness/services"
+               "lisp-harness/json" "lisp-harness/transport")
   :pathname "src/protocols"
   :serial t
   :components ((:file "package")
@@ -299,6 +311,20 @@
                (:file "adapter")
                (:file "sdk")
                (:file "acp")))
+
+(asdf:defsystem "lisp-harness/services"
+  :description "Application service layer: headless profile composition and a single facade over control, runtime, management, observability, and export services."
+  :version "0.1.0"
+  :depends-on ("lisp-harness" "lisp-harness/config" "lisp-harness/llm" "lisp-harness/providers"
+               "lisp-harness/session" "lisp-harness/context" "lisp-harness/attachments"
+               "lisp-harness/observability" "lisp-harness/management" "lisp-harness/runtime" "lisp-harness/orchestration"
+               "lisp-harness/control")
+  :pathname "src/services"
+  :serial t
+  :components ((:file "package")
+               (:file "profile")
+               (:file "attachments")
+               (:file "application")))
 
 (asdf:defsystem "lisp-harness/integrations"
   :description "External integrations: MCP stdio/HTTP clients and manager plus LSP code-navigation tools over the guarded tool pipeline."
@@ -313,9 +339,12 @@
                (:file "util")
                (:file "process")
                (:file "mcp-auth")
+               (:file "mcp-config")
                (:file "mcp-client")
+               (:file "mcp-features")
                (:file "mcp-manager")
-               (:file "lsp-client")
+               (:file "lsp-config")
+               (:file "lsp-features")
                (:file "lsp-edit")
                (:file "lsp-manager")))
 
@@ -371,21 +400,23 @@
                (:file "health")))
 
 (asdf:defsystem "lisp-harness/cli"
-  :description "Headless CLI, safe profile loader, one-shot/interactive runs, and control server entry points."
+  :description "Headless CLI: explicit context/session state, thin command handlers, streaming renderers, and control transports over the application service layer."
   :version "0.1.0"
-  :depends-on ("lisp-harness" "lisp-harness/event-registry" "lisp-harness/config" "lisp-harness/tools" "lisp-harness/llm"
-               "lisp-harness/agent" "lisp-harness/session" "lisp-harness/control"
-               "lisp-harness/runtime" "lisp-harness/providers"
-               "lisp-harness/management" "lisp-harness/protocols"
-               "lisp-harness/attachments" "lisp-harness/observability" "lisp-harness/json")
+  :depends-on ("lisp-harness" "lisp-harness/event-registry" "lisp-harness/control"
+               "lisp-harness/services" "lisp-harness/protocols" "lisp-harness/json")
   :pathname "src/cli"
   :serial t
   :components ((:file "package")
-               (:file "profile")
+               (:file "context")
+               (:file "parser")
                (:file "json")
-               (:file "attachments")
                (:file "interactive")
                (:file "commands")
+               (:file "render")
+               (:file "session-handlers")
+               (:file "agent-handlers")
+               (:file "management-handlers")
+               (:file "transport-handlers")
                (:file "cli")))
 
 (asdf:defsystem "lisp-harness/observability"

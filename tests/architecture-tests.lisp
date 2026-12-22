@@ -44,6 +44,7 @@
         (execution-deps (%direct-system-dependencies "lisp-harness/execution"))
         (integrations-deps (%direct-system-dependencies "lisp-harness/integrations"))
         (management-deps (%direct-system-dependencies "lisp-harness/management"))
+        (services-deps (%direct-system-dependencies "lisp-harness/services"))
         (cli-deps (%direct-system-dependencies "lisp-harness/cli"))
         (attachment-deps (%direct-system-dependencies "lisp-harness/attachments")))
     (is (member "lisp-harness" config-deps :test #'string=))
@@ -55,8 +56,13 @@
       (is (not (member forbidden config-deps :test #'string=))))
     (dolist (dependent (list runtime-deps provider-deps builtins-deps
                              execution-deps integrations-deps management-deps
-                             cli-deps attachment-deps))
-      (is (member "lisp-harness/config" dependent :test #'string=)))))
+                             services-deps attachment-deps))
+      (is (member "lisp-harness/config" dependent :test #'string=)))
+    (is (member "lisp-harness/services" cli-deps :test #'string=))
+    (dolist (forbidden '("lisp-harness/runtime" "lisp-harness/management"
+                         "lisp-harness/observability" "lisp-harness/providers"
+                         "lisp-harness/attachments"))
+      (is (not (member forbidden cli-deps :test #'string=))))))
 
 (defun %m30-source-files ()
   (labels ((walk (directory)
@@ -96,3 +102,69 @@
         (when (%m30-platform-literal-p pathname)
           (push pathname offenders))))
     (is (null offenders))))
+
+(defun %m29-read-file (relative)
+  (uiop:read-file-string
+   (merge-pathnames relative (asdf:system-source-directory "lisp-harness"))))
+
+(defun %m29-file-line-count (relative)
+  (with-input-from-string (stream (%m29-read-file relative))
+    (loop for line = (read-line stream nil nil)
+          while line count line)))
+
+(test m29-application-service-and-cli-decomposition-boundaries
+  (let ((cli-deps (%direct-system-dependencies "lisp-harness/cli"))
+        (service-deps (%direct-system-dependencies "lisp-harness/services"))
+        (protocol-deps (%direct-system-dependencies "lisp-harness/protocols")))
+    (is (member "lisp-harness/services" cli-deps :test #'string=))
+    (is (member "lisp-harness/services" protocol-deps :test #'string=))
+    (dolist (forbidden '("lisp-harness/runtime" "lisp-harness/management"
+                         "lisp-harness/observability" "lisp-harness/providers"
+                         "lisp-harness/attachments"))
+      (is (not (member forbidden cli-deps :test #'string=))))
+    (dolist (required '("lisp-harness/control" "lisp-harness/runtime"
+                        "lisp-harness/management" "lisp-harness/observability"))
+      (is (member required service-deps :test #'string=))))
+  (let ((cli-files (list "src/cli/context.lisp"
+                         "src/cli/cli.lisp"
+                         "src/cli/interactive.lisp"
+                         "src/cli/commands.lisp"
+                         "src/cli/render.lisp"
+                         "src/cli/agent-handlers.lisp"
+                         "src/cli/management-handlers.lisp"
+                         "src/cli/session-handlers.lisp"
+                         "src/cli/transport-handlers.lisp")))
+    (dolist (file cli-files)
+      (let ((source (%m29-read-file file)))
+        (is (not (search "*cli-" source)) "global CLI state remains in ~A" file)
+        (is (not (search "(control-host-" source))
+            "CLI directly calls control host internals in ~A" file)))
+    (is (not (probe-file (merge-pathnames "src/cli/profile.lisp"
+                                          (asdf:system-source-directory "lisp-harness")))))
+    (is (not (probe-file (merge-pathnames "src/cli/attachments.lisp"
+                                          (asdf:system-source-directory "lisp-harness"))))))
+  (dolist (path '("src/services/profile.lisp"
+                  "src/services/attachments.lisp"
+                  "src/services/application.lisp"
+                  "src/control/services/session.lisp"
+                  "src/control/services/approval.lisp"
+                  "src/control/services/agent.lisp"
+                  "src/control/services/orchestration.lisp"
+                  "src/control/services/protocol.lisp"))
+    (is (probe-file (merge-pathnames path
+                                     (asdf:system-source-directory "lisp-harness")))
+        "missing decomposed module ~A" path))
+  (is (< (%m29-file-line-count "src/control/host.lisp") 500))
+  (dolist (path '("src/integrations/mcp-config.lisp"
+                  "src/integrations/mcp-client.lisp"
+                  "src/integrations/mcp-features.lisp"
+                  "src/integrations/lsp-config.lisp"
+                  "src/integrations/lsp-features.lisp"
+                  "src/orchestration/workflow-definition.lisp"
+                  "src/orchestration/workflow-run.lisp"
+                  "src/orchestration/product-runtime.lisp"
+                  "src/orchestration/product-tools.lisp"
+                  "src/agent/loop-steps.lisp"
+                  "src/agent/loop.lisp"))
+    (is (<= (%m29-file-line-count path) 1000)
+        "split module ~A remains oversized" path)))

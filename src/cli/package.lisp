@@ -1,227 +1,161 @@
 (defpackage #:lisp-harness.cli
-  (:import-from #:lisp-harness.config
-                #:default-config-schema-registry
-                #:validate-config-plist)
   (:use #:cl)
   (:import-from #:lisp-harness.kernel
-                #:harness-error
-                #:<context>
-                #:make-context
-                #:<kernel>
-                #:make-kernel
-                #:kernel-start
-                #:discover-plugin-descriptors
-                #:make-plugin-catalog
-                #:catalog-register-descriptor
-                #:catalog-descriptors
-                #:catalog-load-plugin
-                #:plugin-descriptor-id
                 #:+lisp-harness-release+)
-  (:import-from #:lisp-harness.llm
-                #:make-completion-request
-                #:provider-registry-find
-                #:context-provider-registry
-                #:provider-registry-missing)
-  (:import-from #:lisp-harness.orchestration
-                #:session-goal
-                #:set-session-goal
-                #:continue-session-goal
-                #:complete-session-goal
-                #:cancel-session-goal
-                #:plan-mode-state
-                #:enter-plan-mode
-                #:exit-plan-mode
-                #:project-todos
-                #:write-todos
-                #:make-todo-item
-                #:orchestration-session-state
-                #:orchestration-session-job-manager
-                #:job-manager-run-job
-                #:job-manager-find
-                #:job-status)
-  (:import-from #:lisp-harness.context
-                #:make-token-meter-for-model
-                #:token-meter-budget
-                #:estimate-request-tokens
-                #:context-budget-pressure)
-  (:import-from #:lisp-harness.session
-                #:<session-backend>
-                #:make-memory-session-backend
-                #:make-file-session-backend
-                #:open-session-handle
-                #:session-handle-close
-                #:project-session-handle
-                #:unknown-session)
-  (:import-from #:lisp-harness.observability
-                #:make-otlp-exporter
-                #:otlp-export-session-handle
-                #:otlp-export-session-handle-traces
-                #:otlp-export-session-handle-metrics
-                #:session-telemetry-summary)
-  (:import-from #:lisp-harness.json
-                #:json-encode
-                #:make-json-object
-                #:make-json-array
-                #:json-object-p
-                #:json-array-p
-                #:json-key->string
-                #:lisp-value->json)
-  (:import-from #:lisp-harness.providers
-                #:install-provider-from-config
-                #:install-model-routes-from-config
-                #:<routing-provider>
-                #:routing-provider-default-model)
-  (:import-from #:lisp-harness.management
-                #:invalid-management-profile
-                #:management-error
-                #:management-error-reason
-                #:invalid-plugin-store
-                #:plugin-store-error
-                #:plugin-store-error-plugin-id
-                #:<profile-layer>
-                #:profile-layer-name
-                #:profile-layer-priority
-                #:profile-layer-source
-                #:profile-layer-values
-                #:<profile-composition>
-                #:profile-composition-layers
-                #:profile-composition-effective
-                #:profile-composition-path
-                #:profile-composition-base-directory
-                #:profile-composition-name
-                #:profile-composition-patch-paths
-                #:shipped-profile-compositions
-                #:profile-composition-names
+  (:import-from #:lisp-harness.services
+                #:harness-error
+                #:unknown-session
+                #:+cli-version+
+                #:<headless-profile>
+                #:make-headless-profile
+                #:load-headless-profile
+                #:headless-profile-id
+                #:headless-profile-context
+                #:headless-profile-kernel
+                #:headless-profile-plane
+                #:headless-profile-session-backend
+                #:headless-profile-runtime
+                #:headless-profile-auth-token
+                #:headless-profile-provider-id
+                #:headless-profile-model
+                #:headless-profile-system-prompt
+                #:headless-profile-max-turns
+                #:headless-profile-path
+                #:headless-profile-composition
+                #:headless-profile-plugin-directories
+                #:headless-profile-effective-plist
+                #:cli-error
+                #:cli-error-reason
+                #:cli-error-exit-code
+                #:invalid-cli-arguments
+                #:invalid-headless-profile
+                #:resolve-service-profile
+                #:resolve-service-session-backend
+                #:close-service-runtimes
+                #:<application-service>
+                #:make-application-service
+                #:make-profile-application-service
+                #:ensure-application-service
+                #:application-service-host
+                #:application-service-profile
+                #:application-service-runtime
+                #:application-service-emit
+                #:application-service-follow
+                #:application-service-subscribe
+                #:application-service-subscription-poll
+                #:application-service-subscription-close
+                #:application-service-current-cursor
+                #:application-service-snapshot
+                #:application-service-capabilities
+                #:application-service-dispatch
+                #:application-service-request
+                #:application-service-call
+                #:application-service-result
+                #:application-service-human-command-registry
+                #:application-service-register-human-command
+                #:application-service-dispatch-human-command
+                #:application-service-session-summaries
+                #:application-service-session-detail
+                #:application-service-session-projection
+                #:application-service-session-search
+                #:application-service-session-create
+                #:application-service-session-update
+                #:application-service-session-fork
+                #:application-service-session-export
+                #:application-service-session-replay
+                #:application-service-session-resume
+                #:application-service-session-delete
+                #:application-service-session-query
+                #:application-service-session-backend
+                #:application-service-register-agent
+                #:application-service-create-agent
+                #:application-service-start-agent-prompt
+                #:application-service-prompt
+                #:application-service-wait-for-run
+                #:application-service-cancel-agent
+                #:application-service-steer-agent
+                #:application-service-followup-agent
+                #:application-service-unregister-agent
+                #:application-service-compact-agent
+                #:application-service-agent-context
+                #:application-service-agent-event-log
+                #:application-service-approvals
+                #:application-service-decide-approval
+                #:application-service-request-approval
+                #:application-service-questions
+                #:application-service-ask-question
+                #:application-service-answer-question
+                #:application-service-request-question
+                #:application-service-wait-for-question
+                #:application-service-orchestration
+                #:application-service-reload-skills
+                #:application-service-orchestration-subagents
+                #:application-service-cancel-subagent
+                #:application-service-run-workflow
+                #:application-service-resume-workflow
+                #:application-service-diagnostics
+                #:application-service-diagnostics-report
+                #:application-service-runtime-effective-config
+                #:application-service-runtime-config
+                #:application-service-runtime-config-schema
+                #:application-service-runtime-diagnostics
+                #:application-service-runtime-model-report
+                #:application-service-runtime-prompt-report
+                #:application-service-runtime-workspace-root
+                #:application-service-runtime-attachment-store
+                #:application-service-runtime-budget-registry
+                #:application-service-append-runtime-config
+                #:application-service-append-runtime-schema
+                #:application-service-append-runtime-diagnostics
+                #:application-service-dump-config-data
+                #:application-service-dump-schema-data
+                #:application-service-default-config-dump
                 #:read-safe-profile-file
-                #:validate-profile-plist
-                #:compose-profile
-                #:profile-composition-dump
-                #:default-profile-config-dump
-                #:profile-config-schema
-                #:profile-plugin-directories
-                #:profile-directory-value
-                #:default-plugin-directory
-                #:<plugin-store>
-                #:make-plugin-store
-                #:plugin-store-directory
-                #:plugin-store-directories
-                #:plugin-store-descriptors
-                #:plugin-store-find-descriptor
-                #:plugin-install
-                #:plugin-install-system
-                #:plugin-remove
-                #:plugin-why
-                #:plugin-doctor
-                #:plugin-reload
-                #:plugin-restart
-                #:plugin-store-directory-report
-                #:runtime-health-report
-                #:management-health-report
-                #:runtime-reload-all
+                #:application-service-context-report
+                #:application-service-export-otlp
+                #:application-service-reload
+                #:application-service-health-report
                 #:format-health-report
-                #:format-plugin-report)
-  (:import-from #:lisp-harness.protocols
-                #:make-acp-server
-                #:acp-serve-stream
-                #:make-sdk-server
-                #:sdk-serve-stream)
-  (:import-from #:lisp-harness.attachments
-                #:<attachment-store>
-                #:attachment-error
-                #:attachment-id
-                #:attachment-kind
-                #:attachment-locator
-                #:attachment-media-type
-                #:attachment-name
-                #:attachment-size
-                #:attachment-store-ingest-file
-                #:attachment->image-block
-                #:attachment->file-block)
-  (:import-from #:lisp-harness.runtime
-                #:<runtime>
-                #:<runtime-config>
-                #:make-runtime
-                #:make-runtime-config
-                #:runtime-config-from-profile-plist
-                #:runtime-config-with-permission-overrides
-                #:runtime-config
-                #:runtime-config-workspace-root
-                #:runtime-config-workspace-directory
-                #:runtime-config-additional-roots
-                #:runtime-budget-registry
-                #:runtime-orchestration
-                #:runtime-orchestration-report
-                #:runtime-orchestration-state
-                #:runtime-reload-skill-catalog
-                #:runtime-skill-text
-                #:runtime-make-agent-factory
-                #:context-runtime
-                #:runtime-close
-                #:runtime-effective-config
-                #:runtime-attachment-store
-                #:runtime-diagnostics
-                #:runtime-model-report
-                #:runtime-prompt-report
-                #:runtime-config-schema
-                #:runtime-error
-                #:invalid-runtime-config
-                #:runtime-error-reason)
+                #:format-plugin-report
+                #:application-service-plugin-list
+                #:application-service-plugin-add
+                #:application-service-plugin-remove
+                #:application-service-plugin-why
+                #:application-service-plugin-doctor
+                #:application-service-plugin-reload
+                #:application-service-plugin-restart
+                #:application-service-ingest-attachments
+                #:application-service-ingest-media-attachments
+                #:application-service-plan-mode
+                #:application-service-enter-plan-mode
+                #:application-service-exit-plan-mode
+                #:application-service-todos
+                #:application-service-make-todo-item
+                #:application-service-write-todos
+                #:application-service-session-goal
+                #:application-service-set-session-goal
+                #:application-service-complete-session-goal
+                #:application-service-continue-session-goal
+                #:application-service-cancel-session-goal
+                #:application-service-run-orchestration-job
+                #:application-service-skill-text
+                #:cli-ingest-attachments
+                #:cli-ingest-media-attachments
+                #:cli-multimodal-attachment-record
+                #:cli-annotate-prompt-with-attachments
+                #:cli-attachment-complete
+                #:cli-attachment-roots
+                #:cli-attachment-event-data
+                #:+cli-attachment-max-files+
+                #:+cli-attachment-max-bytes-per-file+
+                #:+cli-attachment-max-total-bytes+)
   (:import-from #:lisp-harness.control
-                #:<control-host>
-                #:<control-plane>
-                #:make-control-plane
-                #:make-control-host
-                #:control-kernel-register
-                #:control-kernel-ids
-                #:control-host-auth-token
-                #:control-host-session-backend
-                #:control-host-capabilities
-                #:control-host-snapshot
-                #:control-host-current-cursor
-                #:control-host-follow
-                #:control-host-start-agent-prompt
-                #:control-host-cancel-agent
-                #:control-host-decide-approval
-                #:control-host-answer-question
-                #:control-host-register-human-command
-                #:control-host-dispatch-human-command
-                #:control-host-compact-agent
-                #:control-host-emit
-                #:control-host-agent-context
-                #:control-host-session-update
-                #:control-host-session-fork
-                #:control-host-session-export
-                #:control-host-session-replay
-                #:control-host-orchestration
-                #:control-host-reload-skills
-                #:control-host-run-workflow
-                #:control-host-resume-workflow
-                #:control-host-orchestration-subagents
-                #:control-host-cancel-subagent
-                #:control-host-agent-event-log
-                #:control-host-human-command-registry
                 #:parse-human-command
                 #:find-human-command
                 #:human-command-names
                 #:human-command-descriptions
                 #:control-resync-required
-                #:control-host-session-detail
-                #:control-host-session-summaries
-                #:control-host-session-create
-                #:control-host-session-resume
-                #:control-host-session-delete
-                #:control-host-session-query
-                #:control-host-session-projection
-                #:control-host-session-search
                 #:control-error-code-reference
-                #:control-host-create-agent
-                #:control-host-unregister-agent
-                #:control-host-prompt
-                #:control-host-diagnostics
-                #:control-host-approvals
-                #:control-host-questions
-                #:control-host-request
-                #:control-host-result
                 #:control-serve-stream
                 #:start-control-socket-server
                 #:stop-control-socket-server
@@ -237,24 +171,30 @@
                 #:control-client-error
                 #:control-client-transport-error
                 #:control-remote-error
-                #:control-protocol-error-reason
-                #:encode-control-message
-                #:decode-control-message
-                #:make-control-request
-                #:control-protocol-error
                 #:control-protocol-error-code
-                #:invalid-control-request
-                #:unknown-control-entry
-                #:invalid-control-message)
+                #:control-protocol-error-reason
+                #:control-protocol-error)
+  (:import-from #:lisp-harness.protocols
+                #:make-acp-server
+                #:acp-serve-stream
+                #:make-sdk-server
+                #:sdk-serve-stream)
+  (:import-from #:lisp-harness.json
+                #:json-encode
+                #:make-json-object
+                #:make-json-array
+                #:json-object-p
+                #:json-array-p
+                #:json-key->string
+                #:lisp-value->json)
   (:import-from #:lisp-harness.event-registry
                 #:current-event-registry
                 #:register-event-handler
                 #:call-event-handler)
   (:import-from #:lisp-harness.platform
                 #:platform-sleep
-                #:platform-universal-time
-)
-  (:documentation "Headless CLI and profile launcher for Lisp Harness.")
+                #:platform-universal-time)
+  (:documentation "Headless CLI, context/session state, rendering, and transport entry points.")
   (:export
    #:+cli-version+
    #:+exit-ok+
@@ -288,6 +228,27 @@
    #:cli-error-exit-code
    #:invalid-cli-arguments
    #:invalid-headless-profile
+   ;; Explicit CLI context and session state
+   #:<cli-context>
+   #:make-cli-context
+   #:cli-context-options
+   #:cli-context-profile-override
+   #:cli-context-input
+   #:cli-context-output
+   #:cli-context-error-output
+   #:cli-context-owned-runtimes
+   #:cli-context-interactive-p
+   #:cli-context-tty-p
+   #:cli-context-json-mode-p
+   #:<cli-session>
+   #:make-cli-session
+   #:cli-session-context
+   #:cli-session-profile
+   #:cli-session-service
+   #:cli-session-agent-id
+   #:cli-session-session-id
+   #:cli-session-renderer
+   #:cli-session-cancel-state
    ;; Interactive UI / streaming / human commands
    #:<cli-cancel-state>
    #:make-cli-cancel-state
@@ -321,7 +282,7 @@
    #:install-cli-human-commands
    #:cli-format-orchestration-state
    #:cli-format-orchestration-report
-   ;; M22 JSON/attachments/context
+   ;; JSON / attachments / context
    #:cli-json-value
    #:cli-json-encode
    #:cli-json-event-envelope

@@ -3,7 +3,8 @@
 ;;; Default slash/human commands wired to the CLI session state
 
 (defclass <cli-command-state> ()
-  ((host :initarg :host :reader cli-command-state-host)
+  ((service :initarg :service :initform nil :accessor cli-command-state-service)
+   (host :initarg :host :initform nil :accessor cli-command-state-host)
    (profile :initarg :profile :reader cli-command-state-profile)
    (agent-id :initarg :agent-id :initform "cli-agent" :accessor cli-command-state-agent-id)
    (session-id :initarg :session-id :initform nil :accessor cli-command-state-session-id)
@@ -20,11 +21,17 @@
    (files :initarg :files :initform nil
           :accessor cli-command-state-files)))
 
-(defun make-cli-command-state (&key host profile agent-id session-id
+(defun make-cli-command-state (&key host service profile agent-id session-id
                                     provider-id model permission-mode approval-policy
                                     attachments images files)
-  (make-instance '<cli-command-state>
-                 :host host
+  (let* ((effective-service (or service
+                                (and host (ensure-application-service host))))
+         (effective-host (or host
+                             (and effective-service
+                                  (application-service-host effective-service)))))
+    (make-instance '<cli-command-state>
+                 :service effective-service
+                 :host effective-host
                  :profile profile
                  :agent-id agent-id
                  :session-id session-id
@@ -34,7 +41,7 @@
                  :approval-policy approval-policy
                  :attachments (copy-list attachments)
                  :images (copy-list images)
-                 :files (copy-list files)))
+                 :files (copy-list files))))
 
 
 (defun cli-format-model-report (report)
@@ -180,20 +187,26 @@
           (when session-id (list :session-id session-id))
           (when model (list :model model))))
 
-(defun %cli-runtime-for-state (state)
-  (let ((profile (cli-command-state-profile state)))
-    (and profile (headless-profile-runtime profile))))
+(defun %command-state-service (state)
+  (or (cli-command-state-service state)
+      (ensure-application-service (cli-command-state-host state))))
+
+(defun %command-state-orchestration-report (state)
+  (getf (application-service-orchestration (%command-state-service state)
+                                           :agent-id (cli-command-state-agent-id state)
+                                           :session-id (cli-command-state-session-id state))
+        :runtime))
 
 (defun install-cli-human-commands (host state)
-  "Install the default slash commands on HOST using mutable STATE.
+  "Install the default slash commands on HOST (host or service) using mutable STATE.
 
 Handlers do not add model messages; they return UI-neutral action plists.
 STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
-  (check-type host <control-host>)
+  (let ((service (ensure-application-service host)))
   (check-type state <cli-command-state>)
   (flet ((register (name description usage handler)
-           (control-host-register-human-command
-            host name
+           (application-service-register-human-command
+            service name
             :description description
             :usage usage
             :source "cli"
@@ -205,7 +218,7 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
        (declare (ignore arguments context))
        (let ((lines '()))
          (dolist (entry (human-command-descriptions
-                         (control-host-human-command-registry host)))
+                         (application-service-human-command-registry service)))
            (push (format nil "/~A — ~A~@[  (~A)~]"
                          (getf entry :name)
                          (getf entry :description)
@@ -220,7 +233,7 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
        (declare (ignore arguments context))
        (let* ((session-id (cli-command-state-session-id state))
               (detail (when session-id
-                        (handler-case (control-host-session-detail host session-id)
+                        (handler-case (application-service-session-detail service session-id)
                           (error () nil)))))
          (%command-result
           (format nil "Session: ~A~%Provider: ~A~%Model: ~A~%Agent: ~A~@[~%Events: ~D~]"
@@ -242,7 +255,7 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
             (%command-result (format nil "Already in session ~A." id)))
            (t
             (handler-case
-                (let ((detail (control-host-session-detail host id)))
+                (let ((detail (application-service-session-detail service id)))
                   (declare (ignore detail))
                   (setf (cli-command-state-session-id state) id)
                   (%command-result (format nil "Switching to session ~A." id)
@@ -259,12 +272,10 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
        (let ((requested (string-trim '(#\Space #\Tab #\Return) (or arguments ""))))
          (cond
            ((zerop (length requested))
-            (let* ((runtime (%cli-runtime-for-state state))
-                   (report (and runtime
-                                (runtime-model-report
-                                 runtime
-                                 :provider-id (cli-command-state-provider-id state)
-                                 :model (cli-command-state-model state)))))
+            (let ((report (application-service-runtime-model-report
+                           service
+                           :provider-id (cli-command-state-provider-id state)
+                           :model (cli-command-state-model state))))
               (%command-result
                (if report
                    (cli-format-model-report report)
@@ -281,17 +292,15 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/context"
      (lambda (arguments context)
        (declare (ignore arguments context))
-       (let* ((runtime (%cli-runtime-for-state state))
-              (agent-id (cli-command-state-agent-id state))
+       (let* ((agent-id (cli-command-state-agent-id state))
               (agent-context (handler-case
-                                 (control-host-agent-context host agent-id)
+                                 (application-service-agent-context service agent-id)
                                (error () nil)))
-              (model-report (and runtime
-                                 (runtime-model-report
-                                  runtime
-                                  :provider-id (cli-command-state-provider-id state)
-                                  :model (cli-command-state-model state))))
-              (prompt-report (and runtime (runtime-prompt-report runtime))))
+              (model-report (application-service-runtime-model-report
+                             service
+                             :provider-id (cli-command-state-provider-id state)
+                             :model (cli-command-state-model state)))
+              (prompt-report (application-service-runtime-prompt-report service)))
          (%command-result
           (cli-format-context-report agent-context
                                      :model-report model-report
@@ -302,8 +311,7 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/permissions"
      (lambda (arguments context)
        (declare (ignore arguments context))
-       (let* ((runtime (%cli-runtime-for-state state))
-              (effective (and runtime (runtime-effective-config runtime))))
+       (let ((effective (application-service-runtime-effective-config service)))
          (if effective
              (%command-result
               (format nil "Permission mode: ~A~%Approval policy: ~A~%Allow network: ~A~%Workspace root: ~A~%Additional roots: ~A"
@@ -318,8 +326,7 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/skills"
      (lambda (arguments context)
        (declare (ignore arguments context))
-       (let* ((runtime (%cli-runtime-for-state state))
-              (skills (and runtime (getf (runtime-diagnostics runtime) :skills))))
+       (let ((skills (getf (application-service-runtime-diagnostics service) :skills)))
          (%command-result
           (if skills
               (format nil "Skills: ~{~A~^, ~}" skills)
@@ -329,8 +336,8 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/compact"
      (lambda (arguments context)
        (declare (ignore arguments context))
-       (let ((result (control-host-compact-agent
-                      host (cli-command-state-agent-id state)
+       (let ((result (application-service-compact-agent
+                      service (cli-command-state-agent-id state)
                       :reason "Manual /compact command.")))
          (%command-result
           (if (getf result :compacted-p)
@@ -345,9 +352,9 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/quit"
      (lambda (arguments context)
        (declare (ignore arguments context))
-       (%command-result "" :action :quit))))
-  (install-orchestration-commands host state)
-  (control-host-human-command-registry host))
+       (%command-result "" :action :quit)))
+  (install-orchestration-commands service state)
+  (application-service-human-command-registry service))))
 
 ;;; M23 orchestration visibility and slash commands
 
@@ -445,24 +452,22 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
                         (getf catalog :skill-ids)))))))))
 
 (defun %command-state-orchestration (state)
-  (control-host-orchestration
-   (cli-command-state-host state)
+  (application-service-orchestration
+   (%command-state-service state)
    :agent-id (cli-command-state-agent-id state)
    :session-id (cli-command-state-session-id state)))
 
 (defun %command-agent-event-log (state)
-  (control-host-agent-event-log
-   (cli-command-state-host state)
+  (application-service-agent-event-log
+   (%command-state-service state)
    (cli-command-state-agent-id state)))
 
-(defun %command-runtime (state)
-  (%cli-runtime-for-state state))
-
 (defun install-orchestration-commands (host state)
-  "Install M23 orchestration slash commands on HOST using STATE."
+  "Install M23 orchestration slash commands on HOST (host or service) using STATE."
+  (let ((service (ensure-application-service host)))
   (flet ((register (name description usage handler)
-           (control-host-register-human-command
-            host name
+           (application-service-register-human-command
+            service name
             :description description
             :usage usage
             :source "cli-orchestration"
@@ -472,24 +477,24 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/skill [ID|reload]"
      (lambda (arguments context)
        (declare (ignore context))
-       (let* ((runtime (%command-runtime state))
+       (let* ((report (%command-state-orchestration-report state))
               (trimmed (string-trim '(#\Space #\Tab #\Return) (or arguments ""))))
          (cond
            ((zerop (length trimmed))
             (%command-result
              (format nil "~{~A~^, ~}"
-                     (or (getf (getf (runtime-orchestration-report runtime) :skills) :ids)
+                     (or (getf (getf report :skills) :ids)
                          '()))))
            ((string-equal trimmed "reload")
-            (let ((result (control-host-reload-skills
-                           host :agent-id (cli-command-state-agent-id state))))
+            (let ((result (application-service-reload-skills
+                           service :agent-id (cli-command-state-agent-id state))))
               (%command-result
                (format nil "Skill catalog reloaded: ~{~A~^, ~}"
                        (or (getf (getf (getf result :runtime) :skills) :ids)
                            '())))))
            (t
             (handler-case
-                (%command-result (runtime-skill-text runtime trimmed))
+                (%command-result (application-service-skill-text service trimmed))
               (error (condition)
                 (%command-result (format nil "Cannot load skill ~A: ~A"
                                          trimmed condition)))))))))
@@ -505,18 +510,20 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/plan [enter|exit|show]"
      (lambda (arguments context)
        (declare (ignore context))
-       (let* ((log (%command-agent-event-log state))
+       (let* ((agent-id (cli-command-state-agent-id state))
               (action (string-downcase
                        (string-trim '(#\Space #\Tab #\Return) (or arguments "")))))
          (cond
            ((string= action "enter")
-            (enter-plan-mode log :reason "Slash command /plan enter.")
+            (application-service-enter-plan-mode
+             service agent-id :reason "Slash command /plan enter.")
             (%command-result "Plan mode entered."))
            ((string= action "exit")
-            (exit-plan-mode log :summary "Slash command /plan exit.")
+            (application-service-exit-plan-mode
+             service agent-id :summary "Slash command /plan exit.")
             (%command-result "Plan mode exited."))
            (t
-            (let ((mode (plan-mode-state log)))
+            (let ((mode (application-service-plan-mode service agent-id)))
               (%command-result
                (format nil "Plan mode: ~A~@[ reason=~A~]~@[ summary=~A~]"
                        (if (and mode (getf mode :enabled-p)) "on" "off")
@@ -527,17 +534,18 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/todos [add TEXT]"
      (lambda (arguments context)
        (declare (ignore context))
-       (let* ((log (%command-agent-event-log state))
+       (let* ((agent-id (cli-command-state-agent-id state))
               (args (string-trim '(#\Space #\Tab #\Return) (or arguments ""))))
          (when (and (plusp (length args))
                     (<= 4 (length args))
                     (string-equal (subseq args 0 4) "add "))
-           (let ((text (string-trim '(#\Space #\Tab) (subseq args 4))))
-             (write-todos log
-                          (append (project-todos log)
-                                  (list (make-todo-item
-                                         :content text :status :pending))))))
-         (let ((todos (project-todos log)))
+           (let* ((text (string-trim '(#\Space #\Tab) (subseq args 4)))
+                  (existing (application-service-todos service agent-id)))
+             (application-service-write-todos
+              service agent-id
+              (append existing
+                      (list (application-service-make-todo-item text :status :pending))))))
+         (let ((todos (application-service-todos service agent-id)))
            (%command-result
             (if (null todos)
                 "(no todos)"
@@ -550,13 +558,13 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/goal [TEXT|complete [SUMMARY]|continue [REASON]|cancel [REASON]|show]"
      (lambda (arguments context)
        (declare (ignore context))
-       (let* ((log (%command-agent-event-log state))
+       (let* ((agent-id (cli-command-state-agent-id state))
               (args (string-trim '(#\Space #\Tab #\Return) (or arguments ""))))
          (handler-case
              (cond
                ((or (zerop (length args)) (string-equal args "show"))
                 (%command-result
-                 (let ((goal (session-goal log)))
+                 (let ((goal (application-service-session-goal service agent-id)))
                    (if (null goal)
                        "(no goal)"
                        (format nil "Goal ~A [~A] continuations=~D text=~A~@[ summary=~A~]"
@@ -566,22 +574,27 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
                ((string-equal args "complete")
                 (%command-result
                  (format nil "Goal completed: ~A"
-                         (getf (complete-session-goal log :summary "Slash command.")
+                         (getf (application-service-complete-session-goal
+                                service agent-id :summary "Slash command.")
                                :id))))
                ((string-equal args "continue")
                 (%command-result
                  (format nil "Goal continued: continuations=~D"
-                         (getf (continue-session-goal log :reason "Slash command.")
+                         (getf (application-service-continue-session-goal
+                                service agent-id :reason "Slash command.")
                                :continuations))))
                ((string-equal args "cancel")
                 (%command-result
                  (format nil "Goal cancelled: ~A"
-                         (getf (cancel-session-goal log :reason "Slash command.")
+                         (getf (application-service-cancel-session-goal
+                                service agent-id :reason "Slash command.")
                                :id))))
                (t
                 (%command-result
                  (format nil "Goal set: ~A"
-                         (getf (set-session-goal log args) :text)))))
+                         (getf (application-service-set-session-goal
+                                service agent-id args)
+                               :text)))))
            (error (condition)
              (%command-result (format nil "Goal command failed: ~A" condition)))))))
     (register
@@ -604,23 +617,16 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/jobs [run ID]"
      (lambda (arguments context)
        (declare (ignore context))
-       (let* ((args (string-trim '(#\Space #\Tab #\Return) (or arguments "")))
-              (runtime (%command-runtime state))
-              (log (%command-agent-event-log state)))
+       (let* ((args (string-trim '(#\Space #\Tab #\Return) (or arguments ""))))
          (if (and (>= (length args) 4) (string-equal (subseq args 0 4) "run "))
-             (let* ((id (string-trim '(#\Space #\Tab) (subseq args 4)))
-                    (orchestration (runtime-orchestration runtime))
-                    (state-object (and orchestration
-                                       (orchestration-session-state orchestration log)))
-                    (manager (and state-object
-                                  (orchestration-session-job-manager state-object)))
-                    (job (and manager (job-manager-find manager id))))
-               (%command-result
-                (if (null job)
-                    (format nil "Unknown job ~A." id)
-                    (progn
-                      (job-manager-run-job manager id)
-                      (format nil "Job ~A [~A]." id (job-status job))))))
+             (let* ((id (string-trim '(#\Space #\Tab) (subseq args 4))))
+               (multiple-value-bind (job status)
+                   (application-service-run-orchestration-job
+                    service (cli-command-state-agent-id state) id)
+                 (%command-result
+                  (if (null job)
+                      (format nil "Unknown job ~A." id)
+                      (format nil "Job ~A [~A]." id status)))))
              (let ((jobs (getf (getf (%command-state-orchestration state) :state) :jobs)))
                (%command-result
                 (if (null jobs)
@@ -644,19 +650,19 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
                            while end)))
          (cond
            ((and (second words) (string-equal (first words) "cancel"))
-            (let ((result (control-host-cancel-subagent
-                           host (second words))))
+            (let ((result (application-service-cancel-subagent
+                           service (second words))))
               (%command-result
                (format nil "Subagent ~A cancel requested (status=~A)."
                        (second words) (getf result :handle-status)))))
            ((and (second words) (string-equal (first words) "interrupt"))
-            (let ((result (control-host-cancel-subagent
-                           host (second words) :interrupt t)))
+            (let ((result (application-service-cancel-subagent
+                           service (second words) :interrupt t)))
               (%command-result
                (format nil "Subagent ~A interrupt requested (status=~A)."
                        (second words) (getf result :handle-status)))))
            (t
-            (let ((handles (control-host-orchestration-subagents host)))
+            (let ((handles (application-service-orchestration-subagents service)))
               (%command-result
                (if (null handles)
                    "(no subagents)"
@@ -671,7 +677,7 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
      "/workflow [list|run ID [INPUT]|resume ID RUN-ID|status [RUN-ID]]"
      (lambda (arguments context)
        (declare (ignore context))
-       (let* ((runtime (%command-runtime state))
+       (let* ((report (%command-state-orchestration-report state))
               (args (string-trim '(#\Space #\Tab #\Return) (or arguments "")))
               (words (loop for start = 0 then (1+ end)
                            for end = (position #\Space args :start start)
@@ -681,7 +687,7 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
          (handler-case
              (cond
                ((or (null words) (string-equal (first words) "list"))
-                (let ((workflows (getf (getf (runtime-orchestration-report runtime) :workflows)
+                (let ((workflows (getf (getf report :workflows)
                                        :definitions)))
                   (%command-result
                    (if (null workflows)
@@ -697,8 +703,8 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
                       (input (format nil "~{~A~^ ~}" (cddr words))))
                   (if (null id)
                       (%command-result "Usage: /workflow run ID [INPUT]")
-                      (let* ((result (control-host-run-workflow
-                                      host id
+                      (let* ((result (application-service-run-workflow
+                                      service id
                                       :input input
                                       :agent-id (cli-command-state-agent-id state)
                                       :provider-id (cli-command-state-provider-id state)
@@ -714,8 +720,8 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
                        (run-id (third words)))
                   (if (or (null id) (null run-id))
                       (%command-result "Usage: /workflow resume ID RUN-ID")
-                      (let* ((result (control-host-resume-workflow
-                                      host id run-id
+                      (let* ((result (application-service-resume-workflow
+                                      service id run-id
                                       :agent-id (cli-command-state-agent-id state)
                                       :provider-id (cli-command-state-provider-id state)
                                       :model (cli-command-state-model state))))
@@ -747,5 +753,5 @@ STATE is a <CLI-COMMAND-STATE> shared with the interactive CLI loop."
                    "Usage: /workflow [list|run ID [INPUT]|resume ID RUN-ID|status [RUN-ID]]")))
            (error (condition)
              (%command-result (format nil "Workflow command failed: ~A" condition)))))))
-  (control-host-human-command-registry host))
+  (application-service-human-command-registry service)))
 )

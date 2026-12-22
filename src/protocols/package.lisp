@@ -4,13 +4,15 @@
                 #:harness-error
                 #:+lisp-harness-version+
                 #:+lisp-harness-release+)
+  (:import-from #:lisp-harness.services
+                #:ensure-application-service
+                #:application-service-host
+                #:application-service-request
+                #:application-service-follow
+                #:application-service-current-cursor)
   (:import-from #:lisp-harness.control
                 #:<control-host>
                 #:control-host-auth-token
-                #:control-host-request
-                #:control-host-follow
-                #:control-host-current-cursor
-                #:control-host-capabilities
                 #:+control-protocol-version+)
   (:import-from #:lisp-harness.json
                 #:<json-object>
@@ -151,6 +153,7 @@
    ;; Control adapter
    #:<control-adapter>
    #:make-control-adapter
+   #:control-adapter-service
    #:control-adapter-host
    #:control-adapter-token
    #:control-adapter-provider-id

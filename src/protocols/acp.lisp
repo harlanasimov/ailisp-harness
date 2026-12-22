@@ -35,21 +35,23 @@
   `(with-lock ((%acp-server-writer-mutex ,server))
      ,@body))
 
-(defun make-acp-server (&key host adapter provider-id model system-prompt (max-turns 8))
-  "Create an ACP stdio server backed by HOST or an existing CONTROL-ADAPTER."
-  (when (and host adapter)
+(defun make-acp-server (&key host service adapter provider-id model system-prompt (max-turns 8))
+  "Create an ACP stdio server backed by HOST, SERVICE, or an existing CONTROL-ADAPTER."
+  (when (> (count-if #'identity (list host service adapter)) 1)
     (error 'protocol-adapter-error
-           :reason "Specify either :HOST or :ADAPTER, not both."))
-  (unless (or host adapter)
+           :reason "Specify only one of :HOST, :SERVICE, or :ADAPTER."))
+  (unless (or host service adapter)
     (error 'protocol-adapter-error
-           :reason "ACP server requires :HOST or :ADAPTER."))
+           :reason "ACP server requires :HOST, :SERVICE, or :ADAPTER."))
   (make-instance '<acp-server>
                  :adapter (or adapter
-                              (make-control-adapter :host host
-                                                    :provider-id provider-id
-                                                    :model model
-                                                    :system-prompt system-prompt
-                                                    :max-turns max-turns))))
+                              (make-control-adapter
+                               :host (unless service host)
+                               :service service
+                               :provider-id provider-id
+                               :model model
+                               :system-prompt system-prompt
+                               :max-turns max-turns))))
 
 (defun acp-server-sessions (server)
   "Return the ACP session ids registered in SERVER."
@@ -392,14 +394,14 @@
     (otherwise "failed")))
 
 (defun %acp-prompt-worker (server session run-id cursor request-id)
-  (let ((host (control-adapter-host (%acp-server-adapter server)))
+  (let ((adapter (%acp-server-adapter server))
         (session-id (acp-session-id session))
         (saw-assistant nil)
         (finished nil))
     (handler-case
         (progn
           (loop while (not finished)
-                do (let* ((batch (control-host-follow host :after cursor :limit 128))
+                do (let* ((batch (control-adapter-follow adapter :after cursor :limit 128))
                           (events (getf batch :events)))
                      (setf cursor (getf batch :cursor))
                      (dolist (event events)
@@ -484,8 +486,7 @@
          (session (%acp-session-for-id server session-id))
          (prompt (%acp-prompt-text params))
          (adapter (%acp-server-adapter server))
-         (host (control-adapter-host adapter))
-         (cursor (control-host-current-cursor host))
+         (cursor (control-adapter-current-cursor adapter))
          (started (control-adapter-result
                    adapter
                    :agent/prompt

@@ -1,4 +1,4 @@
-(in-package #:lisp-harness.cli)
+(in-package #:lisp-harness.services)
 
 ;;; Bounded workspace text attachments and @file completion
 

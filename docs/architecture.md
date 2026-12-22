@@ -1,8 +1,9 @@
 # Architecture
 
 This document describes the current architecture of Lisp Harness (M25.5
-productization plus the M26–M30 architecture modernization foundation) and the
-boundaries that later milestones must preserve. The design specification series is indexed in
+productization plus the M26–M30 architecture modernization foundation, including
+the M29 application service and CLI/control decomposition) and the boundaries
+that later milestones must preserve. The design specification series is indexed in
 [RFCs (English + 中文)](rfcs/README.md), with shared terminology in the
 [RFC glossary](rfcs/glossary.md).
 
@@ -318,9 +319,10 @@ event model/session codec:
   child session ownership, fork history via `session-fork`, capacity/depth
   limits, name/session-id lookup, messaging/interrupt/wait/cancel, structured
   child results;
-- durable workflows (`workflow.lisp`): extension-event run/step records,
-  structured output parsers, cancellation tokens, approval boundaries, and
-  `resume-workflow` from the projected next unfinished step.
+- durable workflows (`workflow-definition.lisp`/`workflow-run.lisp`):
+  extension-event run/step records, structured output parsers, cancellation
+  tokens, approval boundaries, and `resume-workflow` from the projected next
+  unfinished step.
 
 M16 added a UI-neutral control protocol, headless CLI/profile launcher, and a
 protocol-backed Emacs adapter:
@@ -474,17 +476,18 @@ and bounded text attachments:
   methods, and OpenAI-compatible `:reasoning-effort` validation/request/summary;
 - bounded UTF-8 `@path`/`--attach` ingestion, `attachment.ingested` events,
   annotated prompt blocks, and deterministic `@` file completion
-  (`src/cli/attachments.lisp`).
+  (`src/services/attachments.lisp`, re-exported by CLI).
 
 M23 productized existing orchestration capabilities for ordinary model and CLI
 use without adding new orchestration engines:
 
-- `src/orchestration/product.lisp` wraps the existing skill catalog, planning/
-  goal/job, task DAG, workflow, and managed subagent components in
-  `<orchestration-runtime>` and per-session `<orchestration-session-state>`,
-  and registers 28 model tools through the standard tool registry/executor/
-  permission pipeline (`skill`; `todo_write`/`plan_enter`/`exit_plan_mode`/
-  goals; `task_*`; `job_*`; `subagent_*`; `workflow_*`);
+- `src/orchestration/product-runtime.lisp` and `product-tools.lisp` wrap the
+  existing skill catalog, planning/goal/job, task DAG, workflow, and managed
+  subagent components in `<orchestration-runtime>` and per-session
+  `<orchestration-session-state>`, and register 28 model tools through the
+  standard tool registry/executor/permission pipeline (`skill`;
+  `todo_write`/`plan_enter`/`exit_plan_mode`/goals; `task_*`; `job_*`;
+  `subagent_*`; `workflow_*`);
 - runtime assembly builds layered skill catalogs (user/workspace/project/
   profile), loads safe `workflow.sexp` descriptors, creates the managed
   subagent manager, injects the skill catalog into assembled agents, and
@@ -659,13 +662,14 @@ these layers (or ship as plugins), never inside the kernel.
 | `lisp-harness/context` | `src/context/` | Prompt sections, workspace instructions, token budgets, compaction, artifacts/spill, context governor |
 | `lisp-harness/builtins` | `src/builtins/` | Built-in filesystem/shell/web/interaction/artifact tools, web policy over the shared HTTP transport, default catalog and permissions |
 | `lisp-harness/orchestration` | `src/orchestration/` | Layered skill catalog, durable task DAG/planning/jobs, durable workflows, managed/fork subagents |
-| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host, registered live agent/tool event hook mappings, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, single-user stream/socket client, legacy inspection |
+| `lisp-harness/services` | `src/services/` | Application service layer: safe headless profile composition/validation, CLI attachment ingestion policy, and `<application-service>` facade with session/agent/approval/orchestration/management/diagnostics/event/transport/export components over control, runtime, management, observability, and session services |
+| `lisp-harness/control` | `src/control/` | Control-plane registries, versioned UI-neutral protocol/host core, domain service files (session, approval, agent, orchestration, management, diagnostics, protocol), registered live agent/tool event hook mappings, human-command registry, projections/search/error-code/diagnostics methods, approval/question roundtrips, stdio/loopback transports, single-user stream/socket client, legacy inspection |
 | `lisp-harness/observability` | `src/observability/` | OTLP/HTTP JSON log/trace/metric exporters, registered session telemetry summary/span mappings, payload batching, export conditions |
 | `lisp-harness/execution` | `src/execution/` | Schema-backed terminal/run_code/worktree configuration and executable discovery, persistent PTY/pipe terminal manager, git worktree manager/active workspace state, browser/computer-use adapter protocols, advanced execution facade/report |
 | `lisp-harness/attachments` | `src/attachments/` | Base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable attachments, bounded memory/file-backed store, image/file content-block adapters |
 | `lisp-harness/runtime` | `src/runtime/` | Profile v2 runtime configuration/validation, built-in/MCP/LSP tool and context assembly, default agent factory, attachment store/config wiring, effective config and diagnostics |
-| `lisp-harness/cli` | `src/cli/` | Headless safe profile loader (including runtime assembly), session/config/schema/diagnostics/projection/search/export (logs/traces/metrics) commands, streaming one-shot/interactive runs, terminal approval/question prompts, slash commands, TUI facade, stdio/socket serve, remote client, exit codes |
-| `lisp-harness/protocols` | `src/protocols/` | Protocol adapters over the shared JSON-RPC codec/client/framing: control adapter, ACP stdio server, SDK JSON-RPC stdio endpoint |
+| `lisp-harness/cli` | `src/cli/` | Thin headless UI over services: explicit `<cli-context>`/`<cli-session>` state, argument parser, command handlers (session, agent, management, transport), renderers/TUI/streaming, slash commands, stdio/socket serve, remote client, exit codes |
+| `lisp-harness/protocols` | `src/protocols/` | Protocol adapters over the shared JSON-RPC codec/client/framing and application service facade: control adapter (accepts host or service), ACP stdio server, SDK JSON-RPC stdio endpoint |
 | `lisp-harness/integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager (schema-backed server/authorization config, tools/resources/prompts/subscriptions/elicitation/sampling/roots/OAuth authorization), LSP Content-Length client/manager (schema-backed server config, document sync/format/rename/code-action tools), shared transport process/framing and JSON conversion wrappers |
 | `lisp-harness/plugin-example` | `plugins/example/` | Example plugin |
 | `lisp-harness-tests` | `tests/` | FiveAM tests; depends on core, tools, LLM, providers, integrations, observability, runtime, agent, session, context, orchestration, control, CLI, and example plugin |
@@ -833,7 +837,10 @@ Load order inside `lisp-harness/agent` is serial:
 9. `context-controller.lisp` — `<agent-context-controller>` seam and generics.
 10. `agent.lisp` — `<agent>`, `make-agent`, control helpers, `<agent-run-result>`.
 11. `state.lisp` — explicit `<agent-run-state>` phases and transitions.
-12. `loop.lisp` — `run-agent`, model/tool steps, retry/hook/controller orchestration.
+12. `loop-steps.lisp` — state/event helpers, retry/permission/tool-outcome
+    handling, model/stream request steps, tool-step execution and parallel
+    batches.
+13. `loop.lisp` — steer/followup draining, turn orchestration, and `run-agent`.
 
 Load order inside `lisp-harness/session` is serial:
 
@@ -882,13 +889,21 @@ Load order inside `lisp-harness/orchestration` is serial:
    task model tools.
 7. `planning.lisp` — todo events/tools, soft plan mode/exit-plan tool,
    same-session goals, background job host/schedules/tools.
-8. `workflow.lisp` — workflow definitions/registry/templates, durable run/step
-   events, projections, structured outputs, approval/cancellation, resume.
-9. `subagent.lisp` — `<subagent>`, isolated contexts, budgeted executor,
-   synchronous results, `run-subagent`, `run-subagent-tasks`.
-10. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
+8. `workflow-definition.lisp` — `<workflow-step>`/`<workflow>` definitions,
+   registry, prompt templates, result/run classes, projections.
+9. `workflow-run.lisp` — approval/cancellation, sequential step execution,
+   structured outputs, durable run/step events, resume.
+10. `subagent.lisp` — `<subagent>`, isolated contexts, budgeted executor,
+    synchronous results, `run-subagent`, `run-subagent-tasks`.
+11. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
     async `<managed-subagent>` handles, manager limits, durable sessions,
     messaging/interrupt/wait/cancel.
+12. `product-runtime.lisp` — orchestration runtime/session state, workflow
+    descriptor loading, skill catalog helpers, jobs/templates, durable
+    projections, runtime reports.
+13. `product-tools.lisp` — goal/planning/subagent/workflow/job/task model tool
+    definitions/handlers, registration, and exported action helpers (subagent
+    cancel/interrupt/wait/message, skill text, workflow registration).
 
 Load order inside `lisp-harness/control` is serial:
 
@@ -899,15 +914,21 @@ Load order inside `lisp-harness/control` is serial:
 5. `plane.lisp` — `<control-plane>`, registries, default plane, id lookup.
 6. `inspect.lisp` — data conversion and formatted render functions.
 7. `human-command.lisp` — UI-neutral human/slash command registry and parser.
-8. `host.lisp` — `<control-host>`, event ring/subscriptions, sessions, agents,
-   runs, approvals, questions, live/streaming event bridge dispatch,
-   human-command dispatch/persistence, manual compaction,
-   projections/search/diagnostics, dispatch/bridge.
-9. `event-handlers.lisp` — registered control hook mapping handlers for
-   pre-step, turn-stopping, tool-event, and assistant-stream hooks.
-10. `transport.lisp` — line-delimited stdio and loopback TCP transports over
+8. `host.lisp` — `<control-host>` core model, event ring/subscriptions,
+   bounded event follow, capability discovery, and shared host helpers.
+9. `services/` — domain service files under the same package: `session.lisp`
+   (durable session CRUD/query/projection/search/export/replay), `approval.lisp`
+   (approval/question snapshots, hooks, request/decide/ask/answer/wait),
+   `agent.lisp` (agent/run lifecycle, prompt/wait/cancel/steer/followup,
+   context/compaction/event log), `orchestration.lisp` (orchestration state,
+   skills, workflows, subagents, human-command dispatch), `management.lisp` and
+   `diagnostics.lisp` (host diagnostics), and `protocol.lisp` (snapshot,
+   dispatch/request/call/result, default call bridge).
+10. `event-handlers.lisp` — registered control hook mapping handlers for
+    pre-step, turn-stopping, tool-event, and assistant-stream hooks.
+11. `transport.lisp` — line-delimited stdio and loopback TCP transports over
     platform locks/workers.
-11. `client.lisp` — single-user line-protocol stream/loopback socket client,
+12. `client.lisp` — single-user line-protocol stream/loopback socket client,
     response validation/correlation, remote/transport error conditions.
 
 Load order inside `lisp-harness/observability` is serial:
@@ -947,15 +968,39 @@ Load order inside `lisp-harness/runtime` is serial:
 4. `runtime.lisp` — `<runtime>` assembly, context/tool/manager wiring, tool
    filters, prompt/workspace/governor agent creation, close, diagnostics.
 
+Load order inside `lisp-harness/services` is serial:
+
+1. `package.lisp` — exports profile, attachment, application service, and
+   facade APIs.
+2. `profile.lisp` — safe S-expression headless profile loader/validation and
+   profile resolution helpers.
+3. `attachments.lisp` — bounded text/multimodal CLI attachment ingestion and
+   `@file` completion policy.
+4. `application.lisp` — `<application-service>`, component services,
+   profile-to-service construction, control/runtime/management/observability/
+   export facade delegates, plugin store facade, context report, OTLP export,
+   and orchestration command helpers.
+
 Load order inside `lisp-harness/cli` is serial:
 
-1. `package.lisp` — exports CLI/profile API and exit-code constants.
-2. `profile.lisp` — safe S-expression headless profile loader and validation.
-3. `interactive.lisp` — streaming event renderer, TUI facade, approval/question
-   prompts, cancellation state, and the async run event loop.
-4. `commands.lisp` — default slash/human command registrations wired to CLI state.
-5. `cli.lisp` — argument parsing, permission/profile overrides, commands,
-   output, exit codes, `cli-main`.
+1. `package.lisp` — exports CLI/profile/context/session API and re-exports
+   service-owned profile/attachment symbols for compatibility.
+2. `context.lisp` — explicit `<cli-context>` and `<cli-session>` state,
+   exit-code constants, profile resolution, and service construction.
+3. `parser.lisp` — argument parsing, usage errors, and option validators.
+4. `json.lisp` — JSON/NDJSON conversion and registered event envelope helpers.
+5. `interactive.lisp` — streaming event renderer, TUI facade, approval/question
+   prompts, cancellation state, and async run event loop over the service facade.
+6. `commands.lisp` — default slash/human command registrations wired to CLI state.
+7. `render.lisp` — output/protocol helpers, renderer factory, attachment event
+   rendering, and shared text formatters.
+8. `session-handlers.lisp` — session lifecycle/picker/export OTLP handlers.
+9. `agent-handlers.lisp` — run/chat/context/model/reload handlers.
+10. `management-handlers.lisp` — orchestration/skills/workflows/plugin/health
+    handlers.
+11. `transport-handlers.lisp` — thin `serve` and `remote` transport handlers.
+12. `cli.lisp` — usage text, command dispatch, `run-cli`, `cli-main`, and
+    owned-runtime cleanup.
 
 Load order inside `lisp-harness/integrations` is serial:
 
@@ -968,20 +1013,26 @@ Load order inside `lisp-harness/integrations` is serial:
    and cleanup.
 5. `mcp-auth.lisp` — MCP HTTP authorization config validation, environment
    bearer/OAuth client-credentials/refresh token providers, redacted descriptions.
-6. `mcp-client.lisp` — MCP advanced config, remote-tool/prompt parsing,
-   stdio/HTTP JSON-RPC requests, initialization/capabilities, discovery, tools,
-   resources, prompts, subscriptions/notifications, elicitation/sampling/roots,
-   OAuth headers/401 retry, and bounded content projection.
-7. `mcp-manager.lisp` — MCP server manager, allow/deny filters, lazy/eager tool
+6. `mcp-config.lisp` — MCP server configuration, remote-tool metadata class,
+   remote-tool parsing, and normalization helpers.
+7. `mcp-client.lisp` — `<mcp-client>` construction/lifecycle, stdio/HTTP
+   transport, JSON-RPC request/notification handling, sampling/elicitation/roots
+   server-request handling, OAuth headers/401 retry.
+8. `mcp-features.lisp` — initialization/capabilities, paged discovery, tools,
+   resources, prompts, subscriptions/notifications, and bounded content
+   projection helpers.
+9. `mcp-manager.lisp` — MCP server manager, allow/deny filters, lazy/eager tool
    installation, resource/prompt/subscription tools, instruction prompt
    sections, sampling/elicitation handler wiring, roots update, diagnostics.
-8. `lsp-client.lisp` — LSP config, Content-Length JSON-RPC client, initialize
-   capabilities, request normalization, navigation/diagnostic methods,
-   server-request handling (workspace/applyEdit, configuration, folders).
-9. `lsp-edit.lisp` — document sync (`didOpen`/`didChange`/`didClose`), UTF-16
-   position mapping, text/workspace edit parsing/application helpers, formatting,
-   rename, code-action and command methods, capability checks.
-10. `lsp-manager.lisp` — LSP server manager, navigation/edit tool definitions,
+10. `lsp-config.lisp` — LSP config, Content-Length JSON-RPC client, connection
+    lifecycle, request/notify helpers, server-request handling
+    (workspace/applyEdit, configuration, folders).
+11. `lsp-features.lisp` — initialize capabilities, navigation/diagnostic
+    methods, document/workspace symbols, definition/references/diagnostics.
+12. `lsp-edit.lisp` — document sync (`didOpen`/`didChange`/`didClose`), UTF-16
+    position mapping, text/workspace edit parsing/application helpers, formatting,
+    rename, code-action and command methods, capability checks.
+13. `lsp-manager.lisp` — LSP server manager, navigation/edit tool definitions,
     pipeline handlers, workspace-root read/write path checks, approval-gated
     apply operations, diagnostics.
 
@@ -2689,6 +2740,44 @@ restores prior successful step results/outputs/structured outputs, appends a
 `run-resumed` event, and continues from the projected next step without
 rerunning completed steps.
 
+## Application service layer and control/CLI decomposition (M29)
+
+M29 turns the control host and CLI into thin transport/UI layers over explicit
+services:
+
+- `lisp-harness/services` owns the safe `<headless-profile>` loader, CLI
+  attachment policy, and `<application-service>`, which wraps a `<control-host>`,
+  optional profile, and runtime. Component objects separate session, agent,
+  approval/question, orchestration, management, diagnostics, event, transport,
+  and export responsibilities. `application-service-*` delegates preserve the
+  existing control-host API behavior while allowing CLI, protocols, and
+  embedders to depend on one facade instead of runtime/management/observability
+  internals. `ensure-application-service` accepts a service, profile, or control
+  host for backward compatibility.
+- `lisp-harness/control` keeps `<control-host>` core state in `host.lisp` and
+  moves session, approval/question, agent/run, orchestration, diagnostics, and
+  request dispatch code into domain files under `control/services/` while
+  retaining public symbols and behavior.
+- `lisp-harness/cli` has no process-global `*cli-*` dynamic variables. Each
+  invocation builds a `<cli-context>` (options, streams, profile override,
+  owned-runtime tracking, TTY/interactive/json flags, on-event callback,
+  workspace root) and each interactive/one-shot run builds a `<cli-session>`
+  (context, profile, service, agent/session ids, renderer, cancel state).
+  Cancellation handlers capture the explicit cancel state instead of a global.
+  CLI handlers and renderers call application service wrappers only; profile and
+  attachment code moved to services and CLI re-exports the same symbols for API
+  compatibility.
+- `lisp-harness/protocols` control adapters, ACP, and SDK servers accept either
+  `:host` or `:service`; adapter requests/follow/cursor tracking go through the
+  application service facade. Existing `:host` callers remain compatible.
+- Large modules were split along domain boundaries without changing package
+  APIs: MCP config/client/features, LSP config/features, workflow
+  definition/run, product runtime/tools, and agent loop steps/turn loop.
+- M29 tests cover the facade, service coercion, protocol service construction,
+  explicit CLI state/boundary checks, control/service module presence, and
+  split-file size limits. `:lisp-harness.services` and the M29 architecture
+  checks complement existing control, CLI, Emacs, ACP, and SDK suites.
+
 ## Control protocol, headless CLI, and protocol-backed Emacs (M16)
 
 ### Versioned control protocol
@@ -2745,8 +2834,10 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
 
 `lisp-harness/cli` provides a separate headless entry point:
 
-- `<headless-profile>`/`load-headless-profile` read one safe S-expression plist
-  from a file (`*read-eval* nil`, allowed keys only, duplicate key rejection)
+- `<headless-profile>`/`load-headless-profile` (implemented in
+  `lisp-harness/services` and re-exported by CLI) read one safe S-expression
+  plist from a file (`*read-eval* nil`, allowed keys only, duplicate key
+  rejection)
   supporting `:id`, `:session-directory`, `:plugin-directory`,
   `:start-plugins`, `:providers`, `:provider-id`, `:model`, `:system-prompt`,
   `:max-turns`, and `:auth-token`. Profiles assemble context, kernel, control

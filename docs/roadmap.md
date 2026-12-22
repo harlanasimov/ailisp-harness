@@ -1930,29 +1930,37 @@ attachment validation and key constants derive from the registry;
 `:lisp-harness.configuration` and architecture boundary tests pass; ADR-0081
 and [configuration.md](configuration.md) document design and precedence.
 
-### M29 — Application service layer and control/CLI decomposition (planned)
+### M29 — Application service layer and control/CLI decomposition (complete)
 
 Priority: P0. Depends on: M26, M27, M28, M30.
 
 Tasks:
 
-- [ ] Split `control/host.lisp` into session, agent, approval/question,
+- [x] Split `control/host.lisp` into session, agent, approval/question,
   orchestration, management, diagnostics, and transport/protocol services.
-- [ ] Introduce a single application service facade consumed by control,
+- [x] Introduce a single application service facade consumed by control,
   CLI, TUI, Emacs, ACP, SDK, and remote clients.
-- [ ] Split `cli/cli.lisp` into command registry, argument parsing, command
+- [x] Split `cli/cli.lisp` into command registry, argument parsing, command
   handlers, rendering, and session lifecycle modules.
-- [ ] Replace process-global `*cli-*` dynamic variables with explicit
+- [x] Replace process-global `*cli-*` dynamic variables with explicit
   `<cli-context>`/`<cli-session>` state.
-- [ ] Remove direct UI-layer access to internal runtime/management/observability
+- [x] Remove direct UI-layer access to internal runtime/management/observability
   implementation details.
-- [ ] Split large integration/orchestration files along domain boundaries
+- [x] Split large integration/orchestration files along domain boundaries
   (`mcp-client`, `lsp-client`, `orchestration/product`, `workflow`,
   `agent/loop`).
 
 Exit criteria: control and CLI become thin transport/UI layers over services;
 public CLI/control/protocol behaviors remain backward compatible; focused CLI,
 control, Emacs, ACP, and SDK tests pass.
+
+Completion notes: `lisp-harness/services` now owns safe profile composition,
+CLI attachment policy, and `<application-service>` delegates; control domain
+services live under `src/control/services/`; CLI uses `<cli-context>` and
+`<cli-session>` with no `*cli-*` globals, and protocols accept `:service` while
+preserving `:host` compatibility. MCP/LSP/orchestration/agent files are split
+with unchanged package APIs. `:lisp-harness.services` and M29 architecture
+boundary checks pass alongside the existing CLI/control/Emacs/ACP/SDK tests.
 
 ### M30 — Event registry, versioning, and platform runtime primitives (complete)
 

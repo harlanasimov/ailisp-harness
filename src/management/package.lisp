@@ -115,6 +115,7 @@
    #:<plugin-store>
    #:make-plugin-store
    #:plugin-store-directory
+   #:plugin-store-directories
    #:plugin-store-descriptors
    #:plugin-store-find-descriptor
    #:plugin-install

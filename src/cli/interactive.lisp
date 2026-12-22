@@ -2,12 +2,6 @@
 
 ;;; Streaming terminal UI, cooperative cancellation, approvals/questions, and TUI facade
 
-(defvar *cli-active-host* nil)
-(defvar *cli-active-agent-id* nil)
-(defvar *cli-active-run-id* nil)
-(defvar *cli-active-cancel-state* nil)
-(defvar *cli-json-mode-p* nil)
-
 (defclass <cli-cancel-state> ()
   ((requested-p :initform nil :accessor cli-cancel-state-requested-p)
    (host :initform nil :accessor cli-cancel-state-host)
@@ -602,7 +596,7 @@
 
 ;;; Approval and question handling
 
-(defun %handle-approval-event (renderer host data)
+(defun %handle-approval-event (renderer service data)
   (let ((request-id (getf data :request-id))
         (tool-id (getf data :tool-id))
         (permission (getf data :permission))
@@ -640,7 +634,8 @@
              :kind :approval)))
       (handler-case
           (progn
-            (control-host-decide-approval host request-id approved :reason reason)
+            (application-service-decide-approval service request-id approved
+                                                 :reason reason)
             (cli-ui-write-line
              renderer
              (format nil "[approval] ~A tool=~A"
@@ -648,7 +643,7 @@
              :kind :approval))
         (error () nil)))))
 
-(defun %handle-question-event (renderer host data)
+(defun %handle-question-event (renderer service data)
   (let ((request-id (getf data :request-id))
         (prompt (or (getf data :prompt) "Question"))
         (options (getf data :options)))
@@ -674,25 +669,26 @@
                     "[non-interactive run: question not answered]"))))
         (handler-case
             (progn
-              (control-host-answer-question host request-id answer)
+              (application-service-answer-question service request-id answer)
               (cli-ui-write-line renderer "[question] answered" :kind :question))
           (error () nil))))))
 
-(defun %process-cli-event (renderer host run-id event)
-  (let* ((type (getf event :type))
+(defun %process-cli-event (renderer service run-id event &key agent-id)
+  (let* ((host (application-service-host service))
+         (type (getf event :type))
          (data (getf event :data))
          (summary nil))
     (cli-render-event renderer event)
     (when (cli-renderer-on-event renderer)
       (funcall (cli-renderer-on-event renderer) event
                (list :host host
-                     :agent-id *cli-active-agent-id*
+                     :agent-id agent-id
                      :run-id run-id)))
     (case type
       (:approval.requested
-       (%handle-approval-event renderer host data))
+       (%handle-approval-event renderer service data))
       (:question.requested
-       (%handle-question-event renderer host data))
+       (%handle-question-event renderer service data))
       (:run.finished
        (when (equal (getf data :run-id) run-id)
          (setf summary data))))
@@ -707,22 +703,20 @@
                              &key max-turns cancel-state content-blocks)
   "Run AGENT-ID with PROMPT while streaming events into RENDERER.
 
-Handles approvals/questions interactively or fails-closed non-interactively,
-and returns the final run summary plist."
-  (check-type host <control-host>)
-  (let* ((start-cursor (control-host-current-cursor host))
-         (start-summary (control-host-start-agent-prompt host agent-id prompt
-                                                         :max-turns max-turns
-                                                         :content-blocks content-blocks))
+HOST may be a control host or an application service. Handles approvals and
+questions interactively or fails closed non-interactively, and returns the
+final run summary plist."
+  (let* ((service (ensure-application-service host))
+         (start-cursor (application-service-current-cursor service))
+         (start-summary (application-service-start-agent-prompt
+                         service agent-id prompt
+                         :max-turns max-turns
+                         :content-blocks content-blocks))
          (run-id (getf start-summary :run-id))
          (cursor start-cursor)
-         (final-summary nil)
-         (*cli-active-host* host)
-         (*cli-active-agent-id* agent-id)
-         (*cli-active-run-id* run-id)
-         (*cli-active-cancel-state* cancel-state))
+         (final-summary nil))
     (when cancel-state
-      (setf (cli-cancel-state-host cancel-state) host
+      (setf (cli-cancel-state-host cancel-state) (application-service-host service)
             (cli-cancel-state-agent-id cancel-state) agent-id
             (cli-cancel-state-run-id cancel-state) run-id))
     (unwind-protect
@@ -731,16 +725,17 @@ and returns the final run summary plist."
              (setf (cli-cancel-state-requested-p cancel-state) nil)
              (cli-ui-write-line renderer "[cancel] cancellation requested" :kind :cancel)
              (handler-case
-                 (control-host-cancel-agent host agent-id
-                                            :reason (cli-cancel-state-reason cancel-state))
+                 (application-service-cancel-agent
+                  service agent-id
+                  :reason (cli-cancel-state-reason cancel-state))
                (error () nil)))
            (let ((batch nil)
                  (resync nil))
              (handler-case
-                 (setf batch (control-host-follow host :after cursor :limit 128))
+                 (setf batch (application-service-follow service :after cursor :limit 128))
                (control-resync-required () (setf resync t)))
              (if resync
-                 (let* ((snapshot (control-host-snapshot host))
+                 (let* ((snapshot (application-service-snapshot service))
                         (summary (%find-run-summary snapshot run-id)))
                    (setf cursor (getf snapshot :cursor))
                    (cli-ui-write-line
@@ -752,19 +747,23 @@ and returns the final run summary plist."
                  (progn
                    (setf cursor (getf batch :cursor))
                    (dolist (event (getf batch :events))
-                     (let ((summary (%process-cli-event renderer host run-id event)))
+                     (let ((summary (%process-cli-event renderer service run-id event
+                                                         :agent-id agent-id)))
                        (when summary (setf final-summary summary))))
                    (when final-summary (return final-summary))
                    (when (and (null (getf batch :events))
                               (not (getf batch :more-p)))
-                     (let* ((snapshot (control-host-snapshot host))
+                     (let* ((snapshot (application-service-snapshot service))
                             (summary (%find-run-summary snapshot run-id)))
                        (when (and summary (not (eq (getf summary :status) :running)))
                          (handler-case
-                             (let ((drain (control-host-follow host :after cursor :limit 128)))
+                             (let ((drain (application-service-follow
+                                           service :after cursor :limit 128)))
                                (setf cursor (getf drain :cursor))
                                (dolist (event (getf drain :events))
-                                 (let ((drained (%process-cli-event renderer host run-id event)))
+                                 (let ((drained (%process-cli-event
+                                                 renderer service run-id event
+                                                 :agent-id agent-id)))
                                    (when drained (setf final-summary drained)))))
                            (error () nil))
                          (return (or final-summary summary))))))))
@@ -774,15 +773,15 @@ and returns the final run summary plist."
 
 ;;; SIGINT cooperative cancellation
 
-(defun %cli-sigint-handler (&rest arguments)
-  (declare (ignore arguments))
-  (let ((state *cli-active-cancel-state*))
-    (when state
-      (setf (cli-cancel-state-requested-p state) t)))
-  nil)
+(defun %cli-sigint-handler-for (cancel-state)
+  (lambda (&rest arguments)
+    (declare (ignore arguments))
+    (when cancel-state
+      (setf (cli-cancel-state-requested-p cancel-state) t))
+    nil))
 
-(defun call-with-cli-sigint-handler (function &key enabled)
-  "Call FUNCTION with a cooperative SIGINT handler installed when ENABLED on SBCL."
+(defun call-with-cli-sigint-handler (function &key enabled cancel-state)
+  "Call FUNCTION with a cooperative SIGINT handler for CANCEL-STATE when ENABLED on SBCL."
   #+sbcl
   (if enabled
       (let ((installed nil))
@@ -790,7 +789,8 @@ and returns the final run summary plist."
              (progn
                (handler-case
                    (progn
-                     (sb-sys:enable-interrupt sb-unix:sigint #'%cli-sigint-handler)
+                     (sb-sys:enable-interrupt sb-unix:sigint
+                                              (%cli-sigint-handler-for cancel-state))
                      (setf installed t))
                  (error () nil))
                (funcall function))
@@ -800,5 +800,5 @@ and returns the final run summary plist."
       (funcall function))
   #-sbcl
   (progn
-    (declare (ignore enabled))
+    (declare (ignore enabled cancel-state))
     (funcall function)))

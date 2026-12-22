@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-版本 `0.1.0`。M0–M25.5 里程碑已完成，并完成了首轮产品化收尾（端到端验收、性能/稳定性基线、用户文档）、可选真实环境验收、行情数据 MCP 健康检查、双语 RFC 文档，以及架构现代化基础（M26–M30：共享 IR、JSON/传输原语、声明式配置 schema，以及事件注册表/平台原语）。详情参见 [路线图](docs/roadmap.md) 和 [发布说明](docs/release-notes.md)。
+版本 `0.1.0`。M0–M25.5 里程碑已完成，并完成了首轮产品化收尾（端到端验收、性能/稳定性基线、用户文档）、可选真实环境验收、行情数据 MCP 健康检查、双语 RFC 文档，以及架构现代化基础（M26–M30：共享 IR、JSON/传输原语、声明式配置 schema、事件注册表/平台原语，以及应用服务层与拆分后的控制/CLI 传输层）。详情参见 [路线图](docs/roadmap.md) 和 [发布说明](docs/release-notes.md)。
 
 ## 核心能力
 
@@ -170,7 +170,7 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 ./scripts/check.sh              # Full quality gate
 ```
 
-当前基线：`./scripts/check.sh` 通过，零编译器警告，6844 项 FiveAM 检查（6842 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（约 66.5%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
+当前基线：`./scripts/check.sh` 通过，零编译器警告，6916 项 FiveAM 检查（6914 项通过，2 项需主动启用的真实提供方跳过项）、6 项 Emacs ERT 测试、覆盖率门禁（约 66.4%）和可复现发布检查。专项测试套件：66 项验收检查、95 项真实环境验收检查、88 项行情 MCP 健康检查、23 项文档一致性检查。详情参见 [性能与稳定性](docs/performance.md) 和 [发布说明](docs/release-notes.md)。
 
 当面向用户的 CLI、配置档案、脚本、工作流或文档行为发生变化时，请同步更新 `README.md` 与 `README.zh.md`。
 

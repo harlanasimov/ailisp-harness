@@ -7,16 +7,19 @@
    (shutdown-p :initform nil :accessor %sdk-server-shutdown-p))
   (:documentation "Minimal JSON-RPC 2.0 stdio endpoint exposing the M16 control protocol."))
 
-(defun make-sdk-server (&key host adapter)
-  "Create an SDK JSON-RPC server from HOST or an existing CONTROL-ADAPTER."
-  (when (and host adapter)
+(defun make-sdk-server (&key host service adapter)
+  "Create an SDK JSON-RPC server from HOST, SERVICE, or an existing CONTROL-ADAPTER."
+  (when (> (count-if #'identity (list host service adapter)) 1)
     (error 'protocol-adapter-error
-           :reason "Specify either :HOST or :ADAPTER, not both."))
-  (unless (or host adapter)
+           :reason "Specify only one of :HOST, :SERVICE, or :ADAPTER."))
+  (unless (or host service adapter)
     (error 'protocol-adapter-error
-           :reason "SDK server requires :HOST or :ADAPTER."))
+           :reason "SDK server requires :HOST, :SERVICE, or :ADAPTER."))
   (make-instance '<sdk-server>
-                 :adapter (or adapter (make-control-adapter :host host))))
+                 :adapter (or adapter
+                              (make-control-adapter
+                               :host (unless service host)
+                               :service service))))
 
 (defun %sdk-server-adapter (server)
   (check-type server <sdk-server>)
