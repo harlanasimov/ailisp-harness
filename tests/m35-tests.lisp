@@ -1012,3 +1012,161 @@
       :activities (list (make-workflow-activity
                          :id :a :kind :handler :handler #'identity)))
      :run-id "missing-run" :event-log (make-session-log))))
+
+(test rfc0003-task-lifecycle-state-machine-results-and-scheduler
+  ;; Full RFC task lifecycle with input, assignment, waits, blocks, result,
+  ;; projection round-trip, and terminal-state enforcement.
+  (let* ((log (make-session-log))
+         (store (make-task-store :log log))
+         (input (list :symbol "AAPL" :depth 2))
+         (budget (list :turns 4 :tokens 1000))
+         (created (task-store-create store
+                                     :id "life" :title "Lifecycle"
+                                     :status :created
+                                     :input input
+                                     :parent-task-id "parent"
+                                     :budget budget
+                                     :deadline 99.5
+                                     :metadata '(:priority 2))))
+    (is (eq :created (task-state created)))
+    (is (equal input (task-input created)))
+    (is (string= "parent" (task-parent-task-id created)))
+    (is (equal budget (task-budget created)))
+    (is (= 99.5 (task-deadline created)))
+    (is (realp (task-created-at created)))
+    (is (not (task-terminal-status-p :created)))
+    (is (task-terminal-status-p :completed))
+    (is (task-terminal-status-p :failed))
+    (is (task-terminal-status-p :cancelled))
+    (is (valid-task-transition-p :created :queued))
+    (is (valid-task-transition-p created :queued :assigned))
+    (is (not (valid-task-transition-p :created :running)))
+    (is (not (valid-task-transition-p :queued :running)))
+    (is (not (valid-task-transition-p :completed :running)))
+    (let ((queued (task-store-queue store "life" :reason "admit")))
+      (is (eq :queued (task-state queued)))
+      (let ((assigned (task-store-assign store "life" :agent-id :analyst)))
+        (is (eq :assigned (task-status assigned)))
+        (is (eq :analyst (task-assigned-agent-id assigned)))
+        (let ((running (task-store-start store "life")))
+          (is (eq :running (task-status running)))
+          (let ((waiting (task-store-wait store "life" :reason "approval")))
+            (is (eq :waiting (task-status waiting)))
+            (signals invalid-task-transition
+              (task-store-update store "life"
+                                 :expected-revision (task-revision waiting)
+                                 :status :completed
+                                 :result (make-task-result
+                                          :task-id "life" :content "too early")))
+            (let ((blocked (task-store-block store "life" :reason "dependency")))
+              (is (eq :blocked (task-status blocked)))
+              (let ((requeued (task-store-requeue store "life")))
+                (is (eq :queued (task-status requeued)))
+                (task-store-assign store "life" :agent-id :analyst)
+                (task-store-start store "life")
+                (let ((paused (task-store-pause store "life" :reason "user")))
+                  (is (eq :paused (task-status paused)))
+                  (is (eq :running (task-status (task-store-resume store "life"))))
+                  (let* ((current (task-store-find store "life"))
+                         (result (make-task-result
+                                  :task-id "life"
+                                  :status :completed
+                                  :content (list :answer 42)
+                                  :artifacts (list "report.txt")
+                                  :metadata (list :source :test))))
+                    (signals invalid-task
+                      (task-store-update store "life"
+                                         :expected-revision (task-revision current)
+                                         :status :completed))
+                    (let ((completed (task-store-complete store "life" result
+                                                          :reason "done")))
+                      (is (eq :completed (task-status completed)))
+                      (is (eq :completed (task-result-status (task-result completed))))
+                      (is (equal (list :answer 42)
+                                 (task-result-content (task-result completed))))
+                      (is (equal (list "report.txt")
+                                 (task-result-artifacts (task-result completed))))
+                      (is (equal (list :source :test)
+                                 (task-result-metadata (task-result completed))))
+                      (is (not (valid-task-transition-p completed :completed :running)))
+                      (signals invalid-task-transition
+                        (task-store-update store "life"
+                                           :expected-revision (task-revision completed)
+                                           :status :running))
+                      (let* ((plist (task-record-to-plist completed))
+                             (reloaded (task-record-from-plist plist))
+                             (projection (task-projection log)))
+                        (is (equal plist (task-record-to-plist reloaded)))
+                        (is (equal plist (first projection))))
+                      (let ((task-events
+                              (remove-if-not
+                               (lambda (event)
+                                 (and (typep event '<extension-event>)
+                                      (eq (extension-event-kind event) :task)))
+                               (session-log-events log))))
+                        (is (some (lambda (event)
+                                    (eq :waiting
+                                        (getf (extension-event-data event)
+                                              :previous-status)))
+                                  task-events)))))))))))))
+  ;; Failure requires structured error; cancellation auto-queues created tasks.
+  (let* ((log (make-session-log))
+         (store (make-task-store :log log)))
+    (task-store-create store :id "fail" :title "Fail" :status :created)
+    (task-store-queue store "fail")
+    (task-store-assign store "fail" :agent-id "worker")
+    (task-store-start store "fail")
+    (let ((running (task-store-find store "fail")))
+      (signals invalid-task
+        (task-store-update store "fail"
+                           :expected-revision (task-revision running)
+                           :status :failed)))
+    (let ((failed (task-store-fail store "fail"
+                                   (list :type :timeout :message "timed out"))))
+      (is (eq :failed (task-status failed)))
+      (is (equal (list :type :timeout :message "timed out")
+                 (task-error failed)))
+      (signals invalid-task-transition
+        (task-store-update store "fail"
+                           :expected-revision (task-revision failed)
+                           :status :queued)))
+    (task-store-create store :id "cancel-created" :title "Cancel"
+                       :status :created)
+    (let ((cancelled (task-store-cancel store "cancel-created"
+                                        :reason "no longer needed")))
+      (is (eq :cancelled (task-status cancelled))))
+    (signals invalid-task
+      (make-task-result :task-id "t" :status :running :content "bad"))
+    (signals invalid-task
+      (make-task-result :task-id "" :content "bad"))
+    (signals invalid-task
+      (task-result-from-plist '(:task-id "t" :status :bogus))))
+  ;; Scheduler drives RFC tasks through running/completed and running/failed.
+  (let* ((log (make-session-log))
+         (store (make-task-store :log log))
+         (scheduler (make-orchestration-scheduler)))
+    (task-store-create store :id "rfc-ok" :title "RFC OK" :status :created)
+    (let ((summary (scheduler-run-wave
+                    scheduler store
+                    (lambda (task context)
+                      (is (eq :running (task-status task)))
+                      (is (not (null (getf context :task-id))))
+                      (list :processed (task-id task))))))
+      (is (eq :completed (getf (first (getf summary :results)) :status)))
+      (let ((task (task-store-find store "rfc-ok")))
+        (is (eq :completed (task-status task)))
+        (is (typep (task-result task) '<task-result>))
+        (is (equal (list :processed "rfc-ok")
+                   (task-result-content (task-result task))))))
+    (task-store-create store :id "rfc-bad" :title "RFC Bad" :status :created)
+    (let ((summary (scheduler-run-wave
+                    scheduler store
+                    (lambda (task context)
+                      (declare (ignore task context))
+                      (error "rfc boom")))))
+      (is (eq :failed (getf (first (getf summary :results)) :status)))
+      (let ((task (task-store-find store "rfc-bad")))
+        (is (eq :failed (task-status task)))
+        (is (equal :task-execution-failed
+                   (getf (task-error task) :type)))
+        (is (search "rfc boom" (getf (task-error task) :message)))))))

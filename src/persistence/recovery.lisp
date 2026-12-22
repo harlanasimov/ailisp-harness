@@ -322,7 +322,9 @@
   (case kind
     (:agent-run (member status '(:queued :running :waiting :paused :recovering
                                  :incomplete) :test #'eq))
-    (:task (member status '(:pending :in_progress :blocked) :test #'eq))
+    (:task (member status '(:pending :in_progress :blocked
+                            :created :queued :assigned :running :waiting :paused)
+                    :test #'eq))
     (:workflow (member status '(:running :paused :queued :interrupted
                                 :incomplete) :test #'eq))
     (:approval (eq status :pending))
@@ -344,11 +346,11 @@
              (otherwise :resume)))))
     (:task
      (case status
-       (:pending
+       ((:pending :created :queued :assigned)
         (let ((value (recovery-policy-value (recovery-manager-recovery-policy manager)
                                             :task :on-crash :requeue-if-unstarted)))
           (if (eq value :requeue-if-unstarted) :retry value)))
-       (:in_progress
+       ((:in_progress :running :waiting :paused)
         (let ((value (recovery-policy-value (recovery-manager-recovery-policy manager)
                                             :task :on-running :reconcile)))
           (if (member value '(:reconcile :manual :abort :retry) :test #'eq)

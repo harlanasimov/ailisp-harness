@@ -50,7 +50,7 @@ session-level chat**:
 | --- | --- | --- | --- |
 | RFC-0001 Architecture | **Core implemented** | Small kernel/context/services/typed events/config/introspection, plugins, model gateway, agent/tools, session persistence/replay, security/execution, observability, CLI/control/Emacs | Memory/knowledge layers (M36/RFC-0007), DSL (M37), identity/governance (M39), image lifecycle/deployment/HA (M40), optional relational persistence (plan only) |
 | RFC-0002 Gateway/provider | **Core implemented, partial surface** | Provider-independent message/request/streaming v2 protocol, text/reasoning/image/file/audio/video/document/JSON/refusal/untrusted-text/tool-result/tool-call blocks, tool calling, retries/timeouts/cancellation, routing/fallback, capability catalog (including audio/video/documents), middleware, accounting/telemetry, DeepSeek Messages + OpenAI-compatible adapters with fail-closed unsupported-block handling | Per-request tool-choice control, Anthropic/Gemini adapters, model aliases, dedicated circuit breaker; DeepSeek native audio/video generation unsupported; no incremental multimodal stream deltas |
-| RFC-0003 Runtime/context | **Core implemented, partial task model** | Agent definitions/instances/runs, event-sourced loop/trace, tools, context governance/compaction, budgets, pause/resume, checkpoints/recovery, handoff/delegation, middleware/scheduler | Full RFC task lifecycle states (`:created :queued :assigned :running :waiting :paused :failed`) and full `<task-result>`; advanced selection; PostgreSQL persistence |
+| RFC-0003 Runtime/context | **Core implemented, partial selection/persistence** | Agent definitions/instances/runs, event-sourced loop/trace, tools, context governance/compaction, budgets, pause/resume, checkpoints/recovery, full RFC task lifecycle/transition table/results/errors, scheduler/recovery integration, handoff/delegation, middleware/scheduler | Advanced load/security/budget-aware selection; PostgreSQL persistence |
 | RFC-0004 Plugin lifecycle | **Core implemented, ecosystem partial** | Manifest/schema/compatibility/dependencies, explicit resolve/install/dispose/health/migrate/upgrade, transactional replacement, services/effects/scopes/events/config/secret refs, local plugin store/management | External plugin protocol/trust/signing/marketplace, plugin DSL (M37), persisted relational plugin registry |
 | RFC-0005 Orchestration | **Foundational core implemented, advanced strategies partial** | Versioned agent descriptors/registry, task DAG/store, scheduler, message router, handoffs, supervisor/restore, hierarchical budgets, coordinator/cancellation, sequential and versioned DAG workflows, durable projections | Agent groups, unified coordination strategy interface, debate/review, blackboard/shared context, result aggregation/conflict resolution, load/security/budget-aware selection |
 | RFC-0006 Execution/security | **Local core implemented, advanced backends deferred** | Security manager/principals/policies/decisions/approvals, execution profile/request/result/service protocol, function/local-process backends and terminal/browser/computer/worktree facades, filesystem/process/network/secret boundaries, sandbox backends, audit/telemetry | Capability grant/delegation/revocation/expiry model, container/remote-worker/GPU backends, remote protocol/mTLS, image supply-chain/signature management, best-effort network isolation for arbitrary processes |
@@ -353,9 +353,14 @@ event model/session codec:
   discovery priority, provenance, scoped resolution, durable superseding
   catalog instruction messages, visibility invalidation, and lazy `:skill`
   loader tool/executor;
-- durable task DAG (`task.lisp`) with statuses, `blockedBy` validation/cycles,
-  owner ids, advisory write scopes, compare-and-set revisions, deterministic
-  projections/replay, and `:task_create`/`:task_update`/`:task_query` tools;
+- durable task DAG (`task.lisp`) with the full RFC-0003 task lifecycle
+  (`:created`/`:queued`/`:assigned`/`:running`/`:waiting`/`:paused`/
+  `:completed`/`:failed`/`:cancelled`/`:blocked`, legacy `:pending`/
+  `:in_progress` retained), strict transition/terminal-state enforcement,
+  `<task-result>`/structured errors, input/assigned-agent/parent/budget/deadline
+  metadata, `blockedBy` validation/cycles, owner ids, advisory write scopes,
+  compare-and-set revisions, deterministic projections/replay, and
+  `:task_create`/`:task_update`/`:task_query` tools;
 - planning/background primitives (`planning.lisp`): durable todo write
   event/tool, soft plan mode and `:exit_plan` tool, same-session goals with
   continuation, background job host with registered/settled lifecycle events,
@@ -2744,11 +2749,30 @@ full skill instructions; `install-skill-loader` registers its definition and
 
 ### Durable task DAG
 
-`<task-record>` stores a non-empty string id, title/description, status in
-`:pending`/`:in_progress`/`:completed`/`:blocked`/`:cancelled`, `blockedBy`
-task-id strings, optional owner, advisory write-scope strings, revision, and
-metadata. `<task-store>` targets a session log or write handle and appends
-`:task` extension events (`:created`/`:updated`) with flush through handles.
+`<task-record>` stores a non-empty string id, title/description, RFC lifecycle
+status (`:created`/`:queued`/`:assigned`/`:running`/`:waiting`/`:paused`/
+`:completed`/`:failed`/`:cancelled`/`:blocked`; legacy `:pending`/`:in_progress`
+remain accepted), input, assigned-agent id, parent-task id, `blockedBy`
+task-id strings, optional owner, `<task-result>` result, structured error,
+budget snapshot, deadline, created-at, advisory write-scope strings, revision,
+and metadata. `<task-store>` targets a session log or write handle and appends
+`:task` extension events (`:created`/`:updated`, with optional previous-status/
+reason metadata) with flush through handles.
+
+`valid-task-transition-p` and `task-terminal-status-p` enforce the RFC-0003
+transition table (terminal `:completed`/`:failed`/`:cancelled` have no outgoing
+transitions; no-op same-status updates are allowed). `task-store-update`
+enforces transitions, requires a `<task-result>` when an RFC task completes, and
+requires a structured error when a task fails; lifecycle helpers
+`task-store-queue`, `task-store-assign`, `task-store-start`, `task-store-wait`,
+`task-store-pause`, `task-store-resume`, `task-store-block`,
+`task-store-requeue`, `task-store-complete`, `task-store-fail`,
+`task-store-cancel`, and `task-store-transition` drive explicit transitions.
+`<task-result>` exposes task-id/status/content/artifacts/metadata with safe
+plist round-trips. The scheduler advances RFC tasks through
+created→queued→assigned→running and records completion results or structured
+failures; legacy tasks retain M35 `:pending`→`:in_progress`→`:completed`/
+`:blocked` behavior. Recovery scans all non-terminal task states.
 
 `project-tasks`/`task-projection` fold the last record per id in creation
 order. `task-store-create` rejects duplicates, validates blocker existence and
@@ -2756,8 +2780,8 @@ cycles; `task-store-update` requires `:expected-revision` (CAS; stale ->
 `task-revision-conflict`) and revalidates references/cycles/revision increment;
 `task-store-query` supports status/owner/`:ready-only` (all blockers completed).
 Model tools `:task_create`, `:task_update`, `:task_query` validate untrusted
-arguments through the tool pipeline and render/create/update/query task state;
-`make-task-tool-executor` bundles handlers.
+arguments through the tool pipeline and render/create/update/query task state
+(including lifecycle fields); `make-task-tool-executor` bundles handlers.
 
 ### Planning, goals, and background jobs
 
@@ -3134,7 +3158,9 @@ control, runtime, orchestration, or providers.
 - `<recovery-manager>` owns policy, runtime id/epoch/lease, session/event/state
   scanners, checkpoint/definition stores, and reconciliation. Scanners identify
   unfinished agent runs (open turns/steps/tool intents), pending approvals,
-  unfinished tasks (`:pending`/`:in_progress`/`:blocked`), and incomplete
+  unfinished tasks (all non-terminal RFC and legacy statuses:
+  `:pending`/`:in_progress`/`:blocked`/`:created`/`:queued`/`:assigned`/
+  `:running`/`:waiting`/`:paused`), and incomplete
   workflows (latest action not `run-finished`, with open-step policy handling)
   from session logs, event stores, and state repositories.
 - Recovery decisions come from a conservative policy (`:resume`, `:replay`,

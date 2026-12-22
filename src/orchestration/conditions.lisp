@@ -238,6 +238,20 @@
                      (task-revision-conflict-current condition))))
   (:documentation "Signaled when compare-and-set task update sees a stale revision."))
 
+(define-condition invalid-task-transition (task-error)
+  ((task-id :initarg :task-id
+            :reader invalid-task-transition-task-id)
+   (from :initarg :from
+         :reader invalid-task-transition-from)
+   (to :initarg :to
+       :reader invalid-task-transition-to))
+  (:report (lambda (condition stream)
+             (format stream "Task ~A cannot transition from ~S to ~S."
+                     (invalid-task-transition-task-id condition)
+                     (invalid-task-transition-from condition)
+                     (invalid-task-transition-to condition))))
+  (:documentation "Signaled when a task state change violates the lifecycle table."))
+
 (define-condition task-dependency-cycle (task-error)
   ((task-id :initarg :task-id
             :reader task-dependency-cycle-task-id)

@@ -265,18 +265,43 @@
    #:project-workflow-runs
    #:project-workflow-run
    #:resume-workflow
-   ;; M15 task DAG
+   ;; M15 task DAG and RFC-0003 task lifecycle
+   #:+task-rfc-statuses+
+   #:+task-legacy-statuses+
+   #:+task-statuses+
+   #:+task-terminal-statuses+
+   #:+task-transition-table+
+   #:<task-result>
+   #:make-task-result
+   #:task-result-task-id
+   #:task-result-status
+   #:task-result-content
+   #:task-result-artifacts
+   #:task-result-metadata
+   #:task-result-to-plist
+   #:task-result-from-plist
    #:<task-record>
    #:make-task-record
    #:task-id
    #:task-title
    #:task-description
    #:task-status
+   #:task-state
+   #:task-input
+   #:task-assigned-agent-id
+   #:task-parent-task-id
    #:task-blocked-by
    #:task-owner
+   #:task-result
+   #:task-error
+   #:task-budget
+   #:task-deadline
+   #:task-created-at
    #:task-write-scopes
    #:task-revision
    #:task-metadata
+   #:task-terminal-status-p
+   #:valid-task-transition-p
    #:task-record-to-plist
    #:task-record-from-plist
    #:project-tasks
@@ -289,6 +314,18 @@
    #:task-store-tasks
    #:task-store-query
    #:task-store-update
+   #:task-store-transition
+   #:task-store-queue
+   #:task-store-assign
+   #:task-store-start
+   #:task-store-wait
+   #:task-store-pause
+   #:task-store-resume
+   #:task-store-block
+   #:task-store-requeue
+   #:task-store-complete
+   #:task-store-fail
+   #:task-store-cancel
    #:task-tool-definitions
    #:task-tool-handlers
    #:make-task-tool-executor
@@ -491,6 +528,10 @@
    #:task-error
    #:invalid-task
    #:invalid-task-reason
+   #:invalid-task-transition
+   #:invalid-task-transition-task-id
+   #:invalid-task-transition-from
+   #:invalid-task-transition-to
    #:unknown-task
    #:unknown-task-id
    #:duplicate-task

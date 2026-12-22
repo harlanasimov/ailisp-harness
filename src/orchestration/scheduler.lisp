@@ -120,11 +120,74 @@ LIMIT optionally caps the number of returned tasks."
                         callables))
         (mapcar #'funcall callables))))
 
-(defun %scheduler-update-status (store task status &key reason)
-  (declare (ignore reason))
-  (task-store-update store (task-id task)
-                     :expected-revision (task-revision task)
-                     :status status))
+(defun %scheduler-begin-task (store task)
+  "Move TASK into an execution state before invoking its callback.
+
+Legacy :PENDING/:IN_PROGRESS tasks retain the M35 behavior; RFC lifecycle tasks
+are advanced through :CREATED -> :QUEUED -> :ASSIGNED -> :RUNNING."
+  (labels ((advance (current status)
+             (task-store-update store (task-id current)
+                                :expected-revision (task-revision current)
+                                :status status
+                                :reason "scheduler-start")))
+    (case (task-status task)
+      ((:pending :in_progress)
+       (advance task :in_progress))
+      ((:running)
+       task)
+      ((:waiting :paused :assigned)
+       (advance task :running))
+      ((:created)
+       (let* ((queued (advance task :queued))
+              (assigned (advance queued :assigned)))
+         (advance assigned :running)))
+      ((:queued)
+       (let ((assigned (advance task :assigned)))
+         (advance assigned :running)))
+      (otherwise
+       (error 'invalid-task-transition
+              :task-id (task-id task)
+              :from (task-status task)
+              :to :running)))))
+
+(defun %scheduler-complete-task (store task result)
+  (let* ((current (task-store-find store (task-id task)))
+         (task-id (task-id current))
+         (task-result
+           (if (typep result '<task-result>)
+               result
+               (make-task-result :task-id task-id :status :completed
+                                 :content result))))
+    (task-store-update store task-id
+                       :expected-revision (task-revision current)
+                       :status :completed
+                       :result task-result
+                       :reason "scheduler-completed")))
+
+(defun %scheduler-cancel-task (store task reason)
+  (let ((current (task-store-find store (task-id task))))
+    (task-store-cancel store (task-id current) :reason reason)))
+
+(defun %scheduler-fail-task (store task condition-text budget-exceeded-p)
+  (let* ((current (task-store-find store (task-id task)))
+         (error-data (list :type (if budget-exceeded-p
+                                     :budget-exceeded
+                                     :task-execution-failed)
+                           :message (or condition-text "Task execution failed.")
+                           :budget-exceeded-p budget-exceeded-p)))
+    (when (member (task-status current) '(:created :queued :assigned) :test #'eq)
+      (setf current (%scheduler-begin-task store current)))
+    (if (eq (task-status current) :running)
+        (task-store-update store (task-id current)
+                           :expected-revision (task-revision current)
+                           :status :failed
+                           :error error-data
+                           :reason "scheduler-failed")
+        (task-store-update store (task-id current)
+                           :expected-revision (task-revision current)
+                           :status :blocked
+                           :error error-data
+                           :reason "scheduler-failed"))))
 
 (defun scheduler-run-wave (scheduler store function
                            &key budget cancellation-token (update-tasks t) (wave 0))
@@ -162,7 +225,10 @@ FUNCTION is called as (funcall function task context). Context contains
                          "Budget deadline expired.")))
          (dolist (task ready)
            (when update-tasks
-             (handler-case (%scheduler-update-status store task status)
+             (handler-case
+                 (if cancelled-p
+                     (%scheduler-cancel-task store task reason)
+                     (%scheduler-fail-task store task reason t))
                (error () nil)))
            (push (list :task-id (task-id task)
                        :status status
@@ -185,7 +251,7 @@ FUNCTION is called as (funcall function task context). Context contains
              (when update-tasks
                (handler-case
                    (setf effective-task
-                         (%scheduler-update-status store task :in_progress))
+                         (%scheduler-begin-task store task))
                  (error (condition)
                    (setf failed-result
                          (list :task-id (task-id task)
@@ -212,12 +278,19 @@ FUNCTION is called as (funcall function task context). Context contains
                (when (and update-tasks effective-task)
                  (handler-case
                      (setf final-task
-                           (%scheduler-update-status
-                            store effective-task
-                            (case status
-                              (:completed :completed)
-                              (:cancelled :cancelled)
-                              (t :blocked))))
+                           (case status
+                             (:completed
+                              (%scheduler-complete-task
+                               store effective-task (getf data :result)))
+                             (:cancelled
+                              (%scheduler-cancel-task
+                               store effective-task
+                               (or condition-text "Orchestration cancelled.")))
+                             (t
+                              (%scheduler-fail-task
+                               store effective-task
+                               condition-text
+                               (getf data :budget-exceeded-p)))))
                    (error (condition)
                      (setf condition-text
                            (format nil "~A (status update failed: ~A)"
@@ -288,14 +361,16 @@ Returns a summary plist with :STATUS (:COMPLETED, :BLOCKED, :CANCELLED, or
                  (setf stop t))))
     (let* ((tasks (task-store-tasks store))
            (remaining (loop for task in tasks
-                            when (member (task-status task)
-                                         '(:pending :in_progress :blocked)
-                                         :test #'eq)
+                            unless (task-terminal-status-p (task-status task))
                               collect (task-id task)))
            (status
              (cond
                (cancelled-p :cancelled)
                (budget-exceeded-p :budget-exceeded)
+               ((some (lambda (task)
+                        (eq (task-status task) :failed))
+                      tasks)
+                :failed)
                ((null remaining) :completed)
                (t :blocked))))
       (list :status status

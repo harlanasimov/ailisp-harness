@@ -150,7 +150,7 @@
          (task (task-store-find store task-id)))
     (unless task
       (error 'unknown-task :task-id task-id))
-    (when (member (task-status task) '(:completed :cancelled) :test #'eq)
+    (when (task-terminal-status-p (task-status task))
       (%coordinator-invalid
        (format nil "Cannot dispatch terminal task ~S (~S)."
                task-id (task-status task))))
@@ -189,6 +189,12 @@
               :target (supervisor-target (coordinator-supervisor coordinator))
               :message-router (coordinator-message-router coordinator))))
       (%coordinator-register-handoff coordinator handoff)
+      (when (member (task-status task) '(:pending :created :queued) :test #'eq)
+        (task-store-update store task-id
+                           :expected-revision (task-revision task)
+                           :status :assigned
+                           :assigned-agent-id (agent-descriptor-id descriptor)
+                           :reason "coordinator-dispatch"))
       handoff)))
 
 (defun %coordinator-broadcast-results (coordinator summary)
@@ -261,10 +267,10 @@
       (dolist (id cancelled-ids)
         (let ((current (task-store-find store id)))
           (when (and current
-                     (member (task-status current) '(:pending :in_progress) :test #'eq))
-            (task-store-update store id
+                     (not (task-terminal-status-p (task-status current))))
+            (task-store-cancel store id
                                :expected-revision (task-revision current)
-                               :status :cancelled))))
+                               :reason effective-reason))))
       (dolist (handoff (coordinator-handoffs coordinator))
         (when (and (member (handoff-status handoff) '(:requested :accepted) :test #'eq)
                    (let ((task-ref (getf (handoff-context handoff) :task-id)))
@@ -297,12 +303,12 @@
     (supervisor-cancel (coordinator-supervisor coordinator)
                        :reason effective-reason)
     (dolist (task (task-store-tasks store))
-      (when (member (task-status task) '(:pending :in_progress) :test #'eq)
+      (when (not (task-terminal-status-p (task-status task)))
         (handler-case
             (progn
-              (task-store-update store (task-id task)
+              (task-store-cancel store (task-id task)
                                  :expected-revision (task-revision task)
-                                 :status :cancelled)
+                                 :reason effective-reason)
               (push (task-id task) cancelled-tasks))
           (error () nil))))
     (dolist (handoff (coordinator-handoffs coordinator))

@@ -1078,3 +1078,39 @@
                      :now 100)))
         (is (eq :ready (getf status :state)))
         (is (= 1 (getf status :runtime-epoch)))))))
+
+(test m33-rfc0003-task-recovery-nonterminal-statuses
+  (let* ((backend (make-memory-session-backend))
+         (handle (open-session-handle backend "rfc-task-recovery" :mode :write))
+         (store (make-task-store :handle handle)))
+    (unwind-protect
+         (progn
+           (task-store-create store :id "created" :title "Created" :status :created)
+           (task-store-create store :id "running" :title "Running" :status :created)
+           (task-store-queue store "running")
+           (task-store-assign store "running" :agent-id :worker)
+           (task-store-start store "running")
+           (task-store-create store :id "waiting" :title "Waiting" :status :created)
+           (task-store-queue store "waiting")
+           (task-store-assign store "waiting" :agent-id :worker)
+           (task-store-start store "waiting")
+           (task-store-wait store "waiting")
+           (task-store-create store :id "paused" :title "Paused" :status :created)
+           (task-store-queue store "paused")
+           (task-store-assign store "paused" :agent-id :worker)
+           (task-store-start store "paused")
+           (task-store-pause store "paused"))
+      (session-handle-close handle))
+    (let* ((manager (make-recovery-manager
+                     :runtime-id "runtime-rfc"
+                     :session-backend backend))
+           (candidates (scan-incomplete-tasks manager)))
+      (is (= 4 (length candidates)))
+      (flet ((decision-for (id)
+               (recovery-candidate-decision
+                (find id candidates :key #'recovery-candidate-id
+                                 :test #'string=))))
+        (is (eq :retry (decision-for "created")))
+        (is (eq :reconcile (decision-for "running")))
+        (is (eq :reconcile (decision-for "waiting")))
+        (is (eq :reconcile (decision-for "paused")))))))

@@ -86,7 +86,8 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 | Agent definitions, instances, runs, state machines | **Implemented** | M34 immutable/versioned agent definitions, instances, run states, lifecycle events, middleware, scheduler, pause/resume, checkpoint/recovery (`src/agent-runtime/`). |
 | Execution loop, streaming, tool cycle, step/event log | **Implemented** | Agent loop with event-sourced state/trace, streaming assistant output, tool invocation loop, synthetic recovery closers, hooks/middleware. |
 | Context management | **Implemented** | Context assembly pipeline, workspace instructions, prompt sections/ARTIFACTs, token budget, governance/compaction, provenance and context controller seams (`src/context/`, `src/agent/context-controller.lisp`). Context stays an independent runtime capability. |
-| Task and delegation model | **Partial** | Orchestration task DAG/records and handoffs are implemented (M35), but task statuses are the simplified set `:pending :in_progress :completed :blocked :cancelled`; the full RFC task lifecycle (`:created :queued :assigned :running :waiting :paused :failed`) and a full `<task-result>` object are not implemented. Agent selection is capability/task-type oriented rather than complete load/security/budget selection. |
+| Task lifecycle, results, and errors | **Implemented** | Full RFC-0003 states (`:created :queued :assigned :running :waiting :paused :completed :failed :cancelled :blocked`), strict transition table/terminal-state enforcement, `<task-result>` with content/artifacts/metadata, structured errors, input/assigned-agent/parent/budget/deadline/created-at fields, lifecycle store APIs (`task-store-queue/assign/start/wait/pause/resume/block/requeue/complete/fail/cancel`), scheduler/recovery integration, and legacy `:pending`/`:in_progress` compatibility. |
+| Task delegation and agent selection | **Partial** | Handoffs, delegation depth, supervisor state, and coordinator dispatch/assignment are implemented (M35). Agent selection remains capability/task-type oriented rather than complete load/security/budget selection. |
 | Context/session persistence and recovery | **Implemented** | Session event log is the durable core; checkpoints, recovery, reconcile/idempotency/leases are runtime infrastructure. PostgreSQL persistence is deferred; replay does not blindly re-execute uncertain side effects. |
 | Budgets, cancellation, handoff/delegation | **Implemented** | Hierarchical thread-safe budgets, deadlines, recursive cancellation, delegation-depth and handoff state machines (M35). |
 | Concurrency and scheduling | **Implemented** | Thread-safe scheduler with FIFO/priority ordering, bounded concurrency, task graph waves; durable state restored from session projections. |
@@ -131,9 +132,9 @@ optional SQLite/PostgreSQL persistence plan is not a mandatory runtime feature.
 The latest full quality gate (`./scripts/check.sh`) recorded:
 
 - SBCL/ASDF compilation with zero compiler warnings.
-- 8702 FiveAM checks: 8700 passed, 2 opt-in live-provider skips, 0 failures.
-- M31 gateway suite: 278 checks; M35 suite: 339 checks; architecture boundary
-  suite: 445 checks; 6 Emacs ERT tests.
+- 8761 FiveAM checks: 8759 passed, 2 opt-in live-provider skips, 0 failures.
+- M31 gateway suite: 278 checks; M33 persistence suite: 342 checks; M35 suite:
+  393 checks; architecture boundary suite: 445 checks; 6 Emacs ERT tests.
 - Documentation consistency check (16 headings, 11 code blocks, 62 relative
   links), release, CLI, benchmark/stability, and coverage (~66.5%) checks passed.
 
