@@ -35,7 +35,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03
 from the current production tree:
 
 | Metric | Baseline |
@@ -43,9 +43,9 @@ from the current production tree:
 | Production packages | 34 |
 | Package dependency edges | 177 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5402 |
-| Production Lisp source files | 334 |
-| Production Lisp source | 100492 |
+| Total exported symbols | 5410 |
+| Production Lisp source files | 335 |
+| Production Lisp source | 100571 |
 
 ## 3. Per-package export counts
 
@@ -58,7 +58,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-llm` | 420 |
 | `ailh-kernel` | 392 |
 | `ailh-execution-core` | 337 |
-| `ailh-persistence` | 362 |
+| `ailh-persistence` | 370 |
 | `ailh-agent` | 287 |
 | `ailh-tools` | 249 |
 | `ailh-control` | 216 |

@@ -4715,3 +4715,73 @@ owner-domain codec registration point (DUP-EVT-03, DUP-COD-03).
   (adds `ailh-orchestration -> ailh-persistence`); exports grow to 5402 symbols
   across 334 files / 100492 lines. Existing memory/file and session backends
   remain unchanged for R2-03 store/backend consolidation.
+
+## ADR-0110: Consolidate session stores on durable backends and the shared persistence adapter contract
+
+**Status:** Accepted (R2-03)
+
+**Context:** `ailh-session` carried two overlapping memory/file storage layers:
+the M5 snapshot `session-store` implementations (`memory-session-store`,
+`file-session-store`, one legacy `<id>.sexp` per session) and the M9 durable
+event backends (`memory-session-backend`, `file-session-backend`, immutable
+generations plus journals). Behavior and tests diverged per layer, the pure
+`persistence-session-*` adapter contract only covered event backends, and
+memory/file behavior was not exercised through one reusable contract. File
+snapshot stores also owned their own serialization/atomic-write logic even
+though `file-session-backend` already supported reading legacy snapshots.
+
+**Decision:**
+
+- Extend `src/persistence/protocol.lisp` with a shared domain-neutral session
+  adapter contract: `persistence-session-adapter-p`,
+  `persistence-session-adapter-kind`, `persistence-session-adapter-ids`,
+  `persistence-session-adapter-exists-p`, and
+  `persistence-session-adapter-delete`. Add the whole-snapshot capability
+  (`persistence-session-snapshot-p`, `-save`, `-load`) and keep the event
+  backend capability (`persistence-session-backend-p`,
+  `persistence-session-backend-ids`, `-exists-p`,
+  `persistence-session-read-events`, `-append-extension-event`,
+  `-recover-backend`, `-event-record`). The default event-backend ids/exists
+  methods delegate to the shared adapter contract.
+- Specialize the shared adapter contract in
+  `src/session/persistence-bridge.lisp` for both `session-backend` and
+  `session-store`; snapshot store save/load delegate to
+  `session-store-save/load`. Session backends advertise `:event-backend`,
+  snapshot stores advertise `:snapshot-store`.
+- Replace the independent M5 memory/file store implementations in
+  `src/session/store.lisp` with `backend-session-store` compatibility facades
+  over `memory-session-backend` and `file-session-backend`. Snapshot save
+  imports the session into the backend as an event session and snapshot load
+  reconstructs it through the shared log projections; memory stores retain
+  insertion-order ids, and file stores delegate directory validation, file
+  I/O, listing, deletion, and atomic generation/journal writes to the file
+  backend. Move shared canonical-directory/I/O/read helpers into
+  `src/session/store-util.lisp` and adjust the serial ASDF load order so
+  migration and backends load before the compatibility store layer.
+- Preserve the public `session-store` API, constructors, context helpers, and
+  `file-session-store-directory`. Document the file-format migration:
+  `file-session-store` saves now write the M9 `<id>/genN.sexp` plus
+  `journal.sexp` format; legacy `<id>.sexp` version-1 snapshots remain readable
+  through `file-session-backend` and `session-store-load`, are migrated by
+  `migrate-session-data`, and are replaced by generation storage when saved
+  through the compatibility store. Update `docs/persistence-backends.md`,
+  architecture, contract inventory, and tests.
+- Add `t/session/persistence-adapter-contract-tests.lisp` with one shared
+  contract checker invoked for both memory and file snapshot stores and both
+  memory and file event backends. Add architecture guards proving the
+  compatibility stores delegate storage to the backends and that the bridge
+  implements the shared adapter/snapshot contract.
+
+**Consequences:**
+
+- Memory/file session persistence now has one storage implementation per
+  medium (`memory-session-backend`/`file-session-backend`); the M5 store API is
+  a thin compatibility facade and memory/file tests share one adapter contract.
+- Existing snapshot APIs and behavior remain available, with snapshot loads
+  returning isolated reconstructed sessions from durable event logs. File
+  stores write the v2 generation/journal format; legacy v1 `.sexp` files remain
+  readable and migrate on save or write open, covered by compatibility tests.
+- Package dependencies and the production package graph are unchanged
+  (34 packages, 177 edges, 0 cycles); exports grow to 5410 symbols across 335
+  source files / 100571 lines. This prepares shared persistence conformance
+  tests in R2-05 without adding a second session storage implementation.

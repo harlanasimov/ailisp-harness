@@ -367,6 +367,49 @@
     (is (symbolp (find-symbol symbol-name :ailh-persistence))
         "persistence must export ~A" symbol-name)))
 
+(test session-store-and-backend-adapter-consolidation
+  (let ((protocol (%m29-read-file "src/persistence/protocol.lisp"))
+        (bridge (%m29-read-file "src/session/persistence-bridge.lisp"))
+        (store (%m29-read-file "src/session/store.lisp"))
+        (memory (%m29-read-file "src/session/memory-backend.lisp"))
+        (file (%m29-read-file "src/session/file-backend.lisp")))
+    (dolist (token '("persistence-session-adapter-p"
+                     "persistence-session-adapter-kind"
+                     "persistence-session-adapter-ids"
+                     "persistence-session-adapter-exists-p"
+                     "persistence-session-adapter-delete"
+                     "persistence-session-snapshot-p"
+                     "persistence-session-snapshot-save"
+                     "persistence-session-snapshot-load"))
+      (is (search token protocol))
+      (is (symbolp (find-symbol (string-upcase token) :ailh-persistence))))
+    (is (search "persistence-session-backend-ids ((backend t))" protocol))
+    (dolist (token '("defmethod persistence-session-adapter-p ((backend session-backend))"
+                     "defmethod persistence-session-adapter-p ((store session-store))"
+                     "defmethod persistence-session-snapshot-p ((store session-store))"
+                     "defmethod persistence-session-snapshot-save ((store session-store)"
+                     "defmethod persistence-session-snapshot-load ((store session-store)"))
+      (is (search token bridge)))
+    (is (search "defclass backend-session-store" store))
+    (is (search "(defclass memory-session-store (backend-session-store)" store))
+    (is (search "(defclass file-session-store (backend-session-store)" store))
+    (is (not (search "with-open-file" store))
+        "compatibility session stores must delegate file I/O to the file backend")
+    (is (not (search "%memory-session-table" store))
+        "compatibility memory stores must delegate storage to the memory backend")
+    (is (search "%backend-load" memory))
+    (is (search "%backend-load" file))
+    (is (search "%backend-materialize-generation" memory))
+    (is (search "%backend-materialize-generation" file)))
+  (dolist (symbol-name '("SESSION-STORE-SAVE" "SESSION-STORE-LOAD" "SESSION-STORE-DELETE"
+                         "SESSION-STORE-IDS" "SESSION-STORE-CONTAINS-P"
+                         "MEMORY-SESSION-STORE" "FILE-SESSION-STORE"
+                         "FILE-SESSION-STORE-DIRECTORY" "SAVE-SESSION-WITH-CONTEXT"
+                         "LOAD-SESSION-WITH-CONTEXT" "PERSIST-AGENT-SESSION"
+                         "PERSIST-AGENT-SESSION-WITH-CONTEXT"))
+    (is (symbolp (find-symbol symbol-name :ailh-session))
+        "session must keep compatibility API symbol ~A" symbol-name)))
+
 (test m34-agent-lifecycle-plugin-lifecycle-and-capability-boundaries
   (let ((agent-deps (%direct-system-dependencies "ailh-agent"))
         (session-deps (%direct-system-dependencies "ailh-session"))

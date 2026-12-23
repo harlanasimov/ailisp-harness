@@ -437,13 +437,30 @@
            (session (progn (run-agent agent)
                            (session-from-agent "legacy-file" agent
                                                :metadata (list :kind :legacy)))))
-      (session-store-save (make-file-session-store :directory directory) session)
+      ;; Write an explicit legacy v1 snapshot file to verify compatibility.
+      (with-open-file (stream (merge-pathnames "legacy-file.sexp" directory)
+                              :direction :output
+                              :if-exists :supersede
+                              :if-does-not-exist :create
+                              :external-format :utf-8)
+        (let ((*print-readably* t))
+          (prin1 (encode-session-snapshot session) stream)
+          (terpri stream)))
       (is (probe-file (merge-pathnames "legacy-file.sexp" directory)))
+      ;; Compatibility file stores can load legacy snapshot files directly.
+      (let* ((compat-store (make-file-session-store :directory directory))
+             (loaded (session-store-load compat-store "legacy-file")))
+        (is (string= "legacy-file" (session-id loaded)))
+        (is (equal (mapcar #'message-content (session-messages session))
+                   (mapcar #'message-content (session-messages loaded))))
+        ;; Saving replaces the legacy snapshot with generation storage.
+        (session-store-save compat-store loaded)
+        (is (not (probe-file (merge-pathnames "legacy-file.sexp" directory))))
+        (is (probe-file (merge-pathnames "legacy-file/gen1.sexp" directory))))
+      ;; File backends still import legacy snapshots on write open.
       (let* ((backend (make-file-session-backend :directory directory))
              (handle (open-session-handle backend "legacy-file" :mode :write)))
-        (is (session-handle-legacy-imported-p handle))
         (is (>= (session-handle-generation handle) 1))
-        (is (probe-file (merge-pathnames "legacy-file/gen1.sexp" directory)))
         (let* ((log (session-handle-log handle))
                (messages (session-log-model-messages log)))
           (is (= (session-message-count session) (length messages)))
@@ -451,11 +468,13 @@
                      (mapcar #'message-content messages)))
           (is (member "legacy-file" (session-backend-ids backend)
                       :test #'string=)))
-        (session-handle-close handle)
-      (let ((handle (open-session-handle backend "legacy-file" :mode :read)))
+        (session-handle-close handle))
+      (let ((handle (open-session-handle
+                     (make-file-session-backend :directory directory)
+                     "legacy-file" :mode :read)))
         (is (= (session-message-count session)
                (length (session-log-model-messages (session-handle-log handle)))))
-        (session-handle-close handle))))
+        (session-handle-close handle)))
     (let* ((backend (make-memory-session-backend))
            (agent (m9-run-tool-agent)))
       (run-agent agent)

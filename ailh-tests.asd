@@ -78,6 +78,7 @@
     :serial t
     :components ((:file "session-tests")
                  (:file "session-m9-tests")
+                 (:file "persistence-adapter-contract-tests")
                  (:file "m25-multimodal-tests")
                  (:file "m33-tests")))
    (:module "agent-lifecycle"

@@ -53,19 +53,69 @@ Signal SESSION-STORE-MISSING when none is installed."
   (context-set context +session-store-context-key+ store)
   store)
 
+;;; Backend-backed compatibility stores
+
+(defclass backend-session-store (session-store)
+  ((backend :initarg :backend
+            :reader %session-store-backend))
+  (:documentation "Session snapshot compatibility facade over a SESSION-BACKEND.
+
+Snapshot sessions are imported as event logs and reconstructed through the
+shared handle/log projections, so memory and file stores use one persistence
+adapter contract and one storage implementation."))
+
+(defun %store-import-session (store session)
+  (check-type store backend-session-store)
+  (check-type session session)
+  (session-backend-import-session (%session-store-backend store) session :overwrite t)
+  session)
+
+(defun %store-load-session (store session-id)
+  (check-type store backend-session-store)
+  (%validate-session-id session-id)
+  (let ((backend (%session-store-backend store)))
+    (unless (session-backend-exists-p backend session-id)
+      (error 'unknown-session :session-id session-id))
+    (let ((handle (open-session-handle backend session-id :mode :read :recover nil)))
+      (unwind-protect
+           (let* ((log (session-handle-log handle))
+                  (messages (session-log-model-messages log))
+                  (steps (agent-trace-steps (session-log-project-trace log))))
+             (make-session :id session-id
+                           :metadata (session-handle-metadata handle)
+                           :messages messages
+                           :steps steps))
+        (session-handle-close handle)))))
+
+(defmethod session-store-save ((store backend-session-store) session)
+  (check-type store backend-session-store)
+  (%store-import-session store session))
+
+(defmethod session-store-load ((store backend-session-store) session-id)
+  (check-type store backend-session-store)
+  (%store-load-session store session-id))
+
+(defmethod session-store-delete ((store backend-session-store) session-id)
+  (check-type store backend-session-store)
+  (%validate-session-id session-id)
+  (session-backend-delete (%session-store-backend store) session-id))
+
+(defmethod session-store-ids ((store backend-session-store))
+  (check-type store backend-session-store)
+  (session-backend-ids (%session-store-backend store)))
+
 ;;; In-memory store
 
-(defclass memory-session-store (session-store)
-  ((sessions :initform (make-hash-table :test #'equal)
-             :reader %memory-session-table)
-   (order :initform '()
-          :accessor %memory-session-order))
+(defclass memory-session-store (backend-session-store)
+  ((order :initform '()
+          :accessor %memory-session-store-order))
   (:documentation "In-memory session store preserving insertion order."))
 
 (defun make-memory-session-store (&key sessions)
   "Create a memory store and optionally save SESSIONS in order."
   (check-type sessions list)
-  (let ((store (make-instance 'memory-session-store)))
+  (let ((store (make-instance 'memory-session-store
+                              :backend (make-memory-session-backend))))
     (dolist (session sessions store)
       (session-store-save store session))))
 
@@ -73,182 +123,45 @@ Signal SESSION-STORE-MISSING when none is installed."
   (check-type store memory-session-store)
   (check-type session session)
   (let ((id (%validate-session-id (session-id session))))
-    (unless (nth-value 1 (gethash id (%memory-session-table store)))
-      (setf (%memory-session-order store)
-            (append (%memory-session-order store) (list id))))
-    (setf (gethash id (%memory-session-table store)) session)
-    session))
-
-(defmethod session-store-load ((store memory-session-store) session-id)
-  (check-type store memory-session-store)
-  (%validate-session-id session-id)
-  (multiple-value-bind (session present-p)
-      (gethash session-id (%memory-session-table store))
-    (if present-p
-        session
-        (error 'unknown-session :session-id session-id))))
+    (unless (member id (%memory-session-store-order store) :test #'string=)
+      (setf (%memory-session-store-order store)
+            (append (%memory-session-store-order store) (list id))))
+    (%store-import-session store session)))
 
 (defmethod session-store-delete ((store memory-session-store) session-id)
   (check-type store memory-session-store)
-  (%validate-session-id session-id)
-  (when (nth-value 1 (gethash session-id (%memory-session-table store)))
-    (remhash session-id (%memory-session-table store))
-    (setf (%memory-session-order store)
-          (remove session-id (%memory-session-order store) :test #'string=))
-    t))
+  (let ((removed (session-backend-delete (%session-store-backend store) session-id)))
+    (when removed
+      (setf (%memory-session-store-order store)
+            (remove session-id (%memory-session-store-order store)
+                    :test #'string=)))
+    removed))
 
 (defmethod session-store-ids ((store memory-session-store))
   (check-type store memory-session-store)
-  (copy-list (%memory-session-order store)))
+  (copy-list (%memory-session-store-order store)))
 
-;;; File store
+;;; File store compatibility facade
 
-(defun %canonical-store-directory (directory)
-  (unless (or (stringp directory) (pathnamep directory))
-    (error 'invalid-session-store
-           :reason (format nil "Session store directory must be a string or pathname, got ~S."
-                           directory)))
-  (handler-case
-      (let ((path (uiop:ensure-directory-pathname directory)))
-        (unless (eq :absolute (first (pathname-directory path)))
-          (error 'invalid-session-store
-                 :reason (format nil "Session store directory ~S must be absolute." directory)))
-        (let ((existing (probe-file path)))
-          (cond
-            ((and existing (pathname-name existing))
-             (error 'invalid-session-store
-                    :reason (format nil "Session store path ~S exists and is not a directory."
-                                    directory)))
-            (existing
-             (uiop:ensure-directory-pathname (truename existing)))
-            (t
-             path))))
-    (invalid-session-store (condition)
-      (error condition))
-    (error (condition)
-      (error 'invalid-session-store
-             :reason (format nil "Invalid session store directory ~S: ~A" directory condition)))))
+(defclass file-session-store (backend-session-store)
+  ()
+  (:documentation "File-backed session store compatibility facade.
 
-(defclass file-session-store (session-store)
-  ((directory :initarg :directory
-              :reader file-session-store-directory))
-  (:documentation "File-backed session store using one readably printed S-expression per session."))
+New saves use the durable M9 generation/journal format; existing legacy
+`<id>.sexp` snapshot files remain readable through FILE-SESSION-BACKEND and are
+replaced with generation storage on save."))
 
-(defmethod initialize-instance :after ((store file-session-store) &key)
-  (setf (slot-value store 'directory)
-        (%canonical-store-directory (file-session-store-directory store))))
+(defgeneric file-session-store-directory (store)
+  (:documentation "Return the absolute directory backing file session STORE."))
 
 (defun make-file-session-store (&key directory)
   "Create a file session store rooted at the absolute DIRECTORY pathname."
-  (make-instance 'file-session-store :directory directory))
+  (make-instance 'file-session-store
+                 :backend (make-file-session-backend :directory directory)))
 
-(defun %session-file-pathname (store session-id)
-  (merge-pathnames (format nil "~A.sexp" session-id)
-                   (file-session-store-directory store)))
-
-(defun %call-store-io (description thunk)
-  (handler-case
-      (funcall thunk)
-    (session-error (condition)
-      (error condition))
-    (error (condition)
-      (error 'session-persistence-error
-             :reason (format nil "~A: ~A" description condition)))))
-
-(defun %read-session-sexp (pathname)
-  (%call-store-io
-   (format nil "Could not read session file ~A" pathname)
-   (lambda ()
-     (with-open-file (stream pathname :direction :input :external-format :utf-8)
-       (handler-case
-           (let ((*read-eval* nil)
-                 (*package* (find-package '#:ailh-session))
-                 (*readtable* (copy-readtable nil))
-                 (eof (gensym "EOF")))
-             (let ((form (read stream nil eof)))
-               (when (eq form eof)
-                 (%invalid-data "Session file is empty."))
-               (let ((trailing (read stream nil eof)))
-                 (unless (eq trailing eof)
-                   (%invalid-data "Session file contains trailing data.")))
-               form))
-         (invalid-session-data (condition)
-           (error condition))
-         (error (condition)
-           (%invalid-data
-            (format nil "Could not parse session file ~A: ~A" pathname condition))))))))
-
-(defmethod session-store-save ((store file-session-store) session)
+(defmethod file-session-store-directory ((store file-session-store))
   (check-type store file-session-store)
-  (check-type session session)
-  (let* ((id (%validate-session-id (session-id session)))
-         (directory (file-session-store-directory store))
-         (final (%session-file-pathname store id))
-         (temporary (merge-pathnames (format nil ".~A.sexp.tmp" id) directory)))
-    (%call-store-io
-     (format nil "Could not save session ~S" id)
-     (lambda ()
-       (ensure-directories-exist directory)
-       (unwind-protect
-            (progn
-              (with-open-file (stream temporary
-                                      :direction :output
-                                      :if-exists :supersede
-                                      :if-does-not-exist :create
-                                      :external-format :utf-8)
-                (let ((*print-readably* t)
-                      (*print-pretty* nil))
-                  (prin1 (%encode-session-data session) stream)
-                  (terpri stream)))
-              (uiop:rename-file-overwriting-target temporary final)
-              session)
-         (when (probe-file temporary)
-           (ailh-kernel:with-cleanup-errors-ignored
-       (delete-file temporary))))))))
-
-(defmethod session-store-load ((store file-session-store) session-id)
-  (check-type store file-session-store)
-  (let* ((id (%validate-session-id session-id))
-         (file (%session-file-pathname store id)))
-    (unless (%call-store-io
-             (format nil "Could not inspect session ~S" id)
-             (lambda () (probe-file file)))
-      (error 'unknown-session :session-id id))
-    (let ((session (%decode-session-data (%read-session-sexp file))))
-      (unless (string= (session-id session) id)
-        (%invalid-data
-         (format nil "Session file for ~S contains session id ~S."
-                 id (session-id session))))
-      session)))
-
-(defmethod session-store-delete ((store file-session-store) session-id)
-  (check-type store file-session-store)
-  (let* ((id (%validate-session-id session-id))
-         (file (%session-file-pathname store id)))
-    (%call-store-io
-     (format nil "Could not delete session ~S" id)
-     (lambda ()
-       (if (probe-file file)
-           (progn
-             (delete-file file)
-             t)
-           nil)))))
-
-(defmethod session-store-ids ((store file-session-store))
-  (check-type store file-session-store)
-  (%call-store-io
-   "Could not list sessions"
-   (lambda ()
-     (let* ((directory (file-session-store-directory store))
-            (probe (probe-file directory)))
-       (if (and probe (null (pathname-name probe)))
-           (let ((ids
-                   (loop for path in (directory (merge-pathnames "*.sexp" directory))
-                         for name = (pathname-name path)
-                         when (and (stringp name) (%valid-session-id-p name))
-                           collect name)))
-             (sort ids #'string<))
-           nil)))))
+  (file-session-backend-directory (%session-store-backend store)))
 
 ;;; Context and agent integration
 

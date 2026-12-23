@@ -28,7 +28,7 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
 | `ailh-agent` | `src/agent/` | agent runtime, shared runtime protocol (`protocol/`), hooks, event loop, owner-domain event codecs (`codec/`), context governance |
 | `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, recovery, and adapters |
-| `ailh-session` | `src/session/` | sessions, attachments, session persistence adapter bridge and codec registrations |
+| `ailh-session` | `src/session/` | sessions, attachments, backend-backed compatibility stores, session persistence adapter bridge and codec registrations |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
 | `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, workflows, subagents |
 | `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
@@ -68,7 +68,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Keep definitions/guarded pipeline; move `execution-adapters/` to execution in R3 |
 | L2 Capability domain | `builtins` | `src/control/builtins/` (`ailh-builtins`) | Extract to `src/builtins/` in R3; register through tool/runtime registries |
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
-| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay and the persistence adapter bridge; remove attachments in R2 |
+| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, backend-backed compatibility stores, and the shared persistence adapter bridge; remove attachments in R2 |
 | L2 Capability domain | `content` | `src/session/attachments/` (`ailh-attachments`) | Extract shared artifact/attachment contracts in R2 |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
@@ -270,9 +270,10 @@ M5 added session persistence and replay in `ailh-session`:
 
 - immutable `session` snapshots of conversation messages and model/tool trace
   steps with validated safe ids and metadata;
-- pluggable `session-store` generic operations with context resolution,
-  an insertion-ordered memory store, and an S-expression file store with atomic
-  replacement;
+- pluggable `session-store` generic operations with context resolution and
+  memory/file stores implemented as compatibility facades over the durable
+  memory/file session backends (R2-03), preserving insertion order, snapshot
+  semantics, and legacy snapshot file reading;
 - safe serialization/deserialization of messages, tool calls, completion
   requests/responses, token usage, tool definitions/parameters, trace steps,
   and error condition metadata (`*read-eval*` disabled, strict validation);
@@ -348,11 +349,12 @@ replay:
   `:write` modes, per-session single-writer ownership in the backend, bounded
   write-behind batching, checkpoint callbacks, metadata, bounded event reads,
   materialization, fork/lineage, import, and backend query/delete operations;
-- `memory-session-backend` and `file-session-backend`: the file backend
-  stores immutable `genN.sexp` generations and an append-only checksummed
-  `journal.sexp` per `<session-id>/` directory, truncates torn tails when
-  opened for write, atomically materializes new generations with fsync, and
-  imports legacy M5 `<id>.sexp` snapshot files;
+- `memory-session-backend` and `file-session-backend`: the single memory/file
+  storage layer after R2-03. The file backend stores immutable `genN.sexp`
+  generations and an append-only checksummed `journal.sexp` per
+  `<session-id>/` directory, truncates torn tails when opened for write,
+  atomically materializes new generations with fsync, and imports legacy M5
+  `<id>.sexp` snapshot files;
 - versioned storage format 2 (`+session-storage-format-version+`), canonical
   FNV-1a checksums, `session-generation` encode/decode, adjacent v1 snapshot
   to v2 event-log migration (`migrate-session-data`,
@@ -1155,23 +1157,27 @@ Load order inside `ailh-session` is serial:
 4. `checksum.lisp` — canonical S-expression printing and checksum helpers.
 5. `serialization.lisp` — legacy snapshot S-expression encoding/decoding over
    shared `ailh-agent-codec` payload codecs.
-6. `event-serialization.lisp` — public session error boundary over
+6. `store-util.lisp` — shared canonical store-directory validation, I/O error
+   wrapping, and safe session S-expression file reading.
+7. `event-serialization.lisp` — public session error boundary over
    `ailh-agent-codec` event/log forms, preserving `invalid-session-data`
    semantics and the existing wire format.
-7. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
-8. `store.lisp` — store generics, memory/file stores, context helpers.
+8. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
 9. `migration.lisp` — storage format versions, `session-generation`, migration.
-10. `persistence-codecs.lisp` — session snapshot codec registration
+10. `persistence.lisp` — backend seam, `session-handle`, fork/import helpers.
+11. `memory-backend.lisp` — in-memory durable backend.
+12. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
+13. `store.lisp` — session-store compatibility API, backend-backed memory/file
+    stores, and context helpers.
+14. `persistence-codecs.lisp` — session snapshot codec registration
     (`register-session-persistence-codecs`) in `ailh-persistence`.
-11. `persistence.lisp` — backend seam, `session-handle`, fork/import helpers.
-12. `persistence-bridge.lisp` — session/event specializations of the pure
-    `ailh-persistence` adapter protocol generics.
-13. `projections.lisp` — registered projection handlers/runners for tool usage,
+15. `persistence-bridge.lisp` — shared persistence adapter contract
+    specializations for session stores and event backends.
+16. `projections.lisp` — registered projection handlers/runners for tool usage,
     token usage, and compaction state.
-14. `query.lisp` — event search and backend metadata/id queries.
-15. `memory-backend.lisp` — in-memory durable backend.
-16. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
-17. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
+17. `query.lisp` — event search and backend metadata/id queries.
+18. `export.lisp` — session export/import and markdown/structured data helpers.
+19. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
 
 Load order inside `ailh-persistence` is serial:
 
@@ -2772,13 +2778,16 @@ runtime and does not alter the agent loop or provider protocol.
   `session-store-contains-p`. Stores are resolved from `context` under
   `+session-store-context-key+` via `install-session-store` and
   `context-session-store`; missing stores signal `session-store-missing`.
-- `memory-session-store` stores snapshots by id in insertion order and
-  supports seeding via `make-memory-session-store :sessions`.
-- `file-session-store` stores one `<id>.sexp` file per session in an absolute
-  directory. Save validates ids, writes a temporary file, and atomically
-  replaces the target; listing returns sorted ids. File I/O failures are
-  wrapped in `session-persistence-error`, missing sessions signal
-  `unknown-session`, and malformed content signals `invalid-session-data`.
+- `memory-session-store` is a thin compatibility facade over
+  `memory-session-backend`; it preserves insertion-order ids and seeding via
+  `make-memory-session-store :sessions` while storing snapshots as event logs.
+- `file-session-store` is a thin compatibility facade over
+  `file-session-backend` rooted at an absolute directory. New saves write the
+  M9 `<id>/genN.sexp` plus `journal.sexp` format; legacy `<id>.sexp` version-1
+  snapshot files remain readable and are replaced by generation storage on
+  save. Listing returns sorted ids, file I/O failures are wrapped in
+  `session-persistence-error`, missing sessions signal `unknown-session`, and
+  malformed content signals `invalid-session-data`.
 - The S-expression format includes an explicit version marker and encodes
   messages, tool calls, completion requests/responses, token usage, tool
   definitions/parameters, trace steps, and error condition type/message
@@ -2791,8 +2800,10 @@ runtime and does not alter the agent loop or provider protocol.
 - M8 adds `encode-session-event`/`decode-session-event` and
   `encode-session-log`/`decode-session-log` for the agent event model and
   complete logs (including frozen state), using the same safe S-expression
-  discipline. Session snapshots remain version 1 message/step snapshots;
-  M9 adds version 2 durable event sessions while preserving snapshot stores.
+  discipline. Session snapshots remain version 1 message/step S-expression
+  codecs for legacy files and codec registration; M9 adds version 2 durable
+  event sessions, and R2-03 makes the M5 memory/file store API a compatibility
+  facade over those backends.
 
 ### Replay and inspection
 
@@ -2839,12 +2850,16 @@ runtime and does not alter the agent loop or provider protocol.
 
 - `memory-session-backend` keeps per-session event generations and metadata
   in memory and supports snapshot import; it is useful for tests and embedded
-  runs without filesystem state.
+  runs without filesystem state and is the single in-memory storage layer
+  behind `memory-session-store` after R2-03.
 - `file-session-backend` stores each session in `<directory>/<session-id>/`:
   immutable `genN.sexp` files hold checked generation snapshots, and
   `journal.sexp` appends checksummed event records after the base generation.
   Materialization writes a temporary file and renames it atomically, syncs
-  file/directory state on SBCL, and never rewrites prior generation files.
+  file/directory state on SBCL, and never rewrites prior generation files. It
+  is the single file storage layer behind `file-session-store` after R2-03;
+  memory and file stores are adapters over the same backend contract and
+  expose the shared persistence session adapter protocol.
 - Journal loading validates checksums and ignores an invalid/torn tail when
   reading. Opening a corrupt session for write truncates the torn tail and
   rewrites valid journal records so subsequent appends continue from a clean
@@ -2852,8 +2867,10 @@ runtime and does not alter the agent loop or provider protocol.
   and turns rather than re-executing side effects.
 - Legacy M5 file stores (`<id>.sexp` snapshots) are detected and migrated on
   first write into a `<id>/gen1.sexp` plus journal, while preserving the legacy
-  file for compatibility. `session-backend-import-session` imports snapshot
-  sessions into a backend with duplicate/overwrite semantics.
+  file for backend compatibility. Saving through `file-session-store` replaces
+  the legacy snapshot with generation storage. `session-backend-import-session`
+  imports snapshot sessions into a backend with duplicate/overwrite semantics;
+  `migrate-session-data` provides the adjacent v1-to-v2 migration.
 
 ### Versioned generations and migrations (M9)
 
@@ -3646,15 +3663,23 @@ without persistence importing any domain implementation.
 
 ### Persistence adapter protocol (`src/persistence/protocol.lisp`)
 
-- `persistence-session-backend-p`, `persistence-session-backend-ids`,
+- `persistence-session-adapter-p`, `persistence-session-adapter-kind`,
+  `persistence-session-adapter-ids`, `persistence-session-adapter-exists-p`,
+  and `persistence-session-adapter-delete` define the shared session adapter
+  contract. `persistence-session-snapshot-p`/`-save`/`-load` add the whole
+  snapshot-store capability, and
+  `persistence-session-backend-p`, `persistence-session-backend-ids`,
   `persistence-session-backend-exists-p`, `persistence-session-read-events`,
-  `persistence-session-append-extension-event`, `persistence-session-recover-backend`,
-  and `persistence-session-event-record` define the domain-neutral seam for
-  session/log persistence adapters.
+  `persistence-session-append-extension-event`,
+  `persistence-session-recover-backend`, and
+  `persistence-session-event-record` add the event-backend capability (default
+  backend ids/exists delegate to the adapter contract).
 - `session-event-store` and recovery scanning use only these protocol generics;
-  the `ailh-session` bridge specializes them for concrete session backends,
-  handles, extension events, and agent session events. Pure persistence tests
-  and adapters do not import agent or session classes.
+  the `ailh-session` bridge specializes the shared adapter contract for both
+  `session-store` snapshot stores and `session-backend` event backends, while
+  snapshot store save/load methods delegate to `session-store-save/load`.
+  Memory and file stores/backends are exercised by one contract test helper;
+  pure persistence tests and adapters import no agent or session classes.
 
 ### Domain-owned codec and snapshot registration (`src/persistence/codecs.lisp`)
 
@@ -5483,11 +5508,14 @@ size bounds.
   files still rely on readable Lisp values for metadata/arguments and have
   in-process writer ownership only: there is no cross-process file lock,
   compression, or SQLite/FTS index.
-- File session stores serialize supported model/tool/extension events and
-  preserve replayed condition type name/report text/provider metadata rather
-  than original condition objects. Replay reconstructs session/projection state
-  without re-executing model calls or tool handlers; uncertain external side
-  effects are recorded/reconciled rather than blindly replayed (M33).
+- Session file storage uses the M9 generation/journal format and serializes
+  supported model/tool/extension events while preserving replayed condition
+  type name/report text/provider metadata rather than original condition
+  objects. Legacy M5 `<id>.sexp` snapshots remain readable and migrate through
+  `migrate-session-data` or on save/write open. Replay reconstructs
+  session/projection state without re-executing model calls or tool handlers;
+  uncertain external side effects are recorded/reconciled rather than blindly
+  replayed (M33).
 - Skills remain local property-list `skill.sexp` descriptors with inline or
   bare-filename instruction text; M15 adds layered discovery/catalog/lazy
   loading but no markdown front-matter parser, typed skill parameter schema, or

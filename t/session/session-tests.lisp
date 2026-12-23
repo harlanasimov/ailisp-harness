@@ -175,7 +175,8 @@
       (is (not (session-store-contains-p store "agent-run")))
       (is (eq original (session-store-save store original)))
       (is (session-store-contains-p store "agent-run"))
-      (is (probe-file (merge-pathnames "agent-run.sexp" directory)))
+      (is (probe-file (merge-pathnames "agent-run/gen1.sexp" directory)))
+      (is (probe-file (merge-pathnames "agent-run/journal.sexp" directory)))
       (is (equal '("agent-run") (session-store-ids store)))
       (let ((loaded (session-store-load store "agent-run")))
         (is (not (eq original loaded)))
@@ -299,10 +300,15 @@
       (signals invalid-session-data (session-store-load store "trailing"))
       (signals invalid-session-data (session-store-load store "version"))
       (signals invalid-session-data (session-store-load store "unsafe"))
-      (let ((source (merge-pathnames "agent-run.sexp" directory))
-            (target (merge-pathnames "mismatch.sexp" directory)))
-        (session-store-save store (make-session :id "agent-run"))
-        (uiop:copy-file source target)
+      (let ((target (merge-pathnames "mismatch.sexp" directory)))
+        (with-open-file (stream target
+                                :direction :output
+                                :if-exists :supersede
+                                :if-does-not-exist :create
+                                :external-format :utf-8)
+          (let ((*print-readably* t))
+            (prin1 (encode-session-snapshot (make-session :id "agent-run")) stream)
+            (terpri stream)))
         (signals invalid-session-data (session-store-load store "mismatch"))))
     (signals invalid-session-store
       (make-file-session-store :directory "relative/session-store/"))

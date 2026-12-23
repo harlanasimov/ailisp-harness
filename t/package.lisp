@@ -477,7 +477,12 @@
                 #:register-persistence-event-codec #:register-persistence-snapshot-codec #:find-persistence-codec
                 #:find-persistence-event-codec #:find-persistence-snapshot-codec #:list-persistence-codecs #:persistence-codec-count
                 #:encode-registered-persistence-value #:decode-registered-persistence-value #:persistent-event-data #:persistent-event-from-data
-                #:encode-persistent-event-payload #:decode-persistent-event-payload #:encode-definition-snapshot-content
+                #:persistence-session-adapter-p #:persistence-session-adapter-kind #:persistence-session-adapter-ids
+                #:persistence-session-adapter-exists-p #:persistence-session-adapter-delete #:persistence-session-snapshot-p
+                #:persistence-session-snapshot-save #:persistence-session-snapshot-load #:persistence-session-backend-p
+                #:persistence-session-backend-ids #:persistence-session-backend-exists-p
+                #:persistence-session-read-events #:persistence-session-append-extension-event #:persistence-session-recover-backend
+                #:persistence-session-event-record #:encode-persistent-event-payload #:decode-persistent-event-payload #:encode-definition-snapshot-content
                 #:decode-definition-snapshot-content #:create-definition-snapshot-for-value)
   (:import-from #:ailh-platform
                 #:platform-timeout #:platform-unavailable #:invalid-platform-argument #:platform #:clock #:make-fake-platform

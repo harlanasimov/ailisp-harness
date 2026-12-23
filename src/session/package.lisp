@@ -6,9 +6,15 @@
                 #:context-get
                 #:context-set)
   (:import-from #:ailh-persistence
+                #:persistence-session-adapter-p
+                #:persistence-session-adapter-kind
+                #:persistence-session-adapter-ids
+                #:persistence-session-adapter-exists-p
+                #:persistence-session-adapter-delete
+                #:persistence-session-snapshot-p
+                #:persistence-session-snapshot-save
+                #:persistence-session-snapshot-load
                 #:persistence-session-backend-p
-                #:persistence-session-backend-ids
-                #:persistence-session-backend-exists-p
                 #:persistence-session-read-events
                 #:persistence-session-append-extension-event
                 #:persistence-session-recover-backend

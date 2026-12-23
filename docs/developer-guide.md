@@ -282,7 +282,7 @@ demonstrate the complete path end-to-end offline.
 | Agent runtime protocol, run state/transitions, context hooks, event query, tool dispatch, lifecycle observations | `src/agent/protocol/` (`ailh-agent-protocol`) |
 | Agent loop, events, event codecs, pure context primitives, context bridge, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) |
 | Persistence protocols, stores, recovery, leases, adapters, codec registry | `src/persistence/` (`ailh-persistence`) |
-| Sessions, attachments, session persistence bridge | `src/session/` (`ailh-session`) |
+| Sessions, attachments, backend-backed compatibility stores, session persistence bridge | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
 | Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |

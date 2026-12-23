@@ -24,10 +24,12 @@ After R1-02 added the owner-domain `ailh-agent-codec` package, R1-03 added
 the `ailh-agent-protocol` package, R1-04 added the shared
 `ailh-definition-registry` package, R1-05 added the agent-side
 `ailh-context-bridge` package, R2-01 extracted persistence into the pure
-`ailh-persistence` system with a session-side adapter bridge, and R2-02 added
+`ailh-persistence` system with a session-side adapter bridge, R2-02 added
 domain-owned persistence codec/snapshot registration (including the
-orchestration -> persistence registration edge), the current production graph
-has 34 packages, 177 edges, and no cycles.
+orchestration -> persistence registration edge), and R2-03 consolidated the
+session snapshot stores onto the durable session backends and shared
+persistence adapter contract, the current production graph has 34 packages,
+177 edges, and no cycles.
 
 ```text
 Package dependency graph: 34 packages, 177 edges
