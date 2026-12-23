@@ -7,11 +7,13 @@
 ;      "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
 ;   # or: mkdir -p "$HOME/.ailisp-harness" && cp examples/profiles/profile.sexp.example "$HOME/.ailisp-harness/profile.sexp"
 ;
-; Replace every /path/to/... placeholder, including a real workspace path and
-; a literal session directory (for example the expanded
-; "$XDG_STATE_HOME/ailisp-harness/sessions/" path). `run`/`chat` also need a
-; provider: uncomment one of the provider examples below (or add your own) and
-; export its credential environment variable before running.
+; Replace every /path/to/... placeholder, including a real workspace path.
+; Omitting or setting :session-directory to a path overrides the default state
+; "$XDG_STATE_HOME/ailisp-harness/sessions/" (or legacy
+; "$HOME/.ailisp-harness/sessions/"); set :session-directory nil for memory-only
+; sessions. `run`/`chat` also need a provider: uncomment one of the provider
+; examples below (or add your own) and export its credential environment
+; variable before running.
 ;
 ; Opt in to default profile discovery when --profile is omitted:
 ;   ./scripts/ailisp-harness --discover-profile run "Hello"

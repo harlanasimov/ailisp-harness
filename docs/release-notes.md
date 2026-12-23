@@ -1,5 +1,29 @@
 # Release Notes
 
+## Unreleased — State/cache user-directory defaults (ADR-0149)
+
+### Changed
+
+- Runtime defaults now use the resolved user state/cache directories:
+  profile/CLI sessions use state `sessions/`, subagent sessions use state
+  `subagent-sessions/`, the attachment store uses state `attachments/`, and the
+  artifact/content store uses cache `artifacts/`. Missing user home directories
+  fall back to the existing memory storage.
+- Supplying explicit `nil` for `:session-directory`,
+  `:subagent-session-directory`, `:attachment-directory`, or
+  `:context :artifact-directory` selects memory-only storage for that
+  component; explicit paths still take precedence.
+- Test, acceptance, coverage, and benchmark scripts now isolate XDG
+  config/data/state directories and the application cache directory so default
+  persistence stays off the host user directories.
+- Updated README, configuration, user guide, architecture, developer guide,
+  examples, ADR-0149, and tests for the state/cache defaults.
+
+### Verification
+
+- Platform, management, runtime, and CLI tests cover XDG/legacy state/cache
+  defaults, explicit memory overrides, and file-backed store/session creation.
+
 ## Unreleased — XDG and legacy user-directory compatibility (ADR-0148)
 
 ### Added

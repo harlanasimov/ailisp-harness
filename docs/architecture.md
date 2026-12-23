@@ -1467,7 +1467,12 @@ valid absolute `XDG_*_HOME` value wins, otherwise an existing
 (ADR-0148). Runtime defaults use the config directories for user
 `skills/`/`workflows/` and the data directories for the `plugins/` store,
 scanning both existing XDG and legacy locations; explicit profile/CLI
-directories always take precedence. `ailh-management:default-profile-path`
+directories always take precedence. State/cache-backed runtime defaults use
+`user-state-directory` for `sessions/` (profile/CLI session backend),
+`attachments/` (attachment store), and `subagent-sessions/` (subagent
+sessions), and `user-cache-directory` for `artifacts/` (artifact/content
+store); supplying explicit `nil` selects memory-only storage (ADR-0149).
+`ailh-management:default-profile-path`
 returns the preferred profile path and `default-profile-paths` returns all
 candidates; `ailh-services` `resolve-service-profile` only loads them when no
 explicit profile is supplied and discovery is opted in via `--discover-profile`
@@ -4361,9 +4366,11 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   supporting `:id`, `:session-directory`, `:plugin-directory`,
   `:start-plugins`, `:providers`, `:provider-id`, `:model`, `:system-prompt`,
   `:max-turns`, and `:auth-token`. Profiles assemble context, kernel, control
-  plane, file or memory session backend, load plugin descriptors/catalog and
-  register providers through safe config (no raw secrets), and optionally start
-  plugins. They never modify user Emacs/SBCL configuration.
+  plane, file session backend in an explicit or profile `:session-directory`
+  (explicit nil selects memory) or the resolved state `sessions/` directory by
+  default, load plugin descriptors/catalog and register providers through safe
+  config (no raw secrets), and optionally start plugins. They never modify user
+  Emacs/SBCL configuration.
 - `run-cli` parses options/commands and returns documented exit codes (`0` ok,
   `1` runtime error, `2` usage, `3` not found, `4` profile/config error) without
   quitting the process; `cli-main` runs process args and exits.
@@ -4845,7 +4852,8 @@ runtime, and capability modules never import it.
   `4` profile errors.
 - `make-runtime` constructs the prompt section registry, workspace instruction
   loader, budget registry, compaction/spill policies, content store (file store
-  when `:artifact-directory` is configured), skill registry, tool
+  in the resolved cache artifacts directory by default; explicit `nil` for
+  `:artifact-directory` selects memory), skill registry, tool
   registry/executor with sandbox policy and approval policy, and starts MCP/LSP
   managers. Per-server manager errors are isolated and reported by
   `runtime-diagnostics`; `runtime-close` closes managers idempotently.
@@ -5069,10 +5077,11 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   Lisp output parsers.
 - **Subagents/jobs:** managed subagents use the runtime's tool registry/executor
   plus the parent agent's provider/model, enforce `:subagent-max-active`/
-  `:subagent-max-depth`, default to the memory session backend, and switch to a
-  file backend when `:subagent-session-directory` is set. Jobs are registered
-  as runtime templates (`runtime-register-job`) and ticked via `job_run_due`;
-  schedules remain in-memory and caller-driven.
+  `:subagent-max-depth`, and use the resolved state `subagent-sessions/`
+  directory for a file session backend by default (`:subagent-session-directory
+  nil` selects memory). Jobs are registered as runtime templates
+  (`runtime-register-job`) and ticked via `job_run_due`; schedules remain
+  in-memory and caller-driven.
 - **Control/CLI/TUI:** control host adds `:orchestration` to session
   projection/detail, `:orchestration` runtime report to snapshot, additive
   methods `:orchestration/get`, `:orchestration/skills/reload`,
@@ -5091,7 +5100,8 @@ retries/timeouts, timers/signals/approvals, compensation, and durable resume);
 orchestration tools are medium risk without per-call approval prompts and rely
 on underlying tool policies for risky actions; job schedules are
 memory-resident and ticked by the caller; plan mode/goals are advisory; subagent
-child sessions use the memory backend unless configured; team/role
+child sessions use the state `subagent-sessions/` directory by default (explicit
+`:subagent-session-directory nil` selects memory); team/role
 collaboration is represented by parent-child managed subagents, task DAG,
 in-process M35 message router/coordinator, parent-visible events, agent groups,
 and an in-process versioned blackboard rather than a distributed multi-agent
@@ -5233,10 +5243,12 @@ provider, CLI, and built-in tool pipeline:
   encode/decode, an FNV-1a 64-bit hex digest, media sniffing for PNG/JPEG/GIF/
   WebP only, and `attachment` metadata (`id`, `kind`, `media-type`, `name`,
   `size`, `digest`, `bytes`, safe `metadata`) with `attachment://id` locators
-  validated by the shared content contract. `attachment-store` is memory-backed
-  by default or file-backed with a directory (`.bytes`/`.meta` safe S-expression
-  files); loading is fail-closed, signaling `attachment-corrupt` on malformed or
-  missing metadata/bytes or digest mismatches. Default bounds are 8 attachments,
+  validated by the shared content contract. The low-level `attachment-store` is
+  memory-backed when given no directory and file-backed with a directory
+  (`.bytes`/`.meta` safe S-expression files); runtime defaults to the resolved
+  state `attachments/` directory (explicit `:attachment-directory nil` selects
+  memory). Loading is fail-closed, signaling `attachment-corrupt` on malformed
+  or missing metadata/bytes or digest mismatches. Default bounds are 8 attachments,
   2 MiB per image, 1 MiB per file, and 4 MiB total; bytes are deduplicated by
   digest-derived id and validated for kind/media/limits/count/total.
   `attachment-to-image-block`/`file-block` embed base64 `:data` unless
@@ -5904,7 +5916,8 @@ size bounds.
   descriptors cannot encode custom Lisp output parsers (M35 adds versioned DAG
   workflows with branching/parallel waves/approvals/timers/signals and durable
   resume); job schedules are in-memory/caller-ticked; goals and plan mode are
-  advisory; child subagent sessions are memory-backed by default; descriptor
+  advisory; child subagent sessions use the state `subagent-sessions/` directory
+  by default (explicit nil selects memory); descriptor
   workflow runs require explicit provider/model (tools/CLI inherit them from
   the active agent/profile); orchestration tool completions emit bounded
   `:orchestration.updated` snapshots rather than incremental deltas.

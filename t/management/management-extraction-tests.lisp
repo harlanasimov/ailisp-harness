@@ -220,3 +220,54 @@
            (effective (profile-composition-effective composition)))
       (is (string= "local" (getf effective :id)))
       (is (eq :headless (profile-composition-name composition))))))
+
+(test r503-default-session-backend-uses-user-state-directory
+  (session-with-temp-dir (directory)
+    (let* ((home (merge-pathnames "home/" directory))
+           (legacy (merge-pathnames ".ailisp-harness/" home))
+           (xdg-state (merge-pathnames "xdg-state/" directory))
+           (profile-without-directory (merge-pathnames "profile-default.sexp" directory))
+           (profile-memory (merge-pathnames "profile-memory.sexp" directory)))
+      (flet ((trim (pathname)
+               (string-right-trim "/" (namestring pathname))))
+        (m24-write-file profile-without-directory (format nil "(:id \"default-session\")~%"))
+        (m24-write-file profile-memory (format nil "(:id \"memory-session\" :session-directory nil)~%"))
+        (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                        :environment
+                        (list (cons "HOME" (namestring home))))))
+          (ailh-platform:with-runtime-adapter (adapter)
+            (let ((backend (ailh-services:resolve-service-session-backend nil)))
+              (is (typep backend 'ailh-session:file-session-backend))
+              (is (string= (trim (merge-pathnames
+                                  ".local/state/ailisp-harness/sessions/" home))
+                           (trim (file-session-backend-directory backend)))))
+            (let ((profile (ailh-services:load-headless-profile
+                            profile-without-directory)))
+              (is (typep (headless-profile-session-backend profile)
+                         'ailh-session:file-session-backend))
+              (is (string= (trim (merge-pathnames
+                                  ".local/state/ailisp-harness/sessions/" home))
+                           (trim (file-session-backend-directory
+                                  (headless-profile-session-backend profile))))))
+            (let ((profile (ailh-services:load-headless-profile profile-memory)))
+              (is (typep (headless-profile-session-backend profile)
+                         'ailh-session:memory-session-backend)))))
+        (ensure-directories-exist legacy)
+        (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                        :environment
+                        (list (cons "HOME" (namestring home))))))
+          (ailh-platform:with-runtime-adapter (adapter)
+            (let ((backend (ailh-services:resolve-service-session-backend nil)))
+              (is (typep backend 'ailh-session:file-session-backend))
+              (is (string= (trim (merge-pathnames "sessions/" legacy))
+                           (trim (file-session-backend-directory backend)))))))
+        (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                        :environment
+                        (list (cons "HOME" (namestring home))
+                              (cons "XDG_STATE_HOME" (namestring xdg-state))))))
+          (ailh-platform:with-runtime-adapter (adapter)
+            (let ((backend (ailh-services:resolve-service-session-backend nil)))
+              (is (typep backend 'ailh-session:file-session-backend))
+              (is (string= (trim (merge-pathnames
+                                  "ailisp-harness/sessions/" xdg-state))
+                           (trim (file-session-backend-directory backend)))))))))))

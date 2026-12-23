@@ -95,6 +95,24 @@
 (defun %runtime-get-or (plist key default)
   (if (config-plist-key-p plist key) (getf plist key) default))
 
+(defparameter +runtime-default-directory+
+  (gensym "RUNTIME-DEFAULT-DIRECTORY-"))
+
+(defun %runtime-default-user-subdirectory (base-function subdirectory)
+  (handler-case
+      (let ((base (funcall base-function "ailisp-harness")))
+        (and base (merge-pathnames subdirectory base)))
+    (error () nil)))
+
+(defun %runtime-directory-option (value base-function subdirectory base)
+  (cond
+    ((eq value +runtime-default-directory+)
+     (let ((default (%runtime-default-user-subdirectory base-function subdirectory)))
+       (when default
+         (%runtime-resolve-pathname default base :directory t))))
+    ((null value) nil)
+    (t (%runtime-resolve-pathname value base :directory t))))
+
 (defun %runtime-integer-option (value description &key minimum)
   (unless (and (integerp value)
                (or (null minimum) (>= value minimum)))
@@ -123,7 +141,7 @@
                                  (lsp-servers (%runtime-schema-default :runtime :lsp-servers))
                                  (bundles (%runtime-schema-default :runtime :bundles))
                                  (disabled-bundles (%runtime-schema-default :runtime :disabled-bundles))
-                                 attachment-directory
+                                 (attachment-directory +runtime-default-directory+)
                                  (attachment-max-files (%runtime-schema-default :attachment :attachment-max-files))
                                  (attachment-max-image-bytes (%runtime-schema-default :attachment :attachment-max-image-bytes))
                                  (attachment-max-file-bytes (%runtime-schema-default :attachment :attachment-max-file-bytes))
@@ -132,7 +150,7 @@
                                  (workflow-directories (%runtime-schema-default :runtime :workflow-directories))
                                  (subagent-max-active (%runtime-schema-default :runtime :subagent-max-active))
                                  (subagent-max-depth (%runtime-schema-default :runtime :subagent-max-depth))
-                                 subagent-session-directory
+                                 (subagent-session-directory +runtime-default-directory+)
                                  (enabled-tools nil)
                                  (disabled-tools nil)
                                  web
@@ -151,7 +169,7 @@
                                  (spill-max-inline-bytes (%runtime-schema-default :runtime-context :spill-max-inline-bytes))
                                  (spill-preview-bytes (%runtime-schema-default :runtime-context :spill-preview-bytes))
                                  (spill-enabled-p (%runtime-schema-default :runtime-context :spill-enabled))
-                                 artifact-directory
+                                 (artifact-directory +runtime-default-directory+)
                                  (base-directory (uiop:getcwd)))
   "Create and validate a RUNTIME-CONFIGURATION."
   (unless (and (stringp id) (plusp (length id)))
@@ -194,8 +212,10 @@
          (normalized-disabled-bundles
            (%runtime-normalize-bundle-list disabled-bundles ":DISABLED-BUNDLES"))
          (attachment-directory
-           (when attachment-directory
-             (%runtime-resolve-pathname attachment-directory base :directory t)))
+           (%runtime-directory-option attachment-directory
+                                      #'user-state-directory
+                                      "attachments/"
+                                      base))
          (attachment-max-files
            (%runtime-integer-option attachment-max-files
                                     "Attachment max files" :minimum 1))
@@ -219,8 +239,10 @@
            (%runtime-integer-option subagent-max-depth
                                     ":SUBAGENT-MAX-DEPTH" :minimum 0))
          (subagent-session-directory
-           (when subagent-session-directory
-             (%runtime-resolve-pathname subagent-session-directory base :directory t)))
+           (%runtime-directory-option subagent-session-directory
+                                      #'user-state-directory
+                                      "subagent-sessions/"
+                                      base))
          (enabled (%runtime-normalize-tool-names enabled-tools ":ENABLED-TOOLS"))
          (disabled (%runtime-normalize-tool-names disabled-tools ":DISABLED-TOOLS"))
          (web-config (%runtime-normalize-web-config web))
@@ -249,8 +271,10 @@
                                spill-preview-bytes "Spill preview bytes" :minimum 0))
          (spill-enabled-p (%runtime-boolean spill-enabled-p ":SPILL-ENABLED"))
          (artifact-directory
-           (when artifact-directory
-             (%runtime-resolve-pathname artifact-directory base :directory t))))
+           (%runtime-directory-option artifact-directory
+                                      #'user-cache-directory
+                                      "artifacts/"
+                                      base)))
     (unless (%runtime-directory-inside-p directory root)
       (%runtime-invalid "Workspace directory ~A must be inside workspace root ~A."
                         (namestring directory) (namestring root)))
@@ -391,8 +415,6 @@
                 :workflow-directories (%runtime-value plist :workflow-directories '())
                 :subagent-max-active (%runtime-value plist :subagent-max-active 4)
                 :subagent-max-depth (%runtime-value plist :subagent-max-depth 2)
-                :subagent-session-directory
-                (%runtime-value plist :subagent-session-directory nil)
                 :enabled-tools (%runtime-value plist :enabled-tools nil)
                 :disabled-tools (%runtime-value plist :disabled-tools nil)
                 :web (%runtime-value plist :web nil)
@@ -405,7 +427,8 @@
         (setf args (append args (list :disabled-bundles (getf plist :disabled-bundles)))))
       (dolist (key '(:attachment-directory :attachment-max-files
                      :attachment-max-image-bytes :attachment-max-file-bytes
-                     :attachment-max-total-bytes))
+                     :attachment-max-total-bytes
+                     :subagent-session-directory))
         (when (config-plist-key-p plist key)
           (setf args (append args (list key (getf plist key))))))
         (apply #'make-runtime-config (append args context-args)))))

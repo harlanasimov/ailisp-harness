@@ -19,7 +19,8 @@
                 #:platform-sleep
                 #:platform-universal-time
                 #:call-with-interrupt-handler
-                #:environment-variable)
+                #:environment-variable
+                #:user-state-directory)
   (:import-from #:ailh-llm
                 #:make-completion-request
                 #:context-provider-registry

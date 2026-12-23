@@ -6,11 +6,17 @@
   (and value (intern (string-upcase value) :keyword)))
 
 (defun resolve-service-session-backend (session-directory)
-  "Resolve the session backend for a CLI/service SESSION-DIRECTORY."
-  (if session-directory
-      (make-file-session-backend
-       :directory (%resolve-profile-directory session-directory (uiop:getcwd)))
-      (make-memory-session-backend)))
+  "Resolve the session backend for a CLI/service SESSION-DIRECTORY.
+
+Uses SESSION-DIRECTORY when supplied, otherwise the user state sessions
+directory, and falls back to the memory backend when no directory is available."
+  (let ((directory (or session-directory (%default-session-directory))))
+    (if directory
+        (make-file-session-backend
+         :directory (if session-directory
+                        (%resolve-profile-directory session-directory (uiop:getcwd))
+                        directory))
+        (make-memory-session-backend))))
 
 (defun %runtime-overrides-present-p (options)
   (or (getf options :permission-mode)
@@ -95,10 +101,11 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
              (cond
                (supplied-profile supplied-profile)
                ((or profile-path patches composition)
-                (load-headless-profile profile-path
-                                       :session-directory session-dir
-                                       :patches patches
-                                       :composition composition))
+                (apply #'load-headless-profile profile-path
+                       :patches patches
+                       :composition composition
+                       (when (getf options :session-dir)
+                         (list :session-directory session-dir))))
                (t
                 (make-headless-profile :id "cli"
                                        :session-backend

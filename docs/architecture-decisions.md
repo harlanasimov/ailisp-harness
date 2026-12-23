@@ -7132,3 +7132,53 @@ reintroducing direct `user-homedir-pathname` use in capability modules.
   package edges are unchanged. Metrics become 37 packages, 209 edges, 0 cycles,
   5380 export entries, 401 production source files, and 104221 production
   lines.
+
+## ADR-0149: Use state/cache user directories for runtime storage defaults
+
+**Status:** Accepted (user-directory defaults)
+
+**Context:** ADR-0148 added `user-state-directory` and `user-cache-directory`
+resolution for XDG and legacy `$HOME/.ailisp-harness/` locations, but runtime
+defaults still treated omitted session, subagent-session, attachment, and
+artifact directories as memory-only (`NIL`). Users had to configure each
+directory explicitly even though the platform already knew the appropriate
+state/cache locations, and the legacy tree already contains `sessions/` and
+similar directories.
+
+**Decision:**
+
+- Wire the resolved user directories into runtime defaults:
+  - profile/CLI session backend and profile loading use state `sessions/`;
+  - `:subagent-session-directory` defaults to state `subagent-sessions/`;
+  - `:attachment-directory` defaults to state `attachments/`;
+  - `:context :artifact-directory` defaults to cache `artifacts/`.
+- Keep explicit paths highest priority and preserve a memory-only override:
+  explicit `nil` for `:session-directory`, `:subagent-session-directory`,
+  `:attachment-directory`, or `:context :artifact-directory` selects the
+  existing memory backends/stores. If no user state/cache directory can be
+  resolved, runtime defaults fall back to memory instead of failing.
+- Update `make-runtime-config` with an omitted-vs-explicit-`nil` sentinel so
+  programmatic callers can distinguish the default directory from an explicit
+  memory choice; `runtime-config-from-profile-plist` forwards only supplied
+  profile keys (including explicit `nil`).
+- Update `load-headless-profile`/`resolve-service-session-backend` to resolve
+  omitted session directories through the state sessions directory while
+  preserving explicit profile/CLI paths and explicit profile `nil` memory
+  selection.
+- Isolate XDG config/data/state directories and the application cache directory
+  in test, coverage, acceptance, and benchmark scripts so default persistence
+  never touches host user directories during validation.
+- Extend runtime, management, and CLI tests for XDG/legacy state/cache
+  defaults, file-backed store/session creation, and explicit memory overrides;
+  update README, configuration, user guide, architecture, developer guide,
+  examples, release notes, and changelog.
+
+**Consequences:**
+
+- Sessions, subagent sessions, attachments, and artifacts are durable by
+  default under the resolved user state/cache directories, while explicit
+  configuration remains authoritative and `nil` still selects memory-only
+  behavior. Fresh environments without a home directory continue to use memory.
+- No package edges or export counts change. Metrics become 37 packages, 209
+  edges, 0 cycles, 5380 export entries, 401 production source files, and 104277
+  production lines.

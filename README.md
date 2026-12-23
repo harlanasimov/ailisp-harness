@@ -153,17 +153,22 @@ profile paths always take precedence. Default paths resolve in this order:
 | --- | --- | --- | --- |
 | Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/`, `ailisp-harness/workflows/`, and `ailisp-harness/profile.sexp` |
 | Data | `XDG_DATA_HOME` | `~/.local/share` | `ailisp-harness/plugins/` default plugin store |
-| State | `XDG_STATE_HOME` | `~/.local/state` | Recommended location for configured session/state directories (no automatic file session store is created) |
-| Cache | `XDG_CACHE_HOME` | `~/.cache` | Reserved for persistent caches (no automatic cache files are created today) |
+| State | `XDG_STATE_HOME` | `~/.local/state` | `ailisp-harness/sessions/` (default session store), `ailisp-harness/attachments/` (default attachment store), and `ailisp-harness/subagent-sessions/` (default subagent sessions) |
+| Cache | `XDG_CACHE_HOME` | `~/.cache` | `ailisp-harness/artifacts/` (default artifact/content store directory) |
 | Runtime | `XDG_RUNTIME_DIR` | none (unset) | Available through `ailh-platform:xdg-runtime-directory`; no default fallback |
 
 Empty or relative `XDG_*` values are ignored. The legacy default directory
-`$HOME/.ailisp-harness/` provides `skills/`, `workflows/`, `plugins/`, and
-`profile.sexp`; discovery also scans an existing XDG location and legacy
-location together (preferred location first). Explicit `:headless` profile
-paths (`:session-directory`, `:plugin-directory`, `:skill-directories`,
-`:workflow-directories`, etc.) and explicit `--profile FILE` always take
-precedence.
+`$HOME/.ailisp-harness/` provides the same contents (`skills/`, `workflows/`,
+`plugins/`, `profile.sexp`, `sessions/`, `attachments/`,
+`subagent-sessions/`, and `artifacts/`); discovery also scans an existing XDG
+location and legacy location together (preferred location first). By default
+sessions, subagent sessions, attachments, and artifacts are file-backed in the
+resolved state/cache directories; set the corresponding profile/runtime value
+to explicit `nil` (for example `:session-directory nil` or
+`:attachment-directory nil`) to select memory-only storage. Explicit
+`:headless` profile paths (`:session-directory`, `:plugin-directory`,
+`:skill-directories`, `:workflow-directories`, etc.) and explicit `--profile
+FILE` always take precedence.
 
 Default profile discovery is opt-in and never changes the existing no-profile
 CLI behavior unless enabled: pass `--discover-profile` or set

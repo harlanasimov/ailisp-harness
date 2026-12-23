@@ -234,7 +234,7 @@
         (multiple-value-bind (code output error)
             (cli-run '("sessions" "list"))
           (is (zerop code) "no-profile list failed: ~A" error)
-          (is (string= "" output)))
+          (is (search "memory-session" output)))
         ;; Explicit --profile always wins over discovery.
         (multiple-value-bind (code output error)
             (cli-run (list "--discover-profile"
@@ -288,7 +288,7 @@
           (declare (ignore output))
           (is (= ailh-cli:+exit-config+ code))
           (is (search "Unknown profile key" error)))
-        ;; Missing discovery target falls back to the unchanged no-profile path.
+        ;; Missing discovery target falls back to the no-profile default session directory.
         (delete-file discovered)
         (multiple-value-bind (code output error)
             (cli-run '("--discover-profile" "sessions" "create" "fallback-session"))
@@ -297,7 +297,8 @@
         (multiple-value-bind (code output error)
             (cli-run '("--discover-profile" "sessions" "list"))
           (is (zerop code) "fallback no-profile list failed: ~A" error)
-          (is (string= "" output)))))))
+          (is (search "fallback-session" output))
+          (is (search "memory-session" output)))))))
 
 (test cli-opt-in-legacy-home-default-profile-discovery
   (cli-with-temp-dir (directory)
@@ -322,3 +323,52 @@
             (cli-run '("--discover-profile" "sessions" "list"))
           (is (zerop code) "legacy profile list failed: ~A" error)
           (is (search "legacy-session" output)))))))
+
+(test cli-default-persistence-e2e-across-invocations
+  (cli-with-temp-dir (directory)
+    (let* ((home (merge-pathnames "home/" directory))
+           (xdg-config (merge-pathnames "config/" directory))
+           (xdg-data (merge-pathnames "data/" directory))
+           (xdg-state (merge-pathnames "state/" directory))
+           (xdg-cache (merge-pathnames "cache/" directory))
+           (memory-profile (merge-pathnames "memory-profile.sexp" directory))
+           (adapter (ailh-platform:make-fake-runtime-adapter
+                     :environment
+                     (list (cons "HOME" (namestring home))
+                           (cons "XDG_CONFIG_HOME" (namestring xdg-config))
+                           (cons "XDG_DATA_HOME" (namestring xdg-data))
+                           (cons "XDG_STATE_HOME" (namestring xdg-state))
+                           (cons "XDG_CACHE_HOME" (namestring xdg-cache))))))
+      (ensure-directories-exist home)
+      (cli-write-profile memory-profile
+                         '(:id "memory-demo"
+                           :session-directory nil
+                           :max-turns 3))
+      (ailh-platform:with-runtime-adapter (adapter)
+        (multiple-value-bind (code output error)
+            (cli-run '("sessions" "create" "demo-session"
+                       "--title" "Default Persistence"))
+          (is (zerop code) "default-persistence create failed: ~A" error)
+          (is (search "demo-session" output)))
+        (let* ((sessions-directory
+                 (merge-pathnames "ailisp-harness/sessions/" xdg-state))
+               (backend (make-file-session-backend
+                         :directory sessions-directory)))
+          (is (uiop:directory-exists-p sessions-directory))
+          (is (member "demo-session" (session-backend-ids backend)
+                      :test #'string=)))
+        (multiple-value-bind (code output error)
+            (cli-run '("sessions" "list"))
+          (is (zerop code) "default-persistence list failed: ~A" error)
+          (is (search "demo-session" output))
+          (is (search "Default Persistence" output)))
+        (multiple-value-bind (code output error)
+            (cli-run (list "--profile" (namestring memory-profile)
+                           "sessions" "create" "ephemeral-session"))
+          (is (zerop code) "memory-override create failed: ~A" error)
+          (is (search "ephemeral-session" output)))
+        (multiple-value-bind (code output error)
+            (cli-run (list "--profile" (namestring memory-profile)
+                           "sessions" "list"))
+          (is (zerop code) "memory-override list failed: ~A" error)
+          (is (string= "" output)))))))

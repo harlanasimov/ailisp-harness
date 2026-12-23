@@ -29,7 +29,7 @@
         (config-field-spec :spill-enabled :boolean :default t
            :description "Whether large tool output spills to artifacts.")
         (config-field-spec :artifact-directory :path :allow-nil t :default nil
-           :description "Artifact spill directory, or NIL for memory.")))
+           :description "Artifact spill directory; omitted uses the user cache artifacts directory, NIL for memory.")))
 (register-default-config-domain :runtime
        :extends '(:attachment)
   :description "Profile runtime assembly configuration."
@@ -59,7 +59,8 @@
         (config-field-spec :subagent-max-active :positive-integer :default 4)
         (config-field-spec :subagent-max-depth :non-negative-integer :default 2)
         (config-field-spec :subagent-session-directory :path :allow-nil t
-           :default nil)
+           :default nil
+           :description "Subagent session directory; omitted uses the user state subagent-sessions directory, NIL for memory.")
         (config-field-spec :enabled-tools :list :allow-nil t :default nil)
         (config-field-spec :disabled-tools :list :allow-nil t :default nil)
         (config-field-spec :web :plist :child-domain :web :allow-nil t :default nil

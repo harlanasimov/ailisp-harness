@@ -102,8 +102,8 @@ XDG base helpers:
 | --- | --- | --- | --- |
 | Configuration | `XDG_CONFIG_HOME` | `$HOME/.config` | `xdg-config-home`, `xdg-config-directory` |
 | Data | `XDG_DATA_HOME` | `$HOME/.local/share` | `xdg-data-home`, `xdg-data-directory` |
-| State | `XDG_STATE_HOME` | `$HOME/.local/state` | `xdg-state-home`, `xdg-state-directory` |
-| Cache | `XDG_CACHE_HOME` | `$HOME/.cache` | `xdg-cache-home`, `xdg-cache-directory` |
+| State | `XDG_STATE_HOME` | `$HOME/.local/state` | `xdg-state-home`, `xdg-state-directory`; default `sessions/`, `attachments/`, and `subagent-sessions/` |
+| Cache | `XDG_CACHE_HOME` | `$HOME/.cache` | `xdg-cache-home`, `xdg-cache-directory`; default `artifacts/` |
 | Runtime | `XDG_RUNTIME_DIR` | none (NIL) | `xdg-runtime-directory`; no fallback is defined by XDG |
 
 Environment values must be non-empty absolute paths; empty, relative, or
@@ -120,14 +120,31 @@ apply this precedence:
 3. otherwise, the XDG fallback (`$HOME/.config/ailisp-harness/`,
    `$HOME/.local/share/ailisp-harness/`, etc.) applies.
 
-The legacy directory holds `skills/`, `workflows/`, `plugins/`, and
-`profile.sexp`. Discovery scans an existing XDG location and legacy location
-together, with the preferred directory first. Explicit CLI/profile paths always
-win: `--profile`, `--session-dir`, `--plugin-dir`, `:session-directory`,
-`:plugin-directory`/`:plugin-directories`, `:skill-directories`,
-`:workflow-directories`, `:attachment-directory`, `:artifact-directory`, and
-`:subagent-session-directory`. File-backed sessions, attachments, and artifacts
-remain memory-backed when no explicit directory is configured.
+The legacy directory holds `skills/`, `workflows/`, `plugins/`, `profile.sexp`,
+`sessions/`, `attachments/`, `subagent-sessions/`, and `artifacts/`. Discovery
+scans an existing XDG location and legacy location together, with the preferred
+directory first.
+
+Runtime defaults use the resolver for state/cache-backed storage:
+
+- profile/CLI session backend: state `sessions/` unless `--session-dir` or a
+  profile `:session-directory` is supplied;
+- subagent sessions: state `subagent-sessions/` unless
+  `:subagent-session-directory` is supplied;
+- attachment store: state `attachments/` unless `:attachment-directory` is
+  supplied;
+- artifact/content store: cache `artifacts/` unless `:context
+  :artifact-directory` is supplied.
+
+Explicit CLI/profile paths always win: `--profile`, `--session-dir`,
+`--plugin-dir`, `:session-directory`, `:plugin-directory`/
+`:plugin-directories`, `:skill-directories`, `:workflow-directories`,
+`:attachment-directory`, `:artifact-directory`, and
+`:subagent-session-directory`. Supplying an explicit `nil` for
+`:session-directory`, `:subagent-session-directory`,
+`:attachment-directory`, or `:context :artifact-directory` selects memory-only
+storage for that component; if no user state/cache directory can be resolved,
+the runtime falls back to memory storage.
 
 ### Opt-in default profile discovery
 

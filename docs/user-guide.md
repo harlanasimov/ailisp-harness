@@ -90,26 +90,50 @@ Per-user runtime files support XDG base directories and the legacy default
 | --- | --- | --- | --- |
 | Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/` and `ailisp-harness/workflows/` defaults; optional discovered profile `ailisp-harness/profile.sexp`; recommended profile location (`ailisp-harness/*.sexp`) |
 | Data | `XDG_DATA_HOME` | `~/.local/share` | `ailisp-harness/plugins/` default plugin store |
-| State | `XDG_STATE_HOME` | `~/.local/state` | Recommended location for configured durable session/state directories (a profile `:session-directory` or `--session-dir` is required for file persistence; omitted means memory backend) |
-| Cache | `XDG_CACHE_HOME` | `~/.cache` | Reserved for persistent caches; no automatic cache files are created today |
+| State | `XDG_STATE_HOME` | `~/.local/state` | `ailisp-harness/sessions/` (default session store), `ailisp-harness/attachments/` (default attachment store), and `ailisp-harness/subagent-sessions/` (default subagent sessions) |
+| Cache | `XDG_CACHE_HOME` | `~/.cache` | `ailisp-harness/artifacts/` (default artifact/content store directory) |
 | Runtime | `XDG_RUNTIME_DIR` | none (unset) | Exposed by `ailh-platform:xdg-runtime-directory`; no default fallback |
 
 Default resolution order: a valid absolute `XDG_*_HOME` value selects the XDG
 location; otherwise an existing `~/.ailisp-harness/` directory is used;
-otherwise the XDG fallback above applies. The legacy directory provides
-`skills/`, `workflows/`, `plugins/`, and `profile.sexp`, and discovery scans an
+otherwise the XDG fallback above applies. The legacy directory provides the
+same contents (`skills/`, `workflows/`, `plugins/`, `profile.sexp`, `sessions/`,
+`attachments/`, `subagent-sessions/`, and `artifacts/`), and discovery scans an
 existing XDG location and legacy location together (preferred directory first).
 Explicit CLI/profile paths (`--profile`, `--session-dir`, `--plugin-dir`,
 `:session-directory`, `:plugin-directory`, `:skill-directories`,
-`:workflow-directories`, `:attachment-directory`, `:artifact-directory`) always
-take precedence over these defaults. Empty or relative `XDG_*` values are
-ignored and use the fallback above.
+`:workflow-directories`, `:attachment-directory`, `:artifact-directory`,
+`:subagent-session-directory`) always take precedence over these defaults.
+Explicit `nil` for `:session-directory`, `:attachment-directory`,
+`:subagent-session-directory`, or `:context :artifact-directory` selects
+memory-only storage. Empty or relative `XDG_*` values are ignored and use the
+fallback above.
+
+### Default persistence CLI demo
+
+```sh
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+# Create a session without a profile or --session-dir: it persists in the
+# resolved state sessions directory (legacy ~/.ailisp-harness/sessions/ when
+# XDG_STATE_HOME is unset and the legacy directory exists).
+./scripts/ailisp-harness sessions create demo-session --title "Default Persistence"
+
+# A separate CLI invocation reads the same persisted session.
+./scripts/ailisp-harness sessions list
+
+# Files live under "$XDG_STATE_HOME/ailisp-harness/sessions/".
+ls "$XDG_STATE_HOME/ailisp-harness/sessions/"
+
+# Use a profile with :session-directory nil to keep sessions memory-only.
+./scripts/ailisp-harness --profile memory-profile.sexp sessions list
+```
 
 Default profile discovery is opt-in:
 
 - explicit `--profile FILE` always wins and is unchanged;
-- without `--profile` and without opt-in, CLI behavior is the existing
-  no-profile path (memory session backend, defaults/composition/patch only);
+- without `--profile` and without opt-in, CLI behavior is the no-profile path
+  (default state session backend, defaults/composition/patch only);
 - opt in with `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1`; the CLI
   then loads the preferred existing profile among
   `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`,
@@ -223,7 +247,7 @@ ailisp-harness --profile profile.sexp follow [--after N] [--limit N]
 ailisp-harness --profile profile.sexp approvals [--pending-only]
 ailisp-harness --profile profile.sexp questions [--pending-only]
 
-# Session (persistent when there is profile/session-dir; otherwise it is memory backend and will be lost when the process exits)
+# Session (persistent in the resolved state sessions directory; set :session-directory nil for memory-only storage)
 ailisp-harness --profile profile.sexp sessions list [--metadata k=v] [--limit N]
 ailisp-harness --profile profile.sexp sessions create [ID] [--title TITLE] [--metadata k=v]
 ailisp-harness --profile profile.sexp sessions update ID [--title TITLE] [--metadata k=v]
@@ -400,8 +424,8 @@ Exit code:| code | meaning |
 | `:workflow-directories` | Additional `workflows/<id>/workflow.sexp` directory listing (last load overrides first load) |
 | `:subagent-max-active` | Maximum active number of managed subagent (default 4) |
 | `:subagent-max-depth` | managed subagent maximum nesting depth (default 2) |
-| `:subagent-session-directory` | The sub-session file storage directory; when omitted, the sub-session uses memory backend |
-| `:attachment-directory` | File backend attachment warehouse directory; when /`nil` is omitted, attachments are only stored in memory (M25.2) |
+| `:subagent-session-directory` | Subagent session directory; omitted uses the resolved state `subagent-sessions/` directory, explicit `nil` uses the memory backend |
+| `:attachment-directory` | Attachment store directory; omitted uses the resolved state `attachments/` directory, explicit `nil` stores attachments in memory (M25.2) |
 | `:attachment-max-files` | attachment store maximum number of attachments, default 8 (M25.2) |
 | `:attachment-max-image-bytes` | Maximum number of bytes of a single image, default 2 MiB (M25.2) |
 | `:attachment-max-file-bytes` | Maximum number of bytes of a single ordinary file, default 1 MiB (M25.2) |
@@ -935,7 +959,7 @@ The output consists of `TOOL_CALL_ID`, `TOOL_CALL_OK`, `TOOL_RESULT_LENGTH` and 
 10. **Observation/Release Limitations**: OTLP only synchronizes HTTP JSON (logs/traces/metrics, no protobuf/gRPC/retry queue; session-log traces/metrics are deterministically derived for session events; M31's collector span/metric/log is exported synchronously via optional `otlp-telemetry-exporter`, collector buffer is bounded and flush is not emptied); coverage is `sb-cover` Aggregated line coverage; reproducible archiving preferentially relies on GNU tar (`bsdtar` is a best-effort fallback); independent executable files are platform-dependent and unsigned; `.github/workflows/check.yml` mirror `scripts/check.sh` has been provided (quicklisp/FiveAM needs to be installed online, and has not yet been verified by the hosting runner).
 11. **Product-based acceptance and benchmark limitations**: The default acceptance suite is an offline deterministic check, using a local simulated HTTP provider/MCP server, and does not call the real LLM or market service; the data correctness of real quantitative analysis depends on the MCP/search tools and credentials configured by the user, and the warehouse does not have a built-in market source or browser engine. `scripts/check-live-acceptance.sh` provides a real provider + user market MCP template with explicit opt-in (`AILISP_HARNESS_LIVE_E2E=1`), which will print token/fee warnings and skip when a gate is missing; `scripts/check-market-mcp.sh` only performs local MCP health checks and optional single-time controlled tool detection. The started MCP server may access the network/consume quotas on its own. The warehouse does not bundle real market services or vendor API adaptation implementations, wrapper The example requires the user to install and configure the real MCP server by themselves; the `:DEFAULT-MAX-TOKENS 512` and `--max-turns 4` of the template are only the cost upper limit and are not equal to the actual bill; the optional price parameters only estimate the cost locally based on the user input price and session token, and do not query the bill and are not guaranteed to be consistent with the actual invoice; MCP credentials cannot be written into the profile and require the user's own environment/keychain wrapper. `scripts/bench.sh` only records informational time consumption and asserts digest/structural invariants, without historical baseline database, memory/allocation benchmarks or latency SLO; Benchmark's agent loop uses an in-process fake provider and measures harness overhead rather than network/provider latency.12. **M22 Automation/Attachment Limitations**: `--json` only single-line NDJSON output to stdout (not a bidirectional protocol), streaming chunks still depend on the streaming switch; `--attach`/`@path` still only support bounded UTF-8 text (multimodal images/binary by M25.2 `--image`/`--file` provides), `@path` breaks words according to white space, and the relative path of the attachment is parsed according to the workspace directory (absolute paths are available and must be located in the allowed root directory), without PDF text extraction or Markdown link parsing; `--compact` only works before the first message of `run`/`chat` (`context` command does not support compression); `sessions update` will fail due to write lock when the active agent holds the session write handle; `reasoning_effort` is only supported by the OpenAI-compatible adapter; TUI's `@` completion is an auxiliary API and has not been connected to raw-mode key completion.
 13. **M19–M21 runtime/interaction limitations**: Multiple Agents in the runtime share the same tool executor/registry, approval hook and question hook; `:enabled-tools`/`:disabled-tools` filters all installed built-in/MCP/LSP tools (the built-in tool is named `READ`, `WRITE`, `EDIT`, `APPLY_PATCH`, `GLOB`, `GREP`, `BASH`, `WEB_FETCH`, `WEB_SEARCH`, `ASK_USER_QUESTION`, `READ_ARTIFACT`), lazy loading MCP Tools please use `:allow-tools`/`:deny-tools` in server configuration. The default workspace of the runtime is the current directory, and the profile can be specified explicitly; the default `:allow-network-p nil` will prevent web outbound, and the profile needs to be explicitly turned on. M21's TUI is a text shell: full-screen ANSI redraw but input is read line by line, no raw-mode arrow key history/editing; history and slash completion auxiliary API are available but do not drive live keystrokes; Ctrl-C cancels to SBCL specific and collaborative; non-interactive questions automatically answer placeholder text; live events are still bounded memory cursor polling, lag requires snapshot resync; terminal rendering is plain text, no markdown/image support.
-14. **M23 orchestration restrictions**: Orchestration tools are registered by default and most are medium risk, but they do not trigger additional approval (underlying files/shells/web tools still go through their own permissions/approval/sandbox); M23 single-factory workflow is executed sequentially, and M35 also has versioned DAG workflows that support branching/parallelism/compensation, etc., but the `workflow.sexp` description file still cannot carry a custom Lisp output parser (requires `runtime-register-workflow` or versioned workflow API programmatic registration); descriptor/CLI operation requires explicit provider/model (tool/CLI inherits from the current agent/profile); job schedule is in memory state, requires `job_run_due` or caller tick, restart will not restore; plan mode/goal is the same session advisory state; subagent sub-session default memory backend, requires `:subagent-session-directory` Only then is placed; team/role collaboration supports parent-child subagent + task DAG + M35 in-process message router/coordinator + agent group/collaboration strategy/versioned blackboard + parent session event, but there is no distributed broker or persistent shared blackboard; no prompt will be injected when the skill catalog is empty.
+14. **M23 orchestration restrictions**: Orchestration tools are registered by default and most are medium risk, but they do not trigger additional approval (underlying files/shells/web tools still go through their own permissions/approval/sandbox); M23 single-factory workflow is executed sequentially, and M35 also has versioned DAG workflows that support branching/parallelism/compensation, etc., but the `workflow.sexp` description file still cannot carry a custom Lisp output parser (requires `runtime-register-workflow` or versioned workflow API programmatic registration); descriptor/CLI operation requires explicit provider/model (tool/CLI inherits from the current agent/profile); job schedule is in memory state, requires `job_run_due` or caller tick, restart will not restore; plan mode/goal is the same session advisory state; subagent sub-sessions use the state `subagent-sessions/` directory by default (set `:subagent-session-directory nil` for memory); team/role collaboration supports parent-child subagent + task DAG + M35 in-process message router/coordinator + agent group/collaboration strategy/versioned blackboard + parent session event, but there is no distributed broker or persistent shared blackboard; no prompt will be injected when the skill catalog is empty.
 15. **M24 Profile/plug-in restrictions**: The local plug-in repository is in copy/list mode, without package manager, marketplace, download signature verification or automatic watched reload; `plugin why/doctor`'s ASDF/factory check depends on the system and package loaded by the current Lisp image; transactional reload/restart cannot undo any plug-in side effects; profile only `:context`/`:web` deep merge, other keys overwrite, patch Control keys are not allowed; MCP/LSP reload will rebuild the manager as a whole, and the old prompt instruction section is not retired; the relative path of `--patch` is relative to the cwd, and the `:extends`/`:patches` relative profile file directory within the profile; CI workflow relies on network Quicklisp and is not actually run with the managed runner in this local session.
 16. **M25.1 External protocol limitations**: `serve acp`/`serve sdk` are local stdio adapters only and trust the startup process boundary (use host token internally to regulate the control protocol); optional Web Remote API (HTTP/WebSocket/SSE) has not been implemented yet. ACP only supports text prompt and tool approval permission bridge: reject non-empty `mcpServers` (MCP uses profile/runtime configuration), does not map interaction issues (automatically returns unsupported prompts), `session/new` and `cwd` only record and do not change the profile workspace; do not support image/resource link content blocks. SDK endpoints have no HTTP/TLS and no additional external authentication. ACP prompt uses threads under SBCL to execute asynchronously and serialize stdout writes; non-threaded implementations fall back to synchronous.
 17. **M25.2 Multimodal Attachment Limitation**: Attachment is bounded local base64/file payload: default 8 files/2 MiB image/1 MiB file/4 MiB total (profile configurable), images only sniff PNG/JPEG/GIF/WebP (SVG/OCR/visual analysis is not supported), no elimination mechanism except `attachment-store-clear`; attachment bytes will also be in base64 `:data` writes content block with session snapshot (about 4/3 bloated and duplicated with file store); `read_image` returns metadata/locator instead of model-visible image block; CLI `--image`/`--file` acts on the next prompt of `run` or `chat` (`--attach` Still plain text and the restrictions remain unchanged), there is no slash command to add a separate image in the middle of the chat; the ACP prompt still only supports text; the inline base64 of the control protocol `:agent/prompt :content-blocks` is subject to the upper limit of the wire string length.

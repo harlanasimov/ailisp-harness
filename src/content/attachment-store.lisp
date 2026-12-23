@@ -5,7 +5,7 @@
   :fields
   (list
         (config-field-spec :attachment-directory :path :allow-nil t :default nil
-           :description "File-backed local attachment store directory; NIL is memory.")
+           :description "File-backed local attachment store directory; omitted in runtime config uses the user state attachments directory, NIL is memory.")
         (config-field-spec :attachment-max-files :positive-integer :default 8
            :description "Maximum retained multimodal attachments.")
         (config-field-spec :attachment-max-image-bytes :positive-integer :default (* 2 1024 1024)

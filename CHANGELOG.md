@@ -23,6 +23,12 @@ and the project uses Semantic Versioning. Detailed release notes live in
   the XDG specification fallback last. User skills/workflows, plugin discovery,
   and opt-in profile discovery consider both existing XDG and legacy locations
   while explicit CLI/profile paths keep precedence (ADR-0148).
+- Wired state/cache resolution into runtime defaults: sessions default to the
+  state `sessions/` directory, subagent sessions to `subagent-sessions/`,
+  attachments to `attachments/`, and artifacts to the cache `artifacts/`
+  directory. Explicit `nil` for the corresponding profile/runtime fields selects
+  memory-only storage; test and benchmark scripts isolate XDG directories
+  (ADR-0149).
 
 ## [0.3.1] - 2026-12-23
 

@@ -125,14 +125,28 @@
       (error 'invalid-headless-profile
              :reason (management-error-reason condition)))))
 
-(defun load-headless-profile (pathname &key session-directory patches composition)
+(defun %default-session-directory ()
+  (handler-case
+      (let ((directory (user-state-directory "ailisp-harness")))
+        (and directory (merge-pathnames "sessions/" directory)))
+    (error () nil)))
+
+(defun %profile-key-present-p (plist key)
+  (loop for tail on plist by #'cddr
+        thereis (eq (car tail) key)))
+
+(defun load-headless-profile (pathname &key (session-directory nil session-directory-p)
+                                         patches composition)
   "Load, compose, and validate a safe headless profile from PATHNAME.
 
 PATHNAME may be NIL when composing shipped defaults/composition with PATCHES.
 The profile supports shipped compositions, :EXTENDS chains, and :PATCHES plus
 explicit PATCHES; reading disables evaluation and rejects unknown/duplicate
 keys. Plugin directories from :PLUGIN-DIRECTORY/:PLUGIN-DIRECTORIES are
-discovered and loaded (started when :START-PLUGINS is true)."
+discovered and loaded (started when :START-PLUGINS is true). The session backend
+uses SESSION-DIRECTORY or the profile's :SESSION-DIRECTORY when supplied
+(explicit NIL selects memory), otherwise the user state sessions directory, and
+falls back to memory when no user state directory is available."
   (let* ((composition-object
            (%compose-profile-or-error pathname patches composition))
          (form (profile-composition-effective composition-object))
@@ -141,11 +155,19 @@ discovered and loaded (started when :START-PLUGINS is true)."
          (context (make-context))
          (kernel (make-kernel :context context :config composition-object))
          (plane (make-control-plane))
-         (session-dir (or session-directory (getf form :session-directory)))
+         (form-session-directory-p
+           (%profile-key-present-p form :session-directory))
+         (session-dir
+           (cond
+             (session-directory-p session-directory)
+             (form-session-directory-p (getf form :session-directory))
+             (t (%default-session-directory))))
          (session-backend
            (if session-dir
                (make-file-session-backend
-                :directory (%resolve-profile-directory session-dir base))
+                :directory (if (or session-directory-p form-session-directory-p)
+                               (%resolve-profile-directory session-dir base)
+                               session-dir))
                (make-memory-session-backend)))
          (providers (getf form :providers))
          (model-routes (getf form :model-routes))

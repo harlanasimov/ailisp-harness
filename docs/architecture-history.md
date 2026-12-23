@@ -926,3 +926,15 @@ existing config locations; `ailh-management` adds `default-profile-paths` and
 continue to win. The reproducible metrics at ADR-0148 are 37 packages, 209
 edges, 0 cycles, 5380 exported symbol entries, 401 production source files, and
 104221 production lines; residual waivers: none.
+
+### State/cache user-directory defaults (ADR-0149)
+
+Runtime storage defaults now use the resolved user state/cache directories:
+profile/CLI sessions use state `sessions/`, subagent sessions use
+`subagent-sessions/`, the attachment store uses `attachments/`, and the
+artifact/content store uses cache `artifacts/`. Explicit paths keep precedence
+and explicit `nil` selects the memory backends/stores; unavailable user home
+directories fall back to memory. Test/coverage/acceptance/benchmark scripts
+isolate XDG directories from the host. The reproducible metrics at ADR-0149 are
+37 packages, 209 edges, 0 cycles, 5380 exported symbol entries, 401 production
+source files, and 104277 production lines; residual waivers: none.

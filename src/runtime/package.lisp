@@ -15,7 +15,9 @@
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
-                #:user-config-directories)
+                #:user-config-directories
+                #:user-state-directory
+                #:user-cache-directory)
   (:import-from #:ailh-agent-lifecycle
                 #:agent-manager
                 #:make-agent-manager

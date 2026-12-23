@@ -165,7 +165,13 @@ SBCL-specific APIs are confined to two adapter implementation files:
   (`$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/`, legacy
   `$HOME/.ailisp-harness/{skills,workflows}/`, and the XDG fallback) and
   `default-plugin-directories`/`user-data-directories` for the plugin store.
-  `ailh-management:default-profile-path` returns the preferred profile path and
+  Runtime state/cache defaults use `user-state-directory` for `sessions/`,
+  `attachments/`, and `subagent-sessions/` and `user-cache-directory` for
+  `artifacts/`; explicit `nil` in the corresponding profile/runtime field
+  selects memory-only storage (ADR-0149). Test/benchmark scripts isolate
+  `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_STATE_HOME` and the app portion of
+  `XDG_CACHE_HOME` so default persistence does not touch the host user
+  directories. `ailh-management:default-profile-path` returns the preferred profile path and
   `default-profile-paths` returns all candidates; `resolve-service-profile`
   in `ailh-services` discovers them only when opt-in is enabled via
   `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1`, never overriding
