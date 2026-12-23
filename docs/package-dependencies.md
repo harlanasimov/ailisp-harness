@@ -82,7 +82,9 @@ imports or edges, keeping 38 packages, 204 edges, and no cycles; R6-03 splits
 foundation config schema and application service source files without changing
 package imports or edges, keeping 38 packages, 204 edges, and no cycles; R6-04
 adds the new-module template and compliance guards without changing production
-source packages or edges, keeping 38 packages, 204 edges, and no cycles.
+source packages or edges, keeping 38 packages, 204 edges, and no cycles; R6-05
+maps future M36–M40 RFC domains to planned owner modules and dependencies
+without adding packages or edges, keeping 38 packages, 204 edges, and no cycles.
 
 ```text
 Package dependency graph: 38 packages, 204 edges

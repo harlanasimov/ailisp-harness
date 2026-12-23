@@ -22,6 +22,7 @@
                       ".editorconfig"
                       "docs/architecture.md"
                       "docs/developer-guide.md"
+                      "docs/future-module-map.md"
                       "docs/user-guide.md"))
     (is (probe-file (%compliance-file relative))
         "required repository file ~A is missing" relative))
@@ -415,3 +416,41 @@
         (is (search token guide)
             "developer documentation must describe new-module structure token ~A"
             token)))))
+
+(defun %compliance-count-occurrences (needle haystack)
+  (loop with start = 0
+        for position = (search needle haystack :start2 start)
+        while position
+        count position
+        do (setf start (+ position (length needle)))))
+
+(test future-rfc-module-map-is-linked-and-complete
+  (let* ((future-map
+           (uiop:read-file-string
+            (%compliance-file "docs/future-module-map.md")))
+         (architecture
+           (uiop:read-file-string (%compliance-file "docs/architecture.md")))
+         (roadmap (uiop:read-file-string (%compliance-file "docs/roadmap.md")))
+         (refactoring-roadmap
+           (uiop:read-file-string
+            (%compliance-file "docs/refactoring-roadmap.md")))
+         (developer-guide
+           (uiop:read-file-string
+            (%compliance-file "docs/developer-guide.md"))))
+    (is (search "## 2. Master mapping table" future-map))
+    (dolist (token '("M36" "M37" "M38" "M39" "M40"
+                     "RFC-0007" "RFC-0008" "RFC-0011" "RFC-0013"
+                     "RFC-0014" "RFC-0017" "RFC-0018" "RFC-0010"
+                     "RFC-0012" "ailh-memory" "ailh-dsl" "ailh-evaluation"
+                     "ailh-testing" "ailh-devtools" "ailh-identity"
+                     "ailh-governance" "ailh-image" "ailh-operations"))
+      (is (search token future-map)
+          "future RFC module map must assign token ~A" token))
+    (is (search "future-module-map.md" architecture))
+    (is (search "future-module-map.md" roadmap))
+    (is (search "future-module-map.md" refactoring-roadmap))
+    (is (search "future-module-map.md" developer-guide))
+    (is (>= (%compliance-count-occurrences "future-module-map.md" roadmap) 5)
+        "each M36–M40 roadmap section must reference the future module map")
+    (dolist (heading '("### M36" "### M37" "### M38" "### M39" "### M40"))
+      (is (search heading roadmap)))))

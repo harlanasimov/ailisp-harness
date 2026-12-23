@@ -6357,3 +6357,48 @@ architecture tests.
   source files, and 105390 production lines; template files live outside
   `src/` so they do not enter production metrics. The documented temporary
   dependency exceptions remain for R6-06 closeout.
+
+## ADR-0136: Map future RFC modules M36–M40 to target boundaries (R6-05)
+
+**Status:** Accepted (R6-05)
+
+**Context:** The refactored modules and protocol boundaries were stabilized in
+R1–R6.04, but roadmap milestones M36–M40 (memory, DSL, evaluation/workbench/
+testing, identity/governance, and image/deployment/HA) still needed explicit
+ownership, protocol, and dependency assignments so future work does not
+reintroduce cross-cutting changes into the old monoliths.
+
+**Decision:**
+
+- Add [Future RFC Module Map](future-module-map.md) with a master mapping table
+  assigning each M36–M40 RFC domain to owner modules, protocol/registration
+  ownership, allowed dependencies, integration points, and forbidden imports,
+  plus layer/dependency summary and existing security/observability/registry
+  seams.
+- Assign ownership:
+  - M36/RFC-0007 → future `ailh-memory` (`src/memory/`, L2 capability);
+  - M37/RFC-0008 → existing `ailh-definition-registry`/`ailh-config` plus
+    future `ailh-dsl` (`src/dsl/`, L3 authoring);
+  - M38/RFC-0011, RFC-0013, RFC-0014 → future `ailh-evaluation`
+    (`src/evaluation/`, L3 quality), `ailh-devtools` (`src/devtools/`, L4
+    workbench), and `ailh-testing` (`src/testing/`, L4 testing/simulation);
+  - M39/RFC-0017, RFC-0018 → existing `ailh-security` authorization pipeline
+    plus future `ailh-identity` (`src/identity/`, L2) and `ailh-governance`
+    (`src/governance/`, L2);
+  - M40/RFC-0010, RFC-0012 → future `ailh-image` (`src/image/`, L3) and
+    `ailh-operations` (`src/operations/`, L3), reusing existing runtime,
+    persistence/compliance, platform, execution, and orchestration protocols.
+- Reference the mapping from the architecture ownership matrix and R6-05
+  section, `docs/roadmap.md` M36–M40 sections, developer guide, contract
+  inventory, refactoring roadmap, baseline, and package-dependency notes. Add no
+  feature code, packages, exports, schemas, or runtime dependencies.
+
+**Consequences:**
+
+- Future M36–M40 implementation has explicit owner modules, protocols,
+  dependency direction, and forbidden imports; capability/runtime/security
+  invariants remain centralized (runtime composition, authorization in
+  `ailh-security`, separate governance, execution adapters never policy,
+  single-node default).
+- Production metrics remain 38 packages, 204 edges, 0 cycles, 5725 exports, 399
+  source files, and 105390 production lines; documentation-only change.

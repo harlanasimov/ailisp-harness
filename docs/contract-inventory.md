@@ -15,7 +15,9 @@ and the [target ownership matrix](architecture.md#target-module-ownership-and-de
 The package graph baseline and temporary dependency exceptions are in
 [Package Dependency Graph](package-dependencies.md). The R4-01 orchestration
 export mapping, approved facades, and per-package export budgets are in the
-[Orchestration Export Split Plan](orchestration-split-plan.md).
+[Orchestration Export Split Plan](orchestration-split-plan.md). Future M36–M40
+RFC owner modules, protocols, and dependency boundaries are mapped in the
+[Future RFC Module Map](future-module-map.md).
 
 **Ownership terminology used below:**
 

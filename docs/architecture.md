@@ -89,14 +89,17 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 56-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, and skill definition adapter; imports kernel/foundation, LLM, tools, agent, and session protocols only |
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
 | L2 Capability domain | `observability` | `src/observability/` (`ailh-observability`) | Extracted in R5-01: event/span/metric bridge, OTLP exporters, provenance/cost hooks, and future evaluation/quality seams; generic telemetry context remains in foundation |
-| L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
+| L2 Capability domain | future `memory` (M36 / RFC-0007) | Future `src/memory/` (`ailh-memory`) | Add only through M36 after boundary gates; owner/protocol/dependency mapping in [Future RFC Module Map](future-module-map.md) |
+| L2 Capability domain | future `identity` / `governance` (M39 / RFC-0017, RFC-0018) | Future `src/identity/` (`ailh-identity`) and `src/governance/` (`ailh-governance`) | Add only through M39; authorization remains in `ailh-security` and governance stays separate; see [Future RFC Module Map](future-module-map.md) |
+| L3 Authoring and quality | future `dsl` / `evaluation` (M37 / RFC-0008, M38 / RFC-0011) | Future `src/dsl/` (`ailh-dsl`) and `src/evaluation/` (`ailh-evaluation`) | Authoring/quality layers consume public capability protocols; capability modules never import them; see [Future RFC Module Map](future-module-map.md) |
+| L3 Application and operations | future `image` / `operations` (M40 / RFC-0010, RFC-0012) | Future `src/image/` (`ailh-image`) and `src/operations/` (`ailh-operations`) | Operations compose runtime/image/persistence public protocols; runtime and capability modules never import them; single-node default; see [Future RFC Module Map](future-module-map.md) |
 | L3 Application and control | `product-adapter` | `src/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; R5-02 extracted it into its own ASDF system so runtime can depend on it one-way; imports public orchestration/skills/workflow and tools/agent/session/platform/kernel APIs only |
 | L3 Application and control | `runtime` | `src/runtime/` (`ailh-runtime`) | Extracted in R5-02: composition root with profile/config normalization, system assembly, capability registration, and runtime reports; depends on capability systems and `ailh-product-adapter`, never imported by capability modules |
 | L3 Application and control | `management` | `src/management/` (`ailh-management`) | Extracted in R5-03: layered profiles, bundles, local plugin store/management, health reports, and reload helpers; imports kernel/foundation plus public runtime APIs only, with no control or capability-internal imports |
 | L3 Application and control | `services` | `src/services/` (`ailh-services`) | Extracted in R5-04: headless profile/attachment loading and the application service facade over control host, runtime, management, observability, product-adapter, and capability setup; R5-06 adds the public human-command, control-client/query-command, and console facades; depends one-way on control and never on protocols/CLI/product |
 | L3 Application and control | `protocols` | `src/protocols/` (`ailh-protocols`) | Extracted in R5-04: control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapter over the public `ailh-services` facade; R5-06 adds protocol event-envelope helpers and the public `protocol-control-default-call` client bridge; no direct `ailh-control` or capability internals |
 | L3 Application and control | `control` | `src/control/` root and `src/control/host-services/` (`ailh-control`) | Extracted services/protocols/product-adapter/management/runtime in R5; retains host/plane/client/transport/inspect/human-command and event handlers; R5-06 classifies protocol query/command methods and isolates human-command host dispatch in `host-services/human-command.lisp` |
-| L4 Experience and operations | `cli` / `emacs` / `devtools` | `src/cli/`, `emacs/`, future `src/devtools/` | R5-06: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`; reports/queries stay separate from human commands, Emacs consumes the public protocol client; workbench is future R6/M38 |
+| L4 Experience and operations | `cli` / `emacs` / `devtools` / `testing` | `src/cli/`, `emacs/`, future `src/devtools/` (`ailh-devtools`), future `src/testing/` (`ailh-testing`) | R5-06: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`; reports/queries stay separate from human commands, Emacs consumes the public protocol client; M38 workbench/testing consume public services/protocols and read APIs; see [Future RFC Module Map](future-module-map.md) |
 | L4 Experience and operations | tests and operations | `t/`, `scripts/` | Mirror target modules in tests; keep tooling offline and deterministic |
 | Product umbrella | `product` | `ailh.asd`, `ailh-product` | Umbrella only; no business logic |
 | Example plugin | `ailh-plugin-example` | `plugins/example/` | Isolated example; not a core capability |
@@ -1978,6 +1981,26 @@ documentation coverage across the architecture, developer, contribution, and
 package-dependency guides. Package-graph tests enforce allowed layer imports,
 forbidden edges, and zero cycles; adding a module without these boundaries or
 required docs fails the architecture/compliance gates.
+
+## Future RFC module ownership (R6-05)
+
+R6-05 maps roadmap milestones M36–M40 to stabilized owner modules, protocols,
+and dependency directions without adding feature code. The full table and
+per-domain rules are in the [Future RFC Module Map](future-module-map.md):
+
+| Milestone / RFC | Future domain | Owner modules and dependencies | Key boundaries |
+| --- | --- | --- | --- |
+| M36 / RFC-0007 | Memory and knowledge | Future `ailh-memory` (`src/memory/`, L2); kernel/platform/foundation, content, persistence, security/LLM/agent/context public protocols | Memory is opt-in retrieval with provenance/token bounds; never authoritative over instructions or policy; no runtime/control/UI/provider imports in core |
+| M37 / RFC-0008 | Lisp-native DSL and versioning | Existing `ailh-definition-registry`/`ailh-config` (L1) + future `ailh-dsl` (`src/dsl/`, L3) | DSL expands to existing public CLOS/registry APIs; capability modules never import DSL; direct CLOS APIs remain first-class |
+| M38 / RFC-0011, RFC-0013, RFC-0014 | Evaluation/quality, workbench, testing/simulation | Future `ailh-evaluation` (`src/evaluation/`, L3), `ailh-devtools` (`src/devtools/`, L4), `ailh-testing` (`src/testing/`, L4); observability/session/telemetry public records | Evaluation stays outside exporter core; workbench uses public services/protocols only; testing is opt-in offline tooling not imported by production modules |
+| M39 / RFC-0017, RFC-0018 | Identity/authorization/trust and governance/oversight | Existing `ailh-security` authorization pipeline + future `ailh-identity` (`src/identity/`, L2) and `ailh-governance` (`src/governance/`, L2); kernel/foundation/persistence/security/workflow protocols | Security never imports identity/governance; execution adapters never evaluate identity/trust/governance; authorization and governance are separate and governance only narrows/denies/requires approval |
+| M40 / RFC-0010, RFC-0012 | Image lifecycle, deployment/operations/HA | Future `ailh-image` (`src/image/`, L3) and `ailh-operations` (`src/operations/`, L3); existing runtime/persistence/platform/execution/orchestration public protocols | Runtime/capability modules never import operations/image; persistence owns leases/fencing and optional relational adapters; single-node default with explicit multi-node/HA opt-in |
+
+Already stabilized owners remain RFC-0009 `ailh-persistence`, RFC-0015
+`ailh-workflow`/orchestration tasks, and RFC-0016 `ailh-skills`/tools/
+integrations as listed in the map. Future task implementation must use the
+R6-04 module template and add its package to the layer map and documentation
+guards before adding code.
 
 ## Packages
 
@@ -4302,7 +4325,7 @@ unified decision pipeline, and execution adapter boundaries are the seams.
   `ailh-security` must not depend on them, and no future module may be placed
   inside `ailh-execution-adapters` or evaluate policy inside execution
   backends. R6-05 assigns future RFC modules (M36–M40) to owner modules and
-  protocols.
+  protocols in the [Future RFC Module Map](future-module-map.md).
 - Extension data crossing existing contracts uses validated
   attributes/metadata/obligations first. Changing request, decision, audit,
   capability, approval, or policy schemas requires versioned serialization or

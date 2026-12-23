@@ -302,7 +302,8 @@ native compatibility tests may use implementation-specific helpers directly.
   `application-management.lisp`, `application-orchestration.lisp`, and
   `application-recovery.lisp`; R6-04 adds the new-module template under
   `templates/new-module/` and compliance tests for layer/package/documentation
-  boundaries.
+  boundaries; R6-05 maps future M36–M40 RFC domains to owner modules,
+  protocols, and dependencies in the [Future RFC Module Map](future-module-map.md).
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -756,6 +757,7 @@ Directly related documents should be updated simultaneously:- [Architecture](arc
 - [Observation and Error Document](observability.md), [Error Code](error-codes.md),
   [JSON events](json-events.md): Protocol, diagnostics and error codes;
 - [Roadmap](roadmap.md), [Release Notes](release-notes.md): scope and release status;
+- [Future RFC Module Map](future-module-map.md): M36–M40 owner modules, protocols, and dependency boundaries;
 - Cross-module protocol or semantic proposal: maintain English RFCs under `docs/rfcs/`,
   Does not replace RFCs in general development guides.Run `./scripts/check-docs.sh` after modifying `README.md`.
 Don't leave unverified test numbers, baselines, versions, or platform support claims; behaviors, gates, and known

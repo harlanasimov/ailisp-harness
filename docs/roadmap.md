@@ -2258,6 +2258,13 @@ and crash recovery. The M35 suite now has 782 checks; full gate baseline is
 
 Priority: P2. Depends on: M33, M34.
 
+Owner boundary (R6-05): future `ailh-memory` (`src/memory/`, L2 capability) owns
+memory models/protocols, scopes/provenance, lifecycle/retention, retrieval, and
+backend protocols; it depends on kernel/platform/foundation, content,
+persistence, security/LLM/agent/context public protocols and is composed by
+runtime/services. See the [Future RFC Module Map](future-module-map.md) for the
+full dependency and forbidden-import table.
+
 Tasks:
 
 - [ ] Add an independent `ailh-memory` subsystem with working,
@@ -2274,6 +2281,13 @@ agent runs can opt into retrieval with token bounds and provenance.
 
 Priority: P2. Depends on: M26, M28, M34.
 
+Owner boundary (R6-05): existing `ailh-definition-registry` and `ailh-config`
+(L1 foundation) own definition descriptors/versioning and schema validation;
+future `ailh-dsl` (`src/dsl/`, L3 authoring layer) owns macros, compile-time
+validation, expansion introspection, and versioned activation/audit helpers over
+public CLOS/registration APIs. Capability modules never import the DSL. See the
+[Future RFC Module Map](future-module-map.md).
+
 Tasks:
 
 - [ ] Add `ailh-dsl` declarative macros for agents, tools, workflows,
@@ -2289,6 +2303,14 @@ activation use existing lifecycle guarantees.
 ### M38 — Evaluation, simulation, and workbench (planned)
 
 Priority: P2. Depends on: M31, M33, M35, M37.
+
+Owner boundary (R6-05): future `ailh-evaluation` (`src/evaluation/`, L3
+quality/engineering), `ailh-testing` (`src/testing/`, L4 developer/testing
+tooling), and `ailh-devtools` (`src/devtools/`, L4 experience/workbench).
+Evaluation consumes public trace/event/provenance records outside exporter core;
+testing provides opt-in offline fixtures/scenarios; workbench uses public
+`ailh-services`/`ailh-protocols` clients only. See the
+[Future RFC Module Map](future-module-map.md).
 
 Tasks:
 
@@ -2308,6 +2330,15 @@ service/trace APIs rather than internal state.
 
 Priority: P2. Depends on: M32, M33, M35.
 
+Owner boundary (R6-05): existing `ailh-security` (L2) remains the sole
+authorization/policy/capability/audit pipeline; future `ailh-identity`
+(`src/identity/`, L2) owns identity/authentication/tenant/trust/delegation
+records, and future `ailh-governance` (`src/governance/`, L2) owns risk,
+governance, policy lifecycle, oversight, and emergency control through security
+hooks and durable persistence/workflow approval protocols. Security never
+depends on identity/governance; execution adapters never evaluate either. See
+the [Future RFC Module Map](future-module-map.md).
+
 Tasks:
 
 - [ ] Add Principal/identity context, capability grants, policy decision,
@@ -2325,6 +2356,16 @@ agent delegation or task splitting.
 ### M40 — Image lifecycle, deployment operations, and HA (planned)
 
 Priority: P2. Depends on: M33, M34, M39.
+
+Owner boundary (R6-05): future `ailh-image` (`src/image/`, L3 operations/
+authoring) owns image lifecycle/identity/manifest/artifact compatibility/hot
+update/rollback/state migration; future `ailh-operations` (`src/operations/`,
+L3 operations) owns deployment/upgrade/backup/restore/rolling/blue-green,
+supervision/readiness/graceful shutdown, worker registration, scheduler recovery
+coordination, and explicit HA ownership/failover. Runtime/persistence/platform
+and execution/orchestration public protocols remain the reused seams; persistence
+owns leases/fencing and optional relational backends; single-node remains the
+default. See the [Future RFC Module Map](future-module-map.md).
 
 Tasks:
 

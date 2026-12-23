@@ -11,6 +11,7 @@ Related documents:
 
 - [RFC index](rfcs/README.md) and [RFC glossary](rfcs/glossary.md)
 - [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
+- [Future RFC module map](future-module-map.md): M36–M40 owner modules, protocols, and dependencies
 - [Orchestration export split plan](orchestration-split-plan.md)
 - [Developer guide](developer-guide.md) and [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md)
 
@@ -299,7 +300,7 @@ temporary exceptions.
 | R6-02 | Split execution remote and orchestration task/coordination files by responsibility after R3/R4 extraction. | P2 | M | R3-05, R4-05 | Behavior/tests remain unchanged; module ownership and dependency direction are preserved. | Done |
 | R6-03 | Split foundation config schema and application service files by responsibility after R5 config/service extraction. | P2 | M | R5-04, R5-05 | Public packages remain stable; tests pass; no implementation logic remains in facade files. | Done |
 | R6-04 | Add the new-module template and compliance tests. Document protocol/model/conditions/validation/runtime/adapters/tests/docs structure in both developer guides; enforce layer, package, and documentation rules in architecture tests. | P1 | M | R5 exit gate | Template contains a minimal example module or fixture; compliance tests fail when a new module omits boundaries or required docs. | Done |
-| R6-05 | Map future RFC modules (M36–M40) to the stabilized target modules: memory, DSL, evaluation/workbench/testing, identity/governance, and image/deployment/HA. | P1 | M | R5 exit gate | A table assigns each RFC domain to owner modules/protocols/dependencies; `docs/roadmap.md` M36–M40 and architecture docs reference the boundaries; no feature code is added. | Planned |
+| R6-05 | Map future RFC modules (M36–M40) to the stabilized target modules: memory, DSL, evaluation/workbench/testing, identity/governance, and image/deployment/HA. | P1 | M | R5 exit gate | A table assigns each RFC domain to owner modules/protocols/dependencies; `docs/roadmap.md` M36–M40 and architecture docs reference the boundaries; no feature code is added. | Done |
 | R6-06 | Final verification and series closeout. Remove temporary dependency allowlists, run the complete quality gate, and record final metrics and residual waivers (expected: none). | P0 | S | R6-01, R6-02, R6-03, R6-04, R6-05 | `./scripts/check.sh` passes with zero warnings; architecture tests pass with no temporary exceptions; metrics and known limitations are recorded. | Planned |
 
 Exit gate R6:
