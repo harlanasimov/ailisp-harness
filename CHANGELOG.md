@@ -9,6 +9,11 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added `:time-context` runtime/profile configuration and a dynamic
+  non-cacheable `:TIME-CONTEXT` prompt section injecting UTC and DST-aware US
+  Eastern time (plus optional local time) and US equity weekday/session context
+  into the system prompt; configurable through `:enabled`, `:timezones`, and
+  `:market-session-p`, and enabled by default.
 - Added `examples/profiles/equity-research.sexp.example`, combining a
   tool-capable provider, Tavily web search/fetch, a read-only market-data MCP
   server, larger context/turn budgets, disabled write/shell tools, and

@@ -91,7 +91,7 @@
   (let* ((registry (default-config-schema-registry))
          (domains (config-schema-domain-names registry)))
     (dolist (domain '(:profile :profile-management :profile-control
-                      :runtime :runtime-context :provider :model-capability
+                      :runtime :runtime-context :time-context :provider :model-capability
                       :model-route :model-route-target :web :terminal :run-code
                       :run-code-language :worktree :attachment :mcp-server
                       :mcp-authorization :lsp-server))
@@ -130,7 +130,11 @@
       (is (eq t (getf web-defaults :enabled)))
       (is (= 3 (getf web-defaults :max-redirects)))
       (is (= 65536 (getf web-defaults :max-bytes)))
-      (is (eq :none (getf web-defaults :search-backend))))))
+      (is (eq :none (getf web-defaults :search-backend))))
+    (let ((time-defaults (config-effective-values registry :time-context nil)))
+      (is (eq t (getf time-defaults :enabled)))
+      (is (equal '(:utc :us-eastern) (getf time-defaults :timezones)))
+      (is (eq t (getf time-defaults :market-session-p))))))
 
 (test config-schema-drives-profile-runtime-and-subsystem-validation
   (let ((registry (default-config-schema-registry)))

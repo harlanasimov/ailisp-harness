@@ -579,7 +579,8 @@
                 #:runtime-config-from-profile-plist #:runtime-config-schema #:runtime-config-effective-plist #:runtime-config-id #:runtime-config-workspace-root #:runtime-config-workspace-directory
                 #:runtime-config-instruction-filenames #:runtime-config-sandbox-mode #:runtime-config-approval-policy #:runtime-config-allow-network-p #:runtime-config-mcp-servers #:runtime-config-lsp-servers
                 #:runtime-skill-catalog #:runtime-subagent-manager #:runtime-orchestration #:runtime-orchestration-report #:runtime-register-job #:runtime-skill-text
-                #:runtime-register-workflow #:runtime-config-enabled-tools #:runtime-config-disabled-tools #:runtime-config-web #:runtime-config-context-window #:runtime-config-output-reserve
+                #:runtime-register-workflow #:runtime-config-enabled-tools #:runtime-config-disabled-tools #:runtime-config-web #:runtime-config-time-context #:runtime-config-context-window #:runtime-config-output-reserve
+                #:time-context-config-effective-plist #:time-context-prompt-text
                 #:runtime-config-pressure-threshold #:runtime-config-prune-tool-results-p #:runtime-config-spill-enabled-p #:runtime-config-artifact-directory #:context-runtime #:context-runtime-tool-registry
                 #:context-runtime-tool-executor #:runtime #:make-runtime #:runtime-config #:runtime-context #:runtime-prompt-registry
                 #:runtime-workspace-instruction-loader #:runtime-content-store #:runtime-tool-registry #:runtime-tool-executor #:runtime-mcp-manager #:runtime-lsp-manager

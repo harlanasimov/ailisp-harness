@@ -335,6 +335,9 @@
                                             :prompt-registry
                                             :context build-context
                                             :require-version "1.0"))
+          (%runtime-install-time-context-prompt-section
+           prompt-registry
+           (runtime-config-time-context config))
           (when (and workspace-instructions-p
                      (runtime-config-instruction-filenames config))
             (setf instruction-loader

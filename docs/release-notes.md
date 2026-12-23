@@ -1,5 +1,31 @@
 # Release Notes
 
+## Unreleased — Current date/time prompt context
+
+### Added
+
+- Added the `:time-context` runtime/profile configuration (schema defaults through
+  the shared configuration registry) with `:enabled` (default `t`),
+  `:timezones` (default `(:utc :us-eastern)`; supports `:utc`, `:us-eastern`,
+  and `:local`), and `:market-session-p` (default `t`).
+- Added a dynamic, non-cacheable `:TIME-CONTEXT` prompt section installed into
+  the runtime prompt registry. It renders current UTC time, DST-aware US Eastern
+  time (`EST`/`EDT` with `UTC-05:00`/`UTC-04:00`), optional local time, and the
+  US equity weekday/session phase (`pre-market`, `regular session`,
+  `after-hours`, or `closed`; exchange holidays are not evaluated), plus
+  guidance to verify source timestamps before calling data "latest".
+- Integrated the section into runtime assembly, effective config/schema, profile
+  normalization/merge (deep-merge), permission-override copies, and the
+  equity-research profile template; setting `:time-context (:enabled nil)` omits
+  the section.
+
+### Verification
+
+- New runtime tests cover winter/summer DST formatting, weekend/session phases,
+  runtime-create-agent system prompt injection, defaults, disabled behavior,
+  local/UTC/US-Eastern selection, and invalid timezone/key rejection; schema
+  and architecture tests cover the new domain and runtime source file.
+
 ## Unreleased — Equity research profile and skill
 
 ### Added

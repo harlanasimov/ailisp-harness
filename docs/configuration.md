@@ -25,8 +25,8 @@ Configuration uses one schema and resolution path:
   and `:worktree`; `integrations` registers `:mcp-authorization`,
   `:mcp-server`, and `:lsp-server`; `llm` registers `:provider`,
   `:model-capability`, `:model-route-target`, and `:model-route`; `runtime`
-  registers `:runtime-context` and `:runtime`; `management` registers
-  `:profile-management`, `:profile-control`, and `:profile`.
+  registers `:runtime-context`, `:time-context`, and `:runtime`; `management`
+  registers `:profile-management`, `:profile-control`, and `:profile`.
 - **Domain constructors and runtime/profile loaders consume schema metadata**:
   defaults come from `config-default-value` (or schema `:include-defaults`),
   validation/normalization use `normalize-config-plist`/`validate-config-plist`
@@ -57,8 +57,8 @@ from lowest to highest:
 
 Each layer is validated in isolation, then merged into the effective plist;
 fields declared with `:merge-policy :deep-merge` merge nested plist keys,
-while all other fields replace (`:context` and `:web` are the current
-deep-merge fields). The effective plist is validated again after merging.
+while all other fields replace (`:context`, `:web`, and `:time-context` are the
+current deep-merge fields). The effective plist is validated again after merging.
 `include-defaults` (or `config-effective-values`) overlays schema defaults in
 schema order when callers need complete effective values.
 

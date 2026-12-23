@@ -3012,7 +3012,7 @@ assembly, and effective diagnostics to derive from one schema.
   `config-effective-values`, `config-default-value`, and schema dump helpers
   provide normalized/effective values and safe printable schema metadata.
 - `default-config-schema-registry` registers canonical domains:
-  `:runtime-context`, `:web`, `:terminal`, `:run-code`,
+  `:runtime-context`, `:time-context`, `:web`, `:terminal`, `:run-code`,
   `:run-code-language`, `:worktree`, `:attachment`, `:mcp-authorization`,
   `:mcp-server`, `:lsp-server`, `:runtime`, `:profile-management`,
   `:profile-control`, `:profile`, `:provider`, `:model-capability`,

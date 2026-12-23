@@ -15,6 +15,7 @@
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
+                #:platform-universal-time
                 #:user-config-directories
                 #:user-state-directory
                 #:user-cache-directory)
@@ -103,9 +104,13 @@
                 #:make-attachment-store
                 #:attachment-store-summary)
   (:import-from #:ailh-context
+                #:make-prompt-section
                 #:make-prompt-section-registry
+                #:prompt-registry-find
+                #:prompt-registry-register
                 #:prompt-registry-sections
                 #:prompt-section-name
+                #:prompt-section-registry
                 #:assemble-prompt
                 #:prompt-snapshot-text
                 #:prompt-snapshot-sections
@@ -310,6 +315,14 @@
    #:runtime-config-enabled-tools
    #:runtime-config-disabled-tools
    #:runtime-config-web
+   #:runtime-config-time-context
+   #:time-context-config
+   #:make-time-context-config
+   #:time-context-config-enabled-p
+   #:time-context-config-timezones
+   #:time-context-config-market-session-p
+   #:time-context-config-effective-plist
+   #:time-context-prompt-text
    #:runtime-config-context-window
    #:runtime-config-output-reserve
    #:runtime-config-pressure-threshold

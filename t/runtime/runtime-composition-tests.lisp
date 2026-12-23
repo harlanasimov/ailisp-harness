@@ -270,3 +270,146 @@
                 (when runtime
                   (ailh-kernel:with-cleanup-errors-ignored
                     (runtime-close runtime)))))))))))
+
+(test runtime-time-context-prompt-section-and-formatting
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (runtime nil)
+           (winter-ut (encode-universal-time 18 28 0 24 12 2026 0))
+           (summer-ut (encode-universal-time 0 0 14 1 7 2026 0))
+           (weekend-ut (encode-universal-time 0 0 15 26 12 2026 0))
+           (platform (make-fake-platform :universal-time winter-ut)))
+      (ensure-directories-exist workspace)
+      (with-platform (platform)
+        (unwind-protect
+             (let* ((config (runtime-config-from-profile-plist
+                             (list :id "time-context-test"
+                                   :workspace-root (namestring workspace)
+                                   :workspace-directory (namestring workspace)
+                                   :time-context '(:enabled t
+                                                   :timezones (:utc :us-eastern)
+                                                   :market-session-p t)
+                                   :bundles '(:builtin-tools :workspace-instructions :orchestration)
+                                   :disabled-bundles '(:mcp :lsp))
+                             :base-directory directory
+                             :id "time-context-test"))
+                    (runtime (setf runtime
+                                   (make-runtime :context (make-context)
+                                                 :config config
+                                                 :start-managers nil)))
+                    (snapshot (assemble-prompt (runtime-prompt-registry runtime)
+                                               (runtime-context runtime)))
+                    (text (prompt-snapshot-text snapshot))
+                    (time-context (runtime-config-time-context config))
+                    (log (make-session-log))
+                    (agent (runtime-create-agent
+                            runtime
+                            :provider-id :fake
+                            :model "test-model"
+                            :event-log log
+                            :system-prompt "Base system prompt."
+                            :max-turns 1))
+                    (system (find-if (lambda (message)
+                                       (eq (message-role message) :system))
+                                     (conversation-messages
+                                      (agent-conversation agent)))))
+               (is (member :TIME-CONTEXT
+                           (mapcar #'prompt-section-name
+                                   (prompt-registry-sections
+                                    (runtime-prompt-registry runtime)))))
+               (is (search "Current date/time context" text))
+               (is (search "2026-12-24 00:28:18 UTC" text))
+               (is (search "Thursday" text))
+               (is (search "2026-12-23 19:28:18 EST" text))
+               (is (search "UTC-05:00" text))
+               (is (search "after-hours" text))
+               (is (search "exchange holidays are not evaluated" text))
+               (is (search "Current date/time context" (message-content system)))
+               (is (search "Base system prompt." (message-content system)))
+               (is (equal '(:enabled t :timezones (:utc :us-eastern)
+                            :market-session-p t)
+                          (getf (runtime-config-effective-plist config)
+                                :time-context)))
+               (let ((summer (time-context-prompt-text time-context summer-ut))
+                     (weekend (time-context-prompt-text time-context weekend-ut)))
+                 (is (search "2026-07-01 10:00:00 EDT" summer))
+                 (is (search "UTC-04:00" summer))
+                 (is (search "regular session" summer))
+                 (is (search "weekend Saturday" weekend))
+                 (is (search "closed (weekend)" weekend))))
+          (when runtime
+            (ailh-kernel:with-cleanup-errors-ignored
+              (runtime-close runtime))))))))
+
+(test runtime-time-context-configuration-validation-and-disable
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (base (list :id "time-context-config"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :bundles '(:builtin-tools :workspace-instructions :orchestration)
+                       :disabled-bundles '(:mcp :lsp)))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (unwind-protect
+           (progn
+             (let* ((config (runtime-config-from-profile-plist
+                             base :base-directory directory
+                             :id "time-context-default"))
+                    (defaults (time-context-config-effective-plist
+                               (runtime-config-time-context config))))
+               (is (equal '(:enabled t :timezones (:utc :us-eastern)
+                            :market-session-p t)
+                          defaults))
+               (setf runtime
+                     (make-runtime :context (make-context)
+                                   :config config
+                                   :start-managers nil))
+               (is (member :TIME-CONTEXT
+                           (mapcar #'prompt-section-name
+                                   (prompt-registry-sections
+                                    (runtime-prompt-registry runtime)))))
+               (ailh-kernel:with-cleanup-errors-ignored
+                (runtime-close runtime))
+               (setf runtime nil))
+             (let* ((config (runtime-config-from-profile-plist
+                             (append base (list :time-context '(:enabled nil)))
+                             :base-directory directory
+                             :id "time-context-off")))
+               (setf runtime
+                     (make-runtime :context (make-context)
+                                   :config config
+                                   :start-managers nil))
+               (is (not (member :TIME-CONTEXT
+                                (mapcar #'prompt-section-name
+                                        (prompt-registry-sections
+                                         (runtime-prompt-registry runtime))))))
+               (is (string= ""
+                            (prompt-snapshot-text
+                             (assemble-prompt
+                              (runtime-prompt-registry runtime)
+                              (runtime-context runtime)))))
+               (ailh-kernel:with-cleanup-errors-ignored
+                (runtime-close runtime))
+               (setf runtime nil))
+             (let ((config (runtime-config-from-profile-plist
+                            (append base (list :time-context '(:timezones (:local))))
+                            :base-directory directory
+                            :id "time-context-local")))
+               (is (equal '(:local)
+                          (getf (time-context-config-effective-plist
+                                 (runtime-config-time-context config))
+                                :timezones))))
+             (signals invalid-runtime-config
+               (runtime-config-from-profile-plist
+                (append base (list :time-context '(:timezones (:mars))))
+                :base-directory directory
+                :id "time-context-bad-zone"))
+             (signals invalid-runtime-config
+               (runtime-config-from-profile-plist
+                (append base (list :time-context '(:unknown t)))
+                :base-directory directory
+                :id "time-context-unknown-key")))
+        (when runtime
+          (ailh-kernel:with-cleanup-errors-ignored
+            (runtime-close runtime)))))))

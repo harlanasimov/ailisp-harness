@@ -180,6 +180,7 @@
                                                :allow-tools '("echo" "add")
                                                :deny-tools '("write")))
                            :disabled-tools '("MCP__MOCK__ADD")
+                           :time-context '(:enabled nil)
                            :context (list :context-window 6144
                                           :output-reserve 128
                                           :pressure-threshold 0.6

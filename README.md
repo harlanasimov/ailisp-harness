@@ -54,10 +54,11 @@ documented partial and deferred areas; see
   ordered model routing/fallback, middleware, token/cost accounting, and
   correlation-aware telemetry.
 - **Agent runtime:** event-sourced conversations/traces, bounded model/tool
-  loops, context governance and compaction, subagents, skills, tasks/plans,
-  background jobs, durable sequential workflows, and versioned DAG workflows
-  with branching, parallel waves, retries, approvals, timers, signals, and
-  compensation.
+  loops, context governance and compaction, dynamic current date/time and US
+  market-session prompt context (`:time-context`), subagents, skills,
+  tasks/plans, background jobs, durable sequential workflows, and versioned DAG
+  workflows with branching, parallel waves, retries, approvals, timers,
+  signals, and compensation.
 - **Guarded tools and execution:** built-in filesystem/search/shell/web tools,
   permissions, approvals, fail-closed sandbox policy, MCP/LSP integrations,
   optional multimodal attachments, persistent terminal/PTY, sandboxed
@@ -362,7 +363,7 @@ keys in the profile or wrapper file.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-19478 FiveAM checks (19476 pass, 2 opt-in live-provider skips), 7 Emacs ERT
+19517 FiveAM checks (19515 pass, 2 opt-in live-provider skips), 7 Emacs ERT
 tests, coverage gate (66.6%), and reproducible release checks. The suite
 includes focused acceptance, live-acceptance, market-MCP health, docs
 consistency, repository compliance, property, portability, stress, and

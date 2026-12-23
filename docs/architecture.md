@@ -647,7 +647,7 @@ cannot satisfy or pollute a system.
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools |
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
-| `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
+| `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `time-context`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, current date/time prompt context, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
 | `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, `default-profile-path`/`default-profile-paths` under XDG config or legacy `$HOME/.ailisp-harness/`, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy `$HOME/.ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
 | `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
 | `ailh-services` | `src/services/` | Standalone application facade (`package`, `conditions`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports |
@@ -1263,13 +1263,17 @@ inside `ailh-runtime` is serial:
    domains, Profile v2 runtime keys, schema-default lookup, path/config
    validation, MCP/LSP configuration coercion, and thin normalization wrappers
    delegating generic helpers to `ailh-config`.
-4. `config.lisp` — `runtime-configuration` class with schema-derived defaults,
+4. `time-context.lisp` — registers the `:time-context` schema domain, renders
+   DST-aware UTC/US Eastern (and optional local) time plus US equity session
+   context, and installs the dynamic non-cacheable `:TIME-CONTEXT` prompt
+   section into the runtime prompt registry.
+5. `config.lisp` — `runtime-configuration` class with schema-derived defaults,
    constructors, profile/override coercion, schema-attributed profile key
    errors with `:source`, effective plist, and schema.
-5. `capabilities.lisp` — runtime capability registry and provider plugin.
-6. `runtime.lisp` — `runtime` assembly, context/tool/manager wiring, tool
+6. `capabilities.lisp` — runtime capability registry and provider plugin.
+7. `runtime.lisp` — `runtime` assembly, context/tool/manager wiring, tool
    filters, prompt/workspace/governor agent creation, and close.
-7. `runtime-report.lisp` — effective config, diagnostics, model/prompt/bundle
+8. `runtime-report.lisp` — effective config, diagnostics, model/prompt/bundle
    reports, skill/workflow reload, and MCP/LSP reload helpers.
 
 Load order inside `ailh-management` (`src/management/`, standalone in R5-03) is
@@ -5154,8 +5158,8 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   priority 5), `:extends` profile parent chains (priority increments, relative
   paths resolved from the referencing profile directory), the leaf profile,
   profile `:patches`, and CLI `--patch` overlays (each patch path resolved from
-  cwd). Schema `:merge-policy :deep-merge` marks `:context` and `:web` for
-  key-by-key merge; other keys replace. Composition control keys (`:extends`,
+  cwd). Schema `:merge-policy :deep-merge` marks `:context`, `:web`, and
+  `:time-context` for key-by-key merge; other keys replace. Composition control keys (`:extends`,
   `:patches`, `:composition`) are stripped from effective values before runtime
   config. Cycles, excess depth, duplicates/unknown keys, unsafe values, and
   invalid types raise `invalid-management-profile` with layer/key/source
@@ -5199,8 +5203,8 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
 Known M24 limits: plugin store is local copy/manifest based with no package
 manager, marketplace, signature verification, or automatic watched reload;
 ASDF/factory checks depend on systems loaded in the current image; transactional
-kernel replacement cannot undo arbitrary plugin side effects; `:context`/`:web`
-are the only deep-merged profile keys; MCP/LSP reload restarts managers wholesale
+kernel replacement cannot undo arbitrary plugin side effects; `:context`/`:web`/
+`:time-context` are the deep-merged profile keys; MCP/LSP reload restarts managers wholesale
 without retiring stale prompt instruction sections; CI workflow requires network
 Quicklisp installation and is not exercised by hosted-runner smoke tests in
 this repository.
@@ -5931,8 +5935,8 @@ size bounds.
 - M24 profile/plugin surfaces are additive: plugin management is local
   copy/manifest based (no package manager/marketplace/signature checks or
   watched reload), ASDF/factory checks depend on the current image, reload
-  cannot undo arbitrary plugin side effects, only `:context`/`:web` deep-merge,
-  MCP/LSP reload restarts managers without prompt-section retirement, and the CI
+  cannot undo arbitrary plugin side effects, only `:context`/`:web`/`:time-context`
+  deep-merge, MCP/LSP reload restarts managers without prompt-section retirement, and the CI
   workflow depends on network Quicklisp setup.
 - M23 orchestration product surfaces are additive: orchestration tools are
   registered by default and filterable with `:enabled-tools`/`:disabled-tools`;

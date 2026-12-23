@@ -58,6 +58,8 @@
                    :reader runtime-config-disabled-tools)
    (web :initarg :web :initform (make-web-config)
         :reader runtime-config-web)
+   (time-context :initarg :time-context :initform (make-time-context-config)
+                 :reader runtime-config-time-context)
    (terminal :initarg :terminal :initform (make-terminal-config)
              :reader runtime-config-terminal)
    (run-code :initarg :run-code :initform (make-run-code-config)
@@ -154,6 +156,7 @@
                                  (enabled-tools nil)
                                  (disabled-tools nil)
                                  web
+                                 time-context
                                  terminal
                                  run-code
                                  worktrees
@@ -246,6 +249,7 @@
          (enabled (%runtime-normalize-tool-names enabled-tools ":ENABLED-TOOLS"))
          (disabled (%runtime-normalize-tool-names disabled-tools ":DISABLED-TOOLS"))
          (web-config (%runtime-normalize-web-config web))
+         (time-context-config (%runtime-normalize-time-context time-context))
          (terminal-config (%runtime-normalize-terminal-config terminal))
          (run-code-config (%runtime-normalize-run-code-config run-code))
          (worktree-config (%runtime-normalize-worktree-config worktrees))
@@ -323,6 +327,7 @@
                    :enabled-tools enabled
                    :disabled-tools disabled
                    :web web-config
+                   :time-context time-context-config
                    :terminal terminal-config
                    :run-code run-code-config
                    :worktrees worktree-config
@@ -418,6 +423,7 @@
                 :enabled-tools (%runtime-value plist :enabled-tools nil)
                 :disabled-tools (%runtime-value plist :disabled-tools nil)
                 :web (%runtime-value plist :web nil)
+                :time-context (%runtime-value plist :time-context nil)
                 :terminal (%runtime-value plist :terminal nil)
                 :run-code (%runtime-value plist :run-code nil)
                 :worktrees (%runtime-value plist :worktrees nil))))
@@ -482,6 +488,7 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
            :enabled-tools (copy-list (runtime-config-enabled-tools config))
            :disabled-tools (copy-list (runtime-config-disabled-tools config))
            :web (runtime-config-web config)
+           :time-context (runtime-config-time-context config)
            :terminal (runtime-config-terminal config)
            :run-code (runtime-config-run-code config)
            :worktrees (runtime-config-worktrees config)
@@ -518,6 +525,8 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
    :enabled-tools (copy-list (runtime-config-enabled-tools config))
    :disabled-tools (copy-list (runtime-config-disabled-tools config))
    :web (web-config-effective-plist (runtime-config-web config))
+   :time-context (time-context-config-effective-plist
+                  (runtime-config-time-context config))
    :terminal (terminal-config-effective-plist (runtime-config-terminal config))
    :run-code (run-code-config-effective-plist (runtime-config-run-code config))
    :worktrees (worktree-config-effective-plist (runtime-config-worktrees config))
@@ -612,6 +621,7 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
     (list
      :top-level (config-schema-domain-plists registry :runtime)
      :context (config-schema-domain-plists registry :runtime-context)
+     :time-context (config-schema-domain-plists registry :time-context)
      :web (config-schema-domain-plists registry :web)
      :terminal (config-schema-domain-plists registry :terminal)
      :run-code (config-schema-domain-plists registry :run-code)

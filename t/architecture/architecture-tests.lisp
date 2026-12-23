@@ -1187,8 +1187,8 @@
               (merge-pathnames "src/control/runtime/" root)))
         "src/control/runtime/ must be removed after R5-02")
     (dolist (file '("package.lisp" "conditions.lisp" "config-normalize.lisp"
-                    "config.lisp" "capabilities.lisp" "runtime.lisp"
-                    "runtime-report.lisp"))
+                    "time-context.lisp" "config.lisp" "capabilities.lisp"
+                    "runtime.lisp" "runtime-report.lisp"))
       (is (probe-file (merge-pathnames file runtime-dir))
           "missing runtime source ~A" file)))
   (let ((dependencies (%direct-system-dependencies "ailh-runtime")))
@@ -1566,6 +1566,7 @@
                      ("src/llm/model-capability.lisp" ":model-route")
                      ("src/runtime/config-normalize.lisp" ":runtime-context")
                      ("src/runtime/config-normalize.lisp" ":runtime")
+                     ("src/runtime/time-context.lisp" ":time-context")
                      ("src/management/profile.lisp" ":profile-management")
                      ("src/management/profile.lisp" ":profile-control")
                      ("src/management/profile.lisp" ":profile")))

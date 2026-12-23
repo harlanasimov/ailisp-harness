@@ -65,6 +65,8 @@
         (config-field-spec :disabled-tools :list :allow-nil t :default nil)
         (config-field-spec :web :plist :child-domain :web :allow-nil t :default nil
            :merge-policy :deep-merge)
+        (config-field-spec :time-context :plist :child-domain :time-context :allow-nil t
+           :default nil :merge-policy :deep-merge)
         (config-field-spec :terminal :plist :child-domain :terminal :allow-nil t
            :default nil)
         (config-field-spec :run-code :plist :child-domain :run-code :allow-nil t
