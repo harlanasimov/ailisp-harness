@@ -1,5 +1,31 @@
 # Release Notes
 
+## Unreleased — XDG and legacy user-directory compatibility (ADR-0148)
+
+### Added
+
+- Added `ailh-platform` per-user application-directory helpers
+  (`user-config-directory`, `user-data-directory`, `user-state-directory`,
+  `user-cache-directory`, `user-config-directories`, `user-data-directories`)
+  and `ailh-management` discovery helpers (`default-profile-paths`,
+  `default-plugin-directories`).
+
+### Changed
+
+- Default user paths support both XDG locations and the legacy default
+  `$HOME/.ailisp-harness/` directory. Resolution prefers a valid absolute
+  `XDG_*_HOME` value, then an existing `$HOME/.ailisp-harness/` directory, then
+  the XDG fallback. Runtime skills/workflows, plugin discovery, and opt-in
+  profile discovery scan existing XDG and legacy locations together, with the
+  preferred location first; explicit CLI/profile paths still take precedence.
+- Updated README, configuration, user guide, architecture, developer guide,
+  ADR-0148, examples, and templates for the dual-location behavior.
+
+### Verification
+
+- Targeted platform, management, runtime, and CLI tests cover legacy-only,
+  XDG-only, explicit-XDG-over-legacy, and coexistence resolution.
+
 ## 0.3.1 — Product prefix naming unification (ADR-0147)
 
 ### Changed

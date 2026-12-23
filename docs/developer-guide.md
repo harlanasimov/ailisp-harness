@@ -154,13 +154,20 @@ SBCL-specific APIs are confined to two adapter implementation files:
   application helpers `xdg-config-directory`, `xdg-data-directory`,
   `xdg-state-directory`, and `xdg-cache-directory`. Non-empty absolute
   `XDG_*` values override the standard `$HOME` fallbacks; empty or relative
-  values are ignored, and `XDG_RUNTIME_DIR` has no default fallback. Default
-  application paths use `xdg-config-directory` for user skills/workflows
-  (`$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/`) and
-  `xdg-data-directory` for the plugin store
-  (`$XDG_DATA_HOME/ailisp-harness/plugins/`). `ailh-management:default-profile-path`
-  returns `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`; `resolve-service-profile`
-  in `ailh-services` discovers it only when opt-in is enabled via
+  values are ignored, and `XDG_RUNTIME_DIR` has no default fallback.
+  Per-user defaults support both XDG locations and the legacy
+  `$HOME/.ailisp-harness/` directory via `user-config-directory`,
+  `user-data-directory`, `user-state-directory`, `user-cache-directory`,
+  `user-config-directories`, and `user-data-directories`: a valid absolute
+  `XDG_*_HOME` value wins, otherwise an existing `$HOME/.ailisp-harness/`
+  directory is used, otherwise the XDG fallback applies (ADR-0148). Runtime
+  discovery uses `user-config-directories` for user skills/workflows
+  (`$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/`, legacy
+  `$HOME/.ailisp-harness/{skills,workflows}/`, and the XDG fallback) and
+  `default-plugin-directories`/`user-data-directories` for the plugin store.
+  `ailh-management:default-profile-path` returns the preferred profile path and
+  `default-profile-paths` returns all candidates; `resolve-service-profile`
+  in `ailh-services` discovers them only when opt-in is enabled via
   `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1`, never overriding
   explicit `--profile` and preserving the no-profile path when the file is
   absent (ADR-0145). Explicit CLI/profile paths always take precedence; do not

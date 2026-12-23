@@ -298,3 +298,27 @@
             (cli-run '("--discover-profile" "sessions" "list"))
           (is (zerop code) "fallback no-profile list failed: ~A" error)
           (is (string= "" output)))))))
+
+(test cli-opt-in-legacy-home-default-profile-discovery
+  (cli-with-temp-dir (directory)
+    (let* ((home (merge-pathnames "home/" directory))
+           (legacy-profile (merge-pathnames ".ailisp-harness/profile.sexp" home))
+           (legacy-sessions (merge-pathnames "legacy-sessions/" directory))
+           (adapter (ailh-platform:make-fake-runtime-adapter
+                     :environment (list (cons "HOME" (namestring home))))))
+      (ensure-directories-exist legacy-profile)
+      (ensure-directories-exist legacy-sessions)
+      (cli-write-profile
+       legacy-profile
+       (list :id "legacy-discovered"
+             :session-directory (namestring legacy-sessions)
+             :max-turns 3))
+      (ailh-platform:with-runtime-adapter (adapter)
+        (multiple-value-bind (code output error)
+            (cli-run '("--discover-profile" "sessions" "create" "legacy-session"))
+          (is (zerop code) "legacy profile create failed: ~A" error)
+          (is (search "legacy-session" output)))
+        (multiple-value-bind (code output error)
+            (cli-run '("--discover-profile" "sessions" "list"))
+          (is (zerop code) "legacy profile list failed: ~A" error)
+          (is (search "legacy-session" output)))))))

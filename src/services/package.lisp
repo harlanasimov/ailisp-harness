@@ -68,6 +68,7 @@
                 #:profile-composition-base-directory
                 #:read-safe-profile-file
                 #:default-profile-path
+                #:default-profile-paths
                 #:compose-profile
                 #:profile-composition-dump
                 #:default-profile-config-dump
@@ -75,6 +76,7 @@
                 #:profile-plugin-directories
                 #:profile-directory-value
                 #:default-plugin-directory
+                #:default-plugin-directories
                 #:make-plugin-store
                 #:plugin-store-directory
                 #:plugin-store-directories

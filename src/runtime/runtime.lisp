@@ -126,11 +126,8 @@
              (uiop:ensure-directory-pathname true)))
     (error () nil)))
 
-(defun %runtime-user-skills-directory ()
-  (merge-pathnames "skills/" (xdg-config-directory "ailisp-harness")))
-
-(defun %runtime-user-workflows-directory ()
-  (merge-pathnames "workflows/" (xdg-config-directory "ailisp-harness")))
+(defun %runtime-user-config-directories ()
+  (user-config-directories "ailisp-harness"))
 
 (defun %runtime-build-skill-layers (config)
   (let ((layers '()))
@@ -142,7 +139,12 @@
                                              :name name
                                              :directory existing
                                              :priority priority))))))))
-      (add :user (%runtime-user-skills-directory) 10)
+      (loop for directory in (%runtime-user-config-directories)
+            for index from 0
+            for name = (if (zerop index)
+                           :user
+                           (intern (format nil "USER-~D" (1+ index)) :keyword))
+            do (add name (merge-pathnames "skills/" directory) (- 10 index)))
       (add :project (merge-pathnames "skills/"
                                      (runtime-config-workspace-root config))
            30)
@@ -170,7 +172,8 @@
                           (not (member existing directories :test #'equal)))
                  (setf directories (append directories (list existing)))))))
       (add (merge-pathnames "workflows/" (runtime-config-workspace-root config)))
-      (add (%runtime-user-workflows-directory))
+      (dolist (directory (%runtime-user-config-directories))
+        (add (merge-pathnames "workflows/" directory)))
       (dolist (directory (runtime-config-workflow-directories config))
         (add directory)))
     directories))

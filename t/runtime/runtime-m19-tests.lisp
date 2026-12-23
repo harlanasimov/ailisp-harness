@@ -536,3 +536,98 @@
           (when runtime
             (ailh-kernel:with-cleanup-errors-ignored
               (runtime-close runtime))))))))
+
+(test m19-default-user-skills-and-workflows-support-legacy-home-directory
+  (session-with-temp-dir (directory)
+    (let* ((home (merge-pathnames "home/" directory))
+           (legacy (merge-pathnames ".ailisp-harness/" home))
+           (workspace (merge-pathnames "workspace/" directory))
+           (skill-dir (merge-pathnames "skills/legacy-default/" legacy))
+           (workflow-dir (merge-pathnames "workflows/legacy-default/" legacy))
+           (adapter (ailh-platform:make-fake-runtime-adapter
+                     :environment
+                     (list (cons "HOME" (namestring home)))))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (m19-write-text
+       (merge-pathnames "skill.sexp" skill-dir)
+       (format nil "(:id :legacy-default :name \"Legacy Default\" :description \"Legacy skill\" :instructions \"FROM_LEGACY\")~%"))
+      (m19-write-text
+       (merge-pathnames "workflow.sexp" workflow-dir)
+       (format nil "(:id :legacy-default :description \"Legacy workflow\" :steps ((:id :first :description \"First\" :prompt \"Legacy {{input}}\")))~%"))
+      (ailh-platform:with-runtime-adapter (adapter)
+        (unwind-protect
+             (let* ((config
+                      (make-runtime-config
+                       :id "m19-legacy"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :disabled-bundles '(:builtin-tools
+                                           :workspace-instructions
+                                           :mcp :lsp)))
+                    (runtime (setf runtime
+                                   (make-runtime :context (make-context)
+                                                 :config config
+                                                 :start-managers nil)))
+                    (catalog (runtime-skill-catalog runtime))
+                    (registry (ailh-runtime:runtime-workflow-registry runtime)))
+               (is (not (null catalog)))
+               (is (eq :user
+                       (ailh-skills::skill-catalog-layer-of
+                        catalog :legacy-default)))
+               (is (string= "FROM_LEGACY"
+                            (skill-instructions
+                             (skill-catalog-find catalog :legacy-default))))
+               (is (member :legacy-default
+                           (workflow-registry-ids registry) :test #'eq)))
+          (when runtime
+            (ailh-kernel:with-cleanup-errors-ignored
+              (runtime-close runtime))))))))
+
+(test m19-user-skills-scan-existing-xdg-and-legacy-locations
+  (session-with-temp-dir (directory)
+    (let* ((home (merge-pathnames "home/" directory))
+           (legacy (merge-pathnames ".ailisp-harness/" home))
+           (xdg-fallback (merge-pathnames ".config/ailisp-harness/" home))
+           (workspace (merge-pathnames "workspace/" directory))
+           (adapter (ailh-platform:make-fake-runtime-adapter
+                     :environment
+                     (list (cons "HOME" (namestring home)))))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (flet ((write-skill (root id instructions)
+               (m19-write-text
+                (merge-pathnames (format nil "skills/~A/skill.sexp" id) root)
+                (format nil "(:id :~A :name \"~A\" :description \"Skill\" :instructions \"~A\")~%"
+                        id id instructions))))
+        (write-skill legacy "shared" "FROM_LEGACY")
+        (write-skill legacy "legacy-only" "LEGACY_ONLY")
+        (write-skill xdg-fallback "shared" "FROM_XDG")
+        (write-skill xdg-fallback "xdg-only" "XDG_ONLY"))
+      (ailh-platform:with-runtime-adapter (adapter)
+        (unwind-protect
+             (let* ((config
+                      (make-runtime-config
+                       :id "m19-user-locations"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :disabled-bundles '(:builtin-tools
+                                           :workspace-instructions
+                                           :mcp :lsp)))
+                    (runtime (setf runtime
+                                   (make-runtime :context (make-context)
+                                                 :config config
+                                                 :start-managers nil)))
+                    (catalog (runtime-skill-catalog runtime)))
+               (is (string= "FROM_LEGACY"
+                            (skill-instructions
+                             (skill-catalog-find catalog :shared))))
+               (is (eq :user
+                       (ailh-skills::skill-catalog-layer-of catalog :shared)))
+               (is (eq :user
+                       (ailh-skills::skill-catalog-layer-of catalog :legacy-only)))
+               (is (eq :user-2
+                       (ailh-skills::skill-catalog-layer-of catalog :xdg-only))))
+          (when runtime
+            (ailh-kernel:with-cleanup-errors-ignored
+              (runtime-close runtime))))))))

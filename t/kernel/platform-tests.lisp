@@ -428,3 +428,81 @@
       (dolist (name '("" "." ".." "../escape" "a/b" "a\\b"))
         (signals invalid-platform-argument
           (ailh-platform:xdg-config-directory name))))))
+
+(test user-application-directories-support-xdg-and-legacy-home
+  (let* ((root (merge-pathnames
+                (format nil "ailh-user-dirs-~D-~D/"
+                        (get-universal-time) (random 1000000000))
+                (uiop:temporary-directory)))
+         (home (merge-pathnames "home/" root))
+         (legacy (merge-pathnames ".ailisp-harness/" home))
+         (xdg-config (merge-pathnames "xdg-config/" root))
+         (xdg-data (merge-pathnames "xdg-data/" root))
+         (xdg-config-app (merge-pathnames "ailisp-harness/" xdg-config))
+         (xdg-data-app (merge-pathnames "ailisp-harness/" xdg-data))
+         (xdg-default-config-app
+           (merge-pathnames ".config/ailisp-harness/" home)))
+    (unwind-protect
+         (progn
+           (ensure-directories-exist home)
+           (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                           :environment
+                           (list (cons "HOME" (namestring home))))))
+             (ailh-platform:with-runtime-adapter (adapter)
+               (is (string= (namestring (merge-pathnames ".config/ailisp-harness/" home))
+                            (namestring
+                             (ailh-platform:user-config-directory "ailisp-harness"))))
+               (is (string= (namestring (merge-pathnames ".local/share/ailisp-harness/" home))
+                            (namestring
+                             (ailh-platform:user-data-directory "ailisp-harness"))))
+               (is (string= (namestring (merge-pathnames ".local/state/ailisp-harness/" home))
+                            (namestring
+                             (ailh-platform:user-state-directory "ailisp-harness"))))
+               (is (string= (namestring (merge-pathnames ".cache/ailisp-harness/" home))
+                            (namestring
+                             (ailh-platform:user-cache-directory "ailisp-harness"))))
+               (is (equal (list (merge-pathnames ".config/ailisp-harness/" home))
+                          (ailh-platform:user-config-directories "ailisp-harness")))))
+           (ensure-directories-exist legacy)
+           (ensure-directories-exist xdg-default-config-app)
+           (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                           :environment
+                           (list (cons "HOME" (namestring home))))))
+             (ailh-platform:with-runtime-adapter (adapter)
+               (is (string= (namestring legacy)
+                            (namestring
+                             (ailh-platform:user-config-directory "ailisp-harness"))))
+               (is (string= (namestring legacy)
+                            (namestring
+                             (ailh-platform:user-data-directory "ailisp-harness"))))
+               (is (string= (namestring legacy)
+                            (namestring
+                             (ailh-platform:user-state-directory "ailisp-harness"))))
+               (is (string= (namestring legacy)
+                            (namestring
+                             (ailh-platform:user-cache-directory "ailisp-harness"))))
+               (is (equal (list legacy xdg-default-config-app)
+                          (ailh-platform:user-config-directories "ailisp-harness")))))
+           (ensure-directories-exist xdg-config-app)
+           (ensure-directories-exist xdg-data-app)
+           (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                           :environment
+                           (list (cons "HOME" (namestring home))
+                                 (cons "XDG_CONFIG_HOME" (namestring xdg-config))
+                                 (cons "XDG_DATA_HOME" (namestring xdg-data))))))
+             (ailh-platform:with-runtime-adapter (adapter)
+               (is (string= (namestring xdg-config-app)
+                            (namestring
+                             (ailh-platform:user-config-directory "ailisp-harness"))))
+               (is (string= (namestring xdg-data-app)
+                            (namestring
+                             (ailh-platform:user-data-directory "ailisp-harness"))))
+               (is (equal (list xdg-config-app legacy)
+                          (ailh-platform:user-config-directories "ailisp-harness")))
+               (is (equal (list xdg-data-app legacy)
+                          (ailh-platform:user-data-directories "ailisp-harness"))))))
+      (when (probe-file root)
+        (ignore-errors
+          (uiop:delete-directory-tree
+           (uiop:ensure-directory-pathname root)
+           :validate t :if-does-not-exist :ignore))))))

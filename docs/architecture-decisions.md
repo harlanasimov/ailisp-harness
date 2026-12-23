@@ -7079,3 +7079,56 @@ backends.
 - No package, export, or system dependency graph changes occur, and production
   metrics remain 37 packages, 209 edges, 0 cycles, 5372 export entries, 401
   production source files, and 104091 production lines.
+
+## ADR-0148: Support the legacy `$HOME/.ailisp-harness/` user directory alongside XDG
+
+**Status:** Accepted (user-directory compatibility)
+
+**Context:** ADR-0144 routed all default user paths to the XDG Base Directory
+Specification and removed the legacy `~/.ailisp-harness/` defaults. Users and
+existing installations still keep skills, workflows, plugins, and profiles under
+the single legacy `~/.ailisp-harness/` tree, and environments without XDG
+variables should be able to use either location. Keeping XDG support while also
+supporting the legacy default avoids breaking those installations without
+reintroducing direct `user-homedir-pathname` use in capability modules.
+
+**Decision:**
+
+- Add per-user application-directory helpers to `ailh-platform`
+  (`src/kernel/platform/xdg.lisp`): `user-config-directory`,
+  `user-data-directory`, `user-state-directory`, `user-cache-directory`, and
+  the candidate-list helpers `user-config-directories` and
+  `user-data-directories`. Resolution order is: a valid absolute
+  `XDG_*_HOME` value selects `$XDG_*_HOME/ailisp-harness/`; otherwise an
+  existing legacy `$HOME/.ailisp-harness/` directory is used; otherwise the XDG
+  specification fallback (`$HOME/.config/ailisp-harness/`,
+  `$HOME/.local/share/ailisp-harness/`, etc.) applies.
+- Candidate-list helpers include both existing XDG and legacy locations with
+  the preferred directory first, and return only the preferred path when
+  neither exists. Runtime user skills/workflows scan the candidate config
+  directories (`skills/` and `workflows/` layers, preferred first); plugin
+  discovery and profile discovery scan candidate data/config directories
+  (`default-plugin-directories`, `default-profile-paths`) without overriding
+  explicit CLI/profile paths.
+- Update `ailh-management:default-profile-path` and `default-plugin-directory`
+  to use the new preferred-directory helpers, and add
+  `default-profile-paths`/`default-plugin-directories` for discovery.
+  `resolve-service-profile` selects the first existing candidate profile when
+  opt-in discovery is enabled. Explicit `--profile`, `--plugin-dir`, and
+  profile directory settings keep priority.
+- Extend platform, management, runtime, and CLI tests for legacy-only,
+  XDG-only, explicit-XDG-over-legacy, and coexistence cases, and document the
+  dual-location resolution order in README, configuration, user guide,
+  architecture, developer guide, examples, and release notes.
+
+**Consequences:**
+
+- Existing `~/.ailisp-harness/{skills,workflows,plugins,profile.sexp}` files
+  continue to work without migration, while XDG locations remain supported and
+  explicit XDG environment variables take precedence. Both existing locations
+  are discovered together, with the preferred directory winning for duplicate
+  names.
+- `ailh-platform` gains six exports and `ailh-management` gains two exports;
+  package edges are unchanged. Metrics become 37 packages, 209 edges, 0 cycles,
+  5380 export entries, 401 production source files, and 104221 production
+  lines.

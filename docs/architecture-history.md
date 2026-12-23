@@ -913,3 +913,16 @@ discovers it only with `--discover-profile` or
 behavior unchanged. The current reproducible metrics are 37 packages, 209
 edges, 0 cycles, 5372 exported symbol entries, 401 production source files, and
 104079 production lines; residual waivers: none.
+
+### XDG and legacy default user-directory compatibility (ADR-0148)
+
+`ailh-platform` gained `user-config-directory`, `user-data-directory`,
+`user-state-directory`, `user-cache-directory`, `user-config-directories`, and
+`user-data-directories`. Default user paths now prefer a valid absolute
+`XDG_*_HOME` value, then an existing legacy `$HOME/.ailisp-harness/` directory,
+then the XDG specification fallback. Runtime skills/workflows scan both
+existing config locations; `ailh-management` adds `default-profile-paths` and
+`default-plugin-directories` for discovery while explicit CLI/profile paths
+continue to win. The reproducible metrics at ADR-0148 are 37 packages, 209
+edges, 0 cycles, 5380 exported symbol entries, 401 production source files, and
+104221 production lines; residual waivers: none.

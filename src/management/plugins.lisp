@@ -3,12 +3,24 @@
 ;;; Local plugin store: install/list/remove/why/doctor/reload/restart
 
 (defun default-plugin-directory ()
-  "Return the default per-user plugin directory under XDG-DATA-HOME.
+  "Return the preferred per-user plugin directory.
 
-The directory is $XDG_DATA_HOME/ailisp-harness/plugins/ (or
-$HOME/.local/share/ailisp-harness/plugins/ when XDG_DATA_HOME is unset)."
+Uses $XDG_DATA_HOME/ailisp-harness/plugins/ when XDG_DATA_HOME is a valid
+absolute path, the plugins/ subdirectory of an existing legacy
+$HOME/.ailisp-harness/ directory when XDG_DATA_HOME is unset, and otherwise the
+XDG fallback $HOME/.local/share/ailisp-harness/plugins/."
   (merge-pathnames "plugins/"
-                   (xdg-data-directory "ailisp-harness")))
+                   (user-data-directory "ailisp-harness")))
+
+(defun default-plugin-directories ()
+  "Return candidate default per-user plugin directories in priority order.
+
+The preferred directory from DEFAULT-PLUGIN-DIRECTORY comes first; an existing
+XDG or legacy $HOME/.ailisp-harness/ plugins/ directory is also included so
+plugin discovery supports both locations."
+  (mapcar (lambda (directory)
+            (merge-pathnames "plugins/" directory))
+          (user-data-directories "ailisp-harness")))
 
 (defclass plugin-store ()
   ((directory :initarg :directory :reader plugin-store-directory)

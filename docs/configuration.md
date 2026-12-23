@@ -89,23 +89,40 @@ Validation failures identify **layer, key, and source**:
   directory containing the referenced profile or patch; explicit CLI patches
   typically resolve from the current directory.
 
-## User file locations (XDG Base Directory)
+## User file locations (XDG Base Directory and legacy default)
 
-Per-user runtime files follow the XDG Base Directory Specification. Resolution
-lives in `ailh-platform` (`src/kernel/platform/xdg.lisp`) so it uses the
-injected runtime environment and stays independent of capability modules:
+Per-user runtime files support the XDG Base Directory Specification and the
+legacy default `$HOME/.ailisp-harness/` directory. Resolution lives in
+`ailh-platform` (`src/kernel/platform/xdg.lisp`) so it uses the injected
+runtime environment and stays independent of capability modules.
+
+XDG base helpers:
 
 | Purpose | Environment variable | Default when unset/invalid | Used by |
 | --- | --- | --- | --- |
-| Configuration | `XDG_CONFIG_HOME` | `$HOME/.config` | `xdg-config-home`, `xdg-config-directory`; default user skills (`ailisp-harness/skills/`), workflows (`ailisp-harness/workflows/`), and `ailh-management:default-profile-path` (`ailisp-harness/profile.sexp`) |
-| Data | `XDG_DATA_HOME` | `$HOME/.local/share` | `xdg-data-home`, `xdg-data-directory`; default plugin store (`ailisp-harness/plugins/`) |
-| State | `XDG_STATE_HOME` | `$HOME/.local/state` | `xdg-state-home`, `xdg-state-directory`; recommended location for configured session/state directories |
-| Cache | `XDG_CACHE_HOME` | `$HOME/.cache` | `xdg-cache-home`, `xdg-cache-directory`; reserved for persistent caches |
+| Configuration | `XDG_CONFIG_HOME` | `$HOME/.config` | `xdg-config-home`, `xdg-config-directory` |
+| Data | `XDG_DATA_HOME` | `$HOME/.local/share` | `xdg-data-home`, `xdg-data-directory` |
+| State | `XDG_STATE_HOME` | `$HOME/.local/state` | `xdg-state-home`, `xdg-state-directory` |
+| Cache | `XDG_CACHE_HOME` | `$HOME/.cache` | `xdg-cache-home`, `xdg-cache-directory` |
 | Runtime | `XDG_RUNTIME_DIR` | none (NIL) | `xdg-runtime-directory`; no fallback is defined by XDG |
 
 Environment values must be non-empty absolute paths; empty, relative, or
 invalid values are ignored and fall back to the default above (except
-`XDG_RUNTIME_DIR`, whose fallback is `NIL`). Explicit CLI/profile paths always
+`XDG_RUNTIME_DIR`, whose fallback is `NIL`).
+
+Application user-directory helpers (`user-config-directory`,
+`user-data-directory`, `user-state-directory`, `user-cache-directory`, and the
+candidate-list helpers `user-config-directories` / `user-data-directories`)
+apply this precedence:
+
+1. a valid absolute `XDG_*_HOME` value selects `$XDG_*_HOME/ailisp-harness/`;
+2. otherwise, an existing `$HOME/.ailisp-harness/` directory is used;
+3. otherwise, the XDG fallback (`$HOME/.config/ailisp-harness/`,
+   `$HOME/.local/share/ailisp-harness/`, etc.) applies.
+
+The legacy directory holds `skills/`, `workflows/`, `plugins/`, and
+`profile.sexp`. Discovery scans an existing XDG location and legacy location
+together, with the preferred directory first. Explicit CLI/profile paths always
 win: `--profile`, `--session-dir`, `--plugin-dir`, `:session-directory`,
 `:plugin-directory`/`:plugin-directories`, `:skill-directories`,
 `:workflow-directories`, `:attachment-directory`, `:artifact-directory`, and
@@ -114,17 +131,20 @@ remain memory-backed when no explicit directory is configured.
 
 ### Opt-in default profile discovery
 
-`ailh-management:default-profile-path` returns
-`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
-`$HOME/.config/ailisp-harness/profile.sexp`). `resolve-service-profile` only
-uses this path when no explicit `--profile` / supplied profile is present and
-discovery is opted in with `--discover-profile` or
-`AILISP_HARNESS_DISCOVER_PROFILE=1`. If the file exists, it is composed exactly
-like an explicit profile (including `:extends`, `:patches`, and composition
-selection); if absent, the existing no-profile behavior is unchanged and no
-error is raised. If it exists but is invalid, profile validation fails closed
-with a profile/configuration error (CLI exit code 4). Explicit `--profile`
-always wins over discovery. No profile is loaded by default without opt-in.
-`examples/profiles/profile.sexp.example` is a generic secret-free starting
-point for this file; copy it to the XDG default location, replace the
-`/path/to/...` placeholders, and uncomment one provider example.
+`ailh-management:default-profile-path` returns the preferred path:
+`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` when `XDG_CONFIG_HOME` is set,
+otherwise `$HOME/.ailisp-harness/profile.sexp` when that legacy directory
+exists, otherwise `$HOME/.config/ailisp-harness/profile.sexp`.
+`ailh-management:default-profile-paths` returns the candidate profile paths in
+the same priority order. `resolve-service-profile` only uses these paths when
+no explicit `--profile` / supplied profile is present and discovery is opted in
+with `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1`. If a candidate
+file exists, it is composed exactly like an explicit profile (including
+`:extends`, `:patches`, and composition selection); if absent, the existing
+no-profile behavior is unchanged and no error is raised. If it exists but is
+invalid, profile validation fails closed with a profile/configuration error
+(CLI exit code 4). Explicit `--profile` always wins over discovery. No profile
+is loaded by default without opt-in. `examples/profiles/profile.sexp.example` is
+a generic secret-free starting point for this file; copy it to the XDG or
+legacy default location, replace the `/path/to/...` placeholders, and uncomment
+one provider example.

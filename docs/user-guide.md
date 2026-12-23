@@ -73,7 +73,9 @@ export DEEPSEEK_API_KEY="sk-..."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp workflows status chat-1 --run-id r1
 ```
 
-Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible services are available with `:kind :openai-compatible` and set `:base-url`/`:endpoint` (the default credentials environment variable is `OPENAI_API_KEY`).In the terminal, `run`/`chat` defaults to streaming display of assistant incremental text, tool progress/results, status/token usage and errors; when it is not TTY or `--no-stream`, it falls back to only outputting the final answer. `chat` defaults to a full-screen TUI shell on TTY, `--plain` switches to a line-streamed REPL. In interactive mode, approval/questions will prompt terminal input; non-interactive operation will automatically reject approval, automatically answer and give instructions, and will not hang.### 1.4 XDG user directories and default file locations```sh
+Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible services are available with `:kind :openai-compatible` and set `:base-url`/`:endpoint` (the default credentials environment variable is `OPENAI_API_KEY`).In the terminal, `run`/`chat` defaults to streaming display of assistant incremental text, tool progress/results, status/token usage and errors; when it is not TTY or `--no-stream`, it falls back to only outputting the final answer. `chat` defaults to a full-screen TUI shell on TTY, `--plain` switches to a line-streamed REPL. In interactive mode, approval/questions will prompt terminal input; non-interactive operation will automatically reject approval, automatically answer and give instructions, and will not hang.### 1.4 XDG user directories, legacy default directory, and default file locations
+
+```sh
 # XDG Base Directory Specification variables (absolute paths; empty/relative values are ignored)
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -81,7 +83,8 @@ export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 ```
 
-Per-user runtime files use XDG base directories:
+Per-user runtime files support XDG base directories and the legacy default
+`$HOME/.ailisp-harness/` directory:
 
 | Purpose | Environment variable | Default fallback | AILisp Harness contents |
 | --- | --- | --- | --- |
@@ -91,20 +94,16 @@ Per-user runtime files use XDG base directories:
 | Cache | `XDG_CACHE_HOME` | `~/.cache` | Reserved for persistent caches; no automatic cache files are created today |
 | Runtime | `XDG_RUNTIME_DIR` | none (unset) | Exposed by `ailh-platform:xdg-runtime-directory`; no default fallback |
 
+Default resolution order: a valid absolute `XDG_*_HOME` value selects the XDG
+location; otherwise an existing `~/.ailisp-harness/` directory is used;
+otherwise the XDG fallback above applies. The legacy directory provides
+`skills/`, `workflows/`, `plugins/`, and `profile.sexp`, and discovery scans an
+existing XDG location and legacy location together (preferred directory first).
 Explicit CLI/profile paths (`--profile`, `--session-dir`, `--plugin-dir`,
 `:session-directory`, `:plugin-directory`, `:skill-directories`,
 `:workflow-directories`, `:attachment-directory`, `:artifact-directory`) always
 take precedence over these defaults. Empty or relative `XDG_*` values are
-ignored and use the fallback above. The previous `~/.ailisp-harness/skills`,
-`~/.ailisp-harness/workflows`, and `~/.ailisp-harness/plugins` defaults are no
-longer read; move existing user files to the XDG locations, for example:
-
-```sh
-mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
-mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/ailisp-harness/plugins"
-# copy/move ~/.ailisp-harness/skills and ~/.ailisp-harness/workflows into the config directory
-# copy/move ~/.ailisp-harness/plugins contents into the data directory
-```
+ignored and use the fallback above.
 
 Default profile discovery is opt-in:
 
@@ -112,8 +111,10 @@ Default profile discovery is opt-in:
 - without `--profile` and without opt-in, CLI behavior is the existing
   no-profile path (memory session backend, defaults/composition/patch only);
 - opt in with `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1`; the CLI
-  then loads `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
-  `~/.config/ailisp-harness/profile.sexp`) only when it exists as a file;
+  then loads the preferred existing profile among
+  `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`,
+  `~/.ailisp-harness/profile.sexp`, and the XDG fallback
+  `~/.config/ailisp-harness/profile.sexp`;
 - if the discovered file is missing, the no-profile path is unchanged; if it
   exists but is invalid, profile loading fails closed with exit code 4.
 
@@ -121,6 +122,9 @@ Default profile discovery is opt-in:
 # Optional: start from the generic secret-free template at the XDG default location.
 cp examples/profiles/profile.sexp.example \
    "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
+# Or use the legacy default location:
+# mkdir -p "$HOME/.ailisp-harness"
+# cp examples/profiles/profile.sexp.example "$HOME/.ailisp-harness/profile.sexp"
 # Edit /path/to/... placeholders and uncomment one provider example.
 
 # Opt in per invocation, or export AILISP_HARNESS_DISCOVER_PROFILE=1.
@@ -158,7 +162,7 @@ Advanced MCP/LSP (M25.4) handler, flat base schema, otherwise decline), sampling
 | Quality and Release | Deterministic replay/fault suite, synthetic benchmark, SBCL `sb-cover` coverage gate, reproducible source code package, independent SBCL executable file, one-click `scripts/check.sh` |## 3. CLI usage guideEntry: `./scripts/ailisp-harness [options] COMMAND ...`, the usage of independent executable files is the same.### 3.1 Common options| Options | Description |
 | --- | --- |
 | `--profile FILE` | Load secure S-expression profile (can be omitted to use default /composition/patch); always takes precedence over discovery |
-| `--discover-profile` | When `--profile` is omitted, load `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` if present (or set `AILISP_HARNESS_DISCOVER_PROFILE=1`); absent file keeps the no-profile behavior |
+| `--discover-profile` | When `--profile` is omitted, load `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or `$HOME/.ailisp-harness/profile.sexp` if present (or set `AILISP_HARNESS_DISCOVER_PROFILE=1`); absent file keeps the no-profile behavior |
 | `--patch FILE` | Add security profile patch overlay, repeatable (press cwd to parse the relative path and apply it last) |
 | `--composition NAME` | Select built-in profile composition: `headless`, `tui`, `serve` |
 | `--plugin-dir DIR` | The local plug-in repository directory used by the `plugin`/`health` command |
@@ -491,7 +495,7 @@ MCP server key (M25.4 Newly added (see below): `:id`, `:transport` (`:stdio`/`:h
 - `make-runtime` creates and installs prompt registry, workspace command loader, token budget/compression/spill policy, artifact store, skill registry, tool registry/executor (including sandbox/approval policy); registers M20 built-in tools, automatically starts the configured MCP/LSP manager and installs tools. Can inject `:approval-hook`, `:question-hook`, `:web-transport`, `:web-search-function` (used during testing/embedding).
 - `runtime-make-agent-factory` / `runtime-create-agent` creates an Agent with context management, workspace command synchronization, `context-governor` and runtime built-in/MCP/LSP tools; `:agent-factory` that controls the host will receive `:event-log`/`:session-handle`/`:hooks` prepared by the host.
 - Runtime context keys allow plugins to contribute tools: `context-runtime`, `context-runtime-tool-registry`, `context-runtime-tool-executor`.
-- M23 runtime additionally provides: `runtime-skill-catalog`, `runtime-workflow-registry`, `runtime-subagent-manager`, `runtime-orchestration`, `runtime-orchestration-report`, `runtime-reload-skill-catalog`, `runtime-register-job`, `runtime-orchestration-state`, `runtime-skill-text`, `runtime-register-workflow`. `make-runtime` builds a hierarchical skill catalog (`$XDG_CONFIG_HOME/ailisp-harness/skills`, fallback `~/.config/ailisp-harness/skills`, workspace/project skills, `:skill-directories`) by default, loads the workflow catalog (`$XDG_CONFIG_HOME/ailisp-harness/workflows` plus workspace/profile directories), creates a managed subagent manager and registers 28 orchestration tools (can be filtered by `:enabled-tools`/`:disabled-tools`).
+- M23 runtime additionally provides: `runtime-skill-catalog`, `runtime-workflow-registry`, `runtime-subagent-manager`, `runtime-orchestration`, `runtime-orchestration-report`, `runtime-reload-skill-catalog`, `runtime-register-job`, `runtime-orchestration-state`, `runtime-skill-text`, `runtime-register-workflow`. `make-runtime` builds a hierarchical skill catalog (`$XDG_CONFIG_HOME/ailisp-harness/skills`, legacy `$HOME/.ailisp-harness/skills`, fallback `~/.config/ailisp-harness/skills`, workspace/project skills, `:skill-directories`) by default, loads the workflow catalog (the same XDG/legacy/fallback user locations under `workflows/` plus workspace/profile directories), creates a managed subagent manager and registers 28 orchestration tools (can be filtered by `:enabled-tools`/`:disabled-tools`).
 - M24 runtime additionally provides: `runtime-bundle-definitions`, `runtime-config-enabled-bundles`, `runtime-config-bundle-enabled-p`, `runtime-bundle-report`, `runtime-reload-mcp`, `runtime-reload-lsp`, `runtime-reload-skills`, `runtime-reload-all`; profile key `:bundles`/`:disabled-bundles` You can turn off built-in tools, workspace commands, orchestration tools/skills/workflow/subagent or MCP/LSP managers (after disabling, the relevant manager is nil and diagnostic reports are still readable). Reloading removes the old tools, shuts down and rebuilds the manager, reapplies filters, and rolls back the old configuration on failure.
 - `ailh-management` provides layered profiles With local plug-in management: `compose-profile`, `profile-composition-effective`/`profile-composition-layers`/`profile-composition-dump`, `default-profile-config-dump`, `profile-config-schema`, `read-safe-profile-file`, `validate-profile-plist`, `make-plugin-store`, ZZPROTECTED5 0ZZ, `plugin-install-system`, `plugin-remove`, `plugin-why`, `plugin-doctor`, `plugin-reload`, `plugin-restart`, `management-health-report`, `runtime-health-report`, `format-health-report`, `format-plugin-report`.
 - `runtime-effective-config`/`runtime-diagnostics` output safe and valid configuration, built-in tools, MCP/LSP, `:web` and `:bundles` status; `runtime-close` idempotent shutdown manager.

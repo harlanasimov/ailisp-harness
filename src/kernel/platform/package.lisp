@@ -151,6 +151,12 @@
    #:xdg-data-directory
    #:xdg-state-directory
    #:xdg-cache-directory
+   #:user-config-directory
+   #:user-config-directories
+   #:user-data-directory
+   #:user-data-directories
+   #:user-state-directory
+   #:user-cache-directory
    #:finite-real-number-p
    #:command-line-arguments
    #:runtime-executable-pathname

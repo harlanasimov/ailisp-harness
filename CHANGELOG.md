@@ -5,6 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses Semantic Versioning. Detailed release notes live in
 [docs/release-notes.md](docs/release-notes.md).
 
+## [Unreleased]
+
+### Added
+
+- Added per-user application-directory helpers to `ailh-platform`
+  (`user-config-directory`, `user-data-directory`, `user-state-directory`,
+  `user-cache-directory`, `user-config-directories`, `user-data-directories`)
+  that support XDG locations and the legacy `$HOME/.ailisp-harness/` directory.
+- Added `ailh-management:default-profile-paths` and
+  `default-plugin-directories` for dual-location discovery.
+
+### Changed
+
+- Default user directories now resolve to a valid absolute `XDG_*_HOME`
+  location first, an existing `$HOME/.ailisp-harness/` directory second, and
+  the XDG specification fallback last. User skills/workflows, plugin discovery,
+  and opt-in profile discovery consider both existing XDG and legacy locations
+  while explicit CLI/profile paths keep precedence (ADR-0148).
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed

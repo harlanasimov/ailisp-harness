@@ -15,7 +15,7 @@
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
-                #:xdg-config-directory)
+                #:user-config-directories)
   (:import-from #:ailh-agent-lifecycle
                 #:agent-manager
                 #:make-agent-manager

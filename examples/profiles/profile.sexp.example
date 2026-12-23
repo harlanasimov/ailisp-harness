@@ -1,9 +1,11 @@
 ; Generic secret-free AILisp Harness profile template.
 ;
-; Copy this file to the XDG config directory:
+; Copy this file to the XDG config directory (or the legacy default directory
+; $HOME/.ailisp-harness/):
 ;   mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
 ;   cp examples/profiles/profile.sexp.example \
 ;      "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
+;   # or: mkdir -p "$HOME/.ailisp-harness" && cp examples/profiles/profile.sexp.example "$HOME/.ailisp-harness/profile.sexp"
 ;
 ; Replace every /path/to/... placeholder, including a real workspace path and
 ; a literal session directory (for example the expanded

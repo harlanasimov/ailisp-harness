@@ -163,6 +163,44 @@
       (is (string= "/home/xdg-profile/.config/ailisp-harness/profile.sexp"
                    (namestring (ailh-management:default-profile-path)))))))
 
+(test r503-default-user-paths-support-legacy-home-directory
+  (session-with-temp-dir (directory)
+    (let* ((home (merge-pathnames "home/" directory))
+           (legacy (merge-pathnames ".ailisp-harness/" home))
+           (xdg-config (merge-pathnames "xdg-config/" directory))
+           (xdg-fallback-plugins
+             (merge-pathnames ".local/share/ailisp-harness/plugins/" home)))
+      (ensure-directories-exist legacy)
+      (ensure-directories-exist xdg-fallback-plugins)
+      (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                      :environment
+                      (list (cons "HOME" (namestring home))))))
+        (ailh-platform:with-runtime-adapter (adapter)
+          (is (string= (namestring (merge-pathnames "profile.sexp" legacy))
+                       (namestring (ailh-management:default-profile-path))))
+          (is (string= (string-right-trim
+                        "/"
+                        (namestring (merge-pathnames "plugins/" legacy)))
+                       (string-right-trim
+                        "/"
+                        (namestring (ailh-management:default-plugin-directory)))))
+          (is (equal (list (merge-pathnames "profile.sexp" legacy))
+                     (ailh-management:default-profile-paths)))
+          (is (equal (list (merge-pathnames "plugins/" legacy)
+                           xdg-fallback-plugins)
+                     (ailh-management:default-plugin-directories)))))
+      (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                      :environment
+                      (list (cons "HOME" (namestring home))
+                            (cons "XDG_CONFIG_HOME" (namestring xdg-config))))))
+        (ailh-platform:with-runtime-adapter (adapter)
+          (is (string= (namestring (merge-pathnames
+                                    "ailisp-harness/profile.sexp" xdg-config))
+                       (namestring (ailh-management:default-profile-path))))
+          (is (equal (list (merge-pathnames "profile.sexp" legacy))
+                     (ailh-management:default-profile-paths)))
+          (is (= 1 (length (ailh-management:default-profile-paths)))))))))
+
 (test r503-generic-profile-template-is-secret-free-and-valid
   (let* ((root (asdf:system-source-directory "ailh"))
          (template (merge-pathnames "examples/profiles/profile.sexp.example" root))

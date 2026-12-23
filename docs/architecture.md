@@ -647,7 +647,7 @@ cannot satisfy or pollute a system.
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
-| `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, `default-profile-path` under `$XDG_CONFIG_HOME/ailisp-harness/`, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
+| `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, `default-profile-path`/`default-profile-paths` under XDG config or legacy `$HOME/.ailisp-harness/`, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy `$HOME/.ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
 | `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
 | `ailh-services` | `src/services/` | Standalone application facade (`package`, `conditions`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
@@ -1458,16 +1458,23 @@ variables through `environment-variable`, accepts only non-empty absolute
 `XDG_RUNTIME_DIR` has no fallback. Application helpers
 (`xdg-config-directory`, `xdg-data-directory`, `xdg-state-directory`,
 `xdg-cache-directory`) append a validated single path segment such as
-`ailisp-harness`. Runtime defaults use the config directory for user
-`skills/`/`workflows/` and the data directory for the `plugins/` store; explicit
-profile/CLI directories always take precedence. `ailh-management:default-profile-path`
-returns `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`; `ailh-services`
-`resolve-service-profile` only loads it when no explicit profile is supplied and
-discovery is opted in via `--discover-profile` or
-`AILISP_HARNESS_DISCOVER_PROFILE=1`. Missing discovery files leave the existing
-no-profile behavior unchanged, explicit `--profile` always wins, and an invalid
-discovered file fails closed (ADR-0145). No capability module should construct
-user-scoped `~/.ailisp-harness` defaults directly (ADR-0144).
+`ailisp-harness`. Per-user defaults additionally support the legacy
+`$HOME/.ailisp-harness/` directory through `user-config-directory`,
+`user-data-directory`, `user-state-directory`, `user-cache-directory`, and the
+candidate-list helpers `user-config-directories`/`user-data-directories`: a
+valid absolute `XDG_*_HOME` value wins, otherwise an existing
+`$HOME/.ailisp-harness/` directory is used, otherwise the XDG fallback applies
+(ADR-0148). Runtime defaults use the config directories for user
+`skills/`/`workflows/` and the data directories for the `plugins/` store,
+scanning both existing XDG and legacy locations; explicit profile/CLI
+directories always take precedence. `ailh-management:default-profile-path`
+returns the preferred profile path and `default-profile-paths` returns all
+candidates; `ailh-services` `resolve-service-profile` only loads them when no
+explicit profile is supplied and discovery is opted in via `--discover-profile`
+or `AILISP_HARNESS_DISCOVER_PROFILE=1`. Missing discovery files leave the
+existing no-profile behavior unchanged, explicit `--profile` always wins, and
+an invalid discovered file fails closed (ADR-0145). No capability module should
+construct user-scoped `~/.ailisp-harness` defaults directly (ADR-0144).
 
 ### Kernel
 
@@ -5032,9 +5039,10 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   Orchestration tool handlers resolve the active session from
   `tool-execution-context-agent` → `agent-event-log`, so parent and subagent
   tools write to their own durable logs.
-- **Layered skills:** `make-runtime` builds ordered layers from
-  `$XDG_CONFIG_HOME/ailisp-harness/skills` (user, priority 10; fallback
-  `~/.config/ailisp-harness/skills`), `<workspace-directory>/skills`
+- **Layered skills:** `make-runtime` builds ordered layers from user config
+  directories (`user-config-directories`: `$XDG_CONFIG_HOME/ailisp-harness/skills`,
+  legacy `$HOME/.ailisp-harness/skills`, and/or fallback
+  `~/.config/ailisp-harness/skills`; priority 10 and 9), `<workspace-directory>/skills`
   (workspace, 25), `<workspace-root>/skills` (project, 30), and configured
   `:skill-directories` (profile, 40+). Existing directories are canonicalized
   and passed to `skill-catalog`; lazy `skill`, `skills list/reload`,
@@ -5046,9 +5054,10 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   orchestration-level approval prompt; underlying filesystem/shell/web tools
   retain their own permissions/sandbox/approvals). `:enabled-tools`/
   `:disabled-tools` filtering still applies at runtime/agent creation.
-- **Workflow files:** default user workflows are discovered under
-  `$XDG_CONFIG_HOME/ailisp-harness/workflows` (fallback
-  `~/.config/ailisp-harness/workflows`), followed by workspace and
+- **Workflow files:** default user workflows are discovered under the user
+  config directories (`user-config-directories`: `$XDG_CONFIG_HOME/ailisp-harness/workflows`,
+  legacy `$HOME/.ailisp-harness/workflows`, and/or fallback
+  `~/.config/ailisp-harness/workflows`), alongside workspace and
   `:workflow-directories`. `load-workflow-file` safely reads a single
   `workflows/<id>/workflow.sexp` `(:id :description :steps :metadata
   :max-turns)` plist with `:steps` entries using `:id :description :prompt
@@ -5128,9 +5137,11 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   Unknown bundle names fail validation; disabling orchestration skips skill
   registry installation and context injection safely.
 - **Plugin store:** `plugin-store` uses a primary directory (default
-  `$XDG_DATA_HOME/ailisp-harness/plugins/` with fallback
+  `$XDG_DATA_HOME/ailisp-harness/plugins/`, legacy
+  `$HOME/.ailisp-harness/plugins/`, or fallback
   `~/.local/share/ailisp-harness/plugins/`, profile `:plugin-directory`, or CLI
-  `--plugin-dir`) plus extra discovery directories (`:plugin-directories`).
+  `--plugin-dir`) plus extra discovery directories (`:plugin-directories` and
+  other existing default locations such as the XDG/legacy counterpart).
   `plugin-install` copies a source directory containing `plugin.sexp`
   transactionally (temp directory + replacement, optional `:force`),
   `plugin-install-system` writes a safe manifest for an existing ASDF system,

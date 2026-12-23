@@ -58,8 +58,9 @@ Usage:
 
 Options:
   --profile FILE       Load a safe S-expression headless profile.
-  --discover-profile   When --profile is omitted, load the XDG default profile
-                       ($XDG_CONFIG_HOME/ailisp-harness/profile.sexp) if present
+  --discover-profile   When --profile is omitted, load the default profile
+                       ($XDG_CONFIG_HOME/ailisp-harness/profile.sexp or
+                       $HOME/.ailisp-harness/profile.sexp) if present
                        (also enabled by AILISP_HARNESS_DISCOVER_PROFILE=1).
   --patch FILE         Repeatable safe profile patch overlay applied last.
   --composition NAME   Shipped profile composition: headless, tui, serve.

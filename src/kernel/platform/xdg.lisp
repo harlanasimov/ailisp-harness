@@ -100,3 +100,89 @@ Directory Specification defines no default fallback for this variable."
 (defun xdg-cache-directory (application)
   "Return the APPLICATION cache directory under XDG-CACHE-HOME."
   (%xdg-application-directory (xdg-cache-home) application))
+
+;;; Per-user application directories (XDG with legacy $HOME/.APPLICATION support)
+
+(defun %application-dot-directory (application)
+  (let ((home (%xdg-home-directory)))
+    (and home
+         (merge-pathnames (concatenate 'string "." (%xdg-application-name application) "/")
+                          home))))
+
+(defun %existing-directory-p (pathname)
+  (handler-case
+      (and pathname (uiop:directory-exists-p pathname))
+    (error () nil)))
+
+(defun %user-application-directory (xdg-variable xdg-directory-function application)
+  (let ((legacy (%application-dot-directory application)))
+    (cond
+      ((%xdg-environment-directory xdg-variable)
+       (funcall xdg-directory-function application))
+      ((%existing-directory-p legacy) legacy)
+      (t (funcall xdg-directory-function application)))))
+
+(defun %user-application-directories (xdg-variable xdg-directory-function application)
+  (let* ((preferred (%user-application-directory xdg-variable
+                                                 xdg-directory-function application))
+         (candidates (remove-duplicates
+                      (list preferred
+                            (funcall xdg-directory-function application)
+                            (%application-dot-directory application))
+                      :test #'equal :from-end t))
+         (existing (remove-if-not #'%existing-directory-p candidates)))
+    (or existing (list preferred))))
+
+(defun user-config-directory (application)
+  "Return the preferred per-user configuration directory for APPLICATION.
+
+Uses $XDG_CONFIG_HOME/APPLICATION when XDG_CONFIG_HOME is a valid absolute
+path, otherwise an existing legacy $HOME/.APPLICATION directory when present,
+otherwise the XDG fallback $HOME/.config/APPLICATION."
+  (%user-application-directory "XDG_CONFIG_HOME"
+                               #'xdg-config-directory application))
+
+(defun user-config-directories (application)
+  "Return candidate per-user configuration directories for APPLICATION.
+
+The preferred directory from USER-CONFIG-DIRECTORY comes first. Existing XDG
+and legacy $HOME/.APPLICATION directories are both included so discovery
+supports both locations; when neither exists, the preferred path is returned."
+  (%user-application-directories "XDG_CONFIG_HOME"
+                                 #'xdg-config-directory application))
+
+(defun user-data-directory (application)
+  "Return the preferred per-user data directory for APPLICATION.
+
+Uses $XDG_DATA_HOME/APPLICATION when XDG_DATA_HOME is a valid absolute path,
+otherwise an existing legacy $HOME/.APPLICATION directory when present,
+otherwise the XDG fallback $HOME/.local/share/APPLICATION."
+  (%user-application-directory "XDG_DATA_HOME"
+                               #'xdg-data-directory application))
+
+(defun user-data-directories (application)
+  "Return candidate per-user data directories for APPLICATION.
+
+The preferred directory from USER-DATA-DIRECTORY comes first. Existing XDG and
+legacy $HOME/.APPLICATION directories are both included; when neither exists,
+the preferred path is returned."
+  (%user-application-directories "XDG_DATA_HOME"
+                                 #'xdg-data-directory application))
+
+(defun user-state-directory (application)
+  "Return the preferred per-user state directory for APPLICATION.
+
+Uses $XDG_STATE_HOME/APPLICATION when XDG_STATE_HOME is a valid absolute path,
+otherwise an existing legacy $HOME/.APPLICATION directory when present,
+otherwise the XDG fallback $HOME/.local/state/APPLICATION."
+  (%user-application-directory "XDG_STATE_HOME"
+                               #'xdg-state-directory application))
+
+(defun user-cache-directory (application)
+  "Return the preferred per-user cache directory for APPLICATION.
+
+Uses $XDG_CACHE_HOME/APPLICATION when XDG_CACHE_HOME is a valid absolute path,
+otherwise an existing legacy $HOME/.APPLICATION directory when present,
+otherwise the XDG fallback $HOME/.cache/APPLICATION."
+  (%user-application-directory "XDG_CACHE_HOME"
+                               #'xdg-cache-directory application))

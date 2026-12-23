@@ -7,13 +7,16 @@
 (defun %service-plugin-store (service &key plugin-dir)
   (let* ((profile (application-service-profile service))
          (profile-dirs (and profile (headless-profile-plugin-directories profile)))
+         (default-dirs (unless (or plugin-dir profile-dirs)
+                         (default-plugin-directories)))
          (primary (cond
                     (plugin-dir (%resolve-profile-directory plugin-dir (uiop:getcwd)))
                     (profile-dirs (first profile-dirs))
-                    (t (default-plugin-directory))))
-         (extras (if plugin-dir
-                     profile-dirs
-                     (and profile-dirs (rest profile-dirs)))))
+                    (t (or (first default-dirs) (default-plugin-directory)))))
+         (extras (cond
+                   (plugin-dir profile-dirs)
+                   (profile-dirs (rest profile-dirs))
+                   (t (rest default-dirs)))))
     (make-plugin-store :directory primary :extra-directories extras)))
 
 (defun application-service-plugin-list (service &key plugin-dir)

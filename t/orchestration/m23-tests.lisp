@@ -173,7 +173,13 @@
 
 (test m23-skill-catalog-layers-runtime-tool-reload-and-cli
   (m23-with-temp-dir (directory)
-    (let* ((workspace (merge-pathnames "workspace/" directory))
+    (let ((adapter
+            (ailh-platform:make-fake-runtime-adapter
+             :environment
+             (list (cons "HOME"
+                         (namestring (merge-pathnames "home/" directory)))))))
+      (ailh-platform:with-runtime-adapter (adapter)
+        (let* ((workspace (merge-pathnames "workspace/" directory))
            (workspace-skills (merge-pathnames "skills/" workspace))
            (profile-skills (merge-pathnames "profile-skills/" directory)))
       (ensure-directories-exist workspace)
@@ -308,7 +314,7 @@
                                                (getf capabilities :features))))
                               (ignore-errors (runtime-close host-runtime)))))
                         (ignore-errors (runtime-close (headless-profile-runtime profile)))))
-          (when runtime (ignore-errors (runtime-close runtime))))))))))
+          (when runtime (ignore-errors (runtime-close runtime))))))))))))
 
 (test m23-planning-goal-task-and-job-tools-durable-projections
   (m23-with-temp-dir (directory)

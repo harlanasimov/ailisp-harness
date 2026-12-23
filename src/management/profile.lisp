@@ -155,12 +155,24 @@
                :source (namestring source))))))
 
 (defun default-profile-path ()
-  "Return the default per-user profile path under XDG-CONFIG-HOME.
+  "Return the preferred per-user profile path.
 
-The path is $XDG_CONFIG_HOME/ailisp-harness/profile.sexp (or
-$HOME/.config/ailisp-harness/profile.sexp when XDG_CONFIG_HOME is unset)."
+Uses $XDG_CONFIG_HOME/ailisp-harness/profile.sexp when XDG_CONFIG_HOME is a
+valid absolute path, an existing legacy $HOME/.ailisp-harness/profile.sexp
+location when XDG_CONFIG_HOME is unset, and otherwise the XDG fallback
+$HOME/.config/ailisp-harness/profile.sexp."
   (merge-pathnames "profile.sexp"
-                   (xdg-config-directory "ailisp-harness")))
+                   (user-config-directory "ailisp-harness")))
+
+(defun default-profile-paths ()
+  "Return candidate per-user profile paths in priority order.
+
+The preferred path from DEFAULT-PROFILE-PATH comes first; an existing XDG or
+legacy $HOME/.ailisp-harness/ profile location is also included so discovery
+supports both locations."
+  (mapcar (lambda (directory)
+            (merge-pathnames "profile.sexp" directory))
+          (user-config-directories "ailisp-harness")))
 
 (defun %normalize-profile-name (value &optional (kind "composition"))
   (cond

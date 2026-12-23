@@ -66,7 +66,8 @@
                       "1")))))
 
 (defun %discover-default-profile ()
-  (uiop:file-exists-p (default-profile-path)))
+  (some (lambda (path) (uiop:file-exists-p path))
+        (default-profile-paths)))
 
 (defun %resolve-service-profile-path (options supplied-profile)
   (or (getf options :profile)

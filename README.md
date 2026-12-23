@@ -139,33 +139,37 @@ Build a standalone executable with:
 /tmp/ailisp-harness version
 ```
 
-## User file locations (XDG)
+## User file locations (XDG and legacy default)
 
-Per-user runtime files follow the XDG Base Directory Specification. Explicit
-CLI options and profile paths always take precedence; XDG variables and
-defaults apply when a default path is needed:
+Per-user runtime files support the XDG Base Directory Specification and the
+legacy default `$HOME/.ailisp-harness/` directory. Explicit CLI options and
+profile paths always take precedence. Default paths resolve in this order:
 
-| Purpose | Environment variable | Default location | AILisp Harness contents |
+1. a valid absolute `XDG_*_HOME` environment value selects the XDG location;
+2. otherwise, an existing `$HOME/.ailisp-harness/` directory is used;
+3. otherwise, the XDG specification fallback under `$HOME` applies.
+
+| Purpose | Environment variable | XDG fallback | AILisp Harness contents |
 | --- | --- | --- | --- |
-| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/` and `ailisp-harness/workflows/` defaults; optional discovered profile `ailisp-harness/profile.sexp`; recommended profile location |
+| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/`, `ailisp-harness/workflows/`, and `ailisp-harness/profile.sexp` |
 | Data | `XDG_DATA_HOME` | `~/.local/share` | `ailisp-harness/plugins/` default plugin store |
 | State | `XDG_STATE_HOME` | `~/.local/state` | Recommended location for configured session/state directories (no automatic file session store is created) |
 | Cache | `XDG_CACHE_HOME` | `~/.cache` | Reserved for persistent caches (no automatic cache files are created today) |
 | Runtime | `XDG_RUNTIME_DIR` | none (unset) | Available through `ailh-platform:xdg-runtime-directory`; no default fallback |
 
-Empty or relative `XDG_*` values are ignored and replaced by the standard
-fallback. User skills/workflows now default to
-`$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/`, and the default plugin
-store is `$XDG_DATA_HOME/ailisp-harness/plugins/`; the former
-`~/.ailisp-harness/` default locations are no longer used. Explicit
-`:headless` profile paths (`:session-directory`, `:plugin-directory`,
-`:skill-directories`, `:workflow-directories`, etc.) still override these
-defaults. Explicit `--profile FILE` always takes precedence.
+Empty or relative `XDG_*` values are ignored. The legacy default directory
+`$HOME/.ailisp-harness/` provides `skills/`, `workflows/`, `plugins/`, and
+`profile.sexp`; discovery also scans an existing XDG location and legacy
+location together (preferred location first). Explicit `:headless` profile
+paths (`:session-directory`, `:plugin-directory`, `:skill-directories`,
+`:workflow-directories`, etc.) and explicit `--profile FILE` always take
+precedence.
 
 Default profile discovery is opt-in and never changes the existing no-profile
 CLI behavior unless enabled: pass `--discover-profile` or set
 `AILISP_HARNESS_DISCOVER_PROFILE=1`. Discovery looks for
-`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
+`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or
+`$HOME/.ailisp-harness/profile.sexp` (and the XDG fallback
 `~/.config/ailisp-harness/profile.sexp`) when `--profile` is omitted and the
 file exists; a missing file keeps the no-profile path unchanged, while an
 existing invalid file fails with exit code 4. Use `--profile` together with
@@ -177,6 +181,9 @@ Start from the generic secret-free template:
 mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
 cp examples/profiles/profile.sexp.example \
    "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
+# Or use the legacy default location:
+# mkdir -p "$HOME/.ailisp-harness"
+# cp examples/profiles/profile.sexp.example "$HOME/.ailisp-harness/profile.sexp"
 # Edit /path/to/... placeholders and uncomment one provider example.
 ```
 

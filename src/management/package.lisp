@@ -48,8 +48,10 @@
                 #:plugin-descriptor-compatibility-report
                 #:plugin-bundle-report)
   (:import-from #:ailh-platform
-                #:xdg-config-directory
-                #:xdg-data-directory)
+                #:user-config-directory
+                #:user-config-directories
+                #:user-data-directory
+                #:user-data-directories)
   (:import-from #:ailh-config
                 #:config-current-error-context
                 #:config-layer
@@ -114,6 +116,7 @@
    #:profile-composition-names
    #:read-safe-profile-file
    #:default-profile-path
+   #:default-profile-paths
    #:validate-profile-plist
    #:compose-profile
    #:profile-composition-dump
@@ -123,6 +126,7 @@
    #:profile-directory-value
    ;; Local plugin store and management
    #:default-plugin-directory
+   #:default-plugin-directories
    #:plugin-store
    #:make-plugin-store
    #:plugin-store-directory

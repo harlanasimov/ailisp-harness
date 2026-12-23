@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), and the version/commit metadata change (ADR-0146)
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), the version/commit metadata change (ADR-0146), and the XDG/legacy user-directory compatibility change (ADR-0148)
 from the current production tree:
 
 | Metric | Baseline |
@@ -44,9 +44,9 @@ from the current production tree:
 | Production packages | 37 |
 | Package dependency edges | 209 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5372 |
+| Total exported symbols | 5380 |
 | Production Lisp source files | 401 |
-| Production Lisp source | 104091 |
+| Production Lisp source | 104221 |
 
 ## 3. Per-package export counts
 
@@ -64,8 +64,8 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-control` | 221 |
 | `ailh-tools` | 218 |
 | `ailh-services` | 183 |
+| `ailh-platform` | 180 |
 | `ailh-integrations` | 175 |
-| `ailh-platform` | 174 |
 | `ailh-security` | 159 |
 | `ailh-agent-lifecycle` | 158 |
 | `ailh-transport` | 151 |
@@ -82,7 +82,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-cli` | 64 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
-| `ailh-management` | 57 |
+| `ailh-management` | 59 |
 | `ailh-skills` | 56 |
 | `ailh-llm-providers` | 49 |
 | `ailh-protocols` | 45 |
@@ -210,9 +210,16 @@ discovery helpers in `src/services/application-profile.lisp`, producing 37
 packages, 209 edges, 0 cycles, 5372 export entries, 401 production source files,
 and 104079 production lines. The version/commit metadata change (ADR-0146)
 replaces milestone release symbols with commit metadata without changing export
-counts or package edges, producing the current baseline: 37 packages, 209
-edges, 0 cycles, 5372 export entries, 401 production source files, and 104091
-production lines. The reviewed mapping and
+counts or package edges, producing 37 packages, 209 edges, 0 cycles, 5372
+export entries, 401 production source files, and 104091 production lines. The
+XDG/legacy user-directory compatibility change (ADR-0148) adds six
+`ailh-platform` exports (`user-config-directory`, `user-config-directories`,
+`user-data-directory`, `user-data-directories`, `user-state-directory`,
+`user-cache-directory`) and two `ailh-management` exports
+(`default-profile-paths`, `default-plugin-directories`) without changing
+package edges, producing the current baseline: 37 packages, 209 edges, 0
+cycles, 5380 export entries, 401 production source files, and 104221 production
+lines. The reviewed mapping and
 approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
