@@ -11,7 +11,7 @@
     ("subagent" . 88)
     ("product-adapter" . 35)))
 
-(defparameter *r401-current-export-ceiling* 476)
+(defparameter *r401-current-export-ceiling* 474)
 
 (defparameter *r402-moved-tool-builders*
   '("TASK-TOOL-DEFINITIONS" "MAKE-TASK-TOOL-EXECUTOR"
@@ -182,7 +182,9 @@
                             workflow-symbols skills-symbols))
              (expected-current
                (sort (remove-if (lambda (symbol)
-                                  (member symbol moved :test #'string=))
+                                  (or (member symbol moved :test #'string=)
+                                      (member symbol *r401-excluded-symbols*
+                                              :test #'string=)))
                                 all-symbols)
                      #'string<)))
         (is (= (length current) *r401-current-export-ceiling*)
@@ -261,7 +263,7 @@
           (is (not (null product-row)))
           (is (not (null workflow-row)))
           (is (not (null skills-row)))
-          (is (= (second orchestration-row) 476))
+          (is (= (second orchestration-row) 474))
           (is (= (third orchestration-row) 474))
           (is (= (third orchestration-row)
                  (+ (cdr (assoc "protocol" group-budgets :test #'string=))

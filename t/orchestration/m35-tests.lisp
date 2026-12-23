@@ -2335,7 +2335,7 @@
                     (list :output (list :agent agent)))))))
     (is (eq :completed (getf run :status)))
     (is (equal "run-durable" (getf run :id)))
-    (let ((events (coordination-run-extension-events log :run-id "run-durable")))
+    (let ((events (ailh-orchestration::coordination-run-extension-events log :run-id "run-durable")))
       (is (= 3 (length events)))
       (is (equal '(:planned :dispatched :finalized)
                  (mapcar (lambda (event)
@@ -2354,7 +2354,7 @@
       (is (not (getf restored :recoverable-p)))
       (is (= 1 (length (getf restored :results)))))
     (let ((crash-log (make-session-log)))
-      (dolist (event (coordination-run-extension-events log :run-id "run-durable"))
+      (dolist (event (ailh-orchestration::coordination-run-extension-events log :run-id "run-durable"))
         (unless (eq :finalized (getf (extension-event-data event) :action))
           (session-log-append
            crash-log

@@ -5565,3 +5565,65 @@ orchestration monolith.
 - Baseline metrics become 38 packages, 208 edges, 0 cycles, 5601 exported
   symbols, 350 source files / 103873 production lines; `ailh-orchestration`
   exports 476 and `ailh-skills` exports 56.
+
+## ADR-0123: Slim orchestration core and split responsibilities (R4-05)
+
+**Status:** Accepted (R4-05)
+
+**Context:** After R4-02/R4-03/R4-04, `ailh-orchestration` contained only the
+approved protocol, task/registry, coordination, and retained subagent groups,
+but its 476 exported symbols still exceeded the approved 474-symbol facade by
+two internal helpers (`handoff-request-transition` and
+`coordination-run-extension-events`). Several orchestration files also remained
+large multi-responsibility modules (up to 931 lines), making ownership and
+modification difficult even though they were within the 1000-line compliance
+limit.
+
+**Decision:**
+
+- Remove the final two non-facade exports from `src/orchestration/package.lisp`
+  and keep `handoff-request-transition` and
+  `coordination-run-extension-events` internal. The M35 durable-run test uses
+  module-internal qualified access for the latter; no public API behavior or
+  durable event/projection format changes.
+- Split orchestration source files by responsibility while keeping one
+  `ailh-orchestration` package and serial loading in `ailh-orchestration.asd`:
+  - results: `agent-result.lisp`, `result-conflicts.lisp`,
+    `result-aggregation.lisp`;
+  - tasks: `task.lisp`, `task-projection.lisp`, `task-store.lisp`;
+  - shared context: `shared-artifact.lisp`, `blackboard.lisp`,
+    `blackboard-projection.lisp`;
+  - selection/budget: `selection.lisp`, `budget-feedback.lisp`;
+  - strategies: `coordination-strategy.lisp`,
+    `coordination-strategy-selection.lisp`,
+    `coordination-strategy-dispatch.lisp`, `coordination-strategies.lisp`,
+    `coordination-strategies-review.lisp`,
+    `coordination-strategies-blackboard.lisp`,
+    `coordination-strategies-dynamic.lisp`;
+  - groups: `group-member.lisp`, `group.lisp`, `group-registry.lisp`,
+    `group-projection.lisp`;
+  - subagents: `subagent-provider.lisp`, `subagent-runtime.lisp`,
+    `subagent-local-provider.lisp`, `subagent-handles.lisp`.
+- Enforce the approved 474-symbol orchestration facade in the existing export
+  budget test and add R4-05 architecture guards for split-file presence, the
+  600-line module bound, internal-only excluded helpers, and absence of
+  orchestration dependencies or references to workflow, skills, product
+  adapter, or control/runtime/services packages.
+- Update the split plan, roadmap, architecture, developer guide, contract
+  inventory, and baseline metrics. No workflow/skills/product code or durable
+  formats move in this task.
+
+**Consequences:**
+
+- `ailh-orchestration` matches its approved 474-symbol facade; the module now
+  has 40 source files with every file at most 600 lines. Orchestration keeps
+  only protocol, task/registry, coordination, and retained subagent
+  responsibilities and has no dependency on `ailh-workflow`, `ailh-skills`,
+  `ailh-product-adapter`, or control/runtime/services.
+- Public behavior, condition hierarchy, projection/restore semantics, durable
+  event shapes, and session/codec compatibility remain unchanged. Only the two
+  excluded helpers become non-external; tests that need the durable
+  coordination-run helper use internal qualified access.
+- Baseline metrics become 38 packages, 208 edges, 0 cycles, 5599 exported
+  symbols, 368 source files / 103926 production lines; `ailh-orchestration`
+  exports 474 symbols.

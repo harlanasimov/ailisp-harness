@@ -246,11 +246,15 @@ native compatibility tests may use implementation-specific helpers directly.
   `src/skills/` (`ailh-skills`) with its approved 56-symbol facade, moved skill
   conditions and the skill definition adapter with it, and made workflow,
   product-adapter, and runtime consume the skills facade; orchestration
-  contains no skill files and does not depend on `ailh-skills`.
+  contains no skill files and does not depend on `ailh-skills`. R4-05 completed
+  the orchestration slimming by splitting large files along responsibility
+  boundaries (results, tasks, blackboard, selection/budget, strategies, groups,
+  and subagent runtime) and reducing the package to its approved 474-symbol
+  facade; all orchestration source files stay within 600 lines.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
-  within the approved group/package facade and move with the owning module
-  during R4-05 instead of extending the orchestration monolith.
+  within the approved group/package facade and belong to the owning module
+  instead of extending the orchestration monolith.
 - Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
   do not add project packages to `:use`. `t/architecture/compliance-tests.lisp` enforces the
   no-`ignore-errors` rule, special allowlist, explicit imports, size bounds,

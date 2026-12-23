@@ -77,7 +77,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`; compatibility package `ailh-attachments` in `src/content/compat/`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
-| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface with the audited 474-export package facade (386 core + 88 retained subagent); product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
+| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 474-export facade (386 core + 88 retained subagent) and responsibility-split source modules; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
 | L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
 | L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 56-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, and skill definition adapter; imports kernel/foundation, LLM, tools, agent, and session protocols only |
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
@@ -528,7 +528,7 @@ event model/session codec:
   discovery priority, provenance, scoped resolution, durable superseding
   catalog instruction messages, visibility invalidation, and lazy `:skill`
   loader tool/executor;
-- durable task DAG (`task.lisp`) with the full RFC-0003 task lifecycle
+- durable task DAG (`task.lisp`, split into projection/store companions in R4-05) with the full RFC-0003 task lifecycle
   (`:created`/`:queued`/`:assigned`/`:running`/`:waiting`/`:paused`/
   `:completed`/`:failed`/`:cancelled`/`:blocked`, legacy `:pending`/
   `:in-progress` retained), strict transition/terminal-state enforcement,
@@ -540,11 +540,12 @@ event model/session codec:
   event/tool, soft plan mode and `:exit_plan` tool, same-session goals with
   continuation, background job host with registered/settled lifecycle events,
   bounded output ring, one-shot/recurring schedules, and job tools;
-- managed subagent runtime (`subagent-runtime.lisp`): named provider registry,
-  local spawn/fork providers and adapter generics, async handles, durable
-  child session ownership, fork history via `session-fork`, capacity/depth
-  limits, name/session-id lookup, messaging/interrupt/wait/cancel, structured
-  child results;
+- managed subagent runtime (`subagent-provider.lisp`, `subagent-runtime.lisp`,
+  `subagent-local-provider.lisp`, `subagent-handles.lisp`): named provider
+  registry, local spawn/fork providers and adapter generics, async handles,
+  durable child session ownership, fork history via `session-fork`,
+  capacity/depth limits, name/session-id lookup,
+  messaging/interrupt/wait/cancel, structured child results;
 - durable workflows (`src/workflow/workflow-definition.lisp`/`workflow-run.lisp`, extracted to `ailh-workflow` in R4-03):
   extension-event run/step records, structured output parsers, cancellation
   tokens, approval boundaries, and `resume-workflow` from the projected next
@@ -920,7 +921,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery, session adapter protocol, and domain-owned codec/snapshot registry |
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
-| `ailh-orchestration` | `src/orchestration/` | Skill catalog, durable task graphs, scheduling, handoffs, supervisors, role groups, blackboards, coordination, workflows, and subagents |
+| `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, and retained subagents (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP client/manager, and guarded integration tools |
 | `ailh-control` | `src/control/` | Default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and observability (`observability/`) |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
@@ -1324,8 +1325,7 @@ Load order inside `ailh-context-bridge` is serial:
 
 Load order inside `ailh-orchestration` is serial:
 
-1. `package.lisp` — exports the public orchestration API (476 current exports
-   after R4-04; target 474).
+1. `package.lisp` — exports the approved 474-symbol orchestration facade.
 2. `conditions.lisp` — task/planning/subagent/runtime condition hierarchy.
 3. `util.lisp` — list/metadata/file validation, safe-data/digest helpers, and
    durable extension-event append/projection helpers for logs and handles.
@@ -1334,7 +1334,8 @@ Load order inside `ailh-orchestration` is serial:
 5. `agent-registry.lisp` — versioned immutable agent descriptors and
    capability/task discovery.
 6. `message.lisp` — typed orchestration messages and publish/subscribe router.
-7. `task.lisp` — `task-record`, task DAG store, CAS updates, projections.
+7. `task.lisp`, `task-projection.lisp`, `task-store.lisp` — task records,
+   projection helpers, task DAG store, CAS updates, and lifecycle operations.
 8. `planning.lisp` — todo events, soft plan mode, same-session goals,
    background job host/schedules.
 9. `scheduler.lisp` — FIFO/priority ready-task waves, bounded concurrency,
@@ -1345,25 +1346,31 @@ Load order inside `ailh-orchestration` is serial:
     cancellation propagation, and restore.
 12. `persistence-codecs.lisp` — orchestration agent-descriptor snapshot codec
     and durable event payload codecs.
-13. `result-aggregation.lisp` — result records, validation, conflict resolution,
-    and aggregation policies.
-14. `blackboard.lisp` — versioned shared artifacts/context and durable
-    projections/restore.
-15. `selection.lisp` — security-aware agent selection and budget feedback.
+13. `agent-result.lisp`, `result-conflicts.lisp`, `result-aggregation.lisp` —
+    result records, validation, conflict resolution, and aggregation policies.
+14. `shared-artifact.lisp`, `blackboard.lisp`, `blackboard-projection.lisp` —
+    versioned shared artifacts/context, operations, and durable projections.
+15. `selection.lisp`, `budget-feedback.lisp` — security-aware agent selection,
+    execution budget feedback, and usage helpers.
 16. `coordination-run.lisp` — durable coordination-run events/projections.
 17. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
     coordination and cancellation propagation.
-18. `coordination-strategy.lisp` — unified strategy generic phases and
-    factories.
-19. `coordination-strategies.lisp` — built-in coordination strategies and
+18. `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`,
+    `coordination-strategy-dispatch.lisp` — unified strategy generic phases,
+    factories, member/task/selection helpers, and dispatch/lifecycle methods.
+19. `coordination-strategies.lisp`, `coordination-strategies-review.lisp`,
+    `coordination-strategies-blackboard.lisp`,
+    `coordination-strategies-dynamic.lisp` — built-in strategies and
     `run-coordination-strategy`.
-20. `group.lisp` — agent-group membership/lifecycle, durable events, and
-    group coordination.
+20. `group-member.lisp`, `group.lisp`, `group-registry.lisp`,
+    `group-projection.lisp` — agent-group member model, lifecycle/membership,
+    coordination, registry, durable events, and projection/restore.
 21. `subagent.lisp` — `subagent`, isolated contexts, budgeted executor,
     synchronous results, `run-subagent`, `run-subagent-tasks`.
-22. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
-    async `managed-subagent` handles, manager limits, durable sessions,
-    messaging/interrupt/wait/cancel.
+22. `subagent-provider.lisp`, `subagent-runtime.lisp`,
+    `subagent-local-provider.lisp`, `subagent-handles.lisp` — provider registry,
+    local spawn/fork providers, async managed-subagent handles, manager limits,
+    durable sessions, messaging/interrupt/wait/cancel.
 
 Load order inside `ailh-skills` is serial:
 
@@ -4252,8 +4259,10 @@ their projections/runtime files to `src/control/product-adapter/`
 extracted the workflow group (105 current symbols, 102-symbol approved facade)
 to `src/workflow/` (`ailh-workflow`), and R4-04 extracted the skills group (62
 current symbols, 56-symbol approved facade) to `src/skills/` (`ailh-skills`),
-reducing `ailh-orchestration` to 476 current exports with a target package
-facade of 474 exports (386 core + 88 retained subagent). The audit also
+reducing `ailh-orchestration` to 476 current exports; R4-05 then split the
+large orchestration files by responsibility and made the final two excluded
+helpers internal, reducing `ailh-orchestration` to the approved 474-export
+facade (386 core + 88 retained subagent). The audit also
 removed two duplicate `:export` entries without changing the external symbol
 set. `t/architecture/orchestration-export-budget-tests.lisp` enforces the
 mapping exhaustiveness, duplicate-free exports, facade subsets, and budget
@@ -4343,15 +4352,17 @@ totals.
   blackboards, and coordination runs; M23 tools are split into focused
   `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`,
   `job-task-tools.lisp`, and a small combined `tools.lisp`.
-- `result-aggregation.lisp` defines immutable `agent-result` objects with
+- `agent-result.lisp` defines immutable `agent-result` objects with
   output-schema, task/source/artifact, duplicate, staleness, and completeness
-  validation; `aggregate-results` supports concatenate, structured merge,
-  priority, vote, consensus, reviewer, human-approval, and custom aggregators;
-  conflict detection/resolution returns explicit conflict reports or applies
-  priority/evidence/vote/reviewer/approval/custom policies, with voting marked
-  non-authoritative for factual claims.
-- `blackboard.lisp` provides immutable versioned `shared-artifact` snapshots
-  and a thread-safe `blackboard` with optimistic concurrency
+  validation; `result-conflicts.lisp` detects and resolves conflicts (explicit
+  conflict reports or priority/evidence/vote/reviewer/approval/custom policies,
+  with voting marked non-authoritative for factual claims);
+  `result-aggregation.lisp` implements `aggregate-results` (concatenate,
+  structured merge, priority, vote, consensus, reviewer, human-approval, and
+  custom aggregators).
+- `shared-artifact.lisp` provides immutable versioned `shared-artifact`
+  snapshots and access checks; `blackboard.lisp` provides a thread-safe
+  `blackboard` with optimistic concurrency
   (`blackboard-update`/`blackboard-version-conflict`), read/write access
   policies, provenance/trust levels (default `:untrusted`), bounded snapshots,
   artifact history, durable `:blackboard` extension events, projection/restore
@@ -4360,7 +4371,8 @@ totals.
   `retrieve-task-artifact`, `share-agent-context`, and
   `update-shared-context`.
 - `selection.lisp` connects agent selection to Security Manager policy
-  evaluation and execution budget feedback: `evaluate-agent-selection-security`
+  evaluation; `budget-feedback.lisp` provides execution budget feedback:
+  `evaluate-agent-selection-security`
   builds an `:agent-dispatch` security request (default resource = agent id,
   task/principal metadata included), `authorize-agent-selection` enforces
   allow/deny decisions, and `coordination-budget-feedback` records per-agent
@@ -4379,21 +4391,28 @@ totals.
   `coordination-strategy` generic phases (`initialize-coordination`,
   `plan-coordination`, `dispatch-coordination`,
   `collect-coordination-results`, `aggregate-coordination-results`,
-  `finalize-coordination`), factory/constructors, member normalization,
-  Security Manager/budget-aware selection, usage feedback, and run persistence;
-  `coordination-strategies.lisp` implements the built-in sequential, parallel
-  (bounded platform-thread batches), hierarchical, supervisor-worker (single
-  reassignment on worker failure), debate/review, blackboard, and dynamic
-  (auditable adjustments and human approval pauses) strategies plus
+  `finalize-coordination`) and factories;
+  `coordination-strategy-selection.lisp` holds member/task normalization and
+  Security Manager/budget-aware selection helpers;
+  `coordination-strategy-dispatch.lisp` holds planning, dispatch, and default
+  lifecycle methods. `coordination-strategies.lisp`,
+  `coordination-strategies-review.lisp`,
+  `coordination-strategies-blackboard.lisp`, and
+  `coordination-strategies-dynamic.lisp` implement the built-in sequential,
+  parallel (bounded platform-thread batches), hierarchical, supervisor-worker
+  (single reassignment on worker failure), debate/review, blackboard, and
+  dynamic (auditable adjustments and human approval pauses) strategies plus
   `run-coordination-strategy` (plan/results/aggregated/finalization data and
   budget-exceeded status propagation).
-- `group.lisp` defines immutable `agent-group-member` records and mutable
-  `agent-group` lifecycle/membership with explicit transition validation,
-  static/dynamic/hierarchical/peer types, registry, group strategy/policy,
-  durable `:agent-group` extension audit/snapshot events with
-  `project-agent-groups`/`restore-agent-group`, and `coordinate-agent-group`
+- `group-member.lisp` defines immutable `agent-group-member` records and group
+  lifecycle state helpers; `group.lisp` defines mutable `agent-group`
+  lifecycle/membership with explicit transition validation,
+  static/dynamic/hierarchical/peer types, group strategy/policy, durable
+  `:agent-group` extension audit/snapshot events, and `coordinate-agent-group`
   (active-group coordination over group members and strategy; forwards the
-  group log as the coordination event target).
+  group log as the coordination event target); `group-registry.lisp` provides
+  the group registry and `create-agent-group`; `group-projection.lisp`
+  provides `project-agent-groups`/`restore-agent-group`.
 
 ### Versioned workflow activity graphs
 

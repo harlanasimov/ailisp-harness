@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05
 from the current production tree:
 
 | Metric | Baseline |
@@ -44,9 +44,9 @@ from the current production tree:
 | Production packages | 38 |
 | Package dependency edges | 208 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5601 |
-| Production Lisp source files | 350 |
-| Production Lisp source | 103873 |
+| Total exported symbols | 5599 |
+| Production Lisp source files | 368 |
+| Production Lisp source | 103926 |
 
 ## 3. Per-package export counts
 
@@ -55,7 +55,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 
 | Package | Exports |
 | --- | --- |
-| `ailh-orchestration` | 476 |
+| `ailh-orchestration` | 474 |
 | `ailh-llm` | 420 |
 | `ailh-kernel` | 392 |
 | `ailh-persistence` | 385 |
@@ -107,37 +107,45 @@ internal to it, and promoted 11 reviewed orchestration read accessors; R4-03
 extracted the workflow domain into `ailh-workflow` (approved 102-symbol
 facade) and removed its 105 symbols from orchestration; R4-04 extracted the
 skills domain into `ailh-skills` (approved 56-symbol
-facade) and removed its 62 symbols from orchestration; the current baseline is
-476 orchestration exports, 102 workflow exports, 56 skills exports, and 5601
-total exports. The reviewed mapping and approved split budgets are in the
+facade) and removed its 62 symbols from orchestration; R4-05 split the large
+orchestration modules by responsibility and made the final two excluded
+internal helpers non-exported, reducing orchestration to its approved
+474-export facade; the current baseline is 474 orchestration exports,
+102 workflow exports, 56 skills exports, and 5599 total exports. The reviewed
+mapping and approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed after R4-04):
+Top 15 production Lisp files by line count (refreshed after R4-05):
 
 | File | Lines |
 | --- | ---: |
 | `src/execution/execution-core/remote.lisp` | 997 |
 | `src/persistence/recovery.lisp` | 990 |
 | `src/integrations/mcp-client.lisp` | 962 |
-| `src/orchestration/coordination-strategy.lisp` | 931 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
 | `src/foundation/config/schema.lisp` | 915 |
 | `src/control/services/application.lisp` | 896 |
-| `src/orchestration/result-aggregation.lisp` | 887 |
 | `src/agent/loop-steps.lisp` | 872 |
-| `src/orchestration/group.lisp` | 847 |
 | `src/agent/event.lisp` | 846 |
 | `src/llm/providers/deepseek.lisp` | 833 |
 | `src/security/capability.lisp` | 811 |
 | `src/cli/interactive.lisp` | 798 |
 | `src/execution/execution-core/container.lisp` | 793 |
+| `src/integrations/lsp-manager.lisp` | 784 |
+| `src/integrations/mcp-manager.lisp` | 784 |
+| `src/integrations/lsp-edit.lisp` | 760 |
 
 The compliance limit is 1000 lines per source file and 600 lines per
-`package.lisp`. The hotspots above are scheduled for responsibility-based
-splits in R2–R6; they must not grow further, and files at the limit should be
-split before adding new responsibilities.
+`package.lisp`. R4-05 split the former orchestration hotspots
+(`coordination-strategy.lisp`, `result-aggregation.lisp`, `group.lisp`,
+`task.lisp`, `blackboard.lisp`, `coordination-strategies.lisp`, `selection.lisp`,
+and `subagent-runtime.lisp`) into responsibility modules; every orchestration
+source file is now at most 600 lines, and the R4-05 architecture test enforces
+that split bound. The remaining hotspots are scheduled for
+responsibility-based splits in R2–R6; they must not grow further, and files at
+the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 

@@ -935,6 +935,64 @@
     (is (eq :external (nth-value 1 (find-symbol symbol-name :ailh-skills)))
         "skills must export ~A" symbol-name)))
 
+(test r405-orchestration-slimming-boundaries
+  (let ((split-modules
+          '("src/orchestration/agent-result.lisp"
+            "src/orchestration/result-conflicts.lisp"
+            "src/orchestration/result-aggregation.lisp"
+            "src/orchestration/task-projection.lisp"
+            "src/orchestration/task-store.lisp"
+            "src/orchestration/shared-artifact.lisp"
+            "src/orchestration/blackboard-projection.lisp"
+            "src/orchestration/budget-feedback.lisp"
+            "src/orchestration/coordination-strategy.lisp"
+            "src/orchestration/coordination-strategy-selection.lisp"
+            "src/orchestration/coordination-strategy-dispatch.lisp"
+            "src/orchestration/coordination-strategies.lisp"
+            "src/orchestration/coordination-strategies-review.lisp"
+            "src/orchestration/coordination-strategies-blackboard.lisp"
+            "src/orchestration/coordination-strategies-dynamic.lisp"
+            "src/orchestration/group-member.lisp"
+            "src/orchestration/group.lisp"
+            "src/orchestration/group-registry.lisp"
+            "src/orchestration/group-projection.lisp"
+            "src/orchestration/subagent-provider.lisp"
+            "src/orchestration/subagent-runtime.lisp"
+            "src/orchestration/subagent-local-provider.lisp"
+            "src/orchestration/subagent-handles.lisp")))
+    (dolist (path split-modules)
+      (is (probe-file (merge-pathnames path
+                                       (asdf:system-source-directory "ailh")))
+          "missing split orchestration module ~A" path)
+      (is (<= (%m29-file-line-count path) 600)
+          "orchestration module ~A exceeds its responsibility split bound" path)))
+  (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration")))
+    (dolist (forbidden '("ailh-workflow" "ailh-skills" "ailh-control"
+                         "ailh-runtime" "ailh-services" "ailh-product"
+                         "ailh-product-adapter"))
+      (is (not (member forbidden orchestration-deps :test #'string=))
+          "orchestration must not depend on ~A" forbidden)))
+  (dolist (name '("HANDOFF-REQUEST-TRANSITION"
+                  "COORDINATION-RUN-EXTENSION-EVENTS"))
+    (multiple-value-bind (symbol status) (find-symbol name :ailh-orchestration)
+      (is (symbolp symbol)
+          "~A must remain an internal orchestration helper" name)
+      (is (not (eq status :external))
+          "~A must not be exported from ailh-orchestration after R4-05" name)))
+  (let ((package-source (%m29-read-file "src/orchestration/package.lisp")))
+    (is (not (search "#:handoff-request-transition" package-source))
+        "handoff-request-transition must remain internal")
+    (is (not (search "#:coordination-run-extension-events" package-source))
+        "coordination-run-extension-events must remain internal"))
+  (dolist (pathname (directory (merge-pathnames "src/orchestration/*.lisp"
+                                                 (asdf:system-source-directory "ailh"))))
+    (let ((source (string-downcase (uiop:read-file-string pathname))))
+      (dolist (forbidden '("ailh-workflow" "ailh-skills" "ailh-control"
+                           "ailh-runtime" "ailh-services" "ailh-product-adapter"))
+        (is (not (search forbidden source))
+            "orchestration source ~A references out-of-scope package ~A"
+            (file-namestring pathname) forbidden)))))
+
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"

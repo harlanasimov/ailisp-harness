@@ -245,7 +245,7 @@
    #:handoff-id #:handoff-from-agent #:handoff-to-agent #:handoff-task
    #:handoff-context #:handoff-artifacts #:handoff-budget #:handoff-delegation-context
    #:handoff-status #:handoff-result #:handoff-metadata #:handoff-history
-   #:handoff-request-transition #:accept-handoff #:complete-handoff #:reject-handoff
+   #:accept-handoff #:complete-handoff #:reject-handoff
    #:cancel-handoff #:project-handoffs
    ;; M35 orchestration scheduler
    #:orchestration-scheduler #:make-orchestration-scheduler #:scheduler-history #:scheduler-plan
@@ -309,7 +309,7 @@
    #:coordination-result-usage
    ;; RFC-0005 persistence projections and restore
    #:project-agent-groups #:project-agent-group #:restore-agent-group #:project-blackboards
-   #:restore-blackboard #:coordination-run-extension-events #:project-coordination-runs #:project-coordination-run
+   #:restore-blackboard #:project-coordination-runs #:project-coordination-run
    #:restore-coordination-run #:restore-coordination-runs
    ;; RFC-0005 conditions
    #:invalid-blackboard #:unknown-blackboard-artifact #:blackboard-version-conflict #:blackboard-access-denied

@@ -15,9 +15,10 @@ Related documents:
 
 ## 1. Audit scope and summary
 
-Audit target: `src/orchestration/package.lisp` and the other 36 production
-Lisp files under `src/orchestration/` (37 Lisp files total). The audit was performed against the
-production tree at R3-06 and records:
+Audit target at R3-06: `src/orchestration/package.lisp` and the other 36
+production Lisp files under `src/orchestration/` (37 Lisp files total at
+audit time; R4-05 responsibility splits bring the module to 40 files). The
+audit was performed against the production tree at R3-06 and records:
 
 - **Current package export entries:** 675 `:export` entries, representing
   **673 unique external symbols**. Two duplicate entries were found:
@@ -68,21 +69,23 @@ application-layer package and module:
   and are internal there; orchestration additionally exposes the 11 reviewed
   accessors listed in section 3 so the product adapter can inspect task, job,
   and managed-subagent records without internal package access.
-- Current `ailh-orchestration` exports are 476 after R4-04 (mapping 684 minus
-  the moved 35-symbol product group, six internal product tool builders, the
-  105-symbol workflow group now owned by `ailh-workflow`, and the 62-symbol
-  skill group now owned by `ailh-skills`).
+- Current `ailh-orchestration` exports are **474** after R4-05 (mapping 684
+  minus the moved 35-symbol product group, six internal product tool builders,
+  the 105-symbol workflow group now owned by `ailh-workflow`, the 62-symbol
+  skill group now owned by `ailh-skills`, and the two remaining excluded
+  internal helpers `handoff-request-transition` and
+  `coordination-run-extension-events`).
 
 ## 2. Group ownership and export budgets
 
 | Group | Current unique exports | Approved facade budget | Current source ownership | Target owner |
 | --- | ---: | ---: | --- | --- |
-| `protocol` | 133 | 132 | `budget.lisp`, `message.lisp`, `handoff.lisp`, `result-aggregation.lisp`, `blackboard.lisp`, `persistence-codecs.lisp`, protocol/shared conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/protocol/` after R4-05) |
-| `task/registry` | 126 | 120 | `task.lisp`, `planning.lisp`, `agent-registry.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/task/`, `registry/`, `planning/`) |
-| `coordination` | 135 | 134 | `coordinator.lisp`, `scheduler.lisp`, `supervisor.lisp`, `group.lisp`, `coordination-strategy.lisp`, `coordination-strategies.lisp`, `coordination-run.lisp`, `selection.lisp`, coordination/group/selection conditions | `ailh-orchestration` core (`src/orchestration/coordination/`, `group/`, `supervisor/`) |
+| `protocol` | 133 | 132 | `budget.lisp`, `message.lisp`, `handoff.lisp`, `agent-result.lisp`, `result-conflicts.lisp`, `result-aggregation.lisp`, `shared-artifact.lisp`, `blackboard.lisp`, `blackboard-projection.lisp`, `persistence-codecs.lisp`, protocol/shared conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/` responsibility-split modules; R4-05 complete) |
+| `task/registry` | 126 | 120 | `task.lisp`, `task-projection.lisp`, `task-store.lisp`, `planning.lisp`, `agent-registry.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/`; R4-05 complete) |
+| `coordination` | 135 | 134 | `coordinator.lisp`, `scheduler.lisp`, `supervisor.lisp`, `group-member.lisp`, `group.lisp`, `group-registry.lisp`, `group-projection.lisp`, `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`, `coordination-strategy-dispatch.lisp`, `coordination-strategies.lisp`, `coordination-strategies-review.lisp`, `coordination-strategies-blackboard.lisp`, `coordination-strategies-dynamic.lisp`, `coordination-run.lisp`, `selection.lisp`, `budget-feedback.lisp`, coordination/group/selection conditions | `ailh-orchestration` core (`src/orchestration/`; R4-05 complete) |
 | `workflow` | 105 | 102 | Moved to `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) | `ailh-workflow` package in `ailh-workflow.asd` (R4-03 complete) |
 | `skills` | 62 | 56 | Moved to `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) | `ailh-skills` package in `ailh-skills.asd` (R4-04 complete) |
-| `subagent` | 88 | 88 | `subagent.lisp`, `subagent-runtime.lisp`, subagent conditions | `ailh-orchestration` subagent module (`src/orchestration/subagent/`) retained under orchestration package budget until a future extraction |
+| `subagent` | 88 | 88 | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions | `ailh-orchestration` subagent modules in `src/orchestration/` (R4-05 complete), retained under orchestration package budget until a future extraction |
 | `product-adapter` | 35 | 35 | Moved to `src/control/product-adapter/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) | application-layer `ailh-product-adapter` package in `ailh-control.asd` (R4-02 complete) |
 | **Total** | **684** | **667** | | |
 
@@ -92,7 +95,7 @@ Approved package/module budgets and the R4-02..R4-05 target state:
 
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
-| `ailh-orchestration` | 476 | 474 |
+| `ailh-orchestration` | 474 | 474 |
 | `ailh-product-adapter` | 35 | 35 |
 | `ailh-workflow` | 102 | 102 |
 | `ailh-skills` | 56 | 56 |
@@ -119,9 +122,10 @@ product adapter (task/registry: `task-title`, `job-kind`,
 `managed-subagent-agent`, `subagent-manager-max-active-subagents`,
 `subagent-manager-max-depth`). The current `ailh-orchestration` external set
 is this mapping minus the moved product-adapter group, the six internal
-product tool builders, the workflow group now owned by `ailh-workflow`, and
-the skills group now owned by `ailh-skills`; those 476 symbols are checked by
-the architecture export-budget test.
+product tool builders, the workflow group now owned by `ailh-workflow`, the
+skills group now owned by `ailh-skills`, and the two excluded internal helpers
+`handoff-request-transition` and `coordination-run-extension-events`; those
+474 symbols are checked by the architecture export-budget test.
 
 <!-- r401-mapping:start -->
 
@@ -423,7 +427,7 @@ classes/readers; exclude implementation transition helpers, model tool
 wiring owned by the product adapter, and internal diagnostic/payload helpers.
 
 The following exact export lists are the approved facades for R4-02 through
-R4-05. The R4-02 implementation promoted 11 existing/subagent/task/job
+R4-05 (all implemented). The R4-02 implementation promoted 11 existing/subagent/task/job
 accessors to keep the product adapter on public contracts. The architecture
 export-budget check parses these lists and budgets, verifies they are subsets
 of the mapping, and fails on drift.
@@ -784,18 +788,38 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
   by the existing orchestration/M15/M23 tests plus architecture conformance
   guards; `skill.sexp` remains a keyword property-list descriptor format.
 
-### R4-05 — Slim orchestration core and enforce the budget
+### R4-05 — Slim orchestration core and enforce the budget (Done)
 
 - Orchestration core retains only protocol, task/registry, coordination, and
-  the retained subagent module; split oversized files by responsibility
-  (`task.lisp`, `coordination-strategy.lisp`, `result-aggregation.lisp`,
-  `group.lisp`, `blackboard.lisp`, and peers) without changing durable
-  projection/event formats.
-- Package exports are reduced to the approved 474-symbol orchestration facade;
-  the architecture test fails if any package export budget is exceeded or if a
-  non-facade symbol is re-exported.
-- Update tests that referenced excluded internals to use public facades or
-  module-internal test access, and keep compatibility notes in the roadmap.
+  the retained subagent modules. Large files were split along responsibility
+  boundaries with identical public behavior and durable formats:
+  - results: `agent-result.lisp`, `result-conflicts.lisp`,
+    `result-aggregation.lisp`;
+  - tasks: `task.lisp`, `task-projection.lisp`, `task-store.lisp`;
+  - blackboard/shared context: `shared-artifact.lisp`, `blackboard.lisp`,
+    `blackboard-projection.lisp`;
+  - selection/budget: `selection.lisp`, `budget-feedback.lisp`;
+  - strategies: `coordination-strategy.lisp`,
+    `coordination-strategy-selection.lisp`,
+    `coordination-strategy-dispatch.lisp`, plus
+    `coordination-strategies.lisp`, `coordination-strategies-review.lisp`,
+    `coordination-strategies-blackboard.lisp`,
+    `coordination-strategies-dynamic.lisp`;
+  - groups: `group-member.lisp`, `group.lisp`, `group-registry.lisp`,
+    `group-projection.lisp`;
+  - subagents: `subagent-provider.lisp`, `subagent-runtime.lisp`,
+    `subagent-local-provider.lisp`, `subagent-handles.lisp`.
+  Every orchestration source file is now at most 600 lines; `ailh-orchestration.asd`
+  registers the split files serially without changing package ownership.
+- Package exports were reduced to the approved **474-symbol** orchestration
+  facade by making `handoff-request-transition` and
+  `coordination-run-extension-events` internal-only. The export-budget test
+  now enforces the 474 facade; the R4-05 architecture test enforces the
+  600-line split bound, no workflow/skills/product/control imports, and the
+  internal-only status of those two helpers.
+- Updated the M35 test that inspected durable coordination-run events to use
+  module-internal qualified access; no public API behavior, session/event
+  format, or projection semantics changed.
 
 ### R4-06 — Conformance tests
 
@@ -811,10 +835,11 @@ checks that:
 
 - the ownership mapping is exhaustive and disjoint, and the expected current
   `ailh-orchestration` external set equals the mapping minus the moved product
-  adapter, six internal product tool builders, workflow, and skills groups;
+  adapter, six internal product tool builders, workflow, skills, and excluded
+  internal helper groups;
 - `src/orchestration/package.lisp`, `src/workflow/package.lisp`, and
   `src/skills/package.lisp` have no duplicate `:export` entries, orchestration
-  stays within its 476-symbol current ceiling, workflow matches its approved
+  matches its approved 474-symbol facade, workflow matches its approved
   102-symbol facade, and skills matches its approved 56-symbol facade;
 - `ailh-product-adapter` exports exactly its approved 35-symbol facade and has
   no application-package dependency cycle;

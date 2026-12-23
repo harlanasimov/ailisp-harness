@@ -428,7 +428,7 @@
                 #:agent-group-disposed-p #:valid-agent-group-transition-p #:add-agent-to-group #:remove-agent-from-group #:start-agent-group #:drain-agent-group
                 #:stop-agent-group #:dispose-agent-group #:agent-group-report #:coordinate-agent-group #:make-agent-group-registry #:register-agent-group
                 #:find-agent-group #:agent-group-registry-groups #:agent-group-registry-ids #:unregister-agent-group #:make-coordination-budget-feedback #:coordination-budget-feedback-snapshot
-                #:coordination-budget-feedback-sync-execution-ledger #:coordinator-sync-execution-ledger #:project-agent-group #:restore-agent-group #:restore-blackboard #:coordination-run-extension-events
+                #:coordination-budget-feedback-sync-execution-ledger #:coordinator-sync-execution-ledger #:project-agent-group #:restore-agent-group #:restore-blackboard
                 #:project-coordination-run #:restore-coordination-run #:restore-coordination-runs #:invalid-blackboard #:unknown-blackboard-artifact #:blackboard-version-conflict
                 #:blackboard-access-denied #:invalid-agent-result #:aggregation-conflict #:invalid-coordination #:agent-selection-denied #:agent-selection-denied-reason
                 #:agent-selection-denied-agent-id #:agent-selection-denied-task-id #:agent-selection-denied-decision #:agent-selection-denied-denied-agent-ids #:invalid-agent-group #:duplicate-agent-group
