@@ -23,6 +23,11 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Changed
 
+- Simplified `ailh-execution.asd` to use `:pathname "src/execution/core"` with
+  direct components, removing the redundant `core` module wrapper.
+- Moved the `agent-lifecycle` test module from `t/agent-lifecycle/` to
+  `t/agent/lifecycle/` and nested it under the agent test module in
+  `ailh-tests.asd`.
 - Moved `src/execution/execution-core/` to `src/execution/core/` while preserving
   the `ailh-execution` ASDF system, `ailh-execution-core` package name, exports,
   and dependency direction (ADR-0152).

@@ -188,12 +188,35 @@
             "~A has ~D lines; keep package definitions compact"
             (namestring pathname) lines)))))
 
-(defun %compliance-test-directories ()
-  '("support" "kernel" "foundation" "llm" "content" "security" "execution" "tools"
-    "builtins" "agent" "session" "agent-lifecycle" "orchestration" "integrations"
-    "observability" "runtime" "management" "services" "protocols" "control"
-    "cli" "plugins" "acceptance" "property" "portability"
-    "stress" "conformance" "architecture"))
+(defparameter *compliance-test-modules*
+  '(("support" . "support")
+    ("kernel" . "kernel")
+    ("foundation" . "foundation")
+    ("llm" . "llm")
+    ("content" . "content")
+    ("security" . "security")
+    ("execution" . "execution")
+    ("tools" . "tools")
+    ("builtins" . "builtins")
+    ("agent" . "agent")
+    ("agent/lifecycle" . "lifecycle")
+    ("session" . "session")
+    ("orchestration" . "orchestration")
+    ("integrations" . "integrations")
+    ("observability" . "observability")
+    ("runtime" . "runtime")
+    ("management" . "management")
+    ("services" . "services")
+    ("protocols" . "protocols")
+    ("control" . "control")
+    ("cli" . "cli")
+    ("plugins" . "plugins")
+    ("acceptance" . "acceptance")
+    ("property" . "property")
+    ("portability" . "portability")
+    ("stress" . "stress")
+    ("conformance" . "conformance")
+    ("architecture" . "architecture")))
 
 (test tests-are-organized-by-module
   (let ((test-root (merge-pathnames "t/" (%compliance-root))))
@@ -202,20 +225,17 @@
                   '("package.lisp" "suite.lisp")
                   :test #'string=)
           "~A must live in a module directory" (file-namestring pathname)))
-    (dolist (name (%compliance-test-directories))
-      (is (uiop:directory-exists-p
-           (merge-pathnames (format nil "~A/" name) test-root))
-          "missing test module directory t/~A/" name))
+    (dolist (entry *compliance-test-modules*)
+      (let ((directory (car entry)))
+        (is (uiop:directory-exists-p
+             (merge-pathnames (format nil "~A/" directory) test-root))
+            "missing test module directory t/~A/" directory)))
     (let ((asdf-text (uiop:read-file-string
                       (%compliance-file "ailh-tests.asd"))))
-      (dolist (module '("support" "kernel" "foundation" "llm" "content" "security"
-                        "execution" "tools" "builtins" "agent" "session"
-                        "agent-lifecycle" "orchestration" "integrations"
-                        "observability" "runtime" "management" "services" "protocols" "control"
-                        "cli" "plugins" "acceptance" "property"
-                        "portability" "stress" "conformance" "architecture"))
-        (is (search (format nil "(:module \"~A\"" module) asdf-text)
-            "ailh-tests.asd must register module ~A" module)))))
+      (dolist (entry *compliance-test-modules*)
+        (let ((module (cdr entry)))
+          (is (search (format nil "(:module \"~A\"" module) asdf-text)
+              "ailh-tests.asd must register module ~A" module))))))
 
 (test ci-uploads-test-and-coverage-reports
   (let ((workflow (uiop:read-file-string

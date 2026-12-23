@@ -86,7 +86,11 @@
                  (:file "context-governance-tests")
                  (:file "agent-tests")
                  (:file "agent-event-tests")
-                 (:file "agent-protocol-tests")))
+                 (:file "agent-protocol-tests")
+                 (:module "lifecycle"
+                  :pathname "lifecycle"
+                  :serial t
+                  :components ((:file "m34-tests")))))
    (:module "session"
     :pathname "session"
     :serial t
@@ -96,10 +100,6 @@
                  (:file "m25-multimodal-tests")
                  (:file "m33-tests")
                  (:file "persistence-conformance-tests")))
-   (:module "agent-lifecycle"
-    :pathname "agent-lifecycle"
-    :serial t
-    :components ((:file "m34-tests")))
    (:module "orchestration"
     :pathname "orchestration"
     :serial t

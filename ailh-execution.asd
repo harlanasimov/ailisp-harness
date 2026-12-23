@@ -4,12 +4,19 @@
   :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel" "ailh-platform" "ailh-security")
   :in-order-to ((test-op (test-op "ailh-tests")))
-  :pathname "src/execution"
+  :pathname "src/execution/core"
   :serial t
-  :components (
-   (:module "core"
-    :pathname "core"
-    :serial t
-    :components ((:file "package") (:file "conditions") (:file "profile") (:file "model") (:file "ledger") (:file "backend") (:file "advanced") (:file "isolation") (:file "container") (:file "remote") (:file "remote-message") (:file "remote-channel") (:file "remote-backend") (:file "service")))
-  )
-)
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "profile")
+               (:file "model")
+               (:file "ledger")
+               (:file "backend")
+               (:file "advanced")
+               (:file "isolation")
+               (:file "container")
+               (:file "remote")
+               (:file "remote-message")
+               (:file "remote-channel")
+               (:file "remote-backend")
+               (:file "service")))

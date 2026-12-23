@@ -1,5 +1,22 @@
 # Release Notes
 
+## Unreleased — Layout follow-up cleanup (ADR-0151/ADR-0152 follow-up)
+
+### Changed
+
+- Simplified `ailh-execution.asd` to point directly at `src/execution/core`
+  with direct `:components`, removing the redundant `core` module wrapper.
+- Moved the agent-lifecycle test module from `t/agent-lifecycle/` to
+  `t/agent/lifecycle/` and nested it under the agent test module in
+  `ailh-tests.asd`; updated the compliance module mapping accordingly.
+- Completed active architecture/developer documentation for the agent-family
+  `lifecycle` system and the execution-core path layout.
+
+### Verification
+
+- Architecture, compliance, documentation, and full `./scripts/check.sh`
+  quality gates validate the test-module and ASDF path cleanup.
+
 ## Unreleased — Execution-core source layout (ADR-0152)
 
 ### Changed

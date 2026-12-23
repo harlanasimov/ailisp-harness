@@ -276,7 +276,8 @@ forbidden-edge baseline) is recorded in
   `ailh-foundation` shared-contract bundle has its own root `.asd` system
   (ADR-0140); `ailh-platform` and `ailh-kernel` are separate systems,
   `ailh-llm` and `ailh-llm-providers` are separate systems, and the agent
-  protocol/codec/context/context-bridge packages are separate systems.
+  protocol/codec/context/context-bridge/lifecycle packages are separate
+  systems.
 - A module system's direct `:depends-on` must exactly equal the owning systems
   of its packages' `defpackage` imports plus qualified `package:` references;
   do not add broad convenience dependencies or hide packages inside another
@@ -606,10 +607,11 @@ seven-package contract bundle, and the retained `ailh-execution` system owning
 package `ailh-execution-core`). The source tree under `src/` is therefore
 organized one package per directory: `src/kernel/platform/` is the standalone
 `ailh-platform` system, `src/llm/providers/` is the standalone
-`ailh-llm-providers` system, and `src/agent/{protocol,codec,context,context-bridge}/`
-are standalone `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, and
-`ailh-context-bridge` systems. `ailh.asd` defines the product entry point
-(`ailh`) and loads the sibling system definitions; `ailh-product` depends on
+`ailh-llm-providers` system, and `src/agent/{protocol,codec,context,context-bridge,lifecycle}/`
+are standalone `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`,
+`ailh-context-bridge`, and `ailh-agent-lifecycle` systems. `ailh.asd` defines
+the product entry point (`ailh`) and loads the sibling system definitions;
+`ailh-product` depends on
 all 31 production module systems. Source files stay below 1000 lines and
 package definitions below 600 lines; larger modules are split into same-package
 companion files registered in the owning `.asd` system.
@@ -635,7 +637,7 @@ cannot satisfy or pollute a system.
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution`), not adapter implementations |
 | `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), advanced execution through the `ailh-execution-core` adapter port, web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; standalone ASDF system with no control, runtime, or concrete-adapter dependency |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Standalone protocol system (`ailh-agent-protocol.asd`, depends only on kernel): run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry |
-| `ailh-agent` | `src/agent/` | Standalone agent runtime (`ailh-agent.asd`): event-sourced agent, hooks, controls, turn/step state machine, trace, and protocol implementation; no longer hosts protocol/codec/context/context-bridge modules |
+| `ailh-agent` | `src/agent/` | Standalone agent runtime (`ailh-agent.asd`): event-sourced agent, hooks, controls, turn/step state machine, trace, and protocol implementation; no longer hosts the separately extracted protocol/codec/context/context-bridge/lifecycle systems |
 | `ailh-agent-codec` | `src/agent/codec/` | Standalone codec system (`ailh-agent-codec.asd`, depends on `ailh-agent` and shared contracts): owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry` |
 | `ailh-context` | `src/agent/context/` | Standalone pure context system (`ailh-context.asd`, depends on protocol/content/foundation/kernel/LLM/platform): prompt sections/registry, instructions, token meter/budgets, compaction, overflow, and artifact-to-event bridge |
 | `ailh-context-bridge` | `src/agent/context-bridge/` | Standalone agent bridge system (`ailh-context-bridge.asd`, depends on agent/protocol/content/context/LLM): concrete session-log/event protocol specializations and `context-governor` |

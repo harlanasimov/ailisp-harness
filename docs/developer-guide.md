@@ -593,7 +593,7 @@ t/
 ├── support/                   # shared helpers, conformance sample module, test plugins, mock servers
 ├── fixtures/                  # deterministic test data
 ├── kernel/, foundation/, llm/, content/, security/, execution/, tools/, builtins/, agent/,
-│   session/, agent-lifecycle/, orchestration/, integrations/, observability/, runtime/,
+│   session/, orchestration/, integrations/, observability/, runtime/,
 │   management/, services/, protocols/, control/, cli/, plugins/, acceptance/,
 │   conformance/, architecture/
 ├── property/                  # property-style invariants (:ailh-property)
