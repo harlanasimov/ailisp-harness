@@ -110,7 +110,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L3 Application and control | `management` | `src/management/` (`ailh-management`) | Extracted in R5-03: layered profiles, bundles, local plugin store/management, health reports, and reload helpers; imports kernel/foundation plus public runtime APIs only, with no control or capability-internal imports |
 | L3 Application and control | `services` | `src/services/` (`ailh-services`) | Extracted in R5-04: headless profile/attachment loading and the application service facade over control host, runtime, management, observability, product-adapter, and capability setup; R5-06 adds the public human-command, control-client/query-command, and console facades; ADR-0141 owns the UI-facing error classification, control condition translation, report formatters, and safe profile reader as service APIs instead of re-exporting lower layers; depends one-way on control and never on protocols/CLI/product |
 | L3 Application and control | `protocols` | `src/protocols/` (`ailh-protocols`) | Extracted in R5-04: control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapter over the public `ailh-services` facade; R5-06 adds protocol event-envelope helpers and the public `protocol-control-default-call` client bridge; no direct `ailh-control` or capability internals |
-| L3 Application and control | `control` | `src/control/` root and `src/control/host-services/` (`ailh-control`) | Extracted services/protocols/product-adapter/management/runtime in R5; retains host/plane/client/transport/inspect/human-command and event handlers; R5-06 classifies protocol query/command methods and isolates human-command host dispatch in `host-services/human-command.lisp` |
+| L3 Application and control | `control` | `src/control/` (`ailh-control`) | Extracted services/protocols/product-adapter/management/runtime in R5; retains host/plane/client/transport/inspect/human-command and event handlers, plus host service modules `host-session.lisp`, `host-approval.lisp`, `host-agent.lisp`, `host-human-command.lisp`, `host-orchestration.lisp`, `host-management.lisp`, `host-diagnostics.lisp`, and `host-protocol.lisp`; R5-06 classifies protocol query/command methods and isolates human-command host dispatch in `host-human-command.lisp` |
 | L4 Experience and operations | `cli` / `emacs` / `devtools` / `testing` | `src/cli/`, `emacs/`, future `src/devtools/` (`ailh-devtools`), future `src/testing/` (`ailh-testing`) | R5-06: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`; reports/queries stay separate from human commands, Emacs consumes the public protocol client; M38 workbench/testing consume public services/protocols and read APIs; see [Future RFC Module Map](future-module-map.md) |
 | L4 Experience and operations | tests and operations | `t/`, `scripts/` | Mirror target modules in tests; keep tooling offline and deterministic |
 | Product umbrella | `product` | `ailh.asd`, `ailh-product` | Umbrella only; no business logic |
@@ -1003,7 +1003,7 @@ cannot satisfy or pollute a system.
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
 | `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade, runtime reload orchestration, and health error conditions |
-| `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-services/`, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; no services/protocols modules |
+| `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
 | `ailh-services` | `src/services/` | Standalone application facade (`package`, `conditions`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, reports, human commands, handlers, and transports; depends only on `ailh-services` and `ailh-protocols` |
@@ -1540,17 +1540,19 @@ standalone systems, load order inside `ailh-control` is serial:
 7. `human-command.lisp` — UI-neutral human/slash command registry and parser.
 8. `host.lisp` — `control-host` core model, event ring/subscriptions,
    bounded event follow, capability discovery, and shared host helpers.
-9. `host-services/` — domain files under the same package: `session.lisp`
-   (durable session CRUD/query/projection/search/export/replay), `approval.lisp`
-   (approval/question snapshots, hooks, request/decide/ask/answer/wait),
-   `agent.lisp` (agent/run lifecycle, prompt/wait/cancel/steer/followup,
-   context/compaction/event log), `human-command.lisp` (host human-command
-   registration/dispatch and extension-event recording, separate from query
-   services), `orchestration.lisp` (orchestration state, skills, workflows,
-   subagents), `management.lisp` and `diagnostics.lisp` (host diagnostics), and
-   `protocol.lisp` (snapshot, dispatch/request/call/result, default call
-   bridge). `protocol.lisp` classifies methods into disjoint query and command
-   sets (`+control-query-methods+`, `+control-command-methods+`, predicates).
+9. `host-*.lisp` — domain files in the same package at `src/control/`:
+   `host-session.lisp` (durable session CRUD/query/projection/search/export/
+   replay), `host-approval.lisp` (approval/question snapshots, hooks,
+   request/decide/ask/answer/wait), `host-agent.lisp` (agent/run lifecycle,
+   prompt/wait/cancel/steer/followup, context/compaction/event log),
+   `host-human-command.lisp` (host human-command registration/dispatch and
+   extension-event recording, separate from query services),
+   `host-orchestration.lisp` (orchestration state, skills, workflows,
+   subagents), `host-management.lisp` and `host-diagnostics.lisp` (host
+   diagnostics), and `host-protocol.lisp` (snapshot, dispatch/request/call/
+   result, default call bridge). `protocol.lisp` classifies methods into
+   disjoint query and command sets (`+control-query-methods+`,
+   `+control-command-methods+`, predicates).
 10. `event-handlers.lisp` — registered control hook mapping handlers for
     pre-step, turn-stopping, tool-event, and assistant-stream hooks.
 11. `transport.lisp` — line-delimited stdio and loopback TCP transports over
@@ -2066,20 +2068,27 @@ lines. The post-R6 compatibility cleanup (ADR-0138) then removed the
 re-exports, the `session-store` facade, and the CLI attachment compatibility
 surface, and the configuration-ownership cleanup (ADR-0139) removed kernel
 layered configuration in favor of a minimal kernel configuration protocol.
-The current reproducible metrics are 37 packages, 211 package edges, 0 cycles,
+After ADR-0139 the reproducible metrics were 37 packages, 211 package edges, 0 cycles,
 5365 exported symbols, 399 production Lisp source files, and 104631 production
 lines (see [Architecture Baseline Metrics](architecture-baseline.md)).
-The full quality gate passes with zero compiler warnings, including 18995
-FiveAM checks (18993 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
-CLI smoke, documentation consistency, benchmark, coverage (66.1%), and release
+The full quality gate passes with zero compiler warnings, including 19166
+FiveAM checks (19164 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
+CLI smoke, documentation consistency, benchmark, coverage (66.8%), and release
 checks. The ASDF granularity
 split (ADR-0140) promoted platform, providers, and the four agent subpackages to
 standalone systems with exact package-derived dependencies without changing the
 package graph. The service facade cleanup (ADR-0141) replaced the 12 lower-layer
 re-exports with service-owned APIs, removed two duplicate service export
-entries, and added `src/services/conditions.lisp`; current production metrics
-are 37 packages, 211 edges, 0 cycles, 5363 exported symbol entries, 400 source
-files, and 104794 lines.
+entries, and added `src/services/conditions.lisp`. The dependency and package
+hygiene cleanup (ADR-0142) prunes stale unused imports, removes duplicate
+imports/exports, flattens the control host service files into
+`src/control/host-*.lisp`, removes the stale
+`ailh-control -> ailh-orchestration`,
+`ailh-agent-lifecycle -> ailh-agent-protocol`, and
+`ailh-builtins -> ailh-telemetry` edges, and freezes the `ailh-kernel` (365)
+and `ailh-services` (183) export budgets; current production metrics are 37
+packages, 208 edges, 0 cycles, 5362 exported symbol entries, 400 source files,
+and 103930 lines.
 
 ## Post-R6 compatibility cleanup (ADR-0138)
 
@@ -2195,10 +2204,43 @@ entries. `t/architecture/system-boundary-tests.lisp`
 symbol has home package `ailh-services`, rejects the 12 old re-export names,
 requires the 12 replacement APIs, and checks the source `:export` list has no
 duplicates. `t/services/services-extraction-tests.lisp` covers UI error
-classification and service-owned control error translation. The package graph
-remains 37 packages / 211 edges / 0 cycles; production metrics are 5363 export
-entries (two duplicate service entries removed), 400 source files, and 104794
-lines.
+classification and service-owned control error translation. After ADR-0141
+the package graph was 37 packages / 211 edges / 0 cycles, with 5363 export
+entries, 400 source files, and 104794 lines. ADR-0142 then removed the three
+stale package edges above, flattened the control host modules into
+`src/control/host-*.lisp`, and froze the kernel/services export budgets; the
+current graph is 37 packages / 208 edges / 0 cycles, with 5362 export entries,
+400 source files, and 103930 lines.
+
+## Dependency and package hygiene (ADR-0142)
+
+The follow-up hardening cleanup removes dead imports and overbroad system
+dependencies without changing public runtime behavior:
+
+- all production `package.lisp` definitions are pruned to the symbols actually
+  referenced by their owned source files; duplicate import and export entries
+  are removed and import-from blocks use canonical formatting; a compliance test
+  rejects duplicates, standalone closing parens, and malformed import option
+  lines;
+- `ailh-control` consumes subagent cancellation/status through
+  `ailh-product-adapter` (`orchestration-cancel-subagent`,
+  `orchestration-interrupt-subagent`, `orchestration-runtime-subagent-list`)
+  instead of importing `ailh-orchestration` directly, so `ailh-control.asd`
+  drops that dependency; `ailh-agent-lifecycle.asd` drops its unused
+  `ailh-agent-protocol` dependency and `ailh-builtins` drops its unused
+  `ailh-telemetry` package import (its system still depends on `ailh-foundation`
+  through other foundation packages);
+- the eight control host service files moved from
+  `src/control/host-services/` to `src/control/host-*.lisp` under the existing
+  `ailh-control` package, so every production source directory has a
+  `package.lisp` boundary and the compliance exception is removed;
+- `ailh-kernel` and `ailh-services` have reviewed export ceilings (`365` and
+  `183`) enforced by `kernel-and-services-export-budgets` in
+  `t/architecture/system-boundary-tests.lisp`, alongside duplicate/foreign
+  resymbol checks.
+
+The current reproducible graph has 37 packages, 208 edges, 0 cycles, 5362 export
+entries, 400 production source files, and 103930 production lines.
 
 ## Packages
 
@@ -2231,7 +2273,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, advanced execution through the `ailh-execution-core` adapter port, web config/policy over shared HTTP transport, catalog registration and permissions |
-| `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system: registries, versioned control protocol/host with disjoint query/command method sets, sessions/agents/runs, live assistant/tool event bridge, separate human-command host dispatch, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
+| `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system (`src/control/`): registries, versioned control protocol/host with disjoint query/command method sets, sessions/agents/runs, live assistant/tool event bridge, separate human-command host dispatch in `host-human-command.lisp`, host service modules in `host-*.lisp`, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers; consumes orchestration through `ailh-product-adapter` rather than direct `ailh-orchestration` imports |
 | `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): service-owned conditions/UI error classification/control error translation, headless profiles over management composition/safe reader/directory helpers with `service-read-profile-file`, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, public human-command/control-client/query-command/console facades, auth-token/protocol-version helpers, `service-format-health-report`/`service-format-plugin-report`, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
@@ -4090,7 +4132,7 @@ services:
   host for backward compatibility.
 - `ailh-control` keeps `control-host` core state in `host.lisp` and
   moves session, approval/question, agent/run, orchestration, diagnostics, and
-  request dispatch code into domain files under `host-services/` while
+  request dispatch code into domain files `host-*.lisp` under `src/control/` while
   retaining public symbols and behavior. R5-04 extracted `ailh-services` and
   `ailh-protocols` into standalone systems and moved `ailh-product-adapter` to
   `src/product-adapter/`; protocol adapters now consume the public application
@@ -4113,7 +4155,7 @@ services:
   application service facade. Existing `:host` callers remain compatible.
 - R5-06 records the command/query boundary explicitly: `ailh-control` exposes
   disjoint query and command method sets and predicates, host human-command
-  registration/dispatch lives in `host-services/human-command.lisp`, services
+  registration/dispatch lives in `src/control/host-human-command.lisp`, services
   expose dedicated human-command and control-client/query-command facades, and
   Emacs uses protocol methods plus `protocol-control-default-call` instead of
   control render forms.
@@ -5235,7 +5277,7 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   permission overrides rebuild a validated runtime config while preserving
   profile/session/provider bindings.
 - Human commands are registered through the public services facade and dispatched
-  by `host-services/human-command.lisp`, separate from query/report paths;
+  by `src/control/host-human-command.lisp`, separate from query/report paths;
   default `/help`, `/session`, `/resume`, `/model`, `/permissions`, `/skills`,
   `/compact`, and `/quit` dispatch outside model messages and persist
   `:human-command` extension events. `/compact` calls the provider-neutral

@@ -774,9 +774,11 @@ Delivered:
   ADR-0139 so schema/layer/effective resolution is exclusively owned by
   `ailh-config`; the post-R6 ASDF granularity split in ADR-0140 promotes
   platform, providers, and agent subpackages to standalone systems with exact
-  package-derived dependencies, and ADR-0141 replaces the 12 lower-layer
-  re-exports in `ailh-services` with service-owned UI error/report/profile
-  APIs): named priority-ordered layers
+  package-derived dependencies, ADR-0141 replaces the 12 lower-layer re-exports
+  in `ailh-services` with service-owned UI error/report/profile APIs, and
+  ADR-0142 prunes stale package imports, removes duplicate package entries and
+  stale system edges, flattens control host services into
+  `src/control/host-*.lisp`, and freezes the kernel/services export budgets): named priority-ordered layers
   (defaults < bundle < profile < project < local), schema/type/default/required
   validation, unknown-key rejection, deterministic effective config, schema and
   effective dumps/renderers, and kernel startup configuration diagnostics.
@@ -1980,7 +1982,7 @@ control, Emacs, ACP, and SDK tests pass.
 
 Completion notes: `ailh-services` now owns safe profile composition,
 CLI attachment policy, and `application-service` delegates; control domain
-services live under `src/control/host-services/`; CLI uses `cli-context` and
+services live under `src/control/host-*.lisp`; CLI uses `cli-context` and
 `cli-session` with no `*cli-*` globals, and protocols accept `:service` while
 preserving `:host` compatibility. MCP/LSP/orchestration/agent files are split
 with unchanged package APIs. `:ailh-services` and M29 architecture

@@ -4,50 +4,25 @@
                 #:service-error-kind
                 #:service-unknown-session
                 #:+cli-version+
-                #:headless-profile
-                #:make-headless-profile
-                #:load-headless-profile
-                #:headless-profile-id
-                #:headless-profile-context
-                #:headless-profile-kernel
-                #:headless-profile-plane
-                #:headless-profile-session-backend
-                #:headless-profile-runtime
-                #:headless-profile-auth-token
                 #:headless-profile-provider-id
                 #:headless-profile-model
                 #:headless-profile-system-prompt
                 #:headless-profile-max-turns
-                #:headless-profile-path
-                #:headless-profile-composition
-                #:headless-profile-plugin-directories
-                #:headless-profile-effective-plist
                 #:cli-error
                 #:cli-error-reason
                 #:cli-error-exit-code
                 #:invalid-cli-arguments
                 #:invalid-headless-profile
                 #:resolve-service-profile
-                #:resolve-service-session-backend
                 #:close-service-runtimes
-                #:application-service
-                #:make-application-service
                 #:make-profile-application-service
                 #:ensure-application-service
-                #:application-service-profile
-                #:application-service-runtime
                 #:application-service-emit
                 #:application-service-follow
-                #:application-service-subscribe
-                #:application-service-subscription-poll
-                #:application-service-subscription-close
                 #:application-service-current-cursor
                 #:application-service-snapshot
                 #:application-service-capabilities
-                #:application-service-dispatch
                 #:application-service-request
-                #:application-service-call
-                #:application-service-result
                 #:application-service-human-command-registry
                 #:application-service-register-human-command
                 #:application-service-dispatch-human-command
@@ -89,44 +64,28 @@
                 #:application-service-session-resume
                 #:application-service-session-delete
                 #:application-service-session-query
-                #:application-service-session-backend
-                #:application-service-register-agent
                 #:application-service-create-agent
                 #:application-service-start-agent-prompt
-                #:application-service-prompt
-                #:application-service-wait-for-run
                 #:application-service-cancel-agent
-                #:application-service-steer-agent
-                #:application-service-followup-agent
                 #:application-service-unregister-agent
                 #:application-service-compact-agent
                 #:application-service-agent-context
                 #:application-service-agent-event-log
                 #:application-service-approvals
                 #:application-service-decide-approval
-                #:application-service-request-approval
                 #:application-service-questions
-                #:application-service-ask-question
                 #:application-service-answer-question
-                #:application-service-request-question
-                #:application-service-wait-for-question
                 #:application-service-orchestration
                 #:application-service-reload-skills
                 #:application-service-orchestration-subagents
                 #:application-service-cancel-subagent
                 #:application-service-run-workflow
                 #:application-service-resume-workflow
-                #:application-service-diagnostics
-                #:application-service-diagnostics-report
                 #:application-service-runtime-effective-config
-                #:application-service-runtime-config
-                #:application-service-runtime-config-schema
                 #:application-service-runtime-diagnostics
                 #:application-service-runtime-model-report
                 #:application-service-runtime-prompt-report
                 #:application-service-runtime-workspace-root
-                #:application-service-runtime-attachment-store
-                #:application-service-runtime-budget-registry
                 #:application-service-append-runtime-config
                 #:application-service-append-runtime-schema
                 #:application-service-append-runtime-diagnostics
@@ -172,9 +131,6 @@
                 #:protocol-json-value
                 #:protocol-json-encode
                 #:protocol-json-object
-                #:protocol-json-array
-                #:protocol-json-object-p
-                #:protocol-json-array-p
                 #:protocol-json-event-envelope)
   (:documentation "Headless CLI, context/session state, rendering, and transport entry points.")
   (:export

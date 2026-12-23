@@ -9,39 +9,16 @@
                 #:compare-versions
                 #:plugin
                 #:plugin-id
-                #:plugin-status
                 #:plugin-start
                 #:plugin-stop
-                #:plugin-health
-                #:plugin-dispose)
+                #:plugin-health)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock)
   (:import-from #:ailh-agent-lifecycle
                 #:agent-manager
                 #:make-agent-manager
-                #:register-managed-agent-definition
-                #:create-agent-instance
-                #:initialize-agent-instance
-                #:create-agent-run
-                #:run-agent-run
-                #:pause-agent-run
-                #:resume-agent-run
-                #:checkpoint-agent-run
-                #:recover-managed-agent-run
-                #:agent-manager-report
-                #:agent-definition
-                #:make-agent-definition
-                #:agent-run-id
-                #:agent-run-status
-                #:agent-run-checkpoint-id
-                #:agent-run-last-stop-reason
-                #:agent-run-last-result
-                #:agent-run-result-data
-                #:find-agent-definition
-                #:find-agent-instance
-                #:find-agent-run
-                #:list-agent-runs)
+                #:agent-manager-report)
   (:import-from #:ailh-config
                 #:config-current-error-context
                 #:config-error-reason
@@ -69,9 +46,7 @@
                 #:make-tool-executor
                 #:tool-executor-unregister
                 #:tool-executor-remove-permission
-                #:sandbox-policy
-                #:make-sandbox-policy
-                #:sandbox-policy-summary)
+                #:make-sandbox-policy)
   (:import-from #:ailh-llm
                 #:make-system-message
                 #:make-user-message
@@ -92,20 +67,7 @@
                 #:provider-registry-find
                 #:provider-registry-ids
                 #:provider-registry-missing
-                #:unknown-provider
-                #:model-capability-context-window
-                #:model-capability-max-output-tokens
-                #:model-capability-metadata
-                #:model-capability-model
                 #:model-capability-plist
-                #:model-capability-supports-audio-p
-                #:model-capability-supports-documents-p
-                #:model-capability-supports-files-p
-                #:model-capability-supports-images-p
-                #:model-capability-supports-reasoning-p
-                #:model-capability-supports-streaming-p
-                #:model-capability-supports-tools-p
-                #:model-capability-supports-video-p
                 #:provider-capability-catalog
                 #:provider-config-summary
                 #:provider-credential-available-p
@@ -124,25 +86,21 @@
                 #:make-memory-session-backend
                 #:make-file-session-backend)
   (:import-from #:ailh-content
-                #:invalid-content-store
-                #:invalid-artifact
                 #:spill-policy
                 #:make-spill-policy
                 #:content-store
                 #:make-memory-content-store
                 #:make-file-content-store
-                #:file-content-store-directory)
+                #:+attachment-max-files+
+                #:+attachment-max-image-bytes+
+                #:+attachment-max-file-bytes+
+                #:+attachment-max-total-bytes+
+                #:attachment-store
+                #:make-attachment-store
+                #:attachment-store-summary)
   (:import-from #:ailh-context
-                #:invalid-prompt-section
-                #:invalid-prompt-registry
-                #:invalid-workspace-instructions
-                #:invalid-context-budget
-                #:invalid-token-meter
-                #:invalid-compaction
-                #:prompt-section-registry
                 #:make-prompt-section-registry
                 #:prompt-registry-sections
-                #:prompt-registry-find
                 #:prompt-section-name
                 #:assemble-prompt
                 #:prompt-snapshot-text
@@ -167,9 +125,7 @@
                 #:workspace-instruction-chain-digest
                 #:workspace-instruction-chain-truncated-p
                 #:refresh-workspace-instructions
-                #:context-budget
                 #:make-context-budget
-                #:context-budget-registry
                 #:make-context-budget-registry
                 #:make-token-meter-for-model
                 #:compaction-policy
@@ -180,47 +136,36 @@
                 #:subagent-manager
                 #:make-subagent-manager
                 #:subagent-manager-list
-                #:subagent-manager-active-count
                 #:managed-subagent-status
                 #:subagent-cancel)
   (:import-from #:ailh-skills
-                #:inject-skill-catalog #:install-skill-registry #:load-skill-registry #:make-skill-catalog
-                #:make-skill-layer #:make-skill-registry #:skill-catalog #:skill-catalog-ids
-                #:skill-catalog-layers #:skill-catalog-registry #:skill-catalog-reload #:skill-catalog-revision
-                #:skill-catalog-skills #:skill-layer #:skill-layer-directory #:skill-layer-name
-                #:skill-layer-priority #:skill-registry #:skill-registry-ids)
+                #:install-skill-registry
+                #:make-skill-catalog
+                #:make-skill-layer
+                #:skill-catalog
+                #:skill-catalog-registry
+                #:skill-registry
+                #:skill-registry-ids)
   (:import-from #:ailh-workflow
-                #:make-workflow-registry #:workflow-description #:workflow-id #:workflow-registry
-                #:workflow-registry-ids #:workflow-registry-workflows #:workflow-step-count)
+                #:workflow-registry)
   (:import-from #:ailh-product-adapter
                 #:load-workflow-registry
                 #:orchestration-runtime
                 #:make-orchestration-runtime
-                #:orchestration-runtime-skill-catalog
                 #:orchestration-runtime-workflow-registry
                 #:orchestration-runtime-subagent-manager
-                #:orchestration-runtime-tool-registry
-                #:orchestration-runtime-tool-executor
                 #:orchestration-runtime-workflow-agent-factory
                 #:orchestration-runtime-report
                 #:orchestration-inject-skill-catalog
                 #:orchestration-reload-skill-catalog
                 #:orchestration-register-tools
                 #:orchestration-register-job
-                #:orchestration-session-state-for
-                #:orchestration-run-due-jobs
                 #:orchestration-skill-text
                 #:orchestration-register-workflow
-                #:orchestration-tool-ids
-                #:orchestration-tool-id-p
                 #:install-orchestration-runtime
-                #:context-orchestration-runtime
-                #:+orchestration-runtime-context-key+
                 #:project-orchestration-state)
-
   (:import-from #:ailh-integrations
                 #:integration-error
-                #:invalid-integration-config
                 #:mcp-server-config
                 #:make-mcp-server-config
                 #:mcp-server-config-id
@@ -263,7 +208,6 @@
                 #:lsp-manager-start
                 #:lsp-manager-close
                 #:lsp-manager-diagnostics
-                #:lsp-navigation-tool-definitions
                 #:lsp-tool-definitions)
   (:import-from #:ailh-security
                 #:security-manager
@@ -281,42 +225,18 @@
                 #:advanced-execution-report
                 #:advanced-execution-security-manager
                 #:advanced-execution-execution-service
-                #:advanced-execution-browser-adapter
-                #:advanced-execution-computer-use-adapter
                 #:terminal-config
-                #:+terminal-config-keys+
                 #:make-terminal-config
                 #:terminal-config-effective-plist
                 #:run-code-config
-                #:+run-code-config-keys+
-                #:+run-code-language-keys+
                 #:make-run-code-config
                 #:run-code-config-effective-plist
                 #:worktree-config
-                #:+worktree-config-keys+
                 #:make-worktree-config
                 #:worktree-config-effective-plist)
-  (:import-from #:ailh-content
-                #:+attachment-max-files+
-                #:+attachment-max-image-bytes+
-                #:+attachment-max-file-bytes+
-                #:+attachment-max-total-bytes+
-                #:attachment-store
-                #:make-attachment-store
-                #:attachment-store-summary)
   (:import-from #:ailh-builtins
                 #:web-config
                 #:make-web-config
-                #:web-config-enabled-p
-                #:web-config-allowed-domains
-                #:web-config-denied-domains
-                #:web-config-max-redirects
-                #:web-config-max-bytes
-                #:web-config-timeout
-                #:web-config-search-backend
-                #:web-config-search-endpoint
-                #:web-config-search-api-key-env
-                #:web-config-allow-private-network-p
                 #:web-config-effective-plist
                 #:builtin-tool-error
                 #:register-builtin-tools)

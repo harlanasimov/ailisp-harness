@@ -5,7 +5,6 @@
                 #:context
                 #:make-context
                 #:kernel
-                #:plugin-info
                 #:make-kernel-snapshot
                 #:kernel-snapshot-state
                 #:kernel-snapshot-plugins
@@ -37,16 +36,11 @@
                 #:plugin-transaction-status
                 #:plugin-transaction-condition
                 #:plugin-transaction-rollback-errors
-                #:+ailisp-harness-version+
-                #:+ailisp-harness-release+
                 #:ailisp-harness-runtime-info)
   (:import-from #:ailh-tools
-                #:tool-registry
                 #:make-tool-registry
-                #:tool-executor
                 #:make-tool-executor
                 #:tool-executor-set-approval-hook
-                #:tool-permission
                 #:tool-permission-tool-id
                 #:tool-permission-filesystem-read-roots
                 #:tool-permission-filesystem-write-roots
@@ -56,14 +50,11 @@
                 #:tool-permission-requires-approval-p
                 #:approval-request
                 #:approval-request-tool-call
-                #:approval-request-definition
                 #:approval-request-permission
                 #:approval-request-arguments
                 #:approval-request-correlation-id
-                #:approval-request-execution-context
                 #:approval-hook
                 #:request-tool-approval
-                #:question-request
                 #:question-request-definition
                 #:question-request-prompt
                 #:question-request-options
@@ -72,14 +63,9 @@
                 #:request-user-question
                 #:tool-executor-set-question-hook
                 #:tool-question-error)
-  (:import-from #:ailh-orchestration
-                #:subagent-manager-find
-                #:managed-subagent-status
-                #:unknown-managed-subagent)
   (:import-from #:ailh-product-adapter
                 #:context-orchestration-runtime
                 #:orchestration-runtime-report
-                #:orchestration-runtime-skill-catalog
                 #:orchestration-reload-skill-catalog
                 #:orchestration-inject-skill-catalog
                 #:orchestration-runtime-subagent-manager
@@ -100,7 +86,6 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
-                #:stream-event
                 #:stream-event-kind
                 #:stream-event-index
                 #:stream-event-elapsed-seconds
@@ -127,35 +112,18 @@
                 #:block-end
                 #:block-end-block-index
                 #:block-end-block-type
-                #:token-usage
                 #:token-usage-prompt-tokens
                 #:token-usage-completion-tokens
                 #:token-usage-total-tokens
                 #:content-block
-                #:text-block
                 #:make-text-block
-                #:text-block-text
-                #:image-block
                 #:make-image-block
-                #:image-block-uri
-                #:image-block-media-type
-                #:image-block-alt-text
-                #:image-block-data
-                #:file-block
                 #:make-file-block
-                #:file-block-uri
-                #:file-block-media-type
-                #:file-block-name
-                #:file-block-size
-                #:file-block-digest
-                #:file-block-data
-                #:completion-request
                 #:completion-request-model
                 #:completion-request-messages
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
-                #:completion-response
                 #:completion-response-message
                 #:completion-response-finish-reason
                 #:completion-response-model
@@ -183,13 +151,11 @@
                 #:agent-steer-message
                 #:agent-followup-message
                 #:agent-last-run-state
-                #:agent-run-result
                 #:agent-run-result-final-message
                 #:agent-run-result-stop-reason
                 #:agent-run-result-turns
                 #:run-agent
                 #:make-agent-hooks
-                #:session-log
                 #:make-session-log
                 #:session-log-model-messages
                 #:session-log-length
@@ -218,7 +184,6 @@
                 #:session-messages
                 #:session-steps
                 #:session-id
-                #:session-metadata
                 #:session-message-count
                 #:session-step-count
                 #:session-backend
@@ -251,19 +216,16 @@
                 #:thread-alive-p
                 #:platform-threading-supported-p
                 #:platform-sleep
-                #:platform-universal-time
                 #:make-platform-deadline
                 #:deadline-expired-p
                 #:call-with-platform-timeout
                 #:platform-timeout
-                #:cancellation-token
                 #:cancellation-token-cancelled-p
                 #:cancellation-token-reason)
   (:import-from #:ailh-event-registry
                 #:current-event-registry
                 #:register-event-handler
-                #:call-event-handler
-                #:dispatch-event-handlers)
+                #:call-event-handler)
   (:import-from #:ailh-agent-protocol
                 #:agent-compact-context
                 #:agent-context-report
@@ -273,7 +235,6 @@
                 #:tool-call-arguments
                 #:tool-call-id
                 #:tool-call-name
-                #:tool-definition
                 #:tool-definition-id)
   (:documentation "SLY/SLIME-friendly control plane and read-only inspection for Emacs.")
   (:export

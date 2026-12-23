@@ -14,7 +14,6 @@
                 #:tool-definition-id
                 #:tool-definition-description
                 #:tool-definition-parameters
-                #:tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
                 #:tool-parameter-description
@@ -23,9 +22,6 @@
                 #:message
                 #:make-message
                 #:make-system-message
-                #:make-developer-message
-                #:make-user-message
-                #:make-tool-message
                 #:message-role
                 #:message-content
                 #:message-tool-calls
@@ -37,8 +33,6 @@
                 #:tool-call-arguments
                 #:token-usage
                 #:token-usage-prompt-tokens
-                #:token-usage-completion-tokens
-                #:token-usage-total-tokens
                 #:completion-request
                 #:make-completion-request
                 #:completion-request-model
@@ -46,9 +40,6 @@
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
-                #:completion-response
-                #:completion-response-message
-                #:completion-response-usage
                 #:provider-error
                 #:provider-error-message
                 #:provider-error-status-code
@@ -76,46 +67,14 @@
                 #:agent-runtime-append-instruction-event
                 #:agent-runtime-make-artifact-event)
   (:import-from #:ailh-content
-                #:invalid-content-store
-                #:invalid-content-store-reason
-                #:invalid-artifact
-                #:invalid-artifact-reason
-                #:artifact-not-found
-                #:artifact-not-found-locator
-                #:artifact-corrupt
-                #:artifact-corrupt-locator
-                #:invalid-spill-policy
-                #:invalid-spill-policy-reason
                 #:artifact
-                #:make-artifact
                 #:artifact-id
                 #:artifact-kind
                 #:artifact-locator
                 #:artifact-media-type
                 #:artifact-size
                 #:artifact-digest
-                #:artifact-metadata
-                #:artifact-reference
-                #:artifact-to-plist
-                #:content-store
-                #:content-store-put
-                #:content-store-get
-                #:content-store-exists-p
-                #:content-store-delete
-                #:content-store-attach
-                #:memory-content-store
-                #:make-memory-content-store
-                #:file-content-store
-                #:make-file-content-store
-                #:file-content-store-directory
-                #:spill-policy
-                #:make-spill-policy
-                #:spill-policy-max-inline-bytes
-                #:spill-policy-preview-bytes
-                #:spill-policy-enabled-p
-                #:artifact-retrieval-guidance
-                #:spill-content
-                #:spill-tool-output)
+                #:artifact-metadata)
   (:documentation "Pure context primitives: prompt assembly, instruction loading, token budgets, compaction policy, and artifact event bridging. Depends on the agent runtime protocol and shared content contracts, not the concrete agent implementation.")
   (:export
    ;; Conditions

@@ -15,7 +15,6 @@
                 #:capability
                 #:policy-decision
                 #:security-manager
-                #:security-principal
                 #:capability-id
                 #:capability-data
                 #:register-capability-revocation-listener
@@ -23,27 +22,17 @@
                 #:make-security-request
                 #:security-principal-id
                 #:policy-decision-allowed-p
-                #:policy-decision-denied-p
-                #:policy-decision-decision
                 #:policy-decision-reason
-                #:policy-decision-approval-required-p
-                #:policy-decision-obligations
                 #:policy-decision-data
                 #:policy-decision-constraint
-                #:policy-decision-audit-level
                 #:default-security-manager
                 #:normalize-security-approval-hook
                 #:normalize-security-governance-hooks
                 #:make-security-decision-pipeline
                 #:authorize-security-request
-                #:security-decision-result
                 #:security-decision-result-decision
-                #:security-decision-result-allowed-p
                 #:security-decision-result-correlation-id
                 #:security-decision-result-audit-record
-                #:security-decision-result-constraints
-                #:security-decision-result-constraint
-                #:security-decision-result-data
                 #:security-audit-record-data
                 #:security-manager-name)
   (:documentation "Unified execution backend protocol, profiles, requests, results, execution service, and fail-closed authorization enforcement.
@@ -198,7 +187,6 @@ they must not resolve identity or evaluate authorization/trust/governance policy
    #:execution-service-health
    #:execute-with-service
    #:evaluate-execution-security
-   #:execution-usage-ledger
    #:execution-usage-ledger
    #:make-execution-usage-ledger
    #:execution-usage-ledger-limits

@@ -36,20 +36,13 @@
                 #:open-session-handle
                 #:session-handle-close
                 #:project-session-handle
-                #:unknown-session
-                #:session-backend-query
-                #:session-lineage
-                #:session-log-length
-                #:session-handle-log
-                #:session-handle-generation
-                #:session-handle-metadata)
+                #:unknown-session)
   (:import-from #:ailh-context
                 #:make-token-meter-for-model
                 #:token-meter-budget
                 #:estimate-request-tokens
                 #:context-budget-pressure)
   (:import-from #:ailh-content
-                #:attachment-store
                 #:attachment-error
                 #:attachment-id
                 #:attachment-kind
@@ -64,31 +57,15 @@
                 #:make-otlp-exporter
                 #:otlp-export-session-handle
                 #:otlp-export-session-handle-traces
-                #:otlp-export-session-handle-metrics
-                #:session-telemetry-summary)
+                #:otlp-export-session-handle-metrics)
   (:import-from #:ailh-management
                 #:invalid-management-profile
-                #:management-error
                 #:management-error-reason
-                #:invalid-plugin-store
-                #:plugin-store-error
-                #:plugin-store-error-plugin-id
-                #:profile-layer
-                #:profile-layer-name
-                #:profile-layer-priority
-                #:profile-layer-source
-                #:profile-layer-values
                 #:profile-composition
-                #:profile-composition-layers
                 #:profile-composition-effective
                 #:profile-composition-path
                 #:profile-composition-base-directory
-                #:profile-composition-name
-                #:profile-composition-patch-paths
-                #:shipped-profile-compositions
-                #:profile-composition-names
                 #:read-safe-profile-file
-                #:validate-profile-plist
                 #:compose-profile
                 #:profile-composition-dump
                 #:default-profile-config-dump
@@ -96,12 +73,10 @@
                 #:profile-plugin-directories
                 #:profile-directory-value
                 #:default-plugin-directory
-                #:plugin-store
                 #:make-plugin-store
                 #:plugin-store-directory
                 #:plugin-store-directories
                 #:plugin-store-descriptors
-                #:plugin-store-find-descriptor
                 #:plugin-install
                 #:plugin-install-system
                 #:plugin-remove
@@ -109,16 +84,12 @@
                 #:plugin-doctor
                 #:plugin-reload
                 #:plugin-restart
-                #:plugin-store-upgrade
-                #:plugin-store-directory-report
-                #:runtime-health-report
                 #:management-health-report
                 #:runtime-reload-all
                 #:format-health-report
                 #:format-plugin-report)
   (:import-from #:ailh-runtime
                 #:runtime
-                #:runtime-configuration
                 #:make-runtime
                 #:make-runtime-config
                 #:runtime-config-from-profile-plist
@@ -129,9 +100,6 @@
                 #:runtime-config-additional-roots
                 #:runtime-budget-registry
                 #:runtime-orchestration
-                #:runtime-orchestration-report
-                #:runtime-orchestration-state
-                #:runtime-reload-skill-catalog
                 #:runtime-skill-text
                 #:runtime-make-agent-factory
                 #:context-runtime
@@ -168,7 +136,6 @@
                 #:initialize-recovery-manager
                 #:run-recovery-cycle
                 #:recovery-status
-                #:make-recovery-policy
                 #:default-recovery-policy)
   (:import-from #:ailh-control
                 #:control-plane
@@ -177,14 +144,9 @@
                 #:control-kernel-ids
                 #:control-host
                 #:make-control-host
-                #:control-host-plane
                 #:control-host-auth-token
                 #:control-host-session-backend
                 #:control-host-context
-                #:control-host-agent-factory
-                #:control-host-event-limit
-                #:control-host-approval-timeout
-                #:control-host-question-timeout
                 #:control-host-human-command-registry
                 #:human-command-names
                 #:human-command-descriptions
@@ -254,7 +216,6 @@
                 #:control-host-orchestration-subagents
                 #:control-host-cancel-subagent
                 #:control-host-agent-event-log
-                #:control-host-run-summary
                 #:control-host-register-agent
                 #:control-host-unregister-agent
                 #:control-host-create-agent
@@ -264,7 +225,6 @@
                 #:control-host-cancel-agent
                 #:control-host-steer-agent
                 #:control-host-followup-agent
-                #:control-host-run-summary
                 #:control-host-approvals
                 #:control-host-questions
                 #:control-host-request-approval
@@ -274,10 +234,7 @@
                 #:control-host-wait-for-question
                 #:control-host-request-question
                 #:control-host-diagnostics
-                #:control-host-diagnostics-report
-                #:control-agent-find
-                #:agents-data
-                #:agent-trace-data)
+                #:control-host-diagnostics-report)
   (:documentation "Application service layer: headless profile composition, single application facade over control/runtime/management/observability services.")
   (:export
    ;; Headless profile and CLI service conditions/constants

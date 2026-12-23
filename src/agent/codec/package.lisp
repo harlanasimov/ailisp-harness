@@ -2,7 +2,6 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error)
-
   (:import-from #:ailh-llm
                 #:message
                 #:make-message
@@ -12,25 +11,21 @@
                 #:message-tool-calls
                 #:message-tool-call-id
                 #:message-tool-name
-                #:token-usage
                 #:make-token-usage
                 #:token-usage-prompt-tokens
                 #:token-usage-completion-tokens
                 #:token-usage-total-tokens
-                #:completion-request
                 #:make-completion-request
                 #:completion-request-model
                 #:completion-request-messages
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
-                #:completion-response
                 #:make-completion-response
                 #:completion-response-message
                 #:completion-response-finish-reason
                 #:completion-response-model
                 #:completion-response-usage
-                #:content-block
                 #:text-block
                 #:make-text-block
                 #:text-block-text
@@ -61,7 +56,6 @@
                 #:audio-block-duration
                 #:audio-block-speaker-id
                 #:audio-block-data
-                #:video-frame
                 #:make-video-frame
                 #:video-frame-timestamp
                 #:video-frame-image
@@ -102,7 +96,6 @@
                 #:make-tool-call-block
                 #:tool-call-block-tool-call
                 #:content-block-kind
-                #:stream-event
                 #:stream-event-index
                 #:stream-event-elapsed-seconds
                 #:text-delta
@@ -308,7 +301,6 @@
                 #:tool-call-arguments
                 #:tool-call-id
                 #:tool-call-name
-                #:tool-definition
                 #:tool-definition-concurrency-safety
                 #:tool-definition-description
                 #:tool-definition-host-mode
@@ -317,7 +309,6 @@
                 #:tool-definition-parameters
                 #:tool-definition-side-effect-p
                 #:tool-definition-timeout
-                #:tool-parameter
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p
                 #:tool-parameter-description

@@ -147,22 +147,20 @@
     (unless manager
       (error 'invalid-control-request
              :reason "No subagent manager is installed in the host context."))
-    (let ((handle (or (subagent-manager-find manager identifier)
-                      (error 'unknown-managed-subagent :identifier identifier))))
-      (if interrupt
-          (orchestration-interrupt-subagent orchestration identifier reason)
-          (orchestration-cancel-subagent orchestration identifier reason))
+    (if interrupt
+        (orchestration-interrupt-subagent orchestration identifier reason)
+        (orchestration-cancel-subagent orchestration identifier reason))
+    (let* ((manager-list (orchestration-runtime-subagent-list orchestration))
+           (status (or (getf (find identifier manager-list
+                                   :key (lambda (entry) (getf entry :name))
+                                   :test #'equal)
+                             :status)
+                       :unknown)))
       (list :interrupted-p (not (null interrupt))
             :cancelled-p (not (null (null interrupt)))
             :identifier identifier
-            :status (let ((manager-list (orchestration-runtime-subagent-list
-                                         orchestration)))
-                      (or (getf (find identifier manager-list
-                                      :key (lambda (entry) (getf entry :name))
-                                      :test #'equal)
-                                :status)
-                          :unknown))
-            :handle-status (managed-subagent-status handle)))))
+            :status status
+            :handle-status status))))
 
 (defun %host-workflow-target (host &key agent-id session-id)
   (let ((agent nil)

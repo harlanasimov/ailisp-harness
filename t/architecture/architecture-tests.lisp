@@ -153,8 +153,9 @@
     (is (member "ailh-protocols" cli-deps :test #'string=))
     (is (not (member "ailh-control" cli-deps :test #'string=)))
     (dolist (required '("ailh-agent" "ailh-session"
-                        "ailh-orchestration"))
+                        "ailh-product-adapter"))
       (is (member required control-deps :test #'string=)))
+    (is (not (member "ailh-orchestration" control-deps :test #'string=)))
     (is (not (member "ailh-integrations" control-deps :test #'string=)))
     (dolist (forbidden '("ailh-cli" "ailh-product"))
       (is (not (member forbidden control-deps :test #'string=)))))
@@ -186,11 +187,11 @@
                   "src/services/application-management.lisp"
                   "src/services/application-orchestration.lisp"
                   "src/services/application-recovery.lisp"
-                  "src/control/host-services/session.lisp"
-                  "src/control/host-services/approval.lisp"
-                  "src/control/host-services/agent.lisp"
-                  "src/control/host-services/orchestration.lisp"
-                  "src/control/host-services/protocol.lisp"))
+                  "src/control/host-session.lisp"
+                  "src/control/host-approval.lisp"
+                  "src/control/host-agent.lisp"
+                  "src/control/host-orchestration.lisp"
+                  "src/control/host-protocol.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))
         "missing decomposed module ~A" path))
@@ -1740,7 +1741,7 @@
     (is (probe-file (merge-pathnames "src/services/human-commands.lisp" root)))
     (is (probe-file (merge-pathnames "src/services/control-client.lisp" root)))
     (is (probe-file (merge-pathnames "src/protocols/events.lisp" root)))
-    (is (probe-file (merge-pathnames "src/control/host-services/human-command.lisp" root)))
+    (is (probe-file (merge-pathnames "src/control/host-human-command.lisp" root)))
     (is (search "control-query-method-p"
                 (uiop:read-file-string
                  (merge-pathnames "src/control/protocol.lisp" root))))
@@ -1749,7 +1750,7 @@
                  (merge-pathnames "src/control/protocol.lisp" root))))
     (is (not (search "defun control-host-register-human-command"
                      (uiop:read-file-string
-                      (merge-pathnames "src/control/host-services/orchestration.lisp" root)))))
+                      (merge-pathnames "src/control/host-orchestration.lisp" root)))))
     (is (not (search "defun application-service-human-command-"
                      (uiop:read-file-string
                       (merge-pathnames "src/services/application.lisp" root)))))
@@ -2174,7 +2175,11 @@
     (is (search "ailh-execution-core:advanced-terminal-open" adapter-source))
     (is (search "(defun redact-secret" transport-source))
     (dolist (name '("REDACT-SECRET" "REDACT-SECRETS"))
-      (is (eq (find-symbol name :ailh-transport)
-              (find-symbol name :ailh-llm-providers)))))
+      (multiple-value-bind (symbol status) (find-symbol name :ailh-transport)
+        (declare (ignore symbol))
+        (is (eq :external status)
+            "ailh-transport must export shared redaction helper ~A" name)))
+    (is (eq (find-symbol "REDACT-SECRET" :ailh-transport)
+            (find-symbol "REDACT-SECRET" :ailh-llm-providers))))
   (let ((package-source (%m29-read-file "src/execution/execution-core/package.lisp")))
     (is (search "#:advanced-execution-error" package-source))))

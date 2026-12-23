@@ -148,7 +148,7 @@
                 #:control-host-request #:control-host-call #:control-host-result #:control-host-session-summaries #:control-host-session-detail #:control-host-session-projection
                 #:control-host-session-create #:control-host-orchestration #:control-host-reload-skills #:control-host-session-resume #:control-host-session-query #:control-host-register-agent
                 #:control-host-unregister-agent #:control-host-create-agent #:control-host-start-agent-prompt #:control-host-prompt #:control-host-wait-for-run #:control-host-cancel-agent
-                #:control-host-approvals #:control-host-questions #:control-host-ask-question #:control-host-answer-question #:control-host-wait-for-question #:make-human-command-registry
+                #:control-host-approvals #:control-host-questions #:control-host-ask-question #:control-host-answer-question #:control-host-wait-for-question #:control-host-cancel-subagent #:make-human-command-registry
                 #:register-human-command #:human-command-names #:parse-human-command #:dispatch-human-command #:control-serve-stream #:start-control-socket-server
                 #:stop-control-socket-server #:control-socket-server-port #:control-socket-server-running-p #:make-control-stream-client #:connect-control-socket-client #:control-client-transport
                 #:control-client-token #:control-client-last-cursor #:control-client-connected-p #:control-client-request #:control-client-call #:control-client-ping
@@ -498,6 +498,7 @@
                 #:workflow-version-run-result-stop-reason #:workflow-version-run-result-structured-outputs #:workflow-version-run-result-version #:workflow-version-run-result-waiting-for
                 #:workflow-version-run-result-waiting-kind #:workflow-version-run-result-workflow-id #:workflow-version-signal #:workflow-version-valid-p)
   (:import-from #:ailh-product-adapter
+                #:make-orchestration-runtime #:install-orchestration-runtime
                 #:orchestration-tool-ids #:project-jobs #:project-orchestration-state
                 #:run-orchestration-workflow #:resume-orchestration-workflow)
   (:import-from #:ailh-persistence

@@ -3146,9 +3146,9 @@ boundary.
   `ensure-application-service` provide service/profile/host coercion, and
   `resolve-service-profile` preserves owned-runtime tracking semantics.
 - Split `src/control/host.lisp` into a core host model/event/capability file
-  plus domain files under `src/control/host-services/` in the same package: session,
-  approval, agent, orchestration, management, diagnostics, and protocol
-  dispatch. Public control symbols and behavior are unchanged.
+  plus domain files (`host-*.lisp`) under `src/control/` in the same package:
+  session, approval, agent, orchestration, management, diagnostics, and
+  protocol dispatch. Public control symbols and behavior are unchanged.
 - Split the CLI monolith into `context.lisp` (explicit `cli-context` and
   `cli-session` classes replacing all `*cli-*` dynamic variables),
   `parser.lisp`, `render.lisp`, `session-handlers.lisp`,
@@ -4227,7 +4227,7 @@ code moves, otherwise new modules can recreate the same coupling.
   | L2 | `observability` | `src/observability/` (extracted from `src/control/observability/` in R5-01) |
   | L2 | future `memory` / `governance` / `dsl` | No current directory; add only through M36/M39/M37 after gates |
   | L3 | `runtime` / `management` / `services` / `protocols` | `src/runtime/` (extracted R5-02), `src/management/` (extracted R5-03), `src/services/` and `src/protocols/` (extracted R5-04) |
-  | L3 | `control` | `src/control/` root and `src/control/host-services/` (host/plane/client/transport/inspect/human commands) |
+  | L3 | `control` | `src/control/` (host/plane/client/transport/inspect/human commands and `host-*.lisp` service files) |
   | L4 | `cli` / workbench / tests / operations | `src/cli/`, `emacs/`, `t/`, `scripts/`; future `src/devtools/` |
   | Umbrella | `product` / example | `ailh.asd`, `ailh-product`, `plugins/example/` |
 
@@ -6024,8 +6024,8 @@ operations.
   `+control-methods+` from both sets and exposes `:methods`, `:query-methods`,
   and `:command-methods` in capability discovery.
 - Move host human-command registration/dispatch and extension-event recording
-  out of `src/control/host-services/orchestration.lisp` into
-  `src/control/host-services/human-command.lisp`; keep the registry/parser in
+  out of `src/control/host-orchestration.lisp` into
+  `src/control/host-human-command.lisp`; keep the registry/parser in
   `src/control/human-command.lisp`.
 - Extend the public `ailh-services` facade instead of exposing control
   internals: add `human-commands.lisp` (registry/register/dispatch/names/
@@ -6338,8 +6338,9 @@ architecture tests.
     readable fixture forms, responsibility placement, module-doc headings, and
     README/guide references;
   - a production-module test requiring every source directory with Lisp files
-    to have a `package.lisp` boundary (explicit exception for
-    `src/control/host-services`), every production package to be assigned to a
+    to have a `package.lisp` boundary (the temporary `src/control/host-services`
+    exception was later removed in ADR-0142 by flattening those files into
+    `src/control/host-*.lisp`), every production package to be assigned to a
     layer in `*dependency-layer-packages*`, and every package to be documented
     in `docs/architecture.md`, `docs/developer-guide.md`, and
     `docs/package-dependencies.md`; it also verifies the developer-facing guides
@@ -6753,4 +6754,81 @@ list also contained duplicate `application-service-orchestration` and
 - The full `./scripts/check.sh` gate passes with zero compiler warnings and
   18995 FiveAM checks (18993 pass, 2 opt-in live-provider skips, 0 failures),
   Emacs 7/7, CLI smoke, documentation consistency, benchmark, coverage 66.1%
+  (minimum 40%), and reproducible release checks.
+
+## ADR-0142: Prune stale package imports and freeze kernel/services export budgets
+
+**Status:** Accepted (post-R6 architecture hardening)
+
+**Context:** ADR-0140 aligned every ASDF system dependency with its package
+imports, but many `package.lisp` import lists still contained symbols with no
+remaining source references. That made the system graph look minimal while
+still carrying dead package edges and broad dependency lists. The package
+definitions also accumulated duplicate imports, a duplicate
+`execution-usage-ledger` export, malformed import blocks with standalone
+closing parens, and a package-less `src/control/host-services/` directory that
+needed an explicit compliance exception. Finally, `ailh-kernel` (365 exports)
+and `ailh-services` (183 exports) had no reviewed growth ceiling.
+
+**Decision:**
+
+- Prune every production package's `:import-from` lists to symbols actually
+  referenced by its owned source files (excluding strings/comments,
+  package-qualified or keyword references, and exported re-exports). Remove
+  duplicate imports and duplicate exports; normalize each `:import-from` block
+  to one symbol per line with the closing paren attached to the final symbol.
+  Add `production-package-definitions-are-duplicate-free-and-well-formed` in
+  `t/architecture/compliance-tests.lisp` to reject duplicate imports/exports,
+  standalone closing parens, and malformed import option lines.
+- Remove the resulting stale whole-package edges and overbroad system
+  dependencies:
+  - route `control-host-cancel-subagent` through existing
+    `ailh-product-adapter` helpers (`orchestration-cancel-subagent`,
+    `orchestration-interrupt-subagent`, `orchestration-runtime-subagent-list`)
+    instead of importing `ailh-orchestration`, so `ailh-control.asd` drops
+    `ailh-orchestration`; condition behavior for missing managers, unknown
+    identifiers, cancellation, and interruption is preserved;
+  - drop `ailh-agent-protocol` from `ailh-agent-lifecycle.asd` (its three
+    imports were unused); and
+  - drop the unused `ailh-telemetry` package import from `ailh-builtins`
+    (its system dependency on `ailh-foundation` remains for other foundation
+    packages).
+- Flatten `src/control/host-services/*.lisp` into
+  `src/control/host-session.lisp`, `host-approval.lisp`, `host-agent.lisp`,
+  `host-human-command.lisp`, `host-orchestration.lisp`, `host-management.lisp`,
+  `host-diagnostics.lisp`, and `host-protocol.lisp` under the existing
+  `ailh-control` package; preserve serial load order in `ailh-control.asd`.
+  Remove the `src/control/host-services` exception from
+  `%compliance-source-directories-without-package` so every production source
+  directory with Lisp files must own a `package.lisp`.
+- Freeze the reviewed public export surfaces of `ailh-kernel` at 365 symbols
+  and `ailh-services` at 183 symbols. Add `kernel-and-services-export-budgets`
+  in `t/architecture/system-boundary-tests.lisp` to enforce the ceilings,
+  duplicate-free `:export` lists, external-symbol parity, and no foreign
+  re-exports. Update package-graph/system-boundary tests to guard the removed
+  stale edges and document the budgets in the architecture baseline and
+  developer guide.
+- Add a focused `:ailh-control-m16` test covering subagent cancellation through
+  the product-adapter path (no-manager, unknown identifier, cancel result, and
+  settled subagent status).
+
+**Consequences:**
+
+- The package graph loses three edges (`ailh-control -> ailh-orchestration`,
+  `ailh-agent-lifecycle -> ailh-agent-protocol`, `ailh-builtins ->
+  ailh-telemetry`) and becomes 37 packages, 208 edges, 0 cycles, with 5362
+  export entries, 400 production source files, and 103930 production lines.
+  `ailh-control.asd` drops to nine direct system dependencies and
+  `ailh-agent-lifecycle.asd` to six.
+- No runtime API is removed or renamed; the duplicate `execution-usage-ledger`
+  export entry is removed without changing the external symbol set, and all
+  public control/services/kernel behavior is preserved. Flattening the control
+  host files removes a directory-level package exception without introducing a
+  new package or system.
+- `ailh-kernel` and `ailh-services` can no longer grow exports silently:
+  future additions require an explicit budget review in
+  `*reviewed-export-budgets*`; reductions remain allowed.
+- The full `./scripts/check.sh` gate passes with zero compiler warnings,
+  19166 FiveAM checks (19164 pass, 2 opt-in live-provider skips, 0 failures),
+  Emacs 7/7, CLI smoke, documentation consistency, benchmark, coverage 66.8%
   (minimum 40%), and reproducible release checks.

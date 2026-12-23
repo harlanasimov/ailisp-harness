@@ -37,7 +37,6 @@
                 #:tool-definition-host-mode
                 #:tool-definition-concurrency-safety
                 #:tool-definition-side-effect-p
-                #:tool-parameter
                 #:make-tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
@@ -54,30 +53,20 @@
                 #:telemetry-context-correlation-id
                 #:telemetry-context-session-id
                 #:telemetry-context-agent-id
-                #:telemetry-context-run-id
                 #:telemetry-context-task-id
                 #:telemetry-context-runtime-id
-                #:telemetry-context-request-id
                 #:telemetry-context-child
                 #:current-telemetry-context
                 #:with-telemetry-context
                 #:telemetry-collector
-                #:make-telemetry-collector
                 #:telemetry-collector-health
-                #:telemetry-collector-record-span
                 #:telemetry-collector-record-metric
-                #:telemetry-collector-spans
-                #:telemetry-collector-metrics
                 #:current-telemetry-collector
                 #:record-telemetry-span
-                #:record-telemetry-metric
-                #:telemetry-span
                 #:make-telemetry-span
                 #:finish-telemetry-span
                 #:telemetry-span-attributes
                 #:telemetry-span-context
-                #:telemetry-span-status
-                #:telemetry-metric
                 #:make-telemetry-metric
                 #:make-span-id
                 #:call-with-telemetry-span)
@@ -528,5 +517,4 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:model-request-budget-error-kind
    #:model-request-budget-error-limit
    #:model-request-budget-error-observed
-   #:model-request-cancelled
-))
+   #:model-request-cancelled))

@@ -617,7 +617,7 @@ smoke checks.
   for API compatibility.
 - **Control decomposition:** `src/control/host.lisp` now contains the
   `control-host` core model/event/capability layer plus domain service files
-  under `src/control/host-services/` for session, approval/question, agent/run,
+  under `src/control/host-*.lisp` for session, approval/question, agent/run,
   orchestration, management, diagnostics, and protocol dispatch. Public control
   symbols and behavior are unchanged.
 - **Explicit CLI state:** all process-global `*cli-*` dynamic variables,

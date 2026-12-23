@@ -355,6 +355,7 @@
     (is (member "ailh-tools" dependencies :test #'string=))
     (is (member "ailh-execution-core" dependencies :test #'string=))
     (is (not (member "ailh-execution-adapters" dependencies :test #'string=)))
+    (is (not (member "ailh-telemetry" dependencies :test #'string=)))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
                          "ailh-services" "ailh-protocols" "ailh-cli"
                          "ailh-product"))

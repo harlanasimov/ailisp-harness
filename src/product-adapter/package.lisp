@@ -1,7 +1,9 @@
 (defpackage #:ailh-product-adapter
   (:use #:cl)
   (:import-from #:ailh-kernel
-                #:context #:context-get #:context-set)
+                #:context
+                #:context-get
+                #:context-set)
   (:import-from #:ailh-tools
                 #:make-tool-executor
                 #:make-tool-permission
@@ -14,73 +16,167 @@
                 #:tool-registry
                 #:tool-registry-register)
   (:import-from #:ailh-platform
-                #:deadline-expired-p #:make-platform-deadline #:platform-sleep)
+                #:deadline-expired-p
+                #:make-platform-deadline
+                #:platform-sleep)
   (:import-from #:ailh-agent
-                #:agent-event-log #:agent-model #:agent-provider-id
-                #:extension-event #:extension-event-data #:extension-event-kind
-                #:instruction-event #:instruction-event-metadata
-                #:instruction-event-source #:make-extension-event
-                #:session-event-sequence #:session-log #:session-log-append
+                #:agent-event-log
+                #:agent-model
+                #:agent-provider-id
+                #:extension-event
+                #:extension-event-data
+                #:extension-event-kind
+                #:instruction-event
+                #:instruction-event-metadata
+                #:instruction-event-source
+                #:make-extension-event
+                #:session-event-sequence
+                #:session-log
+                #:session-log-append
                 #:session-log-events)
   (:import-from #:ailh-session
-                #:session-handle #:session-handle-append-event
-                #:session-handle-flush #:session-handle-log)
+                #:session-handle
+                #:session-handle-append-event
+                #:session-handle-flush
+                #:session-handle-log)
   (:import-from #:ailh-orchestration
-                #:cancel-session-goal #:complete-session-goal
-                #:continue-session-goal #:duplicate-job #:enter-plan-mode
+                #:cancel-session-goal
+                #:complete-session-goal
+                #:continue-session-goal
+                #:duplicate-job
+                #:enter-plan-mode
                 #:exit-plan-mode
-                #:invalid-subagent-execution #:invalid-task
-                #:job-condition #:job-id #:job-kind
-                #:job-manager #:job-manager-find #:job-manager-jobs
-                #:job-manager-register #:job-manager-run-due-jobs
-                #:job-manager-run-job #:job-manager-schedule #:job-output-ring
-                #:job-result #:job-status #:make-job-manager #:make-subagent
+                #:invalid-subagent-execution
+                #:invalid-task
+                #:job-condition
+                #:job-id
+                #:job-kind
+                #:job-manager
+                #:job-manager-find
+                #:job-manager-jobs
+                #:job-manager-register
+                #:job-manager-run-due-jobs
+                #:job-manager-run-job
+                #:job-manager-schedule
+                #:job-output-ring
+                #:job-result
+                #:job-status
+                #:make-job-manager
+                #:make-subagent
                 #:make-task-store
                 #:managed-subagent-agent
-                #:managed-subagent-depth #:managed-subagent-forked-from
-                #:managed-subagent-forked-p #:managed-subagent-name
-                #:managed-subagent-parent-name #:managed-subagent-provider-id
-                #:managed-subagent-result #:managed-subagent-scope
-                #:managed-subagent-session-id #:managed-subagent-status
-                #:managed-subagent-task #:orchestration-error #:plan-mode-state
-                #:project-agent-groups #:project-blackboards
-                #:project-coordination-runs #:project-handoffs
-                #:project-supervisors #:project-todos
-                #:session-goal #:set-session-goal
-                #:subagent #:subagent-cancel
-                #:subagent-interrupt #:subagent-manager
-                #:subagent-manager-active-count #:subagent-manager-find
-                #:subagent-manager-fork #:subagent-manager-list
+                #:managed-subagent-depth
+                #:managed-subagent-forked-from
+                #:managed-subagent-forked-p
+                #:managed-subagent-name
+                #:managed-subagent-parent-name
+                #:managed-subagent-provider-id
+                #:managed-subagent-result
+                #:managed-subagent-scope
+                #:managed-subagent-session-id
+                #:managed-subagent-status
+                #:managed-subagent-task
+                #:orchestration-error
+                #:plan-mode-state
+                #:project-agent-groups
+                #:project-blackboards
+                #:project-coordination-runs
+                #:project-handoffs
+                #:project-supervisors
+                #:project-todos
+                #:session-goal
+                #:set-session-goal
+                #:subagent-cancel
+                #:subagent-interrupt
+                #:subagent-manager
+                #:subagent-manager-active-count
+                #:subagent-manager-find
+                #:subagent-manager-fork
+                #:subagent-manager-list
                 #:subagent-manager-max-active-subagents
-                #:subagent-manager-max-depth #:subagent-manager-providers
-                #:subagent-manager-spawn #:subagent-provider-ids
+                #:subagent-manager-max-depth
+                #:subagent-manager-providers
+                #:subagent-manager-spawn
+                #:subagent-provider-ids
                 #:subagent-run-result-budget-exceeded-p
-                #:subagent-run-result-condition #:subagent-run-result-output
+                #:subagent-run-result-condition
+                #:subagent-run-result-output
                 #:subagent-run-result-status
                 #:subagent-run-result-tool-call-count
-                #:subagent-run-result-turns #:subagent-send-message
-                #:task-assigned-agent-id #:task-blocked-by #:task-id #:task-owner
-                #:task-projection #:task-result-of #:task-result-status
-                #:task-revision #:task-status #:task-store #:task-store-create
-                #:task-store-query #:task-store-update #:task-title
-                #:task-write-scopes #:unknown-job #:unknown-managed-subagent
+                #:subagent-run-result-turns
+                #:subagent-send-message
+                #:task-assigned-agent-id
+                #:task-blocked-by
+                #:task-id
+                #:task-owner
+                #:task-projection
+                #:task-result-of
+                #:task-result-status
+                #:task-revision
+                #:task-status
+                #:task-store
+                #:task-store-create
+                #:task-store-query
+                #:task-store-update
+                #:task-title
+                #:task-write-scopes
+                #:unknown-job
+                #:unknown-managed-subagent
                 #:write-todos)
   (:import-from #:ailh-skills
-                #:inject-skill-catalog #:invalid-skill-selection #:skill-catalog #:skill-catalog-ids
-                #:skill-catalog-layers #:skill-catalog-registry #:skill-catalog-reload #:skill-catalog-revision
-                #:skill-catalog-skills #:skill-id #:skill-instructions #:skill-layer-directory
-                #:skill-layer-name #:skill-layer-priority #:skill-loader-tool-definition #:skill-metadata
-                #:skill-name #:unknown-skill)
+                #:inject-skill-catalog
+                #:invalid-skill-selection
+                #:skill-catalog
+                #:skill-catalog-ids
+                #:skill-catalog-layers
+                #:skill-catalog-registry
+                #:skill-catalog-reload
+                #:skill-catalog-revision
+                #:skill-catalog-skills
+                #:skill-id
+                #:skill-instructions
+                #:skill-layer-directory
+                #:skill-layer-name
+                #:skill-layer-priority
+                #:skill-loader-tool-definition
+                #:skill-metadata
+                #:skill-name
+                #:unknown-skill)
   (:import-from #:ailh-workflow
-                #:invalid-workflow #:invalid-workflow-execution #:make-workflow #:make-workflow-registry
-                #:make-workflow-step #:project-workflow-run #:project-workflow-runs #:project-workflow-version-runs
-                #:resume-workflow #:run-workflow #:workflow #:workflow-description
-                #:workflow-id #:workflow-max-turns #:workflow-registry #:workflow-registry-find
-                #:workflow-registry-ids #:workflow-registry-register #:workflow-registry-remove #:workflow-registry-workflows
-                #:workflow-run-result #:workflow-run-result-condition #:workflow-run-result-final-output #:workflow-run-result-run-id
-                #:workflow-run-result-step-results #:workflow-run-result-stop-reason #:workflow-run-result-structured-outputs #:workflow-run-result-workflow-id
-                #:workflow-step-count #:workflow-step-max-turns #:workflow-step-result-condition #:workflow-step-result-output
-                #:workflow-step-result-status #:workflow-step-result-step-id #:workflow-step-result-structured-output)
+                #:invalid-workflow
+                #:invalid-workflow-execution
+                #:make-workflow
+                #:make-workflow-registry
+                #:make-workflow-step
+                #:project-workflow-run
+                #:project-workflow-runs
+                #:project-workflow-version-runs
+                #:resume-workflow
+                #:run-workflow
+                #:workflow
+                #:workflow-description
+                #:workflow-id
+                #:workflow-max-turns
+                #:workflow-registry
+                #:workflow-registry-find
+                #:workflow-registry-ids
+                #:workflow-registry-register
+                #:workflow-registry-remove
+                #:workflow-registry-workflows
+                #:workflow-run-result-condition
+                #:workflow-run-result-final-output
+                #:workflow-run-result-run-id
+                #:workflow-run-result-step-results
+                #:workflow-run-result-stop-reason
+                #:workflow-run-result-structured-outputs
+                #:workflow-run-result-workflow-id
+                #:workflow-step-count
+                #:workflow-step-max-turns
+                #:workflow-step-result-condition
+                #:workflow-step-result-output
+                #:workflow-step-result-status
+                #:workflow-step-result-step-id
+                #:workflow-step-result-structured-output)
   (:import-from #:ailh-ir
                 #:make-tool-definition
                 #:make-tool-parameter)

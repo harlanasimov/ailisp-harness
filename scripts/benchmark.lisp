@@ -22,7 +22,7 @@
                 #:token-usage #:make-token-usage #:make-completion-request #:completion-request-model #:completion-request-messages
                 #:make-completion-response #:llm-provider #:provider-id #:provider-complete #:make-provider-registry
                 #:install-provider-registry)
-  (:import-from #:ailh-llm-providers
+  (:import-from #:ailh-json
                 #:json-encode)
   (:import-from #:ailh-observability
                 #:make-otlp-exporter #:otlp-trace-payload #:otlp-metrics-payload)
@@ -34,8 +34,10 @@
                 #:session-handle-close #:make-file-session-backend #:session-log-tool-usage #:session-log-token-usage #:session-log-compaction-state
                 #:project-session-log #:project-session-handle #:session-log-search #:make-session-fixture #:encode-session-fixture
                 #:decode-session-fixture)
+  (:import-from #:ailh-ir
+                #:tool-call #:make-tool-call #:tool-call-id)
   (:import-from #:ailh-tools
-                #:tool-call #:make-tool-call #:tool-call-id #:tool-registry-ids))
+                #:tool-registry-ids))
 
 (in-package #:ailh-benchmark)
 

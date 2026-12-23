@@ -3,23 +3,16 @@
   (:import-from #:ailh-kernel
                 #:harness-error)
   (:import-from #:ailh-json
-                #:json-object
                 #:make-json-object
                 #:json-object-p
-                #:json-object-entries
                 #:json-object-get
                 #:json-object-has-key-p
-                #:json-array
-                #:make-json-array
                 #:json-array-p
-                #:json-array-items
                 #:json-decode
                 #:json-encode
-                #:json-error
                 #:json-error-message
                 #:json-error-position
                 #:invalid-json
-                #:json-null-p
                 #:json-key-to-keyword
                 #:json-key-to-string
                 #:json-value-to-lisp
@@ -39,8 +32,7 @@
                 #:platform-process-kill
                 #:platform-make-private-directory
                 #:platform-set-private-file-mode
-                #:platform-remove-directory
-)
+                #:platform-remove-directory)
   (:documentation "Shared JSON-RPC codec, framing, process, and HTTP transport primitives.")
   (:export
    ;; Conditions

@@ -4,27 +4,15 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
-                #:scope
-                #:scope-register)
+                #:scope)
   (:import-from #:ailh-tools
                 #:tool-registry
-                #:make-tool-registry
                 #:tool-registry-register
-                #:tool-registry-find
-                #:tool-registry-ids
-                #:tool-registry-definitions
                 #:tool-executor
-                #:make-tool-executor
                 #:tool-executor-register
                 #:tool-executor-register-permission
-                #:tool-executor-find
-                #:tool-executor-find-permission
-                #:tool-permission
                 #:make-tool-permission
                 #:tool-permission-tool-id
-                #:tool-permission-risk-level
-                #:tool-permission-requires-approval-p
-                #:tool-execution-context
                 #:tool-execution-context-permission
                 #:tool-execution-context-definition
                 #:tool-execution-context-cancellation-token
@@ -34,13 +22,10 @@
                 #:authorize-tool-path
                 #:read-tool-file
                 #:write-tool-file
-                #:tool-permission-filesystem-read-roots
-                #:tool-permission-filesystem-write-roots
                 #:make-question-request
                 #:request-user-question
                 #:tool-permission-denied)
   (:import-from #:ailh-context
-                #:prompt-section
                 #:prompt-section-registry
                 #:make-prompt-section
                 #:prompt-section-name
@@ -53,7 +38,6 @@
                 #:json-object-entries
                 #:json-object-get
                 #:json-object-has-key-p
-                #:json-array
                 #:make-json-array
                 #:json-array-p
                 #:json-array-items
@@ -63,7 +47,6 @@
                 #:json-error-message
                 #:json-schema-error
                 #:json-schema-error-reason
-                #:json-key-to-keyword
                 #:json-key-to-string
                 #:json-null-p
                 #:json-boolean-p
@@ -105,45 +88,24 @@
                 #:transport-process-close
                 #:http-transport
                 #:http-transport-send
-                #:curl-http-transport
                 #:make-curl-http-transport
                 #:make-http-request
-                #:http-response
                 #:http-response-status
-                #:http-response-headers
                 #:http-response-body
                 #:http-response-header
-                #:http-response-url
                 #:http-transport-error
                 #:redact-secret)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
                 #:make-platform-deadline
-                #:deadline-expired-p
-)
+                #:deadline-expired-p)
   (:import-from #:ailh-telemetry
                 #:call-with-telemetry-span)
   (:import-from #:ailh-ir
                 #:make-tool-definition
                 #:make-tool-parameter
-                #:tool-call
-                #:tool-call-arguments
-                #:tool-call-id
-                #:tool-call-name
-                #:tool-definition
-                #:tool-definition-concurrency-safety
-                #:tool-definition-description
-                #:tool-definition-host-mode
-                #:tool-definition-id
-                #:tool-definition-parameters
-                #:tool-definition-side-effect-p
-                #:tool-definition-timeout
-                #:tool-parameter
-                #:tool-parameter-description
-                #:tool-parameter-name
-                #:tool-parameter-required-p
-                #:tool-parameter-type)
+                #:tool-definition-id)
   (:documentation "External integrations: MCP stdio/HTTP clients and manager, and LSP code-navigation tools.")
   (:export
    ;; Shared constants/helpers

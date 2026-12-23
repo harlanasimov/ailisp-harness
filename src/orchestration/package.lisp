@@ -4,54 +4,27 @@
                 #:harness-error
                 #:context
                 #:make-context
-                #:context-get
-                #:context-set
                 #:compare-versions
                 #:scope
-                #:scope-find
-                #:scope-effective-entries
-                #:scope-register
                 #:scope-child
                 #:scope-disposed-p
                 #:scope-dispose)
   (:import-from #:ailh-definition-registry
-                #:+definition-default-version+
                 #:definition-descriptor-of
                 #:make-definition-descriptor)
   (:import-from #:ailh-security
                 #:security-manager
-                #:security-request
                 #:security-principal
-                #:security-approval-hook
-                #:security-approval-request
-                #:security-approval-request-correlation-id
-                #:request-security-approval
                 #:make-security-request
                 #:evaluate-policy
-                #:make-security-decision-pipeline
-                #:authorize-security-request
-                #:security-decision-result
-                #:security-decision-result-initial-decision
-                #:security-decision-result-decision
-                #:security-decision-result-approval-required-p
-                #:security-decision-result-approval-resolved-p
-                #:security-decision-result-approval-approved-p
-                #:security-decision-result-approval-reason
-                #:security-decision-result-correlation-id
-                #:security-decision-result-allowed-p
-                #:security-decision-result-denied-p
                 #:policy-decision-allowed-p
-                #:policy-decision-denied-p
                 #:policy-decision-approval-required-p
                 #:policy-decision-reason
                 #:policy-decision-data
-                #:policy-decision-constraint
                 #:security-manager-name)
   (:import-from #:ailh-execution-core
                 #:execution-usage-ledger
                 #:execution-usage-ledger-records
-                #:execution-usage-ledger-agent-usage
-                #:execution-usage-ledger-principal-usage
                 #:execution-usage-ledger-snapshot
                 #:execution-result-usage)
   (:import-from #:ailh-tools
@@ -59,17 +32,7 @@
                 #:make-tool-executor
                 #:tool-registry
                 #:make-tool-registry
-                #:tool-registry-register
                 #:tool-registry-definitions
-                #:tool-registry-scope
-                #:tool-registry-find
-                #:tool-registry-ids
-                #:tool-execution-context-agent
-                #:tool-execution-context-context
-                #:tool-execution-context-cancellation-token
-                #:make-tool-permission
-                #:tool-executor-register
-                #:tool-executor-register-permission
                 #:execute-tool-call)
   (:import-from #:ailh-llm
                 #:message
@@ -92,33 +55,19 @@
                 #:agent-run-result-turns
                 #:agent-conversation
                 #:conversation-append-message
-                #:agent-event-log
-                #:agent-provider-id
-                #:agent-model
                 #:make-system-message
                 #:make-message-event
-                #:make-instruction-event
-                #:instruction-event-source
-                #:instruction-event-metadata
-                #:instruction-event-supersedes
-                #:session-event-sequence
-                #:instruction-event
                 #:extension-event
                 #:make-extension-event
                 #:extension-event-kind
                 #:extension-event-data
-                #:extension-event-source
                 #:session-log
                 #:make-session-log
                 #:session-log-append
                 #:session-log-events
-                #:session-log-length
                 #:session-log-model-messages
                 #:agent-cancelled
-                #:tool-execution-cancelled
-                #:agent-run-result-final-message
-                #:agent-run-result-stop-reason
-                #:agent-run-result-turns)
+                #:tool-execution-cancelled)
   (:import-from #:ailh-session
                 #:session-handle
                 #:make-session-checkpoint-function
@@ -126,15 +75,12 @@
                 #:session-handle-append-event
                 #:session-handle-flush
                 #:session-handle-close
-                #:session-handle-id
                 #:session-handle-metadata
                 #:session-handle-closed-p
                 #:open-session-handle
                 #:session-fork
                 #:session-backend-exists-p
                 #:session-lineage
-                #:session-backend
-                #:memory-session-backend
                 #:make-memory-session-backend)
   (:import-from #:ailh-persistence
                 #:current-persistence-codec-registry
@@ -142,16 +88,10 @@
                 #:register-persistence-snapshot-codec)
   (:import-from #:ailh-platform
                 #:platform-sleep
-                #:platform-now
-                #:make-platform-deadline
-                #:deadline-expired-p
-                #:deadline-remaining
                 #:spawn-thread
                 #:platform-threading-supported-p
                 #:join-thread
                 #:platform-monotonic-seconds
-                #:call-with-platform-timeout
-                #:platform-timeout
                 #:make-lock
                 #:with-lock
                 #:cancel-cancellation-token
@@ -160,11 +100,8 @@
                 #:cancellation-token-reason
                 #:make-cancellation-token)
   (:import-from #:ailh-ir
-                #:make-tool-definition
-                #:make-tool-parameter
                 #:tool-call
-                #:tool-call-name
-                #:tool-definition-id)
+                #:tool-call-name)
   (:documentation "Tasks, coordination, and bounded subagent orchestration.")
   (:export
    ;; Subagents

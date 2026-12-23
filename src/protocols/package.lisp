@@ -14,20 +14,16 @@
                 #:application-service-current-cursor
                 #:application-service-default-control-call)
   (:import-from #:ailh-json
-                #:json-object
                 #:make-json-object
                 #:json-object-p
-                #:json-object-entries
                 #:json-object-get
                 #:json-object-has-key-p
-                #:json-array
                 #:make-json-array
                 #:json-array-p
                 #:json-array-items
                 #:json-decode
                 #:json-encode
                 #:invalid-json
-                #:json-error
                 #:json-error-message
                 #:json-error-position
                 #:json-schema-error
@@ -47,43 +43,26 @@
                 #:json-rpc-error-message
                 #:json-rpc-error-data
                 #:json-rpc-parse-error
-                #:json-rpc-invalid-request
                 #:json-rpc-method-not-found
                 #:json-rpc-invalid-params
-                #:json-rpc-internal-error
-                #:+json-rpc-version+
-                #:+json-rpc-parse-error-code+
-                #:+json-rpc-invalid-request-code+
                 #:+json-rpc-method-not-found-code+
                 #:+json-rpc-invalid-params-code+
                 #:+json-rpc-internal-error-code+
                 #:+json-rpc-server-error-code+
                 #:+json-rpc-not-found-code+
                 #:+json-rpc-auth-required-code+
-                #:json-rpc-message
                 #:json-rpc-message-kind
                 #:json-rpc-message-id
                 #:json-rpc-message-method
                 #:json-rpc-message-params
                 #:json-rpc-message-result
                 #:json-rpc-message-error
-                #:json-rpc-message-raw
                 #:parse-json-rpc-message
                 #:make-json-rpc-request
                 #:make-json-rpc-notification
                 #:make-json-rpc-result
                 #:make-json-rpc-error
-                #:json-rpc-encode-line
-                #:json-rpc-write-message
-                #:json-rpc-read-message
-                #:json-rpc-client
-                #:make-json-rpc-client
-                #:json-rpc-client-notify
-                #:json-rpc-client-request
-                #:json-rpc-client-call
-                #:json-rpc-client-read-response
-                #:json-rpc-client-notifications
-                #:json-rpc-client-clear-notifications)
+                #:json-rpc-write-message)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -91,9 +70,7 @@
                 #:join-thread
                 #:thread-alive-p
                 #:platform-threading-supported-p
-                #:platform-sleep
-                #:platform-universal-time
-)
+                #:platform-sleep)
   (:export
    ;; Conditions
    #:protocol-error

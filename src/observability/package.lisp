@@ -22,11 +22,9 @@
                 #:json-encode)
   (:import-from #:ailh-transport
                 #:http-transport
-                #:curl-http-transport
                 #:make-curl-http-transport
                 #:http-transport-send
                 #:make-http-request
-                #:http-response
                 #:http-response-status
                 #:http-response-body
                 #:http-transport-error)

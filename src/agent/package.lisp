@@ -3,7 +3,6 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:context
-                #:diagnostics-emit
                 #:scope
                 #:scope-disposed-p)
   (:import-from #:ailh-agent-protocol
@@ -22,15 +21,12 @@
                 #:agent-run-state-last-response
                 #:agent-run-state-last-assistant-message
                 #:agent-run-state-stop-reason
-                #:agent-run-state-condition
                 #:agent-run-state-telemetry-context
                 #:agent-runtime-transition-state
                 #:context-controller
                 #:agent-context-prepare-request
                 #:agent-context-recover-request
                 #:agent-context-observe-response
-                #:agent-context-report
-                #:agent-compact-context
                 #:agent-context-project-tool-output
                 #:agent-runtime-log
                 #:agent-runtime-event-type
@@ -49,10 +45,8 @@
                 #:tool-registry-definitions
                 #:tool-executor
                 #:make-tool-executor
-                #:tool-executor-find-permission
                 #:execute-tool-call
                 #:make-tool-execution-context
-                #:tool-permission
                 #:tool-permission-tool-id
                 #:tool-permission-filesystem-read-roots
                 #:tool-permission-filesystem-write-roots
@@ -64,9 +58,7 @@
                 #:tool-approval-denied
                 #:tool-permission-denied
                 #:sandbox-denied
-                #:sandbox-unavailable
                 #:tool-guard-denied
-                #:tool-timeout-error
                 #:tool-execution-cancelled
                 #:tool-execution-cancelled-reason
                 #:tool-outcome-unknown
@@ -83,15 +75,12 @@
                 #:with-lock
                 #:spawn-thread
                 #:join-thread
-                #:thread-alive-p
-                #:platform-sleep
-                #:platform-threading-supported-p)
+                #:platform-threading-supported-p
+                #:platform-now)
   (:import-from #:ailh-llm
                 #:message
-                #:make-message
                 #:make-system-message
                 #:make-user-message
-                #:make-assistant-message
                 #:make-tool-message
                 #:message-role
                 #:message-content
@@ -101,28 +90,16 @@
                 #:completion-request
                 #:make-completion-request
                 #:completion-request-model
-                #:completion-request-messages
-                #:completion-request-temperature
-                #:completion-request-max-tokens
                 #:completion-request-tools
                 #:completion-response
-                #:make-completion-response
                 #:completion-response-message
                 #:completion-response-finish-reason
-                #:completion-response-model
                 #:completion-response-usage
                 #:stream-event
-                #:text-delta
                 #:make-text-delta
-                #:text-delta-text
-                #:stream-finish
                 #:make-stream-finish
-                #:stream-finish-finish-reason
-                #:stream-finish-usage
-                #:llm-stream
                 #:llm-stream-next
                 #:llm-stream-close
-                #:llm-stream-cancel
                 #:llm-cancellation-requested-p
                 #:make-assistant-stream-accumulator
                 #:assistant-stream-accumulate
@@ -137,16 +114,9 @@
                 #:retry-policy-delay
                 #:retryable-error-p
                 #:provider-error
-                #:provider-unexpected-error
                 #:make-provider-error
                 #:provider-rate-limit-error
                 #:provider-rate-limit-error-retry-after)
-  (:import-from #:ailh-platform
-                #:platform-threading-supported-p
-                #:platform-sleep
-                #:platform-universal-time
-                #:platform-now
-)
   (:import-from #:ailh-event-registry
                 #:current-event-registry
                 #:register-event-handler
@@ -160,9 +130,7 @@
                 #:telemetry-context-trace-id
                 #:telemetry-context-span-id
                 #:telemetry-context-correlation-id
-                #:telemetry-context-session-id
                 #:telemetry-context-agent-id
-                #:telemetry-context-run-id
                 #:telemetry-context-child
                 #:with-telemetry-context
                 #:call-with-telemetry-span
@@ -177,11 +145,7 @@
                 #:tool-call-id
                 #:tool-call-name
                 #:tool-definition
-                #:tool-definition-concurrency-safety
-                #:tool-definition-host-mode
-                #:tool-definition-id
-                #:tool-definition-side-effect-p
-                #:tool-definition-timeout)
+                #:tool-definition-concurrency-safety)
   (:documentation "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded tool loop.")
   (:export
    ;; Conversation

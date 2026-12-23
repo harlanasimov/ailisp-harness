@@ -14,7 +14,6 @@
                 #:definition-descriptor-of
                 #:make-definition-descriptor)
   (:import-from #:ailh-tools
-                #:tool-executor
                 #:make-tool-executor
                 #:tool-registry-register)
   (:import-from #:ailh-llm
@@ -24,7 +23,6 @@
                 #:instruction-event
                 #:instruction-event-source
                 #:instruction-event-metadata
-                #:instruction-event-supersedes
                 #:session-event-sequence
                 #:session-log
                 #:session-log-events

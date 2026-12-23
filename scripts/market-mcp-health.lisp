@@ -34,16 +34,17 @@
   (:import-from #:ailh-integrations
                 #:mcp-server-config-id
                 #:mcp-tool-id)
-  (:import-from #:ailh-llm-providers
+  (:import-from #:ailh-json
                 #:json-decode
                 #:json-object-p
                 #:json-object-entries
                 #:json-array-p
                 #:json-array-items)
+  (:import-from #:ailh-ir
+                #:make-tool-call)
   (:import-from #:ailh-tools
                 #:tool-registry-find
                 #:execute-tool-call
-                #:make-tool-call
                 #:make-tool-execution-context))
 
 (in-package #:ailh-market-mcp-health)

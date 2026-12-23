@@ -363,9 +363,6 @@
                            (uiop:directory-files directory "*.lisp")
                            (not (probe-file
                                  (merge-pathnames "package.lisp" directory)))
-                           (not (member trimmed
-                                        '("src/control/host-services")
-                                        :test #'string=))
                            (list trimmed))))
                (append offender
                        (mapcan (lambda (subdirectory)
@@ -416,6 +413,62 @@
         (is (search token guide)
             "developer documentation must describe new-module structure token ~A"
             token)))))
+
+(defun %compliance-designator-name (designator)
+  (etypecase designator
+    (symbol (string-downcase (symbol-name designator)))
+    (string (string-downcase designator))))
+
+(defun %compliance-package-defpackage-form (pathname)
+  (find-if (lambda (form)
+             (and (consp form)
+                  (symbolp (first form))
+                  (string= "DEFPACKAGE" (symbol-name (first form)))))
+           (%compliance-read-file-forms pathname)))
+
+(defun %compliance-package-import-names (form)
+  (loop for option in (cddr form)
+        when (and (consp option)
+                  (member (%compliance-designator-name (first option))
+                          '("import-from" "shadowing-import-from")
+                          :test #'string=))
+        append (mapcar #'%compliance-designator-name (cddr option))))
+
+(defun %compliance-package-export-names (form)
+  (loop for option in (cddr form)
+        when (and (consp option)
+                  (string= "export" (%compliance-designator-name (first option))))
+        append (mapcar #'%compliance-designator-name (rest option))))
+
+(test production-package-definitions-are-duplicate-free-and-well-formed
+  (dolist (pathname (%compliance-source-files))
+    (when (string= (file-namestring pathname) "package.lisp")
+      (let* ((text (uiop:read-file-string pathname))
+             (lines (uiop:split-string text :separator '(#\Newline)))
+             (form (%compliance-package-defpackage-form pathname))
+             (imports (and form (%compliance-package-import-names form)))
+             (exports (and form (%compliance-package-export-names form)))
+             (format-issues
+               (loop for line in lines
+                     for trimmed = (string-trim '(#\Space #\Tab #\Return) line)
+                     when (string= trimmed ")")
+                       collect (list :standalone-closing-paren trimmed)
+                     when (and (search "(:import-from" trimmed)
+                               (not (uiop:string-prefix-p
+                                     "(:import-from #:" trimmed)))
+                       collect (list :malformed-import-option trimmed))))
+        (is (not (null form))
+            "~A must contain a defpackage form" pathname)
+        (when form
+          (is (= (length imports)
+                 (length (remove-duplicates imports :test #'string=)))
+              "~A must not import the same symbol more than once" pathname)
+          (is (= (length exports)
+                 (length (remove-duplicates exports :test #'string=)))
+              "~A :export list must not contain duplicate symbols" pathname))
+        (is (null format-issues)
+            "~A must keep import options well-formed: ~S"
+            pathname format-issues)))))
 
 (defun %compliance-count-occurrences (needle haystack)
   (loop with start = 0

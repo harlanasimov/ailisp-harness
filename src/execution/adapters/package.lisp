@@ -6,9 +6,7 @@
                 #:default-config-schema-registry
                 #:normalize-config-plist
                 #:config-field-spec
-                #:register-default-config-domain
-                #:validate-config-keys
-                #:config-normalize-keyword)
+                #:register-default-config-domain)
   (:import-from #:ailh-tools
                 #:tool-execution-context
                 #:make-tool-execution-context
@@ -63,11 +61,9 @@
                 #:with-lock
                 #:spawn-thread
                 #:join-thread
-                #:thread-alive-p
                 #:platform-threading-supported-p
                 #:platform-sleep
-                #:platform-universal-time
-)
+                #:platform-universal-time)
   (:import-from #:ailh-telemetry
                 #:call-with-telemetry-span
                 #:make-telemetry-metric

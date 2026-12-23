@@ -3,14 +3,11 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:kernel
-                #:make-kernel
                 #:kernel-configuration-p
                 #:kernel-configuration-dump
-                #:kernel-state
                 #:kernel-running-p
                 #:kernel-plugins
                 #:kernel-find-plugin
-                #:kernel-start
                 #:kernel-start-plugin
                 #:kernel-stop-plugin
                 #:kernel-replace-plugin
@@ -31,25 +28,9 @@
                 #:plugin-info-version-requirements
                 #:plugin-info-config
                 #:plugin-transaction-status
-                #:plugin-transaction-operation
-                #:plugin-transaction-plugin-id
-                #:plugin-transaction-condition
-                #:plugin-replace-error
-                #:plugin-unload-error
-                #:plugin-load-error
-                #:invalid-plugin-descriptor
-                #:unknown-plugin
-                #:unknown-plugin-descriptor
-                #:duplicate-plugin-descriptor
-                #:plugin-descriptor
-                #:make-plugin-descriptor
                 #:load-plugin-descriptor
                 #:discover-plugin-descriptors
-                #:plugin-catalog
                 #:make-plugin-catalog
-                #:catalog-register-descriptor
-                #:catalog-descriptors
-                #:catalog-find-descriptor
                 #:catalog-load-plugin
                 #:plugin-descriptor-id
                 #:plugin-descriptor-system
@@ -65,8 +46,7 @@
                 #:plugin-descriptor-version-requirements
                 #:plugin-descriptor-service-contracts
                 #:plugin-descriptor-compatibility-report
-                #:plugin-bundle-report
-                #:load-plugin-system)
+                #:plugin-bundle-report)
   (:import-from #:ailh-config
                 #:config-current-error-context
                 #:config-layer
@@ -92,11 +72,8 @@
                 #:runtime-bundle-definitions
                 #:runtime-bundle-report
                 #:runtime-config-schema
-                #:runtime-config-effective-plist
                 #:runtime
-                #:runtime-config
                 #:runtime-diagnostics
-                #:runtime-effective-config
                 #:runtime-reload-mcp
                 #:runtime-reload-lsp
                 #:runtime-reload-skills

@@ -1,7 +1,6 @@
 (defpackage #:ailh-llm-providers
   (:use #:cl)
   (:import-from #:ailh-kernel
-                #:harness-error
                 #:+ailisp-harness-version+
                 #:context
                 #:context-get
@@ -11,16 +10,12 @@
                 #:diagnostics-write)
   (:import-from #:ailh-json
                 #:json-error
-                #:json-error-position
                 #:json-error-message
-                #:invalid-json
                 #:json-object
                 #:make-json-object
                 #:json-object-p
                 #:json-object-entries
                 #:json-object-get
-                #:json-object-has-key-p
-                #:json-array
                 #:make-json-array
                 #:json-array-p
                 #:json-array-items
@@ -29,57 +24,37 @@
                 #:json-key-to-keyword
                 #:json-key-to-string
                 #:json-null-p
-                #:json-plist-with-symbol-keys-p
                 #:lisp-value-to-json)
   (:import-from #:ailh-config
                 #:config-plist-key-p
                 #:config-proper-plist-p
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
-                #:validate-config-plist
-                #:validate-config-keys)
+                #:validate-config-plist)
   (:import-from #:ailh-transport
                 #:transport-error-reason
-                #:http-request
-                #:http-request-method
-                #:http-request-url
-                #:http-request-headers
-                #:http-request-body
-                #:http-request-timeout
-                #:http-request-idle-timeout
-                #:http-request-cancellation-token
                 #:http-response
                 #:http-response-status
                 #:http-response-headers
                 #:http-response-body
-                #:http-response-url
-                #:http-response-header
-                #:http-response-stream
                 #:http-stream-status
                 #:http-stream-headers
                 #:http-stream-url
-                #:http-stream-header
                 #:http-stream-next-line
                 #:http-stream-close
                 #:http-stream-cancel
                 #:http-transport
                 #:http-transport-send
                 #:http-transport-open-stream
-                #:curl-http-transport
                 #:make-curl-http-transport
-                #:curl-http-transport-executable
                 #:http-header-value
                 #:join-response-lines
                 #:http-transport-unavailable
                 #:http-transport-error
                 #:http-transport-error-kind
-                #:http-transport-error-exit-code
-                #:http-transport-error-url
                 #:http-transport-error-message
-                #:redact-secret
-                #:redact-secrets)
+                #:redact-secret)
   (:import-from #:ailh-ir
-                #:tool-call
                 #:make-tool-call
                 #:tool-call-id
                 #:tool-call-name
@@ -88,7 +63,6 @@
                 #:tool-definition-id
                 #:tool-definition-description
                 #:tool-definition-parameters
-                #:tool-parameter
                 #:tool-parameter-name
                 #:tool-parameter-type
                 #:tool-parameter-description
@@ -96,133 +70,77 @@
                 #:tool-parameter-default
                 #:tool-parameter-default-supplied-p)
   (:import-from #:ailh-llm
-                #:llm-error
                 #:provider-error
                 #:provider-authentication-error
                 #:provider-timeout-error
-                #:provider-rate-limit-error
                 #:provider-transient-error
                 #:provider-invalid-request-error
-                #:provider-context-overflow-error
                 #:provider-response-error
                 #:provider-unexpected-error
                 #:llm-stream-cancelled
-                #:llm-stream-cancelled-reason
                 #:provider-error-provider-id
                 #:provider-error-message
-                #:provider-error-cause
-                #:provider-error-status-code
-                #:provider-error-kind
                 #:provider-error-code
-                #:provider-error-request-id
-                #:provider-rate-limit-error-retry-after
                 #:make-provider-error
                 #:map-provider-status
-                #:llm-cancellation-requested-p
                 #:message
-                #:make-message
-                #:make-system-message
-                #:make-developer-message
-                #:make-user-message
                 #:make-assistant-message
                 #:make-assistant-message-from-blocks
-                #:make-tool-message
                 #:message-role
                 #:message-content
                 #:message-content-blocks
                 #:message-tool-calls
                 #:message-tool-call-id
-                #:message-tool-name
-                #:token-usage
                 #:make-token-usage
-                #:token-usage-prompt-tokens
-                #:token-usage-completion-tokens
-                #:token-usage-total-tokens
                 #:completion-request
                 #:completion-request-model
                 #:completion-request-messages
                 #:completion-request-temperature
                 #:completion-request-max-tokens
                 #:completion-request-tools
-                #:make-completion-request
-                #:unknown-provider
-                #:completion-response
                 #:make-completion-response
-                #:completion-response-message
-                #:completion-response-finish-reason
-                #:completion-response-model
-                #:completion-response-usage
                 #:content-block
                 #:text-block
                 #:make-text-block
                 #:text-block-text
                 #:reasoning-block
                 #:make-reasoning-block
-                #:reasoning-block-text
                 #:image-block
-                #:make-image-block
                 #:image-block-uri
                 #:image-block-media-type
-                #:image-block-alt-text
                 #:image-block-data
                 #:file-block
-                #:make-file-block
                 #:file-block-uri
                 #:file-block-media-type
                 #:file-block-name
                 #:file-block-size
-                #:file-block-digest
                 #:file-block-data
                 #:audio-block
-                #:make-audio-block
-                #:audio-block-uri
                 #:audio-block-media-type
                 #:audio-block-format
                 #:audio-block-mode
                 #:audio-block-transcript
-                #:audio-block-duration
-                #:audio-block-speaker-id
                 #:audio-block-data
-                #:video-block
-                #:make-video-block
-                #:video-block-duration
-                #:video-block-uri
-                #:video-frame-timestamp
-                #:video-frame-image
-                #:video-frame-metadata
                 #:document-block
-                #:make-document-block
                 #:document-block-uri
                 #:document-block-media-type
                 #:document-block-filename
                 #:document-block-size
-                #:document-block-digest
                 #:document-block-text-extraction
                 #:document-block-data
                 #:json-block
-                #:make-json-block
                 #:json-block-value
-                #:json-block-schema
                 #:refusal-block
                 #:make-refusal-block
                 #:refusal-block-text
                 #:untrusted-text-block
-                #:make-untrusted-text-block
                 #:untrusted-text-block-text
-                #:untrusted-text-block-source
                 #:tool-result-block
-                #:make-tool-result-block
-                #:tool-result-block-tool-call-id
-                #:tool-result-block-name
-                #:tool-result-block-content
-                #:tool-result-block-error-p
-                #:tool-result-block-metadata
                 #:tool-call-block
                 #:make-tool-call-block
                 #:tool-call-block-tool-call
                 #:content-block-kind
                 #:content-block-text
-                #:stream-event
                 #:make-block-start
                 #:make-block-end
                 #:make-text-delta
@@ -230,10 +148,6 @@
                 #:make-tool-call-delta
                 #:make-usage-event
                 #:make-stream-finish
-                #:stream-finish-finish-reason
-                #:stream-finish-usage
-                #:stream-finish-error
-                #:stream-event-kind
                 #:llm-stream
                 #:llm-stream-next
                 #:llm-stream-close
@@ -242,71 +156,23 @@
                 #:provider-id
                 #:provider-complete
                 #:provider-stream
-                #:provider-stream-v2
                 #:+provider-registry-context-key+
-                #:provider-registry
                 #:make-provider-registry
                 #:provider-registry-register
-                #:provider-registry-find
-                #:provider-registry-remove
                 #:install-provider-registry
                 #:provider-adapter-error
                 #:provider-adapter-error-reason
                 #:invalid-provider-config
-                #:invalid-model-route
                 #:model-capability
                 #:make-model-capability
                 #:model-capability-model
-                #:model-capability-context-window
-                #:model-capability-max-output-tokens
-                #:model-capability-supports-streaming-p
-                #:model-capability-supports-tools-p
-                #:model-capability-supports-reasoning-p
-                #:model-capability-supports-images-p
-                #:model-capability-supports-files-p
-                #:model-capability-supports-audio-p
-                #:model-capability-supports-video-p
-                #:model-capability-supports-documents-p
-                #:model-capability-supports-streaming-v2-p
-                #:model-capability-supports-system-prompt-p
-                #:model-capability-supports-temperature-p
-                #:model-capability-supports-max-tokens-p
-                #:model-capability-supports-tool-choice-p
-                #:model-capability-supports-parallel-tool-calls-p
-                #:model-capability-metadata
-                #:+model-capability-feature-keywords+
-                #:model-capability-feature-p
-                #:model-capability-features
-                #:model-capability-plist
                 #:provider-model-capabilities
                 #:provider-model-capability
                 #:provider-config-summary
                 #:provider-credential-available-p
-                #:provider-adapter-features
-                #:provider-capability-catalog
-                #:model-route-target
-                #:make-model-route-target
-                #:model-route-target-provider-id
-                #:model-route-target-model
-                #:model-route-target-requires
-                #:model-route-target-data
-                #:+model-route-target-keys+
-                #:+model-route-config-keys+
-                #:+model-route-fallback-kinds+
-                #:+model-route-default-fallback-on+
-                #:+model-route-max-targets+
-                #:routing-provider
-                #:make-routing-provider
-                #:make-routing-provider-from-config
-                #:routing-provider-targets
-                #:routing-provider-fallback-on
-                #:routing-provider-default-model
-                #:routing-provider-last-attempts
-                #:install-model-routes-from-config
-                #:install-model-route-from-config
-)  (:import-from #:ailh-platform
-                #:platform-universal-time
-)
+                #:provider-adapter-features)
+  (:import-from #:ailh-platform
+                #:platform-universal-time)
   (:export
    ;; Conditions
    #:invalid-credential-reference

@@ -27,7 +27,8 @@
   (:import-from #:ailh-llm-providers
                 #:make-provider-from-config
                 #:provider-config-summary
-                #:provider-credential-available-p
+                #:provider-credential-available-p)
+  (:import-from #:ailh-json
                 #:json-decode
                 #:json-object-p
                 #:json-object-get)
@@ -45,7 +46,7 @@
                 #:tool-result-event
                 #:tool-result-event-tool-name
                 #:tool-result-event-status)
-  (:import-from #:ailh-tools
+  (:import-from #:ailh-ir
                 #:tool-call-name))
 
 (in-package #:ailh-live-acceptance)

@@ -2,8 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh-platform
                 #:spawn-thread
-                #:join-thread
-)
+                #:join-thread)
   (:documentation "Plugin kernel: registry, lifecycle, plugin-local configuration, events,
 introspection, diagnostics, and plugin loading.")
   (:export
@@ -339,7 +338,8 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-upgrade-error-to-version
    #:invalid-plugin-instance
    #:invalid-plugin-instance-plugin-id
-   #:invalid-plugin-instance-value   #:kernel-v2-error
+   #:invalid-plugin-instance-value
+   #:kernel-v2-error
    #:invalid-effect
    #:invalid-effect-reason
    #:scope-error

@@ -499,3 +499,34 @@
                         events)))
         (is (not (null decided-event)))
         (is (null (getf (getf decided-event :data) :approved-p)))))))
+
+(test m16-control-host-cancel-subagent-delegates-to-product-adapter
+  (let* ((provider (make-fake-provider
+                    :id :echo
+                    :responses (list '(:content "late" :delay 0.3))))
+         (context (m16-provider-context provider))
+         (manager (make-subagent-manager :max-active-subagents 2 :max-depth 1))
+         (host (m16-make-host :context context)))
+    (signals invalid-control-request
+      (control-host-cancel-subagent host "missing"))
+    (install-orchestration-runtime
+     context
+     (make-orchestration-runtime :context context
+                                 :subagent-manager manager))
+    (signals ailh-orchestration:unknown-managed-subagent
+      (control-host-cancel-subagent host "missing"))
+    (let* ((handle (subagent-manager-spawn
+                    manager "cancel-me" "late"
+                    (make-subagent :id :worker
+                                   :provider-id :echo
+                                   :model "echo-model")
+                    :parent-context context))
+           (result (control-host-cancel-subagent host "cancel-me"
+                                                 :reason "stop")))
+      (is (eq t (getf result :cancelled-p)))
+      (is (null (getf result :interrupted-p)))
+      (is (equal "cancel-me" (getf result :identifier)))
+      (is (eq (getf result :status) (getf result :handle-status)))
+      (is (member (getf result :status) '(:registered :running :cancelled)))
+      (is (eq :cancelled
+              (subagent-run-result-status (subagent-wait handle)))))))

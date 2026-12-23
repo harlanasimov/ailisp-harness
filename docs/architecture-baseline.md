@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), and the service-owned facade cleanup (ADR-0141)
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), and the dependency/package hygiene cleanup (ADR-0142)
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 37 |
-| Package dependency edges | 211 |
+| Package dependency edges | 208 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5363 |
+| Total exported symbols | 5362 |
 | Production Lisp source files | 400 |
-| Production Lisp source | 104794 |
+| Production Lisp source | 103930 |
 
 ## 3. Per-package export counts
 
@@ -57,13 +57,13 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | --- | --- |
 | `ailh-orchestration` | 474 |
 | `ailh-llm` | 420 |
-| `ailh-kernel` | 365 |
 | `ailh-persistence` | 382 |
-| `ailh-execution-core` | 366 |
+| `ailh-execution-core` | 365 |
+| `ailh-kernel` | 365 |
 | `ailh-agent` | 266 |
 | `ailh-control` | 221 |
 | `ailh-tools` | 218 |
-| `ailh-services` | 185 |
+| `ailh-services` | 183 |
 | `ailh-integrations` | 175 |
 | `ailh-platform` | 165 |
 | `ailh-security` | 159 |
@@ -184,15 +184,39 @@ unchanged by that split (37 packages, 211 edges, 0 cycles, 5365 exports, 399
 source files, 104631 production lines). The service-owned facade cleanup
 (ADR-0141) replaces the 12 lower-layer re-exports in `ailh-services` with 12
 service-owned APIs, removes the two duplicate service export entries, and adds
-`src/services/conditions.lisp`, producing the current baseline: 37 packages,
+`src/services/conditions.lisp`, producing a baseline of 37 packages,
 211 edges, 0 cycles, 5363 export entries, 400 production source files, and
 104794 production lines (the services package external symbol count remains
 183; the reported total drops by two because duplicate `:export` entries are
-removed).
+removed). The dependency and package hygiene cleanup (ADR-0142) prunes stale
+unused imports, removes duplicate imports/exports, flattens the control host
+service files into `src/control/host-*.lisp` so every production source
+directory has a `package.lisp` boundary, routes control orchestration through
+`ailh-product-adapter`, and removes three unused whole-package edges
+(`ailh-control -> ailh-orchestration`,
+`ailh-agent-lifecycle -> ailh-agent-protocol`, and
+`ailh-builtins -> ailh-telemetry`), producing the current baseline: 37
+packages, 208 edges, 0 cycles, 5362 export entries, 400 production source
+files, and 103930 production lines.
 The canonical imports add package edges even though a package and its
 compatibility re-exports are removed. The reviewed mapping and approved split
 budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
+
+### Reviewed export budgets (ADR-0142)
+
+`t/architecture/system-boundary-tests.lisp`
+(`kernel-and-services-export-budgets`) freezes the two largest cross-layer
+public surfaces at their reviewed ceilings and rejects duplicate exports,
+external-symbol drift, or foreign re-exports:
+
+| Package | Current exports | Reviewed ceiling |
+| --- | ---: | ---: |
+| `ailh-kernel` | 365 | 365 |
+| `ailh-services` | 183 | 183 |
+
+The ceilings are upper bounds: a later reduction is allowed, while any new
+export requires an explicit budget review and architecture-test update.
 
 ## 4. Large-file hotspots
 
@@ -247,7 +271,7 @@ and files at the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **37 packages, 211 edges, and 0 cycles**. R0-03
+The package dependency graph has **37 packages, 208 edges, and 0 cycles**. R0-03
 forbidden-dependency rules have **0 unlisted violations** and **0 temporary
 exceptions** after the R6-06 closeout and ADR-0138 compatibility cleanup:
 

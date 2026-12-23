@@ -5,15 +5,10 @@
                 #:+ailisp-harness-version+
                 #:compare-versions
                 #:context
-                #:make-context
-                #:context-set
-                #:context-get
-                #:context-has-p
-                #:context-remove)
+                #:make-context)
   (:import-from #:ailh-platform
                 #:make-lock
-                #:with-lock
-                #:platform-now)
+                #:with-lock)
   (:import-from #:ailh-definition-registry
                 #:definition-descriptor-of
                 #:make-definition-descriptor)
@@ -37,93 +32,56 @@
                 #:run-agent
                 #:agent-conversation
                 #:agent-event-log
-                #:agent-last-run-state
                 #:agent-paused
-                #:agent-paused-reason
-                #:agent-pause-check
                 #:agent-set-pause-check
-                #:agent-cancel
-                #:agent-running-p
                 #:conversation
                 #:make-conversation
                 #:conversation-messages
-                #:conversation-append-message
-                #:conversation-append-messages
                 #:make-message-event
-                #:session-log
                 #:make-session-log
                 #:session-log-append
-                #:session-log-events
                 #:session-log-length
                 #:agent-run-result
                 #:agent-run-result-stop-reason
                 #:agent-run-result-final-message
-                #:agent-run-result-turns
-                #:agent-run-result-last-response)
+                #:agent-run-result-turns)
   (:import-from #:ailh-persistence
                 #:persistence-now
                 #:persistence-digest
                 #:make-memory-checkpoint-store
                 #:make-memory-definition-snapshot-store
                 #:make-memory-state-repository
-                #:make-memory-event-store
                 #:checkpoint-store
                 #:definition-snapshot-store
                 #:state-repository
                 #:event-store
                 #:create-checkpoint
                 #:load-checkpoint
-                #:latest-checkpoint
                 #:validate-checkpoint
-                #:invalidate-checkpoint
                 #:checkpoint-store-list
                 #:checkpoint-id
-                #:checkpoint-run-id
                 #:checkpoint-sequence-no
-                #:checkpoint-event-position
-                #:checkpoint-aggregate-version
                 #:checkpoint-definition-snapshot-id
                 #:checkpoint-payload
-                #:checkpoint-payload-hash
-                #:checkpoint-status
-                #:make-definition-snapshot
-                #:create-definition-snapshot
                 #:create-definition-snapshot-for-value
                 #:decode-definition-snapshot-content
                 #:current-persistence-codec-registry
                 #:register-persistence-event-codec
                 #:register-persistence-snapshot-codec
                 #:load-definition-snapshot
-                #:find-definition-snapshot
                 #:verify-definition-snapshot
                 #:snapshot-id
-                #:snapshot-definition-id
-                #:snapshot-definition-version
-                #:snapshot-normalized-content
-                #:snapshot-content-hash
                 #:make-persistent-record
-                #:persistent-record-kind
                 #:persistent-record-payload
                 #:persist-state
                 #:repository-get
-                #:repository-save
                 #:repository-list
-                #:repository-delete
-                #:entity-id
-                #:entity-version
                 #:make-persistent-event
                 #:append-event
-                #:query-events
-                #:get-event-position
-                #:make-persistence-service
                 #:persistence-service-checkpoint-store
                 #:persistence-service-definition-store
                 #:persistence-service-state-repository
                 #:persistence-service-event-store)
-  (:import-from #:ailh-agent-protocol
-                #:agent-run-state-current-turn
-                #:agent-run-state-phase
-                #:agent-run-state-stop-reason)
   (:export
    ;; Conditions
    #:agent-lifecycle-error

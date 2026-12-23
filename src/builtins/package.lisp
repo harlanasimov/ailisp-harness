@@ -1,7 +1,6 @@
 (defpackage #:ailh-builtins
   (:use #:cl)
   (:import-from #:ailh-kernel
-                #:harness-error
                 #:context)
   (:import-from #:ailh-tools
                 #:make-tool-permission
@@ -32,7 +31,6 @@
                 #:tool-execution-cancelled
                 #:tool-timeout-error
                 #:tool-question-error
-                #:question-request
                 #:make-question-request
                 #:request-user-question)
   (:import-from #:ailh-content
@@ -77,7 +75,6 @@
                 #:http-stream-url
                 #:http-stream-next-line
                 #:http-stream-close
-                #:curl-http-transport
                 #:make-curl-http-transport
                 #:http-configuration-error
                 #:http-transport-error
@@ -111,16 +108,7 @@
                 #:advanced-worktree-remove)
   (:import-from #:ailh-platform
                 #:platform-file-kind
-                #:current-platform
-                #:platform-process-kill
-                #:platform-sleep
-                #:platform-now
-                #:platform-universal-time
-)
-  (:import-from #:ailh-telemetry
-                #:call-with-telemetry-span
-                #:make-telemetry-metric
-                #:record-telemetry-metric)
+                #:current-platform)
   (:import-from #:ailh-ir
                 #:make-tool-definition
                 #:make-tool-parameter

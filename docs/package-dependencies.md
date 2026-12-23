@@ -95,22 +95,27 @@ and no cycles. The post-R6 compatibility cleanup (ADR-0138) removed the
 `ailh-attachments` compatibility package and package-level re-exports; moving
 callers to canonical owner packages (`ailh-ir`, `ailh-content`,
 `ailh-agent-protocol`/`ailh-platform`, `ailh-llm`/`ailh-json`/`ailh-transport`,
-`ailh-services`, and `ailh-agent`) produced the final graph of 37 packages, 211
-edges, and no cycles, with no temporary dependency exceptions.
+`ailh-services`, and `ailh-agent`) produced a graph of 37 packages, 211
+edges, and no cycles, with no temporary dependency exceptions. The stale-import
+and package-hygiene cleanup (ADR-0142) removed the unused whole-package edges
+`ailh-control -> ailh-orchestration` (control now uses `ailh-product-adapter`),
+`ailh-agent-lifecycle -> ailh-agent-protocol`, and `ailh-builtins ->
+ailh-telemetry`, producing the current graph of 37 packages, 208 edges, and no
+cycles.
 
 ```text
-Package dependency graph: 37 packages, 211 edges
+Package dependency graph: 37 packages, 208 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm
-  ailh-agent-lifecycle -> ailh-agent, ailh-agent-protocol, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
+  ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
-  ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+  ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
   ailh-config -> ailh-kernel
   ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm
   ailh-context-bridge -> ailh-agent, ailh-agent-protocol, ailh-content, ailh-context, ailh-llm
-  ailh-control -> ailh-agent, ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-session, ailh-tools
+  ailh-control -> ailh-agent, ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-product-adapter, ailh-session, ailh-tools
   ailh-definition-registry -> ailh-kernel, ailh-platform
   ailh-event-registry -> ailh-kernel
   ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-ir, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
@@ -195,12 +200,14 @@ above, so the system check scans source text for them as well). The
 system cycles, enforces one package per system (except the seven-package
 `ailh-foundation` shared bundle and `ailh-execution` owning
 `ailh-execution-core`), and requires `ailh-product` to depend on all 31
-production module systems. The package graph remains 37 packages, 211 edges, and
-0 cycles. The service-owned facade cleanup (ADR-0141) replaces 12 lower-layer
-re-exports in `ailh-services` with service-owned APIs (including service-owned
-conditions, UI error classification, report formatters, and safe profile
-reader) without changing package imports or edges; the graph remains 37
-packages, 211 edges, and 0 cycles.
+production module systems. The package graph was 37 packages, 211 edges, and
+0 cycles at the end of ADR-0141. ADR-0141 replaced 12 lower-layer re-exports in
+`ailh-services` with service-owned APIs without changing package edges; ADR-0142
+then pruned unused imports and duplicate package definitions, removed the three
+stale package edges above, flattened the control host service files into
+`src/control/host-*.lisp` to eliminate the package-boundary exception, and
+froze the `ailh-kernel` and `ailh-services` export surfaces at 365 and 183
+symbols. The graph now remains 37 packages, 208 edges, and 0 cycles.
 
 ## Related documents
 

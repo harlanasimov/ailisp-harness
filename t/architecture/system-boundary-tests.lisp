@@ -195,10 +195,52 @@
       (is (member system (%direct-system-dependencies "ailh-product") :test #'string=))
       (is (not (member system (%direct-system-dependencies "ailh-agent")
                        :test #'string=))))
+    (is (not (member "ailh-orchestration" (gethash "ailh-control" graph)
+                     :test #'string=))
+        "ailh-control must consume orchestration through ailh-product-adapter")
+    (is (not (member "ailh-agent-protocol"
+                     (gethash "ailh-agent-lifecycle" graph)
+                     :test #'string=))
+        "ailh-agent-lifecycle must not retain the stale agent-protocol dependency")
     (is (equal systems
                (sort (%direct-system-dependencies "ailh-product") #'string<))
         "ailh-product must depend on exactly every production module system")
     (is (equal '("ailh-product") (%direct-system-dependencies "ailh")))))
+
+(defparameter *reviewed-export-budgets*
+  '((:ailh-kernel "src/kernel/package.lisp" . 365)
+    (:ailh-services "src/services/package.lisp" . 183)))
+
+(test kernel-and-services-export-budgets
+  (let ((root (asdf:system-source-directory "ailh")))
+    (dolist (entry *reviewed-export-budgets*)
+      (destructuring-bind (package-name relative-path . budget) entry
+        (let* ((package-name-string (string-downcase (symbol-name package-name)))
+               (package (find-package package-name))
+               (form (%system-boundary-defpackage-form
+                      (merge-pathnames relative-path root)))
+               (exports (%system-boundary-defpackage-export-names form))
+               (unique (remove-duplicates exports :test #'string=))
+               (external '())
+               (foreign '()))
+          (is (not (null form))
+              "~A must have a readable package definition" package-name-string)
+          (is (= (length exports) (length unique))
+              "~A :export list must not contain duplicate symbols"
+              package-name-string)
+          (is (<= (length unique) budget)
+              "~A exports ~D symbols, exceeding the reviewed budget of ~D"
+              package-name-string (length unique) budget)
+          (do-external-symbols (symbol package)
+            (push (symbol-name symbol) external)
+            (unless (eq (symbol-package symbol) package)
+              (push (symbol-name symbol) foreign)))
+          (is (= (length unique) (length external))
+              "~A external symbol count must match its :export list"
+              package-name-string)
+          (is (null (sort foreign #'string<))
+              "~A must not re-export foreign symbols: ~{~A~^, ~}"
+              package-name-string foreign))))))
 
 (test services-export-surface-is-service-owned
   (let* ((root (asdf:system-source-directory "ailh"))

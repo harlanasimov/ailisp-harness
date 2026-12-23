@@ -336,10 +336,18 @@ the system-vs-package boundary test, and left the package graph and production
 metrics unchanged. The service-owned facade cleanup (ADR-0141) then replaced
 the 12 lower-layer re-exports in `ailh-services` with service-owned APIs,
 removed two duplicate service export entries, and added
-`src/services/conditions.lisp`; the package graph remains 37 packages, 211
-edges, 0 cycles, with 5363 export entries, 400 source files, and 104794
-production lines. The full gate passes with 18995 FiveAM checks (18993 pass,
-2 opt-in live-provider skips, 0 failures).
+`src/services/conditions.lisp`, leaving 37 packages, 211 edges, 0 cycles, with
+5363 export entries, 400 source files, and 104794 production lines. The
+dependency and package hygiene cleanup (ADR-0142) then pruned stale package
+imports, removed duplicate package definitions, flattened the control host
+service files into `src/control/host-*.lisp`, removed the stale
+`ailh-control -> ailh-orchestration`,
+`ailh-agent-lifecycle -> ailh-agent-protocol`, and
+`ailh-builtins -> ailh-telemetry` edges, and froze the `ailh-kernel` (365) and
+`ailh-services` (183) export budgets; current production metrics are 37
+packages, 208 edges, 0 cycles, 5362 export entries, 400 source files, and
+103930 production lines. The full gate passes with 19166 FiveAM checks (19164
+pass, 2 opt-in live-provider skips, 0 failures).
 
 ## 11. Final completion criteria
 

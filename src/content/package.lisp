@@ -9,9 +9,7 @@
   (:import-from #:ailh-kernel
                 #:harness-error)
   (:import-from #:ailh-llm
-                #:image-block
                 #:make-image-block
-                #:file-block
                 #:make-file-block)
   (:import-from #:ailh-platform
                 #:make-lock
