@@ -484,59 +484,16 @@
                      (invalid-event-handler-reason condition))))
   (:documentation "Signaled when an event listener handler is malformed."))
 
-(define-condition layered-config-error (kernel-v2-error)
-  ()
-  (:documentation "Base condition for layered configuration operations."))
-
-(define-condition invalid-config-layer (layered-config-error)
-  ((reason :initarg :reason
-           :reader invalid-config-layer-reason))
-  (:report (lambda (condition stream)
-             (format stream "Invalid configuration layer: ~A"
-                     (invalid-config-layer-reason condition))))
-  (:documentation "Signaled when a configuration layer is malformed."))
-
-(define-condition invalid-config-schema (layered-config-error)
-  ((spec :initarg :spec
-         :reader invalid-config-schema-spec)
+(define-condition invalid-kernel-configuration (kernel-v2-error)
+  ((configuration :initarg :configuration
+                  :reader invalid-kernel-configuration-value)
    (reason :initarg :reason
-           :reader invalid-config-schema-reason))
+           :reader invalid-kernel-configuration-reason))
   (:report (lambda (condition stream)
-             (format stream "Invalid configuration schema entry ~S: ~A"
-                     (invalid-config-schema-spec condition)
-                     (invalid-config-schema-reason condition))))
-  (:documentation "Signaled when a layered configuration schema entry is malformed."))
-
-(define-condition config-validation-error (layered-config-error)
-  ((key :initarg :key
-        :reader config-validation-error-key)
-   (reason :initarg :reason
-           :reader config-validation-error-reason))
-  (:report (lambda (condition stream)
-             (format stream "Configuration validation failed~@[ for key ~S~]: ~A"
-                     (config-validation-error-key condition)
-                     (config-validation-error-reason condition))))
-  (:documentation "Base condition for layered configuration validation failures."))
-
-(define-condition unknown-config-key (config-validation-error)
-  ()
-  (:documentation "Signaled when a config layer contains a key absent from the schema."))
-
-(define-condition missing-config-key (config-validation-error)
-  ()
-  (:documentation "Signaled when the effective config is missing a required key."))
-
-(define-condition invalid-config-value (config-validation-error)
-  ((value :initarg :value
-          :reader invalid-config-value-value)
-   (expected-type :initarg :expected-type
-                  :reader invalid-config-value-expected-type))
-  (:report (lambda (condition stream)
-             (format stream "Invalid value ~S for configuration key ~S (expected type ~S)."
-                     (invalid-config-value-value condition)
-                     (config-validation-error-key condition)
-                     (invalid-config-value-expected-type condition))))
-  (:documentation "Signaled when a configuration value does not satisfy its schema type."))
+             (format stream "Invalid kernel configuration ~S: ~A"
+                     (invalid-kernel-configuration-value condition)
+                     (invalid-kernel-configuration-reason condition))))
+  (:documentation "Signaled when MAKE-KERNEL receives a configuration object that does not implement the minimal kernel configuration protocol."))
 
 (define-condition plugin-transaction-error (kernel-v2-error)
   ((operation :initarg :operation

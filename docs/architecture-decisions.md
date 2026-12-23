@@ -6517,3 +6517,71 @@ final ownership model.
   checks (18695 pass, 2 opt-in live-provider skips, 0 failures); targeted
   architecture, compliance, services, content, JSON, session, control, and CLI
   suites pass after the removal.
+
+## ADR-0139: Unify application/profile configuration ownership
+
+**Status:** Accepted (post-R6 architecture hardening)
+
+**Context:** After the R0–R6 refactoring and ADR-0138 cleanup, the kernel still
+owned a second layered configuration implementation (`src/kernel/layered-config.lisp`)
+with `config-layer`, `layered-config`, schema validation, `effective-config`,
+dumps, renderers, and a parallel condition hierarchy. Foundation `ailh-config`
+already owned the declarative schema registry, layer resolution, safe reader,
+and effective-value semantics used by management profiles and runtime config.
+This duplicated schema/layer behavior and made the kernel's configuration
+responsibility ambiguous.
+
+**Decision:**
+
+- Make `ailh-config` (`src/foundation/config/`) the sole owner of
+  application/profile configuration schema metadata, layers, merging, and
+  effective-value resolution.
+- Delete `src/kernel/layered-config.lisp` and remove the old kernel exports and
+  conditions (`config-layer`, `make-config-layer`, `layered-config`,
+  `make-layered-config`, `effective-config`, `layered-config-dump`,
+  `render-effective-config`, `render-config-schema`, `layered-config-error`,
+  `invalid-config-layer`, `invalid-config-schema`, `config-validation-error`,
+  `unknown-config-key`, `missing-config-key`, `invalid-config-value`).
+- Keep plugin-local configuration (`make-config-spec`, `plugin-config-spec`,
+  plugin instantiation validation) in `src/kernel/config.lisp`, and add a
+  minimal opaque kernel configuration protocol in
+  `src/kernel/config-protocol.lisp`: `kernel-configuration-p` and
+  `kernel-configuration-dump` return `:layers`/`:effective`/`:schema` views;
+  `nil` is the valid empty config. `make-kernel` rejects non-protocol objects
+  with `invalid-kernel-configuration`. Kernel startup validates the protocol
+  view for diagnostics; `kernel-effective-config` reads the protocol effective
+  values.
+- Implement the protocol on `profile-composition` in `ailh-management/profile.lisp`
+  using the foundation-resolved profile layers/effective values and
+  `profile-config-schema`; `load-headless-profile` passes the composition to
+  `make-kernel`. Control inspection consumes the protocol dump for
+  `kernel-config-data`, `kernel-config-schema-data`, and renderers while
+  preserving the existing control wire method names and result keys.
+- Migrate precedence/required/type/effective tests to
+  `t/foundation/config-schema-tests.lisp`; replace kernel tests with minimal
+  protocol, startup diagnostics, and control introspection tests; add an
+  architecture ownership test asserting the removed kernel symbols/file and
+  the single `ailh-config` owner. Update configuration, architecture, contract
+  inventory, developer guide, roadmap, baseline, and ADR documentation.
+
+**Consequences:**
+
+- Application/profile configuration has one schema/layer/effective
+  implementation (`ailh-config`); the kernel keeps only plugin-local config and
+  an opaque protocol for diagnostics/control.
+- Kernel exports drop from 392 to 365; total exports are 5365 across 37
+  packages, 211 package edges, 0 cycles, 399 production source files, and
+  104631 production lines. `ailh-config` remains at 89 exports; management
+  remains at 56.
+- `profile-composition` now supplies real profile layers/effective/schema to
+  kernel control introspection; programmatic kernels without a configured
+  protocol object expose empty `:layers`/`:effective`/`:schema` data while
+  preserving the control response shape.
+- Old kernel layered-config APIs are intentionally removed; consumers must use
+  `ailh-config` directly for application/profile resolution and
+  `profile-composition` for kernel/control integration. Plugin-local config and
+  the control `:inspect/kernel-config*` wire methods remain compatible.
+- The full `./scripts/check.sh` quality gate passes with zero compiler warnings,
+  18720 FiveAM checks (18718 pass, 2 opt-in live-provider skips, 0 failures),
+  Emacs 7/7, CLI smoke, documentation consistency, benchmark, coverage
+  (66.1%; minimum 40%), and reproducible release checks.

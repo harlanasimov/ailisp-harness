@@ -551,9 +551,10 @@ M14 evolved the plugin kernel into a service/scope/effect kernel:
 - transactional unload/replace with validation before mutation, context
   snapshot restoration, old-plugin restart rollback, diagnostics, and
   `plugin-transaction` audit records (`kernel.lisp`, `dynamic.lisp`);
-- layered configuration (`layered-config.lisp`) with priorities, schema/type
-  validation, defaults/required keys, effective/schema dumps/renderers, and
-  kernel startup diagnostics;
+- layered configuration (the original `layered-config.lisp` was later removed
+  by ADR-0139 so schema/layer/effective resolution lives only in `ailh-config`);
+  priorities, schema/type validation, defaults/required keys, effective/schema
+  dumps/renderers, and kernel startup diagnostics;
 - control-plane config, service, and transaction introspection (`control`).
 
 M15 evolved orchestration in `ailh-orchestration` (now depending on
@@ -991,8 +992,9 @@ Load order inside the core system is serial:
 9. `scopes.lisp` — `scope` contributions, lifetimes, plugin bindings.
 10. `events.lisp` — `lifecycle-event` and `recording-observer`.
 11. `config.lisp` — plugin configuration specs and validation.
-12. `layered-config.lisp` — layered configuration, schema, effective config,
-    dumps and renderers.
+12. `config-protocol.lisp` — minimal kernel configuration protocol
+    (`kernel-configuration-p`, `kernel-configuration-dump`); kernel consumes
+    opaque configuration views resolved by `ailh-config` elsewhere.
 13. `services.lisp` — `service-registry` definitions and resolution.
 14. `typed-events.lisp` — typed event registry, context, and dispatch modes.
 15. `versions.lisp` — version parsing, comparison, and requirement validation.
@@ -2025,12 +2027,15 @@ exported symbols, 401 production Lisp source files, and 105593 production
 lines. The post-R6 compatibility cleanup (ADR-0138) then removed the
 `ailh-attachments` compatibility package, package-level compatibility
 re-exports, the `session-store` facade, and the CLI attachment compatibility
-surface, producing the final reproducible metrics of 37 packages, 211 package
-edges, 0 cycles, 5392 exported symbols, 399 production Lisp source files, and
-104943 production lines (see [Architecture Baseline Metrics](architecture-baseline.md)).
-The full quality gate passes with zero compiler warnings, including 18697
-FiveAM checks (18695 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
-CLI smoke, documentation consistency, benchmark, coverage, and release checks.
+surface, and the configuration-ownership cleanup (ADR-0139) removed kernel
+layered configuration in favor of a minimal kernel configuration protocol.
+The current reproducible metrics are 37 packages, 211 package edges, 0 cycles,
+5365 exported symbols, 399 production Lisp source files, and 104631 production
+lines (see [Architecture Baseline Metrics](architecture-baseline.md)).
+The full quality gate passes with zero compiler warnings, including 18720
+FiveAM checks (18718 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
+CLI smoke, documentation consistency, benchmark, coverage (66.1%), and release
+checks.
 
 ## Post-R6 compatibility cleanup (ADR-0138)
 
@@ -2062,6 +2067,29 @@ UI-facing facade of control conditions, report formatters, and safe profile
 readers because the CLI UI layer may depend only on `ailh-services` and
 `ailh-protocols`.
 
+## Unified configuration ownership (ADR-0139)
+
+Application/profile configuration has a single schema, layer, and
+effective-resolution owner: `ailh-config` (`src/foundation/config/`).
+`src/kernel/config.lisp` retains plugin-local configuration specs and
+validation, while the kernel exposes only the minimal opaque configuration
+protocol in `src/kernel/config-protocol.lisp`:
+
+- `kernel-configuration-p` recognizes configuration objects;
+- `kernel-configuration-dump` returns a `:layers`/`:effective`/`:schema` view;
+- `nil` is a valid empty kernel configuration;
+- `kernel-start` validates/diagnoses the dump view before plugin lifecycle;
+- control inspection (`kernel-config-data`, `kernel-config-schema-data`,
+  `render-kernel-config*`) renders the protocol view while preserving the
+  existing control wire methods and result keys.
+
+`ailh-management`'s `profile-composition` implements the protocol from the
+single foundation-resolved profile configuration, and `load-headless-profile`
+passes that composition to `make-kernel`. The old kernel `layered-config`,
+`config-layer`, `effective-config`, dump/renderer functions, and associated
+kernel config conditions were removed; their validation and precedence coverage
+now lives in `ailh-config` tests.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -2069,7 +2097,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | Package | Purpose |
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, native SBCL adapter, and recording mock adapter |
-| `ailh-kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions, error-policy restarts |
+| `ailh-kernel` | Kernel, context, plugin protocol, plugin-local config and minimal configuration protocol, events, diagnostics, effects, scopes, services, typed events, transactions, introspection, loader, conditions, error-policy restarts |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
@@ -2098,7 +2126,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
 | `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
-| `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, shared `config-layer`-based layered profile composition via `resolve-config-layers`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
+| `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, shared `config-layer`-based layered profile composition via `resolve-config-layers`, kernel configuration protocol implementation on `profile-composition`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-plugin-example` | Example plugin and its greeting service |
 | `ailh-tests` | FiveAM test suites and runner, including protocol, orchestration, security/execution, and application/control/observability contract/conformance suites |
@@ -2125,14 +2153,17 @@ through `with-event-registry`, `with-telemetry-context`, and
 - root `scope` (`kernel-root-scope`) with per-plugin child scopes;
 - `service-registry` (`kernel-service-registry`);
 - `event-registry` (`kernel-event-registry`);
-- layered `layered-config` (`kernel-config`);
+- optional minimal configuration protocol object (`kernel-config`,
+  `kernel-effective-config`, `kernel-configuration-p`,
+  `kernel-configuration-dump`) for startup diagnostics and control inspection;
+  schema/layer/effective resolution belongs to `ailh-config`;
 - `plugin-transaction` audit records (`kernel-transactions`).
 
 Public operations:
 
 | Function | Allowed kernel state | Behavior |
 | --- | --- | --- |
-| `make-kernel` | — | Creates kernel, context, root scope, service/event registries, layered config, and initial observers |
+| `make-kernel` | — | Creates kernel, context, root scope, service/event registries, optional minimal configuration protocol object, and initial observers |
 | `kernel-register-plugin` | `:created`, `:running` | Registers fresh plugin as `:registered`; never auto-starts |
 | `kernel-start` | `:created` | Validates dependencies, initializes and starts all plugins, state → `:running` |
 | `kernel-stop` | `:created`, `:running` | Stops started plugins in reverse start order, state → `:stopped` |
@@ -2142,7 +2173,7 @@ Public operations:
 | `kernel-replace-plugin` | `:created`, `:running` | Transactionally replaces old plugin; validates before mutation, commits new, or rolls back/restarts old on failure |
 | `kernel-add-observer`, `kernel-remove-observer`, `kernel-observers`, `kernel-observer-errors` | any | Observer management and error introspection |
 | `kernel-find-plugin`, `kernel-plugins`, `kernel-running-p` | any | Lookup and basic inspection |
-| `kernel-root-scope`, `kernel-plugin-scope`, `kernel-service-registry`, `kernel-event-registry`, `kernel-config`, `kernel-effective-config`, `kernel-transactions` | any | M14 kernel facilities and introspection accessors |
+| `kernel-root-scope`, `kernel-plugin-scope`, `kernel-service-registry`, `kernel-event-registry`, `kernel-config`, `kernel-effective-config`, `kernel-configuration-p`, `kernel-configuration-dump`, `kernel-transactions` | any | M14 kernel facilities and introspection accessors; configuration is an opaque protocol view |
 
 Invalid operations signal `invalid-kernel-state` or `unknown-plugin`.
 
@@ -2259,6 +2290,13 @@ runtime and management consume effective values and attribute failures to
 layer, key, and source. See [configuration.md](configuration.md) for domains,
 precedence, merge policy, and error conditions. Kernel plugin-local
 configuration stays separate from capability configuration.
+
+The kernel performs no schema, layer, or effective-value resolution. Its
+minimal configuration protocol (`kernel-configuration-p` and
+`kernel-configuration-dump` in `src/kernel/config-protocol.lisp`) only consumes
+opaque configuration views for startup diagnostics and control inspection;
+`ailh-management`'s `profile-composition` implements it from the single
+foundation-resolved profile configuration (ADR-0139).
 
 ## Lifecycle events and observers
 
@@ -2476,19 +2514,22 @@ descendant; `kernel-listen-event`, `kernel-dispatch-event`, and
 `kernel-emit-event` wrap the kernel event registry and emit handler failures
 through kernel diagnostics.
 
-### Layered configuration
+### Minimal kernel configuration protocol
 
-`layered-config` composes named `config-layer` overlays by integer priority
-(standard priorities: `:defaults` 0, `:bundle` 10, `:profile` 20, `:project`
-30, `:local` 40; unknown names 100; equal priorities keep insertion order, later
-wins). Schema entries declare `:key`, optional `:type`, `:default`, and
-`:required-p`; unknown layer keys, type mismatches, missing required keys, and
-malformed schema/layers signal typed config conditions. `effective-config`
-applies schema defaults and layers in ascending precedence and validates the
-result. `layered-config-dump`, `layered-config-schema-dump`,
-`render-effective-config`, and `render-config-schema` provide deterministic
-introspection; `kernel-start` resolves/validates config before plugin lifecycle
-and emits error/success diagnostics with layer names and effective keys.
+The kernel exposes only `kernel-configuration-p`/`kernel-configuration-dump`
+(`src/kernel/config-protocol.lisp`). A configuration object implements the
+protocol by returning an opaque `(:layers ... :effective ... :schema ...)`
+view; `nil` is the valid empty configuration. `kernel-start` calls the dump
+protocol before plugin lifecycle, emits error diagnostics when the provider
+signals, and records layer names/effective keys after success. Control
+inspection uses the same protocol for `kernel-config-data`,
+`kernel-config-schema-data`, and `render-kernel-config*`.
+
+All application/profile schema, layer, merge, and effective-value resolution is
+owned by `ailh-config` (`src/foundation/config/`); `profile-composition` in
+`ailh-management` implements the kernel protocol from those resolved values.
+The legacy kernel `layered-config`, `config-layer`, and `effective-config`
+implementation was removed by ADR-0139.
 
 ### Transactional plugin operations and control introspection
 
@@ -6091,7 +6132,8 @@ that SLY/SLIME can marshal as simple values:
 - Kernel/plugins: `kernel-data` (id, state, start order, context keys, plugin
   plists), `plugins-data`, `render-kernel`, `render-plugins`.
 - Kernel M14 facilities: `kernel-config-data` (layers, effective values,
-  schema), `kernel-config-schema-data`, `kernel-services-data` (definition
+  schema from the minimal configuration protocol), `kernel-config-schema-data`,
+  `kernel-services-data` (definition
   ids/dependencies/inject/scope/owner/value flag), `kernel-transactions-data`
   (operation/plugin/status/condition/rollback errors), and their
   `render-kernel-*` renderers.

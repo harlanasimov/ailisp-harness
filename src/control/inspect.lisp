@@ -138,17 +138,18 @@ NIL. Selecting an unknown kernel signals UNKNOWN-CONTROL-ENTRY."
 ;;; Configuration, service, and transaction data (M14)
 
 (defun kernel-config-data (&optional plane kernel-id)
-  "Return layered configuration data for a registered kernel.
+  "Return the configuration protocol view for a registered kernel.
 
 The result contains :KERNEL-ID, :LAYERS (lowest to highest precedence),
-:EFFECTIVE resolved values, and :SCHEMA metadata. Selecting an unknown kernel
-signals UNKNOWN-CONTROL-ENTRY; invalid effective configuration signals the
-layered configuration condition."
+:EFFECTIVE resolved values, and :SCHEMA metadata. The kernel consumes the
+minimal configuration protocol; schema, layer, and effective resolution are
+owned by AILH-CONFIG and provided by the composition root. Selecting an
+unknown kernel signals UNKNOWN-CONTROL-ENTRY."
   (let ((plane (%ensure-control-plane plane)))
     (multiple-value-bind (kernel actual-id)
         (%lookup-control-entry plane :kernel kernel-id)
       (append (list :kernel-id actual-id)
-              (layered-config-dump (kernel-config kernel))))))
+              (kernel-configuration-dump (kernel-config kernel))))))
 
 (defun kernel-config-schema-data (&optional plane kernel-id)
   "Return only the schema description for a registered kernel's configuration."
@@ -358,17 +359,49 @@ When AGENT-ID is NIL the first registered agent is selected."
                     (getf plugin :version-requirements)
                     (getf plugin :config)))))))
 
+(defun %control-render-config-schema-entry-p (entry)
+  (and (listp entry) (getf entry :key)))
+
+(defun %control-render-config-schema-data (schema stream)
+  (cond
+    ((null schema)
+     (format stream "(no configuration schema)~%"))
+    ((and (listp schema)
+          (every #'%control-render-config-schema-entry-p schema))
+     (dolist (entry schema)
+       (format stream "~S type=~A required=~S default=~S~%"
+               (getf entry :key)
+               (or (getf entry :type) "any")
+               (getf entry :required-p)
+               (if (getf entry :default-supplied-p)
+                   (getf entry :default)
+                   :none))))
+    (t
+     (format stream "~S~%" schema))))
+
+(defun %control-render-config-data (data stream)
+  (let ((layers (getf data :layers)))
+    (format stream "Layers (~D):~%" (length layers))
+    (if (null layers)
+        (format stream "  (none)~%")
+        (dolist (layer layers)
+          (format stream "  ~S priority=~D values=~S~%"
+                  (getf layer :name)
+                  (getf layer :priority)
+                  (getf layer :values))))
+    (format stream "Effective: ~S~%" (getf data :effective))
+    (format stream "Schema:~%")
+    (%control-render-config-schema-data (getf data :schema) stream)))
+
 (defun render-kernel-config (&optional plane kernel-id)
-  "Render a readable layered configuration summary for a registered kernel."
+  "Render a readable configuration protocol summary for a registered kernel."
   (let ((plane (%ensure-control-plane plane)))
     (multiple-value-bind (kernel actual-id)
         (%lookup-control-entry plane :kernel kernel-id)
-      (let ((config (kernel-config kernel)))
+      (let ((data (kernel-configuration-dump (kernel-config kernel))))
         (with-output-to-string (stream)
           (format stream "Configuration for kernel ~S~%" actual-id)
-          (write-string (render-effective-config config) stream)
-          (format stream "Schema:~%")
-          (write-string (render-config-schema config) stream))))))
+          (%control-render-config-data data stream))))))
 
 (defun render-kernel-config-schema (&optional plane kernel-id)
   "Render a readable configuration schema summary for a registered kernel."
@@ -376,7 +409,10 @@ When AGENT-ID is NIL the first registered agent is selected."
     (multiple-value-bind (kernel actual-id)
         (%lookup-control-entry plane :kernel kernel-id)
       (declare (ignore actual-id))
-      (render-config-schema (kernel-config kernel)))))
+      (with-output-to-string (stream)
+        (%control-render-config-schema-data
+         (getf (kernel-configuration-dump (kernel-config kernel)) :schema)
+         stream)))))
 
 (defun render-kernel-services (&optional plane kernel-id)
   "Render a readable service registry summary for a registered kernel."

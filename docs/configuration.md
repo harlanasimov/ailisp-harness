@@ -35,6 +35,12 @@ Configuration uses one schema and resolution path:
 - **Kernel plugin-local configuration remains separate**: `make-config-spec` and
   plugin instance validation live in `src/kernel/config.lisp` and never depend
   on `ailh-config` or capability modules.
+- **Kernel configuration is an opaque protocol view**: `src/kernel/config-protocol.lisp`
+  defines only `kernel-configuration-p` and `kernel-configuration-dump`.
+  Schema, layer, and effective-value resolution live exclusively in
+  `ailh-config`; the composition root (management profile composition)
+  implements the protocol so kernel startup diagnostics and control inspection
+  can display the single foundation-resolved profile configuration.
 
 ## Layer precedence and merging
 

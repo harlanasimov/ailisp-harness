@@ -1231,129 +1231,88 @@
       (is (eq :rollback-failed (plugin-transaction-status transaction)))
       (is (= 1 (length (plugin-transaction-rollback-errors transaction)))))))
 
-;;; Layered configuration and control introspection
+;;; Minimal kernel configuration protocol and control introspection
 
-(test m14-layered-config-precedence-and-validation
-  (let* ((schema (list (list :key :name :type 'string :required-p t)
-                       (list :key :port :type 'integer :default 8080)
-                       (list :key :debug :type 'boolean :default nil)
-                       (list :key :mode :type '(member :fast :safe) :default :safe)))
-         (config (make-layered-config :schema schema)))
-    (is (null (layered-config-layers config)))
-    (is (= 4 (length (layered-config-schema config))))
-    (signals missing-config-key (effective-config config))
-    (layered-config-set config :local '(:name "local" :port 9000))
-    (layered-config-set config :defaults '(:port 1 :mode :fast))
-    (layered-config-set config :project '(:port 3000))
-    (layered-config-set config :profile '(:port 2000))
-    (layered-config-set config :bundle '(:port 500))
-    (is (equal '(:defaults :bundle :profile :project :local)
-               (mapcar #'config-layer-name (layered-config-layers config))))
-    (let ((effective (effective-config config)))
-      (is (string= "local" (getf effective :name)))
-      (is (= 9000 (getf effective :port)))
-      (is (null (getf effective :debug)))
-      (is (eq :fast (getf effective :mode))))
-    (is (= 30 (config-layer-priority (layered-config-layer config :project))))
-    (let ((layer (layered-config-layer config :local))
-          (values (config-layer-values (layered-config-layer config :local))))
-      (setf (getf values :port) 1)
-      (is (eq :local (config-layer-name layer)))
-      (is (= 9000 (getf (config-layer-values layer) :port))))
-    (layered-config-set config :local '(:name "replaced"))
-    (let ((effective (effective-config config)))
-      (is (string= "replaced" (getf effective :name)))
-      (is (= 3000 (getf effective :port))))
-    (layered-config-remove-layer config :project)
-    (is (= 2000 (getf (effective-config config) :port)))
-    (let ((dump (layered-config-dump config)))
-      (is (equal '(:defaults :bundle :profile :local)
-                 (mapcar (lambda (layer) (getf layer :name))
-                         (getf dump :layers))))
-      (is (= 4 (length (getf dump :schema))))
-      (let ((schema-entry (first (getf dump :schema))))
-        (is (eq :name (getf schema-entry :key)))
-        (is (string= "STRING" (getf schema-entry :type)))
-        (is (eq 'string (getf schema-entry :type-spec)))
-        (is (eq t (getf schema-entry :required-p)))
-        (is (not (getf schema-entry :default-supplied-p)))))
-    (let ((rendered (render-effective-config config))
-          (schema-text (render-config-schema config)))
-      (is (search "Layers (4)" rendered))
-      (is (search "Effective:" rendered))
-      (is (search "replaced" rendered))
-      (is (search "NAME" schema-text))
-      (is (search "required=T" schema-text)))
-    (layered-config-remove-layer config :local)
-    (signals missing-config-key (effective-config config)))
-  (let ((config (make-layered-config
-                 :schema (list (list :key :port :type 'integer :default 80)
-                               (list :key :token :type 'string :required-p t)))))
-    (layered-config-set config :project '(:token "abc"))
-    (is (string= "abc" (getf (effective-config config) :token)))
-    (is (= 80 (getf (effective-config config) :port)))
-    (signals unknown-config-key
-      (layered-config-set config :project '(:token "abc" :unknown 1)))
-    (signals invalid-config-value
-      (layered-config-set config :project '(:token 42)))
-    (let ((layers (layered-config-layers config)))
-      (is (= 1 (length layers)))
-      (setf (car layers) :mutated)
-      (is (eq :project (config-layer-name (first (layered-config-layers config))))))
-    (layered-config-remove-layer config :project)
-    (signals missing-config-key (effective-config config))
-    (is (eq config (layered-config-remove-layer config :absent))))
-  (signals invalid-config-schema (make-layered-config :schema 42))
-  (signals invalid-config-schema
-    (make-layered-config :schema (list (list :type 'string))))
-  (signals invalid-config-schema
-    (make-layered-config :schema (list (list :key :a :bogus t))))
-  (signals invalid-config-schema
-    (make-layered-config :schema (list (list :key :a)
-                                       (list :key :a))))
-  (signals invalid-config-schema
-    (make-layered-config :schema (list (list :key :a :required-p :yes))))
-  (signals invalid-config-schema
-    (make-layered-config :schema (list (list :key :a :type 'integer :default "x"))))
-  (signals invalid-config-layer (make-config-layer :name nil :values nil))
-  (signals invalid-config-layer (make-config-layer :name 42 :values nil))
-  (signals invalid-config-layer (make-config-layer :name :project :values '(:a)))
-  (signals invalid-config-layer (make-config-layer :name :project :values '(42 1)))
-  (signals invalid-config-layer
-    (make-config-layer :name :project :values '(:a 1 :a 2)))
-  (signals invalid-config-layer
-    (make-config-layer :name :project :values nil :priority "high"))
-  (let ((layer (make-config-layer :name :unknown-layer :values nil)))
-    (is (= 100 (config-layer-priority layer))))
-  (let ((base (make-config-layer :name :custom :values '(:a 1) :priority 5))
-        (later (make-config-layer :name :custom :values '(:a 2) :priority 5)))
-    (let ((config (make-layered-config)))
-      (layered-config-set-layer config base)
-      (layered-config-set-layer config later)
-      (is (= 1 (length (layered-config-layers config))))
-      (is (= 2 (getf (effective-config config) :a))))))
+(defclass kernel-v2-test-configuration ()
+  ((layers :initarg :layers
+           :initform nil
+           :accessor kernel-v2-test-configuration-layers)
+   (effective :initarg :effective
+              :initform nil
+              :accessor kernel-v2-test-configuration-effective)
+   (schema :initarg :schema
+           :initform nil
+           :accessor kernel-v2-test-configuration-schema)
+   (dump-error :initarg :dump-error
+               :initform nil
+               :accessor kernel-v2-test-configuration-dump-error))
+  (:documentation "Test double implementing the minimal kernel configuration protocol."))
+
+(defmethod ailh-kernel:kernel-configuration-p ((config kernel-v2-test-configuration))
+  (declare (ignore config))
+  t)
+
+(defmethod ailh-kernel:kernel-configuration-dump ((config kernel-v2-test-configuration))
+  (let ((error-value (kernel-v2-test-configuration-dump-error config)))
+    (when error-value
+      (error error-value)))
+  (list :layers (copy-tree (kernel-v2-test-configuration-layers config))
+        :effective (copy-tree (kernel-v2-test-configuration-effective config))
+        :schema (copy-tree (kernel-v2-test-configuration-schema config))))
+
+(test m14-kernel-config-protocol
+  (is (kernel-configuration-p nil))
+  (is (not (kernel-configuration-p 42)))
+  (signals invalid-kernel-configuration (make-kernel :config 42))
+  (let* ((schema (list (list :key :token :type "STRING" :type-spec 'string
+                             :required-p t :default-supplied-p nil :default nil)
+                       (list :key :port :type "INTEGER" :type-spec 'integer
+                             :required-p nil :default-supplied-p t :default 7)))
+         (layers (list (list :name :project :priority 30
+                             :values (list :token "abc" :port 9))))
+         (config (make-instance 'kernel-v2-test-configuration
+                                :layers layers
+                                :effective (list :token "abc" :port 9)
+                                :schema schema))
+         (kernel (make-kernel :config config)))
+    (is (eq config (kernel-config kernel)))
+    (is (equal (list :token "abc" :port 9)
+               (kernel-effective-config kernel)))
+    (is (eq config (kernel-config kernel)))
+    (let ((copy (kernel-effective-config kernel)))
+      (setf (getf copy :token) "mutated")
+      (is (equal (list :token "abc" :port 9)
+                 (kernel-effective-config kernel))))
+    (is (equal (list :layers layers
+                     :effective (list :token "abc" :port 9)
+                     :schema schema)
+               (kernel-configuration-dump (kernel-config kernel))))
+    (is (eq kernel (kernel-start kernel)))
+    (kernel-stop kernel)))
 
 (test m14-kernel-config-startup-diagnostics
   (let* ((context (make-context))
          (sink (make-recording-diagnostics))
-         (schema (list (list :key :token :type 'string :required-p t)
-                       (list :key :port :type 'integer :default 7)))
-         (config (make-layered-config :schema schema))
+         (config (make-instance 'kernel-v2-test-configuration
+                                :dump-error "configuration rejected"))
          (kernel (make-kernel :context context :config config)))
     (context-set context +diagnostics-context-key+ sink)
-    (signals missing-config-key (kernel-start kernel))
+    (signals simple-error (kernel-start kernel))
     (is (eq :created (kernel-state kernel)))
     (is (some (lambda (entry)
                 (and (eq :error (getf entry :level))
                      (search "VALIDATION FAILED"
                              (string-upcase (getf entry :message)))))
               (recording-diagnostics-entries sink)))
-    (layered-config-set config :project (list :token "abc"))
+    (setf (kernel-v2-test-configuration-dump-error config) nil)
+    (setf (kernel-v2-test-configuration-layers config)
+          (list (list :name :project :priority 30 :values (list :token "abc"))))
+    (setf (kernel-v2-test-configuration-effective config)
+          (list :token "abc" :port 7))
     (is (eq kernel (kernel-start kernel)))
     (is (eq :running (kernel-state kernel)))
-    (let ((effective (kernel-effective-config kernel)))
-      (is (string= "abc" (getf effective :token)))
-      (is (= 7 (getf effective :port))))
+    (is (equal (list :token "abc" :port 7)
+               (kernel-effective-config kernel)))
     (let ((entries (recording-diagnostics-entries sink)))
       (is (some (lambda (entry)
                   (and (eq :info (getf entry :level))
@@ -1369,13 +1328,19 @@
 
 (test m14-control-plane-config-services-and-transactions
   (let* ((plane (make-control-plane))
-         (schema (list (list :key :token :type 'string :required-p t)
-                       (list :key :port :type 'integer :default 8080)))
-         (config (make-layered-config :schema schema))
+         (schema (list (list :key :token :type "STRING" :type-spec 'string
+                             :required-p t :default-supplied-p nil :default nil)
+                       (list :key :port :type "INTEGER" :type-spec 'integer
+                             :required-p nil :default-supplied-p t :default 8080)))
+         (config (make-instance 'kernel-v2-test-configuration
+                                :layers (list (list :name :project :priority 30
+                                                    :values (list :token "abc" :port 9000))
+                                              (list :name :local :priority 40
+                                                    :values (list :port 9001)))
+                                :effective (list :token "abc" :port 9001)
+                                :schema schema))
          (kernel (make-kernel :config config))
          (registry (kernel-service-registry kernel)))
-    (layered-config-set config :project (list :token "abc" :port 9000))
-    (layered-config-set config :local (list :port 9001))
     (control-kernel-register plane :main kernel)
     (let ((data (kernel-config-data plane :main)))
       (is (eq :main (getf data :kernel-id)))
@@ -1393,6 +1358,7 @@
           (schema-rendered (render-kernel-config-schema plane :main)))
       (is (search "Configuration for kernel :MAIN" rendered))
       (is (search "Effective:" rendered))
+      (is (search "Layers (2)" rendered))
       (is (search "TOKEN" schema-rendered)))
     (let ((effect (service-registry-register registry :base
                                              :value 1

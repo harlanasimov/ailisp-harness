@@ -152,7 +152,7 @@ discovered and loaded (started when :START-PLUGINS is true)."
          (base (profile-composition-base-directory composition-object))
          (id (or (getf form :id) "default"))
          (context (make-context))
-         (kernel (make-kernel :context context))
+         (kernel (make-kernel :context context :config composition-object))
          (plane (make-control-plane))
          (session-dir (or session-directory (getf form :session-directory)))
          (session-backend

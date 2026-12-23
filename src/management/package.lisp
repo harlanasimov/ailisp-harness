@@ -4,6 +4,8 @@
                 #:harness-error
                 #:kernel
                 #:make-kernel
+                #:kernel-configuration-p
+                #:kernel-configuration-dump
                 #:kernel-state
                 #:kernel-running-p
                 #:kernel-plugins

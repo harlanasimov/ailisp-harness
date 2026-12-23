@@ -33,22 +33,24 @@
 
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
 kernel's dependency-injection container. OBSERVERS is an optional list of
-lifecycle observers invoked in order. CONFIG is an optional LAYERED-CONFIG;
-a fresh empty layered config is created when omitted."
+lifecycle observers invoked in order. CONFIG is NIL or an object implementing
+the minimal kernel configuration protocol (KERNEL-CONFIGURATION-P); schema,
+layer, and effective configuration resolution belong to AILH-CONFIG and are
+provided by the composition root."
   (check-type context (or null context))
   (check-type observers list)
-  (unless (or (null config) (typep config 'layered-config))
-    (error 'invalid-config-layer
-           :reason (format nil "Kernel :CONFIG must be NIL or a LAYERED-CONFIG, got ~S."
+  (unless (or (null config) (kernel-configuration-p config))
+    (error 'invalid-kernel-configuration
+           :configuration config
+           :reason (format nil "Kernel :CONFIG must be NIL or implement KERNEL-CONFIGURATION-P, got ~S."
                            config)))
-  (let ((effective-config (or config (make-layered-config))))
-    (make-instance 'kernel
-                   :context (or context (make-context))
-                   :observers (copy-list observers)
-                   :scope (make-scope :name :kernel)
-                   :service-registry (make-service-registry)
-                   :event-registry (make-event-registry)
-                   :config effective-config)))
+  (make-instance 'kernel
+                 :context (or context (make-context))
+                 :observers (copy-list observers)
+                 :scope (make-scope :name :kernel)
+                 :service-registry (make-service-registry)
+                 :event-registry (make-event-registry)
+                 :config config))
 
 (defun kernel-root-scope (kernel)
   "Return KERNEL's root SCOPE."
@@ -61,9 +63,9 @@ a fresh empty layered config is created when omitted."
   (kernel-root-scope kernel))
 
 (defun kernel-effective-config (kernel)
-  "Resolve and return KERNEL's effective configuration plist."
+  "Return KERNEL's effective configuration plist from its configuration protocol view."
   (check-type kernel kernel)
-  (effective-config (kernel-config kernel)))
+  (copy-tree (getf (kernel-configuration-dump (kernel-config kernel)) :effective)))
 
 (defun kernel-transactions (kernel)
   "Return KERNEL's transaction records in chronological order."
@@ -439,15 +441,17 @@ into state :STOPPED before re-signaling the original condition."
   (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created) 'kernel-start)
   (let* ((context (kernel-context kernel))
-         (effective-config
+         (config-data
            (handler-case
-               (effective-config (kernel-config kernel))
-             (config-validation-error (condition)
+               (kernel-configuration-dump (kernel-config kernel))
+             (error (condition)
                (diagnostics-emit context :error
                                  (format nil "Kernel configuration validation failed: ~A"
                                          condition)
                                  :data (list :condition condition))
                (error condition))))
+         (layers (getf config-data :layers))
+         (effective-values (getf config-data :effective))
          (order (%resolve-start-order kernel))
          (attempted '()))
     (handler-case
@@ -461,11 +465,15 @@ into state :STOPPED before re-signaling the original condition."
           (diagnostics-emit context
                             :info
                             (format nil "Kernel configuration resolved (~D layer~:P, ~D key~:P)."
-                                    (length (layered-config-layers (kernel-config kernel)))
-                                    (floor (length effective-config) 2))
-                            :data (list :layer-names (mapcar #'config-layer-name
-                                                             (layered-config-layers (kernel-config kernel)))
-                                        :effective-keys (loop for (key nil) on effective-config
+                                    (length layers)
+                                    (floor (length effective-values) 2))
+                            :data (list :layer-names
+                                        (mapcar (lambda (layer)
+                                                  (if (listp layer)
+                                                      (getf layer :name)
+                                                      layer))
+                                                layers)
+                                        :effective-keys (loop for (key nil) on effective-values
                                                               by #'cddr collect key)))
           (diagnostics-emit context
                             :info

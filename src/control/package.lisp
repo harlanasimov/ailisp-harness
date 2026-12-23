@@ -21,12 +21,9 @@
                 #:plugin-info-config
                 #:plugin-info-class-name
                 #:kernel-config
-                #:kernel-effective-config
+                #:kernel-configuration-dump
                 #:kernel-service-registry
                 #:kernel-transactions
-                #:layered-config-dump
-                #:render-effective-config
-                #:render-config-schema
                 #:service-registry-ids
                 #:service-registry-find
                 #:service-definition-id

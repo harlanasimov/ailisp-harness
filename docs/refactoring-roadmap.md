@@ -323,9 +323,11 @@ passes with zero compiler warnings and 18746 FiveAM checks (18744 pass, 2
 opt-in live-provider skips, 0 failures). The subsequent post-R6 compatibility
 cleanup (ADR-0138) removed the `ailh-attachments` package, package-level
 compatibility re-exports, the M5 `session-store` facade, and CLI attachment
-compatibility helpers, leaving 37 packages, 211 package edges, 0 cycles, 5392
-exported symbols, 399 production source files, and 104943 production lines
-with no residual compatibility shims.
+compatibility helpers; the subsequent configuration-ownership cleanup
+(ADR-0139) removed the kernel layered-config implementation and added the
+minimal kernel configuration protocol, leaving 37 packages, 211 package edges,
+0 cycles, 5365 exported symbols, 399 production source files, and 104631
+production lines with no residual compatibility shims.
 
 ## 11. Final completion criteria
 

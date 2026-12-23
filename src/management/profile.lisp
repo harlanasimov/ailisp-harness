@@ -98,6 +98,16 @@
                 :reader profile-composition-patch-paths))
   (:documentation "Resolved layered profile with effective plist and provenance."))
 
+(defmethod kernel-configuration-p ((composition profile-composition))
+  (declare (ignore composition))
+  t)
+
+(defmethod kernel-configuration-dump ((composition profile-composition))
+  (let ((dump (profile-composition-dump composition)))
+    (list :layers (getf dump :layers)
+          :effective (getf dump :effective)
+          :schema (profile-config-schema))))
+
 (defun profile-composition-layers (composition)
   "Return the ordered layers of COMPOSITION."
   (check-type composition profile-composition)

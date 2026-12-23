@@ -21,7 +21,7 @@
    (:file "scopes")
    (:file "events")
    (:file "config")
-   (:file "layered-config")
+   (:file "config-protocol")
    (:file "services")
    (:file "typed-events")
    (:file "versions")

@@ -1638,6 +1638,53 @@
           "ailh-runtime must export error attribution reader ~A" name))))
 
 
+(test r505-configuration-single-owner-and-kernel-minimal-protocol
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (kernel-config-protocol
+           (uiop:read-file-string
+            (merge-pathnames "src/kernel/config-protocol.lisp" root)))
+         (kernel-source (uiop:read-file-string
+                         (merge-pathnames "src/kernel/kernel.lisp" root)))
+         (management-source (uiop:read-file-string
+                             (merge-pathnames "src/management/profile.lisp" root)))
+         (control-source (uiop:read-file-string
+                          (merge-pathnames "src/control/inspect.lisp" root))))
+    (is (not (probe-file (merge-pathnames "src/kernel/layered-config.lisp" root)))
+        "kernel layered-config implementation must be removed")
+    (dolist (removed '("(defclass config-layer" "(defun make-config-layer"
+                       "(defclass layered-config" "(defun effective-config"
+                       "(defun layered-config-dump" "(defun render-effective-config"
+                       "(defun render-config-schema"))
+      (is (not (search removed kernel-config-protocol))
+          "kernel config protocol must not implement ~A" removed)
+      (is (not (search removed kernel-source))
+          "kernel must not own configuration resolution: ~A" removed))
+    (dolist (name '("CONFIG-LAYER" "MAKE-CONFIG-LAYER" "LAYERED-CONFIG"
+                    "MAKE-LAYERED-CONFIG" "EFFECTIVE-CONFIG" "LAYERED-CONFIG-DUMP"
+                    "RENDER-EFFECTIVE-CONFIG" "RENDER-CONFIG-SCHEMA"
+                    "INVALID-CONFIG-LAYER" "INVALID-CONFIG-SCHEMA"
+                    "UNKNOWN-CONFIG-KEY" "MISSING-CONFIG-KEY"
+                    "INVALID-CONFIG-VALUE"))
+      (is (null (find-symbol name :ailh-kernel))
+          "old kernel layered configuration symbol ~A must be removed" name))
+    (is (search "(defgeneric kernel-configuration-dump" kernel-config-protocol))
+    (is (search "kernel-configuration-dump" kernel-source)
+        "kernel startup must consume the minimal configuration protocol")
+    (is (search "(defmethod kernel-configuration-dump ((composition profile-composition))"
+                management-source)
+        "management profile composition must implement the kernel config protocol")
+    (is (search "(defmethod kernel-configuration-p ((composition profile-composition))"
+                management-source))
+    (is (search "kernel-configuration-dump" control-source)
+        "control inspection must consume the minimal configuration protocol")
+    (is (not (search "layered-config-dump" control-source)))
+    (is (search "resolve-config-layers" (uiop:read-file-string
+                                         (merge-pathnames "src/foundation/config/layers.lisp"
+                                                          root))))
+    (is (search "config-effective-values" (uiop:read-file-string
+                                           (merge-pathnames "src/foundation/config/schema-validation.lisp"
+                                                            root))))))
+
 (test r506-cli-and-emacs-public-application-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
          (cli-deps (%direct-system-dependencies "ailh-cli"))

@@ -282,3 +282,71 @@
         (ailh-config:read-safe-config-sexp-file unsafe))
       (signals invalid-configuration
         (ailh-config:read-safe-config-sexp-file trailing)))))
+
+(test config-ownership-single-layer-resolution-and-defaults
+  (let ((registry (ailh-config:make-config-schema-registry)))
+    (ailh-config:register-config-domain
+     registry :app-demo
+     :fields
+     (list (list :key :name :type :string :required-p t)
+           (list :key :port :type :integer :default 8080)
+           (list :key :debug :type :boolean :default nil)
+           (list :key :mode :type :enum :choices '(:fast :safe)
+                 :normalizer :keyword :default :safe)))
+    (let* ((local (ailh-config:make-config-layer
+                   :local '(:name "local" :port 9000)
+                   :priority 40 :source "local"))
+           (profile (ailh-config:make-config-layer
+                     :profile '(:name "profile" :port 2000)
+                     :priority 20 :source "profile.sexp"))
+           (defaults (ailh-config:make-config-layer
+                      :defaults '(:name "defaults" :port 1 :mode :fast)
+                      :priority 0 :source "shipped"))
+           (bundle (ailh-config:make-config-layer
+                    :bundle '(:name "bundle" :port 500)
+                    :priority 10 :source "bundle"))
+           (project (ailh-config:make-config-layer
+                     :project '(:name "project" :port 3000)
+                     :priority 30 :source "project")))
+      (multiple-value-bind (effective normalized)
+          (ailh-config:resolve-config-layers
+           registry :app-demo (list local profile defaults bundle project)
+           :include-defaults t)
+        (is (equal '(:defaults :bundle :profile :project :local)
+                   (mapcar #'ailh-config:config-layer-name normalized)))
+        (is (string= "local" (getf effective :name)))
+        (is (= 9000 (getf effective :port)))
+        (is (null (getf effective :debug)))
+        (is (eq :fast (getf effective :mode)))
+        (is (= 30 (ailh-config:config-layer-priority
+                   (find :project normalized
+                         :key #'ailh-config:config-layer-name)))
+            "normalized layers preserve priority metadata")
+        (let ((values (ailh-config:config-layer-values local)))
+          (setf (getf values :port) 1)
+          (is (= 9000 (getf (ailh-config:config-layer-values local) :port)))
+          (is (equal '(:defaults :bundle :profile :project :local)
+                     (mapcar #'ailh-config:config-layer-name normalized)))))
+      (signals invalid-configuration
+        (ailh-config:resolve-config-layers
+         registry :app-demo
+         (list (ailh-config:make-config-layer
+                :missing-name '(:port 500)
+                :priority 0 :source "missing-name"))))
+      (signals invalid-configuration
+        (ailh-config:resolve-config-layers
+         registry :app-demo
+         (list (ailh-config:make-config-layer
+                :project '(:name "abc" :unknown 1)
+                :priority 30 :source "bad.sexp"))))
+      (signals invalid-configuration
+        (ailh-config:resolve-config-layers
+         registry :app-demo
+         (list (ailh-config:make-config-layer
+                :project '(:name "abc" :port "not-an-integer")
+                :priority 30 :source "bad.sexp"))))
+      (let ((effective (ailh-config:config-effective-values
+                        registry :app-demo '(:name "only"))))
+        (is (= 8080 (getf effective :port)))
+        (is (null (getf effective :debug)))
+        (is (eq :safe (getf effective :mode)))))))

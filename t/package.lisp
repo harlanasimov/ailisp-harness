@@ -265,6 +265,7 @@
                 #:plugin-config #:plugin-config-value #:plugin-config-spec #:plugin-initialize #:plugin-start #:plugin-stop
                 #:plugin-resolve #:plugin-install-resources #:plugin-dispose #:plugin-health #:plugin-migrate #:plugin-upgrade-instance
                 #:kernel-resolve-plugin #:kernel-install-plugin #:kernel-dispose-plugin #:kernel-health-check #:kernel-upgrade-plugin #:make-config-spec
+                #:kernel-configuration-p #:kernel-configuration-dump
                 #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context #:context-set #:context-get
                 #:context-remove #:context-has-p #:context-keys #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
@@ -287,10 +288,8 @@
                 #:service-definition-contract-version #:make-runtime-event #:runtime-event-type #:runtime-event-data #:runtime-event-source #:event-context
                 #:event-context-event #:event-context-value #:event-context-results #:event-context-errors #:event-context-stopped-p #:event-context-scope
                 #:event-context-stop #:event-listener #:event-listener-priority #:make-event-registry #:event-registry-register #:event-registry-listeners
-                #:event-registry-listener-count #:dispatch-event #:kernel-dispatch-event #:make-config-layer #:config-layer-name #:config-layer-priority
-                #:config-layer-values #:make-layered-config #:layered-config-layers #:layered-config-schema #:layered-config-set-layer #:layered-config-set
-                #:layered-config-layer #:layered-config-remove-layer #:effective-config #:layered-config-dump #:render-config-schema #:render-effective-config
-                #:kernel-service-registry #:kernel-event-registry #:kernel-effective-config #:kernel-plugin-scope #:kernel-transactions #:plugin-register-effect
+                #:event-registry-listener-count #:dispatch-event #:kernel-dispatch-event
+                #:kernel-config #:kernel-service-registry #:kernel-event-registry #:kernel-effective-config #:kernel-plugin-scope #:kernel-transactions #:plugin-register-effect
                 #:plugin-contribute #:plugin-provide-service #:plugin-listen-event #:plugin-transaction-operation #:plugin-transaction-plugin-id #:plugin-transaction-status
                 #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:missing-context-entry #:missing-context-entry-key #:invalid-kernel-state #:duplicate-plugin
                 #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error
@@ -303,8 +302,8 @@
                 #:invalid-scope #:scope-disposed #:duplicate-scope-contribution #:missing-scope-contribution #:scope-disposal-error #:scope-disposal-error-scope
                 #:scope-disposal-error-errors #:invalid-service-definition #:duplicate-service #:unknown-service #:missing-service-dependency #:missing-service-dependency-service-id
                 #:missing-service-dependency-dependency #:service-dependency-cycle #:service-dependency-cycle-service-ids #:service-factory-error #:service-factory-error-service-id #:service-factory-error-cause
-                #:invalid-event #:invalid-event-handler #:invalid-config-layer #:invalid-config-schema #:unknown-config-key #:missing-config-key
-                #:invalid-config-value #:plugin-transaction-error-operation #:plugin-transaction-error-plugin-id #:plugin-transaction-error-cause #:plugin-transaction-error-rollback-errors #:plugin-replace-error
+                #:invalid-event #:invalid-event-handler #:invalid-kernel-configuration
+                #:plugin-transaction-error-operation #:plugin-transaction-error-plugin-id #:plugin-transaction-error-cause #:plugin-transaction-error-rollback-errors #:plugin-replace-error
                 #:plugin-unload-error)
   (:import-from #:ailh-llm
                 #:message #:make-message #:make-system-message #:make-developer-message #:make-user-message #:make-user-message-from-blocks

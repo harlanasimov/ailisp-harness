@@ -4,7 +4,7 @@
                 #:spawn-thread
                 #:join-thread
 )
-  (:documentation "Plugin kernel: registry, lifecycle, configuration, events,
+  (:documentation "Plugin kernel: registry, lifecycle, plugin-local configuration, events,
 introspection, diagnostics, and plugin loading.")
   (:export
    ;; Version metadata
@@ -61,8 +61,10 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-dispose-plugin
    #:kernel-health-check
    #:kernel-upgrade-plugin
-   ;; Plugin configuration
+   ;; Plugin configuration and minimal kernel configuration protocol
    #:make-config-spec
+   #:kernel-configuration-p
+   #:kernel-configuration-dump
    ;; Error policy
    #:with-cleanup-errors-ignored
    #:with-best-effort-value
@@ -236,25 +238,6 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-event-listeners
    #:kernel-dispatch-event
    #:kernel-emit-event
-   ;; M14: layered configuration
-   #:config-layer
-   #:make-config-layer
-   #:config-layer-name
-   #:config-layer-priority
-   #:config-layer-values
-   #:layered-config
-   #:make-layered-config
-   #:layered-config-layers
-   #:layered-config-schema
-   #:layered-config-set-layer
-   #:layered-config-set
-   #:layered-config-layer
-   #:layered-config-remove-layer
-   #:effective-config
-   #:layered-config-schema-dump
-   #:layered-config-dump
-   #:render-config-schema
-   #:render-effective-config
    ;; M14: kernel scopes, services, events, config, transactions
    #:kernel-root-scope
    #:kernel-scope
@@ -394,20 +377,9 @@ introspection, diagnostics, and plugin loading.")
    #:invalid-event-reason
    #:invalid-event-handler
    #:invalid-event-handler-reason
-   #:layered-config-error
-   #:invalid-config-layer
-   #:invalid-config-layer-reason
-   #:invalid-config-schema
-   #:invalid-config-schema-spec
-   #:invalid-config-schema-reason
-   #:config-validation-error
-   #:config-validation-error-key
-   #:config-validation-error-reason
-   #:unknown-config-key
-   #:missing-config-key
-   #:invalid-config-value
-   #:invalid-config-value-value
-   #:invalid-config-value-expected-type
+   #:invalid-kernel-configuration
+   #:invalid-kernel-configuration-value
+   #:invalid-kernel-configuration-reason
    #:plugin-transaction-error
    #:plugin-transaction-error-operation
    #:plugin-transaction-error-plugin-id
