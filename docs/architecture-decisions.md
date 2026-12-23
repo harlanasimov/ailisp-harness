@@ -4878,3 +4878,73 @@ and the R0-04 content/attachment duplication findings).
   exports are 5528 symbols across 338 source files / 101027 lines. These
   metrics are reflected in `docs/architecture-baseline.md` and
   `docs/package-dependencies.md`.
+
+## ADR-0112: Add file-backed persistence stores and reusable memory/file conformance suite
+
+**Status:** Accepted (R2-05)
+
+**Context:** R2-01–R2-03 moved persistence and session stores behind explicit
+protocols, but file durability existed only for state repositories,
+checkpoints, definition snapshots, and the session backend/event adapter.
+Outbox, inbox, idempotency, reconciliation, and runtime leases were
+memory-only, tests were largely monolithic memory tests with scattered file
+checks, and file path digests depended on SBCL's internal string
+representation (the same logical string could produce different `prin1`-based
+digests when passed as a base-string literal versus a formatted character
+array). R2-05 requires reusable memory/file backend conformance and recovery
+coverage suitable for future PostgreSQL adapters.
+
+**Decision:**
+
+- Add file-backed implementations alongside the existing memory protocols:
+  - `file-outbox-store` (`src/persistence/delivery.lisp`);
+  - `file-inbox-store` (`src/persistence/delivery.lisp`);
+  - `file-idempotency-store` (`src/persistence/idempotency.lisp`);
+  - `file-runtime-lease-store` (`src/persistence/model.lisp`);
+  - `file-reconciliation-service` (`src/persistence/reconciliation.lisp`).
+  Each store validates an absolute directory with `%canonical-directory`, uses
+  per-store locks, persists portable S-expression record plists with
+  `%atomic-write-sexp`, resolves records by digest-derived filenames, and
+  enforces the same validation/status/epoch/decision semantics as its memory
+  counterpart. Export constructors, classes, and directory readers from
+  `ailh-persistence`.
+- Move `inbox-process-once` and `call-with-idempotency` to generic defaults on
+  `inbox-store`/`idempotency-store` so memory and file implementations share
+  control-flow semantics. `call-with-idempotency` now returns the record
+  returned by `idempotency-complete` (the completed persisted record), fixing
+  file-backed result status while preserving memory behavior.
+- Make file path digests independent of host string representation through
+  `%path-digest` (`src/persistence/util.lisp`) using normalized canonical
+  printing; `%resolve-digest-file-pathname` checks canonical paths first and
+  falls back to legacy digest paths so existing persisted files remain
+  discoverable. Public `persistence-digest` semantics for stored payload/content
+  hashes remain unchanged for format compatibility.
+- Add `t/session/persistence-conformance-tests.lisp` and the
+  `:ailh-persistence-conformance` suite with reusable
+  `pconf-check-*-contract` functions for state repositories, event stores,
+  checkpoints, definition snapshots, outbox, inbox, idempotency, runtime leases,
+  reconciliation, and session replay/export/fork. Apply every checker to both
+  memory and file backends; file tests reopen stores and clean temporary
+  directories with `session-with-temp-dir`. Add memory and file recovery
+  scenarios covering definition snapshots, checkpoint selection, incomplete
+  session runs/tasks, lease expiry/epoch fencing, unknown side-effect
+  reconciliation, outbox/inbox/idempotency persistence, and file-store
+  reopening. Reuse the conformance checkers for future PostgreSQL adapters.
+- Update architecture, backend, contract inventory, roadmap, developer guide,
+  package dependency notes, and baseline metrics. No package graph changes are
+  introduced.
+
+**Consequences:**
+
+- Memory and file implementations now cover state repositories, checkpoints,
+  definition snapshots, outbox/inbox, idempotency, runtime leases,
+  reconciliation, and session replay/export/fork through one reusable contract
+  suite; file stores survive reopening with atomic S-expression records.
+- Existing memory behavior and stored hash semantics remain compatible; file
+  lookups normalize path keys across string representations while retaining a
+  legacy digest-path fallback for existing files. File stores use process-local
+  locks and directory scanning rather than cross-process database locking.
+- The production package graph remains 35 packages, 179 edges, and zero cycles;
+  exports grow to 5543 symbols across 338 files / 101807 lines. Relational
+  backends remain an optional future implementation that must pass the same
+  conformance checkers.

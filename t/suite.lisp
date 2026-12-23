@@ -239,6 +239,10 @@
   :in :ailh
   :description "M33 persistence stores, transactions, leases, idempotency, reconciliation, and startup recovery tests.")
 
+(def-suite :ailh-persistence-conformance
+  :in :ailh
+  :description "Reusable memory/file persistence backend contracts, recovery, session replay, export, and fork tests.")
+
 (def-suite :ailh-m34
   :in :ailh
   :description "M34 agent definitions/instances/runs, middleware ordering, pause/resume/recovery, plugin lifecycle completion, and runtime capability provider registration tests.")

@@ -195,3 +195,174 @@
           (otherwise
            (setf (side-effect-record-status record) :indeterminate)))
         (values record decision)))))
+
+
+;;; File-backed reconciliation service
+
+(defun %side-effect-record-to-data (record)
+  (list :type :side-effect-record
+        :id (side-effect-record-id record)
+        :idempotency-key (side-effect-record-idempotency-key record)
+        :tool-call-id (side-effect-record-tool-call-id record)
+        :session-id (side-effect-record-session-id record)
+        :status (side-effect-record-status record)
+        :evidence (copy-tree (side-effect-record-evidence record))
+        :result (copy-tree (side-effect-record-result record))
+        :created-at (side-effect-record-created-at record)
+        :updated-at (side-effect-record-updated-at record)))
+
+(defun %side-effect-record-from-data (data)
+  (unless (and (%proper-plist-p data) (eq (getf data :type) :side-effect-record))
+    (%persistent-error 'invalid-persistent-entity
+                       "Stored side-effect record data is invalid."))
+  (make-instance 'side-effect-record
+                 :id (getf data :id)
+                 :idempotency-key (getf data :idempotency-key)
+                 :tool-call-id (getf data :tool-call-id)
+                 :session-id (getf data :session-id)
+                 :status (getf data :status :intent)
+                 :evidence (getf data :evidence)
+                 :result (getf data :result)
+                 :created-at (getf data :created-at)
+                 :updated-at (getf data :updated-at)))
+
+(defclass file-reconciliation-service (reconciliation-service)
+  ((directory :initarg :directory
+              :reader file-reconciliation-service-directory))
+  (:documentation "File-backed side-effect reconciliation service using portable S-expressions."))
+
+(defun make-file-reconciliation-service (&key directory)
+  "Create a file-backed reconciliation service rooted at absolute DIRECTORY."
+  (make-instance 'file-reconciliation-service
+                 :directory (%canonical-directory directory "File reconciliation service directory")))
+
+(defun %reconciliation-file-path (service id)
+  (%resolve-digest-file-pathname (file-reconciliation-service-directory service) id))
+
+(defun %file-reconciliation-load-by-id (service id)
+  (let ((path (%reconciliation-file-path service id)))
+    (when (probe-file path)
+      (let ((record (%side-effect-record-from-data (%read-sexp-file path))))
+        (unless (equal (side-effect-record-id record) id)
+          (%persistent-error 'invalid-persistent-entity
+                             "Stored side-effect record id mismatch."))
+        record))))
+
+(defun %file-reconciliation-items (service)
+  (loop for path in (%sexp-files (file-reconciliation-service-directory service))
+        for record = (%side-effect-record-from-data (%read-sexp-file path))
+        unless (equal (pathname-name path)
+                      (pathname-name (%reconciliation-file-path
+                                      service (side-effect-record-id record))))
+          do (%persistent-error 'invalid-persistent-entity
+                                "Stored side-effect record id does not match its file.")
+        collect record))
+
+(defun %file-reconciliation-save (service record)
+  (%atomic-write-sexp (%reconciliation-file-path service (side-effect-record-id record))
+                      (%side-effect-record-to-data record))
+  record)
+
+(defun %file-reconciliation-find-or-error (service id)
+  (let ((record (or (%file-reconciliation-load-by-id service id)
+                    (find-if (lambda (candidate)
+                               (equal (side-effect-record-idempotency-key candidate) id))
+                             (%file-reconciliation-items service)))))
+    (or record
+        (%persistent-error 'invalid-persistent-entity
+                           (format nil "Unknown side-effect record ~S." id)))))
+
+(defmethod record-side-effect-intent ((service file-reconciliation-service)
+                                      &key id idempotency-key tool-call-id
+                                        session-id evidence)
+  (with-lock ((%reconciliation-lock service))
+    (when idempotency-key
+      (let ((existing (find-if (lambda (record)
+                                 (equal (side-effect-record-idempotency-key record)
+                                        idempotency-key))
+                               (%file-reconciliation-items service))))
+        (when existing
+          (return-from record-side-effect-intent existing))))
+    (let* ((now (persistence-now))
+           (record (make-instance 'side-effect-record
+                                  :id (or id (format nil "effect-~A" (gensym "E-")))
+                                  :idempotency-key idempotency-key
+                                  :tool-call-id tool-call-id
+                                  :session-id session-id
+                                  :status :intent
+                                  :evidence evidence
+                                  :created-at now
+                                  :updated-at now)))
+      (%file-reconciliation-save service record))))
+
+(defmethod record-side-effect-result ((service file-reconciliation-service) id
+                                      &key (status :completed) result evidence)
+  (unless (member status '(:completed :failed :indeterminate :manual :reconciled) :test #'eq)
+    (%persistent-error 'invalid-persistent-entity
+                       (format nil "Invalid side-effect result status ~S." status)))
+  (with-lock ((%reconciliation-lock service))
+    (let ((record (%file-reconciliation-find-or-error service id)))
+      (setf (side-effect-record-status record) status
+            (side-effect-record-result record) result
+            (side-effect-record-updated-at record) (persistence-now))
+      (when evidence
+        (setf (side-effect-record-evidence record) (copy-tree evidence)))
+      (%file-reconciliation-save service record))))
+
+(defmethod find-side-effect-record ((service file-reconciliation-service) id)
+  (with-lock ((%reconciliation-lock service))
+    (or (%file-reconciliation-load-by-id service id)
+        (find-if (lambda (record)
+                   (equal (side-effect-record-idempotency-key record) id))
+                 (%file-reconciliation-items service)))))
+
+(defun %file-side-effect-records-filtered (service status session-id)
+  (let ((records
+          (remove-if-not
+           (lambda (record)
+             (and (or (null status) (eq status (side-effect-record-status record)))
+                  (or (null session-id)
+                      (equal session-id (side-effect-record-session-id record)))))
+           (%file-reconciliation-items service))))
+    (sort records #'string< :key #'side-effect-record-id)))
+
+(defmethod side-effect-records ((service file-reconciliation-service)
+                                &key status session-id)
+  (with-lock ((%reconciliation-lock service))
+    (%file-side-effect-records-filtered service status session-id)))
+
+(defmethod unresolved-side-effects ((service file-reconciliation-service))
+  (with-lock ((%reconciliation-lock service))
+    (remove-if-not (lambda (record)
+                     (member (side-effect-record-status record)
+                             '(:intent :indeterminate) :test #'eq))
+                   (%file-side-effect-records-filtered service nil nil))))
+
+(defmethod reconciliation-decision ((service file-reconciliation-service) id
+                                    &key evidence)
+  (let* ((record (%file-reconciliation-find-or-error service id))
+         (effective-evidence (or evidence (side-effect-record-evidence record))))
+    (%decision-for-observed-status (%evidence-observed-status effective-evidence))))
+
+(defmethod reconcile-side-effect ((service file-reconciliation-service) id evidence)
+  (when (and evidence (not (%proper-plist-p evidence)))
+    (%persistent-error 'invalid-persistent-entity
+                       "Reconciliation evidence must be a property list."))
+  (let ((decision (%decision-for-observed-status (%evidence-observed-status evidence))))
+    (with-lock ((%reconciliation-lock service))
+      (let ((record (%file-reconciliation-find-or-error service id)))
+        (setf (side-effect-record-evidence record) (copy-tree evidence)
+              (side-effect-record-updated-at record) (persistence-now))
+        (case decision
+          (:resume
+           (setf (side-effect-record-status record) :completed
+                 (side-effect-record-result record) (getf evidence :result)))
+          (:retry
+           (setf (side-effect-record-status record) :retry-safe
+                 (side-effect-record-result record) nil))
+          (:manual
+           (setf (side-effect-record-status record) :manual))
+          (otherwise
+           (setf (side-effect-record-status record) :indeterminate)))
+        (%file-reconciliation-save service record)
+        (values record decision)))))

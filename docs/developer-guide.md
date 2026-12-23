@@ -336,6 +336,15 @@ depend on another test file's definitions. The `property`, `portability`, and
 `stress` suites are included in `:ailh`; set `AILH_STRESS_SCALE` to scale the
 stress workloads (default `1`).
 
+Persistence backend changes must extend the reusable contract checkers in
+`t/session/persistence-conformance-tests.lisp` (`:ailh-persistence-conformance`)
+and run them against both memory and file implementations. File backends use
+validated absolute directories, portable S-expressions, atomic replacement, and
+digest-derived filenames; tests must reopen stores to prove restart durability
+and clean temporary directories through `session-with-temp-dir`. Future
+PostgreSQL/SQLite adapters must implement the same store protocols and pass the
+same checkers instead of duplicating per-backend behavior tests.
+
 `run-tests` writes `build/reports/fiveam-junit.xml` and
 `build/reports/fiveam-summary.txt` (override with `AILH_TEST_REPORT_DIR`).
 `./scripts/check-coverage.sh` writes `coverage/lcov.info` and

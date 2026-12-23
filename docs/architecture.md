@@ -3823,24 +3823,29 @@ without persistence importing any domain implementation.
 - The transactional outbox supports enqueue with `(event-id, destination)`
   dedup, pending claims with leases, publish, failure retry/backoff, and
   dead-letter marking; the inbox supports duplicate receipt suppression and
-  `inbox-process-once` semantics with failure retry.
+  `inbox-process-once` semantics with failure retry. Both have memory and
+  file-backed implementations using portable S-expression records and atomic
+  writes.
 - Idempotency records keyed by `(scope, key)` store request hash, status
   (`:running`, `:completed`, `:failed`, `:unknown`), result/ref, and
   expiration. `call-with-idempotency` replays completed results, rejects hash
   conflicts, suppresses concurrent/unknown re-execution, retries failed records,
-  and marks errors failed.
+  and marks errors failed; memory and file stores both return the completed
+  record and persist result/ref/expiration state.
 - Reconciliation side-effect records are keyed by idempotency key and track
   tool-call/session identity, status (`:intent`, `:completed`, `:failed`,
   `:retry-safe`, `:indeterminate`, `:manual`, `:reconciled`), evidence, and
   result. Evidence maps completed/succeeded to `:resume`, not-executed/failed to
   `:retry`, running/pending/unknown to `:reconcile`, and manual to `:manual`.
+  Memory and file-backed reconciliation services share the decision rules.
 
 ### Runtime leases, recovery manager, and startup seam (`recovery.lisp`)
 
 - `runtime-lease` stores runtime id, owner, epoch, acquisition/heartbeat/
   expiration timestamps, and status. Lease acquisition rejects unexpired active
   leases, expires stale leases while incrementing the epoch, renew/release
-  verify the epoch, and valid-lease checks fence stale epochs.
+  verify the epoch, and valid-lease checks fence stale epochs; memory and file
+  stores implement the same contract and persist leases across reopening.
 - `recovery-manager` owns policy, runtime id/epoch/lease, session/event/state
   scanners, checkpoint/definition stores, and reconciliation. Scanners identify
   unfinished agent runs (open turns/steps/tool intents), pending approvals,
@@ -3866,11 +3871,17 @@ without persistence importing any domain implementation.
 ### M33 boundaries and limitations
 
 - In-memory stores (outbox, inbox, idempotency, reconciliation, runtime leases)
-  are process-local; file stores exist for state repositories, checkpoints, and
-  definition snapshots, not for leases/outbox/inbox/idempotency.
+  are process-local; file-backed implementations now exist for state
+  repositories, checkpoints, definition snapshots, outbox/inbox, idempotency,
+  reconciliation, and runtime leases. File stores use portable S-expression
+  records, atomic writes, and string-representation-independent path digests
+  with legacy-path resolution.
 - Runtime lease fencing is cooperative within the runtime and does not replace
   cross-process file locking for session writers; node clocks are assumed
-  reasonably synchronized for lease expiration.
+  reasonably synchronized for lease expiration. File-backed outbox/inbox/
+  idempotency/reconciliation/lease stores use process-local locks and scan
+  their record directory for listing/filtering; they are not a multi-process
+  database backend.
 - Checkpoints restore caller-supplied payload plists and references, not a full
   runtime/OS image; definition snapshots verify stored content/hash rather than
   executing definitions.
@@ -3879,7 +3890,12 @@ without persistence importing any domain implementation.
   approvals are reported/classified rather than mutated into a new state by the
   recovery manager.
 - Relational/SQLite/PostgreSQL backends are documented as an optional plan;
-  current tests cover memory/file stores and the session adapter.
+  current tests cover memory/file stores and the session adapter. The reusable
+  persistence conformance suite `:ailh-persistence-conformance`
+  (`t/session/persistence-conformance-tests.lisp`) applies shared contract
+  checkers to both memory and file backends, exercises startup recovery with
+  file reopening, and covers session replay/export/fork on both session
+  backends. Future PostgreSQL adapters must pass the same contract checkers.
 
 
 ## Agent runtime and plugin lifecycle completion (M34)

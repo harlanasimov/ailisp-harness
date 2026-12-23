@@ -134,7 +134,7 @@
               (princ-to-string reason)))
       record)))
 
-(defmethod call-with-idempotency ((store memory-idempotency-store) scope key
+(defmethod call-with-idempotency ((store idempotency-store) scope key
                                   request-hash function &key (now (persistence-now)) expires-at)
   (unless (functionp function)
     (%persistent-error 'invalid-persistence-config
@@ -151,9 +151,9 @@
         (:failed
          (setf (idempotency-record-status record) :running))))
     (handler-case
-        (let ((result (funcall function record)))
-          (idempotency-complete store scope key result :now now)
-          (values result record))
+        (let* ((result (funcall function record))
+               (completed (idempotency-complete store scope key result :now now)))
+          (values result completed))
       (error (condition)
         (idempotency-fail store scope key :reason condition :status :failed :now now)
         (error condition)))))
@@ -166,3 +166,140 @@
                     (or (null scope) (equal scope (idempotency-record-scope record)))
                     (or (null status) (eq status (idempotency-record-status record))))
             collect record)))
+
+
+;;; File-backed idempotency store
+
+(defun %idempotency-record-to-data (record)
+  (list :type :idempotency-record
+        :scope (idempotency-record-scope record)
+        :key (idempotency-record-key record)
+        :request-hash (idempotency-record-request-hash record)
+        :status (idempotency-record-status record)
+        :result (idempotency-record-result record)
+        :result-ref (idempotency-record-result-ref record)
+        :created-at (idempotency-record-created-at record)
+        :expires-at (idempotency-record-expires-at record)))
+
+(defun %idempotency-record-from-data (data)
+  (unless (and (%proper-plist-p data) (eq (getf data :type) :idempotency-record))
+    (%persistent-error 'invalid-persistence-config
+                       "Stored idempotency record data is invalid."))
+  (make-instance 'idempotency-record
+                 :scope (getf data :scope)
+                 :key (getf data :key)
+                 :request-hash (getf data :request-hash)
+                 :status (getf data :status :running)
+                 :result (getf data :result)
+                 :result-ref (getf data :result-ref)
+                 :created-at (getf data :created-at)
+                 :expires-at (getf data :expires-at)))
+
+(defclass file-idempotency-store (idempotency-store)
+  ((directory :initarg :directory :reader file-idempotency-store-directory)
+   (lock :initform (%thread-lock "file-idempotency-store")
+         :reader %file-idempotency-lock))
+  (:documentation "File-backed idempotency store using portable S-expressions."))
+
+(defun make-file-idempotency-store (&key directory)
+  "Create a file-backed idempotency store rooted at absolute DIRECTORY."
+  (make-instance 'file-idempotency-store
+                 :directory (%canonical-directory directory "File idempotency store directory")))
+
+(defun %idempotency-file-path (store scope key)
+  (%resolve-digest-file-pathname (file-idempotency-store-directory store)
+                                 (list :idempotency scope key)))
+
+(defun %file-idempotency-load (store scope key)
+  (let ((path (%idempotency-file-path store scope key)))
+    (when (probe-file path)
+      (let ((record (%idempotency-record-from-data (%read-sexp-file path))))
+        (unless (and (equal (idempotency-record-scope record) scope)
+                     (equal (idempotency-record-key record) key))
+          (%persistent-error 'invalid-persistence-config
+                             "Stored idempotency record key mismatch."))
+        record))))
+
+(defun %file-idempotency-find (store scope key)
+  (or (%file-idempotency-load store scope key)
+      (%persistent-error 'invalid-persistence-config
+                         (format nil "No idempotency record for ~S/~S." scope key))))
+
+(defun %file-idempotency-save (store record)
+  (%atomic-write-sexp
+   (%idempotency-file-path store
+                           (idempotency-record-scope record)
+                           (idempotency-record-key record))
+   (%idempotency-record-to-data record))
+  record)
+
+(defmethod idempotency-lookup ((store file-idempotency-store) scope key)
+  (with-lock ((%file-idempotency-lock store))
+    (values (%file-idempotency-load store scope key))))
+
+(defmethod idempotency-begin ((store file-idempotency-store) scope key request-hash
+                              &key result result-ref (status :running)
+                                (now (persistence-now)) expires-at)
+  (with-lock ((%file-idempotency-lock store))
+    (let* ((path (%idempotency-file-path store scope key))
+           (existing (when (probe-file path)
+                       (%file-idempotency-load store scope key))))
+      (when (and existing
+                 (idempotency-record-expires-at existing)
+                 (>= now (idempotency-record-expires-at existing)))
+        (when (probe-file path)
+          (delete-file path))
+        (setf existing nil))
+      (when existing
+        (unless (string= (idempotency-record-request-hash existing) request-hash)
+          (error 'idempotency-conflict
+                 :scope scope :key key
+                 :reason "The same idempotency key was reused with a different request hash."))
+        (return-from idempotency-begin (values existing nil)))
+      (let ((record (make-instance 'idempotency-record
+                                   :scope scope :key key
+                                   :request-hash request-hash
+                                   :status status :result result :result-ref result-ref
+                                   :created-at now :expires-at expires-at)))
+        (%file-idempotency-save store record)
+        (values record t)))))
+
+(defmethod idempotency-complete ((store file-idempotency-store) scope key result
+                                 &key result-ref (now (persistence-now)))
+  (declare (ignore now))
+  (with-lock ((%file-idempotency-lock store))
+    (let ((record (%file-idempotency-find store scope key)))
+      (setf (idempotency-record-status record) :completed
+            (idempotency-record-result record) result
+            (idempotency-record-result-ref record) result-ref)
+      (%file-idempotency-save store record))))
+
+(defmethod idempotency-fail ((store file-idempotency-store) scope key
+                             &key reason (status :failed) (now (persistence-now)))
+  (declare (ignore now))
+  (when (eq status :completed)
+    (%persistent-error 'invalid-persistence-config
+                       "idempotency-fail cannot mark a record completed."))
+  (with-lock ((%file-idempotency-lock store))
+    (let ((record (%file-idempotency-find store scope key)))
+      (setf (idempotency-record-status record) status)
+      (when reason
+        (setf (idempotency-record-result-ref record)
+              (princ-to-string reason)))
+      (%file-idempotency-save store record))))
+
+(defmethod idempotency-records ((store file-idempotency-store) &key scope status)
+  (with-lock ((%file-idempotency-lock store))
+    (let ((records
+            (loop for path in (%sexp-files (file-idempotency-store-directory store))
+                  for record = (%idempotency-record-from-data (%read-sexp-file path))
+                  when (and (or (null scope)
+                                (equal scope (idempotency-record-scope record)))
+                            (or (null status)
+                                (eq status (idempotency-record-status record))))
+                    collect record)))
+      (sort records #'string<
+            :key (lambda (record)
+                   (format nil "~A:~A"
+                           (idempotency-record-scope record)
+                           (idempotency-record-key record)))))))

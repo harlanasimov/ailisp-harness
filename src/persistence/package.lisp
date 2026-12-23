@@ -121,6 +121,9 @@
    #:runtime-lease-store
    #:memory-runtime-lease-store
    #:make-memory-runtime-lease-store
+   #:file-runtime-lease-store
+   #:make-file-runtime-lease-store
+   #:file-runtime-lease-store-directory
    #:acquire-runtime-lease
    #:renew-runtime-lease
    #:release-runtime-lease
@@ -251,6 +254,9 @@
    #:outbox-store
    #:memory-outbox-store
    #:make-memory-outbox-store
+   #:file-outbox-store
+   #:make-file-outbox-store
+   #:file-outbox-store-directory
    #:enqueue-outbox
    #:outbox-pending
    #:claim-outbox
@@ -270,6 +276,9 @@
    #:inbox-store
    #:memory-inbox-store
    #:make-memory-inbox-store
+   #:file-inbox-store
+   #:make-file-inbox-store
+   #:file-inbox-store-directory
    #:inbox-receive
    #:inbox-mark-processed
    #:inbox-mark-failed
@@ -290,6 +299,9 @@
    #:idempotency-store
    #:memory-idempotency-store
    #:make-memory-idempotency-store
+   #:file-idempotency-store
+   #:make-file-idempotency-store
+   #:file-idempotency-store-directory
    #:idempotency-lookup
    #:idempotency-begin
    #:idempotency-complete
@@ -310,6 +322,9 @@
    #:side-effect-record-updated-at
    #:reconciliation-service
    #:make-reconciliation-service
+   #:file-reconciliation-service
+   #:make-file-reconciliation-service
+   #:file-reconciliation-service-directory
    #:record-side-effect-intent
    #:record-side-effect-result
    #:find-side-effect-record

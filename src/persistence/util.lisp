@@ -35,6 +35,17 @@
 (defun %persistent-error (condition-type reason)
   (error condition-type :reason reason))
 
+(defun %persistence-fnv1a-64 (string)
+  (let ((hash #xcbf29ce484222325)
+        (prime #x100000001b3)
+        (mask #xffffffffffffffff))
+    (loop for character across string
+          do (setf hash
+                   (logand mask (logxor hash (char-code character)))
+                   hash
+                   (logand mask (* hash prime))))
+    hash))
+
 (defun persistence-digest (value)
   "Return a deterministic 64-bit FNV-1a hex digest for VALUE."
   (let ((*print-readably* t)
@@ -42,16 +53,33 @@
         (*print-circle* nil)
         (*print-length* nil)
         (*print-level* nil))
-    (format nil "~16,'0X"
-            (let ((hash #xcbf29ce484222325)
-                  (prime #x100000001b3)
-                  (mask #xffffffffffffffff))
-              (loop for character across (prin1-to-string value)
-                    do (setf hash
-                             (logand mask (logxor hash (char-code character)))
-                             hash
-                             (logand mask (* hash prime))))
-              hash))))
+    (format nil "~16,'0X" (%persistence-fnv1a-64 (prin1-to-string value)))))
+
+(defun %character-string-copy (string)
+  (let ((copy (make-array (length string) :element-type 'character)))
+    (loop for index below (length string)
+          do (setf (aref copy index) (char string index)))
+    copy))
+
+(defun %normalize-digest-form (form)
+  (cond
+    ((stringp form) (%character-string-copy form))
+    ((consp form)
+     (cons (%normalize-digest-form (car form))
+           (%normalize-digest-form (cdr form))))
+    (t form)))
+
+(defun %path-digest (value)
+  "Return a string-representation-independent digest for file path keys."
+  (with-standard-io-syntax
+    (let ((*print-readably* t)
+          (*print-pretty* nil)
+          (*print-circle* nil)
+          (*print-length* nil)
+          (*print-level* nil))
+      (format nil "~16,'0X"
+              (%persistence-fnv1a-64
+               (prin1-to-string (%normalize-digest-form value)))))))
 
 (defun %canonical-directory (directory description)
   (unless (or (stringp directory) (pathnamep directory))
@@ -130,8 +158,21 @@
         nil)))
 
 (defun %digest-file-pathname (directory value)
+  (merge-pathnames (format nil "~A.sexp" (string-downcase (%path-digest value)))
+                   (uiop:ensure-directory-pathname directory)))
+
+(defun %legacy-digest-file-pathname (directory value)
   (merge-pathnames (format nil "~A.sexp" (string-downcase (persistence-digest value)))
                    (uiop:ensure-directory-pathname directory)))
+
+(defun %resolve-digest-file-pathname (directory value)
+  (let ((canonical (%digest-file-pathname directory value)))
+    (cond
+      ((probe-file canonical) canonical)
+      ((string= (%path-digest value) (persistence-digest value)) canonical)
+      (t
+       (let ((legacy (%legacy-digest-file-pathname directory value)))
+         (if (probe-file legacy) legacy canonical))))))
 
 (defun %thread-lock (name)
   (make-lock :name name))

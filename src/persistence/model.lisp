@@ -280,7 +280,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
                               "File state repository directory")))
 
 (defun %file-repository-path (repository id)
-  (%digest-file-pathname (file-state-repository-directory repository) id))
+  (%resolve-digest-file-pathname (file-state-repository-directory repository) id))
 
 (defmethod repository-get ((repository file-state-repository) id)
   (with-lock ((%file-state-repository-lock repository))
@@ -494,6 +494,146 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
                                   &key (now (persistence-now)))
   (with-lock ((%runtime-lease-lock store))
     (let ((lease (gethash runtime-id (%runtime-lease-table store))))
+      (and lease
+           (eq (runtime-lease-status lease) :active)
+           (= (runtime-lease-epoch lease) epoch)
+           (< now (runtime-lease-expires-at lease))))))
+
+
+;;; File-backed runtime lease store
+
+(defun %runtime-lease-to-data (lease)
+  (list :type :runtime-lease
+        :runtime-id (runtime-lease-runtime-id lease)
+        :owner (runtime-lease-owner lease)
+        :epoch (runtime-lease-epoch lease)
+        :acquired-at (runtime-lease-acquired-at lease)
+        :heartbeat-at (runtime-lease-heartbeat-at lease)
+        :expires-at (runtime-lease-expires-at lease)
+        :status (runtime-lease-status lease)))
+
+(defun %runtime-lease-from-data (data)
+  (unless (and (%proper-plist-p data) (eq (getf data :type) :runtime-lease))
+    (%persistent-error 'invalid-persistence-config
+                       "Stored runtime lease data is invalid."))
+  (make-instance 'runtime-lease
+                 :runtime-id (getf data :runtime-id)
+                 :owner (getf data :owner)
+                 :epoch (getf data :epoch)
+                 :acquired-at (getf data :acquired-at)
+                 :heartbeat-at (getf data :heartbeat-at)
+                 :expires-at (getf data :expires-at)
+                 :status (getf data :status :active)))
+
+(defclass file-runtime-lease-store (runtime-lease-store)
+  ((directory :initarg :directory
+              :reader file-runtime-lease-store-directory)
+   (lock :initform (%thread-lock "file-runtime-lease-store")
+         :reader %file-runtime-lease-lock))
+  (:documentation "File-backed runtime epoch lease store using portable S-expressions."))
+
+(defun make-file-runtime-lease-store (&key directory leases)
+  "Create a file-backed lease store rooted at absolute DIRECTORY, optionally seeded from LEASES."
+  (let ((store (make-instance
+                'file-runtime-lease-store
+                :directory (%canonical-directory directory
+                                               "File runtime lease store directory"))))
+    (dolist (lease leases store)
+      (%file-runtime-lease-save store lease))))
+
+(defun %runtime-lease-file-path (store runtime-id)
+  (%resolve-digest-file-pathname (file-runtime-lease-store-directory store)
+                                 (list :runtime-lease runtime-id)))
+
+(defun %file-runtime-lease-load (store runtime-id)
+  (let ((path (%runtime-lease-file-path store runtime-id)))
+    (when (probe-file path)
+      (let ((lease (%runtime-lease-from-data (%read-sexp-file path))))
+        (unless (equal (runtime-lease-runtime-id lease) runtime-id)
+          (%persistent-error 'invalid-persistence-config
+                             "Stored runtime lease runtime-id mismatch."))
+        lease))))
+
+(defun %file-runtime-lease-save (store lease)
+  (%atomic-write-sexp (%runtime-lease-file-path store
+                                                (runtime-lease-runtime-id lease))
+                      (%runtime-lease-to-data lease))
+  lease)
+
+(defmethod current-runtime-lease ((store file-runtime-lease-store) runtime-id)
+  (with-lock ((%file-runtime-lease-lock store))
+    (values (%file-runtime-lease-load store runtime-id))))
+
+(defmethod acquire-runtime-lease ((store file-runtime-lease-store) runtime-id
+                                 &key (owner runtime-id) (lease-seconds 30)
+                                   (now (persistence-now)))
+  (unless (%valid-id-p runtime-id)
+    (%invalid-config "Runtime id must be a non-empty id."))
+  (unless (%valid-id-p owner)
+    (%invalid-config "Runtime lease owner must be a non-empty id."))
+  (%validate-lease-seconds lease-seconds)
+  (with-lock ((%file-runtime-lease-lock store))
+    (let* ((existing (%file-runtime-lease-load store runtime-id))
+           (expired-p (and existing
+                           (eq (runtime-lease-status existing) :active)
+                           (>= now (runtime-lease-expires-at existing)))))
+      (when (and existing
+                 (eq (runtime-lease-status existing) :active)
+                 (not expired-p))
+        (error 'runtime-lease-conflict
+               :runtime-id runtime-id
+               :reason "An unexpired active runtime lease already exists."))
+      (when expired-p
+        (setf (runtime-lease-status existing) :expired))
+      (let ((lease
+              (make-instance 'runtime-lease
+                             :runtime-id runtime-id
+                             :owner owner
+                             :epoch (if existing (1+ (runtime-lease-epoch existing)) 1)
+                             :acquired-at now
+                             :heartbeat-at now
+                             :expires-at (+ now lease-seconds)
+                             :status :active)))
+        (%file-runtime-lease-save store lease)))))
+
+(defmethod renew-runtime-lease ((store file-runtime-lease-store) runtime-id epoch
+                                &key (lease-seconds 30) (now (persistence-now)))
+  (%validate-lease-seconds lease-seconds)
+  (with-lock ((%file-runtime-lease-lock store))
+    (let ((lease (%file-runtime-lease-load store runtime-id)))
+      (unless (and lease
+                   (eq (runtime-lease-status lease) :active)
+                   (= (runtime-lease-epoch lease) epoch)
+                   (< now (runtime-lease-expires-at lease)))
+        (when (and lease (eq (runtime-lease-status lease) :active)
+                   (>= now (runtime-lease-expires-at lease)))
+          (setf (runtime-lease-status lease) :expired)
+          (%file-runtime-lease-save store lease))
+        (error 'runtime-lease-lost
+               :runtime-id runtime-id
+               :reason "Lease is expired, released, or epoch mismatch."))
+      (setf (slot-value lease 'heartbeat-at) now
+            (runtime-lease-expires-at lease) (+ now lease-seconds))
+      (%file-runtime-lease-save store lease))))
+
+(defmethod release-runtime-lease ((store file-runtime-lease-store) runtime-id epoch
+                                  &key (now (persistence-now)))
+  (with-lock ((%file-runtime-lease-lock store))
+    (let ((lease (%file-runtime-lease-load store runtime-id)))
+      (unless (and lease
+                   (eq (runtime-lease-status lease) :active)
+                   (= (runtime-lease-epoch lease) epoch)
+                   (< now (runtime-lease-expires-at lease)))
+        (error 'runtime-lease-lost
+               :runtime-id runtime-id
+               :reason "Cannot release an expired, released, or superseded lease."))
+      (setf (runtime-lease-status lease) :released)
+      (%file-runtime-lease-save store lease))))
+
+(defmethod runtime-lease-valid-p ((store file-runtime-lease-store) runtime-id epoch
+                                  &key (now (persistence-now)))
+  (with-lock ((%file-runtime-lease-lock store))
+    (let ((lease (%file-runtime-lease-load store runtime-id)))
       (and lease
            (eq (runtime-lease-status lease) :active)
            (= (runtime-lease-epoch lease) epoch)

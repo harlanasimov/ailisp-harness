@@ -84,7 +84,8 @@
                  (:file "session-m9-tests")
                  (:file "persistence-adapter-contract-tests")
                  (:file "m25-multimodal-tests")
-                 (:file "m33-tests")))
+                 (:file "m33-tests")
+                 (:file "persistence-conformance-tests")))
    (:module "agent-lifecycle"
     :pathname "agent-lifecycle"
     :serial t

@@ -454,7 +454,8 @@
                 #:entity-version #:entity-created-at #:entity-updated-at #:make-persistent-record #:persistent-record-kind #:persistent-record-payload
                 #:state-repository #:repository-get #:repository-save #:repository-delete #:repository-list #:repository-exists-p
                 #:persist-state #:make-memory-state-repository #:make-file-state-repository #:runtime-lease-owner #:runtime-lease-epoch #:runtime-lease-heartbeat-at
-                #:runtime-lease-expires-at #:runtime-lease-status #:make-memory-runtime-lease-store #:acquire-runtime-lease #:renew-runtime-lease #:release-runtime-lease
+                #:runtime-lease-expires-at #:runtime-lease-status #:make-memory-runtime-lease-store #:make-file-runtime-lease-store
+                #:acquire-runtime-lease #:renew-runtime-lease #:release-runtime-lease
                 #:current-runtime-lease #:runtime-lease-valid-p #:make-persistent-event #:persistent-event-id #:persistent-event-sequence #:persistent-event-event-type
                 #:persistent-event-payload #:persistent-event-created-at #:event-store #:append-event #:get-event #:query-events
                 #:get-event-position #:replay-events #:verify-event-chain #:make-memory-event-store #:make-session-event-store #:make-agent-checkpoint
@@ -463,12 +464,16 @@
                 #:validate-checkpoint #:restore-checkpoint #:invalidate-checkpoint #:checkpoint-store-list #:make-memory-checkpoint-store #:make-file-checkpoint-store
                 #:make-definition-snapshot #:snapshot-id #:snapshot-content-hash #:snapshot-normalized-content #:create-definition-snapshot #:load-definition-snapshot
                 #:find-definition-snapshot #:verify-definition-snapshot #:resolve-definition-dependencies #:make-memory-definition-snapshot-store #:make-file-definition-snapshot-store #:outbox-record
-                #:outbox-record-id #:outbox-record-status #:outbox-record-attempts #:outbox-record-next-attempt-at #:outbox-record-locked-by #:outbox-record-published-at
+                #:outbox-record-id #:outbox-record-status #:outbox-record-attempts #:outbox-record-next-attempt-at #:outbox-record-locked-by
+                #:outbox-record-locked-until #:outbox-record-published-at #:outbox-record-event-id #:outbox-record-destination
                 #:make-memory-outbox-store #:enqueue-outbox #:outbox-pending #:claim-outbox #:mark-outbox-published #:mark-outbox-failed
-                #:outbox-records #:outbox-count #:inbox-record #:inbox-record-status #:make-memory-inbox-store #:inbox-receive
-                #:find-inbox-record #:inbox-records #:inbox-process-once #:idempotency-record-status #:idempotency-record-created-at #:make-memory-idempotency-store
+                #:outbox-records #:outbox-count #:inbox-record #:inbox-record-status #:make-memory-inbox-store #:make-file-inbox-store
+                #:inbox-receive #:find-inbox-record #:inbox-records #:inbox-process-once #:inbox-mark-processed #:inbox-mark-failed #:inbox-error
+                #:idempotency-record-status #:idempotency-record-created-at #:idempotency-record-result #:make-memory-idempotency-store
+                #:make-file-idempotency-store #:make-file-outbox-store
                 #:idempotency-lookup #:idempotency-begin #:call-with-idempotency #:idempotency-records #:side-effect-record-id #:side-effect-record-idempotency-key
-                #:side-effect-record-tool-call-id #:side-effect-record-status #:side-effect-record-result #:make-reconciliation-service #:record-side-effect-intent #:side-effect-records
+                #:side-effect-record-tool-call-id #:side-effect-record-status #:side-effect-record-result #:make-reconciliation-service
+                #:make-file-reconciliation-service #:record-side-effect-intent #:side-effect-records #:find-side-effect-record
                 #:unresolved-side-effects #:reconcile-side-effect #:reconciliation-decision #:reconcile-external-execution #:persistence-now #:persistence-digest
                 #:call-with-transaction #:commit-state-transition #:make-persistence-service #:persistence-service-event-store #:persistence-service-state-repository #:register-state-repository
                 #:find-state-repository #:+persistence-service-context-key+ #:install-persistence-service #:context-persistence-service #:make-recovery-policy #:recovery-policy-value
@@ -553,7 +558,8 @@
                 #:session-handle-generation #:session-handle-flushed-sequence #:session-handle-pending-count #:session-handle-closed-p #:session-handle-writable-p #:session-handle-torn-tail-p
                 #:session-handle-recovered-p #:session-handle-legacy-imported-p #:session-handle-flush-count #:session-handle-checkpoint-count #:session-handle-append-event #:session-handle-append-events
                 #:session-handle-flush #:session-handle-checkpoint #:session-handle-materialize #:session-handle-close #:session-handle-read-events #:session-handle-read-event-at
-                #:session-fork #:session-lineage #:make-memory-session-backend #:make-file-session-backend #:encode-session-snapshot #:decode-session-snapshot
+                #:session-fork #:session-handle-fork #:session-lineage #:session-handle-export-data #:session-handle-export-markdown
+                #:make-memory-session-backend #:make-file-session-backend #:encode-session-snapshot #:decode-session-snapshot
                 #:register-session-persistence-codecs
                 #:session-generation-id #:session-generation-metadata #:session-generation-log #:decode-session-generation #:migrate-session-data #:session-log-tool-usage
                 #:session-log-token-usage #:session-log-compaction-state #:project-session-log #:project-session-handle #:session-handle-search #:+compaction-state-metadata-key+
