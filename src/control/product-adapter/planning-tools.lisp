@@ -1,6 +1,53 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-product-adapter)
 
 ;;; Additional planning/goal tools
+
+(defun todo-tool-definition ()
+  "Return the model-facing :TODO_WRITE tool definition."
+  (make-tool-definition
+   :id :todo_write
+   :description "Write session todos."
+   :parameters
+   (list (make-tool-parameter
+          :name :items
+          :type 'list
+          :required-p t))
+   :side-effect-p nil))
+
+(defun todo-tool-handler (target)
+  "Return the :TODO_WRITE tool handler writing durable events to TARGET."
+  (lambda (arguments execution-context)
+    (declare (ignore execution-context))
+    (let* ((items (getf arguments :items))
+           (event (write-todos target items))
+           (stored (project-todos target)))
+      (declare (ignore event))
+      (format nil "Wrote ~D todo item~:P." (length stored)))))
+
+(defun exit-plan-tool-definition ()
+  "Return the model-facing :EXIT_PLAN tool definition."
+  (make-tool-definition
+   :id :exit_plan
+   :description "Exit soft plan mode with an optional summary."
+   :parameters
+   (list (make-tool-parameter :name :summary :type 'string :default ""))
+   :side-effect-p nil))
+
+(defun exit-plan-tool-handler (target)
+  "Return the :EXIT_PLAN handler updating durable state in TARGET."
+  (lambda (arguments execution-context)
+    (declare (ignore execution-context))
+    (exit-plan-mode target :summary (or (getf arguments :summary) ""))
+    "Plan mode exited."))
+
+(defun planning-tool-definitions ()
+  "Return todo and exit-plan model tool definitions."
+  (list (todo-tool-definition) (exit-plan-tool-definition)))
+
+(defun planning-tool-handlers (target)
+  "Return a tool-handler plist for todo and exit-plan tools over TARGET."
+  (list :todo_write (todo-tool-handler target)
+        :exit_plan (exit-plan-tool-handler target)))
 
 (defun product-goal-tool-definitions ()
   "Return model-facing session goal tools."
@@ -36,9 +83,6 @@
               (getf goal :text)
               (getf goal :summary)
               (getf goal :last-reason))))
-
-(defun %call-with-target (execution-context function)
-  (funcall function (%execution-target execution-context)))
 
 (defun product-planning-tool-definitions ()
   "Return M23 model-facing planning tools (todo/plan/goal)."

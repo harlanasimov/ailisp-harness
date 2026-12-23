@@ -5384,3 +5384,63 @@ helpers, or silently grow the core facade.
 - The two removed duplicate entries did not change the external symbol set, so
   no consumer or compatibility migration is required. Future facade removals
   remain gated on R4-03/R4-04/R4-05 and on updating affected tests.
+
+## ADR-0120: Move orchestration product integration into an application-layer product adapter (R4-02)
+
+**Status:** Accepted (R4-02)
+
+**Context:** R4-01 approved moving the 35-export `product-adapter` group out
+of `ailh-orchestration` in R4-02, along with the six model-facing
+task/planning/job tool builders. The product runtime, tool wiring, workflow
+descriptor loading, and product projections still lived in orchestration files
+and relied on private orchestration helpers. Keeping them there would leave
+orchestration core coupled to runtime/control product glue and prevent the
+approved facade reduction.
+
+**Decision:**
+
+- Move the product integration implementation into a dedicated application-layer
+  package `ailh-product-adapter` under `src/control/product-adapter/` inside
+  `ailh-control.asd`. Load order is package, support, runtime,
+  planning/job-task/subagent/workflow tool wrappers, combined tools, and
+  projection. The package exports the approved 35-symbol product facade.
+- Keep the product adapter dependent only on public capability/protocol APIs:
+  `ailh-orchestration`, `ailh-tools`, `ailh-agent`, `ailh-session`,
+  `ailh-platform`, and `ailh-kernel`. It must not import `ailh-control`,
+  `ailh-runtime`, `ailh-services`, `ailh-cli`, or `ailh-product`.
+- Move the task/planning/job model-tool definition and handler builders out of
+  `task.lisp`/`planning.lisp` with the product adapter; they are internal to
+  `ailh-product-adapter`. The product adapter also owns local task/job
+  projection helpers and the lazy skill handler implementation over public
+  skill/orchestration contracts.
+- Promote 11 reviewed orchestration read accessors needed by the external
+  product adapter to the public facade instead of accessing internals:
+  `task-title`, `job-kind`, `job-manager-jobs`, `managed-subagent-name`,
+  `managed-subagent-provider-id`, `managed-subagent-task`,
+  `managed-subagent-forked-p`, `managed-subagent-scope`,
+  `managed-subagent-agent`, `subagent-manager-max-active-subagents`, and
+  `subagent-manager-max-depth`. Amend the approved split-plan budgets from
+  463/656 to 474 orchestration / 667 total target exports (mapping 684).
+- Remove product/runtime/control references from orchestration sources and
+  update the roadmap, architecture, developer guide, contract inventory,
+  baseline, package dependency graph, and split plan accordingly.
+- Add architecture boundaries that reject moved product files in orchestration,
+  reject product/control references in orchestration sources, assert the
+  product adapter exports its 35-symbol facade, and keep the one-way dependency
+  direction.
+
+**Consequences:**
+
+- Product runtime, model tools, workflow loading, and product projections now
+  live in `ailh-product-adapter`; orchestration core has no product/control
+  glue and exports 643 current symbols (approved R4-05 package budget 474).
+- `ailh-control`, `ailh-runtime`, and `ailh-services` depend one-way on
+  `ailh-product-adapter` and public orchestration facades; no cycle or
+  capability-to-application edge is introduced.
+- The only public API additions are the 11 read accessors promoted for the
+  adapter; they are documented in the split plan and counted in the updated
+  budget. No CLI, protocol schema, session format, or durable event format
+  changes are introduced.
+- Baseline metrics become 36 packages, 188 edges, 0 cycles, 5610 exported
+  symbols, 343 source files / 103513 production lines; `ailh-product-adapter`
+  exports 35 symbols and `ailh-orchestration` exports 643.

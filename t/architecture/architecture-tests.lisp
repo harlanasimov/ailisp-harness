@@ -165,8 +165,8 @@
                   "src/integrations/lsp-features.lisp"
                   "src/orchestration/workflow-definition.lisp"
                   "src/orchestration/workflow-run.lisp"
-                  "src/orchestration/product-runtime.lisp"
-                  "src/orchestration/product-tools.lisp"
+                  "src/control/product-adapter/runtime.lisp"
+                  "src/control/product-adapter/tools.lisp"
                   "src/agent/loop-steps.lisp"
                   "src/agent/loop.lisp"))
     (is (<= (%m29-file-line-count path) 1000)
@@ -632,20 +632,15 @@
             "src/orchestration/coordination-strategy.lisp"
             "src/orchestration/coordination-strategies.lisp"
             "src/orchestration/group.lisp"
-            "src/orchestration/coordinator.lisp"
-            "src/orchestration/projection.lisp"
-            "src/orchestration/product-planning-tools.lisp"
-            "src/orchestration/product-subagent-tools.lisp"
-            "src/orchestration/product-workflow-tools.lisp"
-            "src/orchestration/product-job-task-tools.lisp")))
+            "src/orchestration/coordinator.lisp")))
     (dolist (path modules)
       (is (probe-file (merge-pathnames path
                                        (asdf:system-source-directory "ailh")))
           "missing decomposed orchestration module ~A" path)
       (is (<= (%m29-file-line-count path) 1000)
           "orchestration module ~A remains oversized" path)))
-  (let ((runtime-source (%m29-read-file "src/orchestration/product-runtime.lisp"))
-        (tools-source (%m29-read-file "src/orchestration/product-tools.lisp"))
+  (let ((runtime-source (%m29-read-file "src/control/product-adapter/runtime.lisp"))
+        (tools-source (%m29-read-file "src/control/product-adapter/tools.lisp"))
         (budget-source (%m29-read-file "src/orchestration/budget.lisp"))
         (descriptor-source (%m29-read-file "src/orchestration/agent-registry.lisp"))
         (message-source (%m29-read-file "src/orchestration/message.lisp"))
@@ -657,11 +652,11 @@
         (wv-activity (%m29-read-file "src/orchestration/workflow-version-activity.lisp"))
         (wv-run (%m29-read-file "src/orchestration/workflow-version-run.lisp"))
         (coordinator-source (%m29-read-file "src/orchestration/coordinator.lisp"))
-        (projection-source (%m29-read-file "src/orchestration/projection.lisp")))
+        (projection-source (%m29-read-file "src/control/product-adapter/projection.lisp")))
     (is (not (search "defun project-jobs" runtime-source)))
     (is (not (search "defun project-subagents" runtime-source)))
     (is (not (search "defun project-orchestration-state" runtime-source)))
-    (is (<= (%m29-file-line-count "src/orchestration/product-tools.lisp") 300))
+    (is (<= (%m29-file-line-count "src/control/product-adapter/tools.lisp") 300))
     (is (search "orchestration-register-tools" tools-source))
     (is (search "charge-budget" budget-source))
     (is (search "%with-budget-chain-locks" budget-source))
@@ -703,6 +698,66 @@
                          "MAKE-ORCHESTRATION-COORDINATOR"
                          "COORDINATOR-DISPATCH-TASK" "COORDINATOR-CANCEL-TASK"))
     (is (symbolp (find-symbol symbol-name :ailh-orchestration)))))
+
+(test r402-product-adapter-extraction-boundaries
+  (dolist (path '("src/orchestration/product-runtime.lisp"
+                  "src/orchestration/product-tools.lisp"
+                  "src/orchestration/product-planning-tools.lisp"
+                  "src/orchestration/product-subagent-tools.lisp"
+                  "src/orchestration/product-workflow-tools.lisp"
+                  "src/orchestration/product-job-task-tools.lisp"
+                  "src/orchestration/projection.lisp"))
+    (is (not (probe-file (merge-pathnames path
+                                          (asdf:system-source-directory "ailh"))))
+        "moved product file ~A must not remain in orchestration core" path))
+  (dolist (path '("src/control/product-adapter/package.lisp"
+                  "src/control/product-adapter/support.lisp"
+                  "src/control/product-adapter/runtime.lisp"
+                  "src/control/product-adapter/planning-tools.lisp"
+                  "src/control/product-adapter/job-task-tools.lisp"
+                  "src/control/product-adapter/subagent-tools.lisp"
+                  "src/control/product-adapter/workflow-tools.lisp"
+                  "src/control/product-adapter/tools.lisp"
+                  "src/control/product-adapter/projection.lisp"))
+    (is (probe-file (merge-pathnames path
+                                     (asdf:system-source-directory "ailh")))
+        "missing product adapter module ~A" path)
+    (is (<= (%m29-file-line-count path) 1000)
+        "product adapter module ~A remains oversized" path))
+  (dolist (pathname (directory (merge-pathnames "src/orchestration/*.lisp"
+                                                 (asdf:system-source-directory "ailh"))))
+    (let ((source (string-downcase (uiop:read-file-string pathname))))
+      (dolist (forbidden '("product-" "orchestration-runtime" "ailh-control"
+                           "ailh-runtime" "ailh-services" "ailh-product-adapter"))
+        (is (not (search forbidden source))
+            "orchestration source ~A references moved product glue ~A"
+            (file-namestring pathname) forbidden))))
+  (dolist (name '("ORCHESTRATION-RUNTIME" "ORCHESTRATION-RUNTIME-REPORT"
+                  "ORCHESTRATION-TOOL-DEFINITIONS" "PROJECT-JOBS"
+                  "PROJECT-SUBAGENTS" "PROJECT-ORCHESTRATION-STATE"
+                  "RUN-ORCHESTRATION-WORKFLOW" "RESUME-ORCHESTRATION-WORKFLOW"
+                  "LOAD-WORKFLOW-FILE" "LOAD-WORKFLOW-REGISTRY"))
+    (multiple-value-bind (symbol status) (find-symbol name :ailh-orchestration)
+      (declare (ignore symbol))
+      (is (not (eq status :external))
+          "~A must not be exported from ailh-orchestration after R4-02" name))
+    (multiple-value-bind (symbol status) (find-symbol name :ailh-product-adapter)
+      (declare (ignore symbol))
+      (is (eq status :external)
+          "~A must be exported from ailh-product-adapter" name)))
+  (let ((control-asd (uiop:read-file-string
+                      (merge-pathnames "ailh-control.asd"
+                                       (asdf:system-source-directory "ailh"))))
+        (product-package (uiop:read-file-string
+                          (merge-pathnames "src/control/product-adapter/package.lisp"
+                                           (asdf:system-source-directory "ailh")))))
+    (is (search "(:module \"product-adapter\"" control-asd))
+    (is (search "(:import-from #:ailh-orchestration" product-package))
+    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+                         "ailh-cli" "ailh-product"))
+      (is (not (search (format nil "(:import-from #:~A" forbidden)
+                               product-package))
+          "product adapter must not import application package ~A" forbidden))))
 
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"

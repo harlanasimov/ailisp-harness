@@ -179,8 +179,8 @@
           (is (equal projection (task-projection decoded)))
           (is (equal (task-projection handle) (task-projection decoded)))))
       ;; Model tools
-      (let* ((executor (make-task-tool-executor store))
-             (defs (task-tool-definitions))
+      (let* ((executor (ailh-product-adapter::make-task-tool-executor store))
+             (defs (ailh-product-adapter::task-tool-definitions))
              (by-id (lambda (id) (find id defs :key #'tool-definition-id))))
         (is (equal '(:task_create :task_update :task_query)
                    (mapcar #'tool-definition-id defs)))
@@ -232,9 +232,9 @@
     (is (= 1 (length (project-todos log))))
     (signals invalid-planning-state
       (write-todos log (list (list :content ""))))
-    (let* ((definitions (planning-tool-definitions))
+    (let* ((definitions (ailh-product-adapter::planning-tool-definitions))
            (executor (make-tool-executor
-                      :handlers (planning-tool-handlers log)))
+                      :handlers (ailh-product-adapter::planning-tool-handlers log)))
            (todo-def (find :todo_write definitions :key #'tool-definition-id))
            (exit-def (find :exit_plan definitions :key #'tool-definition-id)))
       (is (equal '(:todo_write :exit_plan)
@@ -336,8 +336,8 @@
       (is (= 1 (length (job-manager-run-due-jobs manager :now 25))))
       (is (= 2 (length (job-output-ring repeat))))
       (is (null (job-manager-run-due-jobs manager :now 26))))
-    (let* ((definitions (job-tool-definitions))
-           (executor (make-tool-executor :handlers (job-tool-handlers manager)))
+    (let* ((definitions (ailh-product-adapter::job-tool-definitions))
+           (executor (make-tool-executor :handlers (ailh-product-adapter::job-tool-handlers manager)))
            (list-def (find :job_list definitions :key #'tool-definition-id))
            (run-def (find :job_run definitions :key #'tool-definition-id)))
       (is (equal '(:job_list :job_status :job_run)

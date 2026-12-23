@@ -387,13 +387,11 @@
                 #:task-metadata #:task-terminal-status-p #:valid-task-transition-p #:task-record-to-plist #:task-record-from-plist #:task-projection
                 #:make-task-store #:task-store-create #:task-store-find #:task-store-tasks #:task-store-query #:task-store-update
                 #:task-store-queue #:task-store-assign #:task-store-start #:task-store-wait #:task-store-pause #:task-store-resume
-                #:task-store-block #:task-store-requeue #:task-store-complete #:task-store-fail #:task-store-cancel #:task-tool-definitions
-                #:make-task-tool-executor #:make-todo-item #:write-todos #:project-todos #:plan-mode-state #:plan-mode-p
-                #:enter-plan-mode #:planning-tool-definitions #:planning-tool-handlers #:set-session-goal #:continue-session-goal #:complete-session-goal
+                #:task-store-block #:task-store-requeue #:task-store-complete #:task-store-fail #:task-store-cancel #:make-todo-item #:write-todos #:project-todos #:plan-mode-state #:plan-mode-p
+                #:enter-plan-mode #:set-session-goal #:continue-session-goal #:complete-session-goal
                 #:cancel-session-goal #:goal-continuation-message #:job-status #:job-result #:job-condition #:job-output-ring
                 #:job-failed-p #:job-emit-output #:job-schedule-job-id #:job-schedule-due-at #:make-job-manager #:job-manager-register
-                #:job-manager-find #:job-manager-run-job #:job-manager-schedule #:job-manager-schedules #:job-manager-run-due-jobs #:job-tool-definitions
-                #:job-tool-handlers #:orchestration-tool-ids #:project-jobs #:project-orchestration-state #:run-orchestration-workflow #:resume-orchestration-workflow
+                #:job-manager-find #:job-manager-run-job #:job-manager-schedule #:job-manager-schedules #:job-manager-run-due-jobs
                 #:subagent-provider-ids #:managed-subagent-session-id #:managed-subagent-parent-name #:managed-subagent-depth #:managed-subagent-forked-from #:managed-subagent-status
                 #:managed-subagent-result #:managed-subagent-session-handle #:managed-subagent-interrupted-p #:make-subagent-manager #:subagent-manager-providers #:subagent-manager-backend
                 #:subagent-manager-active-count #:subagent-manager-names #:subagent-manager-session-ids #:subagent-manager-find #:subagent-manager-spawn #:subagent-manager-fork
@@ -456,6 +454,9 @@
                 #:blackboard-access-denied #:invalid-agent-result #:aggregation-conflict #:invalid-coordination #:agent-selection-denied #:agent-selection-denied-reason
                 #:agent-selection-denied-agent-id #:agent-selection-denied-task-id #:agent-selection-denied-decision #:agent-selection-denied-denied-agent-ids #:invalid-agent-group #:duplicate-agent-group
                 #:invalid-agent-group-transition)
+  (:import-from #:ailh-product-adapter
+                #:orchestration-tool-ids #:project-jobs #:project-orchestration-state
+                #:run-orchestration-workflow #:resume-orchestration-workflow)
   (:import-from #:ailh-persistence
                 #:invalid-persistence-config #:invalid-persistent-entity #:aggregate-version-mismatch #:event-sequence-conflict #:checkpoint-invalid #:checkpoint-incompatible
                 #:definition-snapshot-conflict #:idempotency-conflict #:outbox-error #:runtime-lease-conflict #:runtime-lease-lost #:recovery-error

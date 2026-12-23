@@ -229,13 +229,17 @@ native compatibility tests may use implementation-specific helpers directly.
 - Keep source files below 1000 lines and package definitions below 600 lines;
   split same-package companions into the owning `.asd` in dependency order.
 - Orchestration export ownership and budgets are recorded in the
-  [Orchestration Export Split Plan](orchestration-split-plan.md). R4-01 maps
-  every current external symbol to protocol, task/registry, coordination,
-  workflow, skills, subagent, or product-adapter groups and approves facade
-  budgets; `t/architecture/orchestration-export-budget-tests.lisp` enforces the
+  [Orchestration Export Split Plan](orchestration-split-plan.md). R4-01 mapped
+  exports to protocol, task/registry, coordination, workflow, skills, subagent,
+  or product-adapter groups; R4-02 moved product runtime, model-tool wiring,
+  and product projections to `src/control/product-adapter/`
+  (`ailh-product-adapter`), leaving orchestration core free of product/control
+  glue. Control, runtime, and services depend one-way on the product adapter;
+  orchestration core must never import runtime, control, services, or product
+  modules. `t/architecture/orchestration-export-budget-tests.lisp` enforces the
   mapping, duplicate-free package exports, and budget consistency. New exports
   must stay within the approved group/package facade and move with the owning
-  module during R4-02 through R4-05 instead of extending the orchestration
+  module during R4-03 through R4-05 instead of extending the orchestration
   monolith.
 - Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
   do not add project packages to `:use`. `t/architecture/compliance-tests.lisp` enforces the
@@ -370,7 +374,8 @@ demonstrate the complete path end-to-end offline.
 | Shared content identity/locator/media/digest contracts, artifacts, content stores, spill policy, attachments | `src/content/` (`ailh-content`; compatibility alias `ailh-attachments`) |
 | Sessions, backend-backed compatibility stores, session persistence bridge | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
-| Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |
+| Orchestration core, tasks/DAG, coordination, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |
+| Product adapter (orchestration runtime, model tools, projections, workflow loading) | `src/control/product-adapter/` (`ailh-product-adapter`) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
 | Built-ins, runtime, management, control, services, protocols, observability | `src/control/` (`ailh-control`) |
 | CLI and interactive interfaces | `src/cli/` (`ailh-cli`) |

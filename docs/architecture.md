@@ -35,7 +35,7 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
 | `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, workflows, subagents |
 | `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
-| `ailh-control` | `src/control/` | runtime, management, control plane, services, protocols, observability |
+| `ailh-control` | `src/control/` | runtime, management, control plane, services, protocols, observability, product adapter |
 | `ailh-cli` | `src/cli/` | CLI and interactive interfaces |
 | `ailh-product` | all of the above | complete product umbrella |
 
@@ -75,12 +75,13 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`; compatibility package `ailh-attachments` in `src/content/compat/`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
-| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface with the audited 463-export package facade (383 core + 80 retained subagent); move product glue out in R4; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
+| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface with the audited 474-export package facade (386 core + 88 retained subagent); product glue moved to `ailh-product-adapter` in R4-02; workflow/skills extract in R4-03/R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
 | L2 Capability domain | `workflow` | Currently inside `src/orchestration/` | Extract workflow/planning/durable execution to `src/workflow/` in R4 with the approved 102-export facade |
 | L2 Capability domain | `skills` | Currently inside `src/orchestration/` | Extract skill catalog/selection/loading to `src/skills/` in R4 with the approved 56-export facade |
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
 | L2 Capability domain | `observability` | `src/control/observability/` (`ailh-observability`) | Extract to `src/observability/` in R5; keep generic telemetry context in foundation |
 | L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
+| L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; imports public orchestration/tools/agent/session/platform/kernel APIs only |
 | L3 Application and control | `runtime` | `src/control/runtime/` (`ailh-runtime`) | Extract composition root to `src/runtime/` in R5 |
 | L3 Application and control | `management` | `src/control/management/` (`ailh-management`) | Extract to `src/management/` in R5 |
 | L3 Application and control | `services` | `src/control/services/` (`ailh-services`) | Extract application facade to `src/services/` in R5 |
@@ -122,7 +123,9 @@ Capability-specific target edges:
   protocols.
 - `orchestration`, `workflow`, and `skills` import agent/lifecycle, tools,
   execution, security, and persistence protocols plus each other only through
-  explicit protocols; product/runtime glue stays outside these domains.
+  explicit protocols; product/runtime glue stays outside these domains in
+  `ailh-product-adapter` (`src/control/product-adapter/`), which imports public
+  orchestration facades and never provides imports back to orchestration.
 - `observability` imports foundation telemetry plus event/persistence protocols;
   it does not import `control` or concrete exporters from domain code.
 - Future `memory` and `governance` modules import foundation, security,
@@ -693,12 +696,13 @@ and bounded text attachments:
 M23 productized existing orchestration capabilities for ordinary model and CLI
 use without adding new orchestration engines:
 
-- `src/orchestration/product-runtime.lisp` and the focused
-  `product-*-tools.lisp` modules (plus `product-tools.lisp` registration)
-  wrap the existing skill catalog, planning/goal/job, task DAG, workflow, and
-  managed subagent components in `orchestration-runtime` and per-session
-  `orchestration-session-state`, and register 28 model tools through the
-  standard tool registry/executor/permission pipeline (`skill`;
+- `src/control/product-adapter/runtime.lisp` and the focused
+  `planning-tools.lisp`, `job-task-tools.lisp`, `subagent-tools.lisp`,
+  `workflow-tools.lisp`, and `tools.lisp` modules (moved out of orchestration
+  in R4-02) wrap the existing skill catalog, planning/goal/job, task DAG,
+  workflow, and managed subagent components in `orchestration-runtime` and
+  per-session `orchestration-session-state`, and register 28 model tools through
+  the standard tool registry/executor/permission pipeline (`skill`;
   `todo_write`/`plan_enter`/`exit_plan_mode`/goals; `task_*`; `job_*`;
   `subagent_*`; `workflow_*`);
 - runtime assembly builds layered skill catalogs (user/workspace/project/
@@ -1322,10 +1326,9 @@ Load order inside `ailh-orchestration` is serial:
    context helpers.
 8. `skill-catalog.lisp` — layered discovery, provenance, catalog rendering,
    durable superseding injection, visibility invalidation, lazy `:skill` tool.
-9. `task.lisp` — `task-record`, task DAG store, CAS updates, projections,
-   task model tools.
-10. `planning.lisp` — todo events/tools, soft plan mode/exit-plan tool,
-    same-session goals, background job host/schedules/tools.
+9. `task.lisp` — `task-record`, task DAG store, CAS updates, projections.
+10. `planning.lisp` — todo events, soft plan mode, same-session goals,
+    background job host/schedules.
 11. `scheduler.lisp` — FIFO/priority ready-task waves, bounded concurrency,
     and task-graph execution.
 12. `handoff.lisp` — delegation contexts, handoff state machine, routing, and
@@ -1353,18 +1356,26 @@ Load order inside `ailh-orchestration` is serial:
 23. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
     async `managed-subagent` handles, manager limits, durable sessions,
     messaging/interrupt/wait/cancel.
-24. `projection.lisp` — durable orchestration/task/job/workflow/handoff/
-    supervisor projections.
-25. `product-runtime.lisp` — orchestration runtime/session state, workflow
-    descriptor loading, skill catalog helpers, jobs/templates, runtime reports.
-26. `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
-    `product-workflow-tools.lisp`, `product-job-task-tools.lisp` — focused M23
-    model tool definitions/handlers.
-27. `product-tools.lisp` — combined tool definitions, registration, and
-    exported action helpers (subagent cancel/interrupt/wait/message, skill text,
-    workflow registration).
 
-Load order inside `ailh-control` is serial:
+The M23 product runtime, durable orchestration projections, and model-tool
+wiring moved out of orchestration in R4-02; product/runtime glue now lives in
+`src/control/product-adapter/` (`ailh-product-adapter`).
+
+Load order inside `ailh-control` starts with the `product-adapter` module:
+
+1. `package.lisp` — exports the approved 35-symbol product adapter facade.
+2. `support.lisp` — shared target/task/projection helpers and local condition
+   for product orchestration targets.
+3. `runtime.lisp` — orchestration runtime/session state, workflow descriptor
+   loading, skill catalog helpers, jobs/templates, runtime reports.
+4. `planning-tools.lisp`, `job-task-tools.lisp`, `subagent-tools.lisp`,
+   `workflow-tools.lisp` — focused M23 model tool definitions/handlers.
+5. `tools.lisp` — combined tool definitions, registration, and action helpers
+   (subagent cancel/interrupt/wait/message, skill text, workflow registration).
+6. `projection.lisp` — durable orchestration/task/job/workflow/handoff/
+   supervisor projections.
+
+The remaining `ailh-control` modules load serially:
 
 1. `package.lisp` — exports the public control, protocol, host, and transport API.
 2. `conditions.lisp` — control-plane and protocol/approval/host condition hierarchy.
@@ -1603,6 +1614,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-persistence` | Persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery manager, and domain adapter protocol |
 | `ailh-session` | Session snapshots, context-resolved stores, registered projections, replay/inspection, and session persistence bridge; public session error boundary over descriptor-backed event serialization/upcasting (attachments live in `ailh-content`) |
 | `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
+| `ailh-product-adapter` | Application-layer orchestration product adapter: runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 |
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
@@ -4164,11 +4176,14 @@ R4-01 audited all 673 unique external symbols of `ailh-orchestration` and
 recorded their seven-group ownership map (protocol, task/registry,
 coordination, workflow, skills, subagent, product-adapter) plus the approved
 target facades and package budgets in the
-[Orchestration Export Split Plan](orchestration-split-plan.md). The target
-`ailh-orchestration` package facade is 463 exports (383 core + 80 retained
-subagent); workflow (102), skills (56), and the product adapter (35) move to
-their owning layers in R4-02 through R4-05. The audit also removed two
-duplicate `:export` entries without changing the external symbol set.
+[Orchestration Export Split Plan](orchestration-split-plan.md). R4-02 moved
+the product-adapter group (35 exports), six internal model-tool builders, and
+their projections/runtime files to `src/control/product-adapter/`
+(`ailh-product-adapter`) and promoted 11 reviewed read accessors, reducing
+`ailh-orchestration` to 643 current exports with a target package facade of
+474 exports (386 core + 88 retained subagent); workflow (102) and skills (56)
+are extracted in R4-03/R4-04. The audit also removed two duplicate `:export`
+entries without changing the external symbol set.
 `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping
 exhaustiveness, duplicate-free exports, facade subsets, and budget totals.
 
@@ -4212,13 +4227,12 @@ exhaustiveness, duplicate-free exports, facade subsets, and budget totals.
   feedback slots enforce policy on descriptor selection, skip feedback-exhausted
   agents, and expose `coordinator-record-agent-usage` plus feedback snapshots in
   `coordinator-report`.
-- `projection.lisp` owns durable projections (`project-jobs`,
-  `project-subagents`, `project-orchestration-state`), including workflow
-  version runs, handoffs, supervisors, agent groups, blackboards, and
-  coordination runs; M23 tools are split into focused
-  `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
-  `product-workflow-tools.lisp`, `product-job-task-tools.lisp`, and a small
-  combined `product-tools.lisp`.
+- `src/control/product-adapter/projection.lisp` owns durable projections
+  (`project-jobs`, `project-subagents`, `project-orchestration-state`),
+  including workflow version runs, handoffs, supervisors, agent groups,
+  blackboards, and coordination runs; M23 tools are split into focused
+  `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`,
+  `job-task-tools.lisp`, and a small combined `tools.lisp`.
 - `result-aggregation.lisp` defines immutable `agent-result` objects with
   output-schema, task/source/artifact, duplicate, staleness, and completeness
   validation; `aggregate-results` supports concatenate, structured merge,

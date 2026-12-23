@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
-| Production packages | 35 |
-| Package dependency edges | 179 |
+| Production packages | 36 |
+| Package dependency edges | 188 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5605 |
-| Production Lisp source files | 341 |
-| Production Lisp source | 103329 |
+| Total exported symbols | 5610 |
+| Production Lisp source files | 343 |
+| Production Lisp source | 103513 |
 
 ## 3. Per-package export counts
 
@@ -55,7 +55,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 
 | Package | Exports |
 | --- | --- |
-| `ailh-orchestration` | 673 |
+| `ailh-orchestration` | 643 |
 | `ailh-llm` | 420 |
 | `ailh-kernel` | 392 |
 | `ailh-persistence` | 385 |
@@ -87,6 +87,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-builtins` | 42 |
 | `ailh-json` | 39 |
 | `ailh-observability` | 38 |
+| `ailh-product-adapter` | 35 |
 | `ailh-ir` | 32 |
 | `ailh-agent-codec` | 25 |
 | `ailh-context-bridge` | 6 |
@@ -98,22 +99,24 @@ facade), `ailh-llm` (to keep gateway/providers behind protocols), and
 be reviewed at every extraction task; this table is the comparison baseline,
 not a requirement to preserve every current export. R4-01 removed two duplicate
 `:export` entries in `src/orchestration/package.lisp` without changing the
-external symbol set, reducing the baseline from 675/5607 to 673/5605; the
+external symbol set (675/5607 to 673/5605). R4-02 moved the product adapter
+into `ailh-product-adapter` (35 exports), moved six model-tool builders
+internal to it, and promoted 11 reviewed orchestration read accessors; the
+current baseline is 643 orchestration exports and 5610 total exports. The
 reviewed mapping and approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count at R0-05:
+Top 15 production Lisp files by line count (refreshed after R4-02):
 
 | File | Lines |
-| --- | --- |
+| --- | ---: |
 | `src/execution/execution-core/remote.lisp` | 997 |
 | `src/persistence/recovery.lisp` | 990 |
 | `src/integrations/mcp-client.lisp` | 962 |
 | `src/orchestration/coordination-strategy.lisp` | 931 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
-| `src/orchestration/task.lisp` | 925 |
 | `src/foundation/config/schema.lisp` | 915 |
 | `src/control/services/application.lisp` | 896 |
 | `src/orchestration/result-aggregation.lisp` | 887 |
@@ -123,6 +126,7 @@ Top 15 production Lisp files by line count at R0-05:
 | `src/llm/providers/deepseek.lisp` | 833 |
 | `src/security/capability.lisp` | 811 |
 | `src/cli/interactive.lisp` | 798 |
+| `src/execution/execution-core/container.lisp` | 793 |
 
 The compliance limit is 1000 lines per source file and 600 lines per
 `package.lisp`. The hotspots above are scheduled for responsibility-based
@@ -131,7 +135,7 @@ split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **35 packages, 179 edges, and 0 cycles**. R0-03
+The package dependency graph has **36 packages, 188 edges, and 0 cycles**. R0-03
 forbidden-dependency rules currently have **0 unlisted violations** and **2
 explicit temporary exceptions**:
 

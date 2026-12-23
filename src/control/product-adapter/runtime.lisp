@@ -1,4 +1,4 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-product-adapter)
 
 ;;; M23 orchestration productization: runtime catalog, tools, jobs, subagents, workflows
 
@@ -58,49 +58,6 @@
   (check-type context context)
   (let ((value (context-get context +orchestration-runtime-context-key+ nil)))
     (and (typep value 'orchestration-runtime) value)))
-
-;;; IDs and projection helpers
-
-(defun %product-symbol-name (value)
-  (cond
-    ((stringp value) value)
-    ((symbolp value) (symbol-name value))
-    (t (princ-to-string value))))
-
-(defun %product-name-string (value)
-  (string-upcase (%product-symbol-name value)))
-
-(defun %product-keyword-id (value)
-  (cond
-    ((null value) nil)
-    ((keywordp value) value)
-    ((symbolp value) (intern (string-upcase (symbol-name value)) :keyword))
-    ((stringp value)
-     (let ((trimmed (string-trim '(#\Space #\Tab #\Return #\Newline)
-                                 (string-left-trim ":" value))))
-       (unless (plusp (length trimmed))
-         (error 'invalid-orchestration-target :reason "Identifier string is empty."))
-       (intern (string-upcase trimmed) :keyword)))
-    (t (error 'invalid-orchestration-target
-              :reason (format nil "Identifier must be a string or symbol, got ~S."
-                              value)))))
-
-(defun %product-parse-status (value)
-  (cond
-    ((keywordp value) value)
-    ((stringp value)
-     (intern (string-upcase (substitute #\- #\_ (string-trim '(#\Space #\Tab) value)))
-             :keyword))
-    ((symbolp value) (intern (string-upcase (symbol-name value)) :keyword))
-    (t nil)))
-
-(defun %product-render-condition (condition)
-  (and condition (format nil "~A" condition)))
-
-(defun %product-entry-path (directory id suffix)
-  (merge-pathnames
-   (format nil "~A/~A" id suffix)
-   (uiop:ensure-directory-pathname directory)))
 
 ;;; Workflow descriptor files
 
@@ -398,25 +355,3 @@ Returns REGISTRY."
   (let ((manager (orchestration-runtime-subagent-manager orchestration-runtime)))
     (when manager
       (mapcar #'%orchestration-subagent-data (subagent-manager-list manager)))))
-
-;;; Execution-context target helpers
-
-(defun %execution-agent (execution-context)
-  (and execution-context (tool-execution-context-agent execution-context)))
-
-(defun %execution-target (execution-context)
-  (let* ((agent (%execution-agent execution-context))
-         (log (and agent (agent-event-log agent))))
-    (unless log
-      (error 'invalid-orchestration-target
-             :reason "Orchestration tool requires an agent session event log."))
-    log))
-
-(defun %execution-agent-provider (execution-context)
-  (let ((agent (%execution-agent execution-context)))
-    (and agent (agent-provider-id agent))))
-
-(defun %execution-agent-model (execution-context)
-  (let ((agent (%execution-agent execution-context)))
-    (and agent (agent-model agent))))
-

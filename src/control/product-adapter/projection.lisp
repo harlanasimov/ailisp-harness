@@ -1,4 +1,4 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-product-adapter)
 
 ;;; Durable orchestration projections
 

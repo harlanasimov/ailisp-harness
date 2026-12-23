@@ -34,13 +34,13 @@ production tree at R3-06 and records:
 - **Ownership split:** all 673 unique exports are classified into seven
   disjoint groups: protocol (133), task/registry (123), coordination (135),
   workflow (105), skills (62), subagent (80), and product-adapter (35).
-- **Target facade:** 656 exports are approved across the target modules (383
-  for orchestration core protocol/task/coordination, 80 for the retained
-  subagent module, 102 for workflow, 56 for skills, and 35 for the product
-  adapter). The `ailh-orchestration` package budget after R4-02 through R4-05
-  is **463 exports** (383 core + 80 retained subagent), down from 673 unique
-  exports (a 31% reduction; the core-only facade is 43% smaller when subagent
-  is extracted later).
+- **Target facade:** initially 656 exports were approved for R4-01 (383
+  orchestration core, 80 retained subagent, 102 workflow, 56 skills, 35
+  product adapter); R4-02 amends these to **667 exports** (386 core, 88
+  subagent, 102 workflow, 56 skills, 35 product adapter) after promoting 11
+  read accessors required by the external product adapter; see section 1.1.
+  The `ailh-orchestration` target package budget after R4-05 is **474 exports**
+  (386 core + 88 retained subagent).
 
 The audit is intentionally about ownership and facade size, not about hiding
 useful record accessors. The approved facade includes public value types,
@@ -50,18 +50,39 @@ classes/readers. The exclusions below are implementation helpers, model-tool
 wiring that moves with the product adapter, or zero-external-use diagnostics
 that remain module-internal.
 
+## 1.1 R4-02 extraction status
+
+R4-02 moved the product integration files out of orchestration into a dedicated
+application-layer package and module:
+
+- `src/control/product-adapter/` (`ailh-product-adapter`) contains the moved
+  product runtime, projection, planning/job-task tool wrappers, subagent tool
+  wrappers, workflow tool wrappers, combined registration, and shared support
+  helpers. No `product-*` files or `projection.lisp` remain under
+  `src/orchestration/`.
+- `ailh-product-adapter` exports the approved 35-symbol product-adapter facade.
+- Core orchestration no longer imports or references control/runtime/product
+  glue; control/runtime/services/host layers depend one-way on the product
+  adapter and public orchestration facades.
+- The six task/planning/job model-tool builders move with the product adapter
+  and are internal there; orchestration additionally exposes the 11 reviewed
+  accessors listed in section 3 so the product adapter can inspect task, job,
+  and managed-subagent records without internal package access.
+- Current `ailh-orchestration` exports are 643 (mapping 684 minus the moved
+  35-symbol product group and six internal product tool builders).
+
 ## 2. Group ownership and export budgets
 
 | Group | Current unique exports | Approved facade budget | Current source ownership | Target owner |
 | --- | ---: | ---: | --- | --- |
 | `protocol` | 133 | 132 | `budget.lisp`, `message.lisp`, `handoff.lisp`, `result-aggregation.lisp`, `blackboard.lisp`, `persistence-codecs.lisp`, protocol/shared conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/protocol/` after R4-05) |
-| `task/registry` | 123 | 117 | `task.lisp`, `planning.lisp`, `agent-registry.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/task/`, `registry/`, `planning/`) |
+| `task/registry` | 126 | 120 | `task.lisp`, `planning.lisp`, `agent-registry.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/task/`, `registry/`, `planning/`) |
 | `coordination` | 135 | 134 | `coordinator.lisp`, `scheduler.lisp`, `supervisor.lisp`, `group.lisp`, `coordination-strategy.lisp`, `coordination-strategies.lisp`, `coordination-run.lisp`, `selection.lisp`, coordination/group/selection conditions | `ailh-orchestration` core (`src/orchestration/coordination/`, `group/`, `supervisor/`) |
 | `workflow` | 105 | 102 | `workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-run.lisp`, workflow conditions | new `ailh-workflow` (`src/workflow/`) in R4-03 |
 | `skills` | 62 | 56 | `skill.lisp`, `skill-catalog.lisp`, skill conditions | new `ailh-skills` (`src/skills/`) in R4-04 |
-| `subagent` | 80 | 80 | `subagent.lisp`, `subagent-runtime.lisp`, subagent conditions | `ailh-orchestration` subagent module (`src/orchestration/subagent/`) retained under orchestration package budget until a future extraction |
-| `product-adapter` | 35 | 35 | `product-runtime.lisp`, `product-tools.lisp`, `product-workflow-tools.lisp`, `projection.lisp`, private `product-*-tools.lisp` | product adapter in application/control layer (`src/control/services/` or a dedicated product-adapter module) in R4-02 |
-| **Total** | **673** | **656** | | |
+| `subagent` | 88 | 88 | `subagent.lisp`, `subagent-runtime.lisp`, subagent conditions | `ailh-orchestration` subagent module (`src/orchestration/subagent/`) retained under orchestration package budget until a future extraction |
+| `product-adapter` | 35 | 35 | Moved to `src/control/product-adapter/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) | application-layer `ailh-product-adapter` package in `ailh-control.asd` (R4-02 complete) |
+| **Total** | **684** | **667** | | |
 
 Approved package/module budgets and the R4-02..R4-05 target state:
 
@@ -69,26 +90,33 @@ Approved package/module budgets and the R4-02..R4-05 target state:
 
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
-| `ailh-orchestration` | 673 | 463 |
+| `ailh-orchestration` | 643 | 474 |
+| `ailh-product-adapter` | 35 | 35 |
 | `ailh-workflow` | 0 | 102 |
 | `ailh-skills` | 0 | 56 |
-| `product-adapter` | 0 | 35 |
 
 <!-- r401-package-budgets:end -->
 
 The `ailh-orchestration` target budget is the sum of the approved protocol
-(132), task/registry (117), coordination (134), and retained subagent (80)
-facades. The core-only orchestration facade without subagent is 383 exports;
-a future subagent extraction can move the 80-symbol facade without changing
-the core budget.
+(132), task/registry (120), coordination (134), and retained subagent (88)
+facades. The core-only orchestration facade without subagent is 386 exports;
+a future subagent extraction can move the 88-symbol facade without changing
+the core budget. The `ailh-product-adapter` package owns the 35-symbol product
+adapter facade after R4-02; six model-tool builders are internal to it.
 
-## 3. Current export mapping (all 673 unique symbols)
+## 3. Export ownership mapping (all 684 symbols after R4-02 additions)
 
-This mapping is exhaustive and disjoint. Each section lists the current
-unique external symbols assigned to that group; the group counts match the
-audited package export set after duplicate-entry cleanup. Symbols that are
-removed from a target facade remain owned by the group and are documented in
-section 4.
+This mapping is exhaustive and disjoint. It records the original R4-01 audit
+of 673 orchestration symbols plus the 11 accessors promoted for the R4-02
+product adapter (task/registry: `task-title`, `job-kind`,
+`job-manager-jobs`; subagent: `managed-subagent-name`,
+`managed-subagent-provider-id`, `managed-subagent-task`,
+`managed-subagent-forked-p`, `managed-subagent-scope`,
+`managed-subagent-agent`, `subagent-manager-max-active-subagents`,
+`subagent-manager-max-depth`). The current `ailh-orchestration` external set
+is this mapping minus the moved product-adapter group and the six internal
+product tool builders documented in section 4; those 643 symbols are checked
+by the architecture export-budget test.
 
 <!-- r401-mapping:start -->
 
@@ -143,7 +171,7 @@ validate-agent-result validate-agent-results
 
 ### task/registry
 
-Current unique exports: 123
+Current unique exports: 126
 
 ```text
 agent-descriptor agent-descriptor-capabilities agent-descriptor-content-hash
@@ -156,10 +184,10 @@ discover-agent-descriptors duplicate-agent-descriptor duplicate-job
 duplicate-task enter-plan-mode exit-plan-mode find-agent-descriptor
 goal-continuation-message invalid-agent-descriptor invalid-job
 invalid-planning-state invalid-task invalid-task-transition job-condition
-job-emit-output job-failed-p job-id job-manager job-manager-find
-job-manager-register job-manager-run-due-jobs job-manager-run-job
-job-manager-schedule job-manager-schedules job-output-ring job-result
-job-schedule job-schedule-due-at job-schedule-job-id job-status
+job-emit-output job-failed-p job-id job-kind job-manager job-manager-find
+job-manager-jobs job-manager-register job-manager-run-due-jobs
+job-manager-run-job job-manager-schedule job-manager-schedules job-output-ring
+job-result job-schedule job-schedule-due-at job-schedule-job-id job-status
 job-tool-definitions job-tool-handlers list-agent-descriptors
 make-agent-descriptor make-agent-descriptor-registry make-job-manager
 make-task-result make-task-store make-task-tool-executor make-todo-item
@@ -176,9 +204,9 @@ task-store-assign task-store-block task-store-cancel task-store-complete
 task-store-create task-store-fail task-store-find task-store-pause
 task-store-query task-store-queue task-store-requeue task-store-resume
 task-store-start task-store-tasks task-store-transition task-store-update
-task-store-wait task-terminal-status-p task-tool-definitions task-write-scopes
-unknown-agent-descriptor unknown-job unknown-task unregister-agent-descriptor
-valid-task-transition-p write-todos
+task-store-wait task-terminal-status-p task-title task-tool-definitions
+task-write-scopes unknown-agent-descriptor unknown-job unknown-task
+unregister-agent-descriptor valid-task-transition-p write-todos
 ```
 
 ### coordination
@@ -318,26 +346,29 @@ skill-registry-skills unknown-skill unknown-skill-id
 
 ### subagent
 
-Current unique exports: 80
+Current unique exports: 88
 
 ```text
 duplicate-managed-subagent invalid-subagent invalid-subagent-execution
 local-subagent-provider make-isolated-subagent-context make-subagent
-make-subagent-manager managed-subagent managed-subagent-depth
-managed-subagent-forked-from managed-subagent-interrupted-p
-managed-subagent-parent-name managed-subagent-result
-managed-subagent-session-handle managed-subagent-session-id
-managed-subagent-status run-subagent run-subagent-tasks subagent
-subagent-budget-exceeded subagent-budget-exceeded-kind
-subagent-budget-exceeded-limit subagent-budget-exceeded-tool-id
-subagent-budget-exceeded-used subagent-cancel subagent-capacity-exceeded
-subagent-depth-exceeded subagent-error subagent-id subagent-interrupt
-subagent-lineage subagent-manager subagent-manager-active-count
-subagent-manager-backend subagent-manager-find subagent-manager-fork
-subagent-manager-list subagent-manager-names subagent-manager-providers
-subagent-manager-session-ids subagent-manager-spawn subagent-max-tokens
-subagent-max-tool-calls subagent-max-turns subagent-model subagent-provider
-subagent-provider-id subagent-provider-ids subagent-provider-open-session
+make-subagent-manager managed-subagent managed-subagent-agent
+managed-subagent-depth managed-subagent-forked-from managed-subagent-forked-p
+managed-subagent-interrupted-p managed-subagent-name
+managed-subagent-parent-name managed-subagent-provider-id
+managed-subagent-result managed-subagent-scope managed-subagent-session-handle
+managed-subagent-session-id managed-subagent-status managed-subagent-task
+run-subagent run-subagent-tasks subagent subagent-budget-exceeded
+subagent-budget-exceeded-kind subagent-budget-exceeded-limit
+subagent-budget-exceeded-tool-id subagent-budget-exceeded-used subagent-cancel
+subagent-capacity-exceeded subagent-depth-exceeded subagent-error subagent-id
+subagent-interrupt subagent-lineage subagent-manager
+subagent-manager-active-count subagent-manager-backend subagent-manager-find
+subagent-manager-fork subagent-manager-list
+subagent-manager-max-active-subagents subagent-manager-max-depth
+subagent-manager-names subagent-manager-providers subagent-manager-session-ids
+subagent-manager-spawn subagent-max-tokens subagent-max-tool-calls
+subagent-max-turns subagent-model subagent-provider subagent-provider-id
+subagent-provider-ids subagent-provider-open-session
 subagent-provider-registry subagent-provider-run subagent-retry-policy
 subagent-run-result subagent-run-result-agent
 subagent-run-result-agent-run-result subagent-run-result-budget-exceeded-p
@@ -387,8 +418,10 @@ classes/readers; exclude implementation transition helpers, model tool
 wiring owned by the product adapter, and internal diagnostic/payload helpers.
 
 The following exact export lists are the approved facades for R4-02 through
-R4-05. The architecture export-budget check parses these lists and budgets,
-verifies they are subsets of the current mapping, and fails on drift.
+R4-05. The R4-02 implementation promoted 11 existing/subagent/task/job
+accessors to keep the product adapter on public contracts. The architecture
+export-budget check parses these lists and budgets, verifies they are subsets
+of the mapping, and fails on drift.
 
 Excluded from the target facade (17 symbols, all retained as internal or
 moved with their target owner):
@@ -466,7 +499,7 @@ validate-agent-result validate-agent-results
 
 ### task/registry
 
-Target facade budget: 117
+Target facade budget: 120
 
 ```text
 agent-descriptor agent-descriptor-capabilities agent-descriptor-content-hash
@@ -479,10 +512,10 @@ discover-agent-descriptors duplicate-agent-descriptor duplicate-job
 duplicate-task enter-plan-mode exit-plan-mode find-agent-descriptor
 goal-continuation-message invalid-agent-descriptor invalid-job
 invalid-planning-state invalid-task invalid-task-transition job-condition
-job-emit-output job-failed-p job-id job-manager job-manager-find
-job-manager-register job-manager-run-due-jobs job-manager-run-job
-job-manager-schedule job-manager-schedules job-output-ring job-result
-job-schedule job-schedule-due-at job-schedule-job-id job-status
+job-emit-output job-failed-p job-id job-kind job-manager job-manager-find
+job-manager-jobs job-manager-register job-manager-run-due-jobs
+job-manager-run-job job-manager-schedule job-manager-schedules job-output-ring
+job-result job-schedule job-schedule-due-at job-schedule-job-id job-status
 list-agent-descriptors make-agent-descriptor make-agent-descriptor-registry
 make-job-manager make-task-result make-task-store make-todo-item plan-mode-p
 plan-mode-state project-tasks project-todos register-agent-descriptor
@@ -497,9 +530,9 @@ task-status task-store task-store-assign task-store-block task-store-cancel
 task-store-complete task-store-create task-store-fail task-store-find
 task-store-pause task-store-query task-store-queue task-store-requeue
 task-store-resume task-store-start task-store-tasks task-store-transition
-task-store-update task-store-wait task-terminal-status-p task-write-scopes
-unknown-agent-descriptor unknown-job unknown-task unregister-agent-descriptor
-valid-task-transition-p write-todos
+task-store-update task-store-wait task-terminal-status-p task-title
+task-write-scopes unknown-agent-descriptor unknown-job unknown-task
+unregister-agent-descriptor valid-task-transition-p write-todos
 ```
 
 ### coordination
@@ -633,26 +666,29 @@ skill-registry-scope skill-registry-skills unknown-skill unknown-skill-id
 
 ### subagent
 
-Target facade budget: 80
+Target facade budget: 88
 
 ```text
 duplicate-managed-subagent invalid-subagent invalid-subagent-execution
 local-subagent-provider make-isolated-subagent-context make-subagent
-make-subagent-manager managed-subagent managed-subagent-depth
-managed-subagent-forked-from managed-subagent-interrupted-p
-managed-subagent-parent-name managed-subagent-result
-managed-subagent-session-handle managed-subagent-session-id
-managed-subagent-status run-subagent run-subagent-tasks subagent
-subagent-budget-exceeded subagent-budget-exceeded-kind
-subagent-budget-exceeded-limit subagent-budget-exceeded-tool-id
-subagent-budget-exceeded-used subagent-cancel subagent-capacity-exceeded
-subagent-depth-exceeded subagent-error subagent-id subagent-interrupt
-subagent-lineage subagent-manager subagent-manager-active-count
-subagent-manager-backend subagent-manager-find subagent-manager-fork
-subagent-manager-list subagent-manager-names subagent-manager-providers
-subagent-manager-session-ids subagent-manager-spawn subagent-max-tokens
-subagent-max-tool-calls subagent-max-turns subagent-model subagent-provider
-subagent-provider-id subagent-provider-ids subagent-provider-open-session
+make-subagent-manager managed-subagent managed-subagent-agent
+managed-subagent-depth managed-subagent-forked-from managed-subagent-forked-p
+managed-subagent-interrupted-p managed-subagent-name
+managed-subagent-parent-name managed-subagent-provider-id
+managed-subagent-result managed-subagent-scope managed-subagent-session-handle
+managed-subagent-session-id managed-subagent-status managed-subagent-task
+run-subagent run-subagent-tasks subagent subagent-budget-exceeded
+subagent-budget-exceeded-kind subagent-budget-exceeded-limit
+subagent-budget-exceeded-tool-id subagent-budget-exceeded-used subagent-cancel
+subagent-capacity-exceeded subagent-depth-exceeded subagent-error subagent-id
+subagent-interrupt subagent-lineage subagent-manager
+subagent-manager-active-count subagent-manager-backend subagent-manager-find
+subagent-manager-fork subagent-manager-list
+subagent-manager-max-active-subagents subagent-manager-max-depth
+subagent-manager-names subagent-manager-providers subagent-manager-session-ids
+subagent-manager-spawn subagent-max-tokens subagent-max-tool-calls
+subagent-max-turns subagent-model subagent-provider subagent-provider-id
+subagent-provider-ids subagent-provider-open-session
 subagent-provider-registry subagent-provider-run subagent-retry-policy
 subagent-run-result subagent-run-result-agent
 subagent-run-result-agent-run-result subagent-run-result-budget-exceeded-p
@@ -695,18 +731,17 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
 
 ## 5. Migration plan and dependency rules
 
-### R4-02 — Move product glue to the application/control layer
+### R4-02 — Move product glue to the application/control layer (Done)
 
-- Move `product-runtime.lisp`, `product-tools.lisp`,
-  `product-workflow-tools.lisp`, `product-planning-tools.lisp`,
-  `product-job-task-tools.lisp`, `product-subagent-tools.lisp`, and product
-  projections out of `src/orchestration/` into a product adapter under
-  `src/control/services/` (or a dedicated product-adapter module).
-- The product adapter imports orchestration/workflow/skills public facades;
-  orchestration core must not import runtime, control, or product modules.
-- Task/planning/job tool definition and handler builders move with the
-  product adapter and become internal to it, keeping the orchestration core
-  facade at the target budget after the full split.
+- Moved the product runtime, projection, planning/subagent/workflow/job-task
+  tool wrappers, combined registration, and support helpers to
+  `src/control/product-adapter/` (`ailh-product-adapter`).
+- The product adapter imports orchestration public facades and the tools/agent/
+  session/platform/kernel protocols; orchestration core does not import
+  runtime, control, or product modules.
+- Task/planning/job tool definition and handler builders moved with the product
+  adapter and are internal there; the orchestration package remains at its
+  approved architectural boundary with 11 promoted read accessors.
 
 ### R4-03 — Extract workflow
 
@@ -736,7 +771,7 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
   (`task.lisp`, `coordination-strategy.lisp`, `result-aggregation.lisp`,
   `group.lisp`, `blackboard.lisp`, and peers) without changing durable
   projection/event formats.
-- Package exports are reduced to the approved 463-symbol orchestration facade;
+- Package exports are reduced to the approved 474-symbol orchestration facade;
   the architecture test fails if any package export budget is exceeded or if a
   non-facade symbol is re-exported.
 - Update tests that referenced excluded internals to use public facades or
@@ -754,10 +789,13 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
 R4-01 adds `t/architecture/orchestration-export-budget-tests.lisp`, which
 checks that:
 
-- the audited mapping is exhaustive, disjoint, and matches the current
-  `ailh-orchestration` external symbol set;
+- the ownership mapping is exhaustive and disjoint, and the expected current
+  `ailh-orchestration` external set equals the mapping minus the moved product
+  adapter group and six internal product tool builders;
 - `src/orchestration/package.lisp` has no duplicate `:export` entries and the
-  current package export count stays within the audited 673-symbol ceiling;
+  current package export count stays within the audited 643-symbol ceiling;
+- `ailh-product-adapter` exports exactly its approved 35-symbol facade and has
+  no application-package dependency cycle;
 - every approved facade symbol is a member of its group mapping, every group
   budget matches its facade list, and every target package budget matches the
   corresponding facade totals;

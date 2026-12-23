@@ -155,11 +155,12 @@
                 #:project-todos
                 #:write-todos
                 #:make-todo-item
-                #:orchestration-session-state-for
-                #:orchestration-session-job-manager
                 #:job-manager-find
                 #:job-manager-run-job
                 #:job-status)
+  (:import-from #:ailh-product-adapter
+                #:orchestration-session-state-for
+                #:orchestration-session-job-manager)
   (:import-from #:ailh-persistence
                 #:make-recovery-manager
                 #:initialize-recovery-manager

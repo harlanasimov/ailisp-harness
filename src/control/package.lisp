@@ -82,6 +82,10 @@
                 #:tool-executor-set-question-hook
                 #:tool-question-error)
   (:import-from #:ailh-orchestration
+                #:subagent-manager-find
+                #:managed-subagent-status
+                #:unknown-managed-subagent)
+  (:import-from #:ailh-product-adapter
                 #:context-orchestration-runtime
                 #:orchestration-runtime-report
                 #:orchestration-runtime-skill-catalog
@@ -95,10 +99,7 @@
                 #:project-orchestration-state
                 #:run-orchestration-workflow
                 #:resume-orchestration-workflow
-                #:orchestration-workflow-result-summary
-                #:subagent-manager-find
-                #:managed-subagent-status
-                #:unknown-managed-subagent)
+                #:orchestration-workflow-result-summary)
   (:import-from #:ailh-llm
                 #:message
                 #:make-system-message

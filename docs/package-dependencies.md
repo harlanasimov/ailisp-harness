@@ -41,11 +41,15 @@ browser/computer-use, worktree, run-code adapters, and their configuration to
 `src/execution/adapters/` in the separate `ailh-execution-adapters` system
 (tools depends only on the execution core protocol) without changing package
 edges; R3-04 extracted first-party builtins into standalone `ailh-builtins`
-under `src/builtins/` without changing package edges; the current production
-graph has 35 packages, 179 edges, and no cycles.
+under `src/builtins/` without changing package edges; R4-02 moved the
+orchestration product integration layer into a dedicated
+`ailh-product-adapter` package under `src/control/product-adapter/` (the
+control, runtime, and services packages now depend one-way on the product
+adapter while orchestration has no product/control dependency); the current
+production graph has 36 packages, 188 edges, and no cycles.
 
 ```text
-Package dependency graph: 35 packages, 179 edges
+Package dependency graph: 36 packages, 188 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -57,7 +61,7 @@ Package dependency graph: 35 packages, 179 edges
   ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm
   ailh-context-bridge -> ailh-agent, ailh-agent-protocol, ailh-content, ailh-context, ailh-llm
-  ailh-control -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-session, ailh-tools
+  ailh-control -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-session, ailh-tools
   ailh-definition-registry -> ailh-kernel, ailh-platform
   ailh-event-registry -> ailh-kernel
   ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
@@ -73,10 +77,11 @@ Package dependency graph: 35 packages, 179 edges
   ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
+  ailh-product-adapter -> ailh-agent, ailh-kernel, ailh-orchestration, ailh-platform, ailh-session, ailh-tools
   ailh-protocols -> ailh-control, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
-  ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-security, ailh-session, ailh-tools
+  ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-security, ailh-session, ailh-tools
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
-  ailh-services -> ailh-config, ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-runtime, ailh-session
+  ailh-services -> ailh-config, ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-product-adapter, ailh-runtime, ailh-session
   ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
   ailh-tools -> ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry

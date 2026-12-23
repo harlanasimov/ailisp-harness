@@ -79,8 +79,8 @@
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-persistence" "ailh-security"
                  "ailh-session" "ailh-tools")
-    (:application "ailh-control" "ailh-management" "ailh-protocols"
-                  "ailh-runtime" "ailh-services")
+    (:application "ailh-control" "ailh-management" "ailh-product-adapter"
+                  "ailh-protocols" "ailh-runtime" "ailh-services")
     (:ui "ailh-cli")
     (:product "ailh-product")))
 

@@ -1,4 +1,4 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-product-adapter)
 
 (defun %workflow-by-id-or-error (orchestration-runtime workflow-id)
   (let* ((id (%product-keyword-id workflow-id))

@@ -1,4 +1,4 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-product-adapter)
 
 ;;; Combined registration
 
@@ -25,8 +25,26 @@
   "Return true when TOOL-ID is an orchestration product tool id."
   (member tool-id (orchestration-tool-ids) :test #'eq))
 
+(defun %product-skill-handler (catalog)
+  (check-type catalog skill-catalog)
+  (lambda (arguments execution-context)
+    (declare (ignore execution-context))
+    (let ((raw (getf arguments :id)))
+      (unless (stringp raw)
+        (error 'invalid-skill-selection
+               :reason (format nil "Skill loader id must be a string, got ~S." raw)))
+      (let ((skill (find raw (skill-catalog-skills catalog)
+                         :key (lambda (candidate)
+                                (symbol-name (skill-id candidate)))
+                         :test #'string-equal)))
+        (unless skill
+          (error 'unknown-skill :skill-id raw))
+        (format nil "Skill: ~A~%~A"
+                (skill-name skill)
+                (skill-instructions skill))))))
+
 (defun %product-handlers (orchestration-runtime)
-  (append (list :skill (skill-loader-handler
+  (append (list :skill (%product-skill-handler
                         (orchestration-runtime-skill-catalog orchestration-runtime)))
           (%product-planning-handlers orchestration-runtime)
           (%product-task-handlers orchestration-runtime)

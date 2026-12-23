@@ -47,28 +47,6 @@
     (dolist (event (%extension-events target :kind :todo-write) latest)
       (setf latest (copy-tree (getf (%copy-extension-data event) :items))))))
 
-(defun todo-tool-definition ()
-  "Return the model-facing :TODO_WRITE tool definition."
-  (make-tool-definition
-   :id :todo_write
-   :description "Write session todos."
-   :parameters
-   (list (make-tool-parameter
-          :name :items
-          :type 'list
-          :required-p t))
-   :side-effect-p nil))
-
-(defun todo-tool-handler (target)
-  "Return the :TODO_WRITE tool handler writing durable events to TARGET."
-  (lambda (arguments execution-context)
-    (declare (ignore execution-context))
-    (let* ((items (getf arguments :items))
-           (event (write-todos target items))
-           (stored (project-todos target)))
-      (declare (ignore event))
-      (format nil "Wrote ~D todo item~:P." (length stored)))))
-
 ;;; Soft plan mode and exit-plan tool
 
 (defun plan-mode-state (target)
@@ -99,31 +77,6 @@
                      (list :enabled-p nil :summary summary)
                      :source "planning"
                      :flush t))
-
-(defun exit-plan-tool-definition ()
-  "Return the model-facing :EXIT_PLAN tool definition."
-  (make-tool-definition
-   :id :exit_plan
-   :description "Exit soft plan mode with an optional summary."
-   :parameters
-   (list (make-tool-parameter :name :summary :type 'string :default ""))
-   :side-effect-p nil))
-
-(defun exit-plan-tool-handler (target)
-  "Return the :EXIT_PLAN handler updating durable state in TARGET."
-  (lambda (arguments execution-context)
-    (declare (ignore execution-context))
-    (exit-plan-mode target :summary (or (getf arguments :summary) ""))
-    "Plan mode exited."))
-
-(defun planning-tool-definitions ()
-  "Return todo and exit-plan model tool definitions."
-  (list (todo-tool-definition) (exit-plan-tool-definition)))
-
-(defun planning-tool-handlers (target)
-  "Return a tool-handler plist for todo and exit-plan tools over TARGET."
-  (list :todo_write (todo-tool-handler target)
-        :exit_plan (exit-plan-tool-handler target)))
 
 ;;; Same-session goals and continuation
 
@@ -413,65 +366,3 @@ job after each run and leave it :REGISTERED for the next occurrence."
                                                      :interval
                                                      (job-schedule-interval schedule))))))))))))
     (nreverse ran)))
-
-;;; Background job model tools
-
-(defun job-tool-definitions ()
-  "Return model tool definitions for listing, inspecting, and running jobs."
-  (list
-   (make-tool-definition
-    :id :job_list
-    :description "List jobs."
-    :parameters nil
-    :side-effect-p nil)
-   (make-tool-definition
-    :id :job_status
-    :description "Job status."
-    :parameters (list (make-tool-parameter :name :id :type 'string :required-p t))
-    :side-effect-p nil)
-   (make-tool-definition
-    :id :job_run
-    :description "Run job."
-    :parameters (list (make-tool-parameter :name :id :type 'string :required-p t))
-    :side-effect-p t)))
-
-(defun %render-job-summary (job)
-  (format nil "~A [~A] kind=~A outputs=~D~@[ error=~A~]"
-          (job-id job)
-          (job-status job)
-          (job-kind job)
-          (length (job-output-ring job))
-          (and (job-condition job)
-               (format nil "~A" (job-condition job)))))
-
-(defun job-tool-handlers (manager)
-  "Return a tool-handler plist for job list/status/run tools."
-  (check-type manager job-manager)
-  (list
-   :job_list
-   (lambda (arguments execution-context)
-     (declare (ignore arguments execution-context))
-     (let ((jobs (job-manager-jobs manager)))
-       (if (null jobs)
-           "(no jobs)"
-           (with-output-to-string (stream)
-             (dolist (job jobs)
-               (write-string (%render-job-summary job) stream)
-               (terpri stream))))))
-   :job_status
-   (lambda (arguments execution-context)
-     (declare (ignore execution-context))
-     (let ((job (or (job-manager-find manager (getf arguments :id))
-                    (error 'unknown-job :job-id (getf arguments :id)))))
-       (with-output-to-string (stream)
-         (format stream "status=~S~%output=~S~%result=~S~%"
-                 (job-status job)
-                 (job-output-ring job)
-                 (job-result job))
-         (when (job-condition job)
-           (format stream "error=~A~%" (job-condition job))))))
-   :job_run
-   (lambda (arguments execution-context)
-     (declare (ignore execution-context))
-     (%render-job-summary
-      (job-manager-run-job manager (getf arguments :id))))))

@@ -169,7 +169,6 @@
                 #:inject-skill-catalog
                 #:workflow-registry
                 #:make-workflow-registry
-                #:load-workflow-registry
                 #:workflow-registry-ids
                 #:workflow-registry-workflows
                 #:workflow-id
@@ -180,7 +179,9 @@
                 #:subagent-manager-list
                 #:subagent-manager-active-count
                 #:managed-subagent-status
-                #:subagent-cancel
+                #:subagent-cancel)
+  (:import-from #:ailh-product-adapter
+                #:load-workflow-registry
                 #:orchestration-runtime
                 #:make-orchestration-runtime
                 #:orchestration-runtime-skill-catalog

@@ -208,7 +208,7 @@
    ;; M15 task DAG and RFC-0003 task lifecycle
    #:task-result #:make-task-result #:task-result-task-id #:task-result-status
    #:task-result-content #:task-result-artifacts #:task-result-metadata #:task-result-from-plist
-   #:task-record #:task-id #:task-description #:task-status
+   #:task-record #:task-id #:task-title #:task-description #:task-status
    #:task-state #:task-input #:task-assigned-agent-id #:task-parent-task-id
    #:task-blocked-by #:task-owner #:task-result-of #:task-error
    #:task-budget #:task-deadline #:task-created-at #:task-write-scopes
@@ -218,34 +218,25 @@
    #:task-store-tasks #:task-store-query #:task-store-update #:task-store-transition
    #:task-store-queue #:task-store-assign #:task-store-start #:task-store-wait
    #:task-store-pause #:task-store-resume #:task-store-block #:task-store-requeue
-   #:task-store-complete #:task-store-fail #:task-store-cancel #:task-tool-definitions
-   #:make-task-tool-executor
+   #:task-store-complete #:task-store-fail #:task-store-cancel
    ;; M15 planning and background jobs
    #:make-todo-item #:write-todos #:project-todos #:plan-mode-state
-   #:plan-mode-p #:enter-plan-mode #:exit-plan-mode #:planning-tool-definitions
-   #:planning-tool-handlers #:session-goal #:set-session-goal #:continue-session-goal
+   #:plan-mode-p #:enter-plan-mode #:exit-plan-mode #:session-goal #:set-session-goal #:continue-session-goal
    #:complete-session-goal #:cancel-session-goal #:goal-continuation-message #:background-job
-   #:job-id #:job-status #:job-result #:job-condition
+   #:job-id #:job-kind #:job-status #:job-result #:job-condition
    #:job-output-ring #:job-failed-p #:job-emit-output #:job-schedule
    #:job-schedule-job-id #:job-schedule-due-at #:job-manager #:make-job-manager
-   #:job-manager-register #:job-manager-find #:job-manager-run-job #:job-manager-schedule
-   #:job-manager-schedules #:job-manager-run-due-jobs #:job-tool-definitions #:job-tool-handlers
-   ;; M23 productization
-   #:+orchestration-runtime-context-key+ #:context-orchestration-runtime #:install-orchestration-runtime #:orchestration-runtime
-   #:make-orchestration-runtime #:orchestration-runtime-skill-catalog #:orchestration-runtime-workflow-registry #:orchestration-runtime-subagent-manager
-   #:orchestration-runtime-tool-registry #:orchestration-runtime-tool-executor #:orchestration-runtime-workflow-agent-factory #:orchestration-runtime-report
-   #:orchestration-reload-skill-catalog #:orchestration-inject-skill-catalog #:orchestration-register-job #:orchestration-run-due-jobs
-   #:orchestration-session-state-for #:orchestration-session-job-manager #:orchestration-tool-definitions #:orchestration-tool-ids
-   #:orchestration-tool-id-p #:orchestration-register-tools #:project-jobs #:project-subagents
-   #:project-orchestration-state #:load-workflow-file #:load-workflow-registry #:run-orchestration-workflow
-   #:resume-orchestration-workflow #:orchestration-workflow-result-summary #:orchestration-runtime-subagent-list #:orchestration-cancel-subagent
-   #:orchestration-interrupt-subagent #:orchestration-skill-text #:orchestration-register-workflow
+   #:job-manager-register #:job-manager-find #:job-manager-jobs #:job-manager-run-job #:job-manager-schedule
+   #:job-manager-schedules #:job-manager-run-due-jobs
    ;; M15 managed subagents
    #:subagent-provider #:local-subagent-provider #:subagent-provider-open-session
    #:subagent-provider-run #:subagent-provider-registry #:subagent-provider-ids #:managed-subagent
+   #:managed-subagent-name #:managed-subagent-provider-id #:managed-subagent-task #:managed-subagent-forked-p
+   #:managed-subagent-scope #:managed-subagent-agent
    #:managed-subagent-session-id #:managed-subagent-parent-name #:managed-subagent-depth #:managed-subagent-forked-from
    #:managed-subagent-status #:managed-subagent-result #:managed-subagent-session-handle #:managed-subagent-interrupted-p
    #:subagent-manager #:make-subagent-manager #:subagent-manager-providers #:subagent-manager-backend
+   #:subagent-manager-max-active-subagents #:subagent-manager-max-depth
    #:subagent-manager-active-count #:subagent-manager-list #:subagent-manager-names #:subagent-manager-session-ids
    #:subagent-manager-find #:subagent-manager-spawn #:subagent-manager-fork #:subagent-status
    #:subagent-wait #:subagent-cancel #:subagent-interrupt #:subagent-send-message
