@@ -9,6 +9,18 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added `:brave` as a built-in web search backend alongside `:tavily`, with
+  backend-specific request mapping and a documented read-only search MCP
+  alternative.
+- Extended `web_search` with optional `:topic`, `:time-range`, `:days`,
+  `:start-date`, `:end-date`, `:include-domains`, and `:exclude-domains`
+  parameters; Tavily/Brave requests now send the corresponding backend fields,
+  and formatted results preserve `published_date` and `score` metadata.
+- Added profile cross-field validation with clear errors for explicitly enabled
+  web tools when `:allow-network-p` is NIL or no search backend is configured
+  (unless `:search-backend :none` is explicitly declared for web_fetch-only
+  profiles).
+
 - Added automatic model-capability context budgets: when a profile does not
   explicitly set `:context-window`, runtime agents follow the selected model's
   `:context-window`; explicit profile windows are capped at the model capability

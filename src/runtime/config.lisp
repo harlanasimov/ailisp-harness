@@ -409,6 +409,36 @@ not explicitly configured, a known model context window is used automatically."
      :pressure-threshold (runtime-config-pressure-threshold config)
      :critical-threshold (runtime-config-critical-threshold config))))
 
+(defun %runtime-validate-profile-web-policy (plist web-config)
+  "Validate explicit profile web/network/search combinations with clear errors."
+  (when (and (config-plist-key-p plist :web)
+             (web-config-enabled-p web-config))
+    (let* ((raw-web (getf plist :web))
+           (web-plist-p (listp raw-web))
+           (enabled-explicit-p (and web-plist-p
+                                    (config-plist-key-p raw-web :enabled)))
+           (backend-explicit-p (and web-plist-p
+                                    (config-plist-key-p raw-web :search-backend)))
+           (backend (web-config-search-backend web-config))
+           (allow-network-p
+             (%runtime-boolean (%runtime-value plist :allow-network-p nil)
+                               ":ALLOW-NETWORK-P")))
+      (when (or enabled-explicit-p backend-explicit-p)
+        (let ((network-missing-p (not allow-network-p))
+              (backend-missing-p (and enabled-explicit-p
+                                      (not backend-explicit-p)
+                                      (eq backend :none))))
+          (cond
+            ((and network-missing-p backend-missing-p)
+             (%runtime-invalid
+              "Profile enables :WEB but :ALLOW-NETWORK-P is NIL and :SEARCH-BACKEND is not configured (:NONE). Set :ALLOW-NETWORK-P T and :SEARCH-BACKEND :TAVILY or :BRAVE (with :SEARCH-ENDPOINT and :SEARCH-API-KEY-ENV), or explicitly set :SEARCH-BACKEND :NONE for web_fetch-only use."))
+            (network-missing-p
+             (%runtime-invalid
+              "Profile enables :WEB network/search tools but :ALLOW-NETWORK-P is NIL. Set :ALLOW-NETWORK-P T or disable :WEB with :ENABLED NIL."))
+            (backend-missing-p
+             (%runtime-invalid
+              "Profile enables :WEB tools but no search backend is configured (:SEARCH-BACKEND defaults to :NONE). Set :SEARCH-BACKEND :TAVILY or :BRAVE with :SEARCH-ENDPOINT and :SEARCH-API-KEY-ENV, explicitly set :SEARCH-BACKEND :NONE for web_fetch-only use, or configure a search MCP server via :MCP-SERVERS."))))))))
+
 (defun runtime-config-from-profile-plist (plist &key (base-directory (uiop:getcwd))
                                                 (id "default") (source "profile"))
   "Parse runtime-related keys from a validated profile PLIST into a RUNTIME-CONFIGURATION."
@@ -436,6 +466,7 @@ not explicitly configured, a known model context window is used automatically."
   (let ((*runtime-profile-source* source))
     (let* ((context-plist (%runtime-value plist :context '()))
          (context-args (%runtime-context-args-from-plist context-plist))
+         (web-config (%runtime-normalize-web-config (%runtime-value plist :web nil)))
          (base (%runtime-resolve-pathname base-directory base-directory :directory t))
          (args (list
                 :id id
@@ -461,7 +492,7 @@ not explicitly configured, a known model context window is used automatically."
                 :subagent-max-depth (%runtime-value plist :subagent-max-depth 2)
                 :enabled-tools (%runtime-value plist :enabled-tools nil)
                 :disabled-tools (%runtime-value plist :disabled-tools nil)
-                :web (%runtime-value plist :web nil)
+                :web web-config
                 :time-context (%runtime-value plist :time-context nil)
                 :terminal (%runtime-value plist :terminal nil)
                 :run-code (%runtime-value plist :run-code nil)
@@ -476,7 +507,8 @@ not explicitly configured, a known model context window is used automatically."
                      :subagent-session-directory))
         (when (config-plist-key-p plist key)
           (setf args (append args (list key (getf plist key))))))
-        (apply #'make-runtime-config (append args context-args)))))
+      (%runtime-validate-profile-web-policy plist web-config)
+      (apply #'make-runtime-config (append args context-args)))))
 
 (defun runtime-config-with-permission-overrides (config &key
                                                           (sandbox-mode nil sandbox-mode-p)

@@ -104,7 +104,7 @@
   (:import-from #:ailh-builtins
                 #:builtin-tool-error #:builtin-tool-error-reason #:web-config #:make-web-config #:web-config-enabled-p #:web-config-allowed-domains #:web-config-denied-domains
                 #:web-config-max-redirects #:web-config-max-bytes #:web-config-timeout #:web-config-search-backend #:web-config-search-endpoint #:web-config-search-api-key-env
-                #:web-config-allow-private-network-p #:web-request-url #:web-transport #:make-function-web-transport
+                #:web-config-allow-private-network-p #:web-request-method #:web-request-url #:web-request-headers #:web-request-body #:web-transport #:make-function-web-transport
                 #:builtin-tool-ids #:register-builtin-tools)
   (:import-from #:ailh-cli
                 #:+exit-error+ #:+exit-usage+ #:+exit-not-found+ #:run-cli #:make-cli-event-renderer

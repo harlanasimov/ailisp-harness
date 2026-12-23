@@ -79,6 +79,9 @@
   :max-redirects 3
   :max-bytes 131072
   :timeout 20
+  ; Built-in search supports :tavily or :brave. A read-only search/news MCP
+  ; server can be added under :mcp-servers instead (restrict :allow-tools and
+  ; deny write tools); set :search-backend :none for web_fetch-only profiles.
   :search-backend :tavily
   :search-endpoint "https://api.tavily.com/search"
   :search-api-key-env "TAVILY_API_KEY")

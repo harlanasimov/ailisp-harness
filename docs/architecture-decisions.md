@@ -2290,8 +2290,8 @@ containment, timeout/cancellation, process-tree cleanup, and bounded output.
 Web tools validate URLs and enforce sandbox network access, domain allow/deny,
 private-host denial, bounded redirects/bytes/timeouts per hop, and wrap
 untrusted external content; `web-transport` is injectable for tests with a
-curl fallback, and search is explicit (`:none`, `:tavily` with an environment
-credential variable, or injected function) with no hardcoded credentials.
+curl fallback, and search is explicit (`:none`, `:tavily`/`:brave` with an environment
+credential variable, injected function, or search MCP server) with no hardcoded credentials.
 `ask_user_question` uses a new generic `question-hook` bound by the control
 host (blocking roundtrip with answer/timeout/run-cancellation); `read_artifact`
 exposes M10 spilled content. Built-in permissions default to low-risk reads/
@@ -2307,7 +2307,7 @@ requiring approval, filtered by Profile v2 `:web` and
 - The tool surface is intentionally bounded: glob/grep skip symlinks and use a
   small regex subset, shell is not a persistent terminal and does not mediate
   commands spawned inside `/bin/sh`, curl downloads are byte-bounded after
-  transfer, and only Tavily search is built in. Interactive approval/TUI
+  transfer, and Tavily/Brave search backends are built in. Interactive approval/TUI
   presentation remains M21 work; concurrent agents share one runtime hook.
 
 ## ADR-0070: Live control events, streaming CLI/TUI, approvals, and human commands

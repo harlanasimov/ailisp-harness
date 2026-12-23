@@ -15,8 +15,8 @@
            :description "Response byte bound for web_fetch.")
         (config-field-spec :timeout :real :minimum 0 :minimum-exclusive-p t :maximum 300
            :default 15 :description "Web request timeout in seconds.")
-        (config-field-spec :search-backend :enum :choices '(:none :tavily) :normalizer :keyword
-           :default :none :description "Web search backend.")
+        (config-field-spec :search-backend :enum :choices '(:none :tavily :brave) :normalizer :keyword
+           :default :none :description "Web search backend (:none disables web_search).")
         (config-field-spec :search-endpoint :string :normalizer :http-url :allow-nil t :default nil
            :description "HTTP(S) search endpoint URL.")
         (config-field-spec :search-api-key-env :string :normalizer :env-var-name :allow-nil t
@@ -86,9 +86,10 @@
          (backend (getf normalized :search-backend))
          (endpoint (getf normalized :search-endpoint))
          (env-name (getf normalized :search-api-key-env)))
-    (when (and (eq backend :tavily)
+    (when (and (member backend '(:tavily :brave) :test #'eq)
                (or (null endpoint) (null env-name)))
-      (%builtin-error "Tavily search backend requires :SEARCH-ENDPOINT and :SEARCH-API-KEY-ENV."))
+      (%builtin-error "~A search backend requires :SEARCH-ENDPOINT and :SEARCH-API-KEY-ENV."
+                      (string-capitalize (symbol-name backend))))
     (make-instance 'web-config
                    :enabled-p (getf normalized :enabled)
                    :allowed-domains (getf normalized :allowed-domains)

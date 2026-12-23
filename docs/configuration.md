@@ -88,6 +88,12 @@ Validation failures identify **layer, key, and source**:
   variable references or a credential provider. Relative paths resolve from the
   directory containing the referenced profile or patch; explicit CLI patches
   typically resolve from the current directory.
+- Runtime profile validation cross-checks explicit web/search settings: a
+  profile that explicitly enables `:web` or configures a search backend must
+  set `:allow-network-p t` and configure a backend (`:tavily` or `:brave` with
+  endpoint/environment credential references); explicit
+  `:search-backend :none` opts into web_fetch-only use, and external search MCP
+  servers may be configured under `:mcp-servers` instead.
 
 ## User file locations (XDG Base Directory and legacy default)
 

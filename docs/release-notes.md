@@ -1,5 +1,35 @@
 # Release Notes
 
+## Unreleased — Web search backends, filters, and profile validation
+
+### Added
+
+- Added a built-in `:brave` search backend (HTTP GET with `X-Subscription-Token`
+  header, freshness/news mapping, `site:` domain filters, and Brave
+  `web.results` parsing) alongside `:tavily`; `:none` remains the default and
+  `web_search` now returns a clear configuration error mentioning backends,
+  injected search functions, and search MCP servers.
+- Added `web_search` filters `:topic` (`general`/`news`/`finance`),
+  `:time-range` (`day`/`week`/`month`/`year`), `:days`, `:start-date`,
+  `:end-date`, `:include-domains`, and `:exclude-domains`. Tavily requests send
+  `topic`, `time_range`, `days`, `start_date`, `end_date`, `include_domains`,
+  and `exclude_domains`; result parsing and formatting preserve
+  `published_date` and `score` metadata.
+- Added runtime profile validation with clear `invalid-runtime-config` errors
+  when a profile explicitly enables web tools/search but `:allow-network-p` is
+  NIL or no search backend is configured; `:search-backend :none` explicitly
+  opts into web_fetch-only use. Documented a read-only search/news MCP
+  configuration alternative.
+
+### Verification
+
+- Builtins tests cover profile validation errors, default `:none` error text,
+  Tavily/Brave request construction, domain/time/news filters, metadata
+  preservation, Brave config validation, and invalid option rejection.
+- `./scripts/check.sh` passes with zero compiler warnings, 19586 FiveAM checks
+  (19584 pass, 2 opt-in live-provider skips, 0 failures), 7 Emacs ERT tests,
+  coverage gate (66.8%), and reproducible release checks.
+
 ## Unreleased — Model-aware context budgets and higher turn defaults
 
 ### Changed

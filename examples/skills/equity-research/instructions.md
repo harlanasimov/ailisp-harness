@@ -53,10 +53,12 @@ fundamentals, capital flows/market action, and news/catalysts.
   price, volume, market cap, valuation, and institutional/ETF flows when
   available. If flow data is unavailable, say so and use observable market data
   instead; label estimates.
-- News/catalysts: use `web_search` (prefer news/time-bounded queries when the
-  backend supports them), then `web_fetch` the most relevant primary sources:
-  company investor-relations pages, SEC filings, earnings-call transcripts, and
-  reputable newswires. Record title, URL, and publication date.
+- News/catalysts: use `web_search` with `:topic :news` and a bounded
+  `:time-range`/`:days` (plus `:include-domains`/`:exclude-domains` for primary
+  sources) when the backend supports them, then `web_fetch` the most relevant
+  primary sources: company investor-relations pages, SEC filings, earnings-call
+  transcripts, and reputable newswires. Record title, URL, publication date,
+  and score/date metadata from results.
 - Cross-check material numbers across at least two sources when practical.
   Avoid social-media rumors, unsourced posts, and promotional content.
 - If MCP tools are missing or fail, fall back to verified web sources and mark

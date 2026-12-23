@@ -384,6 +384,7 @@
       (setf config (runtime-config-from-profile-plist
                     (list :id "webcfg"
                           :workspace-root (namestring workspace)
+                          :allow-network-p t
                           :web (list :enabled t
                                      :allowed-domains '("Example.TEST" ".other.test")
                                      :denied-domains '("bad.test")
@@ -430,7 +431,60 @@
         (signals invalid-runtime-config
           (funcall bad-profile '(:search-backend :tavily)))
         (signals invalid-runtime-config
-          (funcall bad-profile '(:search-api-key-env "NOT VALID")))))))
+          (funcall bad-profile '(:search-api-key-env "NOT VALID"))))
+      (flet ((web-profile (web allow-network-p)
+               (runtime-config-from-profile-plist
+                (list :workspace-root (namestring workspace)
+                      :allow-network-p allow-network-p
+                      :web web)
+                :base-directory directory)))
+        (is (eq :none (web-config-search-backend
+                       (runtime-config-web
+                        (web-profile '(:enabled t :search-backend :none) t)))))
+        (is (not (web-config-enabled-p
+                  (runtime-config-web
+                   (web-profile '(:enabled nil) nil)))))
+        (handler-case
+            (progn
+              (web-profile '(:enabled t) t)
+              (is nil "Expected missing search backend to fail."))
+          (invalid-runtime-config (condition)
+            (is (search "SEARCH-BACKEND"
+                        (ailh-runtime:runtime-error-reason condition)))))
+        (handler-case
+            (progn
+              (web-profile '(:enabled t :search-backend :none) nil)
+              (is nil "Expected disabled network to fail."))
+          (invalid-runtime-config (condition)
+            (is (search "ALLOW-NETWORK-P"
+                        (ailh-runtime:runtime-error-reason condition)))))
+        (handler-case
+            (progn
+              (web-profile '(:enabled t
+                             :search-backend :tavily
+                             :search-endpoint "https://api.example.test/search"
+                             :search-api-key-env "M20_SEARCH_KEY")
+                           nil)
+              (is nil "Expected tavily backend without network to fail."))
+          (invalid-runtime-config (condition)
+            (is (search "ALLOW-NETWORK-P"
+                        (ailh-runtime:runtime-error-reason condition)))))
+        (handler-case
+            (progn
+              (web-profile '(:enabled t) nil)
+              (is nil "Expected missing network and backend to fail."))
+          (invalid-runtime-config (condition)
+            (let ((reason (ailh-runtime:runtime-error-reason condition)))
+              (is (search "ALLOW-NETWORK-P" reason))
+              (is (search "SEARCH-BACKEND" reason)))))
+        (signals builtin-tool-error
+          (make-web-config :search-backend :brave
+                           :search-endpoint "https://api.brave.test/search"))
+        (is (eq :brave
+                (web-config-search-backend
+                 (make-web-config :search-backend :brave
+                                  :search-endpoint "https://api.brave.test/search"
+                                  :search-api-key-env "M20_BRAVE_KEY"))))))))
 
 (test m20-web-fetch-search-policy-redirects-and-bounds
   (session-with-temp-dir (directory)
@@ -467,6 +521,7 @@
                     (t (list :status 404 :body "missing" :url url)))))))
            (search-calls '())
            (web-config '(:enabled t
+                          :search-backend :none
                           :allowed-domains ("example.test" "other.test")
                           :denied-domains ("bad.test")
                           :max-redirects 1
@@ -489,7 +544,9 @@
                       (push (list query limit) search-calls)
                       (list (list :title "First title"
                                   :url "https://example.test/1"
-                                  :snippet "first snippet")
+                                  :snippet "first snippet"
+                                  :published-date "2026-12-01"
+                                  :score 0.88)
                             (list :title "Second title"
                                   :url "https://example.test/2"
                                   :snippet "second snippet")))))
@@ -528,14 +585,22 @@
                                '(:query "AAPL" :limit 1))))
                (is (search "UNTRUSTED EXTERNAL SEARCH RESULTS" search-result))
                (is (search "First title" search-result))
+               (is (search "published_date: 2026-12-01" search-result))
+               (is (search "score: 0.88" search-result))
                (is (not (search "Second title" search-result)))
                (is (equal '(("AAPL" 1)) (reverse search-calls))))
              ;; Sandbox network denial (runtime allow-network-p NIL).
              (setf runtime-no-network
-                   (m20-make-runtime
-                    (make-context) workspace
-                    :web web-config
-                    :allow-network-p nil
+                   (make-runtime
+                    :context (make-context)
+                    :config (make-runtime-config
+                             :id "m20-no-network"
+                             :workspace-root (namestring workspace)
+                             :workspace-directory (namestring workspace)
+                             :allow-network-p nil
+                             :web web-config)
+                    :start-managers nil
+                    :approval-hook (make-instance 'allow-all-approver)
                     :web-transport transport))
              (signals sandbox-denied
                (m20-call runtime-no-network (runtime-context runtime-no-network)
@@ -554,17 +619,167 @@
              (let ((plain-runtime
                      (m20-make-runtime (make-context) workspace
                                        :web '(:enabled t
+                                              :search-backend :none
                                               :allowed-domains ("example.test"))
                                        :allow-network-p t
                                        :web-transport transport)))
                (unwind-protect
-                    (signals builtin-tool-error
-                      (m20-call plain-runtime (runtime-context plain-runtime)
-                                :web_search '(:query "AAPL")))
+                    (handler-case
+                        (progn
+                          (m20-call plain-runtime (runtime-context plain-runtime)
+                                    :web_search '(:query "AAPL"))
+                          (is nil "Expected unconfigured search to fail."))
+                      (builtin-tool-error (condition)
+                        (let ((reason (builtin-tool-error-reason condition)))
+                          (is (search ":SEARCH-BACKEND" reason))
+                          (is (search ":MCP-SERVERS" reason)))))
                  (runtime-close plain-runtime))))
         (when runtime (runtime-close runtime))
         (when runtime-no-network (runtime-close runtime-no-network))
         (when runtime-disabled (runtime-close runtime-disabled))))))
+
+(test m20-web-search-tavily-brave-filters-and-metadata
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (requests '())
+           (transport
+             (make-function-web-transport
+              (lambda (request)
+                (push (list :method (web-request-method request)
+                            :url (web-request-url request)
+                            :headers (web-request-headers request)
+                            :body (web-request-body request))
+                      requests)
+                (let ((url (web-request-url request)))
+                  (cond
+                    ((search "api.example.test" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "application/json"))
+                           :body "{\"results\":[{\"title\":\"Tavily news\",\"url\":\"https://news.example.test/a\",\"content\":\"Tavily snippet\",\"published_date\":\"2026-12-20T08:30:00Z\",\"score\":0.93}]}"
+                           :url url))
+                    ((search "api.brave.test" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "application/json"))
+                           :body "{\"web\":{\"results\":[{\"title\":\"Brave news\",\"url\":\"https://brave.example.test/b\",\"description\":\"Brave snippet\",\"page_age\":\"2026-12-19T10:00:00Z\",\"score\":0.71}]}}"
+                           :url url))
+                    (t (list :status 404 :body "missing" :url url)))))))
+           (adapter (make-fake-runtime-adapter
+                     :environment (list (cons "M20_TAVILY_KEY" "tavily-secret")
+                                        (cons "M20_BRAVE_KEY" "brave-secret"))))
+           (tavily-runtime nil)
+           (brave-runtime nil))
+      (ensure-directories-exist workspace)
+      (unwind-protect
+           (ailh-platform:with-runtime-adapter (adapter)
+             (setf tavily-runtime
+                   (m20-make-runtime
+                    (make-context) workspace
+                    :allow-network-p t
+                    :web '(:enabled t
+                           :search-backend :tavily
+                           :search-endpoint "https://api.example.test/search"
+                           :search-api-key-env "M20_TAVILY_KEY")
+                    :web-transport transport))
+             (setf brave-runtime
+                   (m20-make-runtime
+                    (make-context) workspace
+                    :allow-network-p t
+                    :web '(:enabled t
+                           :search-backend :brave
+                           :search-endpoint "https://api.brave.test/search"
+                           :search-api-key-env "M20_BRAVE_KEY")
+                    :web-transport transport))
+             (let ((result
+                     (m20-call tavily-runtime (runtime-context tavily-runtime)
+                               :web_search
+                               '(:query "GOOGL latest earnings"
+                                 :limit 3
+                                 :topic :news
+                                 :time-range :week
+                                 :days 7
+                                 :start-date "2026-12-01"
+                                 :end-date "2026-12-24"
+                                 :include-domains ("reuters.com" ".sec.gov")
+                                 :exclude-domains ("spam.example")))))
+               (is (search "UNTRUSTED EXTERNAL SEARCH RESULTS" result))
+               (is (search "Tavily news" result))
+               (is (search "published_date: 2026-12-20T08:30:00Z" result))
+               (is (search "score: 0.93" result)))
+             (let* ((request (find "api.example.test" requests
+                                   :key (lambda (entry) (getf entry :url))
+                                   :test #'search))
+                    (decoded (json-decode (getf request :body))))
+               (is (eq :post (getf request :method)))
+               (is (string= "tavily-secret"
+                            (json-object-get decoded "api_key")))
+               (is (string= "GOOGL latest earnings"
+                            (json-object-get decoded "query")))
+               (is (= 3 (json-object-get decoded "max_results")))
+               (is (string= "news" (json-object-get decoded "topic")))
+               (is (string= "week" (json-object-get decoded "time_range")))
+               (is (= 7 (json-object-get decoded "days")))
+               (is (string= "2026-12-01"
+                            (json-object-get decoded "start_date")))
+               (is (string= "2026-12-24"
+                            (json-object-get decoded "end_date")))
+               (let ((include (json-object-get decoded "include_domains"))
+                     (exclude (json-object-get decoded "exclude_domains")))
+                 (is (json-array-p include))
+                 (is (equal '("reuters.com" "sec.gov")
+                            (json-array-items include)))
+                 (is (json-array-p exclude))
+                 (is (equal '("spam.example")
+                            (json-array-items exclude)))))
+             (let ((result
+                     (m20-call brave-runtime (runtime-context brave-runtime)
+                               :web_search
+                               '(:query "GOOGL latest earnings"
+                                 :limit 3
+                                 :topic :news
+                                 :time-range :week
+                                 :include-domains ("reuters.com")
+                                 :exclude-domains ("spam.example")))))
+               (is (search "Brave news" result))
+               (is (search "published_date: 2026-12-19T10:00:00Z" result))
+               (is (search "score: 0.71" result)))
+             (let* ((request (find "api.brave.test" requests
+                                   :key (lambda (entry) (getf entry :url))
+                                   :test #'search))
+                    (url (getf request :url))
+                    (headers (getf request :headers)))
+               (is (eq :get (getf request :method)))
+               (is (search "q=GOOGL%20latest%20earnings" url))
+               (is (search "site%3Areuters.com" url))
+               (is (search "-site%3Aspam.example" url))
+               (is (search "count=3" url))
+               (is (search "result_filter=news" url))
+               (is (search "freshness=pw" url))
+               (is (string= "brave-secret"
+                            (cdr (assoc "X-Subscription-Token" headers
+                                        :test #'string-equal)))))
+             (signals builtin-tool-error
+               (m20-call tavily-runtime (runtime-context tavily-runtime)
+                         :web_search '(:query "x" :topic :bogus)))
+             (signals builtin-tool-error
+               (m20-call tavily-runtime (runtime-context tavily-runtime)
+                         :web_search '(:query "x" :topic :general :days 3)))
+             (signals builtin-tool-error
+               (m20-call tavily-runtime (runtime-context tavily-runtime)
+                         :web_search '(:query "x" :start-date "2026-13-01")))
+             (signals builtin-tool-error
+               (m20-call tavily-runtime (runtime-context tavily-runtime)
+                         :web_search
+                         '(:query "x"
+                           :start-date "2026-12-10"
+                           :end-date "2026-12-01")))
+             (signals builtin-tool-error
+               (m20-call brave-runtime (runtime-context brave-runtime)
+                         :web_search '(:query "x" :start-date "2026-12-01")))
+             (signals builtin-tool-error
+               (m20-call brave-runtime (runtime-context brave-runtime)
+                         :web_search '(:query "x" :topic :finance))))
+        (when tavily-runtime (runtime-close tavily-runtime))
+        (when brave-runtime (runtime-close brave-runtime))))))
 
 (test m20-web-curl-fallback-local-server
   (with-mock-server
@@ -595,6 +810,7 @@
                              (make-context) workspace
                              :allow-network-p t
                              :web '(:enabled t
+                                    :search-backend :none
                                     :allowed-domains ("127.0.0.1")
                                     :allow-private-network-p t
                                     :max-redirects 2
@@ -815,6 +1031,7 @@
                                    :allow-network-p t
                                    :mcp-servers (list (m20-quant-mcp-config))
                                    :web '(:enabled t
+                                          :search-backend :none
                                           :allowed-domains ("research.example.test")
                                           :max-bytes 2048
                                           :timeout 5))

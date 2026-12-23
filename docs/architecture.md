@@ -4949,12 +4949,19 @@ unpopulated unless a caller explicitly registers tools.
   and bounded stdout/stderr. Bytes beyond the cap are marked truncated.
 - **Web policy and transport** — `web-config` validates allowed/denied
   domains, `:allow-private-network-p`, redirect/byte/timeout bounds, and search
-  backend settings (`:none` or `:tavily` with explicit endpoint and environment
-  credential name). `web-transport` is injectable (`function` transport for
-  tests) with a curl fallback; requests validate HTTP(S) URLs, reject
+  backend settings (`:none` default, `:tavily`, or `:brave` with explicit
+  endpoint and environment credential name). Profile validation rejects explicit
+  web enablement when `:allow-network-p` is NIL and rejects explicitly enabled
+  web without a backend unless `:search-backend :none` is declared for
+  web_fetch-only use; external search/news MCP servers are the supported
+  alternative. `web-transport` is injectable (`function` transport for tests)
+  with a curl fallback; requests validate HTTP(S) URLs, reject
   credentials/unsupported schemes, enforce sandbox network access and domain
   policy per hop, follow bounded redirects, cap response bytes, and wrap output
-  in untrusted-external-content markers. No credentials are hardcoded.
+  in untrusted-external-content markers. `web_search` supports
+  topic/time-range/days/start-end dates and include/exclude domain filters,
+  retains `published_date` and `score` metadata, and marks results untrusted.
+  No credentials are hardcoded.
 - **Interaction and artifacts** — `ask_user_question` uses a
   `question-hook` bound by the control host, which creates a pending question,
   emits events, blocks until an answer arrives, and handles timeout or run
@@ -4970,8 +4977,9 @@ unpopulated unless a caller explicitly registers tools.
 Known M20 limits: `grep` regex is a small subset, `glob`/`grep` skip symlinks,
 shell execution is one-shot without PTY/job control or per-child executable
 allowlisting inside the shell, curl/web responses are downloaded then bounded,
-only Tavily is built in as a search backend, and approval/question hooks are
-shared by agents in one runtime. Interactive approval presentation is supplied
+Tavily and Brave are built in as search backends (injected search functions
+receive query/limit only), and approval/question hooks are shared by agents in
+one runtime. Interactive approval presentation is supplied
 by M21.
 
 ### Interactive CLI/TUI, live events, and human commands
@@ -5979,8 +5987,9 @@ size bounds.
   `grep`; the regex matcher supports a small subset; shell is one-shot
   `/bin/sh -c` with no PTY/job control and does not constrain commands spawned
   inside the shell beyond sandbox policy; web curl fallback bounds after
-  download and supports only Tavily search (env credential) or injected
-  functions; direct runtimes without a question hook fail closed for
+  download and supports Tavily/Brave search (env credentials), injected
+  functions (query/limit only), or search MCP servers; direct runtimes without a
+  question hook fail closed for
   `ask_user_question`. M21 live events are additive protocol-v1 events over
   the bounded in-memory ring; clients that fall behind must still resync from a
   snapshot, and terminal rendering is line/SSE-agnostic text with no rich

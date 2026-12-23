@@ -250,6 +250,8 @@
   (:import-from #:ailh-builtins
                 #:web-config
                 #:make-web-config
+                #:web-config-enabled-p
+                #:web-config-search-backend
                 #:web-config-effective-plist
                 #:builtin-tool-error
                 #:register-builtin-tools)

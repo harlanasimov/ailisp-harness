@@ -179,7 +179,8 @@
                                                :id "mock"
                                                :allow-tools '("echo" "add")
                                                :deny-tools '("write")))
-                           :disabled-tools '("MCP__MOCK__ADD")
+                           ;; Keep this 6144-token fixture focused; web tools are covered in builtins tests.
+                           :disabled-tools '("MCP__MOCK__ADD" "web_fetch" "web_search")
                            :time-context '(:enabled nil)
                            :context (list :context-window 6144
                                           :output-reserve 128
