@@ -312,7 +312,7 @@ Exit gate R6:
   implementation state.
 
 R6-06 closeout record: the advanced execution adapter port lives in
-`src/execution/execution-core/advanced.lisp` with adapter methods in
+`src/execution/core/advanced.lisp` with adapter methods in
 `src/execution/adapters/advanced-protocol.lisp`, shared HTTP secret redaction
 lives in `src/foundation/transport/http.lisp`, and
 `*dependency-rule-exceptions*` is empty. Final reproducible metrics are 38

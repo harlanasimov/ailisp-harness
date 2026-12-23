@@ -283,7 +283,7 @@
         (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
         (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
         (execution-service-source
-          (%m29-read-file "src/execution/execution-core/service.lisp"))
+          (%m29-read-file "src/execution/core/service.lisp"))
         (workflow-run-source (%m29-read-file "src/workflow/workflow-run.lisp"))
         (workflow-version-activity-source
           (%m29-read-file "src/workflow/workflow-version-activity.lisp"))
@@ -331,14 +331,14 @@
                   "src/security/capability.lisp"
                   "src/security/approval.lisp"
                   "src/security/pipeline.lisp"
-                  "src/execution/execution-core/advanced.lisp"
-                  "src/execution/execution-core/ledger.lisp"
-                  "src/execution/execution-core/isolation.lisp"
-                  "src/execution/execution-core/container.lisp"
-                  "src/execution/execution-core/remote.lisp"
-                  "src/execution/execution-core/remote-message.lisp"
-                  "src/execution/execution-core/remote-channel.lisp"
-                  "src/execution/execution-core/remote-backend.lisp"
+                  "src/execution/core/advanced.lisp"
+                  "src/execution/core/ledger.lisp"
+                  "src/execution/core/isolation.lisp"
+                  "src/execution/core/container.lisp"
+                  "src/execution/core/remote.lisp"
+                  "src/execution/core/remote-message.lisp"
+                  "src/execution/core/remote-channel.lisp"
+                  "src/execution/core/remote-backend.lisp"
                   "src/execution/adapters/package.lisp"
                   "src/execution/adapters/config.lisp"
                   "src/execution/adapters/adapters.lisp"
@@ -1859,13 +1859,13 @@
          (orchestration-asd
            (uiop:read-file-string
             (merge-pathnames "ailh-orchestration.asd" root)))
-         (remote-source (%m29-read-file "src/execution/execution-core/remote.lisp"))
+         (remote-source (%m29-read-file "src/execution/core/remote.lisp"))
          (remote-message
-           (%m29-read-file "src/execution/execution-core/remote-message.lisp"))
+           (%m29-read-file "src/execution/core/remote-message.lisp"))
          (remote-channel
-           (%m29-read-file "src/execution/execution-core/remote-channel.lisp"))
+           (%m29-read-file "src/execution/core/remote-channel.lisp"))
          (remote-backend
-           (%m29-read-file "src/execution/execution-core/remote-backend.lisp"))
+           (%m29-read-file "src/execution/core/remote-backend.lisp"))
          (task-source (%m29-read-file "src/orchestration/task.lisp"))
          (task-result (%m29-read-file "src/orchestration/task-result.lisp"))
          (task-record (%m29-read-file "src/orchestration/task-record.lisp"))
@@ -1877,10 +1877,10 @@
            (%m29-read-file "src/orchestration/coordinator-selection.lisp"))
          (coordinator-dispatch
            (%m29-read-file "src/orchestration/coordinator-dispatch.lisp")))
-    (dolist (path '("src/execution/execution-core/remote.lisp"
-                    "src/execution/execution-core/remote-message.lisp"
-                    "src/execution/execution-core/remote-channel.lisp"
-                    "src/execution/execution-core/remote-backend.lisp"
+    (dolist (path '("src/execution/core/remote.lisp"
+                    "src/execution/core/remote-message.lisp"
+                    "src/execution/core/remote-channel.lisp"
+                    "src/execution/core/remote-backend.lisp"
                     "src/orchestration/task.lisp"
                     "src/orchestration/task-result.lisp"
                     "src/orchestration/task-record.lisp"
@@ -2167,7 +2167,7 @@
     (is (not (search "ailh-llm-providers" integrations-package)))
     (is (not (search "ailh-execution-adapters"
                      (%m29-read-file "src/builtins/package.lisp")))))
-  (let ((port-source (%m29-read-file "src/execution/execution-core/advanced.lisp"))
+  (let ((port-source (%m29-read-file "src/execution/core/advanced.lisp"))
         (adapter-source (%m29-read-file "src/execution/adapters/advanced-protocol.lisp"))
         (transport-source (%m29-read-file "src/foundation/transport/http.lisp")))
     (is (search "(defgeneric advanced-terminal-open" port-source))
@@ -2181,5 +2181,5 @@
             "ailh-transport must export shared redaction helper ~A" name)))
     (is (eq (find-symbol "REDACT-SECRET" :ailh-transport)
             (find-symbol "REDACT-SECRET" :ailh-llm-providers))))
-  (let ((package-source (%m29-read-file "src/execution/execution-core/package.lisp")))
+  (let ((package-source (%m29-read-file "src/execution/core/package.lisp")))
     (is (search "#:advanced-execution-error" package-source))))

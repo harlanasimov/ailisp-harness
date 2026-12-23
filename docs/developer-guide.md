@@ -79,7 +79,7 @@ The dependencies of specific modules may be narrower, and the corresponding `.as
 - Capability modules should generally be able to be loaded and tested in a stand-alone ASDF system.Public dependencies and initialization entries should be exposed first through packages, context, registry, services or protocols;
 Don't rely on arbitrary exported symbols or package nicknames just to facilitate cross-module calling.
 - `ailh-tools` depends only on the execution core protocol (`ailh-execution`); concrete terminal, browser/computer-use, worktree, and run-code adapters live in `ailh-execution-adapters` (`src/execution/adapters/`), which consumes the execution, tools, and security protocols without any reverse import.
-- First-party builtins live in standalone `ailh-builtins` (`src/builtins/`); register them through public tool registry/executor APIs and runtime wiring. Builtins consume advanced execution only through the `ailh-execution-core` adapter port (`src/execution/execution-core/advanced.lisp`), never by importing `ailh-execution-adapters`, and must not import `ailh-control`/`ailh-runtime` or mutate control internals.
+- First-party builtins live in standalone `ailh-builtins` (`src/builtins/`); register them through public tool registry/executor APIs and runtime wiring. Builtins consume advanced execution only through the `ailh-execution-core` adapter port (`src/execution/core/advanced.lisp`), never by importing `ailh-execution-adapters`, and must not import `ailh-control`/`ailh-runtime` or mutate control internals.
 - Workflow definitions, versioned DAG execution, durable projections, approvals, timers/signals, retry/compensation, and workflow persistence codecs live in standalone `ailh-workflow` (`src/workflow/`). It imports capability/protocol packages, public orchestration budget contracts, and the `ailh-skills` facade; it must not import orchestration internals or `ailh-control`/`ailh-runtime`/`ailh-services`/`ailh-cli`.
 - Skill definitions, registries, selection, descriptor loading, layered catalogs, lazy loader tool binding, and the skill definition adapter live in standalone `ailh-skills` (`src/skills/`). It imports kernel/foundation/LLM/tools/agent/session protocols only and must not import orchestration, workflow, or application/control packages.
 - `ailh-config` (`src/foundation/config/`) owns the single declarative schema and layer-resolution protocol: `schema.lisp` (domain/field model, registration/inheritance, metadata, bounds, merge policy, dumps), `schema-normalizers.lisp` (built-in keyword/URL/env-variable/domain-list/path normalizers), `schema-validation.lisp` (field type/numeric validation, normalizer/validator application, plist normalization/validation, effective values), `layers.lisp` (`config-layer`, `resolve-config-layers`, safe S-expression reader, generic normalization helpers), and `domains.lisp` (`register-default-config-domain` and cached default registry assembly). Domain modules declare their own schema keys/defaults/validation with `register-default-config-domain`; foundation must not hardcode domain fields. Kernel plugin-local configuration (`src/kernel/config.lisp`) stays separate; the kernel's only application/profile-facing config surface is the opaque minimal protocol in `src/kernel/config-protocol.lisp` (`kernel-configuration-p`, `kernel-configuration-dump`), and kernel code must not implement `config-layer`, schema, or effective resolution (ADR-0139). Errors must preserve domain/key/layer/source attribution.
@@ -553,7 +553,7 @@ enforce dependency direction and zero cycles.
 | Config, event registry, definition registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`: `ailh-config`, `ailh-event-registry`, `ailh-definition-registry`, `ailh-ir`, `ailh-json`, `ailh-transport`, `ailh-telemetry`); configuration schema/layers/safe reader in `src/foundation/config/` (`ailh-config`) |
 | LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`), `src/llm/providers/` (`ailh-llm-providers`) |
 | Security, policy, capabilities, unified decision pipeline | `src/security/` (`ailh-security`) |
-| Execution core protocol, profiles, ledger, isolation | `src/execution/execution-core/` (`ailh-execution`, `ailh-execution-core`) |
+| Execution core protocol, profiles, ledger, isolation | `src/execution/core/` (`ailh-execution`, `ailh-execution-core`) |
 | Terminal, browser/computer-use, worktree, run-code adapters and configuration | `src/execution/adapters/` (`ailh-execution-adapters`) |
 | Tool definitions and guarded pipeline | `src/tools/` (`ailh-tools`) |
 | First-party built-in tool definitions/handlers and web configuration | `src/builtins/` (`ailh-builtins`) |
@@ -693,7 +693,7 @@ run `:ailh-m33`, `:ailh-persistence-conformance`, `:ailh-integrations`, and
 `:ailh-integrations-m25` to confirm unchanged behavior.
 
 Execution/orchestration responsibility changes must keep the R6-02 splits:
-remote execution is split across `src/execution/execution-core/remote.lisp`
+remote execution is split across `src/execution/core/remote.lisp`
 (protocol constants, workers, registry), `remote-message.lisp` (message
 envelopes, validation, integrity), `remote-channel.lisp` (channel protocol and
 function adapter), and `remote-backend.lisp` (remote execution backend);

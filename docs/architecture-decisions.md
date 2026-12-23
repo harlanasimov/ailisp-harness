@@ -7269,3 +7269,38 @@ inconsistent with the documented module relationship.
   change. Metrics remain 37 packages, 209 edges, 0 cycles, 5381 export entries,
   401 production source files, and 104588 production lines. Historical ADR
   references to `src/agent-lifecycle/` remain as historical record.
+
+## ADR-0152: Co-locate execution core under src/execution/core
+
+**Status:** Accepted (source-layout alignment)
+
+**Context:** The execution capability family keeps its protocol core and
+concrete adapters as separate ASDF systems under `src/execution/`, but the core
+directory repeated the parent name as `src/execution/execution-core/`. Sibling
+capability families use concise role directories under their family root
+(`src/agent/lifecycle/`, `src/agent/protocol/`, `src/llm/providers/`, and
+`src/execution/adapters/`). The repeated path reduced consistency without
+clarifying package or system ownership.
+
+**Decision:**
+
+- Move the source directory from `src/execution/execution-core/` to
+  `src/execution/core/` and update the `ailh-execution.asd` module pathname.
+- Keep the ASDF system name `ailh-execution`, package name
+  `ailh-execution-core`, exported symbols, package dependencies, and public
+  API unchanged; this is a directory-only change, not a public system/package
+  rename. The documented system-boundary exception remains in place.
+- Update hard-coded source-path assertions and active architecture/developer/
+  contract/baseline/roadmap documentation. Historical ADR, history, and release
+  notes retain the path as recorded at the time of those decisions; this ADR
+  supersedes that source location for current development.
+
+**Consequences:**
+
+- The source tree now uses the consistent `src/execution/{core,adapters}/`
+  layout while preserving the one-way execution-core/adapters dependency and
+  independent system/package boundaries.
+- No package edges, exports, source file/line counts, or runtime behavior
+  change. Metrics remain 37 packages, 209 edges, 0 cycles, 5381 export entries,
+  401 production source files, and 104588 production lines. Historical path
+  references to `src/execution/execution-core/` remain as historical record.

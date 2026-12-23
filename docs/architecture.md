@@ -149,7 +149,7 @@ ADR-0101; historical extraction stages are documented in
 | L1 Shared contracts | `foundation` | `src/foundation/config/`, `definition-registry/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` | Shared event/definition/runtime protocols; R1-04 adds the definition descriptor/registry contract |
 | L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | `ailh-llm` owns the provider-neutral gateway; `ailh-llm-providers` is a standalone concrete-adapter system depending on `ailh-llm` (ADR-0140) |
 | L2 Capability domain | `security` | `src/security/` (`ailh-security`) | Extracted in R3-01: principal/request, policy decision with audit level, policy manager, and capability lifecycle; R3-02 adds the unified authorization/governance/approval/constraint/audit pipeline; imports only kernel/foundation protocols, no execution backend implementation |
-| L2 Capability domain | `execution` | `src/execution/execution-core/` and `src/execution/adapters/` (`ailh-execution-core`, `ailh-execution-adapters`) | R3-01/R3-03 complete: execution-core is the protocol foundation; adapters live in the separate `ailh-execution-adapters` system and consume execution/tools/security protocols |
+| L2 Capability domain | `execution` | `src/execution/core/` and `src/execution/adapters/` (`ailh-execution-core`, `ailh-execution-adapters`) | R3-01/R3-03 complete: execution-core is the protocol foundation; adapters live in the separate `ailh-execution-adapters` system and consume execution/tools/security protocols |
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Definitions/guarded pipeline only; since R3-03 `ailh-tools` depends on the execution protocol, not execution adapter implementations |
 | L2 Capability domain | `builtins` | `src/builtins/` (`ailh-builtins`) | Extracted in R3-04 as a standalone system; first-party tool definitions/handlers and web config register only through public tool registry/executor APIs with no control/runtime import |
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
@@ -630,7 +630,7 @@ cannot satisfy or pollute a system.
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
 | `ailh-llm-providers` | `src/llm/providers/` | Standalone concrete-adapter system (`ailh-llm-providers.asd`) depending on `ailh-llm`/foundation/kernel/platform: DeepSeek/OpenAI-compatible HTTP/SSE adapters, credential resolution, provider config/factory, capabilities, diagnostics |
 | `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, unified authorization/approval/governance pipeline with correlated audit records, context injection, and policy definition descriptor adapter |
-| `ailh-execution` | `src/execution/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`); consumes the `ailh-security` protocol |
+| `ailh-execution` | `src/execution/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`core/`); consumes the `ailh-security` protocol |
 | `ailh-execution-adapters` | `src/execution/adapters/` | Terminal (`terminal.lisp`), browser/computer-use (`adapters.lisp`), worktree (`worktree.lisp`), and run-code (`run-code.lisp`) adapters plus validated configuration, executable discovery, the `advanced-execution` facade, and execution-core port methods (`advanced-protocol.lisp`); separate ASDF system above `ailh-execution` and `ailh-tools` |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution`), not adapter implementations |
 | `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), advanced execution through the `ailh-execution-core` adapter port, web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; standalone ASDF system with no control, runtime, or concrete-adapter dependency |
@@ -3510,7 +3510,7 @@ browser/computer, and worktree operation.
   `capability-invalid`, `capability-denied`, `capability-expired`,
   `capability-revoked`, and `capability-delegation-denied`.
 
-#### Execution core and service (`src/execution/execution-core/`)
+#### Execution core and service (`src/execution/core/`)
 
 - The `ailh-execution-core` package lives in the `ailh-execution` system,
   which depends on kernel, foundation, and `ailh-security`. `advanced.lisp`

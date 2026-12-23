@@ -7,8 +7,8 @@
   :pathname "src/execution"
   :serial t
   :components (
-   (:module "execution-core"
-    :pathname "execution-core"
+   (:module "core"
+    :pathname "core"
     :serial t
     :components ((:file "package") (:file "conditions") (:file "profile") (:file "model") (:file "ledger") (:file "backend") (:file "advanced") (:file "isolation") (:file "container") (:file "remote") (:file "remote-message") (:file "remote-channel") (:file "remote-backend") (:file "service")))
   )

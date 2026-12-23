@@ -1,5 +1,23 @@
 # Release Notes
 
+## Unreleased — Execution-core source layout (ADR-0152)
+
+### Changed
+
+- Moved the execution protocol core source directory from
+  `src/execution/execution-core/` to `src/execution/core/` so the execution
+  family uses the consistent `core/` and `adapters/` role layout. The ASDF
+  system name `ailh-execution`, package name `ailh-execution-core`, public
+  symbols, package dependencies, and test modules are unchanged.
+- Updated source-path references in architecture tests and active architecture,
+  developer-guide, contract-inventory, baseline, roadmap, and changelog
+  documentation.
+
+### Verification
+
+- `system-vs-package-dependency-boundaries`, architecture source-path tests,
+  and the full `./scripts/check.sh` quality gate validate the relocated system.
+
 ## Unreleased — Agent-lifecycle source layout (ADR-0151)
 
 ### Changed

@@ -23,6 +23,9 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Changed
 
+- Moved `src/execution/execution-core/` to `src/execution/core/` while preserving
+  the `ailh-execution` ASDF system, `ailh-execution-core` package name, exports,
+  and dependency direction (ADR-0152).
 - Moved `src/agent-lifecycle/` to `src/agent/lifecycle/` while preserving the
   `ailh-agent-lifecycle` ASDF system, package name, exports, and dependency
   direction (ADR-0151).
