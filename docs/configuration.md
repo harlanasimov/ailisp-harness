@@ -88,3 +88,26 @@ Validation failures identify **layer, key, and source**:
   variable references or a credential provider. Relative paths resolve from the
   directory containing the referenced profile or patch; explicit CLI patches
   typically resolve from the current directory.
+
+## User file locations (XDG Base Directory)
+
+Per-user runtime files follow the XDG Base Directory Specification. Resolution
+lives in `ailh-platform` (`src/kernel/platform/xdg.lisp`) so it uses the
+injected runtime environment and stays independent of capability modules:
+
+| Purpose | Environment variable | Default when unset/invalid | Used by |
+| --- | --- | --- | --- |
+| Configuration | `XDG_CONFIG_HOME` | `$HOME/.config` | `xdg-config-home`, `xdg-config-directory`; default user skills (`ailisp-harness/skills/`) and workflows (`ailisp-harness/workflows/`) |
+| Data | `XDG_DATA_HOME` | `$HOME/.local/share` | `xdg-data-home`, `xdg-data-directory`; default plugin store (`ailisp-harness/plugins/`) |
+| State | `XDG_STATE_HOME` | `$HOME/.local/state` | `xdg-state-home`, `xdg-state-directory`; recommended location for configured session/state directories |
+| Cache | `XDG_CACHE_HOME` | `$HOME/.cache` | `xdg-cache-home`, `xdg-cache-directory`; reserved for persistent caches |
+| Runtime | `XDG_RUNTIME_DIR` | none (NIL) | `xdg-runtime-directory`; no fallback is defined by XDG |
+
+Environment values must be non-empty absolute paths; empty, relative, or
+invalid values are ignored and fall back to the default above (except
+`XDG_RUNTIME_DIR`, whose fallback is `NIL`). Explicit CLI/profile paths always
+win: `--profile`, `--session-dir`, `--plugin-dir`, `:session-directory`,
+`:plugin-directory`/`:plugin-directories`, `:skill-directories`,
+`:workflow-directories`, `:attachment-directory`, `:artifact-directory`, and
+`:subagent-session-directory`. File-backed sessions, attachments, and artifacts
+remain memory-backed when no explicit directory is configured.

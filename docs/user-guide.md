@@ -19,7 +19,7 @@ Output example: `ailisp-harness 0.2.0 (control protocol v1, release M35)`.### 1.
 ;; profile.sexp
 (:id "local"
  :session-directory "/tmp/ailisp-harness-sessions/"
- :plugin-directory "/Users/wyg/projects/ailisp-harness/plugins/"
+ :plugin-directory "/path/to/ailisp-harness/plugins/"
  :start-plugins t
  :max-turns 8)
 ```
@@ -69,7 +69,40 @@ export DEEPSEEK_API_KEY="sk-..."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp workflows status chat-1 --run-id r1
 ```
 
-Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible services are available with `:kind :openai-compatible` and set `:base-url`/`:endpoint` (the default credentials environment variable is `OPENAI_API_KEY`).In the terminal, `run`/`chat` defaults to streaming display of assistant incremental text, tool progress/results, status/token usage and errors; when it is not TTY or `--no-stream`, it falls back to only outputting the final answer. `chat` defaults to a full-screen TUI shell on TTY, `--plain` switches to a line-streamed REPL. In interactive mode, approval/questions will prompt terminal input; non-interactive operation will automatically reject approval, automatically answer and give instructions, and will not hang.### 1.4 Build stand-alone executable file```sh
+Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible services are available with `:kind :openai-compatible` and set `:base-url`/`:endpoint` (the default credentials environment variable is `OPENAI_API_KEY`).In the terminal, `run`/`chat` defaults to streaming display of assistant incremental text, tool progress/results, status/token usage and errors; when it is not TTY or `--no-stream`, it falls back to only outputting the final answer. `chat` defaults to a full-screen TUI shell on TTY, `--plain` switches to a line-streamed REPL. In interactive mode, approval/questions will prompt terminal input; non-interactive operation will automatically reject approval, automatically answer and give instructions, and will not hang.### 1.4 XDG user directories and default file locations```sh
+# XDG Base Directory Specification variables (absolute paths; empty/relative values are ignored)
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+```
+
+Per-user runtime files use XDG base directories:
+
+| Purpose | Environment variable | Default fallback | AILisp Harness contents |
+| --- | --- | --- | --- |
+| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/` and `ailisp-harness/workflows/` defaults; recommended profile location (`ailisp-harness/*.sexp`) |
+| Data | `XDG_DATA_HOME` | `~/.local/share` | `ailisp-harness/plugins/` default plugin store |
+| State | `XDG_STATE_HOME` | `~/.local/state` | Recommended location for configured durable session/state directories (a profile `:session-directory` or `--session-dir` is required for file persistence; omitted means memory backend) |
+| Cache | `XDG_CACHE_HOME` | `~/.cache` | Reserved for persistent caches; no automatic cache files are created today |
+| Runtime | `XDG_RUNTIME_DIR` | none (unset) | Exposed by `ailh-platform:xdg-runtime-directory`; no default fallback |
+
+Explicit CLI/profile paths (`--profile`, `--session-dir`, `--plugin-dir`,
+`:session-directory`, `:plugin-directory`, `:skill-directories`,
+`:workflow-directories`, `:attachment-directory`, `:artifact-directory`) always
+take precedence over these defaults. Empty or relative `XDG_*` values are
+ignored and use the fallback above. The previous `~/.ailisp-harness/skills`,
+`~/.ailisp-harness/workflows`, and `~/.ailisp-harness/plugins` defaults are no
+longer read; move existing user files to the XDG locations, for example:
+
+```sh
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/ailisp-harness/plugins"
+# copy/move ~/.ailisp-harness/skills and ~/.ailisp-harness/workflows into the config directory
+# copy/move ~/.ailisp-harness/plugins contents into the data directory
+```
+
+### 1.5 Build stand-alone executable file```sh
 ./scripts/build-executable.sh /tmp/ailisp-harness
 /tmp/ailisp-harness version
 /tmp/ailisp-harness help
@@ -195,15 +228,17 @@ ailisp-harness --profile profile.sexp --composition tui --patch override.sexp --
 ailisp-harness --profile profile.sexp --dump-config-schema
 
 # Local plug-in management and health/reloading (M24)
-ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin list
-ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin add ./examples/plugins/example
-ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin add --system ailh-plugin-example \
+# The default store is ${XDG_DATA_HOME:-$HOME/.local/share}/ailisp-harness/plugins/.
+plugin_dir="${XDG_DATA_HOME:-$HOME/.local/share}/ailisp-harness/plugins"
+ailisp-harness --plugin-dir "$plugin_dir" plugin list
+ailisp-harness --plugin-dir "$plugin_dir" plugin add ./examples/plugins/example
+ailisp-harness --plugin-dir "$plugin_dir" plugin add --system ailh-plugin-example \
   --id example --factory AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN
-ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin why example
-ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin doctor [ID]
-ailisp-harness --plugin-dir ~/.ailisp-harness/plugins plugin reload example
+ailisp-harness --plugin-dir "$plugin_dir" plugin why example
+ailisp-harness --plugin-dir "$plugin_dir" plugin doctor [ID]
+ailisp-harness --plugin-dir "$plugin_dir" plugin reload example
 ailisp-harness --profile profile.sexp plugin restart example
-ailisp-harness --profile profile.sexp --plugin-dir ~/.ailisp-harness/plugins health [--json]
+ailisp-harness --profile profile.sexp --plugin-dir "$plugin_dir" health [--json]
 ailisp-harness --profile profile.sexp reload [all|skills|mcp|lsp]
 
 #Run (streaming terminal output/approval/permissions/slash command)
@@ -428,7 +463,7 @@ MCP server key (M25.4 Newly added (see below): `:id`, `:transport` (`:stdio`/`:h
 - `make-runtime` creates and installs prompt registry, workspace command loader, token budget/compression/spill policy, artifact store, skill registry, tool registry/executor (including sandbox/approval policy); registers M20 built-in tools, automatically starts the configured MCP/LSP manager and installs tools. Can inject `:approval-hook`, `:question-hook`, `:web-transport`, `:web-search-function` (used during testing/embedding).
 - `runtime-make-agent-factory` / `runtime-create-agent` creates an Agent with context management, workspace command synchronization, `context-governor` and runtime built-in/MCP/LSP tools; `:agent-factory` that controls the host will receive `:event-log`/`:session-handle`/`:hooks` prepared by the host.
 - Runtime context keys allow plugins to contribute tools: `context-runtime`, `context-runtime-tool-registry`, `context-runtime-tool-executor`.
-- M23 runtime additionally provides: `runtime-skill-catalog`, `runtime-workflow-registry`, `runtime-subagent-manager`, `runtime-orchestration`, `runtime-orchestration-report`, `runtime-reload-skill-catalog`, `runtime-register-job`, `runtime-orchestration-state`, `runtime-skill-text`, `runtime-register-workflow`. `make-runtime` builds a hierarchical skill catalog (`~/.ailisp-harness/skills`, workspace/project skills, `:skill-directories`) by default, loads the workflow catalog, creates a managed subagent manager and registers 28 orchestration tools (can be filtered by `:enabled-tools`/`:disabled-tools`).
+- M23 runtime additionally provides: `runtime-skill-catalog`, `runtime-workflow-registry`, `runtime-subagent-manager`, `runtime-orchestration`, `runtime-orchestration-report`, `runtime-reload-skill-catalog`, `runtime-register-job`, `runtime-orchestration-state`, `runtime-skill-text`, `runtime-register-workflow`. `make-runtime` builds a hierarchical skill catalog (`$XDG_CONFIG_HOME/ailisp-harness/skills`, fallback `~/.config/ailisp-harness/skills`, workspace/project skills, `:skill-directories`) by default, loads the workflow catalog (`$XDG_CONFIG_HOME/ailisp-harness/workflows` plus workspace/profile directories), creates a managed subagent manager and registers 28 orchestration tools (can be filtered by `:enabled-tools`/`:disabled-tools`).
 - M24 runtime additionally provides: `runtime-bundle-definitions`, `runtime-config-enabled-bundles`, `runtime-config-bundle-enabled-p`, `runtime-bundle-report`, `runtime-reload-mcp`, `runtime-reload-lsp`, `runtime-reload-skills`, `runtime-reload-all`; profile key `:bundles`/`:disabled-bundles` You can turn off built-in tools, workspace commands, orchestration tools/skills/workflow/subagent or MCP/LSP managers (after disabling, the relevant manager is nil and diagnostic reports are still readable). Reloading removes the old tools, shuts down and rebuilds the manager, reapplies filters, and rolls back the old configuration on failure.
 - `ailh-management` provides layered profiles With local plug-in management: `compose-profile`, `profile-composition-effective`/`profile-composition-layers`/`profile-composition-dump`, `default-profile-config-dump`, `profile-config-schema`, `read-safe-profile-file`, `validate-profile-plist`, `make-plugin-store`, ZZPROTECTED5 0ZZ, `plugin-install-system`, `plugin-remove`, `plugin-why`, `plugin-doctor`, `plugin-reload`, `plugin-restart`, `management-health-report`, `runtime-health-report`, `format-health-report`, `format-plugin-report`.
 - `runtime-effective-config`/`runtime-diagnostics` output safe and valid configuration, built-in tools, MCP/LSP, `:web` and `:bundles` status; `runtime-close` idempotent shutdown manager.
@@ -530,10 +565,9 @@ Available session capabilities include: `session-handle-append-event(s)`, `sessi
    ailh-plugin-example:+greeting-service-key+))
 ```
 
-Plug-ins can declare configuration schema, dependency/version constraints, services, hierarchical scope resources (tool/provider/skill/prompt, etc.), effect disposer, and support transactional start/stop/unload/replace.Local plug-in repository (M24, default `~/.ailisp-harness/plugins/`):```lisp
+Plug-ins can declare configuration schema, dependency/version constraints, services, hierarchical scope resources (tool/provider/skill/prompt, etc.), effect disposer, and support transactional start/stop/unload/replace.Local plug-in repository (M24, default `$XDG_DATA_HOME/ailisp-harness/plugins/`, fallback `~/.local/share/ailisp-harness/plugins/`):```lisp
 (asdf:load-system "ailh-control")
-(let* ((store (ailh-management:make-plugin-store
-               :directory #P"~/.ailisp-harness/plugins/"))
+(let* ((store (ailh-management:make-plugin-store))
        (kernel (ailh-kernel:make-kernel)))
   (ailh-management:plugin-install store #P"examples/plugins/example" :force t)
   (ailh-management:plugin-why store :example :kernel kernel)
@@ -829,17 +863,19 @@ Current baseline (M25.5 + production closeout + optional live acceptance templat
 - **token/cost hints and caps**: The script prints the prominent `WARNING: LIVE ACCEPTANCE — POSSIBLE API CHARGES` before any real call, listing the profile/provider/model/MCP/session directory, `--max-turns` (default 4) and profile's `:DEFAULT-MAX-TOKENS` (template is 512). The default prompt is about 338 characters, requiring a concise answer; the actual token usage and cost still depend on the provider and the pricing tool schema/results returned by the market MCP. `--dry-run` only does preflight and cost prompts, and does not call the network. `LISP_HARNESS_LIVE_MODEL`, `LISP_HARNESS_LIVE_PROMPT`, `LISP_HARNESS_LIVE_MAX_TURNS`, `LISP_HARNESS_LIVE_REQUIRE_MCP` (default 1, requires at least one successful `MCP__*` tool result; set to 0 or `--skip-mcp-check` to test provider only), `LISP_HARNESS_LIVE_OUTPUT_DIR` optional.
 - **Optional token fee estimate (user configured price)**: You can additionally pass in `--price-input-per-million N`, `--price-output-per-million N`, `--price-currency NAME` (default `USD`), or the corresponding environment variables `LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION`, `LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION`, `LISP_HARNESS_LIVE_PRICE_CURRENCY`. Both prices must be provided at the same time or omitted at the same time, and the price is a non-negative decimal; illegal or incomplete prices will report an error before calling the model. The price will be displayed in the `Token pricing:` warning line and dry-run output before the call; after the actual run, `ESTIMATED_INPUT_COST`, `ESTIMATED_OUTPUT_COST`, `ESTIMATED_COST` will be calculated based on the accumulated prompt/completion token of the session, and `COST_ESTIMATE_NOTE=user-configured prices; not a provider invoice` will be printed (if a successful response does not return usage, `COST_ESTIMATE_WARNING` will also be printed). When the price is not configured, `ESTIMATED_COST=unavailable` is output, and the fee will not be forged. This estimate is only calculated locally based on the price entered by the user. The provider bill is not queried, and it is not the actual invoice amount. Please refer to the provider pricing page/bill.
 - **Run Example**:```sh
-cp examples/profiles/live-acceptance-deepseek.sexp.example ~/live-acceptance.sexp
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+mkdir -p "$config_dir"
+cp examples/profiles/live-acceptance-deepseek.sexp.example "$config_dir/live-acceptance.sexp"
 # Edit the workspace/session/MCP path (do not write any keys)
 
 export DEEPSEEK_API_KEY="..."
 export LISP_HARNESS_LIVE_E2E=1
 export LISP_HARNESS_LIVE_PROVIDER=deepseek
-export LISP_HARNESS_LIVE_PROFILE="$HOME/live-acceptance.sexp"
+export LISP_HARNESS_LIVE_PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/live-acceptance.sexp"
 
 ./scripts/check-live-acceptance.sh --dry-run # Only verify + display fee prompts
 # Fill in the following price according to your current provider pricing; confirm the cost before making the actual call
-LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
+LISP_HARNESS_LIVE_OUTPUT_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ailisp-harness/live-acceptance-results" \
   ./scripts/check-live-acceptance.sh \
   --price-input-per-million 0.27 --price-output-per-million 1.10 --price-currency USD
 ```
@@ -847,10 +883,10 @@ LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
 - **Verification results**: When successful, output `VERIFY_OK=1`, MCP call/success times and tool name, `FINAL_RESPONSE_TOTAL_TOKENS` (token number of the last model response in `run.finished`), session cumulative token Statistics (`PROMPT_TOKENS`, `COMPLETION_TOKENS`, `TOTAL_TOKENS`, `RESPONSES_WITH_USAGE`, `RESPONSES_WITHOUT_USAGE`), price and fee estimate fields (or `PRICE_*_PER_MILLION=unset`, `ESTIMATED_COST=unavailable`), final answer, and `LIVE_ACCEPTANCE_PASSED=1`; sessions are retained in the profile's session directory, and NDJSON is additionally saved when `LISP_HARNESS_LIVE_OUTPUT_DIR` is set. Events and Markdown transcript. This script does not run in `./scripts/check.sh`; the deterministic test suite `:ailh-live-acceptance` (95 checks) covers skip gate, fee tip/dry-run, template preflight, provider mismatch, price verification/estimation, unavailable behavior when no price, and full orchestration of local mock provider+MCP with no calls to external networks.### 8.3 Optional market MCP adaptation example and health check (no LLM API Key required)Ordinary users can not call the model, but only verify the real market MCP service configured by themselves:- **Template and wrapper example**:
   - `examples/profiles/market-mcp.sexp.example`: Minimal security profile, contains `market-data` stdio configuration of `:mcp-servers`, read-only `:allow-tools` and `:deny-tools`; replaces `/path/to/...` placeholder and `:command` after copying to a private location.
   - `examples/market-data-mcp/market-data-mcp-wrapper.sh.example`: local wrapper example. Copy to outside version control (such as `~/.local/bin/market-data-mcp-wrapper`), `chmod +x`, specify the real market MCP server executable file you installed through the environment variable `LISP_HARNESS_MARKET_MCP_COMMAND`; optionally read the credentials from the process environment `MARKET_DATA_API_KEY` or macOS Keychain (adjust the variable name/keychain service according to your MCP server document). **Do not write any API keys into profile or wrapper files**.
-- **Health check command**: `./scripts/check-market-mcp.sh --profile ~/.config/ailisp-harness/market-mcp.sexp` only starts the MCP server configured in the profile, verifies the initialization status and prints `MCP_SERVER_ID`, `MCP_STATUS`, `MCP_READY`, `MCP_DISCOVERED_TOOLS`, `MCP_FILTERED_TOOLS`, `MCP_TOOLS`, `MCP_TOOL_COUNT`, `MCP_LAST_ERROR` and other fields; no LLM provider will be called, and no provider API key is required.
+- **Health check command**: `./scripts/check-market-mcp.sh --profile "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/market-mcp.sexp"` only starts the MCP server configured in the profile, verifies the initialization status and prints `MCP_SERVER_ID`, `MCP_STATUS`, `MCP_READY`, `MCP_DISCOVERED_TOOLS`, `MCP_FILTERED_TOOLS`, `MCP_TOOLS`, `MCP_TOOL_COUNT`, `MCP_LAST_ERROR` and other fields; no LLM provider will be called, and no provider API key is required.
 - **Optional single read-only tool detection**: No MCP tools are executed by default; only one tool call is executed through the existing permissions/approval/sandbox/audit/output capacity pipeline when `--call-tool NAME` is passed in:```sh
 ./scripts/check-market-mcp.sh \
-  --profile ~/.config/ailisp-harness/market-mcp.sexp \
+  --profile "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/market-mcp.sexp" \
   --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
 ```
 

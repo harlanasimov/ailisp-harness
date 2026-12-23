@@ -735,9 +735,9 @@ imports/exports, flattens the control host service files into
 `ailh-control -> ailh-orchestration`,
 `ailh-agent-lifecycle -> ailh-agent-protocol`, and
 `ailh-builtins -> ailh-telemetry` edges, and freezes the `ailh-kernel` (365)
-and `ailh-services` (183) export budgets; current production metrics are 37
-packages, 208 edges, 0 cycles, 5362 exported symbol entries, 400 source files,
-and 103930 lines.
+and `ailh-services` (183) export budgets; production metrics at ADR-0142 were
+37 packages, 208 edges, 0 cycles, 5362 exported symbol entries, 400 source
+files, and 103930 lines.
 
 ### Post-R6 compatibility cleanup (ADR-0138)
 
@@ -858,8 +858,8 @@ the package graph was 37 packages / 211 edges / 0 cycles, with 5363 export
 entries, 400 source files, and 104794 lines. ADR-0142 then removed the three
 stale package edges above, flattened the control host modules into
 `src/control/host-*.lisp`, and froze the kernel/services export budgets; the
-current graph is 37 packages / 208 edges / 0 cycles, with 5362 export entries,
-400 source files, and 103930 lines.
+graph at ADR-0142 was 37 packages / 208 edges / 0 cycles, with 5362 export
+entries, 400 source files, and 103930 lines.
 
 ### Dependency and package hygiene (ADR-0142)
 
@@ -888,5 +888,18 @@ dependencies without changing public runtime behavior:
   `t/architecture/system-boundary-tests.lisp`, alongside duplicate/foreign
   resymbol checks.
 
-The current reproducible graph has 37 packages, 208 edges, 0 cycles, 5362 export
-entries, 400 production source files, and 103930 production lines.
+The reproducible graph at ADR-0142 had 37 packages, 208 edges, 0 cycles, 5362
+export entries, 400 production source files, and 103930 production lines.
+
+### XDG Base Directory compliance (ADR-0144)
+
+The `ailh-platform` system gained `src/kernel/platform/xdg.lisp` with XDG Base
+Directory helpers (`xdg-config-home`, `xdg-data-home`, `xdg-state-home`,
+`xdg-cache-home`, `xdg-runtime-directory`, and application-directory helpers)
+over the injectable runtime environment. Default user skills/workflows moved to
+`$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/`, the default plugin store
+moved to `$XDG_DATA_HOME/ailisp-harness/plugins/` (adding the
+`ailh-management -> ailh-platform` package edge), and explicit CLI/profile
+directories remain higher priority. The current reproducible metrics are 37
+packages, 209 edges, 0 cycles, 5371 exported symbol entries, 401 production
+source files, and 104046 production lines; residual waivers: none.

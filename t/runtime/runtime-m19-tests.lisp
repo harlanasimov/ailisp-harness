@@ -488,3 +488,51 @@
                                      (instruction-event-message instruction)))))
                    (session-handle-close handle)))))
         (when runtime (ignore-errors (runtime-close runtime)))))))
+
+(test m19-default-user-skills-and-workflows-use-xdg-config-home
+  (session-with-temp-dir (directory)
+    (let* ((home (merge-pathnames "home/" directory))
+           (xdg-config (merge-pathnames "xdg-config/" directory))
+           (workspace (merge-pathnames "workspace/" directory))
+           (skill-dir (merge-pathnames "ailisp-harness/skills/xdg-default/"
+                                       xdg-config))
+           (workflow-dir (merge-pathnames "ailisp-harness/workflows/xdg-default/"
+                                          xdg-config))
+           (adapter (ailh-platform:make-fake-runtime-adapter
+                     :environment
+                     (list (cons "HOME" (namestring home))
+                           (cons "XDG_CONFIG_HOME" (namestring xdg-config)))))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (m19-write-text
+       (merge-pathnames "skill.sexp" skill-dir)
+       (format nil "(:id :xdg-default :name \"XDG Default\" :description \"XDG skill\" :instructions \"FROM_XDG\")~%"))
+      (m19-write-text
+       (merge-pathnames "workflow.sexp" workflow-dir)
+       (format nil "(:id :xdg-default :description \"XDG workflow\" :steps ((:id :first :description \"First\" :prompt \"XDG {{input}}\")))~%"))
+      (ailh-platform:with-runtime-adapter (adapter)
+        (unwind-protect
+             (let* ((config
+                      (make-runtime-config
+                       :id "m19-xdg"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :disabled-bundles '(:builtin-tools
+                                           :workspace-instructions
+                                           :mcp :lsp)))
+                    (runtime (setf runtime
+                                   (make-runtime :context (make-context)
+                                                 :config config
+                                                 :start-managers nil)))
+                    (catalog (runtime-skill-catalog runtime))
+                    (registry (ailh-runtime:runtime-workflow-registry runtime)))
+               (is (not (null catalog)))
+               (is (eq :user (ailh-skills::skill-catalog-layer-of catalog :xdg-default)))
+               (is (string= "FROM_XDG"
+                            (skill-instructions
+                             (skill-catalog-find catalog :xdg-default))))
+               (is (member :xdg-default
+                           (workflow-registry-ids registry) :test #'eq)))
+          (when runtime
+            (ailh-kernel:with-cleanup-errors-ignored
+              (runtime-close runtime))))))))

@@ -303,7 +303,7 @@ The project uses explicit package definitions and avoids accidental exports.
 
 | Package | Purpose |
 | --- | --- |
-| `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, native SBCL adapter, and recording mock adapter |
+| `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, XDG Base Directory resolution, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, plugin-local config and minimal configuration protocol, events, diagnostics, effects, scopes, services, typed events, transactions, introspection, loader, conditions, error-policy restarts |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
@@ -624,7 +624,7 @@ cannot satisfy or pollute a system.
 
 | System | Path | Responsibility |
 | --- | --- | --- |
-| `ailh-platform` | `src/kernel/platform/` | Standalone platform system (`ailh-platform.asd`, no ASDF dependencies): injectable platform protocol, native SBCL runtime adapter, fake runtime adapter, clocks/deadlines, locks/atomics/threads, scheduler, cancellation, and host helper facade |
+| `ailh-platform` | `src/kernel/platform/` | Standalone platform system (`ailh-platform.asd`, no ASDF dependencies): injectable platform protocol, native SBCL runtime adapter, fake runtime adapter, clocks/deadlines, locks/atomics/threads, scheduler, cancellation, XDG Base Directory resolution (`xdg.lisp`), and host helper facade |
 | `ailh-kernel` | `src/kernel/` | Standalone minimal plugin kernel depending only on `ailh-platform`: lifecycle, effects/scopes, services, typed events, plugin-local config and minimal configuration protocol, transactions, introspection, loader |
 | `ailh-foundation` | `src/foundation/` | Shared contract bundle depending on `ailh-kernel` and `ailh-platform`: Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
@@ -647,7 +647,7 @@ cannot satisfy or pollute a system.
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
-| `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade, runtime reload orchestration, and health error conditions |
+| `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
 | `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
 | `ailh-services` | `src/services/` | Standalone application facade (`package`, `conditions`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
@@ -690,8 +690,8 @@ Load order inside `ailh-kernel` is serial:
 Load order inside `ailh-platform` is serial:
 
 1. `package.lisp` — exports platform conditions, clock/deadline/lock/atomic/
-   cancellation/thread/scheduler/process APIs, runtime adapter protocol, and
-   host helper facade APIs.
+   cancellation/thread/scheduler/process APIs, runtime adapter protocol, XDG
+   Base Directory APIs, and host helper facade APIs.
 2. `conditions.lisp` — `platform-error`, timeout, cancellation, unavailable, and
    invalid-argument conditions.
 3. `runtime-adapter.lisp` — `runtime-adapter` protocol, dynamic
@@ -699,27 +699,32 @@ Load order inside `ailh-platform` is serial:
    (UTF-8 conversion, finite-number checks, environment/command-line/path
    helpers, process and file-descriptor helpers, interrupt handlers, and image
    save).
-4. `native-runtime.lisp` — native SBCL adapter; the only platform source file
+4. `xdg.lisp` — XDG Base Directory resolution over the injected runtime
+   environment (`xdg-config-home`, `xdg-data-home`, `xdg-state-home`,
+   `xdg-cache-home`, `xdg-runtime-directory`, and application-directory
+   helpers); non-empty absolute `XDG_*` values override standard `$HOME`
+   fallbacks (ADR-0144).
+5. `native-runtime.lisp` — native SBCL adapter; the only platform source file
    allowed to reference `sb-ext`, `sb-sys`, `sb-posix`, `sb-thread`, and
    `sb-unix`. Implements timeouts, mutexes/threads, process launch/control,
    POSIX signaling, file sync/directory/metadata, stream descriptors, interrupt
    handlers, and image saving.
-5. `fake-runtime.lisp` — recording mock runtime adapter with per-operation
+6. `fake-runtime.lisp` — recording mock runtime adapter with per-operation
    overrides for deterministic tests.
-6. `protocol.lisp` — `platform`, `clock`, primitive classes, and generic
+7. `protocol.lisp` — `platform`, `clock`, primitive classes, and generic
    operation protocol.
-7. `clock.lisp` — `deadline`, deadline calculations, and convenience clock/
+8. `clock.lisp` — `deadline`, deadline calculations, and convenience clock/
    sleep/timeout entry points.
-8. `native.lisp` — native platform implementation delegating host operations to
+9. `native.lisp` — native platform implementation delegating host operations to
    the current runtime adapter: clock, timeout, mutex/atomic, worker thread,
    process kill/alive, and file sync/directory/metadata operations.
-9. `fake.lisp` — deterministic fake clock/platform, recorded sleepers,
-   synchronous fake workers, fake locks/atomics/file delegate operations.
-10. `scheduler.lisp` — `scheduler-task`, native worker scheduler, and manual
+10. `fake.lisp` — deterministic fake clock/platform, recorded sleepers,
+    synchronous fake workers, fake locks/atomics/file delegate operations.
+11. `scheduler.lisp` — `scheduler-task`, native worker scheduler, and manual
     FIFO scheduler fixture with wait/stop semantics.
-11. `cancellation.lisp` — thread-safe `cancellation-token` backed by platform
+12. `cancellation.lisp` — thread-safe `cancellation-token` backed by platform
     atomic/lock primitives.
-12. `platform.lisp` — default native platform binding, dynamic
+13. `platform.lisp` — default native platform binding, dynamic
     `*current-platform*`, `with-platform`, lock/atomic/scheduler/thread
     convenience wrappers.
 
@@ -1439,6 +1444,22 @@ limits. Milestone or task IDs mentioned for provenance refer to
 [Architecture history](architecture-history.md); current dependency rules are
 enforced by the architecture tests and summarized in
 [Module ownership and dependency boundaries](#module-ownership-and-dependency-boundaries).
+
+### Host platform and XDG user directories
+
+`ailh-platform` (`src/kernel/platform/`) provides the injectable runtime adapter
+and XDG Base Directory resolver (`xdg.lisp`). The resolver reads environment
+variables through `environment-variable`, accepts only non-empty absolute
+`XDG_*` paths, and otherwise applies the specification fallbacks:
+`XDG_CONFIG_HOME` -> `$HOME/.config`, `XDG_DATA_HOME` -> `$HOME/.local/share`,
+`XDG_STATE_HOME` -> `$HOME/.local/state`, `XDG_CACHE_HOME` -> `$HOME/.cache`;
+`XDG_RUNTIME_DIR` has no fallback. Application helpers
+(`xdg-config-directory`, `xdg-data-directory`, `xdg-state-directory`,
+`xdg-cache-directory`) append a validated single path segment such as
+`ailisp-harness`. Runtime defaults use the config directory for user
+`skills/`/`workflows/` and the data directory for the `plugins/` store; explicit
+profile/CLI directories always take precedence. No capability module should
+construct user-scoped `~/.ailisp-harness` defaults directly (ADR-0144).
 
 ### Kernel
 
@@ -5000,7 +5021,8 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   `tool-execution-context-agent` → `agent-event-log`, so parent and subagent
   tools write to their own durable logs.
 - **Layered skills:** `make-runtime` builds ordered layers from
-  `~/.ailisp-harness/skills` (user, priority 10), `<workspace-directory>/skills`
+  `$XDG_CONFIG_HOME/ailisp-harness/skills` (user, priority 10; fallback
+  `~/.config/ailisp-harness/skills`), `<workspace-directory>/skills`
   (workspace, 25), `<workspace-root>/skills` (project, 30), and configured
   `:skill-directories` (profile, 40+). Existing directories are canonicalized
   and passed to `skill-catalog`; lazy `skill`, `skills list/reload`,
@@ -5012,7 +5034,10 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   orchestration-level approval prompt; underlying filesystem/shell/web tools
   retain their own permissions/sandbox/approvals). `:enabled-tools`/
   `:disabled-tools` filtering still applies at runtime/agent creation.
-- **Workflow files:** `load-workflow-file` safely reads a single
+- **Workflow files:** default user workflows are discovered under
+  `$XDG_CONFIG_HOME/ailisp-harness/workflows` (fallback
+  `~/.config/ailisp-harness/workflows`), followed by workspace and
+  `:workflow-directories`. `load-workflow-file` safely reads a single
   `workflows/<id>/workflow.sexp` `(:id :description :steps :metadata
   :max-turns)` plist with `:steps` entries using `:id :description :prompt
   :skill-id :max-turns :metadata` under `*read-eval* nil` and keyword package.
@@ -5088,7 +5113,8 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   Unknown bundle names fail validation; disabling orchestration skips skill
   registry installation and context injection safely.
 - **Plugin store:** `plugin-store` uses a primary directory (default
-  `~/.ailisp-harness/plugins/`, profile `:plugin-directory`, or CLI
+  `$XDG_DATA_HOME/ailisp-harness/plugins/` with fallback
+  `~/.local/share/ailisp-harness/plugins/`, profile `:plugin-directory`, or CLI
   `--plugin-dir`) plus extra discovery directories (`:plugin-directories`).
   `plugin-install` copies a source directory containing `plugin.sexp`
   transactionally (temp directory + replacement, optional `:force`),

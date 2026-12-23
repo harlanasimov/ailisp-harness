@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), and the dependency/package hygiene cleanup (ADR-0142)
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), and the XDG Base Directory compliance change (ADR-0144)
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 37 |
-| Package dependency edges | 208 |
+| Package dependency edges | 209 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5362 |
-| Production Lisp source files | 400 |
-| Production Lisp source | 103930 |
+| Total exported symbols | 5371 |
+| Production Lisp source files | 401 |
+| Production Lisp source | 104046 |
 
 ## 3. Per-package export counts
 
@@ -65,7 +65,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-tools` | 218 |
 | `ailh-services` | 183 |
 | `ailh-integrations` | 175 |
-| `ailh-platform` | 165 |
+| `ailh-platform` | 174 |
 | `ailh-security` | 159 |
 | `ailh-agent-lifecycle` | 158 |
 | `ailh-transport` | 151 |
@@ -197,10 +197,15 @@ directory has a `package.lisp` boundary, routes control orchestration through
 `ailh-agent-lifecycle -> ailh-agent-protocol`, and
 `ailh-builtins -> ailh-telemetry`), producing the current baseline: 37
 packages, 208 edges, 0 cycles, 5362 export entries, 400 production source
-files, and 103930 production lines.
-The canonical imports add package edges even though a package and its
-compatibility re-exports are removed. The reviewed mapping and approved split
-budgets are in the
+files, and 103930 production lines. The canonical imports add package edges
+even though a package and its compatibility re-exports are removed. The XDG
+Base Directory compliance change (ADR-0144) adds dependency-free platform
+resolution in `src/kernel/platform/xdg.lisp` (nine `ailh-platform` exports)
+and routes the default plugin/skills/workflows directories through it, adding
+the `ailh-management -> ailh-platform` package edge and producing the current
+baseline: 37 packages, 209 edges, 0 cycles, 5371 export entries, 401
+production source files, and 104046 production lines. The reviewed mapping and
+approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ### Reviewed export budgets (ADR-0142)
@@ -271,7 +276,7 @@ and files at the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **37 packages, 208 edges, and 0 cycles**. R0-03
+The package dependency graph has **37 packages, 209 edges, and 0 cycles**. R0-03
 forbidden-dependency rules have **0 unlisted violations** and **0 temporary
 exceptions** after the R6-06 closeout and ADR-0138 compatibility cleanup:
 

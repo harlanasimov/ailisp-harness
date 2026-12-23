@@ -1434,7 +1434,7 @@ replay deterministically; orchestration remains behind explicit tools/policies.
 M23 delivered:
 
 - **M23.1 Layered skills + lazy loading:** runtime builds ordered skill layers
-  (user `~/.ailisp-harness/skills`, workspace, project, profile
+  (user `$XDG_CONFIG_HOME/ailisp-harness/skills`, fallback `~/.config`, workspace, project, profile
   `:skill-directories`), injects a durable skill-catalog instruction into
   agent sessions only when skills exist, registers the lazy `skill` tool and
   `skills list/reload` CLI plus `/skill` slash commands, and invalidates/reloads
@@ -1522,7 +1522,7 @@ M24 delivered:
   replace semantics elsewhere, cycle/depth/unsafe-file checks, effective config
   plus layers dump (`--dump-config`), default dump, and profile/runtime/bundle
   schema (`--dump-config-schema`) with raw secrets still rejected.
-- **M24.2 Local plugin management:** `plugin-store` (`~/.ailisp-harness/plugins/`
+- **M24.2 Local plugin management:** `plugin-store` (`$XDG_DATA_HOME/ailisp-harness/plugins/`, fallback `~/.local/share`
   default, profile `:plugin-directory`/`:plugin-directories`, CLI
   `--plugin-dir`) supports transactional directory/manifest installs
   (`plugin-install`, `plugin-install-system`), safe removal, descriptor/duplicate

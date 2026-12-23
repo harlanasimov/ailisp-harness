@@ -126,13 +126,11 @@
              (uiop:ensure-directory-pathname true)))
     (error () nil)))
 
-(defun %runtime-user-home-skills-directory ()
-  (let ((home (user-homedir-pathname)))
-    (and home (merge-pathnames ".ailisp-harness/skills/" home))))
+(defun %runtime-user-skills-directory ()
+  (merge-pathnames "skills/" (xdg-config-directory "ailisp-harness")))
 
-(defun %runtime-user-home-workflows-directory ()
-  (let ((home (user-homedir-pathname)))
-    (and home (merge-pathnames ".ailisp-harness/workflows/" home))))
+(defun %runtime-user-workflows-directory ()
+  (merge-pathnames "workflows/" (xdg-config-directory "ailisp-harness")))
 
 (defun %runtime-build-skill-layers (config)
   (let ((layers '()))
@@ -144,7 +142,7 @@
                                              :name name
                                              :directory existing
                                              :priority priority))))))))
-      (add :user (%runtime-user-home-skills-directory) 10)
+      (add :user (%runtime-user-skills-directory) 10)
       (add :project (merge-pathnames "skills/"
                                      (runtime-config-workspace-root config))
            30)
@@ -172,7 +170,7 @@
                           (not (member existing directories :test #'equal)))
                  (setf directories (append directories (list existing)))))))
       (add (merge-pathnames "workflows/" (runtime-config-workspace-root config)))
-      (add (%runtime-user-home-workflows-directory))
+      (add (%runtime-user-workflows-directory))
       (dolist (directory (runtime-config-workflow-directories config))
         (add directory)))
     directories))

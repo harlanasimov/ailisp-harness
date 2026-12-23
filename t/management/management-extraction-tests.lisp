@@ -132,3 +132,20 @@
                   (ailh-management:invalid-management-profile-layer condition)))
           (is (string= (namestring (truename unsafe))
                        (ailh-management:invalid-management-profile-source condition))))))))
+
+(test r503-default-plugin-directory-uses-xdg-data-home
+  (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                  :environment '(("HOME" . "/home/xdg-plugin")
+                                 ("XDG_DATA_HOME" . "/tmp/xdg-plugin-data")))))
+    (ailh-platform:with-runtime-adapter (adapter)
+      (is (string= "/tmp/xdg-plugin-data/ailisp-harness/plugins"
+                   (string-right-trim
+                    "/"
+                    (namestring (ailh-management:default-plugin-directory)))))))
+  (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                  :environment '(("HOME" . "/home/xdg-plugin")))))
+    (ailh-platform:with-runtime-adapter (adapter)
+      (is (string= "/home/xdg-plugin/.local/share/ailisp-harness/plugins"
+                   (string-right-trim
+                    "/"
+                    (namestring (ailh-management:default-plugin-directory))))))))

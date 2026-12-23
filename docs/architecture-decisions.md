@@ -6875,3 +6875,69 @@ validation rules.
   package, and plugin descriptor identities; only its directory path changed.
 - The compliance suite verifies the layout so new examples/templates do not
   drift into ad-hoc top-level directories.
+
+## ADR-0144: Follow the XDG Base Directory Specification for user-scoped paths
+
+**Status:** Accepted (runtime path compliance)
+
+**Context:** Application defaults previously mixed user-scoped state into a
+single legacy `~/.ailisp-harness/` tree (`plugins/`, `skills/`, `workflows/`).
+That ignores the XDG Base Directory environment variables, makes user files
+harder to separate into configuration/data/cache/state categories, and bypasses
+the injectable runtime environment used by the platform layer. Profiles and CLI
+options already allow explicit paths, so the defaults only apply when callers
+do not supply a directory.
+
+**Decision:**
+
+- Add an XDG Base Directory resolver to the dependency-free `ailh-platform`
+  system (`src/kernel/platform/xdg.lisp`), reading environment variables through
+  the existing injectable `environment-variable`/`runtime-adapter` boundary.
+  Export `xdg-config-home`, `xdg-data-home`, `xdg-state-home`,
+  `xdg-cache-home`, `xdg-runtime-directory`, and application-directory helpers
+  `xdg-config-directory`, `xdg-data-directory`, `xdg-state-directory`, and
+  `xdg-cache-directory`.
+- Accept only non-empty absolute paths from `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+  `XDG_STATE_HOME`, `XDG_CACHE_HOME`, and `XDG_RUNTIME_DIR`. Empty, relative, or
+  malformed values are ignored and use the specification fallback:
+  `XDG_CONFIG_HOME` -> `$HOME/.config`, `XDG_DATA_HOME` -> `$HOME/.local/share`,
+  `XDG_STATE_HOME` -> `$HOME/.local/state`, `XDG_CACHE_HOME` -> `$HOME/.cache`;
+  `XDG_RUNTIME_DIR` has no default fallback and returns `NIL`.
+  Application directory names must be a single safe path segment.
+- Map current application-owned defaults by XDG category:
+  - config: user skills under `$XDG_CONFIG_HOME/ailisp-harness/skills/` and
+    user workflows under `$XDG_CONFIG_HOME/ailisp-harness/workflows/`
+    (`ailh-runtime`);
+  - data: local plugin store under `$XDG_DATA_HOME/ailisp-harness/plugins/`
+    (`ailh-management`, which now declares a direct `ailh-platform` system
+    dependency);
+  - state/cache: helpers are available for future persistent state/cache
+    ownership, while existing explicit session/attachment/artifact directory
+    configuration and the memory-backend default are preserved unchanged.
+- Keep explicit CLI/profile paths highest priority (`--profile`,
+  `--session-dir`, `--plugin-dir`, `:plugin-directory`,
+  `:skill-directories`, `:workflow-directories`, `:session-directory`,
+  `:attachment-directory`, `:artifact-directory`,
+  `:subagent-session-directory`). Remove the legacy `~/.ailisp-harness/...`
+  defaults and document migration to the XDG locations.
+- Add platform unit tests for environment precedence, defaults, invalid
+  (empty/relative) values, runtime-directory fallback, and invalid application
+  names; add management/runtime tests proving the default plugin/skill/workflow
+  paths honor XDG configuration, and add an architecture compliance guard that
+  confines direct `user-homedir-pathname` use to the platform XDG resolver.
+
+**Consequences:**
+
+- Default user paths now honor XDG environment variables and standard fallback
+  directories across supported platforms; the package graph gains the
+  `ailh-management -> ailh-platform` edge and `ailh-platform` gains nine
+  exported XDG symbols. Metrics become 37 packages, 209 edges, 0 cycles, 5371
+  exported symbol entries, 401 production source files, and 104046 production
+  lines.
+- Existing explicit profile/CLI directory behavior, session/attachment/artifact
+  memory defaults, and workspace-scoped `.ailisp-harness/worktrees` and
+  `.ailisp-harness-run-code-*` paths are unchanged. Users who relied on the old
+  `~/.ailisp-harness/` default locations must move those files to the XDG
+  directories documented in the README/user guide.
+- XDG resolution is testable through the existing fake runtime environment
+  without touching the host filesystem or environment.

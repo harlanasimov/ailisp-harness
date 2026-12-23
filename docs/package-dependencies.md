@@ -101,10 +101,10 @@ and package-hygiene cleanup (ADR-0142) removed the unused whole-package edges
 `ailh-control -> ailh-orchestration` (control now uses `ailh-product-adapter`),
 `ailh-agent-lifecycle -> ailh-agent-protocol`, and `ailh-builtins ->
 ailh-telemetry`, producing the current graph of 37 packages, 208 edges, and no
-cycles.
+cycles. The XDG Base Directory compliance change (ADR-0144) adds the `ailh-management -> ailh-platform` package edge for XDG default plugin-store resolution, producing the current graph of 37 packages, 209 edges, and no cycles.
 
 ```text
-Package dependency graph: 37 packages, 208 edges
+Package dependency graph: 37 packages, 209 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -126,7 +126,7 @@ Package dependency graph: 37 packages, 208 edges
   ailh-kernel -> ailh-platform
   ailh-llm -> ailh-config, ailh-ir, ailh-kernel, ailh-platform, ailh-telemetry
   ailh-llm-providers -> ailh-config, ailh-ir, ailh-json, ailh-kernel, ailh-llm, ailh-platform, ailh-transport
-  ailh-management -> ailh-config, ailh-kernel, ailh-runtime
+  ailh-management -> ailh-config, ailh-kernel, ailh-platform, ailh-runtime
   ailh-observability -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-session, ailh-telemetry, ailh-transport
   ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-persistence -> ailh-kernel, ailh-platform
@@ -207,7 +207,7 @@ then pruned unused imports and duplicate package definitions, removed the three
 stale package edges above, flattened the control host service files into
 `src/control/host-*.lisp` to eliminate the package-boundary exception, and
 froze the `ailh-kernel` and `ailh-services` export surfaces at 365 and 183
-symbols. The graph now remains 37 packages, 208 edges, and 0 cycles.
+symbols. The graph now remains 37 packages, 209 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution.
 
 ## Related documents
 

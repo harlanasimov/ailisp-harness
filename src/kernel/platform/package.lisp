@@ -142,6 +142,15 @@
    #:utf8-octets-to-string
    #:utf8-octet-length
    #:environment-variable
+   #:xdg-config-home
+   #:xdg-data-home
+   #:xdg-state-home
+   #:xdg-cache-home
+   #:xdg-runtime-directory
+   #:xdg-config-directory
+   #:xdg-data-directory
+   #:xdg-state-directory
+   #:xdg-cache-directory
    #:finite-real-number-p
    #:command-line-arguments
    #:runtime-executable-pathname

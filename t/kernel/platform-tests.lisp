@@ -346,3 +346,85 @@
     (is (null (ailh-platform:fake-runtime-adapter-calls adapter)))
     (setf (ailh-platform:fake-runtime-adapter-override adapter :file-kind) nil)
     (is (null (ailh-platform:fake-runtime-adapter-override adapter :file-kind)))))
+
+(defun %platform-trim-directory-name (pathname)
+  (string-right-trim "/" (namestring pathname)))
+
+(test xdg-base-directories-follow-environment-and-defaults
+  (flet ((check-defaults (environment)
+           (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                           :environment environment)))
+             (ailh-platform:with-runtime-adapter (adapter)
+               (is (string= "/home/xdg-user/.config"
+                            (%platform-trim-directory-name
+                             (ailh-platform:xdg-config-home))))
+               (is (string= "/home/xdg-user/.local/share"
+                            (%platform-trim-directory-name
+                             (ailh-platform:xdg-data-home))))
+               (is (string= "/home/xdg-user/.local/state"
+                            (%platform-trim-directory-name
+                             (ailh-platform:xdg-state-home))))
+               (is (string= "/home/xdg-user/.cache"
+                            (%platform-trim-directory-name
+                             (ailh-platform:xdg-cache-home))))
+               (is (string= "/home/xdg-user/.config/ailisp-harness/skills"
+                            (%platform-trim-directory-name
+                             (merge-pathnames
+                              "skills/"
+                              (ailh-platform:xdg-config-directory
+                               "ailisp-harness")))))
+               (is (string= "/home/xdg-user/.local/share/ailisp-harness/plugins"
+                            (%platform-trim-directory-name
+                             (merge-pathnames
+                              "plugins/"
+                              (ailh-platform:xdg-data-directory
+                               "ailisp-harness")))))
+               (is (null (ailh-platform:xdg-runtime-directory)))))))
+    (check-defaults '(("HOME" . "/home/xdg-user")))
+    (check-defaults '(("HOME" . "/home/xdg-user")
+                      ("XDG_CONFIG_HOME" . "")
+                      ("XDG_DATA_HOME" . "relative/data")
+                      ("XDG_STATE_HOME" . "relative/state")
+                      ("XDG_CACHE_HOME" . "relative/cache")
+                      ("XDG_RUNTIME_DIR" . "relative/run"))))
+  (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                  :environment '(("HOME" . "/home/xdg-user")
+                                 ("XDG_CONFIG_HOME" . "/tmp/xdg/config")
+                                 ("XDG_DATA_HOME" . "/tmp/xdg/data/")
+                                 ("XDG_STATE_HOME" . "/tmp/xdg/state")
+                                 ("XDG_CACHE_HOME" . "/tmp/xdg/cache")
+                                 ("XDG_RUNTIME_DIR" . "/tmp/xdg/run")))))
+    (ailh-platform:with-runtime-adapter (adapter)
+      (is (string= "/tmp/xdg/config"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-config-home))))
+      (is (string= "/tmp/xdg/data"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-data-home))))
+      (is (string= "/tmp/xdg/state"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-state-home))))
+      (is (string= "/tmp/xdg/cache"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-cache-home))))
+      (is (string= "/tmp/xdg/run"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-runtime-directory))))
+      (is (string= "/tmp/xdg/config/ailisp-harness"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-config-directory "ailisp-harness"))))
+      (is (string= "/tmp/xdg/data/ailisp-harness"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-data-directory "ailisp-harness"))))
+      (is (string= "/tmp/xdg/state/ailisp-harness"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-state-directory "ailisp-harness"))))
+      (is (string= "/tmp/xdg/cache/ailisp-harness"
+                   (%platform-trim-directory-name
+                    (ailh-platform:xdg-cache-directory "ailisp-harness"))))))
+  (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                  :environment '(("HOME" . "/home/xdg-user")))))
+    (ailh-platform:with-runtime-adapter (adapter)
+      (dolist (name '("" "." ".." "../escape" "a/b" "a\\b"))
+        (signals invalid-platform-argument
+          (ailh-platform:xdg-config-directory name))))))

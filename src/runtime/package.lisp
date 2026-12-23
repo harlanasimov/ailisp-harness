@@ -14,7 +14,8 @@
                 #:plugin-health)
   (:import-from #:ailh-platform
                 #:make-lock
-                #:with-lock)
+                #:with-lock
+                #:xdg-config-directory)
   (:import-from #:ailh-agent-lifecycle
                 #:agent-manager
                 #:make-agent-manager

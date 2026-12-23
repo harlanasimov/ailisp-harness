@@ -135,6 +135,30 @@ Build a standalone executable with:
 /tmp/ailisp-harness version
 ```
 
+## User file locations (XDG)
+
+Per-user runtime files follow the XDG Base Directory Specification. Explicit
+CLI options and profile paths always take precedence; XDG variables and
+defaults apply when a default path is needed:
+
+| Purpose | Environment variable | Default location | AILisp Harness contents |
+| --- | --- | --- | --- |
+| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/` and `ailisp-harness/workflows/` defaults; recommended profile location |
+| Data | `XDG_DATA_HOME` | `~/.local/share` | `ailisp-harness/plugins/` default plugin store |
+| State | `XDG_STATE_HOME` | `~/.local/state` | Recommended location for configured session/state directories (no automatic file session store is created) |
+| Cache | `XDG_CACHE_HOME` | `~/.cache` | Reserved for persistent caches (no automatic cache files are created today) |
+| Runtime | `XDG_RUNTIME_DIR` | none (unset) | Available through `ailh-platform:xdg-runtime-directory`; no default fallback |
+
+Empty or relative `XDG_*` values are ignored and replaced by the standard
+fallback. User skills/workflows now default to
+`$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/`, and the default plugin
+store is `$XDG_DATA_HOME/ailisp-harness/plugins/`; the former
+`~/.ailisp-harness/` default locations are no longer used. Explicit
+`:headless` profile paths (`:session-directory`, `:plugin-directory`,
+`:skill-directories`, `:workflow-directories`, etc.) still override these
+defaults. See [Configuration](docs/configuration.md) and the
+[User guide](docs/user-guide.md).
+
 ## End-to-end workflows
 
 ### 1. Session lifecycle
@@ -176,14 +200,16 @@ Start from the secret-free template and point `:COMMAND` at your installed MCP
 server or local wrapper:
 
 ```sh
-cp examples/profiles/market-mcp.sexp.example ~/.config/ailisp-harness/market-mcp.sexp
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+mkdir -p "$config_dir"
+cp examples/profiles/market-mcp.sexp.example "$config_dir/market-mcp.sexp"
 # Edit /path/to/... placeholders and :COMMAND; never put secrets in the profile.
 
-./scripts/check-market-mcp.sh --profile ~/.config/ailisp-harness/market-mcp.sexp
+./scripts/check-market-mcp.sh --profile "$config_dir/market-mcp.sexp"
 
 # Optional one-shot read-only tool probe through the guarded tool pipeline:
 ./scripts/check-market-mcp.sh \
-  --profile ~/.config/ailisp-harness/market-mcp.sexp \
+  --profile "$config_dir/market-mcp.sexp" \
   --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
 ```
 
@@ -198,19 +224,21 @@ Validate the MCP before real model calls; see
 ### 4. Optional live acceptance (opt-in, may incur API charges)
 
 ```sh
-cp examples/profiles/live-acceptance-deepseek.sexp.example ~/live-acceptance.sexp
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+mkdir -p "$config_dir"
+cp examples/profiles/live-acceptance-deepseek.sexp.example "$config_dir/live-acceptance.sexp"
 # Edit workspace/session/MCP paths; never add API keys to the profile.
 
 export DEEPSEEK_API_KEY="sk-..."
 export LISP_HARNESS_LIVE_E2E=1
 export LISP_HARNESS_LIVE_PROVIDER=deepseek
-export LISP_HARNESS_LIVE_PROFILE="$HOME/live-acceptance.sexp"
+export LISP_HARNESS_LIVE_PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/live-acceptance.sexp"
 
 # Validate profile/MCP setup and print the cost warning only:
 ./scripts/check-live-acceptance.sh --dry-run
 
 # After reviewing the warning and provider pricing, make the live call:
-LISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/live-acceptance-results" \
+LISP_HARNESS_LIVE_OUTPUT_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ailisp-harness/live-acceptance-results" \
   ./scripts/check-live-acceptance.sh \
   --price-input-per-million 0.27 \
   --price-output-per-million 1.10 \

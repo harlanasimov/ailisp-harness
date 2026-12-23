@@ -47,6 +47,8 @@
                 #:plugin-descriptor-service-contracts
                 #:plugin-descriptor-compatibility-report
                 #:plugin-bundle-report)
+  (:import-from #:ailh-platform
+                #:xdg-data-directory)
   (:import-from #:ailh-config
                 #:config-current-error-context
                 #:config-layer

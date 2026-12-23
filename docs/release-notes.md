@@ -1,5 +1,48 @@
 # Release Notes
 
+## Unreleased — XDG Base Directory compliance (ADR-0144)
+
+### Added
+
+- `ailh-platform` now owns XDG Base Directory resolution
+  (`src/kernel/platform/xdg.lisp`): `xdg-config-home`, `xdg-data-home`,
+  `xdg-state-home`, `xdg-cache-home`, `xdg-runtime-directory`, and
+  application-directory helpers (`xdg-config-directory`,
+  `xdg-data-directory`, `xdg-state-directory`, `xdg-cache-directory`). Values
+  are read through the injectable runtime environment; only non-empty absolute
+  `XDG_*` paths are accepted, with specification fallbacks under `$HOME` (and
+  no fallback for `XDG_RUNTIME_DIR`).
+- Default user directories now map to XDG locations:
+  `$XDG_CONFIG_HOME/ailisp-harness/skills/` and
+  `$XDG_CONFIG_HOME/ailisp-harness/workflows/` for runtime user skills and
+  workflows, and `$XDG_DATA_HOME/ailisp-harness/plugins/` for the local plugin
+  store (`ailh-management` now depends directly on `ailh-platform`).
+- Tests for XDG environment precedence, fallback defaults, invalid
+  empty/relative values, runtime directory semantics, invalid application
+  names, default plugin directory resolution, runtime skill/workflow discovery,
+  and a compliance guard confining direct `user-homedir-pathname` use to the
+  platform resolver.
+- Documentation of XDG locations and migration from the removed
+  `~/.ailisp-harness/` defaults in README, configuration, user guide,
+  architecture, developer guide, and ADR-0144.
+
+### Changed
+
+- Explicit CLI/profile paths (`--profile`, `--session-dir`, `--plugin-dir`,
+  `:plugin-directory`, `:skill-directories`, `:workflow-directories`,
+  `:session-directory`, `:attachment-directory`, `:artifact-directory`,
+  `:subagent-session-directory`) remain higher priority than XDG defaults.
+  Workspace-scoped `.ailisp-harness/worktrees` and `.ailisp-harness-run-code-*`
+  paths and the memory default for unconfigured file stores are unchanged.
+
+### Verification
+
+- Targeted platform, management, runtime, and compliance XDG tests pass
+  (29 + 2 + 4 + 1 checks). `./scripts/check.sh` passes with zero compiler
+  warnings, 19218 FiveAM checks (19216 pass, 2 opt-in live-provider skips, 0
+  failures), Emacs 7/7, CLI smoke, documentation consistency, benchmark,
+  coverage 66.8% (minimum 40%), and reproducible release checks.
+
 ## Unreleased — Test organization and CI reports (RFC-0000 Phase 5)
 
 ### Added

@@ -9,6 +9,7 @@
    (:file "package")
    (:file "conditions")
    (:file "runtime-adapter")
+   (:file "xdg")
    (:file "native-runtime")
    (:file "fake-runtime")
    (:file "protocol")

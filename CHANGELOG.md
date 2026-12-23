@@ -9,6 +9,14 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added XDG Base Directory resolution to `ailh-platform`
+  (`xdg-config-home`, `xdg-data-home`, `xdg-state-home`, `xdg-cache-home`,
+  `xdg-runtime-directory`, and application-directory helpers) over the
+  injectable runtime environment.
+- Added XDG behavior tests for platform precedence/fallbacks, default plugin
+  store resolution, and default user skill/workflow discovery, plus an
+  architecture compliance guard confining host home-directory access to the
+  platform resolver.
 - Added the GNU Affero General Public License v3.0 (`LICENSE`) and aligned all
   ASDF systems on the `AGPL-3.0-only` license identifier.
 - Added repository contribution, code-of-conduct, and editor configuration
@@ -40,6 +48,12 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Changed
 
+- User-scoped default directories now follow the XDG Base Directory
+  Specification: user skills/workflows default to
+  `$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/` and the local plugin
+  store defaults to `$XDG_DATA_HOME/ailisp-harness/plugins/`; the legacy
+  `~/.ailisp-harness/...` defaults were removed. Explicit CLI/profile paths
+  continue to take precedence.
 - Renamed the standard test directory from `tests/` to RFC-0000's `t/` and
   updated `ailh-tests`, test fixtures, scripts, and documentation.
 - Every production ASDF system now exposes an ASDF `test-op` that delegates to
