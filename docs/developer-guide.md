@@ -277,7 +277,10 @@ native compatibility tests may use implementation-specific helpers directly.
   public application services/protocol clients only, moved CLI JSON/event and
   console helpers behind protocols/services, split CLI reports from human
   commands, classified control query/command methods, and moved host human
-  command dispatch into `host-services/human-command.lisp`.
+  command dispatch into `host-services/human-command.lisp`; R5-07 added the
+  offline `:ailh-application-control-observability-contract` suite covering
+  profile precedence, control lifecycle, query/command separation, and
+  span/event correlation.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -542,6 +545,19 @@ public default-call form. Architecture tests enforce that CLI depends only on
 runtime internals or mutable state, the UI package-graph rule allows only
 services/protocols, protocol sources import no control or capability internals,
 and control never imports services or protocols.
+
+Application/control/observability contract changes must extend
+`t/conformance/application-control-observability-contract-tests.lisp`
+(`:ailh-application-control-observability-contract`) and the module suites
+above. The suite runs offline and deterministic, using temporary profile
+directories, a fake provider, an in-memory session backend/control plane, and
+an in-memory telemetry collector. It covers layered profile precedence and
+attribution, control lifecycle and approval/question flows through public
+protocol envelopes, disjoint query/command method sets with cursor-stable
+queries and event-emitting commands/human commands, and telemetry-context to
+span/event/OTLP correlation. See
+[Architecture](architecture.md#application-control-and-observability-contract-tests-r5-07)
+for the contract summary.
 
 Orchestration/workflow/skills changes must extend
 `t/conformance/orchestration-conformance-tests.lisp`

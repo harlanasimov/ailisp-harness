@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07
 from the current production tree:
 
 | Metric | Baseline |
@@ -132,7 +132,9 @@ removed the `ailh-cli` -> `ailh-control`/kernel/foundation/json/event-registry/
 platform package edges, giving 38 packages, 204 edges, 5725 exports, and 378
 source files with 105347 production lines. The current baseline is 474
 orchestration exports, 102 workflow exports, 56 skills exports, 89 observability
-exports, and 5725 total exports. The reviewed mapping and
+exports, and 5725 total exports. R5-07 adds the offline application/control/
+observability contract suite under `t/conformance/` without production source
+changes or dependency/metric changes. The reviewed mapping and
 approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 

@@ -6076,3 +6076,57 @@ operations.
   event-registry and services -> platform edges added), 0 cycles, 5725 exported
   symbols, 378 source files, and 105347 production lines. New facades keep
   `src/cli/` and `src/services/` files within the 1000-line limit.
+
+## ADR-0131: Add application, control, and observability contract tests (R5-07)
+
+**Status:** Accepted (R5-07)
+
+**Context:** R5-03 through R5-06 extracted management, services, protocols,
+control boundaries, CLI/Emacs public facades, and unified configuration. The
+remaining R5 exit gate requires offline contract evidence that profile
+precedence, the control lifecycle, query/command separation, and
+span/event correlation behave consistently across those layers without real
+providers or credentials.
+
+**Decision:**
+
+- Add `t/conformance/application-control-observability-contract-tests.lisp`
+  registered in the `conformance` module of `ailh-tests.asd` and the FiveAM
+  suite `:ailh-application-control-observability-contract` in `t/suite.lisp`.
+  The suite runs offline using temporary profile directories, fake providers,
+  in-memory session backends/control planes, and an in-memory telemetry
+  collector.
+- Cover profile precedence through `compose-profile` and layered profiles:
+  layer ordering (`:defaults`, `:composition`, `:profile-parent-1`, `:profile`,
+  `:patch-overlay-*`), parent/composition/profile/patch precedence, deep merge
+  for `:context` fields, patch ordering/dump preservation, and
+  layer/key/source attribution for invalid patches and unsafe profile input.
+- Cover the control lifecycle through the public `application-service`
+  protocol envelopes: capabilities/auth failures, session create/query/get,
+  agent create/prompt, event cursor/follow/snapshot, question
+  ask/list/answer/duplicate handling, agent removal, session deletion/not-found,
+  membership in `:query-methods`/`:command-methods`, and an
+  approval-requested/decided/run-finished tool flow with bounded polling.
+- Cover query/command separation: disjoint query/command method sets matching
+  capability discovery and the protocol control adapter, every classified
+  query method executing successfully without advancing the control event
+  cursor, command methods advancing the cursor by emitting events, and human
+  commands dispatching outside the protocol query/command sets.
+- Cover span/event correlation: `telemetry-context` trace/span/correlation/
+  session propagation through agent/model/tool spans and session events,
+  event encode/decode correlation round-trips, event span-id correlation with
+  collected spans, OTLP derived span trace/parent/event-sequence attributes,
+  and `session-telemetry-summary` event/token totals.
+- Update architecture, developer guide, contract inventory, observability,
+  roadmap, baseline, package-dependency notes, and this ADR with links to the
+  new suite and its location.
+
+**Consequences:**
+
+- R5-07 adds test coverage and documentation only; existing production code,
+  package graph, performance, and compatibility surfaces are unchanged
+  (38 packages, 204 edges, 0 cycles, 5725 exported symbols, 378 source files,
+  105347 production lines).
+- `./scripts/run-tests.sh` and `./scripts/check.sh` include the new suite in
+  the default offline gate; no live-provider credentials or network access are
+  required.

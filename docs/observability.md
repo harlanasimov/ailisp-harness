@@ -117,6 +117,24 @@ Evaluation and quality are documented seams, not implemented engines:
   execution adapters and capability internals; any score/quality schema change
   requires versioned serialization or migrations.
 
+## Contract tests (R5-07)
+
+The offline `:ailh-application-control-observability-contract` suite
+(`t/conformance/application-control-observability-contract-tests.lisp`)
+verifies span/event correlation with a fake provider and an in-memory
+telemetry collector:
+
+- a `telemetry-context` trace id, span id, correlation id, and session id
+  propagate through agent/model/tool spans and correlated session events;
+  span parent links form a tree around `agent.run`, and event encode/decode
+  round-trips preserve trace/span/correlation fields;
+- session event span ids correlate with collected span ids and turn
+  start/end sequences;
+- OTLP trace payloads derived from the session log share a deterministic trace
+  id, parent step spans to their matching turn span, and expose matching event
+  start/end sequence attributes and status codes, while
+  `session-telemetry-summary` totals match the session events.
+
 ## Reliability, security, and limitations
 
 - Record metadata is validated as bounded safe data (symbols, strings,

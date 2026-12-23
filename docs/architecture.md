@@ -177,7 +177,9 @@ depending only on kernel/foundation and public runtime APIs; R5-04 extracted
 moved `ailh-product-adapter` to `src/product-adapter/`, leaving `src/control/`
 with the control host/plane/client/transport/inspect/human-command; R5-06
 adapted CLI and Emacs to public application services/protocol clients and
-separated human commands from query operations. R0-03
+separated human commands from query operations; R5-07 adds offline
+application/control/observability contract tests for profile precedence,
+control lifecycle, query/command separation, and span/event correlation. R0-03
 records the remaining edges as explicit temporary exceptions and removes them
 according to the roadmap gates; new violations must fail. The
 R0-02 package dependency baseline and the offline cycle check are documented in
@@ -1788,6 +1790,32 @@ orchestration/workflow/skills capability surface without external services:
 - system dependency, source import, and public facade guards across
   `ailh-orchestration`, `ailh-workflow`, and `ailh-skills`.
 
+## Application, control, and observability contract tests (R5-07)
+
+The offline suite `:ailh-application-control-observability-contract`
+(`t/conformance/application-control-observability-contract-tests.lisp`)
+verifies the application, control, and observability boundaries without
+external services or credentials:
+
+- profile precedence: layered profile composition ordering
+  (`:defaults :composition :profile-parent-1 :profile :patch-overlay-*`),
+  parent/composition/profile/patch override precedence, deep-merged `:context`
+  and `:web` fields, patch order, dumps, and layer/key/source error attribution
+  for invalid patches and unsafe profile input;
+- control lifecycle: public `application-service` protocol envelopes for
+  capabilities, local auth failure, session create/query/get/events,
+  agent create/prompt, question ask/list/answer/duplicate handling,
+  agent removal, session deletion/not-found, and approval
+  requested/decided/run-finished flow with cooperative wait;
+- query/command separation: disjoint query and command method sets matching
+  capabilities and protocol adapter discovery, every query method executing
+  without advancing the control event cursor, command methods emitting events,
+  and human commands dispatching outside the protocol query/command sets;
+- span/event correlation: telemetry context trace/correlation/session
+  propagation through agent spans and session events, event encode/decode
+  correlation round-trips, event-span id correlation, OTLP derived span
+  trace/parent/event-sequence attributes, and summary token/event totals.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -1828,7 +1856,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, shared `config-layer`-based layered profile composition via `resolve-config-layers`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-plugin-example` | Example plugin and its greeting service |
-| `ailh-tests` | FiveAM test suites and runner |
+| `ailh-tests` | FiveAM test suites and runner, including protocol, orchestration, security/execution, and application/control/observability contract/conformance suites |
 
 Each package exports only its public API. Internal helpers are prefixed with `%`
 and remain unexported. Export lists are audited against actual use by source,

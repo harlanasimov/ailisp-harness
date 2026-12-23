@@ -278,7 +278,7 @@ configuration handling.
 | R5-04 | Split services, control, and protocols: `src/services/` application facade; `src/control/` control host/plane/client/transport/inspect/human-command; `src/protocols/` ACP/SDK JSON-RPC/control wire adapters. | P1 | L | R5-02 | Packages have one-way dependencies; control wire adapters use public services; architecture tests reject internal imports from protocol clients. | Done |
 | R5-05 | Unify configuration schema metadata and effective configuration resolution. Domain modules declare schema/defaults/validation; foundation/runtime handles layering, normalization, and effective values. | P1 | L | R5-02 | Duplicate normalize helpers are removed or delegate; profiles/layer precedence tests pass; errors identify layer, key, and source. | Done |
 | R5-06 | Adapt CLI and Emacs integrations to public application services/protocol clients only. Keep human commands separate from query operations for a future workbench. | P1 | M | R5-04 | CLI/Emacs code imports no capability internals or mutable runtime state; command/query boundaries are documented and tested. | Done |
-| R5-07 | Add application/control/observability contract tests: profile precedence, control lifecycle, query/command separation, and span/event correlation. | P1 | M | R5-03, R5-04, R5-05, R5-06 | Contract tests pass offline; docs and architecture links updated; no new warnings. | Planned |
+| R5-07 | Add application/control/observability contract tests: profile precedence, control lifecycle, query/command separation, and span/event correlation. | P1 | M | R5-03, R5-04, R5-05, R5-06 | Contract tests pass offline; docs and architecture links updated; no new warnings. | Done |
 
 Exit gate R5:
 

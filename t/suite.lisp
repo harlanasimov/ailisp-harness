@@ -299,6 +299,10 @@
   :in :ailh
   :description "Security and execution conformance tests for fail-closed policy, timeout/cancel, sandbox/quota, audit correlation, and portability boundaries.")
 
+(def-suite :ailh-application-control-observability-contract
+  :in :ailh
+  :description "Application, control, and observability contract tests for profile precedence, control lifecycle, query/command separation, and span/event correlation.")
+
 (defun same-elements-p (expected actual)
   "Return true when EXPECTED and ACTUAL contain the same elements."
   (and (null (set-difference expected actual))
