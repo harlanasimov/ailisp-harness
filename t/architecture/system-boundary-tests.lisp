@@ -5,8 +5,7 @@
 (defparameter *system-boundary-meta-systems*
   '("ailh" "ailh-product" "ailh-plugin-example" "ailh-tests"))
 
-(defparameter *system-boundary-package-name-exceptions*
-  '(("ailh-execution" . "ailh-execution-core")))
+(defparameter *system-boundary-package-name-exceptions* nil)
 
 (defun %system-boundary-module-systems ()
   (sort (remove-if

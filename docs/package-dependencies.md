@@ -198,9 +198,8 @@ above, so the system check scans source text for them as well). The
 (`system-vs-package-dependency-boundaries`) derives package ownership from ASDF
 `:components`, checks every direct `:depends-on` set in both directions, rejects
 system cycles, enforces one package per system (except the seven-package
-`ailh-foundation` shared bundle and `ailh-execution` owning
-`ailh-execution-core`), and requires `ailh-product` to depend on all 31
-production module systems. The package graph was 37 packages, 211 edges, and
+`ailh-foundation` shared bundle), and requires `ailh-product` to depend on all
+31 production module systems. The package graph was 37 packages, 211 edges, and
 0 cycles at the end of ADR-0141. ADR-0141 replaced 12 lower-layer re-exports in
 `ailh-services` with service-owned APIs without changing package edges; ADR-0142
 then pruned unused imports and duplicate package definitions, removed the three

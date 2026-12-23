@@ -17,7 +17,7 @@
                       "ailh-foundation"
                       "ailh-security"
                       "ailh-tools"
-                      "ailh-execution"
+                      "ailh-execution-core"
                       "ailh-execution-adapters"
                       "ailh-builtins"
                       "ailh-llm"

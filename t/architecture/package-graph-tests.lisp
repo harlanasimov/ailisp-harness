@@ -401,7 +401,7 @@
       (is (member dependency allowed :test #'string=)
           "security must depend only on kernel/foundation layers, found ~A"
           dependency))
-    (dolist (forbidden '("ailh-execution" "ailh-execution-core"
+    (dolist (forbidden '("ailh-execution-core"
                          "ailh-execution-adapters" "ailh-tools" "ailh-agent"
                          "ailh-session" "ailh-persistence" "ailh-orchestration"
                          "ailh-control" "ailh-runtime" "ailh-cli" "ailh-product"))

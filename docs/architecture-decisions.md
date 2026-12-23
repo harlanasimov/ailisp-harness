@@ -7304,3 +7304,42 @@ clarifying package or system ownership.
   change. Metrics remain 37 packages, 209 edges, 0 cycles, 5381 export entries,
   401 production source files, and 104588 production lines. Historical path
   references to `src/execution/execution-core/` remain as historical record.
+
+## ADR-0153: Rename the execution core ASDF system to ailh-execution-core
+
+**Status:** Accepted (system/package naming alignment)
+
+**Context:** After the directory move to `src/execution/core/`, the retained
+ASDF system `ailh-execution` still differed from its package
+`ailh-execution-core` and its source directory role. The system-boundary gate
+carried a single production exception for this mismatch. With the execution
+adapters in a separate `ailh-execution-adapters` system, the shorter
+`ailh-execution` name was also ambiguous about whether it included adapters;
+only the core protocol belongs to this system.
+
+**Decision:**
+
+- Rename the ASDF system and definition file from `ailh-execution` /
+  `ailh-execution.asd` to `ailh-execution-core` / `ailh-execution-core.asd`.
+- Keep the package name `ailh-execution-core`, source directory
+  `src/execution/core/`, exported symbols, package dependencies, and runtime
+  behavior unchanged.
+- Update every `:depends-on`, loader list, compile/coverage script,
+  architecture/package-graph test, and active documentation reference to the
+  new system name. Remove the now-empty `("ailh-execution" .
+  "ailh-execution-core")` exception from the system-boundary test so every
+  production system except the intentional `ailh-foundation` bundle owns a
+  same-named package.
+- Historical ADRs, architecture history, and older release-note entries retain
+  the previous system name as historical record.
+
+**Consequences:**
+
+- ASDF system, package, source directory, and ownership naming now align for
+  the execution core; the system-boundary test no longer needs a production
+  exception for it.
+- This is a hard switch for external ASDF consumers: `(:depends-on
+  "ailh-execution")` must become `(:depends-on "ailh-execution-core")`. No
+  package or runtime API changes; package edges, exports, source counts, and
+  line counts remain 37 packages, 209 edges, 0 cycles, 5381 exports, 401
+  production files, and 104588 production lines.

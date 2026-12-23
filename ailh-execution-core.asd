@@ -1,4 +1,4 @@
-(asdf:defsystem "ailh-execution"
+(asdf:defsystem "ailh-execution-core"
   :description "AILisp Harness execution core."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"

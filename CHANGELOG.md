@@ -23,7 +23,10 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Changed
 
-- Simplified `ailh-execution.asd` to use `:pathname "src/execution/core"` with
+- Renamed ASDF system `ailh-execution` to `ailh-execution-core` and its
+  definition file to `ailh-execution-core.asd`, aligning system, package, and
+  source-directory names and removing the system-boundary exception (ADR-0153).
+- Simplified the execution-core ASDF definition to use `:pathname "src/execution/core"` with
   direct components, removing the redundant `core` module wrapper.
 - Moved the `agent-lifecycle` test module from `t/agent-lifecycle/` to
   `t/agent/lifecycle/` and nested it under the agent test module in

@@ -241,7 +241,7 @@
   (let ((tools-deps (%direct-system-dependencies "ailh-tools"))
         (adapters-deps (%direct-system-dependencies "ailh-execution-adapters"))
         (security-deps (%direct-system-dependencies "ailh-security"))
-        (execution-deps (%direct-system-dependencies "ailh-execution"))
+        (execution-deps (%direct-system-dependencies "ailh-execution-core"))
         (orchestration-deps (%direct-system-dependencies "ailh-orchestration"))
         (agent-deps (%direct-system-dependencies "ailh-agent"))
         (control-deps (%direct-system-dependencies "ailh-control"))
@@ -249,7 +249,7 @@
     (is (equal '("ailh-platform") kernel-deps))
     (is (member "ailh-kernel" security-deps :test #'string=))
     (is (member "ailh-foundation" security-deps :test #'string=))
-    (dolist (forbidden '("ailh-execution" "ailh-execution-core"
+    (dolist (forbidden '("ailh-execution-core"
                          "ailh-tools" "ailh-agent" "ailh-orchestration"
                          "ailh-control" "ailh-cli" "ailh-product"))
       (is (not (member forbidden security-deps :test #'string=))
@@ -259,10 +259,10 @@
     (is (member "ailh-kernel" tools-deps :test #'string=))
     (is (member "ailh-foundation" tools-deps :test #'string=))
     (is (member "ailh-security" tools-deps :test #'string=))
-    (is (member "ailh-execution" tools-deps :test #'string=))
+    (is (member "ailh-execution-core" tools-deps :test #'string=))
     (is (not (member "ailh-execution-adapters" tools-deps :test #'string=)))
     (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-security"
-                        "ailh-execution" "ailh-tools"))
+                        "ailh-execution-core" "ailh-tools"))
       (is (member required adapters-deps :test #'string=)
           "execution adapters must depend on ~A" required))
     (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-product"))
@@ -274,7 +274,7 @@
     (is (member "ailh-security" orchestration-deps :test #'string=))
     (is (not (member "ailh-security" agent-deps :test #'string=)))
     (is (not (member "ailh-security" control-deps :test #'string=)))
-    (is (not (member "ailh-execution" control-deps :test #'string=)))
+    (is (not (member "ailh-execution-core" control-deps :test #'string=)))
     (is (member "ailh-tools" control-deps :test #'string=))
     (is (not (member "ailh-control" execution-deps :test #'string=)))
     (is (not (member "ailh-llm" tools-deps :test #'string=))))
@@ -372,7 +372,7 @@
          (product-deps (%direct-system-dependencies "ailh-product"))
          (offenders '()))
     (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-platform"
-                        "ailh-content" "ailh-tools" "ailh-execution"))
+                        "ailh-content" "ailh-tools" "ailh-execution-core"))
       (is (member required builtins-deps :test #'string=)
           "builtins must depend on ~A" required))
     (dolist (forbidden '("ailh-execution-adapters" "ailh-control" "ailh-runtime"
@@ -426,9 +426,9 @@
     (let ((tools-deps (%direct-system-dependencies "ailh-tools"))
           (adapters-deps (%direct-system-dependencies "ailh-execution-adapters")))
       (is (not (member "ailh-execution-adapters" tools-deps :test #'string=)))
-      (is (member "ailh-execution" tools-deps :test #'string=))
+      (is (member "ailh-execution-core" tools-deps :test #'string=))
       (is (member "ailh-tools" adapters-deps :test #'string=))
-      (is (member "ailh-execution" adapters-deps :test #'string=)))))
+      (is (member "ailh-execution-core" adapters-deps :test #'string=)))))
 
 (test m33-persistence-recovery-and-lease-boundaries
   (let ((session-deps (%direct-system-dependencies "ailh-session"))
@@ -1281,7 +1281,7 @@
     (dolist (forbidden '("ailh-control" "ailh-services" "ailh-protocols"
                          "ailh-cli" "ailh-product" "ailh-product-adapter"
                          "ailh-llm" "ailh-content" "ailh-security"
-                         "ailh-execution" "ailh-execution-adapters"
+                         "ailh-execution-core" "ailh-execution-adapters"
                          "ailh-tools" "ailh-builtins" "ailh-agent"
                          "ailh-persistence" "ailh-session" "ailh-agent-lifecycle"
                          "ailh-orchestration" "ailh-skills" "ailh-workflow"
@@ -1308,7 +1308,7 @@
       (dolist (forbidden '("ailh-control" "ailh-services" "ailh-protocols"
                            "ailh-cli" "ailh-product" "ailh-product-adapter"
                            "ailh-llm" "ailh-content" "ailh-security"
-                           "ailh-execution" "ailh-execution-adapters"
+                           "ailh-execution-core" "ailh-execution-adapters"
                            "ailh-tools" "ailh-builtins" "ailh-agent"
                            "ailh-persistence" "ailh-session" "ailh-agent-lifecycle"
                            "ailh-orchestration" "ailh-skills" "ailh-workflow"
@@ -1375,7 +1375,7 @@
                          "ailh-observability" "ailh-product-adapter"
                          "ailh-cli" "ailh-product" "ailh-llm" "ailh-tools"
                          "ailh-agent" "ailh-session" "ailh-orchestration"
-                         "ailh-persistence" "ailh-security" "ailh-execution"
+                         "ailh-persistence" "ailh-security" "ailh-execution-core"
                          "ailh-builtins" "ailh-integrations"))
       (is (not (member forbidden protocols-deps :test #'string=))
           "ailh-protocols must not depend on ~A" forbidden))
@@ -1439,7 +1439,7 @@
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-platform" "ailh-kernel" "ailh-foundation" "ailh-llm"
                       "ailh-llm-providers" "ailh-content"
-                      "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
+                      "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters"
                       "ailh-builtins" "ailh-agent-protocol" "ailh-agent" "ailh-agent-codec"
                       "ailh-context" "ailh-context-bridge" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
@@ -1855,7 +1855,7 @@
   (let* ((root (asdf:system-source-directory "ailh"))
          (execution-asd
            (uiop:read-file-string
-            (merge-pathnames "ailh-execution.asd" root)))
+            (merge-pathnames "ailh-execution-core.asd" root)))
          (orchestration-asd
            (uiop:read-file-string
             (merge-pathnames "ailh-orchestration.asd" root)))
@@ -2161,7 +2161,7 @@
 (test r606-dependency-closeout-and-shared-transport-boundaries
   (let ((builtins-deps (%direct-system-dependencies "ailh-builtins"))
         (integrations-package (%m29-read-file "src/integrations/package.lisp")))
-    (is (member "ailh-execution" builtins-deps :test #'string=))
+    (is (member "ailh-execution-core" builtins-deps :test #'string=))
     (is (not (member "ailh-execution-adapters" builtins-deps :test #'string=)))
     (is (search "(:import-from #:ailh-transport" integrations-package))
     (is (not (search "ailh-llm-providers" integrations-package)))

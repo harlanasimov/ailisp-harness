@@ -9,7 +9,7 @@
   (let* ((this-file (or *load-truename* #P"ailh.asd"))
          (directory (make-pathname :name nil :type nil :defaults this-file)))
     (dolist (name '("ailh-platform" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-llm-providers"
-                    "ailh-content" "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters" "ailh-builtins"
+                    "ailh-content" "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters" "ailh-builtins"
                     "ailh-agent-protocol" "ailh-agent" "ailh-agent-codec" "ailh-context" "ailh-context-bridge"
                     "ailh-persistence" "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration" "ailh-skills" "ailh-workflow"
                     "ailh-integrations" "ailh-observability" "ailh-product-adapter" "ailh-runtime" "ailh-management"

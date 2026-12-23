@@ -13,7 +13,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-llm-providers" :force t)' \
   --eval '(asdf:compile-system "ailh-content" :force t)' \
   --eval '(asdf:compile-system "ailh-security" :force t)' \
-  --eval '(asdf:compile-system "ailh-execution" :force t)' \
+  --eval '(asdf:compile-system "ailh-execution-core" :force t)' \
   --eval '(asdf:compile-system "ailh-tools" :force t)' \
   --eval '(asdf:compile-system "ailh-execution-adapters" :force t)' \
   --eval '(asdf:compile-system "ailh-builtins" :force t)' \

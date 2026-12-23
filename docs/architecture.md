@@ -603,8 +603,7 @@ guards before adding code.
 
 Every production module is defined in its own `ailh-<module>.asd` file at the
 repository root and owns one package (except `ailh-foundation`, the shared
-seven-package contract bundle, and the retained `ailh-execution` system owning
-package `ailh-execution-core`). The source tree under `src/` is therefore
+seven-package contract bundle). The source tree under `src/` is therefore
 organized one package per directory: `src/kernel/platform/` is the standalone
 `ailh-platform` system, `src/llm/providers/` is the standalone
 `ailh-llm-providers` system, and `src/agent/{protocol,codec,context,context-bridge,lifecycle}/`
@@ -632,9 +631,9 @@ cannot satisfy or pollute a system.
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
 | `ailh-llm-providers` | `src/llm/providers/` | Standalone concrete-adapter system (`ailh-llm-providers.asd`) depending on `ailh-llm`/foundation/kernel/platform: DeepSeek/OpenAI-compatible HTTP/SSE adapters, credential resolution, provider config/factory, capabilities, diagnostics |
 | `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, unified authorization/approval/governance pipeline with correlated audit records, context injection, and policy definition descriptor adapter |
-| `ailh-execution` | `src/execution/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`core/`); consumes the `ailh-security` protocol |
-| `ailh-execution-adapters` | `src/execution/adapters/` | Terminal (`terminal.lisp`), browser/computer-use (`adapters.lisp`), worktree (`worktree.lisp`), and run-code (`run-code.lisp`) adapters plus validated configuration, executable discovery, the `advanced-execution` facade, and execution-core port methods (`advanced-protocol.lisp`); separate ASDF system above `ailh-execution` and `ailh-tools` |
-| `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution`), not adapter implementations |
+| `ailh-execution-core` | `src/execution/core/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries; consumes the `ailh-security` protocol |
+| `ailh-execution-adapters` | `src/execution/adapters/` | Terminal (`terminal.lisp`), browser/computer-use (`adapters.lisp`), worktree (`worktree.lisp`), and run-code (`run-code.lisp`) adapters plus validated configuration, executable discovery, the `advanced-execution` facade, and execution-core port methods (`advanced-protocol.lisp`); separate ASDF system above `ailh-execution-core` and `ailh-tools` |
+| `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution-core`), not adapter implementations |
 | `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), advanced execution through the `ailh-execution-core` adapter port, web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; standalone ASDF system with no control, runtime, or concrete-adapter dependency |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Standalone protocol system (`ailh-agent-protocol.asd`, depends only on kernel): run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry |
 | `ailh-agent` | `src/agent/` | Standalone agent runtime (`ailh-agent.asd`): event-sourced agent, hooks, controls, turn/step state machine, trace, and protocol implementation; no longer hosts the separately extracted protocol/codec/context/context-bridge/lifecycle systems |
@@ -881,7 +880,7 @@ Load order inside `ailh-execution-adapters` (`src/execution/adapters/`) is seria
     advanced execution adapter protocol over the facade and managers.
 
 `ailh-execution-adapters` is a separate ASDF system depending on
-`ailh-execution`, `ailh-tools`, security, config/telemetry, kernel/foundation,
+`ailh-execution-core`, `ailh-tools`, security, config/telemetry, kernel/foundation,
 and platform. `ailh-tools` does not depend on it (tools depends only on the
 execution core protocol); control/runtime consume the adapter facade.
 
@@ -3514,7 +3513,7 @@ browser/computer, and worktree operation.
 
 #### Execution core and service (`src/execution/core/`)
 
-- The `ailh-execution-core` package lives in the `ailh-execution` system,
+- The `ailh-execution-core` package lives in the `ailh-execution-core` system,
   which depends on kernel, foundation, and `ailh-security`. `advanced.lisp`
   defines the advanced execution adapter port: discovery/workspace generics,
   terminal/run-code/browser/computer/worktree operation generics, and the base
@@ -3670,7 +3669,7 @@ browser/computer, and worktree operation.
   on driver results, and guarantees stop/remove cleanup on success/failure.
   `make-container-sandbox-execution-profile` is the matching profile.
 - R6-02 splits the remote execution boundary into four serial files in
-  `ailh-execution.asd`: `remote.lisp` (protocol constants and remote-worker
+  `ailh-execution-core.asd`: `remote.lisp` (protocol constants and remote-worker
   identity/registry), `remote-message.lisp` (message envelopes, validation,
   result integrity, and payload validation), `remote-channel.lisp` (the
   abstract channel boundary and function adapter), and `remote-backend.lisp`

@@ -1,5 +1,25 @@
 # Release Notes
 
+## Unreleased — Execution-core system rename (ADR-0153)
+
+### Changed
+
+- Renamed the ASDF system `ailh-execution` to `ailh-execution-core` and its
+  definition file to `ailh-execution-core.asd`. The package name, source
+  directory `src/execution/core/`, exports, package dependencies, and runtime
+  behavior are unchanged.
+- Updated dependent ASDF systems, loader/compile/coverage scripts,
+  architecture and package-graph tests, and active documentation to the new
+  system name; removed the obsolete execution-core system-boundary exception.
+- Historical release notes and ADRs retain the previous system name where they
+  record earlier decisions.
+
+### Verification
+
+- Architecture, system-boundary, package-graph, conformance, and full
+  `./scripts/check.sh` quality gates validate the renamed system and dependency
+  closure.
+
 ## Unreleased — Layout follow-up cleanup (ADR-0151/ADR-0152 follow-up)
 
 ### Changed

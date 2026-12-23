@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), the version/commit metadata change (ADR-0146), the XDG/legacy user-directory compatibility change (ADR-0148), the state/cache user-directory defaults change (ADR-0149), the provider model listing CLI change (ADR-0150), the agent-lifecycle source grouping change (ADR-0151), and the execution-core source grouping change (ADR-0152)
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), the version/commit metadata change (ADR-0146), the XDG/legacy user-directory compatibility change (ADR-0148), the state/cache user-directory defaults change (ADR-0149), the provider model listing CLI change (ADR-0150), the agent-lifecycle source grouping change (ADR-0151), the execution-core source grouping change (ADR-0152), and the execution-core system rename (ADR-0153)
 from the current production tree:
 
 | Metric | Baseline |
@@ -231,7 +231,10 @@ production lines. The agent-lifecycle source grouping change (ADR-0151) moves
 packages, edges, exports, source counts, or line counts. The execution-core
 source grouping change (ADR-0152) moves `src/execution/execution-core/` to
 `src/execution/core/` with the same compatibility and metric guarantees. The
-reviewed mapping and approved split budgets are in the
+execution-core system rename (ADR-0153) aligns the ASDF system name
+`ailh-execution-core` with its package and source directory without changing
+package edges, exports, source counts, or line counts. The reviewed mapping and
+approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ### Reviewed export budgets (ADR-0142)

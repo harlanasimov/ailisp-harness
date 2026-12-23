@@ -2,7 +2,7 @@
   :description "AILisp Harness guarded tool runtime."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-execution" "ailh-foundation" "ailh-kernel" "ailh-platform" "ailh-security")
+  :depends-on ("ailh-execution-core" "ailh-foundation" "ailh-kernel" "ailh-platform" "ailh-security")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/tools"
   :serial t
