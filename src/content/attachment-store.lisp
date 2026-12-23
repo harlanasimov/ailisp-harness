@@ -1,4 +1,4 @@
-(in-package #:ailh-attachments)
+(in-package #:ailh-content)
 
 ;;; Attachment model, bounded store, and content blocks
 
@@ -14,21 +14,6 @@
   (%attachment-default :attachment-max-file-bytes (* 1024 1024)))
 (defparameter +attachment-max-total-bytes+
   (%attachment-default :attachment-max-total-bytes (* 4 1024 1024)))
-
-(defun %proper-list-p (value)
-  (handler-case
-      (progn (length value) t)
-    (error () nil)))
-
-(defun %non-empty-string-p (value)
-  (and (stringp value) (plusp (length value))))
-
-(defun %valid-attachment-id-p (id)
-  (and (%non-empty-string-p id)
-       (every (lambda (character)
-                (or (alphanumericp character)
-                    (member character '(#\- #\_) :test #'char=)))
-              id)))
 
 (defun %safe-metadata-p (value &optional (depth 0))
   (when (> depth 16)
@@ -61,15 +46,15 @@
         (digest (attachment-digest attachment))
         (bytes (%attachment-bytes attachment))
         (metadata (%attachment-metadata attachment)))
-    (unless (%valid-attachment-id-p id)
+    (unless (attachment-id-p id)
       (error 'invalid-attachment
              :reason (format nil "Invalid attachment id ~S." id)))
     (unless (member kind '(:image :file) :test #'eq)
       (error 'invalid-attachment
              :reason (format nil "Attachment kind must be :IMAGE or :FILE, got ~S." kind)))
-    (unless (%non-empty-string-p media-type)
+    (unless (attachment-media-type-p media-type)
       (error 'invalid-attachment
-             :reason (format nil "Attachment media type must be a non-empty string, got ~S."
+             :reason (format nil "Attachment media type must satisfy the content media-type contract, got ~S."
                              media-type)))
     (unless (or (null name) (%non-empty-string-p name))
       (error 'invalid-attachment
@@ -80,8 +65,12 @@
       (error 'invalid-attachment
              :reason (format nil "Attachment size ~S does not match byte length ~D."
                              size (length bytes))))
-    (unless (%non-empty-string-p digest)
-      (error 'invalid-attachment :reason "Attachment digest must be a non-empty string."))
+    (unless (attachment-digest-p digest)
+      (error 'invalid-attachment :reason "Attachment digest must be a 16-character hexadecimal digest."))
+    (unless (string-equal digest (octet-digest bytes))
+      (error 'invalid-attachment
+             :reason (format nil "Attachment digest ~A does not match bytes digest ~A."
+                             digest (octet-digest bytes))))
     (unless (%safe-metadata-p metadata)
       (error 'invalid-attachment :reason "Attachment metadata must be a safe bounded plist."))
     (setf (slot-value attachment 'bytes) (copy-seq bytes)
@@ -112,7 +101,7 @@
 (defun attachment-locator (attachment)
   "Return the stable attachment:// locator for ATTACHMENT."
   (check-type attachment attachment)
-  (format nil "attachment://~A" (attachment-id attachment)))
+  (make-attachment-locator (attachment-id attachment)))
 
 (defun attachment-image-p (attachment)
   "Return true when ATTACHMENT is an image attachment."
@@ -175,26 +164,40 @@
 
 (defun %read-safe-sexp-file (path)
   (with-open-file (stream path :direction :input :external-format :utf-8)
-    (with-standard-io-syntax
-      (let ((*read-eval* nil)
-            (*package* (find-package '#:common-lisp-user)))
-        (read stream nil nil)))))
+    (let ((*read-eval* nil)
+          (*package* (find-package '#:common-lisp-user))
+          (*readtable* (copy-readtable nil))
+          (eof (gensym "EOF")))
+      (let ((form (read stream nil eof)))
+        (when (eq form eof)
+          (error 'invalid-attachment
+                 :reason (format nil "Attachment metadata file ~A is empty." path)))
+        (let ((trailing (read stream nil eof)))
+          (unless (eq trailing eof)
+            (error 'invalid-attachment
+                   :reason (format nil "Attachment metadata file ~A contains trailing data." path))))
+        form))))
 
 (defun %write-safe-sexp-file (path form)
   (let ((temporary (make-pathname
                     :name (format nil ".~A.tmp" (pathname-name path))
                     :type (pathname-type path)
                     :defaults path)))
-    (with-open-file (stream temporary :direction :output :if-exists :supersede
-                                        :if-does-not-exist :create :external-format :utf-8)
-      (with-standard-io-syntax
-        (let ((*print-readably* t)
-              (*print-pretty* nil)
-              (*print-circle* nil)
-              (*package* (find-package '#:common-lisp-user)))
-          (prin1 form stream)
-          (terpri stream))))
-    (rename-file temporary path)))
+    (unwind-protect
+         (progn
+           (with-open-file (stream temporary :direction :output :if-exists :supersede
+                                               :if-does-not-exist :create :external-format :utf-8)
+             (with-standard-io-syntax
+               (let ((*print-readably* t)
+                     (*print-pretty* nil)
+                     (*print-circle* nil)
+                     (*package* (find-package '#:common-lisp-user)))
+                 (prin1 form stream)
+                 (terpri stream))))
+           (rename-file temporary path))
+      (when (probe-file temporary)
+        (ailh-kernel:with-cleanup-errors-ignored
+          (delete-file temporary))))))
 
 (defun %read-octets-file (path &key limit)
   (with-open-file (stream path :direction :input :element-type '(unsigned-byte 8))
@@ -220,11 +223,16 @@
                     :name (format nil ".~A.tmp" (pathname-name path))
                     :type (pathname-type path)
                     :defaults path)))
-    (with-open-file (stream temporary :direction :output :if-exists :supersede
-                                        :if-does-not-exist :create
-                                        :element-type '(unsigned-byte 8))
-      (loop for byte across bytes do (write-byte byte stream)))
-    (rename-file temporary path)))
+    (unwind-protect
+         (progn
+           (with-open-file (stream temporary :direction :output :if-exists :supersede
+                                               :if-does-not-exist :create
+                                               :element-type '(unsigned-byte 8))
+             (loop for byte across bytes do (write-byte byte stream)))
+           (rename-file temporary path))
+      (when (probe-file temporary)
+        (ailh-kernel:with-cleanup-errors-ignored
+          (delete-file temporary))))))
 
 (defun %persist-attachment (store attachment)
   (when (attachment-store-directory store)
@@ -245,32 +253,40 @@
     (let ((directory (uiop:ensure-directory-pathname
                       (attachment-store-directory store))))
       (dolist (meta (uiop:directory-files directory "*.meta"))
-        (handler-case
-            (let* ((plist (%read-safe-sexp-file meta))
-                   (id (getf plist :id))
-                   (bytes-path (progn
-                                 (unless (%valid-attachment-id-p id)
-                                   (error 'invalid-attachment
-                                          :reason "Stored attachment id is invalid."))
-                                 (%attachment-bytes-path store id)))
-                   (bytes (%read-octets-file bytes-path
-                                             :limit (max (attachment-store-max-image-bytes store)
-                                                         (attachment-store-max-file-bytes store))))
-                   (attachment (make-attachment
-                                :id id
-                                :kind (getf plist :kind)
-                                :media-type (getf plist :media-type)
-                                :name (getf plist :name)
-                                :size (getf plist :size)
-                                :digest (getf plist :digest)
-                                :bytes bytes
-                                :metadata (getf plist :metadata))))
-              (setf (gethash (attachment-id attachment)
-                             (%attachment-store-entries store))
-                    attachment)
-              (incf (%attachment-store-total-bytes store)
-                    (attachment-size attachment)))
-          (error () nil))))))
+        (let ((stored-id (pathname-name meta)))
+          (handler-case
+              (let* ((plist (%read-safe-sexp-file meta))
+                     (id (getf plist :id))
+                     (bytes-path (progn
+                                   (unless (attachment-id-p id)
+                                     (error 'invalid-attachment
+                                            :reason "Stored attachment id is invalid."))
+                                   (unless (string= id stored-id)
+                                     (error 'invalid-attachment
+                                            :reason "Stored attachment id does not match metadata filename."))
+                                   (%attachment-bytes-path store id)))
+                     (bytes (%read-octets-file bytes-path
+                                               :limit (max (attachment-store-max-image-bytes store)
+                                                           (attachment-store-max-file-bytes store))))
+                     (attachment (make-attachment
+                                  :id id
+                                  :kind (getf plist :kind)
+                                  :media-type (getf plist :media-type)
+                                  :name (getf plist :name)
+                                  :size (getf plist :size)
+                                  :digest (getf plist :digest)
+                                  :bytes bytes
+                                  :metadata (getf plist :metadata))))
+                (setf (gethash (attachment-id attachment)
+                               (%attachment-store-entries store))
+                      attachment)
+                (incf (%attachment-store-total-bytes store)
+                      (attachment-size attachment)))
+            (attachment-corrupt (condition) (error condition))
+            (error (condition)
+              (error 'attachment-corrupt
+                     :locator (format nil "~A~A" +attachment-locator-scheme+ stored-id)
+                     :reason (format nil "Stored attachment is corrupt: ~A" condition)))))))))
 
 (defun make-attachment-store (&key directory
                                    (max-files +attachment-max-files+)
@@ -342,21 +358,13 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
         :max-total-bytes (attachment-store-max-total-bytes store)))
 
 (defun %attachment-locator-id (locator-or-attachment)
-  (cond
-    ((typep locator-or-attachment 'attachment)
-     (attachment-id locator-or-attachment))
-    ((and (stringp locator-or-attachment)
-          (uiop:string-prefix-p "attachment://" locator-or-attachment))
-     (subseq locator-or-attachment (length "attachment://")))
-    ((stringp locator-or-attachment)
-     locator-or-attachment)
-    (t nil)))
+  (attachment-locator-id locator-or-attachment))
 
 (defun attachment-store-find (store locator-or-attachment)
   "Return the ATTACHMENT for LOCATOR-OR-ATTACHMENT, or NIL."
   (check-type store attachment-store)
   (let ((id (%attachment-locator-id locator-or-attachment)))
-    (and (%valid-attachment-id-p id)
+    (and (attachment-id-p id)
          (%with-attachment-lock (store)
            (gethash id (%attachment-store-entries store))))))
 
@@ -390,8 +398,9 @@ persisted under DIRECTORY and existing attachments are loaded on creation."
       (error 'invalid-attachment
              :reason (format nil "Attachment kind must be :IMAGE or :FILE, got ~S."
                              effective-kind)))
-    (when (and declared-media (not (%non-empty-string-p declared-media)))
-      (error 'invalid-attachment :reason "Attachment media type must be non-empty."))
+    (when (and declared-media (not (attachment-media-type-p declared-media)))
+      (error 'invalid-attachment
+             :reason "Attachment media type must satisfy the content media-type contract."))
     (when (and (eq effective-kind :image)
                (not detected))
       (error 'invalid-attachment

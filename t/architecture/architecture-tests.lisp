@@ -571,7 +571,7 @@
     (is (symbolp (find-symbol symbol-name :ailh-orchestration)))))
 
 (test system-and-package-naming-conventions
-  (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm"
+  (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-execution" "ailh-tools" "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-integrations" "ailh-control" "ailh-cli"

@@ -4785,3 +4785,96 @@ though `file-session-backend` already supported reading legacy snapshots.
   (34 packages, 177 edges, 0 cycles); exports grow to 5410 symbols across 335
   source files / 100571 lines. This prepares shared persistence conformance
   tests in R2-05 without adding a second session storage implementation.
+
+## ADR-0111: Extract shared content contracts, artifacts, spill, and attachments into `ailh-content`
+
+**Status:** Accepted (R2-04)
+
+**Context:** Multimodal attachments lived inside the `ailh-session` system as
+the `ailh-attachments` package (`src/session/attachments/`), while artifact
+metadata, memory/file content stores, and spill policy lived in the pure
+`ailh-context` package (`src/agent/context/artifacts.lisp`). Both areas
+duplicated content identity/locator formatting, digest handling, validation,
+and corruption behavior, and the attachment code had no shared contract with
+artifacts. Session therefore owned a content capability, and control/agent
+consumers depended on two different modules for the same concern (DUP-CFG-02
+and the R0-04 content/attachment duplication findings).
+
+**Decision:**
+
+- Add a standalone `ailh-content` system (`ailh-content.asd`,
+  `src/content/`) depending only on `ailh-kernel`, `ailh-foundation`, and
+  `ailh-llm` (package imports: config/kernel, LLM content blocks, and
+  platform). It has no dependency on session, agent, persistence, tools, or
+  control packages.
+- Expose shared contracts in `src/content/contracts.lisp`: safe content ids,
+  non-empty media-type tokens, 16-character hexadecimal digests, canonical
+  FNV-1a `content-digest`, generic `content-locator-*` helpers, and
+  `artifact-*`/`attachment-*` id/media/digest/locator predicates plus
+  `make-artifact-locator`/`make-attachment-locator` builders. Locator-id
+  resolvers accept the content object, a locator string, or a raw id without
+  creating a compile-time dependency on the later-defined classes. Canonical
+  digest printing uses standard I/O syntax and normalizes string leaves to
+  character arrays so content identity cannot vary with SBCL base-string versus
+  character-array representation; verification also accepts the previous
+  base-string digest form so persisted artifact locators continue to resolve.
+- Move artifact metadata, validation, reference/plist conversion, memory/file
+  content stores, and spill policy into `src/content/content-store.lisp`
+  under `ailh-content`. Enforce locator/id consistency, media/digest contract
+  values, and artifact digest/id agreement for file content; missing entries
+  signal `artifact-not-found`, while unreadable or digest-mismatched stored
+  content signals the new structured `artifact-corrupt` condition. Invalid
+  spill policies signal `invalid-spill-policy`.
+- Move attachment base64/media helpers, immutable attachment model, bounded
+  memory/file store, and content-block adapters into `src/content/` under the
+  same package. `make-attachment` now validates digest format and requires the
+  supplied digest to equal `octet-digest` over the bytes. Persisted attachment
+  loading reads metadata with `*read-eval*` nil, rejects empty/trailing forms,
+  verifies metadata id/filename agreement and byte digest, and fails closed with
+  the new `attachment-corrupt` condition instead of silently skipping corrupt
+  entries. Writes use temporary-file replacement with cleanup on failure, and
+  `attachment-store-clear` removes persisted metadata/bytes files.
+- Preserve the original attachment package surface as a compatibility package:
+  `src/content/compat/package.lisp` defines `ailh-attachments` by importing and
+  re-exporting the original attachment exports from `ailh-content`. New code
+  should depend on `ailh-content`; the compatibility package is classified in
+  the production package graph and adds one explicit
+  `ailh-attachments -> ailh-content` edge.
+- Migrate consumers: `ailh-context` now imports content conditions/artifacts,
+  re-exports the previous facade for compatibility, removes duplicate
+  content/artifact condition definitions, and keeps only the protocol-backed
+  `artifact-to-event` bridge in `src/agent/context/artifacts.lisp`.
+  `ailh-context-bridge`, `ailh-runtime`, `ailh-builtins`, and `ailh-services`
+  import content/attachment symbols from `ailh-content`; `ailh-session` drops
+  its `attachments` module; `ailh-agent`, `ailh-control`, `ailh-product`,
+  `ailh.asd`, `scripts/check.sh`, `scripts/coverage-run.lisp`, and the coverage
+  path filter load/cover the new system explicitly.
+- Add `t/content/content-tests.lisp` in the `:ailh-content` suite covering
+  shared identity/locator/media/digest contracts, artifact metadata
+  validation, memory/file content-store resolution/missing/corrupt/cleanup,
+  spill-policy validation, attachment identity/digest/store behavior,
+  file-store persistence, corrupt bytes/metadata rejection, and cleanup. Add a
+  content package-boundary architecture test and classify `ailh-content` in
+  the capability layer; update compliance test-directory lists and test
+  package imports.
+
+**Consequences:**
+
+- Artifact/content/attachment contracts are independent of session internals
+  and load in a dedicated standalone system; session no longer owns a
+  capability domain, and agents/control consume one shared content module.
+- Compatibility is preserved for the existing `ailh-attachments` package API,
+  the previous `ailh-context` artifact/content facade, and existing persisted
+  base-string artifact locators; attachment `.meta`/`.bytes` and content
+  `.content` file formats remain unchanged. New artifact ids use the normalized
+  character-array digest form.
+- Validation is stricter: artifacts require digest-contract values and
+  matching locator ids; attachments require digest agreement with bytes;
+  corrupt persisted content/attachments now fail closed with
+  `artifact-corrupt`/`attachment-corrupt` instead of being ignored.
+- The production package graph becomes 35 packages, 179 edges, and zero cycles
+  (adds `ailh-content`, keeps `ailh-attachments -> ailh-content`, and adds
+  content edges from context/context-bridge/builtins/runtime/services);
+  exports are 5528 symbols across 338 source files / 101027 lines. These
+  metrics are reflected in `docs/architecture-baseline.md` and
+  `docs/package-dependencies.md`.

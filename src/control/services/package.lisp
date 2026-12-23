@@ -46,7 +46,7 @@
                 #:token-meter-budget
                 #:estimate-request-tokens
                 #:context-budget-pressure)
-  (:import-from #:ailh-attachments
+  (:import-from #:ailh-content
                 #:attachment-store
                 #:attachment-error
                 #:attachment-id

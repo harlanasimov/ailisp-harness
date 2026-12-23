@@ -75,7 +75,48 @@
                 #:agent-runtime-append-compaction-event
                 #:agent-runtime-append-instruction-event
                 #:agent-runtime-make-artifact-event)
-  (:documentation "Pure context primitives: prompt assembly, instruction loading, token budgets, compaction policy, and artifacts. Depends on the agent runtime protocol, not the concrete agent implementation.")
+  (:import-from #:ailh-content
+                #:invalid-content-store
+                #:invalid-content-store-reason
+                #:invalid-artifact
+                #:invalid-artifact-reason
+                #:artifact-not-found
+                #:artifact-not-found-locator
+                #:artifact-corrupt
+                #:artifact-corrupt-locator
+                #:invalid-spill-policy
+                #:invalid-spill-policy-reason
+                #:artifact
+                #:make-artifact
+                #:artifact-id
+                #:artifact-kind
+                #:artifact-locator
+                #:artifact-media-type
+                #:artifact-size
+                #:artifact-digest
+                #:artifact-metadata
+                #:artifact-reference
+                #:artifact-to-plist
+                #:content-store
+                #:content-store-put
+                #:content-store-get
+                #:content-store-exists-p
+                #:content-store-delete
+                #:content-store-attach
+                #:memory-content-store
+                #:make-memory-content-store
+                #:file-content-store
+                #:make-file-content-store
+                #:file-content-store-directory
+                #:spill-policy
+                #:make-spill-policy
+                #:spill-policy-max-inline-bytes
+                #:spill-policy-preview-bytes
+                #:spill-policy-enabled-p
+                #:artifact-retrieval-guidance
+                #:spill-content
+                #:spill-tool-output)
+  (:documentation "Pure context primitives: prompt assembly, instruction loading, token budgets, compaction policy, and artifact event bridging. Depends on the agent runtime protocol and shared content contracts, not the concrete agent implementation.")
   (:export
    ;; Conditions
    #:context-governance-error
@@ -101,6 +142,10 @@
    #:invalid-artifact-reason
    #:artifact-not-found
    #:artifact-not-found-locator
+   #:artifact-corrupt
+   #:artifact-corrupt-locator
+   #:invalid-spill-policy
+   #:invalid-spill-policy-reason
    ;; Prompt sections
    #:prompt-section
    #:make-prompt-section

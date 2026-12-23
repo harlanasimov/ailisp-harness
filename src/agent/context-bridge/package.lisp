@@ -35,8 +35,15 @@
                 #:agent-run-state-agent
                 #:agent-run-state-current-turn
                 #:agent-run-state-current-step)
-  (:import-from #:ailh-context
+  (:import-from #:ailh-content
                 #:invalid-content-store
+                #:spill-policy
+                #:make-spill-policy
+                #:content-store
+                #:make-memory-content-store
+                #:artifact-to-plist
+                #:spill-tool-output)
+  (:import-from #:ailh-context
                 #:token-meter
                 #:token-meter-budget
                 #:token-meter-anchors
@@ -65,13 +72,7 @@
                 #:compact-now
                 #:request-with-log-messages
                 #:context-overflow-kind
-                #:context-overflow-condition-p
-                #:spill-policy
-                #:make-spill-policy
-                #:content-store
-                #:make-memory-content-store
-                #:artifact-to-plist
-                #:spill-tool-output)
+                #:context-overflow-condition-p)
   (:import-from #:ailh-llm
                 #:make-completion-request
                 #:completion-request-max-tokens

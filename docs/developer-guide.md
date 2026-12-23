@@ -46,7 +46,7 @@ The service and runtime/service entries are traced down to the specific implemen
 Services provided. Common dependency directions can be summarized as:```text
 ailh-kernel
   -> ailh-foundation
-  -> ailh-llm / ailh-execution
+  -> ailh-content / ailh-llm / ailh-execution
   -> ailh-tools
   -> ailh-agent
   -> ailh-persistence
@@ -169,10 +169,14 @@ native compatibility tests may use implementation-specific helpers directly.
   tool, or control packages; `ailh-agent` implements it in
   `runtime-protocol.lisp`.
 - Keep `ailh-context` pure: prompt, instruction, token-budget, compaction, and
-  artifact logic may use shared contracts and the `ailh-agent-protocol`
-  log/event generics, but must not import concrete `ailh-agent` classes or
-  accessors. Put agent-specific `context-governor` and concrete log/event
-  specializations in `ailh-context-bridge` (`src/agent/context-bridge/`).
+  artifact-event bridging may use shared contracts and the
+  `ailh-agent-protocol` log/event generics, but must not import concrete
+  `ailh-agent` classes or accessors. Artifact metadata, content stores, spill
+  policy, attachments, and shared identity/locator/media-type/digest contracts
+  belong to `ailh-content` (`src/content/`); do not add session or agent
+  dependencies to it. Put agent-specific `context-governor` and concrete
+  log/event specializations in `ailh-context-bridge`
+  (`src/agent/context-bridge/`).
 - Keep source files below 1000 lines and package definitions below 600 lines;
   split same-package companions into the owning `.asd` in dependency order.
 - Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
@@ -204,6 +208,12 @@ demonstrate the complete path end-to-end offline.
      `:report` context and restarts at recoverable boundaries. Never use
      `ignore-errors`; use `with-cleanup-errors-ignored` or
      `with-best-effort-value` where appropriate.
+   - Use `ailh-content` contract predicates/builders for artifact or attachment
+     identity, locator, media-type, and digest validation instead of duplicating
+     parsing/formatting. Stored content/attachments must fail closed on
+     missing or corrupt data (`artifact-not-found`/`artifact-corrupt`,
+     `attachment-not-found`/`attachment-corrupt`) and clean temporary write
+     files on failure.
 3. **Event contract registration**
    - Define the domain event payload/class in the owning domain and register its
      versioned descriptor, encoder, decoder, and upcasters through
@@ -282,7 +292,8 @@ demonstrate the complete path end-to-end offline.
 | Agent runtime protocol, run state/transitions, context hooks, event query, tool dispatch, lifecycle observations | `src/agent/protocol/` (`ailh-agent-protocol`) |
 | Agent loop, events, event codecs, pure context primitives, context bridge, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) |
 | Persistence protocols, stores, recovery, leases, adapters, codec registry | `src/persistence/` (`ailh-persistence`) |
-| Sessions, attachments, backend-backed compatibility stores, session persistence bridge | `src/session/` (`ailh-session`) |
+| Shared content identity/locator/media/digest contracts, artifacts, content stores, spill policy, attachments | `src/content/` (`ailh-content`; compatibility alias `ailh-attachments`) |
+| Sessions, backend-backed compatibility stores, session persistence bridge | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
 | Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
@@ -301,7 +312,7 @@ t/
 ├── package.lisp, suite.lisp   # test package and FiveAM suite hierarchy
 ├── support/                   # shared helpers, conformance sample module, test plugins, mock servers
 ├── fixtures/                  # deterministic test data
-├── kernel/, foundation/, llm/, execution/, tools/, agent/, session/,
+├── kernel/, foundation/, llm/, content/, execution/, tools/, agent/, session/,
 │   agent-lifecycle/, orchestration/, integrations/, control/, cli/,
 │   plugins/, acceptance/, conformance/, architecture/
 ├── property/                  # property-style invariants (:ailh-property)

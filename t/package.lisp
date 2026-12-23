@@ -66,13 +66,24 @@
                 #:make-agent-manager #:agent-manager-registry #:register-managed-agent-definition #:find-managed-agent-definition #:agent-definition-snapshot-for #:restore-agent-definition
                 #:create-agent-instance #:initialize-agent-instance #:create-agent-run #:run-agent-run #:pause-agent-run #:resume-agent-run
                 #:recover-managed-agent-run #:agent-manager-report #:register-agent-lifecycle-persistence-codecs)
-  (:import-from #:ailh-attachments
-                #:invalid-attachment #:attachment-limit-exceeded #:attachment-not-found #:+attachment-max-files+ #:+attachment-max-image-bytes+ #:base64-encode-bytes
+  (:import-from #:ailh-content
+                #:invalid-attachment #:attachment-limit-exceeded #:attachment-not-found #:attachment-corrupt #:attachment-corrupt-locator
+                #:invalid-content-store #:invalid-artifact #:artifact-corrupt #:artifact-corrupt-locator #:invalid-spill-policy
+                #:artifact-not-found #:+attachment-max-files+ #:+attachment-max-image-bytes+ #:base64-encode-bytes
                 #:base64-decode-string #:octet-digest #:image-media-type-from-bytes #:supported-image-media-type-p #:media-type-from-filename #:attachment
-                #:attachment-id #:attachment-media-type #:attachment-name #:attachment-locator #:attachment-bytes #:attachment-metadata
+                #:attachment-id #:attachment-kind #:attachment-media-type #:attachment-name #:attachment-locator #:attachment-bytes #:attachment-metadata
+                #:attachment-digest #:attachment-size #:make-attachment
                 #:attachment-image-p #:attachment-file-p #:make-attachment-store #:attachment-store-count #:attachment-store-total-bytes #:attachment-store-find
                 #:attachment-store-get-attachment #:attachment-store-get #:attachment-store-exists-p #:attachment-store-ingest-bytes #:attachment-store-ingest-file #:attachment-store-clear
-                #:attachment-to-image-block #:attachment-to-file-block)
+                #:attachment-to-image-block #:attachment-to-file-block
+                #:artifact #:make-artifact #:artifact-id #:artifact-kind #:artifact-locator #:artifact-media-type #:artifact-size #:artifact-digest #:artifact-metadata
+                #:artifact-reference #:artifact-to-plist #:artifact-id-p #:artifact-media-type-p #:artifact-digest-p #:artifact-locator-p #:artifact-locator-id
+                #:make-artifact-locator #:attachment-id-p #:attachment-media-type-p #:attachment-digest-p #:attachment-locator-p
+                #:attachment-locator-id #:make-attachment-locator #:content-id-p #:content-media-type-p #:content-digest-p #:content-digest
+                #:content-locator-p #:content-locator-scheme #:content-locator-id #:+artifact-locator-scheme+ #:+attachment-locator-scheme+
+                #:content-store #:content-store-put #:content-store-get #:content-store-exists-p #:content-store-delete #:content-store-attach
+                #:make-memory-content-store #:make-file-content-store #:file-content-store-directory #:make-spill-policy #:spill-policy-enabled-p #:spill-content
+                #:spill-tool-output)
   (:import-from #:ailh-builtins
                 #:builtin-tool-error #:web-config #:make-web-config #:web-config-enabled-p #:web-config-allowed-domains #:web-config-denied-domains
                 #:web-config-max-redirects #:web-config-max-bytes #:web-config-timeout #:web-config-search-backend #:web-config-search-endpoint #:web-config-search-api-key-env
@@ -90,7 +101,7 @@
                 #:validate-config-keys #:validate-config-plist #:normalize-config-plist)
   (:import-from #:ailh-context
                 #:invalid-prompt-section #:duplicate-prompt-section #:unknown-prompt-section #:invalid-prompt-registry #:invalid-context-budget #:invalid-token-meter
-                #:invalid-workspace-instructions #:invalid-content-store #:artifact-not-found #:make-prompt-section #:prompt-section-name #:prompt-section-content
+                #:invalid-workspace-instructions #:make-prompt-section #:prompt-section-name #:prompt-section-content
                 #:make-prompt-section-registry #:prompt-registry-register #:prompt-registry-replace #:prompt-registry-retire #:prompt-registry-find #:prompt-registry-sections
                 #:prompt-registry-scope #:prompt-registry-attach-scope #:prompt-registry-notices #:prompt-registry-clear-notices #:prompt-snapshot-sections #:prompt-snapshot-text
                 #:prompt-snapshot-digest #:prompt-snapshot-notices #:render-prompt-snapshot #:assemble-prompt #:prompt-snapshot-message #:install-prompt-registry
@@ -99,10 +110,8 @@
                 #:sync-workspace-instructions #:make-context-budget #:context-budget-context-window #:context-budget-output-reserve #:make-context-budget-registry #:context-budget-register
                 #:context-budget-for-model #:context-budget-entries #:make-token-meter #:make-token-meter-for-model #:token-meter-budget #:token-meter-anchors
                 #:token-meter-reset-anchors #:estimate-text-tokens #:estimate-message-tokens #:estimate-request-tokens #:token-meter-record-usage #:token-meter-pressure
-                #:artifact #:artifact-id #:artifact-locator #:artifact-metadata #:artifact-reference #:artifact-to-event
-                #:content-store #:content-store-put #:content-store-get #:content-store-exists-p #:content-store-delete #:content-store-attach
-                #:make-memory-content-store #:make-file-content-store #:file-content-store-directory #:make-spill-policy #:spill-policy-enabled-p #:spill-content
-                #:spill-tool-output #:make-compaction-policy #:compaction-policy-prune-tool-results-p #:compaction-result-compacted-p #:compaction-result-strategy #:compaction-result-reason
+                #:artifact-to-event
+                #:make-compaction-policy #:compaction-policy-prune-tool-results-p #:compaction-result-compacted-p #:compaction-result-strategy #:compaction-result-reason
                 #:compaction-result-event #:compaction-result-pruned-sequences #:compaction-result-summary #:compaction-result-tokens-before #:compaction-result-tokens-after #:compact-region
                 #:prune-tool-results #:compact-if-needed #:request-with-log-messages #:context-overflow-kind #:context-overflow-condition-p)
   (:import-from #:ailh-context-bridge

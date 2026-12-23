@@ -74,7 +74,7 @@
     (:foundation "ailh-config" "ailh-definition-registry" "ailh-event-registry"
                  "ailh-ir" "ailh-json" "ailh-telemetry" "ailh-transport")
     (:capability "ailh-agent" "ailh-agent-codec" "ailh-agent-protocol" "ailh-agent-lifecycle" "ailh-attachments"
-                 "ailh-builtins" "ailh-context" "ailh-context-bridge" "ailh-execution-adapters"
+                 "ailh-builtins" "ailh-content" "ailh-context" "ailh-context-bridge" "ailh-execution-adapters"
                  "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-persistence" "ailh-security"
@@ -295,7 +295,7 @@
                  (asdf:system-source-directory "ailh")))
          (dependencies (cdr (assoc "ailh-context" graph :test #'string=)))
          (allowed '("ailh-kernel" "ailh-platform" "ailh-ir" "ailh-llm"
-                    "ailh-agent-protocol")))
+                    "ailh-agent-protocol" "ailh-content")))
     (is (not (null dependencies)))
     (is (member "ailh-agent-protocol" dependencies :test #'string=))
     (dolist (dependency dependencies)
@@ -307,6 +307,25 @@
                          "ailh-orchestration" "ailh-cli"))
       (is (not (member forbidden dependencies :test #'string=))
           "context imports concrete implementation package ~A" forbidden))))
+
+(test content-capability-is-independent-of-session-and-agent
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (dependencies (cdr (assoc "ailh-content" graph :test #'string=)))
+         (allowed '("ailh-kernel" "ailh-platform" "ailh-config"
+                    "ailh-llm")))
+    (is (not (null dependencies)))
+    (is (member "ailh-kernel" dependencies :test #'string=))
+    (is (member "ailh-llm" dependencies :test #'string=))
+    (dolist (dependency dependencies)
+      (is (member dependency allowed :test #'string=)
+          "content must depend only on shared layers, found ~A" dependency))
+    (dolist (forbidden '("ailh-agent" "ailh-agent-protocol" "ailh-session"
+                         "ailh-persistence" "ailh-tools" "ailh-context"
+                         "ailh-control" "ailh-runtime" "ailh-orchestration"
+                         "ailh-cli" "ailh-product"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "content imports concrete domain/application package ~A" forbidden))))
 
 (test persistence-capability-depends-only-on-kernel-and-foundation
   (let* ((graph (%package-graph-from-root

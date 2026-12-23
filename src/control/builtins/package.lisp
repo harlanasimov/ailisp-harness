@@ -39,12 +39,11 @@
                 #:question-request
                 #:make-question-request
                 #:request-user-question)
-  (:import-from #:ailh-context
+  (:import-from #:ailh-content
                 #:content-store
                 #:make-memory-content-store
                 #:content-store-get
-                #:artifact-not-found)
-  (:import-from #:ailh-attachments
+                #:artifact-not-found
                 #:attachment-store
                 #:make-attachment-store
                 #:attachment-store-ingest-file

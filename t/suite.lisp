@@ -11,6 +11,10 @@
   :in :ailh-context
   :description "Prompt assembly, workspace instructions, token budgets, compaction, and artifacts tests.")
 
+(def-suite :ailh-content
+  :in :ailh
+  :description "Shared content identity, locator, digest, artifact, spill, and attachment contract tests.")
+
 (def-suite :ailh-kernel
   :in :ailh
   :description "Plugin kernel registry and lifecycle tests.")

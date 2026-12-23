@@ -68,8 +68,8 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Keep definitions/guarded pipeline; move `execution-adapters/` to execution in R3 |
 | L2 Capability domain | `builtins` | `src/control/builtins/` (`ailh-builtins`) | Extract to `src/builtins/` in R3; register through tool/runtime registries |
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
-| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, backend-backed compatibility stores, and the shared persistence adapter bridge; remove attachments in R2 |
-| L2 Capability domain | `content` | `src/session/attachments/` (`ailh-attachments`) | Extract shared artifact/attachment contracts in R2 |
+| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, backend-backed compatibility stores, and the shared persistence adapter bridge; attachments moved to the shared content module in R2-04 |
+| L2 Capability domain | `content` | `src/content/` (`ailh-content`; compatibility package `ailh-attachments` in `src/content/compat/`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface; move product glue out in R4 |
@@ -182,11 +182,15 @@ session-level chat**:
   history management, recovery, fork/export/replay, and fixtures are
   event-sourced in `ailh-session` with memory/file backends.
 - **Context is an independent runtime capability.** Prompt assembly, workspace
-  instructions, token budgets, compaction policy, artifacts, and content stores
-  live in the pure `ailh-context` package. Agent-specific governance and durable
-  event/log integration live in `ailh-context-bridge`, connected through
-  `ailh-agent-protocol`; context consumes session history but is not a second
-  business persistence model.
+  instructions, token budgets, and compaction policy live in the pure
+  `ailh-context` package; shared artifact identity, content stores, spill
+  policy, and bounded multimodal attachments live in the independent
+  `ailh-content` package. `ailh-context` keeps only the protocol-backed
+  `artifact-to-event` bridge and re-exports the prior content facade for
+  compatibility. Agent-specific governance and durable event/log integration
+  live in `ailh-context-bridge`, connected through `ailh-agent-protocol`;
+  context consumes session history but is not a second business persistence
+  model.
 - **Deferred to later RFCs:** cross-session memory, long-term project
   management, and personal knowledge bases (for example RFC-0007 / M36). The
   M33 persistence layer is optional runtime infrastructure (generic state
@@ -731,10 +735,14 @@ changing the kernel or default runtime/TUI paths:
 M25.2 added bounded multimodal attachments without changing the kernel or
 bypassing the tool/security pipeline:
 
-- new `ailh-attachments` system (`src/session/attachments/`) with base64/digest
-  helpers, PNG/JPEG/GIF/WebP media sniffing, immutable `attachment` records,
-  a bounded memory-/file-backed `attachment-store`, and image/file block
-  adapters embedding bounded base64 `:data`;
+- `ailh-content` (`src/content/`, extracted in R2-04;  the original
+  `ailh-attachments` package remains as a compatibility re-export in
+  `src/content/compat/`) owns shared content identity/locator/media-type/digest
+  contracts, base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable
+  `attachment` records, bounded memory-/file-backed `attachment-store`, and
+  image/file block adapters embedding bounded base64 `:data`;
+  attachment bytes, digests, and persisted metadata are validated fail-closed
+  (`invalid-attachment`/`attachment-corrupt`);
 - LLM user messages accept ordered text/image/file content blocks; session
   serialization, recorded/fake providers, and request digests preserve inline
   attachment data;
@@ -807,7 +815,7 @@ M25.3 added advanced execution services over the existing tool pipeline:
   ├─────────────────────────────────────────────┤
   │ Context governance (implemented M10)         │
   │  prompt sections · instructions · token meter│
-  │  compaction · artifacts/spill · governor     │
+  │  compaction · artifact bridge · governor     │
   ├─────────────────────────────────────────────┤
   │ Session persistence & replay (implemented M5,  │
   │  extended M8–M9)                                │
@@ -841,18 +849,19 @@ The kernel is the foundation: it must remain independent of any specific
 capability. Dependency direction is strictly one-way: `config`, `json`, and
 `ir` depend only on the kernel, `transport` depends on the kernel and `json`,
 and `tools` depends on `ir`. Configuration consumers in `runtime`,
-`providers`, `builtins`, `execution-adapters`, `integrations`, `attachments`, and
+`providers`, `builtins`, `execution-adapters`, `integrations`, `content`, and
 `management` depend on `config`, never the reverse. `execution-core` is the
 execution domain foundation above kernel/platform/security and below
 `execution-adapters`, `tools`, `orchestration`, and `runtime`; `agent-lifecycle`
 builds on `agent`, `ir`, `llm`, `session`, and `persistence` and is consumed by
 the top-level `runtime` assembly. `llm` and `providers` depend on `ir` (providers also on
-`json`, `transport`, and `llm`) but never on `tools`. `agent` builds on `tools`,
-`llm`, and the transport cancellation protocol. `context`, `session`,
-`orchestration`, `control`, `protocols`, `integrations`, `builtins`, and
-`observability` are consumers above those foundations (control also depends on
-session for inspection; context integrates through agent controller seams
-rather than agent depending on context). Future interfaces build on top of
+`json`, `transport`, and `llm`) but never on `tools`. `content` builds only on shared config/kernel/LLM/platform contracts and is
+consumed by context, context-bridge, builtins, services, and runtime; `agent`
+builds on `tools`, `llm`, `content`, and the transport cancellation protocol.
+`context`, `session`, `orchestration`, `control`, `protocols`, `integrations`,
+`builtins`, and `observability` are consumers above those foundations (control
+also depends on session for inspection; context integrates through agent
+controller seams and `ailh-content` rather than agent depending on context). Future interfaces build on top of
 these layers (or ship as plugins), never inside the kernel.
 
 ## Source layout and ASDF systems
@@ -1199,17 +1208,36 @@ Load order inside `ailh-persistence` is serial:
 12. `service.lisp` — persistence service, transactions, and state transition commits.
 13. `recovery.lisp` — recovery policy, manager, scanners, leases, and startup cycle.
 
+Load order inside `ailh-content` is serial:
+
+1. `package.lisp` — exports the shared content API and imports only config,
+   kernel, LLM content-block, and platform symbols.
+2. `compat/package.lisp` — preserves the original `ailh-attachments` export
+   surface as a compatibility re-export of `ailh-content`.
+3. `conditions.lisp` — shared content/artifact/attachment/corruption condition
+   hierarchy (`content-error`, `artifact-corrupt`, `attachment-corrupt`).
+4. `contracts.lisp` — explicit content identity, locator, media-type, and
+   digest contracts plus artifact/attachment locator constructors and parsers.
+5. `base64.lisp` — bounded base64 encoding/decoding and FNV-1a octet digest.
+6. `media.lisp` — filename media types and PNG/JPEG/GIF/WebP sniffing.
+7. `content-store.lisp` — `artifact` validation/reference/plist forms,
+   memory/file content stores with missing/corrupt detection, and spill policy.
+8. `attachment-store.lisp` — immutable attachment model, bounded memory/file
+   attachment store with fail-closed corrupt-load detection, and content-block
+   adapters.
+
 Load order inside pure `ailh-context` is serial:
 
-1. `package.lisp` — exports the pure context API and imports only shared IR, LLM,
-   and `ailh-agent-protocol` symbols.
+1. `package.lisp` — exports the pure context API and imports shared IR, LLM,
+   `ailh-content`, and `ailh-agent-protocol` symbols.
 2. `conditions.lisp` — context governance condition hierarchy.
 3. `util.lisp` — canonical digests and UTF-8 length/truncation helpers.
 4. `prompt.lisp` — `prompt-section`, registry, notices, `prompt-snapshot`.
 5. `instructions.lisp` — workspace instruction chain loading, refresh, and
    protocol-backed instruction event sync.
 6. `token-meter.lisp` — `context-budget`, budgets registry, `token-meter`.
-7. `artifacts.lisp` — `artifact`, content stores, spill policy and guidance.
+7. `artifacts.lisp` — protocol-backed `artifact-to-event` bridge; artifact and
+   content-store implementations live in `ailh-content`.
 8. `overflow.lisp` — context-overflow classification predicates.
 9. `compaction.lisp` — compaction policy/result, summaries, region/prune ops
    over protocol log/event operations.
@@ -1507,13 +1535,15 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
 | `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, model gateway middleware/stream/API, retry/errors, fake/recorded/replay providers |
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
+| `ailh-content` | Shared content identity/locator/media-type/digest contracts, artifact metadata, memory/file content stores, spill policy, base64/media helpers, immutable attachments, bounded attachment store, and content-block adapters |
+| `ailh-attachments` | Compatibility package re-exporting the original attachment API from `ailh-content` |
 | `ailh-agent` | Conversation, session and context-governance events/logs, registered projections, scoped agent configuration, bounded loop, step trace, runtime protocol implementation |
 | `ailh-agent-protocol` | Provider/session/control-independent runtime protocol: run state/transitions, context hooks, event query, tool dispatch, lifecycle observations, and run entry |
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
 | `ailh-persistence` | Persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery manager, and domain adapter protocol |
-| `ailh-session` | Session snapshots, context-resolved stores, registered projections, replay/inspection, and session persistence bridge; public session error boundary over descriptor-backed event serialization/upcasting |
+| `ailh-session` | Session snapshots, context-resolved stores, registered projections, replay/inspection, and session persistence bridge; public session error boundary over descriptor-backed event serialization/upcasting (attachments live in `ailh-content`) |
 | `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
-| `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, artifacts/spill, overflow classification; protocol-dependent only |
+| `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
 | `ailh-control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
@@ -2915,13 +2945,15 @@ owning business persistence. Durable context-related facts are recorded as
 session events/projections (for example instruction/compaction/artifact
 events).
 
-Pure `ailh-context` depends on kernel, shared IR, LLM, and
-`ailh-agent-protocol`; it no longer imports the concrete `ailh-agent`
-implementation. The runtime protocol exposes both the `context-controller`
-seams and the log/event protocol operations used by prompt, instruction,
-compaction, and artifact logic. Agent-specific event/log specializations and
-`context-governor` live in `ailh-context-bridge`, which depends on
-`ailh-context`, `ailh-agent`, `ailh-agent-protocol`, and `ailh-llm`.
+Pure `ailh-context` depends on kernel, shared IR, LLM, shared content
+contracts (`ailh-content`), and `ailh-agent-protocol`; it no longer imports the
+concrete `ailh-agent` implementation. The runtime protocol exposes both the
+`context-controller` seams and the log/event protocol operations used by
+prompt, instruction, compaction, and artifact-event logic. Shared artifact
+model, content stores, and spill policy live in `ailh-content`; agent-specific
+event/log specializations and `context-governor` live in
+`ailh-context-bridge`, which depends on `ailh-content`, `ailh-context`,
+`ailh-agent`, `ailh-agent-protocol`, and `ailh-llm`.
 
 ### Prompt assembly
 
@@ -2976,18 +3008,39 @@ compaction, and artifact logic. Agent-specific event/log specializations and
 
 ### Artifacts, content stores, and spill policy
 
+Artifact, content-store, spill-policy, and attachment contracts are owned by
+the independent `ailh-content` system (`src/content/`) so they do not depend on
+session, agent, or control internals. `ailh-context` re-exports the previous
+content facade for compatibility and owns only `artifact-to-event`, which calls
+the `ailh-agent-protocol` artifact-event factory.
+
+- Shared contracts in `src/content/contracts.lisp` define safe content ids,
+  media-type tokens, 16-character hexadecimal digests, `artifact://` and
+  `attachment://` locator parsing/validation, and canonical locator
+  constructors. `content-digest` provides the deterministic FNV-1a 64-bit hex
+  digest used by artifacts.
 - `artifact` is immutable metadata with an opaque `artifact://<id>` locator,
-  kind, media type, capacity, digest, and metadata. `content-store-put` /
+  kind, media type, capacity, digest, and metadata; constructor validation
+  enforces the identity/locator/media/digest contract. `content-store-put` /
   `content-store-attach` are content-addressed and deterministic; duplicate
   content returns the same artifact in a memory store.
 - `content-store` has in-memory and file-backed implementations with
   `content-store-get`, `content-store-exists-p`, and `content-store-delete`.
   File stores write content-addressed files atomically under their directory.
+  Missing artifacts signal `artifact-not-found`; content whose digest no longer
+  matches its artifact id or cannot be read signals `artifact-corrupt`.
 - `spill-policy` controls oversized-content spilling. `spill-content` and
   `spill-tool-output` return an artifact plus retrieval guidance with a
   bounded preview when content exceeds the inline limit; small content stays
   inline. `artifact-retrieval-guidance` documents the opaque locator and
-  `content-store-get` retrieval path.
+  `content-store-get` retrieval path. Invalid policy/configuration signals
+  `invalid-spill-policy`/`invalid-content-store`.
+- Attachments share the same identity/media/digest contract in
+  `src/content/attachment-store.lisp`. `attachment-store` validates bytes
+  against `octet-digest` and metadata against the contract; missing attachments
+  signal `attachment-not-found`, while malformed, mismatched, or missing
+  persisted metadata/bytes signal `attachment-corrupt`. The former
+  `ailh-attachments` package name remains a compatibility re-export.
 - Artifact payloads live in the content store; durable `artifact-event`
   records carry locator/digest/size/kind and optional source sequence so
   references survive replay and file persistence.
@@ -3044,9 +3097,11 @@ logic:
 `ailh-context-bridge` specializes those generics for the concrete `session-log`
 and agent event classes and owns `context-governor`. The package boundary is
 enforced by architecture tests: `ailh-context` may depend only on
-`ailh-kernel`, `ailh-platform`, `ailh-ir`, `ailh-llm`, and
+`ailh-kernel`, `ailh-platform`, `ailh-ir`, `ailh-llm`, `ailh-content`, and
 `ailh-agent-protocol`, and never on `ailh-agent` or other concrete runtime
-packages.
+packages. `ailh-content` is independently guarded to depend only on shared
+config/kernel/LLM/platform layers and never on session, agent, persistence, or
+application packages.
 
 ## Skills, workflows, and subagents (M6)
 
@@ -5000,16 +5055,19 @@ local stdio without HTTP/TLS or per-call external authorization.
 Multimodal support is an additive layer over the existing LLM model, runtime,
 provider, CLI, and built-in tool pipeline:
 
-- **Attachment subsystem:** `ailh-attachments` (`src/session/attachments/`)
-  provides base64 encode/decode, an FNV-1a 64-bit hex digest, media sniffing for
-  PNG/JPEG/GIF/WebP only, and `attachment` metadata (`id`, `kind`, `media-type`,
-  `name`, `size`, `digest`, `bytes`, safe `metadata`) with `attachment://id`
-  locators. `attachment-store` is memory-backed by default or file-backed with
-  a directory (`.bytes`/`.meta` safe S-expression files, loaded best-effort on
-  creation). Default bounds are 8 attachments, 2 MiB per image, 1 MiB per file,
-  and 4 MiB total; bytes are deduplicated by digest-derived id and validated for
-  kind/media/limits/count/total. `attachment-to-image-block`/`file-block` embed
-  base64 `:data` unless `:include-data nil`.
+- **Attachment subsystem:** `ailh-content` (`src/content/`, with
+  `ailh-attachments` retained as a compatibility package) provides base64
+  encode/decode, an FNV-1a 64-bit hex digest, media sniffing for PNG/JPEG/GIF/
+  WebP only, and `attachment` metadata (`id`, `kind`, `media-type`, `name`,
+  `size`, `digest`, `bytes`, safe `metadata`) with `attachment://id` locators
+  validated by the shared content contract. `attachment-store` is memory-backed
+  by default or file-backed with a directory (`.bytes`/`.meta` safe S-expression
+  files); loading is fail-closed, signaling `attachment-corrupt` on malformed or
+  missing metadata/bytes or digest mismatches. Default bounds are 8 attachments,
+  2 MiB per image, 1 MiB per file, and 4 MiB total; bytes are deduplicated by
+  digest-derived id and validated for kind/media/limits/count/total.
+  `attachment-to-image-block`/`file-block` embed base64 `:data` unless
+  `:include-data nil`.
 - **Content model:** `image-block`/`file-block` gained an optional non-empty
   base64 `data` slot; the extended RFC-0002 block set now also includes audio,
   video frames, document, JSON, refusal, untrusted-text, and tool-result blocks.

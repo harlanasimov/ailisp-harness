@@ -17,6 +17,7 @@
                       "ailh-tools"
                       "ailh-execution"
                       "ailh-llm"
+                      "ailh-content"
                       "ailh-agent"
                       "ailh-persistence"
                       "ailh-session"

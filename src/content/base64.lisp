@@ -1,4 +1,4 @@
-(in-package #:ailh-attachments)
+(in-package #:ailh-content)
 
 ;;; Base64 and deterministic content digest helpers
 

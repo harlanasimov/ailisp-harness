@@ -52,6 +52,10 @@
                  (:file "providers-tests")
                  (:file "m31-tests")
                  (:file "m25-ecosystem-tests")))
+   (:module "content"
+    :pathname "content"
+    :serial t
+    :components ((:file "content-tests")))
    (:module "execution"
     :pathname "execution"
     :serial t

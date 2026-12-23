@@ -58,22 +58,6 @@
   (and (<= (length prefix) (length string))
        (string= prefix string :end1 (length prefix) :end2 (length prefix))))
 
-(defun %canonical-directory (directory description)
-  (unless directory
-    (error 'invalid-content-store
-           :reason (format nil "~A requires a directory path." description)))
-  (handler-case
-      (let ((truename (truename directory)))
-        (unless (uiop:directory-pathname-p truename)
-          (error 'invalid-content-store
-                 :reason (format nil "~A ~S is not a directory." description directory)))
-        (uiop:ensure-directory-pathname truename))
-    (context-governance-error (condition) (error condition))
-    (error (condition)
-      (error 'invalid-content-store
-             :reason (format nil "Could not resolve ~A ~S: ~A"
-                             description directory condition)))))
-
 (defun %pathname-inside-root-p (path root)
   (let ((path-string (namestring (truename path)))
         (root-string (namestring (uiop:ensure-directory-pathname (truename root)))))

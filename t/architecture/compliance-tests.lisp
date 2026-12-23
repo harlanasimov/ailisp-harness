@@ -165,7 +165,7 @@
             (namestring pathname) lines)))))
 
 (defun %compliance-test-directories ()
-  '("support" "kernel" "foundation" "llm" "execution" "tools"
+  '("support" "kernel" "foundation" "llm" "content" "execution" "tools"
     "agent" "session" "agent-lifecycle" "orchestration" "integrations"
     "control" "cli" "plugins" "acceptance" "property" "portability"
     "stress" "conformance" "architecture"))
@@ -183,7 +183,7 @@
           "missing test module directory t/~A/" name))
     (let ((asdf-text (uiop:read-file-string
                       (%compliance-file "ailh-tests.asd"))))
-      (dolist (module '("support" "kernel" "foundation" "llm" "execution"
+      (dolist (module '("support" "kernel" "foundation" "llm" "content" "execution"
                         "tools" "agent" "session" "agent-lifecycle"
                         "orchestration" "integrations" "control" "cli"
                         "plugins" "acceptance" "property" "portability"

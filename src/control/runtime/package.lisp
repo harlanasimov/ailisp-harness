@@ -94,6 +94,15 @@
                 #:make-session-checkpoint-function
                 #:make-memory-session-backend
                 #:make-file-session-backend)
+  (:import-from #:ailh-content
+                #:invalid-content-store
+                #:invalid-artifact
+                #:spill-policy
+                #:make-spill-policy
+                #:content-store
+                #:make-memory-content-store
+                #:make-file-content-store
+                #:file-content-store-directory)
   (:import-from #:ailh-context
                 #:invalid-prompt-section
                 #:invalid-prompt-registry
@@ -101,8 +110,6 @@
                 #:invalid-context-budget
                 #:invalid-token-meter
                 #:invalid-compaction
-                #:invalid-content-store
-                #:invalid-artifact
                 #:prompt-section-registry
                 #:make-prompt-section-registry
                 #:prompt-registry-sections
@@ -137,13 +144,7 @@
                 #:make-context-budget-registry
                 #:make-token-meter-for-model
                 #:compaction-policy
-                #:make-compaction-policy
-                #:spill-policy
-                #:make-spill-policy
-                #:content-store
-                #:make-memory-content-store
-                #:make-file-content-store
-                #:file-content-store-directory)
+                #:make-compaction-policy)
   (:import-from #:ailh-context-bridge
                 #:make-context-governor)
   (:import-from #:ailh-orchestration
@@ -300,7 +301,7 @@
                 #:+worktree-config-keys+
                 #:make-worktree-config
                 #:worktree-config-effective-plist)
-  (:import-from #:ailh-attachments
+  (:import-from #:ailh-content
                 #:+attachment-max-files+
                 #:+attachment-max-image-bytes+
                 #:+attachment-max-file-bytes+
