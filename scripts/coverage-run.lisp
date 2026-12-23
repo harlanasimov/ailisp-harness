@@ -31,6 +31,8 @@
                       "ailh-runtime"
                       "ailh-management"
                       "ailh-control"
+                      "ailh-services"
+                      "ailh-protocols"
                       "ailh-cli"
                       "ailh-product"
                       "ailh-plugin-example"))

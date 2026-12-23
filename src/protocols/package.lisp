@@ -7,13 +7,11 @@
   (:import-from #:ailh-services
                 #:ensure-application-service
                 #:application-service-host
+                #:application-service-auth-token
+                #:application-service-control-protocol-version
                 #:application-service-request
                 #:application-service-follow
                 #:application-service-current-cursor)
-  (:import-from #:ailh-control
-                #:control-host
-                #:control-host-auth-token
-                #:+control-protocol-version+)
   (:import-from #:ailh-json
                 #:json-object
                 #:make-json-object

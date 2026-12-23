@@ -4,7 +4,7 @@
   :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel" "ailh-tools" "ailh-agent" "ailh-session" "ailh-orchestration" "ailh-skills" "ailh-workflow")
   :in-order-to ((test-op (test-op "ailh-tests")))
-  :pathname "src/control/product-adapter"
+  :pathname "src/product-adapter"
   :serial t
   :components (
    (:file "package")

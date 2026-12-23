@@ -43,7 +43,7 @@ browser/computer-use, worktree, run-code adapters, and their configuration to
 edges; R3-04 extracted first-party builtins into standalone `ailh-builtins`
 under `src/builtins/` without changing package edges; R4-02 moved the
 orchestration product integration layer into a dedicated
-`ailh-product-adapter` package under `src/control/product-adapter/` (the
+`ailh-product-adapter` package under `src/product-adapter/` (the
 control, runtime, and services packages now depend one-way on the product
 adapter while orchestration has no product/control dependency); R4-03 extracted
 durable workflow definitions, execution, projections, conditions, and
@@ -62,11 +62,13 @@ the module from control ownership; R5-02 moved the runtime composition root to
 `src/runtime/` (`ailh-runtime`) and promoted `ailh-product-adapter` to its own
 ASDF system so runtime/control depend on it one-way; R5-03 moved management to
 `src/management/` (`ailh-management`) depending only on kernel/foundation and
-runtime, without changing package edges; the current production graph has 38
-packages, 209 edges, and no cycles.
+runtime, without changing package edges; R5-04 split services and protocols
+into standalone packages and removed the protocols -> control edge because
+protocol adapters now consume public services only, giving 38 packages, 208
+edges, and no cycles.
 
 ```text
-Package dependency graph: 38 packages, 209 edges
+Package dependency graph: 38 packages, 208 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -95,7 +97,7 @@ Package dependency graph: 38 packages, 209 edges
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
   ailh-product-adapter -> ailh-agent, ailh-kernel, ailh-orchestration, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow
-  ailh-protocols -> ailh-control, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
+  ailh-protocols -> ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
   ailh-services -> ailh-config, ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-product-adapter, ailh-runtime, ailh-session

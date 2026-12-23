@@ -126,14 +126,22 @@
     :serial t
     :components ((:file "m24-tests")
                  (:file "management-extraction-tests")))
+   (:module "services"
+    :pathname "services"
+    :serial t
+    :components ((:file "m29-tests")
+                 (:file "services-extraction-tests")))
+   (:module "protocols"
+    :pathname "protocols"
+    :serial t
+    :components ((:file "m25-tests")
+                 (:file "protocols-extraction-tests")))
    (:module "control"
     :pathname "control"
     :serial t
     :components ((:file "control-tests")
                  (:file "control-m16-tests")
-                 (:file "m18-hardening-tests")
-                 (:file "m29-tests")
-                 (:file "m25-tests")))
+                 (:file "m18-hardening-tests")))
    (:module "cli"
     :pathname "cli"
     :serial t

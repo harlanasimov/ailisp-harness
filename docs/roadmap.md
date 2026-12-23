@@ -1594,7 +1594,7 @@ M25.1 delivered:
   (`-32700`/`-32600`/`-32601`/`-32602`/`-32603` plus control-code mapping to
   `-32004`/`-32001`/`-32000`), minimal line-oriented `json-rpc-client`, and
   `control-adapter` that calls the M16 control host with its auth token.
-- **ACP stdio server (`src/control/protocols/acp.lisp`):** `initialize` capability
+- **ACP stdio server (`src/protocols/acp.lisp`):** `initialize` capability
   advertisement, `session/new` (creates control session + streaming agent from
   adapter/provider/model defaults), `session/load` (resumes durable session and
   replays user/assistant text), `session/prompt` (text content blocks only;
@@ -1604,7 +1604,7 @@ M25.1 delivered:
   bridging via `session/request_permission` -> control `:approval/decide`.
   Non-empty `mcpServers` are rejected with profile guidance; interactive
   questions are answered with an unsupported notice.
-- **SDK JSON-RPC stdio endpoint (`src/control/protocols/sdk.lisp`):** `initialize`,
+- **SDK JSON-RPC stdio endpoint (`src/protocols/sdk.lisp`):** `initialize`,
   `ping`, `shutdown`, `control/call` (method + params), direct dispatch of
   advertised control methods, incremental JSON lines, parse-error continuation,
   and JSON-RPC error responses with control error data.

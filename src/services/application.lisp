@@ -273,6 +273,16 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
   "Return a control-host snapshot for SERVICE."
   (control-host-snapshot (%service-host service)))
 
+(defun application-service-auth-token (service)
+  "Return the control host auth token configured for SERVICE, or NIL."
+  (check-type service application-service)
+  (control-host-auth-token (%service-host service)))
+
+(defun application-service-control-protocol-version (service)
+  "Return the control protocol version advertised by SERVICE."
+  (check-type service application-service)
+  (getf (control-host-capabilities (%service-host service)) :protocol-version))
+
 (defun application-service-capabilities (service)
   "Return the control capabilities advertised by SERVICE."
   (control-host-capabilities (%service-host service)))

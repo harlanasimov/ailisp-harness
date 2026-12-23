@@ -146,9 +146,9 @@
                                           (asdf:system-source-directory "ailh")))))
     (is (not (probe-file (merge-pathnames "src/cli/attachments.lisp"
                                           (asdf:system-source-directory "ailh"))))))
-  (dolist (path '("src/control/services/profile.lisp"
-                  "src/control/services/attachments.lisp"
-                  "src/control/services/application.lisp"
+  (dolist (path '("src/services/profile.lisp"
+                  "src/services/attachments.lisp"
+                  "src/services/application.lisp"
                   "src/control/host-services/session.lisp"
                   "src/control/host-services/approval.lisp"
                   "src/control/host-services/agent.lisp"
@@ -165,8 +165,8 @@
                   "src/integrations/lsp-features.lisp"
                   "src/workflow/workflow-definition.lisp"
                   "src/workflow/workflow-run.lisp"
-                  "src/control/product-adapter/runtime.lisp"
-                  "src/control/product-adapter/tools.lisp"
+                  "src/product-adapter/runtime.lisp"
+                  "src/product-adapter/tools.lisp"
                   "src/agent/loop-steps.lisp"
                   "src/agent/loop.lisp"))
     (is (<= (%m29-file-line-count path) 1000)
@@ -431,7 +431,7 @@
         (service-source (%m29-read-file "src/persistence/service.lisp"))
         (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
         (bridge-source (%m29-read-file "src/session/persistence-bridge.lisp"))
-        (app-source (%m29-read-file "src/control/services/application.lisp")))
+        (app-source (%m29-read-file "src/services/application.lisp")))
     (is (search ":persistence-event" event-source))
     (is (search "\"persistence\"" event-source))
     (is (search "encode-persistent-event-payload" event-source))
@@ -638,8 +638,8 @@
           "missing decomposed orchestration module ~A" path)
       (is (<= (%m29-file-line-count path) 1000)
           "orchestration module ~A remains oversized" path)))
-  (let ((runtime-source (%m29-read-file "src/control/product-adapter/runtime.lisp"))
-        (tools-source (%m29-read-file "src/control/product-adapter/tools.lisp"))
+  (let ((runtime-source (%m29-read-file "src/product-adapter/runtime.lisp"))
+        (tools-source (%m29-read-file "src/product-adapter/tools.lisp"))
         (budget-source (%m29-read-file "src/orchestration/budget.lisp"))
         (descriptor-source (%m29-read-file "src/orchestration/agent-registry.lisp"))
         (message-source (%m29-read-file "src/orchestration/message.lisp"))
@@ -651,11 +651,11 @@
         (wv-activity (%m29-read-file "src/workflow/workflow-version-activity.lisp"))
         (wv-run (%m29-read-file "src/workflow/workflow-version-run.lisp"))
         (coordinator-source (%m29-read-file "src/orchestration/coordinator.lisp"))
-        (projection-source (%m29-read-file "src/control/product-adapter/projection.lisp")))
+        (projection-source (%m29-read-file "src/product-adapter/projection.lisp")))
     (is (not (search "defun project-jobs" runtime-source)))
     (is (not (search "defun project-subagents" runtime-source)))
     (is (not (search "defun project-orchestration-state" runtime-source)))
-    (is (<= (%m29-file-line-count "src/control/product-adapter/tools.lisp") 300))
+    (is (<= (%m29-file-line-count "src/product-adapter/tools.lisp") 300))
     (is (search "orchestration-register-tools" tools-source))
     (is (search "charge-budget" budget-source))
     (is (search "%with-budget-chain-locks" budget-source))
@@ -704,15 +704,15 @@
     (is (not (probe-file (merge-pathnames path
                                           (asdf:system-source-directory "ailh"))))
         "moved product file ~A must not remain in orchestration core" path))
-  (dolist (path '("src/control/product-adapter/package.lisp"
-                  "src/control/product-adapter/support.lisp"
-                  "src/control/product-adapter/runtime.lisp"
-                  "src/control/product-adapter/planning-tools.lisp"
-                  "src/control/product-adapter/job-task-tools.lisp"
-                  "src/control/product-adapter/subagent-tools.lisp"
-                  "src/control/product-adapter/workflow-tools.lisp"
-                  "src/control/product-adapter/tools.lisp"
-                  "src/control/product-adapter/projection.lisp"))
+  (dolist (path '("src/product-adapter/package.lisp"
+                  "src/product-adapter/support.lisp"
+                  "src/product-adapter/runtime.lisp"
+                  "src/product-adapter/planning-tools.lisp"
+                  "src/product-adapter/job-task-tools.lisp"
+                  "src/product-adapter/subagent-tools.lisp"
+                  "src/product-adapter/workflow-tools.lisp"
+                  "src/product-adapter/tools.lisp"
+                  "src/product-adapter/projection.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))
         "missing product adapter module ~A" path)
@@ -746,11 +746,11 @@
                       (merge-pathnames "ailh-product-adapter.asd"
                                        (asdf:system-source-directory "ailh"))))
         (product-package (uiop:read-file-string
-                          (merge-pathnames "src/control/product-adapter/package.lisp"
+                          (merge-pathnames "src/product-adapter/package.lisp"
                                            (asdf:system-source-directory "ailh")))))
     (is (search "\"ailh-product-adapter\"" control-asd))
     (is (not (search "(:module \"product-adapter\"" control-asd)))
-    (is (search "src/control/product-adapter" product-asd))
+    (is (search "src/product-adapter" product-asd))
     (is (search "(:file \"package\")" product-asd))
     (is (search "(:import-from #:ailh-orchestration" product-package))
     (is (search "(:import-from #:ailh-workflow" product-package))
@@ -1159,7 +1159,7 @@
             "capability source ~A must not import or reference ailh-runtime"
             (namestring pathname)))))
   (dolist (pathname (append (%r501-files-under "src/runtime/")
-                            (%r501-files-under "src/control/product-adapter/")))
+                            (%r501-files-under "src/product-adapter/")))
     (let ((source (uiop:read-file-string pathname)))
       (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
                            "ailh-protocols" "ailh-cli" "ailh-product"))
@@ -1246,6 +1246,110 @@
       (is (search token guide)
           "developer guide must document management extraction token ~A" token))))
 
+(test r504-services-control-protocols-split-boundaries
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (services-asd (merge-pathnames "ailh-services.asd" root))
+         (protocols-asd (merge-pathnames "ailh-protocols.asd" root))
+         (product-adapter-asd (merge-pathnames "ailh-product-adapter.asd" root)))
+    (is (probe-file services-asd)
+        "ailh-services must be a standalone ASDF system")
+    (is (probe-file protocols-asd)
+        "ailh-protocols must be a standalone ASDF system")
+    (is (probe-file product-adapter-asd)
+        "ailh-product-adapter must remain a standalone ASDF system")
+    (is (uiop:directory-exists-p (merge-pathnames "src/services/" root)))
+    (is (uiop:directory-exists-p (merge-pathnames "src/protocols/" root)))
+    (is (uiop:directory-exists-p (merge-pathnames "src/product-adapter/" root)))
+    (dolist (removed '("src/control/services/" "src/control/protocols/"
+                       "src/control/product-adapter/"))
+      (is (not (uiop:directory-exists-p (merge-pathnames removed root)))
+          "~A must be removed after R5-04" removed))
+    (dolist (file '("package.lisp" "profile.lisp" "attachments.lisp"
+                    "application.lisp"))
+      (is (probe-file (merge-pathnames file (merge-pathnames "src/services/" root)))
+          "missing services source ~A" file))
+    (dolist (file '("package.lisp" "conditions.lisp" "wire.lisp"
+                    "json-rpc.lisp" "adapter.lisp" "sdk.lisp" "acp.lisp"))
+      (is (probe-file (merge-pathnames file (merge-pathnames "src/protocols/" root)))
+          "missing protocols source ~A" file)))
+  (let ((services-deps (%direct-system-dependencies "ailh-services"))
+        (protocols-deps (%direct-system-dependencies "ailh-protocols"))
+        (control-deps (%direct-system-dependencies "ailh-control")))
+    (dolist (required '("ailh-control" "ailh-runtime" "ailh-management"
+                        "ailh-observability" "ailh-product-adapter"))
+      (is (member required services-deps :test #'string=)
+          "ailh-services must depend on ~A" required))
+    (dolist (forbidden '("ailh-protocols" "ailh-cli" "ailh-product"))
+      (is (not (member forbidden services-deps :test #'string=))
+          "ailh-services must not depend on ~A" forbidden))
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-services"))
+      (is (member required protocols-deps :test #'string=)
+          "ailh-protocols must depend on ~A" required))
+    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
+                         "ailh-observability" "ailh-product-adapter"
+                         "ailh-cli" "ailh-product" "ailh-llm" "ailh-tools"
+                         "ailh-agent" "ailh-session" "ailh-orchestration"
+                         "ailh-persistence" "ailh-security" "ailh-execution"
+                         "ailh-builtins" "ailh-integrations"))
+      (is (not (member forbidden protocols-deps :test #'string=))
+          "ailh-protocols must not depend on ~A" forbidden))
+    (dolist (forbidden '("ailh-services" "ailh-protocols"))
+      (is (not (member forbidden control-deps :test #'string=))
+          "ailh-control must not depend on ~A" forbidden)))
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (control-asd (uiop:read-file-string
+                       (merge-pathnames "ailh-control.asd" root)))
+         (cli-asd (uiop:read-file-string
+                   (merge-pathnames "ailh-cli.asd" root)))
+         (product-asd (uiop:read-file-string
+                       (merge-pathnames "ailh-product.asd" root)))
+         (root-asd (uiop:read-file-string
+                    (merge-pathnames "ailh.asd" root))))
+    (dolist (module '("services" "protocols"))
+      (is (not (search (format nil "(:module \"~A\"" module) control-asd))
+          "ailh-control must not keep the ~A module" module))
+    (is (not (search "\"ailh-services\"" control-asd))
+        "ailh-control must not depend on services")
+    (is (not (search "\"ailh-protocols\"" control-asd))
+        "ailh-control must not depend on protocols")
+    (dolist (system '("ailh-services" "ailh-protocols"))
+      (is (search (format nil "\"~A\"" system) cli-asd)
+          "ailh-cli must depend on ~A" system)
+      (is (search (format nil "\"~A\"" system) product-asd)
+          "ailh-product must depend on ~A" system)
+      (is (search (format nil "\"~A\"" system) root-asd)
+          "ailh.asd must register ~A" system)))
+  (let ((protocols-dir (%r501-files-under "src/protocols/")))
+    (is (not (null protocols-dir)))
+    (dolist (pathname protocols-dir)
+      (let ((source (uiop:read-file-string pathname)))
+        (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
+                             "ailh-observability" "ailh-product-adapter"
+                             "ailh-cli" "ailh-product"))
+          (is (not (%r502-source-references-package-p source forbidden))
+              "protocol source ~A must use public services, not ~A"
+              (file-namestring pathname) forbidden)))))
+  (let ((control-dir (%r501-files-under "src/control/")))
+    (dolist (pathname control-dir)
+      (let ((source (uiop:read-file-string pathname)))
+        (dolist (forbidden '("ailh-services" "ailh-protocols"))
+          (is (not (%r502-source-references-package-p source forbidden))
+              "control source ~A must not reference ~A"
+              (file-namestring pathname) forbidden)))))
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (architecture (uiop:read-file-string
+                        (merge-pathnames "docs/architecture.md" root)))
+         (guide (uiop:read-file-string
+                 (merge-pathnames "docs/developer-guide.md" root))))
+    (dolist (token '("src/services/" "src/protocols/" "ailh-services"
+                     "ailh-protocols"))
+      (is (search token architecture)
+          "architecture must document services/protocols split token ~A" token))
+    (dolist (token '("src/services/" "src/protocols/" "ailh-services"
+                     "ailh-protocols"))
+      (is (search token guide)
+          "developer guide must document services/protocols split token ~A" token))))
+
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
@@ -1253,7 +1357,7 @@
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
                       "ailh-product-adapter" "ailh-runtime" "ailh-management"
-                      "ailh-control" "ailh-cli"
+                      "ailh-control" "ailh-services" "ailh-protocols" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)

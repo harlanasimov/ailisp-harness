@@ -1,5 +1,5 @@
 (asdf:defsystem "ailh-control"
-  :description "AILisp Harness application control and service plane."
+  :description "AILisp Harness control host/plane/client/transport/inspect/human-command system."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content" "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters" "ailh-builtins" "ailh-agent" "ailh-persistence" "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration" "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability" "ailh-product-adapter" "ailh-runtime" "ailh-management")
@@ -22,13 +22,5 @@
    (:file "event-handlers")
    (:file "transport")
    (:file "client")
-   (:module "services"
-    :pathname "services"
-    :serial t
-    :components ((:file "package") (:file "profile") (:file "attachments") (:file "application")))
-   (:module "protocols"
-    :pathname "protocols"
-    :serial t
-    :components ((:file "package") (:file "conditions") (:file "wire") (:file "json-rpc") (:file "adapter") (:file "sdk") (:file "acp")))
   )
 )

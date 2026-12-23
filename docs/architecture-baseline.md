@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Package dependency edges | 209 |
+| Package dependency edges | 208 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5650 |
+| Total exported symbols | 5652 |
 | Production Lisp source files | 371 |
-| Production Lisp source | 104704 |
+| Production Lisp source | 104718 |
 
 ## 3. Per-package export counts
 
@@ -68,8 +68,8 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-context` | 165 |
 | `ailh-platform` | 165 |
 | `ailh-security` | 159 |
+| `ailh-services` | 159 |
 | `ailh-agent-lifecycle` | 158 |
-| `ailh-services` | 157 |
 | `ailh-llm-providers` | 156 |
 | `ailh-transport` | 149 |
 | `ailh-runtime` | 132 |
@@ -116,8 +116,11 @@ exports and adding provenance/cost records, hooks, conditions, and aggregation
 (89 exports total); R5-02 moved the runtime composition root to `src/runtime/`
 (`ailh-runtime`) and promoted `ailh-product-adapter` to its own ASDF system;
 R5-03 moved management to `src/management/` (`ailh-management`) and added the
-five-line health-validation helper, keeping 38 packages, 209 edges, 5650
-exports, and 371 source files while production lines grow to 104704. The current baseline
+five-line health-validation helper; R5-04 split services/protocols into
+standalone systems, moved product-adapter to `src/product-adapter/`, removed the
+protocols -> control package edge, added two application-service helper
+exports, and kept 38 packages, 208 edges, 5652 exports, and 371 source files
+with 104718 production lines. The current baseline
 is 474 orchestration exports, 102 workflow exports, 56 skills exports, 89
 observability exports, and 5650 total exports. The reviewed mapping and
 approved split budgets are in the
@@ -134,7 +137,7 @@ Top 15 production Lisp files by line count (refreshed after R4-05):
 | `src/integrations/mcp-client.lisp` | 962 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
 | `src/foundation/config/schema.lisp` | 915 |
-| `src/control/services/application.lisp` | 896 |
+| `src/services/application.lisp` | 896 |
 | `src/agent/loop-steps.lisp` | 872 |
 | `src/agent/event.lisp` | 846 |
 | `src/llm/providers/deepseek.lisp` | 833 |
@@ -157,7 +160,7 @@ the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **38 packages, 209 edges, and 0 cycles**. R0-03
+The package dependency graph has **38 packages, 208 edges, and 0 cycles**. R0-03
 forbidden-dependency rules currently have **0 unlisted violations** and **2
 explicit temporary exceptions**:
 

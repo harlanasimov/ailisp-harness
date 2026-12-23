@@ -2565,7 +2565,7 @@ kernel would violate kernel isolation.
 **Decision:** Add a new `ailh-protocols` system as a translation layer:
 
 - Implement a strict line-delimited JSON-RPC 2.0 codec, standard error mapping,
-  a minimal client, and JSON/control wire conversion in `src/control/protocols/`; open
+  a minimal client, and JSON/control wire conversion in `src/protocols/`; open
   no sockets and add no new runtime dependency (reuse the M13 JSON codec).
 - Wrap every adapter call in `control-adapter` → `control-host-request` with
   the host's local auth token, using existing control methods and preserving
@@ -3134,7 +3134,7 @@ boundary.
 
 **Decision:**
 
-- Introduce the `ailh-services` system under `src/control/services/`. Move the
+- Introduce the `ailh-services` system under `src/services/`. Move the
   safe headless profile loader and CLI attachment policy there (CLI imports and
   re-exports the same symbols so existing package APIs remain compatible). Add
   `application-service` with component objects for session, agent,
@@ -4226,7 +4226,7 @@ code moves, otherwise new modules can recreate the same coupling.
   | L2 | `integrations` | `src/integrations/` |
   | L2 | `observability` | `src/observability/` (extracted from `src/control/observability/` in R5-01) |
   | L2 | future `memory` / `governance` / `dsl` | No current directory; add only through M36/M39/M37 after gates |
-  | L3 | `runtime` / `management` / `services` / `protocols` | `src/runtime/` (extracted R5-02), `src/management/` (extracted R5-03), `src/control/services/`, `src/control/protocols/` (extract in R5) |
+  | L3 | `runtime` / `management` / `services` / `protocols` | `src/runtime/` (extracted R5-02), `src/management/` (extracted R5-03), `src/services/` and `src/protocols/` (extracted R5-04) |
   | L3 | `control` | `src/control/` root and `src/control/host-services/` (host/plane/client/transport/inspect/human commands) |
   | L4 | `cli` / workbench / tests / operations | `src/cli/`, `emacs/`, `t/`, `scripts/`; future `src/devtools/` |
   | Umbrella | `product` / example | `ailh.asd`, `ailh-product`, `plugins/example/` |
@@ -5400,7 +5400,7 @@ approved facade reduction.
 **Decision:**
 
 - Move the product integration implementation into a dedicated application-layer
-  package `ailh-product-adapter` under `src/control/product-adapter/` inside
+  package `ailh-product-adapter` under `src/product-adapter/` inside
   `ailh-control.asd`. Load order is package, support, runtime,
   planning/job-task/subagent/workflow tool wrappers, combined tools, and
   projection. The package exports the approved 35-symbol product facade.
@@ -5765,7 +5765,7 @@ keep working through the same `ailh-runtime` package API.
   product-adapter. It has no dependency on control, services, management,
   protocols, observability, CLI, or product.
 - Promote `ailh-product-adapter` to its own `ailh-product-adapter.asd` system
-  (source remains `src/control/product-adapter/`) depending only on kernel,
+  (source remains `src/product-adapter/`) depending only on kernel,
   tools, agent, session, orchestration, skills, and workflow. Remove both the
   `product-adapter` and `runtime` modules from `ailh-control.asd`; make
   `ailh-control`, `ailh-product`, and the root load list depend on the new
@@ -5796,7 +5796,7 @@ keep working through the same `ailh-runtime` package API.
 - Existing runtime behavior and callers remain unchanged; package graph edges
   and exports are unchanged, so the production package baseline stays at 38
   packages, 209 edges, 0 cycles, and 5,650 exported symbols.
-- `ailh-product-adapter` source remains under `src/control/product-adapter/`
+- `ailh-product-adapter` source remains under `src/product-adapter/`
   until the R5-04 control/services/protocols split revisits application paths;
   only its ASDF ownership changes.
 
@@ -5852,3 +5852,68 @@ runtime/service protocols with no control host or capability-internal imports.
 - R5-04 will revisit control/services/protocols split and application-layer
   dependencies; management's kernel/foundation imports remain for plugin store
   and schema validation until R5-05 config consolidation.
+
+## ADR-0128: Split services, control, and protocols into standalone systems (R5-04)
+
+**Status:** Accepted (R5-04)
+
+**Context:** `ailh-control.asd` still hosted its application facade
+(`src/control/services/`), external protocol adapters (`src/control/protocols/`),
+and the application product adapter (`src/control/product-adapter/`). Protocol
+adapters imported both `ailh-services` and a few `ailh-control` internals
+(`control-host`, auth-token, protocol-version), so wire clients were coupled to
+control host implementation details. R5-04 requires one-way dependencies,
+public-service-only protocol adapters, and a `src/control/` directory containing
+only host/plane/client/transport/inspect/human-command responsibilities.
+
+**Decision:**
+
+- Move `src/control/services/` to `src/services/` and define standalone
+  `ailh-services.asd` with serial components `package`, `profile`,
+  `attachments`, and `application`. It depends on kernel/foundation, llm,
+  content, agent (context), session, orchestration, persistence,
+  product-adapter, runtime, management, observability, and control; it owns
+  the public application facade, profile/attachment helpers, and delegates.
+- Move `src/control/protocols/` to `src/protocols/` and define standalone
+  `ailh-protocols.asd` with serial components `package`, `conditions`, `wire`,
+  `json-rpc`, `adapter`, `sdk`, and `acp`. It depends only on kernel,
+  foundation, and `ailh-services`; remove its direct `ailh-control` import.
+- Add public service helpers `application-service-auth-token` and
+  `application-service-control-protocol-version`, backed by the wrapped host
+  through `ailh-control`. Refactor the control adapter to validate/use
+  `:host` or `:service` through `ensure-application-service`, get its auth token
+  from the service, and have SDK initialization obtain the protocol version from
+  the service. Preserve `:host` compatibility and custom `:token` overrides.
+- Move `src/control/product-adapter/` to `src/product-adapter/` and update
+  `ailh-product-adapter.asd`; remove the product-adapter, services, and
+  protocols modules from `ailh-control.asd`. Keep control's lower-layer
+  capability/runtime/management/observability dependencies for compatibility,
+  but control must not depend on `ailh-services` or `ailh-protocols`. Add
+  services/protocols to `ailh-product`, `ailh-cli` (services and protocols),
+  root ASDF loading, clean compilation, and coverage loading.
+- Move M29 tests to `t/services/` and M25 tests to `t/protocols/`; add
+  `services-extraction-tests.lisp` (`:ailh-services`) and
+  `protocols-extraction-tests.lisp` (`:ailh-protocols`, with M25 nested), and
+  register services/protocols test modules and compliance checks.
+- Add R5-04 architecture guards verifying standalone systems/source ownership,
+  removal of control submodules, dependency directions (protocols -> services
+  only; no protocol import of control/capabilities; control no services/
+  protocols), control adapter use of public service helpers, CLI/product/root
+  wiring, and documentation tokens. Update architecture, developer guide,
+  contract inventory, baseline, package dependency graph, roadmap, historical
+  paths, and this ADR.
+
+**Consequences:**
+
+- `ailh-services` is the single application facade and `ailh-protocols`
+  consumes it one-way; protocol adapters no longer import control internals.
+  `src/control/` now contains only host/plane/client/transport/inspect/human
+  command and event-handler sources, while product-adapter lives under
+  `src/product-adapter/`.
+- Existing control host APIs, service facade signatures, protocol `:host`
+  compatibility, SDK/ACP wire behavior, and CLI entry points remain compatible;
+  SDK protocol version still equals the control protocol version.
+- Baseline metrics become 38 packages, 208 edges (one fewer after removing
+  protocols -> control), 0 cycles, 5652 exported symbols (two new
+  application-service helper exports), 371 source files / 104718 production
+  lines; `ailh-services` exports 159 symbols and `ailh-protocols` 79.

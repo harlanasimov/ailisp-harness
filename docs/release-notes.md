@@ -1150,7 +1150,7 @@ wire string bound.
 
 ### Highlights
 
-- New `ailh-protocols` ASDF system (`src/control/protocols/`): JSON-RPC 2.0
+- New `ailh-protocols` ASDF system (`src/protocols/`): JSON-RPC 2.0
   codec, standard error/control-code mapping, minimal line-oriented
   `json-rpc-client`, JSON/control wire conversion, and `control-adapter`
   authenticating internal calls through the M16 control host.

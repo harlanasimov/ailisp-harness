@@ -282,6 +282,8 @@
    #:make-profile-application-service
    #:ensure-application-service
    #:application-service-host
+   #:application-service-auth-token
+   #:application-service-control-protocol-version
    #:application-service-profile
    #:application-service-runtime
    #:application-service-session

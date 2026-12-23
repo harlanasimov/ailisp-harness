@@ -56,7 +56,7 @@ that remain module-internal.
 R4-02 moved the product integration files out of orchestration into a dedicated
 application-layer package and module:
 
-- `src/control/product-adapter/` (`ailh-product-adapter`) contains the moved
+- `src/product-adapter/` (`ailh-product-adapter`) contains the moved
   product runtime, projection, planning/job-task tool wrappers, subagent tool
   wrappers, workflow tool wrappers, combined registration, and shared support
   helpers. No `product-*` files or `projection.lisp` remain under
@@ -86,7 +86,7 @@ application-layer package and module:
 | `workflow` | 105 | 102 | Moved to `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) | `ailh-workflow` package in `ailh-workflow.asd` (R4-03 complete) |
 | `skills` | 62 | 56 | Moved to `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) | `ailh-skills` package in `ailh-skills.asd` (R4-04 complete) |
 | `subagent` | 88 | 88 | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions | `ailh-orchestration` subagent modules in `src/orchestration/` (R4-05 complete), retained under orchestration package budget until a future extraction |
-| `product-adapter` | 35 | 35 | Moved to `src/control/product-adapter/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) | standalone application-layer `ailh-product-adapter` ASDF system (R4-02 extracted; R5-02 promoted to standalone system for runtime dependency) |
+| `product-adapter` | 35 | 35 | Moved to `src/product-adapter/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) | standalone application-layer `ailh-product-adapter` ASDF system (R4-02 extracted; R5-02 promoted to standalone system for runtime dependency) |
 | **Total** | **684** | **667** | | |
 
 Approved package/module budgets and the R4-02..R4-05 target state:
@@ -744,7 +744,7 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
 
 - Moved the product runtime, projection, planning/subagent/workflow/job-task
   tool wrappers, combined registration, and support helpers to
-  `src/control/product-adapter/` (`ailh-product-adapter`).
+  `src/product-adapter/` (`ailh-product-adapter`).
 - The product adapter imports orchestration public facades and the tools/agent/
   session/platform/kernel protocols; orchestration core does not import
   runtime, control, or product modules.

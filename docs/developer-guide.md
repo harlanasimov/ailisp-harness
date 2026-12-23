@@ -74,6 +74,8 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - Skill definitions, registries, selection, descriptor loading, layered catalogs, lazy loader tool binding, and the skill definition adapter live in standalone `ailh-skills` (`src/skills/`). It imports kernel/foundation/LLM/tools/agent/session protocols only and must not import orchestration, workflow, or application/control packages.
 - `ailh-runtime` (`src/runtime/`, extracted from `ailh-control` in R5-02) is the standalone composition root for profile/config normalization, system assembly, capability registration, and runtime reports. Capability modules must not import `ailh-runtime`; runtime consumes capability systems plus the standalone `ailh-product-adapter` system and never imports control/services/management/protocols/observability/CLI/product packages.
 - `ailh-management` (`src/management/`, extracted from `ailh-control` in R5-03) owns layered profiles, bundles/health reports, local plugin store/management, and reload orchestration. It imports kernel/foundation plus public `ailh-runtime` APIs only; it must not import control/services/protocols, capability internals, or CLI/product packages. Invalid profile/store/reload/health operations signal management conditions (`invalid-management-profile`, `invalid-plugin-store`, `plugin-store-error`, `management-health-error`).
+- `ailh-services` (`src/services/`, extracted in R5-04) is the application facade for headless profiles, CLI attachments, and `application-service` delegates over control/runtime/management/observability/product-adapter. It depends one-way on `ailh-control` and lower layers and must not import protocols, CLI, or product packages; expose auth-token/protocol-version/data access only through its public service helpers so protocol adapters do not reach into control internals.
+- `ailh-protocols` (`src/protocols/`, extracted in R5-04) owns control wire/JSON-RPC 2.0 codecs, the control adapter, and SDK/ACP stdio servers. It imports kernel/foundation plus `ailh-services` only and must never import `ailh-control`, runtime/management/observability, capability internals, CLI, or product. Control wire adapters (`make-control-adapter`, SDK, ACP) use public `application-service-*` methods, `application-service-auth-token`, and `application-service-control-protocol-version`; `ailh-control` must not depend on services or protocols.
 
 ## 3.1 Refactoring freeze rule (R0–R6)
 
@@ -236,7 +238,7 @@ native compatibility tests may use implementation-specific helpers directly.
   [Orchestration Export Split Plan](orchestration-split-plan.md). R4-01 mapped
   exports to protocol, task/registry, coordination, workflow, skills, subagent,
   or product-adapter groups; R4-02 moved product runtime, model-tool wiring,
-  and product projections to `src/control/product-adapter/`
+  and product projections to `src/product-adapter/`
   (`ailh-product-adapter`), leaving orchestration core free of product/control
   glue. Control, runtime, and services depend one-way on the product adapter;
   orchestration core must never import runtime, control, services, or product
@@ -260,7 +262,11 @@ native compatibility tests may use implementation-specific helpers directly.
   composition root into `src/runtime/` (`ailh-runtime`) and extracted
   `ailh-product-adapter` into its own ASDF system so runtime and control consume
   it one-way; R5-03 extracted the management plane into `src/management/`
-  (`ailh-management`) with kernel/foundation/runtime dependencies only.
+  (`ailh-management`) with kernel/foundation/runtime dependencies only; R5-04
+  split `ailh-services` into `src/services/` and `ailh-protocols` into
+  `src/protocols/`, leaving `src/control/` with the control host/plane/client/
+  transport/inspect/human-command and moving `ailh-product-adapter` to
+  `src/product-adapter/`.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -417,12 +423,14 @@ demonstrate the complete path end-to-end offline.
 | Orchestration core, tasks/DAG, coordination, subagents | `src/orchestration/` (`ailh-orchestration`) |
 | Skill definitions, registries, selection, catalogs, lazy loading, descriptor adapter | `src/skills/` (`ailh-skills`) |
 | Durable sequential/versioned workflows, approvals, timers/signals, retries/compensation, projections, workflow codecs | `src/workflow/` (`ailh-workflow`) |
-| Product adapter (orchestration runtime, model tools, projections, workflow loading) | `src/control/product-adapter/` (`ailh-product-adapter` standalone system) |
+| Product adapter (orchestration runtime, model tools, projections, workflow loading) | `src/product-adapter/` (`ailh-product-adapter` standalone system) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
 | Observability event/span bridge, OTLP exporters, provenance/cost hooks, evaluation/quality seams | `src/observability/` (`ailh-observability`) |
 | Runtime composition root, profile/config normalization, capability registration, runtime reports | `src/runtime/` (`ailh-runtime`) |
 | Management profiles/bundles, plugin store, health and reload | `src/management/` (`ailh-management`) |
-| Control plane, services, protocols | `src/control/` (`ailh-control`) |
+| Application facade, headless profiles, CLI attachments, report/export/reload delegates | `src/services/` (`ailh-services`) |
+| Control wire/JSON-RPC 2.0 adapters, SDK JSON-RPC, ACP stdio server | `src/protocols/` (`ailh-protocols`) |
+| Control host/plane/client/transport/inspect/human-command | `src/control/` (`ailh-control`) |
 | CLI and interactive interfaces | `src/cli/` (`ailh-cli`) |
 | Full product umbrella | `ailh-product` |
 | Emacs interface | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
@@ -439,7 +447,8 @@ t/
 ├── fixtures/                  # deterministic test data
 ├── kernel/, foundation/, llm/, content/, security/, execution/, tools/, builtins/, agent/,
 │   session/, agent-lifecycle/, orchestration/, integrations/, observability/, runtime/,
-│   management/, control/, cli/, plugins/, acceptance/, conformance/, architecture/
+│   management/, services/, protocols/, control/, cli/, plugins/, acceptance/,
+│   conformance/, architecture/
 ├── property/                  # property-style invariants (:ailh-property)
 ├── portability/               # adapter/encoding portability (:ailh-portability)
 └── stress/                    # bounded stress workloads (:ailh-stress)
@@ -495,6 +504,16 @@ record validation and hooks, deterministic cost aggregation, and documented
 extension seams. Generic telemetry context/collector tests remain with
 foundation/LLM telemetry tests, and architecture tests enforce that capability
 domains do not import `ailh-observability` or OTLP exporter implementations.
+
+Services and protocol changes must extend
+`t/services/services-extraction-tests.lisp` (`:ailh-services`) and
+`t/protocols/protocols-extraction-tests.lisp` (`:ailh-protocols`) alongside the
+existing `t/services/m29-tests.lisp` and `t/protocols/m25-tests.lisp` coverage.
+Verify the application facade delegates, auth-token/protocol-version helpers,
+protocol adapters over `:service`/`:host`, SDK/ACP initialization, and service
+error propagation; architecture tests enforce that protocol sources import no
+control or capability internals and that control never imports services or
+protocols.
 
 Orchestration/workflow/skills changes must extend
 `t/conformance/orchestration-conformance-tests.lisp`

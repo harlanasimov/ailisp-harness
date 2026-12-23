@@ -32,33 +32,34 @@
   (when (and host service)
     (error 'protocol-adapter-error
            :reason "Specify either :HOST or :SERVICE, not both."))
-  (let* ((effective-service (or service (and host (ensure-application-service host))))
-         (effective-host (or host (and effective-service
-                                       (application-service-host effective-service)))))
-    (check-type effective-host control-host)
-    (when (and token (not (stringp token)))
+  (let ((effective-service (or service (and host (ensure-application-service host)))))
+    (unless effective-service
       (error 'protocol-adapter-error
-             :reason "Control adapter token must be NIL or a string."))
-    (when (and provider-id (not (symbolp provider-id)))
-      (error 'protocol-adapter-error
-             :reason "Control adapter provider id must be NIL or a symbol."))
-    (when (and model (not (and (stringp model) (plusp (length model)))))
-      (error 'protocol-adapter-error
-             :reason "Control adapter model must be NIL or a non-empty string."))
-    (when (and system-prompt (not (stringp system-prompt)))
-      (error 'protocol-adapter-error
-             :reason "Control adapter system prompt must be NIL or a string."))
-    (unless (and (integerp max-turns) (plusp max-turns))
-      (error 'protocol-adapter-error
-             :reason "Control adapter max-turns must be a positive integer."))
-    (make-instance 'control-adapter
-                   :service effective-service
-                   :host effective-host
-                   :token (or token (control-host-auth-token effective-host))
-                   :provider-id provider-id
-                   :model model
-                   :system-prompt system-prompt
-                   :max-turns max-turns)))
+             :reason "Control adapter requires :HOST or :SERVICE."))
+    (let ((effective-host (application-service-host effective-service)))
+      (when (and token (not (stringp token)))
+        (error 'protocol-adapter-error
+               :reason "Control adapter token must be NIL or a string."))
+      (when (and provider-id (not (symbolp provider-id)))
+        (error 'protocol-adapter-error
+               :reason "Control adapter provider id must be NIL or a symbol."))
+      (when (and model (not (and (stringp model) (plusp (length model)))))
+        (error 'protocol-adapter-error
+               :reason "Control adapter model must be NIL or a non-empty string."))
+      (when (and system-prompt (not (stringp system-prompt)))
+        (error 'protocol-adapter-error
+               :reason "Control adapter system prompt must be NIL or a string."))
+      (unless (and (integerp max-turns) (plusp max-turns))
+        (error 'protocol-adapter-error
+               :reason "Control adapter max-turns must be a positive integer."))
+      (make-instance 'control-adapter
+                     :service effective-service
+                     :host effective-host
+                     :token (or token (application-service-auth-token effective-service))
+                     :provider-id provider-id
+                     :model model
+                     :system-prompt system-prompt
+                     :max-turns max-turns))))
 
 (defun control-adapter-current-cursor (adapter)
   "Return ADAPTER's control event cursor through the application service facade."

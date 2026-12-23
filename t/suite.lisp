@@ -171,8 +171,12 @@
   :in :ailh-management
   :description "M24 layered profiles/patches, bundles, local plugin management, health, reload, and distribution tests.")
 
-(def-suite :ailh-protocols-m25
+(def-suite :ailh-protocols
   :in :ailh
+  :description "Protocol adapters: control wire, JSON-RPC 2.0, SDK, and ACP stdio translation tests.")
+
+(def-suite :ailh-protocols-m25
+  :in :ailh-protocols
   :description "M25 ACP/SDK JSON-RPC stdio adapters, codec, cancellation, and control bridge tests.")
 
 (def-suite :ailh-multimodal-m25

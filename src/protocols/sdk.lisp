@@ -39,9 +39,12 @@
              features))))
 
 (defun %sdk-initialize-result (server)
-  (let ((adapter (%sdk-server-adapter server)))
+  (let* ((adapter (%sdk-server-adapter server))
+         (protocol-version
+           (application-service-control-protocol-version
+            (control-adapter-service adapter))))
     (make-json-object
-     (list (cons "protocolVersion" +control-protocol-version+)
+     (list (cons "protocolVersion" protocol-version)
            (cons "transport" "stdio-jsonrpc")
            (cons "serverInfo"
                  (make-json-object
@@ -51,7 +54,7 @@
                         (cons "release" +ailisp-harness-release+))))
            (cons "capabilities"
                  (make-json-object
-                  (list (cons "controlProtocolVersion" +control-protocol-version+)
+                  (list (cons "controlProtocolVersion" protocol-version)
                         (cons "controlCall" t)
                         (cons "directControlMethods" t)
                         (cons "methods" (%sdk-methods-json adapter))
