@@ -11,5 +11,8 @@
    (:file "profile")
    (:file "attachments")
    (:file "application")
+   (:file "human-commands")
+   (:file "control-client")
+   (:file "console")
   )
 )

@@ -14,6 +14,45 @@
 (defconstant +control-default-follow-limit+ 64)
 (defconstant +control-max-follow-limit+ 256)
 
+(defparameter +control-query-methods+
+  '(:ping :capabilities :snapshot :follow :diagnostics
+    :diagnostics/report :errors :inspect/error-codes
+    :session/list :session/get :session/query :session/projection
+    :session/search :session/export :session/replay
+    :agent/list :agent/get :agent/context
+    :approval/list :question/list
+    :inspect/kernel :inspect/plugins :inspect/kernel-config
+    :inspect/kernel-config-schema :inspect/kernel-services
+    :inspect/kernel-transactions :inspect/store-sessions
+    :inspect/store-session :inspect/agents :inspect/agent-trace
+    :orchestration/get :orchestration/subagents)
+  "Read-only control protocol methods returning snapshots, projections, or diagnostics.")
+
+(defparameter +control-command-methods+
+  '(:session/create :session/resume :session/delete :session/update :session/fork
+    :agent/create :agent/remove :agent/prompt :agent/steer :agent/followup
+    :agent/cancel :agent/compact
+    :approval/decide :question/ask :question/answer
+    :orchestration/skills/reload :orchestration/workflow/run
+    :orchestration/workflow/resume :orchestration/subagent/cancel)
+  "Mutating control protocol methods plus lifecycle/approval commands.")
+
+(defun control-query-methods ()
+  "Return the read-only control protocol query methods."
+  (copy-list +control-query-methods+))
+
+(defun control-command-methods ()
+  "Return the mutating control protocol command methods."
+  (copy-list +control-command-methods+))
+
+(defun control-query-method-p (method)
+  "Return true when METHOD is classified as a read-only query method."
+  (and method (member method +control-query-methods+ :test #'eq) t))
+
+(defun control-command-method-p (method)
+  "Return true when METHOD is classified as a control command method."
+  (and method (member method +control-command-methods+ :test #'eq) t))
+
 (defun %finite-real-p (value)
   (ailh-platform:finite-real-number-p value))
 

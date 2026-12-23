@@ -18,7 +18,7 @@
    (:module "host-services"
     :pathname "host-services"
     :serial t
-    :components ((:file "session") (:file "approval") (:file "agent") (:file "orchestration") (:file "management") (:file "diagnostics") (:file "protocol")))
+    :components ((:file "session") (:file "approval") (:file "agent") (:file "human-command") (:file "orchestration") (:file "management") (:file "diagnostics") (:file "protocol")))
    (:file "event-handlers")
    (:file "transport")
    (:file "client")

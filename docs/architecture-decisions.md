@@ -5999,3 +5999,80 @@ foundation/runtime handle layering, normalization, and effective values.
   (new shared config/attribution APIs), 372 source files, and 105100 production
   lines (`src/foundation/config/layers.lisp` added; `schema.lisp` at 974 lines
   remains below the 1000-line split ceiling).
+
+## ADR-0130: Adapt CLI and Emacs to public application services/protocol clients and separate human commands from queries (R5-06)
+
+**Status:** Accepted (R5-06)
+
+**Context:** R5-04 moved the application facade into `ailh-services` and wire
+adapters into `ailh-protocols`, but `ailh-cli` still imported `ailh-control`,
+kernel/foundation, JSON, event-registry, and platform symbols directly, owned
+the protocol JSON/event-envelope logic, and mixed query/report formatting with
+slash/human command wiring in `src/cli/commands.lisp`. Emacs inspection
+commands still depended on `ailh-control` render forms, and the control
+protocol had no explicit query/command classification to guide a future
+workbench. R5-06 requires UI integrations to use only public application
+services or protocol clients and to keep human commands separate from query
+operations.
+
+**Decision:**
+
+- Classify control protocol methods into disjoint query and command sets in
+  `src/control/protocol.lisp` (`+control-query-methods+`,
+  `+control-command-methods+`, `control-query-methods`,
+  `control-command-methods`, predicates). `host.lisp` derives
+  `+control-methods+` from both sets and exposes `:methods`, `:query-methods`,
+  and `:command-methods` in capability discovery.
+- Move host human-command registration/dispatch and extension-event recording
+  out of `src/control/host-services/orchestration.lisp` into
+  `src/control/host-services/human-command.lisp`; keep the registry/parser in
+  `src/control/human-command.lisp`.
+- Extend the public `ailh-services` facade instead of exposing control
+  internals: add `human-commands.lisp` (registry/register/dispatch/names/
+  descriptions/find/parse), `control-client.lisp` (serve-stream, socket server,
+  client, default control call, error-code reference, query/command method
+  classification), and `console.lisp` (`+cli-release+`, new id, sleep,
+  interrupt handler); re-export control client/protocol conditions for CLI
+  handlers.
+- Extend `ailh-protocols` with JSON wire/value/object/array helpers in
+  `wire.lisp`, a new `events.lisp` for the default NDJSON event envelope and
+  event-registry handler registration, and
+  `protocol-control-default-call` in `adapter.lisp` routing through
+  `application-service-default-control-call`. Protocols still never import
+  `ailh-control`.
+- Make `ailh-cli` depend only on `ailh-services` and `ailh-protocols`.
+  Remove direct kernel/foundation/control/platform/json/event-registry
+  imports; delegate JSON/event envelopes to protocols and transport/socket/
+  client/console/id/sleep/cancel helpers to services; remove the CLI cancel
+  host slot and pass the public service in on-event context. Split
+  `src/cli/commands.lisp` into `src/cli/reports.lisp` (query/report formatters)
+  and `src/cli/human-commands.lisp` (command state/registry wiring), preserving
+  CLI flags, output, exit codes, and human-command behavior.
+- Refactor `emacs/ailisp-harness.el` to use protocol methods in all inspection
+  commands and `ailh-protocols:protocol-control-default-call` as the SLY/SLIME
+  fallback; remove legacy `ailh-control` render-form helpers and `ailh-control`
+  references from Emacs source and tests.
+- Enforce the boundary with a fourth package-graph rule family
+  (`:ui-public-boundary`: UI packages may import only `ailh-services` and
+  `ailh-protocols`), architecture guards that verify the two-system CLI
+  dependency set, absence of capability/control/runtime/state references in CLI
+  and Emacs sources, human-command/report file separation, and services/
+  protocol tests for query/command classification, human-command separation,
+  and the public default protocol call. Update architecture, developer guide,
+  contract inventory, roadmap, baseline, package dependency graph, and this ADR.
+
+**Consequences:**
+
+- CLI and Emacs now consume only public application services or protocol
+  clients; `ailh-cli` has exactly two package edges (`ailh-services`,
+  `ailh-protocols`), no mutable runtime/control state, and reports/queries are
+  separated from human-command wiring for future workbench reuse.
+- Control protocol wire behavior, CLI flags/exit codes, human-command events,
+  ACP/SDK adapters, and Emacs command contracts remain compatible; Emacs
+  inspection commands now require either the public protocol fallback or an
+  injected transport.
+- Package metrics become 38 packages, 204 edges (CLI direct control/kernel/
+  foundation/json/event-registry/platform edges removed; protocols ->
+  event-registry and services -> platform edges added), 0 cycles, 5725 exported
+  symbols, 378 source files, and 105347 production lines. New facades keep
+  `src/cli/` and `src/services/` files within the 1000-line limit.

@@ -48,13 +48,6 @@
                  :json-mode-p json-mode-p
                  :workspace-root workspace-root))
 
-(defun %track-owned-runtime (context profile)
-  (when (and context profile (cli-context-track-runtimes-p context))
-    (let ((runtime (headless-profile-runtime profile)))
-      (when runtime
-        (pushnew runtime (cli-context-owned-runtimes context) :test #'eq))))
-  profile)
-
 (defun %resolve-cli-profile (context options)
   (multiple-value-bind (profile owned-runtime)
       (resolve-service-profile options (cli-context-profile-override context))

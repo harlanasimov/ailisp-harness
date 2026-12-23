@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Package dependency edges | 207 |
+| Package dependency edges | 204 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5680 |
-| Production Lisp source files | 372 |
-| Production Lisp source | 105100 |
+| Total exported symbols | 5725 |
+| Production Lisp source files | 378 |
+| Production Lisp source | 105347 |
 
 ## 3. Per-package export counts
 
@@ -62,13 +62,13 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-execution-core` | 342 |
 | `ailh-agent` | 287 |
 | `ailh-tools` | 250 |
-| `ailh-control` | 216 |
+| `ailh-control` | 221 |
 | `ailh-integrations` | 175 |
 | `ailh-session` | 168 |
 | `ailh-context` | 165 |
 | `ailh-platform` | 165 |
 | `ailh-security` | 159 |
-| `ailh-services` | 159 |
+| `ailh-services` | 191 |
 | `ailh-agent-lifecycle` | 158 |
 | `ailh-llm-providers` | 156 |
 | `ailh-transport` | 149 |
@@ -80,7 +80,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-telemetry` | 91 |
 | `ailh-config` | 89 |
 | `ailh-observability` | 89 |
-| `ailh-protocols` | 79 |
+| `ailh-protocols` | 87 |
 | `ailh-agent-protocol` | 67 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
@@ -125,14 +125,20 @@ owning modules, added foundation config layers/safe reader helpers, delegated
 duplicate profile/normalization helpers, added layer/key/source error
 attribution readers, and removed the services -> config edge, giving 38
 packages, 207 edges, 5680 exports, and 372 source files with 105100 production
-lines. The current baseline is 474 orchestration exports, 102 workflow exports,
-56 skills exports, 89 observability exports, and 5680 total exports. The reviewed mapping and
+lines; R5-06 adapted CLI and Emacs to public services/protocol clients only,
+classified query/command control methods, split CLI reports/human commands,
+added protocol JSON/event-envelope helpers and public service facades, and
+removed the `ailh-cli` -> `ailh-control`/kernel/foundation/json/event-registry/
+platform package edges, giving 38 packages, 204 edges, 5725 exports, and 378
+source files with 105347 production lines. The current baseline is 474
+orchestration exports, 102 workflow exports, 56 skills exports, 89 observability
+exports, and 5725 total exports. The reviewed mapping and
 approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed after R5-05):
+Top 15 production Lisp files by line count (refreshed after R5-06):
 
 | File | Lines |
 | --- | ---: |
@@ -141,12 +147,12 @@ Top 15 production Lisp files by line count (refreshed after R5-05):
 | `src/foundation/config/schema.lisp` | 974 |
 | `src/integrations/mcp-client.lisp` | 962 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
-| `src/services/application.lisp` | 906 |
+| `src/services/application.lisp` | 889 |
 | `src/agent/loop-steps.lisp` | 872 |
 | `src/agent/event.lisp` | 846 |
 | `src/llm/providers/deepseek.lisp` | 833 |
 | `src/security/capability.lisp` | 811 |
-| `src/cli/interactive.lisp` | 798 |
+| `src/cli/interactive.lisp` | 795 |
 | `src/execution/execution-core/container.lisp` | 793 |
 | `src/integrations/lsp-manager.lisp` | 784 |
 | `src/integrations/mcp-manager.lisp` | 784 |
@@ -164,7 +170,7 @@ the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **38 packages, 207 edges, and 0 cycles**. R0-03
+The package dependency graph has **38 packages, 204 edges, and 0 cycles**. R0-03
 forbidden-dependency rules currently have **0 unlisted violations** and **2
 explicit temporary exceptions**:
 

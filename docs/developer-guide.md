@@ -76,7 +76,9 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - `ailh-runtime` (`src/runtime/`, extracted from `ailh-control` in R5-02) is the standalone composition root for profile/config normalization, system assembly, capability registration, and runtime reports. It registers `:runtime-context`/`:runtime` schema domains, consumes schema defaults and delegates generic normalization to `ailh-config`, and attributes invalid profile/runtime errors with layer/key/source. Capability modules must not import `ailh-runtime`; runtime consumes capability systems plus the standalone `ailh-product-adapter` system and never imports control/services/management/protocols/observability/CLI/product packages.
 - `ailh-management` (`src/management/`, extracted from `ailh-control` in R5-03) owns layered profiles, bundles/health reports, local plugin store/management, and reload orchestration. It registers `:profile-management`/`:profile-control`/`:profile` schema domains, subclasses `config-layer` for `profile-layer`, uses `resolve-config-layers` and the shared safe reader instead of local duplicate helpers, and exposes layer/key/source error readers on `invalid-management-profile`. It imports kernel/foundation plus public `ailh-runtime` APIs only; it must not import control/services/protocols, capability internals, or CLI/product packages. Invalid profile/store/reload/health operations signal management conditions (`invalid-management-profile`, `invalid-plugin-store`, `plugin-store-error`, `management-health-error`).
 - `ailh-services` (`src/services/`, extracted in R5-04) is the application facade for headless profiles, CLI attachments, and `application-service` delegates over control/runtime/management/observability/product-adapter. It depends one-way on `ailh-control` and lower layers and must not import protocols, CLI, or product packages; expose auth-token/protocol-version/data access only through its public service helpers so protocol adapters do not reach into control internals.
-- `ailh-protocols` (`src/protocols/`, extracted in R5-04) owns control wire/JSON-RPC 2.0 codecs, the control adapter, and SDK/ACP stdio servers. It imports kernel/foundation plus `ailh-services` only and must never import `ailh-control`, runtime/management/observability, capability internals, CLI, or product. Control wire adapters (`make-control-adapter`, SDK, ACP) use public `application-service-*` methods, `application-service-auth-token`, and `application-service-control-protocol-version`; `ailh-control` must not depend on services or protocols.
+- `ailh-protocols` (`src/protocols/`, extracted in R5-04) owns control wire/JSON-RPC 2.0 codecs, protocol JSON/event-envelope helpers, the control adapter and public default control call, and SDK/ACP stdio servers. It imports kernel/foundation plus `ailh-services` only and must never import `ailh-control`, runtime/management/observability, capability internals, CLI, or product. Control wire adapters (`make-control-adapter`, SDK, ACP) use public `application-service-*` methods, `application-service-auth-token`, and `application-service-control-protocol-version`; `ailh-control` must not depend on services or protocols.
+- CLI/Emacs integration code is L4 UI code: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`, imports no capability/control/runtime/management/foundation/kernel package, and must not reference `control-host-*` or mutable runtime/control state. CLI reports/query formatting live in `src/cli/reports.lisp`; human-command registration/dispatch wiring lives in `src/cli/human-commands.lisp`; `src/cli/json.lisp` delegates to protocol wire/event-envelope helpers. Emacs (`emacs/ailisp-harness.el`) uses protocol methods through an injected transport or `ailh-protocols:protocol-control-default-call` and never references `ailh-control` internals.
+- Keep human commands separate from query operations: control protocol methods are classified into disjoint query and command sets (`+control-query-methods+`, `+control-command-methods+`, predicates in `src/control/protocol.lisp`); host human-command registration/dispatch lives in `src/control/host-services/human-command.lisp`; services expose distinct human-command (`src/services/human-commands.lisp`) and control-client/query-command (`src/services/control-client.lisp`) facades. Slash commands dispatch outside model messages and query/report paths; future workbench code must reuse these public boundaries.
 
 ## 3.1 Refactoring freeze rule (R0–R6)
 
@@ -271,7 +273,11 @@ native compatibility tests may use implementation-specific helpers directly.
   owning modules, added foundation `layers.lisp` (`config-layer`,
   `resolve-config-layers`, safe config reader, generic normalization helpers),
   delegated runtime/management services duplicate helpers to foundation, and
-  added layer/key/source error attribution.
+  added layer/key/source error attribution; R5-06 adapted CLI and Emacs to
+  public application services/protocol clients only, moved CLI JSON/event and
+  console helpers behind protocols/services, split CLI reports from human
+  commands, classified control query/command methods, and moved host human
+  command dispatch into `host-services/human-command.lisp`.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -434,12 +440,12 @@ demonstrate the complete path end-to-end offline.
 | Runtime composition root, profile/config normalization, schema domains, capability registration, runtime reports | `src/runtime/` (`ailh-runtime`) |
 | Management profiles/bundles, profile schema/layering, plugin store, health and reload | `src/management/` (`ailh-management`) |
 | Declarative config schema/domain registration, layering, merge policy, safe parsing, effective values | `src/foundation/config/` (`ailh-config`); domain schema declarations live with their owning module (`web-config`, `execution/adapters/config`, `integrations/*-config`, `providers`, `attachment-store`, `runtime/config-normalize`, `management/profile`) |
-| Application facade, headless profiles, CLI attachments, report/export/reload delegates | `src/services/` (`ailh-services`) |
-| Control wire/JSON-RPC 2.0 adapters, SDK JSON-RPC, ACP stdio server | `src/protocols/` (`ailh-protocols`) |
-| Control host/plane/client/transport/inspect/human-command | `src/control/` (`ailh-control`) |
-| CLI and interactive interfaces | `src/cli/` (`ailh-cli`) |
+| Application facade, headless profiles, CLI attachments, report/export/reload delegates, public human-command/control-client/query-command/console facades | `src/services/` (`ailh-services`) |
+| Control wire/JSON-RPC 2.0 adapters, protocol event envelopes, default protocol client call, SDK JSON-RPC, ACP stdio server | `src/protocols/` (`ailh-protocols`) |
+| Control host/plane/client/transport/inspect/human-command, query/command method classification, separate human-command host dispatch | `src/control/` (`ailh-control`) |
+| CLI and interactive interfaces; reports vs human commands; public services/protocol clients only | `src/cli/` (`ailh-cli`) |
 | Full product umbrella | `ailh-product` |
-| Emacs interface | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
+| Emacs interface; public protocol methods and default protocol client only | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
 It's okay to extract shared interfaces, but don't build reverse dependencies or a backbone global registry for a single modification.
 
 ## 6. Testing and new tests
@@ -521,15 +527,21 @@ extension seams. Generic telemetry context/collector tests remain with
 foundation/LLM telemetry tests, and architecture tests enforce that capability
 domains do not import `ailh-observability` or OTLP exporter implementations.
 
-Services and protocol changes must extend
+Services, protocol, and UI-integration changes must extend
 `t/services/services-extraction-tests.lisp` (`:ailh-services`) and
 `t/protocols/protocols-extraction-tests.lisp` (`:ailh-protocols`) alongside the
-existing `t/services/m29-tests.lisp` and `t/protocols/m25-tests.lisp` coverage.
-Verify the application facade delegates, auth-token/protocol-version helpers,
-protocol adapters over `:service`/`:host`, SDK/ACP initialization, and service
-error propagation; architecture tests enforce that protocol sources import no
-control or capability internals and that control never imports services or
-protocols.
+existing `t/services/m29-tests.lisp`, `t/protocols/m25-tests.lisp`, and CLI
+suite coverage. Verify the application facade delegates, auth-token/
+protocol-version helpers, protocol adapters over `:service`/`:host`, SDK/ACP
+initialization, service error propagation, disjoint query/command method
+classification, human-command/query separation, and the public protocol default
+call. Emacs ERT tests (`./scripts/check-emacs.sh`) cover protocol inspection
+commands, injected transports, errors, snapshots/events/approvals, and the
+public default-call form. Architecture tests enforce that CLI depends only on
+`ailh-services`/`ailh-protocols`, CLI/Emacs sources import no control/capability/
+runtime internals or mutable state, the UI package-graph rule allows only
+services/protocols, protocol sources import no control or capability internals,
+and control never imports services or protocols.
 
 Orchestration/workflow/skills changes must extend
 `t/conformance/orchestration-conformance-tests.lisp`

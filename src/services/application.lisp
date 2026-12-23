@@ -303,23 +303,6 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
   "Return the payload of response from SERVICE."
   (control-host-result response))
 
-(defun application-service-human-command-registry (service)
-  "Return the human command registry for SERVICE."
-  (control-host-human-command-registry (%service-host service)))
-
-(defun application-service-register-human-command (service name &rest args)
-  "Register a human command with SERVICE."
-  (apply #'control-host-register-human-command (%service-host service) name args))
-
-(defun application-service-dispatch-human-command (service name arguments &rest args)
-  "Dispatch human command NAME with ARGUMENTS through SERVICE."
-  (apply #'control-host-dispatch-human-command
-         (%service-host service) name arguments args))
-
-(defun application-service-human-command-names (service)
-  "Return registered human command names for SERVICE."
-  (human-command-names (control-host-human-command-registry (%service-host service))))
-
 ;;; Session facade
 
 (defun application-service-session-summaries (service &key id metadata limit)

@@ -15,12 +15,25 @@
       (when (and (not found) (eq (plist-get request :method) method))
         (setq found request)))))
 
+(defun ailisp-harness-test-eval-method (form)
+  "Return the protocol method keyword encoded in fallback eval FORM."
+  (when (and (consp form)
+             (eq (car form) 'ailh-protocols:protocol-control-default-call))
+    (cadr (cadr form))))
+
+(defun ailisp-harness-test-eval-params (form)
+  "Return the protocol params plist encoded in fallback eval FORM."
+  (let ((params (caddr form)))
+    (if (and (consp params) (eq (car params) 'quote))
+        (cadr params)
+      params)))
+
 (ert-deftest ailisp-harness-kernel-buffer-and-refresh ()
   (let (seen)
     (let ((ailisp-harness-eval-function
            (lambda (form)
              (push form seen)
-             "KERNEL BODY\n")))
+             (list :ok t :result "KERNEL BODY\n"))))
       (unwind-protect
           (save-window-excursion
             (let ((buffer (ailisp-harness-kernel)))
@@ -35,8 +48,11 @@
                   (insert "stale"))
                 (ailisp-harness--revert)
                 (should (string= "KERNEL BODY\n" (buffer-string)))
-                (should (equal (car seen)
-                               '(ailh-control:render-kernel))))))
+                (should (eq 'ailh-protocols:protocol-control-default-call
+                            (car (car seen))))
+                (should (eq :inspect/kernel
+                            (ailisp-harness-test-eval-method (car seen))))
+                (should (null (ailisp-harness-test-eval-params (car seen)))))))
         (when (get-buffer "*ailisp-harness-kernel*")
           (kill-buffer "*ailisp-harness-kernel*"))))))
 
@@ -45,30 +61,44 @@
     (let ((ailisp-harness-eval-function
            (lambda (form)
              (push form seen)
-             "OUTPUT\n")))
+             (pcase (ailisp-harness-test-eval-method form)
+               (:session/list
+                (list :ok t :result (list (list :id "s1" :event-count 2))))
+               (:session/get
+                (list :ok t :result (list :id "s1" :messages nil)))
+               (_
+                (list :ok t :result "OUTPUT\n"))))))
       (unwind-protect
           (save-window-excursion
             (ailisp-harness-plugins)
-            (should (equal (car seen)
-                           '(ailh-control:render-plugins)))
             (ailisp-harness-sessions)
-            (should (equal (car seen)
-                           '(ailh-control:render-sessions)))
             (ailisp-harness-agents)
-            (should (equal (car seen)
-                           '(ailh-control:render-agents)))
             (ailisp-harness-session "s1")
-            (should (equal (car seen)
-                           '(ailh-control:render-session "s1")))
-            (ailisp-harness-session "")
-            (should (equal (car seen)
-                           '(ailh-control:render-session nil)))
+            (let ((buffer (ailisp-harness-session "")))
+              (with-current-buffer buffer
+                (should (string-match-p "s1" (buffer-string)))))
             (ailisp-harness-agent-trace "a1")
-            (should (equal (car seen)
-                           '(ailh-control:render-agent-trace "a1")))
             (ailisp-harness-agent-trace "")
-            (should (equal (car seen)
-                           '(ailh-control:render-agent-trace nil))))
+            (let ((forms (nreverse seen))
+                  (methods '(:inspect/plugins :session/list :inspect/agents
+                             :session/get :session/list :session/get
+                             :inspect/agent-trace :inspect/agent-trace)))
+              (should (equal methods
+                             (mapcar #'ailisp-harness-test-eval-method forms)))
+              (let ((all-protocol t))
+                (dolist (form forms)
+                  (unless (eq 'ailh-protocols:protocol-control-default-call
+                              (car form))
+                    (setq all-protocol nil)))
+                (should all-protocol))
+              (should (equal '(:id "s1")
+                             (ailisp-harness-test-eval-params (nth 3 forms))))
+              (should (equal '(:id "s1")
+                             (ailisp-harness-test-eval-params (nth 5 forms))))
+              (should (equal '(:agent-id "a1")
+                             (ailisp-harness-test-eval-params (nth 6 forms))))
+              (should (equal '(:agent-id nil)
+                             (ailisp-harness-test-eval-params (nth 7 forms))))))
         (dolist (name '("*ailisp-harness-plugins*"
                         "*ailisp-harness-sessions*"
                         "*ailisp-harness-agents*"
@@ -78,19 +108,22 @@
             (kill-buffer name)))))))
 
 (ert-deftest ailisp-harness-buffer-coerces-non-string-eval-result ()
-  (let ((ailisp-harness-eval-function (lambda (_form) 42)))
+  (let ((ailisp-harness-eval-function (lambda (_form) (list :ok t :result 42))))
     (unwind-protect
         (save-window-excursion
-          (let ((buffer (ailisp-harness--display "*ailisp-harness-test-coerce*"
-                                               '(ignored))))
+          (let ((buffer (ailisp-harness-kernel)))
             (with-current-buffer buffer
               (should (string= "42" (buffer-string))))))
-      (when (get-buffer "*ailisp-harness-test-coerce*")
-        (kill-buffer "*ailisp-harness-test-coerce*")))))
+      (when (get-buffer "*ailisp-harness-kernel*")
+        (kill-buffer "*ailisp-harness-kernel*")))))
 
-(provide 'ailisp-harness-test)
-
-;;; ailisp-harness-test.el ends here
+(ert-deftest ailisp-harness-protocol-error-response-is-user-error ()
+  (let ((ailisp-harness-eval-function
+         (lambda (_form)
+           (list :ok nil
+                 :error (list :code :no-host :message "no host")))))
+    (should-error (ailisp-harness--protocol-request :snapshot nil)
+                  :type 'user-error)))
 
 (ert-deftest ailisp-harness-protocol-snapshot-events-and-cursor ()
   (let (requests (follow-count 0))
@@ -224,3 +257,7 @@
                 (should-not (string-match-p "approval-1" (buffer-string))))))
         (when (get-buffer "*ailisp-harness-approvals*")
           (kill-buffer "*ailisp-harness-approvals*"))))))
+
+(provide 'ailisp-harness-test)
+
+;;; ailisp-harness-test.el ends here

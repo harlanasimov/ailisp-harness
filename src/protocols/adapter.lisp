@@ -17,6 +17,14 @@
      (error 'json-rpc-invalid-params
             :message (format nil "Invalid control method ~S." method)))))
 
+(defun protocol-control-default-call (method &optional params)
+  "Call METHOD on the optional default control host through public services.
+
+Returns the raw control response envelope so external clients (Emacs/SLY) can
+check :OK/:ERROR uniformly; no control-host internals are referenced."
+  (application-service-default-control-call (control-method-keyword method)
+                                            (or params '())))
+
 (defclass control-adapter ()
   ((service :initarg :service :reader control-adapter-service)
    (host :initarg :host :reader control-adapter-host)

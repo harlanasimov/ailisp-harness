@@ -228,7 +228,8 @@ skip conditions, options, and outputs.
 ### 5. Emacs and protocol interfaces
 
 - Emacs interface: `emacs/ailisp-harness.el` provides protocol-backed inspection
-  and approval buffers; see [User guide](docs/user-guide.md).
+  and approval buffers over the public application service/protocol client
+  boundary; see [User guide](docs/user-guide.md).
 - Control services: `serve` (stdio control), `serve socket`, `serve acp`,
   `serve sdk`; connect over loopback with `remote ...` when needed.
 - Details and limitations: [Architecture](docs/architecture.md),

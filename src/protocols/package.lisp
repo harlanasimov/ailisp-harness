@@ -11,7 +11,8 @@
                 #:application-service-control-protocol-version
                 #:application-service-request
                 #:application-service-follow
-                #:application-service-current-cursor)
+                #:application-service-current-cursor
+                #:application-service-default-control-call)
   (:import-from #:ailh-json
                 #:json-object
                 #:make-json-object
@@ -30,7 +31,12 @@
                 #:json-error-message
                 #:json-error-position
                 #:json-schema-error
-                #:json-schema-error-reason)
+                #:json-schema-error-reason
+                #:lisp-value-to-json)
+  (:import-from #:ailh-event-registry
+                #:current-event-registry
+                #:register-event-handler
+                #:call-event-handler)
   (:import-from #:ailh-transport
                 #:transport-json-key
                 #:transport-json-keyword
@@ -113,6 +119,13 @@
    #:protocol-json-keyword
    #:json-to-protocol-data
    #:protocol-data-to-json
+   #:protocol-json-value
+   #:protocol-json-encode
+   #:protocol-json-object
+   #:protocol-json-array
+   #:protocol-json-object-p
+   #:protocol-json-array-p
+   #:protocol-json-event-envelope
    ;; JSON-RPC 2.0 codec and minimal client
    #:+json-rpc-version+
    #:+json-rpc-parse-error-code+
@@ -163,6 +176,7 @@
    #:control-adapter-capabilities
    #:control-adapter-methods
    #:control-method-keyword
+   #:protocol-control-default-call
    ;; SDK JSON-RPC stdio endpoint
    #:sdk-server
    #:make-sdk-server

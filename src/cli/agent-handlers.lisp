@@ -22,8 +22,7 @@
     (let* ((agent-id "cli-agent")
            (effective-session-id
              (or session-id
-                 (format nil "cli-~D-~D" (platform-universal-time)
-                         (random 1000000))))
+                 (application-service-new-id "cli")))
            (renderer (%make-cli-renderer context streaming-p))
            (cancel-state (make-cli-cancel-state))
            (session (make-cli-session :context context
@@ -76,9 +75,10 @@
             :enabled (cli-context-tty-p context)
             :cancel-state cancel-state)
         (cli-ui-stop renderer)
-        (ailh-kernel:with-cleanup-errors-ignored
-       (application-service-unregister-agent
-                        service (cli-session-agent-id session)))))))
+        (handler-case
+            (application-service-unregister-agent
+             service (cli-session-agent-id session))
+          (error () nil))))))
 
 (defun %create-chat-agent (service agent-id provider-id model session-id
                           system-prompt max-turns streaming-p &key title)
@@ -95,8 +95,9 @@
 
 (defun %replace-chat-agent (service agent-id state provider-id model session-id
                             system-prompt max-turns streaming-p)
-  (ailh-kernel:with-cleanup-errors-ignored
-       (application-service-unregister-agent service agent-id))
+  (handler-case
+      (application-service-unregister-agent service agent-id)
+    (error () nil))
   (%create-chat-agent service agent-id provider-id model session-id
                       system-prompt max-turns streaming-p)
   (setf (cli-command-state-agent-id state) agent-id
@@ -107,10 +108,10 @@
 
 (defun %dispatch-chat-command (context service agent-id renderer state trimmed
                                 provider-id system-prompt max-turns streaming-p)
-  (let* ((parsed (parse-human-command trimmed))
+  (let* ((parsed (application-service-parse-human-command trimmed))
          (name (getf parsed :name))
          (arguments (getf parsed :arguments)))
-    (if (not (find-human-command (application-service-human-command-registry service) name))
+    (if (not (application-service-find-human-command service name))
         (progn
           (%present-command-output context renderer
                                    (format nil "Unknown command /~A. Use /help." name))
@@ -206,8 +207,7 @@
       (setf session-id (getf (%cli-pick-session context service) :id)))
     (setf effective-session-id
           (or session-id
-              (format nil "cli-~D-~D" (platform-universal-time)
-                      (random 1000000))))
+              (application-service-new-id "cli")))
     (setf state (make-cli-command-state
                  :service service
                  :profile profile
@@ -233,8 +233,7 @@
              context
              streaming-p
              :tui tui-p
-             :command-names (human-command-names
-                             (application-service-human-command-registry service))))
+             :command-names (application-service-human-command-names service)))
       (when (typep renderer 'cli-tui)
         (cli-tui-set-status-field renderer :session effective-session-id)
         (cli-tui-set-status-field renderer :model model)
@@ -265,7 +264,7 @@
                          (string-equal trimmed ":exit")
                          (string-equal trimmed "quit"))
                      (return-from chat-loop nil))
-                    ((parse-human-command trimmed)
+                    ((application-service-parse-human-command trimmed)
                      (when (eq (%dispatch-chat-command
                                 context service agent-id renderer state trimmed
                                 provider-id system-prompt max-turns streaming-p)
@@ -305,8 +304,9 @@
           :cancel-state cancel-state)
       (when renderer
         (cli-ui-stop renderer))
-      (ailh-kernel:with-cleanup-errors-ignored
-       (application-service-unregister-agent service agent-id)))))
+      (handler-case
+          (application-service-unregister-agent service agent-id)
+        (error () nil)))))
 
 (defun %handle-run (context service profile options positional)
   (let* ((args (cdr positional))

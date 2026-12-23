@@ -41,10 +41,10 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-product-adapter` | `src/product-adapter/` | application-layer orchestration, workflow, and skill product adapter |
 | `ailh-runtime` | `src/runtime/` | runtime composition root: profile/config normalization, system assembly, capability registration, and reports |
 | `ailh-management` | `src/management/` | management plane: layered profiles, bundles, local plugin store/management, health, reload |
-| `ailh-control` | `src/control/` | control host/plane/client/transport/inspect/human-command |
-| `ailh-services` | `src/services/` | application facade over control/runtime/management/observability services, profiles, attachments, and export/reload/report delegates |
-| `ailh-protocols` | `src/protocols/` | ACP, SDK JSON-RPC 2.0, and control wire adapters over the public application service facade |
-| `ailh-cli` | `src/cli/` | CLI and interactive interfaces |
+| `ailh-control` | `src/control/` | control host/plane/client/transport/inspect/human-command with query/command method classification |
+| `ailh-services` | `src/services/` | application facade over control/runtime/management/observability services, profiles, attachments, human-command/control-client facades, and export/reload/report delegates |
+| `ailh-protocols` | `src/protocols/` | ACP, SDK JSON-RPC 2.0, and control wire/event-envelope adapters over the public application service facade, including the default protocol client call |
+| `ailh-cli` | `src/cli/` | CLI and interactive interfaces over public services/protocol clients only; reports and human commands separated |
 | `ailh-product` | all of the above | complete product umbrella |
 
 Dependency direction is acyclic and follows the table order. `ailh.asd` is the
@@ -93,10 +93,10 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L3 Application and control | `product-adapter` | `src/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; R5-02 extracted it into its own ASDF system so runtime can depend on it one-way; imports public orchestration/skills/workflow and tools/agent/session/platform/kernel APIs only |
 | L3 Application and control | `runtime` | `src/runtime/` (`ailh-runtime`) | Extracted in R5-02: composition root with profile/config normalization, system assembly, capability registration, and runtime reports; depends on capability systems and `ailh-product-adapter`, never imported by capability modules |
 | L3 Application and control | `management` | `src/management/` (`ailh-management`) | Extracted in R5-03: layered profiles, bundles, local plugin store/management, health reports, and reload helpers; imports kernel/foundation plus public runtime APIs only, with no control or capability-internal imports |
-| L3 Application and control | `services` | `src/services/` (`ailh-services`) | Extracted in R5-04: headless profile/attachment loading and the application service facade over control host, runtime, management, observability, product-adapter, and capability setup; depends one-way on control and never on protocols/CLI/product |
-| L3 Application and control | `protocols` | `src/protocols/` (`ailh-protocols`) | Extracted in R5-04: control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapter over the public `ailh-services` facade; no direct `ailh-control` or capability internals |
-| L3 Application and control | `control` | `src/control/` root and `src/control/host-services/` (`ailh-control`) | Extracted services/protocols/product-adapter/management/runtime in R5; retains host/plane/client/transport/inspect/human-command and event handlers |
-| L4 Experience and operations | `cli` / `emacs` / `devtools` | `src/cli/`, `emacs/`, future `src/devtools/` | Use application services/protocol clients only; workbench is future R6/M38 |
+| L3 Application and control | `services` | `src/services/` (`ailh-services`) | Extracted in R5-04: headless profile/attachment loading and the application service facade over control host, runtime, management, observability, product-adapter, and capability setup; R5-06 adds the public human-command, control-client/query-command, and console facades; depends one-way on control and never on protocols/CLI/product |
+| L3 Application and control | `protocols` | `src/protocols/` (`ailh-protocols`) | Extracted in R5-04: control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapter over the public `ailh-services` facade; R5-06 adds protocol event-envelope helpers and the public `protocol-control-default-call` client bridge; no direct `ailh-control` or capability internals |
+| L3 Application and control | `control` | `src/control/` root and `src/control/host-services/` (`ailh-control`) | Extracted services/protocols/product-adapter/management/runtime in R5; retains host/plane/client/transport/inspect/human-command and event handlers; R5-06 classifies protocol query/command methods and isolates human-command host dispatch in `host-services/human-command.lisp` |
+| L4 Experience and operations | `cli` / `emacs` / `devtools` | `src/cli/`, `emacs/`, future `src/devtools/` | R5-06: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`; reports/queries stay separate from human commands, Emacs consumes the public protocol client; workbench is future R6/M38 |
 | L4 Experience and operations | tests and operations | `t/`, `scripts/` | Mirror target modules in tests; keep tooling offline and deterministic |
 | Product umbrella | `product` | `ailh.asd`, `ailh-product` | Umbrella only; no business logic |
 | Example plugin | `ailh-plugin-example` | `plugins/example/` | Isolated example; not a core capability |
@@ -110,7 +110,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | Capability domains | `kernel`, `foundation`, and the lower capability protocols listed below | `control`, `runtime`, `services`, `protocols`, `cli`, `product`, UI, or concrete provider/storage/execution/exporter implementations from core code |
 | `runtime` | Any capability module (composition root only) | UI; capability modules must never import `runtime` |
 | `management` / `services` / `control` / `protocols` | kernel/foundation plus `runtime` and public service/protocol APIs from lower layers | Capability internal packages, mutable runtime internals, cycles, UI |
-| `cli` / Emacs / future workbench | `services` and public protocol clients only | Capability internals, direct state mutation, persistence internals |
+| `cli` / Emacs / future workbench | `services` and public protocol clients only (`ailh-cli` depends only on `ailh-services` and `ailh-protocols`) | Capability internals, `ailh-control`/runtime/management/product-adapter internals, direct state mutation, persistence internals; `ailh-cli` may not call `control-host-*` or reference mutable runtime/control state |
 | `product` | Umbrella dependency on capability systems | Business logic or hidden re-exports |
 
 Capability-specific target edges:
@@ -175,7 +175,9 @@ extracted `ailh-management` into `src/management/` as a standalone system
 depending only on kernel/foundation and public runtime APIs; R5-04 extracted
 `ailh-services` (`src/services/`), `ailh-protocols` (`src/protocols/`), and
 moved `ailh-product-adapter` to `src/product-adapter/`, leaving `src/control/`
-with the control host/plane/client/transport/inspect/human-command. R0-03
+with the control host/plane/client/transport/inspect/human-command; R5-06
+adapted CLI and Emacs to public application services/protocol clients and
+separated human commands from query operations. R0-03
 records the remaining edges as explicit temporary exceptions and removes them
 according to the roadmap gates; new violations must fail. The
 R0-02 package dependency baseline and the offline cycle check are documented in
@@ -596,8 +598,9 @@ protocol-backed Emacs adapter:
   diagnostics, and protocol dispatch (`host.lisp`);
 - line-delimited stdio and loopback TCP (`127.0.0.1`) transports with local auth
   and malformed-request handling (`transport.lisp`);
-- protocol-backed Emacs snapshot/events/approval buffers and prompt flow while
-  retaining legacy SLY/SLIME inspection commands as a compatibility adapter;
+- protocol-backed Emacs snapshot/events/approval buffers and prompt flow;
+  inspection commands and the SLY/SLIME fallback use public protocol methods and
+  `ailh-protocols:protocol-control-default-call` only;
 - separate `ailh-cli` system with safe headless profile files, plugin/
   provider/session setup, one-shot/interactive runs, session/config/schema/
   diagnostics commands, exit codes, stdio `serve` mode, and executable wrapper
@@ -842,7 +845,8 @@ M25.3 added advanced execution services over the existing tool pipeline:
   │  ACP / SDK JSON-RPC stdio adapters (M25.1)  │
   │  projections/search · error codes/diagnostics│
   │  approvals/questions · stdio/socket · CLI/TUI│
-  │  protocol-backed/legacy Emacs buffers       │
+  │  protocol-backed Emacs buffers              │
+  │  public services/protocol client boundary   │
   ├─────────────────────────────────────────────┤
   │ Default runtime assembly (M19)               │
   │  profile v2 · runtime-config · agent factory │
@@ -958,10 +962,10 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
 | `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade, runtime reload orchestration, and health error conditions |
-| `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-services/`, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host, sessions/agents/runs/approvals/questions/orchestration host services, event handlers, human commands, stdio/socket transports, client, inspection data/renderers; no services/protocols modules |
-| `ailh-services` | `src/services/` | Standalone application facade (`package`, `profile`, `attachments`, `application`): safe headless profile loading, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, export/reload/report/plugin facades |
-| `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion, JSON-RPC 2.0 codec/client, control adapter, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
-| `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
+| `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-services/`, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; no services/protocols modules |
+| `ailh-services` | `src/services/` | Standalone application facade (`package`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): safe headless profile loading, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, console helpers, export/reload/report/plugin facades |
+| `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
+| `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, reports, human commands, handlers, and transports; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
 | `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
 | `ailh-plugin-example` | `plugins/example/` | Isolated example plugin |
@@ -1492,10 +1496,13 @@ standalone systems, load order inside `ailh-control` is serial:
    (durable session CRUD/query/projection/search/export/replay), `approval.lisp`
    (approval/question snapshots, hooks, request/decide/ask/answer/wait),
    `agent.lisp` (agent/run lifecycle, prompt/wait/cancel/steer/followup,
-   context/compaction/event log), `orchestration.lisp` (orchestration state,
-   skills, workflows, subagents, human-command dispatch), `management.lisp` and
-   `diagnostics.lisp` (host diagnostics), and `protocol.lisp` (snapshot,
-   dispatch/request/call/result, default call bridge).
+   context/compaction/event log), `human-command.lisp` (host human-command
+   registration/dispatch and extension-event recording, separate from query
+   services), `orchestration.lisp` (orchestration state, skills, workflows,
+   subagents), `management.lisp` and `diagnostics.lisp` (host diagnostics), and
+   `protocol.lisp` (snapshot, dispatch/request/call/result, default call
+   bridge). `protocol.lisp` classifies methods into disjoint query and command
+   sets (`+control-query-methods+`, `+control-command-methods+`, predicates).
 10. `event-handlers.lisp` — registered control hook mapping handlers for
     pre-step, turn-stopping, tool-event, and assistant-stream hooks.
 11. `transport.lisp` — line-delimited stdio and loopback TCP transports over
@@ -1583,7 +1590,8 @@ Load order inside `ailh-services` (`src/services/`, standalone in R5-04) is
 serial:
 
 1. `package.lisp` — exports profile, attachment, application service, auth/
-   protocol helpers, and facade APIs.
+   protocol helpers, human-command/query-command/control-client facades, and
+   facade APIs.
 2. `profile.lisp` — headless profile loader/validation over shared management
    profile composition, schema, and directory-resolution helpers.
 3. `attachments.lisp` — bounded text/multimodal CLI attachment ingestion and
@@ -1592,42 +1600,61 @@ serial:
    profile-to-service construction, control/runtime/management/observability/
    export facade delegates, auth-token/control-protocol-version helpers, plugin
    store facade, context report, OTLP export, and orchestration command helpers.
+5. `human-commands.lisp` — public human-command registry, registration,
+   dispatch, names/descriptions, find, and parse facade kept separate from query
+   operations.
+6. `control-client.lisp` — public control serve/socket server, client, default
+   control call, error-code reference, and query/command method classification
+   facade.
+7. `console.lisp` — public CLI console helpers (`+cli-release+`, new id, sleep,
+   interrupt handler).
 
 Load order inside `ailh-protocols` (`src/protocols/`, standalone in R5-04) is
 serial:
 
-1. `package.lisp` — exports protocol conditions, wire/JSON-RPC codecs, control
-   adapter, SDK, and ACP APIs; imports kernel/foundation plus `ailh-services`
-   only.
+1. `package.lisp` — exports protocol conditions, wire/JSON-RPC codecs, JSON
+   event-envelope helpers, default control client call, control adapter, SDK,
+   and ACP APIs; imports kernel/foundation plus `ailh-services` only.
 2. `conditions.lisp` — protocol, adapter, control, and JSON-RPC error mappings.
-3. `wire.lisp` — JSON/control wire safe data conversion.
-4. `json-rpc.lisp` — strict line-delimited JSON-RPC 2.0 codec and minimal client.
-5. `adapter.lisp` — control adapter over the application service facade,
-   authenticating with service-provided auth token and protocol version.
-6. `sdk.lisp` — SDK JSON-RPC stdio server (`initialize`, `ping`, `shutdown`,
+3. `wire.lisp` — JSON/control wire safe data conversion and encode/object/array
+   helpers.
+4. `events.lisp` — default NDJSON event envelope over protocol JSON helpers and
+   event-registry handler registration.
+5. `json-rpc.lisp` — strict line-delimited JSON-RPC 2.0 codec and minimal client.
+6. `adapter.lisp` — control adapter over the application service facade,
+   authenticating with service-provided auth token and protocol version;
+   `protocol-control-default-call` is the public SLY/Emacs default bridge.
+7. `sdk.lisp` — SDK JSON-RPC stdio server (`initialize`, `ping`, `shutdown`,
    `control/call`, direct control methods).
-7. `acp.lisp` — ACP stdio server translating session/prompt/cancel/load and
+8. `acp.lisp` — ACP stdio server translating session/prompt/cancel/load and
    approval requests over the public service facade.
 
-Load order inside `ailh-cli` is serial:
+Load order inside `ailh-cli` is serial (system dependencies only
+`ailh-services` and `ailh-protocols`):
 
-1. `package.lisp` — exports CLI/profile/context/session API and re-exports
-   service-owned profile/attachment symbols for compatibility.
+1. `package.lisp` — exports CLI/profile/context/session API, imports only public
+   services/protocol symbols, and re-exports service-owned profile/attachment
+   symbols for compatibility.
 2. `context.lisp` — explicit `cli-context` and `cli-session` state,
    exit-code constants, profile resolution, and service construction.
 3. `parser.lisp` — argument parsing, usage errors, and option validators.
-4. `json.lisp` — JSON/NDJSON conversion and registered event envelope helpers.
+4. `json.lisp` — JSON/NDJSON conversion delegating to protocol wire/event
+   envelope helpers.
 5. `interactive.lisp` — streaming event renderer, TUI facade, approval/question
    prompts, cancellation state, and async run event loop over the service facade.
-6. `commands.lisp` — default slash/human command registrations wired to CLI state.
-7. `render.lisp` — output/protocol helpers, renderer factory, attachment event
+6. `render.lisp` — output/protocol helpers, renderer factory, attachment event
    rendering, and shared text formatters.
-8. `session-handlers.lisp` — session lifecycle/picker/export OTLP handlers.
-9. `agent-handlers.lisp` — run/chat/context/model/reload handlers.
-10. `management-handlers.lisp` — orchestration/skills/workflows/plugin/health
+7. `reports.lisp` — query/report formatters for model, context, and
+   orchestration state, separate from human-command handling.
+8. `human-commands.lisp` — default slash/human command registrations wired to
+   CLI state; these dispatch outside model messages and query paths.
+9. `session-handlers.lisp` — session lifecycle/picker/export OTLP handlers.
+10. `agent-handlers.lisp` — run/chat/context/model/reload handlers.
+11. `management-handlers.lisp` — orchestration/skills/workflows/plugin/health
     handlers.
-11. `transport-handlers.lisp` — thin `serve` and `remote` transport handlers.
-12. `cli.lisp` — usage text, command dispatch, `run-cli`, `cli-main`, and
+12. `transport-handlers.lisp` — thin `serve` and `remote` transport handlers
+    over public services/protocols.
+13. `cli.lisp` — usage text, command dispatch, `run-cli`, `cli-main`, and
     owned-runtime cleanup.
 
 Load order inside `ailh-integrations` is serial:
@@ -1665,7 +1692,9 @@ Load order inside `ailh-integrations` is serial:
     apply operations, diagnostics.
 
 The Emacs Lisp interface lives outside ASDF in `emacs/ailisp-harness.el` with
-tests in `emacs/ailisp-harness-test.el`.
+tests in `emacs/ailisp-harness-test.el`. It uses protocol methods over an
+injected transport or the public `ailh-protocols:protocol-control-default-call`
+SLY/SLIME fallback and never references `ailh-control` internals.
 
 ## Shared definition descriptors and registry (R1-04)
 
@@ -1791,13 +1820,13 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
-| `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system: registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
-| `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): headless profiles over management composition/safe reader/directory helpers, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, export/reload/report/plugin facades |
-| `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion, JSON-RPC 2.0 codec/client, control adapter, SDK JSON-RPC stdio server, ACP stdio server over public services |
+| `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system: registries, versioned control protocol/host with disjoint query/command method sets, sessions/agents/runs, live assistant/tool event bridge, separate human-command host dispatch, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
+| `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): headless profiles over management composition/safe reader/directory helpers, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, public human-command/control-client/query-command/console facades, auth-token/protocol-version helpers, export/reload/report/plugin facades |
+| `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
 | `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
 | `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, shared `config-layer`-based layered profile composition via `resolve-config-layers`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
-| `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, slash commands, TUI facade, stdio control server, exit codes |
+| `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-plugin-example` | Example plugin and its greeting service |
 | `ailh-tests` | FiveAM test suites and runner |
 
@@ -3649,17 +3678,32 @@ services:
   Cancellation handlers capture the explicit cancel state instead of a global.
   CLI handlers and renderers call application service wrappers only; profile and
   attachment code moved to services and CLI re-exports the same symbols for API
-  compatibility.
+  compatibility. R5-06 removes the remaining direct `ailh-control`/kernel/
+  foundation imports: `ailh-cli` now depends only on `ailh-services` and
+  `ailh-protocols`, its JSON/event envelope helpers delegate to protocols,
+  transport/socket/client calls use public service facades, and reports/session
+  handlers keep human commands in a separate file.
 - `ailh-protocols` control adapters, ACP, and SDK servers accept either
   `:host` or `:service`; adapter requests/follow/cursor tracking go through the
   application service facade. Existing `:host` callers remain compatible.
+- R5-06 records the command/query boundary explicitly: `ailh-control` exposes
+  disjoint query and command method sets and predicates, host human-command
+  registration/dispatch lives in `host-services/human-command.lisp`, services
+  expose dedicated human-command and control-client/query-command facades, and
+  Emacs uses protocol methods plus `protocol-control-default-call` instead of
+  control render forms.
 - Large modules were split along domain boundaries without changing package
   APIs: MCP config/client/features, LSP config/features, workflow
   definition/run, product runtime/tools, and agent loop steps/turn loop.
 - M29 tests cover the facade, service coercion, protocol service construction,
   explicit CLI state/boundary checks, control/service module presence, and
   split-file size limits. `:ailh-services` and the M29 architecture
-  checks complement existing control, CLI, Emacs, ACP, and SDK suites.
+  checks complement existing control, CLI, Emacs, ACP, and SDK suites. R5-06
+  adds architecture guards for the two-system CLI dependency set, absence of
+  capability/control/runtime/state references in CLI and Emacs sources, the UI
+  package-graph public-facade rule, human-command/report file separation, and
+  services/protocol tests for query/command classification and the Emacs
+  protocol fallback.
 
 ## Model gateway and observability instrumentation (M31)
 
@@ -4674,15 +4718,20 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   cursors signal `invalid-control-cursor`. `control-host-subscribe` provides a
   polling cursor subscription. Events are emitted for session/agent/run/approval/
   question lifecycle plus agent pre-step/turn-stopping hooks.
-- Methods: `:ping`, `:capabilities`, `:snapshot`, `:follow`, `:diagnostics`,
-  session create/list/get/resume/query/delete over the durable backend,
-  agent create/list/get/remove/prompt/steer/followup/cancel, approval
-  list/decide, question ask/list/answer, and `:inspect/*` compatibility methods
-  for kernel/plugins/config/schema/services/transactions/store sessions/agents/
-  traces. `control-host-dispatch` validates envelope/version/auth and converts
-  conditions into structured error codes; `control-host-request/call/result`
-  are trusted in-process helpers, and `*control-host*` +
-  `control-default-call` provide the optional SLY/Emacs bridge.
+- Methods are classified into disjoint read-only query methods
+  (`:ping`, `:capabilities`, `:snapshot`, `:follow`, diagnostics/errors,
+  session/agent/approval/question/orchestration list/get/context/projection/
+  search/export/replay, and `:inspect/*` compatibility queries) and mutating or
+  lifecycle command methods (session/agent/approval/question/orchestration
+  create/update/delete/fork/prompt/steer/followup/cancel/decide/workflow
+  operations); capabilities include `:methods`, `:query-methods`, and
+  `:command-methods`. `control-host-dispatch` validates envelope/version/auth
+  and converts conditions into structured error codes;
+  `control-host-request/call/result` are trusted in-process helpers. The public
+  default client path is `application-service-default-control-call` or
+  `ailh-protocols:protocol-control-default-call`; `*control-host*` remains an
+  internal optional default used only behind that bridge, and CLI/Emacs source
+  must not reference it directly.
 - `:agent/prompt` injects the prompt and runs the agent on an SBCL thread with
   the agent's refreshed cooperative cancellation token; `:wait t` blocks for
   settlement. `:agent/steer`/`:agent/followup` enqueue inbox messages (agent
@@ -4736,10 +4785,14 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   `--approval-policy` (`ask`, `never`), and repeatable `--add-dir`. Runtime
   permission overrides rebuild a validated runtime config while preserving
   profile/session/provider bindings.
-- Human commands are registered on the host registry; default `/help`,
-  `/session`, `/resume`, `/model`, `/permissions`, `/skills`, `/compact`, and
-  `/quit` dispatch outside model messages and persist `:human-command` extension
-  events. `/compact` calls the provider-neutral `agent-compact-context` seam.
+- Human commands are registered through the public services facade and dispatched
+  by `host-services/human-command.lisp`, separate from query/report paths;
+  default `/help`, `/session`, `/resume`, `/model`, `/permissions`, `/skills`,
+  `/compact`, and `/quit` dispatch outside model messages and persist
+  `:human-command` extension events. `/compact` calls the provider-neutral
+  `agent-compact-context` seam. `src/cli/reports.lisp` owns query/report
+  formatting while `src/cli/human-commands.lisp` owns command registration and
+  state wiring.
 - `scripts/ailisp-harness` is the executable wrapper loading `ailh-cli`
   through ASDF and invoking `cli-main`; compilation output is sent to stderr so
   protocol/stdout output remains clean. `scripts/check.sh` compiles the CLI
@@ -4747,17 +4800,17 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
 
 ### Protocol-backed Emacs adapter
 
-`emacs/ailisp-harness.el` now supports both modes:
+`emacs/ailisp-harness.el` consumes only the public protocol client surface:
 
 - When `ailisp-harness-protocol-transport-function` is set (tests/custom clients),
   requests are sent as protocol plists and responses checked for `:ok`/`:error`;
-  when nil, the default bridge evaluates
-  `ailh-control:control-default-call` through SLY/SLIME or an injected
-  `ailisp-harness-eval-function`. The legacy inspection commands
-  (`ailisp-harness-kernel/plugins/sessions/session/agents/agent-trace`) consume
-  protocol `:inspect/*`/`:session/*` methods when a transport is configured and
-  otherwise preserve the original render-form compatibility path.
-- New `ailisp-harness-snapshot` displays protocol snapshots and stores its cursor;
+  when nil, the default bridge evaluates the public
+  `ailh-protocols:protocol-control-default-call` through SLY/SLIME or an
+  injected `ailisp-harness-eval-function`. All inspection commands
+  (`ailisp-harness-kernel/plugins/sessions/session/agents/agent-trace`) use
+  protocol `:inspect/*`/`:session/*` methods in both modes; no
+  `ailh-control` render-form or mutable control-state path remains.
+- `ailisp-harness-snapshot` displays protocol snapshots and stores its cursor;
   `ailisp-harness-events`/`ailisp-harness-follow-events` append cursor-followed
   events without duplicates; `ailisp-harness-approvals` renders pending approvals
   in `ailisp-harness-approval-mode` (`a` approve, `d` deny, `g` refresh, `q`
@@ -4765,8 +4818,9 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   `ailisp-harness-read-approval-function` (default `y-or-n-p`) and sends
   `:approval/decide` decisions; `ailisp-harness-prompt` sends `:agent/prompt`.
 - ERT tests cover injected protocol snapshot/events/cursor reconnect, protocol
-  inspection commands, approval buffer/prompt decisions, and legacy form
-  compatibility without a live SLY/SLIME server.
+  inspection commands using the public default-call bridge, protocol errors,
+  approval buffer/prompt decisions, and buffer coercion without a live
+  SLY/SLIME server.
 
 ## External integrations: MCP and LSP tools (M17)
 
@@ -5706,9 +5760,12 @@ approval.
 ## Emacs-native interface (M7)
 
 The `ailh-control` system provides a read-only control plane and
-inspection commands designed to be called from SLY/SLIME or any external
-evaluator. The Emacs Lisp package `emacs/ailisp-harness.el` renders their results
-in read-only buffers.
+inspection data/formatters designed to be called from SLY/SLIME or any external
+evaluator. The Emacs Lisp package `emacs/ailisp-harness.el` now consumes the
+public control protocol client (`ailh-protocols:protocol-control-default-call`
+or an injected transport) and renders protocol results in read-only buffers;
+it does not call the legacy `ailh-control` render functions directly. The
+inspection data/formatting APIs below remain public Lisp/REPL contracts.
 
 ### Control plane and registries
 
@@ -5755,18 +5812,20 @@ that SLY/SLIME can marshal as simple values:
 
 ### Emacs buffers and transport
 
-- `emacs/ailisp-harness.el` evaluates Lisp control forms through `sly-eval`, then
-  `slime-eval`, or an injected `ailisp-harness-eval-function` (used for tests and
-  custom transports); with none available it signals a user error.
+- `emacs/ailisp-harness.el` sends protocol requests through an injected
+  `ailisp-harness-protocol-transport-function` or evaluates only the public
+  `ailh-protocols:protocol-control-default-call` form through `sly-eval`,
+  `slime-eval`, or an injected `ailisp-harness-eval-function`; with none
+  available it signals a user error.
 - Commands `ailisp-harness-kernel`, `ailisp-harness-plugins`,
   `ailisp-harness-sessions`, `ailisp-harness-session`,
-  `ailisp-harness-agents`, and `ailisp-harness-agent-trace` evaluate the matching
-  render command and display the string in a read-only `ailisp-harness-mode`
-  buffer (derived from `special-mode`). Session/agent prompts accept an empty
-  string to select the first entry.
-- `g` refreshes the buffer by re-evaluating its form, `q` quits the window, and
-  buffer refresh functions are buffer-local. Loading the package does not alter
-  global Emacs configuration or keybindings.
+  `ailisp-harness-agents`, and `ailisp-harness-agent-trace` call the matching
+  protocol `:inspect/*`/`:session/*` method and display the result in a read-only
+  `ailisp-harness-mode` buffer (derived from `special-mode`). Session/agent
+  prompts accept an empty string to select the first entry.
+- `g` refreshes the buffer by repeating its protocol request, `q` quits the
+  window, and buffer refresh functions are buffer-local. Loading the package
+  does not alter global Emacs configuration or keybindings.
 
 ## Example plugin
 

@@ -1,7 +1,5 @@
 (defpackage #:ailh-cli
   (:use #:cl)
-  (:import-from #:ailh-kernel
-                #:+ailisp-harness-release+)
   (:import-from #:ailh-services
                 #:harness-error
                 #:unknown-session
@@ -36,7 +34,6 @@
                 #:make-application-service
                 #:make-profile-application-service
                 #:ensure-application-service
-                #:application-service-host
                 #:application-service-profile
                 #:application-service-runtime
                 #:application-service-emit
@@ -54,6 +51,32 @@
                 #:application-service-human-command-registry
                 #:application-service-register-human-command
                 #:application-service-dispatch-human-command
+                #:application-service-human-command-names
+                #:application-service-human-command-descriptions
+                #:application-service-find-human-command
+                #:application-service-parse-human-command
+                #:application-service-serve-control-stream
+                #:application-service-start-control-socket-server
+                #:application-service-stop-control-socket-server
+                #:application-service-control-socket-server-port
+                #:application-service-control-socket-server-running-p
+                #:application-service-connect-control-client
+                #:application-service-control-client-call
+                #:application-service-control-client-ping
+                #:application-service-control-client-capabilities
+                #:application-service-control-client-snapshot
+                #:application-service-control-client-follow
+                #:application-service-control-client-close
+                #:application-service-error-code-reference
+                #:application-service-new-id
+                #:application-service-sleep
+                #:application-service-call-with-interrupt-handler
+                #:+cli-release+
+                #:control-resync-required
+                #:control-protocol-error-code
+                #:control-protocol-error-reason
+                #:control-client-transport-error
+                #:control-remote-error
                 #:application-service-session-summaries
                 #:application-service-session-detail
                 #:application-service-session-projection
@@ -149,51 +172,18 @@
                 #:+cli-attachment-max-files+
                 #:+cli-attachment-max-bytes-per-file+
                 #:+cli-attachment-max-total-bytes+)
-  (:import-from #:ailh-control
-                #:parse-human-command
-                #:find-human-command
-                #:human-command-names
-                #:human-command-descriptions
-                #:control-resync-required
-                #:control-error-code-reference
-                #:control-serve-stream
-                #:start-control-socket-server
-                #:stop-control-socket-server
-                #:control-socket-server-port
-                #:control-socket-server-running-p
-                #:connect-control-socket-client
-                #:control-client-call
-                #:control-client-ping
-                #:control-client-capabilities
-                #:control-client-snapshot
-                #:control-client-follow
-                #:control-client-close
-                #:control-client-error
-                #:control-client-transport-error
-                #:control-remote-error
-                #:control-protocol-error-code
-                #:control-protocol-error-reason
-                #:control-protocol-error)
   (:import-from #:ailh-protocols
                 #:make-acp-server
                 #:acp-serve-stream
                 #:make-sdk-server
-                #:sdk-serve-stream)
-  (:import-from #:ailh-json
-                #:json-encode
-                #:make-json-object
-                #:make-json-array
-                #:json-object-p
-                #:json-array-p
-                #:json-key-to-string
-                #:lisp-value-to-json)
-  (:import-from #:ailh-event-registry
-                #:current-event-registry
-                #:register-event-handler
-                #:call-event-handler)
-  (:import-from #:ailh-platform
-                #:platform-sleep
-                #:platform-universal-time)
+                #:sdk-serve-stream
+                #:protocol-json-value
+                #:protocol-json-encode
+                #:protocol-json-object
+                #:protocol-json-array
+                #:protocol-json-object-p
+                #:protocol-json-array-p
+                #:protocol-json-event-envelope)
   (:documentation "Headless CLI, context/session state, rendering, and transport entry points.")
   (:export
    #:+cli-version+

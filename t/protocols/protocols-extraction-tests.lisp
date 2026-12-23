@@ -32,3 +32,25 @@
              (json-object-get
               (json-object-get result "capabilities")
               "controlProtocolVersion"))))))
+
+;;; R5-06 public protocol default client
+
+(test r506-protocol-control-default-call-uses-public-service-bridge
+  (let* ((host (make-control-host :auth-token "r506-protocol-client"))
+         (ailh-control:*control-host* host)
+         (response (ailh-protocols:protocol-control-default-call "capabilities"))
+         (result (getf response :result)))
+    (is (getf response :ok))
+    (is (= +control-protocol-version+
+           (getf result :protocol-version)))
+    (is (member :snapshot (getf result :query-methods)))
+    (is (member :agent/prompt (getf result :command-methods)))
+    (is (equal (getf result :query-methods)
+               (ailh-services:application-service-query-methods)))
+    (is (equal (getf result :command-methods)
+               (ailh-services:application-service-command-methods))))
+  (let ((ailh-control:*control-host* nil))
+    (let ((response (ailh-protocols:protocol-control-default-call
+                     :capabilities '())))
+      (is (not (getf response :ok)))
+      (is (eq :no-host (getf (getf response :error) :code))))))

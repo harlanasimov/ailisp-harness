@@ -10,6 +10,7 @@
    (:file "package")
    (:file "conditions")
    (:file "wire")
+   (:file "events")
    (:file "json-rpc")
    (:file "adapter")
    (:file "sdk")

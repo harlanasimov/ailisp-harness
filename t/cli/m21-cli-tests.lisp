@@ -248,8 +248,8 @@
                            (when (and (not cancelled-p)
                                       (eq (getf event :type) :assistant.delta))
                              (setf cancelled-p t)
-                             (control-host-cancel-agent
-                              (getf context :host)
+                             (ailh-services:application-service-cancel-agent
+                              (getf context :service)
                               (getf context :agent-id)
                               :reason "Test CLI cancellation"))))
           (declare (ignore output))

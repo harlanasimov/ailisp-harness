@@ -68,17 +68,21 @@ protocol adapters now consume public services only; R5-05 moved configuration
 schema declarations into owning modules, added foundation config layer/safe
 reader helpers, and removed the services -> config edge because services now
 delegate profile directory/safe-reader behavior to management, giving 38
-packages, 207 edges, and no cycles.
+packages, 207 edges, and no cycles; R5-06 adapted CLI/Emacs to public
+services/protocol clients only, classified control query/command methods,
+removed `ailh-cli` package imports of `ailh-control`, kernel/foundation/json/
+event-registry/platform, and left only `ailh-services` and `ailh-protocols` as
+CLI package edges, giving 38 packages, 204 edges, and no cycles.
 
 ```text
-Package dependency graph: 38 packages, 207 edges
+Package dependency graph: 38 packages, 204 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
   ailh-attachments -> ailh-content
   ailh-builtins -> ailh-config, ailh-content, ailh-execution-adapters, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
-  ailh-cli -> ailh-control, ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-protocols, ailh-services
+  ailh-cli -> ailh-protocols, ailh-services
   ailh-config -> ailh-kernel
   ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm
@@ -100,10 +104,10 @@ Package dependency graph: 38 packages, 207 edges
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
   ailh-product-adapter -> ailh-agent, ailh-kernel, ailh-orchestration, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow
-  ailh-protocols -> ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
+  ailh-protocols -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
-  ailh-services -> ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-product-adapter, ailh-runtime, ailh-session
+  ailh-services -> ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-platform, ailh-product-adapter, ailh-runtime, ailh-session
   ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-tools
   ailh-skills -> ailh-agent, ailh-definition-registry, ailh-kernel, ailh-llm, ailh-session, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
@@ -121,7 +125,7 @@ when a cycle is introduced.
 
 ## Forbidden dependency rules (R0-03)
 
-The architecture tests enforce three rule families:
+The architecture tests enforce four rule families:
 
 1. **Capability/application boundary:** capability packages cannot import
    `ailh-control`, `ailh-runtime`, `ailh-services`, `ailh-protocols`,
@@ -132,6 +136,10 @@ The architecture tests enforce three rule families:
    to the concrete-adapter registry).
 3. **UI/internal-state boundary:** `ailh-cli` cannot import capability packages,
    `ailh-runtime`, or `ailh-management`.
+4. **UI/public-facade boundary (R5-06):** UI packages (currently `ailh-cli`) may
+   import only `ailh-services` and `ailh-protocols`; direct edges to
+   `ailh-control`, kernel/foundation, capability, runtime/management,
+   product-adapter, or product packages are rejected.
 
 Temporary exceptions are explicit in the architecture test and must carry an
 owner and a removal milestone. A violation without an entry fails, and a stale

@@ -39,34 +39,34 @@
       (%usage-error "remote request requires a METHOD name."))
     (when (and (not (string= command "request")) (third positional))
       (%usage-error (format nil "remote ~A does not accept extra arguments." command)))
-    (let ((client (connect-control-socket-client :host host :port port :token token)))
+    (let ((client (application-service-connect-control-client :host host :port port :token token)))
       (unwind-protect
            (handler-case
                (let ((result
                        (cond
                          ((string= command "ping")
-                          (control-client-ping client))
+                          (application-service-control-client-ping client))
                          ((string= command "capabilities")
-                          (control-client-capabilities client))
+                          (application-service-control-client-capabilities client))
                          ((string= command "snapshot")
-                          (control-client-snapshot client))
+                          (application-service-control-client-snapshot client))
                          ((string= command "follow")
-                          (control-client-follow
+                          (application-service-control-client-follow
                            client
                            :after (getf options :after)
                            :limit (getf options :limit)))
                          ((string= command "approvals")
-                          (control-client-call
+                          (application-service-control-client-call
                            client :approval/list
                            :params (list :pending-only
                                          (not (null (getf options :pending-only))))))
                          ((string= command "questions")
-                          (control-client-call
+                          (application-service-control-client-call
                            client :question/list
                            :params (list :pending-only
                                          (not (null (getf options :pending-only))))))
                          ((string= command "request")
-                          (control-client-call
+                          (application-service-control-client-call
                            client (%remote-method-keyword (third positional))
                            :params (%remote-read-params (getf options :params-file))))
                          (t
@@ -90,7 +90,7 @@
              (control-client-transport-error (condition)
                (%remote-print-error context condition)
                +exit-error+))
-        (control-client-close client)))))
+        (application-service-control-client-close client)))))
 
 (defun %handle-serve (context profile options positional)
   (when (> (length positional) 2)
@@ -100,24 +100,23 @@
                    context profile
                    :require-auth (member mode '("control" "sexp" "socket")
                                          :test #'string=)))
-         (host (application-service-host service))
          (input (cli-context-input context))
          (output (cli-context-output context)))
     (cond
       ((member mode '("control" "sexp") :test #'string=)
-       (control-serve-stream host :input input :output output))
+       (application-service-serve-control-stream service :input input :output output))
       ((string= mode "socket")
        (let* ((port (or (getf options :port) 0))
-              (server (start-control-socket-server host :port port)))
+              (server (application-service-start-control-socket-server service :port port)))
          (unwind-protect
               (progn
                 (format output
                         "ailisp-harness control socket listening on 127.0.0.1:~D~%"
-                        (control-socket-server-port server))
+                        (application-service-control-socket-server-port server))
                 (finish-output output)
-                (loop while (control-socket-server-running-p server)
-                      do (platform-sleep 0.2)))
-           (stop-control-socket-server server))))
+                (loop while (application-service-control-socket-server-running-p server)
+                      do (application-service-sleep 0.2)))
+           (application-service-stop-control-socket-server server))))
       ((string= mode "acp")
        (acp-serve-stream
         (make-acp-server :service service

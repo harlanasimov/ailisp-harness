@@ -4,7 +4,6 @@
 
 (defclass cli-cancel-state ()
   ((requested-p :initform nil :accessor cli-cancel-state-requested-p)
-   (host :initform nil :accessor cli-cancel-state-host)
    (agent-id :initform nil :accessor cli-cancel-state-agent-id)
    (run-id :initform nil :accessor cli-cancel-state-run-id)
    (reason :initform "Interrupted by Ctrl-C." :accessor cli-cancel-state-reason))
@@ -684,14 +683,13 @@
           (error () nil))))))
 
 (defun %process-cli-event (renderer service run-id event &key agent-id)
-  (let* ((host (application-service-host service))
-         (type (getf event :type))
+  (let* ((type (getf event :type))
          (data (getf event :data))
          (summary nil))
     (cli-render-event renderer event)
     (when (cli-renderer-on-event renderer)
       (funcall (cli-renderer-on-event renderer) event
-               (list :host host
+               (list :service service
                      :agent-id agent-id
                      :run-id run-id)))
     (case type
@@ -726,8 +724,7 @@ final run summary plist."
          (cursor start-cursor)
          (final-summary nil))
     (when cancel-state
-      (setf (cli-cancel-state-host cancel-state) (application-service-host service)
-            (cli-cancel-state-agent-id cancel-state) agent-id
+      (setf (cli-cancel-state-agent-id cancel-state) agent-id
             (cli-cancel-state-run-id cancel-state) run-id))
     (unwind-protect
          (loop
@@ -777,7 +774,7 @@ final run summary plist."
                                    (when drained (setf final-summary drained)))))
                            (error () nil))
                          (return (or final-summary summary))))))))
-           (platform-sleep 0.01))
+           (application-service-sleep 0.01))
       (when cancel-state
         (setf (cli-cancel-state-requested-p cancel-state) nil)))))
 
@@ -792,7 +789,7 @@ final run summary plist."
 
 (defun call-with-cli-sigint-handler (function &key enabled cancel-state)
   "Call FUNCTION with a cooperative SIGINT handler for CANCEL-STATE when ENABLED."
-  (if enabled
-      (ailh-platform:call-with-interrupt-handler
-       :sigint (%cli-sigint-handler-for cancel-state) function)
-      (funcall function)))
+  (application-service-call-with-interrupt-handler
+   function
+   :enabled enabled
+   :handler (%cli-sigint-handler-for cancel-state)))

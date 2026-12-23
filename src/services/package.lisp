@@ -3,6 +3,7 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
+                #:+ailisp-harness-release+
                 #:make-context
                 #:make-kernel
                 #:kernel
@@ -14,6 +15,10 @@
                 #:catalog-descriptors
                 #:catalog-load-plugin
                 #:plugin-descriptor-id)
+  (:import-from #:ailh-platform
+                #:platform-sleep
+                #:platform-universal-time
+                #:call-with-interrupt-handler)
   (:import-from #:ailh-llm
                 #:make-completion-request
                 #:context-provider-registry
@@ -182,8 +187,36 @@
                 #:control-host-question-timeout
                 #:control-host-human-command-registry
                 #:human-command-names
+                #:human-command-descriptions
+                #:find-human-command
+                #:parse-human-command
                 #:control-host-register-human-command
                 #:control-host-dispatch-human-command
+                #:control-error-code-reference
+                #:control-serve-stream
+                #:start-control-socket-server
+                #:stop-control-socket-server
+                #:control-socket-server-port
+                #:control-socket-server-running-p
+                #:connect-control-socket-client
+                #:control-client-call
+                #:control-client-ping
+                #:control-client-capabilities
+                #:control-client-snapshot
+                #:control-client-follow
+                #:control-client-close
+                #:control-default-call
+                #:control-query-methods
+                #:control-command-methods
+                #:control-query-method-p
+                #:control-command-method-p
+                #:control-resync-required
+                #:control-protocol-error
+                #:control-protocol-error-code
+                #:control-protocol-error-reason
+                #:control-client-error
+                #:control-client-transport-error
+                #:control-remote-error
                 #:control-host-compact-agent
                 #:control-host-agent-context
                 #:control-host-snapshot
@@ -245,6 +278,7 @@
   (:export
    ;; Headless profile and CLI service conditions/constants
    #:+cli-version+
+   #:+cli-release+
    #:headless-profile
    #:make-headless-profile
    #:load-headless-profile
@@ -309,6 +343,38 @@
    #:application-service-register-human-command
    #:application-service-dispatch-human-command
    #:application-service-human-command-names
+   #:application-service-human-command-descriptions
+   #:application-service-find-human-command
+   #:application-service-parse-human-command
+   ;; Public control protocol client/server facade and console helpers
+   #:application-service-serve-control-stream
+   #:application-service-start-control-socket-server
+   #:application-service-stop-control-socket-server
+   #:application-service-control-socket-server-port
+   #:application-service-control-socket-server-running-p
+   #:application-service-connect-control-client
+   #:application-service-control-client-call
+   #:application-service-control-client-ping
+   #:application-service-control-client-capabilities
+   #:application-service-control-client-snapshot
+   #:application-service-control-client-follow
+   #:application-service-control-client-close
+   #:application-service-default-control-call
+   #:application-service-error-code-reference
+   #:application-service-query-methods
+   #:application-service-command-methods
+   #:application-service-query-method-p
+   #:application-service-command-method-p
+   #:application-service-new-id
+   #:application-service-sleep
+   #:application-service-call-with-interrupt-handler
+   #:control-resync-required
+   #:control-protocol-error
+   #:control-protocol-error-code
+   #:control-protocol-error-reason
+   #:control-client-error
+   #:control-client-transport-error
+   #:control-remote-error
    ;; Session facade
    #:application-service-session-summaries
    #:application-service-session-detail

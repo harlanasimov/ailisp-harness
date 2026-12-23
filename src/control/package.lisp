@@ -481,6 +481,11 @@
    #:control-remote-error
    #:control-remote-error-response
    ;; M16 conditions
+   #:+control-methods+
+   #:control-query-methods
+   #:control-command-methods
+   #:control-query-method-p
+   #:control-command-method-p
    #:control-protocol-error
    #:control-protocol-error-reason
    #:control-protocol-error-code

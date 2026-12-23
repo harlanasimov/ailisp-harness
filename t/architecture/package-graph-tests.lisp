@@ -122,6 +122,22 @@
   (append (%dependency-layer-packages :capability)
           (list "ailh-runtime" "ailh-management")))
 
+(defun %ui-public-facade-packages ()
+  '("ailh-services" "ailh-protocols"))
+
+(defun %ui-public-boundary-packages ()
+  (remove-if (lambda (name)
+               (or (member name (%ui-public-facade-packages) :test #'string=)
+                   (member name (%ui-internal-state-packages) :test #'string=)
+                   (%dependency-package-member-p name :ui)))
+             (remove-duplicates
+              (append (%dependency-layer-packages :kernel)
+                      (%dependency-layer-packages :foundation)
+                      (%dependency-layer-packages :capability)
+                      (%dependency-layer-packages :application)
+                      (%dependency-layer-packages :product))
+              :test #'string=)))
+
 (defun %dependency-violation-key (violation)
   (list (getf violation :rule)
         (getf violation :from)
@@ -151,6 +167,11 @@
             ((and (%dependency-package-member-p from :ui)
                   (member to (%ui-internal-state-packages) :test #'string=))
              (push (list :rule :ui-internal-state
+                         :from from :to to)
+                   violations))
+            ((and (%dependency-package-member-p from :ui)
+                  (member to (%ui-public-boundary-packages) :test #'string=))
+             (push (list :rule :ui-public-boundary
                          :from from :to to)
                    violations))))))
     (sort violations
@@ -239,7 +260,17 @@
       (is (eq :ui-internal-state
               (getf (first violations) :rule)))))
   (is (null (%dependency-violations
-             '(("ailh-cli" "ailh-services" "ailh-protocols" "ailh-control"))))))
+             '(("ailh-cli" "ailh-services" "ailh-protocols"))))))
+
+(test dependency-rule-rejects-ui-non-public-boundary-edges
+  (dolist (target (%ui-public-boundary-packages))
+    (let ((violations
+            (%dependency-violations (list (cons "ailh-cli" (list target))))))
+      (is (= 1 (length violations)))
+      (is (eq :ui-public-boundary
+              (getf (first violations) :rule)))))
+  (is (null (%dependency-violations
+             '(("ailh-cli" "ailh-services" "ailh-protocols"))))))
 
 (test dependency-rule-exceptions-are-explicit-and-current
   (let* ((graph (%package-graph-from-root

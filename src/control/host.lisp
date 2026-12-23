@@ -312,28 +312,15 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
 ;;; Capabilities and snapshot
 
 (defparameter +control-methods+
-  '(:ping :capabilities :snapshot :follow :diagnostics
-    :session/create :session/list :session/get :session/resume :session/query
-    :session/projection :session/search :session/delete
-    :session/update :session/fork :session/export :session/replay
-    :errors :inspect/error-codes :diagnostics/report
-    :agent/create :agent/list :agent/get :agent/remove :agent/prompt
-    :agent/steer :agent/followup :agent/cancel :agent/context :agent/compact
-    :approval/list :approval/decide
-    :question/ask :question/list :question/answer
-    :inspect/kernel :inspect/plugins :inspect/kernel-config
-    :inspect/kernel-config-schema :inspect/kernel-services
-    :inspect/kernel-transactions :inspect/store-sessions
-    :inspect/store-session :inspect/agents :inspect/agent-trace
-    :orchestration/get :orchestration/skills/reload
-    :orchestration/workflow/run :orchestration/workflow/resume
-    :orchestration/subagents :orchestration/subagent/cancel))
+  (append (control-query-methods) (control-command-methods)))
 
 (defun control-host-capabilities (host)
   "Return capability discovery data for HOST."
   (check-type host control-host)
   (list :protocol-version +control-protocol-version+
         :methods (copy-list +control-methods+)
+        :query-methods (control-query-methods)
+        :command-methods (control-command-methods)
         :features '(:snapshot :cursor-follow :reconnect :bounded-events
                     :subscriptions :approvals :questions :async-runs
                     :steering :local-auth :stdio :socket :sessions :agents

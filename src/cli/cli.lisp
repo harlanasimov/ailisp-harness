@@ -149,7 +149,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
       (when (getf options :version)
         (%print-text output
                      (format nil "ailisp-harness ~A (control protocol v1, release ~A)"
-                             +cli-version+ +ailisp-harness-release+))
+                             +cli-version+ +cli-release+))
         (return-from %dispatch-cli-command +exit-ok+))
       (%usage-error "No command specified. Use `help` for usage."))
     (let ((command (first positional)))
@@ -160,7 +160,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         ((or (string= command "version") (string= command "--version"))
          (%print-text output
                       (format nil "ailisp-harness ~A (control protocol v1, release ~A)"
-                              +cli-version+ +ailisp-harness-release+))
+                              +cli-version+ +cli-release+))
          +exit-ok+)
         ((string= command "serve")
          (let ((profile (%resolve-cli-profile context options)))
@@ -250,7 +250,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                            service result :report-p report-p))))
          +exit-ok+)
         ((string= command "errors")
-         (%print-data output (control-error-code-reference))
+         (%print-data output (application-service-error-code-reference))
          +exit-ok+)
         ((string= command "context")
          (multiple-value-bind (profile service)

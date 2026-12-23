@@ -50,7 +50,10 @@
     (is (member "ailh-agent" session-deps :test #'string=))
     (is (member "ailh-agent" control-deps :test #'string=))
     (is (member "ailh-session" control-deps :test #'string=))
-    (is (member "ailh-control" cli-deps :test #'string=))
+    (is (member "ailh-services" cli-deps :test #'string=))
+    (is (member "ailh-protocols" cli-deps :test #'string=))
+    (dolist (forbidden '("ailh-control" "ailh-kernel" "ailh-foundation"))
+      (is (not (member forbidden cli-deps :test #'string=))))
     (is (member "ailh-control" product-deps :test #'string=))
     (dolist (forbidden '("ailh-cli" "ailh-product"))
       (is (not (member forbidden control-deps :test #'string=))))))
@@ -100,8 +103,9 @@
     (is (member "ailh-foundation" agent-deps :test #'string=))
     (is (member "ailh-agent" session-deps :test #'string=))
     (is (member "ailh-session" control-deps :test #'string=))
-    (is (member "ailh-control" cli-deps :test #'string=))
-    (dolist (dependent (list session-deps agent-deps control-deps cli-deps))
+    (is (not (member "ailh-control" cli-deps :test #'string=)))
+    (is (not (member "ailh-kernel" cli-deps :test #'string=)))
+    (dolist (dependent (list session-deps agent-deps control-deps))
       (is (member "ailh-kernel" dependent :test #'string=))))
   (let ((offenders '()))
     (dolist (pathname (%m30-source-files))
@@ -122,7 +126,9 @@
 (test m29-application-service-and-cli-decomposition-boundaries
   (let ((cli-deps (%direct-system-dependencies "ailh-cli"))
         (control-deps (%direct-system-dependencies "ailh-control")))
-    (is (member "ailh-control" cli-deps :test #'string=))
+    (is (member "ailh-services" cli-deps :test #'string=))
+    (is (member "ailh-protocols" cli-deps :test #'string=))
+    (is (not (member "ailh-control" cli-deps :test #'string=)))
     (dolist (required '("ailh-agent" "ailh-session"
                         "ailh-orchestration" "ailh-integrations"))
       (is (member required control-deps :test #'string=)))
@@ -131,7 +137,8 @@
   (let ((cli-files (list "src/cli/context.lisp"
                          "src/cli/cli.lisp"
                          "src/cli/interactive.lisp"
-                         "src/cli/commands.lisp"
+                         "src/cli/human-commands.lisp"
+                         "src/cli/reports.lisp"
                          "src/cli/render.lisp"
                          "src/cli/agent-handlers.lisp"
                          "src/cli/management-handlers.lisp"
@@ -1552,3 +1559,79 @@
       (declare (ignore symbol))
       (is (eq status :external)
           "ailh-runtime must export error attribution reader ~A" name))))
+
+
+(test r506-cli-and-emacs-public-application-boundaries
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (cli-deps (%direct-system-dependencies "ailh-cli"))
+         (services-deps (%direct-system-dependencies "ailh-services"))
+         (protocols-deps (%direct-system-dependencies "ailh-protocols"))
+         (cli-dir (merge-pathnames "src/cli/" root))
+         (cli-files (append (uiop:directory-files cli-dir "*.lisp")
+                            (mapcan (lambda (subdirectory)
+                                      (uiop:directory-files subdirectory "*.lisp"))
+                                    (uiop:subdirectories cli-dir))))
+         (emacs-files (uiop:directory-files (merge-pathnames "emacs/" root) "*.el"))
+         (forbidden-imports '("ailh-control" "ailh-kernel" "ailh-platform"
+                              "ailh-event-registry" "ailh-json"
+                              "ailh-runtime" "ailh-management"
+                              "ailh-foundation" "ailh-orchestration"
+                              "ailh-agent" "ailh-session"
+                              "ailh-tools" "ailh-llm"))
+         (forbidden-state '("*control-host*" "*control-plane*"
+                            "*runtime-context*" "control-host-register-human-command"
+                            "control-host-dispatch-human-command")))
+    (is (subsetp cli-deps '("ailh-services" "ailh-protocols") :test #'string=)
+        "CLI may depend only on public application services and protocols: ~S"
+        cli-deps)
+    (is (member "ailh-services" cli-deps :test #'string=))
+    (is (member "ailh-protocols" cli-deps :test #'string=))
+    (is (member "ailh-control" services-deps :test #'string=))
+    (is (not (member "ailh-control" protocols-deps :test #'string=)))
+    (is (member "ailh-protocols" cli-deps :test #'string=))
+    (dolist (pathname cli-files)
+      (let ((source (uiop:read-file-string pathname)))
+        (dolist (package forbidden-imports)
+          (is (not (search (format nil "~A:" package) source))
+              "~A directly references capability package ~A"
+              (file-namestring pathname) package))
+        (dolist (needle forbidden-state)
+          (is (not (search needle source))
+              "~A references mutable runtime/control state ~A"
+              (file-namestring pathname) needle))))
+    (dolist (pathname emacs-files)
+      (let ((source (uiop:read-file-string pathname)))
+        (is (not (search "ailh-control" source))
+            "~A must not reference control internals" (file-namestring pathname))))
+    (is (search "ailh-protocols:protocol-control-default-call"
+                (uiop:read-file-string
+                 (merge-pathnames "emacs/ailisp-harness.el" root)))
+        "Emacs fallback must use the public protocol client")
+    (is (probe-file (merge-pathnames "src/cli/human-commands.lisp" root)))
+    (is (probe-file (merge-pathnames "src/cli/reports.lisp" root)))
+    (is (not (probe-file (merge-pathnames "src/cli/commands.lisp" root))))
+    (is (probe-file (merge-pathnames "src/services/human-commands.lisp" root)))
+    (is (probe-file (merge-pathnames "src/services/control-client.lisp" root)))
+    (is (probe-file (merge-pathnames "src/protocols/events.lisp" root)))
+    (is (probe-file (merge-pathnames "src/control/host-services/human-command.lisp" root)))
+    (is (search "control-query-method-p"
+                (uiop:read-file-string
+                 (merge-pathnames "src/control/protocol.lisp" root))))
+    (is (search "control-command-method-p"
+                (uiop:read-file-string
+                 (merge-pathnames "src/control/protocol.lisp" root))))
+    (is (not (search "defun control-host-register-human-command"
+                     (uiop:read-file-string
+                      (merge-pathnames "src/control/host-services/orchestration.lisp" root)))))
+    (is (not (search "defun application-service-human-command-"
+                     (uiop:read-file-string
+                      (merge-pathnames "src/services/application.lisp" root)))))
+    (is (search "defun application-service-dispatch-human-command"
+                (uiop:read-file-string
+                 (merge-pathnames "src/services/human-commands.lisp" root))))
+    (is (search "defun install-cli-human-commands"
+                (uiop:read-file-string
+                 (merge-pathnames "src/cli/human-commands.lisp" root))))
+    (is (search "defun cli-format-model-report"
+                (uiop:read-file-string
+                 (merge-pathnames "src/cli/reports.lisp" root))))))
