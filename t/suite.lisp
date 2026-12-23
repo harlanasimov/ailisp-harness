@@ -275,6 +275,10 @@
   :in :ailh
   :description "Protocol conformance fixtures for event codecs, definition registries, runtime protocol, and the end-to-end sample module.")
 
+(def-suite :ailh-orchestration-conformance
+  :in :ailh
+  :description "Deterministic orchestration scheduling, DAG validation, durable recovery, approvals, and skill selection conformance tests.")
+
 (def-suite :ailh-security-execution-conformance
   :in :ailh
   :description "Security and execution conformance tests for fail-closed policy, timeout/cancel, sandbox/quota, audit correlation, and portability boundaries.")

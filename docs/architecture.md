@@ -926,7 +926,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-control` | `src/control/` | Default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and observability (`observability/`) |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
 | `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
-| `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol conformance fixtures/suite, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
+| `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
 | `ailh-plugin-example` | `plugins/example/` | Isolated example plugin |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
 | `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh-cli:cli-main` |
@@ -1644,6 +1644,27 @@ The new-module checklist in the
 records the registration points for event descriptors/codecs/handlers,
 definition adapters/registries, runtime protocol generics, context bridge
 placement, conformance fixtures, and documentation/baseline updates.
+
+## Orchestration, workflow, and skills conformance (R4-06)
+
+The offline suite `:ailh-orchestration-conformance`
+(`t/conformance/orchestration-conformance-tests.lisp`) verifies the extracted
+orchestration/workflow/skills capability surface without external services:
+
+- deterministic orchestration scheduler FIFO/priority planning, bounded waves,
+  repeated-run equivalence, and task DAG validation (duplicates, unknown
+  blockers, cycles, CAS conflicts, and transition legality);
+- versioned workflow DAG validation, hash/tamper checks, deterministic
+  skipped-branch execution order, and projection stability;
+- durable recovery through session-log encode/decode round-trips for task
+  projections and waiting timer workflow runs, including resumed execution;
+- versioned workflow approval boundaries (durable wait/approve/deny decisions,
+  persisted decision correlation, hook approve/deny, and completed-run resume
+  rejection);
+- deterministic skill selection scoring, registration-order tie breaking,
+  limits, prompt rendering, missing/duplicate errors, and scoped overrides;
+- system dependency, source import, and public facade guards across
+  `ailh-orchestration`, `ailh-workflow`, and `ailh-skills`.
 
 ## Packages
 
@@ -4266,7 +4287,11 @@ facade (386 core + 88 retained subagent). The audit also
 removed two duplicate `:export` entries without changing the external symbol
 set. `t/architecture/orchestration-export-budget-tests.lisp` enforces the
 mapping exhaustiveness, duplicate-free exports, facade subsets, and budget
-totals.
+totals. R4-06 adds the offline `:ailh-orchestration-conformance` suite in
+`t/conformance/orchestration-conformance-tests.lisp` covering deterministic
+scheduling, task/workflow DAG validation, durable recovery, approval
+boundaries, skill selection, and orchestration/workflow/skills cross-module
+dependency guards.
 
 ### Extracted workflow package (`ailh-workflow`)
 

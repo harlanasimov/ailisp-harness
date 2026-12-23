@@ -239,7 +239,10 @@ R1–R5; no entry is an allowed permanent exception.
   (`ailh-skills`, 56 exports), reducing orchestration to 476 current exports
   and decoupling skills from orchestration; R4-05 split the large
   orchestration files by responsibility and made the final two excluded
-  helpers internal, reducing orchestration to its approved 474-export facade.
+  helpers internal, reducing orchestration to its approved 474-export facade;
+  R4-06 added the offline `:ailh-orchestration-conformance` suite covering
+  deterministic scheduling, task/workflow DAG validation, durable recovery,
+  approval boundaries, skill selection, and cross-module dependency guards.
 - **R5** owns runtime/services/control/protocols extraction, observability
   extraction, and configuration schema/normalization consolidation; R5-06 must
   ensure CLI/Emacs/control use public services/protocols.
@@ -264,4 +267,7 @@ R1–R5; no entry is an allowed permanent exception.
   locator, media-type, digest, storage/resolution, missing/corrupt conditions,
   and cleanup. R2-05 adds reusable persistence contract checks applied to
   memory/file stores plus recovery, session replay/export/fork, and file-reopen
-  coverage; future relational adapters reuse those checkers.
+  coverage; future relational adapters reuse those checkers. R4-06 adds the
+  offline `:ailh-orchestration-conformance` suite covering deterministic
+  scheduling, DAG validation, durable recovery, approvals, skill selection, and
+  orchestration/workflow/skills dependency boundaries.

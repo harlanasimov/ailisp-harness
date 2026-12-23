@@ -5627,3 +5627,49 @@ limit.
 - Baseline metrics become 38 packages, 208 edges, 0 cycles, 5599 exported
   symbols, 368 source files / 103926 production lines; `ailh-orchestration`
   exports 474 symbols.
+
+## ADR-0124: Add orchestration, workflow, and skills conformance suite (R4-06)
+
+**Status:** Accepted (R4-06)
+
+**Context:** R4-02 through R4-05 extracted product integration, workflow, and
+skills from orchestration, slimmed the orchestration facade to 474 symbols,
+and split large orchestration files by responsibility. The remaining R4
+acceptance requirement was an offline, deterministic conformance suite proving
+scheduling, DAG validation, durable recovery, approvals, and skill selection
+behavior across the extracted modules, plus an explicit cross-module
+dependency guard.
+
+**Decision:**
+
+- Add `t/conformance/orchestration-conformance-tests.lisp` with the
+  `:ailh-orchestration-conformance` FiveAM suite and register it in
+  `ailh-tests.asd` and `t/suite.lisp`.
+- Cover:
+  - deterministic orchestration scheduler FIFO/priority planning, bounded waves,
+    graph completion, repeated-run equivalence, and task DAG validation
+    (duplicates, unknown blockers, cycles, CAS conflicts, transition legality);
+  - versioned workflow DAG validation, hash/tamper checks, deterministic
+    skipped-branch execution order, and projection stability;
+  - durable recovery through session-log encode/decode round-trips for task
+    projections and waiting timer workflow runs, including resumed execution;
+  - workflow approval boundaries (durable wait/approve/deny decisions,
+    decision persistence, hook approve/deny, and completed-run resume rejection);
+  - deterministic skill selection scoring, registration-order tie breaking,
+    limits, prompt rendering, error conditions, and scoped overrides;
+  - system dependency, source import, and public facade guards across
+    `ailh-orchestration`, `ailh-workflow`, and `ailh-skills`.
+- Keep the suite offline and deterministic with local session logs only; do not
+  create temporary files, use live providers, or depend on another test file's
+  helper definitions.
+- Update the roadmap, split plan, architecture, developer guide, contract
+  inventory, and this ADR. No production code, public facade, package
+  dependency, or durable format changes.
+
+**Consequences:**
+
+- The default `ailh-tests` run and `./scripts/check.sh` gate include the R4-06
+  conformance suite, protecting scheduling, DAG, recovery, approval, selection,
+  and dependency boundaries against regressions.
+- The tests run deterministically offline and leave no global or filesystem
+  state; production metrics and facade budgets remain unchanged.

@@ -250,7 +250,10 @@ native compatibility tests may use implementation-specific helpers directly.
   the orchestration slimming by splitting large files along responsibility
   boundaries (results, tasks, blackboard, selection/budget, strategies, groups,
   and subagent runtime) and reducing the package to its approved 474-symbol
-  facade; all orchestration source files stay within 600 lines.
+  facade; all orchestration source files stay within 600 lines. R4-06 added
+  the `:ailh-orchestration-conformance` suite covering deterministic
+  scheduling, DAG validation, durable recovery, approvals, skill selection, and
+  cross-module dependency guards.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -441,6 +444,16 @@ uncertain policy handling, timeout/cancellation, sandbox/quota/isolation
 policy, audit correlation, external adapter errors, and portability
 boundaries. `ailh-tools` tests stay under `t/tools/`, and first-party built-in
 tool tests live under `t/builtins/`.
+
+Orchestration/workflow/skills changes must extend
+`t/conformance/orchestration-conformance-tests.lisp`
+(`:ailh-orchestration-conformance`). The suite is offline and deterministic and
+covers scheduler FIFO/priority ordering and wave execution, task and versioned
+workflow DAG validation, durable session-log recovery for task projections and
+waiting workflow runs, workflow approval waits/decisions/hooks, deterministic
+skill selection and scoped overrides, and cross-module system/source/facade
+dependency guards. Do not introduce temporary files or live-provider calls into
+this suite.
 
 Persistence backend changes must extend the reusable contract checkers in
 `t/session/persistence-conformance-tests.lisp` (`:ailh-persistence-conformance`)

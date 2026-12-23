@@ -162,7 +162,8 @@
    (:module "conformance"
     :pathname "conformance"
     :serial t
-    :components ((:file "protocol-conformance-tests"))))
+    :components ((:file "protocol-conformance-tests")
+                 (:file "orchestration-conformance-tests"))))
   :perform (test-op (operation component)
              (declare (ignore operation component))
              (uiop:symbol-call :ailh-tests :run-tests)))

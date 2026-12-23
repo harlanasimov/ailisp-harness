@@ -821,12 +821,27 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
   module-internal qualified access; no public API behavior, session/event
   format, or projection semantics changed.
 
-### R4-06 — Conformance tests
+### R4-06 — Conformance tests (Done)
 
-- Add deterministic, offline orchestration/workflow/skills conformance tests
-  for deterministic scheduling, DAG validation, durable recovery, approvals,
-  skill discovery/selection/conflict behavior, and cross-module dependency
-  guards.
+- Added `t/conformance/orchestration-conformance-tests.lisp` with the
+  `:ailh-orchestration-conformance` FiveAM suite (registered in `ailh-tests.asd`
+  and `t/suite.lisp`). It covers:
+  - deterministic orchestration scheduler FIFO/priority planning, bounded
+    waves, graph completion, and repeated-run equivalence;
+  - task DAG validation (duplicate/unknown/cycle/reference/CAS/transition
+    errors) and versioned workflow DAG validation (duplicate/unknown/cycle/
+    invalid activity/hash/tamper errors) plus skipped-branch execution order;
+  - durable recovery through session-log encode/decode round-trips for task
+    projections and waiting versioned timer runs, including resumed execution;
+  - durable approval waiting/approve/deny/decision persistence/hook decisions
+    and completed-run resume rejection;
+  - deterministic skill selection scoring, registration-order ties, limits,
+    errors, prompt rendering, and scoped skill overrides;
+  - cross-module dependency guards for `ailh-orchestration`, `ailh-workflow`,
+    and `ailh-skills` system dependencies, source imports, and public facade
+    symbols.
+- All conformance tests are deterministic and offline, create no temporary
+  files, and leave no global state.
 
 ## 6. Validation and review checkpoints
 
@@ -847,7 +862,10 @@ checks that:
   budget matches its facade list, and every target package budget matches the
   corresponding facade totals;
 - the split plan remains linked from the roadmap, architecture, and developer
-  documentation and records the R4-02 through R4-06 migration steps.
+  documentation and records the R4-02 through R4-06 migration steps;
+- R4-06 adds `:ailh-orchestration-conformance` covering deterministic
+  scheduling, DAG validation, durable recovery, approvals, skill selection, and
+  cross-module dependency boundaries.
 
 The current mapping and facade are reviewed as the R4-01 acceptance record;
 subsequent R4 tasks must update this document and the architecture test in
