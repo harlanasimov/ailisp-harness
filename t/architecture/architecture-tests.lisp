@@ -252,34 +252,53 @@
 (test m33-persistence-recovery-and-lease-boundaries
   (let ((session-deps (%direct-system-dependencies "ailh-session"))
         (control-deps (%direct-system-dependencies "ailh-control")))
-    (dolist (required '("ailh-agent" "ailh-llm"))
+    (dolist (required '("ailh-agent" "ailh-llm" "ailh-persistence"))
       (is (member required session-deps :test #'string=)))
     (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-integrations"
                          "ailh-orchestration" "ailh-product"))
       (is (not (member forbidden session-deps :test #'string=))))
     (is (member "ailh-session" control-deps :test #'string=))))
-  (dolist (path '("src/session/persistence/package.lisp"
-                  "src/session/persistence/model.lisp"
-                  "src/session/persistence/event-store.lisp"
-                  "src/session/persistence/snapshot.lisp"
-                  "src/session/persistence/delivery.lisp"
-                  "src/session/persistence/idempotency.lisp"
-                  "src/session/persistence/reconciliation.lisp"
-                  "src/session/persistence/service.lisp"
-                  "src/session/persistence/recovery.lisp"))
+  (let ((persistence-deps (%direct-system-dependencies "ailh-persistence")))
+    (dolist (required '("ailh-kernel" "ailh-foundation"))
+      (is (member required persistence-deps :test #'string=)))
+    (dolist (forbidden '("ailh-agent" "ailh-llm" "ailh-tools"
+                         "ailh-session" "ailh-control" "ailh-cli"
+                         "ailh-orchestration" "ailh-integrations"
+                         "ailh-product"))
+      (is (not (member forbidden persistence-deps :test #'string=))
+          "persistence must not depend on ~A" forbidden)))
+  (dolist (path '("src/persistence/package.lisp"
+                  "src/persistence/conditions.lisp"
+                  "src/persistence/protocol.lisp"
+                  "src/persistence/util.lisp"
+                  "src/persistence/model.lisp"
+                  "src/persistence/event-store.lisp"
+                  "src/persistence/snapshot.lisp"
+                  "src/persistence/delivery.lisp"
+                  "src/persistence/idempotency.lisp"
+                  "src/persistence/reconciliation.lisp"
+                  "src/persistence/service.lisp"
+                  "src/persistence/recovery.lisp"))
     (let ((source (%m29-read-file path)))
       (is (not (search "ailh-control:" source))
           "persistence reaches control layer in ~A" path)
       (is (not (search "ailh-runtime:" source))
           "persistence reaches runtime layer in ~A" path)
       (is (not (search "ailh-orchestration:" source))
-          "persistence reaches orchestration layer in ~A" path)))
-  (let ((event-source (%m29-read-file "src/session/persistence/event-store.lisp"))
-        (service-source (%m29-read-file "src/session/persistence/service.lisp"))
-        (recovery-source (%m29-read-file "src/session/persistence/recovery.lisp"))
+          "persistence reaches orchestration layer in ~A" path)
+      (is (not (search "ailh-session:" source))
+          "persistence reaches session layer in ~A" path)
+      (is (not (search "ailh-agent:" source))
+          "persistence reaches agent layer in ~A" path)))
+  (let ((event-source (%m29-read-file "src/persistence/event-store.lisp"))
+        (service-source (%m29-read-file "src/persistence/service.lisp"))
+        (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
+        (bridge-source (%m29-read-file "src/session/persistence-bridge.lisp"))
         (app-source (%m29-read-file "src/control/services/application.lisp")))
     (is (search ":persistence-event" event-source))
-    (is (search "source \"persistence\"" event-source))
+    (is (search "\"persistence\"" event-source))
+    (is (search "make-extension-event" bridge-source))
+    (is (search "persistence-session-event-record" bridge-source))
     (is (search "commit-state-transition" service-source))
     (is (search "scan-incomplete-runs" recovery-source))
     (is (search "scan-incomplete-tasks" recovery-source))
@@ -465,8 +484,8 @@
 
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm"
-                      "ailh-execution" "ailh-tools" "ailh-agent" "ailh-session"
-                      "ailh-agent-lifecycle" "ailh-orchestration"
+                      "ailh-execution" "ailh-tools" "ailh-agent" "ailh-persistence"
+                      "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-integrations" "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))

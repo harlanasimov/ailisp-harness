@@ -35,17 +35,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05 from
-the current production tree:
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01
+from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 34 |
-| Package dependency edges | 177 |
+| Package dependency edges | 176 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5355 |
-| Production Lisp source files | 328 |
-| Production Lisp source lines | 99913 |
+| Total exported symbols | 5362 |
+| Production Lisp source files | 330 |
+| Production Lisp source | 99978 |
 
 ## 3. Per-package export counts
 
@@ -58,7 +58,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-llm` | 420 |
 | `ailh-kernel` | 392 |
 | `ailh-execution-core` | 337 |
-| `ailh-persistence` | 318 |
+| `ailh-persistence` | 325 |
 | `ailh-agent` | 287 |
 | `ailh-tools` | 249 |
 | `ailh-control` | 216 |
@@ -102,8 +102,8 @@ Top 15 production Lisp files by line count at R0-05:
 
 | File | Lines |
 | --- | --- |
-| `src/session/persistence/recovery.lisp` | 999 |
 | `src/execution/execution-core/remote.lisp` | 997 |
+| `src/persistence/recovery.lisp` | 990 |
 | `src/integrations/mcp-client.lisp` | 962 |
 | `src/orchestration/coordination-strategy.lisp` | 931 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
@@ -125,7 +125,7 @@ split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **33 packages, 172 edges, and 0 cycles**. R0-03
+The package dependency graph has **34 packages, 176 edges, and 0 cycles**. R0-03
 forbidden-dependency rules currently have **0 unlisted violations** and **2
 explicit temporary exceptions**:
 

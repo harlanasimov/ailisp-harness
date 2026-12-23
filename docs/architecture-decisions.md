@@ -4599,3 +4599,55 @@ registration points.
   copy; production package graph and exported API metrics are unchanged.
 - The conformance suite and full `./scripts/check.sh` gate catch contract
   regressions and stale registration guidance.
+
+
+## ADR-0108: Extract persistence into a pure system with domain-owned adapter protocols
+
+**Status:** Accepted (R2-01)
+
+**Context:** Persistence protocols and stores lived inside the `ailh-session`
+ASDF system and package `ailh-persistence` directly imported concrete
+`ailh-session` and `ailh-agent` classes/accessors for the session event adapter
+and recovery session scanning. This prevented persistence from loading
+independently and blurred the boundary between reusable storage primitives and
+session/agent integration.
+
+**Decision:**
+
+- Move the persistence source module from `src/session/persistence/` to
+  `src/persistence/` and define the standalone `ailh-persistence` ASDF system
+  (`ailh-persistence.asd`) depending only on `ailh-kernel` and
+  `ailh-foundation`. Its package imports only kernel/platform contracts; it
+  imports no agent, session, tool, LLM, control, runtime, or orchestration
+  packages.
+- Add `src/persistence/protocol.lisp` with the domain-neutral adapter protocol:
+  `persistence-session-backend-p`, `persistence-session-backend-ids`,
+  `persistence-session-backend-exists-p`, `persistence-session-read-events`,
+  `persistence-session-append-extension-event`,
+  `persistence-session-recover-backend`, and
+  `persistence-session-event-record`. `session-event-store` and recovery
+  scanning use only these generics.
+- Keep the public `ailh-persistence` package facade and compatibility symbols
+  (`session-event-store`, recovery manager session-backend slot/accessors, and
+  existing conditions) unchanged for callers and tests. Move only concrete
+  session/agent specializations into `src/session/persistence-bridge.lisp`,
+  loaded by `ailh-session` after the session backend/handle definitions.
+- Wire `ailh-persistence` into `ailh.asd`, `ailh-product`, `ailh-session`,
+  `ailh-agent-lifecycle`, and `ailh-control` direct dependencies, plus compile,
+  coverage, and architecture-test system/package lists. Preserve M33 session
+  log/file formats and recovery behavior through the bridge.
+- Add architecture guards requiring `ailh-persistence` package dependencies to
+  be limited to kernel/foundation layer packages and requiring
+  `ailh-persistence` system dependencies to exclude domain/application
+  systems.
+
+**Consequences:**
+
+- Persistence can be loaded and tested independently of agent/session; the
+  session bridge is a thin domain-owned adapter over the persistence protocol.
+- The production package graph becomes 34 packages, 176 edges, and zero cycles;
+  `ailh-persistence -> ailh-agent` and `ailh-persistence -> ailh-session` edges
+  are removed, while `ailh-session -> ailh-persistence` is added.
+- Session event-store, recovery, checkpoint, and replay behavior remain
+  compatible; R2-02 can build codec/snapshot registration on the pure module
+  without reverse domain dependencies.

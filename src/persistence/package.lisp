@@ -11,35 +11,7 @@
                 #:platform-now
                 #:current-platform
                 #:platform-sync-file)
-  (:import-from #:ailh-session
-                #:session-backend
-                #:session-backend-ids
-                #:session-backend-exists-p
-                #:open-session-handle
-                #:session-handle-close
-                #:session-handle-closed-p
-                #:session-handle-log
-                #:session-handle-flush
-                #:session-handle-append-event
-                #:session-handle-recovered-p
-                #:session-log-events
-                #:session-log-length
-                #:session-handle-read-events)
-  (:import-from #:ailh-agent
-                #:session-event-type
-                #:extension-event-p
-                #:make-extension-event
-                #:extension-event-kind
-                #:extension-event-data
-                #:extension-event-source
-                #:approval-event-tool-call-id
-                #:approval-event-tool-id
-                #:approval-event-phase
-                #:tool-intent-event-tool-call-id
-                #:tool-result-event-tool-call-id
-                #:session-event-turn
-                #:session-event-step)
-  (:documentation "Persistence protocol: state/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, runtime leases, and startup recovery.")
+  (:documentation "Persistence protocol: state/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, runtime leases, startup recovery, and adapter protocols. Depends only on kernel/platform layers; domain-specific session/log integration is supplied by adapters in the owning domain.")
   (:export
    ;; Conditions
    #:persistence-error
@@ -122,6 +94,14 @@
    #:release-runtime-lease
    #:current-runtime-lease
    #:runtime-lease-valid-p
+   ;; Session/domain adapter protocol
+   #:persistence-session-backend-p
+   #:persistence-session-backend-ids
+   #:persistence-session-backend-exists-p
+   #:persistence-session-read-events
+   #:persistence-session-append-extension-event
+   #:persistence-session-recover-backend
+   #:persistence-session-event-record
    ;; Event store
    #:persistent-event
    #:make-persistent-event

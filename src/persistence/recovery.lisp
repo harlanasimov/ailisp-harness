@@ -220,7 +220,7 @@
                                 (recovery-policy (make-recovery-policy))
                                 (lease-seconds 30))
   "Create a RECOVERY-MANAGER for startup recovery and lease ownership."
-  (unless (or (null session-backend) (typep session-backend 'session-backend))
+  (unless (or (null session-backend) (persistence-session-backend-p session-backend))
     (%invalid-config "Recovery session-backend must be NIL or a SESSION-BACKEND."))
   (unless (or (null event-store) (typep event-store 'event-store))
     (%invalid-config "Recovery event-store must be NIL or an EVENT-STORE."))
@@ -383,33 +383,32 @@
          (workflow-order '())
          (candidates '()))
     (dolist (event events)
-      (let ((type (session-event-type event)))
+      (let* ((record (persistence-session-event-record event))
+             (type (getf record :type)))
         (case type
           (:turn-start
-           (setf (gethash (session-event-turn event) open-turns) event))
+           (setf (gethash (getf record :turn) open-turns) record))
           (:turn-end
-           (remhash (session-event-turn event) open-turns))
+           (remhash (getf record :turn) open-turns))
           (:step-start
-           (setf (gethash (cons (session-event-turn event) (session-event-step event))
+           (setf (gethash (cons (getf record :turn) (getf record :step))
                           open-steps)
-                 event))
+                 record))
           (:step-end
-           (remhash (cons (session-event-turn event) (session-event-step event))
+           (remhash (cons (getf record :turn) (getf record :step))
                     open-steps))
           (:tool-intent
-           (setf (gethash (tool-intent-event-tool-call-id event) open-tools) event))
+           (setf (gethash (getf record :tool-call-id) open-tools) record))
           (:tool-result
-           (remhash (tool-result-event-tool-call-id event) open-tools))
+           (remhash (getf record :tool-call-id) open-tools))
           (:approval
-           (if (eq (approval-event-phase event) :requested)
-               (setf (gethash (approval-event-tool-call-id event) pending-approvals)
-                     event)
-               (remhash (approval-event-tool-call-id event) pending-approvals)))
+           (if (eq (getf record :phase) :requested)
+               (setf (gethash (getf record :tool-call-id) pending-approvals)
+                     record)
+               (remhash (getf record :tool-call-id) pending-approvals)))
           (:extension
-           (let ((kind (and (extension-event-p event)
-                            (extension-event-kind event)))
-                 (data (and (extension-event-p event)
-                            (extension-event-data event))))
+           (let ((kind (getf record :extension-kind))
+                 (data (getf record :extension-data)))
              (case kind
                (:task
                 (let* ((task-plist (and (%proper-plist-p data)
@@ -435,9 +434,9 @@
              (loop for key being the hash-keys of pending-approvals
                    for approval = (gethash key pending-approvals)
                    collect (list :tool-call-id key
-                                 :tool-id (approval-event-tool-id approval)
-                                 :turn (session-event-turn approval)
-                                 :step (session-event-step approval)))))
+                                 :tool-id (getf approval :tool-id)
+                                 :turn (getf approval :turn)
+                                 :step (getf approval :step)))))
       (dolist (approval pending-list)
         (let* ((tool-call-id (getf approval :tool-call-id))
                (id (format nil "~A:approval:~A" session-id tool-call-id))
@@ -612,7 +611,7 @@
 (defun %scan-kind (manager kind)
   (let ((candidates '()))
     (when (recovery-manager-session-backend manager)
-      (dolist (session-id (session-backend-ids (recovery-manager-session-backend manager)))
+      (dolist (session-id (persistence-session-backend-ids (recovery-manager-session-backend manager)))
         (dolist (candidate (%scan-session-candidates manager session-id))
           (when (eq kind (recovery-candidate-kind candidate))
             (setf candidates (%append-candidate candidates candidate))))))
@@ -750,16 +749,8 @@
         (session-id (or (recovery-candidate-session-id candidate)
                         (recovery-candidate-id candidate))))
     (when (and backend session-id
-               (session-backend-exists-p backend session-id))
-      (let ((handle (open-session-handle backend session-id
-                                         :mode :write
-                                         :recover t)))
-        (unwind-protect
-             (prog1 (session-handle-recovered-p handle)
-               (session-handle-close handle))
-          (when (not (session-handle-closed-p handle))
-            (ailh-kernel:with-cleanup-errors-ignored
-       (session-handle-close handle))))))))
+               (persistence-session-backend-exists-p backend session-id))
+      (persistence-session-recover-backend backend session-id))))
 
 (defun %track-unknown-side-effects (manager candidate)
   (let ((service (recovery-manager-reconciliation-service manager))

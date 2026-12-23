@@ -5,6 +5,14 @@
                 #:context
                 #:context-get
                 #:context-set)
+  (:import-from #:ailh-persistence
+                #:persistence-session-backend-p
+                #:persistence-session-backend-ids
+                #:persistence-session-backend-exists-p
+                #:persistence-session-read-events
+                #:persistence-session-append-extension-event
+                #:persistence-session-recover-backend
+                #:persistence-session-event-record)
   (:import-from #:ailh-tools
                 #:tool-call
                 #:make-tool-call

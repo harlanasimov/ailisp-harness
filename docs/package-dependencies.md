@@ -22,12 +22,13 @@ project root can be supplied for fixture and seeded-cycle tests.
 The R0-02 initial baseline captured 30 packages, 158 edges, and no cycles.
 After R1-02 added the owner-domain `ailh-agent-codec` package, R1-03 added
 the `ailh-agent-protocol` package, R1-04 added the shared
-`ailh-definition-registry` package, and R1-05 added the agent-side
-`ailh-context-bridge` package, the current production graph has 34 packages,
-177 edges, and no cycles.
+`ailh-definition-registry` package, R1-05 added the agent-side
+`ailh-context-bridge` package, and R2-01 extracted persistence into the pure
+`ailh-persistence` system with a session-side adapter bridge, the current
+production graph has 34 packages, 176 edges, and no cycles.
 
 ```text
-Package dependency graph: 34 packages, 177 edges
+Package dependency graph: 34 packages, 176 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -52,13 +53,13 @@ Package dependency graph: 34 packages, 177 edges
   ailh-management -> ailh-config, ailh-kernel, ailh-runtime
   ailh-observability -> ailh-event-registry, ailh-json, ailh-kernel, ailh-session, ailh-telemetry, ailh-transport
   ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-kernel, ailh-llm, ailh-platform, ailh-security, ailh-session, ailh-tools
-  ailh-persistence -> ailh-agent, ailh-kernel, ailh-platform, ailh-session
+  ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
   ailh-protocols -> ailh-control, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-attachments, ailh-builtins, ailh-config, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
   ailh-services -> ailh-attachments, ailh-config, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-runtime, ailh-session
-  ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-tools
+  ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
   ailh-tools -> ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
   ailh-transport -> ailh-json, ailh-kernel, ailh-platform
@@ -66,8 +67,7 @@ Cycles: none
 ```
 
 The baseline includes the known legacy edges that later roadmap tasks remove
-(for example `ailh-persistence` to `ailh-agent`/`ailh-session` and
-`ailh-tools` to `ailh-execution-adapters`); those are architecture findings,
+(for example `ailh-tools` to `ailh-execution-adapters`); those are architecture findings,
 not approved target edges. The architecture tests enforce the **no-cycle**
 guard on every run and use a seeded cycle fixture to prove that the guard fails
 when a cycle is introduced.

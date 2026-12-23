@@ -18,6 +18,7 @@
                       "ailh-execution"
                       "ailh-llm"
                       "ailh-agent"
+                      "ailh-persistence"
                       "ailh-session"
                       "ailh-orchestration"
                       "ailh-integrations"

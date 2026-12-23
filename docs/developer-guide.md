@@ -49,6 +49,7 @@ ailh-kernel
   -> ailh-llm / ailh-execution
   -> ailh-tools
   -> ailh-agent
+  -> ailh-persistence
   -> ailh-session / ailh-agent-lifecycle
   -> ailh-orchestration / ailh-integrations
   -> ailh-control
@@ -257,7 +258,8 @@ demonstrate the complete path end-to-end offline.
 | Tool definitions, guarded pipeline, execution adapters | `src/tools/` (`ailh-tools`) |
 | Agent runtime protocol, run state/transitions, context hooks, event query, tool dispatch, lifecycle observations | `src/agent/protocol/` (`ailh-agent-protocol`) |
 | Agent loop, events, event codecs, pure context primitives, context bridge, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) |
-| Sessions, attachments, persistence/recovery | `src/session/` (`ailh-session`) |
+| Persistence protocols, stores, recovery, leases, adapters | `src/persistence/` (`ailh-persistence`) |
+| Sessions, attachments, session persistence bridge | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
 | Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |

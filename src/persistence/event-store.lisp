@@ -325,37 +325,33 @@ inside normal session logs, preserving session file/format compatibility."))
 
 (defun make-session-event-store (&key backend)
   "Create an event-store adapter over session BACKEND."
-  (unless (typep backend 'session-backend)
+  (unless (persistence-session-backend-p backend)
     (%invalid-config "Session event store requires a SESSION-BACKEND."))
   (make-instance 'session-event-store :backend backend))
 
 (defun %read-session-events (backend session-id)
   (handler-case
-      (let ((handle (open-session-handle backend session-id :mode :read :recover nil)))
-        (unwind-protect
-             (session-log-events (session-handle-log handle))
-          (session-handle-close handle)))
+      (persistence-session-read-events backend session-id)
     (error () nil)))
 
 (defun %session-persistence-events (backend session-id)
   (let ((events (%read-session-events backend session-id)))
     (loop for session-event in events
-          for kind = (and (extension-event-p session-event)
-                          (extension-event-kind session-event))
-          when (and (eq kind :persistence-event)
-                    (equal (extension-event-source session-event) "persistence"))
+          for record = (persistence-session-event-record session-event)
+          when (and (eq (getf record :extension-kind) :persistence-event)
+                    (equal (getf record :extension-source) "persistence"))
             collect (%persistent-event-from-data
-                     (extension-event-data session-event)))))
+                     (getf record :extension-data)))))
 
 (defun %session-adapter-events (store &optional aggregate-type aggregate-id)
   (let* ((backend (session-event-store-backend store))
          (session-id (when aggregate-id
                        (%session-adapter-key aggregate-type aggregate-id)))
          (ids (if session-id
-                  (if (session-backend-exists-p backend session-id)
+                  (if (persistence-session-backend-exists-p backend session-id)
                       (list session-id)
                       nil)
-                  (session-backend-ids backend)))
+                  (persistence-session-backend-ids backend)))
          (result '()))
     (dolist (id ids)
       (dolist (event (%session-persistence-events backend id))
@@ -415,20 +411,10 @@ inside normal session logs, preserving session file/format compatibility."))
            (setf (persistent-event-sequence event) next)
            (unless (persistent-event-created-at event)
              (setf (persistent-event-created-at event) (persistence-now)))
-           (let* ((data (persistent-event-data event))
-                  (extension (make-extension-event
-                              :kind :persistence-event
-                              :data data
-                              :source "persistence"))
-                  (handle (open-session-handle backend session-id
-                                               :mode :write
-                                               :recover nil)))
-             (unwind-protect
-                  (progn
-                    (session-handle-append-event handle extension)
-                    (session-handle-flush handle)
-                    event)
-               (session-handle-close handle)))))))))
+           (let ((data (persistent-event-data event)))
+             (persistence-session-append-extension-event
+              backend session-id :persistence-event data "persistence")
+             event)))))))
 
 (defmethod get-event ((store session-event-store) event-id)
   (with-lock ((%session-event-store-lock store))
