@@ -169,12 +169,24 @@ native compatibility tests may use implementation-specific helpers directly.
   tool, or control packages; `ailh-agent` implements it in
   `runtime-protocol.lisp`.
 - Keep security contracts independent of execution backends: principal/request,
-  policy decision/audit level, policy manager, and capability lifecycle live in
-  `ailh-security` (`src/security/`). It imports only kernel/foundation
-  protocols; execution, tools, agent, workflow/orchestration, and control
-  consume the public security protocol and must never be imported back into
-  `ailh-security`. Add capability/decision/audit tests under `t/security/`
-  against the standalone system.
+  policy decision/audit level, policy manager, capability lifecycle, and the
+  unified decision/approval pipeline live in `ailh-security` (`src/security/`).
+  It imports only kernel/foundation protocols; execution, tools, agent,
+  workflow/orchestration, and control consume the public security protocol and
+  must never be imported back into `ailh-security`. Add capability/decision/
+  audit tests under `t/security/` against the standalone system.
+- Route authorization, governance, approval, and execution constraints through
+  `ailh-security:authorize-security-request` with a
+  `security-decision-pipeline`: callers provide the security manager, optional
+  `security-approval-hook` (or wrap a domain hook in a `security-approval-hook`
+  adapter), approval policy (`:ask`, `:never`, or `:defer` for durable waits),
+  governance hooks, timeout, and audit sink. Use the returned
+  `security-decision-result` (final decision, obligations, approval state,
+  correlation id, audit record) instead of calling `evaluate-policy` or running
+  a second approval path; map its governance/hook denials to domain conditions
+  and apply returned constraints before execution. Domain adapters own only
+  request/transport/durable shapes (tool approval requests, control approval
+  host records, workflow approval events).
 - Keep `ailh-context` pure: prompt, instruction, token-budget, compaction, and
   artifact-event bridging may use shared contracts and the
   `ailh-agent-protocol` log/event generics, but must not import concrete

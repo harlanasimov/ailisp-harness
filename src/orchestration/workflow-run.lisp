@@ -25,6 +25,47 @@
             :reason (format nil "Approval hook must be NIL, a function, or fbound symbol, got ~S."
                             hook)))))
 
+(defclass workflow-security-approval-hook (security-approval-hook)
+  ((approval-function :initarg :approval-function
+                      :reader %workflow-security-approval-function)
+   (info-function :initarg :info-function
+                  :reader %workflow-security-info-function))
+  (:documentation "Bridge from the centralized security approval protocol to a workflow approval hook."))
+
+(defmethod request-security-approval ((hook workflow-security-approval-hook) request)
+  (multiple-value-bind (approved reason)
+      (%workflow-approval-call
+       (%workflow-security-approval-function hook)
+       (funcall (%workflow-security-info-function hook) request))
+    (values approved reason)))
+
+(defun %workflow-authorize-approval (security-manager principal approval-function
+                                     approval-policy info-function
+                                     &key action resource requires-approval-p
+                                       metadata resolved-approval)
+  (let* ((request
+           (make-security-request
+            :principal principal
+            :action (or action :workflow-approval)
+            :resource resource
+            :requires-approval-p
+            (and (or requires-approval-p approval-function) t)
+            :metadata metadata))
+         (pipeline
+           (make-security-decision-pipeline
+            :security-manager security-manager
+            :approval-hook
+            (and approval-function
+                 (make-instance 'workflow-security-approval-hook
+                                :approval-function approval-function
+                                :info-function info-function))
+            :approval-policy approval-policy)))
+    (authorize-security-request
+     pipeline request
+     :resolved-approval resolved-approval
+     :force-approval-p
+     (and (or requires-approval-p approval-function) t))))
+
 (defun %workflow-make-run-result (workflow run-id stop-reason results final-output
                                           condition structured-outputs)
   (make-instance 'workflow-run-result
@@ -62,6 +103,7 @@
 
 (defun %run-workflow-loop (workflow &key input agent-factory skill-registry event-log
                                       run-id cancellation-token approval-hook
+                                      security-manager principal
                                       resume-state)
   (let* ((factory (%normalize-workflow-factory agent-factory))
          (approval (%workflow-normalize-approval-hook approval-hook))
@@ -128,17 +170,41 @@
                      (rendered-prompt
                        (%workflow-step-skill-prompt step raw-prompt skill-registry)))
                 (setf rendered rendered-prompt)
-                (when approval
-                  (multiple-value-bind (approved reason)
-                      (%workflow-approval-call
-                       approval
-                       (list :workflow-id (workflow-id workflow)
-                             :run-id run-id
-                             :step-id (workflow-step-id step)
-                             :step-index index
-                             :prompt rendered-prompt
-                             :input effective-input))
-                    (unless approved
+                (let ((approval-denied-reason nil))
+                  (when (or approval security-manager)
+                    (let* ((request-metadata
+                             (list :component :orchestration
+                                   :workflow-id (workflow-id workflow)
+                                   :run-id run-id
+                                   :step-id (workflow-step-id step)
+                                   :step-index index
+                                   :correlation-id (format nil "workflow-~A-step-~A"
+                                                           (workflow-id workflow)
+                                                           index)))
+                           (result
+                             (%workflow-authorize-approval
+                              security-manager principal approval
+                              (if approval :ask :defer)
+                              (lambda (security-approval-request)
+                                (declare (ignore security-approval-request))
+                                (list :workflow-id (workflow-id workflow)
+                                      :run-id run-id
+                                      :step-id (workflow-step-id step)
+                                      :step-index index
+                                      :prompt rendered-prompt
+                                      :input effective-input))
+                              :action :workflow-approval
+                              :resource (workflow-step-id step)
+                              :requires-approval-p (not (null approval))
+                              :metadata request-metadata)))
+                      (unless (security-decision-result-allowed-p result)
+                        (setf approval-denied-reason
+                              (or (security-decision-result-approval-reason result)
+                                  (policy-decision-reason
+                                   (security-decision-result-decision result))
+                                  "Approval denied.")))))
+                  (when approval-denied-reason
+                    (let ((reason approval-denied-reason))
                       (let* ((condition
                                (make-condition 'workflow-approval-denied
                                                :step-id (workflow-step-id step)
@@ -386,7 +452,8 @@
       (format nil "~A-run-1" (workflow-id workflow))))
 
 (defun run-workflow (workflow &key (input "") agent-factory skill-registry
-                             event-log run-id cancellation-token approval-hook)
+                             event-log run-id cancellation-token approval-hook
+                             security-manager principal)
   "Execute WORKFLOW sequentially and return a WORKFLOW-RUN-RESULT.
 
 AGENT-FACTORY is called as (funcall agent-factory step prompt) and must return
@@ -436,10 +503,13 @@ structured outputs persisted in results/events."
                         :run-id effective-run-id
                         :cancellation-token cancellation-token
                         :approval-hook approval-hook
+                        :security-manager security-manager
+                        :principal principal
                         :resume-state nil)))
 
 (defun resume-workflow (workflow &key run-id event-log agent-factory skill-registry
-                                     cancellation-token approval-hook)
+                                     cancellation-token approval-hook
+                                     security-manager principal)
   "Resume an incomplete durable workflow run from its projected next step.
 
 EVENT-LOG and RUN-ID are required. Prior completed steps are included in the
@@ -475,4 +545,6 @@ Cancelled, approval-denied, error, or interrupted running runs can be resumed."
                         :run-id run-id
                         :cancellation-token cancellation-token
                         :approval-hook approval-hook
+                        :security-manager security-manager
+                        :principal principal
                         :resume-state state)))

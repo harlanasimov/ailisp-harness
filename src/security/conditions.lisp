@@ -31,6 +31,22 @@
                      (invalid-policy-decision-reason condition))))
   (:documentation "Signaled when a policy decision value is malformed."))
 
+(define-condition invalid-security-approval-hook (security-error)
+  ((reason :initarg :reason
+           :reader invalid-security-approval-hook-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid security approval hook: ~A"
+                     (invalid-security-approval-hook-reason condition))))
+  (:documentation "Signaled when a security approval hook is malformed."))
+
+(define-condition invalid-security-pipeline (security-error)
+  ((reason :initarg :reason
+           :reader invalid-security-pipeline-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid security decision pipeline: ~A"
+                     (invalid-security-pipeline-reason condition))))
+  (:documentation "Signaled when a security decision pipeline configuration or request is malformed."))
+
 (define-condition capability-error (security-error)
   ((capability-id :initarg :capability-id
                   :initform nil

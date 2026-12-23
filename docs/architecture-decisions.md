@@ -5003,3 +5003,91 @@ capability, policy, decision, and audit behavior covered independently.
   exports remain 5543 symbols across 338 source files / 101807 lines (the
   security sources moved without line changes). Tests add the independent
   `:ailh-security` suite.
+
+## ADR-0114: Unify authorization, governance, approval, constraints, and audit through one security entry
+
+**Status:** Accepted (R3-02)
+
+**Context:** R3-01 extracted `ailh-security`, but authorization, governance,
+approval, constraints, and audit were still split across multiple paths:
+`evaluate-policy` was called directly by tool pipeline, tool boundaries, and
+execution service; tool pipeline owned one-shot guard/sandbox/approval ordering;
+execution service combined decisions and enforced capability tokens separately;
+workflow step/versioned approvals had standalone hook/durable logic; and control
+approvals had no shared correlation id. Fail-closed timeout/error behavior and
+audit correlation were therefore path-specific, and duplicate policy checks
+could not be removed safely.
+
+**Decision:**
+
+- Add a domain-neutral security approval/governance protocol in
+  `src/security/approval.lisp`: `security-approval-request` (original
+  `security-request`, triggering `policy-decision`, context, metadata,
+  correlation id), `security-approval-hook`/`request-security-approval` returning
+  `(values approved-p reason)`, `function-security-approval-hook`, and
+  `security-governance-hook`/`apply-security-governance-hook` (per-hook id,
+  NIL/`T`/decision/decision-plist result); add
+  `invalid-security-approval-hook` and `invalid-security-pipeline` conditions.
+- Add `src/security/pipeline.lisp` with `security-decision-pipeline`,
+  `make-security-decision-pipeline` (security manager, approval hook,
+  approval policy `:ask`/`:never`/`:defer`, approval timeout, ordered governance
+  hooks, audit sink), `authorize-security-request`, `security-decision-result`
+  (initial/final decision, governance results, approval required/resolved/
+  approved/requested/timed-out/reason, correlation id, constraints, audit
+  record), and `security-audit-record` (single correlated audit plist with
+  outcome/reason/approval status). The entry validates optional capabilities
+  (preserving capability conditions), evaluates/combines policy decisions,
+  invokes governance hooks until denial, resolves approval through the hook,
+  `:resolved-approval` (durable decisions), `:never`, or `:defer`, merges
+  obligations/constraints, derives a deterministic correlation id from request
+  identity/metadata (caller override supported), and emits the audit record even
+  on governance errors. Approval hook denial, timeout, signaled error, missing
+  hook, and `:never` policy fail closed; governance hook errors fail closed
+  after audit recording; `after-authorization` supports existing domain audit
+  events without a second policy path.
+- Route consumers through the entry and remove duplicate direct policy checks:
+  - `tools:execute-tool-pipeline` and `authorize-tool-operation` call
+    `authorize-security-request`; tool guards and sandbox resolution become
+    governance hooks, guards/sandbox/approval order and observer events remain
+    unchanged, approval hooks are adapted via `tool-security-approval-hook`, tool
+    timeout obligations apply to handler timeouts, and permission/guard/approval/
+    side-effect events carry the pipeline correlation id.
+  - `execution-core:evaluate-execution-security`/`execute-with-service` call the
+    same entry with service-level approval hook/policy/timeout, governance hooks,
+    and audit sink; existing decisions are combined centrally, capability
+    validation moves into the entry, decision obligations
+    (`:timeout`/`:max-output-bytes`/resource-limit keys) merge into request
+    timeout/resource limits before isolation planning, and result metadata
+    carries `:security-correlation-id`/`:security-audit`.
+  - Workflow legacy step and versioned approval activities route through
+    `authorize-security-request` action `:workflow-approval` with
+    `:force-approval-p`, workflow hook adapters, `:defer` waiting, and durable
+    decisions supplied as `:resolved-approval`; workflow APIs accept optional
+    `:security-manager`/`:principal`, and approval-decided events/decisions carry
+    correlation ids.
+  - Control approval remains the human transport/durable adapter; its hook is
+    invoked through the central tool approval bridge, and `control-approval`
+    records/snapshots carry the propagated `correlation-id`.
+- Add focused tests in `t/security/security-tests.lisp` and
+  `t/security/decision-pipeline-tests.lisp`: audit/constraint merge and
+  correlation across approval/audit/governance; policy/governance denial,
+  `:never`/missing hook, hook denial, approval timeout and error, governance
+  error fail-closed behavior; `:defer`/resolved approval and capability
+  validation; tool pipeline, execution service, versioned/legacy workflow
+  approval, and control approval integration including correlation propagation.
+  Update architecture guards to require `authorize-security-request` and reject
+  direct `evaluate-policy` in tool pipeline/boundaries and execution service;
+  fix architecture-test form nesting so the M31–M33 tests actually execute.
+
+**Consequences:**
+
+- There is one centralized authorization/governance/approval/constraint/audit
+  path for tools, execution, workflow approvals, and control approval bridges;
+  all failures/timeouts fail closed and produce correlated audit facts.
+- Existing tool observer event order/types, workflow waiting/durable-resume
+  semantics, execution service/profile/ledger behavior, control approval
+  roundtrips, and public security/execution/tool hooks remain compatible;
+  optional service/run keywords and metadata keys are additive.
+- Production package graph remains 35 packages, 179 edges, and zero cycles;
+  exports grow to 5602 symbols across 340 source files / 103130 lines. The
+  `:ailh-security` suite covers the new pipeline and cross-domain integrations.

@@ -186,13 +186,16 @@
                 #:resource-limit-exceeded-limit #:resource-limit-exceeded-used #:invalid-execution-usage #:execution-profile-denied #:make-execution-profile #:execution-profile-id
                 #:execution-profile-isolation-level #:execution-profile-allowed-operations #:execution-profile-allows-operation-p #:execution-profile-data #:make-default-execution-profile #:make-trusted-internal-execution-profile
                 #:make-restricted-shell-execution-profile #:make-browser-sandbox-execution-profile #:make-execution-request #:execution-request-id #:execution-request-operation #:execution-request-backend-id
-                #:execution-request-parameters #:execution-request-security-decision #:execution-request-data #:make-execution-result #:coerce-execution-result #:execution-result-backend-id
+                #:execution-request-parameters #:execution-request-security-decision #:execution-request-data #:execution-request-timeout #:execution-request-resource-limits #:make-execution-result #:coerce-execution-result #:execution-result-backend-id
                 #:execution-result-status #:execution-result-exit-code #:execution-result-stdout #:execution-result-value #:execution-result-started-at #:execution-result-completed-at
                 #:execution-result-duration #:execution-result-resource-usage #:execution-result-metadata #:execution-result-success-p #:execution-result-data #:execution-backend
                 #:execution-backend-name #:execution-backend-status #:execution-backend-initialized-p #:backend-available-p #:backend-supports-operation-p #:start-backend
                 #:stop-backend #:dispose-backend #:backend-health #:backend-capability-descriptor #:execute #:cancel-execution
                 #:execution-status #:terminate-execution #:collect-execution-output #:cleanup-execution #:function-execution-backend #:make-function-execution-backend
                 #:execution-service #:make-execution-service #:execution-service-default-profile #:execution-service-security-manager #:execution-service-usage-ledger #:execution-service-closed-p
+                #:execution-service-approval-hook #:execution-service-approval-policy
+                #:execution-service-approval-timeout #:execution-service-governance-hooks
+                #:execution-service-audit-sink
                 #:execution-service-register-backend #:execution-service-unregister-backend #:execution-service-find-backend #:execution-service-backends #:select-execution-backend #:execution-service-health
                 #:execute-with-service #:evaluate-execution-security #:execution-usage-ledger #:make-execution-usage-ledger #:execution-usage-ledger-limits #:execution-usage-ledger-default-limits
                 #:execution-usage-ledger-max-records #:execution-usage-ledger-backend-usage #:execution-usage-ledger-principal-usage #:execution-usage-ledger-agent-usage #:execution-usage-ledger-remaining #:execution-usage-ledger-exhausted-p
@@ -545,7 +548,36 @@
                 #:capability-revocation-id #:capability-revoked-p #:capability-revocation-reason #:capability-revocation-policy #:capability-metadata #:capability-constraint
                 #:capability-active-p #:register-capability #:issue-capability #:find-capability #:list-capabilities #:revoke-capability
                 #:delegate-capability #:validate-capability #:effective-capabilities #:register-capability-revocation-listener #:unregister-capability-revocation-listener #:+security-manager-context-key+
-                #:install-security-manager #:context-security-manager)
+                #:install-security-manager #:context-security-manager
+                #:security-approval-request #:make-security-approval-request
+                #:security-approval-request-request #:security-approval-request-decision
+                #:security-approval-request-context #:security-approval-request-metadata
+                #:security-approval-request-correlation-id
+                #:security-approval-hook #:request-security-approval
+                #:function-security-approval-hook #:make-function-security-approval-hook
+                #:normalize-security-approval-hook
+                #:security-governance-hook #:security-governance-hook-id
+                #:apply-security-governance-hook
+                #:make-function-security-governance-hook
+                #:make-security-decision-pipeline #:authorize-security-request
+                #:security-decision-result #:security-decision-result-request
+                #:security-decision-result-initial-decision #:security-decision-result-decision
+                #:security-decision-result-governance-results
+                #:security-decision-result-approval-required-p
+                #:security-decision-result-approval-resolved-p
+                #:security-decision-result-approval-approved-p
+                #:security-decision-result-approval-reason
+                #:security-decision-result-approval-requested-p
+                #:security-decision-result-approval-timed-out-p
+                #:security-decision-result-correlation-id
+                #:security-decision-result-audit-record
+                #:security-decision-result-constraints
+                #:security-decision-result-constraint
+                #:security-decision-result-allowed-p
+                #:security-decision-result-denied-p
+                #:security-decision-result-data
+                #:security-audit-record #:security-audit-record-correlation-id
+                #:security-audit-record-outcome #:security-audit-record-data)
   (:import-from #:ailh-session
                 #:session #:make-session #:session-id #:session-metadata #:session-messages #:session-steps
                 #:session-message-count #:session-step-count #:session-from-agent #:session-summary #:describe-session #:restore-session-conversation
@@ -586,7 +618,7 @@
                 #:tool-registry-find #:tool-registry-remove #:tool-registry-definitions #:tool-registry-ids #:tool-registry-scope #:tool-registry-attach-scope
                 #:make-tool-permission #:tool-permission-tool-id #:tool-permission-filesystem-read-roots #:tool-permission-filesystem-write-roots #:tool-permission-process-executables #:tool-permission-process-working-directories
                 #:tool-permission-risk-level #:tool-permission-requires-approval-p #:approval-request #:make-approval-request #:approval-request-tool-call #:approval-request-definition
-                #:approval-request-permission #:approval-request-arguments #:approval-request-execution-context #:approval-hook #:request-tool-approval #:function-approval-hook
+                #:approval-request-permission                 #:approval-request-arguments #:approval-request-correlation-id #:approval-request-execution-context #:approval-hook #:request-tool-approval #:function-approval-hook
                 #:make-function-approval-hook #:function-approval-hook-function #:allow-all-approver #:deny-all-approver #:question-request-prompt #:question-hook
                 #:make-tool-execution-context #:tool-execution-context-context #:tool-execution-context-definition #:tool-execution-context-permission #:tool-execution-context-sandbox-policy #:tool-execution-context-sandbox-enforcement
                 #:tool-execution-context-timeout #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor #:tool-executor-register #:tool-executor-unregister

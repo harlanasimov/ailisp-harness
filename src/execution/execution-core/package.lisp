@@ -21,18 +21,30 @@
                 #:register-capability-revocation-listener
                 #:unregister-capability-revocation-listener
                 #:make-security-request
-                #:evaluate-policy
-                #:validate-capability
                 #:security-principal-id
                 #:policy-decision-allowed-p
+                #:policy-decision-denied-p
                 #:policy-decision-decision
                 #:policy-decision-reason
                 #:policy-decision-approval-required-p
                 #:policy-decision-obligations
                 #:policy-decision-data
                 #:policy-decision-constraint
+                #:policy-decision-audit-level
                 #:default-security-manager
-                #:combine-policy-decisions
+                #:normalize-security-approval-hook
+                #:normalize-security-governance-hooks
+                #:make-security-decision-pipeline
+                #:authorize-security-request
+                #:security-decision-result
+                #:security-decision-result-decision
+                #:security-decision-result-allowed-p
+                #:security-decision-result-correlation-id
+                #:security-decision-result-audit-record
+                #:security-decision-result-constraints
+                #:security-decision-result-constraint
+                #:security-decision-result-data
+                #:security-audit-record-data
                 #:security-manager-name)
   (:documentation "Unified execution backend protocol, profiles, requests, results, execution service, and fail-closed authorization enforcement.")
   (:export
@@ -166,6 +178,11 @@
    #:execution-service-default-profile
    #:execution-service-security-manager
    #:execution-service-usage-ledger
+   #:execution-service-approval-hook
+   #:execution-service-approval-policy
+   #:execution-service-approval-timeout
+   #:execution-service-governance-hooks
+   #:execution-service-audit-sink
    #:execution-service-closed-p
    #:execution-service-register-backend
    #:execution-service-unregister-backend

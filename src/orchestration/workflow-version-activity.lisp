@@ -91,6 +91,7 @@
 (defun %wv-run-attempt (workflow-version activity index run-id input previous
                                           outputs prompt skill-registry
                                           agent-factory approval-hook
+                                          security-manager principal
                                           approval-decisions signal-values now
                                           budget cancellation-token attempt)
   (declare (ignore skill-registry))
@@ -120,44 +121,82 @@
                        :waiting-for signal-id :resume-at nil))))
           ((eq kind :approval)
            (let* ((key (%wv-activity-approval-key activity))
-                  (decision (assoc key approval-decisions :test #'equal)))
+                  (decision (assoc key approval-decisions :test #'equal))
+                  (correlation-id
+                    (or (and decision (getf (cdr decision) :correlation-id))
+                        (format nil "workflow-~A-~A-approval-~A"
+                                (workflow-version-id workflow-version)
+                                run-id key)))
+                  (resolved-approval
+                    (when decision
+                      (list :approved-p (and (getf (cdr decision) :approved-p) t)
+                            :reason (getf (cdr decision) :reason))))
+                  (hook-info-function
+                    (lambda (security-approval-request)
+                      (declare (ignore security-approval-request))
+                      (list :workflow-id (workflow-version-id workflow-version)
+                            :version (workflow-version-version workflow-version)
+                            :run-id run-id
+                            :activity-id (workflow-activity-id activity)
+                            :activity-index index
+                            :kind :approval
+                            :prompt prompt
+                            :input input)))
+                  (request-metadata
+                    (list :component :orchestration
+                          :workflow-id (workflow-version-id workflow-version)
+                          :version (workflow-version-version workflow-version)
+                          :run-id run-id
+                          :activity-id (workflow-activity-id activity)
+                          :approval-key key
+                          :correlation-id correlation-id))
+                  (result
+                    (%workflow-authorize-approval
+                     security-manager principal
+                     (and (null resolved-approval) approval-hook)
+                     (if (or resolved-approval approval-hook) :ask :defer)
+                     hook-info-function
+                     :action :workflow-approval
+                     :resource key
+                     :requires-approval-p t
+                     :metadata request-metadata
+                     :resolved-approval resolved-approval))
+                  (emit-decision-event-p
+                    (and (null resolved-approval)
+                         (security-decision-result-approval-required-p result)))
+                  (decision-event
+                    (when emit-decision-event-p
+                      (list :action :approval-decided
+                            :run-id run-id
+                            :activity-id key
+                            :approved-p
+                            (and (security-decision-result-approval-approved-p
+                                  result)
+                                 t)
+                            :reason
+                            (security-decision-result-approval-reason result)
+                            :correlation-id
+                            (security-decision-result-correlation-id result)))))
              (cond
-               (decision
-                (let ((approved-p (getf (cdr decision) :approved-p))
-                      (reason (getf (cdr decision) :reason)))
-                  (if approved-p
-                      (list :status :completed :output (or reason "approved"))
-                      (list :status :approval-denied
-                            :condition-text (or reason "Approval denied.")))))
-               (approval-hook
-                (multiple-value-bind (approved reason)
-                    (%workflow-approval-call
-                     approval-hook
-                     (list :workflow-id (workflow-version-id workflow-version)
-                           :version (workflow-version-version workflow-version)
-                           :run-id run-id
-                           :activity-id (workflow-activity-id activity)
-                           :activity-index index
-                           :kind :approval
-                           :prompt prompt
-                           :input input))
-                  (let* ((approved-p (and approved t))
-                         (decision-event
-                           (list :action :approval-decided
-                                 :run-id run-id
-                                 :activity-id key
-                                 :approved-p approved-p
-                                 :reason reason)))
-                    (if approved-p
-                        (list :status :completed
-                              :output (or reason "approved")
-                              :events (list decision-event))
-                        (list :status :approval-denied
-                              :condition-text (or reason "Approval denied.")
-                              :events (list decision-event))))))
-               (t
+               ((security-decision-result-allowed-p result)
+                (let ((reason (or (security-decision-result-approval-reason result)
+                                  "approved")))
+                  (list :status :completed
+                        :output reason
+                        :events (and decision-event (list decision-event)))))
+               ((and (security-decision-result-approval-required-p result)
+                     (not (security-decision-result-approval-resolved-p result)))
                 (list :status :waiting :waiting-kind :approval
-                      :waiting-for key :resume-at nil)))))
+                      :waiting-for key :resume-at nil))
+               (t
+                (let ((reason
+                        (or (security-decision-result-approval-reason result)
+                            (policy-decision-reason
+                             (security-decision-result-decision result))
+                            "Approval denied.")))
+                  (list :status :approval-denied
+                        :condition-text reason
+                        :events (and decision-event (list decision-event))))))))
           ((eq kind :handler)
            (let* ((handler (workflow-activity-handler activity))
                   (context (%wv-activity-context
@@ -219,7 +258,8 @@
 
 (defun %wv-run-activity (workflow-version activity index run-id input previous
                                           outputs prompt skill-registry agent-factory
-                                          approval-hook approval-decisions signal-values
+                                          approval-hook security-manager principal
+                                          approval-decisions signal-values
                                           now budget cancellation-token)
   (let ((events '())
         (attempt 0)
@@ -263,12 +303,14 @@
                                 (%wv-run-attempt
                                  workflow-version activity index run-id input
                                  previous outputs prompt skill-registry agent-factory
-                                 approval-hook approval-decisions signal-values now
+                                 approval-hook security-manager principal
+                                 approval-decisions signal-values now
                                  budget cancellation-token attempt)))
                              (%wv-run-attempt
                               workflow-version activity index run-id input
                               previous outputs prompt skill-registry agent-factory
-                              approval-hook approval-decisions signal-values now
+                              approval-hook security-manager principal
+                              approval-decisions signal-values now
                               budget cancellation-token attempt))))
                    (when (getf attempt-result :events)
                      (setf events

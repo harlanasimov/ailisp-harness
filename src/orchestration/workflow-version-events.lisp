@@ -92,10 +92,12 @@
             (if entry
                 (setf (cdr entry)
                       (list :approved-p (and (getf data :approved-p) t)
-                            :reason (getf data :reason)))
+                            :reason (getf data :reason)
+                            :correlation-id (getf data :correlation-id)))
                 (push (cons activity-id
                             (list :approved-p (and (getf data :approved-p) t)
-                                  :reason (getf data :reason)))
+                                  :reason (getf data :reason)
+                                  :correlation-id (getf data :correlation-id)))
                       decisions))))))
     decisions))
 
@@ -124,7 +126,8 @@
                       :test #'equal)))
     (and entry (%copy-data (cdr entry)))))
 
-(defun workflow-version-decide (target run-id activity-id approved-p &key reason)
+(defun workflow-version-decide (target run-id activity-id approved-p
+                                &key reason correlation-id)
   "Append a durable approval decision for RUN-ID/ACTIVITY-ID."
   (unless (or (typep target 'session-log) (typep target 'session-handle))
     (error 'invalid-orchestration-target
@@ -140,13 +143,21 @@
     (error 'invalid-workflow-execution
            :reason (format nil "Workflow-version decision reason must be a string, got ~S."
                            reason)))
+  (when (and correlation-id
+             (not (%orchestration-non-empty-string-p correlation-id)))
+    (error 'invalid-workflow-execution
+           :reason "Workflow-version decision correlation-id must be NIL or a non-empty string."))
   (%wv-append target
               (list :action :approval-decided
                     :run-id run-id
                     :workflow-id nil
                     :activity-id activity-id
                     :approved-p (and approved-p t)
-                    :reason reason)))
+                    :reason reason
+                    :correlation-id
+                    (or correlation-id
+                        (format nil "workflow-decision-~A-~A"
+                                run-id activity-id)))))
 
 (defun workflow-version-signal (target run-id signal-id payload)
   "Append a durable signal delivery for RUN-ID/SIGNAL-ID with safe PAYLOAD."

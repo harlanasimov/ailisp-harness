@@ -22,8 +22,24 @@
                 #:security-manager
                 #:security-request
                 #:security-principal
+                #:security-approval-hook
+                #:security-approval-request
+                #:security-approval-request-correlation-id
+                #:request-security-approval
                 #:make-security-request
                 #:evaluate-policy
+                #:make-security-decision-pipeline
+                #:authorize-security-request
+                #:security-decision-result
+                #:security-decision-result-initial-decision
+                #:security-decision-result-decision
+                #:security-decision-result-approval-required-p
+                #:security-decision-result-approval-resolved-p
+                #:security-decision-result-approval-approved-p
+                #:security-decision-result-approval-reason
+                #:security-decision-result-correlation-id
+                #:security-decision-result-allowed-p
+                #:security-decision-result-denied-p
                 #:policy-decision-allowed-p
                 #:policy-decision-denied-p
                 #:policy-decision-approval-required-p

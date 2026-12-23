@@ -13,35 +13,6 @@
         (and context (context-security-manager context :create nil)))
       (default-security-manager)))
 
-(defun %evaluate-tool-call-security (executor tool-call definition permission
-                                     execution-context frozen-arguments)
-  (let* ((tool-id (tool-call-name tool-call))
-         (manager (%pipeline-security-manager executor execution-context))
-         (request
-           (make-security-request
-            :action :tool-call
-            :resource tool-id
-            :context execution-context
-            :tool-id tool-id
-            :permission permission
-            :sandbox-policy (tool-execution-context-sandbox-policy execution-context)
-            :risk-level (and permission (tool-permission-risk-level permission))
-            :requires-approval-p (and permission
-                                      (tool-permission-requires-approval-p permission))
-            :metadata (list :definition (and definition (tool-definition-id definition))
-                            :arguments-digest (tool-arguments-digest frozen-arguments))))
-         (decision (evaluate-policy manager request)))
-    (setf (slot-value execution-context 'security-decision) decision)
-    (when (policy-decision-denied-p decision)
-      (error 'security-policy-denied
-             :tool-id tool-id
-             :operation :security-policy
-             :target tool-id
-             :reason (or (policy-decision-reason decision)
-                         "Security policy denied the tool call.")
-             :decision decision))
-    decision))
-
 (defun %deep-copy-tool-value (value)
   (cond
     ((consp value)
@@ -149,49 +120,11 @@
                        (freeze-tool-arguments replacement)))))
           (t nil))))))
 
-(defun %run-guards (executor tool-call execution-context frozen-arguments)
-  (let ((index 0))
-    (dolist (guard (%tool-executor-guards executor))
-      (incf index)
-      (%check-pipeline-cancellation execution-context :guard)
-      (let ((guard-name (intern (format nil "GUARD-~D" index) :keyword)))
-        (multiple-value-bind (allowed reason)
-            (handler-case
-                (let ((info (list :tool-call tool-call
-                                  :definition (tool-execution-context-definition
-                                               execution-context)
-                                  :permission (tool-execution-context-permission
-                                               execution-context)
-                                  :arguments (freeze-tool-arguments frozen-arguments)
-                                  :execution-context execution-context
-                                  :guard-index index)))
-                  (funcall guard info))
-              (error (condition)
-                (values nil (format nil "Guard signaled ~A" condition))))
-          (let* ((allowed-p (and allowed t))
-                 (effective-reason (cond (allowed-p nil)
-                                        ((stringp reason) reason)
-                                        ((null reason) "Denied by tool guard.")
-                                        (t (princ-to-string reason)))))
-            (%notify-tool-observer
-             execution-context
-             :event :guard
-             :tool-call tool-call
-             :tool-id (tool-call-name tool-call)
-             :arguments (freeze-tool-arguments frozen-arguments)
-             :guard guard-name
-             :allowed-p allowed-p
-             :reason effective-reason)
-            (unless allowed-p
-              (error 'tool-guard-denied
-                     :tool-id (tool-call-name tool-call)
-                     :guard guard-name
-                     :reason effective-reason))))))))
-
 (defun %sandbox-backend-name-safe (backend)
   (and backend (sandbox-backend-name backend)))
 
-(defun %resolve-sandbox (executor tool-call execution-context frozen-arguments)
+(defun %resolve-sandbox (executor tool-call execution-context frozen-arguments
+                          &key correlation-id)
   (let* ((policy (or (tool-executor-sandbox-policy executor)
                      (tool-execution-context-sandbox-policy execution-context)))
          (backend (or (tool-executor-sandbox-backend executor)
@@ -217,7 +150,8 @@
                                    :danger-full-access)
                  :enforcement enforcement
                  :allowed-p t
-                 :reason nil)
+                 :reason nil
+                 :correlation-id correlation-id)
                 (values policy backend enforcement))
               (if (and backend (sandbox-backend-available-p backend))
                   (let ((enforcement (sandbox-backend-enforcement backend)))
@@ -232,7 +166,8 @@
                      :backend-name (%sandbox-backend-name-safe backend)
                      :enforcement enforcement
                      :allowed-p t
-                     :reason nil)
+                     :reason nil
+                     :correlation-id correlation-id)
                     (values policy backend enforcement))
                   (let ((reason
                           (if backend
@@ -250,73 +185,176 @@
                      :backend-name (and backend (%sandbox-backend-name-safe backend))
                      :enforcement (and backend (sandbox-backend-enforcement backend))
                      :allowed-p nil
-                     :reason reason)
+                     :reason reason
+                     :correlation-id correlation-id)
                     (error 'sandbox-unavailable
                            :backend-name (and backend (%sandbox-backend-name-safe backend))
                            :reason reason))))))))
 
-(defun %check-approval (executor tool-call definition permission
-                        frozen-arguments execution-context &optional security-decision)
-  (let ((approval-required-p
-          (or (and permission (tool-permission-requires-approval-p permission))
-              (and security-decision
-                   (policy-decision-approval-required-p security-decision)))))
-    (when approval-required-p
-    (let* ((policy (tool-executor-approval-policy executor))
-           (tool-id (tool-call-name tool-call))
-           (effective-permission
-             (or permission (make-tool-permission :tool-id tool-id))))
-      (if (eq policy :never)
-          (let ((reason "Approval policy :NEVER denied the tool call without asking."))
-            (%notify-tool-observer
-             execution-context
-             :event :approval-decision
-             :tool-call tool-call
-             :tool-id tool-id
-             :approved-p nil
-             :reason reason
-             :arguments (freeze-tool-arguments frozen-arguments))
-            (error 'tool-approval-denied :tool-id tool-id :reason reason))
-          (let ((hook (tool-executor-approval-hook executor)))
-            (%notify-tool-observer
-             execution-context
-             :event :approval-request
-             :tool-call tool-call
-             :tool-id tool-id
-             :permission effective-permission
-             :arguments (freeze-tool-arguments frozen-arguments))
-            (unless hook
-              (let ((reason "Tool call requires approval but no approval hook is configured."))
-                (%notify-tool-observer
-                 execution-context
-                 :event :approval-decision
+(defclass tool-security-approval-hook (security-approval-hook)
+  ((approval-hook :initarg :approval-hook
+                  :reader %tool-security-approval-hook-approval-hook)
+   (tool-call :initarg :tool-call
+              :reader %tool-security-approval-hook-tool-call)
+   (definition :initarg :definition
+               :initform nil
+               :reader %tool-security-approval-hook-definition)
+   (permission :initarg :permission
+               :initform nil
+               :reader %tool-security-approval-hook-permission)
+   (arguments :initarg :arguments
+              :reader %tool-security-approval-hook-arguments)
+   (execution-context :initarg :execution-context
+                      :reader %tool-security-approval-hook-execution-context))
+  (:documentation "Bridge from the centralized security approval protocol to a tool approval hook."))
+
+(defun make-tool-security-approval-hook (approval-hook tool-call definition
+                                         permission arguments execution-context)
+  (check-type approval-hook approval-hook)
+  (make-instance 'tool-security-approval-hook
+                 :approval-hook approval-hook
                  :tool-call tool-call
-                 :tool-id tool-id
-                 :approved-p nil
-                 :reason reason
-                 :arguments (freeze-tool-arguments frozen-arguments))
-                (error 'tool-approval-denied :tool-id tool-id :reason reason)))
-            (let ((request
-                    (make-approval-request
-                     :tool-call tool-call
-                     :definition definition
-                     :permission effective-permission
-                     :arguments (freeze-tool-arguments frozen-arguments)
-                     :execution-context execution-context)))
-              (multiple-value-bind (approved reason)
-                  (request-tool-approval hook request)
-                (%notify-tool-observer
-                 execution-context
-                 :event :approval-decision
-                 :tool-call tool-call
-                 :tool-id tool-id
-                 :approved-p (and approved t)
-                 :reason reason
-                 :arguments (freeze-tool-arguments frozen-arguments))
-                (unless approved
-                  (error 'tool-approval-denied
-                         :tool-id tool-id
-                         :reason (or reason "Approval hook denied the tool call.")))))))))))
+                 :definition definition
+                 :permission permission
+                 :arguments arguments
+                 :execution-context execution-context))
+
+(defmethod request-security-approval ((hook tool-security-approval-hook) request)
+  (let* ((tool-call (%tool-security-approval-hook-tool-call hook))
+         (tool-id (tool-call-name tool-call))
+         (definition (%tool-security-approval-hook-definition hook))
+         (permission (or (%tool-security-approval-hook-permission hook)
+                         (make-tool-permission :tool-id tool-id)))
+         (arguments (freeze-tool-arguments
+                     (%tool-security-approval-hook-arguments hook)))
+         (execution-context
+           (%tool-security-approval-hook-execution-context hook))
+         (correlation-id (security-approval-request-correlation-id request)))
+    (%notify-tool-observer
+     execution-context
+     :event :approval-request
+     :tool-call tool-call
+     :tool-id tool-id
+     :permission permission
+     :arguments (freeze-tool-arguments arguments)
+     :correlation-id correlation-id)
+    (request-tool-approval
+     (%tool-security-approval-hook-approval-hook hook)
+     (make-approval-request
+      :tool-call tool-call
+      :definition definition
+      :permission permission
+      :arguments arguments
+      :execution-context execution-context
+      :correlation-id correlation-id))))
+
+(defun %tool-guard-governance-hook (guard guard-name index tool-call
+                                    execution-context frozen-arguments)
+  (make-function-security-governance-hook
+   guard-name
+   (lambda (info)
+     (%check-pipeline-cancellation execution-context :guard)
+     (multiple-value-bind (allowed reason)
+         (handler-case
+             (funcall guard
+                      (list :tool-call tool-call
+                            :definition (tool-execution-context-definition
+                                         execution-context)
+                            :permission (tool-execution-context-permission
+                                         execution-context)
+                            :arguments (freeze-tool-arguments frozen-arguments)
+                            :execution-context execution-context
+                            :correlation-id (getf info :correlation-id)
+                            :guard-index index))
+           (error (condition)
+             (values nil (format nil "Guard signaled ~A" condition))))
+       (let* ((allowed-p (and allowed t))
+              (effective-reason
+                (cond (allowed-p nil)
+                      ((stringp reason) reason)
+                      ((null reason) "Denied by tool guard.")
+                      (t (princ-to-string reason)))))
+         (%notify-tool-observer
+          execution-context
+          :event :guard
+          :tool-call tool-call
+          :tool-id (tool-call-name tool-call)
+          :arguments (freeze-tool-arguments frozen-arguments)
+          :guard guard-name
+          :allowed-p allowed-p
+          :reason effective-reason
+          :correlation-id (getf info :correlation-id))
+         (if allowed-p
+             nil
+             (make-policy-decision
+              :decision :deny
+              :reason effective-reason
+              :matched-rules (list guard-name))))))))
+
+(defun %tool-sandbox-governance-hook (executor tool-call execution-context
+                                      frozen-arguments)
+  (make-function-security-governance-hook
+   :sandbox
+   (lambda (info)
+     (multiple-value-bind (sandbox-policy sandbox-backend sandbox-enforcement)
+         (%resolve-sandbox executor tool-call execution-context
+                           frozen-arguments
+                           :correlation-id (getf info :correlation-id))
+       (setf (slot-value execution-context 'sandbox-policy) sandbox-policy
+             (slot-value execution-context 'sandbox-backend) sandbox-backend
+             (slot-value execution-context 'sandbox-enforcement)
+             sandbox-enforcement)
+       nil))))
+
+(defun %tool-governance-hooks (executor tool-call execution-context
+                               frozen-arguments)
+  (let ((hooks '())
+        (index 0))
+    (dolist (guard (%tool-executor-guards executor))
+      (incf index)
+      (push (%tool-guard-governance-hook
+             guard
+             (intern (format nil "GUARD-~D" index) :keyword)
+             index tool-call execution-context frozen-arguments)
+            hooks))
+    (append (nreverse hooks)
+            (list (%tool-sandbox-governance-hook
+                   executor tool-call execution-context frozen-arguments)))))
+
+(defun %tool-security-decision-pipeline (executor tool-call definition permission
+                                          execution-context frozen-arguments)
+  (let* ((manager (%pipeline-security-manager executor execution-context))
+         (approval-hook (tool-executor-approval-hook executor))
+         (security-approval-hook
+           (and approval-hook
+                (make-tool-security-approval-hook
+                 approval-hook tool-call definition permission
+                 frozen-arguments execution-context))))
+    (make-security-decision-pipeline
+     :security-manager manager
+     :approval-hook security-approval-hook
+     :approval-policy (tool-executor-approval-policy executor)
+     :governance-hooks
+     (%tool-governance-hooks executor tool-call execution-context
+                             frozen-arguments))))
+
+(defun %tool-call-security-request (tool-call definition permission
+                                    execution-context frozen-arguments)
+  (let ((tool-id (tool-call-name tool-call)))
+    (make-security-request
+     :action :tool-call
+     :resource tool-id
+     :context execution-context
+     :tool-id tool-id
+     :permission permission
+     :sandbox-policy (tool-execution-context-sandbox-policy execution-context)
+     :risk-level (and permission (tool-permission-risk-level permission))
+     :requires-approval-p (and permission
+                               (tool-permission-requires-approval-p permission))
+     :metadata (list :definition (and definition (tool-definition-id definition))
+                     :arguments-digest (tool-arguments-digest frozen-arguments)
+                     :tool-call-id (tool-call-id tool-call)
+                     :correlation-id (tool-call-id tool-call)))))
 
 (defun %tool-side-effecting-p (definition permission)
   (or (and definition (tool-definition-side-effect-p definition))
@@ -389,10 +427,10 @@
   "Execute TOOL-CALL through the centralized M11 pipeline.
 
 Pipeline order: handler/argument resolution -> pre-execute waterfall hooks ->
-Security Manager policy decision -> permission audit -> monotonic deny-only
-guards -> fail-closed sandbox -> one-shot approval (:ASK/:NEVER) -> frozen
-argument intent -> timeout/retry/cancellation wrappers -> output
-validation/content projection."
+unified security decision pipeline (authorization -> permission audit ->
+monotonic deny-only governance guards -> fail-closed sandbox governance ->
+approval resolution) -> frozen argument intent -> timeout/retry/cancellation
+wrappers -> output validation/content projection."
   (check-type executor tool-executor)
   (check-type tool-call tool-call)
   (check-type execution-context tool-execution-context)
@@ -439,34 +477,97 @@ validation/content projection."
                        (validate-tool-arguments definition arguments)
                        (freeze-tool-arguments arguments)))
              (let* ((frozen-arguments (freeze-tool-arguments arguments))
-                    (security-decision
-                      (%evaluate-tool-call-security
-                       executor tool-call definition permission execution-context
-                       frozen-arguments)))
-               (%notify-tool-observer
-                execution-context
-                :event :permission
-                :tool-call tool-call
-                :tool-id tool-id
-                :permission permission
-                :arguments (freeze-tool-arguments frozen-arguments))
-               (%run-guards executor tool-call execution-context frozen-arguments)
-               (multiple-value-bind (sandbox-policy sandbox-backend sandbox-enforcement)
-                   (%resolve-sandbox executor tool-call execution-context frozen-arguments)
-                 (setf (slot-value execution-context 'sandbox-policy) sandbox-policy
-                       (slot-value execution-context 'sandbox-backend) sandbox-backend
-                       (slot-value execution-context 'sandbox-enforcement) sandbox-enforcement
+                    (security-request
+                      (%tool-call-security-request
+                       tool-call definition permission execution-context
+                       frozen-arguments))
+                    (pipeline
+                      (%tool-security-decision-pipeline
+                       executor tool-call definition permission
+                       execution-context frozen-arguments))
+                    (result
+                      (authorize-security-request
+                       pipeline security-request
+                       :after-authorization
+                       (lambda (info)
+                         (setf (slot-value execution-context 'security-decision)
+                               (getf info :decision))
+                         (%notify-tool-observer
+                          execution-context
+                          :event :permission
+                          :tool-call tool-call
+                          :tool-id tool-id
+                          :permission permission
+                          :arguments (freeze-tool-arguments frozen-arguments)
+                          :correlation-id (getf info :correlation-id))))))
+               (let ((initial
+                       (security-decision-result-initial-decision result))
+                     (final (security-decision-result-decision result))
+                     (correlation-id
+                       (security-decision-result-correlation-id result)))
+                 (when (policy-decision-denied-p initial)
+                   (error 'security-policy-denied
+                          :tool-id tool-id
+                          :operation :security-policy
+                          :target tool-id
+                          :reason (or (policy-decision-reason initial)
+                                      "Security policy denied the tool call.")
+                          :decision initial))
+                 (when (security-decision-result-approval-required-p result)
+                   (let ((approved-p
+                           (and (security-decision-result-approval-approved-p
+                                 result)
+                                t))
+                         (reason
+                           (security-decision-result-approval-reason result)))
+                     (%notify-tool-observer
+                      execution-context
+                      :event :approval-decision
+                      :tool-call tool-call
+                      :tool-id tool-id
+                      :approved-p approved-p
+                      :reason reason
+                      :arguments (freeze-tool-arguments frozen-arguments)
+                      :correlation-id correlation-id)
+                     (unless approved-p
+                       (error 'tool-approval-denied
+                              :tool-id tool-id
+                              :reason (or reason
+                                          "Approval denied the tool call.")))))
+                 (when (security-decision-result-denied-p result)
+                   (let ((denied-governance
+                           (find-if
+                            (lambda (entry)
+                              (eq (getf entry :decision) :deny))
+                            (security-decision-result-governance-results
+                             result))))
+                     (if denied-governance
+                         (error 'tool-guard-denied
+                                :tool-id tool-id
+                                :guard (getf denied-governance :hook-id)
+                                :reason (or (policy-decision-reason final)
+                                            (getf denied-governance :reason)
+                                            "Denied by tool guard."))
+                         (error 'security-policy-denied
+                                :tool-id tool-id
+                                :operation :security-policy
+                                :target tool-id
+                                :reason (or (policy-decision-reason final)
+                                            "Security policy denied the tool call.")
+                                :decision final))))
+                 (setf (slot-value execution-context 'security-decision) final
                        (slot-value execution-context 'timeout)
-                       (%tool-effective-timeout executor definition execution-context))
-                 (%check-approval executor tool-call definition permission
-                                  frozen-arguments execution-context
-                                  security-decision)
+                       (%apply-timeout-constraint
+                        final
+                        (%tool-effective-timeout executor definition
+                                                 execution-context)))
                  (%notify-tool-observer
                   execution-context
                   :event :side-effect-intent
                   :tool-call tool-call
                   :tool-id tool-id
-                  :arguments (freeze-tool-arguments frozen-arguments))
+                  :arguments (freeze-tool-arguments frozen-arguments)
+                  :correlation-id correlation-id)
                  (let ((raw-result
                          (%call-handler-with-wrappers
                           executor tool-call definition permission handler

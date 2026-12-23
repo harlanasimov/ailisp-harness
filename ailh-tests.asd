@@ -59,7 +59,8 @@
    (:module "security"
     :pathname "security"
     :serial t
-    :components ((:file "security-tests")))
+    :components ((:file "security-tests")
+                 (:file "decision-pipeline-tests")))
    (:module "execution"
     :pathname "execution"
     :serial t

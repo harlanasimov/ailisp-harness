@@ -12,7 +12,8 @@
         :tool-call-id (control-approval-tool-call-id approval)
         :tool-id (control-approval-tool-id approval)
         :arguments (copy-tree (control-approval-arguments approval))
-        :permission (copy-tree (control-approval-permission approval))))
+        :permission (copy-tree (control-approval-permission approval))
+        :correlation-id (control-approval-correlation-id approval)))
 
 (defun %host-question-snapshot (question)
   (list :request-id (control-question-request-id question)
@@ -97,7 +98,9 @@ Returns (values approved-p reason) for REQUEST-TOOL-APPROVAL."
                                    :tool-call-id (tool-call-id call)
                                    :tool-id (tool-call-name call)
                                    :arguments (copy-tree (approval-request-arguments request))
-                                   :permission (%permission-data permission))))
+                                   :permission (%permission-data permission)
+                                   :correlation-id
+                                   (approval-request-correlation-id request))))
         (setf (gethash request-id (%host-approvals host)) record)
         (setf (%host-approval-order host)
               (append (%host-approval-order host) (list request-id)))

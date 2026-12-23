@@ -68,6 +68,7 @@
                 #:approval-request-definition
                 #:approval-request-permission
                 #:approval-request-arguments
+                #:approval-request-correlation-id
                 #:approval-request-execution-context
                 #:approval-hook
                 #:request-tool-approval

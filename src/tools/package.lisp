@@ -45,11 +45,11 @@
                 #:security-request
                 #:security-principal
                 #:policy-decision
+                #:make-policy-decision
                 #:make-security-manager
                 #:default-security-manager
                 #:make-security-request
                 #:make-security-principal
-                #:evaluate-policy
                 #:policy-decision-allowed-p
                 #:policy-decision-denied-p
                 #:policy-decision-decision
@@ -58,6 +58,28 @@
                 #:policy-decision-obligations
                 #:policy-decision-constraint
                 #:policy-decision-data
+                #:security-approval-request
+                #:security-approval-request-correlation-id
+                #:security-approval-hook
+                #:request-security-approval
+                #:make-function-security-governance-hook
+                #:security-decision-pipeline
+                #:make-security-decision-pipeline
+                #:authorize-security-request
+                #:security-decision-result
+                #:security-decision-result-initial-decision
+                #:security-decision-result-decision
+                #:security-decision-result-governance-results
+                #:security-decision-result-approval-required-p
+                #:security-decision-result-approval-approved-p
+                #:security-decision-result-approval-reason
+                #:security-decision-result-approval-requested-p
+                #:security-decision-result-correlation-id
+                #:security-decision-result-constraints
+                #:security-decision-result-constraint
+                #:security-decision-result-allowed-p
+                #:security-decision-result-denied-p
+                #:security-decision-result-data
                 #:context-security-manager)
   (:import-from #:ailh-execution-core
                 #:execution-service
@@ -160,6 +182,7 @@ tool definitions.")
    #:approval-request-permission
    #:approval-request-arguments
    #:approval-request-execution-context
+   #:approval-request-correlation-id
    #:approval-hook
    #:request-tool-approval
    #:function-approval-hook

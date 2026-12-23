@@ -70,7 +70,12 @@ false. Resource metadata is passed to policies as :METADATA."
             :risk-level effective-risk
             :requires-approval-p (and effective-approval t)
             :metadata metadata))
-         (decision (evaluate-policy manager request)))
+         (pipeline
+           (make-security-decision-pipeline
+            :security-manager manager
+            :approval-policy :defer))
+         (result (authorize-security-request pipeline request))
+         (decision (security-decision-result-decision result)))
     (cond
       ((policy-decision-denied-p decision)
        (%security-policy-denied

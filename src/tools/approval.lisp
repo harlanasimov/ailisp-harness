@@ -13,22 +13,31 @@
               :reader approval-request-arguments)
    (execution-context :initarg :execution-context
                       :initform nil
-                      :reader approval-request-execution-context))
+                      :reader approval-request-execution-context)
+   (correlation-id :initarg :correlation-id
+                   :initform nil
+                   :reader approval-request-correlation-id))
   (:documentation "Context passed to an approval hook before a high-risk tool runs."))
 
 (defun make-approval-request (&key tool-call definition permission arguments
-                                   execution-context)
+                                   execution-context correlation-id)
   "Create and validate an APPROVAL-REQUEST."
   (check-type tool-call tool-call)
   (check-type permission tool-permission)
   (check-type definition (or null tool-definition))
   (check-type arguments list)
+  (when (and correlation-id
+             (not (and (stringp correlation-id)
+                       (plusp (length correlation-id)))))
+    (error 'invalid-tool-approval-hook
+           :reason "Approval request correlation-id must be NIL or a non-empty string."))
   (make-instance 'approval-request
                  :tool-call tool-call
                  :definition definition
                  :permission permission
                  :arguments arguments
-                 :execution-context execution-context))
+                 :execution-context execution-context
+                 :correlation-id correlation-id))
 
 (defclass approval-hook ()
   ()

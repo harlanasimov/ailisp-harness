@@ -319,6 +319,7 @@
         (is (eq :secure (getf request :tool-id)))
         (is (string= "call-1" (getf request :tool-call-id)))
         (is (equal '(:text "hi") (getf request :arguments)))
+        (is (stringp (getf request :correlation-id)))
         (is (eq :not-run (car executed)))
         (let ((decided (m16-dispatch
                         host :approval/decide

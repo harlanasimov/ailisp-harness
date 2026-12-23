@@ -8,7 +8,9 @@
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
-                #:platform-universal-time)
+                #:platform-universal-time
+                #:call-with-platform-timeout
+                #:platform-timeout)
   (:import-from #:ailh-definition-registry
                 #:+definition-default-version+
                 #:definition-descriptor-of
@@ -24,6 +26,10 @@
    #:invalid-security-policy-reason
    #:invalid-policy-decision
    #:invalid-policy-decision-reason
+   #:invalid-security-approval-hook
+   #:invalid-security-approval-hook-reason
+   #:invalid-security-pipeline
+   #:invalid-security-pipeline-reason
    #:capability-error
    #:capability-error-capability-id
    #:capability-error-reason
@@ -123,6 +129,57 @@
    #:effective-capabilities
    #:register-capability-revocation-listener
    #:unregister-capability-revocation-listener
+   ;; Approval and governance hooks
+   #:security-approval-request
+   #:make-security-approval-request
+   #:security-approval-request-request
+   #:security-approval-request-decision
+   #:security-approval-request-context
+   #:security-approval-request-metadata
+   #:security-approval-request-correlation-id
+   #:security-approval-hook
+   #:request-security-approval
+   #:function-security-approval-hook
+   #:make-function-security-approval-hook
+   #:normalize-security-approval-hook
+   #:security-governance-hook
+   #:security-governance-hook-id
+   #:apply-security-governance-hook
+   #:function-security-governance-hook
+   #:make-function-security-governance-hook
+   #:normalize-security-governance-hooks
+   ;; Unified decision/approval pipeline and audit records
+   #:security-audit-record
+   #:security-audit-record-correlation-id
+   #:security-audit-record-outcome
+   #:security-audit-record-data
+   #:security-decision-result
+   #:security-decision-result-request
+   #:security-decision-result-initial-decision
+   #:security-decision-result-decision
+   #:security-decision-result-governance-results
+   #:security-decision-result-approval-required-p
+   #:security-decision-result-approval-resolved-p
+   #:security-decision-result-approval-approved-p
+   #:security-decision-result-approval-reason
+   #:security-decision-result-approval-requested-p
+   #:security-decision-result-approval-timed-out-p
+   #:security-decision-result-correlation-id
+   #:security-decision-result-audit-record
+   #:security-decision-result-constraints
+   #:security-decision-result-constraint
+   #:security-decision-result-allowed-p
+   #:security-decision-result-denied-p
+   #:security-decision-result-data
+   #:security-decision-pipeline
+   #:make-security-decision-pipeline
+   #:security-decision-pipeline-security-manager
+   #:security-decision-pipeline-approval-hook
+   #:security-decision-pipeline-approval-policy
+   #:security-decision-pipeline-approval-timeout
+   #:security-decision-pipeline-governance-hooks
+   #:security-decision-pipeline-audit-sink
+   #:authorize-security-request
    ;; Context injection
    #:+security-manager-context-key+
    #:install-security-manager

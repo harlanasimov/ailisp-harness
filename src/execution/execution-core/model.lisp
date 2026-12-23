@@ -136,8 +136,8 @@ execution service."))
                  :security-decision security-decision))
 
 (defun copy-execution-request (request &key profile metadata security-decision
-                                                  resource-limits)
-  "Return a copy of REQUEST, optionally replacing PROFILE, METADATA, decision, or limits."
+                                                  resource-limits timeout)
+  "Return a copy of REQUEST, optionally replacing PROFILE, METADATA, decision, limits, or timeout."
   (check-type request execution-request)
   (make-execution-request
    :id (execution-request-id request)
@@ -150,7 +150,7 @@ execution service."))
    :tool-call-id (execution-request-tool-call-id request)
    :principal (execution-request-principal request)
    :capability-token (execution-request-capability-token request)
-   :timeout (execution-request-timeout request)
+   :timeout (or timeout (execution-request-timeout request))
    :resource-limits (if resource-limits
                         (copy-tree resource-limits)
                         (copy-tree (execution-request-resource-limits request)))

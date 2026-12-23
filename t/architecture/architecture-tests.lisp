@@ -127,7 +127,7 @@
                         "ailh-orchestration" "ailh-integrations"))
       (is (member required control-deps :test #'string=)))
     (dolist (forbidden '("ailh-cli" "ailh-product"))
-      (is (not (member forbidden control-deps :test #'string=))))
+      (is (not (member forbidden control-deps :test #'string=)))))
   (let ((cli-files (list "src/cli/context.lisp"
                          "src/cli/cli.lisp"
                          "src/cli/interactive.lisp"
@@ -226,12 +226,25 @@
   (let ((execution-source (%m29-read-file "src/tools/execution-adapters/execution.lisp"))
         (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
         (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
+        (execution-service-source
+          (%m29-read-file "src/execution/execution-core/service.lisp"))
+        (workflow-run-source (%m29-read-file "src/orchestration/workflow-run.lisp"))
+        (workflow-version-activity-source
+          (%m29-read-file "src/orchestration/workflow-version-activity.lisp"))
         (runtime-source (%m29-read-file "src/control/runtime/runtime.lisp")))
     (is (search "authorize-tool-operation" tools-boundaries))
     (is (search "make-local-process-execution-backend" tools-boundaries))
     (is (search "security-decision" tools-boundaries))
-    (is (search "evaluate-policy" tools-pipeline))
+    (is (search "authorize-security-request" tools-boundaries))
+    (is (not (search "evaluate-policy" tools-boundaries)))
+    (is (search "authorize-security-request" tools-pipeline))
+    (is (not (search "evaluate-policy" tools-pipeline)))
     (is (search "security-policy-denied" tools-pipeline))
+    (is (search "authorize-security-request" execution-service-source))
+    (is (not (search "evaluate-policy" execution-service-source)))
+    (is (search "authorize-security-request" workflow-run-source))
+    (is (search "%workflow-authorize-approval"
+                workflow-version-activity-source))
     (is (search "make-function-execution-backend" execution-source))
     (is (search "authorize-tool-operation" execution-source))
     (is (search "execute-with-service" execution-source))
@@ -240,7 +253,9 @@
   (dolist (symbol-name '("EVALUATE-POLICY" "EXPLAIN-POLICY-DECISION"
                          "REGISTER-POLICY" "MAKE-SECURITY-MANAGER"
                          "ISSUE-CAPABILITY" "DELEGATE-CAPABILITY"
-                         "REVOKE-CAPABILITY" "VALIDATE-CAPABILITY"))
+                         "REVOKE-CAPABILITY" "VALIDATE-CAPABILITY"
+                         "AUTHORIZE-SECURITY-REQUEST"
+                         "MAKE-SECURITY-DECISION-PIPELINE"))
     (is (symbolp (find-symbol symbol-name :ailh-security))))
   (dolist (symbol-name '("EXECUTE-WITH-SERVICE" "MAKE-EXECUTION-BACKEND"
                          "EXECUTION-SERVICE-HEALTH" "EXECUTION-PROFILE-ALLOWS-OPERATION-P"
@@ -256,6 +271,8 @@
                   "src/security/conditions.lisp"
                   "src/security/model.lisp"
                   "src/security/capability.lisp"
+                  "src/security/approval.lisp"
+                  "src/security/pipeline.lisp"
                   "src/execution/execution-core/ledger.lisp"
                   "src/execution/execution-core/isolation.lisp"
                   "src/execution/execution-core/container.lisp"
@@ -278,7 +295,7 @@
     (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-integrations"
                          "ailh-orchestration" "ailh-product"))
       (is (not (member forbidden session-deps :test #'string=))))
-    (is (member "ailh-session" control-deps :test #'string=))))
+    (is (member "ailh-session" control-deps :test #'string=)))
   (let ((persistence-deps (%direct-system-dependencies "ailh-persistence")))
     (dolist (required '("ailh-kernel" "ailh-foundation"))
       (is (member required persistence-deps :test #'string=)))

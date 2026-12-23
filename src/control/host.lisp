@@ -42,7 +42,9 @@ Bind or install it explicitly; core modules never read it.")
    (tool-call-id :initarg :tool-call-id :initform nil :reader control-approval-tool-call-id)
    (tool-id :initarg :tool-id :initform nil :reader control-approval-tool-id)
    (arguments :initarg :arguments :initform nil :reader control-approval-arguments)
-   (permission :initarg :permission :initform nil :reader control-approval-permission)))
+   (permission :initarg :permission :initform nil :reader control-approval-permission)
+   (correlation-id :initarg :correlation-id :initform nil
+                   :reader control-approval-correlation-id)))
 
 (defclass control-question ()
   ((request-id :initarg :request-id :reader control-question-request-id)

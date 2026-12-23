@@ -10,5 +10,7 @@
    (:file "package")
    (:file "conditions")
    (:file "model")
-   (:file "capability"))
+   (:file "capability")
+   (:file "approval")
+   (:file "pipeline"))
 )

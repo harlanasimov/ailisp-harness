@@ -24,7 +24,7 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-kernel` | `src/kernel/` | platform primitives and minimal plugin kernel |
 | `ailh-foundation` | `src/foundation/` | config, event registry, definition registry, JSON, IR, transport, telemetry |
 | `ailh-llm` | `src/llm/` | provider-neutral LLM gateway and concrete providers |
-| `ailh-security` | `src/security/` | principals, policies, decisions with audit levels, capabilities, and context injection |
+| `ailh-security` | `src/security/` | principals, policies, decisions with audit levels, unified authorization/approval/governance pipeline, capabilities, and context injection |
 | `ailh-execution` | `src/execution/` | execution core, backends, profiles, and execution ledger |
 | `ailh-tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
 | `ailh-agent` | `src/agent/` | agent runtime, shared runtime protocol (`protocol/`), hooks, event loop, owner-domain event codecs (`codec/`), context governance |
@@ -64,7 +64,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L0 Platform and kernel | `kernel` | `src/kernel/`, `src/kernel/platform/` (`ailh-kernel`, `ailh-platform`) | Keep as the capability-free base |
 | L1 Shared contracts | `foundation` | `src/foundation/config/`, `definition-registry/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` | Shared event/definition/runtime protocols; R1-04 adds the definition descriptor/registry contract |
 | L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | Keep provider adapters nested in the module |
-| L2 Capability domain | `security` | `src/security/` (`ailh-security`) | Extracted in R3-01: principal/request, policy decision with audit level, policy manager, and capability lifecycle; imports only kernel/foundation protocols, no execution backend implementation |
+| L2 Capability domain | `security` | `src/security/` (`ailh-security`) | Extracted in R3-01: principal/request, policy decision with audit level, policy manager, and capability lifecycle; R3-02 adds the unified authorization/governance/approval/constraint/audit pipeline; imports only kernel/foundation protocols, no execution backend implementation |
 | L2 Capability domain | `execution` | `src/execution/execution-core/` (`ailh-execution-core`) | Extract to `src/execution/` in R3; absorb execution adapters from `tools` |
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Keep definitions/guarded pipeline; move `execution-adapters/` to execution in R3 |
 | L2 Capability domain | `builtins` | `src/control/builtins/` (`ailh-builtins`) | Extract to `src/builtins/` in R3; register through tool/runtime registries |
@@ -885,7 +885,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-kernel` | `src/kernel/` | Injectable platform primitives and host runtime adapter (`src/kernel/platform/`) plus the core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
 | `ailh-foundation` | `src/foundation/` | Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
-| `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, context injection, and policy definition descriptor adapter |
+| `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, unified authorization/approval/governance pipeline with correlated audit records, context injection, and policy definition descriptor adapter |
 | `ailh-execution` | `src/execution/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`); consumes the `ailh-security` protocol |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
 | `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and pure context primitives (`context/`) plus agent-side context bridge (`context-bridge/`); implements `ailh-agent-protocol` |
@@ -1049,14 +1049,23 @@ Load order inside `ailh-ir` is serial:
 Load order inside `ailh-security` (`src/security/`) is serial:
 
 1. `package.lisp` — exports security conditions, principal/request, policy
-   decisions, policy manager, capability lifecycle, and context injection APIs.
-2. `conditions.lisp` — `security-error`, policy validation conditions, and
-   capability validation/delegation condition hierarchy.
+   decisions, policy manager, capability lifecycle, approval/governance hooks,
+   unified decision pipeline, audit records, and context injection APIs.
+2. `conditions.lisp` — `security-error`, policy/approval/pipeline validation
+   conditions, and capability validation/delegation condition hierarchy.
 3. `model.lisp` — principal and request validation, policy decisions and audit
    levels, ordered policy manager/evaluation/explanation, context injection, and
    `security-policy` definition descriptor adaptation.
 4. `capability.lisp` — capability model, issuance, delegation, revocation,
    validation, effective-capability queries, and revocation listeners.
+5. `approval.lisp` — domain-neutral `security-approval-request`,
+   `security-approval-hook`/`request-security-approval`, function approval
+   hooks, governance hook protocol/identifiers, and hook normalization.
+6. `pipeline.lisp` — `security-audit-record`, `security-decision-result`,
+   `security-decision-pipeline`, `make-security-decision-pipeline`, and the
+   single `authorize-security-request` entry combining capability validation,
+   authorization, governance hooks, approval resolution, constraints, and
+   correlated audit records.
 
 Load order inside `ailh-tools` is serial:
 
@@ -1551,7 +1560,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
 | `ailh-content` | Shared content identity/locator/media-type/digest contracts, artifact metadata, memory/file content stores, spill policy, base64/media helpers, immutable attachments, bounded attachment store, and content-block adapters |
 | `ailh-attachments` | Compatibility package re-exporting the original attachment API from `ailh-content` |
-| `ailh-security` | Security principal/request model, policy decisions with audit levels, policy manager and evaluation, capability lifecycle, context injection, and policy definition descriptor adapter |
+| `ailh-security` | Security principal/request model, policy decisions with audit levels, policy manager and evaluation, capability lifecycle, unified decision/approval/governance pipeline and audit records, context injection, and policy definition descriptor adapter |
 | `ailh-agent` | Conversation, session and context-governance events/logs, registered projections, scoped agent configuration, bounded loop, step trace, runtime protocol implementation |
 | `ailh-agent-protocol` | Provider/session/control-independent runtime protocol: run state/transitions, context hooks, event query, tool dispatch, lifecycle observations, and run entry |
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
@@ -2442,25 +2451,31 @@ descriptor via `ailh-definition-registry:definition-descriptor-of` (kind
    `:deny` plus optional `:reason` to emit a guard audit event and signal
    `tool-guard-denied`. Hook failures/invalid returns signal
    `invalid-tool-pipeline` fail-closed.
-4. Emits the permission audit observer event with the final normalized frozen
-   arguments.
-5. Runs monotonic deny-only guards in order. Each receives frozen arguments and
-   attempts; returning NIL, returning `(values nil reason)`, or signaling denies
-   with `tool-guard-denied` and emits a guard observer event. A later guard can
-   never re-allow a denied call; guards/approval/handler are skipped on denial.
-6. Resolves the active sandbox policy/backend. With no policy, no sandbox event
-   is emitted; `:danger-full-access` reports `:level :none`; an available
-   backend emits an allowed sandbox event with its enforcement plist; a missing
-   or unavailable backend emits an allowed-p NIL sandbox event and signals
-   `sandbox-unavailable` before approval or handler execution.
-7. Performs one-shot approval for permissions with `requires-approval-p`.
-   `:ask` emits `approval-request`, invokes the hook at most once with frozen
-   arguments, and emits `approval-decision`; a missing hook, denial, or `:never`
-   policy signals `tool-approval-denied` without invoking the handler. Approval
-   is never retried with handler attempts.
-8. Emits the side-effect intent observer event with frozen arguments, then
-   invokes the handler with a fresh deep copy so later handler mutations cannot
-   affect audit facts or approval decisions.
+4. Calls the unified `ailh-security:authorize-security-request` entry with a
+   `security-decision-pipeline`. Authorization produces the permission audit
+   observer event through an after-authorization callback, then monotonic
+   deny-only governance hooks run in order (each guard receives frozen
+   arguments, attempts, and correlation id). Guard denial emits a guard event
+   and stops later hooks/approval with `tool-guard-denied`.
+5. Resolves the active sandbox policy/backend as the next governance hook
+   constraint. With no policy, no sandbox event is emitted; `:danger-full-access`
+   reports `:level :none`; an available backend emits an allowed sandbox event
+   with its enforcement plist; a missing or unavailable backend emits an
+   allowed-p NIL sandbox event and signals `sandbox-unavailable` before approval
+   or handler execution.
+6. Resolves one-shot approval through the same entry for permissions with
+   `requires-approval-p` or a `:require-approval` decision. `:ask` emits
+   `approval-request` through the tool approval bridge, invokes the hook at most
+   once with frozen arguments, and emits `approval-decision`; a missing hook,
+   denial, timeout/error, or `:never` policy signals `tool-approval-denied`
+   without invoking the handler. Approval is never retried with handler attempts.
+7. The decision result carries the final allowed/denied decision, merged
+   obligations, correlation id, and audit record. Tool timeout obligations are
+   applied to the effective handler timeout; policy/guard/approval denials map
+   to their existing conditions and observer events.
+8. Emits the side-effect intent observer event with frozen arguments and
+   correlation id, then invokes the handler with a fresh deep copy so later
+   handler mutations cannot affect audit facts or approval decisions.
 9. Wraps handler execution with cooperative cancellation checks, effective
    timeout (`min` of executor, definition, and execution-context timeouts,
    enforced through the platform timeout adapter), retries (`max-attempts` plus
@@ -3504,6 +3519,23 @@ browser/computer, and worktree operation.
   executors, execution services, and advanced execution bundles. Policies are
   ordinary callbacks returning decisions or decision plists; failed decisions
   signal structured security conditions.
+- Unified decision and approval pipeline (`approval.lisp`, `pipeline.lisp`):
+  `security-decision-pipeline`/`make-security-decision-pipeline` configures one
+  `security-manager`, optional `security-approval-hook`, approval policy
+  (`:ask` default, `:never`, or `:defer` for durable waiters), approval timeout,
+  ordered governance hooks (`security-governance-hook`), and audit sink.
+  `authorize-security-request` is the single entry: it validates optional
+  capability tokens, evaluates policy (combining existing decisions when
+  supplied), invokes governance hooks until denial, resolves required approval
+  (using `:resolved-approval` for durable decisions), collects merged
+  obligations, and emits one correlated `security-audit-record`. It returns a
+  `security-decision-result` with final/initial decisions, approval state,
+  constraints, correlation id, and audit record. Approval hook denial, timeout,
+  signaled error, missing hook, and `:never` policy fail closed; governance hook
+  errors fail closed after audit recording. Tool pipelines, execution service,
+  workflow step/versioned approvals, and control-host approval bridges all route
+  through this entry; `evaluate-policy` remains the pure policy-evaluation
+  building block for internal capability/selection checks.
 - Capability lifecycle (`capability.lisp`): `capability` records id, issuer,
   subject, resource, actions, constraints, issued/expiry timestamps, delegation
   policy, parent/revocation ids, revocation state, revocation policy
@@ -3546,8 +3578,15 @@ browser/computer, and worktree operation.
   backends share the same `execute :around` authorization gate, so a backend
   cannot grant itself permission.
 - `execution-service` owns a backend registry, default profile, security
-  manager, and `execution-usage-ledger`. `execute-with-service` validates the
-  profile, validates any request `capability-token` against the service
+  manager, approval hook/policy/timeout, governance hooks, audit sink, and
+  `execution-usage-ledger`. `evaluate-execution-security` and
+  `execute-with-service` route authorization, capability validation, approval,
+  and governance through `authorize-security-request`; decision obligations
+  (`:timeout` aliases plus `:max-output-bytes` and execution resource-limit
+  keys) are merged into request timeout/resource limits before isolation
+  planning, and result metadata carries `:security-correlation-id` and
+  `:security-audit`. `execute-with-service` validates the profile, validates
+  any request `capability-token` against the service
   security manager, evaluates or combines the request's security decision with
   the service manager (restrictive decisions fail closed), selects/auto-starts
   a backend, atomically reserves backend execution capacity, registers the
@@ -4151,9 +4190,13 @@ the sequential `workflow` API and M23 product tools.
 - Timer activities wait until supplied `:now` reaches `:due-at`; signal
   activities wait for `workflow-version-signal` payloads; approval activities
   wait for `workflow-version-decide` decisions or an approval hook (which records
-  a durable decision). `resume-workflow-version` continues from durable state
-  and rejects different workflow id/version/content hash with
-  `workflow-version-mismatch`.
+  a durable decision with a correlation id). Workflow step/approval security
+  and hooks route through `authorize-security-request` with action
+  `:workflow-approval`, `:force-approval-p`, and `:defer` when waiting; durable
+  decisions are supplied as `:resolved-approval` and policy/hook denial maps to
+  `:approval-denied`/`workflow-approval-denied`. `resume-workflow-version`
+  continues from durable state and rejects different workflow id/version/content
+  hash with `workflow-version-mismatch`.
 
 ### M35 boundaries and limitations
 
@@ -4230,12 +4273,14 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   pipeline cancellation/process cleanup inherited from M11. Runs record
   `:run.started`/`:run.finished` with status, stop reason, turns, final message,
   and condition summary; durable session handles are flushed at completion.
-- Approval interception uses `control-approval-hook` on the agent executor:
+- Approval interception uses `control-approval-hook` on the agent executor,
+  invoked through the centralized security approval pipeline:
   `:approval.requested` is emitted with safe tool/permission/arguments data and
-  the worker blocks polling until `:approval/decide` (or timeout/run
-  cancellation), then emits `:approval.decided` and returns the decision to the
-  tool pipeline. Questions follow the same ask/list/answer/event pattern with
-  answer waits and timeout errors.
+  the propagated security correlation id, and the worker blocks polling until
+  `:approval/decide` (or timeout/run cancellation), then emits
+  `:approval.decided` and returns the decision to the tool pipeline. Questions
+  follow the same ask/list/answer/event pattern with answer waits and timeout
+  errors.
 - Local transports in `transport.lisp` are line-delimited S-expression requests
   over stdio (`control-stdio-loop`/`control-serve-stream`) and loopback TCP
   (`start-control-socket-server` binding `127.0.0.1` only, 0.0.0.0 rejected),
