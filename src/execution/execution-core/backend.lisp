@@ -20,7 +20,10 @@
   (:documentation "Base class for unified execution backends.
 
 Backends declare capabilities and execute requests only after lifecycle startup
-and an allowed security decision are present."))
+and an allowed security decision are present. RFC-0017/RFC-0018 extension seam:
+backends are execution mechanics only and must not evaluate identity,
+authorization, trust, or governance policy; future policy logic belongs in
+AILH-SECURITY and its owner-domain hooks."))
 
 (defmethod initialize-instance :after ((backend execution-backend) &key)
   (unless (%valid-id-p (execution-backend-id backend))
@@ -160,7 +163,9 @@ and an allowed security decision are present."))
 The :AROUND method enforces that REQUEST carries an allowed security decision,
 is permitted by its execution profile, targets an operation the backend
 supports, and that the backend is running. Capability declarations never grant
-authorization."))
+authorization. Backends and execution adapters are not extension points for
+RFC-0017 identity/trust or RFC-0018 governance/oversight; they enforce the
+validated decision/profile/isolation constraints supplied by the caller."))
 
 (defmethod execute ((backend execution-backend) request)
   (error 'unsupported-execution-operation

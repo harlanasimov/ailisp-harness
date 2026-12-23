@@ -27,7 +27,12 @@
 
 REQUEST carries the original SECURITY-REQUEST, DECISION is the policy decision
 that required approval, and METADATA is opaque caller context (for example tool
-or workflow correlation fields)."))
+or workflow correlation fields).
+
+RFC-0018 extension seam: future human-oversight, approval-manager, dual-control,
+and separation-of-duties flows receive this object and bind decisions to the
+immutable request/correlation context. Approval resolves only an approval
+requirement and never replaces identity, capability, or authorization checks."))
 
 (defmethod initialize-instance :after ((request security-approval-request) &key)
   (unless (typep (security-approval-request-request request) 'security-request)
@@ -60,7 +65,13 @@ or workflow correlation fields)."))
 
 (defclass security-approval-hook ()
   ()
-  (:documentation "Base protocol class for centralized human or automated approval resolution."))
+  (:documentation "Base protocol class for centralized human or automated approval resolution.
+
+RFC-0018 extension seam: future approval managers, human-oversight sessions, and
+durable approval workflows implement this hook (or bridge workflow/control
+durable approvals) after a policy decision requires approval. Approval must not
+grant permissions or bypass capability/authorization validation; execution
+adapters must neither implement nor call approval hooks directly."))
 
 (defgeneric request-security-approval (hook request)
   (:documentation "Resolve REQUEST through HOOK and return (values APPROVED-P REASON).
@@ -105,7 +116,15 @@ non-true value fails closed in the security decision pipeline."))
   ((id :initarg :id
        :initform nil
        :reader security-governance-hook-id))
-  (:documentation "Base protocol class for centralized authorization governance hooks."))
+  (:documentation "Base protocol class for centralized post-authorization governance hooks.
+
+RFC-0018 extension seam: future governance planes (risk classification,
+behavior boundaries, policy lifecycle/versioning, production governance,
+emergency control, and oversight policies) plug into these ordered hooks after
+policy authorization and before approval/execution. They receive the request,
+decision, and correlation id and may return NIL/T, a POLICY-DECISION, or a
+decision plist to deny, require approval, or narrow constraints; they must not
+expand authorization or live inside execution adapters."))
 
 (defun %normalize-governance-id (id fallback)
   (let ((value (or id fallback)))

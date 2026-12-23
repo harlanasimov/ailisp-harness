@@ -5261,3 +5261,62 @@ external adapter errors, and containment of platform-specific code.
 - Future identity/authorization/trust and governance/oversight seams (R3-06)
   can extend this suite with their policy and audit correlation cases without
   adding a new test module.
+
+## ADR-0118: Document RFC-0017/RFC-0018 identity, trust, and governance extension seams without implementing them
+
+**Status:** Accepted (R3-06)
+
+**Context:** RFC-0017 defines an identity/tenant/authentication/authorization/
+capability/delegation/trust plane and RFC-0018 defines a governance/risk/
+human-oversight/policy-lifecycle/production/emergency plane. R3-01 through
+R3-05 established the standalone security protocol, unified decision pipeline,
+execution adapter boundary, and conformance suite, but did not record where
+future RFC-0017/RFC-0018 work attaches. Implementing those future managers now
+would bundle unimplemented scope into R3 and blur the authorization/governance
+and execution-adapter boundaries.
+
+**Decision:**
+
+- Add an "extension seams" section to `docs/architecture.md` mapping each
+  current contract (`security-principal`/`security-request`, `security-manager`/
+  `policy-decision`, `capability`, governance/approval hooks, audit record,
+  execution consumers) to future RFC-0017/RFC-0018 attachment points,
+  invariants, dependency direction, and explicit current non-goals.
+- Add developer guidance and a new-module checklist item to
+  `docs/developer-guide.md` covering identity/tenant/trust inputs,
+  authorization-versus-governance separation, and the prohibition on policy or
+  identity logic inside `src/execution/adapters/`, execution backends, tool
+  handlers, or model prompts.
+- Expand protocol docstrings/comments in `src/security/package.lisp`,
+  `model.lisp`, `capability.lisp`, `approval.lisp`, `pipeline.lisp`,
+  `src/execution/execution-core/{package,backend,service}.lisp`,
+  `src/execution/adapters/{package,execution}.lisp`, and
+  `src/tools/{package,boundaries}.lisp` so the extension seams and
+  non-extension boundaries are visible next to the public protocols.
+- Add a focused documentation conformance test in
+  `t/conformance/protocol-conformance-tests.lisp` checking the extension-seam
+  section/guidance and key class/function docstrings identify RFC-0017/RFC-0018
+  seams.
+- Do not add runtime classes, generic functions, registries, ASDF systems,
+  package exports, or feature implementations. Keep authorization
+  (`security-manager`/`policy-decision`) and governance (`security-governance-hook`/
+  `security-approval-hook`/audit sink) as separate phases of
+  `authorize-security-request`; execution adapters consume the final decision
+  and constraints only.
+
+**Consequences:**
+
+- Future identity/tenant/trust and governance/oversight modules have explicit
+  owner boundaries and public attachment points: they import `ailh-security`,
+  feed validated request/principal/capability inputs into the unified pipeline,
+  or implement governance/approval hooks and audit sinks. Authorization and
+  governance remain separate, fail closed, and outside execution adapters.
+- No behavior, interface, system dependency, or serialized format changes;
+  only documentation, protocol comments, and a documentation guard are added.
+  Production metrics remain 35 packages, 179 edges, 0 cycles, 5607 exports
+  across 341 source files / 103329 lines (source line count grows only from
+  protocol comments/docstrings; capability.lisp remains below the 1000-line
+  limit at 811 lines).
+- Future RFC-0017/RFC-0018 schema changes must version/migrate request,
+  decision, audit, capability, approval, or policy data and add focused tests
+  to the existing security and conformance suites.

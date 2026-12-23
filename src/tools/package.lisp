@@ -121,7 +121,13 @@
 Tool definitions are descriptive metadata registered in a TOOL-REGISTRY.
 Execution is handled separately by a TOOL-EXECUTOR behind EXECUTE-TOOL-CALL,
 allowing policy, approval, and sandbox layers to be added without changing
-tool definitions.")
+tool definitions.
+
+Extension boundary: future RFC-0017 identity/tenant/authorization/trust and
+RFC-0018 governance/oversight behavior plugs into AILH-SECURITY's
+SECURITY-MANAGER/POLICY-DECISION, SECURITY-GOVERNANCE-HOOK,
+SECURITY-APPROVAL-HOOK, and audit-sink pipeline; tool handlers, boundaries,
+and execution adapters must not evaluate policy or identity locally.")
   (:export
    ;; Tool calls
    #:tool-call

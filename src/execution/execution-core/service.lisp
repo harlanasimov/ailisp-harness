@@ -41,7 +41,14 @@
              :accessor execution-service-closed-p)
    (lock :initform (make-lock :name "execution-service")
          :reader %execution-service-lock))
-  (:documentation "Backend registry, router, and fail-closed security enforcement point."))
+  (:documentation "Backend registry, router, and fail-closed security enforcement point.
+
+RFC-0017/RFC-0018 extension seam: identity/tenant/trust inputs and
+governance/oversight policies attach through request inputs, capability
+tokens, SECURITY-MANAGER policies, governance/approval hooks, and audit sinks
+provided to EVALUATE-EXECUTION-SECURITY/EXECUTE-WITH-SERVICE. The service and
+its backends only consume the final correlated security decision, obligations,
+and execution profile; they never host policy or identity logic themselves."))
 
 (defun %execution-request-capability-id (request)
   (let ((token (execution-request-capability-token request)))
@@ -446,7 +453,11 @@ Profile restrictions and unified security authorization/approval/governance are
 enforced fail-closed before the backend is started or invoked. Approval,
 governance, and audit settings default to the service configuration. Decision
 obligations are normalized into request timeout/resource constraints before
-isolation planning and backend execution."
+isolation planning and backend execution.
+
+RFC-0017 identity/tenant/trust and RFC-0018 governance/oversight extension
+points live in the supplied security protocol/request/hooks, not in this
+service or its backends; this function only consumes the correlated decision."
   (check-type service execution-service)
   (check-type request execution-request)
   (when (execution-service-closed-p service)

@@ -198,6 +198,25 @@ native compatibility tests may use implementation-specific helpers directly.
   external adapter errors, or platform boundaries. Production security,
   execution, tools, and builtins code must use injectable platform/runtime APIs
   instead of host-specific literals.
+- Keep future RFC-0017 identity/tenant/authentication/authorization/capability/
+  delegation/trust and RFC-0018 governance/risk/oversight/policy-lifecycle
+  extensions outside execution adapters. Future modules import `ailh-security`
+  and feed validated `security-principal`, `security-request`, and `capability`
+  values through `authorize-security-request`, or implement
+  `security-governance-hook`, `security-approval-hook`, and audit sinks. Never
+  resolve identity/trust or evaluate governance policy in
+  `src/execution/adapters/` (`ailh-execution-adapters`), execution backends,
+  tool handlers, or model prompts, and never add reverse dependencies into
+  `ailh-security`.
+- Keep authorization and governance as separate decisions:
+  `security-manager`/`policy-decision` authorization decides permission and
+  capability validity, while `security-governance-hook` and approval hooks
+  evaluate RFC-0018 risk, oversight, approval, and constraints after
+  authorization and may only deny, require approval, or narrow obligations.
+  Preserve this ordering, correlation id, fail-closed behavior, and capability
+  checks when adding a future governance/oversight module; see the extension
+  seam table in [Architecture](architecture.md#future-identity-authorization-trust-and-governanceoversight-extension-seams-r3-06)
+  and RFC-0017/RFC-0018.
 - Keep `ailh-context` pure: prompt, instruction, token-budget, compaction, and
   artifact-event bridging may use shared contracts and the
   `ailh-agent-protocol` log/event generics, but must not import concrete
@@ -311,6 +330,20 @@ demonstrate the complete path end-to-end offline.
      [Architecture Baseline Metrics](architecture-baseline.md) and
      [Package Dependency Graph](package-dependencies.md), then run
      `./scripts/check.sh`.
+9. **Identity, authorization, trust, and governance extension seams**
+   - Follow the R3-06 extension-seam table in
+     [Architecture](architecture.md#future-identity-authorization-trust-and-governanceoversight-extension-seams-r3-06):
+     RFC-0017 identity/tenant/authentication/delegation/trust inputs feed
+     validated `security-principal`, `security-request`, and `capability`
+     values into `authorize-security-request`; RFC-0018 governance, risk,
+     oversight, policy lifecycle, and emergency control attach through
+     `security-governance-hook`, `security-approval-hook`, and audit sinks.
+   - Keep authorization and governance separate and fail closed: governance
+     hooks may deny, require approval, or narrow constraints after
+     authorization but never expand permission. Do not add identity, trust, or
+     policy evaluation to `src/execution/adapters/`, execution backends, tool
+     handlers, or prompts; keep `ailh-security` free of concrete identity or
+     governance dependencies.
 
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |

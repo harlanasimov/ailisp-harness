@@ -86,7 +86,12 @@
                      :initform nil
                      :reader advanced-execution-security-manager)
    (closed-p :initform nil :accessor %advanced-execution-closed-p))
-  (:documentation "Runtime-owned advanced execution services (M25.3)."))
+  (:documentation "Runtime-owned advanced execution services (M25.3).
+
+Execution-adapter boundary: identity, authorization, trust, and governance
+extension seams live in AILH-SECURITY and the decision pipeline, not here;
+this facade routes requests through the security/execution protocols and only
+applies the resulting decisions and constraints."))
 
 (defun %canonical-directory (value description)
   (handler-case
@@ -381,7 +386,11 @@
 
 (defun %execute-routed-operation (execution-service security-manager execution-context
                                   operation action resource parameters)
-  "Authorize and execute one advanced operation through the unified backend protocol."
+  "Authorize and execute one advanced operation through the unified backend protocol.
+
+This is an execution-adapter routing helper, not a policy extension point:
+identity/tenant/trust inputs and governance/oversight hooks belong to the
+security protocol/pipeline, and this helper only forwards authorized decisions."
   (let* ((service (or execution-service
                       (make-execution-service
                        :name "advanced-execution-routed"

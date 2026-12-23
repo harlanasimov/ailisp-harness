@@ -397,3 +397,43 @@
       (is (search token guide)
           "new-module checklist must mention contract registration token ~A"
           token))))
+
+(test security-and-governance-extension-seams-are-documented
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (architecture (uiop:read-file-string
+                        (merge-pathnames "docs/architecture.md" root)))
+         (guide (uiop:read-file-string
+                 (merge-pathnames "docs/developer-guide.md" root))))
+    (is (search "Future identity, authorization, trust, and governance/oversight extension seams"
+                architecture))
+    (dolist (token '("RFC-0017" "RFC-0018"
+                     "security-governance-hook" "security-approval-hook"
+                     "authorize-security-request" "execution-adapters"
+                     "No new protocol, registry, package, or"))
+      (is (search token architecture)
+          "architecture extension-seam section must mention ~A" token))
+    (dolist (token '("RFC-0017" "RFC-0018"
+                     "security-governance-hook" "security-approval-hook"
+                     "authorize-security-request" "execution-adapters"))
+      (is (search token guide)
+          "developer guide must mention extension-seam token ~A" token))
+    (dolist (entry (list (cons 'ailh-security:security-principal "RFC-0017")
+                         (cons 'ailh-security:security-request "RFC-0017")
+                         (cons 'ailh-security:capability "RFC-0017")
+                         (cons 'ailh-security:policy-decision "RFC-0018")
+                         (cons 'ailh-security:security-manager "RFC-0018")
+                         (cons 'ailh-security:security-governance-hook "RFC-0018")
+                         (cons 'ailh-security:security-approval-hook "RFC-0018")
+                         (cons 'ailh-security:security-decision-pipeline "RFC-0017")))
+      (is (search (cdr entry)
+                  (or (documentation (find-class (car entry)) t) ""))
+          "~S class documentation must identify ~A extension seam"
+          (car entry) (cdr entry)))
+    (dolist (entry (list (cons 'ailh-security:authorize-security-request "RFC-0017")
+                         (cons 'ailh-security:authorize-security-request "RFC-0018")
+                         (cons 'ailh-execution-core:execute "RFC-0017")
+                         (cons 'ailh-execution-core:execute "RFC-0018")))
+      (is (search (cdr entry)
+                  (or (documentation (car entry) 'function) ""))
+          "~S function documentation must identify ~A extension seam"
+          (car entry) (cdr entry)))))

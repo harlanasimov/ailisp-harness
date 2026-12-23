@@ -3774,11 +3774,54 @@ browser/computer, and worktree operation.
   channel, and reports result/usage back to the ledger.
   `make-remote-worker-execution-profile` is the matching `:L5` profile.
 
+### Future identity, authorization, trust, and governance/oversight extension seams (R3-06)
+
+R3-06 documents where future RFC-0017 (identity, tenant, authentication,
+authorization, capability/delegation, trust, federation) and RFC-0018
+(governance, risk, human oversight, policy lifecycle, production governance,
+emergency control) work attaches. No new protocol, registry, package, or
+feature implementation is added here: the existing `ailh-security` protocol,
+unified decision pipeline, and execution adapter boundaries are the seams.
+
+| Area | Current contract/seam | Future owner and attachment point | Invariant |
+| --- | --- | --- | --- |
+| Identity, authentication, tenant | `security-principal` (`id`, `kind`, `attributes`), `security-request` (`principal`, `context`, `metadata`) | Future identity/tenant modules resolve and verify subjects, then construct validated principals/requests with tenant/authentication attributes or a future request subtype before `authorize-security-request` or tool boundaries; `ailh-security` stays free of provider dependencies | Authentication is not authorization; unknown/unverified identity or tenant fails closed; execution adapters never resolve identity or tenant |
+| Authorization policy | `security-manager`, `security-policy`, `evaluate-policy`, `combine-policy-decisions`, `policy-decision` (`:allow`, `:deny`, `:require-approval`, `:allow-with-constraints`, obligations, audit level) | Future authorization engines (RBAC/ABAC/ReBAC or trust-aware policy inputs) compose with policies or a future security-manager adapter; every request still passes `authorize-security-request` | Policies only narrow baseline permissions (`deny` > `require-approval` > `allow-with-constraints` > `allow`); execution adapters never evaluate authorization policy; unknown/indeterminate inputs map to fail-closed denial unless a future decision vocabulary is versioned |
+| Capability and delegation | `capability` (`issuer`, `subject`, `resource`, `actions`, `constraints`, `expires-at`, `delegation-policy`, `parent-id`, `revocation-id`/`revocation-policy`, `metadata`), `issue-capability`, `delegate-capability`, `validate-capability`, `revoke-capability`, revocation listeners | Future delegation-chain, tenant, issuer, or signed/persistent capability adapters may supply or validate these fields, while capability validation stays at the security pipeline boundary | Delegation only narrows actions/constraints/expiry/depth; approval never expands a capability; revocation fails closed and can cancel active executions through the service listener; a capability is an authorization credential, not identity or trust |
+| Trust evaluation | `security-principal` attributes, `security-request` metadata/risk level, policy callbacks, `policy-decision` constraints/audit level; there is no trust engine | Future RFC-0017 trust engine/evidence/federation module evaluates contextual trust outside execution adapters and supplies results as validated request metadata or policy inputs | Trust is contextual and separate from authorization; trusted subjects still obey authorization and capability checks; revoked/unknown trust fails closed; trust is never a permanent bypass score |
+| Governance and human oversight | `security-governance-hook` (ordered post-authorization hooks returning NIL/T/decision/plist), `security-approval-hook` (`security-approval-request` with correlation id), `security-decision-pipeline` approval policies `:ask`/`:never`/`:defer`, `security-decision-result` governance/approval fields | Future RFC-0018 governance module (risk classification, behavior boundaries, policy lifecycle/versioning, production governance, emergency control, oversight) implements governance/approval hooks or audit sinks and may coordinate durable approval adapters; durable approval records remain owned by workflow/control/persistence adapters | Authorization (`security-manager`/policy decision) and governance (risk/oversight/constraints/approval) are separate decisions evaluated in order; governance may only deny, require approval, or narrow constraints, never expand authorization; no governance policy in execution adapters or model prompts |
+| Audit and policy lifecycle | `security-audit-record` (`correlation-id`, request/authorization/decision/governance/approval/constraints/outcome), `audit-sink` on pipeline/service, durable approvals in workflow/control | Future governance audit and policy lifecycle records may extend through request metadata/audit sinks and versioned persistence records; policy publication/rollback/simulation belong to governance/persistence, not security core or execution adapters | Every authorization, delegation, approval, governance, and emergency denial keeps a correlation id and durable/auditable record; schema changes require versioned serialization or migrations |
+| Execution consumers and adapters | `authorize-security-request` result -> `execution-request-security-decision`, `execute-with-service`, backend `execute :around`, tool guarded pipeline, `execution-backend`/`execution-adapters` | `ailh-execution-core` and `ailh-execution-adapters` consume the final `policy-decision`, obligations, profile/isolation plan, and cancellation only | Execution adapters/backends never evaluate identity, authorization, trust, or governance and never add permission; all high-impact operations still enter through the centralized decision pipeline |
+
+#### Current non-goals and dependency direction
+
+- Not implemented in R3-06: identity registry, authentication manager, tenant
+  manager/context, federation, trust records/evidence engine, authorization
+  engine beyond ordered policies, delegation-chain store, risk engine,
+  policy lifecycle/simulation/shadow/rollout/rollback, approval manager/dual
+  control, human-oversight sessions, production governance, emergency control,
+  signed or persistent capabilities/trust, and governance dashboards.
+- Planned identity/tenant/governance modules are L2 capability domains that
+  depend on `ailh-security` plus foundation/persistence protocols as needed;
+  `ailh-security` must not depend on them, and no future module may be placed
+  inside `ailh-execution-adapters` or evaluate policy inside execution
+  backends. R6-05 assigns future RFC modules (M36–M40) to owner modules and
+  protocols.
+- Extension data crossing existing contracts uses validated
+  attributes/metadata/obligations first. Changing request, decision, audit,
+  capability, approval, or policy schemas requires versioned serialization or
+  explicit migrations and focused tests in `t/security/` and
+  `t/execution/security-execution-conformance-tests.lisp`.
+
 ### M32 boundaries and limitations
 
 - Policies are in-process Lisp callbacks evaluated synchronously; there is no
   persistent policy store, remote policy service, or cryptographic provenance
   for decisions (callers construct requests/decisions in trusted code).
+- RFC-0017 identity/tenant/trust and RFC-0018 governance/oversight are
+  documented extension seams only; no identity registry, authentication/tenant
+  manager, trust engine, risk/governance manager, policy-lifecycle manager, or
+  emergency-control implementation is bundled here.
 - Built-in backends are in-process function adapters plus the local process
   backend. Container and remote-worker support are adapter boundaries with
   injectable drivers/channels: no concrete Docker/Podman/OCI invocation,

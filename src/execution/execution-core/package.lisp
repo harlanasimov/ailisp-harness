@@ -46,7 +46,13 @@
                 #:security-decision-result-data
                 #:security-audit-record-data
                 #:security-manager-name)
-  (:documentation "Unified execution backend protocol, profiles, requests, results, execution service, and fail-closed authorization enforcement.")
+  (:documentation "Unified execution backend protocol, profiles, requests, results, execution service, and fail-closed authorization enforcement.
+
+RFC-0017/RFC-0018 extension boundary: identity, tenant, authorization, trust,
+governance, and human-oversight policy belong to the security protocol and
+future owner modules. Execution backends and the service consume the final
+POLICY-DECISION, constraints, profile/isolation plan, and cancellation signals;
+they must not resolve identity or evaluate authorization/trust/governance policy.")
   (:export
    ;; Conditions
    #:execution-core-error

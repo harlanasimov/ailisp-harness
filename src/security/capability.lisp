@@ -130,7 +130,14 @@
    (metadata :initarg :metadata :initform nil :reader %capability-metadata)
    (lock :initform (make-lock :name "security-capability")
          :reader %capability-lock))
-  (:documentation "Issued authorization credential bound to subject, resource, actions, constraints, expiry, delegation policy, and revocation state."))
+  (:documentation "Issued authorization credential bound to subject, resource, actions, constraints, expiry, delegation policy, and revocation state.
+
+RFC-0017 extension seam: future tenant, issuer, delegation-chain, and signed or
+persistent capability adapters may populate/validate these fields, but a
+capability remains a finite authorization credential whose delegation only
+narrows scope. Trust evaluation is separate from capability validity, approval
+cannot expand a capability, and execution adapters only validate/forward
+capability tokens through the security protocol."))
 
 (defmethod initialize-instance :after ((capability capability) &key)
   (let ((id (capability-id capability))
@@ -626,7 +633,9 @@ the revoked capability or NIL when it is not registered."
   "Delegate CAPABILITY to TARGET with a subset of actions, constraints, and expiry.
 
 Signals capability-delegation-denied when delegation is disallowed or would
-broaden the parent's authority."
+broaden the parent's authority. RFC-0017 extension seam: future delegation-chain
+and tenant validation may gate the call, but this operation remains
+narrowing-only and propagates revocation policy to descendants."
   (check-type manager security-manager)
   (let* ((parent (if (typep capability 'capability)
                      (or (find-capability manager (capability-id capability)) capability)

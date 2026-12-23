@@ -35,7 +35,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06
 from the current production tree:
 
 | Metric | Baseline |
@@ -45,7 +45,7 @@ from the current production tree:
 | Package dependency cycles | 0 |
 | Total exported symbols | 5607 |
 | Production Lisp source files | 341 |
-| Production Lisp source | 103208 |
+| Production Lisp source | 103329 |
 
 ## 3. Per-package export counts
 
@@ -116,7 +116,7 @@ Top 15 production Lisp files by line count at R0-05:
 | `src/orchestration/group.lisp` | 847 |
 | `src/agent/event.lisp` | 846 |
 | `src/llm/providers/deepseek.lisp` | 833 |
-| `src/security/capability.lisp` | 802 |
+| `src/security/capability.lisp` | 811 |
 | `src/cli/interactive.lisp` | 798 |
 
 The compliance limit is 1000 lines per source file and 600 lines per

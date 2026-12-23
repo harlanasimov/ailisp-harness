@@ -15,7 +15,18 @@
                 #:+definition-default-version+
                 #:definition-descriptor-of
                 #:make-definition-descriptor)
-  (:documentation "Explicit security manager, capability-aware policy decisions, and security decision records.")
+  (:documentation "Provider-neutral security protocol for authorization, capability lifecycle, governance/approval hooks, and correlated audit records.
+
+RFC-0017 extension seam: identity, tenant, authentication, delegation-chain, and
+trust layers are expected to resolve validated subjects and supply
+SECURITY-PRINCIPAL/SECURITY-REQUEST/CAPABILITY inputs (or constrained policy
+inputs) without becoming dependencies of AILH-SECURITY. RFC-0018 governance,
+risk, oversight, policy-lifecycle, and emergency-control layers stay separate
+from authorization and attach through ordered SECURITY-GOVERNANCE-HOOK,
+SECURITY-APPROVAL-HOOK, and audit-sink seams after policy evaluation.
+Authorization decides permission; governance may only deny, require approval,
+or narrow constraints. Execution adapters and backends consume the final
+decision and constraints, never policy or identity logic.")
   (:export
    ;; Conditions
    #:security-error
