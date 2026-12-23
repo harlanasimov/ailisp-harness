@@ -63,8 +63,8 @@
                         :reader advanced-execution-workspace-directory)
    (terminal-config :initarg :terminal-config
                     :reader advanced-execution-terminal-config)
-   (run-code-config :initarg :run-code-config
-                    :reader advanced-execution-run-code-config)
+   (run-code-adapter :initarg :run-code-adapter
+                     :reader advanced-execution-run-code-adapter)
    (worktree-config :initarg :worktree-config
                     :reader advanced-execution-worktree-config)
    (terminal-manager :initarg :terminal-manager
@@ -108,6 +108,11 @@
   "Return the configured terminal shell."
   (check-type execution advanced-execution)
   (terminal-manager-shell (advanced-execution-terminal-manager execution)))
+
+(defun advanced-execution-run-code-config (execution)
+  "Return the configured run_code configuration for EXECUTION."
+  (check-type execution advanced-execution)
+  (run-code-adapter-config (advanced-execution-run-code-adapter execution)))
 
 (defun advanced-execution-code-executables (execution)
   "Return configured language executables for run_code."
@@ -663,7 +668,7 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
                    :workspace-root root
                    :workspace-directory directory
                    :terminal-config terminal-config
-                   :run-code-config run-code-config
+                   :run-code-adapter (make-run-code-adapter :config run-code-config)
                    :worktree-config worktree-config
                    :terminal-manager
                    (make-terminal-manager

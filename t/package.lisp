@@ -179,7 +179,9 @@
                 #:run-code-config-enabled-p #:run-code-config-timeout #:run-code-config-default-language #:run-code-config-language #:make-worktree-config #:worktree-config-enabled-p
                 #:worktree-config-directory #:terminal-pty-supported-p #:browser-adapter #:make-function-browser-adapter #:computer-use-adapter #:make-function-computer-use-adapter
                 #:make-worktree-manager #:advanced-execution #:make-advanced-execution #:advanced-execution-run-code-config #:advanced-execution-execution-service #:advanced-execution-security-manager
-                #:advanced-execution-execution-health #:advanced-execution-browser-action #:advanced-execution-close)
+                #:advanced-execution-execution-health #:advanced-execution-browser-action #:advanced-execution-close
+                #:run-code-adapter #:make-run-code-adapter #:run-code-adapter-config #:run-code-adapter-execute
+                #:advanced-execution-run-code-adapter #:code-execution-error)
   (:import-from #:ailh-execution-core
                 #:invalid-execution-request #:invalid-execution-profile #:invalid-execution-backend #:execution-backend-unavailable #:unsupported-execution-operation #:execution-security-denied
                 #:execution-security-denied-decision #:execution-security-denied-reason #:execution-budget-exceeded #:resource-limit-exceeded #:resource-limit-exceeded-backend-id #:resource-limit-exceeded-resource

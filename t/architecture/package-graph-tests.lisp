@@ -96,9 +96,9 @@
    (list :rule :core-concrete-adapter
          :from "ailh-builtins"
          :to "ailh-execution-adapters"
-         :owner "R3-03/R3-04 (builtins/execution)"
+         :owner "R3-04 (builtins)"
          :removal-milestone "R3"
-         :reason "Builtins still receive the advanced execution facade; extract builtins and move execution adapters in R3.")
+         :reason "Builtins still receive the advanced execution facade; execution adapters moved to src/execution/adapters in R3-03, builtins extraction remains R3-04.")
    (list :rule :core-concrete-adapter
          :from "ailh-integrations"
          :to "ailh-llm-providers"

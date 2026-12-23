@@ -13,6 +13,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-security" :force t)' \
   --eval '(asdf:compile-system "ailh-execution" :force t)' \
   --eval '(asdf:compile-system "ailh-tools" :force t)' \
+  --eval '(asdf:compile-system "ailh-execution-adapters" :force t)' \
   --eval '(asdf:compile-system "ailh-agent" :force t)' \
   --eval '(asdf:compile-system "ailh-persistence" :force t)' \
   --eval '(asdf:compile-system "ailh-session" :force t)' \

@@ -36,8 +36,11 @@ without changing the package graph; R3-01 extracted the security package into
 the standalone `ailh-security` ASDF system under `src/security/` without
 changing package edges; R3-02 added the unified security decision/approval
 pipeline inside `ailh-security` and routed tool, execution, workflow, and
-control adapters through it without adding package edges; the current
-production graph has 35 packages, 179 edges, and no cycles.
+control adapters through it without adding package edges; R3-03 moved terminal,
+browser/computer-use, worktree, run-code adapters, and their configuration to
+`src/execution/adapters/` in the separate `ailh-execution-adapters` system
+(tools depends only on the execution core protocol) without changing package
+edges; the current production graph has 35 packages, 179 edges, and no cycles.
 
 ```text
 Package dependency graph: 35 packages, 179 edges
@@ -80,7 +83,7 @@ Cycles: none
 ```
 
 The baseline includes the known legacy edges that later roadmap tasks remove
-(for example `ailh-tools` to `ailh-execution-adapters`); those are architecture findings,
+(for example `ailh-builtins` to `ailh-execution-adapters`); those are architecture findings,
 not approved target edges. The architecture tests enforce the **no-cycle**
 guard on every run and use a seeded cycle fixture to prove that the guard fails
 when a cycle is introduced.
@@ -108,7 +111,7 @@ Current temporary exceptions:
 
 | Rule | From | To | Owner | Removal milestone | Reason |
 | --- | --- | --- | --- | --- | --- |
-| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R3-03/R3-04 (builtins/execution) | R3 | Builtins still receive the advanced execution facade; extract builtins and move execution adapters in R3. |
+| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R3-04 (builtins) | R3 | Builtins still receive the advanced execution facade; execution adapters moved to `src/execution/adapters/` in R3-03, builtins extraction remains R3-04. |
 | Core/concrete adapter | `ailh-integrations` | `ailh-llm-providers` | R6-01 (integrations/transport) | R6 | MCP HTTP client reuses provider HTTP transport; split the MCP client and move the shared HTTP transport boundary. |
 
 ## Related documents

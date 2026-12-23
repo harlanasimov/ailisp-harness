@@ -2,8 +2,6 @@
 
 ;;; M25.3 advanced execution built-in tools
 
-(defparameter +builtin-max-advanced-output-bytes+ (* 4 1024 1024))
-
 (defun %advanced-json-key (key)
   (json-key-to-string key))
 
@@ -244,140 +242,21 @@
    :concurrency-safety :exclusive
    :side-effect-p t))
 
-(defun %replace-script-placeholder (template script-path)
-  (let ((position (search "{script}" template)))
-    (if (null position)
-        template
-        (concatenate 'string
-                     (subseq template 0 position)
-                     script-path
-                     (%replace-script-placeholder
-                      (subseq template (+ position (length "{script}")))
-                      script-path)))))
-
-(defun %format-code-result (language result)
-  (let ((exit-code (tool-process-result-exit-code result))
-        (stdout (tool-process-result-stdout result))
-        (stderr (tool-process-result-stderr result))
-        (stdout-truncated (tool-process-result-stdout-truncated-p result))
-        (stderr-truncated (tool-process-result-stderr-truncated-p result)))
-    (with-output-to-string (output)
-      (format output "language: ~(~A~)~%exit_code: ~D~%stdout:~%"
-              language exit-code)
-      (write-string stdout output)
-      (unless (or (zerop (length stdout))
-                  (char= (char stdout (1- (length stdout))) #\Newline))
-        (write-char #\Newline output))
-      (when stdout-truncated
-        (format output "[stdout truncated]~%"))
-      (format output "stderr:~%")
-      (write-string stderr output)
-      (unless (or (zerop (length stderr))
-                  (char= (char stderr (1- (length stderr))) #\Newline))
-        (write-char #\Newline output))
-      (when stderr-truncated
-        (format output "[stderr truncated]~%")))))
-
 (defun %make-run-code-handler (workspace-directory execution-runtime)
   (lambda (arguments execution-context)
-    (let* ((execution (or execution-runtime
-                          (%builtin-error "Advanced execution runtime is unavailable.")))
-           (config (advanced-execution-run-code-config execution)))
-      (unless (run-code-config-enabled-p config)
-        (%builtin-error "run_code is disabled by configuration."))
-      (let* ((requested-language (getf arguments :language))
-             (language (if requested-language
-                           (run-code-config-language config requested-language)
-                           (run-code-config-language
-                            config (run-code-config-default-language config)))))
-        (unless language
-          (%builtin-error "Unsupported run_code language ~S; available: ~{~A~^, ~}."
-                          requested-language
-                          (mapcar (lambda (entry)
-                                    (string-downcase (symbol-name (getf entry :name))))
-                                  (run-code-config-languages config))))
-        (let* ((code (getf arguments :code))
-               (source-bytes (%utf8-octet-length code)))
-          (when (> source-bytes (run-code-config-max-source-bytes config))
-            (%builtin-error "run_code source (~D bytes) exceeds the ~D byte limit."
-                            source-bytes (run-code-config-max-source-bytes config)))
-          (let* ((workspace (%advanced-effective-workspace workspace-directory
-                                                           execution-context))
-                 (directory (%advanced-resolve-working-directory
-                             workspace-directory execution-context
-                             (getf arguments :working-directory)))
-                 (extra-arguments (getf arguments :arguments))
-                 (requested-timeout (getf arguments :timeout))
-                 (effective-timeout
-                   (reduce #'%min-nil-timeout
-                           (list (run-code-config-timeout config)
-                                 requested-timeout
-                                 (tool-execution-context-timeout execution-context))
-                           :initial-value nil))
-                 (max-output (min (getf arguments :max-output-bytes)
-                                  (run-code-config-max-output-bytes config)
-                                  +builtin-max-advanced-output-bytes+)))
-            (when (and requested-timeout (not (plusp requested-timeout)))
-              (%builtin-error "run_code timeout must be positive, got ~S." requested-timeout))
-            (unless (or (null extra-arguments)
-                        (and (listp extra-arguments)
-                             (every (lambda (item)
-                                      (and (stringp item)
-                                           (not (position #\Null item))))
-                                    extra-arguments)))
-              (%builtin-error "run_code :arguments must be a list of strings without NUL."))
-            (authorize-tool-path execution-context directory :read)
-            (let* ((extension (getf language :extension))
-                   (script-path
-                     (merge-pathnames
-                      (format nil ".ailisp-harness-run-code-~D-~D.~A"
-                              (platform-universal-time) (random 1000000000) extension)
-                      workspace)))
-              (unwind-protect
-                   (progn
-                     (write-tool-file execution-context script-path code
-                                      :if-exists :error)
-                     (let* ((script-string (namestring script-path))
-                            (language-arguments
-                              (mapcar (lambda (template)
-                                        (%replace-script-placeholder
-                                         template script-string))
-                                      (getf language :arguments)))
-                            (arguments-list
-                              (append language-arguments extra-arguments)))
-                       (call-with-telemetry-span
-                        "execution.run_code" :execution
-                        (lambda ()
-                          (prog1
-                              (%format-code-result
-                               (getf language :name)
-                               (run-tool-process execution-context
-                                                 (namestring (getf language :executable))
-                                                 arguments-list
-                                                 :directory directory
-                                                 :environment nil
-                                                 :timeout effective-timeout
-                                                 :max-output-bytes max-output))
-                            (record-telemetry-metric
-                             (make-telemetry-metric
-                              :name "execution.operations"
-                              :kind :counter
-                              :value 1
-                              :attributes
-                              (list :execution.kind "run_code"
-                                    :execution.language
-                                    (string-downcase
-                                     (princ-to-string (getf language :name))))))))
-                        :attributes
-                        (list :execution.kind "run_code"
-                              :execution.language
-                              (string-downcase
-                               (princ-to-string (getf language :name)))
-                              :execution.working_directory
-                              (namestring directory)))))
-                (when (probe-file script-path)
-                  (ailh-kernel:with-cleanup-errors-ignored
-       (delete-file script-path)))))))))))
+    (let ((execution (or execution-runtime
+                         (%builtin-error "Advanced execution runtime is unavailable."))))
+      (let* ((workspace (%advanced-effective-workspace workspace-directory
+                                                       execution-context))
+             (directory (%advanced-resolve-working-directory
+                         workspace-directory execution-context
+                         (getf arguments :working-directory))))
+        (handler-case
+            (run-code-adapter-execute
+             (advanced-execution-run-code-adapter execution)
+             execution-context workspace directory arguments)
+          (code-execution-error (condition)
+            (%builtin-error "~A" condition)))))))
 
 ;;; Browser and computer-use tools
 

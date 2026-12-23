@@ -65,15 +65,16 @@
     :pathname "execution"
     :serial t
     :components ((:file "m32-tests")
-                 (:file "m32-isolation-tests")))
+                 (:file "m32-isolation-tests")
+                 (:file "m25-advanced-tests")
+                 (:file "execution-adapter-tests")))
    (:module "tools"
     :pathname "tools"
     :serial t
     :components ((:file "tools-tests")
                  (:file "tools-security-tests")
                  (:file "tools-pipeline-tests")
-                 (:file "builtins-m20-tests")
-                 (:file "m25-advanced-tests")))
+                 (:file "builtins-m20-tests")))
    (:module "agent"
     :pathname "agent"
     :serial t

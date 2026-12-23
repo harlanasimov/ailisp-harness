@@ -26,7 +26,8 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-llm` | `src/llm/` | provider-neutral LLM gateway and concrete providers |
 | `ailh-security` | `src/security/` | principals, policies, decisions with audit levels, unified authorization/approval/governance pipeline, capabilities, and context injection |
 | `ailh-execution` | `src/execution/` | execution core, backends, profiles, and execution ledger |
-| `ailh-tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
+| `ailh-execution-adapters` | `src/execution/adapters/` | terminal, browser/computer-use, worktree, and run-code adapters with validated configuration |
+| `ailh-tools` | `src/tools/` | tool contracts and guarded pipeline |
 | `ailh-agent` | `src/agent/` | agent runtime, shared runtime protocol (`protocol/`), hooks, event loop, owner-domain event codecs (`codec/`), context governance |
 | `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, recovery, and adapters |
 | `ailh-session` | `src/session/` | sessions, attachments, backend-backed compatibility stores, session persistence adapter bridge and codec registrations |
@@ -65,8 +66,8 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L1 Shared contracts | `foundation` | `src/foundation/config/`, `definition-registry/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` | Shared event/definition/runtime protocols; R1-04 adds the definition descriptor/registry contract |
 | L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | Keep provider adapters nested in the module |
 | L2 Capability domain | `security` | `src/security/` (`ailh-security`) | Extracted in R3-01: principal/request, policy decision with audit level, policy manager, and capability lifecycle; R3-02 adds the unified authorization/governance/approval/constraint/audit pipeline; imports only kernel/foundation protocols, no execution backend implementation |
-| L2 Capability domain | `execution` | `src/execution/execution-core/` (`ailh-execution-core`) | Extract to `src/execution/` in R3; absorb execution adapters from `tools` |
-| L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Keep definitions/guarded pipeline; move `execution-adapters/` to execution in R3 |
+| L2 Capability domain | `execution` | `src/execution/execution-core/` and `src/execution/adapters/` (`ailh-execution-core`, `ailh-execution-adapters`) | R3-01/R3-03 complete: execution-core is the protocol foundation; adapters live in the separate `ailh-execution-adapters` system and consume execution/tools/security protocols |
+| L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Definitions/guarded pipeline only; since R3-03 `ailh-tools` depends on the execution protocol, not execution adapter implementations |
 | L2 Capability domain | `builtins` | `src/control/builtins/` (`ailh-builtins`) | Extract to `src/builtins/` in R3; register through tool/runtime registries |
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, backend-backed compatibility stores, and the shared persistence adapter bridge; attachments moved to the shared content module in R2-04 |
@@ -761,10 +762,12 @@ bypassing the tool/security pipeline:
 
 M25.3 added advanced execution services over the existing tool pipeline:
 
-- new `ailh-execution-adapters` system (`src/tools/execution-adapters/`) with validated
+- standalone `ailh-execution-adapters` system (`src/execution/adapters/`) with validated
   terminal/run_code/worktree configs, executable discovery, persistent PTY/pipe
-  terminal manager, git worktree manager with per-agent active workspace state,
-  browser/computer-use adapter protocols, and an `advanced-execution` facade;
+  terminal manager, run_code adapter, git worktree manager with per-agent active
+  workspace state, browser/computer-use adapter protocols, and an
+  `advanced-execution` facade; `ailh-tools` depends only on the execution core
+  protocol and does not include adapter implementations;
 - built-in tools (`src/control/builtins/advanced.lisp`) for terminal sessions,
   sandboxed external `run_code`, browser/computer adapter actions, and worktree
   create/enter/exit/list/remove;
@@ -853,7 +856,9 @@ and `tools` depends on `ir`. Configuration consumers in `runtime`,
 `providers`, `builtins`, `execution-adapters`, `integrations`, `content`, and
 `management` depend on `config`, never the reverse. `execution-core` is the
 execution domain foundation above kernel/platform/security and below
-`execution-adapters`, `tools`, `orchestration`, and `runtime`; `agent-lifecycle`
+`execution-adapters`, `tools`, `orchestration`, and `runtime`; the concrete
+`execution-adapters` system depends on execution-core, tools, and security
+protocols while tools depends on execution-core only; `agent-lifecycle`
 builds on `agent`, `ir`, `llm`, `session`, and `persistence` and is consumed by
 the top-level `runtime` assembly. `llm` and `providers` depend on `ir` (providers also on
 `json`, `transport`, and `llm`) but never on `tools`. `content` builds only on shared config/kernel/LLM/platform contracts and is
@@ -887,7 +892,8 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
 | `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, unified authorization/approval/governance pipeline with correlated audit records, context injection, and policy definition descriptor adapter |
 | `ailh-execution` | `src/execution/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`); consumes the `ailh-security` protocol |
-| `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
+| `ailh-execution-adapters` | `src/execution/adapters/` | Terminal (`terminal.lisp`), browser/computer-use (`adapters.lisp`), worktree (`worktree.lisp`), and run-code (`run-code.lisp`) adapters plus validated configuration, executable discovery, and the `advanced-execution` facade; separate ASDF system above `ailh-execution` and `ailh-tools` |
+| `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution`), not adapter implementations |
 | `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and pure context primitives (`context/`) plus agent-side context bridge (`context-bridge/`); implements `ailh-agent-protocol` |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Provider-, session-, and control-independent agent runtime protocol: run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry; package boundary inside the `ailh-agent` ASDF system |
 | `ailh-agent-codec` | `src/agent/codec/` | Owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry`; package boundary inside the `ailh-agent` ASDF system |
@@ -1085,6 +1091,29 @@ Load order inside `ailh-tools` is serial:
 11. `pipeline.lisp` — centralized guarded execution pipeline.
 12. `boundaries.lisp` — filesystem and process boundary helpers with sandbox,
     cancellation, timeout, and process-tree cleanup.
+
+Load order inside `ailh-execution-adapters` (`src/execution/adapters/`) is serial:
+
+1. `package.lisp` — exports advanced execution conditions, configuration,
+   adapters, managers, run-code adapter, and facade APIs.
+2. `conditions.lisp` — execution/terminal/run-code/browser/worktree conditions.
+3. `telemetry.lisp` — shared telemetry attribute/record helpers.
+4. `config.lisp` — executable discovery and validated `terminal-config`,
+   `run-code-config`, and `worktree-config`.
+5. `adapters.lisp` — `browser-adapter` and `computer-use-adapter` protocols,
+   fail-closed disabled defaults, and function-backed adapters.
+6. `run-code.lisp` — `run-code-adapter`, `make-run-code-adapter`, and
+   `run-code-adapter-execute` for language selection, bounded source handling,
+   transient scripts, sandboxed execution, telemetry, and result formatting.
+7. `terminal.lisp` — `terminal-manager` persistent PTY/pipe sessions.
+8. `worktree.lisp` — `worktree-manager` and per-agent active workspace state.
+9. `execution.lisp` — `advanced-execution` facade and shared execution service
+   backend registration for terminal/browser/computer/worktree/local-process.
+
+`ailh-execution-adapters` is a separate ASDF system depending on
+`ailh-execution`, `ailh-tools`, security, config/telemetry, kernel/foundation,
+and platform. `ailh-tools` does not depend on it (tools depends only on the
+execution core protocol); control/runtime consume the adapter facade.
 
 Load order inside `ailh-llm` is serial:
 
@@ -3651,15 +3680,15 @@ browser/computer, and worktree operation.
   `run-tool-process`/`execute-with-service`; a fresh local process service is
   used when a caller has no runtime service, preserving existing tool error
   conditions and result shape.
-- `src/tools/execution-adapters/` registers `:terminal`, `:browser`, `:computer`, `:worktree`,
-  and `:local-process` backends on the shared execution service. Terminal,
-  browser/computer-use, and worktree facade functions keep their telemetry
-  spans/metrics, evaluate the security manager, route through the backend
-  protocol, and unwrap `execution-result` values. Built-in handlers pass the
-  active tool execution context through browser/computer/terminal operations and
-  web/browser network checks consult the Security Manager. `run_code` continues
-  to use the prepared sandboxed subprocess path through the local process
-  backend.
+- `src/execution/adapters/` (`ailh-execution-adapters`) registers `:terminal`,
+  `:browser`, `:computer`, `:worktree`, and `:local-process` backends on the
+  shared execution service. Terminal, browser/computer-use, worktree, and
+  run-code facade functions keep their telemetry spans/metrics, evaluate the
+  security manager, route through the backend protocol, and unwrap
+  `execution-result` values. Built-in handlers pass the active tool execution
+  context through browser/computer/terminal/run-code operations and web/browser
+  network checks consult the Security Manager. `run_code` continues to use the
+  prepared sandboxed subprocess path through the local process backend.
 - Runtime assembly creates or accepts a security manager and execution service,
   passes both to advanced execution and the tool executor, installs them in the
   kernel context, includes `:security` and `:execution-service` health in
@@ -5203,7 +5232,7 @@ Advanced execution is a guarded capability layer over the existing tool,
 permission, approval, sandbox, audit, and output-projection pipeline without
 kernel changes:
 
-- **Terminal manager (`src/tools/execution-adapters/terminal.lisp`):** `terminal-config`
+- **Terminal manager (`src/execution/adapters/terminal.lisp`):** `terminal-config`
   bounds active sessions (default 4), pending output buffer (256 KiB), returned
   output bytes (64 KiB), default wait timeout, mode (`:auto`/`:pty`/`:pipe`),
   and optional shell. `terminal-manager` owns runtime-scoped sessions keyed by
@@ -5216,7 +5245,7 @@ kernel changes:
   drains output; `terminal_read` drains; `terminal_list`/`terminal_close` expose
   summaries/close process trees; `runtime-close` closes all sessions. PTY is
   SBCL/POSIX-only; pipe mode requires a POSIX shell.
-- **run_code (`src/tools/execution-adapters/config.lisp`, `src/control/builtins/advanced.lisp`):**
+- **run_code (`src/execution/adapters/config.lisp`, `src/execution/adapters/run-code.lisp`, thin built-in handler in `src/control/builtins/advanced.lisp`):**
   `run-code-config` validates enabled flag, source/timeout/output bounds,
   default language, and a language allowlist (`:name`, absolute existing
   `:executable`, `:arguments` containing `{script}`, safe `:extension`). Default
@@ -5228,9 +5257,12 @@ kernel changes:
   through `run-tool-process` (permission allowlist, fail-closed sandbox wrap,
   clean `LANG=C` environment, timeout, cancellation, per-stream output bound),
   formats `language`/`exit_code`/stdout/stderr, and deletes the script in
-  `unwind-protect`. Code is never evaluated in the harness Lisp image; no live
-  tool callback bridge is implemented.
-- **Browser/computer-use adapters (`src/tools/execution-adapters/adapters.lisp`):**
+  `unwind-protect`. `run-code-adapter`/`run-code-adapter-execute` own language
+  selection, validation, transient script handling, execution, telemetry, and
+  formatting; the built-in handler resolves workspace paths and maps
+  `code-execution-error` to tool errors. Code is never evaluated in the harness
+  Lisp image; no live tool callback bridge is implemented.
+- **Browser/computer-use adapters (`src/execution/adapters/adapters.lisp`):**
   `browser-adapter` exposes `open/navigate/snapshot/click/type/screenshot/close`
   with explicit session ids; `computer-use-adapter` exposes
   `screenshot/click/type/key`. Default disabled adapters fail closed with
@@ -5240,7 +5272,7 @@ kernel changes:
   adapter availability; built-in `browser`/`computer` tools are high-risk/
   approval-required, check sandbox `:allow-network-p` before browser network
   actions, emit JSON results, and return no raw graphics payloads.
-- **Worktree manager (`src/tools/execution-adapters/worktree.lisp`):**
+- **Worktree manager (`src/execution/adapters/worktree.lisp`):**
   `worktree-config` validates enabled flag, safe workspace-relative directory
   (default `.ailisp-harness/worktrees`), max worktrees (default 8), and git
   executable discovery. `worktree-manager` canonicalizes workspace root,

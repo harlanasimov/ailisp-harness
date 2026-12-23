@@ -5091,3 +5091,67 @@ could not be removed safely.
 - Production package graph remains 35 packages, 179 edges, and zero cycles;
   exports grow to 5602 symbols across 340 source files / 103130 lines. The
   `:ailh-security` suite covers the new pipeline and cross-domain integrations.
+
+## ADR-0115: Move execution adapters and run-code execution into `ailh-execution-adapters`
+
+**Status:** Accepted (R3-03)
+
+**Context:** Terminal, browser/computer-use, worktree, and run-code adapter
+configuration lived under `src/tools/execution-adapters/` inside the
+`ailh-tools` ASDF system, even though `ailh-tools` owns the guarded tool
+pipeline and execution adapters are an upper concrete layer over execution and
+tool protocols. `run_code` runtime behavior also remained in
+`src/control/builtins/advanced.lisp` beside tool definitions, preventing the
+adapter/config tests from moving with an owner module. Keeping adapters in
+`ailh-tools` meant the tools system transitively shipped concrete adapters and
+could not depend on the execution protocol only.
+
+**Decision:**
+
+- Move the existing terminal, browser/computer-use, worktree, facade,
+  configuration, condition, telemetry, and package sources from
+  `src/tools/execution-adapters/` to `src/execution/adapters/`.
+- Add the standalone `ailh-execution-adapters.asd` system with
+  `:pathname "src/execution/adapters"`, depending on `ailh-kernel`,
+  `ailh-foundation`, `ailh-security`, `ailh-execution` (execution core
+  protocol), and `ailh-tools`. Remove the adapter module from
+  `ailh-tools.asd`; `ailh-tools` continues to depend only on `ailh-execution`
+  and imports no adapter implementation. Register the new system in
+  `ailh.asd`, `ailh-control.asd` (consumer), `ailh-product.asd`, the
+  `scripts/check.sh` clean-compilation list, and
+  `scripts/coverage-run.lisp`.
+- Extract run-code execution from the built-in handler into
+  `src/execution/adapters/run-code.lisp`: add `run-code-adapter`,
+  `make-run-code-adapter`, `run-code-adapter-config`, and
+  `run-code-adapter-execute`, and let `advanced-execution` hold the adapter
+  while preserving `advanced-execution-run-code-config`. The adapter owns
+  configuration validation, language selection, bounded source checks,
+  transient workspace script creation/cleanup, sandboxed `run-tool-process`
+  execution, timeout/output constraints, telemetry, and formatted output;
+  `code-execution-error` wraps adapter validation failures fail-closed. The
+  built-in `run_code` handler resolves the active/relative workspace paths and
+  maps `code-execution-error` to `builtin-tool-error`, preserving existing
+  tool error conditions and output format.
+- Move `t/tools/m25-advanced-tests.lisp` to `t/execution/m25-advanced-tests.lisp`,
+  register it in the `execution` test module, and add
+  `t/execution/execution-adapter-tests.lisp` covering fail-closed run-code
+  adapter validation/configuration. Update architecture tests to require the
+  new system, reject the old `src/tools/execution-adapters/` tree and any
+  adapter import in `src/tools/`, verify `ailh-execution-adapters` depends on
+  execution/tools/security protocols without control/product edges, and keep
+  the canonical system naming list current. Update the builtins package imports
+  and dependency exception ownership (R3-04 remains).
+
+**Consequences:**
+
+- `ailh-tools` contains only tool contracts, permissions, approvals, sandbox
+  boundaries, guarded pipeline, and local-process execution boundary; concrete
+  adapters and their configuration live under `src/execution/adapters/` in a
+  separate loadable system consumed by control/runtime.
+- Existing terminal/browser/worktree/run_code behavior, permissions, approval,
+  sandbox, telemetry, and output projection remain compatible; the run-code
+  adapter is directly testable and fail-closed on invalid configuration/source.
+- Production package graph remains 35 packages, 179 edges, and zero cycles;
+  exports grow to 5607 symbols across 341 source files / 103201 lines. The
+  `:ailh-execution-adapters-m25` suite covers moved adapter/config tests and
+  the new run-code adapter validation.

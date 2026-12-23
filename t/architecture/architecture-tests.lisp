@@ -196,6 +196,7 @@
 
 (test m32-security-and-execution-core-boundaries
   (let ((tools-deps (%direct-system-dependencies "ailh-tools"))
+        (adapters-deps (%direct-system-dependencies "ailh-execution-adapters"))
         (security-deps (%direct-system-dependencies "ailh-security"))
         (execution-deps (%direct-system-dependencies "ailh-execution"))
         (orchestration-deps (%direct-system-dependencies "ailh-orchestration"))
@@ -216,6 +217,17 @@
     (is (member "ailh-foundation" tools-deps :test #'string=))
     (is (member "ailh-security" tools-deps :test #'string=))
     (is (member "ailh-execution" tools-deps :test #'string=))
+    (is (not (member "ailh-execution-adapters" tools-deps :test #'string=)))
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-security"
+                        "ailh-execution" "ailh-tools"))
+      (is (member required adapters-deps :test #'string=)
+          "execution adapters must depend on ~A" required))
+    (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-product"))
+      (is (not (member forbidden adapters-deps :test #'string=))
+          "execution adapters must not depend on ~A" forbidden))
+    (is (member "ailh-execution-adapters" control-deps :test #'string=))
+    (is (member "ailh-execution-adapters" (%direct-system-dependencies "ailh-product")
+                :test #'string=))
     (is (member "ailh-security" orchestration-deps :test #'string=))
     (is (member "ailh-security" agent-deps :test #'string=))
     (is (member "ailh-security" control-deps :test #'string=))
@@ -223,7 +235,8 @@
     (is (member "ailh-tools" control-deps :test #'string=))
     (is (not (member "ailh-control" execution-deps :test #'string=)))
     (is (not (member "ailh-llm" tools-deps :test #'string=))))
-  (let ((execution-source (%m29-read-file "src/tools/execution-adapters/execution.lisp"))
+  (let ((execution-source (%m29-read-file "src/execution/adapters/execution.lisp"))
+        (run-code-source (%m29-read-file "src/execution/adapters/run-code.lisp"))
         (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
         (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
         (execution-service-source
@@ -248,6 +261,8 @@
     (is (search "make-function-execution-backend" execution-source))
     (is (search "authorize-tool-operation" execution-source))
     (is (search "execute-with-service" execution-source))
+    (is (search "run-code-adapter-execute" run-code-source))
+    (is (search "code-execution-error" run-code-source))
     (is (search "install-security-manager" runtime-source))
     (is (search "install-execution-service" runtime-source)))
   (dolist (symbol-name '("EVALUATE-POLICY" "EXPLAIN-POLICY-DECISION"
@@ -276,16 +291,58 @@
                   "src/execution/execution-core/ledger.lisp"
                   "src/execution/execution-core/isolation.lisp"
                   "src/execution/execution-core/container.lisp"
-                  "src/execution/execution-core/remote.lisp"))
+                  "src/execution/execution-core/remote.lisp"
+                  "src/execution/adapters/package.lisp"
+                  "src/execution/adapters/config.lisp"
+                  "src/execution/adapters/adapters.lisp"
+                  "src/execution/adapters/run-code.lisp"
+                  "src/execution/adapters/terminal.lisp"
+                  "src/execution/adapters/worktree.lisp"
+                  "src/execution/adapters/execution.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
   (is (not (probe-file
             (merge-pathnames "src/execution/security/package.lisp"
                              (asdf:system-source-directory "ailh")))))
+  (is (not (probe-file
+            (merge-pathnames "src/tools/execution-adapters/package.lisp"
+                             (asdf:system-source-directory "ailh")))))
+  (dolist (symbol-name '("RUN-CODE-ADAPTER" "MAKE-RUN-CODE-ADAPTER"
+                         "RUN-CODE-ADAPTER-CONFIG"
+                         "RUN-CODE-ADAPTER-EXECUTE"
+                         "ADVANCED-EXECUTION-RUN-CODE-ADAPTER"))
+    (is (symbolp (find-symbol symbol-name :ailh-execution-adapters))))
   (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :ailh-tools)))
   (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :ailh-tools)))
   (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
     (is (symbolp (find-symbol symbol-name :ailh-runtime)))))
+
+(test r303-execution-adapters-live-under-execution-not-tools
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (tools-root (merge-pathnames "src/tools/" root))
+         (offenders '()))
+    (labels ((walk (directory)
+               (dolist (file (uiop:directory-files directory "*.lisp"))
+                 (when (search "ailh-execution-adapters"
+                               (uiop:read-file-string file))
+                   (push file offenders)))
+               (dolist (subdirectory (uiop:subdirectories directory))
+                 (walk subdirectory))))
+      (walk tools-root))
+    (is (null offenders)
+        "tools source must not depend on execution adapters: ~{~A~^, ~}"
+        offenders)
+    (is (not (probe-file (merge-pathnames "src/tools/execution-adapters/package.lisp"
+                                          root))))
+    (is (probe-file (merge-pathnames "src/execution/adapters/package.lisp"
+                                     root)))
+    (is (probe-file (merge-pathnames "ailh-execution-adapters.asd" root)))
+    (let ((tools-deps (%direct-system-dependencies "ailh-tools"))
+          (adapters-deps (%direct-system-dependencies "ailh-execution-adapters")))
+      (is (not (member "ailh-execution-adapters" tools-deps :test #'string=)))
+      (is (member "ailh-execution" tools-deps :test #'string=))
+      (is (member "ailh-tools" adapters-deps :test #'string=))
+      (is (member "ailh-execution" adapters-deps :test #'string=)))))
 
 (test m33-persistence-recovery-and-lease-boundaries
   (let ((session-deps (%direct-system-dependencies "ailh-session"))
@@ -610,7 +667,8 @@
 
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
-                      "ailh-security" "ailh-execution" "ailh-tools" "ailh-agent" "ailh-persistence"
+                      "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
+                      "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-integrations" "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))

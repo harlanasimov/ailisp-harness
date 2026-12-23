@@ -48,6 +48,7 @@ ailh-kernel
   -> ailh-foundation
   -> ailh-content / ailh-security / ailh-llm / ailh-execution
   -> ailh-tools
+  -> ailh-execution-adapters
   -> ailh-agent
   -> ailh-persistence
   -> ailh-session / ailh-agent-lifecycle
@@ -66,6 +67,7 @@ The dependencies of specific modules may be narrower, and the corresponding `.as
 - Dependencies should be injected explicitly by context and hidden mutable global state should not be used as an inter-module contract;
 - Capability modules should generally be able to be loaded and tested in a stand-alone ASDF system.Public dependencies and initialization entries should be exposed first through packages, context, registry, services or protocols;
 Don't rely on arbitrary exported symbols or package nicknames just to facilitate cross-module calling.
+- `ailh-tools` depends only on the execution core protocol (`ailh-execution`); concrete terminal, browser/computer-use, worktree, and run-code adapters live in `ailh-execution-adapters` (`src/execution/adapters/`), which consumes the execution, tools, and security protocols without any reverse import.
 
 ## 3.1 Refactoring freeze rule (R0–R6)
 
@@ -306,8 +308,10 @@ demonstrate the complete path end-to-end offline.
 | Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |
 | Config, event registry, definition registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`) |
 | LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`) |
-| Security, policy, capabilities, execution core | `src/execution/` (`ailh-execution`) |
-| Tool definitions, guarded pipeline, execution adapters | `src/tools/` (`ailh-tools`) |
+| Security, policy, capabilities, unified decision pipeline | `src/security/` (`ailh-security`) |
+| Execution core protocol, profiles, ledger, isolation | `src/execution/execution-core/` (`ailh-execution`) |
+| Terminal, browser/computer-use, worktree, run-code adapters and configuration | `src/execution/adapters/` (`ailh-execution-adapters`) |
+| Tool definitions and guarded pipeline | `src/tools/` (`ailh-tools`) |
 | Agent runtime protocol, run state/transitions, context hooks, event query, tool dispatch, lifecycle observations | `src/agent/protocol/` (`ailh-agent-protocol`) |
 | Agent loop, events, event codecs, pure context primitives, context bridge, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) |
 | Persistence protocols, stores, recovery, leases, adapters, codec registry | `src/persistence/` (`ailh-persistence`) |
@@ -354,6 +358,10 @@ Module test files may rely on shared helper definitions only from `t/support/`
 depend on another test file's definitions. The `property`, `portability`, and
 `stress` suites are included in `:ailh`; set `AILH_STRESS_SCALE` to scale the
 stress workloads (default `1`).
+
+Execution adapter and adapter-configuration tests live under `t/execution/`
+(`m25-advanced-tests.lisp` and `execution-adapter-tests.lisp`) with the
+adapters they cover; `ailh-tools` tests stay under `t/tools/`.
 
 Persistence backend changes must extend the reusable contract checkers in
 `t/session/persistence-conformance-tests.lisp` (`:ailh-persistence-conformance`)

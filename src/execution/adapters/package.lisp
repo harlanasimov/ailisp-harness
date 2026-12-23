@@ -23,6 +23,9 @@
                 #:tool-cancellation-requested-p
                 #:tool-execution-cancelled
                 #:tool-definition-id
+                #:tool-execution-context-timeout
+                #:authorize-tool-path
+                #:write-tool-file
                 #:prepare-tool-process
                 #:terminate-tool-process
                 #:run-tool-process
@@ -111,6 +114,10 @@
    #:run-code-config-languages
    #:run-code-config-language
    #:run-code-config-effective-plist
+   #:run-code-adapter
+   #:make-run-code-adapter
+   #:run-code-adapter-config
+   #:run-code-adapter-execute
    #:worktree-config
    #:make-worktree-config
    #:worktree-config-enabled-p
@@ -180,6 +187,7 @@
    #:advanced-execution-workspace-directory
    #:advanced-execution-terminal-config
    #:advanced-execution-run-code-config
+   #:advanced-execution-run-code-adapter
    #:advanced-execution-worktree-config
    #:advanced-execution-terminal-manager
    #:advanced-execution-worktree-manager

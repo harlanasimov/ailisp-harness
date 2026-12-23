@@ -17,6 +17,7 @@
                       "ailh-security"
                       "ailh-tools"
                       "ailh-execution"
+                      "ailh-execution-adapters"
                       "ailh-llm"
                       "ailh-content"
                       "ailh-agent"

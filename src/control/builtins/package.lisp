@@ -93,12 +93,14 @@
                 #:advanced-execution-report
                 #:advanced-execution-terminal-manager
                 #:advanced-execution-worktree-manager
-                #:advanced-execution-run-code-config
+                #:advanced-execution-run-code-adapter
                 #:advanced-execution-terminal-shell
                 #:advanced-execution-code-executables
                 #:advanced-execution-worktree-git-executable
                 #:advanced-execution-browser-action
                 #:advanced-execution-computer-action
+                #:run-code-adapter-execute
+                #:code-execution-error
                 #:terminal-manager-open
                 #:terminal-manager-send
                 #:terminal-manager-read
@@ -113,14 +115,7 @@
                 #:worktree-manager-list
                 #:worktree-manager-remove
                 #:worktree-manager-active
-                #:worktree-error
-                #:run-code-config-enabled-p
-                #:run-code-config-max-source-bytes
-                #:run-code-config-timeout
-                #:run-code-config-max-output-bytes
-                #:run-code-config-default-language
-                #:run-code-config-languages
-                #:run-code-config-language)
+                #:worktree-error)
   (:import-from #:ailh-platform
                 #:platform-file-kind
                 #:current-platform
