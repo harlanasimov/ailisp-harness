@@ -44,12 +44,6 @@
                 #:+ailisp-harness-release+
                 #:ailisp-harness-runtime-info)
   (:import-from #:ailh-tools
-                #:tool-call
-                #:tool-call-id
-                #:tool-call-name
-                #:tool-call-arguments
-                #:tool-definition
-                #:tool-definition-id
                 #:tool-registry
                 #:make-tool-registry
                 #:tool-executor
@@ -174,8 +168,6 @@
                 #:make-agent
                 #:make-extension-event
                 #:agent-context-controller
-                #:agent-context-report
-                #:agent-compact-context
                 #:replay-session-log
                 #:session-log-replay-conversation
                 #:agent-provider-id
@@ -194,18 +186,15 @@
                 #:agent-steer-message
                 #:agent-followup-message
                 #:agent-last-run-state
-                #:agent-run-state-turns
                 #:agent-run-result
                 #:agent-run-result-final-message
                 #:agent-run-result-stop-reason
                 #:agent-run-result-turns
-                #:cancellation-token
-                #:cancellation-token-cancelled-p
-                #:cancellation-token-reason
                 #:run-agent
                 #:make-agent-hooks
                 #:session-log
                 #:make-session-log
+                #:session-log-model-messages
                 #:session-log-length
                 #:session-log-project-trace
                 #:session-log-append
@@ -226,9 +215,7 @@
                 #:tool-step-result)
   (:import-from #:ailh-session
                 #:session
-                #:session-store
-                #:session-store-load
-                #:session-store-ids
+                #:make-session
                 #:unknown-session
                 #:session-summary
                 #:session-messages
@@ -240,6 +227,7 @@
                 #:session-backend
                 #:make-memory-session-backend
                 #:open-session-handle
+                #:session-backend-ids
                 #:session-backend-exists-p
                 #:session-backend-delete
                 #:session-backend-query
@@ -271,12 +259,25 @@
                 #:deadline-expired-p
                 #:call-with-platform-timeout
                 #:platform-timeout
-)
+                #:cancellation-token
+                #:cancellation-token-cancelled-p
+                #:cancellation-token-reason)
   (:import-from #:ailh-event-registry
                 #:current-event-registry
                 #:register-event-handler
                 #:call-event-handler
                 #:dispatch-event-handlers)
+  (:import-from #:ailh-agent-protocol
+                #:agent-compact-context
+                #:agent-context-report
+                #:agent-run-state-turns)
+  (:import-from #:ailh-ir
+                #:tool-call
+                #:tool-call-arguments
+                #:tool-call-id
+                #:tool-call-name
+                #:tool-definition
+                #:tool-definition-id)
   (:documentation "SLY/SLIME-friendly control plane and read-only inspection for Emacs.")
   (:export
    ;; Control plane

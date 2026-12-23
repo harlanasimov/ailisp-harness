@@ -38,9 +38,6 @@
                 #:agent-conversation
                 #:agent-event-log
                 #:agent-last-run-state
-                #:agent-run-state-current-turn
-                #:agent-run-state-phase
-                #:agent-run-state-stop-reason
                 #:agent-paused
                 #:agent-paused-reason
                 #:agent-pause-check
@@ -123,6 +120,10 @@
                 #:persistence-service-definition-store
                 #:persistence-service-state-repository
                 #:persistence-service-event-store)
+  (:import-from #:ailh-agent-protocol
+                #:agent-run-state-current-turn
+                #:agent-run-state-phase
+                #:agent-run-state-stop-reason)
   (:export
    ;; Conditions
    #:agent-lifecycle-error

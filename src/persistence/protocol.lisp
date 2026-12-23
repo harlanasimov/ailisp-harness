@@ -4,16 +4,16 @@
 
 (defgeneric persistence-session-adapter-p (adapter)
   (:documentation "Return true when ADAPTER implements the shared persistence
-session adapter contract (ids, existence, delete, and a snapshot or event
-backend capability)."))
+session adapter contract (ids, existence, delete, and an event backend
+capability)."))
 
 (defmethod persistence-session-adapter-p ((adapter t))
   (declare (ignore adapter))
   nil)
 
 (defgeneric persistence-session-adapter-kind (adapter)
-  (:documentation "Return the adapter capability kind, such as :SNAPSHOT-STORE
-or :EVENT-BACKEND, or NIL when ADAPTER is not a persistence session adapter."))
+  (:documentation "Return the adapter capability kind, :EVENT-BACKEND, or NIL
+when ADAPTER is not a persistence session adapter."))
 
 (defmethod persistence-session-adapter-kind ((adapter t))
   (declare (ignore adapter))
@@ -31,21 +31,6 @@ or :EVENT-BACKEND, or NIL when ADAPTER is not a persistence session adapter."))
 
 (defgeneric persistence-session-adapter-delete (adapter session-id)
   (:documentation "Delete SESSION-ID through ADAPTER and return true when removed."))
-
-;;; Snapshot store capability
-
-(defgeneric persistence-session-snapshot-p (adapter)
-  (:documentation "Return true when ADAPTER stores whole session snapshots."))
-
-(defmethod persistence-session-snapshot-p ((adapter t))
-  (declare (ignore adapter))
-  nil)
-
-(defgeneric persistence-session-snapshot-save (adapter session)
-  (:documentation "Persist SESSION snapshot in ADAPTER and return SESSION."))
-
-(defgeneric persistence-session-snapshot-load (adapter session-id)
-  (:documentation "Load and return the SESSION snapshot for SESSION-ID from ADAPTER."))
 
 ;;; Event backend capability
 

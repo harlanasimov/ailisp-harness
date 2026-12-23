@@ -5,47 +5,10 @@
 (defun pac-sorted-ids (adapter)
   (sort (copy-list (persistence-session-adapter-ids adapter)) #'string<))
 
-(defun pac-check-snapshot-store-contract (store first-session second-session)
-  (is (persistence-session-adapter-p store))
-  (is (eq :snapshot-store (persistence-session-adapter-kind store)))
-  (is (persistence-session-snapshot-p store))
-  (is (not (persistence-session-backend-p store)))
-  (is (null (persistence-session-adapter-ids store)))
-  (is (not (persistence-session-adapter-exists-p store
-                                                (session-id first-session))))
-  (is (eq first-session
-          (persistence-session-snapshot-save store first-session)))
-  (is (persistence-session-adapter-exists-p store (session-id first-session)))
-  (let ((loaded (persistence-session-snapshot-load store (session-id first-session))))
-    (is (string= (session-id first-session) (session-id loaded)))
-    (is (equal (session-metadata first-session) (session-metadata loaded)))
-    (is (equal (mapcar #'message-content (session-messages first-session))
-               (mapcar #'message-content (session-messages loaded)))))
-  (persistence-session-snapshot-save store second-session)
-  (is (equal (sort (list (session-id first-session) (session-id second-session))
-                   #'string<)
-             (pac-sorted-ids store)))
-  (let ((updated (make-session :id (session-id first-session)
-                               :metadata (list :version 2)
-                               :messages (list (make-user-message "updated")))))
-    (persistence-session-snapshot-save store updated)
-    (let ((loaded (persistence-session-snapshot-load store (session-id first-session))))
-      (is (equal '(:version 2) (session-metadata loaded)))
-      (is (equal '("updated")
-                 (mapcar #'message-content (session-messages loaded))))))
-  (is (persistence-session-adapter-delete store (session-id first-session)))
-  (is (not (persistence-session-adapter-delete store (session-id first-session))))
-  (is (not (persistence-session-adapter-exists-p store (session-id first-session))))
-  (signals unknown-session
-    (persistence-session-snapshot-load store (session-id first-session)))
-  (is (persistence-session-adapter-delete store (session-id second-session)))
-  (is (null (persistence-session-adapter-ids store))))
-
 (defun pac-check-event-backend-contract (backend)
   (is (persistence-session-adapter-p backend))
   (is (eq :event-backend (persistence-session-adapter-kind backend)))
   (is (persistence-session-backend-p backend))
-  (is (not (persistence-session-snapshot-p backend)))
   (is (null (persistence-session-adapter-ids backend)))
   (is (not (persistence-session-adapter-exists-p backend "contract-session")))
   (let ((handle (open-session-handle backend "contract-session"
@@ -91,23 +54,6 @@
   (is (null (persistence-session-adapter-ids backend))))
 
 (test persistence-session-adapter-contract-memory-and-file
-  (let ((first-session
-          (make-session :id "contract-first"
-                        :metadata (list :version 1)
-                        :messages (list (make-user-message "first"))))
-        (second-session
-          (make-session :id "contract-second"
-                        :messages (list (make-user-message "second")))))
-    (pac-check-snapshot-store-contract
-     (make-memory-session-store) first-session second-session)
-    ;; Memory store-specific insertion-order behavior.
-    (let ((store (make-memory-session-store :sessions (list second-session first-session))))
-      (is (equal '("contract-second" "contract-first")
-                 (persistence-session-adapter-ids store))))
-    (session-with-temp-dir (directory)
-      (pac-check-snapshot-store-contract
-       (make-file-session-store :directory directory)
-       first-session second-session)))
   (pac-check-event-backend-contract (make-memory-session-backend))
   (session-with-temp-dir (directory)
     (pac-check-event-backend-contract

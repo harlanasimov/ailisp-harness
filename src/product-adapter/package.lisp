@@ -3,12 +3,16 @@
   (:import-from #:ailh-kernel
                 #:context #:context-get #:context-set)
   (:import-from #:ailh-tools
-                #:make-tool-definition #:make-tool-executor #:make-tool-parameter
-                #:make-tool-permission #:tool-execution-context-agent
+                #:make-tool-executor
+                #:make-tool-permission
+                #:tool-execution-context-agent
                 #:tool-execution-context-cancellation-token
-                #:tool-execution-context-context #:tool-executor
-                #:tool-executor-register #:tool-executor-register-permission
-                #:tool-registry #:tool-registry-register)
+                #:tool-execution-context-context
+                #:tool-executor
+                #:tool-executor-register
+                #:tool-executor-register-permission
+                #:tool-registry
+                #:tool-registry-register)
   (:import-from #:ailh-platform
                 #:deadline-expired-p #:make-platform-deadline #:platform-sleep)
   (:import-from #:ailh-agent
@@ -77,6 +81,9 @@
                 #:workflow-run-result-step-results #:workflow-run-result-stop-reason #:workflow-run-result-structured-outputs #:workflow-run-result-workflow-id
                 #:workflow-step-count #:workflow-step-max-turns #:workflow-step-result-condition #:workflow-step-result-output
                 #:workflow-step-result-status #:workflow-step-result-step-id #:workflow-step-result-structured-output)
+  (:import-from #:ailh-ir
+                #:make-tool-definition
+                #:make-tool-parameter)
   (:documentation "Application-layer product adapter wiring orchestration, skills, and workflow primitives into runtime APIs and model tools.")
   (:export
    #:+orchestration-runtime-context-key+ #:context-orchestration-runtime

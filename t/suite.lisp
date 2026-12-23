@@ -241,7 +241,7 @@
 
 (def-suite :ailh-architecture
   :in :ailh
-  :description "Architecture dependency boundary and shared IR compatibility tests.")
+  :description "Architecture dependency boundary and compatibility-shim removal tests.")
 
 (def-suite :ailh-compliance
   :in :ailh

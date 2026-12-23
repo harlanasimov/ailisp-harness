@@ -23,38 +23,55 @@
                 #:agent-runtime-tool-definition #:agent-runtime-tool-definitions #:agent-runtime-dispatch-tool
                 #:agent-runtime-observe-lifecycle #:agent-runtime-run)
   (:import-from #:ailh-agent
-                #:conversation #:make-conversation #:conversation-append-message #:conversation-append-messages #:conversation-messages #:conversation-length
-                #:conversation-last-message #:agent-step #:agent-step-index #:agent-step-turn #:agent-step-kind #:agent-step-status
-                #:agent-step-condition #:model-step #:make-model-step #:model-step-request #:model-step-response #:tool-step
-                #:make-tool-step #:tool-step-tool-call #:tool-step-arguments #:tool-step-result #:agent-trace-log #:make-agent-trace
-                #:agent-trace-add-step #:agent-trace-steps #:agent-trace-length #:agent-trace-clear #:session-event #:session-event-type
-                #:session-event-sequence #:session-event-turn #:session-event-trace-id #:session-event-span-id #:session-event-correlation-id #:message-event
-                #:make-message-event #:message-event-message #:message-event-delivery #:turn-start-event #:make-turn-start-event #:turn-end-event
-                #:make-turn-end-event #:turn-end-event-status #:turn-end-event-stop-reason #:step-start-event #:make-step-start-event #:step-end-event
-                #:make-step-end-event #:step-end-event-status #:step-end-event-condition #:tool-schema-snapshot-event #:make-tool-schema-snapshot-event #:tool-schema-snapshot-event-definitions
-                #:make-assistant-attempt-start-event #:assistant-attempt-end-event #:make-assistant-attempt-end-event #:assistant-attempt-end-event-status #:assistant-attempt-end-event-response #:assistant-attempt-end-event-condition
-                #:assistant-stream-event #:make-assistant-stream-event #:assistant-stream-event-attempt #:assistant-stream-event-stream-event #:tool-call-event #:make-tool-call-event
-                #:tool-call-event-tool-call #:permission-event #:make-permission-event #:permission-event-arguments #:permission-event-permission-summary #:permission-event-outcome
-                #:approval-event #:make-approval-event #:approval-event-phase #:approval-event-approved-p #:approval-event-reason #:approval-event-arguments
-                #:tool-intent-event #:make-tool-intent-event #:tool-intent-event-arguments #:tool-intent-event-side-effect-p #:tool-result-event #:make-tool-result-event
-                #:tool-result-event-tool-call-id #:tool-result-event-tool-name #:tool-result-event-observation #:tool-result-event-status #:tool-result-event-outcome #:tool-result-event-condition
-                #:retry-event #:make-retry-event #:retry-event-attempt #:retry-event-delay #:retry-event-condition #:interruption-event
-                #:make-interruption-event #:interruption-event-reason #:closer-event #:make-closer-event #:closer-event-target #:tool-guard-event
-                #:tool-guard-event-guard #:tool-guard-event-allowed-p #:tool-guard-event-reason #:tool-guard-event-arguments #:sandbox-event #:sandbox-event-mode
-                #:sandbox-event-backend-name #:sandbox-event-enforcement #:sandbox-event-allowed-p #:sandbox-event-arguments #:compaction-event #:make-compaction-event
-                #:compaction-event-strategy #:artifact-event #:artifact-event-artifact-id #:artifact-event-locator #:artifact-event-source-sequence #:instruction-event
-                #:instruction-event-message #:instruction-event-supersedes #:extension-event #:make-extension-event #:extension-event-kind #:extension-event-data
-                #:extension-event-source #:make-session-log #:session-log-length #:session-log-events #:session-log-last-event #:session-log-frozen-p
-                #:session-log-append #:session-log-validate #:session-log-freeze #:session-log-model-messages #:session-log-recover #:session-log-project-trace
-                #:replay-session-log #:session-log-replay-log #:session-log-replay-conversation #:session-log-replay-trace #:make-agent-hooks #:cancellation-token
-                #:make-cancellation-token #:cancellation-token-cancelled-p #:cancellation-token-reason #:cancel-cancellation-token #:agent-inbox-pending-count #:agent
-                #:make-agent #:agent-context #:agent-provider-id #:agent-model #:agent-conversation #:agent-scope
-                #:agent-tool-registry #:agent-tool-executor #:agent-trace #:agent-event-log #:agent-inbox #:agent-context-controller
-                #:agent-parallel-tool-execution-p #:agent-cancellation-token #:agent-cancel #:agent-reset-cancellation #:agent-inject-message #:agent-steer-message
-                #:agent-followup-message #:agent-max-turns #:agent-temperature #:agent-max-tokens #:agent-retry-policy #:agent-timeout
-                #:agent-running-p #:agent-run-result #:agent-run-result-final-message #:agent-run-result-stop-reason #:agent-run-result-turns #:agent-run-result-last-response
-                #:run-agent #:invalid-agent-configuration #:agent-already-running #:agent-cancelled #:invalid-session-event #:invalid-session-log
-                #:session-log-frozen)
+                #:conversation #:make-conversation #:conversation-append-message #:conversation-append-messages
+                #:conversation-messages #:conversation-length #:conversation-last-message #:agent-step
+                #:agent-step-index #:agent-step-turn #:agent-step-kind #:agent-step-status #:agent-step-condition
+                #:model-step #:make-model-step #:model-step-request #:model-step-response #:tool-step #:make-tool-step
+                #:tool-step-tool-call #:tool-step-arguments #:tool-step-result #:agent-trace-log #:make-agent-trace
+                #:agent-trace-add-step #:agent-trace-steps #:agent-trace-length #:agent-trace-clear #:session-event
+                #:session-event-type #:session-event-sequence #:session-event-turn #:session-event-trace-id
+                #:session-event-span-id #:session-event-correlation-id #:message-event #:make-message-event
+                #:message-event-message #:message-event-delivery #:turn-start-event #:make-turn-start-event
+                #:turn-end-event #:make-turn-end-event #:turn-end-event-status #:turn-end-event-stop-reason
+                #:step-start-event #:make-step-start-event #:step-end-event #:make-step-end-event
+                #:step-end-event-status #:step-end-event-condition #:tool-schema-snapshot-event
+                #:make-tool-schema-snapshot-event #:tool-schema-snapshot-event-definitions
+                #:make-assistant-attempt-start-event #:assistant-attempt-end-event #:make-assistant-attempt-end-event
+                #:assistant-attempt-end-event-status #:assistant-attempt-end-event-response
+                #:assistant-attempt-end-event-condition #:assistant-stream-event #:make-assistant-stream-event
+                #:assistant-stream-event-attempt #:assistant-stream-event-stream-event #:tool-call-event
+                #:make-tool-call-event #:tool-call-event-tool-call #:permission-event #:make-permission-event
+                #:permission-event-arguments #:permission-event-permission-summary #:permission-event-outcome
+                #:approval-event #:make-approval-event #:approval-event-phase #:approval-event-approved-p
+                #:approval-event-reason #:approval-event-arguments #:tool-intent-event #:make-tool-intent-event
+                #:tool-intent-event-arguments #:tool-intent-event-side-effect-p #:tool-result-event
+                #:make-tool-result-event #:tool-result-event-tool-call-id #:tool-result-event-tool-name
+                #:tool-result-event-observation #:tool-result-event-status #:tool-result-event-outcome
+                #:tool-result-event-condition #:retry-event #:make-retry-event #:retry-event-attempt
+                #:retry-event-delay #:retry-event-condition #:interruption-event #:make-interruption-event
+                #:interruption-event-reason #:closer-event #:make-closer-event #:closer-event-target
+                #:tool-guard-event #:tool-guard-event-guard #:tool-guard-event-allowed-p #:tool-guard-event-reason
+                #:tool-guard-event-arguments #:sandbox-event #:sandbox-event-mode #:sandbox-event-backend-name
+                #:sandbox-event-enforcement #:sandbox-event-allowed-p #:sandbox-event-arguments #:compaction-event
+                #:make-compaction-event #:compaction-event-strategy #:artifact-event #:artifact-event-artifact-id
+                #:artifact-event-locator #:artifact-event-source-sequence #:instruction-event
+                #:instruction-event-message #:instruction-event-supersedes #:extension-event #:make-extension-event
+                #:extension-event-kind #:extension-event-data #:extension-event-source #:make-session-log
+                #:session-log-length #:session-log-events #:session-log-last-event #:session-log-frozen-p
+                #:session-log-append #:session-log-validate #:session-log-freeze #:session-log-model-messages
+                #:session-log-recover #:session-log-project-trace #:replay-session-log #:session-log-replay-log
+                #:session-log-replay-conversation #:session-log-replay-trace #:make-agent-hooks
+                #:agent-inbox-pending-count #:agent #:make-agent #:agent-context #:agent-provider-id #:agent-model
+                #:agent-conversation #:agent-scope #:agent-tool-registry #:agent-tool-executor #:agent-trace
+                #:agent-event-log #:agent-inbox #:agent-context-controller #:agent-parallel-tool-execution-p
+                #:agent-cancellation-token #:agent-cancel #:agent-reset-cancellation #:agent-inject-message
+                #:agent-steer-message #:agent-followup-message #:agent-max-turns #:agent-temperature
+                #:agent-max-tokens #:agent-retry-policy #:agent-timeout #:agent-running-p #:agent-run-result
+                #:agent-run-result-final-message #:agent-run-result-stop-reason #:agent-run-result-turns
+                #:agent-run-result-last-response #:run-agent #:invalid-agent-configuration #:agent-already-running
+                #:agent-cancelled #:invalid-session-event #:invalid-session-log #:session-log-frozen
+                #:session-replayed-condition #:session-replayed-condition-message
+                #:session-replayed-condition-metadata #:session-replayed-condition-type-name)
   (:import-from #:ailh-agent-lifecycle
                 #:invalid-agent-definition #:agent-definition-conflict #:invalid-agent-state-transition #:invalid-agent-middleware #:make-agent-middleware #:agent-middleware-order
                 #:sort-agent-middleware #:run-agent-middleware-chain #:agent-scheduler #:make-synchronous-agent-scheduler #:schedule-agent-task #:await-agent-task
@@ -90,12 +107,10 @@
                 #:web-config-allow-private-network-p #:web-request-url #:web-transport #:make-function-web-transport
                 #:builtin-tool-ids #:register-builtin-tools)
   (:import-from #:ailh-cli
-                #:+exit-error+ #:+exit-usage+ #:+exit-not-found+ #:make-headless-profile #:load-headless-profile #:headless-profile-id
-                #:headless-profile-context #:headless-profile-kernel #:headless-profile-plane #:headless-profile-session-backend #:headless-profile-runtime #:headless-profile-provider-id
-                #:headless-profile-model #:headless-profile-max-turns #:headless-profile-composition #:headless-profile-effective-plist #:run-cli #:invalid-cli-arguments
-                #:invalid-headless-profile #:make-cli-event-renderer #:cli-render-event #:make-cli-tui #:cli-tui-enter #:cli-tui-leave
-                #:cli-tui-snapshot #:cli-tui-status-string #:cli-tui-set-status-field #:cli-tui-record-input #:cli-tui-complete-input #:cli-tui-active-p
-                #:cli-tui-input-history #:cli-ui-present-final #:cli-json-event-envelope #:cli-ingest-attachments #:cli-attachment-complete)
+                #:+exit-error+ #:+exit-usage+ #:+exit-not-found+ #:run-cli #:make-cli-event-renderer
+                #:cli-render-event #:make-cli-tui #:cli-tui-enter #:cli-tui-leave #:cli-tui-snapshot
+                #:cli-tui-status-string #:cli-tui-set-status-field #:cli-tui-record-input #:cli-tui-complete-input
+                #:cli-tui-active-p #:cli-tui-input-history #:cli-ui-present-final #:cli-json-event-envelope)
   (:import-from #:ailh-config
                 #:invalid-configuration #:config-domain-keys #:config-schema-domain-keys #:make-config-schema-registry #:register-config-domain #:config-schema-domain
                 #:config-schema-domain-names #:config-schema-dump #:config-default-value #:config-effective-values #:default-config-schema-registry #:config-schema-version
@@ -341,14 +356,17 @@
                 #:make-telemetry-middleware #:model-pricing #:make-model-pricing #:model-gateway-error #:model-capability-error #:model-capability-error-feature
                 #:model-capability-error-model #:model-request-budget-error #:model-request-budget-error-kind #:model-request-budget-error-limit #:model-request-budget-error-observed)
   (:import-from #:ailh-llm-providers
-                #:invalid-credential-reference #:credential-not-found #:credential-not-found-reference-label #:credential-provider-unavailable #:http-transport-error #:credential-reference-description
-                #:credential-reference-label #:make-environment-credential-reference #:environment-credential-reference-variable #:make-named-credential-reference #:credential-provider #:credential-provider-resolve
-                #:resolve-credential #:redact-secret #:redact-secrets #:make-environment-credential-provider #:make-memory-credential-provider #:+credential-provider-context-key+
-                #:install-credential-provider #:context-credential-provider #:make-http-request #:http-request-method #:http-request-url #:http-request-headers
-                #:http-request-body #:http-response #:http-transport #:http-transport-send #:make-curl-http-transport #:http-header-value
-                #:deepseek-default-model-capabilities #:provider-diagnostics #:http-provider-base-url #:http-provider-model #:http-provider-credential-reference #:http-provider-credential-provider
-                #:http-provider-attribution-headers #:http-provider-diagnostics #:deepseek-provider #:make-deepseek-provider #:openai-compatible-provider #:make-openai-compatible-provider
-                #:make-provider-from-config #:install-provider-from-config)
+                #:invalid-credential-reference #:credential-not-found #:credential-not-found-reference-label
+                #:credential-provider-unavailable #:credential-reference-description #:credential-reference-label
+                #:make-environment-credential-reference #:environment-credential-reference-variable
+                #:make-named-credential-reference #:credential-provider #:credential-provider-resolve
+                #:resolve-credential #:make-environment-credential-provider #:make-memory-credential-provider
+                #:+credential-provider-context-key+ #:install-credential-provider #:context-credential-provider
+                #:make-http-request #:deepseek-default-model-capabilities #:provider-diagnostics
+                #:http-provider-base-url #:http-provider-model #:http-provider-credential-reference
+                #:http-provider-credential-provider #:http-provider-attribution-headers #:http-provider-diagnostics
+                #:deepseek-provider #:make-deepseek-provider #:openai-compatible-provider
+                #:make-openai-compatible-provider #:make-provider-from-config #:install-provider-from-config)
   (:import-from #:ailh-management
                 #:management-health-error #:invalid-management-profile #:invalid-plugin-store #:plugin-store-error #:+management-profile-keys+ #:+profile-keys+ #:+profile-composition-control-keys+ #:profile-layer-name
                 #:profile-composition-layers #:profile-composition-effective #:profile-composition-name #:profile-composition-names #:read-safe-profile-file #:validate-profile-plist
@@ -527,31 +545,34 @@
                 #:find-persistence-event-codec #:find-persistence-snapshot-codec #:list-persistence-codecs #:persistence-codec-count
                 #:encode-registered-persistence-value #:decode-registered-persistence-value #:persistent-event-data #:persistent-event-from-data
                 #:persistence-session-adapter-p #:persistence-session-adapter-kind #:persistence-session-adapter-ids
-                #:persistence-session-adapter-exists-p #:persistence-session-adapter-delete #:persistence-session-snapshot-p
-                #:persistence-session-snapshot-save #:persistence-session-snapshot-load #:persistence-session-backend-p
+                #:persistence-session-adapter-exists-p #:persistence-session-adapter-delete
+                  #:persistence-session-backend-p
                 #:persistence-session-backend-ids #:persistence-session-backend-exists-p
                 #:persistence-session-read-events #:persistence-session-append-extension-event #:persistence-session-recover-backend
                 #:persistence-session-event-record #:encode-persistent-event-payload #:decode-persistent-event-payload #:encode-definition-snapshot-content
                 #:decode-definition-snapshot-content #:create-definition-snapshot-for-value)
   (:import-from #:ailh-platform
-                #:platform-timeout #:platform-unavailable #:invalid-platform-argument #:platform #:clock #:make-fake-platform
-                #:default-native-platform #:with-platform #:fake-clock-advance #:fake-clock-sleeps #:fake-clock-now #:platform-now
-                #:platform-universal-time #:platform-sleep #:platform-threading-supported-p #:fake-platform-timeout-function #:deadline #:make-platform-deadline
-                #:deadline-expired-p #:deadline-remaining #:call-with-platform-timeout #:make-lock #:with-platform-lock #:with-lock
-                #:make-atomic #:atomic-value #:atomic-swap #:atomic-compare-and-swap #:spawn-thread #:join-thread
-                #:make-scheduler #:scheduler-submit #:scheduler-run-once #:scheduler-drain #:scheduler-wait #:scheduler-stop
-                #:scheduler-pending-count #:scheduler-worker-count #:scheduler-stopped-p #:scheduler-task-completed-p #:scheduler-task-result #:scheduler-task-error
-                #:make-fake-runtime-adapter #:current-runtime-adapter #:with-runtime-adapter #:runtime-implementation-name #:runtime-threading-supported-p #:host-program-supported-p
-                #:utf8-string-to-octets #:utf8-octets-to-string #:utf8-octet-length #:environment-variable #:run-host-program)
+                #:platform-timeout #:platform-unavailable #:invalid-platform-argument #:platform #:clock
+                #:make-fake-platform #:default-native-platform #:with-platform #:fake-clock-advance
+                #:fake-clock-sleeps #:fake-clock-now #:platform-now #:platform-universal-time #:platform-sleep
+                #:platform-threading-supported-p #:fake-platform-timeout-function #:deadline #:make-platform-deadline
+                #:deadline-expired-p #:deadline-remaining #:call-with-platform-timeout #:make-lock
+                #:with-platform-lock #:with-lock #:make-atomic #:atomic-value #:atomic-swap #:atomic-compare-and-swap
+                #:spawn-thread #:join-thread #:make-scheduler #:scheduler-submit #:scheduler-run-once
+                #:scheduler-drain #:scheduler-wait #:scheduler-stop #:scheduler-pending-count #:scheduler-worker-count
+                #:scheduler-stopped-p #:scheduler-task-completed-p #:scheduler-task-result #:scheduler-task-error
+                #:make-fake-runtime-adapter #:current-runtime-adapter #:with-runtime-adapter
+                #:runtime-implementation-name #:runtime-threading-supported-p #:host-program-supported-p
+                #:utf8-string-to-octets #:utf8-octets-to-string #:utf8-octet-length #:environment-variable
+                #:run-host-program #:cancel-cancellation-token #:cancellation-token #:cancellation-token-cancelled-p
+                #:cancellation-token-reason #:make-cancellation-token)
   (:import-from #:ailh-plugin-example
                 #:+greeting-service-key+ #:example-plugin #:greeting-service #:make-example-plugin #:example-plugin-greeting #:greeting-message)
   (:import-from #:ailh-protocols
-                #:json-rpc-error #:json-rpc-error-code #:json-rpc-parse-error #:json-rpc-invalid-request #:protocol-control-error #:json-to-protocol-data
-                #:protocol-data-to-json #:json-rpc-message-kind #:json-rpc-message-id #:json-rpc-message-method #:json-rpc-message-params #:json-rpc-message-result
-                #:parse-json-rpc-message #:make-json-rpc-request #:make-json-rpc-notification #:make-json-rpc-result #:make-json-rpc-error #:condition-to-json-rpc-error
-                #:json-rpc-encode-line #:json-rpc-read-message #:make-json-rpc-client #:json-rpc-client-read-response #:json-rpc-client-notifications #:make-control-adapter
-                #:control-adapter-service #:control-adapter-result #:sdk-server #:make-sdk-server #:sdk-serve-stream #:acp-server
-                #:make-acp-server #:acp-serve-stream #:acp-server-sessions)
+                #:protocol-control-error #:json-to-protocol-data #:protocol-data-to-json #:condition-to-json-rpc-error
+                #:make-control-adapter #:control-adapter-service #:control-adapter-result #:sdk-server
+                #:make-sdk-server #:sdk-serve-stream #:acp-server #:make-acp-server #:acp-serve-stream
+                #:acp-server-sessions)
   (:import-from #:ailh-runtime
                 #:invalid-runtime-config #:+runtime-profile-keys+ #:runtime-bundle-definitions #:runtime-bundle-report #:runtime-config-bundles #:runtime-config-disabled-bundles
                 #:runtime-config-enabled-bundles #:runtime-config-terminal #:runtime-config-run-code #:runtime-config-worktrees #:runtime-config-bundle-enabled-p #:make-runtime-config
@@ -612,27 +633,36 @@
                 #:security-audit-record-outcome #:security-audit-record-data)
   (:import-from #:ailh-session
                 #:session #:make-session #:session-id #:session-metadata #:session-messages #:session-steps
-                #:session-message-count #:session-step-count #:session-from-agent #:session-summary #:describe-session #:restore-session-conversation
-                #:restore-session-trace #:replay-session #:session-replay-session-id #:session-replay-metadata #:session-replay-conversation #:session-replay-trace
-                #:session-store #:session-store-save #:session-store-load #:session-store-delete #:session-store-ids #:session-store-contains-p
-                #:context-session-store #:install-session-store #:make-memory-session-store #:make-file-session-store #:file-session-store-directory #:save-session-with-context
-                #:load-session-with-context #:persist-agent-session #:persist-agent-session-with-context #:encode-session-event #:decode-session-event #:encode-session-log
-                #:decode-session-log #:session-backend #:open-session-handle #:session-backend-ids #:session-backend-exists-p #:session-backend-query
-                #:session-backend-import-session #:session-backend-sync-count #:session-backend-append-count #:session-handle-id #:session-handle-metadata #:session-handle-log
-                #:session-handle-generation #:session-handle-flushed-sequence #:session-handle-pending-count #:session-handle-closed-p #:session-handle-writable-p #:session-handle-torn-tail-p
-                #:session-handle-recovered-p #:session-handle-legacy-imported-p #:session-handle-flush-count #:session-handle-checkpoint-count #:session-handle-append-event #:session-handle-append-events
-                #:session-handle-flush #:session-handle-checkpoint #:session-handle-materialize #:session-handle-close #:session-handle-read-events #:session-handle-read-event-at
-                #:session-fork #:session-handle-fork #:session-lineage #:session-handle-export-data #:session-handle-export-markdown
-                #:make-memory-session-backend #:make-file-session-backend #:encode-session-snapshot #:decode-session-snapshot
-                #:register-session-persistence-codecs
-                #:session-generation-id #:session-generation-metadata #:session-generation-log #:decode-session-generation #:migrate-session-data #:session-log-tool-usage
-                #:session-log-token-usage #:session-log-compaction-state #:project-session-log #:project-session-handle #:session-handle-search #:+compaction-state-metadata-key+
-                #:session-fixture-id #:session-fixture-metadata #:session-fixture-log #:session-fixture-provider-fixture #:capture-agent-session-fixture #:encode-session-fixture
-                #:decode-session-fixture #:write-session-fixture #:save-session-fixture #:load-session-fixture #:refresh-session-fixture #:session-fixture-replay
-                #:make-fixture-replay-provider #:invalid-session-id #:invalid-session #:invalid-session-data #:invalid-session-store #:session-store-missing
-                #:unknown-session #:unknown-session-id #:session-persistence-error #:session-replayed-condition #:session-replayed-condition-type-name #:session-replayed-condition-message
-                #:session-replayed-condition-metadata #:session-not-writable #:session-handle-closed #:session-write-locked #:session-already-exists #:unsupported-session-version
-                #:invalid-session-migration #:invalid-session-query #:invalid-session-fixture)
+                #:session-message-count #:session-step-count #:session-from-agent #:session-summary #:describe-session
+                #:restore-session-conversation #:restore-session-trace #:replay-session #:session-replay-session-id
+                #:session-replay-metadata #:session-replay-conversation #:session-replay-trace
+                #:encode-session-event #:decode-session-event #:encode-session-log #:decode-session-log
+                #:session-backend #:open-session-handle #:session-backend-ids #:session-backend-exists-p
+                #:session-backend-query #:session-backend-import-session #:session-backend-sync-count
+                #:session-backend-append-count #:session-handle-id #:session-handle-metadata #:session-handle-log
+                #:session-handle-generation #:session-handle-flushed-sequence #:session-handle-pending-count
+                #:session-handle-closed-p #:session-handle-writable-p #:session-handle-torn-tail-p
+                #:session-handle-recovered-p #:session-handle-legacy-imported-p #:session-handle-flush-count
+                #:session-handle-checkpoint-count #:session-handle-append-event #:session-handle-append-events
+                #:session-handle-flush #:session-handle-checkpoint #:session-handle-materialize #:session-handle-close
+                #:session-handle-read-events #:session-handle-read-event-at #:session-fork #:session-handle-fork
+                #:session-lineage #:session-handle-export-data #:session-handle-export-markdown
+                #:make-memory-session-backend #:make-file-session-backend #:encode-session-snapshot
+                #:decode-session-snapshot #:register-session-persistence-codecs #:session-generation-id
+                #:session-generation-metadata #:session-generation-log #:decode-session-generation
+                #:migrate-session-data #:session-log-tool-usage #:session-log-token-usage
+                #:session-log-compaction-state #:project-session-log #:project-session-handle #:session-handle-search
+                #:+compaction-state-metadata-key+ #:session-fixture-id #:session-fixture-metadata
+                #:session-fixture-log #:session-fixture-provider-fixture #:capture-agent-session-fixture
+                #:encode-session-fixture #:decode-session-fixture #:write-session-fixture #:save-session-fixture
+                #:load-session-fixture #:refresh-session-fixture #:session-fixture-replay
+                #:make-fixture-replay-provider #:invalid-session-id #:invalid-session #:invalid-session-data
+                #:invalid-session-store  #:unknown-session #:unknown-session-id
+                #:session-persistence-error #:session-not-writable #:session-handle-closed #:session-write-locked
+                #:session-already-exists #:unsupported-session-version #:invalid-session-migration
+                #:invalid-session-query #:invalid-session-fixture
+                #:file-session-backend-directory
+                #:session-backend-delete)
   (:import-from #:ailh-telemetry
                 #:invalid-telemetry-record #:make-telemetry-context #:telemetry-context-trace-id #:telemetry-context-span-id #:telemetry-context-parent-span-id #:telemetry-context-correlation-id
                 #:telemetry-context-session-id #:telemetry-context-agent-id #:telemetry-context-run-id #:telemetry-context-metadata #:telemetry-context-child #:telemetry-context-data
@@ -642,32 +672,74 @@
                 #:export-telemetry-metrics #:export-telemetry-logs #:telemetry-exporter-health #:dispose-telemetry-exporter #:with-telemetry-collector #:record-telemetry-metric
                 #:record-telemetry-log #:call-with-telemetry-span)
   (:import-from #:ailh-tools
-                #:tool-call #:make-tool-call #:tool-call-id #:tool-call-name #:tool-call-arguments #:make-tool-parameter
-                #:tool-parameter-name #:tool-parameter-type #:tool-parameter-description #:tool-parameter-required-p #:tool-parameter-default #:tool-parameter-default-supplied-p
-                #:make-tool-definition #:tool-definition-id #:tool-definition-description #:tool-definition-parameters #:tool-definition-output-type #:tool-definition-output-validator
-                #:tool-definition-content-projector #:tool-definition-timeout #:tool-definition-host-mode #:tool-definition-concurrency-safety #:tool-definition-side-effect-p #:tool-definition-find-parameter
-                #:validate-tool-arguments #:validate-tool-output #:project-tool-output #:tool-registry #:make-tool-registry #:tool-registry-register
-                #:tool-registry-find #:tool-registry-remove #:tool-registry-definitions #:tool-registry-ids #:tool-registry-scope #:tool-registry-attach-scope
-                #:make-tool-permission #:tool-permission-tool-id #:tool-permission-filesystem-read-roots #:tool-permission-filesystem-write-roots #:tool-permission-process-executables #:tool-permission-process-working-directories
-                #:tool-permission-risk-level #:tool-permission-requires-approval-p #:approval-request #:make-approval-request #:approval-request-tool-call #:approval-request-definition
-                #:approval-request-permission                 #:approval-request-arguments #:approval-request-correlation-id #:approval-request-execution-context #:approval-hook #:request-tool-approval #:function-approval-hook
-                #:make-function-approval-hook #:function-approval-hook-function #:allow-all-approver #:deny-all-approver #:question-request-prompt #:question-hook
-                #:make-tool-execution-context #:tool-execution-context-context #:tool-execution-context-definition #:tool-execution-context-permission #:tool-execution-context-sandbox-policy #:tool-execution-context-sandbox-enforcement
-                #:tool-execution-context-timeout #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor #:tool-executor-register #:tool-executor-unregister
-                #:tool-executor-find #:tool-executor-ids #:tool-executor-register-permission #:tool-executor-find-permission #:tool-executor-remove-permission #:tool-executor-permissions
-                #:tool-executor-approval-hook #:tool-executor-set-approval-hook #:tool-executor-set-approval-policy #:tool-executor-set-sandbox #:tool-executor-metrics #:tool-executor-security-manager #:tool-executor-execution-service
-                #:execute-tool-call #:freeze-tool-arguments #:sandbox-policy #:make-sandbox-policy #:sandbox-policy-mode #:sandbox-policy-workspace-roots
-                #:sandbox-policy-additional-roots #:sandbox-policy-allow-network-p #:sandbox-policy-summary #:sandbox-authorize-path #:sandbox-backend #:sandbox-backend-name
-                #:sandbox-backend-available-p #:sandbox-backend-enforcement #:sandbox-backend-wrap-command #:make-unavailable-sandbox-backend #:make-macos-seatbelt-sandbox-backend #:make-linux-bwrap-sandbox-backend
-                #:make-windows-restricted-token-sandbox-backend #:make-platform-sandbox-backend #:read-tool-file #:write-tool-file #:tool-process-result #:tool-process-result-exit-code
-                #:tool-process-result-stdout #:tool-process-result-stderr #:tool-process-result-stdout-truncated-p #:prepare-tool-process #:run-tool-process #:make-local-process-execution-service
-                #:invalid-tool-call #:invalid-tool-parameter #:invalid-tool-definition #:invalid-tool-arguments #:invalid-tool-arguments-tool-id #:invalid-tool-arguments-arguments
-                #:invalid-tool-arguments-reason #:invalid-tool-handler #:duplicate-tool #:duplicate-tool-id #:unknown-tool #:unknown-tool-id
-                #:duplicate-tool-handler #:unknown-tool-handler #:unknown-tool-handler-id #:invalid-tool-permission #:duplicate-tool-permission #:duplicate-tool-permission-id
-                #:invalid-tool-approval-hook #:tool-approval-denied #:tool-approval-denied-tool-id #:tool-approval-denied-reason #:tool-permission-denied #:tool-permission-denied-tool-id
-                #:tool-permission-denied-operation #:tool-permission-denied-target #:tool-permission-denied-reason #:security-policy-denied #:security-policy-denied-decision #:tool-process-error
-                #:tool-process-error-tool-id #:tool-process-error-reason #:invalid-tool-output #:invalid-tool-pipeline #:tool-guard-denied #:tool-guard-denied-guard
-                #:tool-guard-denied-tool-id #:tool-guard-denied-reason #:tool-timeout-error #:tool-timeout-error-timeout #:tool-timeout-error-reason #:tool-execution-cancelled #:tool-execution-cancelled-reason #:tool-outcome-unknown #:tool-outcome-unknown-cause
-                #:invalid-sandbox-policy #:sandbox-unavailable #:sandbox-denied)
+                #:tool-definition-find-parameter #:validate-tool-arguments #:validate-tool-output
+                #:project-tool-output #:tool-registry #:make-tool-registry #:tool-registry-register
+                #:tool-registry-find #:tool-registry-remove #:tool-registry-definitions #:tool-registry-ids
+                #:tool-registry-scope #:tool-registry-attach-scope #:make-tool-permission #:tool-permission-tool-id
+                #:tool-permission-filesystem-read-roots #:tool-permission-filesystem-write-roots
+                #:tool-permission-process-executables #:tool-permission-process-working-directories
+                #:tool-permission-risk-level #:tool-permission-requires-approval-p #:approval-request
+                #:make-approval-request #:approval-request-tool-call #:approval-request-definition
+                #:approval-request-permission #:approval-request-arguments #:approval-request-correlation-id
+                #:approval-request-execution-context #:approval-hook #:request-tool-approval #:function-approval-hook
+                #:make-function-approval-hook #:function-approval-hook-function #:allow-all-approver
+                #:deny-all-approver #:question-request-prompt #:question-hook #:make-tool-execution-context
+                #:tool-execution-context-context #:tool-execution-context-definition
+                #:tool-execution-context-permission #:tool-execution-context-sandbox-policy
+                #:tool-execution-context-sandbox-enforcement #:tool-execution-context-timeout
+                #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor
+                #:tool-executor-register #:tool-executor-unregister #:tool-executor-find #:tool-executor-ids
+                #:tool-executor-register-permission #:tool-executor-find-permission #:tool-executor-remove-permission
+                #:tool-executor-permissions #:tool-executor-approval-hook #:tool-executor-set-approval-hook
+                #:tool-executor-set-approval-policy #:tool-executor-set-sandbox #:tool-executor-metrics
+                #:tool-executor-security-manager #:tool-executor-execution-service #:execute-tool-call
+                #:freeze-tool-arguments #:sandbox-policy #:make-sandbox-policy #:sandbox-policy-mode
+                #:sandbox-policy-workspace-roots #:sandbox-policy-additional-roots #:sandbox-policy-allow-network-p
+                #:sandbox-policy-summary #:sandbox-authorize-path #:sandbox-backend #:sandbox-backend-name
+                #:sandbox-backend-available-p #:sandbox-backend-enforcement #:sandbox-backend-wrap-command
+                #:make-unavailable-sandbox-backend #:make-macos-seatbelt-sandbox-backend
+                #:make-linux-bwrap-sandbox-backend #:make-windows-restricted-token-sandbox-backend
+                #:make-platform-sandbox-backend #:read-tool-file #:write-tool-file #:tool-process-result
+                #:tool-process-result-exit-code #:tool-process-result-stdout #:tool-process-result-stderr
+                #:tool-process-result-stdout-truncated-p #:prepare-tool-process #:run-tool-process
+                #:make-local-process-execution-service #:invalid-tool-arguments #:invalid-tool-arguments-tool-id
+                #:invalid-tool-arguments-arguments #:invalid-tool-arguments-reason #:invalid-tool-handler
+                #:duplicate-tool #:duplicate-tool-id #:unknown-tool #:unknown-tool-id #:duplicate-tool-handler
+                #:unknown-tool-handler #:unknown-tool-handler-id #:invalid-tool-permission #:duplicate-tool-permission
+                #:duplicate-tool-permission-id #:invalid-tool-approval-hook #:tool-approval-denied
+                #:tool-approval-denied-tool-id #:tool-approval-denied-reason #:tool-permission-denied
+                #:tool-permission-denied-tool-id #:tool-permission-denied-operation #:tool-permission-denied-target
+                #:tool-permission-denied-reason #:security-policy-denied #:security-policy-denied-decision
+                #:tool-process-error #:tool-process-error-tool-id #:tool-process-error-reason #:invalid-tool-output
+                #:invalid-tool-pipeline #:tool-guard-denied #:tool-guard-denied-guard #:tool-guard-denied-tool-id
+                #:tool-guard-denied-reason #:tool-timeout-error #:tool-timeout-error-timeout
+                #:tool-timeout-error-reason #:tool-execution-cancelled #:tool-execution-cancelled-reason
+                #:tool-outcome-unknown #:tool-outcome-unknown-cause #:invalid-sandbox-policy #:sandbox-unavailable
+                #:sandbox-denied)
+  (:import-from #:ailh-ir
+                #:invalid-tool-call #:invalid-tool-definition #:invalid-tool-parameter #:make-tool-call
+                #:make-tool-definition #:make-tool-parameter #:tool-call #:tool-call-arguments #:tool-call-id
+                #:tool-call-name #:tool-definition-concurrency-safety #:tool-definition-content-projector
+                #:tool-definition-description #:tool-definition-host-mode #:tool-definition-id
+                #:tool-definition-output-type #:tool-definition-output-validator #:tool-definition-parameters
+                #:tool-definition-side-effect-p #:tool-definition-timeout #:tool-parameter-default
+                #:tool-parameter-default-supplied-p #:tool-parameter-description #:tool-parameter-name
+                #:tool-parameter-required-p #:tool-parameter-type)
+  (:import-from #:ailh-services
+                #:service-attachment-complete #:service-ingest-attachments #:headless-profile-composition
+                #:headless-profile-context #:headless-profile-effective-plist #:headless-profile-id
+                #:headless-profile-kernel #:headless-profile-max-turns #:headless-profile-model
+                #:headless-profile-plane #:headless-profile-provider-id #:headless-profile-runtime
+                #:headless-profile-session-backend #:invalid-cli-arguments #:invalid-headless-profile
+                #:load-headless-profile #:make-headless-profile)
+  (:import-from #:ailh-transport
+                #:http-header-value #:http-request-body #:http-request-headers #:http-request-method
+                #:http-request-url #:http-response #:http-transport #:http-transport-error #:http-transport-send
+                #:json-rpc-client-notifications #:json-rpc-client-read-response #:json-rpc-encode-line
+                #:json-rpc-error #:json-rpc-error-code #:json-rpc-invalid-request #:json-rpc-message-id
+                #:json-rpc-message-kind #:json-rpc-message-method #:json-rpc-message-params #:json-rpc-message-result
+                #:json-rpc-parse-error #:json-rpc-read-message #:make-curl-http-transport #:make-json-rpc-client
+                #:make-json-rpc-error #:make-json-rpc-notification #:make-json-rpc-request #:make-json-rpc-result
+                #:parse-json-rpc-message #:redact-secret #:redact-secrets)
   (:documentation "FiveAM test suite package for ailh.")
   (:export #:run-tests))

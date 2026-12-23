@@ -19,7 +19,6 @@
    (:file "persistence")
    (:file "memory-backend")
    (:file "file-backend")
-   (:file "store")
    (:file "persistence-codecs")
    (:file "persistence-bridge")
    (:file "projections")

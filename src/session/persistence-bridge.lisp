@@ -73,30 +73,3 @@
                          :extension-data (extension-event-data event)))
            record))
       (otherwise record))))
-
-(defmethod persistence-session-adapter-p ((store session-store))
-  (declare (ignore store))
-  t)
-
-(defmethod persistence-session-adapter-kind ((store session-store))
-  (declare (ignore store))
-  :snapshot-store)
-
-(defmethod persistence-session-adapter-ids ((store session-store))
-  (session-store-ids store))
-
-(defmethod persistence-session-adapter-exists-p ((store session-store) session-id)
-  (session-store-contains-p store session-id))
-
-(defmethod persistence-session-adapter-delete ((store session-store) session-id)
-  (session-store-delete store session-id))
-
-(defmethod persistence-session-snapshot-p ((store session-store))
-  (declare (ignore store))
-  t)
-
-(defmethod persistence-session-snapshot-save ((store session-store) session)
-  (session-store-save store session))
-
-(defmethod persistence-session-snapshot-load ((store session-store) session-id)
-  (session-store-load store session-id))

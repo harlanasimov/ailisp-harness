@@ -326,44 +326,44 @@
         (write-byte 66 stream))
       (let ((config (runtime-config (headless-profile-runtime profile))))
         (multiple-value-bind (prompt attachments)
-            (cli-ingest-attachments "please inspect @notes.txt and @sub/data.md" nil config)
+            (service-ingest-attachments "please inspect @notes.txt and @sub/data.md" nil config)
           (is (= 2 (length attachments)))
           (is (search "notes content" prompt))
           (is (search "data content" prompt))
           (is (search "Attached files:" prompt))
           (is (every (lambda (entry) (eq :inline (getf entry :source))) attachments)))
         (multiple-value-bind (prompt attachments)
-            (cli-ingest-attachments "explicit attach" (list "notes.txt") config)
+            (service-ingest-attachments "explicit attach" (list "notes.txt") config)
           (is (= 1 (length attachments)))
           (is (eq :flag (getf (first attachments) :source)))
           (is (search "notes content" prompt)))
         (signals invalid-cli-arguments
-          (cli-ingest-attachments "bad" (list "../outside.txt") config))
+          (service-ingest-attachments "bad" (list "../outside.txt") config))
         (signals invalid-cli-arguments
-          (cli-ingest-attachments "binary" (list "binary.bin") config))
-        (let ((completions (cli-attachment-complete "@" :workspace-root workspace)))
+          (service-ingest-attachments "binary" (list "binary.bin") config))
+        (let ((completions (service-attachment-complete "@" :workspace-root workspace)))
           (is (member "@notes.txt" completions :test #'string=))
           (is (member "@sub/data.md" completions :test #'string=))
           (is (not (member "@.hidden" completions :test #'string=))))
-        (let ((completions (cli-attachment-complete "@sub" :workspace-root workspace)))
+        (let ((completions (service-attachment-complete "@sub" :workspace-root workspace)))
           (is (equal (list "@sub/data.md") completions)))
         (dotimes (index 5)
           (m19-write-text (merge-pathnames (format nil "many-~D.txt" index) workspace)
                           "x"))
         (signals invalid-cli-arguments
-          (cli-ingest-attachments
+          (service-ingest-attachments
            "too many"
            (list "many-0.txt" "many-1.txt" "many-2.txt" "many-3.txt" "many-4.txt")
            config))
         (m19-write-text (merge-pathnames "big.txt" workspace)
                         (make-string 70000 :initial-element #\x))
         (signals invalid-cli-arguments
-          (cli-ingest-attachments "too big" (list "big.txt") config))
+          (service-ingest-attachments "too big" (list "big.txt") config))
         (dotimes (index 3)
           (m19-write-text (merge-pathnames (format nil "total-~D.txt" index) workspace)
                           (make-string 50000 :initial-element #\x)))
         (signals invalid-cli-arguments
-          (cli-ingest-attachments
+          (service-ingest-attachments
            "too total" (list "total-0.txt" "total-1.txt" "total-2.txt") config)))
       (unwind-protect
            (progn

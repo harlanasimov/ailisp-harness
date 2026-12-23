@@ -130,32 +130,7 @@ SECURITY-APPROVAL-HOOK, and audit-sink pipeline; tool handlers, boundaries,
 and execution adapters must not evaluate policy or identity locally.")
   (:export
    ;; Tool calls
-   #:tool-call
-   #:make-tool-call
-   #:tool-call-id
-   #:tool-call-name
-   #:tool-call-arguments
    ;; Parameters and definitions
-   #:tool-parameter
-   #:make-tool-parameter
-   #:tool-parameter-name
-   #:tool-parameter-type
-   #:tool-parameter-description
-   #:tool-parameter-required-p
-   #:tool-parameter-default
-   #:tool-parameter-default-supplied-p
-   #:tool-definition
-   #:make-tool-definition
-   #:tool-definition-id
-   #:tool-definition-description
-   #:tool-definition-parameters
-   #:tool-definition-output-type
-   #:tool-definition-output-validator
-   #:tool-definition-content-projector
-   #:tool-definition-timeout
-   #:tool-definition-host-mode
-   #:tool-definition-concurrency-safety
-   #:tool-definition-side-effect-p
    #:tool-definition-find-parameter
    #:validate-tool-arguments
    #:validate-tool-output
@@ -309,13 +284,6 @@ and execution adapters must not evaluate policy or identity locally.")
    #:make-local-process-execution-backend
    #:make-local-process-execution-service
    ;; Conditions
-   #:tool-error
-   #:invalid-tool-call
-   #:invalid-tool-call-reason
-   #:invalid-tool-parameter
-   #:invalid-tool-parameter-reason
-   #:invalid-tool-definition
-   #:invalid-tool-definition-reason
    #:invalid-tool-arguments
    #:invalid-tool-arguments-tool-id
    #:invalid-tool-arguments-arguments

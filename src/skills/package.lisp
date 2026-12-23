@@ -16,9 +16,7 @@
   (:import-from #:ailh-tools
                 #:tool-executor
                 #:make-tool-executor
-                #:tool-registry-register
-                #:make-tool-definition
-                #:make-tool-parameter)
+                #:tool-registry-register)
   (:import-from #:ailh-llm
                 #:make-system-message)
   (:import-from #:ailh-agent
@@ -36,6 +34,9 @@
                 #:session-handle-log
                 #:session-handle-append-event
                 #:session-handle-flush)
+  (:import-from #:ailh-ir
+                #:make-tool-definition
+                #:make-tool-parameter)
   (:documentation "Skill definitions, registries, selection, layered catalogs, lazy loading, and tool binding.")
   (:export
    #:context-skill-registry #:discover-skill-files #:duplicate-skill #:duplicate-skill-id

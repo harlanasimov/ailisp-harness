@@ -496,8 +496,8 @@ enforce dependency direction and zero cycles.
 | Agent runtime protocol, run state/transitions, context hooks, event query, tool dispatch, lifecycle observations | `src/agent/protocol/` (`ailh-agent-protocol`) |
 | Agent loop, events, event codecs, pure context primitives, context bridge, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) |
 | Persistence protocols, stores, recovery, leases, adapters, codec registry | `src/persistence/` (`ailh-persistence`) |
-| Shared content identity/locator/media/digest contracts, artifacts, content stores, spill policy, attachments | `src/content/` (`ailh-content`; compatibility alias `ailh-attachments`) |
-| Sessions, backend-backed compatibility stores, session persistence bridge | `src/session/` (`ailh-session`) |
+| Shared content identity/locator/media/digest contracts, artifacts, content stores, spill policy, attachments | `src/content/` (`ailh-content`) |
+| Sessions, durable memory/file session backends and handles, replay/query/export, session persistence bridge | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
 | Orchestration core, tasks/DAG, coordination, subagents | `src/orchestration/` (`ailh-orchestration`) |
 | Skill definitions, registries, selection, catalogs, lazy loading, descriptor adapter | `src/skills/` (`ailh-skills`) |
@@ -660,15 +660,16 @@ update the `r603` architecture guard when responsibilities change, and run
 `:ailh-config`, `:ailh-configuration`, `:ailh-services`, `:ailh-protocols`, and
 `:ailh-protocols-m25` to confirm unchanged behavior.
 
-Dependency-boundary changes must preserve the R6-06 closeout: builtins
-consume advanced execution only through `ailh-execution-core` generics
-(`advanced-terminal-*`, `advanced-run-code`, `advanced-browser-action`,
-`advanced-computer-action`, `advanced-worktree-*`, discovery/workspace helpers,
-and `advanced-*-error` conditions) implemented by
-`src/execution/adapters/advanced-protocol.lisp`; shared HTTP transport and
-`redact-secret`/`redact-secrets` stay in `ailh-transport`, which
-`ailh-llm-providers` re-exports for compatibility and `ailh-integrations`
-imports directly. Keep `*dependency-rule-exceptions*` empty, update the
+Dependency-boundary changes must preserve the R6-06 closeout and the
+post-R6 compatibility cleanup (ADR-0138): builtins consume advanced execution
+only through `ailh-execution-core` generics (`advanced-terminal-*`,
+`advanced-run-code`, `advanced-browser-action`, `advanced-computer-action`,
+`advanced-worktree-*`, discovery/workspace helpers, and `advanced-*-error`
+conditions) implemented by `src/execution/adapters/advanced-protocol.lisp`;
+shared HTTP transport and `redact-secret`/`redact-secrets` stay in
+`ailh-transport` and are imported directly by `ailh-llm-providers` and
+`ailh-integrations`. Keep `*dependency-rule-exceptions*` empty, do not add
+package-level compatibility re-exports or alias packages, update the
 architecture/package-graph guards when edges change, and run
 `:ailh-builtins-m20`, `:ailh-execution-adapters-m25`, `:ailh-integrations`,
 `:ailh-integrations-m25`, `:ailh-architecture`, and `:ailh-compliance` to

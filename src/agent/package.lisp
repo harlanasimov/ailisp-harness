@@ -43,17 +43,6 @@
                 #:agent-runtime-observe-lifecycle
                 #:agent-runtime-run)
   (:import-from #:ailh-tools
-                #:tool-call
-                #:make-tool-call
-                #:tool-call-id
-                #:tool-call-name
-                #:tool-call-arguments
-                #:tool-definition
-                #:tool-definition-id
-                #:tool-definition-concurrency-safety
-                #:tool-definition-side-effect-p
-                #:tool-definition-timeout
-                #:tool-definition-host-mode
                 #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-find
@@ -181,6 +170,18 @@
                 #:record-telemetry-metric
                 #:current-telemetry-collector
                 #:with-telemetry-collector)
+  (:import-from #:ailh-ir
+                #:make-tool-call
+                #:tool-call
+                #:tool-call-arguments
+                #:tool-call-id
+                #:tool-call-name
+                #:tool-definition
+                #:tool-definition-concurrency-safety
+                #:tool-definition-host-mode
+                #:tool-definition-id
+                #:tool-definition-side-effect-p
+                #:tool-definition-timeout)
   (:documentation "Agent runtime: event-sourced conversation/trace, explicit turn/step state machine, hooks, controls, and bounded tool loop.")
   (:export
    ;; Conversation
@@ -392,11 +393,6 @@
    #:agent-hooks-tool-event
    #:agent-hooks-turn-stopping
    ;; Cancellation and inbox controls
-   #:cancellation-token
-   #:make-cancellation-token
-   #:cancellation-token-cancelled-p
-   #:cancellation-token-reason
-   #:cancel-cancellation-token
    #:agent-inbox-queue
    #:make-agent-inbox
    #:agent-inbox-enqueue
@@ -404,13 +400,6 @@
    #:agent-inbox-pending-messages
    #:agent-inbox-pending-count
    ;; Context governance seam
-   #:context-controller
-   #:agent-context-prepare-request
-   #:agent-context-recover-request
-   #:agent-context-observe-response
-   #:agent-context-report
-   #:agent-context-project-tool-output
-   #:agent-compact-context
    ;; Agent and loop
    #:agent
    #:make-agent
@@ -446,16 +435,7 @@
    #:agent-timeout
    #:agent-running-p
    #:agent-last-run-state
-   #:agent-run-state
    #:make-agent-run-state
-   #:agent-run-state-phase
-   #:agent-run-state-current-turn
-   #:agent-run-state-current-step
-   #:agent-run-state-current-kind
-   #:agent-run-state-turns
-   #:agent-run-state-stop-reason
-   #:agent-run-state-condition
-   #:agent-run-state-turn-limit
    #:agent-run-result
    #:agent-run-result-final-message
    #:agent-run-result-stop-reason

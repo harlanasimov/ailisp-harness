@@ -445,17 +445,17 @@ caps the result count. Invalid bounds signal INVALID-SESSION-QUERY."
     (when (<= sequence (length events))
       (nth (1- sequence) events))))
 
-;;; Snapshot import compatibility
+;;; Snapshot import
 
 (defgeneric session-backend-import-session (backend session &key overwrite)
-  (:documentation "Import a legacy SESSION snapshot into BACKEND as an event session.
+  (:documentation "Import a SESSION snapshot into BACKEND as an event session.
 
 Returns the imported session id. Signals SESSION-ALREADY-EXISTS when the id is
 present and OVERWRITE is NIL."))
 
 (defmethod session-backend-import-session ((backend session-backend) session
                                           &key (overwrite nil))
-  "Import a legacy SESSION snapshot as a durable event session.
+  "Import a SESSION snapshot as a durable event session.
 
 Returns the imported session id. Signals SESSION-ALREADY-EXISTS when the id is
 present and OVERWRITE is NIL."

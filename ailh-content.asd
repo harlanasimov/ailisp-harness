@@ -8,9 +8,6 @@
   :serial t
   :components (
    (:file "package")
-   (:module "compat"
-    :pathname "compat"
-    :components ((:file "package")))
    (:file "conditions")
    (:file "contracts")
    (:file "base64")

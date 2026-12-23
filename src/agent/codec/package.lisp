@@ -2,30 +2,7 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error)
-  (:import-from #:ailh-tools
-                #:tool-call
-                #:make-tool-call
-                #:tool-call-id
-                #:tool-call-name
-                #:tool-call-arguments
-                #:tool-definition
-                #:make-tool-definition
-                #:tool-definition-id
-                #:tool-definition-description
-                #:tool-definition-parameters
-                #:tool-definition-output-type
-                #:tool-definition-timeout
-                #:tool-definition-host-mode
-                #:tool-definition-concurrency-safety
-                #:tool-definition-side-effect-p
-                #:tool-parameter
-                #:make-tool-parameter
-                #:tool-parameter-name
-                #:tool-parameter-type
-                #:tool-parameter-description
-                #:tool-parameter-required-p
-                #:tool-parameter-default
-                #:tool-parameter-default-supplied-p)
+
   (:import-from #:ailh-llm
                 #:message
                 #:make-message
@@ -323,6 +300,30 @@
                 #:session-log-events
                 #:session-log-frozen-p
                 #:session-log-validate)
+  (:import-from #:ailh-ir
+                #:make-tool-call
+                #:make-tool-definition
+                #:make-tool-parameter
+                #:tool-call
+                #:tool-call-arguments
+                #:tool-call-id
+                #:tool-call-name
+                #:tool-definition
+                #:tool-definition-concurrency-safety
+                #:tool-definition-description
+                #:tool-definition-host-mode
+                #:tool-definition-id
+                #:tool-definition-output-type
+                #:tool-definition-parameters
+                #:tool-definition-side-effect-p
+                #:tool-definition-timeout
+                #:tool-parameter
+                #:tool-parameter-default
+                #:tool-parameter-default-supplied-p
+                #:tool-parameter-description
+                #:tool-parameter-name
+                #:tool-parameter-required-p
+                #:tool-parameter-type)
   (:documentation "Owner-domain payload and session-event codecs registered with the foundation event registry.")
   (:export
    ;; Conditions

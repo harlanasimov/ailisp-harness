@@ -248,18 +248,14 @@
         (signals attachment-corrupt
           (make-attachment-store :directory attachment-directory))))))
 
-(test content-package-boundary-and-compatibility-package
+(test content-package-boundary-and-no-compatibility-package
   (dolist (symbol-name '("ARTIFACT" "MAKE-ARTIFACT" "CONTENT-STORE" "MAKE-MEMORY-CONTENT-STORE"
                          "MAKE-FILE-CONTENT-STORE" "SPILL-CONTENT" "MAKE-ATTACHMENT-STORE"
                          "ATTACHMENT-STORE-INGEST-BYTES" "CONTENT-ID-P" "ARTIFACT-LOCATOR-ID"
                          "ATTACHMENT-LOCATOR-ID" "ARTIFACT-CORRUPT" "ATTACHMENT-CORRUPT"))
     (is (symbolp (find-symbol symbol-name :ailh-content))
         "shared content package must export ~A" symbol-name))
-  (let ((compat (find-package :ailh-attachments))
-        (content (find-package :ailh-content)))
-    (is (not (null compat)))
+  (let ((content (find-package :ailh-content)))
     (is (not (null content)))
-    (is (eq (find-symbol "ATTACHMENT-STORE" :ailh-attachments)
-            (find-symbol "ATTACHMENT-STORE" :ailh-content)))
-    (is (eq (find-symbol "INVALID-ATTACHMENT" :ailh-attachments)
-            (find-symbol "INVALID-ATTACHMENT" :ailh-content)))))
+    (is (null (find-package :ailh-attachments))
+        "old attachment compatibility package must be removed")))

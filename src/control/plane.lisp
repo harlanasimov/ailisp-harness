@@ -170,7 +170,7 @@ Bind or set this explicitly in the Lisp image; core modules never read it.")
 
 (defun control-store-register (plane id store)
   "Register session STORE under ID in PLANE and return STORE."
-  (check-type store session-store)
+  (check-type store session-backend)
   (%control-register plane :session-store id store))
 
 (defun control-store-find (plane id)

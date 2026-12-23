@@ -60,11 +60,6 @@
                 #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-register
-                #:make-tool-definition
-                #:make-tool-parameter
-                #:tool-definition-id
-                #:tool-call
-                #:tool-call-name
                 #:tool-registry-definitions
                 #:tool-registry-scope
                 #:tool-registry-find
@@ -119,11 +114,6 @@
                 #:session-log-events
                 #:session-log-length
                 #:session-log-model-messages
-                #:cancellation-token
-                #:make-cancellation-token
-                #:cancel-cancellation-token
-                #:cancellation-token-cancelled-p
-                #:cancellation-token-reason
                 #:agent-cancelled
                 #:tool-execution-cancelled
                 #:agent-run-result-final-message
@@ -163,7 +153,18 @@
                 #:call-with-platform-timeout
                 #:platform-timeout
                 #:make-lock
-                #:with-lock)
+                #:with-lock
+                #:cancel-cancellation-token
+                #:cancellation-token
+                #:cancellation-token-cancelled-p
+                #:cancellation-token-reason
+                #:make-cancellation-token)
+  (:import-from #:ailh-ir
+                #:make-tool-definition
+                #:make-tool-parameter
+                #:tool-call
+                #:tool-call-name
+                #:tool-definition-id)
   (:documentation "Tasks, coordination, and bounded subagent orchestration.")
   (:export
    ;; Subagents

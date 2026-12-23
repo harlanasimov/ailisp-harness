@@ -7,25 +7,6 @@
                 #:scope
                 #:scope-register)
   (:import-from #:ailh-tools
-                #:tool-call
-                #:tool-call-id
-                #:tool-call-name
-                #:tool-call-arguments
-                #:tool-definition
-                #:make-tool-definition
-                #:tool-definition-id
-                #:tool-definition-description
-                #:tool-definition-parameters
-                #:tool-definition-timeout
-                #:tool-definition-host-mode
-                #:tool-definition-concurrency-safety
-                #:tool-definition-side-effect-p
-                #:tool-parameter
-                #:make-tool-parameter
-                #:tool-parameter-name
-                #:tool-parameter-type
-                #:tool-parameter-description
-                #:tool-parameter-required-p
                 #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-register
@@ -143,6 +124,26 @@
 )
   (:import-from #:ailh-telemetry
                 #:call-with-telemetry-span)
+  (:import-from #:ailh-ir
+                #:make-tool-definition
+                #:make-tool-parameter
+                #:tool-call
+                #:tool-call-arguments
+                #:tool-call-id
+                #:tool-call-name
+                #:tool-definition
+                #:tool-definition-concurrency-safety
+                #:tool-definition-description
+                #:tool-definition-host-mode
+                #:tool-definition-id
+                #:tool-definition-parameters
+                #:tool-definition-side-effect-p
+                #:tool-definition-timeout
+                #:tool-parameter
+                #:tool-parameter-description
+                #:tool-parameter-name
+                #:tool-parameter-required-p
+                #:tool-parameter-type)
   (:documentation "External integrations: MCP stdio/HTTP clients and manager, and LSP code-navigation tools.")
   (:export
    ;; Shared constants/helpers

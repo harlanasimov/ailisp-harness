@@ -23,12 +23,12 @@
                 #:make-completion-request
                 #:context-provider-registry
                 #:provider-registry-find
-                #:provider-registry-missing)
-  (:import-from #:ailh-llm-providers
-                #:install-provider-from-config
+                #:provider-registry-missing
                 #:install-model-routes-from-config
                 #:routing-provider
                 #:routing-provider-default-model)
+  (:import-from #:ailh-llm-providers
+                #:install-provider-from-config)
   (:import-from #:ailh-session
                 #:session-backend
                 #:make-memory-session-backend
@@ -465,14 +465,8 @@
    #:application-service-plugin-restart
    #:application-service-ingest-attachments
    #:application-service-ingest-media-attachments
-   ;; CLI attachment compatibility surface (moved from CLI)
-   #:cli-ingest-attachments
-   #:cli-ingest-media-attachments
-   #:cli-multimodal-attachment-record
-   #:cli-annotate-prompt-with-attachments
-   #:cli-attachment-complete
-   #:cli-attachment-roots
-   #:cli-attachment-event-data
-   #:+cli-attachment-max-files+
-   #:+cli-attachment-max-bytes-per-file+
-   #:+cli-attachment-max-total-bytes+))
+   ;; Attachment helpers used by CLI and application service wrappers
+   #:service-ingest-attachments
+   #:service-ingest-media-attachments
+   #:service-attachment-complete
+   #:service-attachment-event-data))

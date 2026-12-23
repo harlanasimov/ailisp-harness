@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 and the post-R6 compatibility cleanup (ADR-0138)
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
-| Production packages | 38 |
-| Package dependency edges | 202 |
+| Production packages | 37 |
+| Package dependency edges | 211 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5751 |
-| Production Lisp source files | 401 |
-| Production Lisp source | 105593 |
+| Total exported symbols | 5392 |
+| Production Lisp source files | 399 |
+| Production Lisp source | 104943 |
 
 ## 3. Per-package export counts
 
@@ -58,35 +58,34 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-orchestration` | 474 |
 | `ailh-llm` | 420 |
 | `ailh-kernel` | 392 |
-| `ailh-persistence` | 385 |
+| `ailh-persistence` | 382 |
 | `ailh-execution-core` | 366 |
-| `ailh-agent` | 287 |
-| `ailh-tools` | 250 |
+| `ailh-agent` | 266 |
 | `ailh-control` | 221 |
-| `ailh-services` | 191 |
+| `ailh-tools` | 218 |
+| `ailh-services` | 185 |
 | `ailh-integrations` | 175 |
-| `ailh-session` | 168 |
-| `ailh-context` | 165 |
 | `ailh-platform` | 165 |
 | `ailh-security` | 159 |
 | `ailh-agent-lifecycle` | 158 |
-| `ailh-llm-providers` | 156 |
 | `ailh-transport` | 151 |
+| `ailh-session` | 144 |
 | `ailh-runtime` | 135 |
 | `ailh-execution-adapters` | 130 |
+| `ailh-context` | 125 |
 | `ailh-content` | 114 |
 | `ailh-workflow` | 102 |
-| `ailh-cli` | 98 |
 | `ailh-telemetry` | 91 |
 | `ailh-config` | 89 |
 | `ailh-observability` | 89 |
-| `ailh-protocols` | 87 |
 | `ailh-agent-protocol` | 67 |
+| `ailh-cli` | 64 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
 | `ailh-management` | 56 |
 | `ailh-skills` | 56 |
-| `ailh-attachments` | 50 |
+| `ailh-llm-providers` | 49 |
+| `ailh-protocols` | 45 |
 | `ailh-builtins` | 42 |
 | `ailh-json` | 39 |
 | `ailh-product-adapter` | 35 |
@@ -161,15 +160,23 @@ code or production metric change; R6-06 extracts the advanced execution adapter
 port into `ailh-execution-core` (`advanced.lisp`, 24 exports) and its concrete
 methods into `ailh-execution-adapters` (`advanced-protocol.lisp`), moves shared
 HTTP secret redaction into `ailh-transport` (`http.lisp`, 2 exports), and
-removes both temporary dependency exceptions. The final baseline is 38
-packages, 202 edges, 0 cycles, 5751 exports, 401 source files, and 105593
-production lines; residual waivers: none. The reviewed mapping and approved
+removes both temporary dependency exceptions. R6-06 baseline: 38 packages, 202
+edges, 0 cycles, 5751 exports, 401 source files, and 105593 production lines. The post-R6 compatibility cleanup (ADR-0138) removes the `ailh-attachments`
+package and `src/content/compat/`, the package-level compatibility re-exports
+in `ailh-tools`/`ailh-context`/`ailh-agent`/`ailh-llm-providers`/
+`ailh-protocols`/`ailh-cli`/`ailh-session`, the M5 `session-store` facade and
+snapshot capability generics, and the CLI attachment compatibility helpers
+(renamed to service-owned attachment APIs). Callers now import canonical owner
+packages directly, producing the final baseline: 37 packages, 211 edges, 0
+cycles, 5392 exports, 399 source files, and 104943 production lines; residual
+waivers: none. The canonical imports add package edges even though a package
+and its compatibility re-exports are removed. The reviewed mapping and approved
 split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed after R6-06):
+Top 15 production Lisp files by line count (unchanged after the post-R6 compatibility cleanup):
 
 | File | Lines |
 | --- | ---: |
@@ -220,14 +227,16 @@ and files at the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **38 packages, 202 edges, and 0 cycles**. R0-03
+The package dependency graph has **37 packages, 211 edges, and 0 cycles**. R0-03
 forbidden-dependency rules have **0 unlisted violations** and **0 temporary
-exceptions** after the R6-06 closeout:
+exceptions** after the R6-06 closeout and ADR-0138 compatibility cleanup:
 
 - `ailh-builtins` consumes the `ailh-execution-core` advanced execution adapter
   port instead of importing concrete `ailh-execution-adapters` symbols;
 - `ailh-integrations` consumes shared HTTP transport and redaction primitives
-  from `ailh-transport` instead of `ailh-llm-providers`.
+  from `ailh-transport` instead of `ailh-llm-providers`;
+- the compatibility cleanup leaves only direct canonical package imports, with
+  no alias package or package-level re-export masks.
 
 The complete edge list and closeout rationale are in
 [Package Dependency Graph](package-dependencies.md). The architecture tests

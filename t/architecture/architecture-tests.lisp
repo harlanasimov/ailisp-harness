@@ -23,16 +23,39 @@
     (is (not (member "ailh-tools" llm-deps :test #'string=)))
     (is (not (member "ailh-llm" tools-deps :test #'string=)))))
 
-(test shared-ir-symbols-remain-compatible
-  (dolist (name '("TOOL-CALL" "MAKE-TOOL-CALL" "TOOL-CALL-ID"
-                  "TOOL-PARAMETER" "MAKE-TOOL-PARAMETER"
-                  "TOOL-DEFINITION" "MAKE-TOOL-DEFINITION"
-                  "TOOL-ERROR" "INVALID-TOOL-CALL" "INVALID-TOOL-PARAMETER"
-                  "INVALID-TOOL-DEFINITION"))
-    (let ((ir-symbol (find-symbol name :ailh-ir))
-          (tools-symbol (find-symbol name :ailh-tools)))
-      (is (symbolp ir-symbol))
-      (is (eq ir-symbol tools-symbol)))))
+(test compatibility-shims-are-removed
+  (is (null (find-package :ailh-attachments)))
+  (dolist (spec '(("TOOL-CALL" :ailh-ir :ailh-tools)
+                  ("MAKE-TOOL-DEFINITION" :ailh-ir :ailh-tools)
+                  ("TOOL-ERROR" :ailh-ir :ailh-tools)
+                  ("ARTIFACT" :ailh-content :ailh-context)
+                  ("CONTENT-STORE" :ailh-content :ailh-context)
+                  ("SPILL-TOOL-OUTPUT" :ailh-content :ailh-context)
+                  ("AGENT-RUN-STATE" :ailh-agent-protocol :ailh-agent)
+                  ("CONTEXT-CONTROLLER" :ailh-agent-protocol :ailh-agent)
+                  ("CANCELLATION-TOKEN" :ailh-platform :ailh-agent)
+                  ("JSON-DECODE" :ailh-json :ailh-llm-providers)
+                  ("HTTP-TRANSPORT" :ailh-transport :ailh-llm-providers)
+                  ("REDACT-SECRET" :ailh-transport :ailh-llm-providers)
+                  ("MAKE-ROUTING-PROVIDER" :ailh-llm :ailh-llm-providers)
+                  ("MODEL-CAPABILITY" :ailh-llm :ailh-llm-providers)
+                  ("JSON-RPC-MESSAGE" :ailh-transport :ailh-protocols)
+                  ("JSON-RPC-CLIENT" :ailh-transport :ailh-protocols)
+                  ("MAKE-JSON-RPC-REQUEST" :ailh-transport :ailh-protocols)
+                  ("HEADLESS-PROFILE" :ailh-services :ailh-cli)
+                  ("SERVICE-INGEST-ATTACHMENTS" :ailh-services :ailh-cli)
+                  ("SESSION-REPLAYED-CONDITION" :ailh-agent :ailh-session)))
+    (destructuring-bind (name canonical alias) spec
+      (multiple-value-bind (canonical-symbol canonical-status)
+          (find-symbol name canonical)
+        (is (eq :external canonical-status)
+            "canonical owner ~A must export ~A" canonical name)
+        (is (symbolp canonical-symbol)))
+      (multiple-value-bind (alias-symbol alias-status)
+          (find-symbol name alias)
+        (declare (ignore alias-symbol))
+        (is (not (eq :external alias-status))
+            "compatibility re-export ~A from ~A must be removed" name alias)))))
 
 (test shared-config-schema-system-boundaries
   (let ((foundation-deps (%direct-system-dependencies "ailh-foundation"))
@@ -202,13 +225,15 @@
   (is (not (probe-file (merge-pathnames "src/llm/providers/routing.lisp"
                                         (asdf:system-source-directory "ailh")))))
   (let ((llm-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh-llm))
-        (provider-symbol (find-symbol "MAKE-ROUTING-PROVIDER" :ailh-llm-providers))
         (gateway-symbol (find-symbol "GATEWAY-COMPLETE" :ailh-llm))
         (context-symbol (find-symbol "INSTALL-MODEL-GATEWAY" :ailh-llm)))
     (is (symbolp llm-symbol))
-    (is (eq llm-symbol provider-symbol))
     (is (symbolp gateway-symbol))
-    (is (symbolp context-symbol))))
+    (is (symbolp context-symbol))
+    (multiple-value-bind (provider-symbol provider-status)
+        (find-symbol "MAKE-ROUTING-PROVIDER" :ailh-llm-providers)
+      (declare (ignore provider-symbol))
+      (is (not (eq :external provider-status))))))
 
 (test m32-security-and-execution-core-boundaries
   (let ((tools-deps (%direct-system-dependencies "ailh-tools"))
@@ -537,36 +562,31 @@
     (is (symbolp (find-symbol symbol-name :ailh-persistence))
         "persistence must export ~A" symbol-name)))
 
-(test session-store-and-backend-adapter-consolidation
-  (let ((protocol (%m29-read-file "src/persistence/protocol.lisp"))
+(test session-backend-adapter-consolidation-and-store-compat-removal
+  (let ((root (asdf:system-source-directory "ailh"))
+        (protocol (%m29-read-file "src/persistence/protocol.lisp"))
         (bridge (%m29-read-file "src/session/persistence-bridge.lisp"))
-        (store (%m29-read-file "src/session/store.lisp"))
         (memory (%m29-read-file "src/session/memory-backend.lisp"))
         (file (%m29-read-file "src/session/file-backend.lisp")))
     (dolist (token '("persistence-session-adapter-p"
                      "persistence-session-adapter-kind"
                      "persistence-session-adapter-ids"
                      "persistence-session-adapter-exists-p"
-                     "persistence-session-adapter-delete"
-                     "persistence-session-snapshot-p"
-                     "persistence-session-snapshot-save"
-                     "persistence-session-snapshot-load"))
+                     "persistence-session-adapter-delete"))
       (is (search token protocol))
       (is (symbolp (find-symbol (string-upcase token) :ailh-persistence))))
+    (is (not (search "persistence-session-snapshot" protocol)))
+    (dolist (token '("persistence-session-snapshot-p" "persistence-session-snapshot-save"
+                     "persistence-session-snapshot-load"))
+      (multiple-value-bind (symbol status)
+          (find-symbol (string-upcase token) :ailh-persistence)
+        (declare (ignore symbol))
+        (is (not (eq :external status)))))
     (is (search "persistence-session-backend-ids ((backend t))" protocol))
-    (dolist (token '("defmethod persistence-session-adapter-p ((backend session-backend))"
-                     "defmethod persistence-session-adapter-p ((store session-store))"
-                     "defmethod persistence-session-snapshot-p ((store session-store))"
-                     "defmethod persistence-session-snapshot-save ((store session-store)"
-                     "defmethod persistence-session-snapshot-load ((store session-store)"))
-      (is (search token bridge)))
-    (is (search "defclass backend-session-store" store))
-    (is (search "(defclass memory-session-store (backend-session-store)" store))
-    (is (search "(defclass file-session-store (backend-session-store)" store))
-    (is (not (search "with-open-file" store))
-        "compatibility session stores must delegate file I/O to the file backend")
-    (is (not (search "%memory-session-table" store))
-        "compatibility memory stores must delegate storage to the memory backend")
+    (is (search "defmethod persistence-session-adapter-p ((backend session-backend))" bridge))
+    (is (not (search "session-store" bridge)))
+    (is (not (probe-file (merge-pathnames "src/session/store.lisp" root)))
+        "M5 session-store compatibility facade must be removed")
     (is (search "%backend-load" memory))
     (is (search "%backend-load" file))
     (is (search "%backend-materialize-generation" memory))
@@ -576,9 +596,18 @@
                          "MEMORY-SESSION-STORE" "FILE-SESSION-STORE"
                          "FILE-SESSION-STORE-DIRECTORY" "SAVE-SESSION-WITH-CONTEXT"
                          "LOAD-SESSION-WITH-CONTEXT" "PERSIST-AGENT-SESSION"
-                         "PERSIST-AGENT-SESSION-WITH-CONTEXT"))
-    (is (symbolp (find-symbol symbol-name :ailh-session))
-        "session must keep compatibility API symbol ~A" symbol-name)))
+                         "PERSIST-AGENT-SESSION-WITH-CONTEXT" "SESSION-STORE-MISSING"))
+    (multiple-value-bind (symbol status)
+        (find-symbol symbol-name :ailh-session)
+      (declare (ignore symbol))
+      (is (not (eq :external status))
+          "old session-store compatibility symbol ~A must be removed" symbol-name)))
+  (dolist (symbol-name '("SESSION-BACKEND" "MAKE-MEMORY-SESSION-BACKEND"
+                         "MAKE-FILE-SESSION-BACKEND" "SESSION-BACKEND-IDS"
+                         "SESSION-BACKEND-EXISTS-P" "SESSION-BACKEND-DELETE"
+                         "SESSION-BACKEND-IMPORT-SESSION" "OPEN-SESSION-HANDLE"))
+    (is (eq :external (nth-value 1 (find-symbol symbol-name :ailh-session)))
+        "session backend symbol ~A must be exported" symbol-name)))
 
 (test m34-agent-lifecycle-plugin-lifecycle-and-capability-boundaries
   (let ((agent-deps (%direct-system-dependencies "ailh-agent"))

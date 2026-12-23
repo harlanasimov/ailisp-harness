@@ -38,9 +38,6 @@
                 #:make-extension-event
                 #:extension-event-kind
                 #:extension-event-data
-                #:cancellation-token
-                #:cancellation-token-cancelled-p
-                #:cancellation-token-reason
                 #:agent-cancelled
                 #:tool-execution-cancelled)
   (:import-from #:ailh-session
@@ -61,7 +58,10 @@
                 #:call-with-platform-timeout
                 #:platform-timeout
                 #:make-lock
-                #:with-lock)
+                #:with-lock
+                #:cancellation-token
+                #:cancellation-token-cancelled-p
+                #:cancellation-token-reason)
   (:import-from #:ailh-orchestration
                 #:orchestration-error
                 #:orchestration-budget

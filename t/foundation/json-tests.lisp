@@ -45,13 +45,12 @@
       (is (equal '(:name "ok" :count 2)
                  (json-to-cl-default converted))))))
 
-(test shared-json-compatibility-and-dependencies
+(test shared-json-dependencies-and-no-provider-reexports
   (dolist (name '("JSON-DECODE" "JSON-ENCODE" "JSON-OBJECT"
                   "JSON-ERROR" "INVALID-JSON"))
-    (let ((json-symbol (find-symbol name :ailh-json))
-          (provider-symbol (find-symbol name :ailh-llm-providers)))
-      (is (symbolp json-symbol))
-      (is (eq json-symbol provider-symbol))))
+    (is (eq :external (nth-value 1 (find-symbol name :ailh-json))))
+    (is (not (eq :external
+                 (nth-value 1 (find-symbol name :ailh-llm-providers))))))
   (let ((deps (mapcar (lambda (dependency)
                         (if (stringp dependency)
                             dependency

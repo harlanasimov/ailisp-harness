@@ -30,7 +30,7 @@ orchestration -> persistence registration edge), R2-03 consolidated the
 session snapshot stores onto the durable session backends and shared
 persistence adapter contract, and R2-04 extracted shared content contracts,
 artifacts, content stores, spill policy, and attachments into `ailh-content`
-with the original `ailh-attachments` API preserved as a compatibility package;
+with the original `ailh-attachments` API temporarily preserved as a compatibility package (removed in ADR-0138);
 R2-05 added file-backed persistence store implementations and conformance tests
 without changing the package graph; R3-01 extracted the security package into
 the standalone `ailh-security` ASDF system under `src/security/` without
@@ -90,28 +90,32 @@ R6-06 extracts the advanced execution adapter port into `ailh-execution-core`
 `ailh-execution-adapters`), moves shared HTTP secret redaction into
 `ailh-transport` so MCP/LSP integrations import transport directly instead of
 `ailh-llm-providers`, and removes the now-unused kernel import from
-`ailh-execution-adapters` conditions. The final graph has 38 packages, 202
+`ailh-execution-adapters` conditions. R6-06 ended with 38 packages, 202 edges,
+and no cycles. The post-R6 compatibility cleanup (ADR-0138) removed the
+`ailh-attachments` compatibility package and package-level re-exports; moving
+callers to canonical owner packages (`ailh-ir`, `ailh-content`,
+`ailh-agent-protocol`/`ailh-platform`, `ailh-llm`/`ailh-json`/`ailh-transport`,
+`ailh-services`, and `ailh-agent`) produced the final graph of 37 packages, 211
 edges, and no cycles, with no temporary dependency exceptions.
 
 ```text
-Package dependency graph: 38 packages, 202 edges
-  ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
-  ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
-  ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
+Package dependency graph: 37 packages, 211 edges
+  ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+  ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm
+  ailh-agent-lifecycle -> ailh-agent, ailh-agent-protocol, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
-  ailh-attachments -> ailh-content
-  ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+  ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
   ailh-config -> ailh-kernel
   ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm
   ailh-context-bridge -> ailh-agent, ailh-agent-protocol, ailh-content, ailh-context, ailh-llm
-  ailh-control -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-session, ailh-tools
+  ailh-control -> ailh-agent, ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-session, ailh-tools
   ailh-definition-registry -> ailh-kernel, ailh-platform
   ailh-event-registry -> ailh-kernel
-  ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
+  ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-ir, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
   ailh-execution-core -> ailh-kernel, ailh-platform, ailh-security
-  ailh-integrations -> ailh-config, ailh-context, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+  ailh-integrations -> ailh-config, ailh-context, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-ir -> ailh-definition-registry, ailh-kernel
   ailh-json -> ailh-kernel
   ailh-kernel -> ailh-platform
@@ -119,16 +123,16 @@ Package dependency graph: 38 packages, 202 edges
   ailh-llm-providers -> ailh-config, ailh-ir, ailh-json, ailh-kernel, ailh-llm, ailh-platform, ailh-transport
   ailh-management -> ailh-config, ailh-kernel, ailh-runtime
   ailh-observability -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-session, ailh-telemetry, ailh-transport
-  ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-tools
+  ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
-  ailh-product-adapter -> ailh-agent, ailh-kernel, ailh-orchestration, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow
+  ailh-product-adapter -> ailh-agent, ailh-ir, ailh-kernel, ailh-orchestration, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-protocols -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
-  ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
+  ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
   ailh-services -> ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-platform, ailh-product-adapter, ailh-runtime, ailh-session
-  ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-tools
-  ailh-skills -> ailh-agent, ailh-definition-registry, ailh-kernel, ailh-llm, ailh-session, ailh-tools
+  ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
+  ailh-skills -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-session, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
   ailh-tools -> ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
   ailh-transport -> ailh-json, ailh-kernel, ailh-platform
@@ -136,11 +140,13 @@ Package dependency graph: 38 packages, 202 edges
 Cycles: none
 ```
 
-The R6-06 closeout resolves the remaining legacy edges: `ailh-builtins`
+The R6-06 closeout resolved the remaining legacy edges: `ailh-builtins`
 consumes the advanced execution adapter port from `ailh-execution-core`
 instead of importing concrete adapters, and `ailh-integrations` consumes
 shared HTTP transport and redaction primitives directly from `ailh-transport`
-instead of `ailh-providers`. The architecture tests enforce the **no-cycle**
+instead of `ailh-providers`. The post-R6 compatibility cleanup (ADR-0138)
+removed `ailh-attachments` and replaced compatibility re-export imports with
+direct canonical imports; the graph above is the resulting 37-package baseline. The architecture tests enforce the **no-cycle**
 guard on every run and use a seeded cycle fixture to prove that the guard fails
 when a cycle is introduced.
 
@@ -167,11 +173,12 @@ owner and removal milestone; a violation without an entry fails, and a stale
 entry that no longer matches a current violation also fails. Seeded tests prove
 that each rule family rejects forbidden edges.
 
-Final closeout (R6-06): `*dependency-rule-exceptions*` is empty and no
-temporary exceptions remain. The prior `ailh-builtins ->
+Final closeout (R6-06 + ADR-0138): `*dependency-rule-exceptions*` is empty and
+no temporary exceptions remain. The prior `ailh-builtins ->
 ailh-execution-adapters` edge is replaced by the execution-core advanced
-adapter port, and the prior `ailh-integrations -> ailh-llm-providers` edge is
-removed by shared `ailh-transport` HTTP/redaction ownership.
+adapter port, the prior `ailh-integrations -> ailh-llm-providers` edge is
+removed by shared `ailh-transport` HTTP/redaction ownership, and the
+compatibility cleanup adds no alias package or re-export exception.
 
 ## Related documents
 

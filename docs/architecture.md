@@ -31,7 +31,7 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-builtins` | `src/builtins/` | first-party built-in tool definitions/handlers, web configuration/transport seam, catalog registration and permissions |
 | `ailh-agent` | `src/agent/` | agent runtime, shared runtime protocol (`protocol/`), hooks, event loop, owner-domain event codecs (`codec/`), context governance |
 | `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, split recovery state/scanners/handlers, and adapters |
-| `ailh-session` | `src/session/` | sessions, attachments, backend-backed compatibility stores, session persistence adapter bridge and codec registrations |
+| `ailh-session` | `src/session/` | sessions, durable session backends/handles, replay/inspection/query/export, session persistence adapter bridge and codec registrations |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
 | `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, subagents |
 | `ailh-skills` | `src/skills/` | skill definitions, registries, selection, layered catalogs, lazy loading, and tool binding |
@@ -80,8 +80,8 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Definitions/guarded pipeline only; since R3-03 `ailh-tools` depends on the execution protocol, not execution adapter implementations |
 | L2 Capability domain | `builtins` | `src/builtins/` (`ailh-builtins`) | Extracted in R3-04 as a standalone system; first-party tool definitions/handlers and web config register only through public tool registry/executor APIs with no control/runtime import |
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
-| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, backend-backed compatibility stores, and the shared persistence adapter bridge; attachments moved to the shared content module in R2-04 |
-| L2 Capability domain | `content` | `src/content/` (`ailh-content`; compatibility package `ailh-attachments` in `src/content/compat/`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
+| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, durable memory/file session backends and handles, and the shared persistence adapter bridge; attachments live in the shared content module |
+| L2 Capability domain | `content` | `src/content/` (`ailh-content`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 474-export facade (386 core + 88 retained subagent) and responsibility-split source modules; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
@@ -241,8 +241,7 @@ session-level chat**:
   `ailh-context` package; shared artifact identity, content stores, spill
   policy, and bounded multimodal attachments live in the independent
   `ailh-content` package. `ailh-context` keeps only the protocol-backed
-  `artifact-to-event` bridge and re-exports the prior content facade for
-  compatibility. Agent-specific governance and durable event/log integration
+  `artifact-to-event` bridge. Agent-specific governance and durable event/log integration
   live in `ailh-context-bridge`, connected through `ailh-agent-protocol`;
   context consumes session history but is not a second business persistence
   model.
@@ -329,10 +328,9 @@ M5 added session persistence and replay in `ailh-session`:
 
 - immutable `session` snapshots of conversation messages and model/tool trace
   steps with validated safe ids and metadata;
-- pluggable `session-store` generic operations with context resolution and
-  memory/file stores implemented as compatibility facades over the durable
-  memory/file session backends (R2-03), preserving insertion order, snapshot
-  semantics, and legacy snapshot file reading;
+- durable memory/file `session-backend` implementations with handle-based
+  reads/writes, sorted session ids, legacy snapshot reading, and snapshot
+  import;
 - safe serialization/deserialization of messages, tool calls, completion
   requests/responses, token usage, tool definitions/parameters, trace steps,
   and error condition metadata (`*read-eval*` disabled, strict validation);
@@ -340,8 +338,8 @@ M5 added session persistence and replay in `ailh-session`:
   `restore-session-conversation`, `restore-session-trace`, `replay-session`,
   `session-summary`, `describe-session`) and agent persistence helpers;
 - the `:ailh-session` FiveAM suite covering model validation, snapshots,
-  memory/file stores, malformed/traversal/eval-injection files, replayed
-  condition metadata, context integration, and replay isolation.
+  memory/file backends, malformed/traversal/eval-injection files, replayed
+  condition metadata, and replay isolation.
 
 M6 added skills, workflows, and subagents in `ailh-orchestration` (workflows
 were extracted to `ailh-workflow` in R4-03 and skills to `ailh-skills` in
@@ -743,7 +741,7 @@ and bounded text attachments:
   methods, and OpenAI-compatible `:reasoning-effort` validation/request/summary;
 - bounded UTF-8 `@path`/`--attach` ingestion, `attachment.ingested` events,
   annotated prompt blocks, and deterministic `@` file completion
-  (`src/services/attachments.lisp`, re-exported by CLI).
+  (`src/services/attachments.lisp`, consumed by the CLI through the service facade).
 
 M23 productized existing orchestration capabilities for ordinary model and CLI
 use without adding new orchestration engines:
@@ -796,9 +794,8 @@ changing the kernel or default runtime/TUI paths:
 M25.2 added bounded multimodal attachments without changing the kernel or
 bypassing the tool/security pipeline:
 
-- `ailh-content` (`src/content/`, extracted in R2-04;  the original
-  `ailh-attachments` package remains as a compatibility re-export in
-  `src/content/compat/`) owns shared content identity/locator/media-type/digest
+- `ailh-content` (`src/content/`, extracted in R2-04) owns shared content
+  identity/locator/media-type/digest
   contracts, base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing, immutable
   `attachment` records, bounded memory-/file-backed `attachment-store`, and
   image/file block adapters embedding bounded base64 `:data`;
@@ -1155,7 +1152,7 @@ Load order inside `ailh-security` (`src/security/`) is serial:
 
 Load order inside `ailh-tools` is serial:
 
-1. `package.lisp` — imports and re-exports the shared IR API, exports tools API.
+1. `package.lisp` — imports the shared IR API and exports the tools API.
 2. `protocol.lisp` — `execute-tool-call` and `request-tool-approval` generics.
 3. `conditions.lisp` — execution/registry/permission/sandbox conditions.
 4. `definition.lisp` — `validate-tool-arguments`, output validation/projection.
@@ -1253,10 +1250,10 @@ Load order inside `ailh-agent-protocol` (`src/agent/protocol/`) is serial:
 Load order inside `ailh-agent` is serial:
 
 1. `protocol/` — `ailh-agent-protocol`, loaded before the agent package so the
-   existing run-state/context symbols can be imported and re-exported unchanged;
+   run-state/context protocol symbols can be imported directly;
    `event-log.lisp` adds the context log/event protocol generics.
-2. `package.lisp` — imports and re-exports protocol state/context symbols and
-   exports the public agent API.
+2. `package.lisp` — imports protocol and platform symbols and exports the
+   public agent API.
 3. `conditions.lisp` — agent/event/log condition hierarchy.
 4. `event.lisp` — `session-event` classes, validation, constructors.
 5. `event-governance.lisp` — context-governance events (`compaction-event`, `artifact-event`, `instruction-event`, `extension-event`).
@@ -1268,7 +1265,7 @@ Load order inside `ailh-agent` is serial:
    forms compatible with the existing wire format.
 8. `conversation.lisp` — `conversation` (standalone or event-backed).
 9. `trace.lisp` — steps, event-to-trace projection, `agent-trace-log`, log replay.
-10. `controls.lisp` — platform cancellation-token re-exports and inbox queues
+10. `controls.lisp` — platform cancellation-token imports and inbox queues
     over platform locks.
 11. `hooks.lisp` — `agent-hook-set` and callback validation.
 12. `agent.lisp` — `agent`, `make-agent`, control helpers, `agent-run-result`.
@@ -1311,17 +1308,15 @@ Load order inside `ailh-session` is serial:
 10. `persistence.lisp` — backend seam, `session-handle`, fork/import helpers.
 11. `memory-backend.lisp` — in-memory durable backend.
 12. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
-13. `store.lisp` — session-store compatibility API, backend-backed memory/file
-    stores, and context helpers.
-14. `persistence-codecs.lisp` — session snapshot codec registration
+13. `persistence-codecs.lisp` — session snapshot codec registration
     (`register-session-persistence-codecs`) in `ailh-persistence`.
-15. `persistence-bridge.lisp` — shared persistence adapter contract
-    specializations for session stores and event backends.
-16. `projections.lisp` — registered projection handlers/runners for tool usage,
+14. `persistence-bridge.lisp` — shared persistence adapter contract
+    specializations for session event backends.
+15. `projections.lisp` — registered projection handlers/runners for tool usage,
     token usage, and compaction state.
-17. `query.lisp` — event search and backend metadata/id queries.
-18. `export.lisp` — session export/import and markdown/structured data helpers.
-19. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
+16. `query.lisp` — event search and backend metadata/id queries.
+17. `export.lisp` — session export/import and markdown/structured data helpers.
+18. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
 
 Load order inside `ailh-persistence` is serial:
 
@@ -1349,17 +1344,15 @@ Load order inside `ailh-content` is serial:
 
 1. `package.lisp` — exports the shared content API and imports only config,
    kernel, LLM content-block, and platform symbols.
-2. `compat/package.lisp` — preserves the original `ailh-attachments` export
-   surface as a compatibility re-export of `ailh-content`.
-3. `conditions.lisp` — shared content/artifact/attachment/corruption condition
+2. `conditions.lisp` — shared content/artifact/attachment/corruption condition
    hierarchy (`content-error`, `artifact-corrupt`, `attachment-corrupt`).
-4. `contracts.lisp` — explicit content identity, locator, media-type, and
+3. `contracts.lisp` — explicit content identity, locator, media-type, and
    digest contracts plus artifact/attachment locator constructors and parsers.
-5. `base64.lisp` — bounded base64 encoding/decoding and FNV-1a octet digest.
-6. `media.lisp` — filename media types and PNG/JPEG/GIF/WebP sniffing.
-7. `content-store.lisp` — `artifact` validation/reference/plist forms,
+4. `base64.lisp` — bounded base64 encoding/decoding and FNV-1a octet digest.
+5. `media.lisp` — filename media types and PNG/JPEG/GIF/WebP sniffing.
+6. `content-store.lisp` — `artifact` validation/reference/plist forms,
    memory/file content stores with missing/corrupt detection, and spill policy.
-8. `attachment-store.lisp` — immutable attachment model, bounded memory/file
+7. `attachment-store.lisp` — immutable attachment model, bounded memory/file
    attachment store with fail-closed corrupt-load detection, and content-block
    adapters.
 
@@ -1666,9 +1659,8 @@ serial:
 Load order inside `ailh-cli` is serial (system dependencies only
 `ailh-services` and `ailh-protocols`):
 
-1. `package.lisp` — exports CLI/profile/context/session API, imports only public
-   services/protocol symbols, and re-exports service-owned profile/attachment
-   symbols for compatibility.
+1. `package.lisp` — exports CLI/profile/context/session API and imports only
+   public services/protocol symbols.
 2. `context.lisp` — explicit `cli-context` and `cli-session` state,
    exit-code constants, profile resolution, and service construction.
 3. `parser.lisp` — argument parsing, usage errors, and option validators.
@@ -1767,9 +1759,8 @@ not alter the content hash.
 versions per definition. Registering identical content for an existing key is
 idempotent; different content for the same key signals `duplicate-definition`.
 Lookup without an explicit version returns the latest version using
-`compare-versions`; registering new content requires a new version. Existing
-domain registries remain compatibility facades during the refactoring and are
-mapped to shared descriptors through the domain adapters:
+`compare-versions`; registering new content requires a new version. Domain
+registries map to shared descriptors through the domain adapters:
 
 | Definition source | Descriptor kind | Schema | Owner |
 | --- | --- | --- | --- |
@@ -2020,20 +2011,56 @@ R0–R6 refactoring series:
   inheritance preserves existing terminal/run-code/browser/computer/worktree
   catch behavior.
 - Shared HTTP secret redaction (`redact-secret`/`redact-secrets`) lives in
-  `ailh-transport` (`http.lisp`) and is re-exported by `ailh-llm-providers`
-  for compatibility; `ailh-integrations` imports HTTP/redaction symbols from
-  `ailh-transport`, removing `ailh-integrations -> ailh-llm-providers`.
+  `ailh-transport` (`http.lisp`); all consumers, including
+  `ailh-llm-providers` and `ailh-integrations`, import it directly from
+  `ailh-transport` (the temporary provider re-export was removed by the
+  post-R6 compatibility cleanup in ADR-0138).
 - `*dependency-rule-exceptions*` in `t/architecture/package-graph-tests.lisp`
   is empty; architecture guards assert no temporary exceptions, the builtins
   dependency boundary, and the final package graph. No residual architecture
   waivers remain.
 
-Final reproducible metrics are 38 packages, 202 package edges, 0 cycles, 5751
+R6-06 closeout metrics were 38 packages, 202 package edges, 0 cycles, 5751
 exported symbols, 401 production Lisp source files, and 105593 production
-lines (see [Architecture Baseline Metrics](architecture-baseline.md)). The full
-quality gate passes with zero compiler warnings; 18746 FiveAM checks run
-(18744 pass, 2 opt-in live-provider skips, 0 failures), plus Emacs, CLI smoke,
-documentation consistency, benchmark, coverage, and release checks.
+lines. The post-R6 compatibility cleanup (ADR-0138) then removed the
+`ailh-attachments` compatibility package, package-level compatibility
+re-exports, the `session-store` facade, and the CLI attachment compatibility
+surface, producing the final reproducible metrics of 37 packages, 211 package
+edges, 0 cycles, 5392 exported symbols, 399 production Lisp source files, and
+104943 production lines (see [Architecture Baseline Metrics](architecture-baseline.md)).
+The full quality gate passes with zero compiler warnings, including 18697
+FiveAM checks (18695 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
+CLI smoke, documentation consistency, benchmark, coverage, and release checks.
+
+## Post-R6 compatibility cleanup (ADR-0138)
+
+With the R0–R6 roadmap complete, the temporary compatibility shims retained for
+incremental migration were removed:
+
+- the `ailh-attachments` compatibility package (`src/content/compat/`) was
+  deleted; callers use `ailh-content` directly;
+- package-level compatibility re-exports in `ailh-tools`, `ailh-context`,
+  `ailh-agent`, `ailh-llm-providers`, `ailh-protocols`, `ailh-cli`, and
+  `ailh-session` were removed, and all consumers import symbols from the
+  canonical owners (`ailh-ir`, `ailh-content`, `ailh-agent-protocol`,
+  `ailh-platform`, `ailh-llm`, `ailh-json`, `ailh-transport`, `ailh-services`,
+  `ailh-agent`);
+- the M5 `session-store` facade (`src/session/store.lisp`), its snapshot
+  capability generics (`persistence-session-snapshot-*`), and
+  `session-store-missing` were removed; control inspection registers
+  `session-backend` objects and reconstructs session views through handles and
+  log projections while keeping the control wire registry kind unchanged;
+- CLI-named attachment compatibility helpers in `ailh-services` were renamed to
+  service-owned `service-*`/`%service-*` APIs; `ailh-cli` imports them from
+  `ailh-services` without re-exporting them.
+
+Runtime, file-format, and protocol compatibility remain intact: legacy session
+snapshot files and migrations, legacy task statuses, event upcasters, control
+`:inspect/*` methods, and profile/control/ACP/SDK schemas keep their documented
+behavior. After cleanup, `ailh-services` intentionally exports a small
+UI-facing facade of control conditions, report formatters, and safe profile
+readers because the CLI UI layer may depend only on `ailh-services` and
+`ailh-protocols`.
 
 ## Packages
 
@@ -2049,17 +2076,16 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
 | `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, TCP socket adapter/facade, HTTP transport/curl fallback, secret redaction helpers, and transport conditions |
-| `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
+| `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
 | `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, model gateway middleware/stream/API, retry/errors, fake/recorded/replay providers |
-| `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
+| `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics |
 | `ailh-content` | Shared content identity/locator/media-type/digest contracts, artifact metadata, memory/file content stores, spill policy, base64/media helpers, immutable attachments, bounded attachment store, and content-block adapters |
-| `ailh-attachments` | Compatibility package re-exporting the original attachment API from `ailh-content` |
 | `ailh-security` | Security principal/request model, policy decisions with audit levels, policy manager and evaluation, capability lifecycle, unified decision/approval/governance pipeline and audit records, context injection, and policy definition descriptor adapter |
 | `ailh-agent` | Conversation, session and context-governance events/logs, registered projections, scoped agent configuration, bounded loop, step trace, runtime protocol implementation |
 | `ailh-agent-protocol` | Provider/session/control-independent runtime protocol: run state/transitions, context hooks, event query, tool dispatch, lifecycle observations, and run entry |
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
 | `ailh-persistence` | Persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery manager, and domain adapter protocol |
-| `ailh-session` | Session snapshots, context-resolved stores, registered projections, replay/inspection, and session persistence bridge; public session error boundary over descriptor-backed event serialization/upcasting (attachments live in `ailh-content`) |
+| `ailh-session` | Session snapshots, durable memory/file backends and handles, registered projections, replay/inspection/query/export, and session persistence bridge; public session error boundary over descriptor-backed event serialization/upcasting (attachments live in `ailh-content`) |
 | `ailh-orchestration` | Durable task DAG, planning/jobs, isolated and managed/fork subagents, coordination, and durable orchestration records |
 | `ailh-skills` | Skill definitions/registries, deterministic selection, prompt rendering, safe `skill.sexp` loading, layered catalogs, lazy loader tool binding, context helpers, and skill definition descriptor adapter |
 | `ailh-workflow` | Durable sequential and versioned DAG workflows: definitions/registries, prompt templates, approvals, cancellation, timers/signals, retries/compensation, durable events/projections, and workflow persistence codecs |
@@ -2717,8 +2743,8 @@ them by id, preserving the provider-agnostic agent loop.
 `ailh-transport` owns the shared `http-transport` boundary exposing
 `http-transport-send` (buffered) and `http-transport-open-stream` (headers
 parsed before body lines are consumed), plus shared credential/secret
-redaction helpers (`redact-secret`/`redact-secrets`). `ailh-providers`
-re-exports these symbols for compatibility and keeps a provider-specific
+redaction helpers (`redact-secret`/`redact-secrets`). `ailh-llm-providers`
+imports these symbols directly and keeps a provider-specific
 `make-http-request` wrapper that maps validation failures to
 `invalid-provider-config`; built-in web tools, MCP/LSP integrations, and OTLP
 export use the shared transport directly without importing provider packages.
@@ -2865,7 +2891,7 @@ output projection are layered without changing the model-facing call protocol.
 
 ### Tool calls
 
-`tool-call` (defined in the shared `ailh-ir` package and re-exported by
+`tool-call` (defined in the shared `ailh-ir` package and imported by
 `ailh-tools`) represents a model-requested invocation:
 
 - `tool-call-id`: non-empty correlation string;
@@ -3208,7 +3234,8 @@ validation before rejecting later appends with `session-log-frozen`.
   safe S-expression round trips for all runtime and context events; decoded
   conditions become `session-replayed-condition` metadata. The registered
   descriptors and codecs live in `ailh-agent-codec` (`src/agent/codec/`);
-  session keeps the public error boundary and compatibility surface.
+  session keeps the public error boundary and validates decoded condition
+  metadata.
 - `session-log-compaction-state` derives compaction count, active summary, and
   pruned tool-result count from compaction events (or preserves explicit
   `:compaction-state` metadata for compatibility).
@@ -3343,18 +3370,17 @@ runtime and does not alter the agent loop or provider protocol.
   `(agent-trace agent)` steps without modifying the agent; later agent activity
   does not mutate the captured session.
 
-### Stores and serialization
+### Backends and serialization
 
-- `session-store` defines a generic protocol: `session-store-save` (upsert),
-  `session-store-load`, `session-store-delete`, `session-store-ids`, and
-  `session-store-contains-p`. Stores are resolved from `context` under
-  `+session-store-context-key+` via `install-session-store` and
-  `context-session-store`; missing stores signal `session-store-missing`.
-- `memory-session-store` is a thin compatibility facade over
-  `memory-session-backend`; it preserves insertion-order ids and seeding via
-  `make-memory-session-store :sessions` while storing snapshots as event logs.
-- `file-session-store` is a thin compatibility facade over
-  `file-session-backend` rooted at an absolute directory. New saves write the
+- `session-backend` defines the durable session storage contract: opening
+  read/write session handles, event append/read, backend ids/existence/deletion,
+  and snapshot import (`session-backend-import-session`). Memory and file
+  backends implement the shared persistence backend adapter protocol.
+- `memory-session-backend` keeps per-session event generations and metadata in
+  memory and supports snapshot seeding via `make-memory-session-backend
+  :sessions`; it is the single in-memory storage layer for tests and embedded
+  runs without filesystem state.
+- `file-session-backend` is rooted at an absolute directory. New saves write the
   M9 `<id>/genN.sexp` plus `journal.sexp` format; legacy `<id>.sexp` version-1
   snapshot files remain readable and are replaced by generation storage on
   save. Listing returns sorted ids, file I/O failures are wrapped in
@@ -3374,8 +3400,8 @@ runtime and does not alter the agent loop or provider protocol.
   complete logs (including frozen state), using the same safe S-expression
   discipline. Session snapshots remain version 1 message/step S-expression
   codecs for legacy files and codec registration; M9 adds version 2 durable
-  event sessions, and R2-03 makes the M5 memory/file store API a compatibility
-  facade over those backends.
+  event sessions, and the post-R6 cleanup removed the old M5 store facade so
+  callers use `session-backend` directly.
 
 ### Replay and inspection
 
@@ -3422,27 +3448,26 @@ runtime and does not alter the agent loop or provider protocol.
 
 - `memory-session-backend` keeps per-session event generations and metadata
   in memory and supports snapshot import; it is useful for tests and embedded
-  runs without filesystem state and is the single in-memory storage layer
-  behind `memory-session-store` after R2-03.
+  runs without filesystem state and is the single in-memory storage layer.
 - `file-session-backend` stores each session in `<directory>/<session-id>/`:
   immutable `genN.sexp` files hold checked generation snapshots, and
   `journal.sexp` appends checksummed event records after the base generation.
   Materialization writes a temporary file and renames it atomically, syncs
   file/directory state on SBCL, and never rewrites prior generation files. It
-  is the single file storage layer behind `file-session-store` after R2-03;
-  memory and file stores are adapters over the same backend contract and
-  expose the shared persistence session adapter protocol.
+  is the single file storage layer; memory and file backends implement the
+  same backend contract and expose the shared persistence session adapter
+  protocol.
 - Journal loading validates checksums and ignores an invalid/torn tail when
   reading. Opening a corrupt session for write truncates the torn tail and
   rewrites valid journal records so subsequent appends continue from a clean
   log. Recovery appends synthetic closers for unmatched tool results, steps,
   and turns rather than re-executing side effects.
-- Legacy M5 file stores (`<id>.sexp` snapshots) are detected and migrated on
-  first write into a `<id>/gen1.sexp` plus journal, while preserving the legacy
-  file for backend compatibility. Saving through `file-session-store` replaces
-  the legacy snapshot with generation storage. `session-backend-import-session`
-  imports snapshot sessions into a backend with duplicate/overwrite semantics;
-  `migrate-session-data` provides the adjacent v1-to-v2 migration.
+- Legacy M5 file snapshots (`<id>.sexp`) remain readable for data
+  compatibility and migrate on first write into `<id>/gen1.sexp` plus journal;
+  saving replaces the legacy snapshot with generation storage.
+  `session-backend-import-session` imports snapshot sessions into a backend
+  with duplicate/overwrite semantics; `migrate-session-data` provides the
+  adjacent v1-to-v2 migration.
 
 ### Versioned generations and migrations (M9)
 
@@ -3552,9 +3577,9 @@ event/log specializations and `context-governor` live in
 
 Artifact, content-store, spill-policy, and attachment contracts are owned by
 the independent `ailh-content` system (`src/content/`) so they do not depend on
-session, agent, or control internals. `ailh-context` re-exports the previous
-content facade for compatibility and owns only `artifact-to-event`, which calls
-the `ailh-agent-protocol` artifact-event factory.
+session, agent, or control internals. `ailh-context` owns only
+`artifact-to-event`, which calls the `ailh-agent-protocol` artifact-event
+factory.
 
 - Shared contracts in `src/content/contracts.lisp` define safe content ids,
   media-type tokens, 16-character hexadecimal digests, `artifact://` and
@@ -3582,7 +3607,7 @@ the `ailh-agent-protocol` artifact-event factory.
   against `octet-digest` and metadata against the contract; missing attachments
   signal `attachment-not-found`, while malformed, mismatched, or missing
   persisted metadata/bytes signal `attachment-corrupt`. The former
-  `ailh-attachments` package name remains a compatibility re-export.
+  `ailh-attachments` package was removed by the post-R6 compatibility cleanup.
 - Artifact payloads live in the content store; durable `artifact-event`
   records carry locator/digest/size/kind and optional source sequence so
   references survive replay and file persistence.
@@ -3926,8 +3951,8 @@ services:
   (context, profile, service, agent/session ids, renderer, cancel state).
   Cancellation handlers capture the explicit cancel state instead of a global.
   CLI handlers and renderers call application service wrappers only; profile and
-  attachment code moved to services and CLI re-exports the same symbols for API
-  compatibility. R5-06 removes the remaining direct `ailh-control`/kernel/
+  attachment code lives in services and CLI imports the public service helpers
+  without re-exporting them. R5-06 removes the remaining direct `ailh-control`/kernel/
   foundation imports: `ailh-cli` now depends only on `ailh-services` and
   `ailh-protocols`, its JSON/event envelope helpers delegate to protocols,
   transport/socket/client calls use public service facades, and reports/session
@@ -3991,10 +4016,10 @@ the agent, tools, integrations, execution, and session events.
   deterministic estimated usage and optional user-configured pricing cost.
 - Model capability metadata, provider introspection generics, and routing/
   fallback policy now live in `ailh-llm` (`src/llm/model-capability.lisp`,
-  `src/llm/routing.lisp`). `ailh-providers` imports/re-exports those
-  symbols and keeps only concrete HTTP/SSE adapters and provider-specific
-  configuration. Existing `complete-*`/`stream-*` context helpers and routing
-  providers delegate to the gateway.
+  `src/llm/routing.lisp`). `ailh-llm-providers` imports those symbols and keeps
+  only concrete HTTP/SSE adapters and provider-specific configuration. Existing
+  `complete-*`/`stream-*` context helpers and routing providers delegate to the
+  gateway.
 - `gateway-complete`, `gateway-stream`, `gateway-stream-v2`, `gateway-health`,
   `gateway-resolve-model`, `gateway-pricing`, `gateway-close`, and
   `install-model-gateway`/`context-model-gateway` form the public gateway API.
@@ -4427,8 +4452,7 @@ without persistence importing any domain implementation.
 - `persistence-session-adapter-p`, `persistence-session-adapter-kind`,
   `persistence-session-adapter-ids`, `persistence-session-adapter-exists-p`,
   and `persistence-session-adapter-delete` define the shared session adapter
-  contract. `persistence-session-snapshot-p`/`-save`/`-load` add the whole
-  snapshot-store capability, and
+  contract, while
   `persistence-session-backend-p`, `persistence-session-backend-ids`,
   `persistence-session-backend-exists-p`, `persistence-session-read-events`,
   `persistence-session-append-extension-event`,
@@ -4436,11 +4460,10 @@ without persistence importing any domain implementation.
   `persistence-session-event-record` add the event-backend capability (default
   backend ids/exists delegate to the adapter contract).
 - `session-event-store` and recovery scanning use only these protocol generics;
-  the `ailh-session` bridge specializes the shared adapter contract for both
-  `session-store` snapshot stores and `session-backend` event backends, while
-  snapshot store save/load methods delegate to `session-store-save/load`.
-  Memory and file stores/backends are exercised by one contract test helper;
-  pure persistence tests and adapters import no agent or session classes.
+  the `ailh-session` bridge specializes the shared adapter contract for
+  `session-backend` event backends. Memory and file backends are exercised by
+  one contract test helper; pure persistence tests and adapters import no agent
+  or session classes.
 
 ### Domain-owned codec and snapshot registration (`src/persistence/codecs.lisp`)
 
@@ -5034,7 +5057,7 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
 `ailh-cli` provides a separate headless entry point:
 
 - `headless-profile`/`load-headless-profile` (implemented in
-  `ailh-services` and re-exported by CLI) read one safe S-expression
+  `ailh-services` and imported by CLI) read one safe S-expression
   plist from a file (`*read-eval* nil`, allowed keys only, duplicate key
   rejection)
   supporting `:id`, `:session-directory`, `:plugin-directory`,
@@ -5687,13 +5710,13 @@ and terminal users without adding a second runtime:
   Only `openai-compatible-provider` accepts `:reasoning-effort`
   (`:low`/`:medium`/`:high`), sends `reasoning_effort` in the request body, and
   exposes it in its summary; DeepSeek rejects it with a config error.
-- **Attachments:** `cli-ingest-attachments` resolves explicit `--attach` paths
+- **Attachments:** `service-ingest-attachments` resolves explicit `--attach` paths
   and whitespace `@path` tokens relative to the workspace directory, enforces
   canonical workspace/additional-root containment, rejects directories, NUL/
   binary data, invalid UTF-8, and files over 64 KiB, caps at 4 files / 128 KiB
   total, deduplicates by canonical path, appends bounded text blocks to the
   prompt, and emits `attachment.ingested` control events.
-  `cli-attachment-complete` provides bounded, hidden-filtered `@` completion
+  `service-attachment-complete` provides bounded, hidden-filtered `@` completion
   under the workspace root (wired into `cli-tui-complete-input`).
 
 Known M22 limits: NDJSON is stdout line output rather than a bidirectional
@@ -5892,8 +5915,7 @@ local stdio without HTTP/TLS or per-call external authorization.
 Multimodal support is an additive layer over the existing LLM model, runtime,
 provider, CLI, and built-in tool pipeline:
 
-- **Attachment subsystem:** `ailh-content` (`src/content/`, with
-  `ailh-attachments` retained as a compatibility package) provides base64
+- **Attachment subsystem:** `ailh-content` (`src/content/`) provides base64
   encode/decode, an FNV-1a 64-bit hex digest, media sniffing for PNG/JPEG/GIF/
   WebP only, and `attachment` metadata (`id`, `kind`, `media-type`, `name`,
   `size`, `digest`, `bytes`, safe `metadata`) with `attachment://id` locators
@@ -6209,7 +6231,6 @@ harness-error
 │   ├── invalid-session
 │   ├── invalid-session-data
 │   ├── invalid-session-store
-│   ├── session-store-missing
 │   ├── unknown-session
 │   ├── session-persistence-error
 │   ├── invalid-session-mode

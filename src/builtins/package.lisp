@@ -4,10 +4,6 @@
                 #:harness-error
                 #:context)
   (:import-from #:ailh-tools
-                #:tool-error
-                #:tool-definition-id
-                #:make-tool-definition
-                #:make-tool-parameter
                 #:make-tool-permission
                 #:tool-permission-tool-id
                 #:tool-registry-register
@@ -125,6 +121,11 @@
                 #:call-with-telemetry-span
                 #:make-telemetry-metric
                 #:record-telemetry-metric)
+  (:import-from #:ailh-ir
+                #:make-tool-definition
+                #:make-tool-parameter
+                #:tool-definition-id
+                #:tool-error)
   (:documentation "Built-in filesystem, shell, web, interaction, and artifact tools over the guarded pipeline.")
   (:export
    ;; Conditions

@@ -12,7 +12,7 @@
   (let* ((plane (make-control-plane))
          (kernel (make-kernel))
          (agent (control-test-simple-agent))
-         (store (make-memory-session-store)))
+         (store (make-memory-session-backend)))
     (is (null (control-kernel-ids plane)))
     (is (null (control-agent-ids plane)))
     (is (null (control-store-ids plane)))
@@ -148,13 +148,16 @@
                           :status :error
                           :condition (make-condition 'simple-error
                                                      :format-control "boom")))))
-         (store (make-memory-session-store
+         (store (make-memory-session-backend
                  :sessions (list run-session second-session error-session)))
          (plane (make-control-plane)))
     (control-store-register plane :main store)
     (let ((sessions (sessions-data plane)))
       (is (= 3 (length sessions)))
-      (let ((summary (first sessions)))
+      (let ((summary (find "run-1" sessions
+                           :key (lambda (item) (getf item :id))
+                           :test #'string=)))
+        (is (not (null summary)))
         (is (eq :main (getf summary :store-id)))
         (is (string= "run-1" (getf summary :id)))
         (is (equal '(:owner "team") (getf summary :metadata)))
@@ -219,7 +222,7 @@
       (is (search "Messages (5)" rendered-session))
       (is (search "Steps (3)" rendered-session))
       (is (search "echo:hi" rendered-session))
-      (is (search "Session \"run-1\"" rendered-default))
+      (is (search "Session \"error-session\"" rendered-default))
       (is (search "condition=" rendered-error))
       (is (search "boom" rendered-error)))
     (handler-case

@@ -309,37 +309,11 @@
 )
   (:export
    ;; Conditions
-   #:provider-adapter-error
-   #:provider-adapter-error-reason
-   #:invalid-provider-config
    #:invalid-credential-reference
    #:credential-not-found
    #:credential-not-found-reference-label
    #:credential-provider-missing
    #:credential-provider-unavailable
-   #:http-transport-unavailable
-   #:http-transport-error
-   #:http-transport-error-kind
-   #:http-transport-error-exit-code
-   #:http-transport-error-url
-   #:http-transport-error-message
-   #:json-error
-   #:json-error-position
-   #:json-error-message
-   #:invalid-json
-   ;; JSON
-   #:json-object
-   #:make-json-object
-   #:json-object-p
-   #:json-object-entries
-   #:json-object-get
-   #:json-object-has-key-p
-   #:json-array
-   #:make-json-array
-   #:json-array-p
-   #:json-array-items
-   #:json-decode
-   #:json-encode
    ;; Credentials
    #:credential-reference
    #:credential-reference-p
@@ -354,8 +328,6 @@
    #:credential-provider
    #:credential-provider-resolve
    #:resolve-credential
-   #:redact-secret
-   #:redact-secrets
    #:environment-credential-provider
    #:make-environment-credential-provider
    #:environment-credential-provider-getenv
@@ -365,69 +337,10 @@
    #:install-credential-provider
    #:context-credential-provider
    ;; HTTP transport
-   #:http-request
    #:make-http-request
-   #:http-request-method
-   #:http-request-url
-   #:http-request-headers
-   #:http-request-body
-   #:http-request-timeout
-   #:http-request-idle-timeout
-   #:http-request-cancellation-token
-   #:http-response
-   #:http-response-status
-   #:http-response-headers
-   #:http-response-body
-   #:http-response-url
-   #:http-response-header
-   #:http-response-stream
-   #:http-stream-status
-   #:http-stream-headers
-   #:http-stream-url
-   #:http-stream-header
-   #:http-stream-next-line
-   #:http-stream-close
-   #:http-stream-cancel
-   #:http-transport
-   #:http-transport-send
-   #:http-transport-open-stream
-   #:curl-http-transport
-   #:make-curl-http-transport
-   #:curl-http-transport-executable
-   #:http-header-value
    ;; Model capabilities
-   #:model-capability
-   #:make-model-capability
-   #:model-capability-model
-   #:model-capability-context-window
-   #:model-capability-max-output-tokens
-   #:model-capability-supports-streaming-p
-   #:model-capability-supports-tools-p
-   #:model-capability-supports-reasoning-p
-   #:model-capability-supports-images-p
-   #:model-capability-supports-files-p
-   #:model-capability-supports-audio-p
-   #:model-capability-supports-video-p
-   #:model-capability-supports-documents-p
-   #:model-capability-supports-streaming-v2-p
-   #:model-capability-supports-system-prompt-p
-   #:model-capability-supports-temperature-p
-   #:model-capability-supports-max-tokens-p
-   #:model-capability-supports-tool-choice-p
-   #:model-capability-supports-parallel-tool-calls-p
-   #:model-capability-metadata
-   #:+model-capability-feature-keywords+
-   #:model-capability-feature-p
-   #:model-capability-features
-   #:model-capability-plist
    #:deepseek-default-model-capabilities
-   #:provider-model-capabilities
-   #:provider-model-capability
-   #:provider-adapter-features
-   #:provider-capability-catalog
    #:make-attribution-headers
-   #:provider-config-summary
-   #:provider-credential-available-p
    #:provider-diagnostics
    ;; Concrete adapters
    #:http-llm-provider
@@ -449,26 +362,4 @@
    #:make-openai-compatible-provider
    ;; Config/factory
    #:make-provider-from-config
-   #:install-provider-from-config
-   ;; Model routing and fallback
-   #:invalid-model-route
-   #:model-route-target
-   #:make-model-route-target
-   #:model-route-target-provider-id
-   #:model-route-target-model
-   #:model-route-target-requires
-   #:model-route-target-data
-   #:+model-route-target-keys+
-   #:+model-route-config-keys+
-   #:+model-route-fallback-kinds+
-   #:+model-route-default-fallback-on+
-   #:+model-route-max-targets+
-   #:routing-provider
-   #:make-routing-provider
-   #:make-routing-provider-from-config
-   #:routing-provider-targets
-   #:routing-provider-fallback-on
-   #:routing-provider-default-model
-   #:routing-provider-last-attempts
-   #:install-model-routes-from-config
-   #:install-model-route-from-config))
+   #:install-provider-from-config))

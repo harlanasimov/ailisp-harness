@@ -100,15 +100,6 @@
    #:protocol-error-reason
    #:protocol-adapter-error
    #:protocol-adapter-error-reason
-   #:json-rpc-error
-   #:json-rpc-error-code
-   #:json-rpc-error-message
-   #:json-rpc-error-data
-   #:json-rpc-parse-error
-   #:json-rpc-invalid-request
-   #:json-rpc-method-not-found
-   #:json-rpc-invalid-params
-   #:json-rpc-internal-error
    #:protocol-control-error
    #:protocol-control-error-method
    #:protocol-control-error-code
@@ -127,40 +118,7 @@
    #:protocol-json-array-p
    #:protocol-json-event-envelope
    ;; JSON-RPC 2.0 codec and minimal client
-   #:+json-rpc-version+
-   #:+json-rpc-parse-error-code+
-   #:+json-rpc-invalid-request-code+
-   #:+json-rpc-method-not-found-code+
-   #:+json-rpc-invalid-params-code+
-   #:+json-rpc-internal-error-code+
-   #:+json-rpc-server-error-code+
-   #:+json-rpc-not-found-code+
-   #:+json-rpc-auth-required-code+
-   #:json-rpc-message
-   #:json-rpc-message-kind
-   #:json-rpc-message-id
-   #:json-rpc-message-method
-   #:json-rpc-message-params
-   #:json-rpc-message-result
-   #:json-rpc-message-error
-   #:json-rpc-message-raw
-   #:parse-json-rpc-message
-   #:make-json-rpc-request
-   #:make-json-rpc-notification
-   #:make-json-rpc-result
-   #:make-json-rpc-error
    #:condition-to-json-rpc-error
-   #:json-rpc-encode-line
-   #:json-rpc-write-message
-   #:json-rpc-read-message
-   #:json-rpc-client
-   #:make-json-rpc-client
-   #:json-rpc-client-notify
-   #:json-rpc-client-request
-   #:json-rpc-client-call
-   #:json-rpc-client-read-response
-   #:json-rpc-client-notifications
-   #:json-rpc-client-clear-notifications
    ;; Control adapter
    #:control-adapter
    #:make-control-adapter

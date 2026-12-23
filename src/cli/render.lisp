@@ -125,7 +125,7 @@
     (let ((event (application-service-emit
                   service :attachment.ingested
                   (append (list :run-id nil)
-                          (first (cli-attachment-event-data (list attachment)))))))
+                          (first (service-attachment-event-data (list attachment)))))))
       (cli-render-event renderer event))))
 
 (defun %cli-compact-with-events (service agent-id renderer reason)

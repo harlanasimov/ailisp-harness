@@ -323,7 +323,7 @@
                    (make-fake-provider :id :fake :responses '("ok"))))
          (plane (make-control-plane))
          (kernel (make-kernel :context context))
-         (store (make-memory-session-store))
+         (store (make-memory-session-backend :sessions (list (make-session :id "r507-query-session"))))
          (host (make-control-host :plane plane
                                   :session-backend (make-memory-session-backend)
                                   :context context
@@ -332,7 +332,6 @@
          (service (ailh-services:ensure-application-service host)))
     (control-kernel-register plane :r507-kernel kernel)
     (control-store-register plane :r507-store store)
-    (session-store-save store (make-session :id "r507-query-session"))
     (let* ((capabilities (ailh-services:application-service-capabilities service))
            (query (ailh-services:application-service-query-methods))
            (command (ailh-services:application-service-command-methods))

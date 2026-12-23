@@ -447,16 +447,6 @@
           (prin1 (encode-session-snapshot session) stream)
           (terpri stream)))
       (is (probe-file (merge-pathnames "legacy-file.sexp" directory)))
-      ;; Compatibility file stores can load legacy snapshot files directly.
-      (let* ((compat-store (make-file-session-store :directory directory))
-             (loaded (session-store-load compat-store "legacy-file")))
-        (is (string= "legacy-file" (session-id loaded)))
-        (is (equal (mapcar #'message-content (session-messages session))
-                   (mapcar #'message-content (session-messages loaded))))
-        ;; Saving replaces the legacy snapshot with generation storage.
-        (session-store-save compat-store loaded)
-        (is (not (probe-file (merge-pathnames "legacy-file.sexp" directory))))
-        (is (probe-file (merge-pathnames "legacy-file/gen1.sexp" directory))))
       ;; File backends still import legacy snapshots on write open.
       (let* ((backend (make-file-session-backend :directory directory))
              (handle (open-session-handle backend "legacy-file" :mode :write)))

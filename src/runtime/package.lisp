@@ -65,7 +65,6 @@
                 #:make-tool-registry
                 #:tool-registry-ids
                 #:tool-registry-remove
-                #:tool-definition-id
                 #:tool-executor
                 #:make-tool-executor
                 #:tool-executor-unregister
@@ -93,7 +92,25 @@
                 #:provider-registry-find
                 #:provider-registry-ids
                 #:provider-registry-missing
-                #:unknown-provider)
+                #:unknown-provider
+                #:model-capability-context-window
+                #:model-capability-max-output-tokens
+                #:model-capability-metadata
+                #:model-capability-model
+                #:model-capability-plist
+                #:model-capability-supports-audio-p
+                #:model-capability-supports-documents-p
+                #:model-capability-supports-files-p
+                #:model-capability-supports-images-p
+                #:model-capability-supports-reasoning-p
+                #:model-capability-supports-streaming-p
+                #:model-capability-supports-tools-p
+                #:model-capability-supports-video-p
+                #:provider-capability-catalog
+                #:provider-config-summary
+                #:provider-credential-available-p
+                #:provider-model-capabilities
+                #:provider-model-capability)
   (:import-from #:ailh-agent
                 #:agent
                 #:make-agent
@@ -200,25 +217,7 @@
                 #:context-orchestration-runtime
                 #:+orchestration-runtime-context-key+
                 #:project-orchestration-state)
-  (:import-from #:ailh-llm-providers
-                #:provider-model-capabilities
-                #:provider-model-capability
-                #:provider-config-summary
-                #:provider-credential-available-p
-                #:model-capability-model
-                #:model-capability-context-window
-                #:model-capability-max-output-tokens
-                #:model-capability-supports-streaming-p
-                #:model-capability-supports-tools-p
-                #:model-capability-supports-reasoning-p
-                #:model-capability-supports-images-p
-                #:model-capability-supports-files-p
-                #:model-capability-supports-audio-p
-                #:model-capability-supports-video-p
-                #:model-capability-supports-documents-p
-                #:model-capability-metadata
-                #:model-capability-plist
-                #:provider-capability-catalog)
+
   (:import-from #:ailh-integrations
                 #:integration-error
                 #:invalid-integration-config
@@ -321,6 +320,8 @@
                 #:web-config-effective-plist
                 #:builtin-tool-error
                 #:register-builtin-tools)
+  (:import-from #:ailh-ir
+                #:tool-definition-id)
   (:documentation "Default runtime assembly for profiles, agents, tools, context governance, and external integrations.")
   (:export
    ;; Conditions

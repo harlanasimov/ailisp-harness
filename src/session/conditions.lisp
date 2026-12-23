@@ -36,13 +36,6 @@
                      (invalid-session-store-reason condition))))
   (:documentation "Signaled when a session store is configured with invalid settings."))
 
-(define-condition session-store-missing (session-error)
-  ()
-  (:report (lambda (condition stream)
-             (declare (ignore condition))
-             (format stream "No session store is installed in the context.")))
-  (:documentation "Signaled when context lookup finds no session store."))
-
 (define-condition unknown-session (session-error)
   ((session-id :initarg :session-id
                :reader unknown-session-id))
@@ -58,26 +51,6 @@
              (format stream "Session persistence error: ~A"
                      (session-persistence-error-reason condition))))
   (:documentation "Signaled when a session store fails to read, write, or inspect storage."))
-
-(defun make-session-replayed-condition (type-name message &key metadata)
-  "Create a SESSION-REPLAYED-CONDITION with TYPE-NAME, MESSAGE, and optional METADATA."
-  (unless (and (stringp type-name) (plusp (length type-name)))
-    (error 'invalid-session-data
-           :reason (format nil "Replayed condition type name must be a non-empty string, got ~S."
-                           type-name)))
-  (unless (stringp message)
-    (error 'invalid-session-data
-           :reason (format nil "Replayed condition message must be a string, got ~S."
-                           message)))
-  (unless (or (null metadata)
-              (and (listp metadata) (evenp (length metadata))))
-    (error 'invalid-session-data
-           :reason (format nil "Replayed condition metadata must be NIL or a property list, got ~S."
-                           metadata)))
-  (make-instance 'session-replayed-condition
-                 :type-name type-name
-                 :message message
-                 :metadata (copy-list metadata)))
 
 (define-condition invalid-session-mode (session-error)
   ((reason :initarg :reason

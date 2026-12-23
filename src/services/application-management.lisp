@@ -111,10 +111,10 @@
 (defun application-service-ingest-attachments (service prompt explicit-paths)
   "Ingest text attachments into SERVICE's attachment store."
   (let ((config (application-service-runtime-config service)))
-    (cli-ingest-attachments prompt explicit-paths config)))
+    (service-ingest-attachments prompt explicit-paths config)))
 
 (defun application-service-ingest-media-attachments (service image-paths file-paths)
   "Ingest multimodal attachments into SERVICE's attachment store."
   (let* ((config (application-service-runtime-config service))
          (store (application-service-runtime-attachment-store service)))
-    (cli-ingest-media-attachments store image-paths file-paths config)))
+    (service-ingest-media-attachments store image-paths file-paths config)))

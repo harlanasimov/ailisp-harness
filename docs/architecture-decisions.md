@@ -6457,3 +6457,63 @@ residual waivers.
   Emacs checks, CLI smoke checks, documentation consistency, benchmark,
   coverage, and release checks. Known limitations remain those documented in
   the user guide; no unresolved R6 closeout TODOs remain.
+
+## ADR-0138: Remove post-refactoring compatibility shims
+
+**Status:** Accepted (post-R6 cleanup)
+
+**Context:** The R0–R6 refactoring preserved package-level compatibility
+re-exports, the `ailh-attachments` alias package, the M5 `session-store`
+facade, and CLI-named attachment helpers so callers could migrate incrementally
+while the architecture series was in progress. With all roadmap tasks
+complete, those shims no longer need to be maintained and would obscure the
+final ownership model.
+
+**Decision:**
+
+- Delete the `ailh-attachments` package (`src/content/compat/package.lisp`),
+  remove its module from `ailh-content.asd`, and use `ailh-content` directly.
+- Remove compatibility re-exports from `ailh-tools`, `ailh-context`,
+  `ailh-agent`, `ailh-llm-providers`, `ailh-protocols`, `ailh-cli`, and
+  `ailh-session`. Update production and test package definitions to import
+  from canonical owners (`ailh-ir`, `ailh-content`, `ailh-agent-protocol`,
+  `ailh-platform`, `ailh-llm`, `ailh-json`, `ailh-transport`, `ailh-services`,
+  and `ailh-agent`).
+- Delete the M5 `session-store` compatibility facade (`src/session/store.lisp`),
+  remove the `persistence-session-snapshot-*` snapshot capability generics and
+  `session-store-missing`, and migrate tests/control inspection to
+  `session-backend` APIs. Control inspection still registers backends under
+  the existing `:session-store` registry kind to preserve the control wire
+  surface, and reconstructs session snapshots through backend handles/log
+  projections.
+- Rename services attachment helpers from `cli-*` compatibility names to
+  `service-*`/`%service-*`; `ailh-cli` imports the public service helpers
+  without re-exporting them. Remove the `session-replayed-condition*` re-export
+  and factory from `ailh-session`; the canonical factory remains in
+  `ailh-agent`.
+- Preserve runtime, data, and protocol compatibility: CLI flags, profile
+  formats, control/ACP/SDK schemas, legacy session snapshot files and
+  migrations, legacy task statuses, event schemas/upcasters, control
+  `:inspect/*` methods, and durable storage formats are not compatibility shims.
+- Update architecture guards and tests to assert the removed alias package,
+  symbols, file, and snapshot protocol are absent, and refresh architecture,
+  baseline, package-dependency, persistence, contract-inventory, developer, and
+  user documentation.
+
+**Consequences:**
+
+- Final production metrics are 37 packages, 211 package edges, 0 cycles, 5392
+  exported symbols, 399 production Lisp source files, and 104943 production
+  lines. The `ailh-attachments` package is gone; alias packages no longer
+  export moved symbols; `session-store`/snapshot-store code is gone; total
+  exports dropped by 359 and package edges increased by 9 because canonical
+  modules are imported explicitly instead of through compatibility re-exports.
+- Callers must import from canonical owner packages and use
+  `session-backend` APIs for durable session storage. The 12 symbols exported
+  by `ailh-services` from lower layers (control conditions, report formatters,
+  `read-safe-profile-file`, `harness-error`, `unknown-session`) remain an
+  intentional UI-facing service facade, not a compatibility alias.
+- The full quality gate passes with zero compiler warnings and 18697 FiveAM
+  checks (18695 pass, 2 opt-in live-provider skips, 0 failures); targeted
+  architecture, compliance, services, content, JSON, session, control, and CLI
+  suites pass after the removal.

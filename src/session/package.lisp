@@ -11,9 +11,6 @@
                 #:persistence-session-adapter-ids
                 #:persistence-session-adapter-exists-p
                 #:persistence-session-adapter-delete
-                #:persistence-session-snapshot-p
-                #:persistence-session-snapshot-save
-                #:persistence-session-snapshot-load
                 #:persistence-session-backend-p
                 #:persistence-session-read-events
                 #:persistence-session-append-extension-event
@@ -21,30 +18,7 @@
                 #:persistence-session-event-record
                 #:current-persistence-codec-registry
                 #:register-persistence-snapshot-codec)
-  (:import-from #:ailh-tools
-                #:tool-call
-                #:make-tool-call
-                #:tool-call-id
-                #:tool-call-name
-                #:tool-call-arguments
-                #:tool-definition
-                #:make-tool-definition
-                #:tool-definition-id
-                #:tool-definition-description
-                #:tool-definition-parameters
-                #:tool-definition-output-type
-                #:tool-definition-timeout
-                #:tool-definition-host-mode
-                #:tool-definition-concurrency-safety
-                #:tool-definition-side-effect-p
-                #:tool-parameter
-                #:make-tool-parameter
-                #:tool-parameter-name
-                #:tool-parameter-type
-                #:tool-parameter-description
-                #:tool-parameter-required-p
-                #:tool-parameter-default
-                #:tool-parameter-default-supplied-p)
+
   (:import-from #:ailh-llm
                 #:message
                 #:make-message
@@ -360,10 +334,6 @@
                 #:extension-event-kind
                 #:extension-event-data
                 #:extension-event-source
-                #:session-replayed-condition
-                #:session-replayed-condition-type-name
-                #:session-replayed-condition-message
-                #:session-replayed-condition-metadata
                 #:session-log
                 #:make-session-log
                 #:session-log-events
@@ -403,6 +373,30 @@
                 #:current-event-registry
                 #:register-event-handler
                 #:dispatch-event-handlers)
+  (:import-from #:ailh-ir
+                #:make-tool-call
+                #:make-tool-definition
+                #:make-tool-parameter
+                #:tool-call
+                #:tool-call-arguments
+                #:tool-call-id
+                #:tool-call-name
+                #:tool-definition
+                #:tool-definition-concurrency-safety
+                #:tool-definition-description
+                #:tool-definition-host-mode
+                #:tool-definition-id
+                #:tool-definition-output-type
+                #:tool-definition-parameters
+                #:tool-definition-side-effect-p
+                #:tool-definition-timeout
+                #:tool-parameter
+                #:tool-parameter-default
+                #:tool-parameter-default-supplied-p
+                #:tool-parameter-description
+                #:tool-parameter-name
+                #:tool-parameter-required-p
+                #:tool-parameter-type)
   (:documentation "Session snapshots, serialization, pluggable stores, and replay.
 
 Sessions are immutable snapshots of an agent's conversation messages and
@@ -431,24 +425,6 @@ with in-memory and S-expression file implementations.")
    #:session-replay-conversation
    #:session-replay-trace
    ;; Stores and context resolution
-   #:session-store
-   #:session-store-save
-   #:session-store-load
-   #:session-store-delete
-   #:session-store-ids
-   #:session-store-contains-p
-   #:+session-store-context-key+
-   #:context-session-store
-   #:install-session-store
-   #:memory-session-store
-   #:make-memory-session-store
-   #:file-session-store
-   #:make-file-session-store
-   #:file-session-store-directory
-   #:save-session-with-context
-   #:load-session-with-context
-   #:persist-agent-session
-   #:persist-agent-session-with-context
    ;; Session event serialization
    #:encode-session-event
    #:decode-session-event
@@ -558,16 +534,10 @@ with in-memory and S-expression file implementations.")
    #:invalid-session-data-reason
    #:invalid-session-store
    #:invalid-session-store-reason
-   #:session-store-missing
    #:unknown-session
    #:unknown-session-id
    #:session-persistence-error
    #:session-persistence-error-reason
-   #:session-replayed-condition
-   #:session-replayed-condition-type-name
-   #:session-replayed-condition-message
-   #:session-replayed-condition-metadata
-   #:make-session-replayed-condition
    #:invalid-session-mode
    #:invalid-session-mode-reason
    #:session-not-writable

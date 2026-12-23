@@ -77,6 +77,23 @@
         :class-name (prin1-to-string (plugin-info-class-name info))
         :config (copy-tree (plugin-info-config info))))
 
+(defun %control-backend-session-ids (backend)
+  (session-backend-ids backend))
+
+(defun %control-backend-load-session (backend session-id)
+  (unless (session-backend-exists-p backend session-id)
+    (error 'unknown-session :session-id session-id))
+  (let ((handle (open-session-handle backend session-id :mode :read :recover nil)))
+    (unwind-protect
+         (let* ((log (session-handle-log handle))
+                (messages (session-log-model-messages log))
+                (steps (agent-trace-steps (session-log-project-trace log))))
+           (make-session :id session-id
+                         :metadata (session-handle-metadata handle)
+                         :messages messages
+                         :steps steps))
+      (session-handle-close handle))))
+
 (defun %resolve-session (plane session-id store-id)
   (multiple-value-bind (store actual-store-id)
       (%lookup-control-entry plane :session-store store-id)
@@ -85,13 +102,13 @@
                         ((symbolp session-id) (symbol-name session-id))
                         (t session-id)))
            (id (or requested
-                   (let ((ids (session-store-ids store)))
+                   (let ((ids (%control-backend-session-ids store)))
                      (and ids (first ids))))))
       (unless id
         (error 'unknown-control-entry :kind :session :id nil))
       (let ((session
               (handler-case
-                  (session-store-load store id)
+                  (%control-backend-load-session store id)
                 (unknown-session ()
                   (error 'unknown-control-entry :kind :session :id id)))))
         (values session id actual-store-id)))))
@@ -181,12 +198,12 @@ layered configuration condition."
       (mapcar (lambda (id)
                 (let ((session
                         (handler-case
-                            (session-store-load store id)
+                            (%control-backend-load-session store id)
                           (unknown-session ()
                             (error 'unknown-control-entry :kind :session :id id)))))
                   (append (list :store-id actual-store-id)
                           (session-summary session))))
-              (session-store-ids store)))))
+              (%control-backend-session-ids store)))))
 
 (defun session-data (session-id &optional plane store-id)
   "Return a detailed inspection plist for SESSION-ID in the selected store.
@@ -401,13 +418,13 @@ When AGENT-ID is NIL the first registered agent is selected."
   (let ((plane (%ensure-control-plane plane)))
     (multiple-value-bind (store actual-store-id)
         (%lookup-control-entry plane :session-store store-id)
-      (let ((ids (session-store-ids store)))
+      (let ((ids (%control-backend-session-ids store)))
         (with-output-to-string (stream)
           (format stream "Sessions in store ~S (~D):~%" actual-store-id (length ids))
           (if (null ids)
               (format stream "  (none)~%")
               (dolist (id ids)
-                (let* ((session (session-store-load store id))
+                (let* ((session (%control-backend-load-session store id))
                        (summary (session-summary session)))
                   (format stream "  ~S messages=~D steps=~D model=~D tool=~D error=~D metadata=~S~%"
                           (getf summary :id)

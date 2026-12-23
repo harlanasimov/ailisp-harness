@@ -229,7 +229,7 @@
             (char= (char text 0) #\@)
             (not (find #\Space text))
             (cli-tui-workspace-root tui))
-       (cli-attachment-complete text :workspace-root (cli-tui-workspace-root tui)))
+       (service-attachment-complete text :workspace-root (cli-tui-workspace-root tui)))
       (t nil))))
 
 (defun cli-tui-status-string (tui)

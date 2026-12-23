@@ -14,7 +14,7 @@
 
 (defun orchestration-tool-ids ()
   "Return all orchestration tool ids in definition order."
-  (mapcar #'ailh-tools:tool-definition-id
+  (mapcar #'ailh-ir:tool-definition-id
           (orchestration-tool-definitions)))
 
 (defparameter +orchestration-read-tool-ids+
@@ -59,7 +59,7 @@
   (check-type executor tool-executor)
   (let ((handlers (%product-handlers orchestration-runtime)))
     (dolist (definition (orchestration-tool-definitions) registry)
-      (let* ((tool-id (ailh-tools:tool-definition-id definition))
+      (let* ((tool-id (ailh-ir:tool-definition-id definition))
              (handler (getf handlers tool-id)))
         (unless handler
           (error 'invalid-orchestration-target

@@ -2,6 +2,25 @@
 
 (in-suite :ailh-session)
 
+(defun session-test-backend-save-snapshot (backend value)
+  (check-type value session)
+  (session-backend-import-session backend value :overwrite t)
+  value)
+
+(defun session-test-backend-load-snapshot (backend session-id)
+  (unless (session-backend-exists-p backend session-id)
+    (error 'unknown-session :session-id session-id))
+  (let ((handle (open-session-handle backend session-id :mode :read :recover nil)))
+    (unwind-protect
+         (let* ((log (session-handle-log handle))
+                (messages (session-log-model-messages log))
+                (steps (agent-trace-steps (session-log-project-trace log))))
+           (make-session :id session-id
+                         :metadata (session-handle-metadata handle)
+                         :messages messages
+                         :steps steps))
+      (session-handle-close handle))))
+
 (test session-model-validation-and-copying
   (let* ((user (make-user-message "hello"))
          (assistant (make-assistant-message "hi"))
@@ -117,68 +136,68 @@
     (is (search "messages: 1" output))
     (is (search "error=1" output))))
 
-(test memory-session-store-round-trip
+(test memory-session-backend-snapshot-import-round-trip
   (let* ((first (make-session :id "first-session"
                               :metadata (list :version 1)
                               :messages (list (make-user-message "one"))))
          (second (make-session :id "second-session"
                                :messages (list (make-user-message "two"))))
-         (store (make-memory-session-store)))
-    (is (null (session-store-ids store)))
-    (is (not (session-store-contains-p store "first-session")))
-    (is (eq first (session-store-save store first)))
-    (is (session-store-contains-p store "first-session"))
-    (is (string= "first-session" (session-id (session-store-load store "first-session"))))
-    (is (equal '("first-session") (session-store-ids store)))
-    (is (eq first (session-store-save store first)))
-    (is (equal '("first-session") (session-store-ids store)))
+         (store (make-memory-session-backend)))
+    (is (null (session-backend-ids store)))
+    (is (not (session-backend-exists-p store "first-session")))
+    (is (eq first (session-test-backend-save-snapshot store first)))
+    (is (session-backend-exists-p store "first-session"))
+    (is (string= "first-session" (session-id (session-test-backend-load-snapshot store "first-session"))))
+    (is (equal '("first-session") (session-backend-ids store)))
+    (is (eq first (session-test-backend-save-snapshot store first)))
+    (is (equal '("first-session") (session-backend-ids store)))
     (let ((updated (make-session :id "first-session"
                                  :metadata (list :version 2)
                                  :messages (list (make-user-message "updated")))))
-      (session-store-save store updated)
-      (is (equal '("first-session") (session-store-ids store)))
+      (session-test-backend-save-snapshot store updated)
+      (is (equal '("first-session") (session-backend-ids store)))
       (is (equal '(:version 2)
-                 (session-metadata (session-store-load store "first-session")))))
-    (session-store-save store second)
+                 (session-metadata (session-test-backend-load-snapshot store "first-session")))))
+    (session-test-backend-save-snapshot store second)
     (is (equal '("first-session" "second-session")
-               (session-store-ids store)))
-    (let ((ids (session-store-ids store)))
+               (session-backend-ids store)))
+    (let ((ids (session-backend-ids store)))
       (setf (car ids) nil)
       (is (equal '("first-session" "second-session")
-                 (session-store-ids store))))
-    (is (session-store-delete store "first-session"))
-    (is (not (session-store-delete store "first-session")))
-    (is (not (session-store-contains-p store "first-session")))
-    (is (equal '("second-session") (session-store-ids store)))
+                 (session-backend-ids store))))
+    (is (session-backend-delete store "first-session"))
+    (is (not (session-backend-delete store "first-session")))
+    (is (not (session-backend-exists-p store "first-session")))
+    (is (equal '("second-session") (session-backend-ids store)))
     (handler-case
         (progn
-          (session-store-load store "first-session")
+          (session-test-backend-load-snapshot store "first-session")
           (fail "Expected UNKNOWN-SESSION to be signaled."))
       (unknown-session (condition)
         (is (string= "first-session" (unknown-session-id condition)))))
-    (let ((seeded (make-memory-session-store :sessions (list second first))))
-      (is (equal '("second-session" "first-session")
-                 (session-store-ids seeded))))
-    (signals invalid-session-id (session-store-load store "bad/id"))
-    (signals invalid-session-id (session-store-delete store ""))
-    (signals error (session-store-save store 42))))
+    (let ((seeded (make-memory-session-backend :sessions (list second first))))
+      (is (equal '("first-session" "second-session")
+                 (session-backend-ids seeded))))
+    (signals invalid-session-id (session-test-backend-load-snapshot store "bad/id"))
+    (signals invalid-session-id (session-backend-delete store ""))
+    (signals error (session-test-backend-save-snapshot store 42))))
 
-(test file-session-store-round-trip
+(test file-session-backend-snapshot-import-round-trip
   (session-with-temp-dir (directory)
-    (let* ((store (make-file-session-store :directory directory))
+    (let* ((store (make-file-session-backend :directory directory))
            (agent (session-test-ran-agent))
            (original (session-from-agent "agent-run" agent
                                          :metadata (list :provider :fake :model "test-model"))))
       (is (string= (namestring directory)
-                   (namestring (file-session-store-directory store))))
-      (is (null (session-store-ids store)))
-      (is (not (session-store-contains-p store "agent-run")))
-      (is (eq original (session-store-save store original)))
-      (is (session-store-contains-p store "agent-run"))
+                   (namestring (file-session-backend-directory store))))
+      (is (null (session-backend-ids store)))
+      (is (not (session-backend-exists-p store "agent-run")))
+      (is (eq original (session-test-backend-save-snapshot store original)))
+      (is (session-backend-exists-p store "agent-run"))
       (is (probe-file (merge-pathnames "agent-run/gen1.sexp" directory)))
       (is (probe-file (merge-pathnames "agent-run/journal.sexp" directory)))
-      (is (equal '("agent-run") (session-store-ids store)))
-      (let ((loaded (session-store-load store "agent-run")))
+      (is (equal '("agent-run") (session-backend-ids store)))
+      (let ((loaded (session-test-backend-load-snapshot store "agent-run")))
         (is (not (eq original loaded)))
         (is (string= "agent-run" (session-id loaded)))
         (is (equal '(:provider :fake :model "test-model") (session-metadata loaded)))
@@ -261,29 +280,29 @@
       (let ((updated (make-session :id "agent-run"
                                    :metadata (list :version 2)
                                    :messages (list (make-user-message "replacement")))))
-        (session-store-save store updated)
-        (let ((loaded (session-store-load store "agent-run")))
+        (session-test-backend-save-snapshot store updated)
+        (let ((loaded (session-test-backend-load-snapshot store "agent-run")))
           (is (= 1 (session-message-count loaded)))
           (is (equal '(:version 2) (session-metadata loaded)))))
       (let ((alpha (make-session :id "alpha" :messages (list (make-user-message "a"))))
             (beta (make-session :id "beta" :messages (list (make-user-message "b")))))
-        (session-store-save store beta)
-        (session-store-save store alpha)
+        (session-test-backend-save-snapshot store beta)
+        (session-test-backend-save-snapshot store alpha)
         (is (equal '("agent-run" "alpha" "beta")
-                   (session-store-ids store))))
-      (is (session-store-delete store "alpha"))
-      (is (not (session-store-delete store "alpha")))
-      (is (not (session-store-contains-p store "alpha")))
+                   (session-backend-ids store))))
+      (is (session-backend-delete store "alpha"))
+      (is (not (session-backend-delete store "alpha")))
+      (is (not (session-backend-exists-p store "alpha")))
       (handler-case
           (progn
-            (session-store-load store "missing")
+            (session-test-backend-load-snapshot store "missing")
             (fail "Expected UNKNOWN-SESSION to be signaled."))
         (unknown-session (condition)
           (is (string= "missing" (unknown-session-id condition)))))
-      (signals invalid-session-id (session-store-load store "bad/id"))
-      (signals invalid-session-id (session-store-delete store ""))))
+      (signals invalid-session-id (session-test-backend-load-snapshot store "bad/id"))
+      (signals invalid-session-id (session-backend-delete store ""))))
   (session-with-temp-dir (directory)
-    (let ((store (make-file-session-store :directory directory)))
+    (let ((store (make-file-session-backend :directory directory)))
       (let ((broken (merge-pathnames "broken.sexp" directory))
             (trailing (merge-pathnames "trailing.sexp" directory))
             (version (merge-pathnames "version.sexp" directory))
@@ -296,10 +315,10 @@
          version
          "(:ailisp-harness-session :version 99 :id \"version\" :metadata nil :messages nil :steps nil)")
         (session-test-write-text unsafe "#.(error \"should not execute\")"))
-      (signals invalid-session-data (session-store-load store "broken"))
-      (signals invalid-session-data (session-store-load store "trailing"))
-      (signals invalid-session-data (session-store-load store "version"))
-      (signals invalid-session-data (session-store-load store "unsafe"))
+      (signals invalid-session-data (session-test-backend-load-snapshot store "broken"))
+      (signals invalid-session-data (session-test-backend-load-snapshot store "trailing"))
+      (signals invalid-session-data (session-test-backend-load-snapshot store "version"))
+      (signals invalid-session-data (session-test-backend-load-snapshot store "unsafe"))
       (let ((target (merge-pathnames "mismatch.sexp" directory)))
         (with-open-file (stream target
                                 :direction :output
@@ -309,24 +328,24 @@
           (let ((*print-readably* t))
             (prin1 (encode-session-snapshot (make-session :id "agent-run")) stream)
             (terpri stream)))
-        (signals invalid-session-data (session-store-load store "mismatch"))))
+        (signals invalid-session-data (session-test-backend-load-snapshot store "mismatch"))))
     (signals invalid-session-store
-      (make-file-session-store :directory "relative/session-store/"))
-    (signals invalid-session-store (make-file-session-store :directory nil))
-    (signals invalid-session-store (make-file-session-store :directory 42))
+      (make-file-session-backend :directory "relative/session-store/"))
+    (signals invalid-session-store (make-file-session-backend :directory nil))
+    (signals invalid-session-store (make-file-session-backend :directory 42))
     (let ((plain-file (session-test-write-text
                        (merge-pathnames "plain.txt" directory) "not a directory")))
       (signals invalid-session-store
-        (make-file-session-store :directory plain-file)))
+        (make-file-session-backend :directory plain-file)))
     (let* ((blocked-path (merge-pathnames "blocked-store/" directory))
-           (store (make-file-session-store :directory blocked-path)))
+           (store (make-file-session-backend :directory blocked-path)))
       (session-test-write-text
        (string-right-trim "/" (namestring blocked-path))
        "blocking file")
       (signals session-persistence-error
-        (session-store-save store (make-session :id "blocked"))))))
+        (session-test-backend-save-snapshot store (make-session :id "blocked"))))))
 
-(test file-session-store-condition-replay
+(test file-session-backend-condition-replay
   (session-with-temp-dir (directory)
     (let* ((provider (make-fake-provider
                       :id :fake
@@ -337,7 +356,7 @@
                               :provider-id :fake
                               :model "test-model"
                               :system-prompt "sys"))
-           (store (make-file-session-store :directory directory)))
+           (store (make-file-session-backend :directory directory)))
       (install-provider-registry
        context
        (make-provider-registry :providers (list provider)))
@@ -352,8 +371,8 @@
         (is (typep original-step 'model-step))
         (is (eq :error (agent-step-status original-step)))
         (is (typep (agent-step-condition original-step) 'provider-authentication-error))
-        (session-store-save store original)
-        (let* ((loaded (session-store-load store "failed-run"))
+        (session-test-backend-save-snapshot store original)
+        (let* ((loaded (session-test-backend-load-snapshot store "failed-run"))
                (loaded-step (first (session-steps loaded)))
                (condition (agent-step-condition loaded-step)))
           (is (eq :error (agent-step-status loaded-step)))
@@ -401,44 +420,3 @@
                                             (session-replay-trace replay))))))
     (is (= 3 (agent-trace-length
               (session-replay-trace (replay-session session)))))))
-
-(test context-session-store-and-agent-persistence
-  (let* ((context (make-context))
-         (store (make-memory-session-store))
-         (agent (session-test-ran-agent)))
-    (signals session-store-missing (context-session-store context))
-    (signals session-store-missing (load-session-with-context context "missing"))
-    (is (eq store (install-session-store context store)))
-    (is (eq store (context-session-store context)))
-    (let ((saved (persist-agent-session-with-context
-                  context "context-run" agent
-                  :metadata (list :note "via-context"))))
-      (is (typep saved 'session))
-      (is (string= "context-run" (session-id saved))))
-    (let ((loaded (load-session-with-context context "context-run")))
-      (is (string= "context-run" (session-id loaded)))
-      (is (equal '(:note "via-context") (session-metadata loaded)))
-      (is (= 5 (session-message-count loaded)))
-      (is (= 3 (session-step-count loaded))))
-    (let ((saved (persist-agent-session store "direct-run" agent)))
-      (is (typep saved 'session))
-      (is (string= "direct-run" (session-id saved))))
-    (let ((loaded (session-store-load store "direct-run")))
-      (is (string= "direct-run" (session-id loaded)))
-      (is (null (session-metadata loaded)))
-      (is (= 3 (session-step-count loaded))))
-    (let ((manual (make-session :id "manual-run"
-                                :messages (list (make-user-message "manual")))))
-      (is (eq manual (save-session-with-context context manual)))
-      (is (string= "manual-run"
-                   (session-id (load-session-with-context context "manual-run")))))
-    (signals invalid-session-id
-      (persist-agent-session store "bad/id" agent))
-    (signals invalid-session
-      (persist-agent-session store "bad-metadata" agent :metadata (list :odd)))
-    (signals error
-      (persist-agent-session 42 "x" agent))
-    (signals error
-      (install-session-store context 42))
-    (signals error
-      (install-session-store nil store))))

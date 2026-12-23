@@ -23,7 +23,6 @@
                 #:make-local-process-execution-backend
                 #:tool-cancellation-requested-p
                 #:tool-execution-cancelled
-                #:tool-definition-id
                 #:tool-execution-context-timeout
                 #:authorize-tool-path
                 #:write-tool-file
@@ -73,6 +72,8 @@
                 #:call-with-telemetry-span
                 #:make-telemetry-metric
                 #:record-telemetry-metric)
+  (:import-from #:ailh-ir
+                #:tool-definition-id)
   (:documentation "Advanced execution: persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees.
 
 Extension boundary: these concrete execution adapters provide transport and

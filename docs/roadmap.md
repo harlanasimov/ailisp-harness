@@ -176,15 +176,15 @@ Delivered:
    metadata plist, chronological `message` list, and chronological
    `model-step`/`tool-step` list; `make-session`, readers, counts, and
    `session-from-agent` snapshot capture.
-2. **Pluggable store protocol** — `session-store` and generic
-   `session-store-save`, `session-store-load`, `session-store-delete`,
-   `session-store-ids`, `session-store-contains-p`; context key
-   `+session-store-context-key+`, `install-session-store`,
-   `context-session-store`.
-3. **Memory and file stores** — insertion-ordered
-   `memory-session-store`; `file-session-store` with safe session-id
-   filenames, atomic temp-file replacement, deterministic sorted ids, unknown
-   session handling, wrapped I/O errors, and strict malformed-file rejection.
+2. **Pluggable store protocol** — the original M5 `session-store` API and its
+   `session-store-save`/`-load`/`-delete`/`-ids`/`-contains-p` operations and
+   context helpers (later removed by the post-R6 compatibility cleanup,
+   ADR-0138, in favor of durable `session-backend` APIs).
+3. **Memory and file stores** — the original `memory-session-store` and
+   `file-session-store` APIs (later replaced by `memory-session-backend` and
+   `file-session-backend` in ADR-0138), with safe session-id filenames, atomic
+   temp-file replacement, deterministic sorted ids, unknown session handling,
+   wrapped I/O errors, and strict malformed-file rejection.
 4. **Safe serialization** — versioned S-expression format for messages, tool
    calls, completion requests/responses, token usage, tool
    definitions/parameters, trace steps, and condition metadata; files read with
@@ -1631,8 +1631,9 @@ has no HTTP/TLS transport or per-call authorization beyond the internal token.
 
 M25.2 delivered:
 
-- **Attachment subsystem (`src/session/attachments/`):** new `ailh-attachments`
-  system with base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing,
+- **Attachment subsystem (`src/session/attachments/`, later moved to
+  `ailh-content` in `src/content/` and the temporary `ailh-attachments` alias
+  removed in ADR-0138):** base64/digest helpers, PNG/JPEG/GIF/WebP media sniffing,
   immutable `attachment` records (`attachment://id` locators), bounded
   memory-/file-backed `attachment-store` (defaults 8 files, 2 MiB/image,
   1 MiB/file, 4 MiB total; dedup/limits/persistence), and
@@ -1875,7 +1876,8 @@ Tasks:
 - [x] Move `tool-call`, `tool-parameter`, `tool-definition`, constructors,
   accessors, and validation conditions to the shared IR package.
 - [x] Make `ailh-tools` re-export the IR API for compatibility and keep
-  tool execution-specific types in tools.
+  tool execution-specific types in tools (compatibility re-export later
+  removed in ADR-0138; `ailh-tools` now imports `ailh-ir` directly).
 - [x] Change `ailh-llm` (and concrete providers) to depend on the IR
   layer instead of `ailh-tools`.
 - [x] Add an architecture dependency test asserting the one-way system graph
@@ -1898,7 +1900,9 @@ Priority: P0. Depends on: M26.
 Tasks:
 
 - [x] Extract the canonical JSON parser/encoder from providers into a shared
-  low-level codec system and re-export compatibility symbols.
+  low-level codec system and re-export compatibility symbols (provider
+  re-exports removed in ADR-0138; canonical owners are `ailh-json` and
+  `ailh-transport`).
 - [x] Consolidate JSON value/schema conversion and bounded validation helpers
   used by providers, integrations, protocols, CLI, builtins, and observability.
 - [x] Move generic JSON-RPC message codec, line framing, Content-Length framing,
@@ -1916,7 +1920,7 @@ remain compatible.
 Verification: `ailh-json` and `ailh-transport` introduced;
 `:ailh-json`, `:ailh-transport`, provider/protocol/integration/
 builtins/observability/CLI suites and the full quality gate pass; ADR-0080
-records the boundaries and compatibility re-exports.
+records the boundaries and temporary compatibility re-exports (removed in ADR-0138).
 
 ### M28 — Unified configuration schema and validation (complete)
 
@@ -2030,7 +2034,8 @@ metrics, logs, bounded collector, optional exporter protocol);
 `ailh-llm` now owns model capability metadata, routing/fallback policy,
 and `model-gateway`/`model-request-context` with validation, budget,
 telemetry, retry, capability, pricing/accounting, and streaming middleware;
-providers re-export moved symbols and remain thin adapters. Agent run/turn/
+providers originally re-exported moved symbols (removed in ADR-0138) and
+remain thin adapters. Agent run/turn/
 model/tool spans, tool execution spans/metrics, MCP/LSP request spans,
 execution spans, session-event correlation fields (v1-compatible optional
 envelope keys), runtime gateway installation, and an optional OTLP telemetry

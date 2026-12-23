@@ -162,16 +162,8 @@
                 #:application-service-cancel-session-goal
                 #:application-service-run-orchestration-job
                 #:application-service-skill-text
-                #:cli-ingest-attachments
-                #:cli-ingest-media-attachments
-                #:cli-multimodal-attachment-record
-                #:cli-annotate-prompt-with-attachments
-                #:cli-attachment-complete
-                #:cli-attachment-roots
-                #:cli-attachment-event-data
-                #:+cli-attachment-max-files+
-                #:+cli-attachment-max-bytes-per-file+
-                #:+cli-attachment-max-total-bytes+)
+                #:service-attachment-complete
+                #:service-attachment-event-data)
   (:import-from #:ailh-protocols
                 #:make-acp-server
                 #:acp-serve-stream
@@ -186,38 +178,14 @@
                 #:protocol-json-event-envelope)
   (:documentation "Headless CLI, context/session state, rendering, and transport entry points.")
   (:export
-   #:+cli-version+
    #:+exit-ok+
    #:+exit-error+
    #:+exit-usage+
    #:+exit-not-found+
    #:+exit-config+
-   #:headless-profile
-   #:make-headless-profile
-   #:load-headless-profile
-   #:headless-profile-id
-   #:headless-profile-context
-   #:headless-profile-kernel
-   #:headless-profile-plane
-   #:headless-profile-session-backend
-   #:headless-profile-runtime
-   #:headless-profile-auth-token
-   #:headless-profile-provider-id
-   #:headless-profile-model
-   #:headless-profile-system-prompt
-   #:headless-profile-max-turns
-   #:headless-profile-path
-   #:headless-profile-composition
-   #:headless-profile-plugin-directories
-   #:headless-profile-effective-plist
    #:cli-usage
    #:run-cli
    #:cli-main
-   #:cli-error
-   #:cli-error-reason
-   #:cli-error-exit-code
-   #:invalid-cli-arguments
-   #:invalid-headless-profile
    ;; Explicit CLI context and session state
    #:cli-context
    #:make-cli-context
@@ -276,14 +244,4 @@
    #:cli-json-value
    #:cli-json-encode
    #:cli-json-event-envelope
-   #:cli-json-error-envelope
-   #:cli-ingest-attachments
-   #:cli-ingest-media-attachments
-   #:cli-multimodal-attachment-record
-   #:cli-annotate-prompt-with-attachments
-   #:cli-attachment-complete
-   #:cli-attachment-roots
-   #:cli-attachment-event-data
-   #:+cli-attachment-max-files+
-   #:+cli-attachment-max-bytes-per-file+
-   #:+cli-attachment-max-total-bytes+))
+   #:cli-json-error-envelope))

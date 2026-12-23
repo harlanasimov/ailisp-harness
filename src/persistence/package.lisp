@@ -135,9 +135,6 @@
    #:persistence-session-adapter-ids
    #:persistence-session-adapter-exists-p
    #:persistence-session-adapter-delete
-   #:persistence-session-snapshot-p
-   #:persistence-session-snapshot-save
-   #:persistence-session-snapshot-load
    #:persistence-session-backend-p
    #:persistence-session-backend-ids
    #:persistence-session-backend-exists-p
